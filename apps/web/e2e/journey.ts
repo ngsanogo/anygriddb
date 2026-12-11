@@ -1,17 +1,39 @@
-// Every journey takes its `test` here. It is Playwright's own, unless
-// E2E_COVERAGE_DIR is set (`pnpm test:e2e:coverage`): its pages then give
-// their JavaScript coverage and what they reported as going wrong.
+// Every journey takes its `test` here. It is Playwright's own, played
+// from a client address of the journey's own; and when E2E_COVERAGE_DIR is
+// set (`pnpm test:e2e:coverage`), its pages give their JavaScript coverage
+// and what they reported as going wrong.
 import { mergeProcessCovs, type ProcessCov } from "@bcoe/v8-coverage";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import {
-  test as base,
+  test as playwrightTest,
   type BrowserContext,
   type CDPSession,
   type Page,
 } from "@playwright/test";
+import { journeyAddress } from "../lib/journey-address";
 import { appScriptPath, pagePath } from "../lib/journey-coverage";
 
 export * from "@playwright/test";
+
+/**
+ * The e2e server takes this header for the client's address
+ * (`ANYGRIDDB_TRUSTED_PROXIES`), and counts sign-ups and sign-ins by it.
+ * Every context of a journey is of its own address, another at each play:
+ * no journey spends another's sign-ins, however many accounts it makes and
+ * however fast it is played again. A file, a journey or a context that
+ * names an address (`test.use`, `setExtraHTTPHeaders`, `newContext`) keeps
+ * it.
+ */
+const base = playwrightTest.extend({
+  extraHTTPHeaders: async ({}, use, testInfo) => {
+    await use({
+      "x-forwarded-for": journeyAddress(
+        testInfo.testId,
+        testInfo.repeatEachIndex,
+      ),
+    });
+  },
+});
 
 /** A document's coverage is lost when the page loads another. */
 const TAKE_EVERY_MS = 1_500;

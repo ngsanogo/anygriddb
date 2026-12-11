@@ -116,7 +116,6 @@ export const CEILING_EXCEPTIONS = {
   "apps/web/components/views/map-tiles.ts:MAX_LATITUDE": REASONS.format,
   "apps/web/components/views/map-tiles.ts:MAX_ZOOM": REASONS.format,
   "apps/web/components/views/map-tiles.ts:MIN_SPAN": REASONS.format,
-  "apps/web/components/views/map-tiles.ts:MAX_TILES": REASONS.screen,
   "apps/web/lib/code128.ts:CODE128_MAX_CHARS": REASONS.format,
   "apps/web/lib/realtime-connection.ts:MAX_RETRY_MS": REASONS.mechanics,
   "apps/web/lib/report-failure.ts:MAX_REPORTS": REASONS.log,

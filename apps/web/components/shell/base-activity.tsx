@@ -104,12 +104,7 @@ export function BaseActivity({ baseId }: { baseId: string }) {
           <SkeletonRows />
         </Loading>
       ) : null}
-      {activity.isError ? (
-        <LoadFailed
-          error={activity.error}
-          onRetry={() => void activity.refetch()}
-        />
-      ) : null}
+      {activity.isError ? <LoadFailed error={activity.error} /> : null}
       {activity.data && events.length === 0 ? (
         <EmptyState
           title={t`Nothing yet.`}

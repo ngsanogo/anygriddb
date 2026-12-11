@@ -51,7 +51,9 @@ const KNOWN: Record<string, MessageDescriptor> = {
   "Webhook disabled": msg`Webhook disabled after too many failures`,
   "Loop limit": msg`Stopped: automation loop`,
   "Rate limit": msg`Stopped: too many runs a minute`,
-  "Delayed too long": msg`Dropped: it waited more than a day for its turn`,
+  // The wait is set in Administration, an hour to a week; a run keeps no
+  // figure of it.
+  "Delayed too long": msg`Dropped: it waited for its turn longer than this instance allows`,
   "Process stopped": msg`Stopped: the instance stopped while it ran, and it was not run again`,
   "Invalid email settings": msg`Invalid email settings`,
   "Scripts disabled": msg`Scripts in automations are turned off on this instance`,

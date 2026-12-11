@@ -8,7 +8,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import { requestActor } from "./access.js";
 import { createSession } from "./session.js";
-import { createApiToken, namesApiToken, revokeApiToken } from "./tokens.js";
+import { INSTANCE_DEFAULTS } from "@anygriddb/core";
+import { writeSettings } from "../settings.js";
+import {
+  createApiToken,
+  listApiTokens,
+  namesApiToken,
+  revokeApiToken,
+} from "./tokens.js";
 
 const suffix = randomBytes(6).toString("hex");
 
@@ -74,5 +81,57 @@ describe("a token beside a session", () => {
 
   it("keeps the session with no header at all", async () => {
     expect((await requestActor(db, {}, cookie))?.user.id).toBe(userId);
+  });
+
+  it("revokes only a token of its own that still stands, and says so otherwise", async () => {
+    const made = await createApiToken(db, userId, "Once", { days: 1 });
+    await revokeApiToken(db, userId, made.id);
+    await expect(revokeApiToken(db, userId, made.id)).rejects.toMatchObject({
+      code: "no_row",
+    });
+    // Another person's, named by its id: it stands.
+    const otherId = (
+      await db
+        .insertInto("users")
+        .values({ email: `bo-${suffix}@example.org`, displayName: "Bo" })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    const theirs = await createApiToken(db, otherId, "Theirs", { days: 1 });
+    await expect(revokeApiToken(db, userId, theirs.id)).rejects.toMatchObject({
+      code: "no_row",
+    });
+    const actor = await requestActor(
+      db,
+      { authorization: `Bearer ${theirs.token}` },
+      undefined,
+    );
+    expect(actor?.user.id).toBe(otherId);
+  });
+
+  it("lists a token's end as the policy holds it, made shorter since or not", async () => {
+    const made = await createApiToken(db, userId, "Long", { days: 30 });
+    const { createdAt } = await db
+      .selectFrom("delegatedAccesses")
+      .select("createdAt")
+      .where("id", "=", made.id)
+      .executeTakeFirstOrThrow();
+    const listed = async () =>
+      new Date(
+        (await listApiTokens(db, userId)).find((row) => row.id === made.id)
+          ?.expiresAt ?? 0,
+      ).getTime();
+    const day = 86_400_000;
+    expect(
+      Math.abs((await listed()) - createdAt.getTime() - 30 * day),
+    ).toBeLessThan(day);
+    await writeSettings(db, userId, { tokenMaxDays: 7 });
+    try {
+      expect(await listed()).toBe(createdAt.getTime() + 7 * day);
+    } finally {
+      await writeSettings(db, userId, {
+        tokenMaxDays: INSTANCE_DEFAULTS.tokenMaxDays,
+      });
+    }
   });
 });

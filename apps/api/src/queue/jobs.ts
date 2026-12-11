@@ -4,7 +4,12 @@
  * the write that causes it: the job exists if and only if the write
  * committed.
  */
-import { ceilingOf, rowEventSchema, type RowEvent } from "@anygriddb/core";
+import {
+  ceilingOf,
+  rowEventSchema,
+  type RowEvent,
+  zonedInstantSchema,
+} from "@anygriddb/core";
 import type { Executor } from "@anygriddb/db";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -66,6 +71,8 @@ export const TASKS = {
   trailShip: "trail_ship",
   /** The first link of one account a file of people added, mailed. */
   accountWelcome: "account_welcome",
+  /** The indexes the views' sorts are read by, in step with them (ADR 0195). */
+  sortIndexes: "sort_indexes",
   /** Daily usage snapshot and load-bucket purge (ROADMAP #40, #41). */
   usageSnapshot: "usage_snapshot",
   /** An attempt queued by 0.9.1 or before, for a channel: the same work. */
@@ -154,7 +161,7 @@ export const rowEventsPayloadSchema = z.union([
   z.object({
     xact: z.string().regex(/^\d{1,20}$/),
     // When it began. A job queued by a version before this has none.
-    at: z.iso.datetime({ offset: true }).optional(),
+    at: zonedInstantSchema.optional(),
     depth: z.int().min(0).max(10).default(0),
   }),
   z.object({ event: rowEventSchema }),

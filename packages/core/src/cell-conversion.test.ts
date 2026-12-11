@@ -295,3 +295,106 @@ describe("a value brought back from the trash", () => {
     );
   });
 });
+
+describe("a value converted, case by case", () => {
+  const cased = {
+    fieldType: "multi_select",
+    config: {
+      options: ["Abc", "abc", "Dupont, Marie", "a", "b"].map((name) => ({
+        name,
+        color: "gray",
+      })),
+    } as unknown as ColumnConfig,
+  } satisfies CellColumn;
+
+  it("keeps a number and a phone as written when their field takes them so", () => {
+    expect(convertCell("text", field("number"), "12.50")).toBe("12.50");
+    expect(convertCell("text", field("number"), "0012")).toBe("0012");
+    // A cell would not read it; the field takes it as it stands.
+    expect(convertCell("text", field("phone"), " 12 ")).toBe(" 12 ");
+  });
+
+  it("finds an option by its whole name, as written first, then whatever its case", () => {
+    expect(convertCell("text", cased, "abc")).toEqual(["abc"]);
+    expect(convertCell("text", cased, "Abc")).toEqual(["Abc"]);
+    expect(convertCell("text", cased, "  dupont, MARIE ")).toEqual([
+      "Dupont, Marie",
+    ]);
+    expect(
+      convertCell("multi_select", { ...cased, fieldType: "single_select" }, [
+        " dupont, marie",
+      ]),
+    ).toBe("Dupont, Marie");
+  });
+
+  it("splits a text into options, but never a single select's one value", () => {
+    expect(convertCell("text", cased, "a, b")).toEqual(["a", "b"]);
+    expect(convertCell("single_select", cased, "a, b")).toBeUndefined();
+  });
+
+  it("keeps a duration or a rating only as written, digit for digit", () => {
+    for (const to of ["duration", "rating"] as const) {
+      expect(
+        convertCell("number", field(to), "1.00000000000000001"),
+      ).toBeUndefined();
+      expect(convertCell("number", field(to), "2.0")).toBe(2);
+    }
+  });
+
+  it("reads a time with its own offset without a zone, in any form a cell reads", () => {
+    const when = field("datetime");
+    expect(convertCell("text", when, "2024-02-29 13:45Z")).toBe(
+      "2024-02-29T13:45Z",
+    );
+    expect(convertCell("text", when, "2024-02-29T13:45:30+0100")).toBe(
+      "2024-02-29T13:45:30+01:00",
+    );
+  });
+
+  it("reads a rating or a duration in a checkbox by whether it is zero", () => {
+    const box = field("boolean");
+    expect(convertCell("rating", box, "2")).toBe(true);
+    expect(convertCell("duration", box, "3")).toBe(true);
+    expect(convertCell("duration", box, "0")).toBe(false);
+    // A text that says neither yes nor no is not guessed.
+    expect(convertCell("text", box, "3")).toBeUndefined();
+  });
+
+  it("compares a rating or a duration written back as the decimal it is", () => {
+    for (const to of ["rating", "duration", "number"] as const) {
+      expect(conversionChanges("1000000000000000000000", 1e21, to)).toBe(false);
+    }
+    expect(conversionChanges("1000000000000000000000", 1e21, "text")).toBe(
+      true,
+    );
+    // Emptied is a change, whatever the text said.
+    expect(conversionChanges("undefined", undefined, "text")).toBe(true);
+  });
+});
+
+describe("a link or people brought back from the trash", () => {
+  const id = "4f1c2b9e-2f6a-4c3e-9b1d-7e8f9a0b1c2d";
+
+  it("comes back to one row by its id, or not at all", () => {
+    const link = field("relation_one_to_many");
+    expect(restoredCell(link, id)).toBe(id);
+    expect(restoredCell(link, id.toUpperCase())).toBe(id.toUpperCase());
+    for (const held of [`x${id}`, `${id}x`, "row", [id], true]) {
+      expect(restoredCell(link, held), JSON.stringify(held)).toBeUndefined();
+    }
+  });
+
+  it("brings people back only when each is an id", () => {
+    const people = field("user");
+    expect(restoredCell(people, [id])).toEqual([id]);
+    expect(restoredCell(people, [id, `${id}x`])).toBeUndefined();
+    expect(restoredCell(people, [`x${id}`])).toBeUndefined();
+    expect(restoredCell(people, id)).toBeUndefined();
+  });
+
+  it("does not guess the day of an instant written with spaces around it", () => {
+    expect(
+      restoredCell(field("date"), " 2024-03-01T00:30:00+00:00 "),
+    ).toBeUndefined();
+  });
+});

@@ -13,7 +13,7 @@ import {
   type DeliverDeps,
 } from "./notify/deliver-person.js";
 import type { Publisher } from "./realtime/bus.js";
-import { liveColumn, liveTable } from "./data/live.js";
+import { liveBase, liveColumn, liveTable } from "./data/live.js";
 import { attributionsOf } from "./data/attributions.js";
 import { loadBindings } from "./auth/access.js";
 import type { SmtpConfig } from "./mail.js";
@@ -134,12 +134,76 @@ export async function notify(
   );
 }
 
-/** Recent notifications, without those about tables the user can no longer read. */
+/**
+ * What a person's notifications are about, and how many of each they have
+ * not read: one line a table, and one for those about no table. A table
+ * counts while its person reads it and it is outside the trash, with its
+ * base; the others are left out, of the list and of the count alike. Only
+ * the tables the notifications name are looked at, never all the person
+ * holds.
+ */
+async function keptNotifications(
+  db: Database,
+  userId: string,
+): Promise<{ leftOut: string[]; unread: number }> {
+  const groups = await db
+    .selectFrom(
+      db
+        .selectFrom("notifications")
+        .select([
+          "tableId",
+          sqlTag<number>`(count(*) filter (where read_at is null))::int`.as(
+            "unread",
+          ),
+        ])
+        .where("userId", "=", userId)
+        .groupBy("tableId")
+        .as("g"),
+    )
+    .leftJoin("dataTables as t", "t.id", "g.tableId")
+    .leftJoin("bases as b", "b.id", "t.baseId")
+    .select([
+      "g.tableId",
+      "g.unread",
+      "t.baseId",
+      sqlTag<boolean | null>`${liveTable("t")} and ${liveBase("b")}`.as("live"),
+    ])
+    .execute();
+  const bindings = groups.some((group) => group.tableId !== null)
+    ? await loadBindings(db, userId)
+    : [];
+  const leftOut: string[] = [];
+  let unread = 0;
+  for (const group of groups) {
+    const kept =
+      group.tableId === null ||
+      (group.live === true &&
+        roleGrants(
+          effectiveTableRole(
+            bindings,
+            group.tableId,
+            group.baseId ?? undefined,
+          ),
+          "rows.read",
+        ));
+    if (kept) unread += group.unread;
+    else if (group.tableId !== null) leftOut.push(group.tableId);
+  }
+  return { leftOut, unread };
+}
+
+/**
+ * A person's recent notifications, and how many they have not read. Both
+ * leave out those about a table the person no longer reads or that is in
+ * the trash: the count is of what the list shows, and a notification left
+ * out takes no place in it.
+ */
 export async function listNotifications(
   db: Database,
   userId: string,
   options: { limit: number; unreadOnly: boolean },
 ) {
+  const kept = await keptNotifications(db, userId);
   let query = db
     .selectFrom("notifications as n")
     .leftJoin("users as actor", "actor.id", "n.actorId")
@@ -158,40 +222,37 @@ export async function listNotifications(
       "t.baseId",
     ])
     .where("n.userId", "=", userId);
+  // Most often nothing is left out, and the statement is the plain one
+  // its index answers from the newest down.
+  if (kept.leftOut.length > 0) {
+    query = query.where((eb) =>
+      eb.or([
+        eb("n.tableId", "is", null),
+        eb("n.tableId", "not in", kept.leftOut),
+      ]),
+    );
+  }
   if (options.unreadOnly) query = query.where("n.readAt", "is", null);
   const rows = await query
     .orderBy("n.createdAt", "desc")
     .limit(options.limit)
     .execute();
-  const bindings = await loadBindings(db, userId);
-  return rows
-    .filter(
-      (row) =>
-        !row.tableId ||
-        roleGrants(
-          effectiveTableRole(bindings, row.tableId, row.baseId ?? undefined),
-          "rows.read",
-        ),
-    )
-    .map((row) => ({
-      ...row,
+  return {
+    notifications: rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      tableId: row.tableId,
+      rowId: row.rowId,
+      commentId: row.commentId,
+      data: row.data,
       createdAt: row.createdAt.toISOString(),
       read: row.readAt !== null,
-      readAt: undefined,
-    }));
-}
-
-export async function unreadCount(
-  db: Database,
-  userId: string,
-): Promise<number> {
-  const row = await db
-    .selectFrom("notifications")
-    .select(sqlTag<number>`count(*)::int`.as("count"))
-    .where("userId", "=", userId)
-    .where("readAt", "is", null)
-    .executeTakeFirst();
-  return row?.count ?? 0;
+      actorName: row.actorName,
+      tableName: row.tableName,
+      baseId: row.baseId,
+    })),
+    unread: kept.unread,
+  };
 }
 
 /** Marks some, or with no ids all, of the user's notifications as read. */

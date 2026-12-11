@@ -82,6 +82,7 @@ import {
   recordKeyReturn,
 } from "./row-links.js";
 import { liveColumn } from "./live.js";
+import { exactInstant, HISTORY_PAGE } from "../trail-cursor.js";
 import { claimStagedAttachments } from "./staged-attachments.js";
 
 const READ_TIMEOUT = "15s";
@@ -383,40 +384,77 @@ export async function readPage(
   const starts = wanted === "starts";
   const grouped =
     wanted === "none" ? null : buildGroupCounts(engine, spec, { starts });
-  const { rows, groups } = await readTransaction(
-    db,
-    engine,
-    async (run, stream) => ({
-      rows: (await pageRows(
-        page,
-        run,
-        stream,
-        options.budget,
-        chunkFor(page),
-      )) as RowRecord[],
-      groups: grouped
-        ? groupRows(
-            await pageRows(
-              grouped,
-              run,
-              stream,
-              options.budget,
-              chunkFor(page),
-            ),
-            spec.groupBy?.length ?? 0,
-            starts,
-          )
-        : [],
-    }),
-  );
-  if (!options.total) {
-    return { rows, total: null, totalEstimated: false, groups };
-  }
-  const { total, estimated } = await nativeTotal(db, engine, spec, {
-    seen: (spec.offset ?? 0) + rows.length,
-    exact: options.exact === true,
+  // The page and its total share one transaction: a second one paid for
+  // its own beginning and end. A count that times out leaves the page its
+  // answer, with the estimate. In a transaction that holds other reads
+  // (`inOneSnapshot`) it runs under a savepoint and rolls back to it, so
+  // the next read still answers; in the page's own nothing follows it.
+  const shared = db.isTransaction;
+  return readTransaction(db, engine, async (run, stream) => {
+    const rows = (await pageRows(
+      page,
+      run,
+      stream,
+      options.budget,
+      chunkFor(page),
+    )) as RowRecord[];
+    const groups = grouped
+      ? groupRows(
+          await pageRows(grouped, run, stream, options.budget, chunkFor(page)),
+          spec.groupBy?.length ?? 0,
+          starts,
+        )
+      : [];
+    if (!options.total) {
+      return { rows, total: null, totalEstimated: false, groups };
+    }
+    const seen = (spec.offset ?? 0) + rows.length;
+    // A page shorter than its limit read the last of its rows: with those
+    // before it, they are the count, and nothing is asked again. An empty
+    // page past an offset says nothing of how many rows came before it.
+    if (rows.length < spec.limit && (rows.length > 0 || seen === 0)) {
+      return { rows, total: seen, totalEstimated: false, groups };
+    }
+    const estimate = readsEveryRow(engine, spec)
+      ? parseEstimate(
+          (
+            await run({
+              text: `select c.reltuples::bigint as "rows" from pg_class c where c.oid = to_regclass($1) and c.relkind in ('r', 'p')`,
+              values: [engine.table.physicalName],
+            })
+          )[0],
+        )
+      : null;
+    if (!options.exact && estimate !== null && estimate >= ESTIMATE_FROM) {
+      return {
+        rows,
+        total: Math.max(estimate, seen),
+        totalEstimated: true,
+        groups,
+      };
+    }
+    if (shared) await run({ text: "savepoint page_total", values: [] });
+    try {
+      const [row] = await run(buildCountRows(engine, spec));
+      return {
+        rows,
+        total: Number(row?.total ?? 0),
+        totalEstimated: false,
+        groups,
+      };
+    } catch (error) {
+      if (!isStatementTimeout(error)) throw error;
+      if (shared) {
+        await run({ text: "rollback to savepoint page_total", values: [] });
+      }
+      return {
+        rows,
+        total: Math.max(estimate ?? 0, seen),
+        totalEstimated: true,
+        groups,
+      };
+    }
   });
-  return { rows, total, totalEstimated: estimated, groups };
 }
 
 /**
@@ -2046,15 +2084,60 @@ export function trailNumbers(payload: RawBuilder<unknown>) {
   > | null>`(case when jsonb_typeof(${payload}) = 'object' then (select jsonb_object_agg(n.key, n.value #>> '{}') from jsonb_each(${payload}) n where jsonb_typeof(n.value) = 'number') end)`;
 }
 
-export async function readAudit(
+/**
+ * The events of a row's history before the place a page ended (a cursor
+ * as `auditReadInputSchema` takes it), in the list's own order: the
+ * trail's write order, then, for the events from before that order was
+ * kept, their instant and their id.
+ */
+function beforePlace(cursor: string | undefined) {
+  if (!cursor) return sql<boolean>`true`;
+  if (cursor.startsWith("w")) {
+    return sql<boolean>`(e.write_order < ${cursor.slice(1)}::bigint or e.write_order is null)`;
+  }
+  const [at = "", id = ""] = cursor.slice(1).split("~");
+  return sql<boolean>`(e.write_order is null and (e.occurred_at < ${at}::timestamptz or (e.occurred_at = ${at}::timestamptz and e.id < ${id}::uuid)))`;
+}
+
+/**
+ * A row's events before a place, in the history's order, `limit` at most.
+ * The events are chosen first, by their columns alone, and only those are
+ * joined to their authors and given what is computed: asked of the row's
+ * every event before the sort, an instant's text alone cost a long history
+ * more than its read.
+ */
+function historyRows(
   db: Database,
   tableId: string,
   recordId: string,
-  hidden: (column: string) => boolean = () => false,
-  budget?: ReadBudget,
+  cursor: string | undefined,
+  limit: number,
 ) {
-  const events = db
-    .selectFrom("auditEvents as e")
+  return db
+    .selectFrom(
+      db
+        .selectFrom("auditEvents as e")
+        .select([
+          "e.id",
+          "e.occurredAt",
+          "e.userId",
+          "e.impersonatedUserId",
+          "e.action",
+          "e.oldValue",
+          "e.newValue",
+          "e.reason",
+          "e.source",
+          "e.writeOrder",
+        ])
+        .where("e.tableId", "=", tableId)
+        .where("e.recordId", "=", recordId)
+        .where(beforePlace(cursor))
+        .orderBy("e.writeOrder", (order) => order.desc().nullsLast())
+        .orderBy("e.occurredAt", "desc")
+        .orderBy("e.id", "desc")
+        .limit(limit)
+        .as("e"),
+    )
     .innerJoin("users as u", "u.id", "e.userId")
     .leftJoin("users as p", "p.id", "e.impersonatedUserId")
     .select([
@@ -2068,18 +2151,64 @@ export async function readAudit(
       "e.newValue",
       "e.reason",
       "e.source",
+      "e.writeOrder",
+      // To the microsecond: a cursor of a date read here would lose it.
+      exactInstant("e.occurredAt").as("occurredExact"),
     ])
     .select([
       trailNumbers(sql.ref("e.old_value")).as("oldNumbers"),
       trailNumbers(sql.ref("e.new_value")).as("newNumbers"),
     ])
-    .where("e.tableId", "=", tableId)
-    .where("e.recordId", "=", recordId)
     .orderBy("e.writeOrder", (order) => order.desc().nullsLast())
     .orderBy("e.occurredAt", "desc")
-    .orderBy("e.id", "desc")
-    .limit(200);
-  const rows = await rowsWithin(events, budget);
+    .orderBy("e.id", "desc");
+}
+
+type HistoryRow = Awaited<
+  ReturnType<ReturnType<typeof historyRows>["execute"]>
+>[number];
+
+/** Where an event stands in its row's history, as `beforePlace` reads it. */
+function placeOf(event: HistoryRow): string {
+  return event.writeOrder === null
+    ? `t${event.occurredExact}~${event.id}`
+    : `w${event.writeOrder}`;
+}
+
+/**
+ * A page of a row's history, newest first: the latest events, or those
+ * before `page.cursor`; `next` is where this page ends when earlier events
+ * exist, and null at the row's first.
+ */
+export async function readAudit(
+  db: Database,
+  tableId: string,
+  recordId: string,
+  hidden: (column: string) => boolean = () => false,
+  budget?: ReadBudget,
+  page: { cursor?: string | undefined; size?: number } = {},
+) {
+  const size = page.size ?? HISTORY_PAGE;
+  // One more than the page: whether an earlier event exists.
+  const wanted = size + 1;
+  const kept: HistoryRow[] = [];
+  let from = page.cursor;
+  for (;;) {
+    const read = await rowsWithin(
+      historyRows(db, tableId, recordId, from, wanted),
+      budget,
+    );
+    // The event that keeps a deleted row's links is the trash's own. Left
+    // out here and not by the statement, which would have to open every
+    // value the row ever held to find those few; what they took of the
+    // page is read again from where it stopped.
+    kept.push(...read.filter((row) => !isLinkMarker(row.oldValue)));
+    const last = read.at(-1);
+    if (!last || read.length < wanted || kept.length >= wanted) break;
+    from = placeOf(last);
+  }
+  const rows = kept.slice(0, size);
+  const last = rows.at(-1);
   const visible = (value: unknown): unknown => {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
       return value ?? null;
@@ -2088,9 +2217,8 @@ export async function readAudit(
       Object.entries(value).filter(([name]) => !hidden(name)),
     );
   };
-  return rows
-    .filter((row) => !isLinkMarker(row.oldValue))
-    .map((row) => ({
+  return {
+    events: rows.map((row) => ({
       id: row.id,
       occurredAt: row.occurredAt.toISOString(),
       userId: row.userId,
@@ -2101,7 +2229,9 @@ export async function readAudit(
       newValue: visible(withExactNumbers(row.newValue, row.newNumbers)),
       reason: row.reason,
       source: row.source,
-    }));
+    })),
+    next: kept.length > size && last ? placeOf(last) : null,
+  };
 }
 
 /**

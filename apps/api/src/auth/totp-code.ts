@@ -95,31 +95,6 @@ export function acceptedTotpStep(
   return null;
 }
 
-export function verifyTotp(
-  secretBase32: string,
-  code: string,
-  atMs = Date.now(),
-): boolean {
-  if (!/^\d{6}$/.test(code)) {
-    return false;
-  }
-  let secret: Buffer;
-  try {
-    secret = decodeBase32(secretBase32);
-  } catch (error) {
-    if (error instanceof Error && error.message === "Invalid totp secret") {
-      return false;
-    }
-    throw error;
-  }
-  for (const skew of [-1, 0, 1]) {
-    if (codesMatch(totpCode(secret, atMs + skew * STEP_MS), code)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 export function totpUri(secret: string, account: string): string {
   const label = encodeURIComponent(account);
   return `otpauth://totp/${label}?secret=${secret}&issuer=AnyGridDB&algorithm=SHA1&digits=6&period=30`;

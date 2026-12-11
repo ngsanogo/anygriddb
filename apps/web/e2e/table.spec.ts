@@ -1,4 +1,12 @@
-import { expect, test, type Page } from "./journey";
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+  type Response,
+  type Route,
+} from "./journey";
 import {
   accessibilityViolations,
   signUpWithTable,
@@ -1128,5 +1136,244 @@ test.describe("the grid", () => {
     await expect(series.getByRole("alert")).toContainText("1 to 1000");
     await page.keyboard.press("Escape");
     await expect(series).toHaveCount(0);
+  });
+});
+
+/** What each read of rows asked, as the page sent it. */
+function rowReads(page: Page): Array<{ viewId?: string }> {
+  const reads: Array<{ viewId?: string }> = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (!url.pathname.startsWith("/trpc/")) return;
+    const input = JSON.parse(url.searchParams.get("input") ?? "{}") as Record<
+      string,
+      { viewId?: string }
+    >;
+    const calls = url.pathname.slice("/trpc/".length).split(",");
+    for (const [index, call] of calls.entries()) {
+      if (call !== "rows.read") continue;
+      reads.push(
+        url.searchParams.has("batch") ? (input[String(index)] ?? {}) : input,
+      );
+    }
+  });
+  return reads;
+}
+
+/**
+ * Whether `shown` comes true while the page's clock, stopped, is run
+ * 100 ms at most. Calls go out on a timer of 0 ms and the grid measures
+ * on a frame, so the clock runs a few milliseconds at a time; the
+ * server's answers get real time, which is not the page's.
+ */
+async function inStillTime(
+  page: Page,
+  shown: () => Promise<boolean>,
+): Promise<boolean> {
+  for (let ran = 0; ran < 100; ran += 5) {
+    await page.clock.runFor(5);
+    for (let tries = 0; tries < 10; tries += 1) {
+      if (await shown()) return true;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+  return false;
+}
+
+/** The app's script files a first visit of `address` asks for. */
+async function scriptsAsked(
+  context: BrowserContext,
+  address: string,
+  shown: (visitor: Page) => Locator,
+): Promise<string[]> {
+  const visitor = await context.newPage();
+  const asked: string[] = [];
+  visitor.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (/^\/assets\/[^/]+\.js$/.test(pathname)) asked.push(pathname);
+  });
+  await visitor.goto(address);
+  await expect(shown(visitor)).toBeVisible();
+  await context.close();
+  return asked;
+}
+
+// A page's code loads with its route, and its rows are read once its view
+// is known. React holds back what follows a wait with a timer of up to
+// 300 ms, however soon what was waited for came, and the router shows its
+// own wait after 150 ms: with the page's clock stopped, then run 100 ms at
+// most, neither timer ends. A page drawn meanwhile showed no wait. Code
+// that failed to load is asked for again at the next visit. A browser
+// asks the server for six files at a time, each round a round trip: a
+// first visit asks for few, and for its code and who asks while its
+// words are on their way. It makes an account, so it takes a client
+// address of its own.
+test.describe("a table's page", () => {
+  test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.89" } });
+
+  test("is drawn with no wait shown, reads its rows once it knows its view, comes back after its code was lost, and asks for few files, its code and who asks beside its words", async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+    await signUpWithTable(page, "Paige Pace");
+    await threeRows(page);
+    const table = page.url();
+    const [, baseId] = /\/b\/([0-9a-f-]{36})/.exec(table) ?? [];
+    const reads = rowReads(page);
+    const first = cells(page, "name").first();
+
+    // From the base's page, whose document has not run the table's code.
+    await page.clock.install();
+    await page.goto(`/b/${baseId ?? ""}`);
+    const link = page
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "Samples" });
+    await expect(link).toBeVisible();
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await link.click();
+    expect(await inStillTime(page, () => first.isVisible())).toBe(true);
+    await expect(first).toHaveText("Bravo");
+
+    // At the table's own address, the clock stopped from the start.
+    await page.goto(table);
+    expect(await inStillTime(page, () => first.isVisible())).toBe(true);
+    await page.clock.resume();
+
+    // The table's code lost on the way, the base's page drawn: the page
+    // reloads once for it, then says so beside the navigation. In a
+    // browser that never had that code: one that has it may give it back
+    // from its own memory, with no request for a route to refuse.
+    const fresh = {
+      ignoreHTTPSErrors: true,
+      extraHTTPHeaders: { "x-forwarded-for": "198.51.100.89" },
+    };
+    const without = await browser.newContext({
+      ...fresh,
+      storageState: await page.context().storageState(),
+    });
+    const other = await without.newPage();
+    const readsThere = rowReads(other);
+    const firstThere = cells(other, "name").first();
+    const had = new Set<string>();
+    const keep = (response: Response) => had.add(response.url());
+    other.on("response", keep);
+    await other.goto(`/b/${baseId ?? ""}`);
+    const linkThere = other
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "Samples" });
+    await expect(linkThere).toBeVisible();
+    await other.waitForLoadState("networkidle");
+    other.off("response", keep);
+    await other.route("**/assets/*.js", (route) =>
+      had.has(route.request().url()) ? route.continue() : route.abort(),
+    );
+    await linkThere.click();
+    await expect(other.getByRole("alert")).toContainText(
+      "This page stopped working",
+    );
+    await expect(linkThere).toBeVisible();
+    expect(await firstThere.count()).toBe(0);
+
+    // Once the code can be had, the next visit asks for it again.
+    await other.unroute("**/assets/*.js");
+    await other
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "Lab", exact: true })
+      .click();
+    await expect(other).toHaveURL(new RegExp(`/b/${baseId ?? ""}$`));
+    await linkThere.click();
+    await expect(firstThere).toHaveText("Bravo");
+    await without.close();
+
+    // Each visit read the rows, and never before their view was known.
+    const visits = [...reads, ...readsThere];
+    expect(visits.length).toBeGreaterThanOrEqual(3);
+    expect(visits.filter((read) => !read.viewId)).toEqual([]);
+
+    // A first visit, nothing in the browser's cache: the sign-in page's
+    // scripts come in one round of six, a table's in five at most.
+    const signIn = await scriptsAsked(
+      await browser.newContext(fresh),
+      new URL("/login", table).href,
+      (visitor) => visitor.getByLabel("Email"),
+    );
+    expect(signIn.length, signIn.join(" ")).toBeLessThanOrEqual(6);
+    const opened = await scriptsAsked(
+      await browser.newContext({
+        ...fresh,
+        storageState: await page.context().storageState(),
+      }),
+      table,
+      (visitor) => cells(visitor, "name").first(),
+    );
+    expect(opened.length, opened.join(" ")).toBeLessThanOrEqual(30);
+
+    // Its words held on their way, a first visit asks meanwhile for what
+    // comes after them: who asks, with what is shared with them and the
+    // table's first reads in the same answer, and its routes' code.
+    const early = await browser.newContext({
+      ...fresh,
+      storageState: await page.context().storageState(),
+    });
+    const visitor = await early.newPage();
+    const words: Route[] = [];
+    await visitor.route("**/assets/messages-*.js", (route) => {
+      words.push(route);
+    });
+    const asked: string[] = [];
+    visitor.on("request", (request) =>
+      asked.push(new URL(request.url()).pathname),
+    );
+    const scripts = (paths: string[]) =>
+      paths.filter((path) => /^\/assets\/[^/]+\.js$/.test(path));
+    await visitor.goto(table, { waitUntil: "commit" });
+    await expect.poll(() => words.length).toBe(1);
+    await expect
+      .poll(() => asked.some((path) => path.includes("firstPage.read")))
+      .toBe(true);
+    // More scripts than the sign-in page's: the document's, and its words.
+    await expect
+      .poll(() => scripts(asked).length)
+      .toBeGreaterThan(signIn.length);
+    // Its words were asked for before any of that code: they are all a
+    // waiting page needs to say that it waits.
+    expect(
+      scripts(asked)
+        .slice(0, signIn.length)
+        .some((path) => path.includes("/messages-")),
+    ).toBe(true);
+    // Who asks left before the code too, some twenty files that the
+    // browser sends six at a time: behind them, its answer came last.
+    const session = asked.findIndex((path) => path.includes("firstPage.read"));
+    expect(session).toBeGreaterThan(-1);
+    expect(scripts(asked.slice(0, session)).length).toBeLessThanOrEqual(
+      signIn.length,
+    );
+    expect(await cells(visitor, "name").count()).toBe(0);
+    for (const route of words) await route.continue();
+    await expect(cells(visitor, "name").first()).toHaveText("Bravo");
+    // That one answer held who asks, their bases, the table's views, its
+    // circuit, and its base's people and dashboards: the page, drawn to
+    // its first row, asked for none of them again. Each was a round trip
+    // of its own, one waiting for the other.
+    const calls = asked
+      .filter((path) => path.startsWith("/trpc/"))
+      .flatMap((path) => decodeURIComponent(path.slice(6)).split(","));
+    expect(calls.filter((call) => call === "firstPage.read")).toHaveLength(1);
+    expect(
+      calls.filter((call) =>
+        [
+          "session.current",
+          "catalog.list",
+          "catalog.views",
+          "catalog.collaborators",
+          "catalog.getCircuit",
+          "dashboards.list",
+        ].includes(call),
+      ),
+    ).toEqual([]);
+    expect(calls).toContain("rows.read");
+    await early.close();
   });
 });

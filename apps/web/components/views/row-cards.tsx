@@ -196,6 +196,7 @@ export function RowCards(
                   )}
                 >
                   <CardOpener
+                    twoLines
                     name={title(row)}
                     onOpen={() => table.openRecord(row.id)}
                   />

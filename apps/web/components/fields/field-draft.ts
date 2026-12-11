@@ -234,13 +234,7 @@ export function typesOffered(
     }
     if (external) return type === editing.fieldType;
     if (editing.fieldType.startsWith("relation")) return type === "link";
-    if (
-      editing.fieldType === "lookup" ||
-      editing.fieldType === "rollup" ||
-      editing.fieldType === "formula"
-    ) {
-      return type === editing.fieldType;
-    }
+    // A computed field converts to nothing: none is in CONVERTIBLE.
     return (
       type === editing.fieldType ||
       (CONVERTIBLE.has(editing.fieldType) && CONVERTIBLE.has(type))
@@ -655,6 +649,7 @@ export function fieldRequest(
 
 /** A part of the field dialog that still lacks what the type needs. */
 export type DraftSpot =
+  | "optionNames"
   | "options"
   | "relation"
   | "target"
@@ -666,6 +661,7 @@ export type DraftSpot =
 
 /** The control each part is answered in, which takes the keyboard. */
 export const DRAFT_SPOT_CONTROLS: Record<DraftSpot, string> = {
+  optionNames: "field-misnamed-option",
   options: "field-new-option",
   relation: "lookup-relation",
   target: "lookup-target",
@@ -680,9 +676,30 @@ type Problems = (draft: FieldDraft, isNew: boolean) => DraftSpot[];
 
 const NONE: Problems = () => [];
 
-/** A list offers something to choose. */
-const optionsMissing: Problems = (draft) =>
-  draft.options.length === 0 ? ["options"] : [];
+/**
+ * The places of the options the server would refuse the names of: one
+ * left blank, or one named, spaces aside, as an option above it.
+ */
+export function misnamedOptions(
+  options: ReadonlyArray<{ name: string }>,
+): ReadonlySet<number> {
+  const seen = new Set<string>();
+  const misnamed = new Set<number>();
+  options.forEach((option, index) => {
+    const name = option.name.trim();
+    if (name === "" || seen.has(name)) misnamed.add(index);
+    seen.add(name);
+  });
+  return misnamed;
+}
+
+/** A list offers something to choose, each choice under a name of its own. */
+const optionsWrong: Problems = (draft) => [
+  ...(misnamedOptions(draft.options).size > 0
+    ? (["optionNames"] as const)
+    : []),
+  ...(draft.options.length === 0 ? (["options"] as const) : []),
+];
 
 /** Once made, a lookup's link and field are no longer the dialog's. */
 const linkMissing: Problems = (draft, isNew) =>
@@ -730,8 +747,8 @@ const PROBLEMS: Record<FieldType, Problems> = {
   boolean: NONE,
   date: NONE,
   datetime: NONE,
-  single_select: optionsMissing,
-  multi_select: optionsMissing,
+  single_select: optionsWrong,
+  multi_select: optionsWrong,
   email: NONE,
   url: NONE,
   phone: NONE,
@@ -762,7 +779,8 @@ const PROBLEMS: Record<FieldType, Problems> = {
 
 /**
  * What the dialog still needs before the server can make the field, in
- * the order the dialog shows it: a list without options, a lookup or a
+ * the order the dialog shows it: a list's option without a name or with
+ * another's, a list without options, a lookup or a
  * rollup without its link or the field it reads, a button that opens no
  * address, a bound that is no number or a largest below the smallest, a
  * length or a mask the field cannot take. The server would refuse each

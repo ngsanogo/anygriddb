@@ -21,6 +21,7 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { registerPasskey } from "../../lib/webauthn";
 import { useLingui } from "@lingui/react/macro";
 import { qrPath } from "../../lib/qr-path";
+import { LoadFailed } from "../shell/load-failed";
 import {
   backupCodesFile,
   proofNeeded,
@@ -284,6 +285,9 @@ export function SecondFactorSetup({
             <li>{t`A code by email is set up.`}</li>
           ) : null}
         </ul>
+      ) : null}
+      {methods.includes("webauthn") && passkeys.isError && !passkeys.data ? (
+        <LoadFailed error={passkeys.error} part />
       ) : null}
       {methods.includes("webauthn") && passkeys.data?.length ? (
         <ul

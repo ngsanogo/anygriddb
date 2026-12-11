@@ -12,7 +12,12 @@ import {
   buildRenameOption,
   convertColumnJobInputSchema,
 } from "@anygriddb/core";
-import { runStatement, type Database, type JobRow } from "@anygriddb/db";
+import {
+  runStatement,
+  statementsWithin,
+  type Database,
+  type JobRow,
+} from "@anygriddb/db";
 import { sql } from "kysely";
 import { runRows, withAudit } from "./audit-context.js";
 import {
@@ -302,18 +307,17 @@ export async function runConversion(
       progress,
     );
     if (plan.unique) {
-      await db.transaction().execute(async (tx) => {
-        await sql
-          .raw(`set local statement_timeout = '${INDEX_TIMEOUT}'`)
-          .execute(tx);
-        await runStatement(
-          tx,
-          buildConversionUniqueIndex({
-            table: table.physicalName,
-            column: asked.name,
-          }),
-        );
-      });
+      await db.transaction().execute((tx) =>
+        statementsWithin(tx, INDEX_TIMEOUT, () =>
+          runStatement(
+            tx,
+            buildConversionUniqueIndex({
+              table: table.physicalName,
+              column: asked.name,
+            }),
+          ),
+        ),
+      );
     }
     await whenAlone(() =>
       applyColumnUpdate(

@@ -11,6 +11,7 @@ import { CheckCircle2, Download, RefreshCw, XCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { trpc, useTRPC } from "../../lib/trpc";
+import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { AlertsSection } from "./alerts-section";
 import { useFormatBytes } from "../../lib/format-bytes";
@@ -51,6 +52,11 @@ export function HealthTab() {
   const release = useQuery(api.admin.releaseStatus.queryOptions());
   const [checkingRelease, setCheckingRelease] = useState(false);
   const data = health.data;
+  // A check, a figure or a setting that could not be read is not shown
+  // as passed, zero or off.
+  const unread = [health, usage, sourceLoad, settings].find(
+    (read) => read.isError && !read.data,
+  );
   const releaseStatus: ReleaseStatusView | null = release.data?.status ?? null;
   const when = (iso: string) =>
     new Date(iso).toLocaleString(intlLocale(i18n.locale), {
@@ -113,6 +119,7 @@ export function HealthTab() {
           <SkeletonText />
         </Loading>
       ) : null}
+      {unread ? <LoadFailed error={unread.error} part /> : null}
       <ul className="grid gap-2 sm:grid-cols-3">
         {checks.map(([name, check]) => (
           <li
@@ -548,7 +555,7 @@ function TlsCard() {
   const api = useTRPC();
   const tls = useQuery(api.admin.tls.queryOptions());
   const data = tls.data;
-  if (!data) return null;
+  if (!data) return tls.isError ? <LoadFailed error={tls.error} part /> : null;
   const date = (iso: string) =>
     new Date(iso).toLocaleDateString(intlLocale(i18n.locale), {
       dateStyle: "long",

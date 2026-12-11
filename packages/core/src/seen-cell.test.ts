@@ -69,6 +69,18 @@ describe("a cell compared with what its writer saw", () => {
     expect(sameAsSeen("json", [{ a: 1 }], '[{"a":1}]')).toBe(true);
     expect(sameAsSeen("json", [{ a: 1 }], '[{"a":2}]')).toBe(false);
     expect(sameAsSeen("json", "not a document", "not a document")).toBe(true);
+    expect(sameAsSeen("json", "not a document", "another text")).toBe(false);
+    expect(sameAsSeen("json", { a: null }, '{"a":null}')).toBe(true);
+    expect(sameAsSeen("json", { a: null }, '{"a":0}')).toBe(false);
+    expect(sameAsSeen("json", '{"a":null,"b":1}', '{"b":1,"a":null}')).toBe(
+      true,
+    );
+  });
+
+  it("keeps apart two texts that are no moment", () => {
+    expect(sameAsSeen("datetime", "soon", "later")).toBe(false);
+    expect(sameAsSeen("datetime", "soon", "soon")).toBe(true);
+    expect(sameAsSeen("date", "2026-01-05", "soon")).toBe(false);
   });
 });
 
@@ -144,6 +156,40 @@ describe("a value compared as its field keeps it", () => {
       false,
     );
     expect(sameAsSeen("json", '{"a": 1e999999}', '{"a": 1e999999}')).toBe(true);
+  });
+
+  it("takes empty only for empty, whatever a text spells", () => {
+    for (const empty of [null, undefined]) {
+      expect(sameFieldValue("text", empty, "null")).toBe(false);
+      expect(sameFieldValue("text", "null", empty)).toBe(false);
+      expect(sameFieldValue("json", empty, "undefined")).toBe(false);
+      expect(sameFieldValue("json", "undefined", empty)).toBe(false);
+    }
+    expect(sameFieldValue("text", null, undefined)).toBe(true);
+    expect(sameFieldValue("text", undefined, null)).toBe(true);
+    expect(sameAsSeen("text", null, "null")).toBe(false);
+  });
+
+  it("reads a text a client gave as a number as the text it spells", () => {
+    expect(sameFieldValue("text", 7, "7")).toBe(true);
+    expect(sameFieldValue("text", "7", 7)).toBe(true);
+    expect(sameFieldValue("text", 7, "07")).toBe(false);
+  });
+
+  it("reads a document's number written with a point or a power as one", () => {
+    expect(sameAsSeen("json", "[0.5]", "[5e-1]")).toBe(true);
+    expect(sameAsSeen("json", "[0.005]", "[5e-3]")).toBe(true);
+    expect(sameAsSeen("json", "[0.5]", "[5e-3]")).toBe(false);
+    expect(sameAsSeen("json", "[5]", "[5.0]")).toBe(true);
+    expect(sameAsSeen("json", "[1e1000]", "[10e999]")).toBe(true);
+    // A string is marked as one, even one that spells a marked number.
+    expect(sameAsSeen("json", '{"a":"n:1"}', '{"a":1}')).toBe(false);
+  });
+
+  it("does not spell out a power past a thousand", () => {
+    // Spelled out, it would hold a billion zeros.
+    expect(sameAsSeen("json", "[1e1000000000]", "[1E1000000000]")).toBe(true);
+    expect(sameAsSeen("json", "[1e1000000000]", "[1e1000000001]")).toBe(false);
   });
 
   it("compares a client's value without taking empty for false", () => {

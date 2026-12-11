@@ -164,6 +164,21 @@ test("dates, lists, and ratings are edited from the keyboard", async ({
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   expect(await saved).toContain('"score":4');
+  // Tab keeps it too and goes sideways, as from any cell: Shift+Tab to the
+  // field before. It went down, as Enter does.
+  await cell(page, "score").click();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("slider", { name: "Score" })).toBeFocused();
+  saved = savedValues(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Shift+Tab");
+  expect(await saved).toContain('"score":3');
+  await expect(grid).toBeFocused();
+  const before = await grid.getAttribute("aria-activedescendant");
+  await expect(page.locator(`[id="${before ?? ""}"]`)).toHaveAttribute(
+    "data-column",
+    "tags",
+  );
 
   expect(blocked).toEqual([]);
 });
@@ -425,6 +440,15 @@ test("the grid, the record panel, and a form pass axe and work by keyboard", asy
   }
   await expect(page.getByLabel("Search this view")).toHaveCount(0);
   expect(await accessibilityViolations(page)).toEqual([]);
+  // A rating in a form lets the keyboard go on: Tab leaves it for the
+  // next field (WCAG 2.1.2). It held Tab, there and in a new row's dialog.
+  const score = page.getByRole("slider", { name: "Score" });
+  await score.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(score).toHaveAttribute("aria-valuenow", "1");
+  await page.keyboard.press("Tab");
+  await expect(score).not.toBeFocused();
+  await expect(score).toHaveAttribute("aria-valuenow", "1");
   await due.getByRole("spinbutton").first().focus();
   await page.keyboard.type("15032026");
   const inserted = page.waitForRequest((request) =>
@@ -851,6 +875,8 @@ test.describe("a map over tiles", () => {
         rows: [
           { name: "Paris", latitude: "48.85", longitude: "2.35" },
           { name: "Tokyo", latitude: "35.68", longitude: "139.69" },
+          // The map's top right, where its buttons stand on a wide screen.
+          { name: "Khabarovsk", latitude: "48.48", longitude: "135.08" },
         ],
       });
       // The page's policy names the tile server once it is read again.
@@ -906,12 +932,49 @@ test.describe("a map over tiles", () => {
       await reset.click();
       await expect(reset).toBeDisabled();
 
+      // Out past the whole world, the map keeps its shape: a tile stays
+      // as wide as it is high.
+      const out = controls.getByRole("button", { name: "Zoom out" });
+      for (let step = 0; step < 8; step += 1) await out.click();
+      const tile = sheet.locator("img").first();
+      const skew = async () => {
+        const drawn = await tile.boundingBox();
+        return drawn ? Math.abs(drawn.width - drawn.height) : Infinity;
+      };
+      await expect.poll(skew).toBeLessThan(1);
+      await reset.click();
+      await expect(reset).toBeDisabled();
+
       // A press that does not drag is still a click: the pin opens its row.
       await paris.click();
       await expect(
         page.getByRole("complementary", { name: "Row details" }),
       ).toBeVisible();
       expect(await accessibilityViolations(page)).toEqual([]);
+
+      // On a phone the buttons stand under the map, in one line: over it,
+      // three by three, they covered its top right and the pin there.
+      await page.keyboard.press("Escape");
+      await page.setViewportSize({ width: 390, height: 844 });
+      const far = page.getByTitle("Khabarovsk", { exact: true });
+      await expect(far).toBeVisible();
+      await expect(controls).toBeInViewport({ ratio: 1 });
+      const covered = async () => {
+        const pin = await far.boundingBox();
+        const buttons = await controls.boundingBox();
+        if (!pin || !buttons) return true;
+        return (
+          pin.x < buttons.x + buttons.width &&
+          buttons.x < pin.x + pin.width &&
+          pin.y < buttons.y + buttons.height &&
+          buttons.y < pin.y + pin.height
+        );
+      };
+      await expect.poll(covered).toBe(false);
+      await controls.getByRole("button", { name: "Zoom in" }).click();
+      await expect(reset).toBeEnabled();
+      expect(await accessibilityViolations(page)).toEqual([]);
+      await page.setViewportSize({ width: 1280, height: 720 });
     } finally {
       await send(page, "admin.updateSettings", {
         mapTileUrl: null,

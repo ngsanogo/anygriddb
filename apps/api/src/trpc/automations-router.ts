@@ -241,11 +241,13 @@ export const automationsRouter = t.router({
     ),
   /**
    * Runs an automation now, on one row when given, to try it out: as
-   * whoever runs it, who writes and exports only what they may.
+   * whoever runs it, who reads, writes, deletes and exports only what they
+   * may. It asks what a run the queue starts asks (`automation_run`): a
+   * script reads the rows it makes and lists, and may delete some.
    */
   runNow: asking({
     asks: ["automations.manage"],
-    also: ["rows.write", "data.export"],
+    also: ["rows.read", "rows.write", "rows.delete", "data.export"],
   })
     .input(z.object({ automationId: z.uuid(), rowId: z.uuid().optional() }))
     .mutation(({ ctx, input }) =>
@@ -269,8 +271,12 @@ export const automationsRouter = t.router({
   /**
    * A click on a button cell that runs automations, each as its author: on
    * a row the presser's rule lets them write, through a button they see.
+   * Each run asks what a run the queue starts asks (`automation_run`).
    */
-  pressButton: asking({ asks: ["rows.write"] })
+  pressButton: asking({
+    asks: ["rows.write"],
+    also: ["rows.read", "rows.delete", "data.export"],
+  })
     .input(
       z.object({
         tableId: z.uuid(),

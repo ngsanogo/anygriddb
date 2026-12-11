@@ -30,7 +30,7 @@ import {
   updateBaseInputSchema,
 } from "@anygriddb/core";
 import { z } from "zod";
-import { readerAccess, readableTables } from "../data/acl.js";
+import { readerAccess, readerEngines, readableTables } from "../data/acl.js";
 import { applyTemplate } from "../data/data-ops.js";
 import { enqueueJob } from "../jobs.js";
 import {
@@ -308,23 +308,33 @@ export const catalogBaseProcedures = {
       handle(ctx, async () => {
         const { user, bindings: held } = await authorize(ctx);
         const bindings = readingBindings(ctx.tokenScope, held);
-        const { rows, readableIds } = await visibleCatalog(ctx, bindings);
-        const wanted = new Set(input.tableIds);
-        const readableSet = new Set(readableIds);
-        const tables = rows.tables.filter(
+        // The tables asked about and no other: the catalog of everything
+        // the caller holds would cost its whole size for a few counts.
+        // A base in the trash leaves its tables their own mark: it is
+        // the base that says they are gone.
+        const asked = await ctx.db
+          .selectFrom("dataTables as t")
+          .innerJoin("bases as b", "b.id", "t.baseId")
+          .selectAll("t")
+          .where("t.id", "in", input.tableIds)
+          .where(liveTable("t"))
+          .where(liveBase("b"))
+          .execute();
+        const tables = asked.filter(
           (table) =>
-            wanted.has(table.id) &&
-            readableSet.has(table.id) &&
-            table.storage !== "external",
+            table.storage !== "external" &&
+            roleGrants(
+              effectiveTableRole(bindings, table.id, table.baseId),
+              "rows.read",
+            ),
         );
         if (tables.length === 0) return [];
-        const readable = readableTables(bindings, baseIndex(rows));
-        const access = readerAccess({ userId: user.id, bindings }, rows.tables);
-        const index = indexCatalog(rows);
-        const engines = tables.map((table) => ({
-          ...assembleEngine(table.id, rows, readable, index),
-          ...(access ? { access } : {}),
-        }));
+        const { engineOf } = await readerEngines(
+          ctx.db,
+          tables.map((table) => table.id),
+          { userId: user.id, bindings },
+        );
+        const engines = tables.map((table) => engineOf(table.id));
         const counts: Array<{ total: number; estimated: boolean }> = [];
         for (const engine of engines) {
           counts.push(await countVisibleRows(ctx.db, engine));
@@ -399,21 +409,29 @@ export const catalogBaseProcedures = {
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
         const { bindings } = await authorize(ctx);
+        // The base outside the trash, with its tables that are: a role
+        // on either stays as it was while the thing is in the trash,
+        // and tells nothing of the base meanwhile.
         const tableRows = await ctx.db
-          .selectFrom("dataTables")
-          .select(["id", "baseId"])
-          .where("baseId", "=", input.baseId)
+          .selectFrom("bases as b")
+          .leftJoin("dataTables as t", (join) =>
+            join.onRef("t.baseId", "=", "b.id").on(liveTable("t")),
+          )
+          .select("t.id as tableId")
+          .where("b.id", "=", input.baseId)
+          .where(liveBase("b"))
           .execute();
         const allowed =
-          roleFor(bindings, "base", input.baseId) !== null ||
-          tableRows.some(
-            (table) =>
-              table.baseId === input.baseId &&
-              roleGrants(
-                effectiveTableRole(bindings, table.id, table.baseId),
-                "rows.read",
-              ),
-          );
+          tableRows.length > 0 &&
+          (roleFor(bindings, "base", input.baseId) !== null ||
+            tableRows.some(
+              ({ tableId }) =>
+                tableId !== null &&
+                roleGrants(
+                  effectiveTableRole(bindings, tableId, input.baseId),
+                  "rows.read",
+                ),
+            ));
         if (!allowed) {
           throw new AppError("access_denied");
         }

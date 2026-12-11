@@ -96,3 +96,45 @@ describe("compareDecimals", () => {
     expect(compareDecimals("9007199254740993", "9007199254740992")).toBe(1);
   });
 });
+
+describe("an exact decimal, at its edges", () => {
+  it("takes a canonical text of 60 digits and its sign, nothing longer, nothing else", () => {
+    expect(isDecimalString(`-${"9".repeat(60)}`)).toBe(true);
+    expect(isDecimalString(`-${"9".repeat(30)}.${"9".repeat(30)}`)).toBe(true);
+    expect(isDecimalString(`-${"9".repeat(30)}.${"9".repeat(31)}`)).toBe(false);
+    expect(isDecimalString(5)).toBe(false);
+    expect(isDecimalString(["1"])).toBe(false);
+  });
+
+  it("counts 60 digits whatever its sign and point, and refuses the 61st", () => {
+    expect(toDecimalString("1".repeat(60))).toBe("1".repeat(60));
+    expect(toDecimalString("1".repeat(61))).toBeUndefined();
+    expect(toDecimalString(`-${"1".repeat(60)}`)).toBe(`-${"1".repeat(60)}`);
+    expect(toDecimalString(`${"1".repeat(30)}.${"1".repeat(30)}`)).toBe(
+      `${"1".repeat(30)}.${"1".repeat(30)}`,
+    );
+  });
+
+  it("expands an exponent whatever the digits around the point", () => {
+    expect(toDecimalString("12e1")).toBe("120");
+    expect(toDecimalString("1.25e1")).toBe("12.5");
+    expect(toDecimalString(".5e1")).toBe("5");
+    expect(toDecimalString("5.e1")).toBe("50");
+    expect(toDecimalString("-1.5E-2")).toBe("-0.015");
+    for (const text of ["1e5x", "x1e5", "e5", ".e5", "1e12345"]) {
+      expect(toDecimalString(text), text).toBeUndefined();
+    }
+    expect(canonicalScientific(" 1e3 ")).toEqual({ value: "1000" });
+  });
+
+  it("reads no float from a blank text", () => {
+    expect(decimalToNumber("  ")).toBeUndefined();
+    expect(decimalToNumber(" 2.5 ")).toBe(2.5);
+  });
+
+  it("continues a series below zero and under one", () => {
+    expect(decimalSeries("0.2", "0.1", 2)).toEqual(["0", "-0.1"]);
+    expect(decimalSeries("0.01", "0.02", 2)).toEqual(["0.03", "0.04"]);
+    expect(decimalSeries("-0.001", "-0.002", 1)).toEqual(["-0.003"]);
+  });
+});

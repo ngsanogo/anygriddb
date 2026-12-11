@@ -7,11 +7,14 @@ import {
   buildHistogram,
   buildReadRows,
   describeColumns,
+  firstOrderTerm,
   MAX_COMPUTED_TEXT,
   MAX_GROUPS,
   MAX_READ_LIMIT,
+  type ReadSpec,
   readsComputedText,
   rowAfter,
+  sortIndexOf,
 } from "./read";
 import { ceilingOf } from "../limits";
 import {
@@ -19,8 +22,10 @@ import {
   clients,
   CLIENTS_ID,
   orders,
+  SECRET_ID,
 } from "./fixtures.test-helpers";
 import { parseFormula } from "../formula";
+import type { EngineAccess, EngineColumn, EngineTable } from "./engine";
 import { MARIADB, MYSQL, POSTGRES } from "./dialect";
 import { ORACLE } from "./dialect-oracle";
 import { SQLSERVER } from "./dialect-sqlserver";
@@ -93,6 +98,107 @@ describe("buildReadRows", () => {
         expect.objectContaining({ code: "invalid_offset" }),
       );
     }
+  });
+
+  it("leaves a field that is blank on every row out of the order", () => {
+    // It orders nothing, and SQL Server refuses a term it reads as a
+    // constant: every page of a view sorted or grouped by it failed there.
+    const formula = (name: string, source: string): EngineColumn => ({
+      id: `f_${name}`,
+      name,
+      label: name,
+      fieldType: "formula",
+      config: {
+        expr: parseFormula(source, [{ name: "title", label: "Title" }]),
+      },
+    });
+    const base = catalogFor();
+    const catalog = {
+      ...base,
+      table: {
+        ...orders,
+        columns: [
+          ...orders.columns,
+          formula("nothing", "BLANK()"),
+          formula("failed", 'ERROR("no")'),
+          formula("shout", "UPPER({Title})"),
+        ],
+      },
+    };
+    const order = (spec: Pick<ReadSpec, "sort" | "groupBy">) => {
+      const { text } = buildReadRows(catalog, { limit: 1, ...spec });
+      return text.slice(text.lastIndexOf(" order by "));
+    };
+    const byTotal = { column: "total", direction: "desc" } as const;
+    const plain = order({ sort: [byTotal] });
+    expect(
+      order({ sort: [{ column: "nothing", direction: "asc" }, byTotal] }),
+    ).toBe(plain);
+    expect(
+      order({
+        groupBy: [{ column: "failed", direction: "desc" }],
+        sort: [byTotal],
+      }),
+    ).toBe(plain);
+    // A formula that has a value orders as before.
+    const shouted = order({
+      sort: [{ column: "shout", direction: "asc" }, byTotal],
+    });
+    expect(shouted).toContain('q."shout"');
+    expect(shouted.endsWith(plain.slice(" order by ".length))).toBe(true);
+  });
+
+  it("orders once by a field its sorts or its groups name twice", () => {
+    // A second level by the same field orders nothing more, and SQL
+    // Server refuses a statement whose order names a term twice.
+    const order = (spec: Pick<ReadSpec, "sort" | "groupBy">) => {
+      const { text } = buildReadRows(catalogFor(), { limit: 1, ...spec });
+      return text.slice(text.lastIndexOf(" order by "));
+    };
+    expect(
+      order({
+        sort: [
+          { column: "total", direction: "desc" },
+          { column: "title", direction: "asc" },
+          { column: "total", direction: "asc" },
+        ],
+      }),
+    ).toBe(
+      order({
+        sort: [
+          { column: "total", direction: "desc" },
+          { column: "title", direction: "asc" },
+        ],
+      }),
+    );
+    // The first level that names the field decides its direction, a group
+    // before a sort.
+    expect(
+      order({
+        groupBy: [
+          { column: "status", direction: "asc" },
+          { column: "status", direction: "desc" },
+        ],
+        sort: [
+          { column: "status", direction: "desc" },
+          { column: "total", direction: "asc" },
+        ],
+      }),
+    ).toBe(
+      order({
+        groupBy: [{ column: "status", direction: "asc" }],
+        sort: [{ column: "total", direction: "asc" }],
+      }),
+    );
+    // Two fields still make two terms.
+    expect(
+      order({
+        sort: [
+          { column: "total", direction: "desc" },
+          { column: "title", direction: "asc" },
+        ],
+      }),
+    ).toMatch(/^ order by q\."total" desc nulls last, lower\(.*"title".* asc/);
   });
 
   it("puts the rows a sort leaves together last made first, when asked", () => {
@@ -220,6 +326,659 @@ describe("buildReadRows", () => {
     const left = read({ excludeRowIds: ids(MAX_READ_LIMIT) });
     expect(left.values).toContain(list);
     expect(left.text).toContain(`not (q."id" = any(`);
+  });
+
+  it("leaves out only the ids that name a row, and nothing for none", () => {
+    const kept = "00000000-0000-4000-8000-000000000001";
+    const left = buildReadRows(catalogFor(), {
+      limit: 10,
+      excludeRowIds: ["1'); drop table t; --", kept],
+    });
+    expect(left.values).toContain(JSON.stringify([kept]));
+    expect(JSON.stringify(left.values)).not.toContain("drop table");
+    const none = buildReadRows(catalogFor(), {
+      limit: 10,
+      excludeRowIds: ["not an id"],
+    });
+    expect(none.text).not.toContain("not (");
+  });
+
+  it("refuses, by its code, a field asked for that the table does not have", () => {
+    expect(() =>
+      buildReadRows(catalogFor(), { limit: 10, fields: ["status", "nope"] }),
+    ).toThrow(expect.objectContaining({ code: "unknown_column" }));
+  });
+});
+
+describe("the rows a page links to, computed once", () => {
+  // A formula of the linked table: its literal is bound once each time
+  // it is compiled, which says how many times the statement computes it.
+  const tag: EngineColumn = {
+    id: "c3",
+    name: "tag",
+    label: "Tag",
+    fieldType: "formula",
+    config: {
+      expr: parseFormula('{City} & "-x"', [{ name: "city", label: "City" }]),
+    },
+  };
+  const lookup = (name: string, label: string): EngineColumn => ({
+    id: `l_${name}`,
+    name,
+    label,
+    fieldType: "lookup",
+    config: { relation: "client", target: "tag" },
+  });
+  const formula = (name: string, label: string, source: string) => ({
+    id: `f_${name}`,
+    name,
+    label,
+    fieldType: "formula" as const,
+    config: {
+      expr: parseFormula(source, [
+        { name: "client_tag", label: "Client tag" },
+        { name: name, label },
+      ]),
+    },
+  });
+  const pageOf = (columns: EngineColumn[]) => {
+    const base = catalogFor();
+    return {
+      ...base,
+      table: { ...orders, columns: [...orders.columns, ...columns] },
+      tables: new Map([
+        ...base.tables,
+        [CLIENTS_ID, { ...clients, columns: [...clients.columns, tag] }],
+      ]),
+    };
+  };
+  const bound = (values: readonly unknown[]) =>
+    values.filter((value) => value === "-x").length;
+
+  it("computes a linked row's formula once for the page, for every field that reads it", () => {
+    const statement = buildReadRows(
+      pageOf([
+        lookup("client_tag", "Client tag"),
+        lookup("client_tag_again", "Client tag again"),
+        {
+          id: "r_tags",
+          name: "tags_seen",
+          label: "Tags seen",
+          fieldType: "rollup",
+          config: { relation: "client", target: "tag", fn: "count_unique" },
+        },
+        formula("shout", "Shout", "ARRAY_JOIN({Client tag})"),
+      ]),
+      { limit: 20 },
+    );
+    expect(statement.text).toMatch(/^with "ag_page" as materialized \(/);
+    expect(statement.text).toMatch(
+      /"ag_linked_0" as materialized \(select (t\d+)\."id", \1\."ag_seq", .* from "t_clients" \1 where \1\."id" in \(select (t\d+)\."id" from "t_orders" (t\d+), "t_clients" \2 where \2\."id" = \3\."client" and \3\."id" in \(select "id" from "ag_page"\)\)\)/,
+    );
+    // Read beside the formula that reads the first, in their layer.
+    const again = /"ag_own_0"\."(ag_own_v\d+)" as "client_tag_again"/.exec(
+      statement.text,
+    )?.[1];
+    expect(statement.text).toMatch(
+      new RegExp(
+        `array\\(select (t\\d+)\\."ag_linked_0_v0" from "ag_linked_0" \\1 where \\1\\."id" = r\\."client" order by \\1\\."ag_seq"\\) as "${String(again)}"`,
+      ),
+    );
+    expect(statement.text).not.toMatch(/ag_linked_1/);
+    // Four fields read it: computed once.
+    expect(bound(statement.values)).toBe(1);
+    // A stored field of the same rows is read as before, by its index.
+    expect(statement.text).toMatch(
+      /array\(select (t\d+)\."city" from "t_clients" \1 where \1\."id" = r\."client"/,
+    );
+  });
+
+  it("computes only what the page shows of the linked rows", () => {
+    const other: EngineColumn = {
+      id: "l_other",
+      name: "client_other",
+      label: "Client other",
+      fieldType: "lookup",
+      config: { relation: "client", target: "other" },
+    };
+    const catalog = pageOf([lookup("client_tag", "Client tag"), other]);
+    const clientsWithOther = catalog.tables.get(CLIENTS_ID);
+    if (!clientsWithOther) throw new Error("no clients");
+    catalog.tables.set(CLIENTS_ID, {
+      ...clientsWithOther,
+      columns: [
+        ...clientsWithOther.columns,
+        {
+          id: "c4",
+          name: "other",
+          label: "Other",
+          fieldType: "formula",
+          config: {
+            expr: parseFormula('{City} & "-y"', [
+              { name: "city", label: "City" },
+            ]),
+          },
+        },
+      ],
+    });
+    const both = buildReadRows(catalog, { limit: 20 });
+    expect(both.values).toContain("-y");
+    expect(bound(both.values)).toBe(1);
+    const one = buildReadRows(catalog, { limit: 20, fields: ["client_tag"] });
+    expect(one.values).not.toContain("-y");
+    expect(bound(one.values)).toBe(1);
+    expect(one.text).not.toMatch(/ag_linked_0_v1/);
+  });
+
+  it("reads rows linked through a junction once, and only the links the page shows", () => {
+    const base = pageOf([
+      lookup("client_tag", "Client tag"),
+      {
+        id: "l_marks",
+        name: "code_marks",
+        label: "Code marks",
+        fieldType: "lookup",
+        config: { relation: "codes", target: "mark" },
+      },
+    ]);
+    const secret = base.tables.get(SECRET_ID);
+    if (!secret) throw new Error("no secret");
+    base.tables.set(SECRET_ID, {
+      ...secret,
+      columns: [
+        ...secret.columns,
+        {
+          id: "s2",
+          name: "mark",
+          label: "Mark",
+          fieldType: "formula",
+          config: {
+            expr: parseFormula('{Code} & "-z"', [
+              { name: "code", label: "Code" },
+            ]),
+          },
+        },
+      ],
+    });
+    const catalog = { ...base, readable: () => true };
+    const both = buildReadRows(catalog, { limit: 20 });
+    expect(both.text).toMatch(
+      /"ag_linked_1" as materialized \(select (t\d+)\."id", \1\."ag_seq", .* from "t_secret" \1 where \1\."id" in \(select (t\d+)\."id" from "t_orders" (t\d+), "j_codes" \2j join "t_secret" \2 on \2\."id" = \2j\."right_id" where \2j\."left_id" = \3\."id" and \3\."id" in \(select "id" from "ag_page"\)\)\)/,
+    );
+    expect(both.text).toMatch(
+      /array\(select (t\d+)\."ag_linked_1_v0" from "j_codes" \1j join "ag_linked_1" \1 on \1\."id" = \1j\."right_id" where \1j\."left_id" = r\."id" order by \1\."ag_seq"\)/,
+    );
+    const one = buildReadRows(catalog, { limit: 20, fields: ["client_tag"] });
+    expect(one.text.match(/"ag_linked_\d+" as materialized/g)).toHaveLength(1);
+    expect(one.values).not.toContain("-z");
+  });
+
+  it("keeps the linked rows a lookup's own condition keeps", () => {
+    const kept: EngineColumn = {
+      ...lookup("client_kept", "Client kept"),
+      config: {
+        relation: "client",
+        target: "tag",
+        filter: {
+          conjunction: "and",
+          conditions: [{ column: "city", op: "is", value: "Lyon" }],
+        },
+      },
+    };
+    const catalog = pageOf([lookup("client_tag", "Client tag"), kept]);
+    const both = buildReadRows(catalog, { limit: 20 });
+    expect(both.text).toMatch(/\) is true as "ag_linked_0_k0"/);
+    expect(both.text).toMatch(
+      /array\(select (t\d+)\."ag_linked_0_v0" from "ag_linked_0" \1 where \1\."id" = r\."client" and \1\."ag_linked_0_k0" order by/,
+    );
+    expect(both.values).toContain("Lyon");
+    // The same value, for both: computed once.
+    expect(bound(both.values)).toBe(1);
+    const one = buildReadRows(catalog, { limit: 20, fields: ["client_tag"] });
+    expect(one.text).not.toMatch(/ag_linked_0_k0/);
+    expect(one.values).not.toContain("Lyon");
+  });
+
+  it("finds the page by its fields as they read themselves, then reads the page's from the linked rows", () => {
+    const statement = buildReadRows(
+      pageOf([lookup("client_tag", "Client tag")]),
+      {
+        limit: 20,
+        filter: {
+          conjunction: "and",
+          conditions: [{ column: "client_tag", op: "is_not_empty" }],
+        },
+        sort: [{ column: "client_tag", direction: "asc" }],
+      },
+    );
+    const page = statement.text.slice(
+      0,
+      statement.text.indexOf('"ag_linked_0" as'),
+    );
+    expect(page).toMatch(
+      /^with "ag_page" as materialized \(select q\."id" from \(select /,
+    );
+    expect(page).not.toMatch(/ag_linked/);
+    expect(page).toMatch(
+      /from "t_clients" (t\d+) where \1\."id" = r\."client"/,
+    );
+    expect(statement.text.slice(page.length)).toMatch(
+      /from "ag_linked_0" (t\d+) where \1\."id" = r\."client"/,
+    );
+    // Once to find the page, once for the page.
+    expect(bound(statement.values)).toBe(2);
+  });
+
+  it("reads the page as before where none of its fields read a linked row", () => {
+    // Filtered by a field it does not show: the filter reads it itself.
+    const filtered = buildReadRows(
+      pageOf([lookup("client_tag", "Client tag")]),
+      {
+        limit: 20,
+        fields: ["title"],
+        filter: {
+          conjunction: "and",
+          conditions: [{ column: "client_tag", op: "is_not_empty" }],
+        },
+      },
+    );
+    expect(filtered.text).not.toMatch(/ag_linked|ag_page/);
+    expect(filtered.text).toMatch(
+      /from "t_clients" (t\d+) where \1\."id" = r\."client"/,
+    );
+    // A stored field read through the link, a count, a link from the
+    // other side: nothing to share, and an index to find it.
+    const plain = buildReadRows(catalogFor(), { limit: 20 });
+    expect(plain.text).not.toMatch(/ag_linked|ag_page/);
+    const counted = buildCountRows(
+      pageOf([lookup("client_tag", "Client tag")]),
+      {
+        filter: {
+          conjunction: "and",
+          conditions: [{ column: "client_tag", op: "is_not_empty" }],
+        },
+      },
+    );
+    expect(counted.text).not.toMatch(/ag_linked|ag_page/);
+    const back: EngineTable = {
+      ...clients,
+      columns: [
+        ...clients.columns,
+        {
+          id: "c9",
+          name: "orders",
+          label: "Orders",
+          fieldType: "relation_one_to_many",
+          config: {},
+          relation: {
+            kind: "one_to_many",
+            direction: "inverse",
+            targetTableId: orders.id,
+            fkColumn: "client",
+          },
+        },
+        {
+          id: "c10",
+          name: "totals",
+          label: "Totals",
+          fieldType: "lookup",
+          config: { relation: "orders", target: "total" },
+        },
+      ],
+    };
+    const inverse = buildReadRows(
+      { ...catalogFor(), table: back, tables: new Map([[orders.id, orders]]) },
+      { limit: 20 },
+    );
+    expect(inverse.text).not.toMatch(/ag_linked|ag_page/);
+  });
+
+  it("compiles again the linked value of a field that failed after it", () => {
+    // `bad` reads the lookup, then itself: it fails, and gives back what
+    // it bound. The lookup after it compiles the value again.
+    const statement = buildReadRows(
+      pageOf([
+        formula("bad", "Bad", "ARRAY_JOIN({Client tag}) & {Bad}"),
+        lookup("client_tag", "Client tag"),
+      ]),
+      { limit: 20 },
+    );
+    expect(
+      statement.columns.find((column) => column.name === "bad")?.cause?.code,
+    ).toBe("circular_formula");
+    expect(bound(statement.values)).toBe(1);
+    expect(statement.text).toMatch(/"ag_linked_0_v0"/);
+  });
+});
+
+describe("a row's own computed fields, computed once", () => {
+  const refs = [
+    { name: "price", label: "Price" },
+    { name: "status", label: "Status" },
+    { name: "total", label: "Total" },
+    { name: "client_city", label: "Client city" },
+    { name: "double", label: "Double" },
+    { name: "again", label: "Again" },
+    { name: "label", label: "Label" },
+    { name: "risky", label: "Risky" },
+    { name: "one", label: "One" },
+    { name: "other", label: "Other" },
+  ];
+  const formula = (name: string, source: string): EngineColumn => ({
+    id: `f_${name}`,
+    name,
+    label: refs.find((ref) => ref.name === name)?.label ?? name,
+    fieldType: "formula",
+    config: { expr: parseFormula(source, refs) },
+  });
+  // `total` (a formula) and `client_city` (a lookup) are the orders'.
+  const chain = [
+    formula("double", "{Total} * 2"),
+    formula("again", "{Total} + {Double}"),
+    // Its literal is bound once each time it is compiled.
+    formula("label", '{Again} & "-own"'),
+    formula("twice", "{Label} & {Label}"),
+    formula("city", "UPPER(ARRAY_JOIN({Client city}))"),
+  ];
+  const catalogOf = (columns: EngineColumn[], access?: EngineAccess) => ({
+    ...catalogFor(),
+    table: { ...orders, columns: [...orders.columns, ...columns] },
+    ...(access ? { access } : {}),
+  });
+  const TOTAL = 'r."price" * r."qty"';
+  const times = (text: string, part: string) => text.split(part).length - 1;
+  const bound = (values: readonly unknown[]) =>
+    values.filter((value) => value === "-own").length;
+  /** What the lateral subquery of a layer computes. */
+  const layerOf = (text: string, layer: number) => {
+    const end = text.indexOf(`offset 0) "ag_own_${String(layer)}"`);
+    return end < 0
+      ? ""
+      : text.slice(text.lastIndexOf("cross join lateral (select ", end), end);
+  };
+
+  it("computes each field once a row, in the layer after those it reads", () => {
+    const statement = buildReadRows(catalogOf(chain), { limit: 20 });
+    expect(statement.columns.filter((column) => column.error)).toEqual([
+      expect.objectContaining({ name: "broken" }),
+    ]);
+    // Inline, `twice` wrote `label` out twice, and each `total` thrice.
+    expect(bound(statement.values)).toBe(1);
+    expect(times(statement.text, TOTAL)).toBe(1);
+    // The page's rows are found first, then their layers computed.
+    expect(statement.text).toMatch(/^with "ag_page" as materialized \(/);
+    expect(statement.text).toContain(
+      'from (select r.* from "t_orders" r where r."id" in (select "id" from "ag_page") offset 0) r cross join lateral (select ',
+    );
+    for (const layer of [0, 1, 2, 3, 4]) {
+      expect(statement.text).toContain(`offset 0) "ag_own_${String(layer)}"`);
+    }
+    expect(statement.text).not.toContain('"ag_own_5"');
+    // A field reads the one it names from that one's layer.
+    expect(layerOf(statement.text, 0)).toContain(TOTAL);
+    expect(layerOf(statement.text, 1)).toMatch(/"ag_own_0"\."ag_own_v\d+"/);
+    expect(layerOf(statement.text, 1)).not.toContain(TOTAL);
+    expect(layerOf(statement.text, 4)).toMatch(
+      /^cross join lateral \(select concat\("ag_own_3"\."ag_own_v(\d+)", "ag_own_3"\."ag_own_v\1"\) as "ag_own_v\d+" $/,
+    );
+    expect(statement.text).toMatch(/"ag_own_4"\."ag_own_v\d+" as "twice"/);
+    // The fields the page shows only: none of the layers it does not read.
+    const one = buildReadRows(catalogOf(chain), {
+      limit: 20,
+      fields: ["title", "double"],
+    });
+    expect(bound(one.values)).toBe(0);
+    expect(one.text).not.toContain('"ag_own_2"');
+    expect(one.text).toMatch(/"ag_own_1"\."ag_own_v\d+" as "double"/);
+  });
+
+  it("reads a page whose formulas read no computed field as one statement", () => {
+    const statement = buildReadRows(
+      catalogOf([formula("double", "{Price} * 2")]),
+      { limit: 20 },
+    );
+    expect(statement.text).not.toContain("ag_own");
+    expect(statement.text).not.toContain('"ag_page"');
+    // Read once, by the one field that reads it: shared by nothing.
+    const alone = buildReadRows(catalogOf([formula("double", "{Total} * 2")]), {
+      limit: 20,
+      fields: ["double"],
+    });
+    expect(alone.text).toContain("ag_own");
+    // `total` shown and filtered: read once by each, by nothing else.
+    const filter = {
+      conjunction: "and" as const,
+      conditions: [{ column: "total", op: "gt" as const, value: 1 }],
+    };
+    for (const fields of [
+      ["title", "price"],
+      ["title", "total"],
+    ]) {
+      const none = buildReadRows(catalogOf(chain), {
+        limit: 20,
+        fields,
+        filter,
+      });
+      expect(none.text).not.toContain("ag_own");
+      expect(none.text).not.toContain('"ag_page"');
+    }
+  });
+
+  it("finds a page sorted or filtered by such a field on its layers too", () => {
+    const statement = buildReadRows(catalogOf(chain), {
+      limit: 20,
+      fields: ["title"],
+      sort: [{ column: "twice", direction: "desc" }],
+      filter: {
+        conjunction: "and",
+        conditions: [{ column: "double", op: "gt", value: 1 }],
+      },
+    });
+    const page = statement.text.slice(0, statement.text.indexOf(") select "));
+    expect(page).toMatch(
+      /^with "ag_page" as materialized \(select q\."id" from \(select /,
+    );
+    expect(page).toContain(' from "t_orders" r cross join lateral (select ');
+    expect(page).toMatch(
+      / q where \(\(q\."double" > \$\d+::numeric\)\) order by /,
+    );
+    expect(times(page, TOTAL)).toBe(1);
+    // The page's own rows are put in that order again: once more for them.
+    expect(times(statement.text, TOTAL)).toBe(2);
+    expect(bound(statement.values)).toBe(2);
+  });
+
+  it("keeps a field the reader may not see empty, and one shown on some rows empty on the others", () => {
+    const access: EngineAccess = {
+      hidden: (_table, column) => column === "total",
+      readOnly: () => false,
+      rowFilter: () => undefined,
+    };
+    const hidden = buildReadRows(catalogOf(chain, access), { limit: 20 });
+    expect(hidden.text).not.toContain(TOTAL);
+    expect(hidden.text).toMatch(
+      /\(null::numeric \* \$\d+::numeric\) as "ag_own_v\d+"/,
+    );
+    const shownOn = buildReadRows(
+      catalogOf(chain, {
+        hidden: () => false,
+        readOnly: () => false,
+        rowFilter: () => undefined,
+        shownOn: (_table, column) =>
+          column === "total"
+            ? {
+                conjunction: "and",
+                conditions: [{ column: "status", op: "is", value: "Open" }],
+              }
+            : undefined,
+      }),
+      { limit: 20 },
+    );
+    expect(times(shownOn.text, TOTAL)).toBe(1);
+    // Each read of it says where it is shown, as the field itself does.
+    const shownRead =
+      /\(case when r\."id" in \(select q\."id" from .+? then "ag_own_0"\."ag_own_v\d+" else null::numeric end\)/;
+    expect(shownOn.text).toMatch(new RegExp(`${shownRead.source} as "total"`));
+    expect(layerOf(shownOn.text, 1)).toMatch(shownRead);
+    expect(layerOf(shownOn.text, 2)).toMatch(shownRead);
+  });
+
+  it("computes an error once, and passes it on to the fields that read it", () => {
+    const statement = buildReadRows(
+      catalogOf([
+        formula("risky", 'IF({Total} < 0, ERROR("negative"), {Total})'),
+        formula("one", "{Risky} + 1"),
+        formula("other", "{Risky} + {One}"),
+      ]),
+      { limit: 20 },
+    );
+    expect(statement.values.filter((value) => value === "negative")).toEqual([
+      "negative",
+    ]);
+    expect(times(statement.text, TOTAL)).toBe(1);
+    // The error is a value of its own layer; each field's value is blank
+    // where its error is not.
+    expect(layerOf(statement.text, 1)).toMatch(
+      /then coalesce\(\$\d+::text, ''\) else null::text end\) as "ag_own_e\d+"/,
+    );
+    expect(layerOf(statement.text, 3)).toMatch(
+      /^cross join lateral \(select coalesce\("ag_own_1"\."ag_own_e\d+", "ag_own_2"\."ag_own_e\d+"\) as "ag_own_e\d+", /,
+    );
+    expect(statement.text).toMatch(
+      /\(case when "ag_own_\d+"\."ag_own_e\d+" is null then "ag_own_\d+"\."ag_own_v\d+" end\) as "other"/,
+    );
+  });
+
+  it("counts, groups and totals what a row's fields share, once a row", () => {
+    const catalog = catalogOf(chain);
+    const twice = {
+      conjunction: "and" as const,
+      conditions: [{ column: "twice", op: "is" as const, value: "x" }],
+    };
+    const statements = [
+      buildCountRows(catalog, { filter: twice }),
+      buildGroupCounts(catalog, {
+        groupBy: [{ column: "again", direction: "asc" }],
+      }),
+      buildAggregates(catalog, { filter: twice }, [
+        { column: "again", fn: "sum" },
+      ]),
+    ];
+    for (const statement of statements) {
+      expect(statement?.text).toContain('from "t_orders" r cross join lateral');
+      expect(times(statement?.text ?? "", TOTAL)).toBe(1);
+    }
+    expect(bound(statements[0]?.values ?? [])).toBe(1);
+    // What reads one field alone shares nothing: it reads as before.
+    const plain = buildCountRows(catalog, {
+      filter: {
+        conjunction: "and",
+        conditions: [{ column: "total", op: "gt", value: 1 }],
+      },
+    });
+    expect(plain.text).not.toContain("ag_own");
+    expect(times(plain.text, TOTAL)).toBe(1);
+  });
+
+  it("computes another row of the same table, a child, on its own", () => {
+    const catalog = catalogOf([
+      ...chain,
+      {
+        id: "o_children",
+        name: "children",
+        label: "Children",
+        fieldType: "relation_one_to_many",
+        config: {},
+        relation: {
+          kind: "one_to_many",
+          direction: "inverse",
+          targetTableId: orders.id,
+          fkColumn: "parent",
+        },
+      },
+      {
+        id: "o_children_double",
+        name: "children_double",
+        label: "Children double",
+        fieldType: "rollup",
+        config: { relation: "children", target: "double", fn: "sum" },
+      },
+    ]);
+    const statement = buildReadRows(
+      {
+        ...catalog,
+        tables: new Map([...catalog.tables, [orders.id, catalog.table]]),
+      },
+      { limit: 20, fields: ["double", "children_double"] },
+    );
+    // Each child's total, from the child's own columns.
+    expect(layerOf(statement.text, 0)).toMatch(
+      /\(select coalesce\(sum\(.*\((t\d+)\."price" \* \1\."qty"\).* from "t_orders" \1 where \1\."parent" = r\."id"\)/,
+    );
+    expect(times(statement.text, TOTAL)).toBe(1);
+  });
+
+  it("reads a field that fails as before, and the others on their layers", () => {
+    const statement = buildReadRows(
+      catalogOf([
+        ...chain,
+        formula("one", "{Other} + 1"),
+        formula("other", "{One} + 1"),
+      ]),
+      { limit: 20 },
+    );
+    const failed = statement.columns
+      .filter((column) => column.cause)
+      .map((column) => [column.name, column.cause?.code]);
+    expect(failed).toEqual(
+      expect.arrayContaining([
+        ["one", "circular_formula"],
+        ["other", "circular_formula"],
+      ]),
+    );
+    expect(statement.text).toMatch(/null::text as "one"/);
+    expect(times(statement.text, TOTAL)).toBe(1);
+  });
+
+  it("leaves a client's table as it reads, on every engine", () => {
+    for (const dialect of ["postgres", "sqlserver"] as const) {
+      const table: EngineTable = {
+        ...orders,
+        storage: "external",
+        external: {
+          sourceId: "s",
+          dialect,
+          schema: "dbo",
+          name: "orders",
+          key: ["id"],
+        },
+        columns: [
+          ...orders.columns
+            .filter((column) => ["title", "price", "qty"].includes(column.name))
+            .map((column) => ({
+              ...column,
+              physical: { name: column.name, type: "integer", zone: "UTC" },
+            })),
+          formula("total", "{Price} * 3"),
+          ...chain.slice(0, 2),
+        ],
+      };
+      const catalog = {
+        ...catalogFor(),
+        table,
+        tables: new Map([[table.id, table]]),
+      };
+      const statement = buildReadRows(catalog, { limit: 20 });
+      expect(statement.columns.filter((column) => column.error)).toEqual([]);
+      expect(statement.text).not.toContain("ag_own");
+      const count = buildCountRows(catalog, {
+        filter: {
+          conjunction: "and",
+          conditions: [{ column: "again", op: "gt", value: 1 }],
+        },
+      });
+      expect(count.text).not.toContain("ag_own");
+    }
   });
 });
 
@@ -991,8 +1750,12 @@ describe("count, groups, aggregates", () => {
       limit: 5,
       fields: ["client_parts"],
     });
+    // Computed once, for the clients the page links to, and read there.
     expect(text).toMatch(
-      /from "t_clients" (t\d+) cross join unnest\(string_to_array\(\(case when coalesce\(\(\(case when \1\."city" ~ '[^']*\\s\*\$' then trim\(\1\."city"\)::numeric end\)/,
+      /"ag_linked_0" as materialized \(select (t\d+)\."id", \1\."ag_seq", string_to_array\(\(case when coalesce\(\(\(case when \1\."city" ~ '[^']*\\s\*\$' then trim\(\1\."city"\)::numeric end\)/,
+    );
+    expect(text).toMatch(
+      /array\(select v from "ag_linked_0" (t\d+) cross join unnest\(\1\."ag_linked_0_v0"\) v where \1\."id" = r\."client"/,
     );
   });
 
@@ -1341,5 +2104,130 @@ describe("what an engine cannot compare", () => {
       limit: 5,
     });
     expect(page.text).not.toContain('cast(r."TITLE" as nvarchar(max))');
+  });
+});
+
+describe("sortIndexOf", () => {
+  const added: EngineColumn[] = (
+    [
+      ["notes", "long_text"],
+      ["mail", "email"],
+      ["paid", "boolean"],
+      ["seen", "datetime"],
+      ["stars", "rating"],
+      ["took", "duration"],
+      ["owner", "user"],
+      ["data", "json"],
+      ["made", "created_time"],
+    ] as const
+  ).map(([name, fieldType], index) => ({
+    id: `x${String(index)}`,
+    name,
+    label: name,
+    fieldType,
+    config: {},
+  }));
+  const table: EngineTable = {
+    ...clients,
+    columns: [...clients.columns, ...added],
+  };
+  const own = {
+    table,
+    tables: new Map([[table.id, table]]),
+    readable: () => true,
+  };
+  const asc = (column: string) => ({ column, direction: "asc" as const });
+
+  it("names the field a read orders by its stored value, in its direction", () => {
+    for (const column of [
+      "name",
+      "notes",
+      "mail",
+      "paid",
+      "seen",
+      "stars",
+      "took",
+    ]) {
+      expect(sortIndexOf(own, asc(column))).toEqual({
+        column,
+        direction: "asc",
+      });
+    }
+    for (const column of ["price", "due"]) {
+      expect(sortIndexOf(catalogFor(), { column, direction: "desc" })).toEqual({
+        column,
+        direction: "desc",
+      });
+    }
+  });
+
+  it("orders the rows as the index does: the value, then the place and the number", () => {
+    const order = (column: string, direction: "asc" | "desc") =>
+      buildReadRows(own, { limit: 1, sort: [{ column, direction }] }).text;
+    expect(order("name", "asc")).toMatch(
+      /order by lower\(nullif\(q\."name", ''\)\) asc nulls last, q\."ag_order_0" asc, q\."ag_seq" asc limit/,
+    );
+    expect(order("paid", "desc")).toMatch(
+      /order by \(case when q\."paid" then 1 else 0 end\) desc nulls last, q\."ag_order_0" asc, q\."ag_seq" asc limit/,
+    );
+    expect(order("seen", "asc")).toMatch(
+      /order by q\."seen" asc nulls last, q\."ag_order_0" asc, q\."ag_seq" asc limit/,
+    );
+  });
+
+  it("names none for a field ordered by anything but its stored value", () => {
+    const catalog = catalogFor();
+    for (const column of [
+      "status",
+      "tags",
+      "total",
+      "client",
+      "client_city",
+      "codes",
+      "code_count",
+      "broken",
+      "created",
+      "gone",
+    ]) {
+      expect(sortIndexOf(catalog, asc(column))).toBeUndefined();
+    }
+    for (const column of ["owner", "data", "made"]) {
+      expect(sortIndexOf(own, asc(column))).toBeUndefined();
+    }
+  });
+
+  it("names none on a client's table, which AnyGridDB does not index", () => {
+    const client: EngineTable = {
+      ...table,
+      storage: "external" as const,
+      external: {
+        sourceId: "s",
+        dialect: "postgres" as const,
+        schema: "public",
+        name: "clients",
+        key: ["id"],
+      },
+      columns: table.columns.map((column) => ({
+        ...column,
+        physical: { name: column.name, type: "text", zone: "UTC" },
+      })),
+    };
+    expect(
+      sortIndexOf(
+        { ...own, table: client, tables: new Map([[client.id, client]]) },
+        asc("name"),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("takes a view's first group before its first sort", () => {
+    expect(
+      firstOrderTerm({
+        groupBy: [asc("city")],
+        sort: [{ column: "name", direction: "desc" }],
+      }),
+    ).toEqual(asc("city"));
+    expect(firstOrderTerm({ sort: [asc("name")] })).toEqual(asc("name"));
+    expect(firstOrderTerm({ groupBy: [], sort: [] })).toBeUndefined();
   });
 });

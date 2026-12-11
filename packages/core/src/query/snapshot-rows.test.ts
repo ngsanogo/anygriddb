@@ -10,6 +10,10 @@ import {
   buildSnapshotKeys,
   MAX_SNAPSHOT_LINK_PAIRS,
 } from "./snapshot-rows";
+import {
+  expectTablesChecked,
+  outcome,
+} from "./statement-builders.test-helpers";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const TABLE = "22222222-2222-4222-8222-222222222222";
@@ -173,5 +177,158 @@ describe("a snapshot's rows, by sequence number", () => {
     ]) {
       expect(() => buildCopiedStatus({ ...move, ...wrong })).toThrow();
     }
+  });
+});
+
+describe("what a snapshot's statements refuse, field by field", () => {
+  const seqs = ["1", "2"];
+  const builders = {
+    keys: (change: object) =>
+      buildSnapshotKeys({ table: "t_a", after: "0", limit: 10, ...change }),
+    status: (change: object) =>
+      buildCopiedStatus({
+        table: "t_a",
+        seqs,
+        from: "draft",
+        to: "done",
+        ...change,
+      }),
+    ids: (change: object) =>
+      buildRowIdsBySeq({ table: "t_a", seqs, ...change }),
+    seqs: (change: object) =>
+      buildRowSeqs({ table: "t_a", ids: [ROW], ...change }),
+    after: (change: object) => buildPositionsAfter({ table: "t_a", ...change }),
+    places: (change: object) => buildPlacesInRange({ table: "t_a", ...change }),
+    keysOf: (change: object) =>
+      buildSnapshotForeignKeys({
+        from: "t_a",
+        to: "t_b",
+        column: "owner",
+        fromSeqs: seqs,
+        toSeqs: seqs,
+        ...change,
+      }),
+    junction: (change: object) =>
+      buildSnapshotJunction({
+        from: "t_a",
+        to: "t_b",
+        junction: "j_ab",
+        field: "owner",
+        userId: USER,
+        tableId: TABLE,
+        fromSeqs: seqs,
+        toSeqs: seqs,
+        ...change,
+      }),
+  };
+
+  it("takes each statement as written, and refuses a table or a field it cannot name, by what it is", () => {
+    expectTablesChecked(builders, {
+      keys: ["table"],
+      status: ["table"],
+      ids: ["table"],
+      seqs: ["table"],
+      after: ["table"],
+      places: ["table"],
+      keysOf: ["from", "to"],
+      junction: ["from", "to", "junction"],
+    });
+    expect(outcome(() => builders.keysOf({ column: "A" }))).toBe(
+      "invalid_column_name",
+    );
+    expect(outcome(() => builders.junction({ field: "a b" }))).toBe(
+      "invalid_column_name",
+    );
+  });
+
+  it("refuses a row's number with anything before or after its digits", () => {
+    for (const bad of ["1x", "x1", " 1", "-1", "1".repeat(20)]) {
+      expect(
+        outcome(() => builders.keys({ after: bad })),
+        bad,
+      ).toBe("invalid_snapshot");
+      expect(
+        outcome(() => builders.status({ seqs: [bad] })),
+        bad,
+      ).toBe("invalid_snapshot");
+      expect(
+        outcome(() => builders.ids({ seqs: ["1", bad] })),
+        bad,
+      ).toBe("invalid_snapshot");
+      expect(
+        outcome(() => builders.keysOf({ fromSeqs: ["1"], toSeqs: [bad] })),
+        bad,
+      ).toBe("invalid_snapshot");
+      expect(
+        outcome(() => builders.junction({ fromSeqs: [bad], toSeqs: ["1"] })),
+        bad,
+      ).toBe("invalid_snapshot");
+    }
+    expect(outcome(() => builders.keys({ after: "1".repeat(19) }))).toBe("ok");
+  });
+
+  it("refuses a row's id, an author or a table that is not an id, whole", () => {
+    for (const bad of [`x${ROW}`, `${ROW}x`, "row"]) {
+      expect(
+        outcome(() => builders.seqs({ ids: [ROW, bad] })),
+        bad,
+      ).toBe("invalid_row_id");
+      expect(
+        outcome(() => builders.junction({ userId: bad })),
+        bad,
+      ).toBe("invalid_body");
+      expect(
+        outcome(() => builders.junction({ tableId: bad })),
+        bad,
+      ).toBe("invalid_body");
+    }
+    expect(outcome(() => builders.seqs({ ids: [ROW.toUpperCase()] }))).toBe(
+      "ok",
+    );
+  });
+
+  it("takes as many rows as one statement may, and not one more, nor none", () => {
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, index) => String(index + 1));
+    const top = many(MAX_SNAPSHOT_LINK_PAIRS);
+    const past = many(MAX_SNAPSHOT_LINK_PAIRS + 1);
+    for (const [run, expected] of [
+      [() => builders.status({ seqs: top }), "ok"],
+      [() => builders.status({ seqs: past }), "invalid_limit"],
+      [() => builders.status({ seqs: [] }), "invalid_limit"],
+      [() => builders.ids({ seqs: top }), "ok"],
+      [() => builders.ids({ seqs: past }), "invalid_limit"],
+      [
+        () => builders.seqs({ ids: Array(MAX_SNAPSHOT_LINK_PAIRS).fill(ROW) }),
+        "ok",
+      ],
+      [
+        () =>
+          builders.seqs({ ids: Array(MAX_SNAPSHOT_LINK_PAIRS + 1).fill(ROW) }),
+        "invalid_limit",
+      ],
+      [() => builders.seqs({ ids: [] }), "invalid_limit"],
+      [() => builders.keysOf({ fromSeqs: top, toSeqs: top }), "ok"],
+      [
+        () => builders.keysOf({ fromSeqs: past, toSeqs: past }),
+        "invalid_limit",
+      ],
+      [() => builders.keys({ limit: 1 }), "ok"],
+      [() => builders.keys({ limit: 0 }), "invalid_limit"],
+      [() => builders.keys({ limit: 1.5 }), "invalid_limit"],
+    ] as Array<[() => unknown, string]>) {
+      expect(outcome(run)).toBe(expected);
+    }
+    // A state moved to itself is no step.
+    expect(outcome(() => builders.status({ to: "draft" }))).toBe(
+      "invalid_status",
+    );
+  });
+
+  it("asks for the ids of the rows by their numbers, and their numbers by their ids", () => {
+    expect(builders.seqs({})).toEqual({
+      text: 'select "id", "ag_seq"::text as "seq" from "t_a" where "id" = any($1::uuid[])',
+      values: [[ROW]],
+    });
   });
 });

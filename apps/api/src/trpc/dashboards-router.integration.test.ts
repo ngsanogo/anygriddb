@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withAudit } from "../data/audit-context.js";
 import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
 import {
   errorCode,
@@ -161,5 +162,81 @@ describe("dashboards and widgets taken away", () => {
     ).toBe("unknown_dashboard");
     expect(await widgetTitles(board.id)).toEqual(["Mine"]);
     expect(await widgetTitles(other.id)).toEqual(["Theirs"]);
+  });
+
+  it("shows one who reads some tables of the base only the dashboards whose every widget they read", async () => {
+    const payroll = (
+      await owner.call().catalog.createTable({
+        baseId,
+        name: "Payroll",
+        columns: [{ name: "amount", label: "Amount", fieldType: "number" }],
+      })
+    ).id;
+    const orders = await dashboard("Orders alone");
+    const ordersWidget = await orders.widget("Sold");
+    const mixed = await dashboard("Orders and pay");
+    await mixed.widget("Sold too");
+    const paid = await owner.call().dashboards.upsertWidget({
+      dashboardId: mixed.id,
+      title: "Paid",
+      kind: "metric",
+      config: { tableId: payroll, column: "amount", fn: "sum" },
+    });
+    const clerk = plainBrowsers(() => db)();
+    const clerkId = await signUpProved(clerk, db, {
+      email: `clerk-${randomBytes(6).toString("hex")}@example.org`,
+      displayName: "Cleo Clerk",
+      password: "correct horse battery staple",
+    });
+    /** A role on one table of the base, and on nothing else of it. */
+    const readTable = (id: string) =>
+      withAudit(db, { userId: world.ownerId, source: "web" }, (tx) =>
+        tx
+          .insertInto("attributions")
+          .values({
+            userId: clerkId,
+            role: "viewer",
+            scope: "table",
+            scopeId: id,
+          })
+          .execute(),
+      );
+    await readTable(tableId);
+    const listed = async () =>
+      (await clerk.call().dashboards.list({ baseId })).dashboards.map(
+        (item) => item.name,
+      );
+
+    expect(await listed()).toContain("Orders alone");
+    expect(await listed()).not.toContain("Orders and pay");
+    expect(
+      (await clerk.call().dashboards.get({ dashboardId: orders.id })).widgets,
+    ).toHaveLength(1);
+    expect(
+      await errorCode(clerk.call().dashboards.get({ dashboardId: mixed.id })),
+    ).toBe("access_denied");
+    expect(
+      await errorCode(
+        clerk.call().dashboards.widgetData({
+          dashboardId: mixed.id,
+          widgetId: paid.id,
+        }),
+      ),
+    ).toBe("access_denied");
+    expect(
+      await errorCode(
+        clerk.call().dashboards.widgetData({
+          dashboardId: orders.id,
+          widgetId: ordersWidget.id,
+        }),
+      ),
+    ).toBe("ok");
+
+    // Once they read the other table too, it shows.
+    await readTable(payroll);
+    expect(await listed()).toContain("Orders and pay");
+    expect(
+      (await clerk.call().dashboards.get({ dashboardId: mixed.id })).widgets,
+    ).toHaveLength(2);
   });
 });

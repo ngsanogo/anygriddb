@@ -1,13 +1,15 @@
 /**
- * A mute lifted on the notification settings, through the real router on
- * a migrated database: the settings no longer list it, what it silenced
- * reaches the person again, and no one lifts another's.
+ * A person's notifications, through the real router on a migrated
+ * database. A mute lifted on the settings: they no longer list it, what
+ * it silenced reaches the person again, and no one lifts another's. And
+ * the bell: its count is of what its list shows.
  */
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
 import {
   errorCode,
+  joinBase,
   plainBrowsers,
   type TestBrowser,
 } from "./caller.test-helpers.js";
@@ -98,5 +100,159 @@ describe("a mute lifted", () => {
       ),
     ).toBe("UNAUTHORIZED");
     expect((await mutes(owner)).map((item) => item.id)).toEqual([theirs?.id]);
+  });
+});
+
+describe("the bell", () => {
+  let world: BaseWorld;
+  let owner: TestBrowser;
+  let viewer: TestBrowser;
+  let viewerId = "";
+  let visits = { tableId: "", rowId: "" };
+  let stock = { tableId: "", rowId: "" };
+  let annexId = "";
+
+  /** A table with one row, in `baseId`. */
+  const tableIn = async (baseId: string, name: string) => {
+    const tableId = (
+      await owner.call().catalog.createTable({
+        baseId,
+        name,
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      })
+    ).id;
+    const rowId = (
+      await owner.call().rows.insert({ tableId, values: { title: "Monday" } })
+    ).id;
+    return { tableId, rowId };
+  };
+
+  /** The owner names the viewer in a comment on the table's row. */
+  const mention = (where: { tableId: string; rowId: string }) =>
+    owner.call().rows.addComment({
+      ...where,
+      body: `@[Vera Viewer](${viewerId}) can you check this?`,
+    });
+
+  /** What the bell lists is about, newest first, and the count beside it. */
+  const bell = async (limit = 50) => {
+    const { notifications, unread } = await viewer
+      .call()
+      .notifications.list({ limit });
+    return {
+      listed: notifications.map((item) => {
+        if (item.tableId === null) return "no table";
+        return item.tableId === visits.tableId ? "Visits" : "Stock";
+      }),
+      unread,
+    };
+  };
+
+  beforeAll(async () => {
+    world = await baseWorld("notifications_bell", "Clinic");
+    ({ owner, viewer, viewerId } = world);
+    visits = await tableIn(world.baseId, "Visits");
+    annexId = (await owner.call().catalog.createBase({ name: "Annex" })).id;
+    stock = await tableIn(annexId, "Stock");
+    await joinBase(world.db, {
+      baseId: annexId,
+      userId: viewerId,
+      role: "viewer",
+    });
+    // The oldest is about no table, as a notice about a base or an account
+    // is. Written by hand: nothing a viewer is told names none.
+    await world.db
+      .insertInto("notifications")
+      .values({
+        userId: viewerId,
+        kind: "role_given",
+        actorId: world.ownerId,
+        data: { baseId: world.baseId, base: "Clinic", role: "viewer" },
+      })
+      .execute();
+    await mention(visits);
+    await mention(visits);
+    await mention(stock);
+  }, 120_000);
+
+  afterAll(async () => {
+    await world.close();
+  });
+
+  it("counts what it lists", async () => {
+    expect(await bell()).toEqual({
+      listed: ["Stock", "Visits", "Visits", "no table"],
+      unread: 4,
+    });
+  });
+
+  it("neither lists nor counts a table its person no longer reads, and leaves it no place in the list", async () => {
+    await owner.call().catalog.revoke({ baseId: annexId, userId: viewerId });
+    try {
+      // What is about no table stays, in the list and in the count.
+      expect(await bell()).toEqual({
+        listed: ["Visits", "Visits", "no table"],
+        unread: 3,
+      });
+      // The newest is about the table no longer read: the one place asked
+      // for goes to the newest that is shown.
+      expect(await bell(1)).toEqual({ listed: ["Visits"], unread: 3 });
+    } finally {
+      await joinBase(world.db, {
+        baseId: annexId,
+        userId: viewerId,
+        role: "viewer",
+      });
+    }
+    expect((await bell()).unread).toBe(4);
+  });
+
+  it("neither lists nor counts a table in the trash, or of a base there, until it is put back", async () => {
+    await owner.call().catalog.deleteTable({ tableId: visits.tableId });
+    try {
+      expect(await bell()).toEqual({
+        listed: ["Stock", "no table"],
+        unread: 2,
+      });
+    } finally {
+      await owner.call().catalog.restore({ kind: "table", id: visits.tableId });
+    }
+    await owner.call().catalog.deleteBase({ baseId: annexId });
+    try {
+      expect(await bell()).toEqual({
+        listed: ["Visits", "Visits", "no table"],
+        unread: 3,
+      });
+    } finally {
+      await owner.call().catalog.restore({ kind: "base", id: annexId });
+    }
+    expect(await bell()).toEqual({
+      listed: ["Stock", "Visits", "Visits", "no table"],
+      unread: 4,
+    });
+  });
+
+  it("counts the unread alone, whatever the list is asked for", async () => {
+    const { notifications } = await viewer
+      .call()
+      .notifications.list({ limit: 50 });
+    await viewer.call().notifications.markRead({
+      ids: notifications
+        .filter((item) => item.tableId === stock.tableId)
+        .map((item) => item.id),
+    });
+    expect(await bell()).toEqual({
+      listed: ["Stock", "Visits", "Visits", "no table"],
+      unread: 3,
+    });
+    const waiting = await viewer
+      .call()
+      .notifications.list({ limit: 1, unreadOnly: true });
+    expect(waiting.notifications).toHaveLength(1);
+    expect(waiting.unread).toBe(3);
+    await viewer.call().notifications.markRead({});
+    expect(
+      await viewer.call().notifications.list({ limit: 1, unreadOnly: true }),
+    ).toEqual({ notifications: [], unread: 0 });
   });
 });

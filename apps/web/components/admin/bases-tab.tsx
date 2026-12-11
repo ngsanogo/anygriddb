@@ -16,6 +16,7 @@ import { useColumnSort } from "../sort-header";
 import { useReadsAll } from "./admin-access";
 import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
+import { LoadFailed } from "../shell/load-failed";
 
 type Trashed =
   RouterOutputs["admin"]["baseOverview"]["trashed"]["items"][number];
@@ -132,11 +133,7 @@ export function BasesTab() {
           <SkeletonRows />
         </Loading>
       ) : null}
-      {bases.error ? (
-        <p role="alert" className="text-sm text-danger">
-          {errorText(bases.error)}
-        </p>
-      ) : null}
+      {bases.error ? <LoadFailed error={bases.error} part /> : null}
       {bases.data && list.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {asked || ownerlessOnly ? t`No base matches.` : t`No base yet.`}
@@ -220,6 +217,9 @@ export function BasesTab() {
         </>
       ) : null}
 
+      {trashed.isError && !trashed.data && !bases.error ? (
+        <LoadFailed error={trashed.error} part />
+      ) : null}
       {trashItems.length > 0 ? (
         <section aria-label={t`Deleted bases`} className="mt-6">
           <h3 className="text-sm font-semibold">{t`Deleted bases`}</h3>

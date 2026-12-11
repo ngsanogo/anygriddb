@@ -5,6 +5,7 @@
  * alert, while PostgreSQL does not answer or every connection of the pool
  * is taken.
  */
+import { answeredWithin } from "@anygriddb/db";
 
 /** How long the database has to answer before the process is not ready. */
 const READY_WITHIN_MS = 2_000;
@@ -33,8 +34,14 @@ export function migrationsCurrent(
   return expected.every((name) => have.has(name));
 }
 
+/**
+ * What the database says to `ask` within the limit: false when it fails,
+ * or says nothing in time. A statement still unanswered then is given up
+ * with its connection: nobody waits for it any more, and a probe a second
+ * would otherwise leave the pool none while the server says nothing.
+ */
 async function answers(
-  ping: () => Promise<unknown>,
+  ask: () => Promise<boolean>,
   withinMs: number,
 ): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -45,11 +52,8 @@ async function answers(
   });
   try {
     return await Promise.race([
-      // A ping that fails after the limit has nobody left to tell.
-      ping().then(
-        () => true,
-        () => false,
-      ),
+      // An answer that fails after the limit has nobody left to tell.
+      answeredWithin(withinMs, ask).catch(() => false),
       late,
     ]);
   } finally {
@@ -73,14 +77,11 @@ export function readinessProbe(deps: {
   let last: { at: number; value: Promise<Readiness> } | undefined;
   return () => {
     if (last && now() - last.at < KEEP_MS) return last.value;
+    const withinMs = deps.withinMs ?? READY_WITHIN_MS;
+    const { ping, migrations: applied } = deps;
     const value = Promise.all([
-      answers(deps.ping, deps.withinMs ?? READY_WITHIN_MS),
-      deps.migrations
-        ? deps.migrations().then(
-            (current) => current,
-            () => false,
-          )
-        : undefined,
+      answers(() => ping().then(() => true), withinMs),
+      applied ? answers(applied, withinMs) : undefined,
     ]).then(([database, migrations]) => ({
       ok: database && migrations !== false,
       database,

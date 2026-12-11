@@ -23,7 +23,7 @@ import {
   noteDemand,
 } from "../access/declaration.js";
 import { asksProof } from "./proof-rule.js";
-import { baseProcedure, requireUser } from "./init.js";
+import { baseProcedure, callFactors, requireUser } from "./init.js";
 
 /** Whether the call under way is one an auditor may make. */
 const auditorCall = new AsyncLocalStorage<boolean>();
@@ -127,7 +127,7 @@ export async function requireInstance(ctx: Context) {
   if (!opened || ctx.tokenScope) {
     throw new AppError("access_denied");
   }
-  await assertEnrolled(ctx.db, user, []);
+  await assertEnrolled(ctx.db, user, [], false, await callFactors(ctx));
   return user;
 }
 

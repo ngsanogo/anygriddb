@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseColumnConfig } from "./field-config";
 import { parseFormula } from "./formula";
+import { PRIMARY_TYPES } from "./field-types";
 import { deriveColumnName } from "./names";
 import { columnDefinitionSchema } from "./schemas";
 import { BASE_TEMPLATES, findTemplate, templateOn } from "./templates";
@@ -162,8 +163,136 @@ describe("a template's sample dates", () => {
     expect(shown("crm", "deals", "cloture")).toBe(true);
   });
 
+  it("keep an empty value, a list and a text as written", () => {
+    const made = templateOn(
+      {
+        id: "t",
+        name: "T",
+        description: "",
+        tables: [
+          {
+            key: "items",
+            name: "Items",
+            columns: [],
+            rows: [{ empty: null, tags: ["a"], name: "x", due: { day: 1 } }],
+          },
+        ],
+      },
+      new Date("2026-06-15T12:00:00Z"),
+    );
+    expect(made.tables[0]?.rows).toEqual([
+      { empty: null, tags: ["a"], name: "x", due: "2026-06-16" },
+    ]);
+  });
+
   it("leave a project under way and a task late, as a team finds them", () => {
     const [redesign] = rowsOf("projects", "projects", new Date("2026-06-15"));
     expect(redesign).toMatchObject({ debut: "2026-05-28", fin: "2026-07-13" });
   });
+});
+
+describe("what a template's views, forms and links name", () => {
+  it.each(BASE_TEMPLATES.map((template) => [template.id, template] as const))(
+    "%s names only fields, options and rows its base holds",
+    (_, template) => {
+      const links = template.links ?? [];
+      for (const table of template.tables) {
+        const where = `${template.id}.${table.key}`;
+        const columns = new Map(
+          table.columns.map((column) => [column.name ?? "", column]),
+        );
+        // A link adds a field on each side of it.
+        const fields = new Set([
+          ...columns.keys(),
+          ...links
+            .filter((link) => link.from === table.key)
+            .map((link) => link.name),
+          ...links
+            .filter((link) => link.to === table.key)
+            .map((link) => link.inverseName),
+        ]);
+        expect(table.rows?.length ?? 0, where).toBeGreaterThan(0);
+        // Each sample row has a name: the first field that can labels it.
+        const primary = table.columns.find((column) =>
+          PRIMARY_TYPES.has(column.fieldType),
+        );
+        expect(primary, where).toBeDefined();
+        for (const row of table.rows ?? []) {
+          expect(row[primary?.name ?? ""], where).toBeTruthy();
+        }
+        for (const view of table.views ?? []) {
+          const config = view.config ?? {};
+          for (const [key, value] of Object.entries(config)) {
+            if (key.endsWith("Column")) {
+              expect(
+                fields.has(String(value)),
+                `${where} ${view.name} ${key}`,
+              ).toBe(true);
+            }
+          }
+          const form = config.form as
+            { fields: Array<{ column: string }> } | undefined;
+          for (const field of form?.fields ?? []) {
+            expect(fields.has(field.column), `${where} ${view.name}`).toBe(
+              true,
+            );
+          }
+          const typeOf = (key: string) =>
+            columns.get(String(config[key]))?.fieldType;
+          if (view.viewType === "kanban") {
+            expect(typeOf("stackColumn"), `${where} ${view.name}`).toBe(
+              "single_select",
+            );
+          }
+          if (view.viewType === "calendar" || view.viewType === "timeline") {
+            for (const key of ["startColumn", "endColumn"]) {
+              if (config[key] === undefined) continue;
+              expect(
+                ["date", "datetime"],
+                `${where} ${view.name} ${key}`,
+              ).toContain(typeOf(key));
+            }
+          }
+        }
+        // A sample row's choice is one of its field's options, each in its colour.
+        for (const column of table.columns) {
+          if (column.fieldType !== "single_select") continue;
+          for (const option of (
+            column.config as { options?: Array<{ color?: string }> }
+          ).options ?? []) {
+            expect(option.color, `${where}.${column.name}`).toMatch(/^[a-z]+$/);
+          }
+          const options = new Set(
+            (
+              (column.config as { options?: Array<{ name: string }> })
+                .options ?? []
+            ).map((option) => option.name),
+          );
+          for (const row of table.rows ?? []) {
+            const value = row[column.name ?? ""];
+            if (value === undefined || value === null) continue;
+            expect(
+              typeof value === "string" && options.has(value),
+              `${where}.${column.name}`,
+            ).toBe(true);
+          }
+        }
+      }
+      for (const link of links) {
+        const rowsOf = (key: string) =>
+          template.tables.find((table) => table.key === key)?.rows?.length ?? 0;
+        const where = `${template.id} ${link.from}.${link.name}`;
+        expect(link.rows?.length ?? 0, where).toBeGreaterThan(0);
+        for (const [from, to] of link.rows ?? []) {
+          expect(from, where).toBeLessThan(rowsOf(link.from));
+          expect(to, where).toBeLessThan(rowsOf(link.to));
+        }
+        // A link to one row keeps one: a second pair would be dropped.
+        if (!link.multiple) {
+          const froms = (link.rows ?? []).map(([from]) => from);
+          expect(new Set(froms).size, where).toBe(froms.length);
+        }
+      }
+    },
+  );
 });

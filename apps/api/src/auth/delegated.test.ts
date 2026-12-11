@@ -37,6 +37,19 @@ describe("what a token is entrusted", () => {
     }
   });
 
+  it("reads the switches of a token entrusted each permission by name", () => {
+    expect(switchesOf([...PERMISSIONS])).toEqual({
+      readOnly: false,
+      allowDelete: true,
+    });
+    // Deleting without writing is no switch a token is made with.
+    expect(
+      switchesOf(
+        PERMISSIONS.filter((permission) => permission !== "rows.write"),
+      ),
+    ).toEqual({ readOnly: true, allowDelete: false });
+  });
+
   it("keeps only the catalogue's permissions, in its order", () => {
     expect(permissionsOf(["rows.write", "nonsense", "rows.read"])).toEqual([
       "rows.read",

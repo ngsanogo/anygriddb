@@ -47,3 +47,14 @@ describe("a zone's offsets outside the span CONVERT_TZ converts", () => {
     expect(insideConvertedSpan(at("2038-01-01T00:00:00Z"))).toBe(false);
   });
 });
+
+describe("a zone's offset where the span ends", () => {
+  it("is the zone's offset of 2037, not its offset before 1970", () => {
+    // Apia moved across the date line in 2011: -11:00 then, +13:00 now.
+    const apia = zoneHistory("Pacific/Apia");
+    expect(apia).toBeDefined();
+    if (!apia) return;
+    expect(offsetAt(apia, at("1969-07-01T00:00:00Z"))).toBe(-11 * 3600);
+    expect(offsetAt(apia, at("2038-01-01T12:00:00Z"))).toBe(13 * 3600);
+  });
+});

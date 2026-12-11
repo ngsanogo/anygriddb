@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  boundsText,
+  isTimeZone,
   linkColumnConfig,
   parseColumnConfig,
   readerColumnConfig,
   rollupFitsTarget,
+  selectOptionNames,
   settingsFromBefore,
 } from "./field-config";
 
@@ -159,6 +162,38 @@ describe("parseColumnConfig", () => {
 });
 
 describe("rollupFitsTarget", () => {
+  it("holds every function that computes on numbers to numbers", () => {
+    for (const fn of [
+      "sum",
+      "avg",
+      "sum_distinct",
+      "avg_distinct",
+      "std_dev",
+      "variance",
+      "std_dev_pop",
+      "variance_pop",
+    ] as const) {
+      expect(rollupFitsTarget(fn, "rating")).toBe(true);
+      expect(rollupFitsTarget(fn, "autonumber")).toBe(true);
+      expect(rollupFitsTarget(fn, "text")).toBe(false);
+      expect(rollupFitsTarget(fn, "lookup")).toBe(true);
+    }
+  });
+
+  it("finds the first and last of any date, and of nothing else", () => {
+    for (const fn of ["earliest", "latest"] as const) {
+      for (const target of [
+        "date",
+        "datetime",
+        "created_time",
+        "last_modified_time",
+      ] as const) {
+        expect(rollupFitsTarget(fn, target)).toBe(true);
+      }
+      expect(rollupFitsTarget(fn, "number")).toBe(false);
+    }
+  });
+
   it("computes numbers on numbers, durations, and checkboxes", () => {
     for (const fn of ["sum", "avg", "std_dev_pop", "variance_pop"] as const) {
       expect(rollupFitsTarget(fn, "number")).toBe(true);
@@ -177,6 +212,196 @@ describe("rollupFitsTarget", () => {
     expect(rollupFitsTarget("sum", "rollup")).toBe(true);
     expect(rollupFitsTarget("concatenate", "text")).toBe(true);
     expect(rollupFitsTarget("count", "attachment")).toBe(true);
+  });
+});
+
+describe("a field's settings, value by value", () => {
+  const refused =
+    (fieldType: Parameters<typeof parseColumnConfig>[0]) => (config: unknown) =>
+      expect(() => parseColumnConfig(fieldType, config)).toThrow(
+        "Invalid column",
+      );
+
+  it("takes a time zone by its name, never an offset nor a name unknown", () => {
+    for (const zone of [
+      "UTC",
+      "GMT",
+      "Europe/Paris",
+      "America/Argentina/Buenos_Aires",
+      "Etc/GMT+5",
+    ]) {
+      expect(isTimeZone(zone)).toBe(true);
+    }
+    // An offset's sign reads the other way round in a database's zone.
+    for (const zone of ["+05:00", "-0300", "Etc/Unknown", "Europe/Paris "]) {
+      expect(isTimeZone(zone)).toBe(false);
+    }
+    expect(
+      parseColumnConfig("datetime", {
+        date: { timeZone: "Europe/Paris", format: "eu", hour12: false },
+      }),
+    ).toEqual({
+      date: { timeZone: "Europe/Paris", format: "eu", hour12: false },
+    });
+    refused("datetime")({ date: { timeZone: "+05:00" } });
+  });
+
+  it.each(["iso", "eu", "us", "long", "relative"])(
+    "writes a date the %s way",
+    (format) => {
+      expect(parseColumnConfig("date", { date: { format } })).toEqual({
+        date: { format },
+      });
+    },
+  );
+
+  it("writes a number as a decimal, a percent or an amount in a currency", () => {
+    for (const number of [
+      { style: "decimal", precision: 0, thousands: true },
+      { style: "percent", precision: 8 },
+      { style: "currency", currency: "EUR" },
+    ]) {
+      expect(parseColumnConfig("number", { number })).toEqual({ number });
+    }
+    for (const currency of ["EURO", "1EUR", "eur", "EU"]) {
+      refused("number")({ number: { style: "currency", currency } });
+    }
+    refused("number")({ number: { style: "scientific" } });
+  });
+
+  it("reads a choice's name without its spaces, once", () => {
+    expect(
+      parseColumnConfig("single_select", {
+        options: [{ name: " Red ", color: "red" }],
+      }),
+    ).toEqual({ options: [{ name: "Red", color: "red" }] });
+    refused("single_select")({
+      options: [
+        { name: " Red", color: "red" },
+        { name: "Red", color: "blue" },
+      ],
+    });
+    refused("multi_select")({ options: [{ name: "   ", color: "red" }] });
+  });
+
+  it("names a lookup's link and field as a column is named", () => {
+    expect(
+      parseColumnConfig("lookup", { relation: "_client2", target: "name" }),
+    ).toEqual({ relation: "_client2", target: "name" });
+    for (const relation of ["Client", "client-x", "1client", "a".repeat(64)]) {
+      refused("lookup")({ relation, target: "name" });
+      refused("rollup")({ relation: "client", target: relation, fn: "sum" });
+    }
+  });
+
+  it("offers a link's rows from a shared view or by a filter, never both", () => {
+    const view = "00000000-0000-4000-8000-000000000001";
+    const filter = {
+      conjunction: "and",
+      conditions: [{ column: "salary", op: "gt", value: 1 }],
+    };
+    for (const selectFrom of [{ view }, { filter }]) {
+      expect(
+        parseColumnConfig("relation_many_to_many", { selectFrom }),
+      ).toEqual({ selectFrom });
+    }
+    for (const selectFrom of [{ view, filter }, { view: "list" }, {}]) {
+      refused("relation_one_to_many")({ selectFrom });
+    }
+  });
+
+  const onName = {
+    conjunction: "and",
+    conditions: [{ column: "name", op: "is", value: "A" }],
+  };
+
+  it.each([
+    ["duration", { durationFormat: "h:mm:ss" }],
+    ["user", { multiple: true, notify: false }],
+    [
+      "relation_one_to_many",
+      { inverseOf: "00000000-0000-4000-8000-000000000003" },
+    ],
+    ["long_text", { richText: true, defaultValue: "Hello" }],
+    ["created_time", { date: { format: "iso" } }],
+    ["last_modified_time", { date: { format: "relative" } }],
+    [
+      "single_select",
+      { options: [{ name: "Red", color: "red" }], defaultValue: "Red" },
+    ],
+    ["number", { max: "10" }],
+    ["number", { min: "5", max: "5", defaultValue: 5 }],
+    ["lookup", { relation: "client", target: "name", filter: onName }],
+    [
+      "rollup",
+      { relation: "client", target: "amount", fn: "sum", filter: onName },
+    ],
+  ] as const)("takes a %s's own settings: %j", (fieldType, config) => {
+    expect(parseColumnConfig(fieldType, config)).toEqual(config);
+  });
+
+  it("refuses a default a number cannot hold, and choices that are no list", () => {
+    refused("number")({ defaultValue: 1e300 });
+    refused("single_select")({ options: "Red" });
+  });
+
+  it("reads settings that are no object as none", () => {
+    expect(parseColumnConfig("text", "mask")).toEqual({});
+    expect(parseColumnConfig("text", ["mask"])).toEqual({});
+    expect(selectOptionNames({})).toEqual([]);
+    expect(Object.keys(linkColumnConfig({}))).toEqual([]);
+  });
+
+  it("keeps a short text's empty default, whatever its mask", () => {
+    expect(
+      parseColumnConfig("text", { mask: "###", defaultValue: "" }),
+    ).toEqual({ mask: "###", defaultValue: "" });
+    refused("text")({ mask: "###", defaultValue: "12" });
+  });
+});
+
+describe("a button's settings", () => {
+  const automationId = "00000000-0000-4000-8000-000000000002";
+  const url = "https://example.org/{{record_id}}";
+
+  it("opens an address, or runs automations, and says which in a label", () => {
+    expect(
+      parseColumnConfig("button", {
+        button: { label: " Open ", action: "open_url", url: ` ${url} ` },
+      }),
+    ).toEqual({ button: { label: "Open", action: "open_url", url } });
+    for (const button of [
+      { label: "x".repeat(40), action: "open_url", url: "x".repeat(2_000) },
+      { label: "Run", action: "run_automation", automationId },
+      // The automations whose trigger is this button.
+      { label: "Run", action: "run_automation" },
+    ]) {
+      expect(parseColumnConfig("button", { button })).toEqual({ button });
+    }
+  });
+
+  it.each([
+    ["no address to open", { label: "Open", action: "open_url" }],
+    ["an empty address", { label: "Open", action: "open_url", url: "   " }],
+    [
+      "an address and an automation",
+      { label: "Open", action: "open_url", url, automationId },
+    ],
+    [
+      "an address for automations",
+      { label: "Run", action: "run_automation", url },
+    ],
+    ["an empty label", { label: "   ", action: "open_url", url }],
+    ["a label too long", { label: "x".repeat(41), action: "open_url", url }],
+    [
+      "an address too long",
+      { label: "Open", action: "open_url", url: "x".repeat(2_001) },
+    ],
+    ["another action", { label: "Open", action: "close", url }],
+  ])("refuses %s", (_, button) => {
+    expect(() => parseColumnConfig("button", { button })).toThrow(
+      "Invalid column",
+    );
   });
 });
 
@@ -272,6 +497,20 @@ describe("a field's settings under a reader's field rules", () => {
     expect(readerColumnConfig(config, rules)).toEqual(config);
   });
 
+  it("takes out a formula that reads a hidden field beside others", () => {
+    const kept = readerColumnConfig(
+      {
+        expr: {
+          op: "gt",
+          left: { op: "col", name: "title" },
+          right: { op: "col", name: "salary" },
+        },
+      } as never,
+      rules,
+    );
+    expect(kept.expr).toBeUndefined();
+  });
+
   it("takes out a lookup through or onto a hidden field", () => {
     for (const config of [
       { relation: "salary", target: "name" },
@@ -290,6 +529,34 @@ describe("a field's settings under a reader's field rules", () => {
       rules,
     );
     expect(kept).toEqual({ relation: "link", target: "name" });
+    // One condition on a hidden field among others is enough.
+    const beside = readerColumnConfig(
+      {
+        relation: "link",
+        target: "name",
+        filter: {
+          conjunction: "or",
+          conditions: [
+            { column: "name", op: "is", value: "A" },
+            ...onSecret.conditions,
+          ],
+        },
+      },
+      rules,
+    );
+    expect(beside).toEqual({ relation: "link", target: "name" });
+  });
+
+  it("keeps a lookup's condition on fields the reader sees", () => {
+    const config = {
+      relation: "link",
+      target: "name",
+      filter: {
+        conjunction: "and" as const,
+        conditions: [{ column: "name", op: "is" as const, value: "A" }],
+      },
+    };
+    expect(readerColumnConfig(config, rules)).toEqual(config);
   });
 
   it("keeps a link's selection without its conditions on a hidden field", () => {
@@ -317,12 +584,12 @@ describe("a field's settings under a reader's field rules", () => {
         button: {
           label: "Open",
           action: "open_url",
-          url: "https://example.org/{{ salary }}/{{title}}",
+          url: "https://example.org/{{ salary }}/{{title}}/{{salary}}/{{  salary  }}",
         },
       },
       rules,
     );
-    expect(kept.button?.url).toBe("https://example.org//{{title}}");
+    expect(kept.button?.url).toBe("https://example.org//{{title}}//");
   });
 });
 
@@ -344,5 +611,14 @@ describe("a field's settings from before its bounds (ADR 0141)", () => {
     expect(settingsFromBefore("text", { appearance: "plain" })).toEqual({
       appearance: "plain",
     });
+    // Only a number had that setting.
+    expect(settingsFromBefore("rating", { nonNegative: true })).toEqual({});
+  });
+
+  it("says a number's bounds in no language", () => {
+    expect(boundsText({ min: "0", max: "120" })).toBe("0 – 120");
+    expect(boundsText({ min: "0" })).toBe("≥ 0");
+    expect(boundsText({ max: "120" })).toBe("≤ 120");
+    expect(boundsText({})).toBe("≤ ");
   });
 });

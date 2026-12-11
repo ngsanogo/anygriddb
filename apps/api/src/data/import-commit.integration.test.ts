@@ -17,7 +17,12 @@ import { readImportFile, scanImportFile } from "../import-file.js";
 import { onDisk } from "../import-file.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import { withAudit } from "./audit-context.js";
-import { importIntoTable, type ImportSource } from "./import-commit.js";
+import {
+  importIntoTable,
+  newTableColumns,
+  rowsSource,
+  type ImportSource,
+} from "./import-commit.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -208,6 +213,201 @@ describe("an import read as it is written", () => {
     { source: 0, column: "code" },
     { source: 1, column: "qty" },
   ];
+
+  it("makes no field and adds no option for one who may no longer change the table's fields", async () => {
+    // Asked of the job when it runs: the role may have gone since the
+    // request was taken.
+    const target = await table("Kept");
+    const fields = async () =>
+      (
+        await db
+          .selectFrom("dataColumns")
+          .select(["name", "config"])
+          .where("tableId", "=", target.id)
+          .where("deletedAt", "is", null)
+          .orderBy("position")
+          .execute()
+      ).map((column) => [
+        column.name,
+        (
+          column.config as { options?: Array<{ name: string }> } | null
+        )?.options?.map((option) => option.name) ?? null,
+      ]);
+    const rows = async () =>
+      (
+        await sql<{ code: string; stage: string | null }>`
+          select code, stage from ${sql.table(target.physicalName)} order by code
+        `.execute(db)
+      ).rows;
+    const before = await fields();
+    const run = (
+      mapping: Parameters<typeof importIntoTable>[1]["mapping"],
+      canManage: boolean,
+    ) =>
+      importIntoTable(db, {
+        userId: owner,
+        table: target,
+        source: rowsSource(
+          ["Code", "Stage", "Note"],
+          [
+            ["A", "Open", "kept"],
+            ["B", "Closed", "kept"],
+          ],
+        ),
+        mapping,
+        addOptions: true,
+        canManage,
+        eventKey: `import:manage-${suffix}-${String(canManage)}`,
+      });
+
+    await expect(
+      run(
+        [
+          { source: 0, column: "code" },
+          { source: 2, create: { label: "Note", fieldType: "text" } },
+        ],
+        false,
+      ),
+    ).rejects.toMatchObject({ code: "access_denied" });
+    expect(await rows()).toEqual([]);
+
+    const plain = await run(
+      [
+        { source: 0, column: "code" },
+        { source: 1, column: "stage" },
+      ],
+      false,
+    );
+    expect(plain).toMatchObject({ inserted: 1, failed: 1, createdColumns: 0 });
+    expect(await fields()).toEqual(before);
+    expect(await rows()).toEqual([{ code: "A", stage: "Open" }]);
+
+    // Its twin, who may: the option is added and the line written.
+    const managed = await run(
+      [
+        { source: 0, column: "code" },
+        { source: 1, column: "stage" },
+      ],
+      true,
+    );
+    expect(managed).toMatchObject({ inserted: 2, failed: 0 });
+    expect((await fields()).find(([name]) => name === "stage")).toEqual([
+      "stage",
+      ["Open", "Closed"],
+    ]);
+  });
+
+  it("makes a select from the file's values, in a table that exists and in one made for the file", async () => {
+    const file = () =>
+      rowsSource(
+        ["Code", "Kind", "Tags"],
+        [
+          ["A", "Big", "red, blue"],
+          ["B", "Small", "blue"],
+          ["C", "big", ""],
+        ],
+      );
+    const mapping = [
+      { source: 1, create: { label: "Kind", fieldType: "single_select" } },
+      { source: 2, create: { label: "Tags", fieldType: "multi_select" } },
+    ] as const;
+    const optionsOf = async (tableId: string) =>
+      Object.fromEntries(
+        (
+          await db
+            .selectFrom("dataColumns")
+            .select(["label", "config"])
+            .where("tableId", "=", tableId)
+            .where("label", "in", ["Kind", "Tags"])
+            .execute()
+        ).map((column) => [
+          column.label,
+          (column.config as { options: Array<{ name: string }> }).options.map(
+            (option) => option.name,
+          ),
+        ]),
+      );
+    const cells = async (physicalName: string, kind: string, tags: string) =>
+      (
+        await sql<{ kind: string | null; tags: string[] | null }>`
+          select ${sql.ref(kind)} as kind, ${sql.ref(tags)} as tags
+            from ${sql.table(physicalName)} order by ag_seq
+        `.execute(db)
+      ).rows.map((row) => [row.kind, row.tags]);
+    const expected = [
+      ["Big", ["red", "blue"]],
+      ["Small", ["blue"]],
+      ["Big", null],
+    ];
+
+    // Made by the import in a table that exists.
+    const target = await table("Sorted");
+    const into = await importIntoTable(db, {
+      userId: owner,
+      table: target,
+      source: file(),
+      mapping: [{ source: 0, column: "code" }, ...mapping],
+      addOptions: false,
+      canManage: true,
+      eventKey: `import:selects-${suffix}`,
+    });
+    expect(into).toMatchObject({ inserted: 3, failed: 0, createdColumns: 2 });
+    expect(await optionsOf(target.id)).toEqual({
+      Kind: ["Big", "Small"],
+      Tags: ["red", "blue"],
+    });
+    const names = Object.fromEntries(
+      (
+        await db
+          .selectFrom("dataColumns")
+          .select(["label", "name"])
+          .where("tableId", "=", target.id)
+          .execute()
+      ).map((column) => [column.label, column.name]),
+    );
+    expect(
+      await cells(target.physicalName, names.Kind ?? "", names.Tags ?? ""),
+    ).toEqual(expected);
+
+    // Made with the table, as the request does before the job reads the
+    // file: the first option it held goes.
+    const { id } = await insertTable(db, owner, {
+      baseId,
+      name: "Made for the file",
+      columns: newTableColumns([...mapping]),
+    });
+    const made = await db
+      .selectFrom("dataTables")
+      .selectAll()
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    const created = (
+      await db
+        .selectFrom("dataColumns")
+        .select("name")
+        .where("tableId", "=", id)
+        .orderBy("position")
+        .execute()
+    ).map((column) => column.name);
+    expect(await optionsOf(id)).toEqual({ Kind: ["Option"], Tags: ["Option"] });
+    await importIntoTable(db, {
+      userId: owner,
+      table: made,
+      source: file(),
+      mapping: [...mapping],
+      addOptions: false,
+      canManage: true,
+      created,
+      eventKey: `import:made-${suffix}`,
+    });
+    expect(await optionsOf(id)).toEqual({
+      Kind: ["Big", "Small"],
+      Tags: ["red", "blue"],
+    });
+    expect(
+      await cells(made.physicalName, created[0] ?? "", created[1] ?? ""),
+    ).toEqual(expected);
+  });
 
   it("refuses the line of a row deleted while it imports, and writes the others", async () => {
     const target = await table("Gone");

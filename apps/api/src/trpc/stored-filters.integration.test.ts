@@ -17,6 +17,7 @@ import { DiskStore } from "../files/index.js";
 import { jobRunners } from "../job-runners.js";
 import { type JobRow, runJob } from "../jobs.js";
 import { registry } from "../observability.js";
+import { addLocalGroupMember, createLocalGroup } from "../scim/groups.js";
 import { listRecords } from "../public-api/operations.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { handleWebhookEvent } from "../webhooks.js";
@@ -555,10 +556,83 @@ describe("a stored filter whose field changed or went", () => {
     expect(sent.map((delivery) => delivery.webhookId)).toEqual([other]);
   });
 
-  it("a link field offers no more rows once the field its selection filters on is converted", async () => {
+  it("a webhook whose filter's field is deleted for good sends nothing through a field made under its name again", async () => {
+    const { id } = await owner.call().catalog.createTable({
+      baseId,
+      name: "Hooked, then purged",
+      columns: [
+        { name: "title", label: "Title", fieldType: "text" },
+        { name: "secret", label: "Secret", fieldType: "text" },
+      ],
+    });
+    const row = await owner.call().rows.insert({
+      tableId: id,
+      values: { title: "Case", secret: "yes" },
+    });
+    const hook = async (name: string, filter: Condition) =>
+      (
+        await owner.call().catalog.createWebhook({
+          tableId: id,
+          name,
+          kind: "smtp",
+          target: `${name}@example.org`,
+          events: ["update"],
+          includeValues: false,
+          filter: where(filter),
+        })
+      ).id;
+    const purged = await hook("purged", {
+      column: "secret",
+      op: "is",
+      value: "no",
+    });
+    const titled = await hook("titled", {
+      column: "title",
+      op: "is",
+      value: "Case",
+    });
+    await keeper.call().catalog.deleteColumn({ tableId: id, name: "secret" });
+    await purgeTrash(id, "secret");
+    await keeper.call().catalog.addColumn({
+      tableId: id,
+      name: "secret",
+      label: "Secret",
+      fieldType: "text",
+    });
+    await owner.call().rows.updateMany({
+      tableId: id,
+      updates: [{ rowId: row.id, values: { secret: "no" } }],
+    });
+
+    await handleWebhookEvent(
+      { db, key: new Map() as never, smtp: {}, log: () => undefined },
+      { tableId: id, rowId: row.id, event: "update" } as never,
+    );
+    const sent = await db
+      .selectFrom("deliveries")
+      .select("webhookId")
+      .where("webhookId", "in", [purged, titled])
+      .execute();
+    // The filter on another field is left as it was, and still sends.
+    expect(sent.map((delivery) => delivery.webhookId)).toEqual([titled]);
+    const listed = (await owner.call().catalog.webhooks({ tableId: id }))
+      .webhooks;
+    expect(
+      Object.fromEntries(listed.map((item) => [item.name, item.filterBroken])),
+    ).toEqual({ purged: true, titled: false });
+  });
+
+  const notSecret = where({ column: "secret", op: "is", value: "no" });
+
+  /**
+   * People, and a case whose link field offers those whose secret is "no";
+   * linked to them all first, if asked.
+   */
+  async function assigning(linkAll: boolean) {
+    serial += 1;
     const people = await owner.call().catalog.createTable({
       baseId,
-      name: "People",
+      name: `People ${String(serial)}`,
       columns: [
         { name: "title", label: "Title", fieldType: "text" },
         { name: "secret", label: "Secret", fieldType: "text" },
@@ -580,7 +654,7 @@ describe("a stored filter whose field changed or went", () => {
     }
     const cases = await owner.call().catalog.createTable({
       baseId,
-      name: "Assigned",
+      name: `Assigned ${String(serial)}`,
       columns: [{ name: "title", label: "Title", fieldType: "text" }],
     });
     const assigned = await owner
@@ -592,27 +666,35 @@ describe("a stored filter whose field changed or went", () => {
       kind: "many_to_many",
       targetTableId: people.id,
     });
+    if (linkAll) {
+      await owner.call().rows.setLinks({
+        tableId: cases.id,
+        rowId: assigned.id,
+        column: "person",
+        targetIds: ids,
+      });
+    }
     await owner.call().catalog.updateColumn({
       tableId: cases.id,
       name: "person",
-      config: {
-        selectFrom: {
-          filter: where({ column: "secret", op: "is", value: "no" }),
-        },
-      },
+      config: { selectFrom: { filter: notSecret } },
     });
-    const offered = () =>
+    const candidates = () =>
       owner.call().rows.linkCandidates({ tableId: cases.id, column: "person" });
-    expect((await offered()).rows.map((item) => item.label).sort()).toEqual([
-      "Ada",
-      "Grace",
-    ]);
+    const offered = async () =>
+      (await candidates()).rows.map((item) => item.label).sort();
+    expect(await offered()).toEqual(["Ada", "Grace"]);
+    return { people, cases, ids, assigned, candidates, offered };
+  }
+
+  it("a link field offers no more rows once the field its selection filters on is converted", async () => {
+    const { people, cases, ids, assigned, candidates } = await assigning(false);
     await keeper.call().catalog.updateColumn({
       tableId: people.id,
       name: "secret",
       fieldType: "boolean",
     });
-    expect(await errorCode(offered())).toBe("invalid_filter");
+    expect(await errorCode(candidates())).toBe("invalid_filter");
     expect(
       await errorCode(
         owner.call().rows.setLinks({
@@ -623,6 +705,51 @@ describe("a stored filter whose field changed or went", () => {
         }),
       ),
     ).toBe("invalid_filter");
+  });
+
+  it("a link's choices and a rollup's count whose field is deleted for good take up no field made under its name again", async () => {
+    const { people, cases, ids, candidates, offered } = await assigning(true);
+    await owner.call().catalog.addRollup({
+      tableId: cases.id,
+      name: "counted",
+      label: "Counted",
+      relation: "person",
+      target: "title",
+      fn: "count",
+      filter: notSecret,
+    });
+    const counted = async () =>
+      (await owner.call().rows.read({ tableId: cases.id, limit: 10 })).rows[0]
+        ?.counted;
+    expect(Number(await counted())).toBe(2);
+
+    await keeper.call().catalog.deleteColumn({
+      tableId: people.id,
+      name: "secret",
+    });
+    await purgeTrash(people.id, "secret");
+    // Made again under its name, and every person "no".
+    await keeper.call().catalog.addColumn({
+      tableId: people.id,
+      name: "secret",
+      label: "Secret",
+      fieldType: "text",
+    });
+    await owner.call().rows.updateMany({
+      tableId: people.id,
+      updates: ids.map((rowId) => ({ rowId, values: { secret: "no" } })),
+    });
+    // Neither offers nor counts Linus through the new field.
+    expect(await errorCode(candidates())).toBe("invalid_filter");
+    expect(await counted()).toBeNull();
+
+    // Saved again by its owner, each reads the field made since.
+    await owner.call().catalog.updateColumn({
+      tableId: cases.id,
+      name: "person",
+      config: { selectFrom: { filter: notSecret } },
+    });
+    expect(await offered()).toEqual(["Ada", "Grace", "Linus"]);
   });
 
   it("a form field shown only on a field's answer stays hidden once that field is deleted for good", async () => {
@@ -691,6 +818,120 @@ describe("a stored filter whose field changed or went", () => {
     expect(edited?.config.form?.fields?.at(-1)?.showIf).toEqual(
       where({ column: "ag_removed", op: "is", value: "other" }),
     );
+  });
+
+  it("a member's rule whose field is deleted for good shows them no row and no field, even under its name again", async () => {
+    const reader = browser();
+    const readerId = await signUpProved(reader, db, account("reader"));
+    await enrollTotp(reader);
+    // A group's role on a table, narrowed by its rule (ADR 0131).
+    const groupId = (
+      await createLocalGroup(db, ownerId, {
+        displayName: "Readers",
+        description: null,
+      })
+    ).id;
+    await addLocalGroupMember(db, ownerId, { groupId, userId: readerId });
+    /** A table, its rows, the group's role on it, and their rule. */
+    const ruled = async (
+      rule: {
+        rowFilter: ReturnType<typeof where> | null;
+        columns: Array<{
+          column: string;
+          access: "read";
+          rows?: ReturnType<typeof where>;
+        }>;
+      },
+      rows: Array<Record<string, string>>,
+    ) => {
+      serial += 1;
+      const { id } = await owner.call().catalog.createTable({
+        baseId,
+        name: `Ruled ${String(serial)}`,
+        columns: ["title", "region", "level", "salary"].map((name) => ({
+          name,
+          label: name,
+          fieldType: "text" as const,
+        })),
+      });
+      for (const values of rows) {
+        await owner.call().rows.insert({ tableId: id, values });
+      }
+      await owner
+        .call()
+        .catalog.setTableRole({ tableId: id, groupId, role: "viewer" });
+      await owner.call().catalog.setTableAcl({ tableId: id, groupId, ...rule });
+      return id;
+    };
+    const read = async (tableId: string) =>
+      Object.fromEntries(
+        (await reader.call().rows.read({ tableId, limit: 100 })).rows.map(
+          (row) => [String(row.title), row.salary ?? null],
+        ),
+      );
+    /** Deleted for good, then made again under its name and filled. */
+    const goneAndBack = async (tableId: string, name: string) => {
+      await keeper.call().catalog.deleteColumn({ tableId, name });
+      await purgeTrash(tableId, name);
+      await keeper.call().catalog.addColumn({
+        tableId,
+        name,
+        label: name,
+        fieldType: "text",
+      });
+      const all = (await owner.call().rows.read({ tableId, limit: 100 })).rows;
+      await owner.call().rows.updateMany({
+        tableId,
+        updates: all.map((row) => ({
+          rowId: row.id,
+          values: { [name]: name === "region" ? "EU" : "senior" },
+        })),
+      });
+    };
+    const people = [
+      { title: "Ana", region: "EU", level: "senior", salary: "100" },
+      { title: "Ben", region: "US", level: "junior", salary: "200" },
+    ];
+
+    // The rows a rule gives: none once their field went, not every one.
+    const regional = await ruled(
+      {
+        rowFilter: where({ column: "region", op: "is", value: "EU" }),
+        columns: [],
+      },
+      people,
+    );
+    expect(await read(regional)).toEqual({ Ana: "100" });
+    await goneAndBack(regional, "region");
+    expect(await read(regional)).toEqual({});
+
+    // A field shown on some rows: on none once their field went.
+    const levelled = await ruled(
+      {
+        rowFilter: null,
+        columns: [
+          { column: "title", access: "read" },
+          {
+            column: "salary",
+            access: "read",
+            rows: where({ column: "level", op: "is", value: "senior" }),
+          },
+        ],
+      },
+      people,
+    );
+    expect(await read(levelled)).toEqual({ Ana: "100", Ben: null });
+    await goneAndBack(levelled, "level");
+    expect(await read(levelled)).toEqual({ Ana: null, Ben: null });
+
+    // Saved again by its owner, the rule reads the field made since.
+    await owner.call().catalog.setTableAcl({
+      tableId: regional,
+      groupId,
+      rowFilter: where({ column: "region", op: "is", value: "EU" }),
+      columns: [],
+    });
+    expect(await read(regional)).toEqual({ Ana: "100", Ben: "200" });
   });
 
   describe("a stored setting that no longer reads", () => {

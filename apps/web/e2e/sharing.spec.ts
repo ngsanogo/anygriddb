@@ -5,6 +5,7 @@ import {
   clusterUrl,
   enableTotp,
   mailedMessage,
+  openBaseSettings,
   savedHere,
   signUp,
   signUpWithTable,
@@ -159,7 +160,7 @@ test("an owner invites an address, its account accepts, and reads what its permi
   await expect(page.getByText("This dashboard does not exist.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 
-  await page.goto(`${base}/settings`);
+  await openBaseSettings(page, base);
   await page.getByLabel("Invite by email").fill(guestEmail);
   // The role is named as the person will read it in the invitation.
   await page
@@ -188,7 +189,7 @@ test("an owner invites an address, its account accepts, and reads what its permi
 
   // A role given until a day (ADR 0146): asked the day, it says it misses
   // one, then lists it; "No end" takes it away.
-  await page.goto(`${base}/settings`);
+  await openBaseSettings(page, base);
   await page
     .getByRole("button", { name: `No end for the role of Guest ${stamp}` })
     .click();
@@ -224,7 +225,7 @@ test("an owner invites an address, its account accepts, and reads what its permi
   // list of members arrives after the panel, and "View as" answers at
   // once for the member it shows, who is the guest, not the owner, whom
   // no permission restricts.
-  await page.goto(`${base}/settings`);
+  await openBaseSettings(page, base);
   const rules = page.getByRole("region", { name: "Permissions on Samples" });
   await expect(
     rules.getByLabel("Whose permissions are set").getByRole("option"),
@@ -454,7 +455,7 @@ test("an owner shares a whole base read-only, and anyone with the link reads it"
   await saved;
 
   const base = /\/b\/[^/]+/.exec(page.url())?.[0] ?? "";
-  await page.goto(`${base}/settings`);
+  await openBaseSettings(page, base);
   await page.getByRole("button", { name: "Make a read-only link" }).click();
   const shown = page.locator("code").filter({ hasText: "/s/b/" });
   await expect(shown).toBeVisible();
@@ -519,6 +520,42 @@ test("an owner shares a whole base read-only, and anyone with the link reads it"
   await reader.keyboard.press("End");
   await expect(cards.getByText("Card 60", { exact: true })).toBeInViewport();
   await reader.goto(link);
+
+  // On a phone a link's grid has no room for its columns: its rows are
+  // cards, as in the app. Cards have no heading to sort by, so the bar
+  // sorts them. The link drew a table as wide as its first column.
+  await reader.setViewportSize({ width: 390, height: 844 });
+  const phoneRows = reader.getByRole("region", { name: "Rows" });
+  const sortBy = reader.getByRole("combobox", { name: "Sort", exact: true });
+  await expect(sortBy).toBeVisible();
+  await expect(phoneRows.getByText("Beatrix", { exact: true })).toBeVisible();
+  await expect(phoneRows.getByRole("table")).toHaveCount(0);
+  // A long name goes on to a second line before it is cut.
+  const long = "A request whose name is long enough to need two lines";
+  const added = await page.request.post("/trpc/rows.insertMany", {
+    data: { tableId, rows: [{ name: long }] },
+  });
+  expect(added.ok(), await added.text()).toBe(true);
+  await reader.reload();
+  const longName = phoneRows.getByText(long, { exact: true });
+  await expect(longName).toBeVisible();
+  expect(
+    await longName.evaluate((text) => {
+      const title = text.closest("p") ?? text;
+      return (
+        title.getBoundingClientRect().height /
+        Number.parseFloat(getComputedStyle(title).lineHeight)
+      );
+    }),
+  ).toBeGreaterThan(1.5);
+  await sortBy.selectOption({ label: "Name" });
+  await reader
+    .getByRole("combobox", { name: "Order", exact: true })
+    .selectOption("desc");
+  await expect(phoneRows.getByRole("listitem").first()).toHaveText(/^Card 9/);
+  await expect(sortBy).toBeInViewport({ ratio: 1 });
+  expect(await accessibilityViolations(reader)).toEqual([]);
+  await reader.setViewportSize({ width: 1280, height: 720 });
 
   // The server failing is not the link being gone: the page says that it
   // could not be loaded, and reads again once asked.
@@ -756,7 +793,7 @@ test("a table's webhook is tested, delivers a new row, and is deleted once confi
   await signUpWithTable(page, "Hook Maker");
   const tableId = /\/t\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
   const base = /\/b\/[^/]+/.exec(page.url())?.[0] ?? "";
-  await page.goto(`${base}/settings`);
+  await openBaseSettings(page, base);
   await page.getByRole("button", { name: "New webhook" }).click();
   await page
     .getByRole("textbox", { name: "Name", exact: true })

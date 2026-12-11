@@ -52,12 +52,9 @@ import {
 import { assertJobCapacity, enqueueJob } from "../jobs.js";
 import { readerEngine } from "../data/acl.js";
 import { splitRowFields } from "../data/split-row-fields.js";
-import { listExternalTrash, readExternalAudit } from "../sources/writes.js";
-import {
-  attachExternalStatuses,
-  type Drift,
-  readStatusEvents,
-} from "../sources/statuses.js";
+import { listExternalTrash } from "../sources/writes.js";
+import { readClientHistory } from "../sources/row-history.js";
+import { attachExternalStatuses, type Drift } from "../sources/statuses.js";
 import { loadEngine, type CatalogRows } from "../data/engine.js";
 import {
   keepStagedImport,
@@ -134,7 +131,7 @@ async function engineFor(
   ctx: Context,
   access: TableAccess,
 ): Promise<{ engine: EngineCatalog; rows: CatalogRows }> {
-  return readerEngine(ctx.db, access.table.id, {
+  return readerEngine(ctx.db, access.table, {
     userId: access.user.id,
     bindings: access.bindings,
   });
@@ -691,58 +688,38 @@ export const rowsRouter = t.router({
           name !== "id" &&
           !name.startsWith("ag_") &&
           (rules.hidden(input.tableId, name) || onRow.has(name));
-        // A client's row: the writes made through AnyGridDB (ADR 0007).
+        // A client's row: its latest events only, said when earlier exist.
         if (access.table.storage === "external") {
-          const writes = await readExternalAudit(
+          const history = await readClientHistory(
             ctx.db,
             input.tableId,
             input.recordId,
             hidden,
             ctx.readBudget,
           );
-          const statuses = await readStatusEvents(
-            ctx.db,
-            input.tableId,
-            input.recordId,
-            hidden,
-            ctx.readBudget,
-          );
-          return {
-            events: [
-              ...writes.map((event) => ({
-                ...event,
-                actingName: null as string | null,
-                fingerprint: null as string | null,
-                missing: false,
-              })),
-              ...statuses.map((event) => ({
-                ...event,
-                actingName: null as string | null,
-              })),
-            ]
-              .sort((left, right) =>
-                right.occurredAt.localeCompare(left.occurredAt),
-              )
-              .slice(0, 200),
-          };
+          return { ...history, next: null };
         }
-        if (!UUID.test(input.recordId)) return { events: [] };
+        if (!UUID.test(input.recordId)) {
+          return { events: [], next: null, cut: false };
+        }
+        const page = await readAudit(
+          ctx.db,
+          input.tableId,
+          input.recordId,
+          hidden,
+          ctx.readBudget,
+          { cursor: input.cursor },
+        );
         return {
-          events: (
-            await readAudit(
-              ctx.db,
-              input.tableId,
-              input.recordId,
-              hidden,
-              ctx.readBudget,
-            )
-          ).map((event) => ({
+          events: page.events.map((event) => ({
             ...event,
             actingName: event.actingName,
             state: null,
             fingerprint: null as string | null,
             missing: false,
           })),
+          next: page.next,
+          cut: false,
         };
       }),
     ),

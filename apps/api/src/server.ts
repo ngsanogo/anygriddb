@@ -21,7 +21,11 @@ import {
 } from "./observability.js";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { sql } from "kysely";
-import { createServer as createHttpsServer, type Server } from "node:https";
+import type { Http2SecureServer } from "node:http2";
+import type {
+  createServer as createHttpsServer,
+  Server as HttpsServer,
+} from "node:https";
 import type { Bus } from "./realtime/bus.js";
 import { registerAttachmentRoutes } from "./attachments.js";
 import { uploadSlots } from "./upload-slots.js";
@@ -61,7 +65,9 @@ import type { FileStore } from "./files/index.js";
 import {
   acceptFormBodies,
   applyApiSecurityHeaders,
+  failureOf,
   foreignSessionWrite,
+  isFault,
   logFailure,
   publicErrorBody,
   refuseAsUnknownAddress,
@@ -80,15 +86,11 @@ import { setSourcePools, SourcePools } from "./sources/pools.js";
 import type { SourceSettings } from "./sources/types.js";
 import { refreshTls, TLS_CHECK_MS, type TlsState } from "./tls/authority.js";
 import { serializeError } from "./logged-error.js";
-import {
-  redirectPlainHttp,
-  serveCertificate,
-  serverTls,
-} from "./tls/listener.js";
+import { createListener, serveCertificate } from "./tls/listener.js";
 import { RENEW_MS, seatFor, SocketSeats } from "./socket-seats.js";
 import { readGateSettings } from "./settings.js";
 import { registerWebApp } from "./web-app.js";
-import { GridHub, SOCKET_OPTIONS } from "./ws.js";
+import { GridHub, type HeldMessage, SOCKET_OPTIONS } from "./ws.js";
 
 /** Messages a page may send before its session is looked up. */
 const MAX_EARLY_MESSAGES = ceilingOf("sockets.early_messages");
@@ -135,18 +137,27 @@ export async function createApp(deps: {
    * one; tests that only inject requests leave it out.
    */
   tls?: TlsState;
+  /** The listener's clocks, for tests that cannot wait as long as they do. */
+  waits?: Parameters<typeof createListener>[2];
 }) {
   const first = deps.tls;
   let tls = first;
-  let secure: Server | undefined;
+  let secure: Http2SecureServer | undefined;
   const app = Fastify({
     ...(first
       ? {
-          // HTTPS only; plain HTTP on the same port gets a redirect.
+          // HTTPS only, HTTP/2 where the client offers it; plain HTTP on
+          // the same port gets a redirect. The app is typed by the HTTP/1.1
+          // shapes: over HTTP/2 Node hands the handler the same ones, and
+          // the few places that reach past them tell the two apart
+          // (`http.ts`, `upload-slots.ts`).
           serverFactory: (handler: Parameters<typeof createHttpsServer>[1]) => {
-            secure = createHttpsServer(serverTls(first), handler);
-            redirectPlainHttp(secure);
-            return secure;
+            secure = createListener(
+              first,
+              handler as unknown as Parameters<typeof createListener>[1],
+              deps.waits,
+            );
+            return secure as unknown as HttpsServer;
           },
         }
       : {}),
@@ -254,6 +265,9 @@ export async function createApp(deps: {
       files: deps.files,
       log: (error, message) => {
         app.log.error({ err: error }, message);
+      },
+      info: (fields, message) => {
+        app.log.info(fields, message);
       },
       certificateExpires: () => tls?.server.expires ?? null,
     }),
@@ -437,9 +451,11 @@ export async function createApp(deps: {
     );
   }
 
-  app.setErrorHandler((error: unknown, request, reply) => {
+  app.setErrorHandler((thrown: unknown, request, reply) => {
     // A refusal the server named (an AppError) keeps its code and its
-    // status; so does one Fastify raised. Anything else is a fault.
+    // status; so does one Fastify raised, and a client that left. Anything
+    // else is a fault.
+    const error = failureOf(thrown, reply.raw);
     const { status, body } = replyFromError(error);
     logFailure(request.log, {
       error,
@@ -447,7 +463,7 @@ export async function createApp(deps: {
       message: "request failed",
       ...(error instanceof AppError ? { context: { code: error.code } } : {}),
     });
-    if (status >= 500) {
+    if (isFault(status, error instanceof AppError ? error.code : undefined)) {
       void import("./notify/sentry.js")
         .then(({ captureServerError }) =>
           captureServerError(deps.db, deps.env.AUTH_ENCRYPTION_KEY),
@@ -466,7 +482,7 @@ export async function createApp(deps: {
       rateBucket(request.method, request.url) === "signOn" &&
       !request.url.startsWith("/auth/oidc/backchannel-logout")
     ) {
-      void reply.redirect("/login?refused=too_many_attempts", 303);
+      void reply.redirect("/login?refused=rate_limited", 303);
       return;
     }
     reply.code(status).send(body);
@@ -561,13 +577,13 @@ export async function createApp(deps: {
       // The page subscribes as soon as the link opens, before its session is
       // looked up. A message no handler takes is lost: what it sends
       // meanwhile is held, within a bound (ADR 0049).
-      const early: unknown[] = [];
+      const early: HeldMessage[] = [];
       const hold = (raw: unknown) => {
         if (early.length >= MAX_EARLY_MESSAGES) {
           socket.close(1008, "Too many messages");
           return;
         }
-        early.push(raw);
+        early.push({ raw, at: performance.now() });
       };
       socket.on("message", hold);
       const sessionToken = request.cookies[SESSION_COOKIE];

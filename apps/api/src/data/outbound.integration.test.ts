@@ -4,7 +4,7 @@ import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
-import { createAdminToken } from "../auth/admin-tokens.js";
+import { createAdminToken, revokeAdminToken } from "../auth/admin-tokens.js";
 import { createApiToken } from "../auth/tokens.js";
 import { createScimToken } from "../scim/tokens.js";
 import { setAutomationEnabled } from "../automations.js";
@@ -664,5 +664,15 @@ describe("everything that reaches the instance without a session, for an adminis
     expect(signIns).toEqual([
       { action: "tokens_revoked", actorId: admin, method: "admin" },
     ]);
+
+    // Administration's own page revokes its tokens only, each once.
+    await expect(revokeAdminToken(db, keeper, ci.id)).rejects.toMatchObject({
+      code: "not_found",
+    });
+    const another = await createApiToken(db, author, "Weekly");
+    await expect(
+      revokeAdminToken(db, keeper, another.id),
+    ).rejects.toMatchObject({ code: "not_found" });
+    expect(await stateOf(another.id)).toBe("live");
   });
 });

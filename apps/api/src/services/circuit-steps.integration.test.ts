@@ -80,7 +80,18 @@ describe("the steps of a table's circuit", () => {
     closeAllBut: () => 0,
     closeSession: () => 0,
   };
-  const browser = browserFactory({ db: () => db, env, hub });
+  const recorder = recordingBus();
+  const browser = browserFactory({
+    db: () => db,
+    env,
+    hub,
+    bus: () => recorder.bus,
+  });
+  /** The rows a table's grid was told changed, in order. */
+  const announced = (tableId: string) =>
+    recorder.published
+      .filter(({ channel }) => channel === `grid:${tableId}`)
+      .map(({ message }) => message);
   const owner = browser();
   const second = browser();
   const editor = browser();
@@ -426,6 +437,105 @@ describe("the steps of a table's circuit", () => {
     expect(signed).toEqual([{ userId: ids.owner, meaning: "Approved" }]);
   });
 
+  it("takes no step, and signs no row, that a rule keeps from its taker", async () => {
+    const tableId = await newTable("Narrowed");
+    const mine = await addRow(tableId, "A");
+    const next = await addRow(tableId, "A");
+    const kept = await addRow(tableId, "B");
+    const narrowed = browser();
+    const userId = await signUpProved(narrowed, db, {
+      email: `narrowed-${suffix}@example.org`,
+      displayName: "narrowed",
+      password: PASSWORD,
+    });
+    await enrollTotp(narrowed);
+    await joinBase(db, { baseId, userId, role: "editor" });
+    await owner.call().catalog.splitBaseRole({ baseId, userId });
+    await owner.call().catalog.setTableAcl({
+      tableId,
+      userId,
+      rowFilter: {
+        conjunction: "and",
+        conditions: [{ column: "ref", op: "is", value: "A" }],
+      },
+      columns: [],
+    });
+    expect(
+      await errorCode(
+        narrowed
+          .call()
+          .rows.setStatus({ tableId, rowId: kept, status: "submitted" }),
+      ),
+    ).toBe("access_denied");
+    expect(await errorCode(step(narrowed, tableId, kept, "submit"))).toBe(
+      "access_denied",
+    );
+    await step(editor, tableId, kept, "submit");
+    await step(owner, tableId, kept, "lock");
+    expect(
+      await errorCode(
+        narrowed.call().rows.sign({
+          tableId,
+          rowId: kept,
+          meaning: "Approved",
+          password: PASSWORD,
+        }),
+      ),
+    ).toBe("access_denied");
+    expect(await statusOf(tableId, kept)).toBe("locked");
+    // An id that is no row's is said to be one, whoever asks.
+    for (const who of [narrowed, owner]) {
+      expect(
+        await errorCode(
+          who.call().rows.setStatus({
+            tableId,
+            rowId: "not-a-row",
+            status: "submitted",
+          }),
+        ),
+      ).toBe("invalid_row_id");
+      expect(await errorCode(step(who, tableId, "not-a-row", "submit"))).toBe(
+        "invalid_row_id",
+      );
+      expect(
+        await errorCode(
+          who.call().rows.sign({
+            tableId,
+            rowId: "not-a-row",
+            meaning: "Approved",
+            password: PASSWORD,
+          }),
+        ),
+      ).toBe("invalid_row_id");
+    }
+    // Within the rule, the steps are taken, and every grid on the table
+    // is told of each.
+    const before = announced(tableId).length;
+    await narrowed
+      .call()
+      .rows.setStatus({ tableId, rowId: mine, status: "submitted" });
+    await step(narrowed, tableId, next, "submit");
+    await owner.call().rows.sign({
+      tableId,
+      rowId: kept,
+      meaning: "Approved",
+      password: PASSWORD,
+    });
+    expect([
+      await statusOf(tableId, mine),
+      await statusOf(tableId, next),
+      await statusOf(tableId, kept),
+    ]).toEqual(["submitted", "submitted", "signed"]);
+    expect(announced(tableId).slice(before)).toEqual(
+      [mine, next, kept].map((rowId) => ({
+        type: "rows",
+        channel: tableId,
+        op: "update",
+        rowIds: [rowId],
+      })),
+    );
+  });
+
   it("shows a signature in any state, and only on the values it signed", async () => {
     const shown = async (tableId: string, rowId: string) =>
       (await owner.call().rows.read({ tableId, limit: 10 })).rows.find(
@@ -579,6 +689,17 @@ describe("the steps of a table's circuit", () => {
         transitionRecord(deps, actor, tableId, row, { transition: "lock" }),
       ),
     ).toBe("invalid_status");
+    // A step that asks its taker's password is the panel's alone.
+    const signed = await addRow(tableId, "B");
+    await ask(tableId, "submit", { signature: "password" });
+    expect(
+      await errorCode(
+        transitionRecord(deps, actor, tableId, signed, {
+          transition: "submit",
+        }),
+      ),
+    ).toBe("signature_in_app");
+    expect(await statusOf(tableId, signed)).toBe("draft");
   });
 
   it("starts an automation when a row takes the step it names", async () => {

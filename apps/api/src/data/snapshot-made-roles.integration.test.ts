@@ -24,7 +24,15 @@ describe("a made role in a snapshot", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
   let files: DiskStore;
-  const ids = { owner: "", cy: "", dee: "", base: "", table: "", made: "" };
+  const ids = {
+    owner: "",
+    cy: "",
+    dee: "",
+    eve: "",
+    base: "",
+    table: "",
+    made: "",
+  };
 
   beforeAll(async () => {
     const created = await createTestDatabase("snapshot-made-roles");
@@ -34,18 +42,16 @@ describe("a made role in a snapshot", () => {
     const people = await db
       .insertInto("users")
       .values(
-        ["owner", "cy", "dee"].map((who) => ({
+        ["owner", "cy", "dee", "eve"].map((who) => ({
           email: `${who}-${suffix}@example.com`,
           displayName: who,
         })),
       )
       .returning("id")
       .execute();
-    [ids.owner, ids.cy, ids.dee] = people.map((person) => person.id) as [
-      string,
-      string,
-      string,
-    ];
+    [ids.owner, ids.cy, ids.dee, ids.eve] = people.map(
+      (person) => person.id,
+    ) as [string, string, string, string];
     ids.made = (
       await createMadeRole(db, ids.owner, {
         name: "Reviewer",
@@ -60,7 +66,8 @@ describe("a made role in a snapshot", () => {
         columns: [{ name: "name", label: "Name", fieldType: "text" }],
       })
     ).id;
-    // Cy reviews the base; Dee edits it, and only reviews its table.
+    // Cy reviews the base; Dee edits it, and only reviews its table; Eve
+    // reviews the base, and reads its table.
     await withAudit(db, { userId: ids.owner }, (tx) =>
       tx
         .insertInto("attributions")
@@ -80,6 +87,18 @@ describe("a made role in a snapshot", () => {
           {
             userId: ids.dee,
             madeRoleId: ids.made,
+            scope: "table",
+            scopeId: ids.table,
+          },
+          {
+            userId: ids.eve,
+            madeRoleId: ids.made,
+            scope: "base",
+            scopeId: ids.base,
+          },
+          {
+            userId: ids.eve,
+            role: "viewer",
             scope: "table",
             scopeId: ids.table,
           },
@@ -132,14 +151,18 @@ describe("a made role in a snapshot", () => {
       expect.arrayContaining([
         { email: `cy-${suffix}@example.com`, role: reviewer },
         { email: `dee-${suffix}@example.com`, role: "editor" },
+        { email: `eve-${suffix}@example.com`, role: reviewer },
       ]),
     );
-    expect(written.snapshot.tables[0]?.access).toEqual([
-      { email: `dee-${suffix}@example.com`, role: reviewer },
-    ]);
+    expect(written.snapshot.tables[0]?.access).toEqual(
+      expect.arrayContaining([
+        { email: `dee-${suffix}@example.com`, role: reviewer },
+        { email: `eve-${suffix}@example.com`, role: "viewer" },
+      ]),
+    );
     const imported = await copied();
     expect(imported.report).toMatchObject({
-      members: 2,
+      members: 3,
       membersRoleMissing: 0,
     });
     const held = await heldIn(imported.baseId);
@@ -148,9 +171,11 @@ describe("a made role in a snapshot", () => {
         { userId: ids.cy, role: null, madeRoleId: ids.made, scope: "base" },
         { userId: ids.dee, role: "editor", madeRoleId: null, scope: "base" },
         { userId: ids.dee, role: null, madeRoleId: ids.made, scope: "table" },
+        { userId: ids.eve, role: null, madeRoleId: ids.made, scope: "base" },
+        { userId: ids.eve, role: "viewer", madeRoleId: null, scope: "table" },
       ]),
     );
-    expect(held).toHaveLength(3);
+    expect(held).toHaveLength(5);
   });
 
   it("gives nothing to whoever holds a role that finds no match", async () => {
@@ -169,10 +194,11 @@ describe("a made role in a snapshot", () => {
       { restoreMembers: true, readLines: written.readLines, maxRows: 1_000 },
     ).finally(() => written.close());
     // Cy's role, and Dee's on the table, would give more: neither comes
-    // back, and Dee does not get the base either.
+    // back, and Dee does not get the base either. Nor does Eve get the
+    // table her role there would still give: hers on the base finds none.
     expect(imported.report).toMatchObject({
       members: 0,
-      membersRoleMissing: 2,
+      membersRoleMissing: 3,
     });
     expect(await heldIn(imported.baseId)).toEqual([]);
   });

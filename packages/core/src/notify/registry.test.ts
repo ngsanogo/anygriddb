@@ -1,47 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { instanceEventText, jobEventType } from "./events";
-import { rateDecision } from "./rate";
-import { parseProviderConfig } from "./registry";
-
-describe("notification events", () => {
-  it("describes a failed job without a row or an address", () => {
-    const text = instanceEventText({
-      type: "job.failed",
-      subject: "job-1",
-      fields: { kind: "export", code: "internal_error" },
-    });
-    expect(text.title).toBe("A background job failed");
-    expect(text.body).toContain("job-1");
-    expect(text.body).not.toMatch(/@/);
-  });
-
-  it("names the migration that failed, and the start when none is named", () => {
-    expect(
-      instanceEventText({
-        type: "migration.failed",
-        subject: "startup",
-        fields: { code: "migration_failed", migration: "0178_feeds" },
-      }).body,
-    ).toBe(
-      "Migration 0178_feeds failed: correct the cause, which PostgreSQL's log names, then start again.",
-    );
-    expect(
-      instanceEventText({
-        type: "migration.failed",
-        subject: "startup",
-        fields: { code: "migration_failed" },
-      }).body,
-    ).toBe(
-      "The database's migrations failed at startup: the start's log says why.",
-    );
-  });
-
-  it("uses one event for an import, and another for any other job", () => {
-    expect(jobEventType("import", "failed")).toBe("import.failed");
-    expect(jobEventType("export", "failed")).toBe("job.failed");
-    expect(jobEventType("export", "done")).toBe("job.succeeded");
-  });
-});
+import { NOTIFY_DEDUPE_MS, NOTIFY_RATE_WINDOW_MS, rateDecision } from "./rate";
+import { httpsUrlSchema } from "./provider";
+import {
+  NOTIFY_PROVIDERS,
+  notifyProvider,
+  notifyProviderView,
+  parseProviderConfig,
+} from "./registry";
 
 describe("notification rate", () => {
   const now = 1_700_000_000_000;
@@ -70,6 +35,42 @@ describe("notification rate", () => {
     ).toMatchObject({ action: "suppress", sent: 20, suppressed: 4 });
   });
 
+  it("starts a new window at its end exactly, and sends a subject again at its delay", () => {
+    expect(
+      rateDecision(
+        {
+          now,
+          windowStartedAt: now - NOTIFY_RATE_WINDOW_MS,
+          sent: 20,
+          lastSameAt: null,
+        },
+        2,
+      ),
+    ).toMatchObject({
+      action: "send",
+      windowStartedAt: now,
+      sent: 1,
+      suppressed: 0,
+      reset: true,
+    });
+    expect(
+      rateDecision(
+        {
+          now,
+          windowStartedAt: now - 1,
+          sent: 1,
+          lastSameAt: now - NOTIFY_DEDUPE_MS,
+        },
+        0,
+      ),
+    ).toMatchObject({
+      action: "send",
+      windowStartedAt: now - 1,
+      sent: 2,
+      reset: false,
+    });
+  });
+
   it("starts a new hour", () => {
     const decision = rateDecision(
       {
@@ -86,6 +87,38 @@ describe("notification rate", () => {
       suppressed: 0,
       reset: true,
     });
+  });
+});
+
+describe("the tools", () => {
+  it("finds a tool by its id, and none for an id it does not know", () => {
+    expect(notifyProvider("ntfy")?.id).toBe("ntfy");
+    expect(notifyProvider("gotify")?.id).toBe("gotify");
+    expect(notifyProvider("nope")).toBeUndefined();
+  });
+
+  it("describes a tool to the screen without the schemas it checks with", () => {
+    for (const provider of NOTIFY_PROVIDERS) {
+      const view = notifyProviderView(provider);
+      expect(Object.keys(view).sort()).toEqual([
+        "docsUrl",
+        "family",
+        "fields",
+        "id",
+        "label",
+        "singleton",
+        "subscribes",
+      ]);
+      expect(view).toMatchObject({
+        id: provider.id,
+        family: provider.family,
+        label: provider.label,
+        docsUrl: provider.docsUrl,
+        subscribes: provider.subscribes,
+        singleton: provider.singleton,
+        fields: provider.fields,
+      });
+    }
   });
 });
 
@@ -132,5 +165,105 @@ describe("webhook configuration", () => {
     expect(code(() => parseProviderConfig("nope", {}, {}))).toBe(
       "invalid_integration",
     );
+  });
+});
+
+describe("where a tool is reached", () => {
+  const takes = (value: string) => httpsUrlSchema.safeParse(value).success;
+
+  it("is an HTTPS address with no credentials in it, up to 2,000 characters", () => {
+    expect(takes("https://tools.example.org/hook")).toBe(true);
+    expect(httpsUrlSchema.parse("  https://tools.example.org/hook  ")).toBe(
+      "https://tools.example.org/hook",
+    );
+    expect(takes(`https://tools.example.org/${"p".repeat(1_974)}`)).toBe(true);
+    expect(takes(`https://tools.example.org/${"p".repeat(1_975)}`)).toBe(false);
+    for (const refused of [
+      "http://tools.example.org/hook",
+      "https://user:secret@tools.example.org/hook",
+      "https://user@tools.example.org/hook",
+      "https://:secret@tools.example.org/hook",
+      "ftp://tools.example.org/hook",
+      "tools.example.org/hook",
+    ]) {
+      expect(takes(refused), refused).toBe(false);
+    }
+  });
+
+  // Each address a tool's form asks for, in its settings or its secrets.
+  const addresses: Array<[string, "config" | "secrets", string]> = [
+    ["webhook", "config", "url"],
+    ["ntfy", "config", "server"],
+    ["gotify", "config", "url"],
+    ["apprise", "config", "url"],
+    ["matrix", "config", "homeserver"],
+    ["alertmanager", "config", "url"],
+    ["otlp", "config", "endpoint"],
+    ["mattermost", "secrets", "webhookUrl"],
+    ["rocketchat", "secrets", "webhookUrl"],
+    ["zulip", "secrets", "webhookUrl"],
+    ["healthchecks", "secrets", "pingUrl"],
+  ];
+
+  it.each(addresses)(
+    "%s takes its %s's %s over HTTPS only",
+    (id, part, key) => {
+      const provider = NOTIFY_PROVIDERS.find((each) => each.id === id);
+      if (!provider) throw new Error(`no tool ${id}`);
+      const issueOn = (value: string) =>
+        (provider[part].safeParse({ [key]: value }).error?.issues ?? []).some(
+          (issue) => issue.path[0] === key,
+        );
+      expect(issueOn("https://tools.example.org/hook")).toBe(false);
+      expect(issueOn("http://tools.example.org/hook")).toBe(true);
+      expect(issueOn("https://user:secret@tools.example.org/hook")).toBe(true);
+    },
+  );
+});
+
+describe("what a tool's secrets take", () => {
+  const takes = (id: string, secrets: unknown) => {
+    const provider = NOTIFY_PROVIDERS.find((each) => each.id === id);
+    if (!provider) throw new Error(`no tool ${id}`);
+    return provider.secrets.safeParse(secrets).success;
+  };
+
+  it("lets a webhook set up to 20 headers, none of transport or the signature", () => {
+    const secret = "s".repeat(16);
+    const headers = (count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [`X-Team-${index}`, "a"]),
+      );
+    expect(takes("webhook", { secret, headers: headers(20) })).toBe(true);
+    expect(takes("webhook", { secret, headers: headers(21) })).toBe(false);
+    for (const name of ["X-AnyGrid-Signature", "Host", "content-length"]) {
+      expect(
+        takes("webhook", { secret, headers: { "X-Team": "a", [name]: "b" } }),
+        name,
+      ).toBe(false);
+    }
+  });
+
+  it("asks a heartbeat for at least one of its addresses", () => {
+    const at = "https://beats.example.org/ping";
+    expect(takes("heartbeat", {})).toBe(false);
+    for (const key of ["startUrl", "successUrl", "failUrl"]) {
+      expect(takes("heartbeat", { [key]: at }), key).toBe(true);
+    }
+  });
+
+  it("takes an error tracker's address with its key and project, over HTTPS", () => {
+    expect(takes("sentry", { dsn: "https://key@errors.example.org/42" })).toBe(
+      true,
+    );
+    for (const dsn of [
+      "http://key@errors.example.org/42",
+      "https://errors.example.org/42",
+      "https://key@errors.example.org/",
+      "https://key:secret@errors.example.org/42",
+      "errors.example.org/42",
+    ]) {
+      expect(takes("sentry", { dsn }), dsn).toBe(false);
+    }
   });
 });

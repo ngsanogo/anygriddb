@@ -6,6 +6,7 @@ import {
 import { isReservedColumnName } from "../names";
 import { assertIdentifier, quoteIdent, type ParameterizedSql } from "./params";
 import { AppError } from "../errors";
+import type { SortIndex } from "./read";
 
 /**
  * What changes the structure of a table. The application asks a function
@@ -51,7 +52,7 @@ function fnv(value: string): string {
 export function indexName(
   table: string,
   column: string,
-  kind: "uq" | "ix" | "gin",
+  kind: "uq" | "ix" | "gin" | "sa" | "sd",
 ): string {
   return `${kind}_${table.slice(2, 18)}_${fnv(column)}`;
 }
@@ -224,6 +225,93 @@ export function buildFileIndexStates(table: string): ParameterizedSql {
   return {
     text: `select a.attname as "column", c.relname as "name", x.indisvalid as "valid" from pg_index x join pg_class c on c.oid = x.indexrelid join pg_am m on m.oid = c.relam join pg_attribute a on a.attrelid = x.indrelid and a.attnum = x.indkey[0] where x.indrelid = to_regclass($1) and m.amname = 'gin' and x.indnatts = 1 and x.indpred is null`,
     values: [quoteIdent(table)],
+  };
+}
+
+/** The name of a sort index (ADR 0195): one per field and direction. */
+export function sortIndexName(table: string, index: SortIndex): string {
+  return indexName(
+    table,
+    index.column,
+    index.direction === "desc" ? "sd" : "sa",
+  );
+}
+
+/**
+ * Builds a sort index through the owner's function, which reads the
+ * column's type to index the value as reads order by it. It holds the
+ * table's writes while it builds, and waits two seconds at most for them.
+ */
+export function buildSortIndex(
+  table: string,
+  index: SortIndex,
+): ParameterizedSql {
+  assertIdentifier(table, "table name");
+  assertUserColumn(index.column);
+  return ownerCall(
+    "ag_create_sort_index",
+    table,
+    index.column,
+    index.direction,
+  );
+}
+
+/** Drops a sort index through the owner's function, which drops nothing else. */
+export function buildDropSortIndex(
+  table: string,
+  name: string,
+): ParameterizedSql {
+  assertIdentifier(table, "table name");
+  assertIdentifier(name, "identifier");
+  return ownerCall("ag_drop_sort_index", table, name);
+}
+
+/**
+ * What a sort index is built on, as the owner's function writes it: the
+ * table, then the value, the place and the number. The tables' owner
+ * builds it with {@link buildSortIndexConcurrently}, beside the writes.
+ */
+export function buildSortIndexTarget(
+  table: string,
+  index: SortIndex,
+): ParameterizedSql {
+  assertIdentifier(table, "table name");
+  assertUserColumn(index.column);
+  return {
+    text: `select ag_sort_index_target($1::text, $2::text, $3::text) as "target"`,
+    values: [table, index.column, index.direction],
+  };
+}
+
+/** A sort index built beside the writes, on what the owner's function gave. */
+export function buildSortIndexConcurrently(
+  name: string,
+  target: string,
+): ParameterizedSql {
+  assertIdentifier(name, "identifier");
+  if (!/^ON public\./.test(target)) throw new AppError("invalid_identifier");
+  return statement(
+    `create index concurrently if not exists ${quoteIdent(name)} ${target}`,
+  );
+}
+
+/**
+ * Every sort index of the instance's tables, whether it is usable, and the
+ * size of its table, which says whether the application may build one
+ * there while the writes wait.
+ */
+export function buildSortIndexStates(): ParameterizedSql {
+  return statement(
+    `select t.relname as "table", c.relname as "name", x.indisvalid as "valid" from pg_index x join pg_class c on c.oid = x.indexrelid join pg_class t on t.oid = x.indrelid join pg_namespace n on n.oid = t.relnamespace where n.nspname = 'public' and t.relname ~ '^t_[a-z0-9_]+$' and c.relname ~ '^s[ad]_[a-z0-9_]{1,16}_[0-9a-f]{8}$'`,
+  );
+}
+
+/** How many bytes each of these tables holds, its rows without their indexes. */
+export function buildTableBytes(tables: readonly string[]): ParameterizedSql {
+  for (const table of tables) assertIdentifier(table, "table name");
+  return {
+    text: `select t.name as "table", coalesce(pg_relation_size(to_regclass('public.' || quote_ident(t.name))), 0)::text as "bytes" from unnest($1::text[]) as t(name)`,
+    values: [[...tables]],
   };
 }
 

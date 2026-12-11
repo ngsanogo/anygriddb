@@ -9,12 +9,15 @@ import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiToken } from "../auth/tokens.js";
 import { createMadeRole } from "../data/made-roles.js";
-import { setMemberRole } from "../data/members.js";
+import { grantMember, setMemberRole } from "../data/members.js";
+import { listTableAccess, setTableRole } from "../data/sharing.js";
+import { withAudit } from "../data/audit-context.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
 import {
   addLocalGroupMember,
   createLocalGroup,
   getGroup,
+  setGroupRole,
 } from "../scim/groups.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
@@ -401,5 +404,96 @@ describe("a group's role and rules on a table", () => {
     expect(
       (await (await asPerson("owner")).catalog.tableAccess({ tableId })).groups,
     ).toEqual([]);
+  });
+  it("lists who reaches a table, by their own role or a group's, and until when", async () => {
+    const clinic = (await insertBase(db, ids.owner, { name: "Clinic" })).id;
+    const table = {
+      baseId: clinic,
+      id: (
+        await insertTable(db, ids.owner, {
+          baseId: clinic,
+          name: "Visits",
+          columns: [{ name: "name", label: "Name", fieldType: "text" }],
+        })
+      ).id,
+    };
+    await setGroupRole(db, ids.owner, {
+      baseId: clinic,
+      groupId,
+      role: "commenter",
+    });
+    await setTableRole(db, ids.owner, table, { groupId }, "viewer");
+    await grantMember(db, ids.owner, {
+      baseId: clinic,
+      email: `lola-${suffix}@example.org`,
+      role: "viewer",
+    });
+    await setTableRole(db, ids.owner, table, { userId: ids.nina }, "editor");
+    const ends = new Date(Date.now() + 86_400_000);
+    await withAudit(db, { userId: ids.owner }, (tx) =>
+      tx
+        .updateTable("attributions")
+        .set({ endsAt: ends })
+        .where("userId", "=", ids.nina)
+        .where("scopeId", "=", table.id)
+        .execute(),
+    );
+    const listed = await listTableAccess(db, table);
+    const named = new Map(
+      Object.entries(ids).map(([name, id]) => [id, name] as const),
+    );
+    expect(
+      listed.people
+        .map((person) => ({
+          who: named.get(person.userId),
+          base: person.baseRole,
+          table: person.tableRole,
+          given: person.tableGiven,
+          ends: person.tableEndsAt,
+          own: person.baseOwn,
+        }))
+        .sort((a, b) => String(a.who).localeCompare(String(b.who))),
+    ).toEqual([
+      {
+        who: "lola",
+        base: "viewer",
+        table: null,
+        given: null,
+        ends: null,
+        own: true,
+      },
+      {
+        who: "nate",
+        base: "commenter",
+        table: "viewer",
+        given: null,
+        ends: null,
+        own: false,
+      },
+      {
+        who: "nina",
+        base: "commenter",
+        table: "editor",
+        given: "editor",
+        ends: ends.toISOString(),
+        own: false,
+      },
+      {
+        who: "owner",
+        base: "owner",
+        table: null,
+        given: null,
+        ends: null,
+        own: true,
+      },
+    ]);
+    expect(listed.groups).toEqual([
+      expect.objectContaining({
+        groupId,
+        tableRole: "viewer",
+        tableGiven: "viewer",
+        baseRole: "commenter",
+      }),
+    ]);
   });
 });

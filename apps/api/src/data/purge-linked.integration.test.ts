@@ -1,7 +1,7 @@
 /**
- * What holds a link of many rows to many is purged like the rest: its
- * junction has no status of its own, and one linked to itself is named
- * by both of its sides.
+ * What holds a link is purged like the rest: a junction has no status of
+ * its own, one linked to itself is named by both of its sides, a two-way
+ * link goes with its other side, and a link to one row with its column.
  */
 import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
@@ -12,13 +12,14 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
 import { createTestDatabase } from "../test-database.js";
+import { loadEngine } from "./engine.js";
 import { addRelation } from "./relations.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 import { purgeItem, trashBase, trashColumn, trashTable } from "./trash.js";
 
 const suffix = randomBytes(6).toString("hex");
 
-describe("a purge of what is linked many to many", () => {
+describe("a purge of what is linked", () => {
   let db: Database;
   let ownerDb: Database;
   let close: (() => Promise<void>) | undefined;
@@ -62,14 +63,35 @@ describe("a purge of what is linked many to many", () => {
       .executeTakeFirstOrThrow();
   }
 
-  const link = (tableId: string, targetTableId: string, twoWay = true) =>
+  const link = (
+    tableId: string,
+    targetTableId: string,
+    twoWay = true,
+    kind: "one_to_many" | "many_to_many" = "many_to_many",
+  ) =>
     addRelation(db, owner, {
       tableId,
       label: "Related",
-      kind: "many_to_many",
+      kind,
       targetTableId,
       twoWay,
     });
+
+  /** Whether a table of the database has that name, or that column. */
+  const stored = async (table: string, column?: string) =>
+    (
+      await sql<{
+        found: boolean;
+      }>`select exists (select from information_schema.columns where table_schema = 'public' and table_name = ${table} and (${column ?? null}::text is null or column_name = ${column ?? null})) as "found"`.execute(
+        db,
+      )
+    ).rows[0]?.found;
+  const relationOf = (fromColumnId: string) =>
+    db
+      .selectFrom("relations")
+      .select(["junctionName", "inverseColumnId"])
+      .where("fromColumnId", "=", fromColumnId)
+      .executeTakeFirst();
 
   const there = async (
     catalog: "bases" | "dataTables" | "dataColumns",
@@ -93,6 +115,29 @@ describe("a purge of what is linked many to many", () => {
     expect(await there("dataTables", kept.id)).toBe(true);
   });
 
+  it("takes out of the tables that link to it their links, columns and junctions, and leaves them readable", async () => {
+    const baseId = await base();
+    const [gone, kept] = [await table(baseId), await table(baseId)];
+    const one = await link(kept.id, gone.id, false, "one_to_many");
+    const many = await link(kept.id, gone.id, false);
+    const junction = (await relationOf(many.id))?.junctionName ?? "";
+    expect(await stored(kept.physicalName, one.name)).toBe(true);
+    expect(await stored(junction)).toBe(true);
+    await trashTable(db, owner, gone);
+    expect(
+      await purgeItem(deps(), { kind: "table", id: gone.id, actorId: owner }),
+    ).toBe(true);
+    expect(await there("dataColumns", one.id)).toBe(false);
+    expect(await there("dataColumns", many.id)).toBe(false);
+    expect(await stored(kept.physicalName, one.name)).toBe(false);
+    expect(await stored(junction)).toBe(false);
+    expect(await stored(kept.physicalName, "label")).toBe(true);
+    const { engine } = await loadEngine(db, kept.id, () => true);
+    expect(
+      engine.table.columns.filter((column) => column.relation !== undefined),
+    ).toEqual([]);
+  });
+
   it("removes the field", async () => {
     const baseId = await base();
     const [from, to] = [await table(baseId), await table(baseId)];
@@ -102,6 +147,59 @@ describe("a purge of what is linked many to many", () => {
       await purgeItem(deps(), { kind: "column", id, actorId: owner }),
     ).toBe(true);
     expect(await there("dataColumns", id)).toBe(false);
+  });
+
+  it("removes a two-way link with its other side and its junction", async () => {
+    const baseId = await base();
+    const [from, to] = [await table(baseId), await table(baseId)];
+    const made = await link(from.id, to.id);
+    const relation = await relationOf(made.id);
+    if (!relation?.junctionName || !made.inverseId) throw new Error("no link");
+    expect(await stored(relation.junctionName)).toBe(true);
+    await trashColumn(db, owner, from, made.name);
+    expect(
+      await purgeItem(deps(), { kind: "column", id: made.id, actorId: owner }),
+    ).toBe(true);
+    expect(await there("dataColumns", made.id)).toBe(false);
+    expect(await there("dataColumns", made.inverseId)).toBe(false);
+    expect(await stored(relation.junctionName)).toBe(false);
+  });
+
+  it("removes a two-way link's other side alone, and keeps the link one way", async () => {
+    const baseId = await base();
+    const [from, to] = [await table(baseId), await table(baseId)];
+    const made = await link(from.id, to.id);
+    const relation = await relationOf(made.id);
+    const other = await db
+      .selectFrom("dataColumns")
+      .select(["id", "name"])
+      .where("id", "=", made.inverseId ?? "")
+      .executeTakeFirstOrThrow();
+    await trashColumn(db, owner, to, other.name);
+    expect(
+      await purgeItem(deps(), { kind: "column", id: other.id, actorId: owner }),
+    ).toBe(true);
+    expect(await there("dataColumns", other.id)).toBe(false);
+    expect(await there("dataColumns", made.id)).toBe(true);
+    expect(await relationOf(made.id)).toEqual({
+      junctionName: relation?.junctionName,
+      inverseColumnId: null,
+    });
+    expect(await stored(relation?.junctionName ?? "")).toBe(true);
+  });
+
+  it("removes a link to one row with its column", async () => {
+    const baseId = await base();
+    const [from, to] = [await table(baseId), await table(baseId)];
+    const made = await link(from.id, to.id, false, "one_to_many");
+    expect(await stored(from.physicalName, made.name)).toBe(true);
+    await trashColumn(db, owner, from, made.name);
+    expect(
+      await purgeItem(deps(), { kind: "column", id: made.id, actorId: owner }),
+    ).toBe(true);
+    expect(await there("dataColumns", made.id)).toBe(false);
+    expect(await stored(from.physicalName, made.name)).toBe(false);
+    expect(await stored(from.physicalName, "label")).toBe(true);
   });
 
   it("removes the base, whose table is also linked to itself", async () => {

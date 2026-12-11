@@ -48,6 +48,7 @@ export type LimitScope =
   | "link"
   | "file"
   | "cell"
+  | "table"
   | "base";
 
 /**
@@ -218,6 +219,9 @@ export const LIMITS = {
   "read.rows_per_page": enforce("rows", 1_000, "request"),
   "read.groups": enforce("groups", 2_000, "request"),
   "view.groups": enforce("groups", 5, "view"),
+  // The indexes a table's sorted views read by (ADR 0195): each is one
+  // more to write at every change of a row.
+  "view.sort_indexes": fixed("items", 8, "table"),
   "display.list_rows": display("rows", 5_000),
   "display.map_places": display("rows", 5_000),
   "display.calendar_rows": display("rows", 1_000),
@@ -245,6 +249,8 @@ export const LIMITS = {
   "sockets.buffered_bytes": fixed("bytes", 1_048_576, "socket"),
   "sockets.queued_messages": fixed("items", 256, "socket"),
   "sockets.early_messages": fixed("items", 64, "socket"),
+  // What one connection may carry over HTTP/2 (ADR 0196).
+  "connections.requests_at_once": fixed("items", 100, "socket"),
   // More of files, imports and snapshots.
   "export.account_list_rows": fixed("rows", 10_000, "account"),
   "export.csv_chars": fixed("characters", 8_000_000, "request"),
@@ -276,6 +282,7 @@ export const LIMITS = {
   "pivot.columns": fixed("items", 50, "view", "code", "display"),
   "print.rows": fixed("rows", 5000, "view"),
   "display.table_activity": fixed("items", 8, "view", "code", "display"),
+  "display.history_events": fixed("items", 200, "view", "code", "display"),
   // What a cell, a formula, a filter and a view hold.
   "formula.lookup_hops": fixed("levels", 15, "request"),
   "conversion.options_added": fixed("items", 200, "request"),
@@ -469,6 +476,8 @@ export const LIMITS = {
   "timeout.download_ms": fixed("milliseconds", 120_000, "request"),
   "timeout.client_status_fence_ms": fixed("milliseconds", 300_000, "request"),
   "timeout.first_bytes_ms": fixed("milliseconds", 10_000, "request"),
+  "timeout.idle_connection_ms": fixed("milliseconds", 120_000, "socket"),
+  "timeout.request_received_ms": fixed("milliseconds", 300_000, "request"),
   // More of what is kept, and for how long.
   "retention.closed_alerts_days": fixed("days", 90, "instance"),
   "retention.backup_runs_days": fixed("days", 400, "instance"),
@@ -490,6 +499,10 @@ export const LIMITS = {
   "automation.event_depth": fixed("levels", 3, "automation"),
   "automation.script_answer_bytes": fixed("bytes", 1_048_576, "automation"),
   // The last ceilings found outside the catalogue.
+  // What the browser lets keepalive / sendBeacon carry in flight, together
+  // (Fetch Living Standard): changes that outlive the page and failure
+  // reports share it (`apps/web/lib/keepalive-budget.ts`).
+  "browser.keepalive_bytes": fixed("bytes", 65_536, "request", "protocol"),
   "import.call_answer_bytes": fixed("bytes", 16_777_216, "request"),
   "import.link_redirects": fixed("items", 3, "request"),
   "release.answer_bytes": fixed("bytes", 1_048_576, "request"),

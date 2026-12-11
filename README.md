@@ -4,9 +4,9 @@ A spreadsheet interface on the databases you already run: open source, **MIT**, 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![OSI](https://img.shields.io/badge/OSI-approved-green.svg)](https://opensource.org/licenses/MIT)
-[![Release](https://img.shields.io/github/v/release/anygriddb/anygriddb?sort=semver)](https://github.com/anygriddb/anygriddb/releases/latest)
-[![CI](https://github.com/anygriddb/anygriddb/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/anygriddb/anygriddb/actions/workflows/ci.yml?query=branch%3Amain)
-[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=anygriddb_anygriddb&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=anygriddb_anygriddb)
+[![Release](https://img.shields.io/github/v/release/ngsanogo/anygriddb?sort=semver)](https://github.com/ngsanogo/anygriddb/releases/latest)
+[![CI](https://github.com/ngsanogo/anygriddb/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ngsanogo/anygriddb/actions/workflows/ci.yml?query=branch%3Amain)
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=ngsanogo_anygriddb&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ngsanogo_anygriddb)
 
 Every table is a real SQL table, in AnyGridDB's own PostgreSQL or in your own database: PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle.
 

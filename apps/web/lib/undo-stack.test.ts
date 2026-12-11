@@ -21,27 +21,134 @@ function entry(
   };
 }
 
+/**
+ * An entry whose undo and redo wait until `release` is called, and no
+ * longer once `free` is.
+ */
+function slow(log: string[], name: string) {
+  let held = true;
+  let release: () => void = () => undefined;
+  const waiting = () =>
+    held
+      ? new Promise<void>((resolve) => {
+          release = resolve;
+        })
+      : Promise.resolve();
+  const step: UndoEntry = {
+    label: name,
+    undo: async () => {
+      await waiting();
+      log.push(`undo ${name}`);
+    },
+    redo: async () => {
+      await waiting();
+      log.push(`redo ${name}`);
+    },
+  };
+  return {
+    step,
+    release: () => release(),
+    free: () => {
+      held = false;
+    },
+  };
+}
+
+/** An entry whose save waits until `save` says whether it was applied. */
+function saving(log: string[], name: string) {
+  let save: (applied: boolean) => void = () => undefined;
+  const settled = new Promise<boolean>((resolve) => {
+    save = resolve;
+  });
+  return {
+    step: entry(log, name, settled),
+    save: (applied: boolean) => save(applied),
+  };
+}
+
+/** Lets the stack's queued work reach its next wait. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** A stack holding one step, "tags", whose undo and redo wait. */
+function withSlowTags() {
+  const log: string[] = [];
+  const stack = new UndoStack(() => undefined);
+  const tags = slow(log, "tags");
+  stack.push(tags.step);
+  return { log, stack, tags };
+}
+
+describe("UndoStack, a step made while another is undone or redone", () => {
+  it("lies above the step redone meanwhile, and is undone first", async () => {
+    const { log, stack, tags } = withSlowTags();
+    const undone = stack.undo();
+    await settle();
+    tags.release();
+    await undone;
+    // Ctrl Y, then a link chosen before the redo is saved.
+    const redone = stack.redo();
+    await settle();
+    stack.push(entry(log, "link"));
+    tags.release();
+    await redone;
+    tags.free();
+    await expect(stack.undo()).resolves.toMatchObject({ label: "link" });
+    expect(log).toEqual(["undo tags", "redo tags", "undo link"]);
+  });
+
+  it("clears what could be redone, the step undone meanwhile included", async () => {
+    const { log, stack, tags } = withSlowTags();
+    const undone = stack.undo();
+    await settle();
+    stack.push(entry(log, "link"));
+    tags.release();
+    await undone;
+    tags.free();
+    await expect(stack.redo()).resolves.toBeUndefined();
+    await expect(stack.undo()).resolves.toMatchObject({ label: "link" });
+    expect(log).toEqual(["undo tags", "undo link"]);
+  });
+
+  it.each([
+    [
+      "is not undone in place of a step asked for whose save failed",
+      ["a"],
+      "a",
+    ],
+    [
+      "is left alone when nothing lay under the step whose save failed",
+      [],
+      undefined,
+    ],
+  ])("%s", async (_, under, first) => {
+    const log: string[] = [];
+    const stack = new UndoStack(() => undefined);
+    for (const name of under) stack.push(entry(log, name));
+    const b = saving(log, "b");
+    stack.push(b.step);
+    const undone = stack.undo();
+    await settle();
+    stack.push(entry(log, "c"));
+    b.save(false);
+    expect((await undone)?.label).toBe(first);
+    await expect(stack.undo()).resolves.toMatchObject({ label: "c" });
+    expect(log).toEqual([...under.map((name) => `undo ${name}`), "undo c"]);
+  });
+});
+
 describe("UndoStack", () => {
   it("undoes an edit still being saved once it is, and redoes it in order", async () => {
     const log: string[] = [];
     const stack = new UndoStack(() => undefined);
     stack.push(entry(log, "a"));
-    let save: (applied: boolean) => void = () => undefined;
-    stack.push(
-      entry(
-        log,
-        "b",
-        new Promise<boolean>((resolve) => {
-          save = resolve;
-        }),
-      ),
-    );
+    const b = saving(log, "b");
+    stack.push(b.step);
     // Ctrl Z, then Ctrl Y, before the edit is saved.
     const undone = stack.undo();
     const redone = stack.redo();
     await Promise.resolve();
     expect(log).toEqual([]);
-    save(true);
+    b.save(true);
     await expect(undone).resolves.toMatchObject({ label: "b" });
     await expect(redone).resolves.toMatchObject({ label: "b" });
     expect(log).toEqual(["undo b", "redo b"]);

@@ -1,0 +1,194 @@
+import { describe, expect, it } from "vitest";
+import type { FieldType } from "../field-types";
+import { MYSQL, POSTGRES, type SqlDialect } from "./dialect";
+import type { EngineColumn, EngineTable, PhysicalColumn } from "./engine";
+import {
+  columnSql,
+  idSql,
+  keyColumns,
+  keySql,
+  readTableSql,
+  stableOrderSql,
+  storeOf,
+  systemSql,
+} from "./storage";
+
+const column = (
+  name: string,
+  physical?: Partial<PhysicalColumn>,
+  fieldType: FieldType = "text",
+): EngineColumn => ({
+  id: name,
+  name,
+  label: name,
+  fieldType,
+  config: {},
+  ...(physical
+    ? { physical: { name, type: "text", zone: "UTC", ...physical } }
+    : {}),
+});
+
+const native: EngineTable = {
+  id: "tbl1",
+  storage: "native",
+  physicalName: "t_abc",
+  columns: [column("title")],
+};
+
+const client = (
+  external: Partial<NonNullable<EngineTable["external"]>> = {},
+  columns: EngineColumn[] = [column("code", { type: "varchar(10)" })],
+): EngineTable => ({
+  id: "tbl2",
+  storage: "external",
+  physicalName: "x_orders",
+  external: {
+    sourceId: "src1",
+    dialect: "postgres",
+    schema: "public",
+    name: "orders",
+    key: ["code"],
+    ...external,
+  },
+  columns,
+});
+
+describe("where a table's rows are read", () => {
+  it("reads a client's table live in its own database, a copy in AnyGridDB's", () => {
+    expect(storeOf(native)).toBe("anygriddb");
+    expect(storeOf(client())).toBe("source:src1");
+    expect(storeOf(client({ sourceId: "src2" }))).toBe("source:src2");
+    expect(storeOf(client({ synced: true }))).toBe("anygriddb");
+  });
+
+  it("joins the fields AnyGridDB added to a client's table on its key", () => {
+    const side = { schema: "ag", name: "orders_side" };
+    const columns = [
+      column("a", {}),
+      column("b", {}),
+      column("total", {}, "number"),
+      column("gone", { missing: true }),
+      column("kept", { controlPlane: true }),
+      column("note", { side: true }),
+      column("label"),
+    ];
+    expect(readTableSql(client({ key: ["a", "b"], side }, columns))).toBe(
+      `(select t."a", t."b", t."total", s."note" from "public"."orders" t left join "ag"."orders_side" s on s."a" = t."a" and s."b" = t."b")`,
+    );
+    // Without a key, without a side field, or without a side table: the
+    // client's table alone.
+    expect(readTableSql(client({ key: [], side }, columns))).toBe(
+      `"public"."orders"`,
+    );
+    expect(readTableSql(client({ key: ["a"], side }, [column("a", {})]))).toBe(
+      `"public"."orders"`,
+    );
+    expect(readTableSql(client({ key: ["a"] }, columns))).toBe(
+      `"public"."orders"`,
+    );
+  });
+});
+
+describe("a column as a read takes it", () => {
+  // A dialect that says which kind of null it was asked for.
+  const spy: SqlDialect = { ...MYSQL, nullOf: (kind) => `null:${kind}` };
+
+  it("reads a field kept elsewhere as a null of its value's kind", () => {
+    for (const [fieldType, kind] of [
+      ["number", "number"],
+      ["boolean", "boolean"],
+      ["date", "date"],
+      ["datetime", "datetime"],
+      ["text", "text"],
+      ["formula", "text"],
+      ["multi_select", "text"],
+      ["user", "text"],
+      ["attachment", "text"],
+    ] as const) {
+      for (const physical of [{ missing: true }, { controlPlane: true }]) {
+        expect(
+          columnSql("r", column("f", physical, fieldType), spy),
+          fieldType,
+        ).toBe(`null:${kind}`);
+      }
+    }
+    // On PostgreSQL, AnyGridDB's own engine, a null of the field's type.
+    expect(columnSql("r", column("f", { missing: true }, "number"))).toBe(
+      "null::numeric",
+    );
+    expect(
+      columnSql("r", column("f", { controlPlane: true }, "multi_select")),
+    ).toBe("null::text[]");
+  });
+
+  it("reads AnyGridDB's own column by its name, a document as its text", () => {
+    expect(columnSql("r", column("title"))).toBe(`r."title"`);
+    expect(columnSql("r", column("data", undefined, "json"))).toBe(
+      `r."data"::text`,
+    );
+  });
+});
+
+describe("how a row is named and ordered", () => {
+  it("joins links on AnyGridDB's id, or a client table's one key", () => {
+    expect(keySql(native, "r")).toBe(`r."id"`);
+    expect(keySql(client(), "r")).toBe(`r."code"`);
+    for (const key of [[], ["a", "b"]]) {
+      expect(() => keySql(client({ key }), "r"), key.join()).toThrow(
+        "Invalid relation",
+      );
+    }
+  });
+
+  it("names each key column, with its type, under an alias or none", () => {
+    expect(keyColumns(client(), "r")).toEqual([
+      { sql: `r."code"`, type: "varchar(10)" },
+    ]);
+    expect(keyColumns(client(), "")).toEqual([
+      { sql: `"code"`, type: "varchar(10)" },
+    ]);
+    expect(keyColumns(client({ key: ["other"] }), "r")).toEqual([
+      { sql: `r."other"`, type: undefined },
+    ]);
+    expect(keyColumns(native, "r")).toEqual([]);
+  });
+
+  it("gives a row's id by AnyGridDB's uuid, a copy's kept id, the key, or the content", () => {
+    expect(idSql(native, "r")).toBe(`r."id"`);
+    expect(idSql(client({ synced: true }), "r")).toBe(`r."ag_id"`);
+    expect(idSql(client(), "r")).toBe(
+      POSTGRES.keyId([{ sql: `r."code"`, type: "varchar(10)" }]),
+    );
+    const view = client({ dialect: "mysql", key: [] }, [
+      column("a", {}),
+      column("b"),
+      column("c", {}),
+    ]);
+    expect(idSql(view, "r")).toBe(MYSQL.contentId("r", [`r."a"`, `r."c"`]));
+  });
+
+  it("orders rows by AnyGridDB's sequence, the key, or the row's id", () => {
+    expect(stableOrderSql(native, "r")).toEqual([`r."ag_seq"`]);
+    expect(stableOrderSql(client({ key: ["a", "b"] }), "r")).toEqual([
+      `r."a"`,
+      `r."b"`,
+    ]);
+    const view = client({ key: [] }, [column("a", {})]);
+    expect(stableOrderSql(view, "r")).toEqual([idSql(view, "r")]);
+  });
+
+  it("reads no system column on a client's table, typed on PostgreSQL", () => {
+    expect(systemSql(native, "r", "ag_created_by")).toBe(`r."ag_created_by"`);
+    for (const [field, sql] of [
+      ["ag_status", "null::text"],
+      ["ag_seq", "null::bigint"],
+      ["ag_created_at", "null::timestamptz"],
+      ["ag_updated_at", "null::timestamptz"],
+      ["ag_created_by", "null::uuid"],
+      ["ag_updated_by", "null::uuid"],
+    ] as const) {
+      expect(systemSql(client(), "r", field)).toBe(sql);
+      expect(systemSql(client({ dialect: "mysql" }), "r", field)).toBe("null");
+    }
+  });
+});

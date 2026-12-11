@@ -4,8 +4,19 @@
  * (they are all `Secure`), no data. The first byte of a connection tells
  * them apart: a TLS handshake starts with 0x16, an HTTP request with a
  * letter.
+ *
+ * Over TLS the port speaks HTTP/2 to whoever offers it, and HTTP/1.1 to
+ * the rest: a socket, a script, a proxy (ADR 0196).
  */
 import { ceilingOf } from "@anygriddb/core";
+import {
+  constants,
+  createSecureServer,
+  type Http2SecureServer,
+  type Http2ServerRequest,
+  type Http2ServerResponse,
+} from "node:http2";
+import type { IncomingMessage } from "node:http";
 import type { Socket } from "node:net";
 import type { SecureVersion, Server } from "node:tls";
 
@@ -53,6 +64,122 @@ export function serveCertificate(
   certificate: { key: string; cert: string },
 ): void {
   server.setSecureContext(serverTls(certificate));
+}
+
+/** Requests one connection carries at once over HTTP/2. */
+const REQUESTS_AT_ONCE = ceilingOf("connections.requests_at_once");
+/** An HTTP/2 connection that carries nothing for this long is closed. */
+const IDLE_CONNECTION_MS = ceilingOf("timeout.idle_connection_ms");
+/** A request not received whole after this long is cut. */
+const REQUEST_RECEIVED_MS = ceilingOf("timeout.request_received_ms");
+
+/** A request as the listener hands it over: HTTP/2's, or HTTP/1.1's. */
+type Received = Http2ServerRequest | IncomingMessage;
+
+/** What HTTP/1.1's own server answers a request that took too long. */
+const TOO_LATE = "HTTP/1.1 408 Request Timeout\r\nConnection: close\r\n\r\n";
+
+/** The clock of each request still being received, to stop it. */
+const clocks = new WeakMap<object, () => void>();
+
+/** Whether a request announced no body: there is nothing to wait for. */
+function bodyless(request: Received): boolean {
+  if ("stream" in request) return request.stream.endAfterHeaders;
+  return (
+    request.headers["content-length"] === undefined &&
+    request.headers["transfer-encoding"] === undefined
+  );
+}
+
+/** Whether all of a request has come, read by its handler or not. */
+function arrivedWhole(request: Received): boolean {
+  if ("stream" in request) return request.stream.state.remoteClose === 1;
+  return request.complete;
+}
+
+/**
+ * Cuts a request that is not received whole after `ms`: over HTTP/2 its
+ * own stream, the connection kept; over HTTP/1.1 its connection, with
+ * the answer that protocol's server gives. Once received, its answer
+ * takes the time it takes.
+ *
+ * HTTP/1.1's server has such a clock of its own, which no request can be
+ * let off, and HTTP/2's has none: this one counts for both.
+ */
+function boundReception(
+  request: Received,
+  response: { headersSent: boolean },
+  ms: number,
+): void {
+  if (bodyless(request)) return;
+  const late = setTimeout(() => {
+    if (request.destroyed || arrivedWhole(request)) return;
+    if ("stream" in request) {
+      request.stream.close(constants.NGHTTP2_CANCEL);
+      return;
+    }
+    const { socket } = request;
+    if (socket.writable && !response.headersSent) {
+      socket.end(TOO_LATE, () => socket.destroy());
+    } else socket.destroy();
+  }, ms);
+  const stop = (): void => {
+    clearTimeout(late);
+  };
+  clocks.set(request, stop);
+  request.once("close", stop);
+}
+
+/**
+ * Lets `request` arrive at its own pace: a file being sent is held to its
+ * own rule (its silence, its size, a slot), not to the time a request is
+ * given, which a large file on a slow line passes while still coming.
+ */
+export function stopReceptionClock(request: object): void {
+  clocks.get(request)?.();
+}
+
+/**
+ * The instance's listener for `certificate`: HTTP/2 where the client
+ * offers it in the TLS handshake, HTTP/1.1 otherwise, and a redirect for
+ * plain HTTP. A browser draws a page from some twenty files and reads:
+ * over HTTP/1.1 it asks for six at a time, each round a round trip; over
+ * HTTP/2 they leave together on one connection.
+ *
+ * A connection holds at most `REQUESTS_AT_ONCE` requests at once (the
+ * rest wait, as the protocol has it), and one that carries nothing for
+ * `IDLE_CONNECTION_MS` is closed once its requests have ended. A request
+ * is received whole within `REQUEST_RECEIVED_MS` over either protocol,
+ * unless its handler stops that clock (`stopReceptionClock`).
+ */
+export function createListener(
+  certificate: { key: string; cert: string },
+  handler: (request: Http2ServerRequest, response: Http2ServerResponse) => void,
+  waits: { idleMs?: number; receivedMs?: number } = {},
+): Http2SecureServer {
+  const idleMs = waits.idleMs ?? IDLE_CONNECTION_MS;
+  const receivedMs = waits.receivedMs ?? REQUEST_RECEIVED_MS;
+  const server = createSecureServer(
+    {
+      ...serverTls(certificate),
+      allowHTTP1: true,
+      settings: { maxConcurrentStreams: REQUESTS_AT_ONCE },
+    },
+    handler,
+  );
+  // HTTP/1.1's own clock for a whole request is off: `boundReception`
+  // counts instead. Its clock for a request's headers stays.
+  Object.assign(server, { requestTimeout: 0 });
+  server.prependListener("request", (request: Received, response) => {
+    boundReception(request, response, receivedMs);
+  });
+  server.on("session", (session) => {
+    session.setTimeout(idleMs, () => {
+      session.close();
+    });
+  });
+  redirectPlainHttp(server);
+  return server;
 }
 
 /** At most this much of a plain request is read to find its host. */

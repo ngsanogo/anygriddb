@@ -1,4 +1,5 @@
 import { Socket } from "node:net";
+import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { cutIdleUpload, uploadSlots } from "./upload-slots.js";
 
@@ -70,6 +71,30 @@ describe("cutIdleUpload", () => {
     expect(destroy).not.toHaveBeenCalled();
     expect(setTimeout).toHaveBeenLastCalledWith(0);
     expect(setTimeout).toHaveBeenCalledTimes(2);
+  });
+
+  it("cuts the request's own stream over HTTP/2, never its connection", () => {
+    // The connection there carries the page's other requests: its clock
+    // would count their silence, and closing it would end them all.
+    const connection = socketDouble();
+    const clock = vi.fn();
+    const cut = vi.fn();
+    const stream = Object.assign(new PassThrough(), {
+      setTimeout: clock,
+      destroy: cut,
+    });
+    const received = cutIdleUpload(
+      { socket: connection.socket, stream },
+      { writableEnded: false },
+      1_000,
+    );
+    expect(clock).toHaveBeenCalledWith(1_000);
+    stream.emit("timeout");
+    expect(cut).toHaveBeenCalledOnce();
+    received();
+    expect(clock).toHaveBeenLastCalledWith(0);
+    expect(connection.setTimeout).not.toHaveBeenCalled();
+    expect(connection.destroy).not.toHaveBeenCalled();
   });
 
   it("has nothing to watch on a request made in-process", () => {

@@ -12,6 +12,7 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import { loadEngine } from "./engine.js";
+import { duplicateColumn } from "./data-ops.js";
 import { addRelation, setLinks } from "./relations.js";
 import { deleteRows, insertRows, transitionRow } from "./rows.js";
 import { insertBase, insertTable, updateColumn } from "./schema-ops.js";
@@ -170,9 +171,37 @@ describe("what a table's own circuit closes", () => {
       letter,
       await add(letters, ["draft", "proofread", "approved"]),
     );
-    Object.assign(tag, await add(tags, ["kept", "other"]));
+    Object.assign(tag, await add(tags, ["kept", "other", "head", "loose"]));
     for (const key of ["draft", "proofread", "approved"]) {
       await link(letters, "tags", letter[key] ?? "", [tag.kept ?? ""]);
+    }
+    // A link of one each, held in the letter's own row: the draft's to a
+    // tag no other letter holds.
+    await addRelation(db, owner, {
+      tableId: letters,
+      name: "lead",
+      label: "Lead",
+      kind: "one_to_many",
+      targetTableId: tags,
+    });
+    for (const key of ["proofread", "approved"]) {
+      await link(letters, "lead", letter[key] ?? "", [tag.head ?? ""]);
+    }
+    await link(letters, "lead", letter.draft ?? "", [tag.loose ?? ""]);
+    // The same, shown on the tag's side too: the letters on a desk.
+    await addRelation(db, owner, {
+      tableId: letters,
+      name: "desk",
+      label: "Desk",
+      kind: "one_to_many",
+      targetTableId: tags,
+      twoWay: true,
+      inverseLabel: "On the desk",
+      inverseName: "on_desk",
+    });
+    Object.assign(tag, await add(tags, ["desk", "shelf"]));
+    for (const key of ["draft", "proofread"]) {
+      await link(letters, "desk", letter[key] ?? "", [tag.desk ?? ""]);
     }
     for (const transitionKey of ["proofread", "approved"]) {
       await transitionRow(db, {
@@ -221,6 +250,29 @@ describe("what a table's own circuit closes", () => {
     expect(await linked()).toEqual(KEPT);
   });
 
+  it("refuses to delete a row a closed one holds in its own field, and clears an open one's", async () => {
+    const leads = async () => {
+      const { rows } = await sql<{ title: string; lead: string | null }>`
+        select title, lead from ${sql.table(await physicalOf(letters))} order by title
+      `.execute(db);
+      return rows.map((row) => [row.title, row.lead]);
+    };
+    await expect(
+      deleteRows(db, await context(tags), [tag.head ?? ""]),
+    ).rejects.toMatchObject({ code: "row_locked" });
+    expect(await leads()).toEqual([
+      ["approved", tag.head],
+      ["draft", tag.loose],
+      ["proofread", tag.head],
+    ]);
+    await deleteRows(db, await context(tags), [tag.loose ?? ""]);
+    expect(await leads()).toEqual([
+      ["approved", tag.head],
+      ["draft", null],
+      ["proofread", tag.head],
+    ]);
+  });
+
   it("refuses to convert a field of a table with a sealed row", async () => {
     const table = await db
       .selectFrom("dataTables")
@@ -241,6 +293,81 @@ describe("what a table's own circuit closes", () => {
       "approved-kept",
       "draft-other",
       "proofread-kept",
+    ]);
+  });
+
+  it("keeps a closed row on a desk when the desk's list is written, and the rows the list keeps", async () => {
+    const onDesk = async () => {
+      const { rows } = await sql<{ title: string }>`
+        select title from ${sql.table(await physicalOf(letters))}
+         where desk = ${tag.desk ?? ""} order by title
+      `.execute(db);
+      return rows.map((row) => row.title);
+    };
+    expect(await onDesk()).toEqual(["draft", "proofread"]);
+    // Taken off from the desk's side, the proofread letter's own field
+    // would change.
+    await expect(
+      link(tags, "on_desk", tag.desk ?? "", [letter.draft ?? ""]),
+    ).rejects.toMatchObject({ code: "row_locked" });
+    expect(await onDesk()).toEqual(["draft", "proofread"]);
+    // A list that keeps it changes nothing of it, the open one taken off.
+    await link(tags, "on_desk", tag.desk ?? "", [letter.proofread ?? ""]);
+    expect(await onDesk()).toEqual(["proofread"]);
+    await link(tags, "on_desk", tag.desk ?? "", [
+      letter.proofread ?? "",
+      letter.draft ?? "",
+    ]);
+    expect(await onDesk()).toEqual(["draft", "proofread"]);
+  });
+
+  it("moves a row onto another desk from that desk's side, which the desk it leaves keeps in its history", async () => {
+    const at = async (desk: string) => {
+      const { rows } = await sql<{ title: string }>`
+        select title from ${sql.table(await physicalOf(letters))}
+         where desk = ${desk} order by title
+      `.execute(db);
+      return rows.map((row) => row.title);
+    };
+    // The proofread letter may not leave its desk.
+    await expect(
+      link(tags, "on_desk", tag.shelf ?? "", [letter.proofread ?? ""]),
+    ).rejects.toMatchObject({ code: "row_locked" });
+    expect(await at(tag.shelf ?? "")).toEqual([]);
+    await link(tags, "on_desk", tag.shelf ?? "", [letter.draft ?? ""]);
+    expect(await at(tag.desk ?? "")).toEqual(["proofread"]);
+    expect(await at(tag.shelf ?? "")).toEqual(["draft"]);
+    const [left] = await db
+      .selectFrom("auditEvents")
+      .select(["oldValue", "newValue"])
+      .where("tableId", "=", tags)
+      .where("recordId", "=", tag.desk ?? "")
+      .orderBy("id", "desc")
+      .limit(1)
+      .execute();
+    expect(left).toEqual({
+      oldValue: { on_desk: [letter.draft, letter.proofread].sort() },
+      newValue: { on_desk: [letter.proofread] },
+    });
+  });
+
+  it("copies a field's values into the rows whose state lets the copy be written, and counts the others", async () => {
+    const table = await db
+      .selectFrom("dataTables")
+      .selectAll()
+      .where("id", "=", letters)
+      .executeTakeFirstOrThrow();
+    const copy = await duplicateColumn(db, owner, table, "title");
+    // The proofread letter may change its title, not a field made since.
+    expect(copy.skipped).toBe(2);
+    const { rows } = await sql<{ title: string; copied: string | null }>`
+      select title, ${sql.ref(copy.name)} as copied
+        from ${sql.table(await physicalOf(letters))} order by title
+    `.execute(db);
+    expect(rows.map((row) => [row.title, row.copied])).toEqual([
+      ["approved", null],
+      ["draft", "draft"],
+      ["proofread", null],
     ]);
   });
 });

@@ -40,6 +40,7 @@ import { runJobs } from "./queue/run-once.test-helpers.js";
 import { taskGroups } from "./queue/tasks.js";
 import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
 import { createRows, findLiveTable, loadRowScope } from "./services/rows.js";
+import { writeSettings } from "./settings.js";
 import { applicationPool, createTestDatabase } from "./test-database.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -335,8 +336,50 @@ describe("an automation past its limit of runs", () => {
     expect(told[0]).toMatchObject({
       userId: owner,
       kind: "automation",
-      data: { code: "runs_dropped", name: "Paced" },
+      // The wait it passed, as Administration sets it: a day by default.
+      data: { code: "runs_dropped", name: "Paced", waitMinutes: "1440" },
     });
+  });
+
+  it("tells the wait Administration allows when a run passes it", async () => {
+    const saved = await automation();
+    await writeSettings(db, owner, {
+      limits: {
+        "automation.runs_per_minute": 30,
+        "automation.max_delay_minutes": 60,
+      },
+    });
+    try {
+      // An hour of 30 a minute, every place given.
+      const minute = new Date(Math.floor(now.getTime() / 60_000) * 60_000);
+      await pool.query(
+        `insert into automation_run_pace
+           (automation_id, started_minute, started, reserved_minute, reserved)
+         values ($1, $2, 0, $3, 30)`,
+        [
+          saved.id,
+          minute.toISOString(),
+          new Date(minute.getTime() + 59 * 60_000).toISOString(),
+        ],
+      );
+      await addRows(1, "past-the-hour");
+      await Promise.all([runJobs(pool, tasks), runJobs(pool, tasks)]);
+      const runs = await runsOf(saved.id);
+      expect(runs.map((run) => [run.status, run.error])).toEqual([
+        ["skipped", "Delayed too long"],
+      ]);
+      const told = await db
+        .selectFrom("notifications")
+        .select("data")
+        .execute();
+      expect(told).toHaveLength(1);
+      expect(told[0]?.data).toMatchObject({
+        code: "runs_dropped",
+        waitMinutes: "60",
+      });
+    } finally {
+      await writeSettings(db, owner, { limits: {} });
+    }
   });
 
   it("drops a run that waited in the queue for more than a day", async () => {

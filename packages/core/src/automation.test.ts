@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  type AutomationAction,
   createAutomationInputSchema,
   fillSecrets,
   hasScript,
@@ -9,6 +10,7 @@ import {
   renderTemplate,
   scriptTemplateValues,
   secretNames,
+  tablesTakenOut,
   templateKeys,
   webhookTemplateValues,
   writeSlackMessage,
@@ -46,6 +48,22 @@ describe("a message to Slack or Teams", () => {
     const plain = JSON.parse(writeTeamsMessage("Row ready", "  ")) as Card;
     expect(plain.attachments[0]?.content.body.map((b) => b.text)).toEqual([
       "Row ready",
+    ]);
+    const bare = JSON.parse(writeTeamsMessage("Row ready")) as Card;
+    expect(bare.attachments[0]?.content.body).toEqual([
+      { type: "TextBlock", text: "Row ready", wrap: true },
+    ]);
+    const long = JSON.parse(
+      writeTeamsMessage("x".repeat(5_000), ` ${"t".repeat(300)} `),
+    ) as Card;
+    expect(long.attachments[0]?.content.body).toEqual([
+      {
+        type: "TextBlock",
+        text: "t".repeat(200),
+        weight: "Bolder",
+        wrap: true,
+      },
+      { type: "TextBlock", text: "x".repeat(3_000), wrap: true },
     ]);
   });
 
@@ -123,6 +141,7 @@ describe("renderTemplate", () => {
       "{{ nom.toUpperCase() }}",
     );
     expect(templateKeys("{{a}} {{ b }} {{a}}")).toEqual(["a", "b"]);
+    expect(templateKeys("{{ order_id }}")).toEqual(["order_id"]);
   });
 });
 
@@ -185,6 +204,37 @@ describe("branches, loops, and rowless triggers", () => {
     conditions: [{ column: "statut", op: "is", value: "fait" }],
   };
   const update = { type: "update_record", values: { note: "vu" } };
+
+  it("writes at most 50 fields in one action", () => {
+    const values = (count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [`c${String(index)}`, "v"]),
+      );
+    expect(
+      parse({ type: "row_created" }, [
+        { type: "update_record", values: values(50) },
+      ]),
+    ).toBe(true);
+    expect(
+      parse({ type: "row_created" }, [
+        { type: "update_record", values: values(51) },
+      ]),
+    ).toBe(false);
+  });
+
+  it("refuses a week with no day, and a row's action among a rowless trigger's", () => {
+    const at = { type: "schedule", at: "09:00", timeZone: "UTC" };
+    const create = { type: "create_record", tableId: TABLE, values: {} };
+    expect(parse({ ...at, every: "week" }, [create])).toBe(false);
+    expect(parse({ ...at, every: "week", weekday: 2 }, [create])).toBe(true);
+    expect(parse({ ...at, every: "day" }, [create])).toBe(true);
+    expect(parse({ ...at, every: "week", weekday: 2 }, [update])).toBe(false);
+    expect(parse({ ...at, every: "day" }, [{ type: "delete_record" }])).toBe(
+      false,
+    );
+    expect(parse({ type: "webhook" }, [create, update])).toBe(false);
+    expect(parse({ type: "webhook" }, [create])).toBe(true);
+  });
 
   it("accepts a branch and a loop of plain actions", () => {
     expect(
@@ -273,7 +323,42 @@ describe("webhookTemplateValues", () => {
     });
   });
 
+  it("keeps a bounded number of fields, each of a bounded length", () => {
+    const fields = (count: number, prefix: string) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          `${prefix}${String(index)}`,
+          "v",
+        ]),
+      );
+    const values = webhookTemplateValues({
+      ...fields(120, "k"),
+      ["n".repeat(100)]: "x".repeat(12_000),
+    });
+    // 100 fields and the body: the long one comes after the cut.
+    expect(Object.keys(values)).toHaveLength(101);
+    expect(values.body).toHaveLength(10_000);
+    const nested = webhookTemplateValues({
+      ["o".repeat(100)]: "x".repeat(5_000),
+      inner: { ...fields(60, "i"), ["n".repeat(100)]: "y".repeat(5_000) },
+    });
+    const [outer] = Object.keys(nested).filter((key) =>
+      key.startsWith("body_oo"),
+    );
+    expect(outer).toHaveLength(63);
+    expect(nested[outer ?? ""]).toHaveLength(4_000);
+    // The body, its two fields, and 50 of the inner object's 61.
+    expect(Object.keys(nested)).toHaveLength(53);
+    const long = webhookTemplateValues({
+      ["o".repeat(50)]: { ["n".repeat(10)]: "y".repeat(5_000) },
+    });
+    const inner = Object.keys(long).find((key) => key.endsWith("n"));
+    expect(inner).toHaveLength(63);
+    expect(long[inner ?? ""]).toHaveLength(4_000);
+  });
+
   it("gives only `body` for a body that is not an object", () => {
+    expect(webhookTemplateValues("hi")).toEqual({ body: '"hi"' });
     expect(webhookTemplateValues([1, 2])).toEqual({ body: "[1,2]" });
     expect(webhookTemplateValues(undefined)).toEqual({ body: "null" });
   });
@@ -319,6 +404,43 @@ describe("a script among an automation's actions", () => {
     ).toBe(false);
   });
 
+  it("is found at the top, after another action, beside another step", () => {
+    const script = { type: "run_script" as const, code: "1" };
+    const remove = { type: "delete_record" as const };
+    // Scripts may be off (ADR 0099): each of these must be seen.
+    expect(hasScript([script])).toBe(true);
+    expect(hasScript([remove, script])).toBe(true);
+    expect(
+      hasScript([
+        {
+          type: "branch",
+          when: { conjunction: "and", conditions: [] },
+          then: [remove, script],
+        },
+      ]),
+    ).toBe(true);
+    expect(
+      hasScript([
+        {
+          type: "for_each",
+          tableId: TABLE,
+          limit: 1,
+          actions: [remove, script],
+        },
+      ]),
+    ).toBe(true);
+    expect(
+      hasScript([
+        {
+          type: "branch",
+          when: { conjunction: "and", conditions: [] },
+          then: [remove],
+          otherwise: [remove],
+        },
+      ]),
+    ).toBe(false);
+  });
+
   it("is found wherever it is, and not where there is none", () => {
     expect(hasScript([{ type: "delete_record" }])).toBe(false);
     expect(
@@ -341,6 +463,67 @@ describe("a script among an automation's actions", () => {
         },
       ]),
     ).toBe(true);
+  });
+});
+
+describe("the tables an automation takes values out of", () => {
+  const OTHER = "22222222-2222-4222-8222-222222222222";
+  const THIRD = "33333333-3333-4333-8333-333333333333";
+  const url = "https://hooks.example.com/x";
+  const outward: AutomationAction[] = [
+    { type: "send_email", to: "a@example.com", subject: "s", body: "b" },
+    { type: "call_webhook", url },
+    { type: "send_slack", url, message: "m" },
+    { type: "send_teams", url, message: "m" },
+    { type: "run_script", code: "1" },
+    { type: "create_record", tableId: OTHER, values: {} },
+  ];
+  const branch = (
+    then: AutomationAction[],
+    otherwise?: AutomationAction[],
+  ): AutomationAction =>
+    ({
+      type: "branch",
+      when: { conjunction: "and", conditions: [] },
+      then,
+      ...(otherwise ? { otherwise } : {}),
+    }) as AutomationAction;
+  const loop = (tableId: string, actions: AutomationAction[]) =>
+    ({ type: "for_each", tableId, limit: 1, actions }) as AutomationAction;
+
+  it("is none while the values stay in the instance and in their table", () => {
+    const update: AutomationAction = { type: "update_record", values: {} };
+    expect(
+      tablesTakenOut(
+        [
+          update,
+          { type: "delete_record" },
+          { type: "create_record", tableId: TABLE, values: {} },
+          { type: "notify", users: [OTHER], message: "m" },
+          branch([update], [update]),
+          loop(TABLE, [update]),
+        ],
+        TABLE,
+      ),
+    ).toEqual([]);
+  });
+
+  it("is the table, for a step that sends out wherever it stands", () => {
+    for (const step of outward) {
+      expect(tablesTakenOut([step], TABLE)).toEqual([TABLE]);
+      expect(tablesTakenOut([branch([], [step])], TABLE)).toEqual([TABLE]);
+      expect(tablesTakenOut([branch([step])], TABLE)).toEqual([TABLE]);
+      expect(tablesTakenOut([loop(TABLE, [step])], TABLE)).toEqual([TABLE]);
+    }
+  });
+
+  it("adds each other table a loop reads, once", () => {
+    expect(
+      tablesTakenOut(
+        [loop(OTHER, []), loop(THIRD, []), loop(OTHER, []), loop(TABLE, [])],
+        TABLE,
+      ),
+    ).toEqual([TABLE, OTHER, THIRD]);
   });
 });
 
@@ -370,6 +553,9 @@ describe("scriptTemplateValues", () => {
     expect(scriptTemplateValues([1, 2])).toEqual({ script_result: "[1,2]" });
     expect(scriptTemplateValues(null)).toEqual({});
     expect(scriptTemplateValues(undefined)).toEqual({});
+    expect(scriptTemplateValues({ gone: undefined })).toEqual({
+      script_gone: "",
+    });
   });
 
   it("keeps a bounded number of keys, each of a bounded length", () => {
@@ -383,6 +569,9 @@ describe("scriptTemplateValues", () => {
     const [key] = Object.keys(values);
     expect(key).toHaveLength(63);
     expect(values[key ?? ""]).toHaveLength(4_000);
+    expect(scriptTemplateValues("x".repeat(5_000)).script_result).toHaveLength(
+      4_000,
+    );
   });
 });
 
@@ -495,6 +684,52 @@ describe("nextScheduleRun", () => {
         new Date("2026-10-23T12:00:00Z"),
       ).toISOString(),
     ).toBe("2026-10-24T07:30:00.000Z");
+  });
+
+  it("runs hourly at the minute of the zone's own clock, strictly after", () => {
+    // Kolkata is UTC+5:30: its minute 15 is UTC's minute 45.
+    const kolkata = {
+      type: "schedule" as const,
+      every: "hour" as const,
+      at: "09:15",
+      timeZone: "Asia/Kolkata",
+    };
+    expect(
+      nextScheduleRun(kolkata, new Date("2026-11-07T10:00:30Z")).toISOString(),
+    ).toBe("2026-11-07T10:45:00.000Z");
+    expect(
+      nextScheduleRun(kolkata, new Date("2026-11-07T10:45:00Z")).toISOString(),
+    ).toBe("2026-11-07T11:45:00.000Z");
+    // St John's is UTC-3:30: its minute 15 is UTC's minute 45.
+    expect(
+      nextScheduleRun(
+        { ...kolkata, timeZone: "America/St_Johns" },
+        new Date("2026-11-07T10:00:30Z"),
+      ).toISOString(),
+    ).toBe("2026-11-07T10:45:00.000Z");
+    // Every hour, not once a day at the hour given.
+    expect(
+      nextScheduleRun(
+        { ...paris, every: "hour" },
+        new Date("2026-11-07T10:00:00Z"),
+      ).toISOString(),
+    ).toBe("2026-11-07T10:30:00.000Z");
+  });
+
+  it("runs weekly on any day of the week chosen", () => {
+    // 2026-11-07 is a Saturday: Wednesday is 3, Sunday 0.
+    expect(
+      nextScheduleRun(
+        { ...paris, every: "week", weekday: 3 },
+        new Date("2026-11-07T07:00:00Z"),
+      ).toISOString(),
+    ).toBe("2026-11-11T08:30:00.000Z");
+    expect(
+      nextScheduleRun(
+        { ...paris, every: "week", weekday: 0 },
+        new Date("2026-11-07T07:00:00Z"),
+      ).toISOString(),
+    ).toBe("2026-11-08T08:30:00.000Z");
   });
 
   it("runs weekly on the chosen day and hourly at the minute", () => {

@@ -50,6 +50,7 @@ import { useLingui } from "@lingui/react/macro";
 import { Earlier } from "../history/earlier";
 import { ConfirmDialog, Refusal, useRefusal } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
+import { LoadFailed } from "../shell/load-failed";
 import { EmptyState } from "../shell/notebook-page";
 import { SaveState } from "../shell/save-state";
 import { useErrorText } from "../../lib/errors";
@@ -1687,6 +1688,9 @@ function RunsList({ automationId }: { automationId: string }) {
           <SkeletonRows />
         </Loading>
       ) : null}
+      {runs.isError && !runs.data ? (
+        <LoadFailed error={runs.error} part />
+      ) : null}
       <table className="w-full text-xs">
         <thead className="sticky top-0 bg-muted text-left">
           <tr>
@@ -1890,6 +1894,9 @@ export function AutomationsPage(props: {
           <Loading>
             <SkeletonRows rows={3} columns={1} />
           </Loading>
+        ) : null}
+        {list.isError && !list.data ? (
+          <LoadFailed error={list.error} part />
         ) : null}
         {automations.length > 0 ? (
           <ul className="divide-y divide-border rounded-md border border-border text-sm">

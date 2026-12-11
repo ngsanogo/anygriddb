@@ -24,7 +24,10 @@ const restore = join(root, "scripts", "restore.sh");
  * A `docker` that answers what the script asks of a composition and writes
  * down every other call: a backup refused here must reach none of them. It
  * reads the composition it is given, as the real one does: leaving before
- * the script has written it closes the pipe under the script's hand.
+ * the script has written it closes the pipe under the script's hand. A
+ * composition with an object store names it in its first lines and goes
+ * on for longer than a pipe holds: whoever stops reading at the name
+ * leaves its writer with a closed pipe.
  */
 const FAKE_DOCKER = `#!/bin/sh
 case " $* " in
@@ -34,7 +37,10 @@ case " $* " in
     printf '"ANYGRIDDB_ENV_DOLLAR": "$$",\\n"POSTGRES_USER": "grid",\\n"POSTGRES_DB": "sheets",\\n"POSTGRES_PASSWORD": "p"\\n}}}}\\n'
     exit 0 ;;
   *" config --format json "*)
-    if [ -n "$FAKE_STORE" ]; then echo '{"volumes":{"rustfs_data":{}}}'; else echo '{"volumes":{}}'; fi
+    if [ -z "$FAKE_STORE" ]; then echo '{"volumes":{}}'; exit 0; fi
+    printf '{\\n  "volumes": {\\n    "rustfs_data": {}\\n  },\\n  "x-filler": [\\n'
+    yes '    "a line of a composition, as its other services and settings are",' | head -n 5000
+    printf '    "the last"\\n  ]\\n}\\n'
     exit 0 ;;
   *" config "*) echo 'name: fake'; exit 0 ;;
   *" df -Pk "*)
@@ -68,10 +74,13 @@ async function prepared({ names, sums }) {
     await writeFile(join(backup, name), bytes);
     lines.push(`${sumOf(bytes)}  ${name}`);
   }
-  await writeFile(
-    join(backup, "SHA256SUMS"),
-    sums === undefined ? `${lines.join("\n")}\n` : sums(lines),
-  );
+  // A list of null is none at all: the folder of a backup still being made.
+  if (sums !== null) {
+    await writeFile(
+      join(backup, "SHA256SUMS"),
+      sums === undefined ? `${lines.join("\n")}\n` : sums(lines),
+    );
+  }
   const envFile = join(dir, ".env");
   await writeFile(envFile, "POSTGRES_USER=grid\nPOSTGRES_DB=sheets\n");
   return { dir, backup, bin, log, envFile };
@@ -104,6 +113,11 @@ async function refused(setup, options = {}) {
 const WHOLE = ["database.dump", "files_data.tar.gz", "tls_data.tar.gz"];
 
 describe("restore.sh, before it touches anything", () => {
+  // A backup is read while it is made, stage by stage: its archives
+  // without their list, the list as it is opened, then with a line short.
+  it("refuses a folder whose list of sums is not written yet", () =>
+    refused({ names: WHOLE, sums: null }, { says: /no readable SHA256SUMS/ }));
+
   it("refuses an empty list of sums", () =>
     refused({ names: WHOLE, sums: () => "" }, { says: /SHA256SUMS/ }));
 

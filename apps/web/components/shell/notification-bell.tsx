@@ -19,6 +19,7 @@ import {
   type NotificationItem,
 } from "./notification-items";
 import { useWhen } from "../../lib/i18n";
+import { LoadFailed } from "./load-failed";
 
 /** Unread count, list, and live updates on the user's own channel. */
 export function NotificationBell() {
@@ -48,9 +49,9 @@ export function NotificationBell() {
   const shown = unread > 99 ? "99+" : String(unread);
   const items = list.data?.notifications ?? [];
 
-  async function openItem(item: NotificationItem) {
+  function openItem(item: NotificationItem) {
     setOpen(false);
-    await openNotification(item);
+    openNotification(item);
   }
 
   return (
@@ -99,7 +100,7 @@ export function NotificationBell() {
               <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => void openItem(item)}
+                  onClick={() => openItem(item)}
                   className={cn(
                     "flex w-full gap-2 px-3 py-2 text-left text-sm hover:bg-muted",
                     !item.read && "bg-accent/40",
@@ -125,7 +126,11 @@ export function NotificationBell() {
               </li>
             );
           })}
-          {items.length === 0 ? (
+          {list.isError && !list.data ? (
+            <li className="px-3 py-4">
+              <LoadFailed error={list.error} part />
+            </li>
+          ) : list.data && items.length === 0 ? (
             <li className="px-3 py-6 text-center text-sm text-muted-foreground">
               {t`No notifications`}
             </li>

@@ -12,12 +12,12 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { sayLinksLeft, sayValuesCleared } from "./restored-links";
 import type { ReasonAnswer } from "./use-reason";
 import { useWhen } from "../../lib/i18n";
 import { Refusal, useRefusal } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
 
 /**
  * The rows deleted from a table, which a person brings back: all of them
@@ -37,7 +37,6 @@ export function RowTrashDialog({
 }) {
   const { t } = useLingui();
   const when = useWhen();
-  const errorText = useErrorText();
   const refusal = useRefusal();
   const api = useTRPC();
   const queryClient = useQueryClient();
@@ -88,11 +87,7 @@ export function RowTrashDialog({
             <SkeletonRows />
           </Loading>
         ) : null}
-        {trash.error ? (
-          <p role="alert" className="text-sm text-danger">
-            {errorText(trash.error)}
-          </p>
-        ) : null}
+        {trash.error ? <LoadFailed error={trash.error} part /> : null}
         <ul className="flex max-h-80 flex-col divide-y divide-border overflow-y-auto">
           {(trash.data?.rows ?? []).map((item) => (
             <li key={item.rowId} className="py-1.5 text-sm">

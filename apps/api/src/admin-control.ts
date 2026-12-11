@@ -10,6 +10,12 @@ import type { AuditAction, AuthAction, Database } from "@anygriddb/db";
 import { AppError } from "@anygriddb/core";
 import { type ExpressionBuilder, sql as sqlTag } from "kysely";
 import { z } from "zod";
+import {
+  exactInstant,
+  lastCursor,
+  pastCursor,
+  type TrailCursor,
+} from "./trail-cursor.js";
 import { recordAuthEvent } from "./auth/auth-events.js";
 import {
   holdsAnyInstanceRole,
@@ -41,7 +47,7 @@ import { readSettings } from "./settings.js";
 /* CSV                                                                 */
 /* ------------------------------------------------------------------ */
 
-const CSV_BOM = "﻿";
+const CSV_BOM = "\ufeff";
 
 /**
  * RFC 4180 quoting. A field a spreadsheet would run as a formula (=, +, -,
@@ -138,7 +144,7 @@ export async function instanceAuthAudit(
   input: {
     userId?: string;
     action?: AuthAction;
-    before?: string;
+    cursor?: TrailCursor;
     from?: string;
     to?: string;
     /** `asc` is oldest first. The cursor walks the same way. */
@@ -162,9 +168,7 @@ export async function instanceAuthAudit(
       "u.displayName as userName",
       "e.actorId",
       "a.displayName as actorName",
-      sqlTag<string>`to_char(e.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
-        "occurredExact",
-      ),
+      exactInstant("e.occurredAt").as("occurredExact"),
     ])
     .$if(input.userId !== undefined, (query) =>
       query.where("e.userId", "=", input.userId ?? ""),
@@ -178,14 +182,9 @@ export async function instanceAuthAudit(
     .$if(input.to !== undefined, (query) =>
       query.where("e.occurredAt", "<=", new Date(input.to ?? 0)),
     )
-    .$if(input.before !== undefined, (query) =>
-      asc
-        ? query.where(
-            sqlTag<boolean>`e.occurred_at > ${input.before ?? ""}::timestamptz`,
-          )
-        : query.where("e.occurredAt", "<", new Date(input.before ?? 0)),
-    )
+    .where(pastCursor(input.cursor, asc))
     .orderBy("e.occurredAt", asc ? "asc" : "desc")
+    .orderBy("e.id", asc ? "asc" : "desc")
     .limit(input.limit + 1)
     .execute();
   const page = rows.slice(0, input.limit);
@@ -194,12 +193,7 @@ export async function instanceAuthAudit(
       ...row,
       occurredAt: row.occurredAt.toISOString(),
     })),
-    next:
-      rows.length > input.limit
-        ? asc
-          ? (page.at(-1)?.occurredExact ?? null)
-          : (page.at(-1)?.occurredAt.toISOString() ?? null)
-        : null,
+    next: rows.length > input.limit ? lastCursor(page) : null,
   };
 }
 

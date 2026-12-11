@@ -267,6 +267,25 @@ describe("what several rules give together", () => {
     expect(await update(rowIds.boris, { diagnosis: "a cold" })).toBe(
       "access_denied",
     );
+    // Brought into the ward's rows by the write that writes the field: the
+    // row was not the ward's to write. Taken out of them by it: the row is
+    // no longer the ward's once written. Neither is written.
+    expect(
+      await update(rowIds.boris, { ward: "3", diagnosis: "a cold, worse" }),
+    ).toBe("access_denied");
+    expect(
+      await update(rowIds.alba, { ward: "4", diagnosis: "flu, worse" }),
+    ).toBe("access_denied");
+    const wards = Object.fromEntries(
+      (await as("owner").rows.read({ tableId, limit: 10 })).rows.map((row) => [
+        String(row.name),
+        [row.ward, row.diagnosis],
+      ]),
+    );
+    expect(wards).toEqual({
+      Alba: ["3", "flu, better"],
+      Boris: ["4", "a cold"],
+    });
     // What her own role lets her write, she writes everywhere.
     expect(await update(rowIds.boris, { name: "Boris B." })).toBe("ok");
     // A new row takes a diagnosis only where the ward's role reaches.

@@ -57,23 +57,39 @@ export function rememberSearch<T extends object>(
 }
 
 /**
- * The address wins, and is what the tab remembers. A bare address takes
- * the memory back, and asks the address to show it.
+ * What an address does with the tab's memory. `synced` is the address
+ * this page last settled on, null when it has just opened. An address
+ * with parameters wins, and is remembered. A bare one on opening takes
+ * the memory back, and asks the address to show it. A bare one after
+ * parameters means the reader cleared the filters: the memory is
+ * dropped, or it would put the old choice back.
  */
 export function visitSearch<T extends object>(
   url: T,
+  synced: string | null,
   read: () => T,
-  write: (value: T) => void,
-): { search: T; replaceUrl: T | null } {
+): { search: T; remember: T | null; navigate: T | null; synced: string } {
   if (Object.keys(url).length > 0) {
-    write(url);
-    return { search: url, replaceUrl: null };
+    return {
+      search: url,
+      remember: url,
+      navigate: null,
+      synced: JSON.stringify(url),
+    };
   }
-  const stored = read();
-  if (Object.keys(stored).length > 0) {
-    return { search: stored, replaceUrl: stored };
+  if (synced === null) {
+    const stored = read();
+    if (Object.keys(stored).length > 0) {
+      return {
+        search: stored,
+        remember: null,
+        navigate: stored,
+        synced: JSON.stringify(stored),
+      };
+    }
+    return { search: url, remember: null, navigate: null, synced: "{}" };
   }
-  return { search: url, replaceUrl: null };
+  return { search: url, remember: url, navigate: null, synced: "{}" };
 }
 
 /**
@@ -93,34 +109,16 @@ export function useRememberedSearch<T extends object>(
     [key, parse],
   );
   const serial = JSON.stringify(url);
-  const bare = Object.keys(url).length === 0;
   /** Null until this mount has synced once; then the last address serial. */
   const sent = useRef<string | null>(null);
   useEffect(() => {
-    if (!bare) {
-      store.write(url);
-      sent.current = serial;
-      return;
-    }
-    if (sent.current === null) {
-      const stored = store.read();
-      const next = JSON.stringify(stored);
-      if (next !== "{}") {
-        sent.current = next;
-        navigate(stored);
-      } else {
-        sent.current = "{}";
-      }
-      return;
-    }
-    // Bare after we had parameters: the reader cleared the filters.
-    store.write({} as T);
-    sent.current = "{}";
-  }, [bare, navigate, serial, store, url]);
-  if (!bare) return url;
-  if (sent.current === null) {
-    const stored = store.read();
-    return Object.keys(stored).length > 0 ? stored : url;
-  }
+    const visit = visitSearch(url, sent.current, () => store.read());
+    sent.current = visit.synced;
+    if (visit.remember) store.write(visit.remember);
+    if (visit.navigate) navigate(visit.navigate);
+  }, [navigate, serial, store, url]);
+  // Before the first sync, a bare address shows what the tab remembers.
+  if (sent.current === null)
+    return visitSearch(url, null, () => store.read()).search;
   return url;
 }

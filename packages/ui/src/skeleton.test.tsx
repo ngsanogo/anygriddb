@@ -16,6 +16,16 @@ describe("a wait for a page's content", () => {
     expect(markup).not.toContain("animate-pulse");
   });
 
+  it("draws its shape at once when the wait already lasted", () => {
+    const markup = renderToStaticMarkup(
+      <Loading waited>
+        <SkeletonText lines={2} />
+      </Loading>,
+    );
+    expect(markup).toContain('aria-busy="true"');
+    expect(markup.match(/animate-pulse/g)).toHaveLength(2);
+  });
+
   it("draws the shape it is given, hidden from a screen reader", () => {
     const rows = renderToStaticMarkup(<SkeletonRows rows={3} columns={2} />);
     // A head and three rows, each of two cells.

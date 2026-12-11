@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { AppError } from "./errors";
+import { ceilingOf } from "./limits";
 import {
   assertCellValue,
   coerceCellValue,
+  MAX_CELL_FILES,
   readCellValue,
   refusalDetail,
 } from "./cell-values";
@@ -57,6 +60,75 @@ describe("assertCellValue", () => {
     expect(() =>
       assertCellValue({ fieldType: "attachment", config: {} }, ["bad"]),
     ).toThrow("Invalid attachment");
+  });
+
+  const code = (
+    column: Parameters<typeof assertCellValue>[0],
+    value: unknown,
+  ) => {
+    try {
+      assertCellValue(column, value);
+      return "kept";
+    } catch (error) {
+      return error instanceof AppError ? error.code : String(error);
+    }
+  };
+  const MAX_LIST_ITEMS = ceilingOf("cell.list_items");
+  const ada = "11111111-1111-4111-8111-111111111111";
+  const grace = "22222222-2222-4222-8222-222222222222";
+
+  it("holds a list to its field: one person where one is taken, never more than its ceiling", () => {
+    const one = { fieldType: "user" as const, config: {} };
+    const many = { fieldType: "user" as const, config: { multiple: true } };
+    expect(code(one, [ada])).toBe("kept");
+    expect(code(one, [ada, grace])).toBe("invalid_cell");
+    expect(code(many, [ada, grace])).toBe("kept");
+    const options = Array.from({ length: 300 }, (_, index) => ({
+      name: `o${String(index)}`,
+      color: "gray" as const,
+    }));
+    const wide = { ...multi, config: { options } };
+    const names = options.map((option) => option.name);
+    expect(code(wide, names.slice(0, MAX_LIST_ITEMS))).toBe("kept");
+    expect(code(wide, names.slice(0, MAX_LIST_ITEMS + 1))).toBe("invalid_cell");
+    const file = (index: number) => `att${String(index).padStart(20, "0")}`;
+    const files = Array.from({ length: MAX_CELL_FILES + 1 }, (_, index) =>
+      file(index),
+    );
+    const attachment = { fieldType: "attachment" as const, config: {} };
+    expect(code(attachment, files.slice(0, MAX_CELL_FILES))).toBe("kept");
+    expect(code(attachment, files)).toBe("invalid_attachment");
+  });
+
+  it("refuses, by its code, a list that is no list", () => {
+    for (const value of ["Open", 3, { 0: "Open" }]) {
+      expect(code(multi, value)).toBe("invalid_cell");
+      expect(code({ fieldType: "user", config: {} }, value)).toBe(
+        "invalid_cell",
+      );
+      expect(code({ fieldType: "attachment", config: {} }, value)).toBe(
+        "invalid_attachment",
+      );
+    }
+  });
+
+  it("refuses a link written as a cell", () => {
+    expect(
+      code({ fieldType: "relation_one_to_many", config: {} }, ["r1"]),
+    ).toBe("invalid_relation");
+  });
+
+  it("refuses an address past what it can hold", () => {
+    const email = { fieldType: "email" as const, config: {} };
+    const at = (length: number) =>
+      `${"a".repeat(64)}@${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(length - 192)}.test`;
+    expect(code(email, at(254))).toBe("kept");
+    expect(code(email, at(255))).toBe("invalid_cell");
+    const url = { fieldType: "url" as const, config: {} };
+    const link = (length: number) =>
+      `https://example.org/${"p".repeat(length - 20)}`;
+    expect(code(url, link(2_000))).toBe("kept");
+    expect(code(url, link(2_001))).toBe("invalid_cell");
   });
 });
 
@@ -554,6 +626,25 @@ describe("an instant", () => {
     expect(() => assertCellValue(instant, "0001-01-01T00:00:00+14:00")).toThrow(
       "Invalid cell",
     );
+  });
+
+  it("keeps an offset of at most 15:59, and refuses one past it as written or read", () => {
+    expect(() =>
+      assertCellValue(instant, "2026-12-06T00:00:00-15:59"),
+    ).not.toThrow();
+    expect(() => assertCellValue(instant, "2026-12-06T00:00:00+16:00")).toThrow(
+      "Invalid cell",
+    );
+    expect(() => assertCellValue(instant, "2026-12-06T00:00:00-23:59")).toThrow(
+      "Invalid cell",
+    );
+    expect(coerceCellValue(instant, "2026-12-06 00:00:00+15")).toBe(
+      "2026-12-06T00:00:00+15:00",
+    );
+    expect(coerceCellValue(instant, "2026-12-06 00:00:00+16")).toBeUndefined();
+    expect(
+      coerceCellValue(instant, "2026-12-06 00:00:00+1600"),
+    ).toBeUndefined();
   });
 });
 

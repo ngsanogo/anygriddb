@@ -61,6 +61,89 @@ describe("live connections counted across processes", () => {
     expect(await first.take(busy, 5)).toBe("taken");
   });
 
+  it("gives back the seat of every socket, when several close together", async () => {
+    const seats = new SocketSeats(db);
+    const person = await account("tabs");
+    const held = () =>
+      db
+        .selectFrom("liveSockets")
+        .select("open")
+        .where("userId", "=", person)
+        .execute();
+    const open = async (count: number) => {
+      for (let index = 0; index < count; index += 1) {
+        expect(await seats.take(person, 5)).toBe("taken");
+      }
+    };
+    const closeTogether = (count: number) =>
+      Promise.all(Array.from({ length: count }, () => seats.leave(person)));
+    // A window of five tabs closed: each socket gives its seat back at
+    // the same moment, and none stays counted.
+    await open(5);
+    await closeTogether(5);
+    expect(await held()).toEqual([]);
+    // Three of five: the two left are what is counted.
+    await open(5);
+    await closeTogether(3);
+    expect(await held()).toEqual([{ open: 2 }]);
+    await open(3);
+    expect(await seats.take(person, 5)).toBe("full");
+    // The last one closes while another opens: one seat, whichever came
+    // first.
+    await closeTogether(4);
+    expect(await held()).toEqual([{ open: 1 }]);
+    await Promise.all([seats.leave(person), seats.take(person, 5)]);
+    expect(await held()).toEqual([{ open: 1 }]);
+    // A seat given back twice takes nothing from anyone.
+    await closeTogether(1);
+    await closeTogether(2);
+    expect(await held()).toEqual([]);
+  });
+
+  it("gives back at its next renewal a seat it could not give back when the socket closed", async () => {
+    // The database answers nothing while `down`: what a statement meets
+    // when it cannot be reached.
+    let down = false;
+    const flaky = new Proxy(db, {
+      get(target, property) {
+        if (down && property === "getExecutor") {
+          return () => {
+            throw new Error("no database");
+          };
+        }
+        const value: unknown = Reflect.get(target, property, target);
+        return typeof value === "function"
+          ? (value as (...sent: unknown[]) => unknown).bind(target)
+          : value;
+      },
+    });
+    const seats = new SocketSeats(flaky);
+    const person = await account("blip");
+    const held = () =>
+      db
+        .selectFrom("liveSockets")
+        .select("open")
+        .where("userId", "=", person)
+        .execute();
+    for (const _ of [1, 2, 3])
+      expect(await seats.take(person, 3)).toBe("taken");
+    down = true;
+    await expect(seats.leave(person)).rejects.toThrow("no database");
+    await expect(seats.leave(person)).rejects.toThrow("no database");
+    // Still down at a renewal: nothing is forgotten.
+    await expect(seats.renew()).rejects.toThrow("no database");
+    expect(await held()).toEqual([{ open: 3 }]);
+    expect(await seats.take(person, 3)).toBe("full");
+    down = false;
+    await seats.renew();
+    expect(await held()).toEqual([{ open: 1 }]);
+    // Given back once: a second renewal takes nothing more.
+    await seats.renew();
+    expect(await held()).toEqual([{ open: 1 }]);
+    await seats.leave(person);
+    expect(await held()).toEqual([]);
+  });
+
   it("no longer counts a process that stopped renewing, and forgets it", async () => {
     const [stopped, alive] = [new SocketSeats(db), new SocketSeats(db)];
     const person = await account("person");

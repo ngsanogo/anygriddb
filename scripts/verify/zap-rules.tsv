@@ -5,3 +5,4 @@
 # (`byRisk`, scripts/verify/verdicts.mjs).
 10055-6	WARN	(Styles allow inline attributes: the grid positions rows with style, and toasts insert their stylesheet. Scripts allow no inline code: apps/api/src/web-app.ts.)
 10035-1	WARN	(HSTS comes with the operator's own certificate only: with the instance's authority it would leave a browser no way past its warning. docs/operations.md, Install.)
+40014-2	WARN	(A value is kept as it was written, and the API sends it back as JSON, with nosniff and a policy that runs nothing: apps/api/src/http.ts. Every screen writes it as text: no HTML is set from a value, eslint.config.js.)

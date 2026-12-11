@@ -32,6 +32,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { useLocale } from "../../lib/i18n";
 import { raw } from "../../lib/known-text";
+import { reach } from "../../lib/reach";
 import { pastedFile } from "./pasted-data";
 import { Refusal, useRefusal } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
@@ -336,7 +337,7 @@ export function ImportPage(props: {
         target.kind === "new"
           ? `baseId=${encodeURIComponent(target.baseId)}`
           : `tableId=${encodeURIComponent(target.tableId)}`;
-      const response = await fetch(`${path}?${query}`, {
+      const response = await reach(`${path}?${query}`, {
         method: "POST",
         ...init,
       });
@@ -632,7 +633,7 @@ export function ImportPage(props: {
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
-            className={`flex cursor-pointer flex-col items-center gap-2 rounded-sm border-2 border-dashed px-6 py-10 text-center text-sm ${
+            className={`flex cursor-pointer flex-col items-center gap-2 rounded-sm border-2 border-dashed px-6 py-10 text-center text-sm focus-within:ring-2 focus-within:ring-ring ${
               dragging ? "border-primary bg-accent" : "border-border"
             }`}
           >
@@ -693,7 +694,7 @@ export function ImportPage(props: {
               id="import-link-hint"
               className="text-xs text-muted-foreground"
             >
-              {t`A public HTTPS address that downloads the file. It is read once: the table does not follow it.`}
+              {t`A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read once: the table does not follow it.`}
             </span>
           </form>
           <div className="mt-3 flex flex-col gap-2">

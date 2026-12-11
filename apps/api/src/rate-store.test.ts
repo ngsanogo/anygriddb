@@ -1,7 +1,8 @@
-import type { Database, DB } from "@anygriddb/db";
+import { createDb, type Database, type DB } from "@anygriddb/db";
 import Fastify from "fastify";
 import { Kysely, PostgresDialect } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { postgresStandIn } from "./data/postgres-stand-in.test-helpers.js";
 import { RATE_LIMITS, registerRateLimit } from "./rate-limit.js";
 import { rateStoreIn } from "./rate-store.js";
 import { unaskedDatabase } from "./unasked-database.test-helpers.js";
@@ -25,7 +26,11 @@ describe("requests PostgreSQL cannot count", () => {
     vi.useRealTimers();
   });
 
-  async function server(counting: Database, warned: unknown[] = []) {
+  async function server(
+    counting: Database,
+    warned: unknown[] = [],
+    values: () => Promise<Record<string, never>> = () => Promise.resolve({}),
+  ) {
     const app = Fastify();
     await registerRateLimit(app, {
       store: rateStoreIn(counting, {
@@ -35,7 +40,8 @@ describe("requests PostgreSQL cannot count", () => {
         waitMs: 5,
       }),
       prune: () => Promise.resolve(),
-      values: () => Promise.resolve({}),
+      values,
+      waitMs: 5,
     });
     app.post("/trpc/auth.login", () => ({ ok: true }));
     app.post("/api/client-errors", () => ({ ok: true }));
@@ -69,6 +75,35 @@ describe("requests PostgreSQL cannot count", () => {
       }
       expect(await send("/api/client-errors", "203.0.113.40")).toBe(429);
       expect(warned).toHaveLength(1);
+    } finally {
+      await app.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it("are held to the limits as shipped when its settings do not come in time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-05T11:00:00.000Z"));
+    // The settings' read was sent, and PostgreSQL says nothing.
+    const { app, send } = await server(
+      unaskedDatabase(),
+      [],
+      () => new Promise(() => undefined),
+    );
+    const held = new Promise<string>((resolve) => {
+      setTimeout(() => {
+        resolve("held");
+      }, 2_000).unref();
+    });
+    try {
+      for (let sent = 0; sent < RATE_LIMITS.auth; sent += 1) {
+        expect(
+          await Promise.race([send("/trpc/auth.login", "203.0.113.42"), held]),
+        ).toBe(200);
+      }
+      expect(
+        await Promise.race([send("/trpc/auth.login", "203.0.113.42"), held]),
+      ).toBe(429);
     } finally {
       await app.close();
       vi.useRealTimers();
@@ -127,5 +162,39 @@ describe("the counts a process takes itself", () => {
     expect((await read("a")).current).toBe(0);
     expect((await read("b")).current).toBe(1);
     expect((await read("c")).current).toBe(1);
+  });
+});
+
+describe("a count PostgreSQL takes and leaves unanswered", () => {
+  it("is taken here at its limit, and given up with its connection", async () => {
+    const server = await postgresStandIn((statement) =>
+      statement.includes("rate_windows") ? { silent: true } : undefined,
+    );
+    const { db, close } = createDb(server.url);
+    const warned: unknown[] = [];
+    const Store = rateStoreIn(db, {
+      warn: (error) => {
+        warned.push(error);
+      },
+      waitMs: 40,
+    });
+    try {
+      const count = await new Promise<{ current: number } | undefined>(
+        (resolve) => {
+          new Store().incr("a", (_error, counted) => resolve(counted), 60_000);
+        },
+      );
+      expect(count?.current).toBe(1);
+      expect(warned).toHaveLength(1);
+      expect(server.opened()).toBe(1);
+      // Its connection is closed, where the pool's own limit would hold
+      // it a minute more, away from the request that goes on.
+      await vi.waitFor(() => {
+        expect(server.open()).toBe(0);
+      });
+    } finally {
+      await close();
+      await server.close();
+    }
   });
 });

@@ -5,8 +5,10 @@ import {
   can,
   effectiveTableRole,
   enrollmentGate,
+  grantName,
   INSTANCE_PERMISSIONS,
   instanceCallers,
+  isInstancePermission,
   madePermissions,
   type MadeRole,
   mayGive,
@@ -14,6 +16,7 @@ import {
   type Permission,
   roleFor,
   roleGrants,
+  roleGrantsAll,
   rolePermissions,
   roleRank,
   tableRules,
@@ -126,6 +129,8 @@ describe("enrollmentGate", () => {
     expect(gate({ bindings: owner, factors: 1 })).toBe("ok");
     expect(gate({ creatingBase: true })).toBe("enroll");
     expect(gate()).toBe("ok");
+    // An owner of one base who reads another is an owner all the same.
+    expect(gate({ bindings: [...bindings, ...owner] })).toBe("enroll");
   });
 
   it("always requires one of who holds a role of Administration", () => {
@@ -166,6 +171,12 @@ describe("roleFor", () => {
     expect(roleFor(both, "base", "base-1")).toBe("owner");
     expect(roleFor(both, "base", "missing")).toBeNull();
   });
+
+  it("takes only the scope asked, whatever id another scope shares", () => {
+    const shared: Binding[] = [{ role: "owner", scope: "table", scopeId: "x" }];
+    expect(roleFor(shared, "base", "x")).toBeNull();
+    expect(roleFor(shared, "table", "x")).toBe("owner");
+  });
 });
 
 describe("effectiveTableRole", () => {
@@ -200,6 +211,38 @@ const STEWARD: MadeRole = {
   name: "Steward",
   permissions: ["rows.read", "members.manage", "schema.manage"],
 };
+
+describe("grantName", () => {
+  it("names what applies by its key, made roles by their names after it", () => {
+    expect(grantName(null)).toBeNull();
+    expect(grantName("editor")).toBe("editor");
+    expect(
+      grantName({
+        role: "viewer",
+        shipped: ["validator"],
+        made: [{ id: REVIEWER.id, name: REVIEWER.name }],
+        permissions: [],
+      }),
+    ).toBe("viewer + validator + Reviewer");
+    expect(
+      grantName({
+        role: null,
+        shipped: [],
+        made: [{ id: STEWARD.id, name: STEWARD.name }],
+        permissions: [],
+      }),
+    ).toBe("Steward");
+  });
+});
+
+describe("roleGrantsAll", () => {
+  it("gives several permissions only when it gives each", () => {
+    expect(roleGrantsAll("editor", ["rows.read", "rows.write"])).toBe(true);
+    expect(roleGrantsAll("viewer", ["rows.read", "rows.write"])).toBe(false);
+    expect(roleGrantsAll(REVIEWER, ["rows.lock", "data.export"])).toBe(false);
+    expect(roleGrantsAll(null, ["rows.read"])).toBe(false);
+  });
+});
 
 describe("made roles", () => {
   it("give what they hold, and nothing else", () => {
@@ -239,6 +282,78 @@ describe("made roles", () => {
         "b",
       ),
     ).toBe("owner");
+  });
+
+  it("are named for themselves, whatever they give", () => {
+    // Every permission held by a made role is not the owner's role: it
+    // is never named so, and so never gives the owner's role.
+    const whole: MadeRole = {
+      id: "made-4",
+      name: "Whole",
+      permissions: [...PERMISSIONS],
+    };
+    const held = roleFor(
+      [{ role: whole, scope: "base", scopeId: "b" }],
+      "base",
+      "b",
+    );
+    expect(held).toEqual({
+      role: null,
+      shipped: [],
+      made: [{ id: "made-4", name: "Whole" }],
+      permissions: [...PERMISSIONS],
+    });
+    expect(mayGive(held, "owner")).toBe(false);
+    // One that adds nothing to an editor is still named beside it.
+    const within: MadeRole = {
+      id: "made-5",
+      name: "Within",
+      permissions: ["rows.read", "rows.write"],
+    };
+    expect(
+      roleFor(
+        [
+          { role: "editor", scope: "base", scopeId: "b" },
+          { role: within, scope: "base", scopeId: "b" },
+        ],
+        "base",
+        "b",
+      ),
+    ).toEqual({
+      role: "editor",
+      shipped: [],
+      made: [{ id: "made-5", name: "Within" }],
+      permissions: rolePermissions("editor"),
+    });
+  });
+
+  it("keep every role named when a table's and its base's add up", () => {
+    const layered: Binding[] = [
+      { role: "viewer", scope: "base", scopeId: "b" },
+      { role: "validator", scope: "base", scopeId: "b" },
+      { role: "commenter", scope: "table", scopeId: "t" },
+      { role: "editor", scope: "table", scopeId: "u" },
+      { role: REVIEWER, scope: "table", scopeId: "u" },
+    ];
+    expect(effectiveTableRole(layered, "t", "b")).toEqual({
+      role: "commenter",
+      shipped: ["validator"],
+      made: [],
+      permissions: PERMISSIONS.filter(
+        (permission) =>
+          roleGrants("commenter", permission) ||
+          roleGrants("validator", permission),
+      ),
+    });
+    expect(effectiveTableRole(layered, "u", "b")).toEqual({
+      role: "editor",
+      shipped: [],
+      made: [{ id: REVIEWER.id, name: REVIEWER.name }],
+      permissions: PERMISSIONS.filter(
+        (permission) =>
+          roleGrants("editor", permission) || permission === "rows.lock",
+      ),
+    });
   });
 
   it("add to the base's role on a table, made or not", () => {
@@ -408,6 +523,20 @@ describe("what each caller of Administration holds", () => {
     expect(callersHold(["source_manager"], "sources.browse")).toBe(true);
   });
 
+  it("holds a permission when one caller does, and none without a caller", () => {
+    expect(callersHold([], "accounts.help")).toBe(false);
+    expect(callersHold(["auditor", "support"], "accounts.help")).toBe(true);
+    expect(callersPermissions([])).toEqual([]);
+    expect(callersPermissions(["auditor"])).toEqual(
+      INSTANCE_PERMISSIONS.filter(
+        (permission) =>
+          permission === "trails.read" || permission === "trails.export",
+      ),
+    );
+    expect(isInstancePermission("accounts.help")).toBe(true);
+    expect(isInstancePermission("rows.read")).toBe(false);
+  });
+
   it("gives nobody else what gives access, the settings or the whole account", () => {
     const parts = [
       "support",
@@ -538,6 +667,29 @@ describe("tableRules", () => {
     );
     expect(everywhere?.shownOn("secret")).toEqual(mine);
     expect(everywhere?.rows("rows.read")).toBeUndefined();
+  });
+
+  it("keeps a field to its condition's rows beside another's rows", () => {
+    // One shows the secret on every row it reaches, but only where its
+    // condition holds; another reaches the ward's rows, the secret with
+    // them. Neither shows it on a row that is neither's.
+    const rules = tableRules(
+      [
+        {
+          role: "editor",
+          scope: "table",
+          scopeId: "t",
+          fields: { secret: "write" },
+          fieldRows: { secret: mine },
+        },
+        { role: "editor", scope: "table", scopeId: "t", rows: theirs },
+      ],
+      "t",
+      "b",
+    );
+    const either = { conjunction: "or", conditions: [mine, theirs] };
+    expect(rules?.shownOn("secret")).toEqual(either);
+    expect(rules?.writableOn("secret")).toEqual(either);
   });
 
   it("shows a field everywhere one attribution reaching every row shows it", () => {
@@ -786,6 +938,7 @@ describe("the three shipped roles beyond the rank", () => {
     const on = (...roles: Role[]): Binding[] =>
       roles.map((role) => ({ role, scope: "base", scopeId: "b" }));
     expect(roleFor(on("validator", "reader"), "base", "b")).toBe("validator");
+    expect(roleFor(on("reader", "validator"), "base", "b")).toBe("validator");
     expect(roleFor(on("contributor", "validator"), "base", "b")).toBe(
       "contributor",
     );

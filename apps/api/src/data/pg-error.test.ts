@@ -9,6 +9,7 @@ import {
   violatedUnique,
 } from "./pg-error.js";
 import {
+  onStandIn,
   postgresStandIn,
   type StandInAnswer,
 } from "./postgres-stand-in.test-helpers.js";
@@ -26,31 +27,14 @@ const unique = () =>
  * `ending`: what the transaction threw, how many times the pool counted a
  * connection lost, and what the server was asked.
  */
-async function writeMeeting(ending: StandInAnswer) {
-  const server = await postgresStandIn((statement) =>
-    statement.startsWith("insert") ? ending : undefined,
+function writeMeeting(ending: StandInAnswer) {
+  return onStandIn(
+    (statement) => (statement.startsWith("insert") ? ending : undefined),
+    (db) =>
+      db
+        .transaction()
+        .execute((tx) => sql`insert into notes default values`.execute(tx)),
   );
-  const onUnreachable = vi.fn();
-  const onFull = vi.fn();
-  const { db, close } = createDb(server.url, { onUnreachable, onFull });
-  try {
-    const failure: unknown = await db
-      .transaction()
-      .execute((tx) => sql`insert into notes default values`.execute(tx))
-      .then(
-        () => null,
-        (error: unknown) => error,
-      );
-    return {
-      failure,
-      counted: onUnreachable.mock.calls.length,
-      full: onFull.mock.calls.length,
-      statements: [...server.statements],
-    };
-  } finally {
-    await close();
-    await server.close();
-  }
 }
 
 function thrownBy(error: unknown): unknown {

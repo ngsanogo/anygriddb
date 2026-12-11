@@ -4,7 +4,9 @@ import { AppError } from "@anygriddb/core";
 import { DatabaseUnreachable } from "@anygriddb/db";
 import {
   applyApiSecurityHeaders,
+  failureOf,
   foreignSessionWrite,
+  isFault,
   logFailure,
   publicErrorBody,
   publicErrorStatus,
@@ -143,6 +145,71 @@ describe("API security headers", () => {
   });
 });
 
+describe("a refusal of the instance under maintenance", () => {
+  it("is logged on an info line, as no fault of the server", () => {
+    expect(isFault(503, "instance_maintenance")).toBe(false);
+    const { lines, log } = recordingLog();
+    logFailure(log, {
+      error: new AppError("instance_maintenance"),
+      status: 503,
+      message: "trpc failed",
+      context: { code: "instance_maintenance" },
+    });
+    expect(lines).toEqual([
+      ["info", { code: "instance_maintenance", status: 503 }, "trpc failed"],
+    ]);
+  });
+
+  it("leaves every other 5xx an error, a busy instance's included", () => {
+    expect(isFault(503, "reads_busy")).toBe(true);
+    expect(isFault(500, undefined)).toBe(true);
+    expect(isFault(429, undefined)).toBe(false);
+    const { lines, log } = recordingLog();
+    logFailure(log, {
+      error: new AppError("reads_busy"),
+      status: 503,
+      message: "trpc failed",
+      context: { code: "reads_busy" },
+    });
+    expect(lines.map(([level]) => level)).toEqual(["error"]);
+  });
+});
+
+describe("an answer whose client left", () => {
+  const closed = Object.assign(new Error("Premature close"), {
+    code: "ERR_STREAM_PREMATURE_CLOSE",
+  });
+
+  it("is request_closed, at info, once its connection is gone", () => {
+    const failure = failureOf(closed, { destroyed: true });
+    expect(failure).toBeInstanceOf(AppError);
+    expect(replyFromError(failure).status).toBe(499);
+    const { lines, log } = recordingLog();
+    logFailure(log, { error: failure, status: 499, message: "request failed" });
+    expect(lines.map(([level]) => level)).toEqual(["info"]);
+  });
+
+  it("is request_closed over HTTP/2 once the request's own stream is gone", () => {
+    // The response says nothing of itself there: its stream does.
+    const failure = failureOf(closed, { stream: { destroyed: true } });
+    expect(failure).toBeInstanceOf(AppError);
+    expect(replyFromError(failure).status).toBe(499);
+    expect(failureOf(closed, { stream: { destroyed: false } })).toBe(closed);
+    // A request made in-process has neither: nobody left.
+    expect(failureOf(closed, {})).toBe(closed);
+  });
+
+  it("stays the server's fault while its client is there, or for any other failure", () => {
+    // A stream the server was sending broke under a client still waiting.
+    expect(failureOf(closed, { destroyed: false })).toBe(closed);
+    const broken = Object.assign(new Error("boom"), { code: "ECONNRESET" });
+    expect(failureOf(broken, { destroyed: true })).toBe(broken);
+    expect(replyFromError(failureOf(broken, { destroyed: true })).status).toBe(
+      500,
+    );
+  });
+});
+
 describe("a session's write from another origin", () => {
   const input = {
     sessionCookie: "__Host-ag_session",
@@ -174,6 +241,25 @@ describe("a session's write from another origin", () => {
     expect(
       write({ origin: "https://grid.example.org", host: "app:4000" }),
     ).toBe(false);
+  });
+
+  it("reads the address a request was sent to over HTTP/2, which has no Host", () => {
+    const sent = (authority: string, origin: string) =>
+      foreignSessionWrite(
+        {
+          method: "POST",
+          url: "/trpc/rows.insert",
+          headers: { ":authority": authority, cookie: session, origin },
+        },
+        input,
+      );
+    // Another name of the certificate, or a port: the app's own page.
+    expect(sent("10.0.0.5:3000", "https://10.0.0.5:3000")).toBe(false);
+    expect(sent("grid.lan", "https://grid.lan")).toBe(false);
+    // A page of another name, of another port, or over plain HTTP.
+    expect(sent("10.0.0.5:3000", "https://wiki.example.org")).toBe(true);
+    expect(sent("10.0.0.5:3000", "https://10.0.0.5:8443")).toBe(true);
+    expect(sent("10.0.0.5:3000", "http://10.0.0.5:3000")).toBe(true);
   });
 
   it("lets the development server's pages write, by any of its names", () => {

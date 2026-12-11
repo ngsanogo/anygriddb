@@ -121,6 +121,14 @@ describe("a pivot table", () => {
         "year",
       ),
     ).toEqual(["-2.5", "0", "3", "10.75"]);
+    // By their value, which their text would not give: -10 before -2,
+    // 2.10 before 2.5.
+    expect(
+      keys(
+        [-2, "2.5", -10, "2.10"].map((key) => ({ key, value: 1 })),
+        "year",
+      ),
+    ).toEqual(["-10", "-2", "2.10", "2.5"]);
     // A checkbox's no, then its yes.
     expect(
       keys(

@@ -1,7 +1,41 @@
 import { Button, cn, Select } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
-import type { HTMLAttributes, ReactNode } from "react";
+import { type HTMLAttributes, type ReactNode, useEffect, useRef } from "react";
 import { ADMIN_PAGE_SIZES, type AdminPageSize } from "./admin-page-size";
+import { clearance } from "./table-clearance";
+
+/**
+ * What takes the keyboard in a table is scrolled clear of what stays while
+ * it scrolls: the header row, and a column kept at the end (`data-stays`,
+ * the actions of Accounts), by `clearance`. Tab brought a sort's button
+ * under the actions, and Shift+Tab a row under the header. What lies in a
+ * cell that stays is left where it is: it is always in view. Returns what
+ * stops the watch.
+ */
+function keepClearOfWhatStays(box: HTMLDivElement): () => void {
+  const clear = (target: Element) => {
+    const cell = target.closest("th, td");
+    if (cell && getComputedStyle(cell).position === "sticky") return;
+    const { up, right } = clearance(
+      target.getBoundingClientRect(),
+      {
+        head: box.querySelector("thead")?.getBoundingClientRect(),
+        end: box.querySelector("[data-stays]")?.getBoundingClientRect(),
+      },
+      box.getBoundingClientRect(),
+      target.closest("thead") !== null,
+    );
+    box.scrollTop -= up;
+    box.scrollLeft += right;
+  };
+  // After the browser's own scroll, which brings the target to the edge.
+  const onFocus = (event: FocusEvent) => {
+    const { target } = event;
+    if (target instanceof Element) requestAnimationFrame(() => clear(target));
+  };
+  box.addEventListener("focusin", onFocus);
+  return () => box.removeEventListener("focusin", onFocus);
+}
 
 /**
  * Scroll shell for an Administration table: grows with a few rows, caps at
@@ -17,9 +51,16 @@ export function AdminTable({
   className?: string;
   tableClassName?: string;
 } & HTMLAttributes<HTMLDivElement>) {
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      scroller.current ? keepClearOfWhatStays(scroller.current) : undefined,
+    [],
+  );
   return (
     <div
       {...region}
+      ref={scroller}
       className={cn(
         "max-h-[calc(100dvh-14rem)] overflow-auto rounded-sm border border-border",
         className,

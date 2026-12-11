@@ -9,7 +9,11 @@ import { join } from "node:path";
 import { madeNames } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import sharp from "sharp";
-import { MAX_SNAPSHOT_TABLES } from "@anygriddb/core";
+import {
+  MAX_SNAPSHOT_ARCHIVE_BYTES,
+  MAX_SNAPSHOT_BYTES,
+  MAX_SNAPSHOT_TABLES,
+} from "@anygriddb/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { storeAttachment } from "../attachments.js";
 import { DiskStore, readFile as readStored } from "../files/index.js";
@@ -381,6 +385,56 @@ describe("snapshots with files and people", () => {
     }
   });
 
+  it("gives a member a rule binds, in a snapshot made before roles added up, their role table by table", async () => {
+    // Before roles added up (ADR 0131), a rule sat beside a role on the
+    // base: Ada was a member, and her rule on the table carried no role.
+    const written = await snapshotOf(db, files, baseId, { withData: true });
+    const ruled = `ada-${suffix}@example.com`;
+    const old = {
+      ...written.snapshot,
+      members: [
+        ...(written.snapshot.members ?? []),
+        { email: ruled, role: "editor" as const },
+      ],
+      tables: written.snapshot.tables.map((table) => ({
+        ...table,
+        access: (table.access ?? []).map((item) => ({
+          email: item.email,
+          ...(item.rowFilter ? { rowFilter: item.rowFilter } : {}),
+          ...(item.columns ? { columns: item.columns } : {}),
+        })),
+      })),
+    };
+    expect(old.tables[0]?.access).toEqual([
+      expect.objectContaining({ email: ruled }),
+    ]);
+    const imported = await importBaseSnapshot(db, files, owner, old, {
+      restoreMembers: true,
+      readLines: written.readLines,
+      maxRows: 100,
+    }).finally(() => written.close());
+    const { tableId } = await rowsOf(imported.baseId);
+    // Her role comes back on the table alone, where the rule narrows it: on
+    // the base it would give her the whole table.
+    const held = await db
+      .selectFrom("attributions")
+      .select(["scope", "role"])
+      .where("userId", "=", ada)
+      .where("scopeId", "in", [imported.baseId, tableId])
+      .execute();
+    expect(held).toEqual([{ scope: "table", role: "editor" }]);
+    expect(await listTableAcls(db, tableId)).toEqual([
+      {
+        userId: ada,
+        rowFilter: {
+          conjunction: "and",
+          conditions: [{ column: "name", op: "is_not_empty" }],
+        },
+        columns: [{ column: "files", access: "hide" }],
+      },
+    ]);
+  });
+
   it("leaves out people who are not members, and a file that does not match", async () => {
     const { folder, packed } = await exported();
     try {
@@ -603,6 +657,61 @@ describe("snapshots with files and people", () => {
           filename: "truncated.zip",
         }),
       ).rejects.toThrow("Invalid snapshot");
+
+      // A file it lists, under another name or at another size: refused
+      // when it is staged, not when the import reaches it.
+      const listed = result.snapshot.files?.[0];
+      if (!listed) throw new Error("no file listed");
+      const central = Buffer.from([0x50, 0x4b, 0x01, 0x02]);
+      const recordOf = (name: string) => {
+        for (let at = bytes.indexOf(central); at >= 0;) {
+          const length = bytes.readUInt16LE(at + 28);
+          if (bytes.toString("utf8", at + 46, at + 46 + length) === name) {
+            return at;
+          }
+          at = bytes.indexOf(central, at + 4);
+        }
+        throw new Error(`no entry ${name}`);
+      };
+      const record = recordOf(`files/${listed.id}`);
+      const stage = async (name: string, edit: (copy: Buffer) => void) => {
+        const copy = Buffer.from(bytes);
+        edit(copy);
+        const out = join(folder.path, name);
+        await writeFile(out, copy);
+        return stageSnapshotFile(db, files, {
+          userId: owner,
+          path: out,
+          size: copy.length,
+          filename: name,
+        });
+      };
+      await expect(
+        stage("renamed.zip", (copy) => {
+          const last = record + 46 + `files/${listed.id}`.length - 1;
+          copy[last] = (copy[last] ?? 0) ^ 0x01;
+        }),
+      ).rejects.toThrow("Invalid snapshot");
+      await expect(
+        stage("resized.zip", (copy) => {
+          copy.writeUInt32LE(listed.size + 1, record + 24);
+        }),
+      ).rejects.toThrow("Invalid snapshot");
+
+      // Past its ceiling by one byte, a JSON file and an archive alike.
+      for (const [file, size] of [
+        [path, MAX_SNAPSHOT_BYTES + 1],
+        [packed.path, MAX_SNAPSHOT_ARCHIVE_BYTES + 1],
+      ] as const) {
+        await expect(
+          stageSnapshotFile(db, files, {
+            userId: owner,
+            path: file,
+            size,
+            filename: "large",
+          }),
+        ).rejects.toMatchObject({ code: "too_large_snapshot" });
+      }
     } finally {
       await folder.remove();
     }

@@ -133,3 +133,22 @@ describe("holdsUnwritableText", () => {
     expect(holdsUnwritableText(new Date())).toBe(false);
   });
 });
+
+describe("plain-text edits, at their edges", () => {
+  it("cuts a text that starts with a space to nothing", () => {
+    expect(cutAtSpace(" int")).toBe("");
+  });
+
+  it("looks for a group's end after its start only", () => {
+    expect(withoutGroups("a)(b)")).toBe("a)");
+    expect(withoutOuterGroup("x)yz")).toBe("x)yz");
+  });
+
+  it("walks no object of a class, only plain ones", () => {
+    class Holder {
+      text = "a\u0000b";
+    }
+    expect(holdsUnwritableText(new Holder())).toBe(false);
+    expect(holdsUnwritableText({ text: "a\u0000b" })).toBe(true);
+  });
+});

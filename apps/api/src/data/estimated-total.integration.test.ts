@@ -5,13 +5,14 @@
  * below the rows read up to the end of the page.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import { runStatement, type Database } from "@anygriddb/db";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import { withAudit } from "./audit-context.js";
 import { loadEngine } from "./engine.js";
-import { readPage } from "./rows.js";
+import { inOneSnapshot, readPage, readTransaction } from "./rows.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -87,6 +88,97 @@ describe("the estimated total of a large table", () => {
     const last = await page(11_900);
     expect(last.rows).toHaveLength(100);
     expect(last).toMatchObject({ total: 12_000, totalEstimated: true });
+  });
+
+  it("keeps the page, and the transaction it is read in, when its count runs past the time limit", async () => {
+    const { engine } = await loadEngine(db, tableId, () => true);
+    // The count's place is taken by a statement the server stops as it
+    // stops one past the read's limit, brought down to 20 ms for it alone.
+    type Query = (this: pg.Client, ...sent: unknown[]) => unknown;
+    const query = Object.getOwnPropertyDescriptor(pg.Client.prototype, "query")
+      ?.value as Query;
+    let counts = 0;
+    const asked: string[] = [];
+    const stopping: Query = function (...sent) {
+      const [first] = sent;
+      const text =
+        typeof first === "string"
+          ? first
+          : ((first as { text?: string }).text ?? "");
+      asked.push(text);
+      if (!/count\(\*\)/.test(text)) return query.apply(this, sent);
+      counts += 1;
+      return (async () => {
+        await query.call(this, "set local statement_timeout = '20ms'");
+        return query.call(this, "select pg_sleep(2)");
+      })();
+    };
+    const stopped = vi
+      .spyOn(pg.Client.prototype, "query")
+      .mockImplementation(stopping);
+    try {
+      const alone = await page(0, true);
+      expect(alone.rows).toHaveLength(100);
+      // The statistics' count, taken before the table grew to 12,000.
+      expect(alone.totalEstimated).toBe(true);
+      expect(alone.total).toBeLessThan(12_000);
+      // Nothing follows the count in the page's own transaction, which
+      // opened with its limit: no savepoint is paid for.
+      expect(asked).toContain("begin; set local statement_timeout = '15s'");
+      expect(asked.filter((text) => /savepoint/.test(text))).toEqual([]);
+      expect(asked.at(-1)).toBe("commit");
+      asked.length = 0;
+      // Read with other pages in one snapshot, it leaves them their
+      // transaction: the next one still answers.
+      const next = await inOneSnapshot(db, engine, async (within) => {
+        const counted = await readPage(
+          within,
+          engine,
+          { offset: 0, limit: 100 },
+          { total: true, exact: true },
+        );
+        expect(counted.totalEstimated).toBe(true);
+        return readPage(
+          within,
+          engine,
+          { offset: 100, limit: 100 },
+          { total: false },
+        );
+      });
+      expect(next.rows).toHaveLength(100);
+      expect(asked.filter((text) => /savepoint/.test(text))).toEqual([
+        "savepoint page_total",
+        "rollback to savepoint page_total",
+      ]);
+      // Both counts were asked for, and stopped.
+      expect(counts).toBe(2);
+    } finally {
+      stopped.mockRestore();
+    }
+  });
+
+  it("reads under its own time limit, which ends with its transaction", async () => {
+    const { engine } = await loadEngine(db, tableId, () => true);
+    const limit = (rows: Record<string, unknown>[]) =>
+      rows[0]?.statement_timeout;
+    const show = { text: "show statement_timeout", values: [] };
+    const within = await readTransaction(db, engine, async (run) =>
+      limit(await run(show)),
+    );
+    expect(within).toBe("15s");
+    // Outside it the pool's own limit holds again: the pool gives next
+    // the connection given back last, the read's.
+    expect(limit(await runStatement(db, show))).toBe("1min");
+  });
+
+  it("says the rows a page shorter than its limit ends with, as they are", async () => {
+    const short = await page(11_950);
+    expect(short.rows).toHaveLength(50);
+    expect(short).toMatchObject({ total: 12_000, totalEstimated: false });
+    // An empty page past them says nothing of how many came before it.
+    const past = await page(12_100);
+    expect(past.rows).toHaveLength(0);
+    expect(past.totalEstimated).toBe(true);
   });
 
   it("counts exactly when asked, whatever the statistics say", async () => {

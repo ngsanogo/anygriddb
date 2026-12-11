@@ -79,10 +79,7 @@ export function AccountAdminPage({ userId }: { userId: string }) {
     return (
       <div className="flex flex-col gap-4">
         {back}
-        <LoadFailed
-          error={detail.error}
-          onRetry={() => void detail.refetch()}
-        />
+        <LoadFailed error={detail.error} />
       </div>
     );
   }

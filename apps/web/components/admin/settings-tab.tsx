@@ -41,12 +41,7 @@ export function SettingsTab() {
     });
   }
   if (settings.isError) {
-    return (
-      <LoadFailed
-        error={settings.error}
-        onRetry={() => void settings.refetch()}
-      />
-    );
+    return <LoadFailed error={settings.error} />;
   }
   if (!settings.data)
     return (
@@ -350,10 +345,7 @@ export function SettingsTab() {
         className="border-b-0"
       >
         {operator.isError ? (
-          <LoadFailed
-            error={operator.error}
-            onRetry={() => void operator.refetch()}
-          />
+          <LoadFailed error={operator.error} />
         ) : !operator.data ? (
           <Loading>
             <SkeletonText lines={3} />

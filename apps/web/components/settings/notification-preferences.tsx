@@ -6,6 +6,7 @@ import { PERSON_CHANNELS } from "@anygriddb/core";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { useErrorText } from "../../lib/errors";
 import { usePersonEventLabels } from "./person-event-labels";
+import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 
 /**
@@ -37,7 +38,9 @@ export function NotificationPreferences() {
         title={t`Notifications`}
         description={t`Choose, for each kind of notice, where you want to hear it. Some security notices cannot leave email.`}
       >
-        {!preferences.data ? (
+        {preferences.isError && !preferences.data ? (
+          <LoadFailed error={preferences.error} part />
+        ) : !preferences.data ? (
           <p className="text-sm text-muted-foreground">{t`Loading…`}</p>
         ) : (
           <div className="overflow-x-auto">
@@ -101,47 +104,50 @@ export function NotificationPreferences() {
           </div>
         )}
       </RuledSection>
-      <RuledSection
-        title={t`Muted places`}
-        description={t`No mention, reply, assignment, or similar notice from these bases or tables. Account security notices still arrive.`}
-      >
-        {mutes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t`Nothing muted. A base's settings mute it, or one of its tables.`}
-          </p>
-        ) : (
-          <ul className="divide-y divide-border text-sm">
-            {mutes.map((mute) => (
-              <li
-                key={mute.id}
-                className="flex items-center justify-between gap-2 py-2"
-              >
-                <span>
-                  {mute.tableName
-                    ? `${mute.baseName ?? "—"} / ${mute.tableName}`
-                    : (mute.baseName ?? "—")}
-                </span>
-                <button
-                  type="button"
-                  className="text-xs underline"
-                  onClick={() =>
-                    void run(async () => {
-                      await trpc.notifications.removeMute.mutate({
-                        id: mute.id,
-                      });
-                      await queryClient.invalidateQueries({
-                        queryKey: api.notifications.preferences.queryKey(),
-                      });
-                    })
-                  }
+      {/* An unread list is no empty one: it waits for its read. */}
+      {preferences.data ? (
+        <RuledSection
+          title={t`Muted places`}
+          description={t`No mention, reply, assignment, or similar notice from these bases or tables. Account security notices still arrive.`}
+        >
+          {mutes.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t`Nothing muted. A base's settings mute it, or one of its tables.`}
+            </p>
+          ) : (
+            <ul className="divide-y divide-border text-sm">
+              {mutes.map((mute) => (
+                <li
+                  key={mute.id}
+                  className="flex items-center justify-between gap-2 py-2"
                 >
-                  {t`Remove`}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </RuledSection>
+                  <span>
+                    {mute.tableName
+                      ? `${mute.baseName ?? "—"} / ${mute.tableName}`
+                      : (mute.baseName ?? "—")}
+                  </span>
+                  <button
+                    type="button"
+                    className="text-xs underline"
+                    onClick={() =>
+                      void run(async () => {
+                        await trpc.notifications.removeMute.mutate({
+                          id: mute.id,
+                        });
+                        await queryClient.invalidateQueries({
+                          queryKey: api.notifications.preferences.queryKey(),
+                        });
+                      })
+                    }
+                  >
+                    {t`Remove`}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </RuledSection>
+      ) : null}
     </>
   );
 }

@@ -20,6 +20,8 @@ export {
 
 export { cutAt, holdsUnwritableText, trimEndRun } from "./plain-text";
 
+export { firstPageInputSchema, mayRead } from "./first-page";
+
 export { OUTBOUND_FAILURES } from "./outbound-failures";
 
 export { CHANGE_ACTIONS, SIGN_IN_ACTIONS } from "./trail-actions";
@@ -304,15 +306,11 @@ export {
 export {
   DEFAULT_CHANNEL_EVENTS,
   INSTANCE_EVENT_TYPES,
-  instanceEventSchema,
   instanceEventText,
   jobEventType,
-  type InstanceEvent,
-  type InstanceEventFields,
   type InstanceEventType,
 } from "./notify/events";
 export {
-  EMAIL_MIGRATION_EVENTS,
   PERSON_CHANNELS,
   PERSON_EVENTS,
   PERSON_EVENT_CATALOG,
@@ -321,7 +319,6 @@ export {
   channelIsOptional,
   personEvent,
   personEventSchema,
-  wantsEmail,
   withRequiredChannels,
   type PersonChannel,
   type PersonEvent,
@@ -610,14 +607,21 @@ export {
   buildCreateTable,
   buildDropColumn,
   buildDropIndexConcurrently,
+  buildDropSortIndex,
   buildDropTable,
   buildDropUniqueIndex,
   buildFileIndex,
   buildFileIndexStates,
   buildForeignKeyIndex,
   buildSetDefault,
+  buildSortIndex,
+  buildSortIndexConcurrently,
+  buildSortIndexStates,
+  buildSortIndexTarget,
+  buildTableBytes,
   buildUniqueIndex,
   indexName,
+  sortIndexName,
 } from "./query/ddl";
 
 export {
@@ -761,7 +765,7 @@ export {
   type StoredValue,
 } from "./query/sync";
 
-export { isIsoDateTime } from "./iso-date";
+export { isIsoDateTime, zonedInstantSchema } from "./iso-date";
 export {
   SEAL_FORMAT,
   sealDrift,
@@ -819,6 +823,9 @@ export {
   rowError,
   rowHidden,
   describeColumns,
+  firstOrderTerm,
+  sortIndexOf,
+  type SortIndex,
   type AggregateFn,
   type AggregateItem,
   type ReadSpec,

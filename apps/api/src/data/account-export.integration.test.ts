@@ -189,7 +189,18 @@ describe("an account's data export", () => {
     const paged = JSON.parse(await readFile(whole, "utf8")) as {
       writes: Array<{ id: string }>;
     };
-    // One line a page: every line once, none twice.
+    // One line a page: every line once, none twice, as one page reads
+    // them, the rows written together included.
+    const once = join(folder, "once.json");
+    await writeAccountDataFile(db, personId, once, undefined, {
+      list: 10_000,
+      page: 10_000,
+    });
+    const inOnePage = (
+      JSON.parse(await readFile(once, "utf8")) as { writes: { id: string }[] }
+    ).writes.map((write) => write.id);
+    expect(inOnePage.length).toBeGreaterThan(3);
+    expect(paged.writes.map((write) => write.id)).toEqual(inOnePage);
     expect(paged.writes).toHaveLength(all.counts.writes);
     expect(new Set(paged.writes.map((write) => write.id)).size).toBe(
       all.counts.writes,

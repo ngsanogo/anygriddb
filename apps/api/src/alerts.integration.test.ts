@@ -41,6 +41,7 @@ describe("alerts for administrators", () => {
   let deps: AlertDeps;
   let adminId = "";
   let certificate: string | null = null;
+  let waiting: number | Error = 0;
   const ada = `ada-${suffix}@example.org`;
   const grace = `grace-${suffix}@example.org`;
 
@@ -90,6 +91,10 @@ describe("alerts for administrators", () => {
         throw error;
       },
       certificateExpires: () => certificate,
+      indexesWaiting: () =>
+        waiting instanceof Error
+          ? Promise.reject(waiting)
+          : Promise.resolve(waiting),
     };
     clearSmtpCache(db);
   }, 120_000);
@@ -103,6 +108,7 @@ describe("alerts for administrators", () => {
     await db.deleteFrom("backupRuns").execute();
     await db.deleteFrom("instanceAlerts").execute();
     certificate = null;
+    waiting = 0;
     smtp.received.length = 0;
   });
 
@@ -360,6 +366,29 @@ describe("alerts for administrators", () => {
     ]);
     await watchSays(null);
     await checkAlerts(deps, later(4));
+  });
+
+  it("tells of the indexes waiting for the tables' owner until they are built", async () => {
+    waiting = 2;
+    expect(await checkAlerts(deps, start)).toBe(1);
+    expect(await kinds()).toEqual(["indexes_waiting"]);
+    const text = mailText(smtp.received[0] ?? { from: "", to: [], data: "" });
+    expect(mailed()).toEqual([ada, grace].sort());
+    expect(text).toContain("indexes wait for the tables' owner");
+    expect(text).toContain("2 indexes of sorted views wait");
+    expect(text).toContain("docker compose run --rm indexes");
+    // A count that fails says so in the log, and decides the rest.
+    const logged: unknown[] = [];
+    waiting = new Error("catalog not read");
+    await backup(40);
+    expect(
+      await checkAlerts(
+        { ...deps, log: (error) => logged.push(error) },
+        later(1),
+      ),
+    ).toBe(1);
+    expect(logged).toEqual([waiting]);
+    expect(await kinds()).toEqual(["backup_late"]);
   });
 
   it("opens each alert once when two processes check at the same time", async () => {

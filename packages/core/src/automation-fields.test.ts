@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { AutomationAction, AutomationTrigger } from "./automation";
+import type {
+  AutomationAction,
+  AutomationStep,
+  AutomationTrigger,
+} from "./automation";
 import {
   automationFieldsGone,
   automationTables,
@@ -10,6 +14,8 @@ import {
 
 const OWN = "00000000-0000-4000-8000-000000000001";
 const LOG = "00000000-0000-4000-8000-000000000002";
+const OTHER = "00000000-0000-4000-8000-000000000003";
+const HOOK = "https://hooks.example.org/in";
 
 const is = (column: string, value: string | boolean) => ({
   conjunction: "and" as const,
@@ -173,6 +179,126 @@ describe("forgetFieldInAutomation", () => {
   });
 });
 
+describe("forgetFieldInAutomation, in what a message carries", () => {
+  it("marks a deleted field in a webhook's body, a chat message and its title", () => {
+    const actions: AutomationAction[] = [
+      { type: "call_webhook", url: HOOK, body: '{"price":"{{price}}"}' },
+      { type: "call_webhook", url: HOOK },
+      { type: "send_slack", url: HOOK, message: "Price {{price}}" },
+      {
+        type: "send_teams",
+        url: HOOK,
+        message: "{{ price }} now",
+        title: "New {{price}}",
+      },
+      { type: "send_teams", url: HOOK, message: "{{price}}" },
+      { type: "delete_record" },
+    ];
+    expect(
+      forgetFieldInAutomation(
+        parts({ type: "row_created" }, actions),
+        OWN,
+        "price",
+      )?.actions,
+    ).toEqual([
+      { type: "call_webhook", url: HOOK, body: '{"price":"{{ag_removed}}"}' },
+      { type: "call_webhook", url: HOOK },
+      { type: "send_slack", url: HOOK, message: "Price {{ag_removed}}" },
+      {
+        type: "send_teams",
+        url: HOOK,
+        message: "{{ag_removed}} now",
+        title: "New {{ag_removed}}",
+      },
+      { type: "send_teams", url: HOOK, message: "{{ag_removed}}" },
+      { type: "delete_record" },
+    ]);
+  });
+
+  it("marks the trigger's filter, and keeps the first value two deleted fields would write", () => {
+    expect(
+      forgetFieldInAutomation(
+        parts({ type: "enters_filter", filter: is("state", "a") }, [
+          {
+            type: "update_record",
+            values: { ag_removed: "first", state: "second" },
+          },
+        ]),
+        OWN,
+        "state",
+      ),
+    ).toEqual({
+      trigger: { type: "enters_filter", filter: is("ag_removed", "a") },
+      actions: [{ type: "update_record", values: { ag_removed: "first" } }],
+    });
+  });
+
+  it("leaves a field of the same name on another table where it is", () => {
+    const unchanged: Array<[string, ReturnType<typeof parts>, string, string]> =
+      [
+        [
+          "a watched field",
+          parts({ type: "row_updated", columns: ["state"] }, []),
+          LOG,
+          "state",
+        ],
+        [
+          "a button",
+          parts({ type: "button", column: "state" }, []),
+          LOG,
+          "state",
+        ],
+        [
+          "another button",
+          parts({ type: "button", column: "go" }, []),
+          OWN,
+          "stop",
+        ],
+        [
+          "a new row elsewhere",
+          parts({ type: "row_created" }, [
+            { type: "create_record", tableId: LOG, values: { state: "x" } },
+          ]),
+          OWN,
+          "state",
+        ],
+        [
+          "a loop elsewhere",
+          parts({ type: "row_created" }, [
+            {
+              type: "for_each",
+              tableId: LOG,
+              filter: is("state", "open"),
+              limit: 5,
+              actions: [],
+            },
+          ]),
+          OWN,
+          "state",
+        ],
+        [
+          "a loop's texts, on neither table",
+          parts({ type: "row_created" }, [
+            {
+              type: "for_each",
+              tableId: LOG,
+              limit: 5,
+              actions: [{ type: "notify", users: [OWN], message: "{{state}}" }],
+            },
+          ]),
+          OTHER,
+          "state",
+        ],
+      ];
+    for (const [label, automation, tableId, name] of unchanged) {
+      expect(
+        forgetFieldInAutomation(automation, tableId, name),
+        label,
+      ).toBeNull();
+    }
+  });
+});
+
 describe("automationFieldsGone", () => {
   const flow = parts({ type: "enters_filter", filter: is("state", "a") }, [
     {
@@ -246,6 +372,188 @@ describe("automationFieldsGone", () => {
         tables({ live: ["entry"] }, { live: [], trashed: ["entry"] }),
       ).fields,
     ).toBe(true);
+  });
+});
+
+describe("automationFieldsGone, step by step", () => {
+  const trashedPrice = tables({ live: [], trashed: ["price"] });
+
+  it("holds an automation whose message, title or body names a field in the trash", () => {
+    for (const action of [
+      { type: "send_slack", url: HOOK, message: "{{price}}" },
+      { type: "send_teams", url: HOOK, message: "m", title: "{{price}}" },
+      { type: "call_webhook", url: HOOK, body: "{{price}}" },
+    ] satisfies AutomationAction[]) {
+      expect(
+        automationFieldsGone(
+          parts({ type: "row_created" }, [action]),
+          trashedPrice,
+        ).fields,
+        action.type,
+      ).toBe(true);
+    }
+    expect(
+      automationFieldsGone(
+        parts({ type: "row_created" }, [
+          { type: "call_webhook", url: HOOK },
+          { type: "send_teams", url: HOOK, message: "m" },
+        ]),
+        trashedPrice,
+      ).fields,
+    ).toBe(false);
+  });
+
+  it("holds an update of a field in the trash, and a trigger watching one", () => {
+    expect(
+      automationFieldsGone(
+        parts({ type: "row_created" }, [
+          { type: "update_record", values: { price: "1" } },
+        ]),
+        trashedPrice,
+      ).fields,
+    ).toBe(true);
+    expect(
+      automationFieldsGone(
+        parts({ type: "row_updated", columns: ["price"] }, []),
+        trashedPrice,
+      ).fields,
+    ).toBe(true);
+    expect(
+      automationFieldsGone(parts({ type: "row_updated" }, []), trashedPrice)
+        .fields,
+    ).toBe(false);
+  });
+
+  it("holds a loop's key that neither of its tables has live", () => {
+    expect(
+      automationFieldsGone(
+        parts({ type: "row_created" }, [
+          {
+            type: "for_each",
+            tableId: LOG,
+            limit: 5,
+            actions: [{ type: "notify", users: [OWN], message: "{{price}}" }],
+          },
+        ]),
+        tables({ live: [], trashed: ["price"] }, { live: [] }),
+      ).fields,
+    ).toBe(true);
+  });
+
+  it("holds a button, a branch's condition or step, and a loop's filter on a field in the trash", () => {
+    const held: Array<[string, ReturnType<typeof parts>]> = [
+      ["a button", parts({ type: "button", column: "price" }, [])],
+      [
+        "a branch's condition",
+        parts({ type: "row_created" }, [
+          { type: "branch", when: is("price", "1"), then: [] },
+        ]),
+      ],
+      [
+        "a branch's other step",
+        parts({ type: "row_created" }, [
+          {
+            type: "branch",
+            when: is("state", "a"),
+            then: [],
+            otherwise: [{ type: "notify", users: [OWN], message: "{{price}}" }],
+          },
+        ]),
+      ],
+    ];
+    const fields = tables({ live: ["state"], trashed: ["price"] });
+    for (const [label, automation] of held) {
+      expect(automationFieldsGone(automation, fields).fields, label).toBe(true);
+    }
+    expect(
+      automationFieldsGone(
+        parts({ type: "row_created" }, [
+          {
+            type: "for_each",
+            tableId: LOG,
+            filter: is("price", "1"),
+            limit: 5,
+            actions: [],
+          },
+        ]),
+        tables({ live: ["price"] }, { live: [], trashed: ["price"] }),
+      ).fields,
+    ).toBe(true);
+  });
+
+  it("leaves a table it does not know to the run, and a script with no mark runs", () => {
+    expect(
+      automationFieldsGone(
+        parts({ type: "row_created" }, [
+          { type: "create_record", tableId: OTHER, values: { entry: "x" } },
+          { type: "run_script", code: "return 1;" },
+          {
+            type: "for_each",
+            tableId: OTHER,
+            limit: 5,
+            actions: [{ type: "notify", users: [OWN], message: "{{owner}}" }],
+          },
+        ]),
+        tables({ live: ["owner"] }),
+      ),
+    ).toEqual({ fields: false, script: [] });
+  });
+});
+
+describe("automationTables", () => {
+  it("names each table a step makes rows in, a branch's and a loop's included", () => {
+    const create = (tableId: string): AutomationStep => ({
+      type: "create_record",
+      tableId,
+      values: {},
+    });
+    const named = (actions: AutomationAction[]) =>
+      automationTables(parts({ type: "row_created" }, actions));
+    expect(named([{ type: "delete_record" }])).toEqual([OWN]);
+    expect(named([create(LOG)])).toEqual([OWN, LOG]);
+    expect(
+      named([
+        {
+          type: "branch",
+          when: is("a", "b"),
+          then: [create(LOG)],
+          otherwise: [create(OTHER)],
+        },
+      ]),
+    ).toEqual([OWN, LOG, OTHER]);
+    expect(
+      named([
+        {
+          type: "for_each",
+          tableId: OTHER,
+          limit: 1,
+          actions: [{ type: "create_record", tableId: LOG, values: {} }],
+        },
+      ]),
+    ).toEqual([OWN, OTHER, LOG]);
+  });
+});
+
+describe("withoutScriptMarks", () => {
+  it("saves a loop's script unmarked, and every other step as it is", () => {
+    const steps: AutomationStep[] = [
+      { type: "run_script", code: "x", removed: ["a"] },
+      { type: "delete_record" },
+    ];
+    expect(
+      withoutScriptMarks([
+        { type: "for_each", tableId: LOG, limit: 1, actions: steps },
+        { type: "delete_record" },
+      ]),
+    ).toEqual([
+      {
+        type: "for_each",
+        tableId: LOG,
+        limit: 1,
+        actions: [{ type: "run_script", code: "x" }, { type: "delete_record" }],
+      },
+      { type: "delete_record" },
+    ]);
   });
 });
 

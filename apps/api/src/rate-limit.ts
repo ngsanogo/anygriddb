@@ -1,7 +1,10 @@
 import rateLimit, { normalizeIP } from "@fastify/rate-limit";
 import type { FastifyInstance } from "fastify";
 import { publicErrorBody } from "./http.js";
+import { requestLimited } from "./observability.js";
+import { COUNT_WAIT_MS, within } from "./rate-store.js";
 import {
+  AppError,
   ceilingOf,
   limitIn,
   type LimitValues,
@@ -197,6 +200,8 @@ export async function registerRateLimit(
     prune: (timeWindow: number) => Promise<void>;
     /** What Administration set ("Limits and usage"), read through a cache. */
     values: () => Promise<LimitValues>;
+    /** How long a request waits for them: as long as for its count. */
+    waitMs?: number;
   },
 ): Promise<void> {
   if (shared) {
@@ -225,15 +230,26 @@ export async function registerRateLimit(
     max: async (request) => {
       const bucket = rateBucket(request.method, request.url);
       if (!shared) return RATE_LIMITS[bucket];
-      // Settings that cannot be read leave the limits as shipped.
-      const values = await shared.values().catch(() => ({}));
+      // Settings that cannot be read, or not in the time a count is
+      // waited for, leave the limits as shipped: a database that says
+      // nothing would hold the request here for a statement's whole
+      // limit, before the wait its own work then meets.
+      const values = await within(
+        shared.values(),
+        shared.waitMs ?? COUNT_WAIT_MS,
+      ).catch(() => ({}));
       return limitIn(BUCKET_LIMITS[bucket], values);
     },
-    errorResponseBuilder: (_request, context) => ({
-      statusCode: 429,
-      error: "Too many requests",
-      retryAfter: Math.ceil(context.ttl / 1000),
-    }),
+    // Counted, so that an operator sees whom a limit turns away before
+    // anyone says so: many people behind one address, or a client run wild.
+    onExceeded: (request) => {
+      requestLimited(BUCKET_LIMITS[rateBucket(request.method, request.url)]);
+    },
+    // Refused under a code of its own, as every refusal is: whoever reads
+    // the answer (the app, an API's client, SCIM's) tells a request to
+    // send again later from one that would be refused whenever sent. The
+    // plugin has already written, in `Retry-After`, when the minute ends.
+    errorResponseBuilder: () => new AppError("rate_limited"),
   });
   // One guess a request: a batch naming several credential checks would
   // count once above and try them all.

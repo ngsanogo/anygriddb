@@ -67,12 +67,7 @@ export function IdentityTab() {
   }
 
   if (settings.isError) {
-    return (
-      <LoadFailed
-        error={settings.error}
-        onRetry={() => void settings.refetch()}
-      />
-    );
+    return <LoadFailed error={settings.error} />;
   }
   if (!settings.data)
     return (

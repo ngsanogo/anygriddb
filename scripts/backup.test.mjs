@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import {
   chmod,
   mkdir,
@@ -23,6 +23,11 @@ const backup = join(root, "scripts", "backup.sh");
  * A `docker` that answers what the script asks of a composition, and runs
  * a container's command here, after its image: the command the script
  * gives the container is the one that runs, with the `tar` beside it.
+ *
+ * A composition with an object store (`FAKE_STORE`, the stack's own or
+ * one elsewhere) names it in its first lines and goes on for longer than
+ * a pipe holds: whoever stops reading at the name leaves its writer with
+ * a closed pipe.
  */
 const FAKE_DOCKER = `#!/bin/sh
 case " $* " in
@@ -31,7 +36,16 @@ case " $* " in
     printf '{"services":{"env":{"environment":{\\n'
     printf '"POSTGRES_USER": "grid",\\n"POSTGRES_DB": "sheets"\\n}}}}\\n'
     exit 0 ;;
-  *" config --format json "*) echo '{"services":{}}'; exit 0 ;;
+  *" config --format json "*)
+    case "$FAKE_STORE" in
+      own) printf '{\\n  "volumes": {\\n    "rustfs_data": {}\\n  },\\n' ;;
+      elsewhere) printf '{\\n  "services": {"app": {"environment": {\\n    "STORAGE_DRIVER": "s3"\\n  }}},\\n' ;;
+      *) echo '{"services":{}}'; exit 0 ;;
+    esac
+    printf '  "x-filler": [\\n'
+    yes '    "a line of a composition, as its other services and settings are",' | head -n 5000
+    printf '    "the last"\\n  ]\\n}\\n'
+    exit 0 ;;
   *" config "*) echo 'name: fake'; exit 0 ;;
   *" volume inspect "*) exit 0 ;;
   *"select rolname"*) echo postgres; exit 0 ;;
@@ -46,13 +60,15 @@ esac
 exit 0
 `;
 
-/** A GNU tar that writes an archive and ends as it is told. */
+/** A GNU tar that writes an archive, takes its time, and ends as it is told. */
 const FAKE_TAR = `#!/bin/sh
 printf 'archive'
+sleep "\${FAKE_TAR_SLEEP:-0}"
 exit "\${FAKE_TAR_EXIT:-0}"
 `;
 
-async function run(tarExit) {
+/** A folder to run the script in, with its fakes and their settings. */
+async function prepared(tarExit, tarSleep = 0, store = "") {
   const dir = await mkdtemp(join(tmpdir(), "ag-backup-"));
   const bin = join(dir, "bin");
   const kept = join(dir, "backups");
@@ -71,13 +87,23 @@ async function run(tarExit) {
     ENV_FILE: envFile,
     BACKUP_DIR: kept,
     FAKE_TAR_EXIT: String(tarExit),
+    FAKE_TAR_SLEEP: String(tarSleep),
+    FAKE_STORE: store,
   };
+  return { dir, kept, sql, env };
+}
+
+async function run(tarExit, store = "") {
+  const { dir, kept, sql, env } = await prepared(tarExit, 0, store);
   try {
-    const { stdout } = await exec("bash", [backup], { env });
+    const { stdout, stderr } = await exec("bash", [backup], { env });
+    const folders = await readdir(kept);
     return {
       code: 0,
       stdout,
-      folders: await readdir(kept),
+      stderr,
+      folders,
+      files: await readdir(join(kept, folders[0] ?? ".")),
       sql: await readFile(sql, "utf8"),
     };
   } catch (error) {
@@ -100,6 +126,43 @@ describe("backup.sh", () => {
     assert.equal(done.folders.length, 1);
   });
 
+  // The composition is asked whether the stack runs an object store. The
+  // question stopped reading at its first match, and the composition's
+  // writer, cut short, failed it: "no store", and a backup without the
+  // store's files that said it went well.
+  it("holds the object store's files, however long the composition", async () => {
+    const done = await run(0, "own");
+    assert.equal(done.code, 0, done.stderr);
+    assert.match(done.stdout, /== Volume fake_rustfs_data/);
+    assert.deepEqual(done.files.sort(), [
+      "SHA256SUMS",
+      "database.dump",
+      "files_data.tar.gz",
+      "rustfs_data.tar.gz",
+      "tls_data.tar.gz",
+    ]);
+    assert.doesNotMatch(done.stderr, /object store outside/);
+  });
+
+  it("says that a store elsewhere is not in it, however long the composition", async () => {
+    const done = await run(0, "elsewhere");
+    assert.equal(done.code, 0, done.stderr);
+    assert.match(done.stderr, /object store outside it/);
+    assert.ok(!done.files.includes("rustfs_data.tar.gz"));
+  });
+
+  it("holds no store's files, and says nothing of one, where the stack has none", async () => {
+    const done = await run(0);
+    assert.equal(done.code, 0, done.stderr);
+    assert.deepEqual(done.files.sort(), [
+      "SHA256SUMS",
+      "database.dump",
+      "files_data.tar.gz",
+      "tls_data.tar.gz",
+    ]);
+    assert.doesNotMatch(done.stderr, /object store/);
+  });
+
   it("dumps with a role that reads everything and is no superuser", async () => {
     const done = await run(0);
     assert.equal(done.code, 0, done.stderr);
@@ -117,5 +180,33 @@ describe("backup.sh", () => {
     assert.match(failed.stdout, /== Volume fake_files_data/);
     assert.match(failed.stderr, /nothing is kept of it/);
     assert.deepEqual(failed.folders, []);
+  });
+
+  it("keeps nothing when it is stopped while it copies the files", async () => {
+    const { dir, kept, env } = await prepared(0, 1);
+    try {
+      const child = spawn("bash", [backup], { env });
+      let stdout = "";
+      let stderr = "";
+      let begun;
+      child.stderr.on("data", (chunk) => {
+        stderr += chunk;
+      });
+      child.stdout.on("data", (chunk) => {
+        stdout += chunk;
+        // The dump is written: what is stopped now is a backup half made.
+        if (begun === undefined && stdout.includes("== Volume")) {
+          begun = readdir(kept).finally(() => child.kill("SIGTERM"));
+        }
+      });
+      const code = await new Promise((resolve) => child.on("close", resolve));
+      assert.ok(begun, `the run never reached the files: ${stderr}`);
+      assert.equal((await begun).length, 1, "the run had begun its folder");
+      assert.equal(code, 143);
+      assert.match(stderr, /nothing is kept of it/);
+      assert.deepEqual(await readdir(kept), []);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

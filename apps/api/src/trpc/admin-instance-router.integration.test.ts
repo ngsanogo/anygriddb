@@ -646,6 +646,7 @@ describe("alerts", () => {
     db,
     files: store("s3"),
     certificateExpires: () => null,
+    indexesWaiting: () => Promise.resolve(0),
     env: bench.env,
     log: () => undefined,
   });

@@ -13,13 +13,16 @@ import { narrowOn } from "./rules.test-helpers.js";
 import { withAudit } from "./audit-context.js";
 import { baseActivity } from "./base-activity.js";
 import { loadEngine } from "./engine.js";
+import { findLiveTable } from "../services/rows.js";
 import { insertRows, updateRows } from "./rows.js";
 import {
   addColumn,
   insertBase,
   insertTable,
+  updateColumn,
   updateTable,
 } from "./schema-ops.js";
+import { restoreColumn, trashColumn } from "./trash.js";
 
 const suffix = randomBytes(6).toString("hex");
 
@@ -199,5 +202,37 @@ describe("a base's activity", () => {
       before = read2.next;
     }
     expect(pages).toEqual(all);
+  });
+
+  it("tells a field sent to the trash, brought back and renamed, by its name then", async () => {
+    const leads = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Leads",
+        columns: [{ name: "phone", label: "Phone", fieldType: "text" }],
+      })
+    ).id;
+    const table = await findLiveTable(db, leads);
+    if (!table) throw new Error("no table");
+    await trashColumn(db, owner, table, "phone");
+    const { id } = await db
+      .selectFrom("dataColumns")
+      .select("id")
+      .where("tableId", "=", leads)
+      .where("name", "=", "phone")
+      .executeTakeFirstOrThrow();
+    await restoreColumn(db, owner, id);
+    await updateColumn(db, owner, table, { name: "phone", label: "Mobile" });
+    const { events } = await read(owner);
+    expect(
+      events
+        .filter((event) => event.table === "Leads")
+        .map((event) => [event.kind, event.field, event.before]),
+    ).toEqual([
+      ["field_changed", "Mobile", "Phone"],
+      ["field_added", "Phone", null],
+      ["field_deleted", "Phone", null],
+      ["table_added", null, null],
+    ]);
   });
 });
