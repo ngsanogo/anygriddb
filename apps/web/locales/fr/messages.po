@@ -4946,8 +4946,8 @@ msgid "Copying allowed"
 msgstr "Copie permise"
 
 #: components/shell/about-dialog.tsx
-msgid "Copyright © the AnyGridDB contributors, and the authors of the libraries it is built with."
-msgstr "Copyright © les contributeurs d’AnyGridDB et les auteurs des bibliothèques dont il est fait."
+msgid "Copyright © Issa Sanogo and the AnyGridDB contributors, and the authors of the libraries it is built with."
+msgstr "Copyright © Issa Sanogo et les contributeurs d’AnyGridDB, ainsi que les auteurs des bibliothèques dont il est fait."
 
 #: components/table/table-workspace.tsx
 msgid "Correct the filter"

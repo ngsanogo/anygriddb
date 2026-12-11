@@ -10,6 +10,22 @@ This is **not** the official product stack. SQL Server uses Compose profile
 `mssql` and Oracle Free profile `oracle` — interoperability images only
 (`OPEN_SOURCE_POLICY.md`).
 
+**Starting either profile accepts its publisher's license terms, in your
+name.** Neither engine is open source; their images are pulled from their
+publishers, serve only to test the SQL Server and Oracle connectors, and
+are never shipped with AnyGridDB:
+
+- `mssql`: Microsoft SQL Server, Developer edition, which Microsoft
+  licenses for non-production use. `compose.yml` sets `ACCEPT_EULA=Y`,
+  which confirms acceptance of Microsoft's
+  [End-User Licensing Agreement](https://go.microsoft.com/fwlink/?LinkId=746388).
+- `oracle`: Oracle Database Free, from the image `gvenzl/oracle-free`,
+  under Oracle's license terms for Oracle Database Free.
+
+Read those terms before `--mssql`, `--oracle` or `--all`; the default
+profile starts neither. `pnpm test:samples` without `ANYGRIDDB_LAB_HOST`
+starts both too ([below](#automated-tests)).
+
 Profile `stores` adds the stores that speak no SQL, which AnyGridDB reads
 from a copy (ADR 0088): FerretDB (the MongoDB wire protocol) and
 OpenSearch.
@@ -116,4 +132,6 @@ See `apps/api/src/sources/samples/` and `docs/sources.md`.
 ## Seed sources
 
 Pinned versions, attribution, and licenses: [`seeds/SOURCES.md`](seeds/SOURCES.md).
-Nothing of them is committed or shipped with AnyGridDB.
+Each dataset is downloaded on demand from its publisher, under its own
+license, which is not verified for every one of them. Nothing of them is
+committed or shipped with AnyGridDB.

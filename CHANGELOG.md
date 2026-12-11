@@ -8,6 +8,33 @@ first.
 
 ## Unreleased
 
+## 0.24.0 - 2026-12-11
+
+**Before upgrading: keep the image of the version you run on the machine
+until this one has started, and do not prune it before: no version
+before this one is published here any more** (see Breaking). An update
+by the guide needs nothing more.
+
+### Breaking
+
+- **0.24.0 is the first version released under the MIT License, and the
+  earliest one this repository publishes.** Versions up to 0.23.x
+  were released under the GNU Affero General Public License, version 3
+  or later, and their images are not distributed at
+  `ghcr.io/ngsanogo/anygriddb`: this replaces what the notes of 0.23.0
+  said of them, that each was there under the digest it always had. The
+  former addresses, `github.com/anygriddb/anygriddb` and
+  `ghcr.io/anygriddb/anygriddb`, are not maintained: rely on neither. An
+  instance of an earlier version keeps running from the image its
+  machine holds, and is updated to this one by the guide's commands.
+  What can no longer be counted on is pulling an earlier version: a pin,
+  a mirror or a script that names one by its tag or its digest must
+  expect to find nothing, and `docs/operations.md` no longer says how to
+  verify one's attestation.
+  Where an upgrade is refused and asks a step of the version that ran
+  before ("Upgrade refused"), that version starts again from the image
+  the machine still holds: keep it until the upgrade has gone through.
+
 ### Changed
 
 - AnyGridDB is now published under the MIT License, where it was under
@@ -16,6 +43,22 @@ first.
   `/license.txt`, and the image's label names it. `SOURCE_URL` stays for
   someone who runs a version they changed and publishes its source
   (`docs/operations.md`). Nothing to do.
+- "About AnyGridDB" names the copyright holder as the license does:
+  Issa Sanogo and the AnyGridDB contributors. Nothing to do.
+- A vulnerability is reported through the repository's private
+  reporting form alone (`SECURITY.md`), and so is conduct in the
+  project's spaces (`CODE_OF_CONDUCT.md`): the e-mail address both gave
+  is no longer a way to report.
+- The documentation says more exactly what the software does and what
+  it does not claim. The README: AnyGridDB is at 0.x, no third party has
+  audited its security, and whoever runs an instance answers for their
+  own regulatory obligations; what an administrator may relax and what
+  the role that owns the tables can still do are said where the
+  protections are listed. `NOTICE.md`: what the license check reads (the
+  npm packages), what else the image holds, the three packages shipped
+  with patches, and the Unicode License's notice for the time zone names
+  taken from CLDR, which the built application now carries too. Nothing
+  to do.
 
 ### Fixed
 

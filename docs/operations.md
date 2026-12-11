@@ -92,15 +92,12 @@ gh attestation verify "oci://$ANYGRIDDB_IMAGE@$ANYGRIDDB_DIGEST" \
   --repo ngsanogo/anygriddb
 ```
 
-A version before 0.23.0 was published as `ghcr.io/anygriddb/anygriddb`,
-from `github.com/anygriddb/anygriddb`: its image is now
-`ghcr.io/ngsanogo/anygriddb`, under the same digest, and its attestation,
-which names the repository it was built from, is read from the registry:
-
-```sh
-gh attestation verify "oci://ghcr.io/ngsanogo/anygriddb@$ANYGRIDDB_DIGEST" \
-  --repo anygriddb/anygriddb --bundle-from-oci
-```
+0.24.0 is the first version released under the MIT License, and the
+earliest this guide installs. Versions up to 0.23.x were released under
+AGPL-3.0-or-later, and their images are not distributed at
+`ghcr.io/ngsanogo/anygriddb`. The former addresses,
+`github.com/anygriddb/anygriddb` and `ghcr.io/anygriddb/anygriddb`, are
+not maintained: rely on neither.
 
 SPDX SBOMs ship per arch on the release
 (`anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`).
@@ -482,7 +479,10 @@ On the sign-in trail as CLI. Re-run replaces the link only.
 
 ## Update AnyGridDB
 
-Back up first. Published image:
+Back up first, and keep the image the stack runs until the new version
+has started: it is what a refused upgrade goes back to, and an image of a
+version before 0.24.0 cannot be pulled again ([Install](#install)).
+Published image:
 
 ```sh
 version=X.Y.Z
@@ -516,7 +516,8 @@ next start runs it again; if it was waiting on a lock, PostgreSQL keeps
 its session until the lock comes, and the next start waits behind it
 (`pg_stat_activity` shows both). A release that needs a pre-step refuses
 with "Upgrade refused" and changes nothing (ADR 0106): start the previous
-version, do the step, upgrade again. When the refusal says what the upgrade
+version (from the image the machine still holds, when it is older than
+0.24.0), do the step, upgrade again. When the refusal says what the upgrade
 would change and that it may be accepted (0.12.0, where roles add up: ADR
 0131), read it, then set `ANYGRIDDB_ACCEPT_UPGRADE` in `.env` to the
 migration it names (`0150`; several by commas) and start again; remove it

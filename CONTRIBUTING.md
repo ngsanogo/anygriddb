@@ -1,7 +1,7 @@
 # Contributing to AnyGridDB
 
-Accepted contributions are published under the [MIT License](LICENSE). By
-opening a pull request you agree that your contribution may be distributed
+Contributions are under the [MIT License](LICENSE), the project's own: by
+opening a pull request you agree that your contribution is distributed
 under that license. This project does not ask contributors to assign copyright.
 
 Build and stack:
@@ -10,7 +10,7 @@ Status: [`ROADMAP.md`](ROADMAP.md). Decisions: [`docs/adr/`](docs/adr/README.md)
 UI / i18n: [`docs/brand.md`](docs/brand.md),
 [`docs/i18n-glossary.md`](docs/i18n-glossary.md),
 [`docs/weblate.md`](docs/weblate.md). Conduct:
-[`.github/CODE_OF_CONDUCT.md`](.github/CODE_OF_CONDUCT.md). Accessibility:
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md). Accessibility:
 [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
 
 ## Hard rule — OSI only
@@ -99,6 +99,31 @@ A shared control of `packages/ui` is changed with its gallery open: under
 hover, focus, disabled, error, read-only), with the type scale and the
 theme's colours, light and dark. `pnpm ui:shots --only ui-gallery*`
 captures it; a release holds neither the page nor its code.
+
+### Third-party terms the tests accept
+
+Two engines the connectors are tested against are not open source. Their
+images are pulled from their publishers when a test or the lab starts
+them, serve only to test the SQL Server and Oracle connectors, and are
+never shipped with AnyGridDB or recommended to an operator
+([`OPEN_SOURCE_POLICY.md`](OPEN_SOURCE_POLICY.md)). Starting one accepts
+its publisher's license terms, in your name:
+
+- **Microsoft SQL Server** (`mcr.microsoft.com/mssql/server`, Developer
+  edition, which Microsoft licenses for non-production use). The tests
+  and the lab set `ACCEPT_EULA=Y`, which confirms acceptance of
+  Microsoft's
+  [End-User Licensing Agreement](https://go.microsoft.com/fwlink/?LinkId=746388).
+- **Oracle Database Free** (`gvenzl/oracle-free`), under Oracle's license
+  terms for Oracle Database Free.
+
+What starts them: `pnpm test:integration` and
+`pnpm --filter @anygriddb/api test:integration:engines` (the suites under
+`apps/api/src/sources/`), `pnpm test:samples`, and the lab's `mssql` and
+`oracle` profiles ([`docker/lab/README.md`](docker/lab/README.md)). Read
+those terms first. `pnpm check`, `pnpm test`, and
+`pnpm --filter @anygriddb/api test:integration:app` start neither; the
+engines' suites also run in CI (the job `engines`).
 
 ## Naming
 

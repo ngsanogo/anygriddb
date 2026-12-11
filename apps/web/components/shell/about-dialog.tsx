@@ -44,7 +44,7 @@ export function AboutDialog() {
           </p>
           <p>{t`It comes with no warranty, to the extent the law allows.`}</p>
           <p className="text-muted-foreground">
-            {t`Copyright © the AnyGridDB contributors, and the authors of the libraries it is built with.`}
+            {t`Copyright © Issa Sanogo and the AnyGridDB contributors, and the authors of the libraries it is built with.`}
           </p>
           <ul className="flex flex-col gap-1.5">
             {links.map(([href, label]) => (

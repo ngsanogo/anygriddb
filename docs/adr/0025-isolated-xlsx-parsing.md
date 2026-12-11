@@ -8,7 +8,7 @@
 
 Imports parse files uploaded by users, so the input is untrusted. exceljs,
 the XLSX library (ADR 0020), has had no upstream release since 2023.
-Several forks exist, each maintained by one company for its own needs.
+Several forks exist.
 
 An XLSX file is a zip archive of XML parts. A small upload can expand to
 gigabytes (a zip bomb) or hold XML that takes a long time to parse.
@@ -48,14 +48,15 @@ gigabytes (a zip bomb) or hold XML that takes a long time to parse.
 
 Done before imports moved onto graphile-worker, as decided above.
 
-| Candidate                | Finding                                                                                                                                                                 |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| exceljs 4.4.0            | MIT, streaming reader. No release since 2023                                                                                                                            |
-| `@protobi/exceljs`       | A temporary fork waiting for upstream merges, kept by one company                                                                                                       |
-| `@ayocore/exceljs` 5.0.4 | A hardened, Node-only fork kept by one person                                                                                                                           |
-| `read-excel-file` 9.3.14 | MIT and maintained, but it reads the whole file at once, and its zip and worker dependencies (`unzipper-esm`, `worker-f`) were created in 2026 by its single maintainer |
-| `excelts`                | Not published on npm                                                                                                                                                    |
+| Candidate                | Finding                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| exceljs 4.4.0            | MIT, streaming reader. No release since 2023                                                                                       |
+| `@protobi/exceljs`       | A fork of exceljs                                                                                                                  |
+| `@ayocore/exceljs` 5.0.4 | A Node-only fork of exceljs                                                                                                        |
+| `read-excel-file` 9.3.14 | MIT, but it reads the whole file at once, and brings zip and worker dependencies of its own to follow (`unzipper-esm`, `worker-f`) |
+| `excelts`                | Not published on npm                                                                                                               |
 
-**Outcome:** exceljs stays, now parsed in the isolated worker. None of the
-candidates is better maintained without a new supply-chain risk. The
-question comes back when upstream releases again or a fork gains a team.
+**Outcome:** exceljs stays, now parsed in the isolated worker. No candidate
+gave a reason to switch that outweighed a new dependency chain to follow.
+The question comes back when upstream releases again or a candidate's
+standing changes.

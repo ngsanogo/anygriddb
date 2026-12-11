@@ -160,6 +160,7 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
   await page.getByRole("menuitem", { name: "About AnyGridDB" }).click();
   const about = page.getByRole("dialog", { name: "About AnyGridDB" });
   await expect(about).toContainText("under the MIT License");
+  await expect(about).toContainText("Copyright © Issa Sanogo");
   await expect(about).toContainText("no warranty");
   await expect(
     about.getByRole("link", { name: "Source code" }),
