@@ -42,3 +42,34 @@ describe("touchesWatched", () => {
     expect(touchesWatched(["a"], ["c"])).toBe(false);
   });
 });
+
+describe("a row event, at its edges", () => {
+  const event = {
+    tableId: "11111111-1111-4111-8111-111111111111",
+    event: "update",
+  } as const;
+  const takes = (more: Record<string, unknown>) =>
+    rowEventSchema.safeParse({ ...event, ...more }).success;
+
+  it("takes a source of 100 characters, an instant's text of 40, a count from 0, a state's key of 64", () => {
+    expect(
+      takes({ source: "s".repeat(100), at: "a".repeat(40), count: 0 }),
+    ).toBe(true);
+    expect(takes({ source: "s".repeat(101) })).toBe(false);
+    expect(takes({ at: "a".repeat(41) })).toBe(false);
+    expect(takes({ count: -1 })).toBe(false);
+    expect(takes({ depth: -1 })).toBe(false);
+    expect(
+      rowEventSchema.parse({
+        ...event,
+        status: { from: "a", to: "k".repeat(64) },
+      }).status,
+    ).toEqual({ from: "a", to: "k".repeat(64) });
+    expect(takes({ status: { from: "a", to: "k".repeat(65) } })).toBe(false);
+    expect(takes({ status: { from: "k".repeat(65), to: "a" } })).toBe(false);
+  });
+
+  it("matches a change of several fields when one is watched", () => {
+    expect(touchesWatched(["a"], ["a", "b"])).toBe(true);
+  });
+});

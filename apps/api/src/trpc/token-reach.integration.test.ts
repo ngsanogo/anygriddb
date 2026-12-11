@@ -12,6 +12,7 @@ import { createApiToken } from "../auth/tokens.js";
 import { loadEngine } from "../data/engine.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
 import { createInvitation } from "../data/sharing.js";
+import { giveOnTableOnly } from "../data/sharing.test-helpers.js";
 import { startReview } from "../data/access-reviews.js";
 import { setMemberRole } from "../data/members.js";
 import { createView } from "../data/views.js";
@@ -142,6 +143,32 @@ describe("what a token reaches", () => {
       .where("scope", "=", "base")
       .where("scopeId", "=", baseId)
       .executeTakeFirst()) !== undefined;
+
+  it("a token limited to a base reaches a table its author holds alone there, and no other", async () => {
+    const columns = [
+      { name: "title", label: "Title", fieldType: "text" },
+    ] as const;
+    const shared = (await insertBase(db, other, { name: "Shared" })).id;
+    const elsewhere = (await insertBase(db, other, { name: "Elsewhere" })).id;
+    const [held, notHeld, heldElsewhere] = await Promise.all([
+      insertTable(db, other, { baseId: shared, name: "Held", columns }),
+      insertTable(db, other, { baseId: shared, name: "Not held", columns }),
+      insertTable(db, other, { baseId: elsewhere, name: "Held too", columns }),
+    ]);
+    for (const table of [held, heldElsewhere]) {
+      await giveOnTableOnly(db, other, table.id, ada, "editor");
+    }
+    const read = async (scope: { baseIds?: string[] }, tableId: string) =>
+      errorCode(as(await token(scope)).rows.read({ tableId, limit: 1 }));
+    expect(await read({}, held.id)).toBe("ok");
+    expect(await read({}, heldElsewhere.id)).toBe("ok");
+    expect(await read({ baseIds: [shared] }, held.id)).toBe("ok");
+    expect(await read({ baseIds: [shared] }, heldElsewhere.id)).toBe(
+      "access_denied",
+    );
+    expect(await read({ baseIds: [shared] }, notHeld.id)).toBe("access_denied");
+    expect(await read({ baseIds: [baseA] }, held.id)).toBe("access_denied");
+  });
 
   it("a read-only token reads, and changes nothing of its account", async () => {
     const reader = as(await token({ baseIds: [baseA], readOnly: true }));

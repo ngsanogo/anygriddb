@@ -23,6 +23,7 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { circuitWord } from "../record/circuit-labels";
 import { Refusal, useRefusal } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
+import { LoadFailed } from "../shell/load-failed";
 import { SaveState } from "../shell/save-state";
 import {
   addState,
@@ -59,6 +60,16 @@ export function CircuitPage() {
     ...api.catalog.circuitCounts.queryOptions({ tableId }),
     enabled: !keyless,
   });
+  // What the form offers: drawn without them, it would offer no template
+  // and no role to take a step.
+  const templates = useQuery({
+    ...api.catalog.listCircuitTemplates.queryOptions({}),
+    enabled: !keyless,
+  });
+  const made = useQuery({
+    ...api.catalog.madeRoles.queryOptions(),
+    enabled: !keyless,
+  });
   if (keyless) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -66,7 +77,10 @@ export function CircuitPage() {
       </p>
     );
   }
-  return circuit.data && counts.data ? (
+  const reads = [circuit, counts, templates, made];
+  const failed = reads.find((read) => read.isError && !read.data);
+  if (failed) return <LoadFailed error={failed.error} />;
+  return reads.every((read) => read.data) && circuit.data && counts.data ? (
     <CircuitForm tableId={tableId} saved={circuit.data} counts={counts.data} />
   ) : (
     <Loading>

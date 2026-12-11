@@ -28,6 +28,7 @@ import {
   PRIMARY_TYPES,
   purgeColumn,
 } from "./schema-ops.js";
+import { queueSortIndexes } from "./sort-indexes.js";
 import { removeBase, removeTable } from "./tables.js";
 import type { ViewRow } from "./views.js";
 
@@ -375,7 +376,12 @@ export async function restoreColumn(
     const described = describeColumns(engine).find(
       (item) => item.name === column.name,
     );
-    if (described?.error) throw new Error(described.error);
+    // What it reads is gone or changed since: a refusal the person can
+    // act on, named when the compiler names it, never a server error.
+    if (described?.cause) {
+      throw new AppError(described.cause.code, described.cause.detail);
+    }
+    if (described?.error) throw new AppError("invalid_restore");
   }
   const back = await withAudit(
     db,
@@ -408,12 +414,17 @@ export async function restoreView(
     .where(liveTable())
     .executeTakeFirst();
   if (!table) throw new AppError("invalid_restore");
-  await withAudit(db, { userId, tableId: view.tableId, source: "web" }, (tx) =>
-    tx
-      .updateTable("views")
-      .set({ deletedAt: null, deletedBy: null })
-      .where("id", "=", view.id)
-      .execute(),
+  await withAudit(
+    db,
+    { userId, tableId: view.tableId, source: "web" },
+    async (tx) => {
+      await tx
+        .updateTable("views")
+        .set({ deletedAt: null, deletedBy: null })
+        .where("id", "=", view.id)
+        .execute();
+      await queueSortIndexes(tx, view.tableId);
+    },
   );
 }
 

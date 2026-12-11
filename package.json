@@ -1,6 +1,6 @@
 {
   "name": "anygriddb-root",
-  "version": "0.22.0",
+  "version": "0.23.1",
   "description": "AnyGridDB — open-source spreadsheet databases (MIT, no paid feature locks)",
   "private": true,
   "type": "module",
@@ -14,15 +14,15 @@
   },
   "author": {
     "name": "AnyGridDB contributors",
-    "url": "https://github.com/anygriddb"
+    "url": "https://github.com/ngsanogo/anygriddb/graphs/contributors"
   },
-  "homepage": "https://github.com/anygriddb/anygriddb",
+  "homepage": "https://github.com/ngsanogo/anygriddb",
   "repository": {
     "type": "git",
-    "url": "https://github.com/anygriddb/anygriddb.git"
+    "url": "https://github.com/ngsanogo/anygriddb.git"
   },
   "bugs": {
-    "url": "https://github.com/anygriddb/anygriddb/issues"
+    "url": "https://github.com/ngsanogo/anygriddb/issues"
   },
   "license": "MIT",
   "scripts": {
@@ -55,11 +55,11 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "eslint": "10.15.0",
+    "eslint": "10.16.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-regexp": "3.3.3",
     "husky": "9.1.7",
-    "lint-staged": "17.6.2",
+    "lint-staged": "17.6.3",
     "prettier": "3.10.1",
     "turbo": "2.11.13",
     "typescript": "6.0.3",

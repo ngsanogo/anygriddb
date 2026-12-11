@@ -1,12 +1,30 @@
 import { describe, expect, it } from "vitest";
+import { AppError } from "../errors";
+import type { ParameterizedSql } from "./params";
 import {
+  buildCountDuplicates,
+  buildCountLocked,
+  buildDelete,
+  buildExistingIds,
   buildInsert,
   buildInsertLinks,
   buildInsertMany,
   buildInserts,
   buildReadStatuses,
   buildNonNullValues,
+  buildReadCells,
+  buildReadHeldCells,
+  buildReadHolders,
+  buildReadJunction,
+  buildReadJunctionRows,
+  buildReadReferencing,
+  buildReadReferencingIds,
+  buildReadStatus,
+  buildRemoveLinks,
+  buildRenameOption,
   buildRestoreRow,
+  buildSetForeignKeys,
+  buildSetLink,
   buildSetStatus,
   buildUpdate,
 } from "./write";
@@ -357,25 +375,27 @@ describe("write builders", () => {
     ).toThrow("Invalid link");
   });
 
-  it("caps non-null value reads at the page limit", () => {
-    const sql = buildNonNullValues({
-      table: "t_orders",
-      column: "files",
-      limit: 1000,
-      offset: 1000,
+  it("reads a field's values a page at a time along the rows' ids", () => {
+    const after = "11111111-1111-4111-8111-111111111111";
+    expect(
+      buildNonNullValues({ table: "t_orders", column: "files", limit: 1000 }),
+    ).toEqual({
+      text: 'select "id", "files" as "value" from "t_orders" where "files" is not null order by "id" limit $1',
+      values: [1000],
     });
-    expect(sql.text).toContain("order by ctid limit $1 offset $2");
-    expect(sql.values).toEqual([1000, 1000]);
-    expect(() =>
-      buildNonNullValues({ table: "t_orders", column: "files", limit: 1001 }),
-    ).toThrow("Invalid limit");
-    expect(() =>
+    expect(
       buildNonNullValues({
         table: "t_orders",
         column: "files",
-        limit: 10,
-        offset: -1,
+        limit: 1000,
+        after,
       }),
+    ).toEqual({
+      text: 'select "id", "files" as "value" from "t_orders" where "files" is not null and "id" > $2::uuid order by "id" limit $1',
+      values: [1000, after],
+    });
+    expect(() =>
+      buildNonNullValues({ table: "t_orders", column: "files", limit: 1001 }),
     ).toThrow("Invalid limit");
   });
 
@@ -405,6 +425,17 @@ describe("write builders", () => {
     // Its identity is read where the trail holds it; its fields come as
     // they read now, a number as its exact text.
     expect(restore.text).toContain(`e."old_value" as "o"`);
+    expect(restore.text).toContain(`g."v" -> 'title'`);
+    // A field's name is written inside a literal there: checked as one.
+    expect(() =>
+      buildRestoreRow({
+        table: "t_orders",
+        columns: [{ name: "title' || 'x", fieldType: "text" }],
+        values: {},
+        id,
+        event,
+      }),
+    ).toThrow(expect.objectContaining({ code: "invalid_column_name" }));
     expect(restore.values).toEqual([event, id, '{"title":"kept"}']);
     expect(() =>
       buildRestoreRow({
@@ -424,6 +455,468 @@ describe("write builders", () => {
         event: "1 or 1",
       }),
     ).toThrow("Invalid row id");
+  });
+});
+
+describe("what a row write is built on", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const hostile = 'x"; drop table t_y; --';
+  const code = (run: () => unknown): unknown => {
+    try {
+      run();
+    } catch (error) {
+      return error instanceof AppError ? error.code : error;
+    }
+    return "built";
+  };
+
+  it("sets only the fields the table has, by their code", () => {
+    const update = (values: Record<string, string>) => () =>
+      buildUpdate({ table: "t_orders", columns, id, values });
+    expect(code(update({ title: "x" }))).toBe("built");
+    expect(code(update({ ag_status: "done" }))).toBe("unknown_column");
+    expect(code(update({ Title: "x" }))).toBe("invalid_column_name");
+    expect(code(update({}))).toBe("no_columns");
+    expect(
+      code(() =>
+        buildUpdate({ table: hostile, columns, id, values: { title: "x" } }),
+      ),
+    ).toBe("invalid_table_name");
+  });
+
+  it("reads a locked row's fields, one to 200 of them", () => {
+    const fields = (count: number) =>
+      Array.from({ length: count }, (_, index) => `f${String(index)}`);
+    expect(
+      buildReadCells({ table: "t_orders", id, columns: ["title", "price"] }),
+    ).toEqual({
+      text: 'select "title", "price" from "t_orders" where "id" = $1::uuid',
+      values: [id],
+    });
+    expect(
+      code(() =>
+        buildReadCells({ table: "t_orders", id, columns: fields(200) }),
+      ),
+    ).toBe("built");
+    expect(
+      code(() =>
+        buildReadCells({ table: "t_orders", id, columns: fields(201) }),
+      ),
+    ).toBe("invalid_limit");
+    expect(
+      code(() => buildReadCells({ table: "t_orders", id, columns: [] })),
+    ).toBe("invalid_limit");
+    expect(
+      code(() => buildReadCells({ table: "t_orders", id, columns: [hostile] })),
+    ).toBe("invalid_column_name");
+    expect(
+      code(() => buildReadCells({ table: hostile, id, columns: ["title"] })),
+    ).toBe("invalid_table_name");
+    expect(
+      code(() =>
+        buildReadCells({ table: "t_orders", id: "1", columns: ["title"] }),
+      ),
+    ).toBe("invalid_row_id");
+  });
+
+  it("deletes, locks or sets the status of one row named by its id", () => {
+    expect(buildDelete({ table: "t_orders", id })).toEqual({
+      text: 'delete from "t_orders" where "id" = $1 returning "id"',
+      values: [id],
+    });
+    expect(buildReadStatus({ table: "t_orders", id })).toEqual({
+      text: 'select "ag_status" from "t_orders" where "id" = $1 for update',
+      values: [id],
+    });
+    for (const build of [
+      (table: string, row: string) => buildDelete({ table, id: row }),
+      (table: string, row: string) => buildReadStatus({ table, id: row }),
+      (table: string, row: string) =>
+        buildSetStatus({ table, id: row, status: "done" }),
+    ]) {
+      expect(code(() => build("t_orders", `${id}' or '1'='1`))).toBe(
+        "invalid_row_id",
+      );
+      expect(code(() => build(hostile, id))).toBe("invalid_table_name");
+    }
+  });
+
+  it("writes rows that name the same fields in another order in one statement", () => {
+    const statements = buildInserts({
+      table: "t_orders",
+      columns,
+      rows: [
+        { title: "A", price: 1 },
+        { price: 2, title: "B" },
+      ],
+    });
+    expect(statements.map((item) => item.rows)).toEqual([2]);
+    expect(
+      code(() =>
+        buildInsertMany({
+          table: "t_orders",
+          columns,
+          rows: [
+            { title: "A", price: 1 },
+            { title: "B", tags: ["vip"] },
+          ],
+        }),
+      ),
+    ).toBe("invalid_column_count");
+  });
+
+  it("writes each row that sets nothing in its own statement", () => {
+    const statements = buildInserts({
+      table: "t_orders",
+      columns,
+      rows: [{}, {}],
+    });
+    expect(statements.map((item) => item.rows)).toEqual([1, 1]);
+  });
+
+  it("refuses more places, numbers or stamps than rows", () => {
+    const rows = [{ title: "A" }, { title: "B" }];
+    const stamp = {
+      createdAt: "2026-03-01T08:15:30.123456Z",
+      updatedAt: "2026-03-01T08:15:30.123456Z",
+      createdBy: null,
+      updatedBy: null,
+    };
+    expect(
+      code(() =>
+        buildInserts({
+          table: "t_orders",
+          columns,
+          rows,
+          positions: ["1", "2", "3"],
+        }),
+      ),
+    ).toBe("invalid_place");
+    expect(
+      code(() =>
+        buildInserts({
+          table: "t_orders",
+          columns,
+          rows,
+          seqs: ["1", "2", "3"],
+        }),
+      ),
+    ).toBe("invalid_body");
+    expect(
+      code(() =>
+        buildInserts({
+          table: "t_orders",
+          columns,
+          rows,
+          stamps: [stamp, stamp, stamp],
+        }),
+      ),
+    ).toBe("invalid_body");
+  });
+
+  it("binds at most 20,000 values a statement, an empty value none", () => {
+    const wide = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        name: `f${String(index)}`,
+        fieldType: "text" as const,
+        config: {},
+      }));
+    const rows = (fields: number, value: string | null) =>
+      Array.from({ length: 500 }, () =>
+        Object.fromEntries(wide(fields).map((column) => [column.name, value])),
+      );
+    const split = (fields: number, value: string | null) =>
+      buildInserts({
+        table: "t_orders",
+        columns: wide(fields),
+        rows: rows(fields, value),
+      });
+    const exactly = split(40, "x");
+    expect(exactly.map((item) => item.rows)).toEqual([500]);
+    expect(exactly[0]?.statement.values).toHaveLength(20_000);
+    const past = split(41, "x");
+    expect(past.map((item) => item.rows)).toEqual([487, 13]);
+    expect(past.every((item) => item.statement.values.length <= 20_000)).toBe(
+      true,
+    );
+    expect(split(41, null).map((item) => item.rows)).toEqual([500]);
+    // A place, a number and a stamp's four values count with the fields.
+    const kept = (count: number) =>
+      Array.from({ length: count }, (_, index) => String(index + 1));
+    const author = "11111111-1111-4111-8111-111111111111";
+    const stamp = {
+      createdAt: "2026-03-01T08:15:30.123456Z",
+      updatedAt: "2026-03-01T08:15:30.123456Z",
+      createdBy: author,
+      updatedBy: author,
+    };
+    const stamps = Array.from({ length: 500 }, () => stamp);
+    const sizes = (fields: number, extra: object) =>
+      buildInserts({
+        table: "t_orders",
+        columns: wide(fields),
+        rows: rows(fields, "x"),
+        ...extra,
+      }).map((item) => item.rows);
+    expect(sizes(40, { positions: kept(500) })).toEqual([487, 13]);
+    expect(sizes(40, { seqs: kept(500) })).toEqual([487, 13]);
+    expect(sizes(36, { stamps })).toEqual([500]);
+    expect(sizes(37, { stamps })).toEqual([487, 13]);
+  });
+});
+
+describe("what a link is built on", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const other = "22222222-2222-4222-8222-222222222222";
+  const hostile = 'x"; drop table t_y; --';
+  const code = (run: () => unknown): unknown => {
+    try {
+      run();
+    } catch (error) {
+      return error instanceof AppError ? error.code : error;
+    }
+    return "built";
+  };
+  const t = { table: "t_orders", column: "client" };
+  const j = { junction: "j_orders_clients" };
+
+  it("builds each statement over names and ids it checked, the ids bound", () => {
+    const built: Array<[ParameterizedSql, string, readonly string[]]> = [
+      [
+        buildExistingIds({ table: t.table, ids: [id, other] }),
+        t.table,
+        [id, other],
+      ],
+      [
+        buildSetLink({ ...t, rowId: id, targetId: other }),
+        t.table,
+        [id, other],
+      ],
+      [buildSetLink({ ...t, rowId: id, targetId: null }), t.table, [id]],
+      [buildReadReferencing({ ...t, targetId: id }), t.table, [id]],
+      [buildReadReferencingIds({ ...t, targetId: id }), t.table, [id]],
+      [buildReadHolders({ ...t, ids: [id] }), t.table, [id]],
+      [
+        buildSetForeignKeys({ ...t, ids: [id], targetId: other }),
+        t.table,
+        [id, other],
+      ],
+      [buildSetForeignKeys({ ...t, ids: [id], targetId: null }), t.table, [id]],
+      [
+        buildRemoveLinks({ ...j, side: "left_id", id, ids: [other] }),
+        j.junction,
+        [id, other],
+      ],
+      [
+        buildInsertLinks({ ...j, leftIds: [id], rightIds: [other] }),
+        j.junction,
+        [id, other],
+      ],
+      [
+        buildReadJunctionRows({ ...j, side: "right_id", ids: [id] }),
+        j.junction,
+        [id],
+      ],
+      [buildReadJunction({ ...j, side: "left_id", id }), j.junction, [id]],
+      [
+        buildReadHeldCells({ events: [id], columns: ["title"] }),
+        "audit_events",
+        [id],
+      ],
+      [buildCountLocked(t.table), t.table, []],
+      [buildCountDuplicates(t), t.table, []],
+    ];
+    for (const [statement, table, ids] of built) {
+      expect(statement.text).toContain(`"${table}"`);
+      const bound = JSON.stringify(statement.values);
+      for (const each of ids) expect(bound).toContain(each);
+      if (ids.length === 0) expect(statement.values).toEqual([]);
+    }
+  });
+
+  it("refuses, by its code, a name or an id it cannot write", () => {
+    const refused: Array<[() => unknown, string]> = [
+      [
+        () => buildExistingIds({ table: hostile, ids: [id] }),
+        "invalid_table_name",
+      ],
+      [() => buildExistingIds({ table: t.table, ids: [] }), "invalid_limit"],
+      [
+        () => buildExistingIds({ table: t.table, ids: [id, "1"] }),
+        "invalid_row_id",
+      ],
+      [
+        () => buildSetLink({ ...t, table: hostile, rowId: id, targetId: null }),
+        "invalid_table_name",
+      ],
+      [
+        () =>
+          buildSetLink({ ...t, column: hostile, rowId: id, targetId: null }),
+        "invalid_column_name",
+      ],
+      [
+        () => buildSetLink({ ...t, rowId: "1", targetId: null }),
+        "invalid_row_id",
+      ],
+      [
+        () => buildSetLink({ ...t, rowId: id, targetId: "1" }),
+        "invalid_row_id",
+      ],
+      [
+        () => buildReadReferencing({ ...t, column: hostile, targetId: id }),
+        "invalid_column_name",
+      ],
+      [() => buildReadReferencing({ ...t, targetId: "1" }), "invalid_row_id"],
+      [
+        () => buildReadReferencingIds({ ...t, table: hostile, targetId: id }),
+        "invalid_table_name",
+      ],
+      [
+        () => buildReadReferencingIds({ ...t, targetId: "1" }),
+        "invalid_row_id",
+      ],
+      [
+        () => buildReadHolders({ ...t, column: hostile, ids: [id] }),
+        "invalid_column_name",
+      ],
+      [() => buildReadHolders({ ...t, ids: [] }), "invalid_limit"],
+      [
+        () => buildSetForeignKeys({ ...t, ids: [id], targetId: "1" }),
+        "invalid_row_id",
+      ],
+      [
+        () => buildSetForeignKeys({ ...t, ids: [], targetId: null }),
+        "invalid_limit",
+      ],
+      [
+        () =>
+          buildRemoveLinks({
+            junction: hostile,
+            side: "left_id",
+            id,
+            ids: [other],
+          }),
+        "invalid_table_name",
+      ],
+      [
+        () =>
+          buildRemoveLinks({ ...j, side: "left_id", id: "1", ids: [other] }),
+        "invalid_row_id",
+      ],
+      [
+        () => buildRemoveLinks({ ...j, side: "left_id", id, ids: [] }),
+        "invalid_limit",
+      ],
+      [
+        () => buildInsertLinks({ ...j, leftIds: [], rightIds: [] }),
+        "invalid_limit",
+      ],
+      [
+        () => buildInsertLinks({ ...j, leftIds: [id], rightIds: ["1"] }),
+        "invalid_row_id",
+      ],
+      [
+        () => buildInsertLinks({ ...j, leftIds: ["1"], rightIds: [id] }),
+        "invalid_row_id",
+      ],
+      [
+        () =>
+          buildReadJunctionRows({
+            junction: hostile,
+            side: "left_id",
+            ids: [id],
+          }),
+        "invalid_table_name",
+      ],
+      [
+        () => buildReadJunctionRows({ ...j, side: "left_id", ids: [] }),
+        "invalid_limit",
+      ],
+      [
+        () => buildReadJunction({ ...j, side: "left_id", id: "1" }),
+        "invalid_row_id",
+      ],
+      [
+        () => buildReadHeldCells({ events: [], columns: ["title"] }),
+        "invalid_limit",
+      ],
+      [
+        () => buildReadHeldCells({ events: [id], columns: [hostile] }),
+        "invalid_column_name",
+      ],
+      [() => buildCountLocked(hostile), "invalid_table_name"],
+      [
+        () => buildCountDuplicates({ ...t, column: hostile }),
+        "invalid_column_name",
+      ],
+      [
+        () =>
+          buildRenameOption({
+            ...t,
+            column: hostile,
+            multiple: false,
+            from: "a",
+            to: "b",
+          }),
+        "invalid_column_name",
+      ],
+    ];
+    for (const [build, expected] of refused) expect(code(build)).toBe(expected);
+  });
+
+  it("binds a link's ends as values, the row's own after its target", () => {
+    expect(buildSetLink({ ...t, rowId: id, targetId: other })).toEqual({
+      text: 'update "t_orders" set "client" = $1 where "id" = $2 returning "id"',
+      values: [other, id],
+    });
+    expect(buildReadReferencing({ ...t, targetId: id }).values).toEqual([id]);
+    expect(
+      buildInsertLinks({ ...j, leftIds: [id], rightIds: [other] }).values,
+    ).toEqual([JSON.stringify([id]), JSON.stringify([other])]);
+    expect(buildExistingIds({ table: t.table, ids: [id] }).values).toEqual([
+      JSON.stringify([id]),
+    ]);
+  });
+
+  it("removes a row's links from its own side to the far one", () => {
+    expect(
+      buildRemoveLinks({ ...j, side: "left_id", id, ids: [other] }).text,
+    ).toContain('where "left_id" = $1::uuid and "right_id" = any(');
+    expect(
+      buildRemoveLinks({ ...j, side: "right_id", id, ids: [other] }).text,
+    ).toContain('where "right_id" = $1::uuid and "left_id" = any(');
+  });
+
+  it("reads a page of a field's values, its limit a whole number, after a row's id", () => {
+    const page = (limit: number, after?: string) => () =>
+      buildNonNullValues({
+        ...t,
+        limit,
+        ...(after === undefined ? {} : { after }),
+      });
+    expect(code(page(1))).toBe("built");
+    expect(code(page(1, id))).toBe("built");
+    for (const limit of [0, 1.5])
+      expect(code(page(limit))).toBe("invalid_limit");
+    for (const after of ["", "1 or true", `${id}'`])
+      expect(code(page(10, after))).toBe("invalid_row_id");
+  });
+
+  it("renames an option in a list field where the list holds it, in a single where it is the value", () => {
+    const list = buildRenameOption({
+      ...t,
+      multiple: true,
+      from: "a",
+      to: "b",
+    });
+    expect(list.text).toContain('where $1::text = any("client")');
+    expect(list.values).toEqual(["a", "b"]);
+    expect(
+      buildRenameOption({ ...t, multiple: false, from: "a", to: "b" }),
+    ).toEqual({
+      text: 'update "t_orders" set "client" = $2::text where "client" = $1::text',
+      values: ["a", "b"],
+    });
   });
 });
 

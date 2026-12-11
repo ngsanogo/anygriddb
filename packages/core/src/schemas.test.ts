@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { AppError } from "./errors";
 import {
+  auditReadInputSchema,
+  columnDefinitionSchema,
+  columnFromAddInput,
+  createWebhookInputSchema,
   importCommitInputSchema,
   moveRowsInputSchema,
+  resolveChangeReason,
   resolveCommentInputSchema,
   rowsReadInputSchema,
+  setLinksInputSchema,
   TABLE_ACTIVITY_MAX,
   tableActivityInputSchema,
+  updateWebhookInputSchema,
 } from "./schemas";
 
 const TABLE = "11111111-1111-4111-8111-111111111111";
@@ -85,6 +93,48 @@ describe("resolveCommentInputSchema", () => {
       { commentId, resolved: true, by: commentId },
     ]) {
       expect(resolveCommentInputSchema.safeParse(input).success).toBe(false);
+    }
+  });
+});
+
+describe("where a page of a row's history starts", () => {
+  const row = { tableId: TABLE, recordId: TABLE };
+  const asked = (cursor: string) =>
+    auditReadInputSchema.safeParse({ ...row, cursor }).success;
+
+  it("accepts no place, a write order, or an instant with its event", () => {
+    expect(auditReadInputSchema.safeParse(row).success).toBe(true);
+    expect(asked("w1")).toBe(true);
+    expect(asked("w999999999999999999")).toBe(true);
+    expect(asked(`t2026-12-10T08:15:30.123456Z~${TABLE}`)).toBe(true);
+  });
+
+  it("refuses anything else", () => {
+    for (const cursor of [
+      "",
+      "w",
+      "w0",
+      "w-1",
+      "w1.5",
+      // Past what the order's type holds.
+      "w9223372036854775808",
+      "w1 or true",
+      "x1",
+      "1",
+      `2026-12-10T08:15:30.123456Z~${TABLE}`,
+      // To the millisecond only: the events of one instant would be lost.
+      `t2026-12-10T08:15:30.123Z~${TABLE}`,
+      `t2026-12-10T08:15:30.123456+01:00~${TABLE}`,
+      // A day, an hour, a year that do not exist.
+      `t2026-02-30T08:15:30.123456Z~${TABLE}`,
+      `t2026-12-10T24:15:30.123456Z~${TABLE}`,
+      `t0000-12-10T08:15:30.123456Z~${TABLE}`,
+      "t2026-12-10T08:15:30.123456Z",
+      "t2026-12-10T08:15:30.123456Z~not-an-id",
+      `t2026-12-10T08:15:30.123456Z~${TABLE}~`,
+      `w1\nt2026-12-10T08:15:30.123456Z~${TABLE}`,
+    ]) {
+      expect(asked(cursor), cursor).toBe(false);
     }
   });
 });
@@ -190,5 +240,201 @@ describe("the time zone of a read", () => {
         timeZone: "x".repeat(65),
       }).success,
     ).toBe(false);
+  });
+});
+
+const codeOf = (run: () => unknown): unknown => {
+  try {
+    return run();
+  } catch (error) {
+    return error instanceof AppError ? error.code : error;
+  }
+};
+
+describe("the reason a change gives", () => {
+  const columns = [
+    { name: "amount", requireReason: true },
+    { name: "note", requireReason: false },
+  ];
+  const outcome = (
+    touched: readonly string[] | "all",
+    reason: string | undefined,
+  ) => codeOf(() => resolveChangeReason(columns, touched, reason));
+
+  it("asks for none where no field touched asks for one", () => {
+    expect(outcome(["note"], undefined)).toBeNull();
+    expect(outcome(["note"], "because")).toBeNull();
+    expect(outcome(["amounts"], undefined)).toBeNull();
+    expect(outcome([], undefined)).toBeNull();
+    expect(
+      resolveChangeReason(
+        [{ name: "note", requireReason: false }],
+        "all",
+        undefined,
+      ),
+    ).toBeNull();
+  });
+
+  it("asks for one where a field touched asks for it, every field when all are", () => {
+    expect(outcome(["note", "amount"], undefined)).toBe("reason_required");
+    expect(outcome("all", undefined)).toBe("reason_required");
+    expect(outcome(["amount"], "")).toBe("reason_required");
+    expect(outcome(["amount"], "   ")).toBe("reason_required");
+    expect(outcome(["amount"], "  corrected  ")).toBe("corrected");
+  });
+
+  it("keeps a reason up to 500 characters, the spaces around it left out", () => {
+    expect(outcome(["amount"], ` ${"r".repeat(500)} `)).toBe("r".repeat(500));
+    expect(outcome(["amount"], "r".repeat(501))).toBe("invalid_reason");
+  });
+});
+
+describe("a webhook's target and headers", () => {
+  const base = {
+    tableId: TABLE,
+    kind: "http",
+    target: "https://hooks.example.org/in",
+    events: ["insert"],
+  };
+  const takes = (input: object) =>
+    createWebhookInputSchema.safeParse({ ...base, ...input }).success;
+  const updates = (input: object) =>
+    updateWebhookInputSchema.safeParse({ webhookId: TABLE, ...input }).success;
+
+  it("sends over HTTPS to an address that carries no credentials", () => {
+    expect(takes({})).toBe(true);
+    expect(takes({ target: "http://hooks.example.org/in" })).toBe(false);
+    expect(takes({ target: "https://user:secret@hooks.example.org/in" })).toBe(
+      false,
+    );
+    expect(takes({ target: "https://user@hooks.example.org/in" })).toBe(false);
+    expect(takes({ target: "hooks.example.org/in" })).toBe(false);
+  });
+
+  it("mails an address, and sets no header on a mail", () => {
+    expect(takes({ kind: "smtp", target: "ops@example.org" })).toBe(true);
+    expect(
+      takes({ kind: "smtp", target: "https://hooks.example.org/in" }),
+    ).toBe(false);
+    expect(
+      takes({
+        kind: "smtp",
+        target: "ops@example.org",
+        headers: { "X-Team": "ops" },
+      }),
+    ).toBe(false);
+  });
+
+  it("names each event once", () => {
+    expect(takes({ events: ["insert", "update"] })).toBe(true);
+    expect(takes({ events: ["insert", "insert"] })).toBe(false);
+    expect(updates({ events: ["delete"] })).toBe(true);
+    expect(updates({ events: ["delete", "delete"] })).toBe(false);
+  });
+
+  it("sets up to ten headers of its own, never one of transport, a proxy's, or the signature", () => {
+    expect(
+      takes({ headers: { "X-Team": "ops", Authorization: "Bearer t" } }),
+    ).toBe(true);
+    expect(takes({ headers: { [`X-${"a".repeat(62)}`]: "v" } })).toBe(true);
+    for (const name of [
+      "Host",
+      "content-length",
+      "Content-Type",
+      "Connection",
+      "Transfer-Encoding",
+      "TE",
+      "Upgrade",
+      "Expect",
+      "Proxy-Authorization",
+      "X-AnyGrid-Signature",
+      "x-anygrid-delivery",
+      "X Team",
+      "X:Team",
+      "",
+      `X-${"a".repeat(63)}`,
+    ]) {
+      expect(takes({ headers: { [name]: "v" } })).toBe(false);
+    }
+    expect(
+      takes({ headers: { "X-Team": "ops\r\nHost: other.example.org" } }),
+    ).toBe(false);
+    expect(takes({ headers: { "X-Team": "v".repeat(1_000) } })).toBe(true);
+    expect(takes({ headers: { "X-Team": "v".repeat(1_001) } })).toBe(false);
+    const many = (count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          `X-H${String(index)}`,
+          "v",
+        ]),
+      );
+    expect(takes({ headers: many(10) })).toBe(true);
+    expect(takes({ headers: many(11) })).toBe(false);
+    expect(updates({ headers: { Host: "other.example.org" } })).toBe(false);
+    expect(
+      updates({ headers: { "X-Team": "ops", Host: "other.example.org" } }),
+    ).toBe(false);
+    expect(updates({ headers: null })).toBe(true);
+  });
+});
+
+describe("the links a row is given", () => {
+  const ROW = "22222222-2222-4222-8222-222222222222";
+  const A = "33333333-3333-4333-8333-333333333333";
+  const B = "44444444-4444-4444-8444-444444444444";
+  const takes = (input: object) =>
+    setLinksInputSchema.safeParse({
+      tableId: TABLE,
+      rowId: ROW,
+      column: "client",
+      ...input,
+    }).success;
+
+  it("takes the whole list or what changes in it, never both nor neither", () => {
+    expect(takes({ targetIds: [A, B] })).toBe(true);
+    expect(takes({ targetIds: [] })).toBe(true);
+    expect(takes({ add: [A] })).toBe(true);
+    expect(takes({ remove: [A] })).toBe(true);
+    expect(takes({ add: [A], remove: [B] })).toBe(true);
+    expect(takes({})).toBe(false);
+    expect(takes({ targetIds: [A], add: [B] })).toBe(false);
+    expect(takes({ targetIds: [A], remove: [B] })).toBe(false);
+  });
+
+  it("names each row once", () => {
+    expect(takes({ targetIds: [A, A] })).toBe(false);
+    expect(takes({ add: [A, A] })).toBe(false);
+    expect(takes({ remove: [B, B] })).toBe(false);
+    expect(takes({ add: [A], remove: [A] })).toBe(false);
+  });
+});
+
+describe("a field added, described nested or flat", () => {
+  it("takes the nested description as it is", () => {
+    const column = { name: "amount", fieldType: "number" as const };
+    expect(columnFromAddInput({ tableId: TABLE, column })).toBe(column);
+  });
+
+  it("reads a flat one, and refuses one with no type or neither name nor label", () => {
+    expect(
+      columnFromAddInput({
+        tableId: TABLE,
+        name: "amount",
+        fieldType: "number",
+      }),
+    ).toMatchObject({ name: "amount", fieldType: "number" });
+    expect(
+      codeOf(() => columnFromAddInput({ tableId: TABLE, name: "amount" })),
+    ).toBe("invalid_column");
+    expect(
+      codeOf(() => columnFromAddInput({ tableId: TABLE, fieldType: "number" })),
+    ).toBe("invalid_column");
+    expect(
+      columnDefinitionSchema.safeParse({ fieldType: "text" }).success,
+    ).toBe(false);
+    expect(
+      columnDefinitionSchema.safeParse({ label: "Amount", fieldType: "text" })
+        .success,
+    ).toBe(true);
   });
 });

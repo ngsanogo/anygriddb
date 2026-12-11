@@ -26,6 +26,8 @@ export default {
   mutate: [
     "src/**/*.ts",
     "!src/**/*.test.ts",
+    // What the tests share: a mutant there tests the tests.
+    "!src/**/*.test-helpers.ts",
     // A table generated from a published file: data, no logic.
     "!src/query/windows-zones.ts",
   ],

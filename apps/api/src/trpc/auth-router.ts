@@ -14,7 +14,7 @@ import { tokenReach } from "../oauth/reach.js";
 import { TRPCError } from "@trpc/server";
 import {
   factorMethods,
-  factorState,
+  factorStateOf,
   loadBindings,
   mfaGate,
 } from "../auth/access.js";
@@ -91,7 +91,6 @@ import {
   SESSION_COOKIE,
   SSO_AGAIN_COOKIE,
   createSession,
-  findSessionUser,
   type SessionUser,
   hashSessionToken,
   isSessionToken,
@@ -158,7 +157,13 @@ import {
   invitationPreview,
   listInvitationsFor,
 } from "../data/sharing.js";
-import { extendSessionCookie, asking, requireUser, t } from "./init.js";
+import {
+  callSession,
+  extendSessionCookie,
+  asking,
+  requireUser,
+  t,
+} from "./init.js";
 import { mapProcedureError } from "./map-error.js";
 
 function clearCookie(ctx: Context, name: string): void {
@@ -1419,13 +1424,13 @@ export const sessionRouter = t.router({
     };
   }),
   current: asking({ exception: "signIn" }).query(async ({ ctx }) => {
-    const token = ctx.req.cookies[SESSION_COOKIE];
-    const user = await findSessionUser(ctx.db, token);
-    if (!user) {
+    const session = await callSession(ctx);
+    if (!session) {
       return null;
     }
-    await extendSessionCookie(ctx, token);
-    const { methods, enrolled } = await factorState(ctx.db, user.id);
+    const { user, factors } = session;
+    await extendSessionCookie(ctx, session);
+    const { methods, enrolled } = factorStateOf(factors);
     const bindings = await loadBindings(ctx.db, user.id);
     const policy = await readGateSettings(ctx.db);
     const provisioning = await ctx.db
@@ -1443,8 +1448,10 @@ export const sessionRouter = t.router({
       mfaMethods: methods,
       // What the policy asks of this account (ADR 0043): a factor before
       // working at all, and one before creating a base.
-      mfaRequired: (await mfaGate(ctx.db, user, bindings)) === "enroll",
-      mfaForBases: (await mfaGate(ctx.db, user, [], true)) === "enroll",
+      mfaRequired:
+        (await mfaGate(ctx.db, user, bindings, false, factors)) === "enroll",
+      mfaForBases:
+        (await mfaGate(ctx.db, user, [], true, factors)) === "enroll",
       hasPassword: await hasPassword(ctx.db, user.id),
       // What the policy lets this account create (ADR 0044).
       canCreateBases:

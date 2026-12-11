@@ -667,6 +667,22 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
       return fr
         ? `${String(detail.count)} tâches, envois et exécutions d’automatisations ont échoué en 24 heures (alerte à ${String(detail.threshold)}).`
         : `${String(detail.count)} jobs, deliveries, and automation runs failed in 24 hours (alert at ${String(detail.threshold)}).`;
+    case "indexes_waiting": {
+      const count = String(detail.count);
+      const one = count === "1";
+      const command = "anygriddb database indexes";
+      const compose = "docker compose run --rm indexes";
+      if (fr) {
+        const run = `Lancez ${command} avec ce rôle (sous Compose\u00a0: ${compose}).`;
+        return one
+          ? `Un index de vue triée attend le rôle propriétaire des tables\u00a0: jusque-là, cette vue d’une grande table est triée sans lui. ${run}`
+          : `${count} index de vues triées attendent le rôle propriétaire des tables\u00a0: jusque-là, ces vues de grandes tables sont triées sans eux. ${run}`;
+      }
+      const run = `Run ${command} as that role (under Compose: ${compose}).`;
+      return one
+        ? `One index of a sorted view waits for the tables' owner: until then, that view of a large table is sorted without it. ${run}`
+        : `${count} indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. ${run}`;
+    }
   }
 }
 
@@ -683,6 +699,10 @@ const ALERT_TITLES: Record<AlertKind, [en: string, fr: string]> = {
   ],
   source_unreachable: ["a source does not answer", "une source ne répond pas"],
   failures: ["failures are piling up", "les échecs s’accumulent"],
+  indexes_waiting: [
+    "indexes wait for the tables' owner",
+    "des index attendent le propriétaire des tables",
+  ],
 };
 
 export function alertMailSubject(

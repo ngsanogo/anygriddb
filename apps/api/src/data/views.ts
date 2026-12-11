@@ -21,6 +21,7 @@ import type { Database, ViewRow } from "@anygriddb/db";
 import { sql as sqlTag } from "kysely";
 import { withAudit } from "./audit-context.js";
 import { liveColumnNames, liveView, trashedColumnNames } from "./live.js";
+import { queueSortIndexes } from "./sort-indexes.js";
 import { clientFilter } from "../sources/control-plane-read-filter.js";
 
 export type { ViewRow };
@@ -171,8 +172,8 @@ export async function createView(
   const inserted = await withAudit(
     db,
     { userId, tableId: input.tableId, source: "web" },
-    (tx) =>
-      tx
+    async (tx) => {
+      const row = await tx
         .insertInto("views")
         .values({
           tableId: input.tableId,
@@ -183,7 +184,10 @@ export async function createView(
           ownerId: input.ownerId,
         })
         .returningAll()
-        .executeTakeFirst(),
+        .executeTakeFirst();
+      await queueSortIndexes(tx, input.tableId);
+      return row;
+    },
   );
   if (!inserted) {
     throw new AppError("no_row");
@@ -230,8 +234,8 @@ export async function updateView(
   const updated = await withAudit(
     db,
     { userId, tableId: view.tableId, source },
-    (tx) =>
-      tx
+    async (tx) => {
+      const row = await tx
         .updateTable("views")
         .set({
           name: input.name ?? view.name,
@@ -240,7 +244,12 @@ export async function updateView(
         })
         .where("id", "=", view.id)
         .returningAll()
-        .executeTakeFirst(),
+        .executeTakeFirst();
+      if (input.config || input.patch) {
+        await queueSortIndexes(tx, view.tableId);
+      }
+      return row;
+    },
   );
   if (!updated) {
     throw new AppError("no_row");
@@ -264,8 +273,8 @@ export async function duplicateView(
   const inserted = await withAudit(
     db,
     { userId, tableId: view.tableId, source: "web" },
-    (tx) =>
-      tx
+    async (tx) => {
+      const row = await tx
         .insertInto("views")
         .values({
           tableId: view.tableId,
@@ -276,7 +285,10 @@ export async function duplicateView(
           ownerId,
         })
         .returningAll()
-        .executeTakeFirst(),
+        .executeTakeFirst();
+      await queueSortIndexes(tx, view.tableId);
+      return row;
+    },
   );
   if (!inserted) {
     throw new AppError("no_row");
@@ -329,12 +341,17 @@ export async function trashView(
       throw new AppError("invalid_view");
     }
   }
-  await withAudit(db, { userId, tableId: view.tableId, source: "web" }, (tx) =>
-    tx
-      .updateTable("views")
-      .set({ deletedAt: new Date(), deletedBy: userId })
-      .where("id", "=", view.id)
-      .where(liveView())
-      .execute(),
+  await withAudit(
+    db,
+    { userId, tableId: view.tableId, source: "web" },
+    async (tx) => {
+      await tx
+        .updateTable("views")
+        .set({ deletedAt: new Date(), deletedBy: userId })
+        .where("id", "=", view.id)
+        .where(liveView())
+        .execute();
+      await queueSortIndexes(tx, view.tableId);
+    },
   );
 }

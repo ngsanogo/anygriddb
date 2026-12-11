@@ -23,6 +23,7 @@ import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { countConditions, FilterBuilder } from "../table/filter-builder";
 import { Earlier } from "../history/earlier";
 import { ConfirmDialog, Refusal, useRefusal } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
@@ -102,6 +103,9 @@ function DeliveriesDialog(props: { webhookId: string; onClose: () => void }) {
           <Loading>
             <SkeletonRows />
           </Loading>
+        ) : null}
+        {deliveries.isError && !deliveries.data ? (
+          <LoadFailed error={deliveries.error} part />
         ) : null}
         <div className="max-h-[56vh] overflow-auto">
           <table className="w-full text-xs">
@@ -423,6 +427,9 @@ export function WebhooksPanel(props: {
   }
   return (
     <div className="flex flex-col gap-2">
+      {hooks.isError && !hooks.data ? (
+        <LoadFailed error={hooks.error} part />
+      ) : null}
       <ul className="divide-y divide-border text-sm">
         {(hooks.data?.webhooks ?? []).map((hook) => (
           <li key={hook.id} className="flex flex-col gap-1 py-2">

@@ -20,13 +20,16 @@ import {
   buildAggregates,
   buildGroupAggregates,
   buildHistogram,
+  buildReadRows,
   decimalToNumber,
   describeColumns,
   type EngineCatalog,
   type FilterGroup,
+  type FilterOperator,
   aggregatesOfField,
   COMPARING_OPERATORS,
   filterOperatorsFor,
+  type ReadSpec,
   rowError,
   sealRow,
   sealText,
@@ -526,6 +529,35 @@ function failed(error: unknown): string {
   if (!(error instanceof AppError)) return `ERR ${String(error)}`;
   const cause = error.cause instanceof Error ? error.cause.message : "";
   return `ERR ${error.code} ${cause.split("\n")[0] ?? ""}`.trim();
+}
+
+/** What MySQL prints behind a backslash, beside a quote. */
+const UNPRINTED = ["\\", "\n", "\r", "\0", "\u001a"];
+
+/**
+ * Whether SQL holds a text literal that MySQL does not read back as it
+ * was written. To push a condition into the page's subquery, MySQL copies
+ * the field the condition names by printing its SQL and reading it again:
+ * it prints a backslash, a quote and a control character behind a
+ * backslash, which a session under NO_BACKSLASH_ESCAPES reads as one more
+ * character. A bound value is copied as it is.
+ */
+function copiedWrong(sql: string): boolean {
+  for (let at = 0; at < sql.length; at += 1) {
+    const quote = sql[at];
+    if (quote !== "'" && quote !== '"') continue;
+    for (at += 1; at < sql.length; at += 1) {
+      const char = sql[at] ?? "";
+      if (char === quote) {
+        if (sql[at + 1] !== quote) break;
+        if (quote === "'") return true;
+        at += 1;
+      } else if (quote === "'" && UNPRINTED.includes(char)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /** The field name a client column got when exposed (`id` becomes `f_id`). */
@@ -1046,6 +1078,11 @@ const ORACLE_ODD_TABLES = [
 describe("conformance of formulas across engines", () => {
   const servers: StartedTestContainer[] = [];
   const results = new Map<Engine, Map<string, unknown[]>>();
+  /** Each engine's `cases` table, and the field of each formula there. */
+  const casesTables = new Map<
+    Engine,
+    { tableId: string; formulas: Map<string, string> }
+  >();
   const refused = new Map<Engine, Map<string, string>>();
   const limited = new Map<Engine, Map<string, unknown>>();
   let db: Database;
@@ -1648,6 +1685,7 @@ describe("conformance of formulas across engines", () => {
       }
       results.set(source.engine, values);
       refused.set(source.engine, failures);
+      casesTables.set(source.engine, { tableId, formulas: columns });
     }
   }, 600_000);
 
@@ -1657,6 +1695,221 @@ describe("conformance of formulas across engines", () => {
     await close?.();
     await Promise.all(servers.map((server) => server.stop()));
   });
+
+  /**
+   * A table as a member reads it who is given `plain` on every row and
+   * `shown` on the rows a condition keeps.
+   */
+  const readerOfSomeRows = async (
+    tableId: string,
+    member: string,
+    plain: readonly string[],
+    shown: string,
+    condition: FilterGroup["conditions"][number],
+  ) => {
+    await giveOnTableOnly(db, actorId, tableId, member, "editor");
+    await narrowOn(db, actorId, {
+      tableId,
+      userId: member,
+      rowFilter: null,
+      columns: [
+        ...plain.map((column) => ({ column, access: "read" as const })),
+        {
+          column: shown,
+          access: "read",
+          rows: { conjunction: "and", conditions: [condition] },
+        },
+      ],
+    });
+    const { engine } = await readerEngine(db, tableId, {
+      userId: member,
+      bindings: await loadBindings(db, member),
+    });
+    return engine;
+  };
+
+  it("finds each row by what a formula shows on it, sorted or grouped by it", async () => {
+    // What an engine may answer in place of rows: a kind it does not
+    // sort, group or compare.
+    const quiet = new Set([
+      "function_unavailable",
+      "invalid_filter",
+      "invalid_group",
+      "not_comparable",
+    ]);
+    const said: string[] = [];
+    for (const [engine, { tableId, formulas }] of casesTables) {
+      const { engine: whole } = await loadEngine(db, tableId, () => true);
+      const described = new Map(
+        describeColumns(whole).map((field) => [field.name, field]),
+      );
+      for (const [formula, name] of formulas) {
+        const field = described.get(name);
+        if (!field || field.error) continue;
+        // The client's columns, the link among them, and this formula
+        // alone: a statement of every formula is more than some compile.
+        const catalog = {
+          ...whole,
+          table: {
+            ...whole.table,
+            columns: whole.table.columns.filter(
+              (column) => column.physical || column.name === name,
+            ),
+          },
+        };
+        if (
+          engine === "mysql" &&
+          copiedWrong(
+            buildReadRows(catalog, { limit: 1 }).columns.find(
+              (column) => column.name === name,
+            )?.sql ?? "",
+          )
+        )
+          said.push(`mysql | ${formula} | a literal MySQL copies wrong`);
+        const read = async (
+          what: string,
+          more: Pick<
+            Parameters<typeof readPage>[2],
+            "filter" | "sort" | "groupBy"
+          >,
+        ) => {
+          try {
+            const page = await readPage(
+              db,
+              catalog,
+              { limit: 10, timeZone: "Europe/Paris", ...more },
+              { total: false, ...(more.groupBy ? { groups: "starts" } : {}) },
+            );
+            return page.rows;
+          } catch (error) {
+            if (!(error instanceof AppError && quiet.has(error.code)))
+              said.push(`${engine} | ${formula} | ${what}: ${failed(error)}`);
+            return null;
+          }
+        };
+        const holding = (op: FilterOperator, value?: string): FilterGroup => ({
+          conjunction: "and",
+          conditions: [
+            { column: name, op, ...(value === undefined ? {} : { value }) },
+          ],
+        });
+        const ids = (rows: Array<Record<string, unknown>> | null) =>
+          rows
+            ?.map((row) => String(row.id))
+            .sort()
+            .join(",");
+        if (!field.noCompare)
+          await read("sorted", { sort: [{ column: name, direction: "desc" }] });
+        if (!field.noGroup)
+          await read("grouped", {
+            groupBy: [{ column: name, direction: "asc" }],
+          });
+        const shown = await read("read", {});
+        if (!shown) continue;
+        const something = shown.filter(
+          (row) => row[name] !== null && row[name] !== "",
+        );
+        if (["text", "number", "date", "datetime"].includes(field.kind)) {
+          const kept = ids(
+            await read("is_not_empty", { filter: holding("is_not_empty") }),
+          );
+          if (kept !== undefined && kept !== ids(something))
+            said.push(
+              `${engine} | ${formula} | is_not_empty keeps ${kept}, the page shows ${String(ids(something))}`,
+            );
+        }
+        if (field.kind !== "text" || field.noCompare) continue;
+        for (const row of something) {
+          const value = row[name];
+          if (typeof value !== "string") continue;
+          const found = await read("is", { filter: holding("is", value) });
+          if (found && !found.some((other) => other.id === row.id))
+            said.push(
+              `${engine} | ${formula} | row ${row.id} is not found by ${JSON.stringify(value)}`,
+            );
+        }
+      }
+    }
+    expect(said).toEqual([]);
+  }, 1_800_000);
+
+  it("filters a field a rule shows on the rows a search keeps, beside a link", async () => {
+    const member = (
+      await db
+        .insertInto("users")
+        .values({ email: "searched-rows@example.com", displayName: "Searched" })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    const kept = new Map<Engine, unknown>();
+    for (const [engine, { tableId }] of casesTables) {
+      const { engine: owned } = await loadEngine(db, tableId, () => true);
+      const field = (physical: string) => columnOf(owned, physical);
+      // The link read too: its subquery is what makes MySQL keep the
+      // page's fields apart from its conditions, then copy them into each.
+      const teams = owned.table.columns.find(
+        (column) => column.physical?.name === "g",
+      )?.relation?.targetTableId;
+      await giveOnTableOnly(db, actorId, teams ?? "", member, "viewer");
+      // To the member, `s` on the rows whose `t` holds an "o": row 1.
+      const narrowed = await readerOfSomeRows(
+        tableId,
+        member,
+        [field("id"), field("t"), field("g")],
+        field("s"),
+        { column: field("t"), op: "contains", value: "o" },
+      );
+      const fields = visibleFields(narrowed);
+      const ids = async (filter: FilterGroup) => {
+        try {
+          const page = await readPage(
+            db,
+            narrowed,
+            {
+              filter,
+              ...(fields ? { fields } : {}),
+              sort: [{ column: field("id"), direction: "asc" }],
+              limit: 10,
+              timeZone: "UTC",
+            },
+            { total: false },
+          );
+          return page.rows.map((row) => row.id);
+        } catch (error) {
+          return failed(error);
+        }
+      };
+      const linked = await readPage(
+        db,
+        narrowed,
+        { ...(fields ? { fields } : {}), limit: 10, timeZone: "UTC" },
+        { total: false },
+      );
+      expect(
+        linked.rows.map((row) => row[field("g")]).flat().length,
+        engine,
+      ).toBe(3);
+      const on = (op: FilterOperator, value?: string): FilterGroup => ({
+        conjunction: "and",
+        conditions: [
+          { column: field("s"), op, ...(value === undefined ? {} : { value }) },
+        ],
+      });
+      kept.set(engine, [
+        await ids(on("is_not_empty")),
+        await ids(on("is_empty")),
+        await ids(on("contains", "world")),
+        await ids(on("is", "Hello World")),
+      ]);
+    }
+    for (const engine of casesTables.keys())
+      expect(kept.get(engine), engine).toEqual([
+        ["1"],
+        ["2", "3"],
+        ["1"],
+        ["1"],
+      ]);
+  }, 300_000);
 
   it("computes every formula on the reference", () => {
     const reference = results.get("postgres");
@@ -4785,6 +5038,131 @@ describe("conformance of formulas across engines", () => {
     }
   }, 300_000);
 
+  // A text or a blank, beside a column that has a collation of its own:
+  // MySQL and MariaDB once gave the two no collation, and refused to
+  // compare or sort what they made.
+  it("filters, sorts and searches a text shown or computed on some rows", async () => {
+    const deps = { db, key, settings };
+    const member = (
+      await db
+        .insertInto("users")
+        .values({ email: "some-rows@example.com", displayName: "Some Rows" })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    const traces = new Map<Engine, unknown[]>();
+    for (const [engine, { sourceId, schema }] of declared) {
+      // A base of its own: the table is exposed elsewhere already.
+      const base = await insertBase(db, actorId, { name: `Some ${engine}` });
+      const {
+        tableIds: [tableId = ""],
+      } = await exposeTables(deps, actorId, {
+        sourceId,
+        baseId: base.id,
+        tables: [{ schema, name: "staff" }],
+      });
+      const computed = async (label: string, formulaSource: string) =>
+        (
+          await addColumn(db, actorId, tableId, {
+            label,
+            fieldType: "formula",
+            formulaSource,
+          })
+        ).name;
+      // A name or nothing, a name and a number, a name or a number.
+      const some = await computed("some", "IF({salary} > 150, {name})");
+      const joined = await computed("joined", "{name} & {salary}");
+      const either = await computed(
+        "either",
+        "IF({salary} > 150, {name}, {salary})",
+      );
+      const { engine: owned } = await loadEngine(db, tableId, () => true);
+      const field = (physical: string) => columnOf(owned, physical);
+      // To the member, names on the rows of sales only.
+      const narrowed = await readerOfSomeRows(
+        tableId,
+        member,
+        [field("id"), field("dept"), field("salary")],
+        field("name"),
+        { column: field("dept"), op: "is", value: "sales" },
+      );
+      const ids = (
+        reader: EngineCatalog,
+        spec: Pick<
+          Parameters<typeof readPage>[2],
+          "filter" | "sort" | "search"
+        >,
+      ) => {
+        const fields = visibleFields(reader);
+        return readPage(
+          db,
+          reader,
+          {
+            ...spec,
+            ...(fields ? { fields } : {}),
+            limit: 10,
+            timeZone: "UTC",
+          },
+          { total: false },
+        ).then((page) => page.rows.map((row) => row.id), failed);
+      };
+      const byId = {
+        sort: [{ column: field("id"), direction: "asc" as const }],
+      };
+      const holding = (column: string, op: "is_not_empty" | "contains") => ({
+        filter: {
+          conjunction: "and" as const,
+          conditions: [
+            { column, op, ...(op === "contains" ? { value: "o" } : {}) },
+          ],
+        },
+        ...byId,
+      });
+      const by = (column: string) => ({
+        sort: [
+          { column, direction: "asc" as const },
+          { column: field("id"), direction: "asc" as const },
+        ],
+      });
+      traces.set(engine, [
+        // Each formula, as the table's owner reads it.
+        await ids(owned, holding(some, "is_not_empty")),
+        await ids(owned, holding(some, "contains")),
+        await ids(owned, by(some)),
+        await ids(owned, holding(joined, "contains")),
+        await ids(owned, by(joined)),
+        await ids(owned, holding(either, "contains")),
+        await ids(owned, by(either)),
+        await ids(owned, { search: "Cy", ...byId }),
+        // The name, as the member reads it: Bob's is not theirs to find.
+        await ids(narrowed, holding(field("name"), "is_not_empty")),
+        await ids(narrowed, holding(field("name"), "contains")),
+        await ids(narrowed, by(field("name"))),
+        await ids(narrowed, { search: "Cy", ...byId }),
+        await ids(narrowed, { search: "Bob", ...byId }),
+      ]);
+    }
+    const reference = traces.get("postgres");
+    expect(reference).toEqual([
+      ["2", "3", "4"],
+      ["2"],
+      ["2", "3", "4", "1"],
+      ["2"],
+      ["1", "2", "3", "4"],
+      ["2"],
+      ["1", "2", "3", "4"],
+      ["3"],
+      ["1", "3"],
+      [],
+      ["1", "3", "2", "4"],
+      ["3"],
+      [],
+    ]);
+    for (const engine of ["mysql", "mariadb", "sqlserver", "oracle"] as const) {
+      expect(traces.get(engine), engine).toEqual(reference);
+    }
+  }, 300_000);
+
   it("reads a synced table from its copy, and tells what changed", async () => {
     const deps = { db, key, settings };
     const failure = (promise: Promise<unknown>) =>
@@ -6100,6 +6478,71 @@ describe("conformance of formulas across engines", () => {
     }
   }, 300_000);
 
+  it("orders a page once by a field its sorts or its groups name twice", async () => {
+    const deps = { db, key, settings };
+    for (const [engine, { sourceId, schema }] of declared) {
+      const base = await insertBase(db, actorId, { name: `Twice ${engine}` });
+      const {
+        tableIds: [staffId = ""],
+      } = await exposeTables(deps, actorId, {
+        sourceId,
+        baseId: base.id,
+        tables: [{ schema, name: "staff" }],
+      });
+      const { engine: catalog } = await loadEngine(db, staffId, () => true);
+      const dept = columnOf(catalog, "dept");
+      const name = columnOf(catalog, "name");
+      const read = (spec: Pick<ReadSpec, "sort" | "groupBy">) =>
+        readPage(
+          db,
+          catalog,
+          { limit: 100, timeZone: "UTC", ...spec },
+          { total: false, groups: "starts" },
+        ).then((page) => ({
+          rows: page.rows.map((row) => row.id),
+          tops: page.groups
+            .filter((group) => group.depth === 1)
+            .map((group) => [group.keys[0], group.start, group.count]),
+        }));
+      // The first level that names the field decides: a second one orders
+      // nothing more, and SQL Server refuses an order that names a term
+      // twice.
+      const sorted = await read({
+        sort: [
+          { column: dept, direction: "desc" },
+          { column: name, direction: "asc" },
+        ],
+      });
+      expect(sorted.rows.length, engine).toBeGreaterThan(2);
+      expect(
+        await read({
+          sort: [
+            { column: dept, direction: "desc" },
+            { column: name, direction: "asc" },
+            { column: dept, direction: "asc" },
+          ],
+        }),
+        engine,
+      ).toEqual(sorted);
+      const grouped = await read({
+        groupBy: [{ column: dept, direction: "asc" }],
+        sort: [{ column: name, direction: "desc" }],
+      });
+      expect(grouped.tops.length, engine).toBeGreaterThan(1);
+      const twice = await read({
+        groupBy: [
+          { column: dept, direction: "asc" },
+          { column: dept, direction: "desc" },
+        ],
+        sort: [
+          { column: dept, direction: "desc" },
+          { column: name, direction: "desc" },
+        ],
+      });
+      expect(twice, engine).toEqual(grouped);
+    }
+  }, 300_000);
+
   it("reads a JSON value of any length on SQL Server, and a missing one as blank", async () => {
     const mssql = declared.get("sqlserver");
     if (!mssql) throw new Error("no SQL Server source declared");
@@ -6341,6 +6784,16 @@ describe("conformance of formulas across engines", () => {
         db,
         catalog,
         { limit: 10, timeZone: "UTC", search: "plain" },
+        { total: false },
+      ),
+    );
+    // A word leaves the numbers and days out; a digit searches them too,
+    // each written as text the way its engine does.
+    await play("search a digit", () =>
+      readPage(
+        db,
+        catalog,
+        { limit: 10, timeZone: "UTC", search: "1" },
         { total: false },
       ),
     );

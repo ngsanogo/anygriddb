@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { SnapshotLine } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -265,6 +266,45 @@ describe("snapshots read and written line by line", () => {
       const last = (await contentOf(imported.baseId)).at(-1);
       expect(last?.title).toBe("Added later");
       expect(Number(last?.seq)).toBeGreaterThan(TASKS);
+    } finally {
+      await written.close();
+    }
+  }, 120_000);
+
+  it("takes from a line no more rows than its link holds, and none it cannot name", async () => {
+    const written = await snapshotOf(db, files, baseId, { withData: true });
+    // Task 10's line, as a file anyone may send could write it: two teams
+    // for a link that holds one, and among the tasks it blocks, numbers
+    // that are not numbers, or are not a row's.
+    async function* told(key: string): AsyncGenerator<SnapshotLine> {
+      for await (const line of written.readLines(key)) {
+        yield line.__seq === "10" && "team" in line
+          ? {
+              ...line,
+              team: ["3", "1"],
+              blocks: ["11", "x", 12, "0", "-13", "1".repeat(20), "13"],
+            }
+          : line;
+      }
+    }
+    try {
+      const imported = await importBaseSnapshot(
+        db,
+        files,
+        owner,
+        written.snapshot,
+        { readLines: told, maxRows: 1_000_000 },
+      );
+      const after = await contentOf(imported.baseId);
+      expect(after.find((row) => row.seq === "10")).toMatchObject({
+        team: "Blue",
+        blocks: ["Task 0011", "Task 0013"],
+      });
+      // The other tasks as they were.
+      const before = await contentOf(baseId);
+      expect(after.filter((row) => row.seq !== "10")).toEqual(
+        before.filter((row) => row.seq !== "10"),
+      );
     } finally {
       await written.close();
     }

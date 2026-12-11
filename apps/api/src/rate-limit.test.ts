@@ -1,6 +1,7 @@
-import type { LimitValues } from "@anygriddb/core";
+import type { LimitValues, SettableLimitId } from "@anygriddb/core";
 import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
+import { registry } from "./observability.js";
 import {
   buildFile,
   countedAddress,
@@ -207,7 +208,12 @@ describe("registerRateLimit", () => {
     }
     const over = await server.inject({ method: "GET", url: "/trpc/rows.read" });
     expect(over.statusCode).toBe(429);
-    expect(over.json()).toMatchObject({ error: "Too many requests" });
+    // Refused by its own code, with the seconds left of the minute: what
+    // each door then makes of it, `rate-limited.integration.test.ts`.
+    expect(over.json()).toMatchObject({ code: "rate_limited" });
+    const wait = Number(over.headers["retry-after"]);
+    expect(wait).toBeGreaterThanOrEqual(1);
+    expect(wait).toBeLessThanOrEqual(60);
     await server.close();
   });
 });
@@ -233,6 +239,28 @@ describe("a limit Administration set", () => {
       expect((await send(app)).statusCode).toBe(200);
     }
     expect((await send(app)).statusCode).toBe(429);
+    await app.close();
+  });
+
+  it("counts each request it refuses under its own name, and none it takes", async () => {
+    const limited = async (limit: SettableLimitId) => {
+      const counter = registry.getSingleMetric(
+        "anygriddb_requests_limited_total",
+      );
+      const values = (await counter?.get())?.values ?? [];
+      return values.find((value) => value.labels.limit === limit)?.value ?? 0;
+    };
+    const app = await server(async () => ({ "rate.report": 2 }));
+    const before = await limited("rate.report");
+    const appBefore = await limited("rate.app");
+    for (let sent = 0; sent < 2; sent += 1) {
+      expect((await send(app)).statusCode).toBe(200);
+    }
+    expect(await limited("rate.report")).toBe(before);
+    expect((await send(app)).statusCode).toBe(429);
+    expect((await send(app)).statusCode).toBe(429);
+    expect(await limited("rate.report")).toBe(before + 2);
+    expect(await limited("rate.app")).toBe(appBefore);
     await app.close();
   });
 

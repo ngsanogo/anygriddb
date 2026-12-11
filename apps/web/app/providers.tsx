@@ -1,15 +1,17 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { AriaLocaleProvider, UiTextProvider } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
-import { Toaster } from "sonner";
+import { toast, Toaster } from "sonner";
 import { useInstanceIdentity } from "../components/brand/instance-mark";
 import { ErrorBoundary } from "../components/shell/error-boundary";
+import { useErrorText } from "../lib/errors";
 import { I18nProvider, useLocale } from "../lib/i18n";
 import { ThemeProvider, useTheme } from "../lib/theme";
-import { createClient, TRPCProvider, useTRPC } from "../lib/trpc";
+import { createClient, queryClient, TRPCProvider, useTRPC } from "../lib/trpc";
 import { intlLocale } from "../lib/format";
+import { sayUncaughtRefusals } from "../lib/uncaught-refusals";
 
 /**
  * The words the shared components say, in the person's language: ours,
@@ -52,6 +54,25 @@ function InstanceTitle() {
   return null;
 }
 
+/**
+ * A call to the server that failed where no code said so is said here,
+ * once per sentence while it shows: a change sent from a button whose
+ * refusal, or a connection lost, otherwise left the page as if nothing
+ * had been asked.
+ */
+function UncaughtRefusals() {
+  const errorText = useErrorText();
+  useEffect(
+    () =>
+      sayUncaughtRefusals(window, (cause) => {
+        const text = errorText(cause);
+        toast.error(text, { id: text });
+      }),
+    [errorText],
+  );
+  return null;
+}
+
 /** Toasts in the app's theme, which may differ from the system's. */
 function ThemedToaster() {
   const { theme } = useTheme();
@@ -61,14 +82,6 @@ function ThemedToaster() {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: { staleTime: 10_000, refetchOnWindowFocus: false, retry: 1 },
-        },
-      }),
-  );
   const [trpcClient] = useState(() => createClient());
   return (
     <QueryClientProvider client={queryClient}>
@@ -78,6 +91,7 @@ export function Providers({ children }: { children: ReactNode }) {
             <ErrorBoundary>
               <InstanceLocale />
               <InstanceTitle />
+              <UncaughtRefusals />
               <UiTexts>{children}</UiTexts>
               <ThemedToaster />
             </ErrorBoundary>

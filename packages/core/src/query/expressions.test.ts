@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AppError } from "../errors";
 import { parseFormula } from "../formula";
 import { compileFormula, toCharPattern, type ExprContext } from "./expressions";
 import {
@@ -41,6 +42,19 @@ function compile(
     [],
   );
   return { typed, values: params.values, limits: [...limits.values()] };
+}
+
+/** The code and detail of the failure `run` throws. */
+function caught(run: () => unknown): { code: string; detail?: string } {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof AppError) {
+      return { code: error.code, detail: error.detail };
+    }
+    throw error;
+  }
+  throw new Error("nothing thrown");
 }
 
 /** A SQL Server table, its numbers typed as the source declares them. */
@@ -320,6 +334,56 @@ describe("compileFormula", () => {
   it("refuses a formula whose SQL grows past its bound", () => {
     const nested = "SQRT(".repeat(30) + "{Price}" + ")".repeat(30);
     expect(() => compile(nested)).toThrow("Formula too large");
+    // It reads no computed field: its own nesting makes it long.
+    expect(caught(() => compile(nested))).toEqual({
+      code: "formula_too_large",
+      detail: undefined,
+    });
+  });
+
+  it("names the computed field that weighs most where a formula grows past its bound", () => {
+    const sqrts = (times: number, inner: string) =>
+      "SQRT(".repeat(times) + inner + ")".repeat(times);
+    const refs = [
+      ...orders.columns.map(({ name, label }) => ({ name, label })),
+      { name: "heavy", label: "Heavy" },
+      { name: "light", label: "Light" },
+    ];
+    const formula = (id: string, name: string, source: string) => ({
+      id,
+      name,
+      label: name === "heavy" ? "Heavy" : "Light",
+      fieldType: "formula" as const,
+      config: { expr: parseFormula(source, refs) },
+    });
+    const table: EngineTable = {
+      ...orders,
+      columns: [
+        ...orders.columns,
+        formula("o90", "heavy", sqrts(14, "{Price}")),
+        formula("o91", "light", "{Qty} + 1"),
+      ],
+    };
+    const run = (source: string) => {
+      const ctx: ExprContext = {
+        catalog: { ...catalogFor(), table },
+        d: POSTGRES,
+        params: new SqlParams(),
+        tz: "$0::text",
+        aliases: { next: 0 },
+        limits: new Map(),
+      };
+      return compileFormula(ctx, table, "r", parseFormula(source, refs), []);
+    };
+    // Each alone, and both together once, are within it.
+    expect(run("{Heavy} + {Light} + {Total}").sql.length).toBeLessThan(
+      1_000_000,
+    );
+    // Past it, the field to shorten: not the one named first, nor a
+    // stored one, nor a computed one that weighs less.
+    expect(
+      caught(() => run(sqrts(4, "{Light} + {Total} + {Heavy} + {Price}"))),
+    ).toEqual({ code: "formula_too_large", detail: "Heavy" });
   });
 
   it("refuses dynamic units and patterns", () => {

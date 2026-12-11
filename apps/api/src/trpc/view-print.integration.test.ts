@@ -148,9 +148,12 @@ describe("a view printed", () => {
 
   it("prints nothing of a field hidden from its reader, and the rows the page shows them", async () => {
     const team = { column: "team", op: "is" as const, value: "South" };
+    const byTeam = { column: "team", direction: "asc" } as const;
     await world.owner.call().catalog.updateView({
       viewId,
       patch: {
+        // Grouped by that field too, whose groups would say its values.
+        groupBy: [byTeam, { column: FIELD, direction: "desc" }],
         filter: {
           conjunction: "or",
           conditions: [
@@ -162,9 +165,9 @@ describe("a view printed", () => {
     });
     const titles = (rows: ReadonlyArray<Record<string, unknown>>) =>
       rows.map((row) => row.title);
-    expect(
-      titles((await world.owner.call().rows.print({ tableId, viewId })).rows),
-    ).toEqual(["Di", "Bo", "Ana"]);
+    const whole = await world.owner.call().rows.print({ tableId, viewId });
+    expect(titles(whole.rows)).toEqual(["Bo", "Di", "Ana"]);
+    expect(whole.groups).toHaveLength(5);
     await narrowOn(world.db, world.ownerId, {
       tableId,
       userId: world.viewerId,
@@ -184,6 +187,10 @@ describe("a view printed", () => {
     expect(titles(printed.rows)).toEqual(["Ana"]);
     expect(titles(printed.rows)).toEqual(titles(shown.rows));
     expect(printed.fields).toEqual(["title", "team"]);
+    expect(printed.groupBy).toEqual([byTeam]);
+    expect(printed.groups).toEqual([
+      { keys: ["South"], depth: 1, count: 1, start: 0 },
+    ]);
     expect(printed.filter).toEqual({ conjunction: "or", conditions: [team] });
     const said = JSON.stringify(printed);
     expect(said).not.toContain(FIELD);

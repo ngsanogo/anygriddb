@@ -23,6 +23,7 @@ import {
   type Permission,
 } from "../../lib/types";
 import { ConfirmDialog } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
 import { SavedHere, useSaving } from "../shell/save-state";
 import { NotebookPage, RuledSection } from "../shell/notebook-page";
 import { useInvalidateCatalog } from "../shell/sidebar";
@@ -191,6 +192,11 @@ export function BaseSettings({ baseId }: { baseId: string }) {
                 {t`${{ name: open.displayName }}, an administrator, is not a member and can read this base until ${{ until: when.clock(open.expiresAt) }}, without changing anything. Their reason: ${{ reason: open.reason }}`}
               </p>
             ))}
+            {[members, openAccess].some(
+              (read) => read.isError && !read.data,
+            ) ? (
+              <LoadFailed error={members.error ?? openAccess.error} part />
+            ) : null}
             <ul className="divide-y divide-border">
               {(members.data ?? []).map((member) => (
                 <li
@@ -515,6 +521,9 @@ function BaseMutes({
       title={t`Your notifications`}
       description={t`Mute this base, or one of its tables, so mentions, replies and assignments from there stay quiet. Change channels on your account page.`}
     >
+      {preferences.isError && !preferences.data ? (
+        <LoadFailed error={preferences.error} part />
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
@@ -550,6 +559,9 @@ function PendingInvitations({ baseId }: { baseId: string }) {
   const roleLabel = useRoleLabel();
   const pending = useQuery(api.catalog.invitations.queryOptions({ baseId }));
   const list = pending.data?.invitations ?? [];
+  if (pending.isError && !pending.data) {
+    return <LoadFailed error={pending.error} part />;
+  }
   if (list.length === 0) return null;
   return (
     <div>
@@ -643,6 +655,10 @@ function TableAccess({
     }
   }
 
+  const unread = [access, groupRoles].find(
+    (read) => read.isError && !read.data,
+  );
+  if (unread) return <LoadFailed error={unread.error} part />;
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-sm font-medium">{name}</h3>

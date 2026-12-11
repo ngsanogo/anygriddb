@@ -21,12 +21,7 @@ export function InBase({
   const catalog = useCatalog();
   if (!catalog.data) {
     if (catalog.isError) {
-      return (
-        <LoadFailed
-          error={catalog.error}
-          onRetry={() => void catalog.refetch()}
-        />
-      );
+      return <LoadFailed error={catalog.error} />;
     }
     return (
       <Loading className="flex flex-1 flex-col gap-3 overflow-hidden p-3">

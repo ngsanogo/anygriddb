@@ -53,6 +53,10 @@ export async function oidcProvider(issuer: string, clientId: string) {
     headerKid: "k1",
     /** Damages the signature's last byte. */
     flipSignature: false,
+    /** The client secret each token request carried, since the last reset. */
+    secrets: [] as string[],
+    /** How many times its configuration was read. */
+    discoveries: 0,
   };
   const idToken = async () => {
     const now = Math.floor(Date.now() / 1000);
@@ -80,6 +84,7 @@ export async function oidcProvider(issuer: string, clientId: string) {
   ): Promise<Response> => {
     const target = new URL(url);
     if (target.pathname === "/.well-known/openid-configuration") {
+      state.discoveries += 1;
       return json({
         issuer,
         authorization_endpoint: `${issuer}/authorize`,
@@ -95,6 +100,9 @@ export async function oidcProvider(issuer: string, clientId: string) {
       return json({ keys: state.keys.map((key) => key.jwk) });
     }
     if (target.pathname === "/token" && options.method === "POST") {
+      const sent =
+        options.body instanceof URLSearchParams ? options.body : undefined;
+      state.secrets.push(sent?.get("client_secret") ?? "");
       return json({
         access_token: "at",
         token_type: "Bearer",
@@ -128,6 +136,7 @@ export async function oidcProvider(issuer: string, clientId: string) {
     state.signer = published;
     state.headerKid = published.kid;
     state.flipSignature = false;
+    state.secrets = [];
   };
   return {
     fetch,
@@ -226,6 +235,8 @@ export type AssertionInput = {
   audience: string;
   acs: string;
   inResponseTo: string;
+  /** The assertion's own id: a new one each time when left out. */
+  assertionId?: string;
   nameId: string;
   nameIdFormat?: string;
   email?: string;
@@ -233,6 +244,10 @@ export type AssertionInput = {
   recipient?: string | null;
   sessionNotOnOrAfter?: Date;
   classRef?: string;
+  /** What the provider signs: both, as most can, unless told. */
+  signs?: "both" | "assertion" | "response" | "nothing";
+  /** Another assertion, unsigned, put before the signed one. */
+  forgedBefore?: string;
 };
 
 /** A base64 SAML response whose assertion is signed by the identity. */
@@ -251,7 +266,7 @@ export function samlResponse(input: AssertionInput): string {
     ? `<saml:AttributeStatement><saml:Attribute Name="email"><saml:AttributeValue>${input.email}</saml:AttributeValue></saml:Attribute></saml:AttributeStatement>`
     : "";
   const assertion =
-    `<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_a${randomUUID()}" IssueInstant="${instant}" Version="2.0">` +
+    `<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="${input.assertionId ?? `_a${randomUUID()}`}" IssueInstant="${instant}" Version="2.0">` +
     `<saml:Issuer>${input.issuer}</saml:Issuer>` +
     `<saml:Subject><saml:NameID Format="${input.nameIdFormat ?? PERSISTENT}">${input.nameId}</saml:NameID>` +
     `<saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData InResponseTo="${input.inResponseTo}" NotOnOrAfter="${later}"${recipient}/></saml:SubjectConfirmation></saml:Subject>` +
@@ -259,25 +274,32 @@ export function samlResponse(input: AssertionInput): string {
     `<saml:AuthnStatement AuthnInstant="${instant}" SessionIndex="_s1"${sessionEnd}><saml:AuthnContext><saml:AuthnContextClassRef>${input.classRef ?? "urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified"}</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement>` +
     attribute +
     `</saml:Assertion>`;
-  const signedAssertion = signed(
-    input.identity,
-    assertion,
-    "Assertion",
-    "//*[local-name(.)='Issuer']",
-  );
+  const signs = input.signs ?? "both";
+  const inner =
+    signs === "both" || signs === "assertion"
+      ? signed(
+          input.identity,
+          assertion,
+          "Assertion",
+          "//*[local-name(.)='Issuer']",
+        )
+      : assertion;
   const response =
     `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ID="_r${randomUUID()}" InResponseTo="${input.inResponseTo}" IssueInstant="${instant}" Version="2.0">` +
     `<saml:Issuer xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">${input.issuer}</saml:Issuer>` +
     `<samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status>` +
-    signedAssertion +
+    (input.forgedBefore ?? "") +
+    inner +
     `</samlp:Response>`;
   return Buffer.from(
-    signed(
-      input.identity,
-      response,
-      "Response",
-      "/*/*[local-name(.)='Issuer']",
-    ),
+    signs === "both" || signs === "response"
+      ? signed(
+          input.identity,
+          response,
+          "Response",
+          "/*/*[local-name(.)='Issuer']",
+        )
+      : response,
   ).toString("base64");
 }
 

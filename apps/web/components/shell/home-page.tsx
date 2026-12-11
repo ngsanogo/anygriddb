@@ -79,7 +79,7 @@ function ForYou() {
               <li key={item.id} className="border-b border-rule">
                 <button
                   type="button"
-                  onClick={() => void openNotification(item)}
+                  onClick={() => openNotification(item)}
                   className="flex min-h-10 w-full items-center gap-3 py-2 text-left text-sm hover:bg-muted"
                 >
                   <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
@@ -204,12 +204,7 @@ export function HomePage() {
   );
   if (!catalog.data) {
     if (catalog.isError) {
-      return (
-        <LoadFailed
-          error={catalog.error}
-          onRetry={() => void catalog.refetch()}
-        />
-      );
+      return <LoadFailed error={catalog.error} />;
     }
     return (
       <Loading className="flex-1 overflow-hidden p-6 md:p-10">

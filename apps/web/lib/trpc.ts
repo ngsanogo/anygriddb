@@ -3,12 +3,24 @@ import {
   createTRPCClient,
   httpBatchLink,
   httpLink,
+  routerType,
   splitLink,
 } from "@trpc/client";
-import { createTRPCContext } from "@trpc/tanstack-react-query";
+import { QueryClient } from "@tanstack/react-query";
+import {
+  createTRPCContext,
+  createTRPCOptionsProxy,
+} from "@trpc/tanstack-react-query";
 import type { AppRouter } from "@anygriddb/api/router";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
+import {
+  bodyBytes,
+  reserveKeepalive,
+  releaseKeepalive,
+} from "./keepalive-budget";
 import { proofLink } from "./proof";
+import { hearRefusals } from "./reach";
+import { whileUnsent } from "./unsent-changes";
 
 /**
  * The API serves this app on its own origin (ADR 0011): every call is a
@@ -42,41 +54,52 @@ export function goesAlone(call: { type: string; path: string }): boolean {
 }
 
 /**
- * What the browser lets requests carry, together, and still send them
- * once their page is gone: 64 KiB in flight, less room for a report of
- * the page's failure, which goes the same way (`report-failure.ts`, some
- * 7 KB at most). Past it the browser refuses the request outright.
- */
-const OUTLIVES_PAGE_BYTES = 48_000;
-
-/**
  * A fetch that asks the browser to finish a change even when its page is
  * left before the answer: the person saw it saved. A change too large to
- * be kept so (a paste of many rows) goes as any request.
+ * be kept so (a paste of many rows), or one that would leave no room for
+ * a failure's report already in flight (`keepalive-budget.ts`), goes as
+ * any request, and the page asks before it is left until it is answered.
  */
 export function outlivingFetch(
   send: typeof fetch,
 ): (url: RequestInfo | URL, init?: RequestInit) => Promise<Response> {
-  const flight = { bytes: 0 };
-  const encoder = new TextEncoder();
   return async (url, init) => {
     const body = init?.body;
     const size =
       init?.method === "POST" && typeof body === "string"
-        ? encoder.encode(body).length
+        ? bodyBytes(body)
         : Number.POSITIVE_INFINITY;
-    if (flight.bytes + size > OUTLIVES_PAGE_BYTES) return send(url, init);
-    flight.bytes += size;
+    if (!reserveKeepalive(size)) {
+      return init?.method === "POST"
+        ? whileUnsent(() => send(url, init))
+        : send(url, init);
+    }
     try {
       return await send(url, { ...init, keepalive: true });
     } finally {
-      flight.bytes -= size;
+      releaseKeepalive(size);
     }
   };
 }
 
+/**
+ * A fetch that tells the browser a read is what its page waits for. A
+ * first page asks who asks, then for its routes' code (`first-page.ts`),
+ * some twenty files, and a browser may hold a request back behind those
+ * it ranks higher: Firefox ranks what a page asks by `fetch` under the
+ * modules it preloads, and sent the read behind the code in half of the
+ * first visits, though the page had asked for it first.
+ */
+export function awaitedFetch(
+  send: typeof fetch,
+): (url: RequestInfo | URL, init?: RequestInit) => Promise<Response> {
+  return (url, init) => send(url, { ...init, priority: "high" });
+}
+
 export function createClient() {
-  return createTRPCClient<AppRouter>({
+  const send = hearRefusals((url, init) => window.fetch(url, init));
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       proofLink(),
       splitLink({
@@ -84,7 +107,7 @@ export function createClient() {
         true: httpLink({
           url: "/trpc",
           headers,
-          fetch: outlivingFetch((url, init) => window.fetch(url, init)),
+          fetch: outlivingFetch(send),
         }),
         // The API takes 100 calls a request at most (`maxBatchSize`).
         false: httpBatchLink({
@@ -92,6 +115,7 @@ export function createClient() {
           maxURLLength: 6_000,
           maxItems: 50,
           headers,
+          fetch: awaitedFetch(send),
         }),
       }),
     ],
@@ -108,6 +132,19 @@ export function socketUrl(): string {
 export const trpc = createClient();
 
 export const { TRPCProvider, useTRPC } = createTRPCContext<AppRouter>();
+
+/** The page's one cache of what it read. */
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 10_000, refetchOnWindowFocus: false, retry: 1 },
+  },
+});
+
+/** What `useTRPC()` gives a component, for code that runs outside one. */
+export const reads = createTRPCOptionsProxy<AppRouter>({
+  client: trpc,
+  queryClient,
+});
 
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 export type RouterInputs = inferRouterInputs<AppRouter>;

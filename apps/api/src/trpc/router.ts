@@ -4,6 +4,7 @@ import { catalogRouter } from "./catalog-router.js";
 import { adminRouter } from "./admin-router.js";
 import { automationsRouter } from "./automations-router.js";
 import { dashboardsRouter } from "./dashboards-router.js";
+import { firstPageRouter } from "./first-page-router.js";
 import { jobsRouter } from "./jobs-router.js";
 import { notificationsRouter } from "./notifications-router.js";
 import { reviewsRouter } from "./reviews-router.js";
@@ -13,6 +14,7 @@ import { t } from "./init.js";
 
 export const appRouter = t.router({
   session: sessionRouter,
+  firstPage: firstPageRouter,
   auth: authRouter,
   catalog: catalogRouter,
   rows: rowsRouter,

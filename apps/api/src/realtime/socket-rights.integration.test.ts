@@ -579,6 +579,130 @@ describe("what an open socket hears", () => {
     }
   });
 
+  it("answers each kind of channel, to read and to write, and says what each is heard as", async () => {
+    const holder = await person("holder");
+    const columns = [
+      { name: "title", fieldType: "text", label: "Title" },
+    ] as const;
+    const ownBase = (await insertBase(db, adminId, { name: "Atelier" })).id;
+    const inOwnBase = (
+      await insertTable(db, adminId, { baseId: ownBase, name: "Jobs", columns })
+    ).id;
+    await admin.call().admin.setBaseRole({
+      userId: holder.id,
+      baseId: ownBase,
+      role: "editor",
+    });
+    const viaTable = (await insertBase(db, adminId, { name: "Archives" })).id;
+    const tableOnly = (
+      await insertTable(db, adminId, {
+        baseId: viaTable,
+        name: "Boxes",
+        columns,
+      })
+    ).id;
+    await giveOnTableOnly(db, adminId, tableOnly, holder.id, "viewer");
+    const nobody = "00000000-0000-4000-8000-00000000fffe";
+    // Not an id, though one is in it: never a query, never a failure.
+    const malformed = ["not-a-channel", `x${inOwnBase}`, `${inOwnBase}x`];
+    const answers = async (channel: string) => [
+      await authorizeGrid(db, holder.id, channel, "rows.read"),
+      await authorizeGrid(db, holder.id, channel, "rows.write"),
+    ];
+    // Their own channel carries their notifications: they listen, never send.
+    expect(await answers(holder.id)).toEqual(["ok", "denied"]);
+    // A base's channel says only that its catalog changed: read, never written.
+    expect(await answers(ownBase)).toEqual(["ok", "denied"]);
+    expect(await answers(viaTable)).toEqual(["ok", "denied"]);
+    expect(await answers(inOwnBase)).toEqual(["ok", "ok"]);
+    expect(await answers(tableOnly)).toEqual(["ok", "denied"]);
+    expect(await answers(baseId)).toEqual(["denied", "denied"]);
+    expect(await answers(tableId)).toEqual(["denied", "denied"]);
+    for (const channel of malformed) {
+      expect(await answers(channel)).toEqual(["denied", "denied"]);
+    }
+    expect(await authorizeGrid(db, nobody, inOwnBase, "rows.read")).toBe(
+      "denied",
+    );
+
+    const rights = await gridChannelRights(
+      db,
+      new Map([
+        [
+          holder.id,
+          new Set([
+            holder.id,
+            ownBase,
+            viaTable,
+            inOwnBase,
+            tableOnly,
+            baseId,
+            tableId,
+            nobody,
+            ...malformed,
+          ]),
+        ],
+      ]),
+    );
+    expect(Object.fromEntries(rights.get(holder.id) ?? [])).toEqual({
+      [holder.id]: "changes",
+      [ownBase]: "changes",
+      [viaTable]: "changes",
+      [inOwnBase]: "rows",
+      [tableOnly]: "rows",
+    });
+    // Nothing to ask of the database is no failure either.
+    expect(await gridChannelRights(db, new Map())).toEqual(new Map());
+    expect(
+      await gridChannelRights(db, new Map([[nobody, new Set([inOwnBase])]])),
+    ).toEqual(new Map());
+    const onlyMalformed = await gridChannelRights(
+      db,
+      new Map([[holder.id, new Set(malformed)]]),
+    );
+    expect(Object.fromEntries(onlyMalformed.get(holder.id) ?? [])).toEqual({});
+  });
+
+  it("takes the provider's second factor for an account it signs in alone", async () => {
+    const provided = await person("provided");
+    const withPassword = await person("with-password");
+    await db
+      .deleteFrom("passwordHashes")
+      .where("userId", "=", provided.id)
+      .execute();
+    for (const someone of [provided, withPassword]) {
+      await admin
+        .call()
+        .admin.setBaseRole({ userId: someone.id, baseId, role: "owner" });
+    }
+    await admin.call().admin.updateSettings({ ssoMfa: "provider" });
+    try {
+      const rights = await gridChannelRights(
+        db,
+        new Map([
+          [provided.id, new Set([tableId])],
+          [withPassword.id, new Set([tableId])],
+        ]),
+      );
+      expect(await authorizeGrid(db, provided.id, tableId, "rows.read")).toBe(
+        "ok",
+      );
+      expect(rights.get(provided.id)?.get(tableId)).toBe("rows");
+      // A password signs in without the provider: its factor is not theirs.
+      expect(
+        await authorizeGrid(db, withPassword.id, tableId, "rows.read"),
+      ).toBe("enroll");
+      expect(rights.get(withPassword.id)?.has(tableId) ?? false).toBe(false);
+    } finally {
+      await admin.call().admin.updateSettings({ ssoMfa: "local" });
+      for (const someone of [provided, withPassword]) {
+        await admin
+          .call()
+          .admin.setBaseRole({ userId: someone.id, baseId, role: "viewer" });
+      }
+    }
+  });
+
   it("refuses an account the second-factor policy now stops", async () => {
     const member = await person("policy");
     await admin

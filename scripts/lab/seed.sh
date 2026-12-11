@@ -57,7 +57,7 @@ done
 if [[ "$DO_STORES" -eq 1 ]]; then
   echo "==> Made-up orders on FerretDB and OpenSearch"
   for container in aglab-ferretdb aglab-opensearch-tls; do
-    if ! docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null | grep -q true; then
+    if ! docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null | grep true >/dev/null; then
       echo "Container $container is not running. Start with: ./scripts/lab/up.sh --stores" >&2
       exit 1
     fi
@@ -78,7 +78,7 @@ FETCH_ARGS=()
 "$ROOT/scripts/lab/fetch-seeds.sh" "${FETCH_ARGS[@]+"${FETCH_ARGS[@]}"}"
 
 need() {
-  if ! docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null | grep -q true; then
+  if ! docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null | grep true >/dev/null; then
     echo "Container $1 is not running. Start with: ./scripts/lab/up.sh [--mssql] [--oracle]" >&2
     return 1
   fi
@@ -151,7 +151,7 @@ if [[ "$DO_LAB" -eq 1 ]]; then
   docker exec "$MARIADB" bash -c "cd /tmp/test_db && mariadb -uroot -p'$PASSWORD' < employees.sql" >/tmp/aglab-seed-maria-employees.log
 fi
 
-if docker inspect -f '{{.State.Running}}' "$MSSQL" 2>/dev/null | grep -q true; then
+if docker inspect -f '{{.State.Running}}' "$MSSQL" 2>/dev/null | grep true >/dev/null; then
   echo "==> Chinook + Northwind on SQL Server"
   docker exec "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -Q "
 IF EXISTS (SELECT name FROM sys.databases WHERE name = N'Chinook')
@@ -219,7 +219,7 @@ else
   echo "==> SQL Server container not running; skip MSSQL seeds (./scripts/lab/up.sh --mssql)"
 fi
 
-if docker inspect -f '{{.State.Running}}' "$ORACLE" 2>/dev/null | grep -q true; then
+if docker inspect -f '{{.State.Running}}' "$ORACLE" 2>/dev/null | grep true >/dev/null; then
   echo "==> Chinook on Oracle Free (schema CHINOOK in FREEPDB1)"
   # Upstream script targets a CDB common user (c##chinook). Lab uses a local
   # PDB user CHINOOK; strip the CDB account dance and load tables as CHINOOK.
@@ -257,10 +257,10 @@ echo "==> Least-privilege grants for $READER"
 "$ROOT/scripts/lab/grants.sh"
 
 echo "==> MySQL/MariaDB time zone tables (CONVERT_TZ)"
-if docker inspect -f '{{.State.Running}}' "$MYSQL" 2>/dev/null | grep -q true; then
+if docker inspect -f '{{.State.Running}}' "$MYSQL" 2>/dev/null | grep true >/dev/null; then
   docker exec "$MYSQL" bash -c "mysql_tzinfo_to_sql /usr/share/zoneinfo 2>/dev/null | mysql -uroot -p'$PASSWORD' mysql" >/tmp/aglab-tz-mysql.log 2>&1 || true
 fi
-if docker inspect -f '{{.State.Running}}' "$MARIADB" 2>/dev/null | grep -q true; then
+if docker inspect -f '{{.State.Running}}' "$MARIADB" 2>/dev/null | grep true >/dev/null; then
   docker exec "$MARIADB" bash -c "mariadb-tzinfo-to-sql /usr/share/zoneinfo 2>/dev/null | mariadb -uroot -p'$PASSWORD' mysql" >/tmp/aglab-tz-maria.log 2>&1 || true
 fi
 

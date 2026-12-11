@@ -72,7 +72,7 @@ echo
 license="$(curl --fail --silent --show-error --insecure "https://localhost:${port}/license.txt")"
 libraries="$(curl --fail --silent --show-error --insecure "https://localhost:${port}/third-party-licenses.txt")"
 case "$license" in
-  *"GNU AFFERO GENERAL PUBLIC LICENSE"*) ;;
+  "MIT License"*) ;;
   *)
     echo "The image does not serve its license." >&2
     exit 1

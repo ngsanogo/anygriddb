@@ -27,6 +27,11 @@ export type Seat = "taken" | "full" | "uncounted";
 
 export class SocketSeats {
   readonly processId = randomUUID();
+  /**
+   * The seats of sockets that closed while the database did not answer,
+   * by account: still counted there, and given back at the next renewal.
+   */
+  private readonly owed = new Map<string, number>();
 
   constructor(private readonly db: Database) {}
 
@@ -57,25 +62,51 @@ export class SocketSeats {
     });
   }
 
-  /** Gives back the seat of one of an account's sockets, once it closed. */
+  /**
+   * Gives back the seat of one of an account's sockets, once it closed.
+   * One that cannot be given back now is owed: without it the seat stayed
+   * counted for as long as the process lived, since it renews its rows.
+   */
   async leave(userId: string): Promise<void> {
+    try {
+      await this.giveBack(userId);
+    } catch (error) {
+      this.owed.set(userId, (this.owed.get(userId) ?? 0) + 1);
+      throw error;
+    }
+  }
+
+  /**
+   * One seat fewer for an account on this process. The tabs of a window
+   * close together: each statement reads the count as the one before it
+   * left it, and the last one removes the row. (An update and a delete
+   * that each read the count as their statement began both let go of a
+   * row another had just brought down to one.)
+   */
+  private async giveBack(userId: string): Promise<void> {
     await sql`
-      with gone as (
-        delete from live_sockets
-         where process_id = ${this.processId}
-           and user_id = ${userId}
-           and "open" <= 1
-      )
-      update live_sockets
-         set "open" = "open" - 1
-       where process_id = ${this.processId}
-         and user_id = ${userId}
-         and "open" > 1
+      merge into live_sockets s
+      using (select ${this.processId}::uuid as process_id, ${userId}::uuid as user_id) mine
+         on s.process_id = mine.process_id and s.user_id = mine.user_id
+       when matched and s."open" <= 1 then delete
+       when matched then update set "open" = s."open" - 1
     `.execute(this.db);
   }
 
-  /** Renews this process's rows, and removes those of processes long stopped. */
+  /**
+   * Renews this process's rows, gives back the seats it owes, and removes
+   * the rows of processes long stopped.
+   */
   async renew(): Promise<void> {
+    for (const [userId, seats] of [...this.owed]) {
+      for (let given = 0; given < seats; given += 1) {
+        await this.giveBack(userId);
+        // One fewer than is owed now: a socket may have closed meanwhile.
+        const left = (this.owed.get(userId) ?? 1) - 1;
+        if (left > 0) this.owed.set(userId, left);
+        else this.owed.delete(userId);
+      }
+    }
     await sql`
       update live_sockets set seen_at = now()
        where process_id = ${this.processId}

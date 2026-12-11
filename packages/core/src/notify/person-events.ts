@@ -145,15 +145,6 @@ export function channelIsOptional(
   return !personEvent(event).required.includes(channel);
 }
 
-/** Events whose preferences migrate from the old `notify_by_email` flag. */
-export const EMAIL_MIGRATION_EVENTS: readonly PersonEvent[] =
-  PERSON_EVENT_CATALOG.filter(
-    (event) =>
-      event.scoped &&
-      event.defaults.includes("email_immediate") &&
-      !event.required.includes("email_immediate"),
-  ).map((event) => event.id);
-
 export const personChannelSchema = z.enum(PERSON_CHANNELS);
 export const personEventSchema = z.enum(PERSON_EVENTS);
 
@@ -172,14 +163,4 @@ export function withRequiredChannels(
 ): PersonChannel[] {
   const required = personEvent(event).required;
   return [...new Set([...required, ...chosen])];
-}
-
-/** Whether a channel list includes an email path. */
-export function wantsEmail(channels: readonly PersonChannel[]): boolean {
-  return channels.some(
-    (channel) =>
-      channel === "email_immediate" ||
-      channel === "email_daily" ||
-      channel === "email_weekly",
-  );
 }

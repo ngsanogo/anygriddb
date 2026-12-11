@@ -668,6 +668,103 @@ describe("the role the application signs in as", () => {
       });
     });
 
+    it("builds a sort index on a field of rows, and on nothing else", async () => {
+      await within(async (client) => {
+        const sortIndexes = async () => {
+          const { rows } = await client.query<{ name: string }>(
+            `select c.relname as name from pg_index x
+               join pg_class c on c.oid = x.indexrelid
+              where x.indrelid = $1::text::regclass and c.relname ~ '^s[ad]_'`,
+            [table],
+          );
+          return rows.map((row) => row.name);
+        };
+        await client.query(
+          `select ag_create_sort_index('${table}', 'amount', 'desc')`,
+        );
+        const built = await sortIndexes();
+        // A link's table holds no field of rows, whatever columns it has.
+        const junction = `j_${randomBytes(16).toString("hex")}`;
+        await client.query(
+          `select ag_create_table('${junction}', '[{"name":"amount","fieldType":"number"}]')`,
+        );
+        expect(built).toHaveLength(1);
+        for (const call of [
+          `ag_create_sort_index('${table}', 'ag_status', 'asc')`,
+          `ag_create_sort_index('${table}', 'id', 'asc')`,
+          `ag_create_sort_index('${table}', 'amount', 'asc; drop table users')`,
+          `ag_create_sort_index('audit_events', 'action', 'asc')`,
+          `ag_create_sort_index('${junction}', 'amount', 'asc')`,
+          `ag_sort_index_target('${table}', 'gone', 'asc')`,
+        ]) {
+          await client.query("savepoint attempt");
+          await expect(client.query(`select ${call}`)).rejects.toThrow(
+            /Invalid (column|table name|index)/,
+          );
+          await client.query("rollback to savepoint attempt");
+        }
+        expect(await sortIndexes()).toEqual(built);
+      });
+    });
+
+    it("drops a sort index of a table of rows, and no other index", async () => {
+      await within(async (client) => {
+        await client.query(
+          `select ag_create_sort_index('${table}', 'amount', 'asc')`,
+        );
+        const { rows } = await client.query<{ name: string; kind: string }>(
+          `select c.relname as name,
+                  case when c.relname ~ '^s[ad]_' then 'sort'
+                       when x.indisprimary then 'key' else 'other' end as kind
+             from pg_index x join pg_class c on c.oid = x.indexrelid
+            where x.indrelid = $1::text::regclass`,
+          [table],
+        );
+        const others = rows.filter((row) => row.kind !== "sort");
+        expect(others.length).toBeGreaterThanOrEqual(3);
+        const sort = rows.find((row) => row.kind === "sort")?.name ?? "";
+        // Another table's sort index, named as if it were this table's.
+        const other = `t_${randomBytes(16).toString("hex")}`;
+        await client.query(
+          `select ag_create_table('${other}', '[{"name":"amount","fieldType":"number"}]')`,
+        );
+        await client.query(
+          `select ag_create_sort_index('${other}', 'amount', 'asc')`,
+        );
+        const elsewhere = await client.query<{ name: string }>(
+          `select c.relname as name from pg_index x
+             join pg_class c on c.oid = x.indexrelid
+            where x.indrelid = $1::text::regclass and c.relname ~ '^sa_'`,
+          [other],
+        );
+        expect(elsewhere.rows).toHaveLength(1);
+        for (const call of [
+          ...others.map(
+            (row) => `ag_drop_sort_index('${table}', '${row.name}')`,
+          ),
+          `ag_drop_sort_index('${table}', '${elsewhere.rows[0]?.name ?? ""}')`,
+          `ag_drop_sort_index('audit_events', '${sort}')`,
+          `ag_drop_sort_index('${table}', 'sa_0000000000000000_00000000')`,
+        ]) {
+          await client.query("savepoint attempt");
+          await expect(client.query(`select ${call}`)).rejects.toThrow(
+            /Invalid (index|table name)/,
+          );
+          await client.query("rollback to savepoint attempt");
+        }
+        await client.query(`select ag_drop_sort_index('${table}', '${sort}')`);
+        const { rows: left } = await client.query<{ name: string }>(
+          `select c.relname as name from pg_index x
+             join pg_class c on c.oid = x.indexrelid
+            where x.indrelid = $1::text::regclass`,
+          [table],
+        );
+        expect(left.map((row) => row.name).sort()).toEqual(
+          others.map((row) => row.name).sort(),
+        );
+      });
+    });
+
     it("leaves an event when a table holding a signed row is dropped", async () => {
       await within(async (client) => {
         await client.query(`select ag_drop_table('${table}')`);

@@ -6,6 +6,7 @@ import {
   FILLING,
   GridSelection,
   SELECTED,
+  cellId,
 } from "./selection";
 
 describe("grid selection", () => {
@@ -106,5 +107,89 @@ describe("grid selection", () => {
     selection.update({ anchor: null, active: { r: 5, c: 1 } });
     selection.updateIfStill(before, { active: { r: 9, c: 9 } });
     expect(selection.getState().active).toEqual({ r: 5, c: 1 });
+  });
+  it("flags each edge of a range and nothing one cell past it", () => {
+    const selection = new GridSelection();
+    selection.update({ anchor: { r: 1, c: 1 }, active: { r: 3, c: 2 } });
+    // Its first row and column are in it, those before and after are not.
+    expect(selection.flags(1, 1)).toBe(SELECTED);
+    expect(selection.flags(0, 1)).toBe(0);
+    expect(selection.flags(4, 1)).toBe(0);
+    expect(selection.flags(2, 0)).toBe(0);
+    expect(selection.flags(2, 3)).toBe(0);
+    // The active cell's row and column alone make neither active nor corner.
+    expect(selection.flags(3, 1)).toBe(SELECTED);
+    expect(selection.flags(1, 2)).toBe(SELECTED);
+  });
+
+  it("flags as filled the rows after the range down to the fill's last, in its columns", () => {
+    const selection = new GridSelection();
+    selection.update({
+      anchor: { r: 1, c: 1 },
+      active: { r: 3, c: 2 },
+      fillTo: 5,
+    });
+    expect(selection.flags(3, 1)).toBe(SELECTED);
+    expect(selection.flags(4, 2)).toBe(FILLING);
+    expect(selection.flags(5, 1)).toBe(FILLING);
+    expect(selection.flags(6, 1)).toBe(0);
+    expect(selection.flags(5, 0)).toBe(0);
+  });
+
+  it("flags only the field of the row edited, and nothing where nothing is chosen", () => {
+    const selection = new GridSelection();
+    expect(selection.flags(0, 0)).toBe(0);
+    expect(selection.isEditingRow(undefined)).toBe(false);
+    expect(selection.isEditingRow("r3")).toBe(false);
+    // An edit open with no cell active: the edited cell alone is flagged.
+    selection.update({
+      editing: { rowId: "r3", column: "b", cell: { r: 3, c: 2 } },
+    });
+    expect(selection.flags(3, 2, "r3", "b")).toBe(EDITING);
+    expect(selection.flags(3, 1, "r3", "a")).toBe(0);
+    expect(selection.flags(3, 2, "r4", "b")).toBe(0);
+    expect(selection.isEditingRow(undefined)).toBe(false);
+  });
+
+  it("tells of an anchor moved alone, and no more once unsubscribed", () => {
+    const selection = new GridSelection();
+    selection.update({ active: { r: 2, c: 2 } });
+    const listener = vi.fn();
+    const stop = selection.subscribe(listener);
+    selection.update({ anchor: { r: 0, c: 0 } });
+    expect(listener).toHaveBeenCalledOnce();
+    expect(selection.getRange()).toEqual({ r1: 0, c1: 0, r2: 2, c2: 2 });
+    stop();
+    selection.update({ anchor: null });
+    expect(listener).toHaveBeenCalledOnce();
+    expect(selection.getRange()).toEqual({ r1: 2, c1: 2, r2: 2, c2: 2 });
+  });
+
+  it("keeps an editor's text while its cell stays edited, and drops it for another field", () => {
+    const selection = new GridSelection();
+    const cell = { r: 0, c: 0 };
+    selection.update({ editing: { rowId: "r1", column: "a", cell } });
+    selection.holdDraft(() => "typed");
+    // The selection moves, the edit does not.
+    selection.update({ active: { r: 4, c: 4 } });
+    expect(selection.takeDraft()).toBe("typed");
+    selection.holdDraft(() => "typed");
+    selection.update({ editing: { rowId: "r1", column: "b", cell } });
+    expect(selection.takeDraft()).toBe("");
+  });
+
+  it("follows an edit moved to another column of the same row", () => {
+    const selection = new GridSelection();
+    const cell = { r: 2, c: 0 };
+    selection.update({
+      active: cell,
+      editing: { rowId: "r2", column: "a", cell },
+    });
+    selection.followEdit({ r: 2, c: 3 });
+    expect(selection.getState().active).toEqual({ r: 2, c: 3 });
+  });
+
+  it("names a cell's element by its grid, row and column", () => {
+    expect(cellId("grid-1", 2, 13)).toBe("grid-1-r2-c13");
   });
 });

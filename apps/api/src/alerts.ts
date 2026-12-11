@@ -160,10 +160,12 @@ type AlertProbes = {
   files: FileStore;
   /** When the certificate people are served expires; null without TLS. */
   certificateExpires: () => string | null;
+  /** Sort indexes waiting for the tables' owner (ADR 0195). */
+  indexesWaiting: () => Promise<number>;
 };
 
 /** What the alerts are decided from, read now. */
-async function alertFacts(deps: AlertProbes, now: Date): Promise<AlertFacts> {
+async function alertFacts(deps: AlertDeps, now: Date): Promise<AlertFacts> {
   const since = new Date(now.getTime() - DAY_MS);
   const [last, lastGood] = await Promise.all(
     [false, true].map((onlyGood) =>
@@ -222,6 +224,12 @@ async function alertFacts(deps: AlertProbes, now: Date): Promise<AlertFacts> {
     unreachableSources,
     failures:
       (jobs?.value ?? 0) + (deliveries?.value ?? 0) + (runs?.value ?? 0),
+    // Not counted is not waiting: the error is in the log, and the other
+    // alerts are still decided.
+    indexesWaiting: await deps.indexesWaiting().catch((error: unknown) => {
+      deps.log(error, "sort indexes waiting not counted");
+      return 0;
+    }),
   };
 }
 

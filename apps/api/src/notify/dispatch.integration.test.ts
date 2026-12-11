@@ -8,6 +8,7 @@ import { MigrationFailed, type Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { decryptSecret } from "../auth/crypto.js";
 import { keyRing } from "../auth/key-ring.js";
+import { countFailure } from "../auth/lockout.js";
 import type { Env } from "../env.js";
 import { createTestDatabase } from "../test-database.js";
 import {
@@ -195,6 +196,34 @@ describe("notification channels", () => {
       .call()
       .admin.relaxations.end({ key: "notify.private_networks" });
     expect(await savedTracing(db, env.AUTH_ENCRYPTION_KEY)).toEqual({});
+    await admin.call().admin.notify.delete({ id: saved.id });
+  });
+
+  it("tells the channels that listen when failed sign-ins lock an account", async () => {
+    const saved = await admin.call().admin.notify.create({
+      provider: "webhook",
+      name: "Locks",
+      events: ["auth.login_failed_burst"],
+      config: { url: "https://203.0.113.10/locks" },
+      secrets: { secret: SECRET },
+    });
+    const [person] = await db
+      .insertInto("users")
+      .values({ email: `locked-${suffix}@example.org`, displayName: "Locked" })
+      .returning("id")
+      .execute();
+    const userId = person?.id ?? "";
+    const once = { lockoutThreshold: 1 };
+    expect(await countFailure(db, userId, once)).toBe(true);
+    // A failure on a lock already there tells no one again.
+    expect(await countFailure(db, userId, once)).toBe(false);
+    expect(
+      await db
+        .selectFrom("deliveries")
+        .select(["event", "subject"])
+        .where("integrationId", "=", saved.id)
+        .execute(),
+    ).toEqual([{ event: "auth.login_failed_burst", subject: userId }]);
     await admin.call().admin.notify.delete({ id: saved.id });
   });
 

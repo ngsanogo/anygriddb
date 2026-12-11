@@ -3,6 +3,7 @@ import type { EngineColumn, EngineTable } from "./engine";
 import {
   buildCopyCreate,
   buildCopyDiff,
+  buildCopyDrop,
   buildCopyInsert,
   buildCopyUpsert,
   buildCopySwap,
@@ -173,6 +174,84 @@ describe("copies of synced tables", () => {
   });
 });
 
+describe("a copy's columns, rows and name", () => {
+  it("reads a key's declared type with the spaces around it", () => {
+    const columns = copyColumns(
+      table,
+      new Map([...declared, ["order_id", " int "]]),
+    );
+    expect(columns.find((each) => each.name === "order_id")?.type).toBe(
+      "bigint",
+    );
+  });
+
+  it("copies a column once, whichever fields read it, and never over its id", () => {
+    const twice = {
+      ...table,
+      external: { ...table.external, key: [] },
+      columns: [
+        column("qty", "number"),
+        column("again", "number", {
+          physical: { name: "qty", type: "text", zone: "UTC" },
+        }),
+        column("ag_id", "text"),
+      ],
+    } as unknown as EngineTable;
+    expect(copyColumns(twice, new Map()).map((each) => each.name)).toEqual([
+      "ag_id",
+      "qty",
+    ]);
+  });
+
+  it("refuses, by its code, a table AnyGridDB keeps", () => {
+    expect(() =>
+      copyColumns({ ...table, external: undefined }, declared),
+    ).toThrow(expect.objectContaining({ code: "internal_error" }));
+  });
+
+  it("names a copy only after a table's id, whole", () => {
+    expect(copyTable(TABLE_ID)).toBe("t_01a1bb33cdda724aad417b2a0c980c42");
+    for (const id of [
+      `x${TABLE_ID}`,
+      `${TABLE_ID}x`,
+      `${TABLE_ID.slice(0, 35)}"; drop table t; --`,
+    ]) {
+      expect(() => copyTable(id), id).toThrow(
+        expect.objectContaining({ code: "internal_error" }),
+      );
+    }
+  });
+
+  it("drops the copy being loaded, then the one read, and nothing else", () => {
+    expect(buildCopyDrop(TABLE_ID)).toEqual([
+      {
+        text: 'drop table if exists "ag_sync"."n_01a1bb33cdda724aad417b2a0c980c42"',
+        values: [],
+      },
+      {
+        text: 'drop table if exists "ag_sync"."t_01a1bb33cdda724aad417b2a0c980c42"',
+        values: [],
+      },
+    ]);
+    expect(() => buildCopyDrop("t; drop schema public")).toThrow(
+      expect.objectContaining({ code: "internal_error" }),
+    );
+  });
+
+  it("keeps a link's key, read from its cell as the engine gives it", () => {
+    const linked = (cell: unknown) =>
+      copyRow(copyColumns(table, declared), { id: "x", f_product_id: cell }, [
+        "7",
+        "2",
+      ]).product_id;
+    expect(linked([{ id: "SKU-1", label: "Shoe" }])).toBe("SKU-1");
+    expect(linked(["SKU-2"])).toBe("SKU-2");
+    expect(linked([])).toBeNull();
+    expect(linked(null)).toBeNull();
+    expect(linked("SKU-3")).toBe("SKU-3");
+  });
+});
+
 describe("a row of a store that speaks no SQL", () => {
   it("keeps a value that fits its column as it came", () => {
     expect(fitCopyValue("text", "Ada")).toBe("Ada");
@@ -192,6 +271,14 @@ describe("a row of a store that speaks no SQL", () => {
     );
     expect(fitCopyValue("boolean", true)).toBe(true);
     expect(fitCopyValue("date", "2024-02-29")).toBe("2024-02-29");
+    // The years before 100, which `Date.UTC` reads in the 1900s.
+    expect(fitCopyValue("date", "0001-01-01")).toBe("0001-01-01");
+    expect(fitCopyValue("date", "0050-06-15")).toBe("0050-06-15");
+    expect(fitCopyValue("timestamptz", "0099-12-31T23:59:59Z")).toBe(
+      "0099-12-31T23:59:59Z",
+    );
+    expect(fitCopyValue("numeric", "1".repeat(1_000))).toBe("1".repeat(1_000));
+    expect(fitCopyValue("numeric", "1e10000")).toBe("1e10000");
     expect(fitCopyValue("timestamptz", "2026-01-10T09:30:00.250Z")).toBe(
       "2026-01-10T09:30:00.250Z",
     );
@@ -215,6 +302,8 @@ describe("a row of a store that speaks no SQL", () => {
     expect(fitCopyValue("numeric", true)).toBeUndefined();
     expect(fitCopyValue("bigint", 1.5)).toBeUndefined();
     expect(fitCopyValue("bigint", "9223372036854775808")).toBeUndefined();
+    expect(fitCopyValue("bigint", "-9223372036854775809")).toBeUndefined();
+    expect(fitCopyValue("numeric", "1e10001")).toBeUndefined();
     expect(fitCopyValue("bigint", "abc")).toBeUndefined();
     expect(fitCopyValue("boolean", "true")).toBeUndefined();
     expect(fitCopyValue("date", "2026-02-30")).toBeUndefined();
@@ -222,6 +311,14 @@ describe("a row of a store that speaks no SQL", () => {
     expect(fitCopyValue("timestamptz", "2026-01-10 09:30")).toBeUndefined();
     expect(fitCopyValue("timestamptz", "2026-13-01T00:00:00Z")).toBeUndefined();
     expect(fitCopyValue("timestamptz", "0000-01-01T00:00:00Z")).toBeUndefined();
+    expect(fitCopyValue("date", "0000-01-01")).toBeUndefined();
+    for (const late of [
+      "2026-01-10T24:00:00Z",
+      "2026-01-10T23:60:00Z",
+      "2026-01-10T23:59:60Z",
+    ]) {
+      expect(fitCopyValue("timestamptz", late), late).toBeUndefined();
+    }
     // A type no copy of such a store has.
     expect(fitCopyValue("uuid[]", "x")).toBeUndefined();
   });

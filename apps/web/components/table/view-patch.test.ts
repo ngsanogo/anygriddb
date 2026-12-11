@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { hasUnsentChanges } from "../../lib/unsent-changes";
 import { readKey, saveQueue, withoutSaved } from "./view-patch";
 
 describe("a view's settings saved one after another", () => {
@@ -32,6 +33,45 @@ describe("a view's settings saved one after another", () => {
       "status",
     ]);
     expect(stored).toEqual(["name", "status"]);
+  });
+
+  it("holds the page while a save waits for its turn, not once it is sent", async () => {
+    const queue = saveQueue();
+    const sent: string[] = [];
+    let answer = () => {};
+    const first = queue(() => {
+      sent.push("name");
+      return new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+    });
+    const second = queue(() => {
+      sent.push("status");
+      return Promise.resolve();
+    });
+    // Both wait for their turn: leaving now would send neither.
+    expect(hasUnsentChanges()).toBe(true);
+    await vi.waitFor(() => {
+      expect(sent).toEqual(["name"]);
+    });
+    // The first is on its way, which the browser finishes; the second
+    // still waits for it.
+    expect(hasUnsentChanges()).toBe(true);
+    answer();
+    await Promise.all([first, second]);
+    expect(sent).toEqual(["name", "status"]);
+    expect(hasUnsentChanges()).toBe(false);
+  });
+
+  it("lets the page go once every save is sent, even one that failed", async () => {
+    const queue = saveQueue();
+    const refused = queue(() => {
+      throw new Error("refused");
+    });
+    const failed = queue(() => Promise.reject(new Error("offline")));
+    await expect(refused).rejects.toThrow("refused");
+    await expect(failed).rejects.toThrow("offline");
+    expect(hasUnsentChanges()).toBe(false);
   });
 
   it("gives a read one key whatever the order of its settings' keys", () => {

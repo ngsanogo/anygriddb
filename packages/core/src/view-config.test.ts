@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FilterGroup } from "./filter";
+import { MAX_FILTER_CONDITIONS, type FilterGroup } from "./filter";
 import {
   applyViewConfigPatch,
   filterNamesGone,
@@ -22,6 +22,7 @@ import {
   pruneViewConfig,
   viewConfigColumns,
   withPageSettings,
+  stripColumnFromConfig,
 } from "./view-config";
 
 describe("normalizeViewConfig", () => {
@@ -90,6 +91,75 @@ describe("normalizeViewConfig", () => {
         stackColumn: "c",
       }).sort(),
     ).toEqual(["a", "b", "c"]);
+  });
+
+  const on = (column: string): FilterGroup => ({
+    conjunction: "and",
+    conditions: [{ column, op: "is_empty" }],
+  });
+
+  it("names every field a setting holds, a form's conditions included", () => {
+    // Each must name a field that exists, or one made later under its name
+    // would take it up.
+    expect(
+      viewConfigColumns(
+        normalizeViewConfig({
+          groupBy: [{ column: "g", direction: "asc" }],
+          color: {
+            mode: "select",
+            column: "c",
+            rules: [{ color: "red", filter: on("r") }],
+          },
+          cardFields: ["k"],
+          form: { fields: [{ column: "f", showIf: on("s") }] },
+        }),
+      ).sort(),
+    ).toEqual(["c", "f", "g", "k", "r", "s"]);
+  });
+
+  it("says a filter is gone when it names a field outside those known", () => {
+    const known = new Set(["a", "b"]);
+    expect(filterNamesGone(on("a"), known)).toBe(false);
+    expect(filterNamesGone(on("x"), known)).toBe(true);
+    expect(
+      filterNamesGone(
+        { conjunction: "and", conditions: [...on("a").conditions, on("x")] },
+        known,
+      ),
+    ).toBe(true);
+    expect(filterNamesGone(undefined, known)).toBe(false);
+  });
+
+  it("strips one field from every setting and leaves the others", () => {
+    const config = normalizeViewConfig({
+      filter: {
+        conjunction: "and",
+        conditions: [
+          { conjunction: "or", conditions: [...on("b").conditions] },
+          ...on("a").conditions,
+        ],
+      },
+      groupBy: [
+        { column: "a", direction: "asc" },
+        { column: "b", direction: "desc" },
+      ],
+      aggregations: { a: "sum", b: "count_filled" },
+      color: {
+        mode: "rules",
+        rules: [
+          { color: "red", filter: on("a") },
+          { color: "blue", filter: on("b") },
+        ],
+      },
+    });
+    expect(stripColumnFromConfig(config, "a")).toEqual({
+      // A group left holding one group reads as that group.
+      filter: { conjunction: "or", conditions: on("b").conditions },
+      groupBy: [{ column: "b", direction: "desc" }],
+      aggregations: { b: "count_filled" },
+      color: { mode: "rules", rules: [{ color: "blue", filter: on("b") }] },
+    });
+    expect(stripColumnFromConfig({ filter: on("a") }, "a")).toEqual({});
   });
 });
 
@@ -985,6 +1055,47 @@ describe("a view's settings under a reader's field rules", () => {
       op: "is",
       value: "North",
     });
+  });
+
+  it("keeps a reader's own group whole in an either-or filter", () => {
+    const either = normalizeViewConfig({
+      filter: { conjunction: "or", conditions: [onName, onSalary] },
+    });
+    const onTeam = { column: "team", op: "is", value: "North" } as const;
+    const sent: ViewConfig = {
+      filter: { conjunction: "and", conditions: [onTeam, onName] },
+    };
+    // Spread into the "or", each of their conditions would let rows in.
+    expect(keepUnseenParts(either, sent, unseen, ["filter"]).filter).toEqual({
+      conjunction: "or",
+      conditions: [
+        { conjunction: "and", conditions: [onTeam, onName] },
+        onSalary,
+      ],
+    });
+  });
+
+  it("refuses a filter that no longer fits with what the reader cannot see", () => {
+    const sent: ViewConfig = {
+      filter: {
+        conjunction: "and",
+        conditions: Array.from({ length: MAX_FILTER_CONDITIONS }, () => onName),
+      },
+    };
+    // Saved without the hidden conditions, the view would keep fewer rows out.
+    expect(() => keepUnseenParts(stored, sent, unseen, ["filter"])).toThrow(
+      expect.objectContaining({ code: "invalid_view" }),
+    );
+  });
+
+  it("takes the reader's filter on a view that had none", () => {
+    const plain = normalizeViewConfig({ sort: [] });
+    const sent: ViewConfig = {
+      filter: { conjunction: "and", conditions: [onName] },
+    };
+    expect(keepUnseenParts(plain, sent, unseen, ["filter"]).filter).toEqual(
+      sent.filter,
+    );
   });
 
   it("takes a setting the reader chose on a field they see", () => {

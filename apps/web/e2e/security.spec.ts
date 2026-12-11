@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { journeysDatabaseUrl } from "./database-url";
-import { expect, test } from "./journey";
+import { expect, test, type Page } from "./journey";
 import pg from "pg";
 import {
   accessibilityViolations,
@@ -35,6 +35,16 @@ const from = (address: string) => ({
   extraHTTPHeaders: { "x-forwarded-for": address },
 });
 test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.10" } });
+
+/**
+ * A journey that makes an account takes an address of its own for the
+ * page it is given. Five of them shared the one above, two sign-in calls
+ * each: played three times in a row, as the run that repeats every journey
+ * does, they came to the 20 a minute an address may send (`rate.auth`),
+ * and the next account was refused.
+ */
+const ownAddress = (page: Page, address: string) =>
+  page.setExtraHTTPHeaders({ "x-forwarded-for": address });
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -172,6 +182,33 @@ test("an administrator sets the lock, unlocks an account, and sends a reset link
       .getByRole("button", { name: "Send", exact: true })
       .click();
     await expect(page.getByText(`Link sent to ${memberEmail}`)).toBeVisible();
+
+    // On a phone a row keeps its menu alone beside the name, which shows
+    // whole: the two buttons beside it took the screen and cut the name.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const named = row.getByRole("link", { name, exact: true });
+    await expect(named).toBeInViewport({ ratio: 1 });
+    // Nothing covers its end: the column of actions stays over the others.
+    expect(
+      await named.evaluate((link) => {
+        const box = link.getBoundingClientRect();
+        const end = document.elementFromPoint(
+          box.right - 2,
+          box.top + box.height / 2,
+        );
+        return link.scrollWidth <= link.clientWidth && link.contains(end);
+      }),
+    ).toBe(true);
+    await expect(
+      row.getByRole("button", { name: "Disable", exact: true }),
+    ).toBeHidden();
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Disable", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await page.setViewportSize({ width: 1280, height: 720 });
 
     await guess.goto(await mailedLink(memberEmail, "reset"));
     await guess
@@ -372,6 +409,7 @@ test("an administrator revokes every token and turns public links off", async ({
   const control = new pg.Client({ connectionString: controlUrl });
   await control.connect();
   try {
+    await ownAddress(page, "198.51.100.11");
     const { email } = await signUpWithTable(page, "Emergency Admin");
     await control.query(MAKE_ADMINISTRATOR, [email]);
     const made = await page.evaluate(async () => {
@@ -472,6 +510,7 @@ test("an administrator names a tile server, and maps draw their background from 
     return route.fulfill({ contentType: "image/png", body: pixel });
   });
   try {
+    await ownAddress(page, "198.51.100.12");
     const { email } = await signUpWithTable(page, "Tia Tiler");
     await control.query(MAKE_ADMINISTRATOR, [email]);
     const tableId =
@@ -587,6 +626,7 @@ test("an administrator names the instance, and the sign-in page and its mail car
   const control = new pg.Client({ connectionString: controlUrl });
   await control.connect();
   try {
+    await ownAddress(page, "198.51.100.13");
     const { email } = await signUpWithTable(page, "Identity Admin");
     await control.query(MAKE_ADMINISTRATOR, [email]);
 
@@ -699,6 +739,7 @@ test("an administrator makes a token for a script, which changes a setting, and 
   const control = new pg.Client({ connectionString: controlUrl });
   await control.connect();
   try {
+    await ownAddress(page, "198.51.100.14");
     const { email } = await signUpWithTable(page, "Tess Token");
     await control.query(MAKE_ADMINISTRATOR, [email]);
     await page.goto("/admin");

@@ -29,6 +29,7 @@ describe("the people of a base", () => {
   let taraId = "";
   let strangerId = "";
   let nightShift = "";
+  let patients = "";
   const suffix = randomBytes(6).toString("hex");
 
   beforeAll(async () => {
@@ -65,11 +66,13 @@ describe("the people of a base", () => {
       groupId: nightShift,
       role: "viewer",
     });
-    const { id: tableId } = await world.owner.call().catalog.createTable({
-      baseId: world.baseId,
-      name: "Patients",
-      columns: [{ name: "name", label: "Name", fieldType: "text" }],
-    });
+    patients = (
+      await world.owner.call().catalog.createTable({
+        baseId: world.baseId,
+        name: "Patients",
+        columns: [{ name: "name", label: "Name", fieldType: "text" }],
+      })
+    ).id;
     await withAudit(world.db, { userId: world.ownerId }, (tx) =>
       tx
         .insertInto("attributions")
@@ -77,7 +80,7 @@ describe("the people of a base", () => {
           userId: taraId,
           role: "viewer",
           scope: "table",
-          scopeId: tableId,
+          scopeId: patients,
         })
         .execute(),
     );
@@ -109,6 +112,39 @@ describe("the people of a base", () => {
         .call()
         .catalog.collaborators({ baseId: world.baseId });
       expect(users.map((user) => user.id)).not.toContain(strangerId);
+    });
+
+    // A base in the trash leaves every role on it as it was: it is the
+    // base that says it is gone.
+    it("are told to no one while their base is in the trash, and again once it is put back", async () => {
+      const shelved = (
+        await world.owner.call().catalog.createBase({ name: "Shelved" })
+      ).id;
+      const asked = () =>
+        world.owner.call().catalog.collaborators({ baseId: shelved });
+      expect((await asked()).users.map((user) => user.id)).toEqual([
+        world.ownerId,
+      ]);
+      await world.owner.call().catalog.deleteBase({ baseId: shelved });
+      expect(await errorCode(asked())).toBe("access_denied");
+      await world.owner.call().catalog.restore({ kind: "base", id: shelved });
+      expect((await asked()).users.map((user) => user.id)).toEqual([
+        world.ownerId,
+      ]);
+    });
+
+    it("are not told to someone whose only table is in the trash, until it is put back", async () => {
+      const asked = () =>
+        tara.call().catalog.collaborators({ baseId: world.baseId });
+      await world.owner.call().catalog.deleteTable({ tableId: patients });
+      try {
+        expect(await errorCode(asked())).toBe("access_denied");
+      } finally {
+        await world.owner
+          .call()
+          .catalog.restore({ kind: "table", id: patients });
+      }
+      expect((await asked()).users.map((user) => user.id)).toContain(taraId);
     });
   });
 

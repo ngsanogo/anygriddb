@@ -15,7 +15,7 @@ import {
 } from "@anygriddb/db";
 import { sql } from "kysely";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import {
   catalogBefore,
@@ -68,6 +68,22 @@ describe("catalog integrity", () => {
           = interval '60 seconds' as idle_ok
     `.execute(db);
     expect(found.rows[0]).toEqual({ app: "anygriddb-api", idleOk: true });
+  });
+
+  it("compiles no statement to machine code, where the server would", async () => {
+    const jit = sql<{ jit: string }>`select current_setting('jit') as jit`;
+    expect((await jit.execute(db)).rows).toEqual([{ jit: "off" }]);
+    // The same server, signed in without the application's settings.
+    const plain = new pg.Client({ connectionString: inject("adminUrl") });
+    await plain.connect();
+    try {
+      const { rows } = await plain.query(
+        "select current_setting('jit') as jit",
+      );
+      expect(rows).toEqual([{ jit: "on" }]);
+    } finally {
+      await plain.end();
+    }
   });
 
   it("refuses a second address that differs only by case", async () => {
@@ -360,7 +376,18 @@ const RELEASED = [
   ["0.21.8", "0184"],
   ["0.21.9", "0184"],
   ["0.21.10", "0184"],
-  ["0.22.0", "0185"],
+  ["0.22.1", "0185"],
+  ["0.22.2", "0185"],
+  ["0.22.3", "0185"],
+  ["0.22.4", "0187"],
+  ["0.22.5", "0187"],
+  ["0.22.6", "0187"],
+  ["0.22.7", "0187"],
+  ["0.22.8", "0187"],
+  ["0.22.9", "0187"],
+  ["0.22.10", "0187"],
+  ["0.23.0", "0187"],
+  ["0.23.1", "0187"],
 ] as const;
 
 // An instance is upgraded from any release, not only from the last: the

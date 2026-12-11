@@ -2,6 +2,8 @@
  * An API token that writes without deleting (ADR 0079): it creates and
  * updates rows and is refused a delete by every door a token has, the
  * app's own API included; a token made without a word keeps deleting.
+ * A read-only token writes nothing through the REST API, where the
+ * permissions it was entrusted are all that refuses it.
  */
 import { randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
@@ -39,6 +41,7 @@ describe("an API token that writes without deleting", () => {
   let tableId = "";
   let kept = "";
   let full = "";
+  let reader = "";
 
   const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
@@ -76,6 +79,9 @@ describe("an API token that writes without deleting", () => {
       await owner.call().auth.createToken({ name: "agent", allowDelete: false })
     ).token;
     full = (await owner.call().auth.createToken({ name: "script" })).token;
+    reader = (
+      await owner.call().auth.createToken({ name: "report", readOnly: true })
+    ).token;
 
     app = Fastify();
     await app.register(cookie);
@@ -129,12 +135,52 @@ describe("an API token that writes without deleting", () => {
     expect(await titles()).toContain("Stays");
   });
 
+  it("is, read-only, refused every write on the REST API, and reads", async () => {
+    const id = await addRow("Read");
+    const records = `/api/v1/tables/${tableId}/records`;
+    const read = await app.inject({
+      method: "GET",
+      url: records,
+      headers: bearer(reader),
+    });
+    expect(read.statusCode).toBe(200);
+    for (const write of [
+      {
+        method: "POST" as const,
+        payload: { records: [{ fields: { title: "Slipped in" } }] },
+      },
+      {
+        method: "PATCH" as const,
+        payload: { records: [{ id, fields: { title: "Slipped" } }] },
+      },
+    ]) {
+      const refused = await app.inject({
+        method: write.method,
+        url: records,
+        headers: bearer(reader),
+        payload: write.payload,
+      });
+      expect(refused.statusCode).toBe(403);
+      expect(refused.json<{ code: string }>().code).toBe("access_denied");
+    }
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: `${records}?records=${id}`,
+      headers: bearer(reader),
+    });
+    expect(deleted.statusCode).toBe(403);
+    expect(await titles()).toContain("Read");
+    expect(await titles()).not.toContain("Slipped");
+    expect(await titles()).not.toContain("Slipped in");
+  });
+
   it("says so in the list of tokens, and leaves the other deleting", async () => {
     const { tokens } = await owner.call().auth.tokens();
     expect(
       tokens.map((token) => [token.name, token.allowDelete]).sort(),
     ).toEqual([
       ["agent", false],
+      ["report", false],
       ["script", true],
     ]);
     const id = await addRow("Goes");
@@ -168,6 +214,10 @@ describe("an API token that writes without deleting", () => {
         })
       ).statusCode,
     ).toBe(401);
+    // In the app too: the session beside it does not stand in for it.
+    expect(
+      await errorCode(owner.call(bearer(made.token)).rows.read({ tableId })),
+    ).toBe("UNAUTHORIZED");
     const events = await db
       .selectFrom("auditEvents")
       .select(["newValue", "oldValue"])

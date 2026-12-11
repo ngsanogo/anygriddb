@@ -96,6 +96,143 @@ describe("a date condition's calendar periods, compiled", () => {
   });
 });
 
+describe("the conditions a rule keeps rows by, compiled", () => {
+  const columns = new Map<string, ColumnRef>([
+    ["region", { name: "region", kind: "text" }],
+    ["amount", { name: "amount", kind: "number" }],
+    ["paid", { name: "paid", kind: "boolean" }],
+    ["day", { name: "day", kind: "date" }],
+    ["at", { name: "at", kind: "datetime" }],
+  ]);
+  const run = (condition: FilterCondition) => {
+    const params = new SqlParams();
+    const sql = compileCondition(
+      { params, d: POSTGRES, tz: params.bind("UTC"), columns, me: "u-1" },
+      condition,
+    );
+    return { sql, values: params.values.slice(1) };
+  };
+  const today = "(now() at time zone $1)::date";
+  const list = "array(select jsonb_array_elements_text($2::text::jsonb))";
+
+  it("keeps the rows a list names, `me` as the reader, or the others", () => {
+    expect(
+      run({ column: "region", op: "is_any_of", value: ["north", "me"] }),
+    ).toEqual({
+      sql: `(q."region" = any(${list}))`,
+      values: [JSON.stringify(["north", "u-1"])],
+    });
+    expect(
+      run({ column: "region", op: "is_none_of", value: ["north"] }),
+    ).toEqual({
+      sql: `(q."region" is null or not (q."region" = any(${list})))`,
+      values: [JSON.stringify(["north"])],
+    });
+  });
+
+  it("reads an empty check box as unchecked, and skips what is no answer", () => {
+    expect(run({ column: "paid", op: "is", value: true }).sql).toBe(
+      `(coalesce(q."paid", false) = true)`,
+    );
+    expect(run({ column: "paid", op: "is", value: false }).sql).toBe(
+      `(coalesce(q."paid", false) = false)`,
+    );
+    expect(run({ column: "paid", op: "is", value: "yes" }).sql).toBeNull();
+    expect(run({ column: "amount", op: "is", value: "  " }).sql).toBeNull();
+  });
+
+  it("refuses an operator its field's kind does not take", () => {
+    expect(() => run({ column: "amount", op: "contains", value: "1" })).toThrow(
+      AppError,
+    );
+    expect(() =>
+      run({ column: "region", op: "is_between", value: ["a", "b"] }),
+    ).toThrow(AppError);
+    // A check box is only "is": "is not" would read as "is".
+    expect(() => run({ column: "paid", op: "is_not", value: true })).toThrow(
+      AppError,
+    );
+  });
+
+  it("counts days from today, both ends where they fall", () => {
+    expect(run({ column: "day", op: "is", value: { mode: "today" } })).toEqual({
+      sql: `(q."day" >= ${today} and q."day" < (${today} + 1))`,
+      values: [],
+    });
+    const ago = `(${today} + -$2::int)`;
+    expect(
+      run({ column: "day", op: "is", value: { mode: "days_ago", days: 3 } }),
+    ).toEqual({
+      sql: `(q."day" >= ${ago} and q."day" < (${ago} + 1))`,
+      values: [3],
+    });
+    expect(
+      run({
+        column: "day",
+        op: "is_within",
+        value: { mode: "past_days", days: 3 },
+      }),
+    ).toEqual({
+      sql: `(q."day" >= ${ago} and q."day" < (${today} + 1))`,
+      values: [3],
+    });
+    expect(
+      run({
+        column: "day",
+        op: "is_within",
+        value: { mode: "next_days", days: 3 },
+      }),
+    ).toEqual({
+      sql: `(q."day" >= ${today} and q."day" < ((${today} + $2::int) + 1))`,
+      values: [3],
+    });
+    expect(
+      run({ column: "day", op: "is_within", value: { mode: "next_month" } })
+        .sql,
+    ).toBe(
+      `(q."day" >= ${today} and q."day" < ((${today} + interval '1 month')::date + 1))`,
+    );
+    // "Today" is no span to be within.
+    expect(
+      run({ column: "day", op: "is_within", value: { mode: "today" } }).sql,
+    ).toBeNull();
+  });
+
+  it("bounds a span by its ends, a blank one open, a date and time by its day", () => {
+    expect(
+      run({ column: "amount", op: "is_between", value: ["2", ""] }),
+    ).toEqual({ sql: `(q."amount" >= $2::numeric)`, values: ["2"] });
+    expect(
+      run({ column: "amount", op: "is_between", value: ["", ""] }).sql,
+    ).toBeNull();
+    expect(run({ column: "amount", op: "is_between" }).sql).toBeNull();
+    expect(
+      run({ column: "amount", op: "is_between", value: "" }).sql,
+    ).toBeNull();
+    expect(
+      run({ column: "amount", op: "is_between", value: null }).sql,
+    ).toBeNull();
+    expect(
+      run({
+        column: "day",
+        op: "is_between",
+        value: ["2026-01-01T10:00", "2026-01-31"],
+      }),
+    ).toEqual({
+      sql: `(q."day" >= $2::date and q."day" <= $3::date)`,
+      values: ["2026-01-01", "2026-01-31"],
+    });
+    const local = `(q."at" at time zone $1)::date`;
+    expect(
+      run({
+        column: "at",
+        op: "is_between",
+        value: ["2026-01-01", "2026-01-31"],
+      }).sql,
+    ).toBe(`(${local} >= $2::date and ${local} <= $3::date)`);
+  });
+});
+
 describe("a condition whose value its field cannot use", () => {
   const columns = new Map<string, ColumnRef>([
     ["region", { name: "region", kind: "text" }],
@@ -238,6 +375,10 @@ describe("a stored condition its field no longer reads as written", () => {
     [{ column: "status", op: "is_none_of", value: ["Open", "Secret"] }, MYSQL],
     [{ column: "tags", op: "has_none_of", value: ["secret"] }, POSTGRES],
     [{ column: "stage", op: "has_none_of", value: ["lost"] }, MYSQL],
+    // Only "is not" reads without case: these compare as written, and
+    // "open" keeps no "Open" out.
+    [{ column: "status", op: "is_none_of", value: ["open"] }, POSTGRES],
+    [{ column: "tags", op: "has_none_of", value: ["RED"] }, POSTGRES],
   ];
 
   it("is refused when it keeps out an option the field no longer has", () => {
@@ -408,5 +549,64 @@ describe("a bracket in a text compared by a part of it", () => {
     for (const d of [POSTGRES, MYSQL, ORACLE]) {
       expect(patternOn(d, "contains", "[ab]"), d.name).toBe("%[ab]%");
     }
+  });
+});
+
+describe("compileSearch", () => {
+  const search = (
+    text: string,
+    columns: ReadonlyArray<[string, ColumnRef["kind"]]> = [
+      ["name", "text"],
+      ["age", "number"],
+      ["admitted", "date"],
+    ],
+  ) => {
+    const params = new SqlParams();
+    const sql = compileSearch(
+      {
+        params,
+        d: POSTGRES,
+        tz: params.bind("UTC"),
+        columns: new Map(
+          columns.map(([name, kind]): [string, ColumnRef] => [
+            name,
+            { name, kind },
+          ]),
+        ),
+      },
+      text,
+    );
+    return { sql, values: params.values.slice(1) };
+  };
+  const searched = (text: string) =>
+    ["name", "age", "admitted"].filter((name) =>
+      search(text).sql?.includes(`q."${name}"`),
+    );
+
+  it("leaves out a number or a day that could not hold the text", () => {
+    expect(searched("fever")).toEqual(["name"]);
+    expect(searched("12:30")).toEqual(["name"]);
+    expect(searched("3 %")).toEqual(["name"]);
+    // An exponent, NaN and Infinity are a number's own text.
+    expect(searched("1e+20")).toEqual(["name", "age"]);
+    expect(searched("nan")).toEqual(["name", "age"]);
+    expect(searched("-Inf")).toEqual(["name", "age"]);
+  });
+
+  it("keeps every column a digit could be in", () => {
+    expect(searched("2026")).toEqual(["name", "age", "admitted"]);
+    expect(searched("2026-01")).toEqual(["name", "age", "admitted"]);
+    expect(searched("12.5")).toEqual(["name", "age"]);
+    expect(search("2026").sql).toContain(`trim_scale(q."age")::text`);
+    expect(search("2026").sql).toContain(`to_char(q."admitted", 'YYYY-MM-DD')`);
+  });
+
+  it("is false, and binds nothing, when no column could hold the text", () => {
+    const columns: Array<[string, ColumnRef["kind"]]> = [
+      ["age", "number"],
+      ["admitted", "date"],
+    ];
+    expect(search("fever", columns)).toEqual({ sql: "false", values: [] });
+    expect(search("42", columns).values).toEqual(["%42%"]);
   });
 });

@@ -18,7 +18,12 @@ import { consumeBackupCode, replaceBackupCodes } from "./backup-store.js";
 import { generateBackupCode, hashBackupCode } from "./backup-code.js";
 import { decryptSecret, encryptSecret } from "./crypto.js";
 import { keyRing, parseKeyRing } from "./key-ring.js";
-import { BEFORE_KEY_IDS, rotateKeys } from "./key-rotation.js";
+import {
+  BEFORE_KEY_IDS,
+  ROTATION_PAGE,
+  SEALED_COLUMNS,
+  rotateKeys,
+} from "./key-rotation.js";
 import { readTotpSecret, saveTotpSecret } from "./totp.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -130,6 +135,11 @@ describe("the encryption key changed", () => {
         nonce: tls.nonce.toString("base64"),
         ciphertext: tls.ciphertext.toString("base64"),
       }),
+    );
+    // Beside the key, its certificate, which nothing seals.
+    await writeFile(
+      join(tlsDir, "internal.crt"),
+      "-----BEGIN CERTIFICATE-----\n",
     );
 
     adaCode = generateBackupCode();
@@ -334,10 +344,105 @@ describe("the encryption key changed", () => {
     }
   });
 
+  // A sealed column the rotation does not know stays under the key that
+  // sealed it, and one it names wrongly is taken for a column of a later
+  // version: either way nothing is said, and the value is lost the day
+  // the earlier key goes.
+  it("knows every sealed column of the schema, and leaves out only what lives a day at most", async () => {
+    const { rows } = await sql<{ name: string }>`
+      select table_name || '.' || column_name as "name"
+        from information_schema.columns
+       where table_schema = current_schema()
+         and data_type = 'bytea'
+         and column_name like '%ciphertext'
+    `.execute(ownerDb);
+    // Both sorted here: the database's order of names is its locale's.
+    expect(rows.map((column) => column.name).sort()).toEqual(
+      [
+        ...SEALED_COLUMNS.map(
+          (column) => `${column.table}.${column.ciphertext}`,
+        ),
+        // A sign-in in flight, and the marks of what was spent already.
+        "oauth_states.verifier_ciphertext",
+      ].sort(),
+    );
+  });
+
   it("keeps a backup code made before the change, while its key is kept", async () => {
     // Without the earlier key the code is unknown, and is not spent.
     expect(await consumeBackupCode(db, ada, adaCode, after)).toBe(false);
     expect(await consumeBackupCode(db, ada, adaCode, during)).toBe(true);
     expect(await consumeBackupCode(db, ada, adaCode, during)).toBe(false);
+  });
+});
+
+describe("more sealed values than the rotation reads at a time", () => {
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  /** One past a page: the last is read on a page of its own. */
+  const COUNT = ROTATION_PAGE + 1;
+  const oldMaster = randomBytes(32);
+  const newMaster = randomBytes(32);
+  const before = keyRing(oldMaster);
+  const during = parseKeyRing(
+    `next:${newMaster.toString("base64")}`,
+    `0:${oldMaster.toString("base64")}`,
+  );
+  const after = keyRing(newMaster, "next");
+  let people: string[] = [];
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("key_rotation_pages");
+    db = created.db;
+    close = created.close;
+    people = (
+      await db
+        .insertInto("users")
+        .values(
+          Array.from({ length: COUNT }, (_, index) => ({
+            email: `person-${index}-${suffix}@example.org`,
+            displayName: `Person ${index}`,
+          })),
+        )
+        .returning("id")
+        .execute()
+    ).map((row) => row.id);
+    await db
+      .insertInto("totpSecrets")
+      .values(
+        people.map((userId) => ({
+          userId,
+          ...encryptSecret(`SECRET${userId}`, before, "totp"),
+          confirmedAt: new Date(),
+          lastStep: 1,
+        })),
+      )
+      .execute();
+  }, 120_000);
+
+  afterAll(async () => {
+    await close?.();
+  });
+
+  it("seals every one again, past the first page, and counts each once", async () => {
+    // Without a certificates folder, nothing of one is said.
+    expect(await rotateKeys(db, during, { write: true })).toEqual({
+      byKey: { next: COUNT },
+      rewritten: COUNT,
+      unreadable: [],
+      forbidden: [],
+      trailBatches: 0,
+    });
+    expect(await rotateKeys(db, during, { write: false })).toEqual({
+      byKey: { next: COUNT },
+      rewritten: 0,
+      unreadable: [],
+      forbidden: [],
+      trailBatches: 0,
+    });
+    // The earlier key can go: the current one alone opens each.
+    for (const userId of people) {
+      expect(await readTotpSecret(db, userId, after)).toBe(`SECRET${userId}`);
+    }
   });
 });

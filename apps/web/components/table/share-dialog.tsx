@@ -18,6 +18,7 @@ import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
 import { useSubmitGuard } from "../../lib/submit-guard";
 import { RevokeLink } from "./revoke-link";
+import { LoadFailed } from "../shell/load-failed";
 
 /** The addresses typed, apart by spaces, commas, or lines. */
 export function parseEmbedSites(text: string): string[] {
@@ -207,6 +208,9 @@ export function ShareDialog({
         <p className="mt-4 text-xs text-muted-foreground">
           {t`The link is shown only once. Existing links:`}
         </p>
+        {shares.isError && !shares.data ? (
+          <LoadFailed error={shares.error} part />
+        ) : null}
         <ul className="mt-1 divide-y divide-border text-sm">
           {(shares.data?.shares ?? []).map((share) => (
             <li key={share.id} className="flex items-center gap-2 py-1.5">

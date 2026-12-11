@@ -490,7 +490,8 @@ describe("field and row rules on PostgreSQL", () => {
     expect(again.rows[0]?.partners).toEqual([]);
 
     // The internal link events stay out of the row history.
-    const history = await readAudit(database, ordersId, ids.first ?? "");
+    const history = (await readAudit(database, ordersId, ids.first ?? ""))
+      .events;
     expect(
       history.some((event) =>
         JSON.stringify(event.oldValue ?? {}).includes("__ag_m2m"),

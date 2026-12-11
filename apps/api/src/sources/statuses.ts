@@ -47,6 +47,7 @@ import { loadEngine, type TableRow } from "../data/engine.js";
 import { liveBase, liveTable } from "../data/live.js";
 import { readByIds, type RowRecord } from "../data/rows.js";
 import { rowsWithin, type ReadBudget } from "../read-budget.js";
+import { HISTORY_PAGE } from "../trail-cursor.js";
 import { addJob, TASKS, type SqlExecutor } from "../queue/jobs.js";
 import type { NotificationInput } from "../notifications.js";
 
@@ -1280,7 +1281,8 @@ export async function readStatusEvents(
     .where("e.tableId", "=", tableId)
     .where("e.rowId", "=", rowId)
     .orderBy("e.at", "desc")
-    .limit(200);
+    // One more than the history shows: whether an earlier one exists.
+    .limit(HISTORY_PAGE + 1);
   const events = await rowsWithin(trail, budget);
   const visible = (value: unknown) =>
     value && typeof value === "object"

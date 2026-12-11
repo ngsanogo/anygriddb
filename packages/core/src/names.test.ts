@@ -82,3 +82,35 @@ describe("tidyLabel", () => {
     expect(tidyLabel(" \n\t ")).toBe("");
   });
 });
+
+describe("names, at their edges", () => {
+  it("tidies words from elsewhere: one space for each run, cut to 80 without a space left at the end", () => {
+    expect(tidyLabel("a  \t b")).toBe("a b");
+    expect(tidyLabel(`  ${"a".repeat(79)} bcd`)).toBe("a".repeat(79));
+    expect(tidyLabel("x".repeat(100))).toBe("x".repeat(80));
+    // The spaces before are gone before the cut, not counted in it.
+    expect(tidyLabel(` ${"y".repeat(80)}`)).toBe("y".repeat(80));
+  });
+
+  it("keeps a field's label without the spaces around it", () => {
+    expect(columnLabelSchema.parse("  Price  ")).toBe("Price");
+  });
+
+  it("makes a column's name from a label: accents dropped, one underscore a run, a digit first only when it is first", () => {
+    expect(deriveColumnName("Café crème", new Set())).toBe("cafe_creme");
+    expect(deriveColumnName("Prix  --  TTC", new Set())).toBe("prix_ttc");
+    expect(deriveColumnName("Q1 sales", new Set())).toBe("q1_sales");
+    expect(deriveColumnName("1st", new Set())).toBe("f_1st");
+  });
+
+  it("numbers a name taken twice from 3, and refuses once 2 to 9,999 are all taken", () => {
+    expect(deriveColumnName("Prix", new Set(["prix", "prix_2"]))).toBe(
+      "prix_3",
+    );
+    const taken = new Set(["x"]);
+    for (let suffix = 2; suffix < 10_000; suffix += 1) taken.add(`x_${suffix}`);
+    expect(() => deriveColumnName("x", taken)).toThrow(
+      expect.objectContaining({ code: "invalid_column" }),
+    );
+  });
+});

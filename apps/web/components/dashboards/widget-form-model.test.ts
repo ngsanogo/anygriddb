@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CatalogColumn } from "../../lib/types";
 import {
   choiceOf,
+  isWidgetKind,
   shownChoices,
   widgetConfig,
   widgetSavable,
@@ -87,6 +88,122 @@ describe("the form opened on a widget", () => {
       chartType: "bar",
       shown: "5",
     });
+  });
+
+  it("reads back every setting a chart was saved with, its own before a pivot table's", () => {
+    expect(
+      choiceOf(
+        {
+          title: "Sales",
+          kind: "chart",
+          config: {
+            tableId: "t2",
+            viewId: "kanban",
+            chartType: "pie",
+            column: "amount",
+            bins: 7,
+            groupBy: "stage",
+            rowsBy: "due",
+            seriesBy: "due",
+            columnsBy: "stage",
+            fn: "sum",
+            orderBy: "due",
+            order: "value",
+            limit: 8,
+            sideBySide: true,
+            period: "week",
+            rowsPeriod: "month",
+            columnsPeriod: "year",
+          },
+        },
+        "t1",
+      ),
+    ).toEqual({
+      kind: "chart",
+      title: "Sales",
+      tableId: "t2",
+      viewId: "kanban",
+      column: "amount",
+      binned: "amount",
+      bins: "7",
+      groupBy: "stage",
+      seriesBy: "due",
+      chartType: "pie",
+      fn: "sum",
+      orderBy: "due",
+      byValue: true,
+      shown: "8",
+      sideBySide: true,
+      period: "week",
+      columnsPeriod: "year",
+    });
+  });
+
+  it("takes no setting of the wrong type", () => {
+    expect(
+      choiceOf(
+        {
+          title: "Odd",
+          kind: "chart",
+          config: {
+            viewId: 5,
+            chartType: 3,
+            fn: 7,
+            bins: "12",
+            order: "name",
+            limit: "8",
+            sideBySide: "yes",
+          },
+        },
+        "t1",
+      ),
+    ).toMatchObject({
+      tableId: "t1",
+      viewId: "",
+      chartType: "bar",
+      fn: "count_all",
+      bins: String(DEFAULT_HISTOGRAM_BINS),
+      byValue: false,
+      shown: "",
+      sideBySide: false,
+    });
+  });
+
+  it("knows the kinds of widget it draws", () => {
+    for (const kind of ["metric", "chart", "pivot", "view_embed"]) {
+      expect(isWidgetKind(kind)).toBe(true);
+    }
+    expect(isWidgetKind("radar")).toBe(false);
+    expect(isWidgetKind("")).toBe(false);
+  });
+});
+
+describe("what the form's lists show", () => {
+  it("groups a new chart by a list, a person, a checkbox or a text before any other field", () => {
+    const choice = chose({ kind: "chart" });
+    const columns = [
+      of("amount", "number", "number"),
+      of("due", "date", "date"),
+      of("stage", "select", "single_select"),
+    ];
+    expect(shownChoices(choice, columns, VIEWS).grouped).toBe("stage");
+    // A list the table's engine cannot compare is no group.
+    const unsorted = [
+      of("amount", "number", "number"),
+      of("stage", "select", "single_select", { noGroup: true }),
+    ];
+    expect(shownChoices(choice, unsorted, VIEWS).grouped).toBe("amount");
+  });
+
+  it("offers no order for a histogram, nor for a pie", () => {
+    const ordered = (chartType: WidgetChoice["chartType"]) => {
+      const choice = chose({ kind: "chart", chartType });
+      return shownChoices(choice, COLUMNS, VIEWS).ordered;
+    };
+    expect(ordered("bar")).toBe(true);
+    expect(ordered("line")).toBe(true);
+    expect(ordered("pie")).toBe(false);
+    expect(ordered("histogram")).toBe(false);
   });
 });
 
@@ -201,6 +318,44 @@ describe("the settings a widget is saved with", () => {
     });
   });
 
+  it("names a period for dates alone, and a day by no period at all", () => {
+    expect(
+      saved({ kind: "chart", groupBy: "due", period: "day" }),
+    ).not.toHaveProperty("period");
+    expect(
+      saved({ kind: "chart", groupBy: "stage", period: "month" }),
+    ).not.toHaveProperty("period");
+    expect(
+      saved({ kind: "pivot", groupBy: "due", period: "month" }),
+    ).toMatchObject({ rowsBy: "due", rowsPeriod: "month" });
+    expect(
+      saved({ kind: "pivot", groupBy: "due", period: "day" }),
+    ).not.toHaveProperty("rowsPeriod");
+    // Columns of a list, or of days, take no period.
+    for (const change of [
+      { seriesBy: "stage", columnsPeriod: "year" },
+      { seriesBy: "due", columnsPeriod: "day" },
+    ]) {
+      expect(
+        saved({ kind: "pivot", groupBy: "name", ...change }),
+      ).not.toHaveProperty("columnsPeriod");
+    }
+    expect(
+      saved({
+        kind: "pivot",
+        groupBy: "name",
+        seriesBy: "",
+        columnsPeriod: "year",
+      }),
+    ).toEqual({ tableId: "t1", rowsBy: "name", fn: "count_all" });
+  });
+
+  it("stands a chart's series side by side only when it has series", () => {
+    expect(
+      saved({ kind: "chart", groupBy: "stage", sideBySide: true }),
+    ).not.toHaveProperty("sideBySide");
+  });
+
   it("embeds the view the list shows: the first while none is chosen", () => {
     expect(saved({ kind: "view_embed" })).toEqual({
       tableId: "t1",
@@ -219,6 +374,14 @@ describe("whether the widget can be saved", () => {
     expect(savable({})).toBe(true);
     expect(savable({ kind: "chart", groupBy: "stage" })).toBe(true);
     expect(savable({ kind: "view_embed" }, [])).toBe(true);
+    expect(savable({ fn: "sum", column: "amount" })).toBe(true);
+    expect(savable({ fn: "last", column: "amount" })).toBe(true);
+    expect(savable({ kind: "chart", chartType: "histogram" })).toBe(true);
+    // A figure that counts rows needs no field it can sort, bin or group.
+    const words = [of("name", "text", "text")];
+    expect(savable({}, words)).toBe(true);
+    const unsorted = [of("name", "text", "text", { noCompare: true })];
+    expect(savable({}, unsorted)).toBe(true);
   });
 
   it("refuses a widget without a title, or that its table cannot draw", () => {
@@ -232,5 +395,25 @@ describe("whether the widget can be saved", () => {
     );
     const unsorted = [of("name", "text", "text", { noCompare: true })];
     expect(savable({ kind: "pivot" }, unsorted)).toBe(false);
+  });
+
+  it("refuses a chart grouped, or split in series, by a field it can no longer group by", () => {
+    // Saved before the server refused it: the list keeps it, to be changed.
+    const columns = [
+      of("amount", "number", "number"),
+      of("notes", "text", "long_text", { noGroup: true }),
+    ];
+    expect(savable({ kind: "chart", groupBy: "notes" }, columns)).toBe(false);
+    expect(
+      savable({ kind: "chart", groupBy: "amount", seriesBy: "notes" }, columns),
+    ).toBe(false);
+    expect(savable({ kind: "chart", groupBy: "amount" }, columns)).toBe(true);
+  });
+
+  it("holds a pivot table to its groups, though its chart was a histogram", () => {
+    const unsorted = [of("amount", "number", "number", { noCompare: true })];
+    expect(savable({ kind: "pivot", chartType: "histogram" }, unsorted)).toBe(
+      false,
+    );
   });
 });

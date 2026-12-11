@@ -71,6 +71,7 @@ import {
   firstDropToTell,
   nextMinute,
   paceIn,
+  type Pace,
   releaseWaitingRuns,
   reserveMinute,
   startRun,
@@ -1973,7 +1974,7 @@ async function takePlace(
       return minute;
     });
     if (!given) {
-      await dropRun(deps, automation, context, at);
+      await dropRun(deps, automation, context, at, pace);
       return null;
     }
     if (!given.due) {
@@ -1984,7 +1985,7 @@ async function takePlace(
     now.getTime() - new Date(input.queuedAt).getTime() >=
     pace.maxDelayMinutes * 60_000
   ) {
-    await dropRun(deps, automation, context, at);
+    await dropRun(deps, automation, context, at, pace);
     return null;
   }
   const started = await startRun(deps.db, automation.id, pace, at);
@@ -1998,17 +1999,21 @@ async function takePlace(
   return null;
 }
 
-/** Logs a run that waited too long, and tells its author, once a day at most. */
+/**
+ * Logs a run that waited longer than Administration allows, and tells its
+ * author, once a day at most, how long that was: an hour to a week.
+ */
 async function dropRun(
   deps: AutomationDeps,
   automation: AutomationRow,
   context: Parameters<typeof runAutomation>[2],
   at: Date | undefined,
+  pace: Pace,
 ): Promise<void> {
   automationRunPaced("dropped");
   await runAutomation(deps, automation, { ...context, dropped: true });
   if (!(await firstDropToTell(deps.db, automation.id, at))) return;
-  deps.log(null, "automation runs dropped after waiting a day");
+  deps.log(null, "automation runs dropped past their longest wait");
   if (!automation.createdBy) return;
   try {
     await notify(
@@ -2030,6 +2035,7 @@ async function dropRun(
             automationId: automation.id,
             name: automation.name,
             code: "runs_dropped",
+            waitMinutes: String(pace.maxDelayMinutes),
           },
         },
       ],

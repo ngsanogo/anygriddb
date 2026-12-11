@@ -348,6 +348,43 @@ describe("row writes through the REST API", () => {
     }
   });
 
+  it("names the field whose value is taken, of several that keep each value once", async () => {
+    const clients = await findLiveTable(database, clientsId);
+    if (!clients) throw new Error("no table");
+    const { id: badgesId } = await insertTable(database, ownerId, {
+      baseId: clients.baseId,
+      name: "Badges",
+      columns: [
+        { name: "holder", label: "Holder", fieldType: "text", unique: true },
+        { name: "badge", label: "Badge", fieldType: "text", unique: true },
+      ],
+    });
+    const badges = await findLiveTable(database, badgesId);
+    if (!badges) throw new Error("no table");
+    const scope = await loadRowScope(
+      database,
+      { userId: ownerId, bindings: await loadBindings(database, ownerId) },
+      badges,
+    );
+    const write = (values: Record<string, string>) =>
+      createRows(
+        { db: database, bus: recorder.bus, log: () => undefined },
+        scope,
+        [{ values }],
+        { source: "web" },
+      );
+    expect(await write({ holder: "Ada", badge: "B-1" })).toHaveLength(1);
+    for (const [values, detail] of [
+      [{ holder: "Grace", badge: "B-1" }, "Badge"],
+      [{ holder: "Ada", badge: "B-2" }, "Holder"],
+    ] as const) {
+      await expect(write(values)).rejects.toMatchObject({
+        code: "value_duplicate",
+        detail,
+      });
+    }
+  });
+
   it("refuses a whole update when one of its rows is missing", async () => {
     const created = await call("POST", clientsId, {
       records: [

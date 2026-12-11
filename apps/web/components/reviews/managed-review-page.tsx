@@ -48,9 +48,7 @@ export function ManagedReviewPage({ reviewId }: { reviewId: string }) {
     placeholderData: (previous) => previous,
   });
   if (review.isError) {
-    return (
-      <LoadFailed error={review.error} onRetry={() => void review.refetch()} />
-    );
+    return <LoadFailed error={review.error} />;
   }
   if (!review.data) {
     return (

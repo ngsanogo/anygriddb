@@ -10,6 +10,7 @@ import { purgeSourceLoad } from "../source-load.js";
 import { purgeUsageDaily, snapshotUsage } from "../usage-stats.js";
 import { queueJobsReleased } from "../observability.js";
 import { releaseStoppedWorkers } from "./release.js";
+import { runSortIndexes, sortIndexesWaiting } from "../data/sort-indexes.js";
 import type { RowEvent } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import type { CronItem, Task, TaskList } from "graphile-worker";
@@ -112,6 +113,8 @@ type TaskDeps = {
   env: Env;
   files: FileStore;
   log: (error: unknown, message: string) => void;
+  /** What a task did that the operator may want to read: an index built. */
+  info?: (fields: object, message: string) => void;
   /** When the certificate people are served expires; none without TLS. */
   certificateExpires?: () => string | null;
 };
@@ -206,6 +209,8 @@ const automationRunPayloadSchema = eventPayloadSchema.partial().extend({
 });
 const productJobPayloadSchema = z.object({ jobId: z.uuid() });
 const watchPayloadSchema = z.object({ tableId: z.uuid() });
+/** One table's sort indexes, or every table's from the crontab. */
+const sortIndexesPayloadSchema = z.object({ tableId: z.uuid().optional() });
 const sealsPayloadSchema = z.object({
   tableId: z.uuid().optional(),
   rowIds: z.array(z.string().min(1).max(1_000)).max(1_000).optional(),
@@ -302,6 +307,7 @@ export const INSTANCE_TASKS: ReadonlySet<string> = new Set<string>([
   TASKS.notificationDigestWeekly,
   TASKS.releaseCheck,
   TASKS.usageSnapshot,
+  TASKS.sortIndexes,
 ]);
 
 /** Two at once: an alert waits for no purge. */
@@ -438,6 +444,7 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
         env: deps.env,
         log: deps.log,
         certificateExpires: deps.certificateExpires ?? (() => null),
+        indexesWaiting: () => sortIndexesWaiting(deps.db),
       });
     },
     [TASKS.notificationDigestDaily]: async () => {
@@ -586,6 +593,10 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
           3_600_000,
         );
       }),
+    [TASKS.sortIndexes]: async (payload) => {
+      const { tableId } = sortIndexesPayloadSchema.parse(payload ?? {});
+      await runSortIndexes(deps.db, tableId, deps.log, deps.info);
+    },
     [TASKS.releaseCheck]: async () => {
       await runScheduledReleaseCheck(deps.db, { log: deps.log });
     },
@@ -725,6 +736,14 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
       identifier: "trash_purge",
     },
     {
+      // Every table's sort indexes, once an hour: those of views a copy,
+      // a restore or a field's conversion changed without a word (ADR 0195).
+      task: TASKS.sortIndexes,
+      match: "40 * * * *",
+      options: often,
+      identifier: "sort_indexes",
+    },
+    {
       // The change trail's copy at the collectors (ADR 0120): a
       // minute behind at most, and nothing while it is off.
       task: TASKS.trailShip,
@@ -834,6 +853,7 @@ export const TASK_ASKS: Record<TaskName, Declaration> = {
   sign_in_feed: { exception: "instance" },
   account_welcome: { exception: "instance" },
   usage_snapshot: { exception: "instance" },
+  sort_indexes: { exception: "instance" },
   notification_digest_daily: { filters: ["rows.read"] },
   notification_digest_weekly: { filters: ["rows.read"] },
 };

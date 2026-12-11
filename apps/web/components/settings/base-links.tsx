@@ -9,6 +9,7 @@ import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { RuledSection } from "../shell/notebook-page";
+import { LoadFailed } from "../shell/load-failed";
 import { RevokeLink } from "../table/revoke-link";
 
 /**
@@ -113,6 +114,9 @@ export function BaseLinks({ baseId }: { baseId: string }) {
             {t`Copy`}
           </Button>
         </div>
+      ) : null}
+      {shares.isError && !shares.data ? (
+        <LoadFailed error={shares.error} part />
       ) : null}
       {live.length > 0 ? (
         <ul className="divide-y divide-border text-sm">

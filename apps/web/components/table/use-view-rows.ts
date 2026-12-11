@@ -38,6 +38,8 @@ export function useViewRows(input: {
   baseId: string;
   tableId: string;
   view: ViewItem | undefined;
+  /** The table's views are known: before, which one is read is not. */
+  ready: boolean;
   config: ViewConfig;
   /** The settings not stored yet (`useViewSettings`). */
   local: ViewPatch;
@@ -45,7 +47,8 @@ export function useViewRows(input: {
   /** The table's fields, in the view's order. */
   columns: readonly CatalogColumn[];
 }) {
-  const { baseId, tableId, view, config, local, search, columns } = input;
+  const { baseId, tableId, view, ready, config, local, search, columns } =
+    input;
   const api = useTRPC();
   const viewType = view?.viewType ?? "grid";
   const grouped = viewType === "grid" && (config.groupBy?.length ?? 0) > 0;
@@ -126,7 +129,7 @@ export function useViewRows(input: {
     [query, stack],
   );
   const layout = rowsLayout({ viewType, grouped, stacked: Boolean(stack) });
-  const rows = useRows(tableId, readQuery, layout);
+  const rows = useRows(tableId, readQuery, layout, ready);
 
   // A calendar shows a page of rows; its days count every row, as the
   // database groups them.

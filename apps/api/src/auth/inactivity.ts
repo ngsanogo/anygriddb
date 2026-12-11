@@ -9,7 +9,7 @@
  * starts the count over.
  */
 import { isAdminOf } from "./instance-roles.js";
-import { inactivityDates, type InstanceSettings } from "@anygriddb/core";
+import type { InstanceSettings } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { resolveSmtp } from "../integrations/smtp.js";
 import { smtpReady } from "../mail.js";
@@ -98,15 +98,13 @@ export async function sweepInactiveAccounts(
           soon.map((row) => row.id),
         )
         .where("inactivityWarnedAt", "is", null)
-        .returning(["id", "activeAt"])
+        .returning("id")
         .execute()
     : [];
+  // Warned once the policy's date is less than a lead away, or past: the
+  // account is disabled a full lead from now, and the warning says when.
+  const disableAt = new Date(now.getTime() + lead(days));
   for (const account of warned) {
-    // The policy's date, but never sooner than the lead from now.
-    const planned = inactivityDates(account.activeAt, { inactiveDays: days });
-    const earliest = new Date(now.getTime() + lead(days));
-    const disableAt =
-      planned && planned.disableAt > earliest ? planned.disableAt : earliest;
     await sendSecurityNotice(deps, account.id, {
       kind: "inactive_soon",
       days,

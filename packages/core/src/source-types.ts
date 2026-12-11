@@ -43,7 +43,7 @@ const POSTGRES: Record<string, FieldType> = {
 
 /** The base name of a PostgreSQL type: `numeric(12,2)` reads as `numeric`. */
 function baseName(type: string): string {
-  return withoutOuterGroup(type).replace(/\[\]$/, "").trim().toLowerCase();
+  return withoutOuterGroup(type).trim().toLowerCase();
 }
 
 export function mapPostgresType(column: SourceColumnType): MappedField {
@@ -186,8 +186,6 @@ const ORACLE: Record<string, FieldType> = {
   nclob: "long_text",
   date: "date",
   timestamp: "datetime",
-  "timestamp with time zone": "datetime",
-  "timestamp with local time zone": "datetime",
   boolean: "boolean",
 };
 
@@ -285,9 +283,7 @@ export function checkChoices(
   const tokens = skeleton
     .split(/[\s(),[\]]+/)
     .filter((token) => token.length > 0)
-    .map((token) =>
-      token === "C" || token === "L" ? token : token.toUpperCase(),
-    );
+    .map((token) => token.toUpperCase());
   if (
     values.length === 0 ||
     !tokens.includes("C") ||

@@ -52,6 +52,7 @@ import {
   stopCurrentTracing,
 } from "./notify/tracing.js";
 import { buildFileIndexes, fileIndexesMissing } from "./data/file-indexes.js";
+import { buildSortIndexes, sortIndexesWaiting } from "./data/sort-indexes.js";
 import { buildTrailIndex, trailsIndexed } from "./data/trail-index.js";
 import { loadTls, TlsKeyUnreadable } from "./tls/authority.js";
 import { listeningText } from "./tls/listener.js";
@@ -265,6 +266,11 @@ if (ownsTables) {
       app.log.error({ err: error }, "trail index build failed");
     },
   );
+  void buildSortIndexes(db, env.DATABASE_URL, app.log).catch(
+    (error: unknown) => {
+      app.log.error({ err: error }, "sort index build failed");
+    },
+  );
 } else {
   void trailsIndexed(db)
     .then((indexed) => {
@@ -286,6 +292,17 @@ if (ownsTables) {
     })
     .catch((error: unknown) => {
       app.log.error({ err: error }, "file index check failed");
+    });
+  void sortIndexesWaiting(db)
+    .then((waiting) => {
+      if (waiting === 0) return;
+      app.log.warn(
+        { waiting },
+        "views of large tables are sorted without the index they are read by: run `anygriddb database indexes` as the tables' owner (under Compose: docker compose run --rm indexes)",
+      );
+    })
+    .catch((error: unknown) => {
+      app.log.error({ err: error }, "sort index check failed");
     });
 }
 

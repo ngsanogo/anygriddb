@@ -204,9 +204,7 @@ export function LogsTab({
             : null}
         </p>
       ) : null}
-      {logs.isError && !invalid ? (
-        <LoadFailed error={logs.error} onRetry={() => void logs.refetch()} />
-      ) : null}
+      {logs.isError && !invalid ? <LoadFailed error={logs.error} /> : null}
       {logs.isLoading && !invalid ? (
         <Loading>
           <SkeletonRows />

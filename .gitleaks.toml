@@ -1,0 +1,36 @@
+# What Gitleaks reads the history for (scripts/lint-security.sh): its own
+# rules, and the made-up values of tests and documentation that they take
+# for secrets. Each is let through by its file, its rule and the value
+# itself, whole: anything else is refused, in that file as in any other,
+# whichever commit holds it.
+[extend]
+useDefault = true
+
+# The lab asks its OpenSearch whether it answers. The password is the
+# container's own variable, read when the check runs: a name, not a value.
+[[allowlists]]
+description = "The name of a variable, in the health check of the lab's OpenSearch"
+targetRules = ["curl-auth-user"]
+condition = "AND"
+paths = ['''^docker/lab/compose\.yml$''']
+regexes = ['''^admin:\$\$OPENSEARCH_INITIAL_ADMIN_PASSWORD$''']
+
+# The guide's examples name a client and its secret by their first letters.
+[[allowlists]]
+description = "A client's identifier and secret cut short, in the OAuth guide's examples"
+targetRules = ["curl-auth-user"]
+condition = "AND"
+paths = ['''^docs/integrations/oauth\.md$''']
+regexes = ['''^'agc_…:ags_…'$''']
+
+# The key the installer's tests move from one file to another: the digits
+# and letters from 0 to f, twice, and what they read as in base64.
+[[allowlists]]
+description = "The key of the installer's tests, as text and in base64"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^scripts/install\.test\.mjs$''']
+regexes = [
+  '''^0123456789abcdef0123456789abcdef$''',
+  '''^MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=$''',
+]

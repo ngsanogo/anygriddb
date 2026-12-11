@@ -78,6 +78,7 @@ function useLimitNames(): Record<LimitId, string> {
     "read.rows_per_page": t`Rows a page reads`,
     "read.groups": t`Groups a page reads`,
     "view.groups": t`Levels of grouping`,
+    "view.sort_indexes": t`Indexes of a table's sorted views`,
     "display.list_rows": t`Rows a list shows`,
     "display.map_places": t`Places a map shows`,
     "display.calendar_rows": t`Rows a calendar shows`,
@@ -175,6 +176,7 @@ function useLimitNames(): Record<LimitId, string> {
     "sockets.buffered_bytes": t`What waits for a slow connection`,
     "sockets.queued_messages": t`Messages waiting for a connection`,
     "sockets.early_messages": t`Messages before a connection is ready`,
+    "connections.requests_at_once": t`Requests at once on one HTTP/2 connection`,
     "copy.answer_bytes": t`An answer of a store read through its API`,
     "copy.collections_listed": t`Collections or indices listed`,
     "copy.fields_read": t`Fields read of a collection or an index`,
@@ -211,6 +213,7 @@ function useLimitNames(): Record<LimitId, string> {
     "restore.points_per_base": t`Restore points of a base`,
     "write.links_per_cell": t`Links written to one cell`,
     "display.table_activity": t`Tables a base's activity names`,
+    "display.history_events": t`Changes a row's history shows at a time`,
     "snapshot.rows": t`Rows of a table in a snapshot`,
     "snapshot.line_bytes": t`A line of a snapshot`,
     "snapshot.tables": t`Tables of a snapshot`,
@@ -236,12 +239,15 @@ function useLimitNames(): Record<LimitId, string> {
     "timeout.download_ms": t`A file read from a link, to import it`,
     "timeout.client_status_fence_ms": t`A client's row held while its status changes`,
     "timeout.first_bytes_ms": t`A connection's first bytes`,
+    "timeout.idle_connection_ms": t`An HTTP/2 connection that carries nothing`,
+    "timeout.request_received_ms": t`A request received whole`,
     "retention.staged_import_seconds": t`A file sent to import, not yet imported`,
     "retention.queued_import_seconds": t`An import waiting for its job`,
     "retention.staged_workbook_seconds": t`A workbook sent, not yet imported`,
     "retention.queued_workbook_seconds": t`A workbook waiting for its job`,
     "retention.parse_folder_ms": t`An import's working folder`,
     "automation.script_answer_bytes": t`An answer a script's call reads`,
+    "browser.keepalive_bytes": t`What the browser keeps of a change once the page is left`,
     "import.call_answer_bytes": t`An answer of an import from another product`,
     "import.link_redirects": t`Redirects followed by a file read from a link`,
     "release.answer_bytes": t`The answer to a check for a newer version`,
@@ -365,6 +371,7 @@ function useScopeNames(): Record<LimitScope, string> {
     link: t`A link`,
     file: t`A file`,
     cell: t`A cell`,
+    table: t`A table`,
     base: t`A base`,
   };
 }
@@ -409,15 +416,7 @@ export function LimitsTab() {
   const setBy = useSetByNames();
   const failed = limits.error ?? settings.error;
   if (failed) {
-    return (
-      <LoadFailed
-        error={failed}
-        onRetry={() => {
-          void limits.refetch();
-          void settings.refetch();
-        }}
-      />
-    );
+    return <LoadFailed error={failed} />;
   }
   if (!limits.data || !settings.data)
     return (

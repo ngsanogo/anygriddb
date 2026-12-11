@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import { decodeBase32, totpCode } from "../../api/src/auth/totp-code.ts";
 import { journeysDatabaseUrl } from "./database-url";
 
@@ -28,6 +28,78 @@ export function watchPolicy(page: Page): string[] {
       blocked.push(message.text());
   });
   return blocked;
+}
+
+/** The procedures a call to `/trpc/` names, one or a batch's. */
+function proceduresOf(url: URL): string[] {
+  return decodeURIComponent(
+    url.pathname.slice(url.pathname.indexOf("/trpc/") + "/trpc/".length),
+  ).split(",");
+}
+
+/**
+ * Fails the reads whose procedure `cut` matches, as the server answers
+ * when its database is away, and lets every other call through, those
+ * sent in the same batch included. Returns what lets them through again.
+ */
+export async function failReads(
+  page: Page,
+  cut: RegExp,
+): Promise<() => Promise<void>> {
+  const failure = (path: string) => ({
+    error: {
+      message: "Internal server error",
+      code: -32603,
+      data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500, path },
+    },
+  });
+  const handle = async (route: Route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const calls = proceduresOf(url);
+    if (request.method() !== "GET" || !calls.some((call) => cut.test(call))) {
+      await route.continue();
+      return;
+    }
+    if (url.searchParams.get("batch") !== "1") {
+      await route.fulfill({ status: 500, json: failure(calls[0] ?? "") });
+      return;
+    }
+    const response = await route.fetch();
+    const answers = (await response.json()) as unknown[];
+    await route.fulfill({
+      response,
+      status: 207,
+      json: answers.map((answer, index) => {
+        const call = calls[index] ?? "";
+        return cut.test(call) ? failure(call) : answer;
+      }),
+    });
+  };
+  await page.route("**/trpc/**", handle);
+  return () => page.unroute("**/trpc/**", handle);
+}
+
+/**
+ * Cuts the connection under the changes whose procedure `cut` matches, as
+ * a network gone would, and lets every other call through. Returns what
+ * lets them through again.
+ */
+export async function loseWrites(
+  page: Page,
+  cut: RegExp,
+): Promise<() => Promise<void>> {
+  const handle = async (route: Route) => {
+    const request = route.request();
+    const calls = proceduresOf(new URL(request.url()));
+    if (request.method() === "POST" && calls.some((call) => cut.test(call))) {
+      await route.abort("internetdisconnected");
+      return;
+    }
+    await route.continue();
+  };
+  await page.route("**/trpc/**", handle);
+  return () => page.unroute("**/trpc/**", handle);
 }
 
 /**
@@ -440,6 +512,19 @@ export async function openAdmin(
   } else {
     await rail.getByRole("link", { name: section, exact: true }).click();
   }
+}
+
+/**
+ * Opens a base's settings once the page has read and drawn its parts.
+ * Each part grows as its read answers, and what lies below it moves: a
+ * button pressed as it moves is released off it, and nothing is asked.
+ */
+export async function openBaseSettings(
+  page: Page,
+  base: string,
+): Promise<void> {
+  await page.goto(`${base}/settings`);
+  await page.waitForLoadState("networkidle");
 }
 
 /**

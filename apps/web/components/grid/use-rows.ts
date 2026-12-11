@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useChannel } from "../../lib/realtime";
+import type { ServerMessage } from "../../lib/realtime-connection";
 import { trpc, type RouterInputs } from "../../lib/trpc";
 import type { RowItem } from "../../lib/types";
 import { ceilingOf } from "@anygriddb/core";
@@ -512,15 +513,42 @@ export class RowPages {
 }
 
 /**
+ * What a message on the table's channel has read again: the rows it
+ * names, every page loaded, or nothing. Rows added or removed move the
+ * others, and a change in a kanban may move its card to another stack:
+ * the pages are read again.
+ */
+export function readAfter(
+  message: ServerMessage,
+  layout: RowsLayout,
+): readonly string[] | "pages" | null {
+  if (message.type === "rows" && message.op === "update") {
+    return layout === "stacks" ? "pages" : message.rowIds;
+  }
+  if (
+    message.type === "rows" ||
+    message.type === "refresh" ||
+    message.type === "delete"
+  ) {
+    return "pages";
+  }
+  return null;
+}
+
+/**
  * Pages of rows fetched as they scroll into view. A grouped grid's first
  * page also says where each group starts, so its headers are laid out
  * before the rows under them are read; a kanban's, where each stack does.
  * Socket messages re-read changed rows by id, or reload the loaded pages.
+ * Nothing is read while `ready` is false: what the read will ask is not
+ * settled (a table's views are on their way), and rows read now would be
+ * read again.
  */
 export function useRows(
   tableId: string,
   query: RowsQuery,
   layout: RowsLayout,
+  ready = true,
 ): RowsState {
   const pageSize =
     layout === "onePage" ? ceilingOf("display.calendar_rows") : PAGE_SIZE;
@@ -535,29 +563,20 @@ export function useRows(
     setStore(new RowPages(key, tableId, query, pageSize, groups));
   }
   useEffect(() => {
+    if (!ready) return;
     store.start();
     return () => {
       store.close();
     };
-  }, [store]);
+  }, [store, ready]);
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
 
   useChannel(tableId, {
     message: (message) => {
       // What others did is read once per burst, not once per message.
-      if (
-        message.type === "rows" &&
-        message.op === "update" &&
-        layout !== "stacks"
-      ) {
-        store.refetchIdsSoon(message.rowIds);
-      } else if (
-        message.type === "rows" ||
-        message.type === "refresh" ||
-        message.type === "delete"
-      ) {
-        store.refreshSoon();
-      }
+      const read = readAfter(message, layout);
+      if (read === "pages") store.refreshSoon();
+      else if (read) store.refetchIdsSoon(read);
     },
     // Every tab comes back at once when the server does: spread out.
     resync: () => {

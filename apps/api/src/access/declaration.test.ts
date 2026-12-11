@@ -10,6 +10,7 @@ import {
   watchDemands,
   type Demand,
 } from "./declaration.js";
+import { registry } from "../observability.js";
 
 const nobody = {
   isAdmin: false,
@@ -69,6 +70,35 @@ describe("a check under its way in's declaration", () => {
         () => granted("viewer", "views.manage"),
       ),
     ).toBe(false);
+  });
+
+  it("lets a check its way in did not declare decide, once running, and counts it", async () => {
+    const counted = async () =>
+      (
+        await registry
+          .getSingleMetric("anygriddb_undeclared_permission_total")
+          ?.get()
+      )?.values[0]?.value ?? 0;
+    const before = await counted();
+    const warned: string[] = [];
+    const running = process.env.VITEST;
+    delete process.env.VITEST;
+    let decided: boolean;
+    try {
+      decided = runDeclared(
+        "rows.read",
+        { asks: ["rows.read"] },
+        () => granted("owner", "data.export"),
+        (message) => warned.push(message),
+      );
+    } finally {
+      process.env.VITEST = running;
+    }
+    expect([decided, warned, (await counted()) - before]).toEqual([
+      true,
+      ["rows.read asks data.export without declaring it"],
+      1,
+    ]);
   });
 
   it("asks a permission of Administration of what the account is", () => {

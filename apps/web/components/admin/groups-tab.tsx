@@ -37,9 +37,7 @@ export function GroupsTab() {
   const needs = useNeeds();
 
   if (groups.isError) {
-    return (
-      <LoadFailed error={groups.error} onRetry={() => void groups.refetch()} />
-    );
+    return <LoadFailed error={groups.error} />;
   }
   if (!groups.data)
     return (

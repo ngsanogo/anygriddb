@@ -2,7 +2,8 @@
  * One journey of a base held in a SQL source (ADR 0090), played against
  * each engine that can hold one: its schema, a table and its rows, a
  * field added and placed, a kind of field refused, a refresh that finds
- * nothing to change, then a field, the table, and the schema dropped.
+ * nothing to change, then a field, the table, and the base purged with
+ * the schema it owns, once its name is typed.
  */
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,7 +14,12 @@ import { expect } from "vitest";
 import { loadEngine } from "../data/engine.js";
 import { readPage } from "../data/rows.js";
 import { addColumn, insertBase, insertTable } from "../data/schema-ops.js";
-import { purgeItem, trashColumn, trashTable } from "../data/trash.js";
+import {
+  purgeItem,
+  trashBase,
+  trashColumn,
+  trashTable,
+} from "../data/trash.js";
 import { DiskStore } from "../files/index.js";
 import { createRows, loadRowScope, updateRows } from "../services/rows.js";
 import { refreshExposedTable } from "./expose.js";
@@ -197,10 +203,37 @@ export async function exerciseHostedBase(input: {
   await expect(dropHostedSchema(db, base.id, "public")).rejects.toMatchObject({
     code: "invalid_arguments",
   });
-  await dropHostedSchema(db, base.id, schema);
-  expect(
-    await count(
+  // The base's permanent delete takes its schema only by its own name:
+  // another typed drops nothing and keeps the base.
+  const schemas = () =>
+    count(
       `select count(*) from information_schema.schemata where schema_name = '${schema}'`,
-    ),
-  ).toBe(0);
+    );
+  const bases = async () =>
+    (
+      await db
+        .selectFrom("bases")
+        .select("id")
+        .where("id", "=", base.id)
+        .execute()
+    ).length;
+  await trashBase(db, admin, base.id);
+  await expect(
+    purgeItem(purge, {
+      kind: "base",
+      id: base.id,
+      actorId: admin,
+      dropSchema: "public",
+    }),
+  ).rejects.toMatchObject({ code: "invalid_arguments" });
+  expect([await schemas(), await bases()]).toEqual([1, 1]);
+  expect(
+    await purgeItem(purge, {
+      kind: "base",
+      id: base.id,
+      actorId: admin,
+      dropSchema: schema,
+    }),
+  ).toBe(true);
+  expect([await schemas(), await bases()]).toEqual([0, 0]);
 }

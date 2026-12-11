@@ -53,6 +53,7 @@ import { sweepOrphanFiles } from "./files/sweep.js";
 import { copyFiles, type CopyReport } from "./files/transfer.js";
 import { recoverTrashedLinks } from "./data/trash-links.js";
 import { buildFileIndexes } from "./data/file-indexes.js";
+import { buildSortIndexes } from "./data/sort-indexes.js";
 import { buildTrailIndex } from "./data/trail-index.js";
 import {
   describeTrailReport,
@@ -81,8 +82,9 @@ const USAGE = `Usage:
       migrations, and gives <name> (anygriddb_app) what the application
       needs and no table of its own.
   anygriddb database indexes
-      With that same address: builds the indexes file fields and the change
-      trail lack, beside the writes. A role of its own cannot.
+      With that same address: builds the indexes file fields, the change
+      trail and sorted views of large tables lack, beside the writes. A
+      role of its own cannot.
   anygriddb trail verify < <file>
       Compares what a collector kept of the change trail, one batch a line,
       read on the standard input, with the database: a batch lost or changed, an event changed, deleted
@@ -323,6 +325,9 @@ async function databaseIndexes(args: string[]): Promise<number> {
     await buildFileIndexes(db, url, log);
     await buildTrailIndex(db, url, log).catch((error: unknown) => {
       log.error({ err: error }, "trail index failed");
+    });
+    await buildSortIndexes(db, url, log).catch((error: unknown) => {
+      log.error({ err: error }, "sort index failed");
     });
   } finally {
     await close();

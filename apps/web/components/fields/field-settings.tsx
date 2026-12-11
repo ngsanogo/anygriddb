@@ -16,6 +16,7 @@ import {
   type DraftSpot,
   type FieldDraft,
   type FieldOption,
+  misnamedOptions,
   moveOption,
   typedBound,
 } from "./field-draft";
@@ -61,14 +62,22 @@ function OptionsEditor({
   options,
   onChange,
   missing,
+  misnamed,
 }: {
   options: FieldOption[];
   onChange: (options: FieldOption[]) => void;
   /** The list may not be empty, and is. */
   missing: boolean;
+  /** Some options have no name, or another's: say which. */
+  misnamed: boolean;
 }) {
   const { t } = useLingui();
   const [draft, setDraft] = useState("");
+  const misnamedAt = misnamedOptions(options);
+  // The first of them takes the keyboard when the dialog says so: it
+  // holds the control's name before then.
+  const first = Math.min(...misnamedAt);
+  const wrong = misnamed ? misnamedAt : new Set<number>();
   return (
     <div className="flex flex-col gap-1.5">
       <Label>{t`Options`}</Label>
@@ -117,6 +126,11 @@ function OptionsEditor({
             <Input
               className="h-8"
               aria-label={t`Option name`}
+              id={index === first ? DRAFT_SPOT_CONTROLS.optionNames : undefined}
+              {...missingProps(
+                DRAFT_SPOT_CONTROLS.optionNames,
+                wrong.has(index),
+              )}
               value={option.name}
               onChange={(event) =>
                 onChange(
@@ -137,6 +151,12 @@ function OptionsEditor({
           </li>
         ))}
       </ul>
+      {wrong.size > 0 ? (
+        <Missing
+          control={DRAFT_SPOT_CONTROLS.optionNames}
+          text={t`Give each option a name of its own.`}
+        />
+      ) : null}
       <form
         className="flex gap-1.5"
         onSubmit={(event) => {
@@ -192,6 +212,7 @@ export function OptionsSettings({ draft, set, problems }: SettingsProps) {
         options={draft.options}
         onChange={(options) => set({ options })}
         missing={problems?.has("options") === true}
+        misnamed={problems?.has("optionNames") === true}
       />
       <div className="flex flex-col gap-1">
         <Label htmlFor="field-appearance">{t`Display`}</Label>

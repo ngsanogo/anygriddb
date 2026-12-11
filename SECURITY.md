@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report (suspected) security vulnerabilities to ngsanogo@proton.me, or privately through GitHub: [report a vulnerability](https://github.com/anygriddb/anygriddb/security/advisories/new). Do not open a public issue.
+Please report (suspected) security vulnerabilities to ngsanogo@proton.me, or privately through GitHub: [report a vulnerability](https://github.com/ngsanogo/anygriddb/security/advisories/new). Do not open a public issue.
 
 - You will receive an answer within 7 working days.
 - If the issue is confirmed, a fix is released as soon as its complexity allows, and the advisory is published with it.

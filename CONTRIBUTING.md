@@ -88,6 +88,7 @@ stack in Docker:
 | `pnpm test:coverage`                          | the unit tests, measured: `coverage/unit/` in each package (lcov and totals)                                            |
 | `pnpm test:integration:coverage`              | the integration tests, measured: `apps/api/coverage/integration/`, and `coverage/engines/` for the client engines'      |
 | `pnpm --filter @anygriddb/core test:mutation` | the core's sources changed one mutant at a time, to find what its tests let pass (`reports/mutation/`); long, not in CI |
+| `pnpm --filter @anygriddb/web test:mutation`  | the same for the app's modules in `.ts` (its screens are the journeys'), the text of its Lingui macros left as it is    |
 | `pnpm test:samples`                           | sample databases on five engines ([`docker/lab/README.md`](docker/lab/README.md))                                       |
 | `pnpm vps:up`, `vps:run`, `vps:down`          | the stack under a small server's limits, and its load report (`scripts/vps/`)                                           |
 | `pnpm --filter @anygriddb/web i18n:extract`   | refresh the Lingui catalogs                                                                                             |
@@ -204,11 +205,11 @@ so they are not checked.
 
 What runs where:
 
-| When             | What                                                                                                                                                                                         |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `git commit`     | Prettier on staged files; commit message format                                                                                                                                              |
-| `pnpm check`, CI | format, `scripts/check-conventions.mjs` (file names, migrations, versions, no merge's conflict marker), `scripts/check-licenses.mjs` (every dependency's license), ESLint, types, unit tests |
-| CI on every PR   | integration and e2e tests, translation catalogs, title, commit messages, CodeQL, dependency review                                                                                           |
+| When             | What                                                                                                                                                                                                                                     |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `git commit`     | Prettier on staged files; commit message format                                                                                                                                                                                          |
+| `pnpm check`, CI | format, `scripts/check-conventions.mjs` (file names, migrations, versions, no merge's conflict marker, no character nobody sees written as itself), `scripts/check-licenses.mjs` (every dependency's license), ESLint, types, unit tests |
+| CI on every PR   | integration and e2e tests, translation catalogs, title, commit messages, CodeQL, dependency review                                                                                                                                       |
 
 ## Messages (i18n)
 
@@ -287,12 +288,14 @@ an allowlist; a new third-party action needs a maintainer to add it. Their
 jobs get the permissions they use and no more, and a checkout keeps no
 token. Every pull request runs ShellCheck on the scripts, Hadolint on the
 image's recipe, and Gitleaks over the whole history
-(`scripts/lint-security.sh`); a value known to be made up is listed by its
-fingerprint in `.gitleaksignore`. A pull request runs the tests of the
+(`scripts/lint-security.sh`); a value known to be made up is let through by
+`.gitleaks.toml`, by its file, its rule and the value itself. A pull request runs the tests of the
 packages it changes, and every test, none replayed from the cache, once it
 changes a file outside the packages: the workflows, `scripts/`, `docker/`,
-or the root's configuration (`scripts/ci-turbo.sh`). Trivy scans the image's
-system and Node.js packages on `main` and daily. Secrets belong in GitHub
+or the root's configuration (`scripts/ci-turbo.sh`). Trivy scans `docker/` for Dockerfile misconfig on every Security run, the
+lockfile for HIGH/CRITICAL advisories on each pull request, and the image's
+system and Node.js packages on `main` and daily. OpenSSF Scorecard runs on
+`main` (and weekly) and publishes its results. Secrets belong in GitHub
 Actions secrets or `docker/.env`, never in the tree.
 
 What takes hours runs in `Verify` (`.github/workflows/verify.yml`): each
@@ -354,7 +357,7 @@ Until 1.0, a release that breaks something raises the second number
    commit. It then builds the image for
    `linux/amd64` and `linux/arm64`, each on a runner of its own, starts
    each as an operator does and scans its packages, and only then
-   pushes them to `ghcr.io/anygriddb/anygriddb` under one name (version,
+   pushes them to `ghcr.io/ngsanogo/anygriddb` under one name (version,
    minor, and `latest`) and opens a GitHub Release with the tag's notes,
    the digest pin (`image-pin.env`), and the packages each image holds
    (`anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`). A step

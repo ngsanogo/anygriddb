@@ -7,6 +7,10 @@ import {
   buildDuplicateStates,
   buildSequenceAfter,
 } from "./duplicate";
+import {
+  expectTablesChecked,
+  outcome,
+} from "./statement-builders.test-helpers";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const TABLE = "22222222-2222-4222-8222-222222222222";
@@ -196,5 +200,149 @@ describe("copying the comments of a table's rows", () => {
     expect(() =>
       buildDuplicateComments({ ...base, toTableId: "not an id" }),
     ).toThrow();
+  });
+});
+
+describe("what a copy's statements refuse, field by field", () => {
+  const builders = {
+    comments: (change: object) =>
+      buildDuplicateComments({
+        from: "t_a",
+        to: "t_b",
+        fromTableId: TABLE,
+        toTableId: USER,
+        after: "0",
+        upto: "10",
+        ...change,
+      }),
+    rows: (change: object) =>
+      buildDuplicateRows({
+        from: "t_a",
+        to: "t_b",
+        columns: [{ from: "title", to: "title" }],
+        after: "0",
+        limit: 10,
+        ...change,
+      }),
+    sequence: (change: object) =>
+      buildSequenceAfter({ table: "t_b", last: "10", ...change }),
+    states: (change: object) =>
+      buildDuplicateStates({
+        from: "t_a",
+        to: "t_b",
+        first: "draft",
+        after: "0",
+        upto: "10",
+        limit: 10,
+        ...change,
+      }),
+    self: (change: object) =>
+      buildDuplicateSelfLinks({
+        from: "t_a",
+        to: "t_b",
+        fromColumn: "parent",
+        toColumn: "parent",
+        after: "0",
+        upto: "10",
+        ...change,
+      }),
+    junction: (change: object) =>
+      buildDuplicateJunction({
+        from: "t_a",
+        to: "t_b",
+        fromJunction: "j_a",
+        toJunction: "j_b",
+        self: false,
+        field: "tags",
+        userId: USER,
+        tableId: TABLE,
+        after: "0",
+        upto: "10",
+        ...change,
+      }),
+  };
+
+  it("takes each statement as written, and refuses a table or a field it cannot name, by what it is", () => {
+    expectTablesChecked(builders, {
+      comments: ["from", "to"],
+      rows: ["from", "to"],
+      sequence: ["table"],
+      states: ["from", "to"],
+      self: ["from", "to"],
+      junction: ["from", "to", "fromJunction", "toJunction"],
+    });
+    for (const run of [
+      () => builders.rows({ columns: [{ from: "Title", to: "title" }] }),
+      () => builders.rows({ columns: [{ from: "title", to: "a b" }] }),
+      () => builders.self({ fromColumn: "a-b" }),
+      () => builders.self({ toColumn: "A" }),
+      () => builders.junction({ field: "a b" }),
+    ]) {
+      expect(outcome(run)).toBe("invalid_column_name");
+    }
+  });
+
+  it("refuses a row's number with anything before or after its digits", () => {
+    for (const bad of ["1x", "x1", " 1", "-1", "1".repeat(20)]) {
+      for (const [name, key] of [
+        ["comments", "after"],
+        ["comments", "upto"],
+        ["rows", "after"],
+        ["sequence", "last"],
+        ["states", "after"],
+        ["states", "upto"],
+        ["self", "after"],
+        ["self", "upto"],
+        ["junction", "after"],
+        ["junction", "upto"],
+      ] as Array<[keyof typeof builders, string]>) {
+        expect(
+          outcome(() => builders[name]({ [key]: bad })),
+          `${name}.${key} ${bad}`,
+        ).toBe("invalid_body");
+      }
+    }
+  });
+
+  it("refuses a table's id that is not an id, whole", () => {
+    for (const bad of [`x${TABLE}`, `${TABLE}x`]) {
+      expect(outcome(() => builders.comments({ fromTableId: bad }))).toBe(
+        "invalid_body",
+      );
+      expect(outcome(() => builders.comments({ toTableId: bad }))).toBe(
+        "invalid_body",
+      );
+    }
+  });
+
+  it("copies at least one row at a time, and reads states within a page", () => {
+    expect(outcome(() => builders.rows({ limit: 1 }))).toBe("ok");
+    expect(outcome(() => builders.rows({ limit: 0 }))).toBe("invalid_limit");
+    expect(outcome(() => builders.rows({ limit: 2.5 }))).toBe("invalid_limit");
+    expect(outcome(() => builders.states({ limit: 1 }))).toBe("ok");
+    expect(outcome(() => builders.states({ limit: 1000 }))).toBe("ok");
+    expect(outcome(() => builders.states({ limit: 0 }))).toBe("invalid_limit");
+    expect(outcome(() => builders.states({ limit: 1001 }))).toBe(
+      "invalid_limit",
+    );
+  });
+
+  it("names the rows a link points at, and binds the range it copies", () => {
+    expect(builders.sequence({})).toEqual({
+      text: "select ag_set_row_number($1::text, $2::text)",
+      values: ["t_b", "10"],
+    });
+    const self = builders.self({});
+    expect(self.text).toContain('set "parent" = t."id"');
+    expect(self.text).toContain('on r."id" = s."parent" join');
+    expect(self.values).toEqual(["0", "10"]);
+    const linked = builders.junction({ self: true });
+    expect(linked.text).toContain(
+      'join "t_a" r on r."id" = j."right_id" join "t_b" t on t."ag_seq" = r."ag_seq" where',
+    );
+    // A link to another table points at the same rows: it adds no join.
+    expect(builders.junction({}).text).toContain(
+      'join "t_b" d on d."ag_seq" = s."ag_seq" where',
+    );
   });
 });

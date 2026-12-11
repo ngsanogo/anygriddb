@@ -17,6 +17,7 @@ const PUBLIC_URL = "https://grid.example.org";
 
 type RpcReply = {
   status: number;
+  headers: Headers;
   body: {
     result?: {
       tools?: Array<{ name: string; annotations?: Record<string, unknown> }>;
@@ -125,6 +126,7 @@ describe("the MCP server", () => {
     });
     return {
       status: response.status,
+      headers: response.headers,
       body: (await response.json()) as RpcReply["body"],
     };
   }
@@ -136,6 +138,9 @@ describe("the MCP server", () => {
       clientInfo: { name: "test", version: "1" },
     });
     expect(init.status).toBe(200);
+    expect(init.body.result).toMatchObject({
+      serverInfo: { name: "anygriddb" },
+    });
     const listed = await rpc(writer, "tools/list");
     const tools = listed.body.result?.tools ?? [];
     expect(tools.map((tool) => tool.name).sort()).toEqual([
@@ -149,8 +154,107 @@ describe("the MCP server", () => {
       "transition_record",
       "update_records",
     ]);
-    const read = tools.find((tool) => tool.name === "list_records");
-    expect(read?.annotations?.readOnlyHint).toBe(true);
+    // What a client goes by to ask its person first: a write that
+    // replaces or removes says so, and none reaches past the instance.
+    const reads = { readOnlyHint: true, openWorldHint: false };
+    expect(
+      Object.fromEntries(tools.map((tool) => [tool.name, tool.annotations])),
+    ).toEqual({
+      list_bases: reads,
+      list_tables: reads,
+      get_openapi: reads,
+      list_records: reads,
+      get_record: reads,
+      create_records: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+      update_records: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      transition_record: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+      delete_records: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    });
+  });
+
+  it("gives a base's OpenAPI document, its tables' paths in it", async () => {
+    const answer = await rpc(reader, "tools/call", {
+      name: "get_openapi",
+      arguments: { baseId },
+    });
+    expect(answer.body.result?.isError).toBeFalsy();
+    const document = answer.body.result?.structuredContent as {
+      openapi?: string;
+      paths?: Record<string, unknown>;
+    };
+    expect(document.openapi).toMatch(/^3\.1\./);
+    expect(Object.keys(document.paths ?? {})).toContain(
+      `/tables/${tableId}/records`,
+    );
+  });
+
+  it("deletes several records at once, and no more than a hundred", async () => {
+    const made = await rpc(writer, "tools/call", {
+      name: "create_records",
+      arguments: {
+        tableId,
+        records: [
+          { fields: { name: "Gone 1" } },
+          { fields: { name: "Gone 2" } },
+        ],
+      },
+    });
+    const ids = (
+      made.body.result?.structuredContent?.records as Array<{ id: string }>
+    ).map((record) => record.id);
+    const code = (reply: RpcReply) =>
+      (
+        JSON.parse(reply.body.result?.content?.[0]?.text ?? "{}") as {
+          code?: string;
+        }
+      ).code;
+    const many = await rpc(writer, "tools/call", {
+      name: "delete_records",
+      arguments: {
+        tableId,
+        recordIds: Array.from({ length: 101 }, (_, i) => String(900_001 + i)),
+      },
+    });
+    const none = await rpc(writer, "tools/call", {
+      name: "delete_records",
+      arguments: { tableId, recordIds: [] },
+    });
+    // A reason longer than any field's trail would keep is refused.
+    const long = await rpc(writer, "tools/call", {
+      name: "delete_records",
+      arguments: { tableId, recordIds: ids, reason: "x".repeat(501) },
+    });
+    expect([code(many), code(none), code(long)]).toEqual([
+      "invalid_input",
+      "invalid_input",
+      "invalid_input",
+    ]);
+    const deleted = await rpc(writer, "tools/call", {
+      name: "delete_records",
+      arguments: { tableId, recordIds: ids, reason: "x".repeat(500) },
+    });
+    expect(deleted.body.result?.structuredContent).toEqual({
+      records: ids.map((id) => ({ id, deleted: true })),
+    });
   });
 
   it("writes and reads rows under the token's rights", async () => {
@@ -384,7 +488,12 @@ describe("the MCP server", () => {
   });
 
   it("refuses a call without a token, with a session cookie, or from another origin", async () => {
-    expect((await rpc(null, "tools/list")).status).toBe(401);
+    const anonymous = await rpc(null, "tools/list");
+    expect([
+      anonymous.status,
+      anonymous.headers.get("www-authenticate"),
+      anonymous.body.code,
+    ]).toEqual([401, 'Bearer realm="anygriddb"', "unauthenticated"]);
     expect(
       (await rpc(null, "tools/list", {}, { cookie: "__Host-ag_session=x" }))
         .status,
@@ -396,7 +505,7 @@ describe("the MCP server", () => {
       {},
       { origin: "https://evil.example.com" },
     );
-    expect(foreign.status).toBe(403);
+    expect([foreign.status, foreign.body.code]).toEqual([403, "access_denied"]);
     const ours = await rpc(writer, "tools/list", {}, { origin: PUBLIC_URL });
     expect(ours.status).toBe(200);
   });

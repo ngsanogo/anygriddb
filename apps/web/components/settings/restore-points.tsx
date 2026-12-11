@@ -17,6 +17,7 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
 import { RuledSection } from "../shell/notebook-page";
 import { useInvalidateCatalog } from "../shell/sidebar";
+import { LoadFailed } from "../shell/load-failed";
 
 /**
  * A base's restore points (ADR 0077): the whole base kept on the instance
@@ -160,6 +161,9 @@ export function RestorePoints({
         <Loading>
           <SkeletonRows />
         </Loading>
+      ) : null}
+      {listed.isError && !listed.data ? (
+        <LoadFailed error={listed.error} part />
       ) : null}
       {listed.data && points.length === 0 ? (
         <p className="text-sm text-muted-foreground">

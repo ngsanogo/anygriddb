@@ -134,9 +134,7 @@ export function DashboardList({ baseId }: { baseId: string }) {
           <SkeletonRows rows={3} columns={2} />
         </Loading>
       ) : null}
-      {list.isError ? (
-        <LoadFailed error={list.error} onRetry={() => void list.refetch()} />
-      ) : null}
+      {list.isError ? <LoadFailed error={list.error} /> : null}
       {!list.isLoading && !list.isError && dashboards.length === 0 ? (
         <EmptyState
           title={t`No dashboards yet.`}

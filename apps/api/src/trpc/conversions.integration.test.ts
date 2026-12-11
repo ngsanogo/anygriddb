@@ -17,7 +17,7 @@ import {
 } from "@anygriddb/core";
 import { runStatement, type Database } from "@anygriddb/db";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import { withAudit } from "../data/audit-context.js";
 import { loadEngine } from "../data/engine.js";
@@ -58,6 +58,7 @@ type Column = {
   label: string;
   fieldType: StoredType;
   config?: Record<string, unknown>;
+  unique?: boolean;
 };
 
 const field = (
@@ -376,6 +377,19 @@ describe("a field converted", () => {
         values: [],
       });
       expect(seen[0]?.value).toBe("2024-02-29 00:00");
+    });
+
+    it("shows a day made an instant as the person converting reads it", async () => {
+      const { id } = await tableWith(
+        [field("v", "date")],
+        [{ v: "2024-02-29" }],
+      );
+      const before = await preview(id, "v", "datetime", {
+        timeZone: NEW_YORK,
+      });
+      expect(before.samples).toEqual([
+        { before: "2024-02-29", after: "2024-02-29 00:00:00" },
+      ]);
     });
 
     it("refuses a zone that is none, and a conversion without a zone", async () => {
@@ -985,20 +999,71 @@ describe("a field converted", () => {
   describe("a large table", () => {
     const ROWS = 100_000;
 
-    async function seeded(rows: number) {
-      const table = await tableWith([field("v", "text")]);
+    async function seeded(
+      rows: number,
+      column: Column = field("v", "text"),
+      value = "(i % 1000)::text",
+    ) {
+      const table = await tableWith([column]);
       await withAudit(
         db,
         { userId: ownerId, tableId: table.id, source: "web" },
         (tx) =>
           sql
             .raw(
-              `insert into "${table.physical}" ("title", "v") select 'r' || i, (i % 1000)::text from generate_series(1, ${String(rows)}) i`,
+              `insert into "${table.physical}" ("title", "v") select 'r' || i, ${value} from generate_series(1, ${String(rows)}) i`,
             )
             .execute(tx),
       );
       return table;
     }
+
+    /** More rows than a conversion takes at once, as few as go to a job. */
+    const JOB_ROWS = 20_500;
+
+    const jobOf = (jobId: string) =>
+      db
+        .selectFrom("jobs")
+        .selectAll()
+        .where("id", "=", jobId)
+        .executeTakeFirstOrThrow();
+
+    const printOf = async (physical: string) =>
+      (
+        await runStatement(db, {
+          text: `select md5(string_agg("v"::text, ',' order by "ag_seq")) as "print" from "${physical}"`,
+          values: [],
+        })
+      )[0]?.print;
+
+    const isUnique = async (tableId: string) =>
+      (
+        await db
+          .selectFrom("dataColumns")
+          .select("isUnique")
+          .where("tableId", "=", tableId)
+          .where("name", "=", "v")
+          .executeTakeFirstOrThrow()
+      ).isUnique;
+
+    /** A row given the value another row holds. */
+    const copied = async (tableId: string, physical: string) => {
+      const [first, second] = await runStatement(db, {
+        text: `select "id", "v"::text as "value" from "${physical}" order by "ag_seq" limit 2`,
+        values: [],
+      });
+      return errorCode(
+        owner.call().rows.updateMany({
+          tableId,
+          updates: [
+            {
+              rowId: second?.id as string,
+              values: { v: first?.value as string },
+            },
+          ],
+        }),
+      );
+    };
 
     const columnType = async (tableId: string, name: string) =>
       (
@@ -1150,15 +1215,16 @@ describe("a field converted", () => {
       expect(await stampsOf()).toEqual(stamped);
     }, 120_000);
 
-    it("stamps only the rows it changed, once it has finished", async () => {
+    it("stamps only the rows it changed, in every batch, once it has finished, and counts them", async () => {
       const { id, physical } = await seeded(25_000);
+      // More rows changed than one batch of the stamp takes.
       await withAudit(
         db,
         { userId: ownerId, tableId: id, source: "web" },
         (tx) =>
           sql
             .raw(
-              `update "${physical}" set "v" = 'not a number' where "ag_seq" in (select "ag_seq" from "${physical}" order by "ag_seq" limit 3)`,
+              `update "${physical}" set "v" = 'not a number' where "ag_seq" % 10 = 0`,
             )
             .execute(tx),
       );
@@ -1182,7 +1248,138 @@ describe("a field converted", () => {
       );
       const after = await stampOf();
       const moved = [...after].filter(([row, at]) => before.get(row) !== at);
-      expect(moved).toHaveLength(3);
+      expect(moved).toHaveLength(2_500);
+      expect(await leftovers(physical)).toEqual({ columns: 0, guards: 0 });
+      const job = await jobOf(started.jobId ?? "");
+      expect(job.result).toEqual({
+        tableId: id,
+        converted: 22_500,
+        lost: 2_500,
+      });
+
+      // Run again once switched, as after a worker that died then: there
+      // is nothing left to do, and nothing to stamp.
+      const again = await runners.convert_column({
+        job,
+        making: unnoted,
+        progress: () => Promise.resolve(),
+      });
+      expect(again.result).toEqual({ tableId: id, converted: 0, lost: 0 });
+      expect(await stampOf()).toEqual(after);
+    }, 120_000);
+
+    it("counts past one batch, and shows first the values it empties", async () => {
+      const { id } = await seeded(
+        4_500,
+        field("v", "text"),
+        "case when i % 10 = 0 then 'not a number' else i::text end",
+      );
+      const before = await preview(id, "v", "number");
+      expect(before).toMatchObject({
+        total: 4_500,
+        lost: 450,
+        rewritten: 0,
+        sampled: false,
+      });
+      expect(before.samples).toEqual(
+        Array.from({ length: 5 }, () => ({
+          before: "not a number",
+          after: null,
+        })),
+      );
+    });
+
+    it("keeps a field of unique values unique", async () => {
+      const { id, physical } = await seeded(
+        JOB_ROWS,
+        { ...field("v", "text"), unique: true },
+        "i::text",
+      );
+      const started = await convert(id, "v", "number");
+      expect(started.jobId).toBeTruthy();
+      await runQueuedJob(
+        queue,
+        started.jobId ?? "",
+        runners,
+        new AbortController().signal,
+      );
+      const job = await jobOf(started.jobId ?? "");
+      expect([job.status, job.errorCode]).toEqual(["done", null]);
+      expect(await columnType(id, "v")).toBe("number");
+      expect(await isUnique(id)).toBe(true);
+      expect(await copied(id, physical)).toBe("value_duplicate");
+      expect(await leftovers(physical)).toEqual({ columns: 0, guards: 0 });
+    }, 120_000);
+
+    it("refuses to make two values of a unique field alike, and leaves it as it was", async () => {
+      const { id, physical } = await seeded(
+        JOB_ROWS,
+        { ...field("v", "text"), unique: true },
+        "case when i = 1 then '007' else i::text end",
+      );
+      const before = await printOf(physical);
+      const started = await convert(id, "v", "number");
+      expect(started.jobId).toBeTruthy();
+      await runQueuedJob(
+        queue,
+        started.jobId ?? "",
+        runners,
+        new AbortController().signal,
+      );
+      const job = await jobOf(started.jobId ?? "");
+      expect([job.status, job.errorCode]).toEqual([
+        "failed",
+        "duplicate_values",
+      ]);
+      expect(await columnType(id, "v")).toBe("text");
+      expect(await printOf(physical)).toBe(before);
+      expect(await isUnique(id)).toBe(true);
+      expect(await copied(id, physical)).toBe("value_duplicate");
+      expect(await leftovers(physical)).toEqual({ columns: 0, guards: 0 });
+    }, 120_000);
+
+    it("waits for a reader that holds the table, a few seconds at a time, rather than fail", async () => {
+      const { id, physical } = await seeded(JOB_ROWS);
+      const started = await convert(id, "v", "number");
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let holding = false;
+      const reader = db.transaction().execute(async (tx) => {
+        await sql
+          .raw(`lock table "${physical}" in access share mode`)
+          .execute(tx);
+        holding = true;
+        await held;
+      });
+      await vi.waitFor(() => {
+        expect(holding).toBe(true);
+      });
+      const running = runQueuedJob(
+        queue,
+        started.jobId ?? "",
+        runners,
+        new AbortController().signal,
+      );
+      // Seen waiting for the table, then held longer than one wait lasts.
+      await vi.waitFor(
+        async () => {
+          const [waiting] = await runStatement(db, {
+            text: `select count(*)::int as "count" from pg_locks where relation = to_regclass($1) and not granted`,
+            values: [`"${physical}"`],
+          });
+          expect(waiting?.count).toBeGreaterThan(0);
+        },
+        { timeout: 30_000, interval: 50 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 4_000));
+      release();
+      await reader;
+      await running;
+      const job = await jobOf(started.jobId ?? "");
+      expect([job.status, job.errorCode]).toEqual(["done", null]);
+      expect(await columnType(id, "v")).toBe("number");
       expect(await leftovers(physical)).toEqual({ columns: 0, guards: 0 });
     }, 120_000);
 

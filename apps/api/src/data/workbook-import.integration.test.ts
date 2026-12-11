@@ -180,4 +180,26 @@ describe("a workbook made a base", () => {
       "Unknown import",
     );
   });
+
+  it("refuses sheets that hold more rows together than an import may, each under it", async () => {
+    const { importId } = await staged();
+    const importing = (maxRows: number, name: string) =>
+      importWorkbook(
+        { db, files, maxRows, names: madeNames("en") },
+        { userId: owner, importId, name, sheets: [0, 2], eventKey: "test" },
+      );
+    await expect(importing(601, "Too many")).rejects.toMatchObject({
+      code: "import_too_large",
+    });
+    expect(
+      await db
+        .selectFrom("bases")
+        .select("id")
+        .where("name", "=", "Too many")
+        .execute(),
+    ).toEqual([]);
+    // As many as it may: made.
+    const made = await importing(602, "Just enough");
+    expect(made.report.sheets.map((sheet) => sheet.rows)).toEqual([600, 2]);
+  });
 });

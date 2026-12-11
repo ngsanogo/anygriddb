@@ -27,7 +27,7 @@ else
   if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
     warn "changes not committed: the image is not exactly commit ${commit:0:12}."
   fi
-  if ! git tag --points-at HEAD | grep -Fxq "v$version"; then
+  if ! git tag --points-at HEAD | grep -Fx "v$version" >/dev/null; then
     warn "HEAD is not the release tag v$version: this is a development build."
   fi
 fi

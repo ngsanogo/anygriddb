@@ -7,7 +7,7 @@ import { keyRing } from "../auth/key-ring.js";
 import { removeTable } from "../data/tables.js";
 import { addComment, countComments } from "../data/comments.js";
 import { randomBytes } from "node:crypto";
-import { AppError, buildReadRows } from "@anygriddb/core";
+import { AppError, buildReadRows, homePhysicalName } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import {
@@ -16,7 +16,7 @@ import {
   type StartedTestContainer,
 } from "testcontainers";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { duplicateColumn, readAll } from "../data/data-ops.js";
+import { duplicateColumn, duplicateTable, readAll } from "../data/data-ops.js";
 import { loadEngine } from "../data/engine.js";
 import { grantMember } from "../data/members.js";
 import { listBaseTables } from "../data/outbound.js";
@@ -522,6 +522,30 @@ describe("PostgreSQL sources", () => {
     expect(copied.rows[0]?.amount).not.toBeNull();
     expect(copied.rows[0]?.[amountCopy.name]).toEqual(copied.rows[0]?.amount);
     expect(copied.rows[0]?.[noteCopy.name]).toBe("Paid");
+    // A client's table is not copied whole: its rows stay the client's,
+    // and one AnyGridDB made there keeps its links in the client's
+    // columns. Refused before anything is made.
+    const tablesBefore = await db
+      .selectFrom("dataTables")
+      .select(sql<string>`count(*)`.as("count"))
+      .executeTakeFirstOrThrow();
+    await expect(
+      duplicateTable(db, admin, table, { name: "Invoices", withData: true }),
+    ).rejects.toMatchObject({ code: "external_table_read_only" });
+    await expect(
+      duplicateTable(
+        db,
+        admin,
+        { ...table, physicalName: homePhysicalName("0".repeat(32)) },
+        { name: "Home", withData: false },
+      ),
+    ).rejects.toMatchObject({ code: "source_home_not_duplicated" });
+    expect(
+      await db
+        .selectFrom("dataTables")
+        .select(sql<string>`count(*)`.as("count"))
+        .executeTakeFirstOrThrow(),
+    ).toEqual(tablesBefore);
 
     // A source with exposed tables stays.
     await expect(deleteSource(deps, admin, source.id)).rejects.toThrow(

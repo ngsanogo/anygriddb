@@ -29,8 +29,10 @@ minimumReleaseAge: 10080
 # - glob 7 (GHSA-c6wh-w8c3-cv3g), asked by archiver-utils 2 and 3 under
 #   exceljs: 14 changed glob's API, but they call `glob.sync` alone, which
 #   14 keeps;
-# - minimatch 7 to 11.0.0 (GHSA-g3hv-75wg-m249), asked by the lint tooling,
-#   at a version the glob above takes (11.0.5 or later);
+# - minimatch 7 to 11.0.9 (GHSA-g3hv-75wg-m249, GHSA-3924-r96c-gp9w), asked
+#   by the lint tooling and, through glob, by the static files' server and
+#   the zip library above, at a version the glob above takes (11.0.5 or
+#   later);
 # - uuid 8 asked by exceljs; 11 keeps `v4`;
 # - unzipper 0.10 asked by exceljs brings `binary` and, through it,
 #   `buffers`, a package that states no license; 0.12 reads archives
@@ -40,17 +42,22 @@ minimumReleaseAge: 10080
 # - ws 8 to 8.22 (GHSA-37g9-w4hg-h9qr), asked by @fastify/websocket;
 # - qs before 6.16.1 (GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx,
 #   GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw), asked by the mutation
-#   tests' runner through typed-rest-client, for a reporter not used.
+#   tests' runner through typed-rest-client, for a reporter not used;
+# - cross-spawn 7 to 7.1.1 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+#   GHSA-w3gc-668g-rf8f), asked by the lint tooling and, through
+#   foreground-child, by c8: Windows command and argument handling only,
+#   same API.
 # Older lines outside the advisories (minimatch 3 and 5) stay.
 overrides:
   "glob@>=9.0.0 <14.0.6": "14.0.6"
   "archiver-utils>glob": "14.0.6"
-  "minimatch@>=7.0.0 <11.0.5": "11.0.8"
+  "minimatch@>=7.0.0 <11.0.10": "11.0.10"
   "exceljs>uuid": "11.1.1"
   "exceljs>unzipper": "0.12.5"
   "@hono/node-server@>=2.0.0 <2.1.6": "2.1.6"
   "ws@>=8.0.0 <8.23.0": "8.23.0"
   "qs@<6.16.1": "6.16.2"
+  "cross-spawn@>=7.0.0 <7.1.2": "7.1.2"
 
 # exceljs reads an XLSX import as a stream: unzipper ends it before the last
 # parts are read when a sheet is parked in a temporary file first, and the
@@ -62,5 +69,5 @@ overrides:
 # certificate was then checked against "localhost" (mysql.integration.test.ts).
 patchedDependencies:
   exceljs@4.4.0: patches/exceljs@4.4.0.patch
-  mysql2@3.24.6: patches/mysql2@3.24.6.patch
+  mysql2@3.25.0: patches/mysql2@3.25.0.patch
   unzipper@0.12.5: patches/unzipper@0.12.5.patch

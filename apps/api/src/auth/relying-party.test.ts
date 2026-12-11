@@ -29,6 +29,17 @@ describe("relyingParty", () => {
       /Invalid origin/,
     );
   });
+
+  it("rejects an origin that carries credentials, or another scheme on loopback", () => {
+    for (const origin of [
+      "https://someone@grid.example.org",
+      "https://:secret@grid.example.org",
+      "ws://localhost:3000",
+      "ftp://localhost",
+    ]) {
+      expect(() => relyingParty(origin), origin).toThrow(/Invalid origin/);
+    }
+  });
 });
 
 describe("passkeysEligible", () => {

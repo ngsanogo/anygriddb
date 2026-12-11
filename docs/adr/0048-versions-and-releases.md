@@ -56,7 +56,7 @@ version as `dev` in production, `npm_package_version` being unset under
   Health says "commit not recorded". `scripts/build-image.sh` sets it.
 - Between two releases, `main` reports the last release's version with
   another commit: the commit tells them apart.
-- Each `vX.Y.Z` tag publishes `ghcr.io/anygriddb/anygriddb` (version,
+- Each `vX.Y.Z` tag publishes `ghcr.io/ngsanogo/anygriddb` (version,
   minor, and `latest`) and opens a GitHub Release whose body is the tag's
   operator notes, with `image-pin.env` (image and digest) attached.
   Operators install with `compose.yml` + `compose.release.yml` and that

@@ -150,9 +150,18 @@ test.describe("a narrow screen", () => {
     await settings.click();
     await expect(settings).toHaveAttribute("aria-expanded", "true");
     await sort.click();
-    await expect(
-      page.getByRole("button", { name: "Add a sort" }),
-    ).toBeVisible();
+    const addSort = page.getByRole("button", { name: "Add a sort" });
+    await expect(addSort).toBeVisible();
+    // A popover is no wider than the screen: the sort's took 384 pixels.
+    const sortPopover = page
+      .getByRole("dialog")
+      .filter({ has: addSort })
+      .locator("..");
+    expect(
+      await sortPopover.evaluate(
+        (popover) => popover.getBoundingClientRect().right,
+      ),
+    ).toBeLessThanOrEqual(390);
     await page.keyboard.press("Escape");
     expect(await accessibilityViolations(page)).toEqual([]);
     // Nor a header to its columns: a field's settings open from the list
@@ -169,6 +178,20 @@ test.describe("a narrow screen", () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
+
+    // In French, whose words are longer, the bar still keeps within the
+    // screen: the filter shows its funnel alone there, named all the same.
+    await page.evaluate(() => window.localStorage.setItem("ag_locale", "fr"));
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Règles", exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByRole("button", { name: "Filtrer", exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    await page.evaluate(() => window.localStorage.removeItem("ag_locale"));
+    await page.reload();
+    await expect(cards).toBeVisible();
 
     // A row opens over the whole page, which waits under it until Escape.
     await page.getByRole("button", { name: "Add a row and open it" }).click();
@@ -208,6 +231,27 @@ test.describe("a narrow screen", () => {
     await row.getByRole("button", { name: "Close", exact: true }).click();
     await expect(items).toHaveCount(3);
     expect(await accessibilityViolations(page)).toEqual([]);
+
+    // A long name goes on to a second line before it is cut: on one line
+    // a phone's card kept its first thirty letters or so.
+    const long = "A request whose name is long enough to need two lines";
+    const put = await page.request.post("/trpc/rows.insertMany", {
+      data: {
+        tableId: /\/t\/([0-9a-f-]{36})/.exec(page.url())?.[1],
+        rows: [{ name: long }],
+      },
+    });
+    expect(put.ok(), await put.text()).toBe(true);
+    await page.reload();
+    const named = cards.getByRole("button", { name: long, exact: true });
+    await expect(named).toBeVisible();
+    expect(
+      await named.evaluate(
+        (button) =>
+          button.getBoundingClientRect().height /
+          Number.parseFloat(getComputedStyle(button).lineHeight),
+      ),
+    ).toBeGreaterThan(1.5);
 
     // A new row asked for first, and a form's fields, cover the screen.
     const baseId = /\/b\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";

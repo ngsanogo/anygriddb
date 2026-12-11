@@ -33,6 +33,7 @@ import {
   loadEngine,
   type CatalogIndex,
   type CatalogRows,
+  type TableRow,
 } from "./engine.js";
 
 /** Where a subject's attribution is kept: its column, and the id there. */
@@ -306,10 +307,14 @@ export async function hiddenColumnNames(
  */
 export async function readerEngine(
   db: Database,
-  tableId: string,
+  table: string | TableRow,
   reader: Reader,
 ): Promise<{ engine: EngineCatalog; rows: CatalogRows }> {
-  const loaded = await loadEngine(db, tableId, () => true);
+  // A table a guard has just read, the call does not read again.
+  const loaded =
+    typeof table === "string"
+      ? await loadEngine(db, table, () => true)
+      : await loadEngine(db, table.id, () => true, { read: table });
   const baseOf = new Map(
     loaded.rows.tables.map((table) => [table.id, table.baseId]),
   );

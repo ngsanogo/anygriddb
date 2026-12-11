@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AppError } from "../errors";
+import type { CellValue } from "../cell-values";
 import type { DialectName } from "./dialect";
 import type { EngineColumn, EngineTable } from "./engine";
 import {
@@ -78,6 +79,67 @@ describe("keyValues", () => {
     expect(() => keyValues(table("postgres", [], []), "x")).toThrow(
       /primary key/,
     );
+  });
+
+  const refusal = (run: () => unknown): unknown => {
+    try {
+      run();
+    } catch (error) {
+      return error instanceof AppError ? error.code : error;
+    }
+    return "accepted";
+  };
+
+  it("refuses, as an id that names no row, every id it cannot read", () => {
+    const pg = table("postgres", ["a", "b"], []);
+    for (const bad of [
+      '["a',
+      '["a", "b',
+      "[x1, 2]",
+      '["a" "b"]',
+      '["a", "b"x',
+      '["a", "b"]]',
+      "[]",
+      "{}",
+      '{"k0" "a", "k1": "b"}',
+      '{"k0": "a" "k1": "b"}',
+      "a, b",
+    ]) {
+      expect(
+        refusal(() => keyValues(pg, bad)),
+        bad,
+      ).toBe("invalid_row_id");
+    }
+    const one = table("postgres", ["id"], [id]);
+    expect(refusal(() => keyValues(one, ""))).toBe("invalid_row_id");
+    expect(refusal(() => keyValues(one, "1".repeat(1_001)))).toBe(
+      "invalid_row_id",
+    );
+    expect(keyValues(one, "1".repeat(1_000))).toEqual(["1".repeat(1_000)]);
+    const ms = table("sqlserver", ["a", "b"], []);
+    for (const bad of [
+      '{"k0": "a"}',
+      '{"k0": "a", "k2": "b"}',
+      '{"k0"x"a", "k1": "b"}',
+      '["a", "b"]',
+    ]) {
+      expect(
+        refusal(() => keyValues(ms, bad)),
+        bad,
+      ).toBe("invalid_row_id");
+    }
+  });
+
+  it("reads an id however it is spaced, and a number however it is written", () => {
+    const pg = table("postgres", ["a", "b"], []);
+    expect(keyValues(pg, ' [ 1 , "a" ] ')).toEqual(["1", "a"]);
+    expect(keyValues(pg, '[1e10, "a"]')).toEqual(["1e10", "a"]);
+    expect(keyValues(pg, "[-1.5E+3, true]")).toEqual(["-1.5E+3", "true"]);
+    const ms = table("sqlserver", ["a", "b"], []);
+    expect(keyValues(ms, ' { "k1" : "x" , "k0" : 12.50 } ')).toEqual([
+      "12.50",
+      "x",
+    ]);
   });
 });
 
@@ -310,6 +372,20 @@ describe("external statements", () => {
     ]).toEqual(Array.from({ length: 7 }, () => invalid));
   });
 
+  it("writes a number as its digits, and refuses one that has none", () => {
+    const total = column("total", "number", "numeric(30,0)");
+    const lines = table("postgres", ["id"], [id, total]);
+    const set = (value: CellValue) =>
+      buildExternalUpdate(lines, "1", [{ column: total, value }]).values[0];
+    expect(set(1e21)).toBe("1000000000000000000000");
+    expect(set("1000000000000000000000")).toBe("1000000000000000000000");
+    for (const value of [Number.POSITIVE_INFINITY, Number.NaN]) {
+      expect(() => set(value), String(value)).toThrow(
+        expect.objectContaining({ code: "invalid_cell" }),
+      );
+    }
+  });
+
   it("writes email, url, phone, and rating on client columns", () => {
     const mail = column("mail", "email", "text");
     const site = column("site", "url", "text");
@@ -381,6 +457,84 @@ describe("external statements", () => {
     expect(buildInsertedId(table("mysql", ["a", "b"], []), [])).toBeNull();
   });
 
+  it("adds a row of defaults as each engine takes one", () => {
+    const name = column("name", "text", "text");
+    expect(
+      buildExternalInsert(table("mariadb", ["id"], [id, name]), []).text,
+    ).toBe(`insert into "app"."lines" () values ()`);
+    expect(
+      buildExternalInsert(table("oracle", ["id"], [id, name]), []).text,
+    ).toContain(
+      `begin insert into "app"."lines" ("id") values (default) returning`,
+    );
+    expect(
+      buildExternalInsert(table("sqlserver", ["id"], [id, name]), []).text,
+    ).toContain(`into @ag default values;`);
+  });
+
+  it("adds a row on Oracle in a block that gives its key back", () => {
+    const name = column("name", "text", "varchar2(20)");
+    const code = column("code", "text", "varchar2(8)");
+    expect(
+      buildExternalInsert(table("oracle", ["id", "code"], [id, code, name]), [
+        { column: code, value: "A1" },
+        { column: name, value: "Ada" },
+      ]),
+    ).toEqual({
+      text: `declare "ag_k0" "app"."lines"."id"%type; "ag_k1" "app"."lines"."code"%type; "ag_id" sys_refcursor; begin insert into "app"."lines" ("code", "name") values ($1, $2) returning "id", "code" into "ag_k0", "ag_k1"; open "ag_id" for select ('' || json_serialize(json_array("ag_k0", "ag_k1"))) as "id" from dual; dbms_sql.return_result("ag_id"); end;`,
+      values: ["A1", "Ada"],
+    });
+  });
+
+  it("waits a bounded time for a row Oracle sees locked", () => {
+    expect(buildExternalLock(table("oracle", ["id"], [id]), ["1"])).toEqual({
+      text: `select 1 as "locked" from "app"."lines" where "id" in (cast($1 as integer)) for update wait 10`,
+      values: ["1"],
+    });
+  });
+
+  it("refuses a write of more than 200 fields, an update that sets none, and a table of AnyGridDB's own", () => {
+    const name = column("name", "text", "text");
+    const lines = table("postgres", ["id"], [id, name]);
+    const values = (count: number) =>
+      Array.from({ length: count }, () => ({ column: name, value: "a" }));
+    expect(buildExternalUpdate(lines, "1", values(200)).values).toHaveLength(
+      201,
+    );
+    expect(() => buildExternalUpdate(lines, "1", values(201))).toThrow(
+      expect.objectContaining({ code: "invalid_column_count" }),
+    );
+    expect(() => buildExternalInsert(lines, values(201))).toThrow(
+      expect.objectContaining({ code: "invalid_column_count" }),
+    );
+    expect(() => buildExternalUpdate(lines, "1", [])).toThrow(
+      expect.objectContaining({ code: "no_columns" }),
+    );
+    const native: EngineTable = {
+      id: "t",
+      storage: "native",
+      physicalName: "t_1",
+      columns: [id],
+    };
+    expect(() => buildExternalLock(native, ["1"])).toThrow(
+      expect.objectContaining({ code: "internal_error" }),
+    );
+  });
+
+  it("refuses to add a row on SQL Server whose key's type it cannot write safely", () => {
+    const name = column("name", "text", "text");
+    expect(() =>
+      buildExternalInsert(
+        table(
+          "sqlserver",
+          ["id"],
+          [column("id", "number", 'int"); drop table x; --'), name],
+        ),
+        [{ column: name, value: "A" }],
+      ),
+    ).toThrow(expect.objectContaining({ code: "source_row_key_unknown" }));
+  });
+
   it("deletes by key", () => {
     expect(
       buildExternalDelete(table("postgres", ["a", "b"], []), "[1, 2]"),
@@ -426,5 +580,253 @@ describe("sameCell", () => {
     expect(sameCell(null, undefined)).toBe(true);
     expect(sameCell(null, "")).toBe(false);
     expect(sameCell(true, true)).toBe(true);
+  });
+
+  it("keeps a number's sign and every digit that is no leading zero", () => {
+    expect(sameCell("-12", "12")).toBe(false);
+    expect(sameCell(-12, 12)).toBe(false);
+    expect(sameCell("12", "-12")).toBe(false);
+    expect(sameCell("-12.50", "-12.5")).toBe(true);
+    expect(sameCell("100", "10")).toBe(false);
+    expect(sameCell("1000.5", "10.5")).toBe(false);
+    expect(sameCell("007", "7")).toBe(true);
+    expect(sameCell("-007.10", "-7.1")).toBe(true);
+  });
+
+  it("takes empty only for empty", () => {
+    expect(sameCell(5, null)).toBe(false);
+    expect(sameCell("12", undefined)).toBe(false);
+    expect(sameCell(null, 5)).toBe(false);
+    expect(sameCell(undefined, null)).toBe(true);
+    expect(sameCell(null, "null")).toBe(false);
+  });
+
+  it("reads as a number only a text that is one, whole", () => {
+    expect(sameCell("12", "abc")).toBe(false);
+    expect(sameCell("abc", "12")).toBe(false);
+    expect(sameCell("v1.0", "v1")).toBe(false);
+    expect(sameCell("x12.0", "x12")).toBe(false);
+    expect(sameCell("012x", "12x")).toBe(false);
+    // A list of one option is a list, not the number it spells.
+    expect(sameCell(["12"], ["12"])).toBe(true);
+    expect(sameCell(["12"], ["12.0"])).toBe(false);
+  });
+});
+
+describe("a value written in its client column's type", () => {
+  const DIALECTS = [
+    "postgres",
+    "mysql",
+    "mariadb",
+    "sqlserver",
+    "oracle",
+  ] as const satisfies readonly DialectName[];
+
+  /** What an update sets the column to, and the value it binds first. */
+  function written(dialect: DialectName, col: StoredColumn, value: CellValue) {
+    const { text, values } = buildExternalUpdate(
+      table(dialect, ["id"], [id, col]),
+      "7",
+      [{ column: col, value }],
+    );
+    const set = /^update "app"\."lines" set "\w+" = (.*) where /.exec(text);
+    if (!set?.[1]) throw new Error(text);
+    return { sql: set[1], value: values[0] };
+  }
+
+  function refusal(run: () => unknown) {
+    try {
+      run();
+    } catch (error) {
+      if (error instanceof AppError) {
+        return { code: error.code, detail: error.detail };
+      }
+      throw error;
+    }
+    return undefined;
+  }
+
+  it("writes an empty value as null in every type", () => {
+    for (const dialect of DIALECTS) {
+      for (const col of [
+        column("paid", "boolean", "boolean"),
+        column("note", "long_text", "text"),
+        column("at", "datetime", "timestamp"),
+        column("client", "relation_one_to_many", "integer"),
+      ]) {
+        expect(written(dialect, col, null), `${dialect} ${col.name}`).toEqual({
+          sql: "null",
+          value: "7",
+        });
+      }
+    }
+  });
+
+  it("refuses to write a field its client's table computes or AnyGridDB keeps, naming it", () => {
+    for (const fieldType of [
+      "duration",
+      "multi_select",
+      "formula",
+      "lookup",
+      "autonumber",
+      "relation_many_to_many",
+    ] as const) {
+      const col = { ...column("f", fieldType, "text"), label: "Spent" };
+      expect(
+        refusal(() => written("postgres", col, "1")),
+        fieldType,
+      ).toEqual({ code: "column_is_read_only", detail: "Spent" });
+    }
+  });
+
+  it("refuses a value of another kind than its column holds", () => {
+    for (const [fieldType, type, value, code] of [
+      ["boolean", "boolean", "true", "invalid_cell"],
+      ["long_text", "text", 12, "invalid_cell"],
+      ["json", "jsonb", true, "invalid_cell"],
+      ["date", "date", 20_260_305, "invalid_cell"],
+      ["datetime", "timestamptz", 1_000, "invalid_cell"],
+      ["datetime", "timestamptz", "the 5th of March", "invalid_cell"],
+      ["relation_one_to_many", "integer", 7, "invalid_relation"],
+    ] as const) {
+      for (const dialect of DIALECTS) {
+        expect(
+          refusal(() => written(dialect, column("f", fieldType, type), value))
+            ?.code,
+          `${dialect} ${fieldType} ${String(value)}`,
+        ).toBe(code);
+      }
+    }
+  });
+
+  it("writes a flag as each engine's boolean: 1 or 0, a bit, or true or false", () => {
+    const paid = column("paid", "boolean", "boolean");
+    for (const [dialect, yes, no] of [
+      ["postgres", "true", "false"],
+      ["mysql", 1, 0],
+      ["mariadb", 1, 0],
+      ["oracle", 1, 0],
+      ["sqlserver", true, false],
+    ] as const) {
+      expect(written(dialect, paid, true), dialect).toEqual({
+        sql: "$1",
+        value: yes,
+      });
+      expect(written(dialect, paid, false).value, dialect).toBe(no);
+    }
+  });
+
+  it("reads a document out of text, as json or jsonb on PostgreSQL", () => {
+    const doc = '{"a":1}';
+    expect(written("postgres", column("d", "json", "json"), doc)).toEqual({
+      sql: "cast($1 as json)",
+      value: doc,
+    });
+    for (const type of ["jsonb", "JSONB"]) {
+      expect(written("postgres", column("d", "json", type), doc).sql).toBe(
+        "cast($1 as jsonb)",
+      );
+    }
+    for (const dialect of [
+      "mysql",
+      "mariadb",
+      "sqlserver",
+      "oracle",
+    ] as const) {
+      expect(
+        written(dialect, column("d", "json", "json"), doc),
+        dialect,
+      ).toEqual({ sql: "$1", value: doc });
+    }
+  });
+
+  it("writes a day as its text, on Oracle by its own format", () => {
+    const due = column("due", "date", "date");
+    for (const dialect of [
+      "postgres",
+      "mysql",
+      "mariadb",
+      "sqlserver",
+    ] as const) {
+      expect(written(dialect, due, "2026-03-05"), dialect).toEqual({
+        sql: "$1",
+        value: "2026-03-05",
+      });
+    }
+    // A TIMESTAMP shown as a day keeps no time of day: the day is set whole.
+    expect(
+      written("oracle", column("due", "date", "TIMESTAMP(6)"), "2026-03-05"),
+    ).toEqual({ sql: "to_date($1, 'YYYY-MM-DD')", value: "2026-03-05" });
+  });
+
+  it("writes an instant in UTC, converted where the column keeps a wall clock", () => {
+    const at = (type: string, zone = "Europe/Paris") =>
+      column("at", "datetime", type, zone);
+    const instant = "2026-11-08T10:00:00.5Z";
+    expect(written("postgres", at("timestamptz"), instant)).toEqual({
+      sql: "$1::timestamptz",
+      value: "2026-11-08 10:00:00.5Z",
+    });
+    for (const type of ["timestamp", "timestamp(3) without time zone"]) {
+      expect(written("postgres", at(type), instant).sql, type).toBe(
+        "($1::timestamptz at time zone 'Europe/Paris')",
+      );
+    }
+    expect(written("sqlserver", at("datetimeoffset(7)"), instant)).toEqual({
+      sql: "cast($1 as datetimeoffset)",
+      value: "2026-11-08 10:00:00.5 +00:00",
+    });
+    expect(written("sqlserver", at("datetime2(3)", "UTC"), instant).sql).toBe(
+      "cast(cast($1 as datetimeoffset) as datetime2(7))",
+    );
+    const tz = "to_timestamp_tz($1, 'YYYY-MM-DD HH24:MI:SS.FF TZH:TZM')";
+    for (const type of [
+      "TIMESTAMP(6) WITH TIME ZONE",
+      "timestamp with  local time zone",
+      "timestamp ( 3 ) with time zone",
+    ]) {
+      expect(written("oracle", at(type), instant), type).toEqual({
+        sql: tz,
+        value: "2026-11-08 10:00:00.5 +00:00",
+      });
+    }
+    expect(written("oracle", at("timestamp(3)", "UTC"), instant).sql).toBe(
+      `cast(${tz} as timestamp(6))`,
+    );
+    expect(written("oracle", at("date"), instant).sql).toBe(
+      `cast(from_tz(cast(${tz} as timestamp), '+00:00') at time zone 'Europe/Paris' as timestamp(6))`,
+    );
+    // MySQL's TIMESTAMP is read and written in the session's zone, UTC;
+    // a DATETIME in UTC needs no conversion.
+    for (const dialect of ["mysql", "mariadb"] as const) {
+      expect(written(dialect, at("timestamp(3)"), instant), dialect).toEqual({
+        sql: "$1",
+        value: "2026-11-08 10:00:00.5",
+      });
+      expect(written(dialect, at("datetime", "UTC"), instant).sql).toBe("$1");
+    }
+    expect(
+      refusal(() =>
+        written("postgres", at("timestamptz", "Mars/Olympus"), instant),
+      )?.code,
+    ).toBe("invalid_input");
+  });
+
+  it("writes a link as the target's key, in the column's type where the engine compares so", () => {
+    const client = column("client", "relation_one_to_many", "varchar(20)");
+    expect(written("postgres", client, "C-1")).toEqual({
+      sql: "$1",
+      value: "C-1",
+    });
+    expect(written("sqlserver", client, "C-1").sql).toBe(
+      "cast($1 as varchar(20))",
+    );
+    expect(
+      written(
+        "oracle",
+        column("day", "relation_one_to_many", "date"),
+        "2026-03-05",
+      ).sql,
+    ).toBe("cast(replace($1, 'T', ' ') as date)");
   });
 });

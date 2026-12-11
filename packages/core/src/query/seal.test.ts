@@ -7,6 +7,7 @@ import {
   sealRow,
   sealText,
   sealValue,
+  shownSealValue,
 } from "./seal";
 
 function column(
@@ -68,6 +69,20 @@ describe("seals of client rows", () => {
     expect(sealValue(number, undefined)).toBeNull();
   });
 
+  it("seals each key a link holds, and no link read from the other side", () => {
+    const link = table.columns[3] as EngineColumn;
+    expect(sealValue(link, [{ id: 7 }, { id: 8 }])).toEqual(["7", "8"]);
+    expect(sealValue(link, ["7", "8"])).toEqual(["7", "8"]);
+    expect(sealValue(link, "7")).toBe("7");
+    // A link stored on the other side follows other rows: never sealed.
+    const inverse = column("lines", "relation_one_to_many", {
+      relation: { direction: "inverse", kind: "one_to_many" },
+    } as Partial<EngineColumn>);
+    expect(
+      sealedFields({ id: "t", columns: [inverse] } as unknown as EngineTable),
+    ).toEqual([]);
+  });
+
   it("hashes the same text whatever order the fields came in", () => {
     const row = sealRow(table, {
       label: "A",
@@ -100,6 +115,10 @@ describe("seals of client rows", () => {
     expect(sealDrift(sealed, { amount: "10.5", label: null })).toEqual([
       "label",
     ]);
+    // By name, whatever order the seal holds them in.
+    expect(
+      sealDrift({ label: "A", amount: "10.5" }, { label: "B", amount: "1" }),
+    ).toEqual(["amount", "label"]);
   });
 });
 
@@ -122,6 +141,17 @@ describe("seal formats", () => {
 
   it("leaves a first-format value as it was read", () => {
     expect(sealValue(text, "a\u0000b", 1)).toBe("a\u0000b");
+    // The second format already kept such a text apart.
+    expect(sealValue(text, "a\u0000b", 2)).toEqual(sealValue(text, "a\u0000b"));
+    expect(sealValue(column("done", "boolean"), true)).toBe(true);
+  });
+
+  it("shows a sealed value as the text or the error it stands for", () => {
+    expect(shownSealValue({ ag_error: "Invalid date" })).toBe("Invalid date");
+    expect(shownSealValue(sealValue(text, "a\u0000b"))).toBe("a\uFFFDb");
+    for (const value of ["plain", 7, null, ["7"], { other: 1 }]) {
+      expect(shownSealValue(value)).toEqual(value);
+    }
   });
 
   it("seals what a cell in error holds, so that a change there is seen", () => {
@@ -151,6 +181,15 @@ describe("seal formats", () => {
     // A date with no time read beside it seals its day, as before.
     expect(sealRow(dated, row(undefined)).due).toBe("2026-03-04");
     expect(sealRow(dated, row("15:30:00"), 2).due).toBe("2026-03-04");
+  });
+
+  it("reads errors into a second-format seal", () => {
+    const sealed = sealRow(
+      sealedTable,
+      { note: null, amount: null, ag_errors: { amount: "5" } },
+      2,
+    );
+    expect(sealed.amount).toEqual({ ag_error: "5" });
   });
 
   it("does not read errors into a first-format seal", () => {

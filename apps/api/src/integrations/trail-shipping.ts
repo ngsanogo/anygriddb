@@ -19,6 +19,7 @@ import type { SyslogCollector } from "../env.js";
 import { readSettings } from "../settings.js";
 import { loadSiemRow, postToSiem } from "./siem.js";
 import { sendTrailToSyslog, syslogNamed } from "./syslog.js";
+import { exactInstant } from "../trail-cursor.js";
 
 /** Events in one batch: its syslog line stays under 8 KiB. */
 export const BATCH_EVENTS = 20;
@@ -102,10 +103,6 @@ export type TrailRow = Omit<TrailEntry, "fingerprint" | "trail" | "name"> & {
   content: string;
 };
 
-/** A time in UTC to the microsecond, the same text on every server. */
-const atOf = (column: string) =>
-  sql`to_char(${sql.ref(column)} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
-
 /**
  * The five trails as one (ADR 0174), each row in the same columns: its
  * trail (none for the change trail), id, order, when it was written, its
@@ -117,39 +114,39 @@ export const TRAILS = sql`(
   select null::text as trail, id, write_order, occurred_at as written_at,
     action::text as action, user_id, impersonated_user_id as acted_as,
     null::text as signer,
-    json_build_array(id, ${atOf("occurred_at")}, action, table_id, record_id,
+    json_build_array(id, ${exactInstant("occurred_at")}, action, table_id, record_id,
       catalog_table, reason, source, old_value, new_value, write_order,
       xact_id::text)::text as content
   from audit_events
   union all
   select 'signature', id, write_order, signed_at, 'sign', user_id, null,
     display_name,
-    json_build_array(id, ${atOf("signed_at")}, table_id, record_id, meaning,
+    json_build_array(id, ${exactInstant("signed_at")}, table_id, record_id, meaning,
       fingerprint, write_order, xact_id::text)::text
   from row_signatures
   union all
   select 'client_write', id, write_order, requested_at, action::text,
     user_id, null, null,
-    json_build_array(id, ${atOf("requested_at")}, action, source_id,
+    json_build_array(id, ${exactInstant("requested_at")}, action, source_id,
       table_id, row_id, old_value, new_value, reason, source, restores,
       write_order, xact_id::text)::text
   from external_writes
   union all
   select 'client_write_step', id, write_order, at, step::text, null, null,
     null,
-    json_build_array(id, write_id, step, ${atOf("at")}, detail, write_order,
+    json_build_array(id, write_id, step, ${exactInstant("at")}, detail, write_order,
       xact_id::text)::text
   from external_write_steps
   union all
   select 'client_step', id, write_order, at, action, user_id, null, null,
-    json_build_array(id, ${atOf("at")}, action, table_id, row_id,
+    json_build_array(id, ${exactInstant("at")}, action, table_id, row_id,
       fingerprint, detail, reason, source, write_order, xact_id::text)::text
   from external_status_events
 ) as trail`;
 
 /** A row of `TRAILS` as the copy reads it. */
 export const TRAIL_ROW = sql`trail.trail as "trail", trail.id::text as "id",
-  trail.write_order::text as "order", ${atOf("trail.written_at")} as "at",
+  trail.write_order::text as "order", ${exactInstant("trail.written_at")} as "at",
   trail.action as "action", trail.user_id::text as "userId",
   trail.acted_as::text as "actedAs", trail.signer as "signer",
   trail.content as "content"`;
