@@ -21,8 +21,8 @@ problems:
   Staying means migrating anyway.
 - **Two sources of truth.** The TypeScript schema and the hand-written SQL
   migrations (triggers, functions, backfills) can drift apart.
-- **A weak builder.** It handles CTEs, `LATERAL`, and JSON aggregation
-  poorly, hence 28 raw `sql` templates in the API.
+- **A builder short of our queries.** CTEs, `LATERAL`, and JSON
+  aggregation went through 28 raw `sql` templates in the API.
 
 ## Decision
 

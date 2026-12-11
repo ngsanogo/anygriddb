@@ -39,6 +39,5 @@ rights.
 
 - **A required S3 server.** One more service, more ports, more credentials,
   and more vulnerabilities to follow, for operators who need none of them.
-- **MinIO.** Its community edition went into maintenance mode in December
-  2025 and was archived in 2026. It is excluded because it is abandoned, not
-  because of its license: AGPL-3.0 is an OSI license.
+- **MinIO as the stack's S3 server.** RustFS holds that place (above).
+  Its license is not the reason: AGPL-3.0 is an OSI license.

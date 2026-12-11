@@ -12,6 +12,13 @@ A record that changes earlier ones names them in its header (`Amends:`,
 this index. `pnpm check:conventions` refuses a link that is missing from one
 of these places.
 
+One exception, on 2026-12-11, when the project moved from AGPL-3.0-or-later
+to the MIT License: records were corrected in place. 0001 and 0096 carry a
+dated note on the license. 0004, 0006, 0010, 0012, 0021 and 0025 no longer
+describe other projects beyond what their decision needs. 0006, 0012, 0042
+and 0043 say whose terms, reading or recommendation they rest on. No
+decision changed.
+
 Records 0001 to 0020 were accepted on 2026-11-07, after a review that
 challenged every piece of the stack on its merits, regardless of the code
 already written. A second review the same day measured the code instead of
