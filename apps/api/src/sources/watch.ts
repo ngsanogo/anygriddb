@@ -522,6 +522,7 @@ export async function runWatch(
   const watch = await deps.db
     .selectFrom("externalWatches as w")
     .innerJoin("dataTables as t", "t.id", "w.tableId")
+    .innerJoin("bases as b", "b.id", "t.baseId")
     .select([
       "w.method",
       "w.columnName",
@@ -531,11 +532,20 @@ export async function runWatch(
       "w.checkedAt",
       "t.sourceId",
       "t.deletedAt",
+      "b.deletedAt as baseDeletedAt",
     ])
     .where("w.tableId", "=", tableId)
     .executeTakeFirst();
-  // A table in the trash, or no longer watched: no next check.
-  if (!watch?.sourceId || watch.deletedAt !== null) return null;
+  // In the trash, the table or its base, or no longer watched: no next
+  // check. A change seen there would be sent by the table's webhooks;
+  // put back, the table is queued again within the minute.
+  if (
+    !watch?.sourceId ||
+    watch.deletedAt !== null ||
+    watch.baseDeletedAt !== null
+  ) {
+    return null;
+  }
   const started = new Date();
   const interval = watch.intervalSeconds;
   let result: CheckResult<ColumnCursor | VersionCursor>;
@@ -748,8 +758,10 @@ export async function ensureWatches(db: Database): Promise<void> {
   const watched = await db
     .selectFrom("externalWatches as w")
     .innerJoin("dataTables as t", "t.id", "w.tableId")
+    .innerJoin("bases as b", "b.id", "t.baseId")
     .select("w.tableId")
     .where("t.deletedAt", "is", null)
+    .where("b.deletedAt", "is", null)
     .execute();
   for (const { tableId } of watched) {
     await queueWatch(db, tableId, 0, "preserve_run_at");

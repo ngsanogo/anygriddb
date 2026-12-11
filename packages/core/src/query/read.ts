@@ -17,9 +17,17 @@ import {
 } from "./engine";
 import {
   compileColumn,
+  compileOwnColumn,
   computedDuration,
+  forgetLinkedSince,
+  linkedRowsSql,
   linksJsonSql,
+  ownLayersSql,
+  ownShared,
+  readsOwnComputed,
   type ExprContext,
+  type LinkedRows,
+  type OwnValues,
   type ScalarKind,
   columnError,
   givesLargeObject,
@@ -46,6 +54,7 @@ import {
   secondSealDialect,
   type DateSpan,
   type JsonKind,
+  type SortDirection,
   type SqlDialect,
 } from "./dialect";
 import {
@@ -146,6 +155,10 @@ type ProjectedColumn = ColumnRef & {
    * this field, which another of their attributions shows (ADR 0144).
    */
   hiddenOn?: string;
+  /** Reads the rows the page links to, computed once (`LinkedRows`). */
+  linked?: true;
+  /** Blank on every row: a formula that is only a blank or an error. */
+  blank?: true;
 };
 
 type Prepared = {
@@ -164,7 +177,21 @@ type Prepared = {
   where: string;
   /** Read each date field's time of day beside it (`EngineCatalog.timeOfDay`). */
   timeOfDay: boolean;
+  ctx: ExprContext;
+  /** The rows the page links to, where its fields read them computed once. */
+  linked?: LinkedRows;
+  /** ` where <the rows the reader may see>`, or empty: the end of `source`. */
+  scope: string;
+  /** Whether its fields can read what they share of a row from layers. */
+  layered: boolean;
 };
+
+/**
+ * The fields of `q` compiled again, each computed field reading the
+ * others of its row from their layer (`OwnValues`), and by name of `q`
+ * what those items read instead.
+ */
+type OwnItems = { values: OwnValues; items: ReadonlyMap<string, string> };
 
 /** `sql as "name"`, or `sql` alone when it already reads that column. */
 function aliased(sql: string, name: string): string {
@@ -189,19 +216,135 @@ const NAMED_COLUMN = /(?<![\w"])q\.("[a-z_][a-z0-9_]*")/g;
  * carried only the two columns it reads.
  */
 function finish(prepared: Prepared, text: string): ParameterizedSql {
-  const named = new Set(['"id"']);
-  for (const [, name] of text.matchAll(NAMED_COLUMN)) {
-    if (name) named.add(name);
-  }
-  const select = prepared.items
-    .filter(([name]) => named.has(name))
-    .map(([name, sql]) => (sql === `r.${name}` ? sql : `${sql} as ${name}`));
-  const derived = `(select ${select.join(", ")} ${prepared.source}) q`;
+  // What its fields share of a row is computed once (`OwnValues`). A page
+  // whose fields share anything was read on its ids (`pageOnItsIds`).
+  const own = ownItems(prepared, text, undefined);
+  const items = namedItems(
+    withOwn(itemsReadingThemselves(prepared, text), own),
+    text,
+  );
+  const derived = derivedOf(items, layeredSource(prepared, own, items));
   return withoutUnreadValues({
     // A function, which `$'` or `$&` in the SQL does not rewrite.
     text: text.replaceAll(ROWS, () => derived),
     values: prepared.params.values,
   });
+}
+
+/** The items of `q` that `text` names, its id always. */
+function namedItems(items: Prepared["items"], text: string): Prepared["items"] {
+  const named = new Set(['"id"']);
+  for (const [, name] of text.matchAll(NAMED_COLUMN)) {
+    if (name) named.add(name);
+  }
+  return items.filter(([name]) => named.has(name));
+}
+
+/** `q`, from `source`, with the columns of `items`. */
+function derivedOf(items: Prepared["items"], source: string): string {
+  const select = items.map(([name, sql]) =>
+    sql === `r.${name}` ? sql : `${sql} as ${name}`,
+  );
+  return `(select ${select.join(", ")} ${source}) q`;
+}
+
+/** The CTE of a page's ids, which the rows it links to are read for. */
+const PAGE_IDS = "ag_page";
+
+/** Where that CTE reads its rows from, until `linkedPage` writes them. */
+const PAGE_ROWS = "\u0000page\u0000";
+
+/**
+ * The items of `q` with each field that reads the rows the page links to
+ * (`LinkedRows`) compiled as before, reading them itself, where `text`
+ * names it: the page's ids are found before those rows are, so its
+ * filters, search and sorts cannot wait for them.
+ */
+function itemsReadingThemselves(
+  prepared: Prepared,
+  text: string,
+): Prepared["items"] {
+  const named = new Set<string>();
+  for (const [, name] of text.matchAll(NAMED_COLUMN)) {
+    if (name) named.add(name);
+  }
+  const replaced = new Map<string, string>();
+  const ctx = prepared.ctx;
+  [...prepared.columns.values()].forEach((projected, index) => {
+    const name = quoteIdent(projected.name);
+    const error = errorColumn(index);
+    if (!projected.linked || (!named.has(name) && !named.has(error))) return;
+    const own = projectColumn(ctx, projected.column);
+    replaced.set(name, own.sql);
+    if (projected.errorSql) replaced.set(error, own.errorSql ?? "null");
+  });
+  if (replaced.size === 0) return prepared.items;
+  return prepared.items.map(
+    ([name, sql]) => [name, replaced.get(name) ?? sql] as const,
+  );
+}
+
+/**
+ * The page, where the fields it shows read the rows it links to computed
+ * once (`LinkedRows`), or where its computed fields read others of their
+ * row (`OwnValues`): its ids found first, as the page would find them,
+ * then the CTE of each link's rows, then the fields, read on those ids
+ * alone and put in the same order. Each finds the computed fields it
+ * reads of a row computed once in their layer. Undefined where none of
+ * that applies: the page reads as one statement.
+ */
+function pageOnItsIds(
+  prepared: Prepared,
+  linked: LinkedRows,
+  shown: string,
+  rows: { where: string; order: string; page: string },
+): ParameterizedSql | undefined {
+  const table = readTableSql(prepared.ctx.catalog.table);
+  const outer = `select ${shown} from ${ROWS}${rows.order}`;
+  const own = ownItems(prepared, outer, linked);
+  const items = namedItems(withOwn(prepared.items, own), outer);
+  const layers = own
+    ? ownLayersSql(own.values, items.map(([, sql]) => sql).join(" "))
+    : "";
+  const ids = `r."id" in (select "id" from ${quoteIdent(PAGE_IDS)})`;
+  // The layers computed for the page's rows alone: its ids are kept
+  // before the rows are joined to them.
+  const derived = derivedOf(
+    items,
+    layers
+      ? `from (select r.* from ${table} r where ${ids} offset 0) r${layers}`
+      : `from ${table} r where ${ids}`,
+  );
+  const page = `select q."id" from ${PAGE_ROWS}${rows.where}${rows.order}${rows.page}`;
+  // Its filters, search and sorts read the fields with none of the rows
+  // it links to, which are found after its ids.
+  const pageOwn = ownItems(prepared, page, undefined);
+  const pageItems = namedItems(
+    withOwn(itemsReadingThemselves(prepared, page), pageOwn),
+    page,
+  );
+  const pageSource = layeredSource(prepared, pageOwn, pageItems);
+  const reading = new Set(
+    [...derived.matchAll(/"(ag_linked_\d+)"/g)].map(([, name]) => name),
+  );
+  if (reading.size === 0 && !layers && pageSource === prepared.source) {
+    return undefined;
+  }
+  const pageRows = derivedOf(pageItems, pageSource);
+  // Only what the fields shown read: the others are computed for none.
+  linked.sets = linked.sets.filter((set) => reading.has(set.name));
+  for (const set of linked.sets) {
+    for (const map of [set.values, set.keeps]) {
+      for (const [key, value] of map) {
+        if (!derived.includes(`.${quoteIdent(value.name)}`)) map.delete(key);
+      }
+    }
+  }
+  const text = `with ${[
+    `${quoteIdent(PAGE_IDS)} as materialized (${page.replaceAll(PAGE_ROWS, () => pageRows)})`,
+    ...linkedRowsSql(prepared.ctx, linked),
+  ].join(", ")} ${outer.replaceAll(ROWS, () => derived)}`;
+  return withoutUnreadValues({ text, values: prepared.params.values });
 }
 
 function kindOf(typed: { kind: string; elem?: ScalarKind }): FilterKind {
@@ -259,6 +402,9 @@ function projectColumn(
     };
   }
   const mark = ctx.params.values.length;
+  const linked = ctx.linked;
+  const stamp = linked?.stamp ?? 0;
+  const reads = linked?.reads ?? 0;
   // The limits this column meets, those of the fields it reads included.
   const outer = ctx.limits;
   const limits = new Map<string, SourceLimit>();
@@ -291,10 +437,13 @@ function projectColumn(
       ...(limits.size > 0 ? { limits: [...limits.values()] } : {}),
       ...(errorSql ? { errorSql } : {}),
       ...(duration ? { duration } : {}),
+      ...(linked && linked.reads > reads ? { linked: true as const } : {}),
+      ...(typed.kind === "null" ? { blank: true as const } : {}),
     };
     return typed.kind === "array" ? { ...base, elem: typed.elem } : base;
   } catch (error) {
     ctx.params.values.length = mark;
+    if (linked) forgetLinkedSince(linked, stamp);
     return {
       name: column.name,
       kind: "text",
@@ -491,7 +640,11 @@ function rulePredicate(
   return compile(ctx.params, () => ctx.tz) ?? NO_ROW_SQL;
 }
 
-function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
+function prepare(
+  catalog: EngineCatalog,
+  spec: ReadSpec,
+  options: { linked?: boolean } = {},
+): Prepared {
   const params = new SqlParams();
   let zone: string | undefined;
   const d = catalog.firstSealReading
@@ -521,9 +674,35 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
         }
       : {}),
   };
+  // What a row's fields share, and the rows a page links to, are
+  // computed once on AnyGridDB's own tables (`OwnValues`, `LinkedRows`).
+  const layered =
+    d.name === "postgres" &&
+    !catalog.table.external &&
+    !catalog.firstSealReading &&
+    !catalog.secondSealReading;
+  // A page's fields read the rows it links to computed once; anything
+  // else (a count, a footer, a filter's own fields) reads them as before.
+  const linked: LinkedRows | undefined =
+    options.linked === true && layered
+      ? {
+          table: catalog.table,
+          alias: "r",
+          page: PAGE_IDS,
+          sets: [],
+          reads: 0,
+          busy: false,
+          stamp: 0,
+        }
+      : undefined;
   const columns = new Map<string, ProjectedColumn>();
-  for (const column of catalog.table.columns) {
-    columns.set(column.name, projectColumn(ctx, column));
+  ctx.linked = linked;
+  try {
+    for (const column of catalog.table.columns) {
+      columns.set(column.name, projectColumn(ctx, column));
+    }
+  } finally {
+    delete ctx.linked;
   }
   const table = catalog.table;
   // A client's rows keep their order by their key; AnyGridDB's, by the
@@ -695,7 +874,101 @@ function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
     filterContext,
     where,
     timeOfDay: catalog.timeOfDay === true,
+    ctx,
+    ...(linked ? { linked } : {}),
+    scope: own ? ` where ${own}` : "",
+    layered,
   };
+}
+
+/**
+ * The computed fields of `q` that `text` names compiled again, each
+ * reading the others of its row from their layer (`OwnValues`): their
+ * values, and their errors where the page reads them apart. A field that
+ * failed reads as it did. With `linked`, they read the rows the page
+ * links to as its fields do. Undefined where the layers would share
+ * nothing.
+ */
+function ownItems(
+  prepared: Prepared,
+  text: string,
+  linked: LinkedRows | undefined,
+): OwnItems | undefined {
+  const { ctx } = prepared;
+  if (!prepared.layered || !readsOwnComputed(ctx.catalog.table)) {
+    return undefined;
+  }
+  const named = new Set(namedItems(prepared.items, text).map(([name]) => name));
+  const values: OwnValues = {
+    table: ctx.catalog.table,
+    alias: "r",
+    values: new Map(),
+    errors: new Map(),
+    frames: [],
+    made: 0,
+  };
+  const items = new Map<string, string>();
+  ctx.own = values;
+  if (linked) ctx.linked = linked;
+  try {
+    [...prepared.columns.values()].forEach((projected, index) => {
+      const { column } = projected;
+      const name = quoteIdent(column.name);
+      const error = errorColumn(index);
+      if (
+        projected.error !== undefined ||
+        !isComputedType(column.fieldType) ||
+        (!named.has(name) && !named.has(error))
+      ) {
+        return;
+      }
+      const own = compileOwnColumn(ctx, values, column);
+      items.set(
+        name,
+        FIELD_SQL[column.fieldType].read === "formula" &&
+          own.error &&
+          own.typed.kind !== "null"
+          ? `(case when ${own.error} is null then ${own.typed.sql} end)`
+          : own.typed.sql,
+      );
+      if (own.error && projected.errorSql) items.set(error, own.error);
+    });
+  } catch {
+    // Each field compiled once already: a failure here is not its own.
+    // The page reads as it did, and what this bound is read by nothing.
+    return undefined;
+  } finally {
+    delete ctx.own;
+    delete ctx.linked;
+  }
+  return ownShared(values) ? { values, items } : undefined;
+}
+
+/**
+ * Where `q` reads `items` from: `source`, with the layers they read
+ * (`OwnValues`) joined to each row the reader may see.
+ */
+function layeredSource(
+  prepared: Prepared,
+  own: OwnItems | undefined,
+  items: Prepared["items"],
+): string {
+  const layers = own
+    ? ownLayersSql(own.values, items.map(([, sql]) => sql).join(" "))
+    : "";
+  return layers
+    ? `from ${readTableSql(prepared.ctx.catalog.table)} r${layers}${prepared.scope}`
+    : prepared.source;
+}
+
+/** `items` with what `own` reads in their place, where it reads any. */
+function withOwn(
+  items: Prepared["items"],
+  own: OwnItems | undefined,
+): Prepared["items"] {
+  return own
+    ? items.map(([name, sql]) => [name, own.items.get(name) ?? sql] as const)
+    : items;
 }
 
 /**
@@ -834,9 +1107,15 @@ function orderClause(
   spec: Pick<ReadSpec, "groupBy" | "sort" | "newestFirst">,
 ): string {
   const parts: string[] = [];
+  // A field orders the rows once, by the first level that names it: a
+  // second one orders nothing more, and SQL Server refuses a term twice.
+  // One that is blank on every row orders nothing either, and SQL Server
+  // refuses a term it reads as a constant.
   const seen = new Set<string>();
   for (const group of spec.groupBy ?? []) {
+    if (seen.has(group.column)) continue;
     const ref = lookupRef(prepared, group.column, "group");
+    if (ref.blank) continue;
     const order = orderSql(prepared, ref);
     const key = groupKeySql(prepared, ref);
     parts.push(prepared.d.orderTerm(order, group.direction));
@@ -846,15 +1125,70 @@ function orderClause(
     seen.add(group.column);
   }
   for (const sort of spec.sort ?? []) {
-    if (seen.has(sort.column)) {
-      continue;
-    }
+    if (seen.has(sort.column)) continue;
     const ref = lookupRef(prepared, sort.column, "sort");
+    if (ref.blank) continue;
     parts.push(prepared.d.orderTerm(orderSql(prepared, ref), sort.direction));
+    seen.add(sort.column);
   }
   const made = spec.newestFirst ? "desc" : "asc";
   for (const key of prepared.orderKeys) parts.push(`q."${key}" ${made}`);
   return ` order by ${parts.join(", ")}`;
+}
+
+/**
+ * An index that orders AnyGridDB's own rows as a read sorted first by one
+ * field does (ADR 0195): that field's value as the read orders by it, in
+ * its direction with empty cells last, then the place and the number.
+ */
+export type SortIndex = { column: string; direction: SortDirection };
+
+/** The terms a view's rows are ordered by first: its first group, else its first sort. */
+export function firstOrderTerm(order: {
+  groupBy?: readonly GroupSpec[];
+  sort?: readonly RowSort[];
+}): RowSort | undefined {
+  return order.groupBy?.[0] ?? order.sort?.[0];
+}
+
+/**
+ * The index a read ordered first by `term` can walk in place of sorting
+ * the table, or `undefined`: only on AnyGridDB's own tables, and only for
+ * a field the read orders by its stored value, as the owner's
+ * `ag_create_sort_index` indexes it (a text by its lowercase, empty as no
+ * value; a number, a date, an instant as they are; a checkbox as 1 or 0).
+ * A choice orders by its options' order, a link by its first label, a
+ * computed field by what it computes: those sort as before. It is read as
+ * the table's owner sees it: a reader whose rules show a field on some
+ * rows only orders by another expression, and sorts.
+ */
+export function sortIndexOf(
+  catalog: EngineCatalog,
+  term: RowSort,
+): SortIndex | undefined {
+  if (catalog.table.external) return undefined;
+  const prepared = prepare(
+    {
+      table: catalog.table,
+      tables: catalog.tables,
+      readable: catalog.readable,
+    },
+    { limit: 1 },
+  );
+  const ref = prepared.columns.get(term.column);
+  if (!ref || ref.error !== undefined || ref.noCompare) return undefined;
+  if (ref.sql !== `r.${quoteIdent(ref.name)}`) return undefined;
+  const x = refSql(ref.name);
+  const order = orderSql(prepared, ref);
+  const indexed =
+    (ref.kind === "text" && order === `lower(nullif(${x}, ''))`) ||
+    (ref.kind === "boolean" &&
+      order === `(case when ${x} then 1 else 0 end)`) ||
+    ((ref.kind === "number" ||
+      ref.kind === "date" ||
+      ref.kind === "datetime") &&
+      order === x);
+  return indexed ? { column: ref.name, direction: term.direction } : undefined;
 }
 
 /** Aggregates whose result has the column's own precision. */
@@ -1146,20 +1480,34 @@ export function buildReadRows(
   spec: ReadSpec,
 ): ParameterizedSql & { columns: ProjectedColumn[] } {
   assertBounds(spec);
-  const prepared = prepare(catalog, spec);
+  const prepared = prepare(catalog, spec, { linked: true });
   const order = orderClause(prepared, spec);
   const page = prepared.d.limitOffset(spec.limit, spec.offset ?? 0, (value) =>
     prepared.params.bind(value),
   );
+  const shown = projection(
+    prepared,
+    spec.fields,
+    spec.place === true && !catalog.table.external,
+  );
+  const columns = [...prepared.columns.values()];
+  const onIds =
+    prepared.linked &&
+    pageOnItsIds(prepared, prepared.linked, shown, {
+      where: prepared.where,
+      order,
+      page,
+    });
+  if (onIds) return { ...onIds, columns };
   const rows = `${prepared.derived}${prepared.where}${order}${page}`;
   return {
     ...finish(
       prepared,
-      `select ${projection(prepared, spec.fields, spec.place === true && !catalog.table.external)} from ${
+      `select ${shown} from ${
         prepared.d.name === "postgres" ? pageFirst(rows, order) : rows
       }`,
     ),
-    columns: [...prepared.columns.values()],
+    columns,
   };
 }
 

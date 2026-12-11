@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AppError } from "../errors";
 import type { DialectName } from "./dialect";
 import type { EngineTable } from "./engine";
 import {
@@ -193,6 +194,60 @@ describe("a column that tells changes", () => {
         10,
       ),
     ).toThrow();
+  });
+});
+
+describe("a declared type that hides a statement in its brackets", () => {
+  const refusal = (run: () => unknown): unknown => {
+    try {
+      run();
+    } catch (error) {
+      return error instanceof AppError ? error.code : error;
+    }
+    return "built";
+  };
+  // Its brackets read away, each still names a type that tells time: the
+  // declared type is what keeps it out of the statement.
+  const hostile: Array<[DialectName, string]> = [
+    ["postgres", "timestamp(3; drop table lines; --)"],
+    ["postgres", "timestamp(3 or 1 = 1)"],
+    ["sqlserver", "datetime2(3; delete from lines; --)"],
+    ["postgres", `timestamp(${"1".repeat(70)})`],
+  ];
+
+  it.each(hostile)("builds no statement in %s over %s", (dialect, type) => {
+    const t = table(dialect, ["id"]);
+    const column = { name: "updated_at", type };
+    expect(watchKind(dialect, type)).toBe("time");
+    expect(refusal(() => buildWatchClock(t, column))).toBe(
+      "source_watch_column",
+    );
+    expect(
+      refusal(() =>
+        buildWatchPage(t, column, { value: "2026-01-01", key: null }, 10),
+      ),
+    ).toBe("source_watch_column");
+  });
+
+  it("builds one over a type it reads whole", () => {
+    const t = table("postgres", ["id"]);
+    const column = { name: "updated_at", type: " timestamp(3) " };
+    expect(refusal(() => buildWatchClock(t, column))).toBe("built");
+    // Up to 64 characters.
+    const long = { name: "updated_at", type: `timestamp(${"1".repeat(53)})` };
+    expect(long.type).toHaveLength(64);
+    expect(refusal(() => buildWatchClock(t, long))).toBe("built");
+  });
+
+  it("reads a page of a whole number of rows, at least one", () => {
+    const t = table("postgres", ["id"]);
+    const column = { name: "updated_at", type: "timestamp" };
+    for (const limit of [0, -1, 1.5, Number.NaN, 2 ** 53]) {
+      expect(refusal(() => buildWatchPage(t, column, null, limit))).toBe(
+        "invalid_limit",
+      );
+    }
+    expect(refusal(() => buildWatchPage(t, column, null, 1))).toBe("built");
   });
 });
 

@@ -79,6 +79,7 @@ describe("a stored filter, as a read applies it", () => {
         assertStoredFilter(engine, filter);
       }).not.toThrow();
       expect(appliedViewFilter(engine, { filter })).toEqual(filter);
+      expect(appliedStoredFilter(engine, { filter })).toEqual(filter);
       expect(viewFilterFault(engine, { filter }, known)).toBeUndefined();
     }
   });
@@ -96,6 +97,8 @@ describe("a stored filter, as a read applies it", () => {
         assertStoredFilter(engine, filter);
       }).toThrow(refused);
       expect(() => appliedViewFilter(engine, { filter })).toThrow(refused);
+      // A dashboard's widget, which counts what the view keeps.
+      expect(() => appliedStoredFilter(engine, { filter })).toThrow(refused);
       expect(viewFilterFault(engine, { filter }, known)).toBe("changed");
     }
   });

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { rewritePlaceholders, withoutUnreadValues } from "./params";
+import { AppError } from "../errors";
+import {
+  quoteExternalIdent,
+  quoteIdent,
+  rewritePlaceholders,
+  withoutUnreadValues,
+} from "./params";
 
 describe("withoutUnreadValues", () => {
   it("leaves a statement that reads every value as it is", () => {
@@ -53,5 +59,42 @@ describe("rewritePlaceholders", () => {
     );
     expect(text).toBe("a = ? or b = ? or c = '$3'");
     expect(seen).toEqual([2, 10]);
+  });
+});
+
+describe("a name written into a statement", () => {
+  const code = (run: () => unknown): unknown => {
+    try {
+      run();
+    } catch (error) {
+      return error instanceof AppError ? error.code : error;
+    }
+    return "quoted";
+  };
+
+  it("takes a name of the application's own up to the 63 characters PostgreSQL keeps", () => {
+    expect(quoteIdent("a".repeat(63))).toBe(`"${"a".repeat(63)}"`);
+    expect(code(() => quoteIdent("a".repeat(64)))).toBe("invalid_identifier");
+    expect(code(() => quoteIdent('a" or "b'))).toBe("invalid_identifier");
+  });
+
+  it("quotes a client's name as SQL does, and refuses one no table holds", () => {
+    expect(quoteExternalIdent('My "big" table')).toBe('"My ""big"" table"');
+    expect(quoteExternalIdent("n".repeat(128))).toBe(`"${"n".repeat(128)}"`);
+    for (const name of [
+      "",
+      "n".repeat(129),
+      "a\u0000b",
+      "line\nbreak",
+      "\u007f",
+    ]) {
+      expect(code(() => quoteExternalIdent(name))).toBe("invalid_identifier");
+    }
+  });
+
+  it("refuses $0, which no value stands behind", () => {
+    expect(() => rewritePlaceholders("select $0", 1, () => "?")).toThrow(
+      "placeholder",
+    );
   });
 });

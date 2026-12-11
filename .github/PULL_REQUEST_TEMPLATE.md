@@ -27,7 +27,7 @@ See [`ACCESSIBILITY.md`](../ACCESSIBILITY.md).
 
 ## License
 
-- [ ] This change is MIT, or another OSI-approved license compatible with it.
+- [ ] My contribution is under the MIT License; a dependency it adds follows [`OPEN_SOURCE_POLICY.md`](../OPEN_SOURCE_POLICY.md).
 
 ## Test plan
 

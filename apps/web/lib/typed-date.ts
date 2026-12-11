@@ -120,7 +120,7 @@ export function typedDate(
 
 /** The text of a field, without the marks that keep a time left to right. */
 export function shownDate(root: ParentNode): string {
-  return (root.textContent ?? "").replace(/[⁦-⁩]/g, "").trim();
+  return (root.textContent ?? "").replace(/[\u2066-\u2069]/g, "").trim();
 }
 
 const SEGMENTS = [...PARTS].map((type) => `[data-type="${type}"]`).join(",");

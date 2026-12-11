@@ -20,6 +20,7 @@ import { insertBase } from "../data/schema-ops.js";
 import { createTestDatabase } from "../test-database.js";
 import { setGroupRole } from "./groups.js";
 import { registerScim } from "./routes.js";
+import { createApiToken, findApiToken } from "../auth/tokens.js";
 import { createScimToken, revokeScimToken } from "./tokens.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -122,6 +123,55 @@ describe("SCIM 2.0", () => {
     expect(
       (await call("GET", '/Users?filter=title eq "x"')).body.scimType,
     ).toBe("invalidFilter");
+  });
+
+  it("refuses what it cannot read in SCIM's terms, and says how to sign", async () => {
+    const send = async (
+      headers: Record<string, string>,
+      payload: string,
+      method: "GET" | "POST" = "POST",
+    ) => {
+      const response = await app.inject({
+        method,
+        url: "/scim/v2/Users",
+        headers,
+        payload,
+      });
+      return {
+        status: response.statusCode,
+        type: response.headers["content-type"],
+        challenge: response.headers["www-authenticate"],
+        body: JSON.parse(response.body) as Json,
+      };
+    };
+    const signed = { authorization: `Bearer ${token}` };
+    const error = (status: number, detail: string, scimType?: string) => ({
+      status,
+      type: expect.stringContaining(SCIM) as string,
+      challenge: undefined,
+      body: {
+        schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"],
+        status: String(status),
+        ...(scimType ? { scimType } : {}),
+        detail,
+      },
+    });
+    expect([
+      await send({ ...signed, "content-type": SCIM }, "{not json"),
+      await send({ ...signed, "content-type": "application/xml" }, "<User/>"),
+      await send(
+        { ...signed, "content-type": SCIM },
+        JSON.stringify({ userName: "x".repeat(1_100_000) }),
+      ),
+    ]).toEqual([
+      error(400, "Invalid request", "invalidSyntax"),
+      error(415, "Unsupported media type"),
+      error(413, "Request too large"),
+    ]);
+    expect(await send({}, "", "GET")).toEqual({
+      ...error(401, "Invalid token"),
+      challenge: 'Bearer realm="scim"',
+    });
   });
 
   let ada = "";
@@ -273,6 +323,77 @@ describe("SCIM 2.0", () => {
     });
     expect(adopted.status).toBe(201);
     expect(adopted.body.id).toBe(eve);
+  });
+
+  it("signs an account out when its address changes, and not when its name does", async () => {
+    const userName = `grace-${suffix}@corp.example`;
+    const grace =
+      (
+        await call("POST", "/Users", {
+          schemas: [USER],
+          userName,
+          name: { givenName: "Grace", familyName: "Hopper" },
+        })
+      ).body.id ?? "";
+    await db
+      .insertInto("sessions")
+      .values({
+        userId: grace,
+        tokenHash: `grace-${suffix}`,
+        expiresAt: new Date(Date.now() + 60_000),
+      })
+      .execute();
+    const { token: apiToken } = await createApiToken(db, grace, "sync");
+    const held = async () => ({
+      sessions: (
+        await db
+          .selectFrom("sessions")
+          .select("id")
+          .where("userId", "=", grace)
+          .execute()
+      ).length,
+      token: (await findApiToken(db, `Bearer ${apiToken}`)) !== null,
+    });
+    await call("PATCH", `/Users/${grace}`, {
+      schemas: [PATCH],
+      Operations: [
+        { op: "replace", path: "name.givenName", value: "Amazing Grace" },
+      ],
+    });
+    const renamed = await held();
+    // A reset link for the old address, or a stolen token, ends with it.
+    const moved = await call("PUT", `/Users/${grace}`, {
+      schemas: [USER],
+      userName,
+      emails: [{ value: `hopper-${suffix}@corp.example`, primary: true }],
+    });
+    expect(moved.status).toBe(200);
+    expect([renamed, await held()]).toEqual([
+      { sessions: 1, token: true },
+      { sessions: 0, token: false },
+    ]);
+    expect(
+      await db
+        .selectFrom("authEvents")
+        .select(["action", "actorId", "method", "detail"])
+        .where("userId", "=", grace)
+        .where("action", "in", ["session_revoked", "tokens_revoked"])
+        .orderBy("action")
+        .execute(),
+    ).toEqual([
+      {
+        action: "session_revoked",
+        actorId: admin,
+        method: "scim",
+        detail: "scim",
+      },
+      {
+        action: "tokens_revoked",
+        actorId: admin,
+        method: "scim",
+        detail: "scim",
+      },
+    ]);
   });
 
   let groupId = "";

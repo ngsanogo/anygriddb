@@ -109,12 +109,7 @@ export function RightsAt({ userId }: { userId: string }) {
           {t`Export as CSV`}
         </Button>
       </div>
-      {report.isError ? (
-        <LoadFailed
-          error={report.error}
-          onRetry={() => void report.refetch()}
-        />
-      ) : null}
+      {report.isError ? <LoadFailed error={report.error} /> : null}
       {report.isLoading ? (
         <Loading className="py-2">
           <SkeletonRows rows={3} />

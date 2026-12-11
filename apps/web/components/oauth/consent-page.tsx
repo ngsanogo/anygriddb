@@ -86,7 +86,7 @@ export function OauthConsentPage({ search }: { search: OauthConsentSearch }) {
   if (reach.isError) {
     return (
       <NotebookPage title={t`Allow access`}>
-        <LoadFailed error={reach.error} onRetry={() => void reach.refetch()} />
+        <LoadFailed error={reach.error} />
       </NotebookPage>
     );
   }

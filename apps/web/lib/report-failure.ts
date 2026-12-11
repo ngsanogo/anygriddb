@@ -8,6 +8,12 @@
  * a loop says so once. A report that cannot be sent is dropped.
  */
 import { TRPCClientError } from "@trpc/client";
+import {
+  bodyBytes,
+  releaseKeepalive,
+  reserveKeepalive,
+} from "./keepalive-budget";
+import { Unreached } from "./reach";
 
 export type FailureKind = "render" | "error" | "rejection";
 
@@ -22,14 +28,35 @@ const MAX_REPORTS = 5;
 const MAX_MESSAGE = 500;
 const MAX_STACK = 6_000;
 
-function post(report: FailureReport): void {
-  void fetch("/api/client-errors", {
+/**
+ * Posts a report. Shares the browser's keepalive budget with changes
+ * (`keepalive-budget.ts`): when the reservation fits, the report outlives
+ * the page; when it does not (changes already in flight, or five large
+ * reports together), it goes as an ordinary request and may be cut if
+ * the page is already leaving — better than refusing a change the person
+ * saw saved.
+ */
+export function postFailure(
+  report: FailureReport,
+  send: typeof fetch = fetch,
+): void {
+  const body = JSON.stringify(report);
+  const size = bodyBytes(body);
+  const keep = reserveKeepalive(size);
+  void send("/api/client-errors", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(report),
-    // The page may be on its way out.
-    keepalive: true,
-  }).catch(() => undefined);
+    body,
+    ...(keep ? { keepalive: true } : {}),
+  })
+    .catch(() => undefined)
+    .finally(() => {
+      if (keep) releaseKeepalive(size);
+    });
+}
+
+function post(report: FailureReport): void {
+  postFailure(report);
 }
 
 /** Makes a reporter with its own count of what it already told. */
@@ -42,7 +69,7 @@ export function failureReporter(
     // A call the server refused, or could not be reached for, is not the
     // page failing: the server knows of the first, and nothing can be
     // sent during the second.
-    if (cause instanceof TRPCClientError) return;
+    if (cause instanceof TRPCClientError || cause instanceof Unreached) return;
     const message = (
       cause instanceof Error ? cause.message : String(cause)
     ).slice(0, MAX_MESSAGE);
@@ -63,12 +90,28 @@ export function failureReporter(
 /** The page's reporter. */
 export const reportFailure = failureReporter();
 
+/**
+ * What the browser says through the window's errors that is no failure: a
+ * size observer whose last changes wait for the next frame. Nothing was
+ * thrown, and the page draws right; told as a failure, it filled the
+ * operator's log with warnings.
+ */
+function isBrowserNotice(
+  event: Pick<ErrorEvent, "error" | "message">,
+): boolean {
+  return event.error == null && event.message.startsWith("ResizeObserver loop");
+}
+
 /** Reports what no code caught: an error thrown, a promise refused. */
-export function reportUncaught(target: Window = window): void {
+export function reportUncaught(
+  target: Pick<Window, "addEventListener"> = window,
+  report: typeof reportFailure = reportFailure,
+): void {
   target.addEventListener("error", (event) => {
-    reportFailure("error", event.error ?? event.message);
+    if (isBrowserNotice(event)) return;
+    report("error", event.error ?? event.message);
   });
   target.addEventListener("unhandledrejection", (event) => {
-    reportFailure("rejection", event.reason);
+    report("rejection", event.reason);
   });
 }

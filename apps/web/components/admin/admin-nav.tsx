@@ -46,9 +46,13 @@ export function AdminNav(props: {
   const pages = props.sections.flatMap((section) => section.pages);
   return (
     <>
+      {/* Taller than a laptop's screen, it scrolls on its own: sticking to
+          the page's top, its last pages stayed under the screen's edge
+          however far the page went, a link that Tab reached included. The
+          padding keeps the rings clear of the scroll's edges. */}
       <nav
         aria-label={t`Administration`}
-        className="sticky top-4 hidden w-52 shrink-0 flex-col gap-3 xl:flex"
+        className="sticky top-4 hidden max-h-[calc(100dvh-2rem)] w-52 shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain p-0.5 xl:flex"
       >
         <Input
           type="search"

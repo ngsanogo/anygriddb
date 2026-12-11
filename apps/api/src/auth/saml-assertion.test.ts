@@ -129,6 +129,46 @@ describe("samlRecipientHolds", () => {
     ).toBe(false);
   });
 
+  it("counts a confirmation no longer at the instant it ends", () => {
+    expect(
+      samlRecipientHolds(
+        withConfirmations(
+          confirmation({ Recipient: ACS, NotOnOrAfter: NOW.toISOString() }),
+        ),
+        ACS,
+        NOW,
+      ),
+    ).toBe(false);
+  });
+
+  it("takes this service among the recipients of timely confirmations", () => {
+    expect(
+      samlRecipientHolds(
+        withConfirmations(
+          confirmation({
+            Recipient: "https://other.example.org/acs",
+            NotOnOrAfter: LATER,
+          }),
+          confirmation({ Recipient: ACS, NotOnOrAfter: LATER }),
+        ),
+        ACS,
+        NOW,
+      ),
+    ).toBe(true);
+  });
+
+  it("reads a confirmation with no attributes as none", () => {
+    expect(
+      samlRecipientHolds(
+        withConfirmations({
+          SubjectConfirmationData: [{ $: { Recipient: ACS } }],
+        }),
+        ACS,
+        NOW,
+      ),
+    ).toBe(false);
+  });
+
   it("refuses what is not an assertion", () => {
     expect(samlRecipientHolds(undefined, ACS, NOW)).toBe(false);
     expect(samlRecipientHolds({ Assertion: {} }, ACS, NOW)).toBe(false);
@@ -146,6 +186,9 @@ describe("samlSessionEnd", () => {
 
   it("reads the earliest end the provider sets", () => {
     expect(samlSessionEnd(statements(LATER, EARLIER, undefined))).toEqual(
+      new Date(EARLIER),
+    );
+    expect(samlSessionEnd(statements(EARLIER, undefined, LATER))).toEqual(
       new Date(EARLIER),
     );
   });
@@ -185,6 +228,11 @@ describe("what a provider says of the factors it asked", () => {
     expect(oidcAnnouncesOneFactor({ amr: "pwd" })).toBe(false);
   });
 
+  it("reads only the methods given as text", () => {
+    expect(oidcAnnouncesOneFactor({ amr: [42, "PWD"] })).toBe(true);
+    expect(oidcAnnouncesOneFactor({ amr: [null, "pwd", "OTP"] })).toBe(false);
+  });
+
   const classRef = (value: unknown) => ({
     Assertion: {
       AuthnStatement: [{ AuthnContext: [{ AuthnContextClassRef: [value] }] }],
@@ -206,7 +254,45 @@ describe("what a provider says of the factors it asked", () => {
     ).toBe(true);
   });
 
+  it("reads a password among several classes, with space around it", () => {
+    expect(
+      samlAnnouncesOneFactor({
+        Assertion: {
+          AuthnStatement: [
+            {
+              AuthnContext: [
+                {
+                  AuthnContextClassRef: [
+                    "urn:oasis:names:tc:SAML:2.0:ac:classes:TimeSyncToken",
+                    " urn:oasis:names:tc:SAML:2.0:ac:classes:Password\n",
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    ).toBe(true);
+  });
+
   it("does not read one factor in another class, or in none", () => {
+    expect(samlAnnouncesOneFactor(classRef({}))).toBe(false);
+    expect(
+      samlAnnouncesOneFactor({
+        Assertion: {
+          AuthnStatement: [
+            {
+              AuthnContext: [
+                {
+                  AuthnContextClassRef:
+                    "urn:oasis:names:tc:SAML:2.0:ac:classes:Password",
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    ).toBe(false);
     expect(
       samlAnnouncesOneFactor(
         classRef("urn:oasis:names:tc:SAML:2.0:ac:classes:TimeSyncToken"),

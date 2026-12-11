@@ -1,10 +1,12 @@
-# Open-source & legal-safety policy
+# Open-source license policy
 
 **Goal:** use, ship, and recommend **100% open-source** building blocks —
-[OSI-approved](https://opensource.org/licenses) licenses — so contributors and
-operators do **not** take on avoidable copyright / license litigation risk.
+[OSI-approved](https://opensource.org/licenses) licenses — so that whoever
+uses, changes, or redistributes AnyGridDB knows the terms of every part.
 
-This is a **hard product rule**, not a slogan.
+This is a **hard product rule**, not a slogan. It states what the project
+takes in and how that is checked. It is not legal advice, and it is no
+guarantee about any dependency: a license is read as its package states it.
 
 ## Rules (MUST)
 
@@ -14,7 +16,7 @@ This is a **hard product rule**, not a slogan.
 3. **Dependencies** — libraries we vendor, bundle, or require at build/runtime
    MUST be under an OSI-approved license compatible with MIT
    distribution of this project.
-4. **No source-available traps** — do **not** add code or recommended servers
+4. **No source-available licenses** — do **not** add code or recommended servers
    under non-OSI “open” licenses, including (non-exhaustive):
    **SSPL**, **BSL**, **SUL**, **Fair Source**, **Commons Clause**,
    **Elastic License**, **Server Side Public License**, proprietary SDKs,
@@ -38,9 +40,11 @@ servers, drivers with non-OSI EULAs, or commercial “Pro” editions of librari
 External sources (ADR 0006) follow this rule: `pg`, `mysql2`, and `tedious`
 are MIT clients; `oracledb` is used under Apache-2.0 (dual-licensed with
 UPL-1.0; we elect Apache-2.0) in thin mode only — no Oracle Instant Client
-in the image. The CI runs SQL Server from Microsoft's Developer image and
-Oracle Free from `gvenzl/oracle-free` to test the connectors; those images
-are never shipped or recommended as a default.
+in the image. The CI and the sample database lab run SQL Server from
+Microsoft's image (Developer edition) and Oracle Database Free from
+`gvenzl/oracle-free` to test the connectors; those images are never shipped
+or recommended as a default. Starting them accepts Microsoft's and Oracle's
+license terms for them: [`CONTRIBUTING.md`](CONTRIBUTING.md#third-party-terms-the-tests-accept).
 
 A store that speaks the MongoDB wire protocol (ADR 0088) is read with the
 `mongodb` client, under Apache-2.0. MongoDB's own server is under the SSPL,
@@ -63,13 +67,13 @@ desktop product as a **requirement**. Documented alternatives are fine.
 
 ## Explicitly out of the default path
 
-| Product / pattern                                                                      | Why                                                                      |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Non-OSI object stores / “community” editions with SSPL/BSL/AGPL traps that are not OSI | Legal surface                                                            |
-| Proprietary desktop-only runtimes as the only install path                             | Lock-in + EULA risk                                                      |
-| Commercial spreadsheet “Pro” libraries                                                 | Proprietary                                                              |
-| License servers, phone-home entitlement checks                                         | Paid-lock pattern                                                        |
-| Telemetry on by default                                                                | Privacy + vendor lock; SDKs must still be OSI if present, and **opt-in** |
+| Product / pattern                                                          | Why                                                                      |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Object stores and “community” editions under a non-OSI license (SSPL, BSL) | Not OSI-approved (rule 4)                                                |
+| Proprietary desktop-only runtimes as the only install path                 | Not open source; an install must not depend on one                       |
+| Commercial spreadsheet “Pro” libraries                                     | Proprietary                                                              |
+| License servers, phone-home entitlement checks                             | Paid-lock pattern                                                        |
+| Telemetry on by default                                                    | Privacy + vendor lock; SDKs must still be OSI if present, and **opt-in** |
 
 ## Known inherited debt (honest)
 
@@ -84,7 +88,7 @@ ships. `scripts/check-licenses.mjs` names it as its only exception.
 Two older rules were based on facts that changed:
 
 - **Redis.** It was pinned to 7.2 because 7.4 moved to RSALv2/SSPL. Redis 8 has been available under AGPLv3, an OSI license, since May 2025. The pin is moot anyway: Redis left the stack (ADR 0009). Valkey (BSD) is the only candidate if a cache ever returns.
-- **MinIO.** Its server is AGPL-3.0, an OSI license. It stays out because its community edition went into maintenance mode in December 2025: the object store a stack runs beside AnyGridDB should be one that is still developed.
+- **MinIO.** Its server is AGPL-3.0, an OSI license: the license is not why it is out. The stack offers one optional S3 server, RustFS, the one the tests run the S3 driver against (ADR 0010).
 
 Track removals or replacements in `ROADMAP.md` when a dep fails this policy.
 

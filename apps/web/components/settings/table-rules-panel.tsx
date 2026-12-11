@@ -19,6 +19,7 @@ import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { CellValueView } from "../fields/cell-value";
 import { ConfirmDialog, Refused } from "../shell/dialogs";
 import { SavedHere, useSaving } from "../shell/save-state";
+import { LoadFailed } from "../shell/load-failed";
 import { FilterBuilder } from "../table/filter-builder";
 import { useRoleLabel } from "./role-label";
 import {
@@ -249,6 +250,9 @@ export function TableRulesPanel(props: {
         <Loading>
           <SkeletonRows />
         </Loading>
+      ) : null}
+      {[rules, attributes].some((read) => read.isError && !read.data) ? (
+        <LoadFailed error={rules.error ?? attributes.error} part />
       ) : null}
 
       {narrowable(subject) ? (

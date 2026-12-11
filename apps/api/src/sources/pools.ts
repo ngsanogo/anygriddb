@@ -186,8 +186,10 @@ function mysqlReadError(error: unknown, log: Log): AppError {
  * added and subtracted in UTC, as on every engine (ADR 0005), a float's
  * shortest exact text, ISO dates and intervals as text (a key's text is
  * its row's id), bytes in hex, a backslash as itself in a literal, each
- * statement seeing what was committed before it, and the source's time
- * limit. One round trip with the transaction's start.
+ * statement seeing what was committed before it, no statement compiled
+ * to machine code (a page of formulas compiled for seconds, to read in
+ * milliseconds), and the source's time limit. One round trip with the
+ * transaction's start.
  */
 function postgresBegin(row: SourceRow, mode: "read" | "write"): string {
   return [
@@ -206,6 +208,7 @@ function postgresBegin(row: SourceRow, mode: "read" | "write"): string {
     "set local intervalstyle = 'postgres'",
     "set local bytea_output = 'hex'",
     "set local standard_conforming_strings = on",
+    "set local jit = off",
   ].join("; ");
 }
 

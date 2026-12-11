@@ -184,4 +184,155 @@ describe("ZIP archives", () => {
     ).rejects.toThrow(ZipError);
     await expect(damaged.check("rows/t.ndjson")).rejects.toThrow(ZipError);
   });
+
+  /**
+   * A copy of the archive at `path` whose central record for `name` says
+   * otherwise: a crafted file, as anyone may send one.
+   */
+  async function lying(
+    path: string,
+    name: string,
+    says: { size?: number; compressed?: number; crc?: number },
+    as: string,
+  ): Promise<string> {
+    const bytes = Buffer.from(await readFile(path));
+    const central = Buffer.from([0x50, 0x4b, 0x01, 0x02]);
+    for (let at = bytes.indexOf(central); at >= 0;) {
+      const length = bytes.readUInt16LE(at + 28);
+      if (bytes.toString("utf8", at + 46, at + 46 + length) === name) {
+        if (says.crc !== undefined) bytes.writeUInt32LE(says.crc, at + 16);
+        if (says.compressed !== undefined) {
+          bytes.writeUInt32LE(says.compressed, at + 20);
+        }
+        if (says.size !== undefined) bytes.writeUInt32LE(says.size, at + 24);
+        const out = join(folder, as);
+        await writeFile(out, bytes);
+        return out;
+      }
+      at = bytes.indexOf(central, at + 4);
+    }
+    throw new Error(`no entry ${name}`);
+  }
+
+  it("reads no further than an entry says it holds, and refuses one whose sum or size lies", async () => {
+    const path = join(folder, "bomb.zip");
+    const writer = new ZipWriter(path);
+    // Four megabytes that deflate to some kilobytes.
+    await writer.addBuffer(
+      "rows/t.ndjson",
+      Buffer.from("a\n".repeat(2_000_000)),
+    );
+    const noise = randomBytes(2_000);
+    await writer.addBuffer("files/noise", noise);
+    await writer.finish();
+
+    // Said to hold 100 bytes: reading stops past them, not at the end.
+    const small = await lying(
+      path,
+      "rows/t.ndjson",
+      { size: 100 },
+      "small.zip",
+    );
+    const bomb = await ZipReader.open(small, { maxEntries: 10 });
+    let seen = 0;
+    await expect(
+      bomb.check("rows/t.ndjson", (chunk) => {
+        seen += chunk.length;
+      }),
+    ).rejects.toThrow("Broken entry");
+    expect(seen).toBeLessThan(200_000);
+    let lines = 0;
+    await expect(
+      (async () => {
+        for await (const line of bomb.lines("rows/t.ndjson", {
+          maxLine: 1000,
+        })) {
+          if (line === "a") lines += 1;
+        }
+      })(),
+    ).rejects.toThrow("Broken entry");
+    expect(lines).toBeLessThan(100_000);
+    await expect(bomb.read("rows/t.ndjson", 1e6)).rejects.toThrow(
+      "Broken entry",
+    );
+
+    // Its sum changed, every byte as written: refused by each reader.
+    const summed = await lying(path, "rows/t.ndjson", { crc: 1 }, "sum.zip");
+    const wrong = await ZipReader.open(summed, { maxEntries: 10 });
+    await expect(wrong.read("rows/t.ndjson", 1e7)).rejects.toThrow(
+      "Broken entry",
+    );
+    await expect(wrong.check("rows/t.ndjson")).rejects.toThrow("Broken entry");
+    // Every line read as written, the entry refused at its end: counted,
+    // since an assertion a line costs seconds over two million of them.
+    let other = 0;
+    await expect(
+      (async () => {
+        for await (const line of wrong.lines("rows/t.ndjson", {
+          maxLine: 1000,
+        })) {
+          if (line !== "a") other += 1;
+        }
+      })(),
+    ).rejects.toThrow("Broken entry");
+    expect(other).toBe(0);
+
+    // Small by what it says it holds, large by what it stores: refused
+    // before it is read.
+    const stored = await ZipReader.open(path, { maxEntries: 10 });
+    expect(stored.entries.get("files/noise")?.compressed).toBeGreaterThan(
+      1_000,
+    );
+    const light = await lying(path, "files/noise", { size: 10 }, "light.zip");
+    await expect(
+      (await ZipReader.open(light, { maxEntries: 10 })).read(
+        "files/noise",
+        1_000,
+      ),
+    ).rejects.toThrow("Entry too large");
+    expect((await stored.read("files/noise", 1e6))?.equals(noise)).toBe(true);
+  });
+
+  it("refuses an archive whose directory, entry, or entry's header lies where it is", async () => {
+    const made = await archive("placed.zip");
+    const bytes = await readFile(made.path);
+    const end = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    const broken = async (as: string, edit: (copy: Buffer) => void) => {
+      const copy = Buffer.from(bytes);
+      edit(copy);
+      const out = join(folder, as);
+      await writeFile(out, copy);
+      return out;
+    };
+    // The directory said to start past the file's end.
+    const directory = await broken("directory.zip", (copy) => {
+      copy.writeUInt32LE(bytes.length, end + 16);
+    });
+    await expect(ZipReader.open(directory, { maxEntries: 10 })).rejects.toThrow(
+      "Broken archive",
+    );
+    // An entry said to lie past it.
+    const entry = await lying(
+      made.path,
+      "files/attA",
+      { compressed: bytes.length },
+      "entry.zip",
+    );
+    await expect(ZipReader.open(entry, { maxEntries: 10 })).rejects.toThrow(
+      "Broken archive",
+    );
+    // An entry whose local header is not one.
+    const found = (
+      await ZipReader.open(made.path, { maxEntries: 10 })
+    ).entries.get("snapshot.json");
+    const header = await broken("header.zip", (copy) => {
+      copy.writeUInt32LE(0, found?.offset ?? 0);
+    });
+    await expect(
+      (await ZipReader.open(header, { maxEntries: 10 })).read(
+        "snapshot.json",
+        1e6,
+      ),
+    ).rejects.toThrow("Broken archive");
+  });
 });

@@ -8,6 +8,7 @@ import { useCopy } from "../../lib/clipboard";
 import { mayRead, useCatalog, useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
 import { NotebookPage, RuledSection } from "../shell/notebook-page";
 import { NotificationPreferences } from "./notification-preferences";
 import { ProfileForm } from "./profile-form";
@@ -295,6 +296,9 @@ export function AccountSettings() {
               {t`Copy`}
             </Button>
           </div>
+        ) : null}
+        {tokens.isError && !tokens.data ? (
+          <LoadFailed error={tokens.error} part />
         ) : null}
         <ul className="divide-y divide-border text-sm">
           {(tokens.data?.tokens ?? []).map((token) => (

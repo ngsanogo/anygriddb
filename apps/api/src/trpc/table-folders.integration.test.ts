@@ -256,6 +256,32 @@ describe("table folders", () => {
     expect(table?.folderId).toBeNull();
   });
 
+  it("takes no table into a folder in the trash, nor a name for it", async () => {
+    const folder = await owner.call().catalog.createFolder({
+      baseId,
+      name: "Gone",
+    });
+    const kept = await newTable("Delta");
+    await owner.call().catalog.deleteFolder({ folderId: folder.id });
+    expect(
+      await errorCode(
+        owner.call().catalog.moveTableToFolder({
+          tableId: kept,
+          folderId: folder.id,
+        }),
+      ),
+    ).toBe("unknown_folder");
+    expect(
+      await errorCode(
+        owner
+          .call()
+          .catalog.updateFolder({ folderId: folder.id, name: "Back" }),
+      ),
+    ).toBe("unknown_folder");
+    const table = (await listedBase())?.tables.find((item) => item.id === kept);
+    expect(table?.folderId).toBeNull();
+  });
+
   it("erases an account that deleted a folder", async () => {
     const editor = browser();
     const editorId = await signUpProved(editor, db, {

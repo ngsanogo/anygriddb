@@ -7,6 +7,7 @@
  */
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadInstanceFlags } from "../auth/instance-roles.js";
 import { withAudit } from "../data/audit-context.js";
 import { endRoles } from "../data/role-ends.js";
 import { adminBench } from "./admin-bench.test-helpers.js";
@@ -202,8 +203,13 @@ describe("a role's end from Administration", () => {
       endsAt: tomorrow(),
     });
     await pastEnd("auditor");
-    // At once, before the purge: the session and the account's page.
+    // At once, before the purge: the session, a job in its name, and the
+    // account's page.
     expect((await person.call().session.current())?.isAuditor).toBe(false);
+    expect(await loadInstanceFlags(db, ids.person)).toMatchObject({
+      isAuditor: false,
+      instanceRoles: [],
+    });
     expect(await errorCode(person.call().admin.users({}))).toBe(
       "access_denied",
     );
@@ -271,5 +277,21 @@ describe("a role's end from Administration", () => {
     expect((await person.call().session.current())?.isSupport).toBe(true);
     expect((await api.account({ userId: ids.person })).roleEnds).toEqual({});
     expect(await trail("support_granted")).toHaveLength(2);
+  });
+
+  it("gives a job what its author holds, and nothing for an author it does not find", async () => {
+    expect(await loadInstanceFlags(db, ids.admin)).toMatchObject({
+      isAdmin: true,
+      disabledAt: null,
+    });
+    expect(
+      await loadInstanceFlags(db, "00000000-0000-4000-8000-00000000abcd"),
+    ).toEqual({
+      isAdmin: false,
+      isSupport: false,
+      isAuditor: false,
+      instanceRoles: [],
+      disabledAt: null,
+    });
   });
 });

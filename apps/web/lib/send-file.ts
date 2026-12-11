@@ -1,4 +1,5 @@
 import { MAX_CELL_FILES } from "@anygriddb/core";
+import { reach } from "./reach";
 
 /** A file a form sent ahead of its answer: the key the answer names, and what the form shows. */
 export type SentFile = { key: string; filename: string; size: number };
@@ -69,7 +70,7 @@ export async function sendFile(
 ): Promise<SentFile> {
   const body = new FormData();
   body.append("file", file, file.name);
-  const response = await fetch(url, { method: "POST", body, headers });
+  const response = await reach(url, { method: "POST", body, headers });
   if (!response.ok) {
     const answer: unknown = await response.json().catch(() => null);
     const code =

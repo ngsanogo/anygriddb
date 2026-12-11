@@ -174,7 +174,8 @@ export async function loadRowScope(
   },
   table: TableRow,
 ): Promise<RowScope> {
-  const { engine, rows } = await readerEngine(db, table.id, {
+  // The table its caller has just read is not read again.
+  const { engine, rows } = await readerEngine(db, table, {
     userId: actor.userId,
     bindings: [...actor.bindings],
   });
@@ -940,8 +941,8 @@ export async function deleteRows(
   rowIds: readonly string[],
   meta: WriteMeta,
 ): Promise<string[]> {
-  // Here and nowhere else: every door a token has (REST, MCP, the app's
-  // own API) deletes rows through this function.
+  // Every door a token has (REST, MCP, the app's own API) deletes rows
+  // through this function: one that did not refuse it first is refused here.
   if (scope.noDelete) throw new AppError("token_cannot_delete");
   // Whoever acts holds the right on the table: a role that may write and
   // not delete deletes nothing, by hand or through an automation it made.
@@ -1111,16 +1112,16 @@ export async function transitionRowAs(
   },
   meta: WriteMeta,
 ): Promise<{ from: string; to: string; transitionKey: string }> {
+  const external = isExternal(scope);
+  if (!external && !UUID.test(input.rowId)) {
+    throw new AppError("invalid_row_id");
+  }
   await assertRowsInScope(
     deps.db,
     scope.engine,
     [input.rowId],
     "rows.transition",
   );
-  const external = isExternal(scope);
-  if (!external && !UUID.test(input.rowId)) {
-    throw new AppError("invalid_row_id");
-  }
   const circuit = await loadTableCircuit(deps.db, scope.table.id);
   const asked = circuit.transitions
     .filter(
@@ -1160,8 +1161,10 @@ export async function changeStatus(
   status: "submitted" | "locked" | "draft",
   meta: WriteMeta,
 ): Promise<void> {
+  const external = isExternal(scope);
+  if (!external && !UUID.test(rowId)) throw new AppError("invalid_row_id");
   await assertRowsInScope(deps.db, scope.engine, [rowId], "rows.transition");
-  if (isExternal(scope)) {
+  if (external) {
     // Kept by AnyGridDB beside the row, sealed by a fingerprint (ADR 0137).
     await transitionExternalRow(deps.db, {
       userId: scope.actorId,
@@ -1175,7 +1178,6 @@ export async function changeStatus(
     await announceRows(deps, scope.table.id, "update", [rowId], []);
     return;
   }
-  if (!UUID.test(rowId)) throw new AppError("invalid_row_id");
   await setRowStatus(deps.db, {
     userId: scope.actorId,
     role: scope.role,

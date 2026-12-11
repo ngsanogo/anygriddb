@@ -10,7 +10,7 @@ import { migrateDb, type Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { recordAuthEvent } from "../auth/auth-events.js";
+import { purgeAuthEvents, recordAuthEvent } from "../auth/auth-events.js";
 import { keyRing } from "../auth/key-ring.js";
 import {
   catalogBefore,
@@ -214,21 +214,41 @@ describe("the sign-in trail at its collectors", () => {
     );
   });
 
-  it("asks for one run, in the collectors' own queue, for the events they watch", async () => {
-    const waiting = async () =>
-      (
-        await sql<{ queue: string | null }>`select queue_name as queue
-          from graphile_worker.jobs where task_identifier = 'sign_in_feed'`.execute(
-          owner,
-        )
-      ).rows;
-    await sql`select graphile_worker.complete_jobs(array(
+  /** The runs of the collectors asked for and not yet made, by their queue. */
+  const waiting = async () =>
+    (
+      await sql<{ queue: string | null }>`select queue_name as queue
+        from graphile_worker.jobs where task_identifier = 'sign_in_feed'`.execute(
+        owner,
+      )
+    ).rows;
+  const noneWaiting = () =>
+    sql`select graphile_worker.complete_jobs(array(
       select id from graphile_worker.jobs
        where task_identifier = 'sign_in_feed'))`.execute(owner);
+
+  it("asks for one run, in the collectors' own queue, for the events they watch", async () => {
+    await noneWaiting();
     await recordAuthEvent(db, { action: "login_success" });
     expect(await waiting()).toEqual([]);
     await recordAuthEvent(db, { action: "login_failure" });
     await recordAuthEvent(db, { action: "account_locked" });
+    expect(await waiting()).toEqual([{ queue: "sign_in_feed" }]);
+  });
+
+  it("asks for a run when a purge took events from the trail, and none when it took nothing", async () => {
+    await noneWaiting();
+    expect(await purgeAuthEvents(db, 365)).toBe(0);
+    expect(await waiting()).toEqual([]);
+    await db
+      .insertInto("authEvents")
+      .values({
+        action: "login_success",
+        occurredAt: sql<Date>`now() - interval '400 days'`,
+      })
+      .execute();
+    // The purge writes its own event on the trail, which the collectors watch.
+    expect(await purgeAuthEvents(db, 365)).toBe(1);
     expect(await waiting()).toEqual([{ queue: "sign_in_feed" }]);
   });
 });

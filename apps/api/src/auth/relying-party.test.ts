@@ -21,13 +21,24 @@ describe("relyingParty", () => {
     expect(() => relyingParty("not a url")).toThrow(/Invalid origin/);
     expect(() => relyingParty("http://example.com")).toThrow(/Invalid origin/);
     // Passkeys need a DNS name: browsers refuse a bare IP as RP ID.
-    expect(() => relyingParty("https://192.168.1.17:3000")).toThrow(
+    expect(() => relyingParty("https://192.168.0.10:3000")).toThrow(
       /Invalid origin/,
     );
     expect(() => relyingParty("https://[::1]:3000")).toThrow(/Invalid origin/);
     expect(() => relyingParty("https://[2001:db8::1]:3000")).toThrow(
       /Invalid origin/,
     );
+  });
+
+  it("rejects an origin that carries credentials, or another scheme on loopback", () => {
+    for (const origin of [
+      "https://someone@grid.example.org",
+      "https://:secret@grid.example.org",
+      "ws://localhost:3000",
+      "ftp://localhost",
+    ]) {
+      expect(() => relyingParty(origin), origin).toThrow(/Invalid origin/);
+    }
   });
 });
 
@@ -39,7 +50,7 @@ describe("passkeysEligible", () => {
   });
 
   it("is false for IP hosts and invalid origins", () => {
-    expect(passkeysEligible("https://192.168.1.17:3000")).toBe(false);
+    expect(passkeysEligible("https://192.168.0.10:3000")).toBe(false);
     expect(passkeysEligible("https://[::1]:3000")).toBe(false);
     expect(passkeysEligible("http://example.com")).toBe(false);
     expect(passkeysEligible("not a url")).toBe(false);

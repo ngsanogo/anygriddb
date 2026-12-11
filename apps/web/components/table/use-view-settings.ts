@@ -44,7 +44,8 @@ export function useViewSettings(input: {
 
   // A view's saves go one after another, and a setting is shown as kept
   // locally until its own save is stored: a quicker second change of the
-  // same setting is neither undone nor saved first.
+  // same setting is neither undone nor saved first. A change waiting for
+  // the save before it has not gone: leaving the page then asks first.
   const [queueSave] = useState(saveQueue);
   const patch = useCallback(
     async (change: ViewPatch) => {

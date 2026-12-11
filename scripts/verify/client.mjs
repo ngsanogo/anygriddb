@@ -9,6 +9,9 @@
  *   node scripts/verify/client.mjs server-errors
  *     The requests the instance (VERIFY_URL, VERIFY_METRICS_TOKEN) counted
  *     as answered with a server error; exits 1 when there is one.
+ *   node scripts/verify/client.mjs limited
+ *     The requests it refused for a rate limit, by limit; exits 1 when
+ *     there is one.
  */
 import { createHmac } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -209,6 +212,21 @@ export function serverErrors(metricsText) {
   return total;
 }
 
+/**
+ * The requests the instance refused for a rate limit, by its own count
+ * (`anygriddb_requests_limited_total`), by limit: `{ "rate.api": 3 }`.
+ */
+export function limitedRequests(metricsText) {
+  const counts = {};
+  for (const line of metricsText.split("\n")) {
+    if (!line.startsWith("anygriddb_requests_limited_total{")) continue;
+    const limit = /limit="([^"]*)"/.exec(line)?.[1] ?? "";
+    const value = Number(line.slice(line.lastIndexOf(" ") + 1));
+    if (value > 0) counts[limit] = (counts[limit] ?? 0) + value;
+  }
+  return counts;
+}
+
 /** The instance's metrics, read with its token. */
 export async function metrics(base, token) {
   const response = await fetch(new URL("/metrics", base), {
@@ -222,13 +240,25 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  if (process.argv[2] !== "server-errors") {
-    console.error("usage: client.mjs server-errors");
+  const command = process.argv[2];
+  if (command !== "server-errors" && command !== "limited") {
+    console.error("usage: client.mjs server-errors|limited");
     process.exit(2);
   }
-  const count = serverErrors(
-    await metrics(process.env.VERIFY_URL, process.env.VERIFY_METRICS_TOKEN),
+  const text = await metrics(
+    process.env.VERIFY_URL,
+    process.env.VERIFY_METRICS_TOKEN,
   );
-  console.log(`Server errors the instance counted: ${String(count)}`);
-  if (count > 0) process.exitCode = 1;
+  if (command === "server-errors") {
+    const count = serverErrors(text);
+    console.log(`Server errors the instance counted: ${String(count)}`);
+    if (count > 0) process.exitCode = 1;
+  } else {
+    const counts = Object.entries(limitedRequests(text));
+    const said = counts.map(([limit, count]) => `${limit} ${String(count)}`);
+    console.log(
+      `Requests the instance refused for a rate limit: ${said.join(", ") || "none"}`,
+    );
+    if (counts.length > 0) process.exitCode = 1;
+  }
 }

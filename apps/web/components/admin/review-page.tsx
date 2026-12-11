@@ -49,9 +49,7 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
     placeholderData: (previous) => previous,
   });
   if (review.isError) {
-    return (
-      <LoadFailed error={review.error} onRetry={() => void review.refetch()} />
-    );
+    return <LoadFailed error={review.error} />;
   }
   if (!review.data)
     return (
@@ -133,10 +131,7 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
           }}
         />
         {lines.isError ? (
-          <LoadFailed
-            error={lines.error}
-            onRetry={() => void lines.refetch()}
-          />
+          <LoadFailed error={lines.error} />
         ) : lines.data ? (
           <>
             <ReviewLines

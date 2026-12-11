@@ -1,5 +1,7 @@
+import { TRPCClientError } from "@trpc/client";
 import { describe, expect, it } from "vitest";
-import { hasReason, refusedAs } from "./errors";
+import { errorSaid, hasReason, refusedAs, unreached } from "./errors";
+import { RefusedBeforeCall, Unreached } from "./reach";
 
 describe("hasReason", () => {
   it("knows a failure the server explained", () => {
@@ -57,5 +59,148 @@ describe("refusedAs", () => {
       refusedAs({ data: { httpStatus: 502 }, message: "x" }, "unknown_share"),
     ).toBe(false);
     expect(refusedAs(undefined, "unknown_share")).toBe(false);
+  });
+});
+
+describe("unreached", () => {
+  it("knows a call to the server that got no answer of its own", () => {
+    // The network gone, or a proxy's page in place of the API's answer.
+    expect(
+      unreached(TRPCClientError.from(new TypeError("Failed to fetch"))),
+    ).toBe(true);
+    expect(
+      unreached(TRPCClientError.from(new SyntaxError("Unexpected <"))),
+    ).toBe(true);
+    // A file or an import sent with `reach`.
+    expect(unreached(new Unreached())).toBe(true);
+  });
+
+  it("leaves what the server refused, and what was no call at all", () => {
+    expect(
+      unreached(
+        TRPCClientError.from({
+          error: {
+            message: "x",
+            code: -32603,
+            data: { reason: { code: "access_denied" } },
+          },
+        }),
+      ),
+    ).toBe(false);
+    expect(unreached(new TypeError("Failed to fetch"))).toBe(false);
+    expect(unreached({ code: "source_timeout", error: "x" })).toBe(false);
+  });
+
+  it("leaves a call the server refused before its procedure ran", () => {
+    // The procedures' client wraps what its request threw.
+    const limited = TRPCClientError.from(new RefusedBeforeCall("rate_limited"));
+    expect(unreached(limited)).toBe(false);
+    expect(hasReason(limited)).toBe(true);
+    expect(refusedAs(limited, "rate_limited")).toBe(true);
+  });
+});
+
+describe("what a failure says", () => {
+  /** The English of what is said, and what it is about. */
+  const said = (cause: unknown) => {
+    const what = errorSaid(cause);
+    return typeof what === "string"
+      ? what
+      : [what.message.message, what.detail];
+  };
+
+  it("says what the server said, and what it is about", () => {
+    expect(
+      said({
+        data: { reason: { code: "unknown_column", detail: "price" } },
+        message: "x",
+      }),
+    ).toEqual(["Unknown field", "price"]);
+    expect(said({ data: { reason: { code: "not_found" } } })).toEqual([
+      "Not found",
+      undefined,
+    ]);
+    // A detail that is no text is not shown.
+    expect(said({ code: "unknown_column", detail: 3 })).toEqual([
+      "Unknown field",
+      undefined,
+    ]);
+  });
+
+  it("says in a sentence of its own what a detail means where it says more", () => {
+    const heavy = errorSaid({
+      data: { reason: { code: "formula_too_large", detail: "Balance" } },
+    });
+    expect(heavy).toMatchObject({
+      message: {
+        message:
+          "Formula too long once the fields it reads are written out in it, most of all {detail}",
+        values: { detail: "Balance" },
+      },
+    });
+    expect(heavy).not.toHaveProperty("detail");
+    // Without one, the message alone.
+    expect(said({ code: "formula_too_large" })).toEqual([
+      "Formula too long",
+      undefined,
+    ]);
+  });
+
+  it("reads a job's reason, and a route's body", () => {
+    expect(said({ reason: { code: "not_found" }, status: "failed" })).toEqual([
+      "Not found",
+      undefined,
+    ]);
+    expect(said({ code: "unknown_column", detail: "price" })).toEqual([
+      "Unknown field",
+      "price",
+    ]);
+    // A tRPC answer whose reason is no code falls back on the job's.
+    expect(
+      said({ data: { reason: "x" }, reason: { code: "not_found" } }),
+    ).toEqual(["Not found", undefined]);
+  });
+
+  it("says why the server refused a call before its procedure ran", () => {
+    expect(
+      said(TRPCClientError.from(new RefusedBeforeCall("rate_limited"))),
+    ).toEqual([
+      "Too many requests came from your network in the last minute. Wait a moment, then try again.",
+      undefined,
+    ]);
+    expect(
+      said(
+        TRPCClientError.from(new RefusedBeforeCall("file_too_large", "5 MB")),
+      ),
+    ).toEqual(["File too large", "5 MB"]);
+  });
+
+  it("says a call that never reached the server was not refused", () => {
+    expect(said(new TRPCClientError("Failed to fetch"))[0]).toMatch(
+      /could not be reached/,
+    );
+    expect(said(new Unreached())[0]).toMatch(/could not be reached/);
+  });
+
+  it("says a refusal it cannot name as one", () => {
+    expect(said({ code: "made_up" })).toEqual(["Request refused", undefined]);
+    expect(said(new Error("boom"))).toEqual(["Request refused", undefined]);
+    expect(said(null)).toEqual(["Request refused", undefined]);
+  });
+
+  it("knows the text an older record stored, with what it was about", () => {
+    expect(said("Unknown column: price")).toEqual(["Unknown field", "price"]);
+    expect(said("Unknown column")).toEqual(["Unknown field", undefined]);
+    // A text no message knows is shown as it was stored.
+    expect(said("Something else: price")).toBe("Something else: price");
+    expect(said(": price")).toBe(": price");
+    expect(said("plain words")).toBe("plain words");
+  });
+
+  it("puts a value the server names in the person's language", () => {
+    expect(said("Project management")).toEqual([
+      "Project management",
+      undefined,
+    ]);
   });
 });

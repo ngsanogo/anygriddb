@@ -74,6 +74,27 @@ function isRelation(fieldType: FieldType): boolean {
 }
 
 /**
+ * The relations of these columns. Only a link field has one (it is made
+ * with the field, and a link converts to nothing else): a table without
+ * links asks nothing.
+ */
+async function relationsOf(
+  db: Pick<Database, "selectFrom">,
+  columns: readonly ColumnRow[],
+): Promise<RelationRow[]> {
+  const links = columns
+    .filter((column) => isRelation(column.fieldType))
+    .map((column) => column.id);
+  return links.length === 0
+    ? []
+    : db
+        .selectFrom("relations")
+        .selectAll()
+        .where("fromColumnId", "in", links)
+        .execute();
+}
+
+/**
  * The foreign key a one-to-many link column stands for, as stored: the
  * column itself on AnyGridDB's tables, the client's own foreign key on an
  * external table (kept in physical_name).
@@ -408,17 +429,29 @@ async function circuitOrder(
 export async function loadCatalogRows(
   db: Database,
   tableIds: readonly string[],
-  options: { live?: boolean } = {},
+  options: {
+    live?: boolean;
+    /** One of the tables, as the call has just read it live: not read again. */
+    read?: TableRow;
+  } = {},
 ): Promise<CatalogRows> {
   if (tableIds.length === 0) {
     return { tables: [], columns: [], relations: [], sources: new Map() };
   }
-  const tableRows = await db
-    .selectFrom("dataTables")
-    .selectAll()
-    .where("id", "in", [...tableIds])
-    .where(liveTable())
-    .execute();
+  const read =
+    options.read && tableIds.includes(options.read.id) ? [options.read] : [];
+  const unread = tableIds.filter((id) => id !== options.read?.id);
+  const tableRows = [
+    ...read,
+    ...(unread.length === 0
+      ? []
+      : await db
+          .selectFrom("dataTables")
+          .selectAll()
+          .where("id", "in", unread)
+          .where(liveTable())
+          .execute()),
+  ];
   const liveIds = tableRows.map((table) => table.id);
   const columnRows =
     liveIds.length === 0
@@ -430,18 +463,7 @@ export async function loadCatalogRows(
           .where(liveColumn())
           .orderBy("position", "asc")
           .execute();
-  const ownRelations =
-    columnRows.length === 0
-      ? []
-      : await db
-          .selectFrom("relations")
-          .selectAll()
-          .where(
-            "fromColumnId",
-            "in",
-            columnRows.map((column) => column.id),
-          )
-          .execute();
+  const ownRelations = await relationsOf(db, columnRows);
   const seen = new Set(liveIds);
   const linkedTables: typeof tableRows = [];
   const allColumns = [...columnRows];
@@ -474,18 +496,7 @@ export async function loadCatalogRows(
       )
       .where(liveColumn())
       .execute();
-    const reachedRelations =
-      reachedColumns.length === 0
-        ? []
-        : await db
-            .selectFrom("relations")
-            .selectAll()
-            .where(
-              "fromColumnId",
-              "in",
-              reachedColumns.map((column) => column.id),
-            )
-            .execute();
+    const reachedRelations = await relationsOf(db, reachedColumns);
     linkedTables.push(...reached);
     allColumns.push(...reachedColumns);
     allRelations.push(...reachedRelations);
@@ -505,23 +516,23 @@ export async function loadCatalogRows(
         .map((column) => columnConfig(column).target)
         .filter((name): name is string => typeof name === "string"),
     );
+    const reachedById = new Map(
+      reachedColumns.map((column) => [column.id, column]),
+    );
     followed = reachedRelations.filter((relation) => {
-      const link = reachedColumns.find(
-        (column) => column.id === relation.fromColumnId,
-      );
+      const link = reachedById.get(relation.fromColumnId);
       return (
         link !== undefined &&
         (computing.has(link.tableId) || targeted.has(link.name))
       );
     });
   }
+  // Asked of a set: a scan of every column for each two-way link costs
+  // the catalog's size squared, and a whole catalog is read this way.
+  const loaded = new Set(allColumns.map((column) => column.id));
   const missingForward = allColumns
     .map((column) => columnConfig(column).inverseOf)
-    .filter(
-      (id): id is string =>
-        typeof id === "string" &&
-        !allColumns.some((column) => column.id === id),
-    );
+    .filter((id): id is string => typeof id === "string" && !loaded.has(id));
   if (missingForward.length > 0) {
     const forwardColumns = await db
       .selectFrom("dataColumns")
@@ -603,7 +614,7 @@ export async function loadEngine(
   db: Database,
   tableId: string,
   readable: (tableId: string) => boolean,
-  options: { live?: boolean; primary?: boolean } = {},
+  options: { live?: boolean; primary?: boolean; read?: TableRow } = {},
 ): Promise<{ engine: EngineCatalog; rows: CatalogRows }> {
   const rows = await loadCatalogRows(db, [tableId], options);
   const engine = assembleEngine(tableId, rows, readable);

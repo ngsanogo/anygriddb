@@ -918,7 +918,6 @@ export const POSTGRES: SqlDialect = {
   unavailable,
 };
 
-/** MySQL's and MariaDB's text of a number: `12.50` reads `12.5`, `3.0` reads `3`. */
 /**
  * The order of a group's key on MySQL and MariaDB: its bytes. MySQL sorts
  * no JSON array, and a collation can call two texts equal that GROUP BY
@@ -928,8 +927,12 @@ function mysqlKeyOrder(sql: string): string {
   return `cast(cast(${sql} as char) as binary)`;
 }
 
+/** MySQL's and MariaDB's text of a number: `12.50` reads `12.5`, `3.0` reads `3`. */
 function mysqlNumberText(sql: string): string {
-  const text = `cast(${sql} as char)`;
+  // Not a cast: its text would hold the connection's collation as firmly
+  // as a column holds its own, and joined to a text field (`{name} &
+  // {amount}`) the two have none, which the engine refuses to compare.
+  const text = `concat(${sql})`;
   return `(case when locate('.', ${text}) > 0 and locate('e', lower(${text})) = 0 then trim(trailing '.' from trim(trailing '0' from ${text})) else ${text} end)`;
 }
 
@@ -1402,8 +1405,11 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
     bitOf: (sql) => sql,
     zone: (iana) => iana,
     // A blank text is typed: in a prepared statement, CASE over NULL and a
-    // bound text is binary, which JSON_OBJECT writes as base64.
-    nullOf: (kind) => (kind === "text" ? "cast(null as char)" : "null"),
+    // bound text is binary, which JSON_OBJECT writes as base64. And typed
+    // as a literal is: a cast has the connection's collation as firmly as
+    // a column has its own, and a CASE of the two has none, which the
+    // engine then refuses to compare or sort.
+    nullOf: (kind) => (kind === "text" ? "nullif('', '')" : "null"),
     numberParam: (placeholder) => `cast(${placeholder} as decimal(65,30))`,
     textParam: (placeholder) => placeholder,
     intParam: (placeholder) => `cast(${placeholder} as signed)`,
@@ -1746,11 +1752,17 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
       return `(case when ${sql} regexp ${pattern} then regexp_substr(${sql}, ${pattern}) end)`;
     },
     regexReplace: (sql, regex, replacement, bind) => {
+      // A backslash is bound, never written: to push a condition into the
+      // page's subquery, MySQL copies the field it names by printing its
+      // SQL and reading it again, and prints a literal's backslash as two,
+      // which this session (NO_BACKSLASH_ESCAPES) then reads as two.
+      const escaped = (text: string) =>
+        `replace(${text}, ${bind("\\")}, ${bind("\\\\")})`;
       const written =
         "sql" in replacement
           ? name === "mysql"
-            ? `replace(replace(${replacement.sql}, '\\', '\\\\'), '$', '\\$')`
-            : `replace(${replacement.sql}, '\\', '\\\\')`
+            ? `replace(${escaped(replacement.sql)}, '$', ${bind("\\$")})`
+            : escaped(replacement.sql)
           : bind(
               replacement
                 .map((part) =>

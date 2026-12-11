@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   createDashboardInputSchema,
+  deleteDashboardInputSchema,
+  deleteWidgetInputSchema,
+  getDashboardInputSchema,
+  layoutWidgetsInputSchema,
+  listDashboardsInputSchema,
+  updateDashboardInputSchema,
+  widgetDataInputSchema,
+  WIDGET_ROW_MAX,
   firstFreeSpot,
   WIDGET_SIZES,
   reorderDashboardsInputSchema,
@@ -249,5 +257,238 @@ describe("dashboard schemas", () => {
         config: widgetConfigOn({}, other),
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("where a new widget stands", () => {
+  const spot = (
+    occupied: { x: number; y: number; w: number; h: number }[],
+    w: number,
+    h: number,
+  ) => firstFreeSpot(occupied, { w, h });
+
+  it("takes each kind's own size", () => {
+    expect(WIDGET_SIZES).toEqual({
+      metric: { w: 3, h: 2 },
+      chart: { w: 6, h: 4 },
+      pivot: { w: 8, h: 5 },
+      view_embed: { w: 6, h: 4 },
+    });
+  });
+
+  it("stands beside or under a widget it only touches", () => {
+    expect(spot([{ x: 3, y: 0, w: 3, h: 2 }], 3, 2)).toEqual({ x: 0, y: 0 });
+    expect(spot([{ x: 0, y: 2, w: 12, h: 2 }], 12, 2)).toEqual({
+      x: 0,
+      y: 0,
+    });
+    expect(spot([{ x: 0, y: 0, w: 12, h: 2 }], 12, 2)).toEqual({
+      x: 0,
+      y: 2,
+    });
+  });
+
+  it("goes under where the row has no room left for its width", () => {
+    expect(spot([{ x: 0, y: 0, w: 8, h: 2 }], 6, 2)).toEqual({ x: 0, y: 2 });
+    expect(spot([{ x: 0, y: 2, w: 12, h: 1 }], 12, 3)).toEqual({
+      x: 0,
+      y: 3,
+    });
+  });
+
+  it("is one column wide at least and twelve at most, and one row high", () => {
+    expect(spot([{ x: 0, y: 0, w: 11, h: 1 }], 0, 0)).toEqual({ x: 11, y: 0 });
+    expect(spot([{ x: 0, y: 0, w: 1, h: 1 }], 20, 1)).toEqual({ x: 0, y: 1 });
+  });
+
+  it("stands on the lowest row at most, else at the top", () => {
+    expect(spot([{ x: 0, y: 0, w: 12, h: WIDGET_ROW_MAX }], 12, 1)).toEqual({
+      x: 0,
+      y: WIDGET_ROW_MAX,
+    });
+    expect(spot([{ x: 0, y: 0, w: 12, h: WIDGET_ROW_MAX + 1 }], 12, 1)).toEqual(
+      { x: 0, y: 0 },
+    );
+  });
+});
+
+describe("what each widget may be set to", () => {
+  const refusedAt = (kind: string, config: Record<string, unknown>) => {
+    const parsed = dashboardWidgetConfigSchema.safeParse({ kind, config });
+    return parsed.success
+      ? []
+      : parsed.error.issues.map((issue) => issue.path.join("."));
+  };
+  const chart = (config: Record<string, unknown>) =>
+    refusedAt("chart", { tableId: id, ...config });
+
+  it("orders a figure's rows only for its last value", () => {
+    const metric = { tableId: id, column: "amount" };
+    expect(refusedAt("metric", { ...metric, fn: "last" })).toEqual([
+      "config.orderBy",
+    ]);
+    expect(
+      refusedAt("metric", { ...metric, fn: "sum", orderBy: "day" }),
+    ).toEqual(["config.orderBy"]);
+    expect(
+      refusedAt("metric", { ...metric, fn: "last", orderBy: "day" }),
+    ).toEqual([]);
+  });
+
+  it("draws bars by default, and never a median", () => {
+    const parsed = dashboardWidgetConfigSchema.parse({
+      kind: "chart",
+      config: { tableId: id, groupBy: "status" },
+    });
+    expect(parsed.config).toMatchObject({ chartType: "bar", fn: "count_all" });
+    expect(chart({ groupBy: "status", fn: "median", column: "n" })).toEqual([
+      "config.fn",
+    ]);
+    expect(chart({ groupBy: "status", fn: "sum", column: "n" })).toEqual([]);
+  });
+
+  it("refuses what a chart of shares or bins draws on its own", () => {
+    for (const chartType of ["pie", "histogram"]) {
+      const own = chartType === "pie" ? { groupBy: "status" } : { column: "n" };
+      expect(
+        chart({
+          chartType,
+          ...own,
+          order: "value",
+          limit: 5,
+          sideBySide: true,
+        }),
+        chartType,
+      ).toEqual(["config.order", "config.limit", "config.sideBySide"]);
+    }
+    expect(chart({ chartType: "line" })).toEqual(["config.groupBy"]);
+    expect(chart({ groupBy: "status", bins: 4 })).toEqual(["config.bins"]);
+  });
+
+  it("bins one field in a histogram, with no groups, series, dates or measure", () => {
+    expect(chart({ chartType: "histogram", column: "n", bins: 4 })).toEqual([]);
+    expect(chart({ chartType: "histogram" })).toEqual(["config.column"]);
+    expect(
+      chart({
+        chartType: "histogram",
+        column: "n",
+        period: "month",
+        groupBy: "status",
+        seriesBy: "owner",
+        fn: "sum",
+      }),
+    ).toEqual([
+      "config.period",
+      "config.groupBy",
+      "config.seriesBy",
+      "config.fn",
+    ]);
+  });
+
+  it("groups a pivot table's columns by another field, and measures a field but to count", () => {
+    const pivot = (config: Record<string, unknown>) =>
+      refusedAt("pivot", { tableId: id, rowsBy: "status", ...config });
+    expect(pivot({ columnsBy: "owner", columnsPeriod: "month" })).toEqual([]);
+    expect(pivot({ columnsBy: "status" })).toEqual(["config.columnsBy"]);
+    expect(pivot({ columnsPeriod: "month" })).toEqual(["config.columnsPeriod"]);
+    expect(pivot({ fn: "sum" })).toEqual(["config.column"]);
+    expect(pivot({ fn: "sum", column: "amount" })).toEqual([]);
+  });
+
+  it("keeps a field's name that is no text, whatever the reader may see", () => {
+    expect(
+      widgetConfigForReader({ column: 5, groupBy: "salary" }, () => true),
+    ).toEqual({ column: 5 });
+  });
+
+  it("names no view where the widget reads the whole table", () => {
+    expect(widgetConfigOn({ fn: "sum" }, id)).toStrictEqual({
+      fn: "sum",
+      tableId: id,
+    });
+  });
+});
+
+describe("what each call on dashboards takes", () => {
+  const takes = (
+    schema: { safeParse: (value: unknown) => { success: boolean } },
+    value: Record<string, unknown>,
+  ) => schema.safeParse(value).success;
+
+  it("takes a dashboard's id, and nothing else, where it names one", () => {
+    for (const schema of [
+      deleteDashboardInputSchema,
+      getDashboardInputSchema,
+      updateDashboardInputSchema,
+    ]) {
+      expect(takes(schema, { dashboardId: id })).toBe(true);
+      expect(takes(schema, { dashboardId: "d1" })).toBe(false);
+      expect(takes(schema, { dashboardId: id, extra: 1 })).toBe(false);
+    }
+    expect(takes(listDashboardsInputSchema, { baseId: id })).toBe(true);
+    expect(takes(listDashboardsInputSchema, { baseId: "b1" })).toBe(false);
+    for (const schema of [deleteWidgetInputSchema, widgetDataInputSchema]) {
+      expect(takes(schema, { dashboardId: id, widgetId: id })).toBe(true);
+      expect(takes(schema, { dashboardId: id })).toBe(false);
+    }
+    expect(
+      takes(updateDashboardInputSchema, {
+        dashboardId: id,
+        name: "Pilotage",
+        description: null,
+      }),
+    ).toBe(true);
+  });
+
+  it("takes a widget of 2 to 12 columns and rows, its settings fit for its kind", () => {
+    const widget = {
+      dashboardId: id,
+      title: "Total",
+      kind: "metric",
+      config: { tableId: id, column: "amount", fn: "sum" },
+    };
+    expect(takes(upsertWidgetInputSchema, widget)).toBe(true);
+    for (const size of [2, 12]) {
+      expect(
+        takes(upsertWidgetInputSchema, { ...widget, w: size, h: size }),
+      ).toBe(true);
+    }
+    for (const size of [1, 13]) {
+      expect(takes(upsertWidgetInputSchema, { ...widget, w: size })).toBe(
+        false,
+      );
+      expect(takes(upsertWidgetInputSchema, { ...widget, h: size })).toBe(
+        false,
+      );
+    }
+    const refused = upsertWidgetInputSchema.safeParse({
+      ...widget,
+      config: { tableId: id },
+    });
+    expect(refused.error?.issues.map((issue) => issue.path)).toEqual([
+      ["config"],
+    ]);
+  });
+
+  it("lays out 1 to 48 widgets, each on the grid", () => {
+    const place = { id, x: 5, y: WIDGET_ROW_MAX, w: 2, h: 12 };
+    const layout = (widgets: unknown[]) =>
+      takes(layoutWidgetsInputSchema, { dashboardId: id, widgets });
+    expect(layout([place])).toBe(true);
+    expect(layout(Array.from({ length: 48 }, () => place))).toBe(true);
+    expect(layout(Array.from({ length: 49 }, () => place))).toBe(false);
+    expect(layout([])).toBe(false);
+    for (const wrong of [
+      { x: -1 },
+      { x: 12 },
+      { y: WIDGET_ROW_MAX + 1 },
+      { w: 1 },
+      { h: 13 },
+      { extra: 1 },
+    ]) {
+      expect(layout([{ ...place, ...wrong }]), JSON.stringify(wrong)).toBe(
+        false,
+      );
+    }
   });
 });

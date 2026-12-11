@@ -46,6 +46,7 @@ import { createInvitation, createShare, resolveShare } from "./data/sharing.js";
 import { withAudit } from "./data/audit-context.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import type { Env } from "./env.js";
+import { moment } from "./mail-i18n.js";
 import { fakeSmtp, mailText } from "./mail.test-helpers.js";
 import { createTestDatabase } from "./test-database.js";
 import { decodeBase32, totpCode } from "./auth/totp-code.js";
@@ -1732,6 +1733,37 @@ describe("the security policy", () => {
       ).toBe("ok");
     });
 
+    it("lets only the address it was sent to take an invitation", async () => {
+      const base = await insertBase(db, adminId, { name: `Sent ${suffix}` });
+      const sentTo = `sent-to-${suffix}@example.org`;
+      const invitation = await createInvitation(db, {
+        baseId: base.id,
+        email: sentTo,
+        role: "viewer",
+        invitedBy: adminId,
+      });
+      const other = browser();
+      await signUpProved(other, db, {
+        email: `forwarded-${suffix}@example.org`,
+        displayName: "Forwarded",
+        password: PASSWORD,
+      });
+      const invited = browser();
+      await signUpProved(invited, db, {
+        email: sentTo,
+        displayName: "Sent to",
+        password: PASSWORD,
+      });
+      expect([
+        await code(
+          other.call().auth.acceptInvitation({ token: invitation.token }),
+        ),
+        await code(
+          invited.call().auth.acceptInvitation({ token: invitation.token }),
+        ),
+      ]).toEqual(["invalid_invitation", "ok"]);
+    });
+
     describe("idle accounts", () => {
       const deps = () => ({
         db,
@@ -1831,6 +1863,23 @@ describe("the security policy", () => {
         }
       });
 
+      it("warns a week ahead whatever the delay, and names the day", async () => {
+        await policy({ inactiveDays: 90 });
+        try {
+          const now = new Date();
+          const early = await idle("Early", 80);
+          const due = await idle("Due", 84);
+          await sweepInactiveAccounts(deps(), now);
+          expect((await state(early.id)).inactivityWarnedAt).toBeNull();
+          expect((await state(due.id)).inactivityWarnedAt).not.toBeNull();
+          expect(mailText(await smtp.next(due.email))).toContain(
+            `Unless you sign in by ${moment("en", new Date(now.getTime() + 7 * 86_400_000))},`,
+          );
+        } finally {
+          await policy({ inactiveDays: 0 });
+        }
+      });
+
       it("starts over on a sign-in", async () => {
         await policy({ inactiveDays: 30 });
         try {
@@ -1850,10 +1899,16 @@ describe("the security policy", () => {
         delete env.SMTP_HOST;
         try {
           const gone = await idle("Gone", 31);
+          // Not marked warned: once email is set up, it is warned first.
+          const soon = await idle("Soon", 28);
           expect(
             (await sweepInactiveAccounts(deps())).disabled,
           ).toBeGreaterThanOrEqual(1);
           expect((await state(gone.id)).disabledReason).toBe("inactive");
+          expect(await state(soon.id)).toMatchObject({
+            disabledAt: null,
+            inactivityWarnedAt: null,
+          });
         } finally {
           env.SMTP_HOST = host;
           await policy({ inactiveDays: 0 });

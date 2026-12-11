@@ -355,7 +355,7 @@ msgstr "{0, plural, one {# field} other {# fields}}"
 msgid "{0, plural, one {# file missing or damaged} other {# files missing or damaged}}"
 msgstr "{0, plural, one {# file missing or damaged} other {# files missing or damaged}}"
 
-#. placeholder {0}: report.filesRefused ?? 0
+#. placeholder {0}: report.filesRefused
 #: lib/snapshot-report.ts
 msgid "{0, plural, one {# file of a type this instance refuses, left out} other {# files of a type this instance refuses, left out}}"
 msgstr "{0, plural, one {# file of a type this instance refuses, left out} other {# files of a type this instance refuses, left out}}"
@@ -395,6 +395,11 @@ msgstr "{0, plural, one {# hidden field} other {# hidden fields}}"
 msgid "{0, plural, one {# holder} other {# holders}}"
 msgstr "{0, plural, one {# holder} other {# holders}}"
 
+#. placeholder {0}: Number(detail.count ?? 0)
+#: components/admin/alerts-section.tsx
+msgid "{0, plural, one {# index of a sorted view waits for the tables' owner: until then, that view of a large table is sorted without it. Run anygriddb database indexes as that role (under Compose: docker compose run --rm indexes).} other {# indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. Run anygriddb database indexes as that role (under Compose: docker compose run --rm indexes).}}"
+msgstr "{0, plural, one {# index of a sorted view waits for the tables' owner: until then, that view of a large table is sorted without it. Run anygriddb database indexes as that role (under Compose: docker compose run --rm indexes).} other {# indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. Run anygriddb database indexes as that role (under Compose: docker compose run --rm indexes).}}"
+
 #. placeholder {0}: resultNumber(job, "purged")
 #: components/shell/jobs-menu.tsx
 msgid "{0, plural, one {# item deleted} other {# items deleted}}"
@@ -420,7 +425,7 @@ msgstr "{0, plural, one {# live table} other {# live tables}}"
 msgid "{0, plural, one {# locked row was not copied} other {# locked rows were not copied}}"
 msgstr "{0, plural, one {# locked row was not copied} other {# locked rows were not copied}}"
 
-#. placeholder {0}: report.membersLeft ?? 0
+#. placeholder {0}: report.membersLeft
 #: lib/snapshot-report.ts
 msgid "{0, plural, one {# member who has left the base since, left out} other {# members who have left the base since, left out}}"
 msgstr "{0, plural, one {# member who has left the base since, left out} other {# members who have left the base since, left out}}"
@@ -488,7 +493,7 @@ msgstr "{0, plural, one {# point to check} other {# points to check}}"
 msgid "{0, plural, one {# point} other {# points}}"
 msgstr "{0, plural, one {# point} other {# points}}"
 
-#. placeholder {0}: report.groupsLeft ?? 0
+#. placeholder {0}: report.groupsLeft
 #: lib/snapshot-report.ts
 msgid "{0, plural, one {# role of a group that has left the base or been deleted since, or of a role that changed, left out} other {# roles of groups that have left the base or been deleted since, or of roles that changed, left out}}"
 msgstr "{0, plural, one {# role of a group that has left the base or been deleted since, or of a role that changed, left out} other {# roles of groups that have left the base or been deleted since, or of roles that changed, left out}}"
@@ -543,7 +548,7 @@ msgstr "{0, plural, one {# row, file available for 24 h} other {# rows, file ava
 msgid "{0, plural, one {# row} other {# rows}}"
 msgstr "{0, plural, one {# row} other {# rows}}"
 
-#. placeholder {0}: report.signaturesLeft ?? 0
+#. placeholder {0}: report.signaturesLeft
 #: lib/snapshot-report.ts
 msgid "{0, plural, one {# signed row came without its signature} other {# signed rows came without their signature}}"
 msgstr "{0, plural, one {# signed row came without its signature} other {# signed rows came without their signature}}"
@@ -793,6 +798,10 @@ msgstr "{count, plural, one {One field needs correcting, marked above.} other {#
 msgid "{dashboards, plural, one {# dashboard} other {# dashboards}}"
 msgstr "{dashboards, plural, one {# dashboard} other {# dashboards}}"
 
+#: components/shell/notification-items.ts
+msgid "{days, plural, one {# day} other {# days}}"
+msgstr "{days, plural, one {# day} other {# days}}"
+
 #: components/settings/account-settings.tsx
 msgid "{days} days"
 msgstr "{days} days"
@@ -875,6 +884,10 @@ msgstr "{from}–{to} of {total}"
 msgid "{guardedInText, plural, one {Remove the apostrophe before =, +, - or @ in # text value (a CSV export adds it)} other {Remove the apostrophe before =, +, - or @ in # text values (a CSV export adds it)}}"
 msgstr "{guardedInText, plural, one {Remove the apostrophe before =, +, - or @ in # text value (a CSV export adds it)} other {Remove the apostrophe before =, +, - or @ in # text values (a CSV export adds it)}}"
 
+#: components/shell/notification-items.ts
+msgid "{hours, plural, one {# hour} other {# hours}}"
+msgstr "{hours, plural, one {# hour} other {# hours}}"
+
 #: components/admin/health-tab.tsx
 msgid "{hours} h"
 msgstr "{hours} h"
@@ -932,6 +945,10 @@ msgstr "{lost, plural, one {# value out of {total} cannot be converted and will 
 #: lib/errors.ts
 msgid "{message}: {detail}"
 msgstr "{message}: {detail}"
+
+#: components/shell/notification-items.ts
+msgid "{minutes, plural, one {# minute} other {# minutes}}"
+msgstr "{minutes, plural, one {# minute} other {# minutes}}"
 
 #: components/shell/home-page.tsx
 msgid "{more, plural, one {# more in your notifications} other {# more in your notifications}}"
@@ -1111,8 +1128,12 @@ msgid "{name}: {ready} of {total} lines in order."
 msgstr "{name}: {ready} of {total} lines in order."
 
 #: components/shell/notification-items.ts
-msgid "{name}: runs were dropped after waiting more than a day for their turn"
-msgstr "{name}: runs were dropped after waiting more than a day for their turn"
+msgid "{name}: runs were dropped after waiting longer than allowed for their turn"
+msgstr "{name}: runs were dropped after waiting longer than allowed for their turn"
+
+#: components/shell/notification-items.ts
+msgid "{name}: runs were dropped after waiting more than {longest} for their turn"
+msgstr "{name}: runs were dropped after waiting more than {longest} for their turn"
 
 #: components/shell/notification-items.ts
 msgid "{name}'s account locked after failed sign-ins"
@@ -1199,6 +1220,7 @@ msgid "{total, plural, one {# open session} other {# open sessions}}"
 msgstr "{total, plural, one {# open session} other {# open sessions}}"
 
 #: components/shell/home-page.tsx
+#: components/views/calendar-view.tsx
 msgid "{total, plural, one {# row} other {# rows}}"
 msgstr "{total, plural, one {# row} other {# rows}}"
 
@@ -1257,6 +1279,10 @@ msgstr "{widgets, plural, one {# widget that reads a source's table or a persona
 #: components/admin/account-export.tsx
 msgid "{writes} writes, {comments} comments, {events} account events. Cell values and comment texts stay out of the file."
 msgstr "{writes} writes, {comments} comments, {events} account events. Cell values and comment texts stay out of the file."
+
+#: components/table/use-row-writes.ts
+msgid "{written, plural, one {The first row was saved, the others were not.} other {The first # rows were saved, the others were not.}}"
+msgstr "{written, plural, one {The first row was saved, the others were not.} other {The first # rows were saved, the others were not.}}"
 
 #: lib/aggregate-labels.ts
 msgid "% checked"
@@ -1707,6 +1733,10 @@ msgstr "A formula, without its spaces, each field counted once"
 msgid "A formula's text, its spaces and fields' names included"
 msgstr "A formula's text, its spaces and fields' names included"
 
+#: components/shell/new-base-page.tsx
+msgid "A Google Sheet's share link, or a public HTTPS address that downloads an .xlsx file, from Google Drive, Dropbox, SharePoint, GitHub, or GitLab too. The file must be shared with anyone who has the link. It is read once: the base does not follow it."
+msgstr "A Google Sheet's share link, or a public HTTPS address that downloads an .xlsx file, from Google Drive, Dropbox, SharePoint, GitHub, or GitLab too. The file must be shared with anyone who has the link. It is read once: the base does not follow it."
+
 #: lib/errors.ts
 msgid "A group already has this name"
 msgstr "A group already has this name"
@@ -1861,8 +1891,8 @@ msgid "A provider's logout token, its age"
 msgstr "A provider's logout token, its age"
 
 #: components/table/import-page.tsx
-msgid "A public HTTPS address that downloads the file. It is read once: the table does not follow it."
-msgstr "A public HTTPS address that downloads the file. It is read once: the table does not follow it."
+msgid "A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read once: the table does not follow it."
+msgstr "A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read once: the table does not follow it."
 
 #: lib/errors.ts
 msgid "A reason is required"
@@ -1875,6 +1905,10 @@ msgstr "A record's key in a store read by copy"
 #: components/admin/limits-tab.tsx
 msgid "A request"
 msgstr "A request"
+
+#: components/admin/limits-tab.tsx
+msgid "A request received whole"
+msgstr "A request received whole"
 
 #: components/admin/limits-tab.tsx
 msgid "A reset link an administrator sends"
@@ -2165,6 +2199,10 @@ msgstr "A spreadsheet's archive, unpacked"
 msgid "A starting point is not applied when the tables live in a source. Create the base empty, then add its tables."
 msgstr "A starting point is not applied when the tables live in a source. Create the base empty, then add its tables."
 
+#: components/admin/limits-tab.tsx
+msgid "A table"
+msgstr "A table"
+
 #: lib/errors.ts
 msgid "A table already has this name"
 msgstr "A table already has this name"
@@ -2230,6 +2268,10 @@ msgstr "A whole number from {min} to {max}."
 msgid "A word in a message, a path, or a code"
 msgstr "A word in a message, a path, or a code"
 
+#: components/shell/welcome-page.tsx
+msgid "A workbook (.xlsx), or a Google Sheet's link: each sheet becomes a table, its fields typed from every row."
+msgstr "A workbook (.xlsx), or a Google Sheet's link: each sheet becomes a table, its fields typed from every row."
+
 #: components/admin/limits-tab.tsx
 msgid "A workbook sent, not yet imported"
 msgstr "A workbook sent, not yet imported"
@@ -2279,6 +2321,7 @@ msgstr "Access without sign-in"
 #: components/admin/base-admin-members.tsx
 #: components/admin/sessions-tab.tsx
 #: components/admin/sign-in-trail.tsx
+#: components/admin/source-page.tsx
 #: components/admin/sources-tab.tsx
 msgid "Account"
 msgstr "Account"
@@ -2601,6 +2644,7 @@ msgstr "Add a place field, or two number fields for a latitude and a longitude, 
 
 #: components/grid/grid-rows.tsx
 #: components/table/view-toolbar.tsx
+#: components/views/calendar-view.tsx
 #: components/views/list-view.tsx
 #: components/views/row-cards.tsx
 msgid "Add a row"
@@ -2622,6 +2666,7 @@ msgstr "Add a single select field to arrange cards in columns."
 msgid "Add a sort"
 msgstr "Add a sort"
 
+#: components/admin/source-page.tsx
 #: components/admin/sources-tab.tsx
 msgid "Add a source"
 msgstr "Add a source"
@@ -2934,7 +2979,7 @@ msgstr "Allow"
 msgid "Allow access"
 msgstr "Allow access"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Allow an unencrypted connection"
 msgstr "Allow an unencrypted connection"
 
@@ -3019,7 +3064,7 @@ msgstr "An access review, as {format}"
 msgid "An account"
 msgstr "An account"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "An account dedicated to AnyGridDB, never an administrator. The connection uses verified TLS by default."
 msgstr "An account dedicated to AnyGridDB, never an administrator. The connection uses verified TLS by default."
 
@@ -3177,6 +3222,10 @@ msgid "An export's file kept"
 msgstr "An export's file kept"
 
 #: components/admin/limits-tab.tsx
+msgid "An HTTP/2 connection that carries nothing"
+msgstr "An HTTP/2 connection that carries nothing"
+
+#: components/admin/limits-tab.tsx
 msgid "An identity provider's settings, read again"
 msgstr "An identity provider's settings, read again"
 
@@ -3286,14 +3335,14 @@ msgid "AnyGridDB forgets this source and its password. The client's database is 
 msgstr "AnyGridDB forgets this source and its password. The client's database is not touched."
 
 #: components/shell/about-dialog.tsx
-msgid "AnyGridDB is free software: you may use it, study it, share it, and change it under the GNU Affero General Public License, version 3 or any later version."
-msgstr "AnyGridDB is free software: you may use it, study it, share it, and change it under the GNU Affero General Public License, version 3 or any later version."
+msgid "AnyGridDB is free software: you may use it, study it, share it, and change it under the MIT License."
+msgstr "AnyGridDB is free software: you may use it, study it, share it, and change it under the MIT License."
 
 #: components/admin/notify-common.tsx
 msgid "AnyGridDB POSTs the event as JSON and signs those bytes with HMAC-SHA256. The signature is the x-anygrid-signature header."
 msgstr "AnyGridDB POSTs the event as JSON and signs those bytes with HMAC-SHA256. The signature is the x-anygrid-signature header."
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "AnyGridDB reads this source from a copy: each table you expose is read whole, once per interval, and people read the copy. Nothing is ever written to the source. Give the account the right to read its database, and nothing more."
 msgstr "AnyGridDB reads this source from a copy: each table you expose is read whole, once per interval, and people read the copy. Nothing is ever written to the source. Give the account the right to read its database, and nothing more."
 
@@ -3973,7 +4022,7 @@ msgstr "Calls the push address of an Uptime Kuma monitor, with status up or down
 #: components/admin/people-file-dialog.tsx
 #: components/admin/reviews-tab.tsx
 #: components/admin/roles-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 #: components/admin/step-up.tsx
 #: components/admin/support-tab.tsx
 #: components/fields/field-editor.tsx
@@ -4044,7 +4093,7 @@ msgid "Category"
 msgstr "Category"
 
 #: components/admin/integrations-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Certificate (optional)"
 msgstr "Certificate (optional)"
 
@@ -4135,6 +4184,10 @@ msgstr "Changed since the review began"
 #: components/admin/admin-sections.ts
 msgid "Changes"
 msgstr "Changes"
+
+#: components/admin/limits-tab.tsx
+msgid "Changes a row's history shows at a time"
+msgstr "Changes a row's history shows at a time"
 
 #: lib/errors.ts
 msgid "Changes are not allowed on this table: an administrator can enable them in its source"
@@ -4702,19 +4755,19 @@ msgstr "Connect a database"
 msgid "Connect an AI (MCP)"
 msgstr "Connect an AI (MCP)"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connect without encryption"
 msgstr "Connect without encryption"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connect without encryption?"
 msgstr "Connect without encryption?"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connected (primary {version}, replica {replica})"
 msgstr "Connected (primary {version}, replica {replica})"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connected (version {version})"
 msgstr "Connected (version {version})"
 
@@ -4734,7 +4787,7 @@ msgstr "connections"
 msgid "Connections"
 msgstr "Connections"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Connections at most"
 msgstr "Connections at most"
 
@@ -4893,8 +4946,8 @@ msgid "Copying allowed"
 msgstr "Copying allowed"
 
 #: components/shell/about-dialog.tsx
-msgid "Copyright © the AnyGridDB contributors, and the authors of the libraries it is built with."
-msgstr "Copyright © the AnyGridDB contributors, and the authors of the libraries it is built with."
+msgid "Copyright © Issa Sanogo and the AnyGridDB contributors, and the authors of the libraries it is built with."
+msgstr "Copyright © Issa Sanogo and the AnyGridDB contributors, and the authors of the libraries it is built with."
 
 #: components/table/table-workspace.tsx
 msgid "Correct the filter"
@@ -5146,7 +5199,7 @@ msgid "Data"
 msgstr "Data"
 
 #: components/admin/health-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Database"
 msgstr "Database"
 
@@ -5692,16 +5745,16 @@ msgid "Drop a file or click to choose one"
 msgstr "Drop a file or click to choose one"
 
 #: components/shell/new-base-page.tsx
-msgid "Drop a workbook (.xlsx) to make a base of its sheets. From Google Sheets: File, Download, Microsoft Excel."
-msgstr "Drop a workbook (.xlsx) to make a base of its sheets. From Google Sheets: File, Download, Microsoft Excel."
+msgid "Drop a workbook (.xlsx) to make a base of its sheets."
+msgstr "Drop a workbook (.xlsx) to make a base of its sheets."
 
 #: components/fields/cell-editor.tsx
 msgid "Drop files here"
 msgstr "Drop files here"
 
 #: lib/known-text.ts
-msgid "Dropped: it waited more than a day for its turn"
-msgstr "Dropped: it waited more than a day for its turn"
+msgid "Dropped: it waited for its turn longer than this instance allows"
+msgstr "Dropped: it waited for its turn longer than this instance allows"
 
 #: components/admin/notify-common.tsx
 msgid "DSN"
@@ -5792,6 +5845,10 @@ msgstr "Each total is computed over its rows, not added up from the cells."
 msgid "Earlier"
 msgstr "Earlier"
 
+#: components/record/record-panel.tsx
+msgid "Earlier changes are kept, but not shown here."
+msgstr "Earlier changes are kept, but not shown here."
+
 #: lib/aggregate-labels.ts
 msgid "Earliest"
 msgstr "Earliest"
@@ -5850,10 +5907,6 @@ msgstr "Edit the cell (or F2); typing replaces the value"
 #: components/table/view-tools.tsx
 msgid "Edit the field {name}"
 msgstr "Edit the field {name}"
-
-#: components/admin/sources-tab.tsx
-msgid "Edit the source"
-msgstr "Edit the source"
 
 #: components/dashboards/dashboard-board.tsx
 msgid "Edit the widget"
@@ -6068,7 +6121,7 @@ msgstr "Ends at the latest"
 msgid "ends with"
 msgstr "ends with"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Engine"
 msgstr "Engine"
 
@@ -6589,7 +6642,7 @@ msgstr "Fields it needs filled"
 msgid "Fields marked with an asterisk need a value before the row is added."
 msgstr "Fields marked with an asterisk need a value before the row is added."
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
 msgstr "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
 
@@ -6914,6 +6967,10 @@ msgstr "Formula error"
 msgid "Formula too long"
 msgstr "Formula too long"
 
+#: lib/errors.ts
+msgid "Formula too long once the fields it reads are written out in it, most of all {detail}"
+msgstr "Formula too long once the fields it reads are written out in it, most of all {detail}"
+
 #: components/record/record-panel.tsx
 msgid "found a change made outside AnyGridDB"
 msgstr "found a change made outside AnyGridDB"
@@ -7048,6 +7105,10 @@ msgstr "Give an address that starts with https://."
 #: components/table/automations-page.tsx
 msgid "Give at least one recipient."
 msgstr "Give at least one recipient."
+
+#: components/fields/field-settings.tsx
+msgid "Give each option a name of its own."
+msgstr "Give each option a name of its own."
 
 #: components/settings/table-rules-panel.tsx
 msgid "Give it table by table"
@@ -7211,7 +7272,7 @@ msgstr "Grey"
 msgid "Grid"
 msgstr "Grid"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Grid and API reads use the replica when set; writes stay on the primary. If the replica is unreachable, reads fall back to the primary."
 msgstr "Grid and API reads use the replica when set; writes stay on the primary. If the replica is unreachable, reads fall back to the primary."
 
@@ -7428,7 +7489,7 @@ msgid "Horizontal bars"
 msgstr "Horizontal bars"
 
 #: components/admin/integrations-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Host"
 msgstr "Host"
 
@@ -7568,6 +7629,10 @@ msgstr "Import a file"
 msgid "Import a new table"
 msgstr "Import a new table"
 
+#: components/shell/welcome-page.tsx
+msgid "Import a spreadsheet"
+msgstr "Import a spreadsheet"
+
 #: components/table/import-page.tsx
 msgid "Import another file"
 msgstr "Import another file"
@@ -7689,7 +7754,15 @@ msgstr "Incremental"
 msgid "Incremental upserts rows that moved since the last pass; a full reconcile (deletes included) runs every {count} refreshes."
 msgstr "Incremental upserts rows that moved since the last pass; a full reconcile (deletes included) runs every {count} refreshes."
 
-#: components/admin/sources-tab.tsx
+#: components/admin/limits-tab.tsx
+msgid "Indexes of a table's sorted views"
+msgstr "Indexes of a table's sorted views"
+
+#: components/admin/alerts-section.tsx
+msgid "Indexes waiting for the tables' owner"
+msgstr "Indexes waiting for the tables' owner"
+
+#: components/admin/source-page.tsx
 msgid "Indices"
 msgstr "Indices"
 
@@ -8465,7 +8538,7 @@ msgstr "Leave blank to keep the current secret"
 msgid "Leave blank to keep the current value"
 msgstr "Leave blank to keep the current value"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Leave blank to keep the stored password"
 msgstr "Leave blank to keep the stored password"
 
@@ -8674,6 +8747,10 @@ msgstr "Load by source"
 #: app/providers.tsx
 msgid "Loading"
 msgstr "Loading"
+
+#: components/record/record-panel.tsx
+msgid "Loading earlier changes…"
+msgstr "Loading earlier changes…"
 
 #: components/fields/attachment-preview.tsx
 msgid "Loading preview…"
@@ -9270,6 +9347,7 @@ msgstr "N days ago"
 #: components/admin/reviews-tab.tsx
 #: components/admin/roles-tab.tsx
 #: components/admin/scim-tab.tsx
+#: components/admin/source-page.tsx
 #: components/admin/sources-tab.tsx
 #: components/admin/webhooks-tab.tsx
 #: components/dashboards/dashboard-board.tsx
@@ -9871,6 +9949,10 @@ msgstr "No rows in this period."
 msgid "No rows in this view."
 msgstr "No rows in this view."
 
+#: components/views/calendar-view.tsx
+msgid "No rows on this day."
+msgstr "No rows on this day."
+
 #: components/table/empty-table-hint.tsx
 msgid "No rows yet."
 msgstr "No rows yet."
@@ -10394,7 +10476,7 @@ msgstr "Only administrators can sign in and work"
 msgid "Only an administrator"
 msgstr "Only an administrator"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Only an administrator of the instance can allow it."
 msgstr "Only an administrator of the instance can allow it."
 
@@ -10426,7 +10508,7 @@ msgstr "Only the rows that match"
 msgid "Only these tables: {tables}"
 msgstr "Only these tables: {tables}"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Only when the database offers no TLS. The password and every row then travel in clear on the network. Prefer pasting a certificate below."
 msgstr "Only when the database offers no TLS. The password and every row then travel in clear on the network. Prefer pasting a certificate below."
 
@@ -10630,11 +10712,16 @@ msgstr "Or import from a link"
 msgid "Or paste rows copied from a spreadsheet"
 msgstr "Or paste rows copied from a spreadsheet"
 
+#: components/shell/new-base-page.tsx
+msgid "Or read it from a link"
+msgstr "Or read it from a link"
+
 #: components/fields/option-color.tsx
 msgid "Orange"
 msgstr "Orange"
 
 #: components/dashboards/widget-form.tsx
+#: components/public/public-view.tsx
 #: components/table/view-tools.tsx
 msgid "Order"
 msgstr "Order"
@@ -10749,7 +10836,7 @@ msgstr "Passkeys need a hostname in PUBLIC_URL (a DNS name or localhost), not an
 #: components/admin/auth-labels.ts
 #: components/admin/integrations-tab.tsx
 #: components/admin/notify-common.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 #: components/admin/step-up.tsx
 #: components/auth/auth-page.tsx
 #: components/auth/confirm-signup-page.tsx
@@ -11004,7 +11091,7 @@ msgid "Policy"
 msgstr "Policy"
 
 #: components/admin/integrations-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Port"
 msgstr "Port"
 
@@ -11342,7 +11429,7 @@ msgstr "read only"
 msgid "Read only"
 msgstr "Read only"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Read replica host (optional)"
 msgstr "Read replica host (optional)"
 
@@ -11351,6 +11438,7 @@ msgstr "Read replica host (optional)"
 msgid "Read rows"
 msgstr "Read rows"
 
+#: components/shell/new-base-page.tsx
 #: components/table/import-page.tsx
 msgid "Read the link"
 msgstr "Read the link"
@@ -11857,7 +11945,7 @@ msgstr "Replaces every part that matches the regular expression."
 msgid "Replica"
 msgstr "Replica"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Replica database"
 msgstr "Replica database"
 
@@ -11865,15 +11953,15 @@ msgstr "Replica database"
 msgid "Replica host not allowed"
 msgstr "Replica host not allowed"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Replica password"
 msgstr "Replica password"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Replica port"
 msgstr "Replica port"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Replica username"
 msgstr "Replica username"
 
@@ -11908,6 +11996,10 @@ msgstr "requests a minute"
 #: components/admin/limits-tab.tsx
 msgid "Requests a minute, per address"
 msgstr "Requests a minute, per address"
+
+#: components/admin/limits-tab.tsx
+msgid "Requests at once on one HTTP/2 connection"
+msgstr "Requests at once on one HTTP/2 connection"
 
 #: components/history/earlier.tsx
 msgid "Require a reason"
@@ -12523,7 +12615,7 @@ msgstr "runs a minute"
 msgid "s"
 msgstr "s"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Same as primary when empty"
 msgstr "Same as primary when empty"
 
@@ -12541,7 +12633,7 @@ msgstr "Saturday"
 #: components/admin/limits-tab.tsx
 #: components/admin/roles-tab.tsx
 #: components/admin/settings-tab.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 #: components/dashboards/widget-form.tsx
 #: components/fields/field-editor.tsx
 #: components/record/record-panel.tsx
@@ -12658,7 +12750,7 @@ msgstr "Scheduled automations"
 msgid "Schedules"
 msgstr "Schedules"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Schema kept for AnyGridDB (optional)"
 msgstr "Schema kept for AnyGridDB (optional)"
 
@@ -13070,7 +13162,7 @@ msgstr "Series of a chart"
 msgid "Server"
 msgstr "Server"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Service name"
 msgstr "Service name"
 
@@ -13255,6 +13347,10 @@ msgstr "Show {field} on a condition"
 #: components/table/view-tools.tsx
 msgid "Show all"
 msgstr "Show all"
+
+#: components/record/record-panel.tsx
+msgid "Show earlier changes"
+msgstr "Show earlier changes"
 
 #: components/shell/notices.tsx
 msgid "Show every notice"
@@ -13680,6 +13776,7 @@ msgstr "Someone other than whoever took the last step must take this one"
 msgid "Someone who stays becomes an owner of the bases {name} alone owns, and the author of the automations and webhooks {name} made, where they may manage them. {name}'s account and roles are left as they are."
 msgstr "Someone who stays becomes an owner of the bases {name} alone owns, and the author of the automations and webhooks {name} made, where they may manage them. {name}'s account and roles are left as they are."
 
+#: components/public/public-view.tsx
 #: components/table/view-toolbar.tsx
 msgid "Sort"
 msgstr "Sort"
@@ -13758,6 +13855,7 @@ msgid "Source unreachable: check the host, the port, and the firewall"
 msgstr "Source unreachable: check the host, the port, and the firewall"
 
 #: components/admin/admin-sections.ts
+#: components/admin/source-page.tsx
 #: components/shell/sidebar-sources.tsx
 msgid "Sources"
 msgstr "Sources"
@@ -14337,7 +14435,7 @@ msgstr "Test sent ({status})"
 msgid "Test sent. {status} {detail}"
 msgstr "Test sent. {status} {detail}"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Test the connection"
 msgstr "Test the connection"
 
@@ -15201,6 +15299,10 @@ msgid "The seconds."
 msgstr "The seconds."
 
 #: lib/errors.ts
+msgid "The server could not be reached. Check your connection, then try again."
+msgstr "The server could not be reached. Check your connection, then try again."
+
+#: lib/errors.ts
 msgid "The server has no time zone tables: ask its administrator to load them (mysql_tzinfo_to_sql)"
 msgstr "The server has no time zone tables: ask its administrator to load them (mysql_tzinfo_to_sql)"
 
@@ -15208,7 +15310,7 @@ msgstr "The server has no time zone tables: ask its administrator to load them (
 msgid "The server is not of the chosen engine: MySQL and MariaDB differ"
 msgstr "The server is not of the chosen engine: MySQL and MariaDB differ"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "The server's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted."
 msgstr "The server's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted."
 
@@ -15370,6 +15472,10 @@ msgstr "The values texts can use, by key."
 msgid "The view goes to the base's trash for {days} days. The data is not touched."
 msgstr "The view goes to the base's trash for {days} days. The data is not touched."
 
+#: components/public/public-view.tsx
+msgid "The view's order"
+msgstr "The view's order"
+
 #: components/admin/alerts-section.tsx
 msgid "The volume the files are on is {percent}% full."
 msgstr "The volume the files are on is {percent}% full."
@@ -15415,7 +15521,7 @@ msgstr "The working days between two dates, both counted."
 msgid "The year."
 msgstr "The year."
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "The zone of the dates and times the database stores without one."
 msgstr "The zone of the dates and times the database stores without one."
 
@@ -15976,6 +16082,14 @@ msgstr "This page is not open to you."
 msgid "This page stopped working"
 msgstr "This page stopped working"
 
+#: components/shell/load-failed.tsx
+msgid "This part of the page could not be loaded: {reason}"
+msgstr "This part of the page could not be loaded: {reason}"
+
+#: components/shell/load-failed.tsx
+msgid "This part of the page could not be loaded. Check your connection, then try again."
+msgstr "This part of the page could not be loaded. Check your connection, then try again."
+
 #: lib/errors.ts
 msgid "This password is too easy to guess: it is a common one, your email address, or this instance's name. Choose another."
 msgstr "This password is too easy to guess: it is a common one, your email address, or this instance's name. Choose another."
@@ -16048,7 +16162,11 @@ msgstr "This source has no side schema: the field is kept in AnyGridDB. A view f
 msgid "This source is read from a copy only: it takes no write, no field of AnyGridDB's and no read replica"
 msgstr "This source is read from a copy only: it takes no write, no field of AnyGridDB's and no read replica"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
+msgid "This source no longer exists."
+msgstr "This source no longer exists."
+
+#: components/admin/source-page.tsx
 msgid "This source will not use TLS. Anyone who can listen on the path between AnyGridDB and the database can read the password and every row. Continue only if you accept that risk for this source."
 msgstr "This source will not use TLS. Anyone who can listen on the path between AnyGridDB and the database can read the password and every row. Continue only if you accept that risk for this source."
 
@@ -16251,11 +16369,11 @@ msgstr "Time"
 msgid "Time is up: start again"
 msgstr "Time is up: start again"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Time limit per query (seconds)"
 msgstr "Time limit per query (seconds)"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Time zone"
 msgstr "Time zone"
 
@@ -16417,6 +16535,10 @@ msgstr "Too many jobs running: wait for one to finish"
 #: lib/errors.ts
 msgid "Too many recipients (500 at most per send)"
 msgstr "Too many recipients (500 at most per send)"
+
+#: lib/errors.ts
+msgid "Too many requests came from your network in the last minute. Wait a moment, then try again."
+msgstr "Too many requests came from your network in the last minute. Wait a moment, then try again."
 
 #: lib/errors.ts
 msgid "Too many roles for one review: choose fewer bases"
@@ -16633,7 +16755,7 @@ msgstr "Type {email} to confirm"
 msgid "Type a name or an address"
 msgstr "Type a name or an address"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Type it again: a saved password goes only to the address, the engine and the encryption it was given for."
 msgstr "Type it again: a saved password goes only to the address, the engine and the encryption it was given for."
 
@@ -16661,7 +16783,7 @@ msgstr "Type the value of a new secret, and of one sent to another host"
 msgid "type without an equivalent carried over as text"
 msgstr "type without an equivalent carried over as text"
 
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Unchanged"
 msgstr "Unchanged"
 
@@ -16905,7 +17027,7 @@ msgstr "Used {when}"
 
 #: components/admin/integrations-tab.tsx
 #: components/admin/notify-common.tsx
-#: components/admin/sources-tab.tsx
+#: components/admin/source-page.tsx
 msgid "Username"
 msgstr "Username"
 
@@ -17229,6 +17351,10 @@ msgstr "What people may open to scripts and to anyone with a link."
 #: components/table/import-page.tsx
 msgid "What separates the decimals in this file?"
 msgstr "What separates the decimals in this file?"
+
+#: components/admin/limits-tab.tsx
+msgid "What the browser keeps of a change once the page is left"
+msgstr "What the browser keeps of a change once the page is left"
 
 #: components/admin/limits-tab.tsx
 msgid "What the instance answers a script's call"

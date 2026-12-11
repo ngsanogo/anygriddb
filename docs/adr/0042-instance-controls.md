@@ -22,9 +22,10 @@ administrator's invitation into any base.
   Never an email, a password, or a token. A trigger keeps it
   append-only, with two exceptions: an event older than a year may be
   deleted, by the hourly purge, and erasing an account may clear the ids
-  and the address that point to it (the CNIL's guidance on logs: six
-  months to a year). Administration > Audit log > Sign-ins reads it and
-  exports it as CSV.
+  and the address that point to it (the CNIL's recommendation on logging
+  measures, délibération n° 2021-122 of 14 October 2021: six months to a
+  year). Administration > Audit log > Sign-ins reads it and exports it as
+  CSV.
 - **Maintenance.** While it is on, only administrators open a session or
   use a token; turning it on ends everyone else's sessions and closes
   their sockets. `createSession` refuses the others with

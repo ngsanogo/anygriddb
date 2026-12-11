@@ -128,6 +128,7 @@ import { removeBase } from "./tables.js";
 import type { FileStore } from "../files/index.js";
 import { createView } from "./views.js";
 import { ZipError, type ZipReader, ZipWriter } from "./zip.js";
+import { exactInstant } from "../trail-cursor.js";
 
 const LINK_TYPES = new Set<FieldType>([
   "relation_one_to_many",
@@ -850,10 +851,6 @@ async function* tableLines(
 const ROW_UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** An instant as the copy writes it: UTC, to the microsecond. */
-const COMMENT_AT = (column: string) =>
-  sql<string>`to_char(${sql.ref(column)} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
-
 /** Whether any row of a table has a comment: none, no entry. */
 async function hasComments(db: Database, tableId: string): Promise<boolean> {
   const found = await db
@@ -887,10 +884,10 @@ async function* commentLines(
         "authorId",
         "body",
         "resolvedBy",
-        COMMENT_AT("createdAt").as("createdAt"),
-        COMMENT_AT("updatedAt").as("updatedAt"),
-        COMMENT_AT("deletedAt").as("deletedAt"),
-        COMMENT_AT("resolvedAt").as("resolvedAt"),
+        exactInstant("createdAt").as("createdAt"),
+        exactInstant("updatedAt").as("updatedAt"),
+        exactInstant("deletedAt").as("deletedAt"),
+        exactInstant("resolvedAt").as("resolvedAt"),
       ])
       .where("tableId", "=", table.id)
       .orderBy("rowId")

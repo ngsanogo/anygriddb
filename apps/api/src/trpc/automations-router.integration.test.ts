@@ -11,6 +11,7 @@ import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
+import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
 import {
   browserFactory,
@@ -151,6 +152,68 @@ describe("an automation run, listed, turned off, deleted, and pressed", () => {
         triggeredBy: "Olive Owner",
       },
     ]);
+  });
+
+  /**
+   * A script that makes a row, lists the table and deletes the row: a run
+   * asks to read, write and delete rows, whoever starts it.
+   */
+  async function scriptAutomation(
+    tableId: string,
+    trigger: AutomationTrigger,
+  ): Promise<string> {
+    const ownerId = (
+      await db
+        .selectFrom("users")
+        .select("id")
+        .where("email", "=", account("owner", "").email)
+        .executeTakeFirstOrThrow()
+    ).id;
+    await writeSettings(db, ownerId, { automationScripts: true });
+    const { id } = await owner.call().automations.create({
+      tableId,
+      name: `Script ${String(serial)}`,
+      enabled: true,
+      trigger,
+      actions: [
+        {
+          type: "run_script",
+          code: [
+            'const made = await records.create(input.table.id, { title: "Made by hand" });',
+            "const found = await records.list(input.table.id, {});",
+            "await records.delete(input.table.id, made.id);",
+            "return { seen: found.records.length };",
+          ].join("\n"),
+        },
+      ],
+    });
+    return id;
+  }
+
+  const titlesOf = async (tableId: string) =>
+    (await owner.call().rows.read({ tableId, limit: 10 })).rows.map(
+      (row) => row.title,
+    );
+
+  // What a run asks is declared by the way in that runs it at once, as by
+  // the queue's: the tests refuse a permission asked and not declared, and
+  // the script then fails.
+  it("runs a script now that makes, reads and deletes rows", async () => {
+    const { tableId, rowId } = await table();
+    const id = await scriptAutomation(tableId, { type: "row_created" });
+    expect(
+      await owner.call().automations.runNow({ automationId: id, rowId }),
+    ).toEqual({ status: "success" });
+    expect(await titlesOf(tableId)).toEqual(["Write the report"]);
+  });
+
+  it("runs, from a button pressed, a script that makes, reads and deletes rows", async () => {
+    const { tableId, button, rowId } = await table();
+    await scriptAutomation(tableId, { type: "button", column: button });
+    expect(await press(tableId, rowId, button)).toEqual({
+      results: [{ status: "success" }],
+    });
+    expect(await titlesOf(tableId)).toEqual(["Write the report"]);
   });
 
   it("runs nothing now for whoever may not manage the table's automations", async () => {

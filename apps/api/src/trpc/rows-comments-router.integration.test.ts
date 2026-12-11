@@ -220,4 +220,54 @@ describe("comments counted and changed", () => {
     const kept = (await thread(second)).find((item) => item.id === made.id);
     expect(kept).toMatchObject({ deleted: true, body: "" });
   });
+
+  it("deletes no one else's comment, but for who manages the base", async () => {
+    const made = await author
+      .call()
+      .rows.addComment({ tableId, rowId: first, body: "Theirs to keep" });
+    const removal = { commentId: made.id };
+    expect(await errorCode(colleague.call().rows.deleteComment(removal))).toBe(
+      "access_denied",
+    );
+    expect(
+      (await thread(first)).find((item) => item.id === made.id),
+    ).toMatchObject({ deleted: false, body: "Theirs to keep" });
+    expect(await errorCode(owner.call().rows.deleteComment(removal))).toBe(
+      "ok",
+    );
+    expect(
+      (await thread(first)).find((item) => item.id === made.id),
+    ).toMatchObject({ deleted: true, body: "" });
+  });
+
+  it("answers only a first comment of the same row, still there", async () => {
+    const opened = await author
+      .call()
+      .rows.addComment({ tableId, rowId: first, body: "A question" });
+    const reply = (inTable: string, rowId: string, parentId: string) =>
+      errorCode(
+        colleague.call().rows.addComment({
+          tableId: inTable,
+          rowId,
+          body: "An answer",
+          parentId,
+        }),
+      );
+    // Its thread is on another row, or in another table.
+    expect(await reply(tableId, second, opened.id)).toBe("invalid_comment");
+    expect(await reply(otherTableId, otherRow, opened.id)).toBe(
+      "invalid_comment",
+    );
+    expect(await reply(tableId, first, opened.id)).toBe("ok");
+    const answer = (await thread(first)).find(
+      (item) => item.parentId === opened.id,
+    );
+    expect(answer?.body).toBe("An answer");
+    // No answer to an answer, nor to a comment deleted.
+    expect(await reply(tableId, first, answer?.id ?? "")).toBe(
+      "invalid_comment",
+    );
+    await author.call().rows.deleteComment({ commentId: opened.id });
+    expect(await reply(tableId, first, opened.id)).toBe("invalid_comment");
+  });
 });

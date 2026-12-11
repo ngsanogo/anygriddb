@@ -188,6 +188,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     baseId,
     tableId,
     view: activeView,
+    ready: views.data !== undefined,
     config,
     local: settings.local,
     search,
@@ -346,15 +347,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   if (!catalog.data || !views.data) {
     const failed = catalog.error ?? views.error;
     if (failed) {
-      return (
-        <LoadFailed
-          error={failed}
-          onRetry={() => {
-            void catalog.refetch();
-            void views.refetch();
-          }}
-        />
-      );
+      return <LoadFailed error={failed} />;
     }
     return (
       <Loading className="flex flex-1 flex-col gap-3 overflow-hidden p-3">

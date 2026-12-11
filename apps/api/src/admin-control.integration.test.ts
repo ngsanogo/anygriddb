@@ -16,7 +16,7 @@ import { purgeAuthEvents } from "./auth/auth-events.js";
 import { SESSION_COOKIE } from "./auth/session.js";
 import { createApiToken } from "./auth/tokens.js";
 import { createInvitation } from "./data/sharing.js";
-import { insertBase } from "./data/schema-ops.js";
+import { insertBase, insertTable } from "./data/schema-ops.js";
 import type { Env } from "./env.js";
 import { createTestDatabase } from "./test-database.js";
 import {
@@ -323,6 +323,151 @@ describe("instance controls", () => {
     expect(page.retentionDays).toBe(365);
   });
 
+  it("ends every session of one account, and says so only when there was one", async () => {
+    const first = browser();
+    const second = browser();
+    for (const session of [first, second]) {
+      await session
+        .call()
+        .auth.login({ email: memberEmail, password: PASSWORD });
+    }
+    const ended = async () =>
+      (await events(memberId)).filter(
+        (event) => event.detail === "admin_revoke_user",
+      );
+    const before = (await ended()).length;
+    expect(
+      (await admin.call().admin.endUserSessions({ userId: memberId })).count,
+    ).toBe(2);
+    expect([
+      await code(first.call().catalog.list()),
+      await code(second.call().catalog.list()),
+      await code(admin.call().catalog.list()),
+    ]).toEqual(["UNAUTHORIZED", "UNAUTHORIZED", "ok"]);
+    const written = await ended();
+    expect(written.slice(before)).toEqual([
+      expect.objectContaining({
+        action: "session_revoked",
+        actorId: adminId,
+        method: "admin",
+      }),
+    ]);
+    expect(
+      (await admin.call().admin.endUserSessions({ userId: memberId })).count,
+    ).toBe(0);
+    expect(await ended()).toHaveLength(written.length);
+  });
+
+  it("walks both trails page by page, each event once either way, past events of one instant", async () => {
+    type Page = { events: { id: string }[]; next: string | null };
+    const walk = async (read: (cursor?: string) => Promise<Page>) => {
+      const seen: string[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 100; page += 1) {
+        const got = await read(cursor);
+        seen.push(...got.events.map((event) => event.id));
+        if (!got.next) return seen;
+        cursor = got.next;
+      }
+      throw new Error("the walk does not end");
+    };
+    // Every event a transaction writes shares its instant.
+    const baseId = (await insertBase(db, adminId, { name: `Pages ${suffix}` }))
+      .id;
+    const tableId = (
+      await insertTable(db, adminId, {
+        baseId,
+        name: "Pages",
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      })
+    ).id;
+    await admin.call().rows.insertMany({
+      tableId,
+      rows: [{ title: "one" }, { title: "two" }, { title: "three" }],
+    });
+    await db
+      .insertInto("authEvents")
+      .values(
+        ["one", "two", "three"].map((detail) => ({
+          action: "login_failure" as const,
+          userId: memberId,
+          method: "password",
+          detail,
+        })),
+      )
+      .execute();
+    const changes = (direction: "asc" | "desc") => (cursor?: string) =>
+      admin.call().admin.audit({
+        tableId,
+        action: "insert",
+        direction,
+        limit: 1,
+        ...(cursor ? { cursor } : {}),
+      });
+    const signIns = (direction: "asc" | "desc") => (cursor?: string) =>
+      admin.call().admin.authAudit({
+        userId: memberId,
+        direction,
+        limit: 2,
+        ...(cursor ? { cursor } : {}),
+      });
+    const whole = {
+      changes: (
+        await admin
+          .call()
+          .admin.audit({ tableId, action: "insert", limit: 200 })
+      ).events.map((event) => event.id),
+      signIns: (
+        await admin.call().admin.authAudit({ userId: memberId, limit: 200 })
+      ).events.map((event) => event.id),
+    };
+    expect(whole.changes).toHaveLength(3);
+    expect(whole.signIns.length).toBeGreaterThan(3);
+    expect({
+      changes: [await walk(changes("desc")), await walk(changes("asc"))],
+      signIns: [await walk(signIns("desc")), await walk(signIns("asc"))],
+    }).toEqual({
+      changes: [whole.changes, [...whole.changes].reverse()],
+      signIns: [whole.signIns, [...whole.signIns].reverse()],
+    });
+    expect(
+      await code(
+        admin.call().admin.authAudit({ cursor: "2026-12-09T10:00:00.000Z" }),
+      ),
+    ).toBe("BAD_REQUEST");
+  });
+
+  it("reads the sign-in trail by kind and by time", async () => {
+    const all = (
+      await admin.call().admin.authAudit({ userId: memberId, limit: 200 })
+    ).events;
+    const failures = await admin.call().admin.authAudit({
+      userId: memberId,
+      action: "login_failure",
+      limit: 200,
+    });
+    expect(failures.events.map((event) => event.id)).toEqual(
+      all
+        .filter((event) => event.action === "login_failure")
+        .map((event) => event.id),
+    );
+    // The page says an instant to the millisecond, the trail keeps the
+    // microsecond: the window ends just before the last millisecond.
+    const times = [...new Set(all.map((event) => event.occurredAt))].sort();
+    expect(times.length).toBeGreaterThan(3);
+    const from = times[1] ?? "";
+    const last = times.at(-1) ?? "";
+    const to = `${new Date(Date.parse(last) - 1).toISOString().slice(0, -1)}999Z`;
+    const within = await admin
+      .call()
+      .admin.authAudit({ userId: memberId, from, to, limit: 200 });
+    expect(within.events.map((event) => event.id)).toEqual(
+      all
+        .filter((event) => event.occurredAt >= from && event.occurredAt < last)
+        .map((event) => event.id),
+    );
+  });
+
   it("revokes every API token of the instance at once", async () => {
     const theirs = (await createApiToken(db, memberId, "script")).token;
     const mine = (await createApiToken(db, adminId, "mine")).token;
@@ -358,7 +503,7 @@ describe("instance controls", () => {
     const trail = await admin
       .call()
       .admin.exportAuthAudit({ userId: memberId });
-    expect(trail.csv.startsWith("﻿occurredAt,action,method")).toBe(true);
+    expect(trail.csv.startsWith("\ufeffoccurredAt,action,method")).toBe(true);
     expect(trail.csv).toContain(IP);
     const access = await admin.call().admin.accessReport();
     const line = access.csv

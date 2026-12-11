@@ -28,6 +28,7 @@ import { authorBindings } from "../auth/access.js";
 import type { ReadBudget } from "../read-budget.js";
 import { readerEngine } from "./acl.js";
 import { withAudit } from "./audit-context.js";
+import { liveBase } from "./live.js";
 import { readPage } from "./rows.js";
 import { appliedViewFilter } from "./stored-filter.js";
 
@@ -43,6 +44,7 @@ async function feedView(db: Database, viewId: string, userId: string) {
   const view = await db
     .selectFrom("views as v")
     .innerJoin("dataTables as t", "t.id", "v.tableId")
+    .innerJoin("bases as b", "b.id", "t.baseId")
     .select([
       "v.id",
       "v.name",
@@ -56,6 +58,8 @@ async function feedView(db: Database, viewId: string, userId: string) {
     .where("v.id", "=", viewId)
     .where("v.deletedAt", "is", null)
     .where("t.deletedAt", "is", null)
+    // A base in the trash leaves its tables their own mark.
+    .where(liveBase("b"))
     .executeTakeFirst();
   if (
     !view ||

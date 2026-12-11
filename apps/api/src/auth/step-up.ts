@@ -32,7 +32,8 @@ export async function proveStepUp(
     now?: Date;
   },
 ): Promise<ProofFound> {
-  const { userId, proof } = input;
+  const { userId } = input;
+  const { password, factorCode } = input.proof;
   const stored = await db
     .selectFrom("passwordHashes")
     .select("hash")
@@ -41,22 +42,17 @@ export async function proveStepUp(
   const methods = await factorMethods(db, userId);
   const hasTotp = methods.includes("totp");
   const hasPasskey = methods.includes("webauthn");
-  const offeredPassword = proof.password !== undefined;
-  const offeredCode = proof.factorCode !== undefined;
+  const offeredPassword = password !== undefined;
+  const offeredCode = factorCode !== undefined;
 
-  if (stored && offeredPassword) {
-    if (!(await verifyPassword(stored.hash, proof.password ?? ""))) {
-      return "wrong";
-    }
-    return "ok";
+  if (stored && password !== undefined) {
+    return (await verifyPassword(stored.hash, password)) ? "ok" : "wrong";
   }
-  if (hasTotp && offeredCode) {
-    const given = proof.factorCode ?? "";
+  if (hasTotp && factorCode !== undefined) {
     const accepted =
-      (await consumeTotpCode(db, userId, given, key)) ||
-      (await consumeBackupCode(db, userId, given, key));
-    if (!accepted) return "wrong";
-    return "ok";
+      (await consumeTotpCode(db, userId, factorCode, key)) ||
+      (await consumeBackupCode(db, userId, factorCode, key));
+    return accepted ? "ok" : "wrong";
   }
 
   // SSO (or passkey-only) with no password and no TOTP: the recent sign-in.
@@ -79,15 +75,14 @@ async function stampStepUp(
   db: Database,
   token: string | undefined,
   now: Date = new Date(),
-): Promise<boolean> {
-  if (!isSessionToken(token)) return false;
-  const updated = await db
+): Promise<void> {
+  if (!isSessionToken(token)) return;
+  await db
     .updateTable("sessions")
     .set({ steppedUpAt: now })
     .where("tokenHash", "=", hashSessionToken(token))
     .where("expiresAt", ">", now)
     .executeTakeFirst();
-  return Number(updated.numUpdatedRows) > 0;
 }
 
 /** Whether the current session's step-up is still within the fresh window. */

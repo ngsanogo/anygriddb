@@ -3,12 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { sortRows } from "../../lib/sort-rows";
 import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
 import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
 
@@ -23,7 +23,6 @@ type Access = RouterOutputs["admin"]["access"]["list"]["accesses"][number];
 export function AccessesTab() {
   const { t } = useLingui();
   const date = useWhen().instant;
-  const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const [pageSize, setPageSize] = useAdminPageSize();
@@ -92,11 +91,7 @@ export function AccessesTab() {
           <SkeletonRows />
         </Loading>
       ) : null}
-      {listed.error ? (
-        <p role="alert" className="text-sm text-danger">
-          {errorText(listed.error)}
-        </p>
-      ) : null}
+      {listed.error ? <LoadFailed error={listed.error} part /> : null}
       {listed.data && accesses.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {t`Nothing reaches this instance without a session.`}

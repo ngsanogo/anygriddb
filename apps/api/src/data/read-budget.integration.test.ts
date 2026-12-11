@@ -121,7 +121,7 @@ describe("a page read under a budget", () => {
     const [row] = (await readPage(db, read, spec, { total: false })).rows;
     const id = row?.id ?? "";
     const plain = await readAudit(db, tableId, id);
-    expect(plain.length).toBeGreaterThan(0);
+    expect(plain.events.length).toBeGreaterThan(0);
     await expect(
       readAudit(db, tableId, id, () => false, budget(10 * CELL)),
     ).resolves.toEqual(plain);

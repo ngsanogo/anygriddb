@@ -9,9 +9,13 @@
  * - dependencies are pinned to exact versions;
  * - the root package.json holds the product's version, in SemVer
  *   (ADR 0048);
+ * - the image builds with the pnpm the repository declares, its archive
+ *   held to a checksum (`image-pnpm.mjs`);
  * - no text file holds a line a merge left unresolved
  *   (`conflict-markers.mjs`): Prettier moves such a line into a list, a
  *   table or a quote, where it passes the format check;
+ * - no text file holds a character its reader cannot see, written as
+ *   itself rather than as an escape (`invisible-characters.mjs`);
  * - the API refuses through `demand` and `granted`, never from
  *   `roleGrants` itself (`hand-refusals.mjs`): what each way in asks is
  *   declared and noted;
@@ -32,6 +36,8 @@ import { adrProblems } from "./adr-links.mjs";
 import { conflictMarkers } from "./conflict-markers.mjs";
 import { CEILING_EXCEPTIONS, ceilingsIn } from "./ceilings.mjs";
 import { handRefusals } from "./hand-refusals.mjs";
+import { imagePnpmProblems } from "./image-pnpm.mjs";
+import { invisibleCharacters } from "./invisible-characters.mjs";
 import { offScaleIn, SCALE_CHECKED } from "./off-scale.mjs";
 import { TYPE_TESTS_REFUSED, typeTestsIn } from "./type-tests.mjs";
 
@@ -114,8 +120,14 @@ const TEXT =
 for (const path of tracked.filter(
   (file) => TEXT.test(file) && existsSync(file),
 )) {
-  for (const line of conflictMarkers(readFileSync(path, "utf8"))) {
+  const text = readFileSync(path, "utf8");
+  for (const line of conflictMarkers(text)) {
     problems.push(`${path}:${line}: a merge's conflict marker`);
+  }
+  for (const line of invisibleCharacters(text)) {
+    problems.push(
+      `${path}:${line}: a character nobody sees: write it as an escape`,
+    );
   }
 }
 
@@ -193,12 +205,16 @@ for (const problem of adrProblems(
   problems.push(`${ADR}${problem}`);
 }
 
-const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+const { version } = manifest;
 if (typeof version !== "string" || !SEMVER.test(version)) {
   problems.push(
     `package.json: version "${version}" is not MAJOR.MINOR.PATCH (the product's version)`,
   );
 }
+problems.push(
+  ...imagePnpmProblems(readFileSync("docker/Dockerfile", "utf8"), manifest),
+);
 
 if (problems.length > 0) {
   console.error(problems.join("\n"));

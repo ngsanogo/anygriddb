@@ -6,6 +6,7 @@ import {
   type ReactElement,
 } from "react";
 import { RATING_ICON, ratingVisual } from "./field-appearance";
+import { ratingKeyAction, type RatingMove } from "./rating-keys";
 import type { CatalogColumn } from "../../lib/types";
 
 /**
@@ -29,7 +30,13 @@ export function RatingControl({
   value: number | null;
   interactive?: boolean;
   onChange?: (value: number | null) => void;
-  onCommit?: (value: number | null) => void;
+  /**
+   * The rating is an editor that ends (a cell's): Enter and Tab keep it
+   * and say where the keyboard goes next, as does a click on a glyph.
+   * Without it, those keys are the page's.
+   */
+  onCommit?: (value: number | null, move: RatingMove) => void;
+  /** Escape gives the edit up; without it, Escape is the page's. */
   onCancel?: () => void;
   autoFocus?: boolean;
   id?: string;
@@ -58,44 +65,21 @@ export function RatingControl({
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (!interactive) return;
-    const key = event.key;
-    if (key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      onCancel?.();
+    const action = ratingKeyAction(event, {
+      current,
+      max,
+      commits: onCommit !== undefined,
+      cancels: onCancel !== undefined,
+    });
+    if (!action) return;
+    event.preventDefault();
+    if (action.kind === "set") {
+      set(action.value);
       return;
     }
-    if (key === "Enter" || key === "Tab") {
-      event.preventDefault();
-      event.stopPropagation();
-      onCommit?.(draft.current);
-      return;
-    }
-    if (key === "ArrowRight" || key === "ArrowUp") {
-      event.preventDefault();
-      set(Math.min(max, current + 1));
-      return;
-    }
-    if (key === "ArrowLeft" || key === "ArrowDown") {
-      event.preventDefault();
-      set(Math.max(0, current - 1));
-      return;
-    }
-    if (key === "Home") {
-      event.preventDefault();
-      set(0);
-      return;
-    }
-    if (key === "End") {
-      event.preventDefault();
-      set(max);
-      return;
-    }
-    if (/^[0-9]$/.test(key)) {
-      event.preventDefault();
-      const digit = Number(key);
-      set(digit === 0 ? null : Math.min(max, digit));
-    }
+    event.stopPropagation();
+    if (action.kind === "cancel") onCancel?.();
+    else onCommit?.(draft.current, action.move);
   }
 
   const className = cn(
@@ -151,7 +135,7 @@ export function RatingControl({
         if (!Number.isInteger(at) || at < 1) return;
         const next = current === at ? null : at;
         set(next);
-        onCommit?.(next);
+        onCommit?.(next, "down");
       }}
     >
       {Array.from({ length: max }, (_, index) => {

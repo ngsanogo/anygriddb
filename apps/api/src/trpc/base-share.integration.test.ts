@@ -196,6 +196,36 @@ describe("a base shared by one link", () => {
     expect((await rowsOf(link.token, clients, access)).total).toBe(1);
   });
 
+  it("is made and opened, under links with a password only, with a password alone", async () => {
+    const bare = await createBaseShare(db, { baseId, createdBy: owner });
+    const guarded = await createBaseShare(db, {
+      baseId,
+      createdBy: owner,
+      password: "a base password",
+    });
+    await writeSettings(db, owner, { publicLinks: "password" });
+    try {
+      expect([
+        await errorCode(open(bare.token)),
+        (await open(guarded.token)).locked,
+        await errorCode(createBaseShare(db, { baseId, createdBy: owner })),
+      ]).toEqual(["unknown_share", true, "share_password_required"]);
+      await writeSettings(db, owner, { publicLinks: "off" });
+      expect(
+        await errorCode(
+          createBaseShare(db, {
+            baseId,
+            createdBy: owner,
+            password: "a base password",
+          }),
+        ),
+      ).toBe("public_links_disabled");
+    } finally {
+      await writeSettings(db, owner, { publicLinks: "allowed" });
+    }
+    expect((await open(bare.token)).locked).toBe(false);
+  });
+
   it("stops when revoked, expired, off, its creator gone, or its base trashed", async () => {
     const revoked = await createBaseShare(db, { baseId, createdBy: owner });
     await revokeShare(db, owner, revoked.id);

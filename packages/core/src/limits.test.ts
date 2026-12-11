@@ -6,6 +6,7 @@ import {
   LIMITS,
   limitValuesSchema,
   SETTABLE_LIMITS,
+  type LimitId,
 } from "./limits";
 import {
   INSTANCE_DEFAULTS,
@@ -23,6 +24,7 @@ describe("the catalogue of limits", () => {
     ).toEqual({
       "storage.base_mib": 0,
       "storage.account_mib": 0,
+      "browser.keepalive_bytes": 65_536,
       "import.call_answer_bytes": 16_777_216,
       "import.link_redirects": 3,
       "release.answer_bytes": 1_048_576,
@@ -132,6 +134,7 @@ describe("the catalogue of limits", () => {
       "sockets.buffered_bytes": 1_048_576,
       "sockets.queued_messages": 256,
       "sockets.early_messages": 64,
+      "connections.requests_at_once": 100,
       "copy.answer_bytes": 268_435_456,
       "copy.collections_listed": 1000,
       "copy.fields_read": 300,
@@ -154,6 +157,7 @@ describe("the catalogue of limits", () => {
       "formula.repeat_chars": 10_000,
       "formula.sql_chars": 1_000_000,
       "formula.json_path_steps": 32,
+      "view.sort_indexes": 8,
       "read.offset": 10_000_000,
       "formula.computed_chars": 100_000,
       "chart.histogram_bins": 40,
@@ -168,6 +172,7 @@ describe("the catalogue of limits", () => {
       "restore.points_per_base": 20,
       "write.links_per_cell": 500,
       "display.table_activity": 8,
+      "display.history_events": 200,
       "snapshot.rows": 100_000,
       "snapshot.line_bytes": 4_194_304,
       "snapshot.tables": 100,
@@ -193,6 +198,8 @@ describe("the catalogue of limits", () => {
       "timeout.download_ms": 120_000,
       "timeout.client_status_fence_ms": 300_000,
       "timeout.first_bytes_ms": 10_000,
+      "timeout.idle_connection_ms": 120_000,
+      "timeout.request_received_ms": 300_000,
       "retention.staged_import_seconds": 1800,
       "retention.queued_import_seconds": 7200,
       "retention.staged_workbook_seconds": 1800,
@@ -366,5 +373,63 @@ describe("the limits an administrator sets", () => {
     expect(
       parseInstanceSettings({ limits: { "rate.auth": 1 } }).limits,
     ).toEqual({});
+  });
+});
+
+describe("what each limit says of itself", () => {
+  it("says what it counts, over what, whether it refuses, and where it is set", () => {
+    expect(LIMITS["rate.auth"]).toEqual({
+      unit: "requests per minute",
+      value: 20,
+      scope: "address",
+      kind: "enforce",
+      setBy: "limits",
+      bounds: [5, 120],
+    });
+    expect(LIMITS["retention.trash_days"]).toEqual({
+      unit: "days",
+      value: 30,
+      scope: "instance",
+      kind: "enforce",
+      setBy: "settings",
+      bounds: [7, 365],
+    });
+    expect(LIMITS["export.max_rows"]).toEqual({
+      unit: "rows",
+      value: 1_000_000,
+      scope: "instance",
+      kind: "enforce",
+      setBy: "limits",
+      bounds: [100_000, 10_000_000],
+      fixedBy: "EXPORT_MAX_ROWS",
+    });
+    expect(LIMITS["display.calendar_rows"]).toEqual({
+      unit: "rows",
+      value: 1_000,
+      scope: "view",
+      kind: "display",
+      setBy: "code",
+    });
+    expect(LIMITS["read.rows_per_page"]).toEqual({
+      unit: "rows",
+      value: 1_000,
+      scope: "request",
+      kind: "enforce",
+      setBy: "code",
+    });
+    expect(LIMITS["accounts.bulk"]).toEqual({
+      unit: "accounts",
+      value: 100,
+      scope: "request",
+      kind: "enforce",
+      setBy: "code",
+    });
+  });
+
+  it("names no ceiling the catalogue does not hold", () => {
+    expect(() => ceilingOf("nope" as LimitId)).toThrow("no limit nope");
+    expect(() => ceilingOf("constructor" as LimitId)).toThrow(
+      "no limit constructor",
+    );
   });
 });

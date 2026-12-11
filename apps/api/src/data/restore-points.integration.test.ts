@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { madeNames, MAX_RESTORE_POINTS } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DiskStore } from "../files/index.js";
 import { sweepOrphanFiles } from "../files/sweep.js";
 import {
@@ -39,6 +39,7 @@ import {
   restoreFromPoint,
   restorePointKey,
 } from "./restore-points.js";
+import { setRoleEnd } from "./role-ends.js";
 import { insertRows, readPage } from "./rows.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 import { setTableRole } from "./sharing.js";
@@ -59,6 +60,7 @@ describe("restore points", () => {
   let ada = "";
   let bob = "";
   let grace = "";
+  let dan = "";
   let groupId = "";
   let baseId = "";
   const deps = () => ({ db, files, maxRows: 1_000_000 });
@@ -89,7 +91,7 @@ describe("restore points", () => {
     db = created.db;
     close = created.close;
     files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
-    [owner, ada, bob, grace] = (
+    [owner, ada, bob, grace, dan] = (
       await db
         .insertInto("users")
         .values([
@@ -97,10 +99,11 @@ describe("restore points", () => {
           { email: `ada-${suffix}@example.com`, displayName: "Ada" },
           { email: `bob-${suffix}@example.com`, displayName: "Bob" },
           { email: `grace-${suffix}@example.com`, displayName: "Grace" },
+          { email: `dan-${suffix}@example.com`, displayName: "Dan" },
         ])
         .returning("id")
         .execute()
-    ).map((row) => row.id) as [string, string, string, string];
+    ).map((row) => row.id) as [string, string, string, string, string];
     baseId = (await insertBase(db, owner, { name: "Ventes" })).id;
     await withAudit(db, { userId: owner }, (tx) =>
       tx
@@ -108,6 +111,7 @@ describe("restore points", () => {
         .values([
           { userId: ada, role: "editor", scope: "base", scopeId: baseId },
           { userId: bob, role: "editor", scope: "base", scopeId: baseId },
+          { userId: dan, role: "viewer", scope: "base", scopeId: baseId },
         ])
         .execute(),
     );
@@ -140,6 +144,13 @@ describe("restore points", () => {
     await narrowOn(db, owner, {
       tableId,
       userId: ada,
+      rowFilter: null,
+      columns: [{ column: "margin", access: "hide" }],
+    });
+    // Dan reads the clients alone, and none of the base's other tables.
+    await narrowOn(db, owner, {
+      tableId,
+      userId: dan,
       rowFilter: null,
       columns: [{ column: "margin", access: "hide" }],
     });
@@ -218,13 +229,9 @@ describe("restore points", () => {
       baseId,
     });
 
-    // Bob leaves the base after the point was made.
+    // Bob leaves the base after the point was made, and Dan its table.
     await withAudit(db, { userId: owner }, (tx) =>
-      tx
-        .deleteFrom("attributions")
-        .where("userId", "=", bob)
-        .where("scopeId", "=", baseId)
-        .execute(),
+      tx.deleteFrom("attributions").where("userId", "in", [bob, dan]).execute(),
     );
     const restored = await restoreFromPoint(
       {
@@ -267,7 +274,7 @@ describe("restore points", () => {
       .select("id")
       .where("baseId", "=", restored.baseId)
       .executeTakeFirstOrThrow();
-    // Ada still does not see the margin.
+    // Ada still does not see the margin; Dan gets nothing back.
     expect(await listTableAcls(db, table.id)).toEqual([
       {
         userId: ada,
@@ -295,6 +302,28 @@ describe("restore points", () => {
     expect(restored.report.widgetsLeft).toBe(0);
   });
 
+  it("says a point whose archive the store lost is gone, and makes no base of it", async () => {
+    const made = await makeRestorePoint(deps(), { userId: owner, baseId });
+    await files.delete(restorePointKey(made.id));
+    const bases = async () =>
+      (await db.selectFrom("bases").select("id").execute()).length;
+    const before = await bases();
+    await expect(
+      restoreFromPoint(
+        {
+          db,
+          files,
+          maxRows: 1_000_000,
+          maxFileBytes: 1_000_000,
+          names: madeNames("fr"),
+        },
+        { userId: owner, restorePointId: made.id },
+      ),
+    ).rejects.toMatchObject({ code: "unknown_restore_point" });
+    expect(await bases()).toBe(before);
+    await deleteRestorePoint(db, files, { id: made.id, userId: owner }, failed);
+  });
+
   it("gives the groups still in the base their roles as the point kept them, on the base and on a table with its rule", async () => {
     const clients = await db
       .selectFrom("dataTables")
@@ -302,7 +331,7 @@ describe("restore points", () => {
       .where("baseId", "=", baseId)
       .executeTakeFirstOrThrow();
     // Payroll reads the clients table alone, its Acme row only; Temps
-    // comments on the whole base.
+    // comments on the whole base; Interns read it until tomorrow.
     const payroll = (
       await createLocalGroup(db, owner, {
         displayName: `Payroll ${suffix}`,
@@ -337,6 +366,20 @@ describe("restore points", () => {
       groupId: temps,
       role: "commenter",
     });
+    const interns = (
+      await createLocalGroup(db, owner, {
+        displayName: `Interns ${suffix}`,
+        description: null,
+      })
+    ).id;
+    await setGroupRole(db, owner, { baseId, groupId: interns, role: "viewer" });
+    const day = 24 * 60 * 60 * 1000;
+    await setRoleEnd(db, owner, {
+      scope: "base",
+      scopeId: baseId,
+      subject: { groupId: interns },
+      endsAt: new Date(Date.now() + day),
+    });
     const made = await makeRestorePoint(deps(), { userId: owner, baseId });
 
     // Since the point: Sales leaves the base, Payroll's rule is cleared,
@@ -345,6 +388,9 @@ describe("restore points", () => {
     await clearTableAcl(db, owner, clients.id, { groupId: payroll });
     await deleteLocalGroup(db, owner, temps);
 
+    // Read back two days later: the Interns' role has ended since.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 2 * day);
     const restored = await restoreFromPoint(
       {
         db,
@@ -354,10 +400,11 @@ describe("restore points", () => {
         names: madeNames("fr"),
       },
       { userId: owner, restorePointId: made.id },
-    );
+    ).finally(() => vi.useRealTimers());
     // As the point kept them, for whom is still in the base: Payroll on
-    // the table with its rule. Sales left the base and Temps is gone: the
-    // report says so, and neither gets the rows of then.
+    // the table with its rule. Sales left the base, Temps is gone and the
+    // Interns' role ended: the report says so, and none gets the rows of
+    // then.
     expect(await listGroupRoles(db, restored.baseId)).toEqual([]);
     const table = await db
       .selectFrom("dataTables")
@@ -369,7 +416,7 @@ describe("restore points", () => {
       rowFilter: acme,
       columns: [],
     });
-    expect(restored.report.groupsLeft).toBe(2);
+    expect(restored.report.groupsLeft).toBe(3);
     // Only Payroll holds the restored base, on its table.
     const tables = db
       .selectFrom("dataTables")

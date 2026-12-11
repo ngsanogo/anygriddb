@@ -5,6 +5,7 @@ import { rollupFnSchema } from "./field-config";
 import { formulaExprSchema } from "./formula";
 import { FIELD_TYPES, type FieldType } from "./field-types";
 import { filterInputSchema } from "./filter";
+import { zonedInstantSchema } from "./iso-date";
 import {
   columnLabelSchema,
   columnNameSchema,
@@ -16,6 +17,7 @@ import {
   groupSpecSchema,
   rowSortSchema,
 } from "./query/read";
+import { parseIsoInstant } from "./query/iso-instant";
 import { MAX_BATCH_ROWS } from "./query/write";
 import { type Grant, INSTANCE_CALLERS, PERMISSIONS, ROLES } from "./rbac";
 import {
@@ -533,9 +535,30 @@ export const saveCircuitInputSchema = z.object({
   remap: z.record(circuitKeySchema, circuitKeySchema).optional(),
 });
 
+/**
+ * Where a page of a row's history ended, as the answer gave it: the place
+ * of its last event in the change trail's own order (`w`), or, for an event
+ * from before that order was kept, its instant to the microsecond and its
+ * id (`t`).
+ */
+const HISTORY_CURSOR =
+  /^(?:w[1-9]\d{0,17}|t(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)~[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
+const historyCursorSchema = z
+  .string()
+  .max(80)
+  .refine((text) => {
+    const match = HISTORY_CURSOR.exec(text);
+    if (!match) return false;
+    // An instant the database would refuse (a 30th of February) is no place.
+    return match[1] === undefined || parseIsoInstant(match[1]) !== null;
+  });
+
 export const auditReadInputSchema = z.object({
   tableId: z.uuid(),
   recordId: rowIdSchema,
+  /** The events before this place; without it, the latest. */
+  cursor: historyCursorSchema.optional(),
 });
 
 /** The tables the home page lists: what each holds, and its last change. */
@@ -557,7 +580,7 @@ export const givenRoleSchema = z.union([z.enum(ROLES), z.uuid()]);
  * When a role given on a base or a table ends (ADR 0146): the instant it
  * stops giving anything, or null for no end. A person's or a group's.
  */
-const endsAtSchema = z.iso.datetime({ offset: true }).nullable();
+const endsAtSchema = zonedInstantSchema.nullable();
 const roleEndShape = {
   scope: z.enum(["base", "table"]),
   scopeId: z.uuid(),
@@ -596,7 +619,7 @@ export const instanceRoleEndInputSchema = z
 export const startReviewInputSchema = z
   .object({
     name: z.string().trim().min(1).max(200),
-    dueAt: z.iso.datetime({ offset: true }),
+    dueAt: zonedInstantSchema,
     baseIds: z.array(z.uuid()).min(1).max(500).nullable(),
     administration: z.boolean(),
   })

@@ -198,11 +198,31 @@ describe("a role given until a date", () => {
     const ended = {
       ...(await snapshotOf(db, files, baseId, { withData: false })).snapshot,
     };
-    ended.members = (ended.members ?? []).map((member) =>
-      member.email.startsWith("nina-")
-        ? { ...member, until: new Date(Date.now() - DAY).toISOString() }
-        : member,
-    );
+    // A copy without its rows carries no member: Nina's role, ended.
+    expect(ended.members).toBeUndefined();
+    ended.members = [
+      {
+        email: `nina-${suffix}@example.org`,
+        role: "viewer",
+        until: new Date(Date.now() - DAY).toISOString(),
+      },
+    ];
+    // A role on a table alone: Lola's ended, Nina's not yet.
+    ended.tables = ended.tables.map((table) => ({
+      ...table,
+      access: [
+        {
+          email: `lola-${suffix}@example.org`,
+          role: "editor",
+          until: new Date(Date.now() - DAY).toISOString(),
+        },
+        {
+          email: `nina-${suffix}@example.org`,
+          role: "viewer",
+          until: tomorrow,
+        },
+      ],
+    }));
     const late = await importBaseSnapshot(db, files, ids.owner, ended, {
       restoreMembers: true,
       maxRows: 100,
@@ -214,6 +234,24 @@ describe("a role given until a date", () => {
       .where("userId", "=", ids.nina)
       .execute();
     expect(none).toEqual([]);
+    const lateTable = await db
+      .selectFrom("dataTables")
+      .select("id")
+      .where("baseId", "=", late.baseId)
+      .executeTakeFirstOrThrow();
+    const onTable = await db
+      .selectFrom("attributions")
+      .select(["userId", "role", "endsAt"])
+      .where("scope", "=", "table")
+      .where("scopeId", "=", lateTable.id)
+      .execute();
+    expect(
+      onTable.map((given) => [
+        given.userId,
+        given.role,
+        given.endsAt?.toISOString(),
+      ]),
+    ).toEqual([[ids.nina, "viewer", tomorrow]]);
   });
 
   it("gives nothing once it has ended, and goes as ended within the hour", async () => {

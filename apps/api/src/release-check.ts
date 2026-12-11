@@ -9,7 +9,7 @@ import { z } from "zod";
 
 /** Hard-coded feed; never take a host from settings or the request. */
 export const RELEASE_FEED_URL =
-  "https://api.github.com/repos/anygriddb/anygriddb/releases/latest";
+  "https://api.github.com/repos/ngsanogo/anygriddb/releases/latest";
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 /** A feed that does not answer in this time counts as unreachable. */

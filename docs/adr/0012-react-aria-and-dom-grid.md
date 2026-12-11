@@ -6,10 +6,11 @@
 ## Context
 
 The target clients are regulated: audit trails, signatures, public sector.
-Accessibility is an obligation for them: the European Accessibility Act has
-applied since June 2025, and the RGAA applies to the French public sector.
-The UI uses Radix primitives (their pace has slowed) and dnd-kit 6 (being
-replaced upstream by `@dnd-kit/react`).
+The project's reading, which is not legal advice, is that accessibility is
+asked of them: by the European Accessibility Act, in application since
+June 2025, and by the RGAA for the French public sector. It takes
+accessibility as a requirement of its own. The UI uses Radix primitives and
+dnd-kit 6.
 
 ## Decision
 

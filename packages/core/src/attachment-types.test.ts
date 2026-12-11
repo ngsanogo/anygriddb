@@ -68,7 +68,7 @@ describe("a file's kind, from its first bytes", () => {
 
   it("tells a script and a page, after a byte order mark or spaces", () => {
     expect(attachmentKindOf(bytes("#!/bin/sh\necho hi"))).toBe("script");
-    expect(attachmentKindOf(bytes("﻿#!/usr/bin/env node"))).toBe("script");
+    expect(attachmentKindOf(bytes("\ufeff#!/usr/bin/env node"))).toBe("script");
     expect(attachmentKindOf(bytes("\n  <!DOCTYPE html><html>"))).toBe("page");
     expect(
       attachmentKindOf(bytes("<svg xmlns='http://www.w3.org/2000/svg'>")),
@@ -126,6 +126,27 @@ describe("what an administrator refuses", () => {
     ).toBe(true);
   });
 
+  it("reads an extension an administrator wrote with spaces or capitals", () => {
+    expect(
+      attachmentIsRefused({
+        filename: "setup.exe",
+        head: bytes("text"),
+        refusedExtensions: [" .EXE ", "bat"],
+        refusedKinds: [],
+      }),
+    ).toBe(true);
+    expect(normalizeAttachmentExtension("  Exe  ")).toBe(".exe");
+    // A kind refuses only itself.
+    expect(
+      attachmentIsRefused({
+        filename: "tool.bin",
+        head: new Uint8Array([0x4d, 0x5a, 0x90, 0]),
+        refusedExtensions: [],
+        refusedKinds: ["page"],
+      }),
+    ).toBe(false);
+  });
+
   it("takes a file that matches neither rule", () => {
     expect(
       attachmentIsRefused({
@@ -171,6 +192,27 @@ describe("a name and a start that dress a file as something else", () => {
   it("counts a comment still open at the end of what is read as a page", () => {
     expect(attachmentKindOf(bytes(`<!-- ${"x".repeat(600)}`))).toBe("page");
     expect(attachmentKindOf(bytes(`<?xml ${"x".repeat(600)}`))).toBe("page");
+    // A declaration's inner subset, or the declaration itself, too.
+    const subset = `<!DOCTYPE note [ ${'<!ENTITY a "b">'.repeat(40)}`;
+    expect(attachmentKindOf(bytes(subset))).toBe("page");
+    expect(attachmentKindOf(bytes(`<!DOCTYPE note ${"x".repeat(600)}`))).toBe(
+      "page",
+    );
+  });
+
+  it("ends a declaration at its own close, not at a bracket further on", () => {
+    // The page starts right after the declaration: what it holds later
+    // must not move where it is read from.
+    expect(
+      attachmentKindOf(bytes("<!DOCTYPE note><html><p>[1]></p></html>")),
+    ).toBe("page");
+    expect(
+      attachmentKindOf(bytes('<!DOCTYPE note SYSTEM "note.dtd"><note/>')),
+    ).toBeNull();
+    expect(attachmentKindOf(bytes("<note><!DOCTYPE html></note>"))).toBeNull();
+    expect(
+      attachmentKindOf(bytes('<!DOCTYPE note [ <!ENTITY a "b"> ]><note/>')),
+    ).toBeNull();
   });
 
   it("tells a page written in UTF-16, with or without its mark", () => {

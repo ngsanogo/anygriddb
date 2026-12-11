@@ -68,4 +68,63 @@ describe("a chain of formulas", () => {
     const page = await readPage(db, engine, { limit: 5 }, { total: true });
     expect([page.rows, page.total]).toEqual([[], 0]);
   });
+
+  it("makes no table whose formulas would not compile, and one whose do", async () => {
+    const baseId = (
+      await db
+        .selectFrom("dataTables")
+        .select("baseId")
+        .where("id", "=", tableId)
+        .executeTakeFirstOrThrow()
+    ).baseId;
+    const chain = (levels: number) =>
+      Array.from({ length: levels }, (_, index) => ({
+        name: `g${String(index + 1)}`,
+        label: `G${String(index + 1)}`,
+        fieldType: "formula" as const,
+        formulaSource: index === 0 ? "{Start} + 1" : `{G${String(index)}} + 1`,
+      }));
+    const made = (name: string, levels: number) =>
+      insertTable(db, ownerId, {
+        baseId,
+        name,
+        columns: [
+          { name: "start", label: "Start", fieldType: "number" },
+          ...chain(levels),
+        ],
+      });
+    const tables = async () =>
+      (
+        await db
+          .selectFrom("dataTables")
+          .select("name")
+          .where("baseId", "=", baseId)
+          .execute()
+      ).map((table) => table.name);
+    await expect(made("Too deep", 16)).rejects.toMatchObject({
+      code: "formula_too_large",
+    });
+    expect(await tables()).not.toContain("Too deep");
+    await made("Deep enough", 15);
+    expect(await tables()).toContain("Deep enough");
+  });
+
+  it("names the field that weighs most in a formula too long to keep", async () => {
+    const formula = (name: string, label: string, formulaSource: string) =>
+      addColumn(db, ownerId, tableId, {
+        name,
+        label,
+        fieldType: "formula",
+        formulaSource,
+      });
+    const sqrts = (times: number, inner: string) =>
+      "SQRT(".repeat(times) + inner + ")".repeat(times);
+    await formula("heavy", "Heavy", sqrts(14, "{Start}"));
+    await formula("light", "Light", "{Start} * 2");
+    // Kept, and read, each on its own.
+    await formula("both", "Both", "{Heavy} + {Light}");
+    await expect(
+      formula("over", "Over", sqrts(4, "{Light} + {Heavy}")),
+    ).rejects.toMatchObject({ code: "formula_too_large", detail: "Heavy" });
+  });
 });

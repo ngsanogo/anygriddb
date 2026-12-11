@@ -46,9 +46,7 @@ export function RolesTab() {
   const needs = useNeeds();
 
   if (roles.isError) {
-    return (
-      <LoadFailed error={roles.error} onRetry={() => void roles.refetch()} />
-    );
+    return <LoadFailed error={roles.error} />;
   }
   if (!roles.data)
     return (

@@ -44,12 +44,12 @@ Published image, pinned by version and digest:
 
 ```sh
 version=X.Y.Z   # the release to install, from GitHub Releases
-files="https://raw.githubusercontent.com/anygriddb/anygriddb/v$version/docker"
+files="https://raw.githubusercontent.com/ngsanogo/anygriddb/v$version/docker"
 mkdir anygriddb && cd anygriddb
 curl -fsSLO "$files/compose.yml"
 curl -fsSLO "$files/compose.release.yml"
 curl -fsSL -o .env "$files/.env.example"
-curl -fsSLO "https://github.com/anygriddb/anygriddb/releases/download/v$version/image-pin.env"
+curl -fsSLO "https://github.com/ngsanogo/anygriddb/releases/download/v$version/image-pin.env"
 # .env before first start: POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB,
 # PUBLIC_URL, AUTH_ENCRYPTION_KEY (`openssl rand -base64 32`). Keep the key apart.
 docker compose -f compose.yml -f compose.release.yml \
@@ -89,8 +89,15 @@ docker compose -f compose.yml -f compose.release.yml \
 ```sh
 . ./image-pin.env
 gh attestation verify "oci://$ANYGRIDDB_IMAGE@$ANYGRIDDB_DIGEST" \
-  --repo anygriddb/anygriddb
+  --repo ngsanogo/anygriddb
 ```
+
+0.24.0 is the first version released under the MIT License, and the
+earliest this guide installs. Versions up to 0.23.x were released under
+AGPL-3.0-or-later, and their images are not distributed at
+`ghcr.io/ngsanogo/anygriddb`. The former addresses,
+`github.com/anygriddb/anygriddb` and `ghcr.io/anygriddb/anygriddb`, are
+not maintained: rely on neither.
 
 SPDX SBOMs ship per arch on the release
 (`anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`).
@@ -101,7 +108,7 @@ A PostgreSQL of your own takes `compose.managed.yml` and
 From a checkout instead:
 
 ```sh
-git clone https://github.com/anygriddb/anygriddb.git && cd anygriddb
+git clone https://github.com/ngsanogo/anygriddb.git && cd anygriddb
 git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 cd docker && cp .env.example .env
 # fill POSTGRES_*, PUBLIC_URL, AUTH_ENCRYPTION_KEY
@@ -119,24 +126,35 @@ would leave a browser that does not trust it yet no way past its warning.
 TLS keys — lose it and they stay closed. Leave disk room under `/tmp` for
 the largest upload/import/export/snapshot.
 
-A modified build that must offer its source: set `SOURCE_URL` before build
-(shown in About).
+A modified build that publishes its own source: set `SOURCE_URL` before
+build (shown in About).
 
 ### What machine
 
 Measured with the release's composition, the application and PostgreSQL
 held to the limits below, on a table of 100,000 generated rows that ten
-people and two integrations read, sort, search and write at once:
+people and two integrations read, sort, search and write at once. What a
+row gives depends on the processor's core: the figures were taken on a
+recent laptop's, and the first row's again for eight hours on a slower
+one, a low-power laptop processor of 2021, each of its sorts by a view
+sorted the same way:
 
-| Application + PostgreSQL                           | What it gives                                                                                                                                                                 |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2 CPU, 1.5 GiB (1 CPU, 1 GiB + 1 CPU, 512 MiB)     | 95% of calls under 0.3 s, 99% of sorts and searches under 1.7 s, none failed in 30 minutes. The application peaked at 360 MiB, PostgreSQL at 280 MiB                          |
-| 1 CPU, 1 GiB (0.6 CPU, 640 MiB + 0.4 CPU, 384 MiB) | Holds, slowly: 95% of calls under 3 to 12 s, by the minute. A sort of the 100,000 rows may pass a read's time and answer `read_timeout` (503): 6% of sorts did, in 15 minutes |
-| 512 MiB (320 + 192 MiB)                            | Too small: PostgreSQL's defaults do not fit in 192 MiB                                                                                                                        |
+| Application + PostgreSQL                           | What it gives                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2 CPU, 1.5 GiB (1 CPU, 1 GiB + 1 CPU, 512 MiB)     | 95% of calls under 0.3 s, 99% of sorts and searches under 1.7 s, none failed in 30 minutes. The application peaked at 360 MiB, PostgreSQL at 280 MiB. On the slower core, for eight hours while the table grew to some 149,000 rows: 95% of calls under 0.6 s (0.4 s the first hour, 0.8 s the last), 99% of sorts under 1.1 s and of searches under 2.2 s, none failed; PostgreSQL used 80 to 90% of its CPU, and each process peaked at 360 MiB |
+| 1 CPU, 1 GiB (0.6 CPU, 640 MiB + 0.4 CPU, 384 MiB) | Holds, slowly: 95% of calls under 3 to 12 s, by the minute. A sort of the 100,000 rows may pass a read's time and answer `read_timeout` (503): 6% of sorts did, in 15 minutes                                                                                                                                                                                                                                                                     |
+| 512 MiB (320 + 192 MiB)                            | Too small: PostgreSQL's defaults do not fit in 192 MiB                                                                                                                                                                                                                                                                                                                                                                                            |
 
 The first is the smallest machine for daily work; the second, for a
-trial. An object store in the stack, a large import or export, and a
-client database on the same machine come on top.
+trial. On the faster core the sorts were asked without a view. A view
+sorted by a field reads its pages by an index of that field (ADR 0195),
+and so does any read sorted the same way: before 0.22.4, which brought
+those indexes, the slower core's first row answered 95% of sorts only
+within 7 s, some not at all (`read_timeout`), and its PostgreSQL needed
+a second CPU. A search reads every row it may match: on a slower core
+it is the slowest call, and grows with the table. An object store in
+the stack, a large import or export, and a client database on the same
+machine come on top.
 
 ### Secrets from files
 
@@ -250,6 +268,11 @@ read for an import: two at once per process, each in a worker of its own
 import waits (ADR 0183). Public
 forms: 30 files/min/address; unclaimed after a day purged hourly (ADR 0062).
 
+A file being sent takes the time it needs, whatever its size and the line
+it comes over: it is cut only when nothing of it has come for 15 s. Any
+other request is received whole within five minutes
+(`timeout.request_received_ms`).
+
 ### Where files are kept
 
 Default: `files` volume. S3: `compose.s3.yml` (needs `RUSTFS_ACCESS_KEY` /
@@ -342,6 +365,10 @@ services:
 Forward to HTTPS (`https://app:4000` on the stack network, or
 `https://127.0.0.1:3000`), upgrade `/ws`, idle ≥ 30 s (ping every 25). Else
 live updates stall ("Connection lost" after 10 s).
+
+The instance speaks HTTP/2 to whoever offers it and HTTP/1.1 to the rest,
+on the same port (ADR 0196): a proxy may forward in either. The upgrade of
+`/ws` is HTTP/1.1.
 
 Loopback-only publish: `compose.proxy.yml`. Set `ANYGRIDDB_TRUSTED_PROXIES`
 to the proxy CIDR; empty when published directly. Untrusted proxy → all
@@ -452,14 +479,17 @@ On the sign-in trail as CLI. Re-run replaces the link only.
 
 ## Update AnyGridDB
 
-Back up first. Published image:
+Back up first, and keep the image the stack runs until the new version
+has started: it is what a refused upgrade goes back to, and an image of a
+version before 0.24.0 cannot be pulled again ([Install](#install)).
+Published image:
 
 ```sh
 version=X.Y.Z
-files="https://raw.githubusercontent.com/anygriddb/anygriddb/v$version/docker"
+files="https://raw.githubusercontent.com/ngsanogo/anygriddb/v$version/docker"
 curl -fsSLO "$files/compose.yml"
 curl -fsSLO "$files/compose.release.yml"
-curl -fsSLO "https://github.com/anygriddb/anygriddb/releases/download/v$version/image-pin.env"
+curl -fsSLO "https://github.com/ngsanogo/anygriddb/releases/download/v$version/image-pin.env"
 docker compose -f compose.yml -f compose.release.yml \
   --env-file .env --env-file image-pin.env up -d
 ```
@@ -486,7 +516,8 @@ next start runs it again; if it was waiting on a lock, PostgreSQL keeps
 its session until the lock comes, and the next start waits behind it
 (`pg_stat_activity` shows both). A release that needs a pre-step refuses
 with "Upgrade refused" and changes nothing (ADR 0106): start the previous
-version, do the step, upgrade again. When the refusal says what the upgrade
+version (from the image the machine still holds, when it is older than
+0.24.0), do the step, upgrade again. When the refusal says what the upgrade
 would change and that it may be accepted (0.12.0, where roles add up: ADR
 0131), read it, then set `ANYGRIDDB_ACCEPT_UPGRADE` in `.env` to the
 migration it names (`0150`; several by commas) and start again; remove it
@@ -533,7 +564,11 @@ docker compose up -d
 ```
 
 Missing file-field index (pre-0.4.1 / interrupted build): named in start log;
-`docker compose run --rm indexes`.
+`docker compose run --rm indexes`. The same command builds the index a view
+sorted by a field reads by, on a table over 64 MiB, which the app does not
+build while the table's writes would wait (ADR 0195): the start log says how
+many wait, and Health opens the alert "Indexes waiting for the tables'
+owner", mailed to administrators, until they are built.
 
 ## A stack made before the role was limited
 
@@ -667,8 +702,8 @@ pass the release files and pin as above.
 - The server's, the database's or the role's settings (`postgresql.conf`,
   `ALTER DATABASE … SET`) change nothing AnyGridDB reads or writes: each
   connection sets its own zone (UTC), date style (ISO), string escapes
-  (`standard_conforming_strings`), isolation (read committed) and search
-  path (`public`) at sign-in. A schema of the role's name, as PostgreSQL
+  (`standard_conforming_strings`), isolation (read committed), search
+  path (`public`) and `jit = off` at sign-in. A schema of the role's name, as PostgreSQL
   advises for a role's own objects, takes none of AnyGridDB's.
 - Account owns the DB; creates tables + `graphile_worker` / `ag_sync`. Alone
   it signs the app in as table owner (warned in log/Health).
@@ -777,11 +812,23 @@ database back on its own once it answers, its jobs and realtime with it.
 A pool can wait up to 30 s to open a connection to a server that neither
 answers nor refuses. A request whose connection PostgreSQL ends under it
 (it stops, restarts or crashes mid-statement, or the network breaks)
-answers the same: what it had not committed went with the session. Only
-one whose commit was on its way when the connection ended cannot know
-whether it was kept. A server that keeps its connections and stops
-answering (a stalled disk) holds the requests already sent to it until
-it answers again.
+answers the same: what it had not committed went with the session. A
+server that keeps its connections and stops answering (a host that
+froze, a stalled disk, a failover that drops what it is sent) is waited
+for as long as the statement's own time limit and 5 s more, 20 s for a
+read of rows and 65 s for anything else: the request then answers the
+same, and its connection is closed rather than kept for a server that
+may never speak again. In both cases only a request whose commit was on
+its way cannot know whether it was kept. Before its own work a request
+waits at most 2 s for the limits Administration set and 2 s for its
+count, and goes on without them (the limits as shipped, counted by its
+process); `/ready` and `/readyz` wait 2 s for what they ask. Every
+connection AnyGridDB keeps open, the pool's, the queue's, the one
+realtime listens on and one that builds an index, also has the system
+check that its server is still there once it has said nothing for 30 s:
+one whose host is gone is found some 10 s later and the connection
+opened again, where a connection that only listens would never have
+known.
 
 A full disk refuses writes, never what was written. The files' volume:
 an upload, an export or a snapshot answers `507 instance_storage_full`
@@ -813,6 +860,11 @@ Every process reads a change within five seconds. Raise one when many
 people share an address (an office behind one proxy, with
 `ANYGRIDDB_TRUSTED_PROXIES` set). The sign-in trail says who changed the
 limits; the log line `limits changed` holds the values before and after.
+
+A request past its address's rate is answered 429 with the code
+`rate_limited`, and `Retry-After` says how many seconds of the minute are
+left; to a SCIM client the 429 is a SCIM error. In the app, the person
+reads that too many requests came from their network, and to wait.
 
 ## How much a read may hold
 
@@ -912,13 +964,14 @@ scrape_configs:
 | `anygriddb_db_pool_connections`                                                        | pool open/idle/waiting                          |
 | `anygriddb_db_query_duration_seconds`                                                  | own-DB query time (no statement label)          |
 | `anygriddb_database_size_bytes` / `_reachable`                                         | size; 0 if DB down (`/metrics` still answers)   |
-| `anygriddb_database_unreachable_total`                                                 | connections the DB did not give, or ended       |
+| `anygriddb_database_unreachable_total`                                                 | DB connections not given, ended, or unanswered  |
 | `anygriddb_database_full_total`                                                        | statements refused for a full DB disk           |
 | `anygriddb_source_operation_duration_seconds`, `anygriddb_source_operations_in_flight` | client-DB ops                                   |
 | `anygriddb_job_duration_seconds` / `anygriddb_queue_jobs`                              | jobs                                            |
 | `anygriddb_queue_jobs_released_total`                                                  | jobs a stopped process held: rerun / failed     |
 | `anygriddb_client_errors_total`                                                        | browser-reported failures                       |
 | `anygriddb_websocket_connections`, `anygriddb_websocket_refused_total`                 | sockets / refusals                              |
+| `anygriddb_requests_limited_total`                                                     | 429s by rate limit: raise it, or find who       |
 | `anygriddb_automation_scripts_total`, `anygriddb_automation_runs_paced_total`          | scripts / pacing                                |
 | `anygriddb_webhook_filters_refused_total`                                              | events a webhook's unreadable filter held back  |
 | `anygriddb_automation_fields_gone_total`                                               | automations held by a field they name that went |

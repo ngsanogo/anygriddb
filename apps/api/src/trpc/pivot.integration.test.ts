@@ -117,6 +117,34 @@ describe("a pivot table on a dashboard", () => {
     });
   });
 
+  it("makes lines of the months, and columns of a single select", async () => {
+    expect(
+      await pivot({
+        rowsBy: "day",
+        rowsPeriod: "month",
+        columnsBy: "region",
+        column: "amount",
+        fn: "sum",
+      }),
+    ).toEqual({
+      kind: "pivot",
+      fn: "sum",
+      keyTypes: { row: "date", column: "single_select" },
+      periods: { row: "month", column: null },
+      rows: ["2026-01-01", "2026-02-01", null],
+      columns: ["South", "North", null],
+      cells: [
+        [null, "10.30", "2"],
+        ["5.55", "30", null],
+        ["1", null, null],
+      ],
+      rowTotals: ["12.30", "35.55", "1"],
+      columnTotals: ["6.55", "40.30", "2"],
+      total: "48.85",
+      omitted: { rows: 0, columns: 0, more: false },
+    });
+  });
+
   it("computes a line's mean over its rows, not over its cells", async () => {
     const read = await pivot({
       rowsBy: "region",

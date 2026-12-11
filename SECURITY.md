@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report (suspected) security vulnerabilities to ngsanogo@proton.me, or privately through GitHub: [report a vulnerability](https://github.com/anygriddb/anygriddb/security/advisories/new). Do not open a public issue.
+Please report (suspected) security vulnerabilities privately through GitHub: [report a vulnerability](https://github.com/ngsanogo/anygriddb/security/advisories/new). Do not open a public issue.
 
 - You will receive an answer within 7 working days.
 - If the issue is confirmed, a fix is released as soon as its complexity allows, and the advisory is published with it.
@@ -37,7 +37,9 @@ the platform already allows):
 - Findings that exist only in development mode on loopback.
 
 Client databases connected as sources stay under the operator's control:
-AnyGridDB must not change their schema; a report about rights on a source
+AnyGridDB must not change the definition of a table it finds there (it
+makes tables of its own only in a schema granted for that,
+[`docs/sources.md`](docs/sources.md)); a report about rights on a source
 should say what account and grants the operator configured.
 
 ## Incident response
@@ -56,6 +58,12 @@ When a report or an alert looks real:
    Advisories and the release notes are the channels.
 
 ## What protects an instance
+
+What follows describes what the software does: it is not a certification,
+and no third party has audited it. Whoever runs an instance remains
+responsible for their own regulatory obligations (notices to the people
+whose data it holds, retention, and the like); this repository ships no
+legal templates.
 
 ### Connections
 

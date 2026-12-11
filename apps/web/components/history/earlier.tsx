@@ -221,12 +221,7 @@ export function Earlier(props: {
     return <p className="text-xs text-muted-foreground">{t`Loading…`}</p>;
   }
   if (earlier.isError) {
-    return (
-      <LoadFailed
-        error={earlier.error}
-        onRetry={() => void earlier.refetch()}
-      />
-    );
+    return <LoadFailed error={earlier.error} />;
   }
   return (
     <div className="flex flex-col gap-1">

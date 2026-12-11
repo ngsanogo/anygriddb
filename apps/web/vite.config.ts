@@ -105,15 +105,42 @@ export default defineConfig({
     sourcemap: true,
     // Hashed file names under /assets: the API caches them for a year.
     assetsDir: "assets",
-    // The chart library is a file of its own, 554 kB, asked for with the
-    // first dashboard and already cut to the parts drawn: anything else
-    // that grows past it is still said.
-    chunkSizeWarningLimit: 600,
+    // The libraries every page needs are one file, 865 kB (some 220 kB
+    // as sent): anything else that grows past it is still said. The chart
+    // library is a file of its own, 554 kB, asked for with the first
+    // dashboard and already cut to the parts drawn.
+    chunkSizeWarningLimit: 900,
     rolldownOptions: {
       // The compressed copies are made after the bundle, at the smallest
       // size, which takes longer than the bundle itself: known, and said
       // at every build otherwise.
       checks: { bundlerTimings: false },
+      output: {
+        // A browser asks this server for six files at a time, each a
+        // round trip: left to the bundler, what every page needs was 45
+        // files, and a table's page 115. What every page needs is two
+        // files beside the bundler's own few lines, the libraries apart
+        // from the app's own code, which changes with every version; what
+        // several pages share goes by who shares it, the parts under
+        // 30 kB with their nearest.
+        codeSplitting: {
+          groups: [
+            {
+              name: "libraries",
+              test: /[\\/]node_modules[\\/]/,
+              tags: ["$initial"],
+              priority: 2,
+            },
+            { name: "app", tags: ["$initial"], priority: 1 },
+            {
+              name: "shared",
+              minShareCount: 2,
+              entriesAware: true,
+              entriesAwareMergeThreshold: 30_000,
+            },
+          ],
+        },
+      },
     },
   },
 });

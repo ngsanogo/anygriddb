@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { NotifyProvider } from "../provider";
+import { httpsUrlSchema, type NotifyProvider } from "../provider";
 
 /** A header an administrator may set. Hop-by-hop names are refused. */
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
@@ -31,18 +31,7 @@ const headersSchema = z
 
 export const webhookConfigSchema = z
   .object({
-    url: z
-      .string()
-      .trim()
-      .max(2_000)
-      .refine((value) => {
-        try {
-          const url = new URL(value);
-          return url.protocol === "https:" && !url.username && !url.password;
-        } catch {
-          return false;
-        }
-      }),
+    url: httpsUrlSchema,
   })
   .strict();
 

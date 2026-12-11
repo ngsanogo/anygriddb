@@ -186,4 +186,56 @@ describe("the time a form's public link takes answers", () => {
     }
     expect(await sent()).toBe(before);
   });
+  it("describes to the public what a form asks and no more, and every field the table requires", async () => {
+    const owner = (
+      await db
+        .selectFrom("users")
+        .select("id")
+        .where("email", "=", `owner-${suffix}@example.org`)
+        .executeTakeFirstOrThrow()
+    ).id;
+    const { baseId } = await db
+      .selectFrom("dataTables")
+      .select("baseId")
+      .where("id", "=", tableId)
+      .executeTakeFirstOrThrow();
+    const asked = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Requests",
+        columns: [
+          { name: "subject", label: "Subject", fieldType: "text" },
+          { name: "internal", label: "Internal note", fieldType: "text" },
+          {
+            name: "contact",
+            label: "Contact",
+            fieldType: "text",
+            required: true,
+          },
+        ],
+      })
+    ).id;
+    const { engine } = await loadEngine(db, asked, () => true);
+    const view = await createView(db, engine, owner, {
+      tableId: asked,
+      name: "Ask",
+      viewType: "form",
+      config: {
+        form: {
+          fields: [{ column: "subject" }, { column: "internal", hidden: true }],
+        },
+      },
+      ownerId: null,
+    });
+    const { token } = await createShare(db, {
+      viewId: view.id,
+      createdBy: owner,
+      allowCopy: false,
+    });
+    const opened = await anyone().call().share.open({ token });
+    expect(opened.columns.map((column) => column.name).sort()).toEqual([
+      "contact",
+      "subject",
+    ]);
+  });
 });

@@ -65,12 +65,7 @@ export function SessionsTab() {
   }, [loaded, page, lastPage, setPage]);
   // A refresh that fails keeps the list already read.
   if (sessions.isError && !loaded) {
-    return (
-      <LoadFailed
-        error={sessions.error}
-        onRetry={() => void sessions.refetch()}
-      />
-    );
+    return <LoadFailed error={sessions.error} />;
   }
   const list = sortRows(
     sessions.data?.sessions ?? [],

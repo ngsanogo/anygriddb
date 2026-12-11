@@ -22,6 +22,7 @@ import { formatClock, formatDay, intlLocale } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { lastDayOf } from "../settings/role-end";
+import { longestWait } from "./longest-wait";
 import { useRoleLabel } from "../settings/role-label";
 
 export type NotificationItem =
@@ -73,7 +74,23 @@ export function useDescribeNotification() {
         return t`${actor} assigned you a row in ${table} (${{ field: item.data?.column ?? "—" }})`;
       case "automation":
         if (item.data?.code === "runs_dropped") {
-          return t`${{ name: item.data.name ?? t`Automation` }}: runs were dropped after waiting more than a day for their turn`;
+          const name = item.data.name ?? t`Automation`;
+          const wait = longestWait(item.data.waitMinutes);
+          if (!wait) {
+            return t`${{ name }}: runs were dropped after waiting longer than allowed for their turn`;
+          }
+          let longest: string;
+          if ("days" in wait) {
+            const days = wait.days;
+            longest = plural(days, { one: "# day", other: "# days" });
+          } else if ("hours" in wait) {
+            const hours = wait.hours;
+            longest = plural(hours, { one: "# hour", other: "# hours" });
+          } else {
+            const minutes = wait.minutes;
+            longest = plural(minutes, { one: "# minute", other: "# minutes" });
+          }
+          return t`${{ name }}: runs were dropped after waiting more than ${{ longest }} for their turn`;
         }
         return item.data?.message
           ? t`${{ name: item.data.name ?? t`Automation` }}: ${{ message: item.data.message }}`
@@ -199,12 +216,15 @@ export function useOpenNotification() {
   const api = useTRPC();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  return async (item: NotificationItem) => {
+  return (item: NotificationItem) => {
     if (!item.read) {
-      await trpc.notifications.markRead.mutate({ ids: [item.id] });
-      void queryClient.invalidateQueries({
-        queryKey: api.notifications.list.queryKey(),
-      });
+      // What it is about opens without waiting: a mark that fails is said
+      // by the app's frame (`UncaughtRefusals`), and stopped nothing.
+      void trpc.notifications.markRead.mutate({ ids: [item.id] }).then(() =>
+        queryClient.invalidateQueries({
+          queryKey: api.notifications.list.queryKey(),
+        }),
+      );
     }
     if (item.kind === "account_locked") {
       void navigate({

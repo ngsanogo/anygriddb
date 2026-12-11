@@ -20,7 +20,7 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: anygriddb/anygriddb
+  IMAGE_NAME: ${{ github.repository }}
 
 jobs:
   checks:
@@ -210,8 +210,8 @@ jobs:
             org.opencontainers.image.title=AnyGridDB
             org.opencontainers.image.description=Open-source spreadsheet interface on real SQL tables
             org.opencontainers.image.licenses=MIT
-            org.opencontainers.image.url=https://github.com/anygriddb/anygriddb
-            org.opencontainers.image.source=https://github.com/anygriddb/anygriddb
+            org.opencontainers.image.url=https://github.com/ngsanogo/anygriddb
+            org.opencontainers.image.source=https://github.com/ngsanogo/anygriddb
             org.opencontainers.image.version=${{ needs.checks.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ needs.checks.outputs.created }}
@@ -281,8 +281,8 @@ jobs:
             org.opencontainers.image.title=AnyGridDB
             org.opencontainers.image.description=Open-source spreadsheet interface on real SQL tables
             org.opencontainers.image.licenses=MIT
-            org.opencontainers.image.url=https://github.com/anygriddb/anygriddb
-            org.opencontainers.image.source=https://github.com/anygriddb/anygriddb
+            org.opencontainers.image.url=https://github.com/ngsanogo/anygriddb
+            org.opencontainers.image.source=https://github.com/ngsanogo/anygriddb
             org.opencontainers.image.version=${{ needs.checks.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ needs.checks.outputs.created }}
@@ -379,7 +379,7 @@ jobs:
             --tag "$repository:latest" \
             --annotation "index:org.opencontainers.image.description=Open-source spreadsheet interface on real SQL tables" \
             --annotation "index:org.opencontainers.image.licenses=MIT" \
-            --annotation "index:org.opencontainers.image.source=https://github.com/anygriddb/anygriddb" \
+            --annotation "index:org.opencontainers.image.source=https://github.com/ngsanogo/anygriddb" \
             "${sources[@]}"
           image="$repository:$VERSION"
           digest="$(docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' | jq -r .digest)"
@@ -402,7 +402,7 @@ jobs:
 
       # Which workflow, commit, and run built the image, signed by GitHub
       # for that run alone: `gh attestation verify oci://IMAGE@DIGEST
-      # --repo anygriddb/anygriddb` (docs/operations.md).
+      # --repo ngsanogo/anygriddb` (docs/operations.md).
       - name: Attest its provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:

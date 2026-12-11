@@ -1,20 +1,7 @@
 import { z } from "zod";
-import type { NotifyProvider } from "../provider";
+import { httpsUrlSchema, type NotifyProvider } from "../provider";
 
-const httpsUrl = z
-  .string()
-  .trim()
-  .max(2_000)
-  .refine((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" && !url.username && !url.password;
-    } catch {
-      return false;
-    }
-  });
-
-export const appriseConfigSchema = z.object({ url: httpsUrl }).strict();
+export const appriseConfigSchema = z.object({ url: httpsUrlSchema }).strict();
 export const appriseSecretsSchema = z
   .object({
     urls: z.string().trim().min(1).max(4_000),

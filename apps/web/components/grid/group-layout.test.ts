@@ -125,6 +125,36 @@ describe("a grouped grid laid out from the rows read so far", () => {
     const items = layoutFromRows(rows, levels, new Set(["Done"]), []);
     expect(rowIndexes(items)).toEqual([1]);
   });
+
+  it("groups a list's values by their names, an exact number by its value, and colours a header", () => {
+    const byTagsAndAmount = [
+      {
+        column: "tags",
+        colorOf: (label: string) => (label === "A, B" ? "blue" : undefined),
+      },
+      { column: "amount", exactNumber: true },
+    ];
+    const rows = [
+      { id: "1", tags: [{ label: "A" }, { label: "B" }], amount: "1.50" },
+      { id: "2", tags: [{ label: "A" }, { label: "B" }], amount: "1.5" },
+      { id: "3", tags: ["x", "y"], amount: null },
+      { id: "4", tags: [], amount: "2" },
+    ] as unknown as RowItem[];
+    const group = (key: string, label: string, count: number, depth: number) =>
+      ({ type: "group", key, label, count, depth }) as const;
+    expect(layoutFromRows(rows, byTagsAndAmount, new Set(), [])).toEqual([
+      { ...group("A, B", "A, B", 2, 0), color: "blue" },
+      group("A, B\u00001.5", "1.5", 2, 1),
+      { type: "row", index: 0 },
+      { type: "row", index: 1 },
+      group("x, y", "x, y", 1, 0),
+      group("x, y\u0000", "", 1, 1),
+      { type: "row", index: 2 },
+      group("", "", 1, 0),
+      group("\u00002", "2", 1, 1),
+      { type: "row", index: 3 },
+    ]);
+  });
 });
 
 describe("a row's place among the rows shown", () => {
@@ -132,6 +162,10 @@ describe("a row's place among the rows shown", () => {
     expect(positionOf([0, 1, 2, 200, 201], 200)).toBe(3);
     expect(positionOf([0, 1, 2, 200, 201], 150)).toBe(-1);
     expect(positionOf([], 0)).toBe(-1);
+    // Its first and last place, and a list of one.
+    expect(positionOf([0, 1, 2, 200, 201], 0)).toBe(0);
+    expect(positionOf([0, 1, 2, 200, 201], 201)).toBe(4);
+    expect(positionOf([7], 7)).toBe(0);
   });
 });
 
@@ -218,6 +252,26 @@ describe("what a view of rows draws", () => {
     expect(status?.colorOf?.("Done")).toBe("green");
     expect(status?.colorOf?.("Unknown")).toBeUndefined();
     expect(owner).toEqual({ column: "owner" });
+  });
+
+  it("keys a number's groups by its exact value, colours a multiple choice, and takes a field it cannot find as plain", () => {
+    const columns = [
+      { name: "amount", label: "Amount", fieldType: "number", kind: "number" },
+      {
+        name: "tags",
+        label: "Tags",
+        fieldType: "multi_select",
+        config: { options: [{ name: "A", color: "blue" }] },
+      },
+    ] as unknown as CatalogColumn[];
+    const [amount, tags, gone] = groupLevels(
+      [{ column: "amount" }, { column: "tags" }, { column: "gone" }],
+      columns,
+    );
+    expect(amount).toEqual({ column: "amount", exactNumber: true });
+    expect(tags?.colorOf?.("A")).toBe("blue");
+    expect(tags?.exactNumber).toBeUndefined();
+    expect(gone).toEqual({ column: "gone" });
   });
 
   it("reads the rows from the first one until one is not read yet", () => {

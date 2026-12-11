@@ -1,12 +1,15 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   CamelCasePlugin,
   CompiledQuery,
   Kysely,
+  type PostgresCursor,
   PostgresDialect,
   type PostgresDialectConfig,
   PostgresDriver,
   type PostgresPool,
-  sql,
+  type PostgresPoolClient,
+  type PostgresQueryResult,
   type Transaction,
 } from "kysely";
 import pg from "pg";
@@ -42,6 +45,33 @@ type Statement = { text: string; values: readonly unknown[] };
  */
 export const POOL_WAIT_MS = 30_000;
 
+/** The pool's own limit on a statement that sets none: the server ends it. */
+const STATEMENT_MS = 60_000;
+
+/**
+ * How much longer than the server's limit on a statement its answer is
+ * waited for. The server's limit answers first, with its own error; this
+ * one frees a request whose server, or the network to it, stops answering
+ * without closing anything: a host that froze, a failover that drops
+ * what it is sent.
+ */
+export const ANSWER_GRACE_MS = 5_000;
+
+/** How long a statement that sets no limit of its own may stay unanswered. */
+export const ANSWER_MS = STATEMENT_MS + ANSWER_GRACE_MS;
+
+/**
+ * What every connection AnyGridDB keeps open asks of the system: once the
+ * server has said nothing for this long, check that it is still there. A
+ * server whose host is gone, or a firewall that forgot a connection left
+ * idle, is then found in seconds rather than by the next statement, or
+ * never by a connection that only listens.
+ */
+export const KEEP_ALIVE = {
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 30_000,
+} as const;
+
 /**
  * A transaction that has stopped running statements gives its locks back.
  * Set on this pool only: a session opened beside the application, with
@@ -57,9 +87,13 @@ const IDLE_IN_TRANSACTION_TIMEOUT = "60s";
  * other), a backslash as itself in a literal (`escape '\'`), and each
  * statement seeing what was committed before it (a count or a lock that
  * waited reads what it waited for), its tables found in public, never in
- * a schema of the role's name nor a temporary table first. Sent at
- * sign-in, where no setting of the server's or the role's takes their
- * place, by every connection to the database beside its own.
+ * a schema of the role's name nor a temporary table first. No statement
+ * is compiled to machine code (`jit`): a page of lookups, rollups and
+ * formulas over them is one wide statement of many small subqueries,
+ * and compiling it took seconds where reading it took milliseconds,
+ * past the read's time limit. Sent at sign-in, where no setting of the
+ * server's or the role's takes their place, by every connection to the
+ * database beside its own.
  */
 export const SESSION_OPTIONS = [
   "-c TimeZone=UTC",
@@ -67,6 +101,7 @@ export const SESSION_OPTIONS = [
   "-c standard_conforming_strings=on",
   "-c default_transaction_isolation=read\\ committed",
   "-c search_path=public,pg_temp",
+  "-c jit=off",
 ].join(" ");
 
 /** What pg_stat_activity and a slow-statement log call this process. */
@@ -78,7 +113,8 @@ const APPLICATION_NAME = "anygriddb-api";
  * nothing was sent. Or it stopped, restarted or was told to end the
  * session, or the network between them broke, under a statement: what
  * that statement's transaction had not committed is rolled back with the
- * session. The cause says which.
+ * session. Or it left a statement unanswered (`Unanswered`), and the pool
+ * ended the connection itself. The cause says which.
  */
 export class DatabaseUnreachable extends Error {
   constructor(cause: unknown) {
@@ -87,6 +123,91 @@ export class DatabaseUnreachable extends Error {
     });
     this.name = "DatabaseUnreachable";
   }
+}
+
+/**
+ * The server left a statement unanswered past its limit and the grace
+ * after it, and the pool ended the connection rather than wait. Whether
+ * the server ran the statement is not known, as when a network breaks.
+ */
+class Unanswered extends Error {
+  readonly code = "ETIMEDOUT";
+
+  constructor(cause: unknown) {
+    super("The database left a statement unanswered", { cause });
+    this.name = "Unanswered";
+  }
+}
+
+const answerLimit = new AsyncLocalStorage<number>();
+
+/**
+ * Runs `work` with its own limit on how long the server may leave one of
+ * its statements unanswered, where the pool's is too long (a probe
+ * nobody waits for any more) or too short (a statement given more time
+ * on the server).
+ */
+export function answeredWithin<T>(
+  limitMs: number,
+  work: () => Promise<T>,
+): Promise<T> {
+  return answerLimit.run(limitMs, work);
+}
+
+/**
+ * One of the pool's connections as the driver uses it, each statement
+ * and each read of a cursor given a time to be answered in. Past it the
+ * connection is ended: the statement fails as on a connection that ended
+ * under it, and the pool opens another for the next one. Without it, a
+ * request sent to a server that stops answering and keeps its
+ * connections waited for as long as the server said nothing, holding its
+ * connection: a few of them, and the pool had none left.
+ */
+function answering(client: pg.PoolClient): PostgresPoolClient {
+  const sent: PostgresPoolClient = client;
+  const answered = async <T>(ask: () => Promise<T>): Promise<T> => {
+    const given = { up: false };
+    const timer = setTimeout(() => {
+      given.up = true;
+      // With a statement in flight the driver closes the socket at once,
+      // and fails the statement.
+      void client.end().catch(() => undefined);
+    }, answerLimit.getStore() ?? ANSWER_MS);
+    try {
+      return await ask();
+    } catch (error) {
+      throw given.up ? new Unanswered(error) : error;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  function query<R>(
+    sql: string,
+    parameters: ReadonlyArray<unknown>,
+  ): Promise<PostgresQueryResult<R>>;
+  function query<R>(cursor: PostgresCursor<R>): PostgresCursor<R>;
+  function query<R>(
+    asked: string | PostgresCursor<R>,
+    parameters: ReadonlyArray<unknown> = [],
+  ): Promise<PostgresQueryResult<R>> | PostgresCursor<R> {
+    if (typeof asked === "string") {
+      return answered(() => sent.query<R>(asked, parameters));
+    }
+    const cursor = sent.query(asked);
+    return {
+      read: (rows) => answered(() => cursor.read(rows)),
+      close: () => answered(() => cursor.close()),
+    };
+  }
+  return {
+    query,
+    release: (destroy) => {
+      client.release(destroy);
+    },
+    get processID() {
+      return sent.processID;
+    },
+  };
 }
 
 /**
@@ -270,14 +391,12 @@ export function createDb(
     max: options.max ?? 10,
     connectionTimeoutMillis: options.waitMs ?? POOL_WAIT_MS,
     application_name: APPLICATION_NAME,
-    // jit=off: a page of lookups, rollups and formulas over them expands
-    // into many small subqueries; PostgreSQL's JIT can spend seconds
-    // compiling work that runs in milliseconds, past the read timeout.
-    options: `${SESSION_OPTIONS} -c idle_in_transaction_session_timeout=${IDLE_IN_TRANSACTION_TIMEOUT} -c jit=off`,
+    options: `${SESSION_OPTIONS} -c idle_in_transaction_session_timeout=${IDLE_IN_TRANSACTION_TIMEOUT}`,
     // A backstop for work that does not set its own limit. Reads use
     // `readWithin` (15s). A lock wait gives the connection back sooner.
-    statement_timeout: 60_000,
+    statement_timeout: STATEMENT_MS,
     lock_timeout: 15_000,
+    ...KEEP_ALIVE,
   });
   // Without a listener, a connection's error would end the process: the
   // pool listens to idle ones and replaces them, but a connection in use
@@ -294,15 +413,27 @@ export function createDb(
   // failed: the request did nothing, and its caller may say so. The rest
   // is the pool's own, which Kysely reads to cancel a query.
   const own: PostgresPool = pool;
+  // One for each connection, as long as it lives: the driver keeps what
+  // it knows of a connection by the object the pool gives it.
+  const held = new WeakMap<pg.PoolClient, PostgresPoolClient>();
   const connecting: PostgresPool = {
     Client: own.Client,
     options: own.options,
     connect: () =>
-      pool.connect().catch((error: unknown) => {
-        const unreachable = new DatabaseUnreachable(error);
-        onUnreachable(unreachable);
-        throw unreachable;
-      }),
+      pool.connect().then(
+        (client) => {
+          const known = held.get(client);
+          if (known) return known;
+          const made = answering(client);
+          held.set(client, made);
+          return made;
+        },
+        (error: unknown) => {
+          const unreachable = new DatabaseUnreachable(error);
+          onUnreachable(unreachable);
+          throw unreachable;
+        },
+      ),
     end: () => pool.end(),
   };
   const config: PostgresDialectConfig = {
@@ -377,10 +508,46 @@ export type StatementStream = (
   chunkSize: number,
 ) => AsyncGenerator<Record<string, unknown>[]>;
 
+const UNIT_MS = { ms: 1, s: 1_000, min: 60_000 } as const;
+
+/** A time limit as PostgreSQL reads it (`15s`, `2min`), in milliseconds. */
+function milliseconds(timeout: string): number {
+  const [, count, unit] = /^(\d+)(ms|s|min)$/.exec(timeout) ?? [];
+  if (count === undefined) throw new Error("Invalid timeout");
+  if (unit !== "ms" && unit !== "s" && unit !== "min") {
+    throw new Error("Invalid timeout");
+  }
+  return Number(count) * UNIT_MS[unit];
+}
+
+/**
+ * The statements `work` sends in a transaction, under another time limit
+ * than the pool's: the server ends one that runs past it, and its answer
+ * is waited for that long and the grace. The limit stays the
+ * transaction's until it ends: nothing given less time follows `work`
+ * in it.
+ */
+export function statementsWithin<T>(
+  tx: Executor,
+  timeout: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  return answeredWithin(milliseconds(timeout) + ANSWER_GRACE_MS, async () => {
+    await runStatement(tx, {
+      text: `set local statement_timeout = '${timeout}'`,
+      values: [],
+    });
+    return work();
+  });
+}
+
 /**
  * A read under a time limit, so one query cannot hold a connection. Given
  * a transaction, it reads in it: the pages of one long read then all see
- * the rows as they were when it began.
+ * the rows as they were when it began. Otherwise it opens its own, with
+ * its limit in the message that begins it: every read of rows starts
+ * here, and a second message for the limit was one more answer waited
+ * for, each time.
  */
 export async function readWithin<T>(
   db: Database,
@@ -390,15 +557,40 @@ export async function readWithin<T>(
     stream: StatementStream,
   ) => Promise<T>,
 ): Promise<T> {
-  if (!/^\d+(ms|s|min)$/.test(timeout)) throw new Error("Invalid timeout");
-  const within = async (tx: Database) => {
-    // The session is in UTC (SESSION_OPTIONS): the reader's zone applies
-    // where a formula asks for it.
-    await sql.raw(`set local statement_timeout = '${timeout}'`).execute(tx);
-    return body(
+  const answerMs = milliseconds(timeout) + ANSWER_GRACE_MS;
+  const read = (tx: Executor) =>
+    body(
       (statement) => runStatement(tx, statement),
       (statement, chunkSize) => streamStatement(tx, statement, chunkSize),
     );
-  };
-  return db.isTransaction ? within(db) : db.transaction().execute(within);
+  if (db.isTransaction) return statementsWithin(db, timeout, () => read(db));
+  // The session is in UTC (SESSION_OPTIONS): the reader's zone applies
+  // where a formula asks for it.
+  const opening = `begin; set local statement_timeout = '${timeout}'`;
+  return answeredWithin(answerMs, () =>
+    db.connection().execute(async (held) => {
+      try {
+        await runStatement(held, { text: opening, values: [] });
+        const result = await read(held);
+        await runStatement(held, { text: "commit", values: [] });
+        return result;
+      } catch (error) {
+        await rollBack(held);
+        throw error;
+      }
+    }),
+  );
+}
+
+/**
+ * Ends a transaction `readWithin` opened, after what failed in it. On a
+ * connection that has ended there is nothing left to undo, and the
+ * failure that ended the read goes on (`rollbackTransaction`, above).
+ */
+async function rollBack(held: Executor): Promise<void> {
+  try {
+    await runStatement(held, { text: "rollback", values: [] });
+  } catch (error) {
+    if (!(error instanceof DatabaseUnreachable)) throw error;
+  }
 }

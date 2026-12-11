@@ -315,6 +315,114 @@ describe("read engine on PostgreSQL", () => {
     });
   });
 
+  it("reads the computed fields of linked rows once for the page, as each row would", async () => {
+    const tag: EngineColumn = {
+      id: "c4",
+      name: "tag",
+      label: "Tag",
+      fieldType: "formula",
+      config: {
+        expr: parseFormula('UPPER({City}) & "!"', [
+          { name: "city", label: "City" },
+        ]),
+      },
+    };
+    const lookup = (
+      id: string,
+      name: string,
+      relation: string,
+      extra: Record<string, unknown> = {},
+    ): EngineColumn => ({
+      id,
+      name,
+      label: name,
+      fieldType: "lookup",
+      config: { relation, target: "tag", ...extra },
+    });
+    const columns: EngineColumn[] = [
+      ...orders.columns,
+      lookup("o20", "client_tag", "client"),
+      {
+        id: "o21",
+        name: "partner_tags",
+        label: "partner_tags",
+        fieldType: "rollup",
+        config: { relation: "partners", target: "tag", fn: "concatenate" },
+      },
+      lookup("o22", "partner_lyon", "partners", {
+        filter: {
+          conjunction: "and",
+          conditions: [{ column: "city", op: "is", value: "Lyon" }],
+        },
+      }),
+      {
+        id: "o23",
+        name: "shout",
+        label: "shout",
+        fieldType: "formula",
+        config: {
+          expr: parseFormula('ARRAY_JOIN({client_tag}) & "?"', [
+            { name: "client_tag", label: "client_tag" },
+          ]),
+        },
+      },
+    ];
+    const linked: EngineCatalog = {
+      table: { ...orders, columns },
+      tables: new Map([
+        [clientsId, { ...clients, columns: [...clients.columns, tag] }],
+      ]),
+      readable: () => true,
+    };
+    const read = async (spec: Parameters<typeof buildReadRows>[1]) => {
+      const statement = buildReadRows(linked, spec);
+      expect(statement.text).toMatch(/^with "ag_page" as materialized/);
+      return query(statement.text, statement.values);
+    };
+    const shown = [
+      "title",
+      "client_tag",
+      "partner_tags",
+      "partner_lyon",
+      "shout",
+    ];
+    expect(
+      await read({
+        limit: 10,
+        fields: shown,
+        sort: [{ column: "title", direction: "asc" }],
+      }),
+    ).toMatchObject([
+      {
+        title: "abc",
+        client_tag: ["PARIS!"],
+        partner_tags: "PARIS!, LYON!",
+        partner_lyon: ["LYON!"],
+        shout: "PARIS!?",
+      },
+      { title: "zz", client_tag: [], partner_lyon: [], shout: "?" },
+    ]);
+    // Found by the lookup, sorted by it, a page further: the same rows.
+    const filtered = await read({
+      limit: 1,
+      offset: 0,
+      fields: shown,
+      filter: {
+        conjunction: "and",
+        conditions: [{ column: "client_tag", op: "is_not_empty" }],
+      },
+      sort: [{ column: "client_tag", direction: "desc" }],
+    });
+    expect(filtered).toMatchObject([{ title: "abc", client_tag: ["PARIS!"] }]);
+    const next = await read({
+      limit: 1,
+      offset: 1,
+      fields: shown,
+      sort: [{ column: "shout", direction: "desc" }],
+    });
+    expect(next).toMatchObject([{ title: "zz", shout: "?" }]);
+  });
+
   it("reads a table whose formula keeps none of an argument it bound", async () => {
     // Each binds a literal whose SQL it then drops. PostgreSQL refused the
     // statement, and with it every field of the table.

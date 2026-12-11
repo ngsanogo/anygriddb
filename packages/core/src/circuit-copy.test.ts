@@ -192,3 +192,80 @@ describe("the circuit a copy has while its rows are written", () => {
     ).toThrow("Invalid status");
   });
 });
+
+describe("where a copied row goes, each way back weighed", () => {
+  const back = (before: State, own: State) =>
+    copiedState(
+      circuit(
+        [before, own],
+        [step("draft", before.key), step(before.key, own.key, "password")],
+      ),
+      own.key,
+    ).key;
+
+  it("never goes back to a state that lets a row be deleted when its own does not", () => {
+    expect(
+      back(
+        state("review", { ...SEALED, delete: true }),
+        state("approved", SEALED),
+      ),
+    ).toBe("approved");
+  });
+
+  it("never goes back to a writable state from one that is not", () => {
+    const closed = { writable: false, delete: false };
+    expect(
+      back(state("review", { delete: false }), state("approved", closed)),
+    ).toBe("approved");
+    expect(back(state("review", closed), state("approved", closed))).toBe(
+      "review",
+    );
+  });
+
+  it("goes back from a state whose fields are all open to one that opens fewer or as many", () => {
+    for (const fields of [null, ["note"]]) {
+      expect(
+        back(
+          state("review", { writableFields: fields }),
+          state("approved", { writableFields: null }),
+        ),
+        String(fields),
+      ).toBe("review");
+    }
+  });
+
+  it("ends on a loop of signed steps before the row's state", () => {
+    const loop = circuit(
+      [state("a", SEALED), state("b", SEALED), state("own", SEALED)],
+      [
+        step("a", "b", "password"),
+        step("b", "a", "password"),
+        step("a", "own", "password"),
+      ],
+    );
+    expect(copiedState(loop, "own")).toEqual({ key: "own", signed: true });
+  });
+
+  it("leads to each state without a reason, a field, a signature or a second person", () => {
+    const opened = openedCircuit(
+      circuit(
+        [state("approved", SEALED)],
+        [step("draft", "approved", "password")],
+      ),
+    );
+    expect(opened.circuit.steps).toEqual([
+      {
+        key: "copied_1",
+        label: "approved",
+        from: "draft",
+        to: "approved",
+        reason: false,
+        fields: [],
+        signature: "none",
+        fourEyes: false,
+        roles: [],
+        madeRoles: [],
+      },
+    ]);
+  });
+});

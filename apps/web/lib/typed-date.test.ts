@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { fromDateValue, toDateValue } from "./dates";
-import { readTypedDate, typedDate, type TypedSegment } from "./typed-date";
+import {
+  readTypedDate,
+  shownDate,
+  typedDate,
+  type TypedSegment,
+} from "./typed-date";
 
 const ZONE = "Europe/Paris";
 
@@ -93,6 +98,87 @@ describe("typedDate", () => {
       "2026-10-25T01:30:15.000Z",
     );
   });
+
+  it("refuses a month past the twelfth, with or without a time", () => {
+    expect(written(day(1, 13, 2026))).toBe("impossible");
+    expect(written(at(1, 13, 2026, 10, 0), true)).toBe("impossible");
+  });
+
+  it("refuses the half hour a zone of half-hour clocks skips", () => {
+    // Lord Howe Island moves its clocks from 02:00 to 02:30.
+    const howe = (minute: number) => {
+      const typed = typedDate(at(4, 10, 2026, 2, minute), "typed", {
+        withTime: true,
+        zone: "Australia/Lord_Howe",
+      });
+      return typed.state === "date"
+        ? fromDateValue(typed.value, true)
+        : typed.state;
+    };
+    expect(howe(15)).toBe("impossible");
+    expect(howe(45)).toBe("2026-10-03T15:45:00.000Z");
+  });
+
+  it("gives a day without a time as a day", () => {
+    const typed = typedDate(day(31, 3, 2026), "typed", {
+      withTime: false,
+      zone: ZONE,
+    });
+    expect(typed.state === "date" && "hour" in typed.value).toBe(false);
+  });
+
+  it("takes what was typed over a value held that says another day or time", () => {
+    const held = toDateValue("2026-03-14T09:30:00Z", true, ZONE);
+    const read = (segments: TypedSegment[]) => {
+      const typed = typedDate(segments, "typed", {
+        withTime: true,
+        zone: ZONE,
+        held,
+      });
+      return typed.state === "date" ? typed.value : null;
+    };
+    expect(read(at(14, 3, 2026, 10, 30))).toBe(held);
+    for (const other of [
+      at(15, 3, 2026, 10, 30),
+      at(14, 4, 2026, 10, 30),
+      at(14, 3, 2027, 10, 30),
+      at(14, 3, 2026, 11, 30),
+      at(14, 3, 2026, 10, 31),
+    ]) {
+      expect(read(other)).not.toBe(held);
+    }
+    // A day held is kept while the day typed is its own.
+    const heldDay = toDateValue("2026-03-14", false, ZONE);
+    const typedDay = typedDate(day(14, 3, 2026), "typed", {
+      withTime: false,
+      zone: ZONE,
+      held: heldDay,
+    });
+    expect(typedDay.state === "date" && typedDay.value).toBe(heldDay);
+  });
+
+  it("reads nothing from a field whose parts it cannot read", () => {
+    const reading = { withTime: false, zone: ZONE };
+    expect(typedDate([], "", reading)).toEqual({ state: "unread" });
+    expect(typedDate([{ type: "literal", value: null }], "/", reading)).toEqual(
+      { state: "unread" },
+    );
+    expect(
+      typedDate(
+        [...day(1, 1, 2026), { type: "year", value: Number.NaN }],
+        "",
+        reading,
+      ),
+    ).toEqual({ state: "unread" });
+    // What separates the parts is no part.
+    expect(
+      typedDate(
+        [...day(31, 3, 2026), { type: "literal", value: null }],
+        "31/03/2026",
+        reading,
+      ).state,
+    ).toBe("date");
+  });
 });
 
 describe("readTypedDate", () => {
@@ -102,7 +188,7 @@ describe("readTypedDate", () => {
     text = "30/02/2026",
   ) =>
     ({
-      textContent: `⁦${text}⁩`,
+      textContent: `\u2066${text}\u2069`,
       querySelectorAll: () =>
         parts.map((part) => ({
           getAttribute: (name: string) =>
@@ -138,5 +224,12 @@ describe("readTypedDate", () => {
       { withTime: false, zone: ZONE },
     );
     expect(typed.state).toBe("partial");
+  });
+
+  it("reads the field's text without the marks that keep it left to right", () => {
+    expect(
+      shownDate({ textContent: " \u206614/03/2026\u2069 " } as ParentNode),
+    ).toBe("14/03/2026");
+    expect(shownDate({ textContent: null } as ParentNode)).toBe("");
   });
 });

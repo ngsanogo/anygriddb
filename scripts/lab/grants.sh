@@ -20,7 +20,7 @@ ORACLE="${LAB_ORACLE_CONTAINER:-aglab-oracle}"
 READER=anygriddb
 
 # --- PostgreSQL ---
-if docker inspect -f '{{.State.Running}}' "$PG" 2>/dev/null | grep -q true; then
+if docker inspect -f '{{.State.Running}}' "$PG" 2>/dev/null | grep true >/dev/null; then
   docker exec -i "$PG" psql -U postgres <<SQL
 DO \$\$
 BEGIN
@@ -34,7 +34,7 @@ END
 SQL
   # DVD Rental is there only where the lab loaded it (seed.sh --lab).
   databases=(chinook northwind pagila)
-  if docker exec "$PG" psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'dvdrental'" | grep -q 1; then
+  if docker exec "$PG" psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'dvdrental'" | grep 1 >/dev/null; then
     databases+=(dvdrental)
   fi
   for db in "${databases[@]}"; do
@@ -64,7 +64,7 @@ SQL
 fi
 
 # --- MySQL ---
-if docker inspect -f '{{.State.Running}}' "$MYSQL" 2>/dev/null | grep -q true; then
+if docker inspect -f '{{.State.Running}}' "$MYSQL" 2>/dev/null | grep true >/dev/null; then
   docker exec -i "$MYSQL" mysql -uroot -p"$PASSWORD" <<SQL
 CREATE USER IF NOT EXISTS '${READER}'@'%' IDENTIFIED BY '${PASSWORD}';
 ALTER USER '${READER}'@'%' IDENTIFIED BY '${PASSWORD}';
@@ -84,7 +84,7 @@ SQL
 fi
 
 # --- MariaDB ---
-if docker inspect -f '{{.State.Running}}' "$MARIADB" 2>/dev/null | grep -q true; then
+if docker inspect -f '{{.State.Running}}' "$MARIADB" 2>/dev/null | grep true >/dev/null; then
   docker exec -i "$MARIADB" mariadb -uroot -p"$PASSWORD" <<SQL
 CREATE USER IF NOT EXISTS '${READER}'@'%' IDENTIFIED BY '${PASSWORD}';
 ALTER USER '${READER}'@'%' IDENTIFIED BY '${PASSWORD}';
@@ -104,7 +104,7 @@ SQL
 fi
 
 # --- SQL Server ---
-if docker inspect -f '{{.State.Running}}' "$MSSQL" 2>/dev/null | grep -q true; then
+if docker inspect -f '{{.State.Running}}' "$MSSQL" 2>/dev/null | grep true >/dev/null; then
   docker exec -i "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C <<SQL
 IF NOT EXISTS (SELECT name FROM sys.server_principals WHERE name = N'anygriddb')
   CREATE LOGIN [anygriddb] WITH PASSWORD = N'${PASSWORD}';
@@ -129,7 +129,7 @@ IF OBJECT_ID(N'dbo.Genre', N'U') IS NOT NULL
   GRANT UPDATE ON dbo.Genre (Name) TO [anygriddb];
 SQL
   done
-  if docker exec "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -h -1 -Q "SET NOCOUNT ON; SELECT name FROM sys.databases WHERE name=N'AdventureWorks2022';" 2>/dev/null | grep -q AdventureWorks2022; then
+  if docker exec "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -h -1 -Q "SET NOCOUNT ON; SELECT name FROM sys.databases WHERE name=N'AdventureWorks2022';" 2>/dev/null | grep AdventureWorks2022 >/dev/null; then
     docker exec -i "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -d AdventureWorks2022 <<SQL
 IF NOT EXISTS (SELECT name FROM sys.database_principals WHERE name = N'anygriddb')
   CREATE USER [anygriddb] FOR LOGIN [anygriddb];
@@ -145,7 +145,7 @@ GRANT ALTER, SELECT, INSERT, UPDATE, DELETE ON SCHEMA::anygriddb_side TO [anygri
 SQL
   fi
   for wwi in WideWorldImporters WideWorldImportersDW; do
-    if docker exec "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -h -1 -Q "SET NOCOUNT ON; SELECT name FROM sys.databases WHERE name=N'$wwi';" 2>/dev/null | grep -q "$wwi"; then
+    if docker exec "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -h -1 -Q "SET NOCOUNT ON; SELECT name FROM sys.databases WHERE name=N'$wwi';" 2>/dev/null | grep "$wwi" >/dev/null; then
       docker exec -i "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -d "$wwi" <<SQL
 IF NOT EXISTS (SELECT name FROM sys.database_principals WHERE name = N'anygriddb')
   CREATE USER [anygriddb] FOR LOGIN [anygriddb];
@@ -161,7 +161,7 @@ SQL
 fi
 
 # --- Oracle (FREEPDB1): reader owns its side tables; Chinook is CHINOOK.* ---
-if docker inspect -f '{{.State.Running}}' "$ORACLE" 2>/dev/null | grep -q true; then
+if docker inspect -f '{{.State.Running}}' "$ORACLE" 2>/dev/null | grep true >/dev/null; then
   docker exec -i "$ORACLE" sqlplus -s "system/\"${PASSWORD}\"@//localhost/FREEPDB1" <<SQL
 WHENEVER SQLERROR EXIT SQL.SQLCODE
 BEGIN

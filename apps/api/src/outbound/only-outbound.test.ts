@@ -44,12 +44,10 @@ const NET_NAMES = new Set(["isIP", "isIPv4", "isIPv6", "BlockList"]);
 
 /** The modules that open one, by why. */
 const EXCEPTIONS: Record<string, string> = {
-  "server.ts":
-    "the server's own listening socket, and its redirect of plain HTTP",
+  [`tls${sep}listener.ts`]:
+    "the server's own listening socket: it accepts connections, and opens none",
   "health-probe.ts":
     "the container's check of its own process, on the loopback",
-  "upload-slots.ts":
-    "a connection the server accepted, closed when its upload goes quiet",
 };
 
 /** Folders that are no part of the running instance. */

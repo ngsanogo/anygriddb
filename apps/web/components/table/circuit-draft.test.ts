@@ -63,4 +63,127 @@ describe("a circuit's draft", () => {
       ),
     ).toEqual([{ key: "submitted", label: "Submitted", rows: 2 }]);
   });
+
+  it("keys a name by its words from the first letter, joined once, and kept short", () => {
+    expect(keyFrom("2 In  review!", new Set(), "state")).toBe("in_review");
+    expect(keyFrom("Done", new Set(["done", "done_2"]), "state")).toBe(
+      "done_3",
+    );
+    const long = keyFrom("word ".repeat(20), new Set(), "state");
+    expect(long).toHaveLength(48);
+    expect(long.startsWith("word_word")).toBe(true);
+    // A word that starts with a digit is no start, even with letters in it.
+    expect(keyFrom("2nd review", new Set(), "state")).toBe("review");
+  });
+
+  it("names a state or a step of no letters by what it is", () => {
+    const draft = addState(addState(empty, "2026"), "1");
+    expect(draft.states.map((state) => state.key)).toEqual([
+      "state",
+      "state_2",
+    ]);
+    expect(addStep(draft, "→").steps[0]?.key).toBe("step");
+  });
+
+  it("makes the next state first when the first goes, and keeps a first chosen elsewhere", () => {
+    const three = addState(
+      addState(addState(empty, "Draft"), "Review"),
+      "Approved",
+    );
+    expect(
+      removeState(three, "draft").states.map((state) => state.initial),
+    ).toEqual([true, false]);
+    const second = makeInitial(three, "review");
+    expect(
+      removeState(second, "approved").states.map((state) => state.initial),
+    ).toEqual([false, true]);
+  });
+
+  it("keys a step apart from the steps of its own state only", () => {
+    let draft = addState(addState(empty, "Draft"), "Approved");
+    draft = addStep(draft, "Approve");
+    const [approve] = draft.steps;
+    if (!approve) throw new Error("no step");
+    // The same name, leaving another state.
+    draft = {
+      ...draft,
+      steps: [{ ...approve, from: "approved", to: "draft" }],
+    };
+    expect(addStep(draft, "Approve").steps[1]?.key).toBe("approve");
+  });
+
+  it("adds a state that writes and deletes, sealed by no one, first only alone", () => {
+    const one = addState(empty, "Draft");
+    expect(one.states).toEqual([
+      {
+        key: "draft",
+        label: "Draft",
+        initial: true,
+        writable: true,
+        writableFields: null,
+        delete: true,
+        seal: false,
+      },
+    ]);
+    expect(addState(one, "Draft").states[1]).toMatchObject({
+      key: "draft_2",
+      initial: false,
+    });
+  });
+
+  it("adds a step that asks nothing more, and keys it apart from its state's others", () => {
+    let draft = addState(addState(empty, "Draft"), "Approved");
+    draft = addStep(addStep(draft, "Approve"), "Approve");
+    expect(draft.steps[1]).toEqual({
+      key: "approve_2",
+      label: "Approve",
+      from: "draft",
+      to: "approved",
+      reason: false,
+      fields: [],
+      signature: "none",
+      fourEyes: false,
+      roles: ["owner", "editor"],
+      madeRoles: [],
+    });
+  });
+
+  it("keeps the steps and the first state that a state dropped did not hold", () => {
+    let draft = addState(
+      addState(addState(empty, "Draft"), "Review"),
+      "Approved",
+    );
+    draft = addStep(draft, "Submit");
+    const [submit] = draft.steps;
+    if (!submit) throw new Error("no step");
+    draft = {
+      ...draft,
+      steps: [
+        submit,
+        { ...submit, key: "approve", from: "review", to: "approved" },
+      ],
+    };
+    const dropped = removeState(draft, "approved");
+    expect(dropped.steps.map((step) => step.key)).toEqual(["submit"]);
+    expect(dropped.states.map((state) => state.initial)).toEqual([true, false]);
+    // A step that leads to the state dropped goes, as one that leaves it.
+    expect(removeState(draft, "review").steps.map((step) => step.key)).toEqual(
+      [],
+    );
+  });
+
+  it("changes one state's rules and name, and leaves the others", () => {
+    const draft = addState(addState(empty, "Draft"), "Approved");
+    const changed = setStateRules(draft, "draft", {
+      label: "First draft",
+      delete: false,
+    });
+    expect(changed.states[0]).toMatchObject({
+      key: "draft",
+      label: "First draft",
+      delete: false,
+      writable: true,
+    });
+    expect(changed.states[1]).toEqual(draft.states[1]);
+  });
 });

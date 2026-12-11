@@ -76,9 +76,7 @@ function TrailCopyStatus() {
     refetchInterval: 60_000,
   });
   if (status.isError) {
-    return (
-      <LoadFailed error={status.error} onRetry={() => void status.refetch()} />
-    );
+    return <LoadFailed error={status.error} />;
   }
   const data = status.data;
   if (!data)
@@ -154,6 +152,7 @@ function SecurityTab() {
     });
   }
   const data = settings.data;
+  if (!data && settings.isError) return <LoadFailed error={settings.error} />;
   if (!data)
     return (
       <Loading>

@@ -490,6 +490,56 @@ describe("every way in refuses whom its declared permission is missing", () => {
     expect(compared).toBeGreaterThan(30);
   }, 300_000);
 
+  it("answers its owner, of a base in the trash, as for ids that name nothing", async () => {
+    // A base in the trash keeps its tables, and all they hold, as they
+    // were: only the base says they are gone. Whoever held a role there
+    // still holds it, and is told of the base what a stranger is told of
+    // ids never made, until the base is put back.
+    const apart = ["ownerId", "userId", "lineId"];
+    const nowhere = Object.fromEntries(
+      Object.entries(world).map(([name, id]) => [
+        name,
+        apart.includes(name) ? id : randomUUID(),
+      ]),
+    );
+    const answered = async (path: string, input: unknown) => {
+      let said = "";
+      const refusal = await code(
+        ask(owner, path, input).then((answer) => {
+          said = JSON.stringify(answer);
+        }),
+      );
+      return refusal === "ok" ? `ok ${said}` : refusal;
+    };
+    // The trash's own: what deletes for good a base that is in it.
+    const ofTheTrash = ["catalog.purgeTrash"];
+    const told: string[] = [];
+    let compared = 0;
+    await owner.call().catalog.deleteBase({ baseId: world.baseId });
+    try {
+      for (const walked of walkRouter()) {
+        if (walked.declaration.exception === "publicLink") continue;
+        if (ofTheTrash.includes(walked.path)) continue;
+        const real = fill(walked.input, world);
+        const none = fill(walked.input, nowhere);
+        // Nothing of the base in what it takes: nothing to compare.
+        if (JSON.stringify(real) === JSON.stringify(none)) continue;
+        compared += 1;
+        const [there, absent] = [
+          await answered(walked.path, real),
+          await answered(walked.path, none),
+        ];
+        if (there !== absent) {
+          told.push(`${walked.path}: ${there.slice(0, 80)} / ${absent}`);
+        }
+      }
+    } finally {
+      await owner.call().catalog.restore({ kind: "base", id: world.baseId });
+    }
+    expect(told).toEqual([]);
+    expect(compared).toBeGreaterThan(120);
+  }, 300_000);
+
   /** Sets, or takes away, a person's role on the world's base. */
   async function giveOnBase(userId: string, role: MadeRole | null) {
     if (role) {

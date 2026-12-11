@@ -87,8 +87,9 @@ engine joins across engines.
   over.
 - Some features depend on the DBA: a side schema, Change Tracking, a
   dedicated account.
-- SQL Server runs in CI only, from Microsoft's Developer image, which is
-  free for testing. We never distribute it. That is the interoperability
+- SQL Server runs in CI only, from Microsoft's image, Developer edition,
+  under Microsoft's own license terms, which the tests accept
+  (`ACCEPT_EULA`). We never distribute it. That is the interoperability
   exception of the open source policy.
 
 ## Rejected
@@ -96,7 +97,6 @@ engine joins across engines.
 - **Reading client databases through PostgreSQL extensions** (`mysql_fdw`,
   `tds_fdw`). Most managed services refuse them, and they add extensions to
   the internal store.
-- **Trino federation.** It runs on the JVM, writes poorly, and adds a
-  service.
+- **Trino federation.** It runs on the JVM and adds a service.
 - **Debezium and Kafka** for change capture. Too heavy for a self-hosted
   product.

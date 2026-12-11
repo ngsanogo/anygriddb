@@ -598,7 +598,7 @@ export function GridView(props: GridProps) {
             aria-rowcount={rows.total + 2}
             aria-colcount={columns.length + 1 + (props.canManage ? 1 : 0)}
             tabIndex={0}
-            className="relative min-h-0 flex-1 overflow-auto outline-none select-none"
+            className="peer relative min-h-0 flex-1 overflow-auto outline-none select-none"
             // A control that takes the keyboard among the columns that
             // scroll is brought clear of those that stay, not under them.
             style={{ scrollPaddingLeft: GUTTER + frozenWidth }}
@@ -757,6 +757,15 @@ export function GridView(props: GridProps) {
           />
         </ContextMenuContent>
       </ContextMenu>
+      {/* The keyboard on the sheet before it is on a cell (Tab came in, or
+          an edit was given up): the sheet is framed until an arrow takes
+          its first cell. Drawn over it, where the frozen cells and the
+          header would cover an outline of its own. */}
+      <span
+        aria-hidden
+        data-testid="grid-focus"
+        className="pointer-events-none absolute inset-0 z-mark hidden border-2 border-ring peer-[:focus-visible:not([aria-activedescendant])]:block"
+      />
       {askedWidth ? (
         <NumberPrompt
           title={t`Width of ${{ name: askedWidth.label }}`}

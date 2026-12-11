@@ -1,12 +1,14 @@
 /**
  * The engines of several tables read in one go give what each table's own
- * read gives, and refuse a table the catalog no longer holds.
+ * read gives, and refuse a table the catalog no longer holds. A catalog
+ * holds each field and each link once, and says what a two-way link's
+ * other side is even where the table that made the link is not read.
  */
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
-import { loadEngine, loadEngines } from "./engine.js";
+import { loadCatalogRows, loadEngine, loadEngines } from "./engine.js";
 import { addRelation } from "./relations.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 import { trashTable } from "./trash.js";
@@ -53,6 +55,13 @@ describe("the engines of several tables", () => {
       twoWay: true,
       inverseLabel: "Orders",
     });
+    // One way: people get no field for it.
+    await addRelation(db, ownerId, {
+      tableId: ids.notes,
+      label: "About",
+      kind: "many_to_many",
+      targetTableId: ids.people,
+    });
     const gone = await db
       .selectFrom("dataTables")
       .selectAll()
@@ -84,6 +93,41 @@ describe("the engines of several tables", () => {
       (column) => column.label === "Buyer",
     );
     expect(buyer?.relation?.targetTableId).toBe(ids.people);
+  });
+
+  it("holds each field and each link once, however its table was reached", async () => {
+    const once = (ids: readonly string[]) =>
+      expect([...ids].sort()).toEqual([...new Set(ids)].sort());
+    // Both sides of the two-way link asked for; then one side, the other
+    // reached through the link; then neither, both reached from notes.
+    for (const asked of [
+      [ids.orders, ids.people, ids.notes],
+      [ids.orders],
+      [ids.people],
+      [ids.notes],
+    ]) {
+      const rows = await loadCatalogRows(db, asked);
+      once(rows.tables.map((table) => table.id));
+      once(rows.columns.map((column) => column.id));
+      once(rows.relations.map((relation) => relation.fromColumnId));
+    }
+  });
+
+  it("says what the other side of a two-way link is on a table reached without the link's own", async () => {
+    const { engine, rows } = await loadEngine(db, ids.notes, () => true);
+    // Notes link to people; nothing of notes reads through people's
+    // links, so the orders are not read.
+    expect(rows.tables.map((table) => table.id).sort()).toEqual(
+      [ids.notes, ids.people].sort(),
+    );
+    const back = engine.tables
+      .get(ids.people)
+      ?.columns.find((column) => column.label === "Orders");
+    expect(back?.relation).toMatchObject({
+      kind: "many_to_many",
+      direction: "inverse",
+      targetTableId: ids.orders,
+    });
   });
 
   it("refuses a table in the trash, or one it was not asked for", async () => {

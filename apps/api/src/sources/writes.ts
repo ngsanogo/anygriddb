@@ -54,6 +54,7 @@ import {
 import { assertRowsStayInRule, readByIds } from "../data/rows.js";
 import { lostToCodePage } from "./kept-text.js";
 import { rowsWithin, type ReadBudget } from "../read-budget.js";
+import { HISTORY_PAGE } from "../trail-cursor.js";
 import {
   enrichmentRow,
   loadEnrichmentValues,
@@ -1262,8 +1263,22 @@ export async function readExternalAudit(
         eb(sql<string>`a.detail ->> 'rowId'`, "=", rowId),
       ]),
     )
+    // An abandoned write changed nothing: left out here, where it takes no
+    // place among those read.
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("externalWriteSteps as x")
+            .select("x.writeId")
+            .whereRef("x.writeId", "=", "w.id")
+            .where("x.step", "=", "abandoned"),
+        ),
+      ),
+    )
     .orderBy("w.requestedAt", "desc")
-    .limit(200);
+    // One more than the history shows: whether an earlier one exists.
+    .limit(HISTORY_PAGE + 1);
   const writes = await rowsWithin(trail, budget);
   const steps =
     writes.length === 0
@@ -1289,30 +1304,28 @@ export async function readExternalAudit(
       Object.entries(value).filter(([name]) => !hidden(name)),
     );
   };
-  return writes
-    .filter((write) => !stepsOf(write.id).has("abandoned"))
-    .map((write) => {
-      const done = stepsOf(write.id);
-      const state: WriteState = done.has("confirmed")
-        ? "confirmed"
-        : done.has("unverified")
-          ? "unverified"
-          : write.applied
-            ? "applied"
-            : "pending";
-      return {
-        id: write.id,
-        occurredAt: write.requestedAt.toISOString(),
-        userId: write.userId,
-        displayName: write.displayName,
-        action: write.action,
-        oldValue: visible(write.oldValue),
-        newValue: visible(write.newValue),
-        reason: write.reason,
-        source: write.source,
-        state,
-      };
-    });
+  return writes.map((write) => {
+    const done = stepsOf(write.id);
+    const state: WriteState = done.has("confirmed")
+      ? "confirmed"
+      : done.has("unverified")
+        ? "unverified"
+        : write.applied
+          ? "applied"
+          : "pending";
+    return {
+      id: write.id,
+      occurredAt: write.requestedAt.toISOString(),
+      userId: write.userId,
+      displayName: write.displayName,
+      action: write.action,
+      oldValue: visible(write.oldValue),
+      newValue: visible(write.newValue),
+      reason: write.reason,
+      source: write.source,
+      state,
+    };
+  });
 }
 
 type DeletedRow = {

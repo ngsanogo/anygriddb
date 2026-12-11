@@ -71,10 +71,7 @@ export function InvitationPage({ token }: { token: string }) {
               </Link>
             </>
           ) : (
-            <LoadFailed
-              error={preview.error}
-              onRetry={() => void preview.refetch()}
-            />
+            <LoadFailed error={preview.error} />
           )
         ) : null}
         {preview.data ? (

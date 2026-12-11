@@ -1,18 +1,5 @@
 import { z } from "zod";
-import type { NotifyProvider } from "../provider";
-
-const httpsUrl = z
-  .string()
-  .trim()
-  .max(2_000)
-  .refine((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" && !url.username && !url.password;
-    } catch {
-      return false;
-    }
-  });
+import { httpsUrlSchema, type NotifyProvider } from "../provider";
 
 /** A Sentry-compatible DSN: `https://publicKey@host/project`. */
 export const sentryDsnSchema = z
@@ -36,7 +23,7 @@ export const sentryDsnSchema = z
 
 export const sentrySecretsSchema = z.object({ dsn: sentryDsnSchema }).strict();
 
-export const otlpConfigSchema = z.object({ endpoint: httpsUrl }).strict();
+export const otlpConfigSchema = z.object({ endpoint: httpsUrlSchema }).strict();
 export const otlpSecretsSchema = z
   .object({
     headers: z.string().trim().max(2_000).optional(),

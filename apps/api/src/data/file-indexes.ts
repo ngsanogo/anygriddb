@@ -10,7 +10,12 @@ import {
   buildFileIndexStates,
   type EngineCatalog,
 } from "@anygriddb/core";
-import { type Database, runStatement, SESSION_OPTIONS } from "@anygriddb/db";
+import {
+  type Database,
+  KEEP_ALIVE,
+  runStatement,
+  SESSION_OPTIONS,
+} from "@anygriddb/db";
 import pg from "pg";
 
 const LOCK = "anygriddb.file_indexes";
@@ -99,6 +104,9 @@ export async function buildFileIndexes(
     options: SESSION_OPTIONS,
     connectionTimeoutMillis: CONNECT_MS,
     statement_timeout: BUILD_MS,
+    // A build says nothing until it ends: the system checks meanwhile
+    // that its server is still there.
+    ...KEEP_ALIVE,
   });
   client.on("error", (error: Error) => {
     log.error({ err: error }, "file index connection failed");

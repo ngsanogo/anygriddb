@@ -198,3 +198,55 @@ describe("a JSON field among the others", () => {
     ).toEqual(["jsonb", "json", "json", "nvarchar(max)", "clob"]);
   });
 });
+
+describe("a JSON document's spelling, at its edges", () => {
+  it("names each key once in each object, whatever was nested before it", () => {
+    expect(parseJsonDocument('{"a": {"b": 1}, "a": 2}')).toBeUndefined();
+    expect(parseJsonDocument('{"a": [1], "a": 2}')).toBeUndefined();
+    expect(parseJsonDocument('{"a": {"a": 1}, "b": {"a": 2}}')).toBe(
+      '{"a": {"a": 1}, "b": {"a": 2}}',
+    );
+    expect(parseJsonDocument('[{"a": 1}, {"a": 2}]')).toBe(
+      '[{"a": 1}, {"a": 2}]',
+    );
+    // A list may hold a value twice: it has no keys.
+    expect(parseJsonDocument("[1,2,2]")).toBe("[1, 2, 2]");
+    expect(parseJsonDocument('["a","b","b"]')).toBe('["a", "b", "b"]');
+  });
+
+  it("counts how deep a document nests, not how many lists it holds", () => {
+    const siblings = `[${Array(JSON_MAX_DEPTH + 5)
+      .fill("[]")
+      .join(",")}]`;
+    expect(parseJsonDocument(siblings)).toBe(
+      `[${Array(JSON_MAX_DEPTH + 5)
+        .fill("[]")
+        .join(", ")}]`,
+    );
+    const numbers = `[${Array.from({ length: 200 }, (_, i) => i).join(",")}]`;
+    expect(parseJsonDocument(numbers)?.length).toBeGreaterThan(200);
+  });
+
+  it("skips tabs and line ends between parts, and keeps an escaped quote in its string", () => {
+    expect(parseJsonDocument('{\t"a":\r\n1}')).toBe('{"a": 1}');
+    expect(parseJsonDocument('{"a\\"b": "c\\"d"}')).toBe('{"a\\"b": "c\\"d"}');
+  });
+
+  it("reads nothing of a text past ten times the longest document, however short its spelling", () => {
+    const spaced = `[${" ".repeat(JSON_MAX_CHARS * 10)}]`;
+    expect(parseJsonDocument(spaced)).toBeUndefined();
+    expect(parseJsonDocument(`[${" ".repeat(JSON_MAX_CHARS * 10 - 2)}]`)).toBe(
+      "[]",
+    );
+  });
+
+  it("gives back the trail's document as a cell's text, and nothing for a value that is none", () => {
+    expect(jsonCellText({ a: [1, "x"] })).toBe('{"a": [1, "x"]}');
+    for (const value of [null, 12, true, undefined]) {
+      expect(jsonCellText(value), String(value)).toBe("");
+    }
+    let deep: unknown = [];
+    for (let level = 0; level < JSON_MAX_DEPTH; level += 1) deep = [deep];
+    expect(jsonCellText(deep)).toBe("");
+  });
+});

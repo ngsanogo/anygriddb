@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   copiedCells,
   fillValues,
+  isEditableLink,
   parseClipboard,
   pasteWarnings,
   planPaste,
@@ -157,6 +158,150 @@ describe("grid clipboard", () => {
   it("leaves the quotes of a text that came from elsewhere", () => {
     expect(parseClipboard('"quoted"')).toEqual([['"quoted"']]);
   });
+  it("fills a single value across a range of fields too", () => {
+    const plan = planPaste({
+      matrix: [["7"]],
+      rows: [{ id: "r1" }] as never[],
+      columns,
+      startRow: 0,
+      startColumn: 0,
+      range: { rows: 1, columns: 2 },
+      resolveUser: () => undefined,
+    });
+    expect(plan.updates).toEqual([
+      { rowId: "r1", values: { title: "7", qty: "7" } },
+    ]);
+  });
+
+  it("repeats a lone number rather than make a series of it", () => {
+    expect(fillValues(["5"], 2)).toEqual(["5", "5"]);
+    expect(fillValues([5], 2)).toEqual([5, 5]);
+    expect(fillValues([], 2)).toEqual([null, null]);
+  });
+
+  it("reads lines ended the way any system ends them", () => {
+    expect(parseClipboard("a\tb\r\nc\td\r\n")).toEqual([
+      ["a", "b"],
+      ["c", "d"],
+    ]);
+    expect(parseClipboard("a\tb\n")).toEqual([["a", "b"]]);
+    expect(parseClipboard("lone\n")).toEqual([["lone"]]);
+  });
+
+  it("copies a block's cells apart, a field's quotes and all", () => {
+    const rows = [
+      { id: "r1", title: 'say "hi"', qty: "2" },
+      { id: "r2", title: "b", qty: null },
+    ] as never[];
+    expect(toTsv(rows, columns.slice(0, 2), "en", new Map())).toBe(
+      '"say ""hi"""\t2\nb\t',
+    );
+    // One field of two rows is a block too.
+    expect(toTsv(rows, columns.slice(0, 1), "en", new Map())).toBe(
+      '"say ""hi"""\nb',
+    );
+  });
+
+  it("copies people by name and a list's options as a list, a comma kept inside one", () => {
+    const people = new Map([
+      ["u1", { id: "u1", displayName: "Doe, Jane" }],
+      ["u2", { id: "u2", displayName: "Sam" }],
+    ]) as never;
+    const fields = [
+      {
+        name: "owners",
+        label: "Owners",
+        fieldType: "user",
+        config: {},
+        kind: "user",
+        error: null,
+      },
+      {
+        name: "tags",
+        label: "Tags",
+        fieldType: "multi_select",
+        config: {},
+        kind: "multi_select",
+        error: null,
+      },
+    ] as never[];
+    expect(
+      toTsv(
+        [
+          { id: "r1", owners: ["u1", "u2", "gone"], tags: ["a, b", "c"] },
+        ] as never[],
+        fields,
+        "en",
+        people,
+      ),
+    ).toBe('"""Doe, Jane"", Sam, "\t"""a, b"", c"');
+  });
+
+  it("copies a date as the day it is, whatever the field shows", () => {
+    const due = {
+      name: "due",
+      label: "Due",
+      fieldType: "date",
+      config: { date: { format: "eu" } },
+      kind: "date",
+      error: null,
+    };
+    expect(
+      toTsv(
+        [{ id: "r1", due: "2026-03-04" }] as never[],
+        [due] as never[],
+        "en",
+        new Map(),
+      ),
+    ).toBe("2026-03-04");
+    const at = { ...due, name: "at", fieldType: "datetime", kind: "datetime" };
+    expect(
+      toTsv(
+        [{ id: "r1", at: "2026-03-04T10:00:00Z" }] as never[],
+        [at] as never[],
+        "en",
+        new Map(),
+      ),
+    ).toBe("2026-03-04T10:00:00Z");
+    // An empty day is an empty cell.
+    expect(
+      toTsv(
+        [{ id: "r1", due: null }] as never[],
+        [due] as never[],
+        "en",
+        new Map(),
+      ),
+    ).toBe("");
+  });
+
+  it("copies a file by its name, never as an object", () => {
+    const files = {
+      name: "files",
+      label: "Files",
+      fieldType: "attachment",
+      config: {},
+      kind: "text",
+      error: null,
+    };
+    const text = toTsv(
+      [
+        { id: "r1", files: [{ key: "k", filename: "a.pdf", size: 3 }] },
+      ] as never[],
+      [files] as never[],
+      "en",
+      new Map(),
+    );
+    expect(text).toContain("a.pdf");
+    expect(text).not.toContain("object");
+  });
+
+  it("changes a link only where the reader may", () => {
+    const link = (access?: string) =>
+      isEditableLink({ relation: { table: "t2" }, access } as never);
+    expect(link()).toBe(true);
+    expect(link("read")).toBe(false);
+    expect(isEditableLink({ relation: null } as never)).toBe(false);
+  });
 });
 
 describe("what a copy keeps of its cells", () => {
@@ -256,6 +401,39 @@ describe("what a copy keeps of its cells", () => {
       paste("31/03/2024", { ...instant, instantDigits: 7 }, copied),
     ).toEqual({ at: seven });
     expect(paste(seven, instant, copied)).toBeUndefined();
+    // Pasted as text, an instant keeps the decimals its column keeps.
+    expect(paste(seven, { ...instant, instantDigits: 7 }, null)?.at).toMatch(
+      /\.1234567/,
+    );
+  });
+
+  it("takes what a copy kept over what its text says", () => {
+    const done = {
+      name: "done",
+      label: "Done",
+      fieldType: "boolean",
+      config: {},
+      kind: "boolean",
+      error: null,
+    };
+    expect(paste("", done, [[{ fieldType: "boolean", value: true }]])).toEqual({
+      done: true,
+    });
+    expect(paste("x", named, [[{ fieldType: "text", value: null }]])).toEqual({
+      title: null,
+    });
+    // An object is no value to take as it was: its text is read.
+    const data = {
+      name: "data",
+      label: "Data",
+      fieldType: "json",
+      config: {},
+      kind: "text",
+      error: null,
+    };
+    expect(
+      paste('{"b":2}', data, [[{ fieldType: "json", value: { a: 1 } }]]),
+    ).not.toEqual({ data: { a: 1 } });
   });
 
   it("pastes back a list whose options hold a comma, a semicolon or a quote", () => {
@@ -305,6 +483,39 @@ describe("what a copy keeps of its cells", () => {
     expect(plan.updates).toEqual([]);
     expect(plan.skipped).toBe(1);
   });
+  it("takes a copied checkbox as it was, and an empty cell as empty", () => {
+    const done = {
+      name: "done",
+      label: "Done",
+      fieldType: "boolean",
+      config: {},
+      kind: "boolean",
+      error: null,
+    };
+    expect(
+      paste("yes", done, [[{ fieldType: "boolean", value: true }]]),
+    ).toEqual({ done: true });
+    expect(paste("", named, [[{ fieldType: "text", value: null }]])).toEqual({
+      title: null,
+    });
+  });
+
+  it("reads a list's option from its text, not from what was copied", () => {
+    const stage = {
+      name: "stage",
+      label: "Stage",
+      fieldType: "single_select",
+      config: { options: [{ name: "Open", color: "gray" }] },
+      kind: "select",
+      error: null,
+    };
+    // Copied from another table, whose list held an option this one lacks.
+    expect(
+      paste("Closed", stage, [
+        [{ fieldType: "single_select", value: "Closed" }],
+      ]),
+    ).toBeUndefined();
+  });
 });
 
 describe("what a paste could not place", () => {
@@ -345,6 +556,9 @@ describe("what a paste could not place", () => {
     const long = plan({ text: "a\nb", canInsert: true });
     expect(long.inserts).toEqual([{ title: "b" }]);
     expect(long.unplaced).toBe(0);
+  });
+  it("counts the values of a row it may not add, empty cells aside", () => {
+    expect(plan({ text: "a\t1\nx\t\ty", canInsert: false }).unplaced).toBe(2);
   });
 });
 
@@ -474,5 +688,23 @@ describe("what a paste says it could not do", () => {
     expect(said[0]).toContain("3 cells skipped");
     expect(said[1]).toContain("1 date reads two ways");
     expect(said[2]).toContain("2 pasted values have no place");
+  });
+  it("says a number that reads two ways, apart from a date", () => {
+    const said = pasteWarnings({ ...landed, skipped: 1, ambiguousPoints: 2 });
+    expect(said).toHaveLength(2);
+    expect(said[1]).toContain("2 numbers read two ways");
+    const refused = planPaste({
+      matrix: [["many"]],
+      rows: [{ id: "r1" }] as never[],
+      columns: columns.slice(1, 2),
+      startRow: 0,
+      startColumn: 0,
+      resolveUser: () => undefined,
+    });
+    expect(refused).toMatchObject({
+      skipped: 1,
+      ambiguousDates: 0,
+      ambiguousPoints: 0,
+    });
   });
 });

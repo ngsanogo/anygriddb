@@ -108,7 +108,7 @@ const TRICKY = fc.constantFrom(
   ";",
   "'",
   " ",
-  "﻿",
+  "\ufeff",
   "0",
   "7",
   ".",

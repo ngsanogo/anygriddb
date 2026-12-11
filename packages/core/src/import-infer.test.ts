@@ -86,3 +86,100 @@ describe("a column of dates that read two ways", () => {
     expect(inferFieldType(["03/04/2026", "05/06/2026"]).fieldType).toBe("text");
   });
 });
+
+describe("a column's guess, at its edges", () => {
+  const typeOf = (values: string[], asked?: boolean) =>
+    inferFieldType(values, asked).fieldType;
+  const times = (values: string[], count: number) =>
+    Array.from(
+      { length: count },
+      (_, index) => values[index % values.length] ?? "",
+    );
+
+  it("guesses an address column, and a text once one value is no address", () => {
+    expect(typeOf(["https://a.example/x", " http://b.example "])).toBe("url");
+    expect(typeOf(["https://a.example/x", "b.example"])).toBe("text");
+  });
+
+  it("reads an instant at midnight in UTC, however written, as a day", () => {
+    for (const value of [
+      "2026-11-07T00:00Z",
+      "2026-11-07T00:00:00Z",
+      "2026-11-07T00:00:00.000Z",
+      "2026-11-07T00:00:00+00:00",
+      "2026-11-07T00:00:00-00:00",
+    ]) {
+      expect(typeOf([value]), value).toBe("date");
+    }
+    expect(typeOf(["2026-11-07T00:00:00+01:00"])).toBe("datetime");
+    expect(typeOf(["2026-11-07T00:00:00.5Z"])).toBe("datetime");
+  });
+
+  it("takes up to four spellings of yes and no, whatever their case, and not five", () => {
+    expect(typeOf(["Oui", "OUI", "non", "yes", "No"])).toBe("boolean");
+    expect(typeOf(["oui", "non", "yes", "no", "true"])).not.toBe("boolean");
+    // Empty cells and spaces around a value count for nothing.
+    expect(typeOf(["", "  ", " oui ", "non "])).toBe("boolean");
+    expect(typeOf(["", "  ", ""])).toBe("text");
+    expect(inferFieldType(["A", " A", "A ", " B", "B"])).toEqual({
+      fieldType: "single_select",
+      options: [
+        { name: "A", color: "gray" },
+        { name: "B", color: "red" },
+      ],
+    });
+  });
+
+  it("makes a choice of five values and more, half of them repeats at most", () => {
+    expect(typeOf(["A", "B", "A", "B"])).toBe("text");
+    expect(inferFieldType(["A", "B", "A", "B", "A"])).toEqual({
+      fieldType: "single_select",
+      options: [
+        { name: "A", color: "gray" },
+        { name: "B", color: "red" },
+      ],
+    });
+    expect(typeOf(["A", "B", "C", "A", "B", "C"])).toBe("single_select");
+    expect(typeOf(["A", "B", "C", "D", "A", "B"])).toBe("text");
+  });
+
+  it("makes a choice of 25 options at most, each colour in turn, and of short values only", () => {
+    const names = Array.from(
+      { length: 25 },
+      (_, index) => `Option ${String(index)}`,
+    );
+    const choice = inferFieldType(times(names, 100));
+    expect(choice.fieldType).toBe("single_select");
+    expect(choice.options?.map((option) => option.color).slice(0, 12)).toEqual([
+      "gray",
+      "red",
+      "orange",
+      "yellow",
+      "green",
+      "teal",
+      "blue",
+      "purple",
+      "pink",
+      "brown",
+      "gray",
+      "red",
+    ]);
+    expect(typeOf(times([...names, "Option 25"], 104))).toBe("text");
+    expect(typeOf(times(["a".repeat(40), "b"], 10))).toBe("single_select");
+    expect(typeOf(times(["a".repeat(41), "b"], 10))).toBe("text");
+  });
+
+  it("makes a long text of a value past 255 characters", () => {
+    expect(typeOf(["a".repeat(255)])).toBe("text");
+    expect(typeOf(["a".repeat(256)])).toBe("long_text");
+  });
+
+  it("reads a comma that could be either mark as a number only when the reader will be asked", () => {
+    const unasked = new FieldGuess();
+    unasked.add("1,234");
+    expect(unasked.result().fieldType).toBe("text");
+    const asked = new FieldGuess(true);
+    asked.add("1,234");
+    expect(asked.result().fieldType).toBe("number");
+  });
+});

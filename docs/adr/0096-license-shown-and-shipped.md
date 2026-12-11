@@ -1,6 +1,6 @@
 # 0096 — The app shows its license, and ships its libraries' licenses
 
-- Status: Accepted
+- Status: Accepted; its license amended 2026-12-11
 - Date: 2026-11-16
 - Relates to: 0019 (one image), 0011 (the app the API serves)
 
@@ -13,6 +13,12 @@ API's libraries only, and no screen said under which license the
 software comes, that it comes without warranty, or where its source is.
 Showing those notices in the product keeps redistributors honest about
 third-party terms, and keeps the project's own MIT notice visible.
+
+(Amended 2026-12-11: the project moved from AGPL-3.0-or-later to the MIT
+License that day, and this Context was rewritten to name it. At its date
+the record said AnyGridDB was under the AGPL, which asks an interface to
+show such notices and whoever runs a changed version to offer its source
+to the people who use it. The decision is unchanged.)
 
 ## Decision
 

@@ -46,6 +46,10 @@ export default defineConfig({
     // accessibility check that lands then fails. With reduced motion, as
     // a person who asks for it sees them, toasts and panels appear whole.
     reducedMotion: "reduce",
+    // A journey that fails once in hundreds of runs is read from what it
+    // left: each action's page and the requests around it, kept only for
+    // a journey that failed. Without screenshots, which cost the most.
+    trace: { mode: "retain-on-failure", screenshots: false },
     ignoreHTTPSErrors: true,
     // Accepted by the certificate verifier itself: with the option above
     // alone, Chromium refuses the handshake of each new connection first

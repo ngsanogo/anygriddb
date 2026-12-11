@@ -17,10 +17,16 @@ import { createWriteStream, type WriteStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { AppError, compareCodeUnits, ceilingOf } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
-import { type SelectQueryBuilder, sql } from "kysely";
+import {
+  type AliasedRawBuilder,
+  type Selection,
+  type SelectQueryBuilder,
+  sql,
+} from "kysely";
 import { z } from "zod";
 import { ERASED_USER_ID } from "./erasure.js";
 import { liveBase, liveTable } from "./live.js";
+import { exactInstant } from "../trail-cursor.js";
 
 /** The most rows of each long list the file holds; it says when one is cut. */
 const ACCOUNT_LIST_LIMIT = ceilingOf("export.account_list_rows");
@@ -299,16 +305,20 @@ function heldBy(userId: string) {
   return sql<boolean>`(${sql.ref("b.userId")} = ${userId} or ${sql.ref("b.groupId")} in (select ${sql.ref("groupId")} from ${sql.table("groupMembers")} where ${sql.ref("userId")} = ${userId}))`;
 }
 
-/** A page of a list: its lines newest first, after the last one read. */
+/**
+ * A page of a list: its lines newest first, after the last one read. Each
+ * line says its instant to the microsecond (`pageAt`), where the next page
+ * starts: lines written together share it, and a date read back in
+ * JavaScript keeps the millisecond, past which they were skipped.
+ */
 function pageAfter(at: string, id: string, after: After, limit: number) {
-  return <DB, TB extends keyof DB, O>(
-    query: SelectQueryBuilder<DB, TB, O>,
-  ): SelectQueryBuilder<DB, TB, O> =>
+  return <DB, TB extends keyof DB, O>(query: SelectQueryBuilder<DB, TB, O>) =>
     query
+      .select(exactInstant(at).as("pageAt"))
       .where(
         after === null
           ? sql<boolean>`true`
-          : sql<boolean>`(${sql.ref(at)}, ${sql.ref(id)}) < (${after.at}, ${after.id})`,
+          : sql<boolean>`(${sql.ref(at)}, ${sql.ref(id)}) < (${after.at}::timestamptz, ${after.id})`,
       )
       .orderBy(sql.ref(at), "desc")
       .orderBy(sql.ref(id), "desc")
@@ -318,7 +328,11 @@ function pageAfter(at: string, id: string, after: After, limit: number) {
 /** A page of a list, as `linesOf` asks it of a query. */
 type Paging = <DB, TB extends keyof DB, O>(
   query: SelectQueryBuilder<DB, TB, O>,
-) => SelectQueryBuilder<DB, TB, O>;
+) => SelectQueryBuilder<
+  DB,
+  TB,
+  O & Selection<DB, TB, AliasedRawBuilder<string, "pageAt">>
+>;
 
 /**
  * A list's reader: a page of the rows whose columns `by` name the account,
@@ -326,7 +340,10 @@ type Paging = <DB, TB extends keyof DB, O>(
  * so), each a line that begins with its id and that instant, followed by
  * what `line` says of it.
  */
-function linesOf<K extends string, R extends { id: string } & Record<K, Date>>(
+function linesOf<
+  K extends string,
+  R extends { id: string; pageAt: string } & Record<K, Date>,
+>(
   userId: string,
   order: { table?: string; instant: K; by: readonly string[] },
   page: (paged: Paging) => Promise<R[]>,
@@ -345,7 +362,7 @@ function linesOf<K extends string, R extends { id: string } & Record<K, Date>>(
         )(query.where(namesAccount(userId, order.by.map(column)))),
       )
     ).map((row) => ({
-      at: row[order.instant],
+      at: row.pageAt,
       id: row.id,
       line: {
         id: row.id,
@@ -1006,8 +1023,8 @@ export async function writeAccountDataFile(
 /** How a list of the file ended: its lines, and whether there were more. */
 type ListEnd = { written: number; complete: boolean };
 /** A line of a list, and what the next page starts after. */
-type Line = { at: Date; id: string; line: object };
-type After = { at: Date; id: string } | null;
+type Line = { at: string; id: string; line: object };
+type After = { at: string; id: string } | null;
 type ListLimits = { list: number; page: number };
 
 /**

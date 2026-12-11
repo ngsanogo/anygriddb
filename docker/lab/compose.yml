@@ -127,6 +127,9 @@ services:
       certs:
         condition: service_completed_successfully
     environment:
+      # Starting this profile accepts Microsoft's license terms for SQL
+      # Server (Developer edition), in the name of whoever starts it:
+      # README.md.
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: ${LAB_PASSWORD}
       MSSQL_PID: Developer
@@ -159,7 +162,8 @@ services:
       start_period: 20s
 
   # Oracle Free 23ai (gvenzl): TCP for seed/sqlplus, TCPS via oracle-tls for
-  # AnyGridDB (thin oracledb, ADR 0047). Profile `oracle` only.
+  # AnyGridDB (thin oracledb, ADR 0047). Profile `oracle` only. Starting it
+  # accepts Oracle's license terms for Oracle Database Free: README.md.
   oracle:
     profiles: ["oracle"]
     image: gvenzl/oracle-free:23-slim-faststart

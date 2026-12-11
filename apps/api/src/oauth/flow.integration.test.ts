@@ -344,6 +344,8 @@ describe("oauth authorization code", () => {
       "https://app.example.org/back#part",
       "https://app.example.org/back#",
       "https://someone:secret@app.example.org/back",
+      "https://someone@app.example.org/back",
+      "https://:secret@app.example.org/back",
       "http://app.example.org/back",
       "javascript:alert(1)",
     ]) {

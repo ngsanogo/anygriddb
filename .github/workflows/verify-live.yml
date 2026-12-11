@@ -117,7 +117,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
@@ -156,7 +156,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
@@ -206,7 +206,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
@@ -240,7 +240,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
@@ -269,6 +269,9 @@ jobs:
   upgrade:
     name: upgrade (${{ matrix.version }})
     needs: build
+    # A matrix of nothing is an error, not a job that did nothing: with no
+    # release to upgrade from, the job is skipped and verify-live-ok says so.
+    if: needs.build.outputs.versions != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -282,7 +285,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
@@ -310,13 +313,28 @@ jobs:
     steps:
       - name: Every job passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          RESULTS: >-
+            ${{ needs.build.result }} ${{ needs.api-fuzz.result }} ${{ needs.dast.result }}
+            ${{ needs.tls.result }} ${{ needs.load.result }}
+          UPGRADE: ${{ needs.upgrade.result }}
+          VERSIONS: ${{ needs.build.outputs.versions }}
         run: |
           set -eu
-          echo "build api-fuzz dast tls load upgrade: $RESULTS"
+          echo "build api-fuzz dast tls load: $RESULTS"
+          echo "upgrade: $UPGRADE, from the releases $VERSIONS"
           for result in $RESULTS; do
             if [ "$result" != "success" ]; then
               echo "a job ended $result" >&2
               exit 1
             fi
           done
+          # The upgrade may be skipped for one reason: this repository has
+          # published no release yet, so there is none to upgrade from. A
+          # build that failed leaves the list empty, not "[]", and fails
+          # above.
+          if [ "$UPGRADE" = "skipped" ] && [ "$VERSIONS" = "[]" ]; then
+            echo "No release to upgrade from: the upgrade was not rehearsed here."
+          elif [ "$UPGRADE" != "success" ]; then
+            echo "the upgrade ended $UPGRADE" >&2
+            exit 1
+          fi

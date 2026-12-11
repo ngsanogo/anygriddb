@@ -79,8 +79,29 @@ describe("status circuit", () => {
     ).toThrow(AppError);
   });
 
+  it("takes only the step asked, from the state the row is in", () => {
+    // "lock" leaves from "submitted": a draft is not locked by it.
+    expect(() =>
+      findAllowedTransition(compliance, "draft", "lock", "owner"),
+    ).toThrow(AppError);
+    // From a draft, "submit" only: no other step is taken in its place.
+    expect(() =>
+      findAllowedTransition(compliance, "draft", "unlock", "owner"),
+    ).toThrow(AppError);
+    expect(
+      findAllowedTransition(compliance, "locked", "unlock", "owner").key,
+    ).toBe("unlock");
+  });
+
   it("names the initial state", () => {
     expect(initialState(compliance).key).toBe("draft");
+    const none = compliance.states.map((state) => ({
+      ...state,
+      isInitial: false,
+    }));
+    expect(() => initialState({ ...compliance, states: none })).toThrow(
+      AppError,
+    );
   });
 
   it("refuses a circuit edit that would leave a row without a state", () => {
@@ -102,6 +123,27 @@ describe("status circuit", () => {
         remap: { locked: "submitted" },
       }),
     ).not.toThrow();
+  });
+
+  it("moves only a removed state's rows, and only to a state that stays", () => {
+    const edit =
+      (
+        remap: Record<string, string>,
+        rowStatusCounts: Record<string, number> = { locked: 2 },
+      ) =>
+      () =>
+        assertCircuitEdit({
+          remainingStateKeys: ["draft", "submitted"],
+          initialKey: "draft",
+          rowStatusCounts,
+          removedKeys: ["locked"],
+          remap,
+        });
+    expect(edit({ locked: "gone" })).toThrow(AppError);
+    // The rows of a state that stays are not moved by an edit.
+    expect(edit({ locked: "draft", submitted: "draft" })).toThrow(AppError);
+    // A removed state that holds no row needs nowhere to go.
+    expect(edit({}, {})).not.toThrow();
   });
 
   it("refuses removing the initial state without naming another", () => {
@@ -153,6 +195,42 @@ describe("takesTransition", () => {
     ).toBe(false);
   });
 
+  it("opens it to what the step names, whatever else is held", () => {
+    // A viewer who also holds a made role that takes steps.
+    const viewerAndMade = {
+      role: "viewer" as const,
+      shipped: [],
+      made: [{ id: "m", name: "Made" }],
+      permissions: [
+        "rows.read",
+        "data.export",
+        "api.access",
+        "rows.transition",
+      ] as Permission[],
+    };
+    expect(takesTransition(to(["owner"]), viewerAndMade)).toBe(false);
+    expect(takesTransition(to(["viewer"]), viewerAndMade)).toBe(true);
+    // A step that names made roles alone opens to no other.
+    expect(
+      takesTransition(
+        to([], ["other"]),
+        made(["rows.read", "rows.write", "rows.lock", "rows.transition"]),
+      ),
+    ).toBe(false);
+    // One made role the step names is enough, among several held.
+    expect(
+      takesTransition(to([], ["m"]), {
+        role: null,
+        shipped: [],
+        made: [
+          { id: "a", name: "A" },
+          { id: "m", name: "Made" },
+        ],
+        permissions: ["rows.read", "rows.transition"],
+      }),
+    ).toBe(true);
+  });
+
   it("opens it to a made role the step names, which neither writes nor locks", () => {
     const validates = made(["rows.read", "rows.transition"]);
     expect(takesTransition(to(["owner"], ["m"]), validates)).toBe(true);
@@ -172,6 +250,45 @@ describe("a circuit as its editor saves it", () => {
       to: "locked",
       roles: ["owner"],
       madeRoles: [],
+    });
+  });
+
+  it("reads back each step whole, and both lists in their order", () => {
+    // Stored out of order, a step asking fields and naming a made role
+    // and a role key no longer shipped.
+    const [draft, submitted, locked] = compliance.states;
+    const [submit, lock, unlock] = compliance.transitions;
+    if (!draft || !submitted || !locked || !submit || !lock || !unlock) {
+      throw new Error("the circuit has three states and three steps");
+    }
+    const drawn = definitionOf({
+      ...compliance,
+      states: [locked, draft, submitted],
+      transitions: [
+        unlock,
+        {
+          ...submit,
+          requireFields: ["amount"],
+          roleKeys: ["editor", "manager"],
+          madeRoleIds: ["made-1"],
+        },
+        lock,
+      ],
+    });
+    expect(drawn.states.map((state) => state.key)).toEqual([
+      "draft",
+      "submitted",
+      "locked",
+    ]);
+    expect(drawn.steps.map((step) => step.key)).toEqual([
+      "submit",
+      "lock",
+      "unlock",
+    ]);
+    expect(drawn.steps[0]).toMatchObject({
+      fields: ["amount"],
+      roles: ["editor"],
+      madeRoles: ["made-1"],
     });
   });
 
@@ -215,6 +332,54 @@ describe("a circuit as its editor saves it", () => {
         if (first) copy.steps.push({ ...first });
       }),
     ).toBe(false);
+  });
+});
+
+describe("a circuit's definition, held together", () => {
+  const drawn = definitionOf(compliance);
+  const outcome = (change: (copy: typeof drawn) => void) => {
+    const copy = structuredClone(drawn);
+    change(copy);
+    try {
+      assertCircuitDefinition(copy);
+      return "held";
+    } catch (error) {
+      return error instanceof AppError ? error.code : error;
+    }
+  };
+
+  it("refuses a state's key twice, a step to its own state, or whom a step names twice", () => {
+    expect(outcome(() => undefined)).toBe("held");
+    expect(
+      outcome((copy) => {
+        const later = copy.states.find((state) => !state.initial);
+        if (later) copy.states.push({ ...later });
+      }),
+    ).toBe("invalid_status");
+    expect(
+      outcome((copy) => {
+        const first = copy.steps[0];
+        if (first) first.to = first.from;
+      }),
+    ).toBe("invalid_status");
+    expect(
+      outcome((copy) => {
+        const named = copy.steps.find((step) => step.roles.length > 0);
+        if (named) named.roles = [...named.roles, ...named.roles];
+      }),
+    ).toBe("invalid_status");
+    expect(
+      outcome((copy) => {
+        const first = copy.steps[0];
+        if (first) first.madeRoles = ["made-1", "made-1"];
+      }),
+    ).toBe("invalid_status");
+    expect(
+      outcome((copy) => {
+        const first = copy.steps[0];
+        if (first) first.madeRoles = ["made-1", "made-2"];
+      }),
+    ).toBe("held");
   });
 });
 

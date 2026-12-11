@@ -1,5 +1,6 @@
 import type { ServerResponse } from "node:http";
-import { Socket } from "node:net";
+import { Duplex } from "node:stream";
+import { stopReceptionClock } from "./tls/listener.js";
 
 /**
  * Uploads read at once by one process: an attachment, a file to import,
@@ -46,33 +47,63 @@ export function uploadSlots(
   };
 }
 
-/** How long an upload may send nothing before its connection is closed. */
+/** How long an upload may send nothing before it is cut. */
 const UPLOAD_IDLE_MS = 15_000;
 
+/** What carries one upload: a connection, or one HTTP/2 request of it. */
+type Line = {
+  setTimeout: (ms: number) => unknown;
+  on: (event: "timeout", listener: () => void) => unknown;
+  off: (event: "timeout", listener: () => void) => unknown;
+  destroy: () => unknown;
+};
+
+/** A connection, or an HTTP/2 stream: both keep a clock of their silence. */
+function isLine(value: unknown): value is Line {
+  return (
+    value instanceof Duplex &&
+    typeof (value as { setTimeout?: unknown }).setTimeout === "function"
+  );
+}
+
 /**
- * Closes the connection of an upload that stops sending, which gives its
- * slot back. Returns what to call once the body has arrived: what follows
- * (storing the file) sends nothing and must not count as silence.
+ * The line an upload arrives on. Over HTTP/1.1 it is the connection, which
+ * carries nothing else meanwhile. Over HTTP/2 it is the request's own
+ * stream: its connection carries the page's other requests, and a clock
+ * set on it would count their silence, and cut them with the upload.
+ */
+function lineOf(request: { socket: unknown; stream?: unknown }): Line | null {
+  if (isLine(request.stream)) return request.stream;
+  return isLine(request.socket) ? request.socket : null;
+}
+
+/**
+ * Cuts an upload that stops sending, which gives its slot back. Returns
+ * what to call once the body has arrived: what follows (storing the file)
+ * sends nothing and must not count as silence.
  */
 export function cutIdleUpload(
-  request: { socket: unknown },
+  request: { socket: unknown; stream?: unknown },
   response: Pick<ServerResponse, "writableEnded">,
   idleMs: number = UPLOAD_IDLE_MS,
 ): () => void {
-  const { socket } = request;
+  // Held to its silence from here on, not to the time a request is given:
+  // a large file on a slow line takes longer, and is still coming.
+  stopReceptionClock(request);
+  const line = lineOf(request);
   // A request made in-process has no connection to watch.
-  if (!(socket instanceof Socket)) return () => undefined;
+  if (!line) return () => undefined;
   const onIdle = () => {
-    socket.destroy();
+    line.destroy();
   };
-  socket.setTimeout(idleMs);
-  socket.on("timeout", onIdle);
+  line.setTimeout(idleMs);
+  line.on("timeout", onIdle);
   let stopped = false;
   return () => {
     if (stopped) return;
     stopped = true;
-    socket.off("timeout", onIdle);
+    line.off("timeout", onIdle);
     // Once answered, the server's keep-alive owns this timer.
-    if (!response.writableEnded) socket.setTimeout(0);
+    if (!response.writableEnded) line.setTimeout(0);
   };
 }

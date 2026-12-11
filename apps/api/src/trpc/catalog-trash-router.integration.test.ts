@@ -294,4 +294,246 @@ describe("the trash", () => {
       ).toContain(world.baseId);
     });
   });
+
+  describe("a field to the trash", () => {
+    const fieldsOf = async (tableId: string) =>
+      world.db
+        .selectFrom("dataColumns")
+        .select(["name", "isPrimary", "deletedAt", "config"])
+        .where("tableId", "=", tableId)
+        .execute();
+    const live = async (tableId: string, name: string) =>
+      (await fieldsOf(tableId)).some(
+        (field) => field.name === name && field.deletedAt === null,
+      );
+
+    it("is refused while a formula, a lookup or a link's other side reads it, and goes once nothing does", async () => {
+      const call = () => world.owner.call().catalog;
+      const prices = await table();
+      await call().addColumn({
+        tableId: prices.id,
+        name: "price",
+        label: "Price",
+        fieldType: "number",
+      });
+      await call().addColumn({
+        tableId: prices.id,
+        name: "twice",
+        label: "Twice",
+        fieldType: "formula",
+        formulaSource: "{price} * 2",
+      });
+      // A formula of its own table.
+      expect(
+        await errorCode(
+          call().deleteColumn({ tableId: prices.id, name: "price" }),
+        ),
+      ).toBe("column_in_use");
+      expect(await live(prices.id, "price")).toBe(true);
+
+      // A lookup of another table, through a link, and the link it reads.
+      const orders = await table();
+      await call().addRelation({
+        tableId: orders.id,
+        name: "item",
+        kind: "many_to_many",
+        targetTableId: prices.id,
+      });
+      await call().addLookup({
+        tableId: orders.id,
+        name: "item_extra",
+        label: "Item extra",
+        relation: "item",
+        target: "extra",
+      });
+      expect(
+        await errorCode(
+          call().deleteColumn({ tableId: prices.id, name: "extra" }),
+        ),
+      ).toBe("column_in_use");
+      expect(
+        await errorCode(
+          call().deleteColumn({ tableId: orders.id, name: "item" }),
+        ),
+      ).toBe("column_in_use");
+      expect(await live(prices.id, "extra")).toBe(true);
+      expect(await live(orders.id, "item")).toBe(true);
+
+      // The same name in a table neither the link nor the formula reads:
+      // every table has its own "extra", and Orders' formula reads its own.
+      await call().addColumn({
+        tableId: orders.id,
+        name: "extra_twice",
+        label: "Extra twice",
+        fieldType: "formula",
+        formulaSource: "{extra} * 2",
+      });
+      const unread = await table();
+      await call().deleteColumn({ tableId: unread.id, name: "extra" });
+      expect(await live(unread.id, "extra")).toBe(false);
+
+      // A two-way link whose other side a lookup reads: the link takes its
+      // other side with it, so the lookup refuses both.
+      await call().addRelation({
+        tableId: orders.id,
+        name: "both",
+        kind: "many_to_many",
+        targetTableId: prices.id,
+        twoWay: true,
+      });
+      const inverse = (await fieldsOf(prices.id)).find(
+        (field) =>
+          field.deletedAt === null &&
+          (field.config as { inverseOf?: unknown } | null)?.inverseOf !==
+            undefined,
+      );
+      if (!inverse) throw new Error("no other side");
+      await call().addLookup({
+        tableId: prices.id,
+        name: "order_title",
+        label: "Order title",
+        relation: inverse.name,
+        target: "title",
+      });
+      expect(
+        await errorCode(
+          call().deleteColumn({ tableId: orders.id, name: "both" }),
+        ),
+      ).toBe("column_in_use");
+      expect(await live(orders.id, "both")).toBe(true);
+      expect(await live(prices.id, inverse.name)).toBe(true);
+
+      // Once nothing reads them, each goes.
+      await call().deleteColumn({ tableId: prices.id, name: "twice" });
+      await call().deleteColumn({ tableId: prices.id, name: "price" });
+      expect(await live(prices.id, "price")).toBe(false);
+      await call().deleteColumn({ tableId: orders.id, name: "item_extra" });
+      await call().deleteColumn({ tableId: orders.id, name: "item" });
+      await call().deleteColumn({ tableId: prices.id, name: "extra" });
+      await call().deleteColumn({ tableId: prices.id, name: "order_title" });
+      await call().deleteColumn({ tableId: orders.id, name: "both" });
+      expect(await live(orders.id, "both")).toBe(false);
+      expect(await live(prices.id, inverse.name)).toBe(false);
+    });
+
+    it("hands the primary field's place to the next field that may hold it, and only the primary's", async () => {
+      const { id } = await table();
+      const catalog = () => world.owner.call().catalog;
+      await catalog().addColumn({
+        tableId: id,
+        name: "note",
+        label: "Note",
+        fieldType: "text",
+      });
+      const primary = async () =>
+        (await fieldsOf(id))
+          .filter((field) => field.isPrimary && field.deletedAt === null)
+          .map((field) => field.name);
+      // A field that is not the primary one leaves it where it is, though
+      // a field before it could hold it.
+      await catalog().setPrimaryColumn({ tableId: id, name: "note" });
+      await catalog().deleteColumn({ tableId: id, name: "extra" });
+      expect(await primary()).toEqual(["note"]);
+      // The primary one hands it on.
+      await catalog().deleteColumn({ tableId: id, name: "note" });
+      expect(await primary()).toEqual(["title"]);
+      expect(
+        (await fieldsOf(id)).find((field) => field.name === "note")?.isPrimary,
+      ).toBe(false);
+    });
+  });
+
+  describe("a field from the trash", () => {
+    const catalog = () => world.owner.call().catalog;
+    const idOf = async (tableId: string, name: string) =>
+      (
+        await world.db
+          .selectFrom("dataColumns")
+          .select("id")
+          .where("tableId", "=", tableId)
+          .where("name", "=", name)
+          .executeTakeFirstOrThrow()
+      ).id;
+    const restore = async (tableId: string, name: string) =>
+      catalog().restore({ kind: "column", id: await idOf(tableId, name) });
+
+    it("comes back only while what it reads is there", async () => {
+      const prices = await table();
+      await catalog().addColumn({
+        tableId: prices.id,
+        name: "price",
+        label: "Price",
+        fieldType: "number",
+      });
+      await catalog().addColumn({
+        tableId: prices.id,
+        name: "twice",
+        label: "Twice",
+        fieldType: "formula",
+        formulaSource: "{price} * 2",
+      });
+      const orders = await table();
+      await catalog().addRelation({
+        tableId: orders.id,
+        name: "item",
+        kind: "many_to_many",
+        targetTableId: prices.id,
+      });
+      await catalog().addLookup({
+        tableId: orders.id,
+        name: "item_extra",
+        label: "Item extra",
+        relation: "item",
+        target: "extra",
+      });
+
+      const live = async (tableId: string, name: string) =>
+        (
+          await world.db
+            .selectFrom("dataColumns")
+            .select("deletedAt")
+            .where("id", "=", await idOf(tableId, name))
+            .executeTakeFirstOrThrow()
+        ).deletedAt === null;
+
+      // A formula whose field went after it: refused, named, and not a
+      // server error; back once its field is.
+      await catalog().deleteColumn({ tableId: prices.id, name: "twice" });
+      await catalog().deleteColumn({ tableId: prices.id, name: "price" });
+      expect(await errorCode(restore(prices.id, "twice"))).toBe(
+        "unknown_column",
+      );
+      expect(await live(prices.id, "twice")).toBe(false);
+      await restore(prices.id, "price");
+      await restore(prices.id, "twice");
+      expect(await live(prices.id, "twice")).toBe(true);
+
+      // A lookup whose link went after it, then whose field did.
+      await catalog().deleteColumn({ tableId: orders.id, name: "item_extra" });
+      await catalog().deleteColumn({ tableId: orders.id, name: "item" });
+      expect(await errorCode(restore(orders.id, "item_extra"))).toBe(
+        "unknown_column",
+      );
+      await restore(orders.id, "item");
+      await catalog().deleteColumn({ tableId: prices.id, name: "extra" });
+      expect(await errorCode(restore(orders.id, "item_extra"))).toBe(
+        "unknown_column",
+      );
+      expect(await live(orders.id, "item_extra")).toBe(false);
+      await restore(prices.id, "extra");
+      await restore(orders.id, "item_extra");
+      expect(await live(orders.id, "item_extra")).toBe(true);
+
+      // A link whose table is in the trash: back with its table.
+      await catalog().deleteColumn({ tableId: orders.id, name: "item_extra" });
+      await catalog().deleteColumn({ tableId: orders.id, name: "item" });
+      await catalog().deleteTable({ tableId: prices.id });
+      expect(await errorCode(restore(orders.id, "item"))).toBe(
+        "invalid_restore",
+      );
+      await catalog().restore({ kind: "table", id: prices.id });
+      await restore(orders.id, "item");
+      expect(await live(orders.id, "item")).toBe(true);
+    });
+  });
 });

@@ -31,6 +31,40 @@ describe("portableRegex", () => {
     );
   });
 
+  it("takes what each atom may repeat, and every bound up to its limit", () => {
+    const taken: Array<[string, string]> = [
+      [".*", "[^\\n]*"],
+      ["[ab]+", "[ab]+"],
+      ["(a)+", "(a)+"],
+      ["x[^a-z]y", "x[^a-z]y"],
+      ["[\\n\\t,]", "[\\n\\t,]"],
+      ["[\\d]", "[0-9]"],
+      ["[\\.\\]]", "[\\.\\]]"],
+      ["\\n\\t\\r", "\\n\\t\\r"],
+      ["a{3}", "a{3}"],
+      ["a{12}", "a{12}"],
+      ["a{3,}", "a{3,}"],
+      ["a{2,10}", "a{2,10}"],
+      ["a{3,3}", "a{3,3}"],
+      ["a{255}", "a{255}"],
+      ["a{1,255}", "a{1,255}"],
+      ["a??", "a??"],
+      ["a".repeat(500), "a".repeat(500)],
+    ];
+    for (const [source, pattern] of taken) {
+      expect(rewrite(source), source).toBe(pattern);
+    }
+    expect(portableRegex("(a)(b)(c)(d)(e)(f)(g)(h)(i)", "regex_match")).toEqual(
+      {
+        pattern: "(a)(b)(c)(d)(e)(f)(g)(h)(i)",
+        groups: 9,
+        caseless: false,
+        ambiguous: false,
+      },
+    );
+    expect(portableRegex("a??", "regex_match").ambiguous).toBe(true);
+  });
+
   it("refuses what the engines would read differently, or not at all", () => {
     for (const source of [
       "",
@@ -51,6 +85,15 @@ describe("portableRegex", () => {
       "a}",
       "[a",
       "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)",
+      "a{1,256}",
+      "a?*",
+      "\\b+",
+      "(*a)",
+      "a|*b",
+      "^*",
+      "$*",
+      "a".repeat(501),
+      "[\\q]",
     ]) {
       expect(() => portableRegex(source, "regex_match"), source).toThrow(
         "Invalid arguments",

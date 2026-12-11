@@ -1,20 +1,7 @@
 import { z } from "zod";
-import type { NotifyProvider } from "../provider";
+import { httpsUrlSchema, type NotifyProvider } from "../provider";
 
-const httpsUrl = z
-  .string()
-  .trim()
-  .max(2_000)
-  .refine((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" && !url.username && !url.password;
-    } catch {
-      return false;
-    }
-  });
-
-export const gotifyConfigSchema = z.object({ url: httpsUrl }).strict();
+export const gotifyConfigSchema = z.object({ url: httpsUrlSchema }).strict();
 export const gotifySecretsSchema = z
   .object({ token: z.string().min(1).max(200) })
   .strict();
