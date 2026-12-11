@@ -1,0 +1,516 @@
+/**
+ * Oracle Free as an external source (ADRs 0024, 0047): thin-mode sign-in,
+ * a dedicated account's view of another schema, verified TLS, and a bound
+ * page read through the product path. The formulas, writes, and the rest
+ * are in the conformance suite.
+ *
+ * The Free image has no TLS listener: a TLS front, as a proxy or a load
+ * balancer would be, carries the link to it, with a certificate from a
+ * test authority.
+ */
+import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
+import { createPrivateKey, randomBytes, X509Certificate } from "node:crypto";
+import { once } from "node:events";
+import { connect, type AddressInfo } from "node:net";
+import { createServer, type Server } from "node:tls";
+import { AppError, buildReadRows } from "@anygriddb/core";
+import type { Database } from "@anygriddb/db";
+import oracledb from "oracledb";
+import {
+  GenericContainer,
+  Wait,
+  type StartedTestContainer,
+} from "testcontainers";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { keyRing } from "../auth/key-ring.js";
+import { loadEngine } from "../data/engine.js";
+import { readPage } from "../data/rows.js";
+import { insertBase } from "../data/schema-ops.js";
+import { loadRowScope, updateRows } from "../services/rows.js";
+import { createTestDatabase } from "../test-database.js";
+import { issueAuthority, issueServer } from "../tls/certificate.js";
+import { exposeTables, setTableWrites } from "./expose.js";
+import { setSourcePools, SourcePools, toOracle } from "./pools.js";
+import { checkConnection, createSource } from "./sources.js";
+import { oracleSkewedDefaults } from "./source-defaults.test-helpers.js";
+import { introspectOracle } from "./oracle-schema.js";
+import type { SourceConnection, SourceSettings } from "./types.js";
+
+const LOCAL = ["localhost", "127.0.0.1"];
+const settings: SourceSettings = {
+  allows: (host) => LOCAL.includes(host),
+  allowedHosts: LOCAL,
+  allowPlaintext: true,
+};
+const verified: SourceSettings = { ...settings, allowPlaintext: false };
+
+const SYSTEM_PASSWORD = "Anygrid_Oracle_19";
+
+/** A TLS front on 127.0.0.1 for the Oracle listener on `upstream`. */
+async function tlsFront(
+  upstream: number,
+  identity: { key: string; cert: string },
+): Promise<{ server: Server; port: number }> {
+  const server = createServer(identity, (socket) => {
+    const link = connect(upstream, "127.0.0.1");
+    socket.pipe(link).pipe(socket);
+    socket.on("error", () => link.destroy());
+    link.on("error", () => socket.destroy());
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return { server, port: (server.address() as AddressInfo).port };
+}
+
+describe("Oracle sources", () => {
+  let oracle: StartedTestContainer | undefined;
+  let port = 0;
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  let admin = "";
+  let pools: SourcePools | undefined;
+  const fronts: Server[] = [];
+  const key = keyRing(randomBytes(32));
+
+  beforeAll(async () => {
+    oracle = await new GenericContainer("gvenzl/oracle-free:23-slim-faststart")
+      .withEnvironment({
+        ORACLE_PASSWORD: SYSTEM_PASSWORD,
+        APP_USER: "sales",
+        APP_USER_PASSWORD: "Sales_Owner_19",
+      })
+      .withExposedPorts(1521)
+      .withWaitStrategy(Wait.forLogMessage(/DATABASE IS READY TO USE/i))
+      .withStartupTimeout(600_000)
+      .start();
+    port = oracle.getMappedPort(1521);
+    const connectString = `localhost:${String(port)}/FREEPDB1`;
+    // The owner's tables, named as Oracle names them: in capitals.
+    const owner = await oracledb.getConnection({
+      user: "sales",
+      password: "Sales_Owner_19",
+      connectString,
+    });
+    for (const statement of [
+      "create table customers (id number(10) primary key, name varchar2(120) not null, amount number(14,2), active number(1) default 1 not null check (active in (0, 1)), notes blob, shipped date)",
+      "insert into customers (id, name, amount, active, shipped) values (1, 'Ada', 120.50, 1, timestamp '2026-11-07 15:30:00')",
+      "insert into customers (id, name, amount, active, shipped) values (2, 'Bob', 10, 0, timestamp '2026-11-08 00:00:00')",
+      "create table secrets (id number(10) primary key, code varchar2(20))",
+      // One row an hour, from New Year's Day: 24 a day, by an index.
+      "create table shipments (id number(10) primary key, shipped date not null)",
+      "insert into shipments select level, date '2026-01-01' + (level - 1) / 24 from dual connect by level <= 20000",
+      "create index shipments_shipped on shipments (shipped)",
+      "begin dbms_stats.gather_table_stats('SALES', 'SHIPMENTS'); end;",
+      // Keys whose values are close: a minute's seconds, a microsecond,
+      // a seventh digit, and a day and time beside a number.
+      "create table visits (at date primary key, note varchar2(20))",
+      "insert into visits select timestamp '2026-01-10 08:00:00', 'first' from dual union all select timestamp '2026-01-10 08:00:30', 'second' from dual union all select timestamp '2026-01-10 08:59:59', 'third' from dual",
+      "create table stamps (at timestamp(6) primary key, note varchar2(20))",
+      "insert into stamps select timestamp '2026-01-10 08:00:00.000003', 'first' from dual union all select timestamp '2026-01-10 08:00:00.000004', 'second' from dual union all select timestamp '2026-01-10 08:00:01', 'third' from dual",
+      "create table ratios (ratio binary_double primary key, note varchar2(20))",
+      "insert into ratios select 1234567.25, 'first' from dual union all select 1234567.5, 'second' from dual union all select 1234567.75, 'third' from dual",
+      "create table moments (id number(10), at date, note varchar2(20), primary key (id, at))",
+      "insert into moments select 1, timestamp '2026-01-10 08:00:00', 'first' from dual union all select 1, timestamp '2026-01-10 08:00:30', 'second' from dual union all select 1, timestamp '2026-01-10 08:59:59', 'third' from dual",
+    ]) {
+      await owner.execute(statement);
+    }
+    await owner.commit();
+    await owner.close();
+    // The dedicated account docs/sources.md asks for: what it may read
+    // and change, granted column by column.
+    const system = await oracledb.getConnection({
+      user: "system",
+      password: SYSTEM_PASSWORD,
+      connectString,
+    });
+    for (const statement of [
+      "create user grid identified by Grid_Reader_19",
+      "grant create session to grid",
+      // A server whose defaults are not the dialect's (sources/oracle.ts).
+      oracleSkewedDefaults("grid"),
+      "grant select on sales.customers to grid",
+      "grant update (name, active) on sales.customers to grid",
+      "grant select on sales.shipments to grid",
+      ...["visits", "stamps", "ratios", "moments"].flatMap((name) => [
+        `grant select on sales.${name} to grid`,
+        `grant update (note) on sales.${name} to grid`,
+      ]),
+    ]) {
+      await system.execute(statement);
+    }
+    await system.close();
+
+    const control = await createTestDatabase("source_oracle");
+    db = control.db;
+    close = control.close;
+    admin = (
+      await db
+        .insertInto("users")
+        .values({
+          email: "admin@example.com",
+          displayName: "Admin",
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    await giveInstanceRole(db, admin, "administrator");
+  }, 660_000);
+
+  afterAll(async () => {
+    for (const front of fronts) front.close();
+    setSourcePools(undefined);
+    await pools?.close();
+    await close?.();
+    await oracle?.stop();
+  });
+
+  const connection = (
+    patch: Partial<SourceConnection> = {},
+  ): SourceConnection => ({
+    engine: "oracle",
+    host: "localhost",
+    port,
+    database: "FREEPDB1",
+    username: "grid",
+    password: "Grid_Reader_19",
+    tlsCa: null,
+    allowPlaintext: false,
+    queryTimeoutMs: 15_000,
+    ...patch,
+  });
+
+  const outcome = (promise: Promise<unknown>) =>
+    promise.then(
+      () => "connected",
+      (error: unknown) =>
+        error instanceof AppError ? error.code : String(error),
+    );
+
+  it("signs in a dedicated account in thin mode, never an administrator", async () => {
+    const checked = await checkConnection(settings, connection());
+    expect(checked.serverVersion).toMatch(/^2\d\./);
+    expect(
+      await outcome(
+        checkConnection(settings, connection({ password: "wrong" })),
+      ),
+    ).toBe("source_auth_failed");
+    expect(
+      await outcome(
+        checkConnection(
+          settings,
+          connection({ username: "system", password: SYSTEM_PASSWORD }),
+        ),
+      ),
+    ).toBe("source_admin_account");
+    expect(
+      await outcome(
+        checkConnection(settings, connection({ database: "FREEPDB1)(X=" })),
+      ),
+    ).toBe("source_unknown_database");
+  });
+
+  it("connects over verified TLS only, to the name its certificate gives", async () => {
+    const authority = issueAuthority({
+      commonName: "Test authority",
+      names: ["127.0.0.1"],
+    });
+    const other = issueAuthority({
+      commonName: "Another authority",
+      names: ["127.0.0.1"],
+    });
+    const server = issueServer({
+      names: ["127.0.0.1"],
+      authority: {
+        cert: authority.cert,
+        key: createPrivateKey(authority.key),
+        publicKey: new X509Certificate(authority.cert).publicKey,
+        commonName: "Test authority",
+      },
+    });
+    const identity = { key: server.key, cert: server.cert + authority.cert };
+    const front = await tlsFront(port, identity);
+    fronts.push(front.server);
+    const through = (host: string, at: number, tlsCa: string | null) =>
+      outcome(checkConnection(verified, connection({ host, port: at, tlsCa })));
+    expect(await through("127.0.0.1", front.port, authority.cert)).toBe(
+      "connected",
+    );
+    expect(await through("127.0.0.1", front.port, other.cert)).toBe(
+      "source_tls_failed",
+    );
+    // The same front by a name its certificate does not give.
+    expect(await through("localhost", front.port, authority.cert)).toBe(
+      "source_tls_failed",
+    );
+    // No authority, no development flag: no plaintext either.
+    expect(await through("127.0.0.1", port, null)).toBe(
+      "source_tls_unavailable",
+    );
+  });
+
+  it("lists what the account may read, and what it may change", async () => {
+    const { tables } = await introspectOracle(connection(), {
+      allowPlaintext: true,
+    });
+    expect(tables.map((table) => `${table.schema}.${table.name}`)).toEqual([
+      "SALES.CUSTOMERS",
+      "SALES.MOMENTS",
+      "SALES.RATIOS",
+      "SALES.SHIPMENTS",
+      "SALES.STAMPS",
+      "SALES.VISITS",
+    ]);
+    const [customers] = tables;
+    expect(customers).toMatchObject({
+      kind: "table",
+      primaryKey: ["ID"],
+      privileges: { insert: false, update: true, delete: false },
+    });
+    const columns = Object.fromEntries(
+      (customers?.columns ?? []).map((column) => [column.name, column]),
+    );
+    expect(columns.AMOUNT?.field.fieldType).toBe("number");
+    expect(columns.ACTIVE?.field.fieldType).toBe("boolean");
+    expect(columns.SHIPPED?.field.fieldType).toBe("date");
+    expect(columns.NOTES?.field).toEqual({ fieldType: "text", readOnly: true });
+    expect(
+      Object.values(columns)
+        .filter((column) => column.canUpdate)
+        .map((column) => column.name),
+    ).toEqual(["NAME", "ACTIVE"]);
+  }, 120_000);
+
+  it("names each row by its whole key, whatever its type, and writes the row it names", async () => {
+    const deps = { db, key, settings };
+    pools ??= new SourcePools({ db, key, settings, log: () => undefined });
+    setSourcePools(pools);
+    const source = await createSource(deps, admin, {
+      name: "Keys",
+      ...connection(),
+      connectionLimit: 3,
+      timeZone: "UTC",
+    });
+    const base = await insertBase(db, admin, { name: "Keys" });
+    const names = ["MOMENTS", "VISITS", "STAMPS", "RATIOS"];
+    const { tableIds } = await exposeTables(deps, admin, {
+      sourceId: source.id,
+      baseId: base.id,
+      tables: names.map((name) => ({ schema: "SALES", name })),
+    });
+    for (const [index, tableId] of tableIds.entries()) {
+      const name = names[index] ?? "";
+      await setTableWrites(deps, admin, {
+        tableId,
+        update: true,
+        insert: false,
+        delete: false,
+      });
+      const scope = await loadRowScope(
+        db,
+        {
+          userId: admin,
+          bindings: [{ role: "owner", scope: "base", scopeId: base.id }],
+        },
+        await db
+          .selectFrom("dataTables")
+          .selectAll()
+          .where("id", "=", tableId)
+          .executeTakeFirstOrThrow(),
+      );
+      const note =
+        scope.engine.table.columns.find(
+          (column) => column.physical?.name === "NOTE",
+        )?.name ?? "";
+      const notes = async (spec: { rowIds?: string[]; after?: string }) =>
+        (
+          await readPage(
+            db,
+            scope.engine,
+            { ...spec, limit: 10, timeZone: "UTC" },
+            { total: false },
+          )
+        ).rows.map((row) => row[note]);
+      const rows = (
+        await readPage(
+          db,
+          scope.engine,
+          { limit: 10, timeZone: "UTC" },
+          { total: false },
+        )
+      ).rows;
+      const ids = rows.map((row) => row.id);
+      expect(
+        rows.map((row) => row[note]),
+        name,
+      ).toEqual(["first", "second", "third"]);
+      expect(new Set(ids).size, `${name}: ${ids.join(" | ")}`).toBe(3);
+      for (const [at, id] of ids.entries()) {
+        // Each id finds its own row, and a page after it the rows past it.
+        expect(await notes({ rowIds: [id] }), name).toEqual([rows[at]?.[note]]);
+        expect(await notes({ after: id }), name).toEqual(
+          rows.slice(at + 1).map((row) => row[note]),
+        );
+      }
+      await updateRows(
+        {
+          db,
+          bus: { publish: () => Promise.resolve() } as never,
+          log: () => undefined,
+        },
+        scope,
+        [{ rowId: ids[1] ?? "", values: { [note]: "changed" } }],
+        { source: "web" },
+      );
+      expect(await notes({}), name).toEqual(["first", "changed", "third"]);
+    }
+  });
+
+  it("exposes a client's table and reads a bound page", async () => {
+    const deps = { db, key, settings };
+    pools = new SourcePools({ db, key, settings, log: () => undefined });
+    setSourcePools(pools);
+    const source = await createSource(deps, admin, {
+      name: "Sales",
+      ...connection(),
+      connectionLimit: 3,
+      timeZone: "UTC",
+    });
+    const base = await insertBase(db, admin, { name: "Sales" });
+    const {
+      tableIds: [tableId = ""],
+    } = await exposeTables(deps, admin, {
+      sourceId: source.id,
+      baseId: base.id,
+      tables: [{ schema: "SALES", name: "CUSTOMERS" }],
+    });
+    const { engine } = await loadEngine(db, tableId, () => true);
+    expect(engine.table.external).toMatchObject({ dialect: "oracle" });
+    const field = (name: string) =>
+      engine.table.columns.find((column) => column.physical?.name === name)
+        ?.name ?? "";
+    const page = await readPage(
+      db,
+      engine,
+      {
+        sort: [{ column: field("AMOUNT"), direction: "desc" }],
+        limit: 10,
+        timeZone: "UTC",
+      },
+      { total: true },
+    );
+    expect(page.total).toBe(2);
+    expect(
+      page.rows.map((row) => [
+        row.id,
+        row[field("NAME")],
+        row[field("AMOUNT")],
+        row[field("ACTIVE")],
+      ]),
+    ).toEqual([
+      ["1", "Ada", "120.5", true],
+      ["2", "Bob", "10", false],
+    ]);
+  }, 180_000);
+
+  it("filters a DATE by its day, on the column's index", async () => {
+    const deps = { db, key, settings };
+    const local = new SourcePools({ db, key, settings, log: () => undefined });
+    setSourcePools(local);
+    try {
+      const source = await createSource(deps, admin, {
+        name: "Shipping",
+        ...connection(),
+        connectionLimit: 2,
+        timeZone: "UTC",
+      });
+      const base = await insertBase(db, admin, { name: "Shipping" });
+      const {
+        tableIds: [customersId = "", shipmentsId = ""],
+      } = await exposeTables(deps, admin, {
+        sourceId: source.id,
+        baseId: base.id,
+        tables: [
+          { schema: "SALES", name: "CUSTOMERS" },
+          { schema: "SALES", name: "SHIPMENTS" },
+        ],
+      });
+      const { engine } = await loadEngine(db, customersId, () => true);
+      const shipped =
+        engine.table.columns.find(
+          (column) => column.physical?.name === "SHIPPED",
+        )?.name ?? "";
+      const ids = async (
+        op: "is" | "is_between" | "is_before" | "is_after",
+        value: string | [string, string],
+      ) =>
+        (
+          await readPage(
+            db,
+            engine,
+            {
+              filter: {
+                conjunction: "and",
+                conditions: [{ column: shipped, op, value }],
+              },
+              sort: [{ column: shipped, direction: "asc" }],
+              limit: 10,
+              timeZone: "UTC",
+            },
+            { total: false },
+          )
+        ).rows.map((row) => [row.id, row[shipped]]);
+      // Ada shipped at 15:30 on the 7th, Bob at midnight on the 8th.
+      expect(await ids("is", "2026-11-07")).toEqual([["1", "2026-11-07"]]);
+      expect(await ids("is_between", ["2026-11-01", "2026-11-07"])).toEqual([
+        ["1", "2026-11-07"],
+      ]);
+      expect(await ids("is_between", ["2026-11-08", "2026-11-08"])).toEqual([
+        ["2", "2026-11-08"],
+      ]);
+      expect(await ids("is_before", "2026-11-08")).toEqual([
+        ["1", "2026-11-07"],
+      ]);
+      expect(await ids("is_after", "2026-11-07")).toEqual([
+        ["2", "2026-11-08"],
+      ]);
+
+      // The plan Oracle makes for a day of the 20,000 shipments.
+      const shipments = (await loadEngine(db, shipmentsId, () => true)).engine;
+      const day =
+        shipments.table.columns.find(
+          (column) => column.physical?.name === "SHIPPED",
+        )?.name ?? "";
+      const { text, values } = toOracle(
+        buildReadRows(shipments, {
+          filter: {
+            conjunction: "and",
+            conditions: [{ column: day, op: "is", value: "2026-06-01" }],
+          },
+          limit: 50,
+          timeZone: "UTC",
+        }),
+      );
+      const grid = await oracledb.getConnection({
+        user: "grid",
+        password: "Grid_Reader_19",
+        connectString: `localhost:${String(port)}/FREEPDB1`,
+      });
+      try {
+        await grid.execute(`explain plan for ${text}`, [...values]);
+        const plan = await grid.execute<[string]>(
+          "select plan_table_output from table(dbms_xplan.display())",
+          [],
+          { outFormat: oracledb.OUT_FORMAT_ARRAY },
+        );
+        const lines = (plan.rows ?? []).map(([line]) => line).join("\n");
+        expect(lines).toContain("INDEX RANGE SCAN");
+        expect(lines).toContain("SHIPMENTS_SHIPPED");
+      } finally {
+        await grid.close();
+      }
+    } finally {
+      setSourcePools(pools);
+      await local.close();
+    }
+  }, 180_000);
+});

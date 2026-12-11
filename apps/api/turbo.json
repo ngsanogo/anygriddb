@@ -1,0 +1,24 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "$TURBO_ROOT$/docs/operations.md",
+        "$TURBO_ROOT$/ARCHITECTURE.md",
+        "$TURBO_ROOT$/apps/web/e2e/**"
+      ]
+    },
+    "test:coverage": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "$TURBO_ROOT$/docs/operations.md",
+        "$TURBO_ROOT$/ARCHITECTURE.md",
+        "$TURBO_ROOT$/apps/web/e2e/**"
+      ]
+    }
+  }
+}

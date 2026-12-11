@@ -1,0 +1,287 @@
+import { createDb, DatabaseUnreachable } from "@anygriddb/db";
+import { sql } from "kysely";
+import { describe, expect, it, vi } from "vitest";
+import { loggedError } from "../logged-error.js";
+import {
+  databaseFailure,
+  rethrowAuditError,
+  uniqueViolation,
+  violatedUnique,
+} from "./pg-error.js";
+import {
+  postgresStandIn,
+  type StandInAnswer,
+} from "./postgres-stand-in.test-helpers.js";
+import { isUniqueViolation } from "./schema-ops.js";
+
+const unique = () =>
+  Object.assign(new Error("duplicate key value"), {
+    code: "23505",
+    constraint: "users_email_unique",
+    detail: "Key (email)=(ada@example.com) already exists.",
+  });
+
+/**
+ * A row written in a transaction on a server whose answer to the insert is
+ * `ending`: what the transaction threw, how many times the pool counted a
+ * connection lost, and what the server was asked.
+ */
+async function writeMeeting(ending: StandInAnswer) {
+  const server = await postgresStandIn((statement) =>
+    statement.startsWith("insert") ? ending : undefined,
+  );
+  const onUnreachable = vi.fn();
+  const onFull = vi.fn();
+  const { db, close } = createDb(server.url, { onUnreachable, onFull });
+  try {
+    const failure: unknown = await db
+      .transaction()
+      .execute((tx) => sql`insert into notes default values`.execute(tx))
+      .then(
+        () => null,
+        (error: unknown) => error,
+      );
+    return {
+      failure,
+      counted: onUnreachable.mock.calls.length,
+      full: onFull.mock.calls.length,
+      statements: [...server.statements],
+    };
+  } finally {
+    await close();
+    await server.close();
+  }
+}
+
+function thrownBy(error: unknown): unknown {
+  try {
+    rethrowAuditError(error);
+  } catch (thrown) {
+    return thrown;
+  }
+}
+
+describe("PostgreSQL errors", () => {
+  it("names the index a unique violation met, through what wraps it", () => {
+    expect(violatedUnique(unique())).toBe("users_email_unique");
+    expect(
+      violatedUnique(new Error("transaction failed", { cause: unique() })),
+    ).toBe("users_email_unique");
+  });
+
+  it("says a table is converting only when its guard refused", () => {
+    expect(
+      thrownBy(Object.assign(new Error("Table converting"), { code: "P0001" })),
+    ).toMatchObject({ code: "table_converting" });
+    // A type mismatch is a fault of the statement, and stays one.
+    const mismatch = Object.assign(new Error("column is of type numeric"), {
+      code: "42804",
+    });
+    expect(thrownBy(mismatch)).toBe(mismatch);
+  });
+
+  it("names no index for another failure", () => {
+    expect(
+      violatedUnique(
+        Object.assign(new Error("violates foreign key"), {
+          code: "23503",
+          constraint: "orders_client_fk",
+        }),
+      ),
+    ).toBeUndefined();
+    expect(violatedUnique(new Error("boom"))).toBeUndefined();
+  });
+
+  it("lets a unique violation through, for the caller that names it", () => {
+    const raised = unique();
+    expect(thrownBy(raised)).toBe(raised);
+    const wrapped = new Error("transaction failed", { cause: raised });
+    expect(thrownBy(wrapped)).toBe(wrapped);
+    expect(isUniqueViolation(thrownBy(wrapped))).toBe(true);
+  });
+
+  it("names what a trigger refused", () => {
+    expect(thrownBy(new Error("Row locked"))).toMatchObject({
+      code: "row_locked",
+    });
+    expect(thrownBy(new Error("State holds rows"))).toMatchObject({
+      code: "state_holds_rows",
+    });
+    expect(thrownBy(new Error("Acting gives no role"))).toMatchObject({
+      code: "acting_gives_no_role",
+    });
+  });
+
+  it("makes a unique violation public by its constraint, never its value", () => {
+    const duplicate = uniqueViolation(unique());
+    expect(duplicate).toMatchObject({
+      code: "duplicate_values",
+      detail: "users_email_unique",
+    });
+    expect(uniqueViolation(new Error("other"))).toBeNull();
+    // What the log keeps of it: the code and the constraint, no row value.
+    expect(loggedError(unique())).toMatchObject({
+      code: "23505",
+      constraint: "users_email_unique",
+    });
+    expect(JSON.stringify(loggedError(unique()))).not.toContain("ada@");
+  });
+});
+
+describe("a database that gives no connection", () => {
+  it("is told apart from a statement that failed, through what wraps it", () => {
+    const refused = new DatabaseUnreachable(new Error("connect ECONNREFUSED"));
+    expect(databaseFailure(refused)?.code).toBe("database_unreachable");
+    expect(
+      databaseFailure(new Error("transaction failed", { cause: refused }))
+        ?.code,
+    ).toBe("database_unreachable");
+    expect(databaseFailure(unique())).toBeNull();
+    expect(
+      databaseFailure(
+        Object.assign(new Error("terminating connection"), { code: "57P01" }),
+      ),
+    ).toBeNull();
+    expect(databaseFailure(new Error("boom"))).toBeNull();
+  });
+
+  it("says a database with no room left on its disk, through what wraps it", () => {
+    const full = Object.assign(
+      new Error('could not extend file "base/16384/16397"'),
+      { code: "53100" },
+    );
+    const failure = databaseFailure(
+      new Error("transaction failed", { cause: full }),
+    );
+    expect(failure?.code).toBe("database_full");
+    expect(failure?.status).toBe(507);
+    // What PostgreSQL said stays in the log, as the cause.
+    expect(failure?.cause).toBe(full);
+    // Out of memory or of connections is another matter.
+    expect(
+      databaseFailure(
+        Object.assign(new Error("out of memory"), { code: "53200" }),
+      ),
+    ).toBeNull();
+  });
+
+  it("is what a statement meets when its connection ends under it", async () => {
+    const endings: Array<[string, StandInAnswer]> = [
+      ["closed", { end: "closed" }],
+      ["reset", { end: "reset" }],
+      ["told to stop", { error: "57P01", severity: "FATAL" }],
+      ["after another process crashed", { error: "57P02", severity: "FATAL" }],
+      ["starting up", { error: "57P03", severity: "FATAL" }],
+      ["broken", { error: "08006", severity: "FATAL" }],
+    ];
+    for (const [how, ending] of endings) {
+      const { failure, counted, statements } = await writeMeeting(ending);
+      expect(failure, how).toBeInstanceOf(DatabaseUnreachable);
+      expect(databaseFailure(failure)?.code, how).toBe("database_unreachable");
+      // The rollback on the ended connection fails too: counted once.
+      expect(counted, how).toBe(1);
+      expect(statements, how).toEqual([
+        "begin",
+        "insert into notes default values",
+      ]);
+    }
+  });
+
+  it("is what a statement alone, or a read a few rows at a time, meets", async () => {
+    const server = await postgresStandIn(() => ({ end: "reset" }));
+    const onUnreachable = vi.fn();
+    const { db, close } = createDb(server.url, { onUnreachable });
+    const thrown = (work: Promise<unknown>) =>
+      work.then(
+        () => null,
+        (error: unknown) => error,
+      );
+    try {
+      expect(await thrown(sql`select 1`.execute(db))).toBeInstanceOf(
+        DatabaseUnreachable,
+      );
+      const streamed = thrown(
+        (async () => {
+          for await (const chunk of db
+            .selectFrom("users")
+            .select("id")
+            .stream(10)) {
+            return chunk;
+          }
+          return null;
+        })(),
+      );
+      expect(await streamed).toBeInstanceOf(DatabaseUnreachable);
+      // Two connections lost, one each.
+      expect(onUnreachable).toHaveBeenCalledTimes(2);
+    } finally {
+      await close();
+      await server.close();
+    }
+  });
+
+  it("is not what a statement the server refused meets", async () => {
+    const refusals: Array<[string, string]> = [
+      ["a table that is not there", "42P01"],
+      ["the pool's time limit", "57014"],
+      ["a lock waited for too long", "55P03"],
+      ["a duplicate", "23505"],
+    ];
+    for (const [how, code] of refusals) {
+      const { failure, counted } = await writeMeeting({ error: code });
+      expect(failure, how).not.toBeInstanceOf(DatabaseUnreachable);
+      expect(failure, how).toMatchObject({ code });
+      expect(databaseFailure(failure)?.code, how).not.toBe(
+        "database_unreachable",
+      );
+      expect(counted, how).toBe(0);
+    }
+  });
+
+  it("says a full disk the server told as it stopped, past the rollback that failed", async () => {
+    // PostgreSQL that cannot write its log stops: the statement that asked
+    // is told why, then its connection ends with every other.
+    const { failure, counted, full } = await writeMeeting({
+      error: "53100",
+      severity: "PANIC",
+    });
+    expect(failure).toMatchObject({ code: "53100" });
+    expect(databaseFailure(failure)?.code).toBe("database_full");
+    expect(databaseFailure(failure)?.status).toBe(507);
+    expect(full).toBe(1);
+    // The connection did end: counted as one lost.
+    expect(counted).toBe(1);
+  });
+
+  it("says a full disk the server told and lived through, and counts it", async () => {
+    // A table's file that could not grow: the session goes on.
+    const { failure, counted, full } = await writeMeeting({ error: "53100" });
+    expect(databaseFailure(failure)?.code).toBe("database_full");
+    expect(full).toBe(1);
+    expect(counted).toBe(0);
+    // Out of memory is another matter, neither counted nor said so.
+    const memory = await writeMeeting({ error: "53200" });
+    expect(databaseFailure(memory.failure)).toBeNull();
+    expect(memory.full).toBe(0);
+  });
+
+  it("is what a query meets when nothing listens, and is counted once", async () => {
+    const onUnreachable = vi.fn();
+    // Port 9 takes no connection here: refused at once.
+    const { db, close } = createDb("postgres://nobody:none@127.0.0.1:9/none", {
+      waitMs: 2_000,
+      onUnreachable,
+    });
+    try {
+      const failure: unknown = await sql`select 1`.execute(db).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      expect(failure).toBeInstanceOf(DatabaseUnreachable);
+      expect(onUnreachable).toHaveBeenCalledOnce();
+      expect(JSON.stringify(loggedError(failure))).toContain("ECONNREFUSED");
+    } finally {
+      await close();
+    }
+  });
+});

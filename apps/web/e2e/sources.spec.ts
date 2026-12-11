@@ -1,0 +1,483 @@
+import { expect, test } from "./journey";
+import pg from "pg";
+import {
+  accessibilityViolations,
+  clusterUrl,
+  MAKE_ADMINISTRATOR,
+  proveItIsYou,
+  signUpWithTable,
+  uniqueStamp,
+  watchPolicy,
+} from "./setup";
+
+// The journey's PostgreSQL holds AnyGridDB's catalog and, beside it, a
+// client's database with an account of its own (ADR 0026).
+const controlUrl = clusterUrl();
+
+test("an administrator shows a client's tables in a base, read where they live", async ({
+  page,
+}) => {
+  const blocked = watchPolicy(page);
+  const stamp = uniqueStamp();
+  const database = `e2e_erp_${stamp}`;
+  const account = `e2e_reader_${stamp}`;
+  const password = "reader-password-e2e";
+  const server = new URL(controlUrl);
+  const control = new pg.Client({ connectionString: controlUrl });
+  await control.connect();
+  try {
+    await control.query(`create role ${account} login password '${password}'`);
+    await control.query(`create database ${database}`);
+    const erpUrl = new URL(controlUrl);
+    erpUrl.pathname = `/${database}`;
+    const erp = new pg.Client({ connectionString: erpUrl.toString() });
+    await erp.connect();
+    await erp.query(`
+      create type invoice_status as enum ('draft', 'sent', 'paid');
+      create table customers (id serial primary key, name varchar(120) not null);
+      create table invoices (
+        id bigint primary key,
+        customer_id int references customers(id),
+        amount numeric(14,2),
+        status invoice_status not null default 'draft'
+      );
+      insert into customers (name) values ('Ada'), ('Bob');
+      insert into invoices values
+        (1001, 1, 120.50, 'paid'),
+        (1002, 1, 99999999999.99, 'sent'),
+        (1003, 2, 7.25, 'draft');
+      grant select on customers, invoices to ${account};
+    `);
+    await erp.end();
+
+    const { email } = await signUpWithTable(page, "Admin Sources");
+    await control.query(MAKE_ADMINISTRATOR, [email]);
+
+    await page.goto("/admin/sources");
+    await page.getByRole("button", { name: "Add a source" }).click();
+    const dialog = page.getByRole("dialog");
+    // A store that speaks no SQL is read from a copy (ADR 0088): its form
+    // says so, and asks for nothing a copy has no use for.
+    const engine = dialog.getByRole("group", { name: "Engine" });
+    await engine.getByText("MongoDB", { exact: true }).click();
+    await expect(engine.getByRole("radio", { name: "MongoDB" })).toBeChecked();
+    await expect(dialog.getByLabel("Port", { exact: true })).toHaveValue(
+      "27017",
+    );
+    await expect(
+      dialog.getByText(/AnyGridDB reads this source from a copy/),
+    ).toBeVisible();
+    await expect(dialog.getByLabel("Time zone", { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(dialog.getByLabel(/Schema kept for AnyGridDB/)).toHaveCount(0);
+    await expect(dialog.getByLabel(/Read replica host/)).toHaveCount(0);
+    expect(await accessibilityViolations(page)).toEqual([]);
+    // A SQL engine's form has them back.
+    await engine.getByText("PostgreSQL", { exact: true }).click();
+    await expect(
+      engine.getByRole("radio", { name: "PostgreSQL" }),
+    ).toBeChecked();
+    await expect(dialog.getByLabel(/Schema kept for AnyGridDB/)).toBeVisible();
+    await expect(dialog.getByLabel("Port", { exact: true })).toHaveValue(
+      "5432",
+    );
+    // A clear connection is asked first, and saying no leaves TLS on.
+    const plaintext = dialog.getByRole("checkbox", {
+      name: /Allow an unencrypted connection/,
+    });
+    // It stays unticked until the risk is confirmed.
+    await plaintext.click();
+    const risk = page.getByRole("dialog", {
+      name: "Connect without encryption?",
+    });
+    await expect(
+      risk.getByText(/can read the password and every row/),
+    ).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await risk.getByRole("button", { name: "Cancel" }).click();
+    await expect(risk).toBeHidden();
+    await expect(plaintext).not.toBeChecked();
+    const certificate = dialog.getByLabel("Certificate (optional)", {
+      exact: true,
+    });
+    await expect(certificate).toBeVisible();
+    // Confirmed, a clear connection has no certificate to ask; unticked,
+    // TLS and its certificate come back.
+    await plaintext.click();
+    await risk
+      .getByRole("button", { name: "Connect without encryption" })
+      .click();
+    await expect(plaintext).toBeChecked();
+    await expect(certificate).toHaveCount(0);
+    await plaintext.click();
+    await expect(plaintext).not.toBeChecked();
+    await expect(certificate).toBeVisible();
+    await dialog.getByLabel("Name", { exact: true }).fill(`ERP ${stamp}`);
+    // Exact names: the read replica's fields are named after these.
+    await dialog.getByLabel("Database", { exact: true }).fill(database);
+    await dialog.getByLabel("Host", { exact: true }).fill(server.hostname);
+    await dialog.getByLabel("Port", { exact: true }).fill(server.port);
+    await dialog.getByLabel("Account", { exact: true }).fill(account);
+    await dialog.getByLabel("Password", { exact: true }).fill(password);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    // A change made in Administration asks for the proof (ADR 0073): the
+    // source is saved once it is given.
+    await proveItIsYou(page);
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole("cell", { name: `ERP ${stamp}`, exact: true }),
+    ).toBeVisible();
+
+    // The administrator picks the tables; nothing shows by default.
+    await page
+      .getByRole("row", { name: new RegExp(`ERP ${stamp}`) })
+      .getByRole("button", { name: "Tables" })
+      .click();
+    await dialog.getByLabel("Expose public.customers").check();
+    await dialog.getByLabel("Expose public.invoices").check();
+    await dialog.getByRole("button", { name: "Expose 2 tables" }).click();
+    await expect(page.getByText("2 tables added to Lab")).toBeVisible();
+    await expect(dialog.getByLabel("Expose public.invoices")).toBeDisabled();
+    await page.keyboard.press("Escape");
+
+    // The sidebar names the database they live in, and leads to them.
+    await page.goto("/");
+    const sources = page.getByRole("region", { name: "Sources" });
+    await sources
+      .getByRole("button", { name: new RegExp(`ERP ${stamp}`) })
+      .click();
+    // Its name in the database shows on the link's hint, from the
+    // keyboard as from the pointer.
+    await sources.getByRole("link", { name: /^invoices/ }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("tooltip")).toHaveText("public.invoices");
+    expect(await accessibilityViolations(page)).toEqual([]);
+
+    // The base lists them; their rows come from the client's database.
+    await page.getByRole("link", { name: "Lab" }).first().click();
+    await page.getByRole("link", { name: "invoices", exact: true }).click();
+    const grid = page.getByRole("grid");
+    await expect(grid.getByRole("gridcell", { name: /^amount: / })).toHaveCount(
+      3,
+    );
+    // Exact numbers, as the client holds them (ADR 0023).
+    await expect(
+      grid.getByRole("gridcell", {
+        name: /99[\s ,.]?999[\s ,.]?999[\s ,.]?999[,.]99/,
+      }),
+    ).toBeVisible();
+    // The foreign key is a link to the customer, by name.
+    await expect(
+      grid.getByRole("gridcell", { name: "customer_id: Ada" }).first(),
+    ).toBeVisible();
+    // Read-only: no new row, and cells say so.
+    await expect(
+      page.getByRole("button", { name: "Add a row", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      grid.getByRole("gridcell", { name: /^status: / }).first(),
+    ).toHaveAttribute("aria-readonly", "true");
+
+    // Search runs in the client's database, on its enumeration too.
+    await page.getByLabel("Search this view").fill("draft");
+    await expect(grid.getByRole("gridcell", { name: /^amount: / })).toHaveCount(
+      1,
+    );
+
+    // Writes (ADR 0028): the DBA grants a column, an administrator enables
+    // editing on the table, and a cell changes in the client's database.
+    const grants = new pg.Client({ connectionString: erpUrl.toString() });
+    await grants.connect();
+    await grants.query(`grant update (amount) on invoices to ${account}`);
+    await grants.end();
+    await page.goto("/admin/sources");
+    await page
+      .getByRole("row", { name: new RegExp(`ERP ${stamp}`) })
+      .getByRole("button", { name: "Tables" })
+      .click();
+    const invoices = dialog
+      .getByRole("listitem")
+      .filter({ hasText: "public.invoices" });
+    // The account may not add rows: that switch stays off.
+    await expect(invoices.getByLabel("Add rows")).toBeDisabled();
+    const enabled = page.waitForResponse(
+      (response) =>
+        response.url().includes("admin.sources.setWrites") && response.ok(),
+    );
+    await invoices.getByLabel("Edit rows").check();
+    await enabled;
+    await page.keyboard.press("Escape");
+
+    await page.goto("/");
+    await page.getByRole("link", { name: "Lab" }).first().click();
+    await page.getByRole("link", { name: "invoices", exact: true }).click();
+    const amount = grid.getByRole("gridcell", { name: /^amount: 7[,.]25$/ });
+    await amount.click();
+    const saved = page.waitForResponse(
+      (response) => response.url().includes("rows.updateMany") && response.ok(),
+    );
+    await page.keyboard.type("8");
+    await page.keyboard.press("Enter");
+    await saved;
+    // The status column was not granted: it stays read-only.
+    await expect(
+      grid.getByRole("gridcell", { name: /^status: / }).first(),
+    ).toHaveAttribute("aria-readonly", "true");
+    const check = new pg.Client({ connectionString: erpUrl.toString() });
+    await check.connect();
+    const stored = await check.query<{ amount: string }>(
+      "select amount from invoices where id = 1003",
+    );
+    await check.end();
+    expect(stored.rows[0]?.amount).toBe("8.00");
+
+    // Fields of AnyGridDB's own beside the client's rows (ADR 0046). The
+    // client's database chooses and orders its rows without them: such a
+    // field's menu filters by it, and offers neither a sort nor a group,
+    // where a field of the client's has both.
+    const keep = async (field: Record<string, unknown>) => {
+      const tableId = /\/t\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
+      const response = await page.request.post("/trpc/catalog.addColumn", {
+        data: { tableId, ...field },
+      });
+      expect(response.ok(), await response.text()).toBe(true);
+      await page.reload();
+    };
+    const entry = (name: string) =>
+      page.getByRole("menuitem", { name, exact: true });
+    const newView = async (kind: string) => {
+      await page.getByRole("button", { name: "New view" }).click();
+      await page.getByRole("menuitem", { name: kind }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Create", exact: true })
+        .click();
+    };
+    await keep({
+      label: "Mood",
+      fieldType: "single_select",
+      options: ["Calm", "Loud"],
+    });
+    await keep({ label: "Due", fieldType: "date" });
+    await page.getByRole("button", { name: "Mood field menu" }).click();
+    await expect(entry("Filter by this field")).toBeVisible();
+    await expect(entry("Sort A → Z")).toHaveCount(0);
+    await expect(entry("Group by this field")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "status field menu" }).click();
+    await expect(entry("Sort A → Z")).toBeVisible();
+    await expect(entry("Group by this field")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // A kanban stacks the rows by the client's own list, the only one it
+    // offers. A calendar and a timeline have no date of the client's to
+    // place rows by, and say so: each read "The rows could not be read".
+    await newView("Kanban");
+    await expect(page.getByLabel("Columns by").locator("option")).toHaveText([
+      "status",
+    ]);
+    await expect(page.getByRole("region", { name: "paid" })).toBeVisible();
+    await newView("Calendar");
+    await expect(
+      page.getByText(
+        "A field kept in AnyGridDB cannot place the rows of a live client table on a calendar.",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "A calendar needs a date field that the client's database holds.",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Add a field", exact: true }),
+    ).toHaveCount(0);
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await newView("Timeline");
+    await expect(
+      page.getByText(
+        "A field kept in AnyGridDB cannot place the rows of a live client table on a timeline.",
+      ),
+    ).toBeVisible();
+
+    // The customers have no list of their own: a kanban says what it
+    // needs, and no longer asks for a field that would be kept as well.
+    await page.getByRole("link", { name: "customers", exact: true }).click();
+    await expect(
+      grid.getByRole("gridcell", { name: "name: Ada" }),
+    ).toBeVisible();
+    await keep({
+      label: "Mood",
+      fieldType: "single_select",
+      options: ["Calm", "Loud"],
+    });
+    await newView("Kanban");
+    await expect(
+      page.getByText(
+        "A field kept in AnyGridDB cannot arrange the rows of a live client table in columns.",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "A kanban needs a single select field that the client's database holds.",
+      ),
+    ).toBeVisible();
+    expect(blocked).toEqual([]);
+  } finally {
+    // The server's pool still holds connections to the client's database.
+    await control.query(`drop database if exists ${database} with (force)`);
+    await control.query(`drop role if exists ${account}`);
+    await control.end();
+  }
+});
+
+test("an administrator keeps a new base's tables in a client's database", async ({
+  page,
+}) => {
+  const blocked = watchPolicy(page);
+  const stamp = uniqueStamp();
+  const database = `e2e_home_${stamp}`;
+  const account = `e2e_holder_${stamp}`;
+  const password = "holder-password-e2e";
+  const server = new URL(controlUrl);
+  const control = new pg.Client({ connectionString: controlUrl });
+  await control.connect();
+  const homeUrl = new URL(controlUrl);
+  homeUrl.pathname = `/${database}`;
+  // Whether a schema is in the client's database, read by its owner.
+  const schemas = async (name: string) => {
+    const client = new pg.Client({ connectionString: homeUrl.toString() });
+    await client.connect();
+    try {
+      const found = await client.query(
+        "select count(*)::int as n from information_schema.schemata where schema_name = $1",
+        [name],
+      );
+      return (found.rows[0] as { n: number }).n;
+    } finally {
+      await client.end();
+    }
+  };
+  try {
+    // The account may create a schema there, and is no superuser.
+    await control.query(`create role ${account} login password '${password}'`);
+    await control.query(`create database ${database}`);
+    await control.query(`grant create on database ${database} to ${account}`);
+    const { email } = await signUpWithTable(page, "Admin Home");
+    await control.query(MAKE_ADMINISTRATOR, [email]);
+
+    await page.goto("/admin/sources");
+    await page.getByRole("button", { name: "Add a source" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByRole("group", { name: "Engine" })
+      .getByText("PostgreSQL", { exact: true })
+      .click();
+    await dialog.getByLabel("Name", { exact: true }).fill(`Home ${stamp}`);
+    await dialog.getByLabel("Database", { exact: true }).fill(database);
+    await dialog.getByLabel("Host", { exact: true }).fill(server.hostname);
+    await dialog.getByLabel("Port", { exact: true }).fill(server.port);
+    await dialog.getByLabel("Account", { exact: true }).fill(account);
+    await dialog.getByLabel("Password", { exact: true }).fill(password);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await proveItIsYou(page);
+    await expect(dialog).toBeHidden();
+
+    // A new base whose tables live in that source: no starting point.
+    await page.goto("/");
+    await page.getByRole("button", { name: "New base" }).first().click();
+    const main = page.getByRole("main");
+    await main
+      .getByLabel("Where the tables live")
+      .selectOption({ label: `Home ${stamp}` });
+    await expect(main.getByRole("radio")).toHaveCount(0);
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await main.getByRole("button", { name: "Next", exact: true }).click();
+    await main.getByLabel("Base name").fill("Held");
+    await main.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Held", level: 1 }),
+    ).toBeVisible();
+    await page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("link", { name: "Held", exact: true }) })
+      .getByRole("button", { name: "Add a table" })
+      .click();
+    await dialog.getByLabel("Table name").fill("Lines");
+    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    const grid = page.getByRole("grid");
+    await grid.waitFor();
+
+    // A row added from its form, then typed over in the grid: both land
+    // in the client's table.
+    await page.getByRole("button", { name: "Add a row", exact: true }).click();
+    const form = page.getByRole("dialog", { name: "New row" });
+    await form.getByLabel("Name", { exact: true }).fill("first line");
+    await form.getByRole("button", { name: "Add the row" }).click();
+    await expect(form).toBeHidden();
+    const cell = grid.locator('[role="gridcell"][data-column="name"]').first();
+    await expect(cell).toContainText("first line");
+    await cell.click();
+    const saved = page.waitForResponse(
+      (response) => response.url().includes("rows.updateMany") && response.ok(),
+    );
+    await page.keyboard.type("edited line");
+    await page.keyboard.press("Enter");
+    await saved;
+    const held = await control.query<{
+      schema: string;
+      table: string;
+    }>(
+      `select b.home_schema as schema, t.external_name as table
+       from bases b join data_tables t on t.base_id = b.id
+       where b.name = 'Held' and t.name = 'Lines'
+       order by b.created_at desc limit 1`,
+    );
+    const { schema, table } = held.rows[0] ?? { schema: "", table: "" };
+    await expect
+      .poll(async () => {
+        const client = new pg.Client({ connectionString: homeUrl.toString() });
+        await client.connect();
+        try {
+          const rows = await client.query(
+            `select name from "${schema}"."${table}"`,
+          );
+          return rows.rows.map((row: { name: string }) => row.name);
+        } finally {
+          await client.end();
+        }
+      })
+      .toEqual(["edited line"]);
+
+    // Deleted, the base leaves its schema; deleted for good with the
+    // schema's name typed, the schema goes too.
+    await page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("link", { name: "Held", exact: true }) })
+      .getByRole("button", { name: "Base actions" })
+      .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    const confirm = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+    await expect(confirm).toContainText(schema);
+    await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(confirm).toBeHidden();
+    expect(await schemas(schema)).toBe(1);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Delete Held permanently" }).click();
+    const purge = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+    const typed = purge.getByLabel("Schema name, to remove it there too");
+    await typed.fill("agnotthisone");
+    await purge.getByRole("button", { name: "Delete permanently" }).click();
+    await expect(purge).toBeVisible();
+    expect(await schemas(schema)).toBe(1);
+    await typed.fill(schema);
+    await purge.getByRole("button", { name: "Delete permanently" }).click();
+    await expect.poll(() => schemas(schema), { timeout: 30_000 }).toBe(0);
+    expect(blocked).toEqual([]);
+  } finally {
+    await control.query(`drop database if exists ${database} with (force)`);
+    await control.query(`drop role if exists ${account}`);
+    await control.end();
+  }
+});

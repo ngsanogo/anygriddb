@@ -1,0 +1,405 @@
+@import "@fontsource-variable/ibm-plex-sans/wght.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * The notebook: the chrome is the desk, the sheet is a ruled page laid on
+ * it, text is ink, the grid's lines are the page's rules and the red line
+ * at the frozen edge is its margin. Each text token keeps 4.5:1 on every
+ * surface it is written on (`tokens.test.ts`).
+ */
+:root {
+  --ag-background: #f3f4f7;
+  --ag-foreground: #15213a;
+  --ag-card: #ffffff;
+  /* Header, gutter, and summary rows of a sheet. */
+  --ag-head: #f7f8fb;
+  --ag-muted: #e9ecf3;
+  --ag-muted-foreground: #4c586e;
+  /* Lines of the chrome; the sheet's own rules are `--ag-rule`. */
+  --ag-border: #dde1ea;
+  --ag-rule: #ccd3ee;
+  --ag-strong-border: #b3bde8;
+  --ag-primary: #1f3fae;
+  --ag-primary-foreground: #ffffff;
+  --ag-accent: #e9edfa;
+  --ag-accent-foreground: #1f3fae;
+  --ag-danger: #b42318;
+  --ag-danger-foreground: #ffffff;
+  --ag-warning: #8f4f08;
+  --ag-warning-surface: #fbf1dd;
+  /* What went through: a toast that says it, on its own surface. */
+  --ag-success: #1a6b34;
+  --ag-success-surface: #e7f3ea;
+  --ag-ring: #1f3fae;
+  --ag-selection: rgba(31, 63, 174, 0.08);
+  --ag-highlight: #fff1a8;
+  /* The page's margin: where the frozen columns end. */
+  --ag-margin: #d9626a;
+  --ag-shadow: 21 33 58;
+  /*
+   * Chart series, in this order (never cycled): validated for colour
+   * vision deficiencies against the card surface, each mode its own steps.
+   * Magenta, yellow, and aqua sit below 3:1 on white: charts carry a
+   * legend, sparing direct labels, and a table view.
+   */
+  --ag-series-1: #2a78d6;
+  --ag-series-2: #eb6834;
+  --ag-series-3: #1baf7a;
+  --ag-series-4: #eda100;
+  --ag-series-5: #e87ba4;
+  --ag-series-6: #008300;
+  --ag-series-7: #6250d6;
+  --ag-series-8: #e34948;
+  /*
+   * The band a colour rule draws at a row's edge: a mark that carries
+   * meaning, 3:1 on the sheet and its header.
+   */
+  --ag-tint-gray: #6b7280;
+  --ag-tint-red: #dc2626;
+  --ag-tint-orange: #c2410c;
+  --ag-tint-yellow: #a16207;
+  --ag-tint-green: #15803d;
+  --ag-tint-teal: #0f766e;
+  --ag-tint-blue: #2563eb;
+  --ag-tint-purple: #9333ea;
+  --ag-tint-pink: #db2777;
+  --ag-tint-brown: #795548;
+  /* Motion: a hover answers at once, a panel slides in a little slower. */
+  --ag-motion-hover: 120ms;
+  --ag-motion-panel: 180ms;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --ag-background: #141822;
+  --ag-foreground: #e7eaf3;
+  --ag-card: #1b2030;
+  --ag-head: #1f2537;
+  --ag-muted: #272e42;
+  --ag-muted-foreground: #a6adc0;
+  --ag-border: #283046;
+  --ag-rule: #2f3852;
+  --ag-strong-border: #414c72;
+  --ag-primary: #93a7ff;
+  --ag-primary-foreground: #0d1a4a;
+  --ag-accent: #26304f;
+  --ag-accent-foreground: #b8c6ff;
+  --ag-danger: #ff8a80;
+  --ag-danger-foreground: #3b0f0c;
+  --ag-warning: #e2a84b;
+  --ag-warning-surface: #3b2d12;
+  --ag-success: #7ad49a;
+  --ag-success-surface: #173322;
+  --ag-ring: #93a7ff;
+  --ag-selection: rgba(147, 167, 255, 0.14);
+  --ag-highlight: #5d4d12;
+  --ag-margin: #e38a90;
+  --ag-shadow: 0 0 0;
+  --ag-series-1: #3987e5;
+  --ag-series-2: #d95926;
+  --ag-series-3: #199e70;
+  --ag-series-4: #c98500;
+  --ag-series-5: #d55181;
+  --ag-series-6: #008300;
+  --ag-series-7: #9085e9;
+  --ag-series-8: #e66767;
+  --ag-tint-gray: #9ca3af;
+  --ag-tint-red: #f87171;
+  --ag-tint-orange: #fb923c;
+  --ag-tint-yellow: #facc15;
+  --ag-tint-green: #4ade80;
+  --ag-tint-teal: #2dd4bf;
+  --ag-tint-blue: #60a5fa;
+  --ag-tint-purple: #c084fc;
+  --ag-tint-pink: #f472b6;
+  --ag-tint-brown: #bcaaa4;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--ag-background);
+  --color-foreground: var(--ag-foreground);
+  --color-card: var(--ag-card);
+  --color-head: var(--ag-head);
+  --color-muted: var(--ag-muted);
+  --color-muted-foreground: var(--ag-muted-foreground);
+  --color-border: var(--ag-border);
+  --color-rule: var(--ag-rule);
+  --color-strong-border: var(--ag-strong-border);
+  --color-primary: var(--ag-primary);
+  --color-primary-foreground: var(--ag-primary-foreground);
+  --color-accent: var(--ag-accent);
+  --color-accent-foreground: var(--ag-accent-foreground);
+  --color-danger: var(--ag-danger);
+  --color-danger-foreground: var(--ag-danger-foreground);
+  --color-warning: var(--ag-warning);
+  --color-warning-surface: var(--ag-warning-surface);
+  --color-success: var(--ag-success);
+  --color-success-surface: var(--ag-success-surface);
+  --color-ring: var(--ag-ring);
+  --color-selection: var(--ag-selection);
+  --color-highlight: var(--ag-highlight);
+  --color-margin: var(--ag-margin);
+  /*
+   * IBM Plex (OFL): tabular figures that line up, and a mono sibling kept
+   * for what comes from the database as is, identifiers and SQL.
+   */
+  --font-sans:
+    "IBM Plex Sans Variable", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+  /* Radius says what a thing is: sheets and panels 2px, controls 4px. */
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+  --radius-2xl: 6px;
+  /* Only what floats casts a shadow; what lies on the page is ruled. */
+  --shadow-sm: 0 1px 0 0 rgb(var(--ag-shadow) / 0.06);
+  --shadow-md:
+    0 1px 2px rgb(var(--ag-shadow) / 0.08),
+    0 6px 16px -8px rgb(var(--ag-shadow) / 0.24);
+  --shadow-lg:
+    0 1px 2px rgb(var(--ag-shadow) / 0.08),
+    0 12px 32px -12px rgb(var(--ag-shadow) / 0.28);
+  --shadow-xl:
+    0 2px 4px rgb(var(--ag-shadow) / 0.08),
+    0 20px 48px -16px rgb(var(--ag-shadow) / 0.32);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-duration: var(--ag-motion-hover);
+  --default-transition-timing-function: var(--ease-standard);
+}
+
+/*
+ * Type, six steps and no other (docs/brand.md): `micro` for capitals and
+ * counters, `xs` for what describes, `sm` for what is read, `base` for a
+ * dialog's title, `title` for a record's or a section's, `display` for a
+ * page's. scripts/check-conventions.mjs refuses a size outside them.
+ */
+@theme {
+  --text-*: initial;
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-display: 1.75rem;
+  --text-display--line-height: 2.25rem;
+}
+
+/*
+ * Stacking, from the page up (docs/brand.md), by name and no number:
+ * scripts/check-conventions.mjs refuses a bare `z-` value. Inside a sheet
+ * (the grid, a timeline, a table of Administration):
+ */
+/* Above its neighbours in the same place. */
+@utility z-lifted {
+  z-index: 1;
+}
+/* A sheet's cells that stay while it scrolls: the frozen columns. */
+@utility z-sticky {
+  z-index: 5;
+}
+/* The gutter of row numbers. */
+@utility z-gutter {
+  z-index: 6;
+}
+/* Frozen cells of the header and the footer; a place to drop. */
+@utility z-frozen {
+  z-index: 7;
+}
+/* A sheet's header and footer rows. */
+@utility z-header {
+  z-index: 8;
+}
+/* Where the header or the footer meets the gutter. */
+@utility z-corner {
+  z-index: 9;
+}
+/* What is drawn over cells: a selection, a copy's outline, a pin. */
+@utility z-mark {
+  z-index: 10;
+}
+/* What is laid on a cell or a view: a handle, an editor, a control. */
+@utility z-handle {
+  z-index: 20;
+}
+/* Over the page: a panel that floats on it, the veil under the drawer. */
+@utility z-panel {
+  z-index: 30;
+}
+/* The row being edited, above the sheet's header. */
+@utility z-editing {
+  z-index: 40;
+}
+/* A dialog or a drawer, with its veil: the page under it is inert. */
+@utility z-dialog {
+  z-index: 40;
+}
+/* Menus, popovers, tooltips: above everything, a dialog included. */
+@utility z-menu {
+  z-index: 50;
+}
+
+/*
+ * Motion that runs on its own stops for whoever asks for less of it. A
+ * transition takes no time at all: a short one on every element would
+ * start one on each property that changes (`transition-property` is `all`
+ * unless a class names some), and an overlay waiting for its own to end
+ * stayed open when one was cut short. An animation ends at once, so that
+ * whatever waits for its end still hears it.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@utility duration-panel {
+  transition-duration: var(--ag-motion-panel);
+}
+
+/* Select option colours: one background/foreground pair per palette entry. */
+.opt-gray {
+  background: #e5e7eb;
+  color: #1f2937;
+}
+.opt-red {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.opt-orange {
+  background: #ffedd5;
+  color: #9a3412;
+}
+.opt-yellow {
+  background: #fef9c3;
+  color: #854d0e;
+}
+.opt-green {
+  background: #dcfce7;
+  color: #166534;
+}
+.opt-teal {
+  background: #ccfbf1;
+  color: #115e59;
+}
+.opt-blue {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.opt-purple {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+.opt-pink {
+  background: #fce7f3;
+  color: #9d174d;
+}
+.opt-brown {
+  background: #efebe9;
+  color: #5d4037;
+}
+
+[data-theme="dark"] .opt-gray {
+  background: #374151;
+  color: #e5e7eb;
+}
+[data-theme="dark"] .opt-red {
+  background: #7f1d1d;
+  color: #fecaca;
+}
+[data-theme="dark"] .opt-orange {
+  background: #7c2d12;
+  color: #fed7aa;
+}
+[data-theme="dark"] .opt-yellow {
+  background: #713f12;
+  color: #fef08a;
+}
+[data-theme="dark"] .opt-green {
+  background: #14532d;
+  color: #bbf7d0;
+}
+[data-theme="dark"] .opt-teal {
+  background: #134e4a;
+  color: #99f6e4;
+}
+[data-theme="dark"] .opt-blue {
+  background: #1e3a8a;
+  color: #bfdbfe;
+}
+[data-theme="dark"] .opt-purple {
+  background: #581c87;
+  color: #e9d5ff;
+}
+[data-theme="dark"] .opt-pink {
+  background: #831843;
+  color: #fbcfe8;
+}
+[data-theme="dark"] .opt-brown {
+  background: #4e342e;
+  color: #d7ccc8;
+}
+
+.row-tint-gray {
+  box-shadow: inset 3px 0 0 var(--ag-tint-gray);
+}
+.row-tint-red {
+  box-shadow: inset 3px 0 0 var(--ag-tint-red);
+}
+.row-tint-orange {
+  box-shadow: inset 3px 0 0 var(--ag-tint-orange);
+}
+.row-tint-yellow {
+  box-shadow: inset 3px 0 0 var(--ag-tint-yellow);
+}
+.row-tint-green {
+  box-shadow: inset 3px 0 0 var(--ag-tint-green);
+}
+.row-tint-teal {
+  box-shadow: inset 3px 0 0 var(--ag-tint-teal);
+}
+.row-tint-blue {
+  box-shadow: inset 3px 0 0 var(--ag-tint-blue);
+}
+.row-tint-purple {
+  box-shadow: inset 3px 0 0 var(--ag-tint-purple);
+}
+.row-tint-pink {
+  box-shadow: inset 3px 0 0 var(--ag-tint-pink);
+}
+.row-tint-brown {
+  box-shadow: inset 3px 0 0 var(--ag-tint-brown);
+}
+
+/*
+ * Toasts (sonner's rich colors) at WCAG AA contrast: its light defaults
+ * sit between 3.1:1 and 4.4:1 on their backgrounds; these darker tones of
+ * the same hues reach 4.8:1 to 6:1. `:root` outranks the styles sonner
+ * injects after ours. Success is the theme's own, in both themes.
+ */
+:root [data-sonner-toaster][data-sonner-theme] {
+  --success-bg: var(--ag-success-surface);
+  --success-border: var(--ag-success-surface);
+  --success-text: var(--ag-success);
+}
+:root [data-sonner-toaster][data-sonner-theme="light"] {
+  --info-text: hsl(216, 87%, 45%);
+  --warning-text: hsl(31, 92%, 35%);
+  --error-text: hsl(360, 100%, 40%);
+}

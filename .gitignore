@@ -1,0 +1,38 @@
+node_modules/
+.pnpm-store/
+.turbo/
+dist/
+*.tsbuildinfo
+coverage/
+# A mutation run's copy of the package it tests, then its reports and the
+# results the next run starts from (packages/core/stryker.config.mjs).
+.stryker-tmp/
+**/reports/mutation/
+playwright-report/
+test-results/
+blob-report/
+# The screens `pnpm ui:shots` captures (scripts/ui-shots.sh).
+/ui-shots/
+*.log
+# Files and TLS keys of a local run, where the API was started. Anchored:
+# apps/api/src/data is source.
+/data/
+/apps/*/data/
+
+.env
+.env.*
+!.env.example
+!.env.sample
+!**/.env.example
+!**/.env.sample
+
+# The sample lab's TLS material (scripts/lab/gen-certs.sh).
+docker/lab/certs/
+
+# Secret files written by scripts/install.sh. The Compose files stay.
+/docker/secrets/
+
+# Written by the web build (scripts/third-party-licenses.mjs): the license
+# and the libraries' licenses, as the app serves them.
+/apps/web/public/license.txt
+/apps/web/public/third-party-licenses.txt

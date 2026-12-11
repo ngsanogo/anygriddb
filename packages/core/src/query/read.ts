@@ -1,0 +1,1632 @@
+import { z } from "zod";
+import { selectOptionNames } from "../field-config";
+import {
+  isComputedType,
+  isRelationType,
+  storedValueKind,
+} from "../field-types";
+import { FIELD_SQL, formulaExprOf } from "./field-sql";
+import { isFilterGroup, type FilterGroup, type FilterKind } from "../filter";
+import { columnNameSchema } from "../names";
+import {
+  findColumn,
+  type EngineAccess,
+  type EngineCatalog,
+  type EngineColumn,
+  type EngineTable,
+} from "./engine";
+import {
+  compileColumn,
+  computedDuration,
+  linksJsonSql,
+  type ExprContext,
+  type ScalarKind,
+  columnError,
+  givesLargeObject,
+} from "./expressions";
+import {
+  compileFilter,
+  compileSearch,
+  emptySql,
+  refSql,
+  type ColumnRef,
+  type FilterCheck,
+  type FilterContext,
+} from "./filter-sql";
+import {
+  quoteIdent,
+  SqlParams,
+  withoutUnreadValues,
+  type ParameterizedSql,
+} from "./params";
+import { ROW_FLOATS } from "./float-text";
+import {
+  dialectOf,
+  firstSealDialect,
+  secondSealDialect,
+  type DateSpan,
+  type JsonKind,
+  type SqlDialect,
+} from "./dialect";
+import {
+  idSql,
+  readTableSql,
+  stableOrderSql,
+  storedColumnSql,
+  systemSql,
+} from "./storage";
+import { AppError, type ErrorCode } from "../errors";
+import { numberToDecimal } from "../decimal";
+import { keyAfter } from "./external-write";
+import type { SourceLimit } from "./limits";
+import { ceilingOf } from "../limits";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const MAX_READ_LIMIT = ceilingOf("read.rows_per_page");
+const MAX_READ_OFFSET = ceilingOf("read.offset");
+export const MAX_GROUPS = ceilingOf("read.groups");
+
+export const rowSortSchema = z.object({
+  column: columnNameSchema,
+  direction: z.enum(["asc", "desc"]),
+});
+
+export type RowSort = z.infer<typeof rowSortSchema>;
+
+export const groupSpecSchema = rowSortSchema;
+
+type GroupSpec = RowSort;
+
+/** System columns every read returns alongside the user columns. */
+const SYSTEM_FIELDS = [
+  "ag_seq",
+  "ag_created_at",
+  "ag_updated_at",
+  "ag_created_by",
+  "ag_updated_by",
+] as const;
+
+export type ReadSpec = {
+  filter?: FilterGroup;
+  /** What `filter` may hold that its fields cannot use (`FilterCheck`). */
+  filterCheck?: FilterCheck;
+  search?: string;
+  sort?: readonly RowSort[];
+  groupBy?: readonly GroupSpec[];
+  /** Columns to return. Defaults to every column. */
+  fields?: readonly string[];
+  rowIds?: readonly string[];
+  /**
+   * Ids to skip (ADR 0046 control-plane blank / is_not): rows without a bag
+   * still match emptiness; exclusion lists those that fail the condition.
+   */
+  excludeRowIds?: readonly string[];
+  limit: number;
+  offset?: number;
+  /**
+   * The rows after one, in the order a read without sorts gives: a
+   * client's after the one this id names, in its key's order (its
+   * content's, for a table without a key); AnyGridDB's after the place
+   * and number `rowAfter` writes. A table read whole a page at a time
+   * misses none of the rows it keeps, whatever rows go meanwhile, where an
+   * offset would skip one, and each page is found by the index, where an
+   * offset walks every row before it. Not with sorts or groups, which
+   * order rows otherwise, nor on a client's copy.
+   */
+  after?: string;
+  /**
+   * Each of AnyGridDB's rows says its place, `ag_place`, which `rowAfter`
+   * reads to start the next page: for a whole read, never in an answer.
+   */
+  place?: boolean;
+  timeZone?: string;
+  me?: string;
+  /**
+   * Among the rows the sorts leave together, the one made last comes
+   * first, where it comes last: a read sorted downward by a field then
+   * starts with the last row of that field's order.
+   */
+  newestFirst?: boolean;
+};
+
+type ProjectedColumn = ColumnRef & {
+  column: EngineColumn;
+  sql: string;
+  /** Why the column could not compile (`error`), as AppError tells it. */
+  cause?: { code: ErrorCode; detail?: string };
+  /** What the engine computes differently for this column (ADR 0005). */
+  limits?: SourceLimit[];
+  /** The message of the error a formula's value may carry (ADR 0036). */
+  errorSql?: string;
+  /** A lookup's or a rollup's values are durations, shown in this format. */
+  duration?: string;
+  /**
+   * The column of `q` that is 1 on the rows where the reader does not see
+   * this field, which another of their attributions shows (ADR 0144).
+   */
+  hiddenOn?: string;
+};
+
+type Prepared = {
+  params: SqlParams;
+  d: SqlDialect;
+  /** Columns of `q` that put rows in a stable order, last in every sort. */
+  orderKeys: readonly string[];
+  /** The rows read, `q`, written out by `finish` (`ROWS`). */
+  derived: string;
+  /** Every column `q` can give: its quoted name, then its SQL on `r`. */
+  items: ReadonlyArray<readonly [string, string]>;
+  /** `from <table> r`, and the rows the reader may see. */
+  source: string;
+  columns: Map<string, ProjectedColumn>;
+  filterContext: FilterContext;
+  where: string;
+  /** Read each date field's time of day beside it (`EngineCatalog.timeOfDay`). */
+  timeOfDay: boolean;
+};
+
+/** `sql as "name"`, or `sql` alone when it already reads that column. */
+function aliased(sql: string, name: string): string {
+  return sql === `r."${name}"` ? sql : `${sql} as "${name}"`;
+}
+
+/**
+ * Where a statement reads its rows from, `q`, until `finish` writes the
+ * derived table there. No SQL holds a NUL: PostgreSQL's text cannot.
+ */
+const ROWS = "\u0000rows\u0000";
+
+/** A column of `q` a statement names: `q."name"`. */
+const NAMED_COLUMN = /(?<![\w"])q\.("[a-z_][a-z0-9_]*")/g;
+
+/**
+ * The statement, with `q` written out at each `ROWS` with only the columns
+ * the statement names, and its id. A count, a footer or a chart reads a
+ * few columns of the page, and an engine may compile every column of a
+ * derived table it materializes, read or not: on MariaDB, a footer of six
+ * figures over a table of 160 formulas took 2.1 GB, and 7 MB once it
+ * carried only the two columns it reads.
+ */
+function finish(prepared: Prepared, text: string): ParameterizedSql {
+  const named = new Set(['"id"']);
+  for (const [, name] of text.matchAll(NAMED_COLUMN)) {
+    if (name) named.add(name);
+  }
+  const select = prepared.items
+    .filter(([name]) => named.has(name))
+    .map(([name, sql]) => (sql === `r.${name}` ? sql : `${sql} as ${name}`));
+  const derived = `(select ${select.join(", ")} ${prepared.source}) q`;
+  return withoutUnreadValues({
+    // A function, which `$'` or `$&` in the SQL does not rewrite.
+    text: text.replaceAll(ROWS, () => derived),
+    values: prepared.params.values,
+  });
+}
+
+function kindOf(typed: { kind: string; elem?: ScalarKind }): FilterKind {
+  if (typed.kind === "array") return "array";
+  if (typed.kind === "null") return "text";
+  return typed.kind as FilterKind;
+}
+
+/** The field is, or a formula gives, what its engine cannot compare. */
+function holdsLargeObject(
+  ctx: ExprContext,
+  column: EngineColumn,
+  kind: string,
+): boolean {
+  const { physical } = column;
+  if (physical) {
+    return (
+      !physical.side &&
+      !physical.controlPlane &&
+      ctx.d.holdsLargeObject?.(physical) === true
+    );
+  }
+  const expr = formulaExprOf(column);
+  const { table } = ctx.catalog;
+  // Most tables hold none: their formulas are not walked for one.
+  const holdsOne = table.columns.some(
+    (item) => item.physical && ctx.d.holdsLargeObject?.(item.physical),
+  );
+  return (
+    kind === "text" &&
+    holdsOne &&
+    expr !== undefined &&
+    givesLargeObject(ctx, table, expr, [`${table.id}:${column.name}`])
+  );
+}
+
+function projectColumn(
+  ctx: ExprContext,
+  column: EngineColumn,
+): ProjectedColumn {
+  const table = ctx.catalog.table;
+  const choices = FIELD_SQL[column.fieldType].choices;
+  const options =
+    choices === "options"
+      ? selectOptionNames(column.config)
+      : choices === "states"
+        ? table.states
+        : undefined;
+  if (isRelationType(column.fieldType)) {
+    return {
+      name: column.name,
+      kind: "links",
+      column,
+      sql: linksJsonSql(ctx, table, "r", column, []),
+    };
+  }
+  const mark = ctx.params.values.length;
+  // The limits this column meets, those of the fields it reads included.
+  const outer = ctx.limits;
+  const limits = new Map<string, SourceLimit>();
+  ctx.limits = limits;
+  try {
+    const typed = compileColumn(ctx, table, "r", column, []);
+    const errorSql = columnError(ctx, table, "r", column);
+    // An error's value is blank (ADR 0036): what else the formula wrote,
+    // around the error, is no value of its cell. A formula that is only
+    // an error is blank already, and SQL Server refuses a CASE of nulls.
+    const sql =
+      FIELD_SQL[column.fieldType].read === "formula" &&
+      errorSql &&
+      typed.kind !== "null"
+        ? `(case when ${errorSql} is null then ${typed.sql} end)`
+        : typed.sql;
+    const duration = computedDuration(ctx, table, column);
+    const base: ProjectedColumn = {
+      name: column.name,
+      kind: isComputedType(column.fieldType)
+        ? kindOf(typed)
+        : storedValueKind(column.fieldType),
+      column,
+      sql,
+      options,
+      ...(column.physical?.controlPlane ? { apart: true } : {}),
+      ...(table.external && holdsLargeObject(ctx, column, typed.kind)
+        ? { noCompare: true }
+        : {}),
+      ...(limits.size > 0 ? { limits: [...limits.values()] } : {}),
+      ...(errorSql ? { errorSql } : {}),
+      ...(duration ? { duration } : {}),
+    };
+    return typed.kind === "array" ? { ...base, elem: typed.elem } : base;
+  } catch (error) {
+    ctx.params.values.length = mark;
+    return {
+      name: column.name,
+      kind: "text",
+      column,
+      sql: ctx.d.nullOf("text"),
+      error: error instanceof Error ? error.message : "Invalid formula",
+      ...(error instanceof AppError
+        ? {
+            cause: {
+              code: error.code,
+              ...(error.detail === undefined ? {} : { detail: error.detail }),
+            },
+          }
+        : {}),
+    };
+  } finally {
+    ctx.limits = outer;
+    for (const [key, limit] of limits) outer?.set(key, limit);
+  }
+}
+
+function assertBounds(spec: ReadSpec): void {
+  if (
+    !Number.isInteger(spec.limit) ||
+    spec.limit < 1 ||
+    spec.limit > MAX_READ_LIMIT
+  ) {
+    throw new AppError("invalid_limit");
+  }
+  const offset = spec.offset ?? 0;
+  if (!Number.isInteger(offset) || offset < 0 || offset > MAX_READ_OFFSET) {
+    throw new AppError("invalid_offset");
+  }
+}
+
+/**
+ * Where AnyGridDB's rows are read from after one, for `ReadSpec.after`:
+ * its place, then its number, which order a read without sorts.
+ */
+export function rowAfter(row: Record<string, unknown>): string {
+  return `${String(row.ag_place)}:${String(row.ag_seq)}`;
+}
+
+/** A place and a number as `rowAfter` writes them, or none. */
+const ROW_AFTER = /^(-?\d+(?:\.\d+)?):(\d+)$/;
+
+/** Where a page that starts after a row starts (`ReadSpec.after`). */
+function afterClause(
+  table: EngineTable,
+  spec: ReadSpec,
+  params: SqlParams,
+): string {
+  const after = spec.after ?? "";
+  // A client's copy is read in AnyGridDB's database, not in the client's
+  // dialect its key is compared in.
+  if (
+    table.external?.synced ||
+    (spec.sort?.length ?? 0) > 0 ||
+    (spec.groupBy?.length ?? 0) > 0 ||
+    spec.newestFirst
+  ) {
+    throw new AppError("invalid_offset");
+  }
+  const at = (index: number) => `q."ag_order_${String(index)}"`;
+  if (!table.external) {
+    const [, place, seq] = ROW_AFTER.exec(after) ?? [];
+    if (place === undefined || seq === undefined) {
+      throw new AppError("invalid_offset");
+    }
+    return `(${at(0)}, q."ag_seq") > (${params.bind(place)}::numeric, ${params.bind(seq)}::bigint)`;
+  }
+  return table.external.key.length > 0
+    ? keyAfter(table, after, params, at)
+    : `${at(0)} > ${params.bind(after)}`;
+}
+
+/** Every column a filter tree reads. */
+function filterColumns(
+  group: FilterGroup,
+  into = new Set<string>(),
+): Set<string> {
+  for (const node of group.conditions) {
+    if (isFilterGroup(node)) {
+      filterColumns(node, into);
+    } else {
+      into.add(node.column);
+    }
+  }
+  return into;
+}
+
+/**
+ * Predicate on `alias` keeping the rows of `table` the reader may see. The
+ * rule is the owner's, so it reads the real values (no field is hidden from
+ * it) and only the columns it names. A rule that no longer compiles keeps
+ * no row: one over a deleted field, and one with a condition that holds no
+ * value its field takes, kept before such a rule was refused. Dropping the
+ * condition would show the rows it was set to hide.
+ */
+function rowScope(
+  ctx: ExprContext,
+  access: EngineAccess,
+  table: EngineTable,
+  alias: string,
+): string | null {
+  const rule = access.rowFilter(table.id);
+  return rule ? rulePredicate(ctx, access, table, alias, rule) : null;
+}
+
+/**
+ * Predicate on `alias` keeping the rows of `table` on which the reader
+ * sees `column` (ADR 0144): those of the attributions that show it, when
+ * other attributions reach other rows. Null where it is shown on every
+ * row read.
+ */
+function fieldScope(
+  ctx: ExprContext,
+  access: EngineAccess,
+  table: EngineTable,
+  column: EngineColumn,
+  alias: string,
+): string | null {
+  const rule = access.shownOn?.(table.id, column.name);
+  return rule ? rulePredicate(ctx, access, table, alias, rule) : null;
+}
+
+/** A condition no row meets, on every engine: SQL Server has no `false`. */
+const NO_ROW_SQL = "(1 = 0)";
+
+/** A rule of the table's owner as a predicate on `alias`, read on real values. */
+function rulePredicate(
+  ctx: ExprContext,
+  access: EngineAccess,
+  table: EngineTable,
+  alias: string,
+  rule: FilterGroup,
+): string {
+  const compile = (params: SqlParams, tz: () => string): string | null => {
+    const privileged: ExprContext = {
+      catalog: { table, tables: ctx.catalog.tables, readable: () => true },
+      d: ctx.d,
+      params,
+      aliases: ctx.aliases,
+      get tz() {
+        return tz();
+      },
+      zone: ctx.zone,
+    };
+    const columns = new Map<string, ProjectedColumn>();
+    for (const name of filterColumns(rule)) {
+      const column = findColumn(table, name);
+      if (!column) {
+        throw new AppError("unknown_column", name);
+      }
+      const projected = projectColumn(privileged, column);
+      if (projected.error) {
+        // Same as a rule that no longer compiles: keep no row.
+        return NO_ROW_SQL;
+      }
+      columns.set(name, projected);
+    }
+    const where = compileFilter(
+      {
+        params,
+        check: "rule",
+        d: ctx.d,
+        me: access.me,
+        columns,
+        get tz() {
+          return tz();
+        },
+        zone: ctx.zone,
+      },
+      rule,
+    );
+    if (!where) {
+      return NO_ROW_SQL;
+    }
+    const select = [
+      aliased(idSql(table, "r"), "id"),
+      ...[...columns.values()].map(
+        (projected) => `${projected.sql} as ${quoteIdent(projected.name)}`,
+      ),
+    ];
+    return `${idSql(table, alias)} in (select q."id" from (select ${select.join(", ")} from ${readTableSql(table)} r) q where ${where})`;
+  };
+  // A dry run on throwaway parameters: a rule that fails must not leave
+  // half its bound values (or the time zone) in the statement.
+  try {
+    compile(new SqlParams(), () => "null::text");
+  } catch {
+    return NO_ROW_SQL;
+  }
+  return compile(ctx.params, () => ctx.tz) ?? NO_ROW_SQL;
+}
+
+function prepare(catalog: EngineCatalog, spec: ReadSpec): Prepared {
+  const params = new SqlParams();
+  let zone: string | undefined;
+  const d = catalog.firstSealReading
+    ? firstSealDialect(dialectOf(catalog.table))
+    : catalog.secondSealReading
+      ? secondSealDialect(dialectOf(catalog.table))
+      : dialectOf(catalog.table);
+  /** The time zone is bound on first use: Postgres rejects an unreferenced parameter. */
+  const tz = (): string =>
+    (zone ??= d.textParam(params.bind(d.zone(spec.timeZone ?? "UTC"))));
+  const access = catalog.access;
+  const ctx: ExprContext = {
+    catalog,
+    d,
+    params,
+    aliases: { next: 0 },
+    get tz() {
+      return tz();
+    },
+    zone: spec.timeZone ?? "UTC",
+    ...(access
+      ? {
+          scope: (table: EngineTable, alias: string) =>
+            rowScope(ctx, access, table, alias),
+          shown: (table: EngineTable, column: EngineColumn, alias: string) =>
+            fieldScope(ctx, access, table, column, alias),
+        }
+      : {}),
+  };
+  const columns = new Map<string, ProjectedColumn>();
+  for (const column of catalog.table.columns) {
+    columns.set(column.name, projectColumn(ctx, column));
+  }
+  const table = catalog.table;
+  // A client's rows keep their order by their key; AnyGridDB's, by the
+  // place people gave them, then by when they came (`row-order.ts`).
+  const stable = table.external
+    ? stableOrderSql(table, "r")
+    : [`r."ag_position"`];
+  const items: Array<readonly [string, string]> = [
+    ['"id"', idSql(table, "r")],
+    ['"ag_status"', systemSql(table, "r", "ag_status")],
+    ...SYSTEM_FIELDS.map(
+      (field) => [`"${field}"`, systemSql(table, "r", field)] as const,
+    ),
+    ...stable.map(
+      (sql, index) => [`"ag_order_${String(index)}"`, sql] as const,
+    ),
+    ...[...columns.values()].map(
+      (projected) => [quoteIdent(projected.name), projected.sql] as const,
+    ),
+    ...[...columns.values()].flatMap((projected, index) =>
+      projected.errorSql
+        ? [[errorColumn(index), projected.errorSql] as const]
+        : [],
+    ),
+  ];
+  /**
+   * A value read past the field's own read, as the reader may see it: not
+   * at all where the field is hidden from them, and only on the rows that
+   * show it (ADR 0144). The filters, the sorts and the page read it.
+   */
+  const asShown = (column: EngineColumn, sql: string): string | undefined => {
+    if (access?.hidden(table.id, column.name)) return undefined;
+    const shown = ctx.shown?.(table, column, "r");
+    return shown ? `(case when ${shown} then ${sql} end)` : sql;
+  };
+  // A date field whose day the dialect reads out of the stored value: its
+  // filters compare that value, which the engine finds by its index.
+  [...columns.values()].forEach((projected, index) => {
+    const physical = projected.column.physical;
+    if (
+      !table.external ||
+      projected.error !== undefined ||
+      projected.kind !== "date" ||
+      physical === undefined ||
+      physical.missing ||
+      physical.controlPlane ||
+      !d.comparesStoredDay?.(projected.column.fieldType, physical)
+    ) {
+      return;
+    }
+    const stored = asShown(
+      projected.column,
+      storedColumnSql(table, "r", physical.name),
+    );
+    if (stored === undefined) return;
+    items.push([storedDayColumn(index), stored]);
+    projected.stored = `q.${storedDayColumn(index)}`;
+  });
+  [...columns.values()].forEach((projected, index) => {
+    const physical = projected.column.physical;
+    if (!projected.errorSql || !physical) return;
+    projected.unread = `q.${errorColumn(index)}`;
+    const stored = d.storedNumber?.(
+      storedColumnSql(table, "r", physical.name),
+      physical,
+    );
+    const number =
+      stored === undefined ? undefined : asShown(projected.column, stored);
+    if (number) {
+      items.push([storedNumberColumn(index), number]);
+      projected.storedNumber = `q.${storedNumberColumn(index)}`;
+    }
+  });
+  // Which rows hide each field the reader sees on others: the page says
+  // so, rather than drawing what reads empty as empty (ADR 0144).
+  [...columns.values()].forEach((projected, index) => {
+    // A field hidden on every row is not drawn at all.
+    if (catalog.access?.hidden(table.id, projected.column.name)) return;
+    const shown = ctx.shown?.(table, projected.column, "r");
+    if (!shown) return;
+    items.push([
+      hiddenColumn(index),
+      `(case when ${shown} then null else 1 end)`,
+    ]);
+    projected.hiddenOn = `q.${hiddenColumn(index)}`;
+  });
+  const own = ctx.scope?.(table, "r");
+  const source = `from ${readTableSql(table)} r${own ? ` where ${own}` : ""}`;
+  const filterContext: FilterContext = {
+    params,
+    check: spec.filterCheck,
+    d,
+    me: spec.me,
+    columns,
+    get tz() {
+      return tz();
+    },
+    zone: ctx.zone,
+  };
+  // Do not object-spread `filterContext`: its `tz` getter would run now and
+  // bind a time zone Postgres never sees in the SQL (42P18).
+  const visible = spec.fields;
+  const searchContext: FilterContext = visible
+    ? {
+        params: filterContext.params,
+        d: filterContext.d,
+        me: filterContext.me,
+        columns: new Map(
+          [...columns].filter(([name]) => visible.includes(name)),
+        ),
+        get tz() {
+          return filterContext.tz;
+        },
+        zone: filterContext.zone,
+      }
+    : filterContext;
+  const clauses = [
+    compileFilter(filterContext, spec.filter),
+    compileSearch(searchContext, spec.search),
+  ];
+  if (spec.rowIds) {
+    if (spec.rowIds.length === 0 || spec.rowIds.length > MAX_READ_LIMIT) {
+      throw new AppError("invalid_limit");
+    }
+    // A client table's ids are text, AnyGridDB's are uuids: a text that
+    // is not one names none of its rows.
+    const wanted = table.external
+      ? spec.rowIds
+      : spec.rowIds.filter((id) => UUID.test(id));
+    const list = d.textList(wanted, (value) => params.bind(value));
+    clauses.push(
+      table.external
+        ? d.inTexts(`q."id"`, list)
+        : `q."id" = any(${list}::uuid[])`,
+    );
+  }
+  if (spec.excludeRowIds && spec.excludeRowIds.length > 0) {
+    if (spec.excludeRowIds.length > MAX_READ_LIMIT) {
+      throw new AppError("invalid_limit");
+    }
+    const skipped = table.external
+      ? spec.excludeRowIds
+      : spec.excludeRowIds.filter((id) => UUID.test(id));
+    if (skipped.length > 0) {
+      const list = d.textList(skipped, (value) => params.bind(value));
+      clauses.push(
+        table.external
+          ? `not (${d.inTexts(`q."id"`, list)})`
+          : `not (q."id" = any(${list}::uuid[]))`,
+      );
+    }
+  }
+  if (spec.after !== undefined) {
+    clauses.push(afterClause(table, spec, params));
+  }
+  const present = clauses.filter((clause): clause is string => clause !== null);
+  const where = present.length > 0 ? ` where ${present.join(" and ")}` : "";
+  return {
+    params,
+    d,
+    orderKeys: [
+      ...stable.map((_, index) => `ag_order_${String(index)}`),
+      ...(table.external ? [] : ["ag_seq"]),
+    ],
+    derived: ROWS,
+    items,
+    source,
+    columns,
+    filterContext,
+    where,
+    timeOfDay: catalog.timeOfDay === true,
+  };
+}
+
+/**
+ * Files make no group. Nor do links on Oracle: a cell holds them as a CLOB,
+ * which that engine neither compares nor groups.
+ */
+function groupable(ref: ProjectedColumn, d: SqlDialect): boolean {
+  return ref.kind !== "files" && !(ref.kind === "links" && d.name === "oracle");
+}
+
+function lookupRef(
+  prepared: Prepared,
+  name: string,
+  purpose: "sort" | "group",
+): ProjectedColumn {
+  const ref = prepared.columns.get(name);
+  if (!ref) {
+    throw new AppError("unknown_column", name);
+  }
+  if (ref.noCompare) throw new AppError("not_comparable", ref.column.label);
+  if (purpose === "group" && !groupable(ref, prepared.d)) {
+    throw new AppError("invalid_group");
+  }
+  if (ref.column.physical?.controlPlane) {
+    throw new AppError("control_plane_sort", ref.column.label);
+  }
+  return ref;
+}
+
+/** Scalar expression that orders rows by a column. */
+function orderSql(prepared: Prepared, ref: ProjectedColumn): string {
+  const x = refSql(ref.name);
+  const d = prepared.d;
+  const list = (items: readonly string[]) =>
+    d.textList(items, (value) => prepared.params.bind(value));
+  switch (ref.kind) {
+    case "text":
+      // An empty text sorts with the cell never filled, as it groups.
+      // Oracle already holds one for the other.
+      return ref.options
+        ? d.optionPosition(x, list(ref.options))
+        : d.sortText(d.name === "oracle" ? x : `nullif(${x}, '')`);
+    case "boolean":
+      return `(case when ${d.cond(x)} then 1 else 0 end)`;
+    case "datetime":
+    case "date":
+      return x;
+    case "number":
+      return ref.storedNumber ?? x;
+    case "user":
+      return `${x}::text`;
+    case "links":
+      return d.sortText(d.firstLinkLabel(x));
+    case "files":
+      return d.name === "postgres"
+        ? `coalesce(cardinality(${x}), 0)`
+        : d.unavailable("array");
+    case "options":
+      if (d.name !== "postgres") return d.unavailable("array");
+      return ref.options
+        ? `array_position(${prepared.params.bindTextArray(ref.options)}, ${x}[1])`
+        : `nullif(array_to_string(${x}, ','), '')`;
+    default:
+      return d.listSortText(x);
+  }
+}
+
+/**
+ * A group's key. A date groups by its day, an instant by its day where
+ * the reader is; with a `span`, by the first day of that day's week,
+ * month, quarter, or year. A span means nothing to another field.
+ */
+/** The kinds that can hold an empty value, which is no value. */
+const EMPTIABLE: ReadonlySet<string> = new Set([
+  "text",
+  "options",
+  "users",
+  "files",
+  "array",
+]);
+
+function groupKeySql(
+  prepared: Prepared,
+  ref: ProjectedColumn,
+  span?: DateSpan,
+): string {
+  const x = refSql(ref.name);
+  const d = prepared.d;
+  if (ref.kind === "datetime" || (ref.kind === "date" && span)) {
+    const day =
+      ref.kind === "datetime"
+        ? d.localDate(x, prepared.filterContext.tz, prepared.filterContext.zone)
+        : x;
+    return d.groupKey(span ? d.startOf(day, span) : day, "date");
+  }
+  // An exact number's key is its canonical text: as a JSON number, two
+  // large values would round to one label (ADR 0023). A count or a
+  // duration stays a JSON number.
+  if (isExactNumber(ref)) return d.groupKey(d.numberText(x), "text");
+  // What holds nothing has one key: an empty text and an empty list group
+  // with the cell never filled, as the "is empty" filter finds them.
+  // A choice among options is one of them or nothing.
+  const value =
+    EMPTIABLE.has(ref.kind) && !(ref.kind === "text" && ref.options)
+      ? `(case when ${emptySql(ref, d)} then null else ${x} end)`
+      : x;
+  return d.groupKey(value, ref.kind === "number" ? "number" : jsonKind(ref));
+}
+
+/** How a column's value travels as JSON. */
+function jsonKind(ref: ProjectedColumn): JsonKind {
+  switch (ref.kind) {
+    case "number":
+      return isExactNumber(ref) ? "text" : "number";
+    case "boolean":
+    case "date":
+    case "datetime":
+      return ref.kind;
+    case "links":
+    case "array":
+      return "json";
+    default:
+      return "text";
+  }
+}
+
+/**
+ * Groups first, then sorts, then insertion order, which `newestFirst`
+ * turns round. Rows whose group values order alike but group apart (two
+ * texts a collation calls equal, lists that start alike) are told apart
+ * by their key, so each group's rows follow each other and a group
+ * starts at one place only.
+ */
+function orderClause(
+  prepared: Prepared,
+  spec: Pick<ReadSpec, "groupBy" | "sort" | "newestFirst">,
+): string {
+  const parts: string[] = [];
+  const seen = new Set<string>();
+  for (const group of spec.groupBy ?? []) {
+    const ref = lookupRef(prepared, group.column, "group");
+    const order = orderSql(prepared, ref);
+    const key = groupKeySql(prepared, ref);
+    parts.push(prepared.d.orderTerm(order, group.direction));
+    // Where the key is the value itself, it already orders the rows (and
+    // SQL Server refuses a term twice).
+    if (key !== order) parts.push(prepared.d.groupKeyOrder(key));
+    seen.add(group.column);
+  }
+  for (const sort of spec.sort ?? []) {
+    if (seen.has(sort.column)) {
+      continue;
+    }
+    const ref = lookupRef(prepared, sort.column, "sort");
+    parts.push(prepared.d.orderTerm(orderSql(prepared, ref), sort.direction));
+  }
+  const made = spec.newestFirst ? "desc" : "asc";
+  for (const key of prepared.orderKeys) parts.push(`q."${key}" ${made}`);
+  return ` order by ${parts.join(", ")}`;
+}
+
+/** Aggregates whose result has the column's own precision. */
+const EXACT_AGGREGATES = new Set([
+  "sum",
+  "avg",
+  "median",
+  "min",
+  "max",
+  "std_dev",
+]);
+
+/** Small bounded numbers stay JSON numbers; every other number is exact. */
+const FLOAT_SAFE_TYPES = new Set(["rating", "duration", "autonumber"]);
+
+function isComputed(ref: ProjectedColumn): boolean {
+  const type = ref.column.fieldType;
+  return type === "formula" || type === "lookup" || type === "rollup";
+}
+
+/**
+ * The longest text a computed cell gives: five times the longest stored
+ * cell. Past it the cell is empty and carries an error, so that one formula
+ * cannot make a page too large to hold.
+ */
+export const MAX_COMPUTED_TEXT = ceilingOf("formula.computed_chars");
+
+function boundsText(ref: ProjectedColumn): boolean {
+  return isComputed(ref) && ref.kind === "text";
+}
+
+/** Whether a read holds a text a formula computes, which may be long. */
+export function readsComputedText(page: {
+  columns: readonly ProjectedColumn[];
+}): boolean {
+  return page.columns.some(boundsText);
+}
+
+function isExactNumber(ref: ProjectedColumn): boolean {
+  return ref.kind === "number" && !FLOAT_SAFE_TYPES.has(ref.column.fieldType);
+}
+
+/**
+ * An aggregate of exact numbers as its field reads: canonical for a
+ * computed one, whose scale is the engine's; a stored one keeps its scale.
+ */
+function exactAggregateText(
+  d: Prepared["d"],
+  ref: ProjectedColumn,
+  value: string,
+): string {
+  return readsCanonically(d, ref) ? d.computedText(value) : d.exactText(value);
+}
+
+/**
+ * A computed number, one kept in a side table, or one whose type pads it:
+ * written without the zeros, the same on every engine.
+ */
+function readsCanonically(d: Prepared["d"], ref: ProjectedColumn): boolean {
+  const physical = ref.column.physical;
+  return (
+    isComputed(ref) ||
+    physical?.side === true ||
+    (physical !== undefined && d.readsCanonical?.(physical) === true)
+  );
+}
+
+/** The key of a row's formula errors: field name to message (ADR 0036). */
+export const ROW_ERRORS = "ag_errors";
+
+/** The key of a row's times of day: date field name to its time (ADR 0184). */
+const ROW_TIMES = "ag_times";
+
+/** The time of day a row's date field holds as stored, when it was asked. */
+export function rowTime(
+  row: Readonly<Record<string, unknown>>,
+  name: string,
+): string | null {
+  const times = row[ROW_TIMES];
+  if (!times || typeof times !== "object") return null;
+  const time = (times as Record<string, unknown>)[name];
+  return typeof time === "string" ? time : null;
+}
+
+/** The key of a row's fields hidden on it: field name to "hidden" (ADR 0144). */
+export const ROW_HIDDEN = "ag_hidden";
+
+/** Whether the reader sees a field on other rows but not on this one. */
+export function rowHidden(
+  row: Readonly<Record<string, unknown>>,
+  name: string,
+): boolean {
+  const hidden = row[ROW_HIDDEN];
+  return (
+    !!hidden &&
+    typeof hidden === "object" &&
+    (hidden as Record<string, unknown>)[name] === "hidden"
+  );
+}
+
+/** The message of the error a field's value is in a row, or null. */
+export function rowError(
+  row: Readonly<Record<string, unknown>>,
+  name: string,
+): string | null {
+  const errors = row[ROW_ERRORS];
+  if (!errors || typeof errors !== "object") return null;
+  const message = (errors as Record<string, unknown>)[name];
+  return typeof message === "string" ? message : null;
+}
+
+/** The column of `q` that holds the error of the `index`th column. */
+function errorColumn(index: number): string {
+  return `"ag_e${String(index)}"`;
+}
+
+/** The column of `q` that says the `index`th column is hidden on a row. */
+function hiddenColumn(index: number): string {
+  return `"ag_h${String(index)}"`;
+}
+
+function storedNumberColumn(index: number): string {
+  return `"ag_n${String(index)}"`;
+}
+
+function storedDayColumn(index: number): string {
+  return `"ag_d${String(index)}"`;
+}
+
+/**
+ * The errors of a page's formulas, one object per row (ADR 0036): each
+ * field whose value is an error, with its message. Absent when none of
+ * the fields read can carry one.
+ */
+function errorsEntry(
+  prepared: Prepared,
+  names: readonly string[],
+): readonly [string, string] | undefined {
+  const order = [...prepared.columns.keys()];
+  const d = prepared.d;
+  const entries = names.flatMap((name) => {
+    const ref = prepared.columns.get(name);
+    if (!ref) return [];
+    const own = ref.errorSql
+      ? `q.${errorColumn(order.indexOf(name))}`
+      : undefined;
+    const tooLong = boundsText(ref)
+      ? `(case when ${d.textLength(refSql(name))} > ${String(MAX_COMPUTED_TEXT)} then ${d.errorMessage("'Text too long'")} end)`
+      : undefined;
+    const message =
+      own && tooLong ? `coalesce(${own}, ${tooLong})` : (own ?? tooLong);
+    return message ? [[name, d.errorJson(message)] as const] : [];
+  });
+  if (entries.length === 0) return undefined;
+  return [ROW_ERRORS, prepared.d.json(prepared.d.jsonObject(entries), "json")];
+}
+
+/**
+ * The fields of a page hidden on each row, one object per row (ADR 0144):
+ * each with "hidden". Absent when the reader sees every field on every
+ * row they read.
+ */
+function hiddenEntry(
+  prepared: Prepared,
+  names: readonly string[],
+): readonly [string, string] | undefined {
+  const d = prepared.d;
+  const entries = names.flatMap((name) => {
+    const flag = prepared.columns.get(name)?.hiddenOn;
+    return flag
+      ? [
+          [
+            name,
+            d.errorJson(
+              `(case when ${flag} = 1 then ${d.errorMessage("'hidden'")} end)`,
+            ),
+          ] as const,
+        ]
+      : [];
+  });
+  if (entries.length === 0) return undefined;
+  return [ROW_HIDDEN, d.json(d.jsonObject(entries), "json")];
+}
+
+/**
+ * The stored floats of a page, coded for `withExactFloats`, which puts each
+ * in its field: their engine has no decimal text that keeps them whole.
+ */
+function floatsEntry(
+  prepared: Prepared,
+  names: readonly string[],
+): readonly [string, string] | undefined {
+  const d = prepared.d;
+  const entries = names.flatMap((name) => {
+    const ref = prepared.columns.get(name);
+    const physical = ref?.column.physical;
+    if (!ref?.storedNumber || !physical || ref.kind !== "number") return [];
+    const output = d.floatOutput?.(ref.storedNumber, physical);
+    return output ? [[name, output] as const] : [];
+  });
+  if (entries.length === 0) return undefined;
+  return [ROW_FLOATS, d.json(d.jsonObject(entries), "json")];
+}
+
+/**
+ * The time of day each date field's stored value holds, one object per
+ * row, for a seal (ADR 0184). Absent unless asked, or where no date field
+ * reads its day out of a stored value.
+ */
+function timesEntry(
+  prepared: Prepared,
+  names: readonly string[],
+): readonly [string, string] | undefined {
+  if (!prepared.timeOfDay) return undefined;
+  const d = prepared.d;
+  const entries = names.flatMap((name) => {
+    const ref = prepared.columns.get(name);
+    const physical = ref?.column.physical;
+    if (ref?.kind !== "date" || !ref.stored || !physical) return [];
+    const text = d.storedTimeText?.(ref.stored, physical);
+    return text ? [[name, text] as const] : [];
+  });
+  if (entries.length === 0) return undefined;
+  return [ROW_TIMES, d.json(d.jsonObject(entries), "json")];
+}
+
+function projection(
+  prepared: Prepared,
+  fields: readonly string[] | undefined,
+  place = false,
+): string {
+  const names = fields ?? [...prepared.columns.keys()];
+  const d = prepared.d;
+  const entries: Array<readonly [string, string]> = [
+    ["id", `q."id"`],
+    ["ag_status", `q."ag_status"`],
+    // An exact decimal, as text (a JSON number would round a long one):
+    // `rowAfter` hands it back as it came. AnyGridDB's tables are
+    // PostgreSQL's.
+    ...(place
+      ? [["ag_place", d.json(`q."ag_order_0"::text`, "text")] as const]
+      : []),
+  ];
+  for (const field of SYSTEM_FIELDS) {
+    const kind: JsonKind =
+      field === "ag_seq"
+        ? "number"
+        : field.endsWith("_at")
+          ? "datetime"
+          : "text";
+    entries.push([field, d.json(`q."${field}"`, kind)]);
+  }
+  for (const name of names) {
+    const ref = prepared.columns.get(name);
+    if (!ref) {
+      throw new AppError("unknown_column", name);
+    }
+    quoteIdent(name);
+    // A JSON number would round through a float in the client: exact
+    // numbers travel as decimal text (ADR 0023). A stored one keeps its
+    // scale; a computed one reads canonical (14.5), the same everywhere,
+    // as does one AnyGridDB keeps in a side table, whose scale is its own.
+    const value = isExactNumber(ref)
+      ? readsCanonically(d, ref)
+        ? d.computedText(refSql(name))
+        : d.exactText(refSql(name))
+      : ref.kind === "array" && ref.elem === "number" && d.name === "postgres"
+        ? // A list's numbers are computed: canonical, as on every engine.
+          `array(select trim_scale(v)::text from unnest(${refSql(name)}) v)`
+        : boundsText(ref)
+          ? `(case when ${d.textLength(refSql(name))} <= ${String(MAX_COMPUTED_TEXT)} then ${refSql(name)} end)`
+          : refSql(name);
+    entries.push([name, d.json(value, jsonKind(ref))]);
+  }
+  const errors = errorsEntry(prepared, names);
+  if (errors) entries.push(errors);
+  const hidden = hiddenEntry(prepared, names);
+  if (hidden) entries.push(hidden);
+  const floats = floatsEntry(prepared, names);
+  if (floats) entries.push(floats);
+  const times = timesEntry(prepared, names);
+  if (times) entries.push(times);
+  return d.row(entries);
+}
+
+/** Page of rows, ordered by groups, then sorts, then insertion order. */
+export function buildReadRows(
+  catalog: EngineCatalog,
+  spec: ReadSpec,
+): ParameterizedSql & { columns: ProjectedColumn[] } {
+  assertBounds(spec);
+  const prepared = prepare(catalog, spec);
+  const order = orderClause(prepared, spec);
+  const page = prepared.d.limitOffset(spec.limit, spec.offset ?? 0, (value) =>
+    prepared.params.bind(value),
+  );
+  const rows = `${prepared.derived}${prepared.where}${order}${page}`;
+  return {
+    ...finish(
+      prepared,
+      `select ${projection(prepared, spec.fields, spec.place === true && !catalog.table.external)} from ${
+        prepared.d.name === "postgres" ? pageFirst(rows, order) : rows
+      }`,
+    ),
+    columns: [...prepared.columns.values()],
+  };
+}
+
+/**
+ * The page's rows found first, as they are stored, then written out.
+ * PostgreSQL writes a row out as it reads it, the rows a page skips
+ * included: at the 500,000th row of a million, that was nine tenths of
+ * the read. The page keeps its order, which a subquery does not promise.
+ */
+function pageFirst(rows: string, order: string): string {
+  return `(select q.* from ${rows}) q${order}`;
+}
+
+/**
+ * Throws what a read would refuse in `filter`, read alone under `check`,
+ * and runs nothing: a row rule before it is kept, a request's own filter
+ * before a view's joins it.
+ */
+export function checkFilter(
+  catalog: EngineCatalog,
+  filter: FilterGroup,
+  check: FilterCheck,
+  me?: string,
+): void {
+  prepare(catalog, { filter, filterCheck: check, me, limit: 1 });
+}
+
+export function buildCountRows(
+  catalog: EngineCatalog,
+  spec: Omit<ReadSpec, "limit">,
+): ParameterizedSql {
+  const prepared = prepare(catalog, { ...spec, limit: 1 });
+  return finish(
+    prepared,
+    `select ${prepared.d.count("count(*)")} as "total" from ${prepared.derived}${prepared.where}`,
+  );
+}
+
+/**
+ * Row counts for every level of the grouping, as one grouping-sets query.
+ * Each output row carries `k0…kN` (JSON keys), `depth`, and `count`. With
+ * `starts`, also where the group's rows begin in the read's order
+ * (`start`, from 0) and how far they reach (`span`, equal to `count` when
+ * they follow each other), ordered by `start`: a grid lays its group
+ * headers out from them before it reads the rows. That numbers every row
+ * of the view, so only the grid's first page asks for it.
+ */
+export function buildGroupCounts(
+  catalog: EngineCatalog,
+  spec: Omit<ReadSpec, "limit">,
+  options: { starts?: boolean } = {},
+): ParameterizedSql | null {
+  const groups = spec.groupBy ?? [];
+  if (groups.length === 0) {
+    return null;
+  }
+  // Keep in lockstep with MAX_VIEW_GROUPS in view-config.ts (avoid a cycle).
+  if (groups.length > 5) {
+    throw new AppError("invalid_group");
+  }
+  const prepared = prepare(catalog, { ...spec, limit: 1 });
+  const keys: string[] = [];
+  for (const [index, group] of groups.entries()) {
+    const ref = lookupRef(prepared, group.column, "group");
+    keys.push(`${groupKeySql(prepared, ref)} as "k${index}"`);
+  }
+  const starts = options.starts === true;
+  if (starts) {
+    keys.push(
+      `row_number() over (${orderClause(prepared, spec).trim()}) as "rn"`,
+    );
+  }
+  return finish(
+    prepared,
+    prepared.d.groupCounts({
+      keys: groups.length,
+      source: `select ${keys.join(", ")} from ${prepared.derived}${prepared.where}`,
+      limit: MAX_GROUPS,
+      starts,
+      bind: (value) => prepared.params.bind(value),
+    }),
+  );
+}
+
+/**
+ * One aggregate per group of up to two fields, computed where the rows
+ * live (a chart's bars, or its series): `k0`, `k1`, and `a0` per group.
+ * The median, which reads each group's rows again, is not one of them.
+ * `spans` gives, for the group at the same place, the span its dates are
+ * grouped by: a month's rows together, named by the month's first day.
+ */
+export function buildGroupAggregates(
+  catalog: EngineCatalog,
+  spec: Omit<ReadSpec, "limit" | "groupBy">,
+  input: {
+    groups: readonly string[];
+    item: AggregateItem;
+    limit?: number;
+    spans?: ReadonlyArray<DateSpan | undefined>;
+  },
+): ParameterizedSql {
+  if (input.groups.length === 0 || input.groups.length > 2) {
+    throw new AppError("invalid_group");
+  }
+  if (input.item.fn === "median") throw new AppError("invalid_aggregate");
+  const prepared = prepare(catalog, { ...spec, limit: 1 });
+  const d = prepared.d;
+  const keys = input.groups.map(
+    (name, index) =>
+      `${groupKeySql(prepared, lookupRef(prepared, name, "group"), input.spans?.[index])} as "k${String(index)}"`,
+  );
+  const ref = prepared.columns.get(input.item.column);
+  if (!ref) throw new AppError("unknown_column", input.item.column);
+  const value = aggregateSql(d, ref, input.item.fn, "");
+  // A sum, mean, or extreme of exact numbers is exact too (ADR 0023).
+  const exact = EXACT_AGGREGATES.has(input.item.fn) && isExactNumber(ref);
+  const kind: JsonKind = exact
+    ? "text"
+    : (input.item.fn === "earliest" || input.item.fn === "latest") &&
+        (ref.kind === "date" || ref.kind === "datetime")
+      ? ref.kind
+      : "number";
+  return finish(
+    prepared,
+    d.groupAggregates({
+      keys: input.groups.length,
+      source: `select ${keys.join(", ")}, ${refSql(ref.name)} as ${quoteIdent(ref.name)}${ref.unread ? `, ${ref.unread}` : ""} from ${prepared.derived}${prepared.where}`,
+      value: exact ? exactAggregateText(d, ref, value) : value,
+      kind,
+      limit: Math.min(input.limit ?? MAX_GROUPS, MAX_GROUPS),
+      bind: (bound) => prepared.params.bind(bound),
+    }),
+  );
+}
+
+/** The most bins a histogram has: as many as a chart shows categories. */
+export const MAX_HISTOGRAM_BINS = ceilingOf("chart.histogram_bins");
+
+/**
+ * The rows counted in equal bins of a number field, where the rows live:
+ * `k0`, a bin's place from 0, and `a0`, its rows. `lo` and `hi` are the
+ * least and the greatest value of the same rows, read before. A value on
+ * the line between two bins goes to the upper one, and the greatest to
+ * the last; rows without a value are left out. When every value is the
+ * same, they all count in the first bin.
+ */
+export function buildHistogram(
+  catalog: EngineCatalog,
+  spec: Omit<ReadSpec, "limit" | "groupBy">,
+  input: { column: string; lo: number; hi: number; bins: number },
+): ParameterizedSql {
+  if (
+    !Number.isFinite(input.lo) ||
+    !Number.isFinite(input.hi) ||
+    input.lo > input.hi ||
+    !Number.isInteger(input.bins) ||
+    input.bins < 2 ||
+    input.bins > MAX_HISTOGRAM_BINS
+  ) {
+    throw new AppError("invalid_arguments");
+  }
+  const prepared = prepare(catalog, { ...spec, limit: 1 });
+  const ref = prepared.columns.get(input.column);
+  if (!ref) throw new AppError("unknown_column", input.column);
+  if (ref.kind !== "number") throw new AppError("invalid_column");
+  const d = prepared.d;
+  // The least value and a bin's width go as decimals, each engine told
+  // they are numbers: a client engine is given text, and none can tell
+  // the type of two bound values it is asked to subtract.
+  const bound = (value: number): string => {
+    const decimal = numberToDecimal(value);
+    if (decimal === undefined) throw new AppError("invalid_arguments");
+    return d.numberParam(prepared.params.bind(decimal));
+  };
+  const place =
+    input.lo === input.hi
+      ? "0"
+      : d.histogramBucket(
+          refSql(ref.name),
+          bound(input.lo),
+          bound((input.hi - input.lo) / input.bins),
+          input.bins,
+        );
+  // The key has the shape of any other group's, so each engine's
+  // `groupAggregates` reads it.
+  const bucket = d.groupKey(place, "number");
+  // Bins share the values read: one no read can hold has no place in them.
+  const read = `${refSql(ref.name)} is not null`;
+  const where =
+    prepared.where.length > 0
+      ? `${prepared.where} and ${read}`
+      : ` where ${read}`;
+  return finish(
+    prepared,
+    d.groupAggregates({
+      keys: 1,
+      source: `select ${bucket} as "k0" from ${prepared.derived}${where}`,
+      value: "count(*)",
+      kind: "number",
+      limit: input.bins,
+      bind: (bound) => prepared.params.bind(bound),
+    }),
+  );
+}
+
+export const AGGREGATE_FNS = [
+  "count_all",
+  "count_empty",
+  "count_filled",
+  "count_unique",
+  "percent_empty",
+  "percent_filled",
+  "percent_unique",
+  "sum",
+  "avg",
+  "median",
+  "min",
+  "max",
+  "std_dev",
+  "earliest",
+  "latest",
+  "date_range_days",
+  "checked",
+  "unchecked",
+  "percent_checked",
+  "percent_unchecked",
+] as const;
+
+export type AggregateFn = (typeof AGGREGATE_FNS)[number];
+
+const COMMON_AGGREGATES: AggregateFn[] = [
+  "count_all",
+  "count_empty",
+  "count_filled",
+  "count_unique",
+  "percent_empty",
+  "percent_filled",
+  "percent_unique",
+];
+
+export function aggregateFunctionsFor(
+  kind: FilterKind,
+): readonly AggregateFn[] {
+  switch (kind) {
+    case "number":
+      return [
+        ...COMMON_AGGREGATES,
+        "sum",
+        "avg",
+        "median",
+        "min",
+        "max",
+        "std_dev",
+      ];
+    case "date":
+    case "datetime":
+      return [...COMMON_AGGREGATES, "earliest", "latest", "date_range_days"];
+    case "boolean":
+      return [
+        "count_all",
+        "checked",
+        "unchecked",
+        "percent_checked",
+        "percent_unchecked",
+      ];
+    default:
+      return COMMON_AGGREGATES;
+  }
+}
+
+/** The figures that tell values apart, which a large object cannot do. */
+const COUNTS_DISTINCT: ReadonlySet<AggregateFn> = new Set([
+  "count_unique",
+  "percent_unique",
+]);
+
+/** The figures a field offers, as its engine holds it. */
+export function aggregatesOfField(field: {
+  kind: FilterKind;
+  noCompare?: boolean;
+}): readonly AggregateFn[] {
+  const all = aggregateFunctionsFor(field.kind);
+  return field.noCompare ? all.filter((fn) => !COUNTS_DISTINCT.has(fn)) : all;
+}
+
+export const aggregateItemSchema = z.object({
+  column: columnNameSchema,
+  fn: z.enum(AGGREGATE_FNS),
+});
+
+export type AggregateItem = z.infer<typeof aggregateItemSchema>;
+
+/** Figures that count rows, which a value no read can hold still fills. */
+const COUNTS_ROWS: ReadonlySet<AggregateFn> = new Set([
+  "count_all",
+  "count_empty",
+  "count_filled",
+  "percent_empty",
+  "percent_filled",
+]);
+
+/**
+ * A figure over the rows. One that needs a value a read cannot hold is
+ * left empty, as one too large for the database is: leaving that value
+ * out would show a wrong total with nothing to say so.
+ */
+function aggregateSql(
+  d: SqlDialect,
+  ref: ProjectedColumn,
+  fn: AggregateFn,
+  source: string,
+): string {
+  const figure = figureSql(d, ref, fn, source);
+  return ref.unread && !COUNTS_ROWS.has(fn)
+    ? `(case when count(${ref.unread}) = 0 then ${figure} end)`
+    : figure;
+}
+
+function figureSql(
+  d: SqlDialect,
+  ref: ProjectedColumn,
+  fn: AggregateFn,
+  /** The rows aggregated, for what needs them again (the median). */
+  source: string,
+): string {
+  if (!aggregateFunctionsFor(ref.kind).includes(fn)) {
+    throw new AppError("invalid_aggregate");
+  }
+  if (ref.noCompare && COUNTS_DISTINCT.has(fn)) {
+    throw new AppError("not_comparable", ref.column.label);
+  }
+  const x = refSql(ref.name);
+  const physical = ref.column.physical;
+  const summed =
+    physical && !isComputed(ref) ? (d.summed?.(x, physical) ?? x) : x;
+  const empty = emptySql(ref, d);
+  const unchecked = d.cond(`coalesce(${x}, ${d.boolLiteral(false)})`);
+  const percent = (count: string): string =>
+    `round(100.0 * (${count}) / nullif(count(*), 0), 2)`;
+  // A distinct count over the filled values: PostgreSQL filters the
+  // aggregate, others leave the empty ones out with a case.
+  const distinctFilled =
+    d.name === "postgres"
+      ? `count(distinct ${x}) filter (where not ${empty})`
+      : `count(distinct case when not ${empty} then ${x} end)`;
+  switch (fn) {
+    case "count_all":
+      return "count(*)";
+    case "count_empty":
+      return d.countWhere(empty);
+    case "count_filled":
+      return d.countWhere(`not ${empty}`);
+    case "count_unique":
+      return distinctFilled;
+    case "percent_empty":
+      return percent(d.countWhere(empty));
+    case "percent_filled":
+      return percent(d.countWhere(`not ${empty}`));
+    case "percent_unique":
+      return percent(distinctFilled);
+    case "sum":
+      return `sum(${summed})`;
+    case "avg":
+      return `avg(${summed})`;
+    case "median":
+      return d.median(x, source);
+    case "min":
+    case "earliest":
+      return `min(${x})`;
+    case "max":
+    case "latest":
+      return `max(${x})`;
+    case "std_dev":
+      return d.stddev(x);
+    case "date_range_days":
+      return ref.kind === "date"
+        ? d.daysBetween(`max(${x})`, `min(${x})`)
+        : `round(${d.secondsBetween(`max(${x})`, `min(${x})`)} / 86400, 2)`;
+    case "checked":
+      return d.countWhere(d.cond(x));
+    case "unchecked":
+      return d.countWhere(`not ${unchecked}`);
+    case "percent_checked":
+      return percent(d.countWhere(d.cond(x)));
+    case "percent_unchecked":
+      return percent(d.countWhere(`not ${unchecked}`));
+  }
+}
+
+/** One row with `a0…aN`, the requested aggregates over the filtered rows. */
+export function buildAggregates(
+  catalog: EngineCatalog,
+  spec: Omit<ReadSpec, "limit">,
+  items: readonly AggregateItem[],
+): ParameterizedSql {
+  if (items.length === 0 || items.length > 60) {
+    throw new AppError("invalid_aggregate");
+  }
+  const prepared = prepare(catalog, { ...spec, limit: 1 });
+  const d = prepared.d;
+  // Each aggregate is computed in a derived table, and only its result is
+  // made JSON: T-SQL evaluates `count(*)` inside FOR JSON's subquery once
+  // per outer row, over that subquery's single row (always 1).
+  const values = items.map(
+    (item, index): { name: string; sql: string; kind: JsonKind } => {
+      const ref = prepared.columns.get(item.column);
+      if (!ref) {
+        throw new AppError("unknown_column", item.column);
+      }
+      const value = aggregateSql(
+        d,
+        ref,
+        item.fn,
+        `${prepared.derived}${prepared.where}`,
+      );
+      const name = `a${String(index)}`;
+      // A sum, mean, or extreme of exact numbers is exact too (ADR 0023).
+      if (EXACT_AGGREGATES.has(item.fn) && isExactNumber(ref)) {
+        return { name, sql: exactAggregateText(d, ref, value), kind: "text" };
+      }
+      const kind: JsonKind =
+        (item.fn === "earliest" || item.fn === "latest") &&
+        (ref.kind === "date" || ref.kind === "datetime")
+          ? ref.kind
+          : "number";
+      return { name, sql: value, kind };
+    },
+  );
+  const inner = values
+    .map((value) => `${value.sql} as "${value.name}"`)
+    .join(", ");
+  const entries = values.map((value): readonly [string, string] => [
+    value.name,
+    d.json(`a."${value.name}"`, value.kind),
+  ]);
+  return finish(
+    prepared,
+    `select ${d.row(entries)} from (select ${inner} from ${prepared.derived}${prepared.where}) a`,
+  );
+}
+
+/** Kind of each column as reads see it, for clients choosing operators and renderers. */
+export function describeColumns(catalog: EngineCatalog): Array<{
+  name: string;
+  kind: FilterKind;
+  elem?: ScalarKind;
+  error?: string;
+  cause?: { code: ErrorCode; detail?: string };
+  limits?: SourceLimit[];
+  duration?: string;
+  /** Set when rows cannot be grouped by the field. */
+  noGroup?: true;
+  /** Set when its engine cannot sort it or compare its whole value. */
+  noCompare?: true;
+}> {
+  const prepared = prepare(catalog, { limit: 1 });
+  return [...prepared.columns.values()].map((ref) => ({
+    name: ref.name,
+    kind: ref.kind,
+    ...(ref.elem ? { elem: ref.elem } : {}),
+    ...(ref.error ? { error: ref.error } : {}),
+    ...(ref.cause ? { cause: ref.cause } : {}),
+    ...(ref.limits ? { limits: ref.limits } : {}),
+    ...(ref.duration ? { duration: ref.duration } : {}),
+    ...(groupable(ref, prepared.d) && !ref.noCompare
+      ? {}
+      : { noGroup: true as const }),
+    ...(ref.noCompare ? { noCompare: true as const } : {}),
+  }));
+}

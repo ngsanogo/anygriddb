@@ -1,0 +1,87 @@
+version: 2
+updates:
+  # The updater runs an older Node than AnyGridDB needs. package.json says
+  # Node 26 in devEngines, where pnpm warns, not in engines, where the
+  # updater stops before resolving anything; mise.toml, CI and the image
+  # pin Node 26 for everything that runs.
+  # cooldown: every ecosystem waits seven days after a release, as pnpm
+  # refuses a package younger than that (minimumReleaseAge in
+  # pnpm-workspace.yaml): an action, a base image or a service's image
+  # taken over the week it came out is as young as a package. Security
+  # updates skip it.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    versioning-strategy: increase
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+    commit-message:
+      prefix: fix
+      prefix-development: chore
+      include: scope
+    groups:
+      # Tracing's packages move together: an exporter of one major beside a
+      # provider of another builds, and nothing tests that spans still
+      # leave. Their 0.x numbers make a major look like a minor.
+      opentelemetry:
+        patterns:
+          - "@opentelemetry/*"
+      npm-minor-and-patch:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "@opentelemetry/*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: docker
+    directories:
+      - /docker
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: docker-compose
+    directories:
+      - /
+      - /docker
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    commit-message:
+      prefix: chore
+      include: scope

@@ -1,0 +1,866 @@
+import {
+  AppError,
+  type Binding,
+  effectiveTableRole,
+  tableRules,
+  isHomeTable,
+  type BaseTemplate,
+  buildDuplicateJunction,
+  buildDuplicateComments,
+  buildDuplicateRows,
+  buildDuplicateSelfLinks,
+  buildDuplicateStates,
+  buildSequenceAfter,
+  DUPLICATE_CHUNK,
+  type CellValue,
+  type ColumnDefinition,
+  CREATABLE_TYPES,
+  deriveColumnName,
+  type EngineCatalog,
+  type ErrorCode,
+  type FieldType,
+  type FormulaExpr,
+  isWritableType,
+  type MadeNames,
+  localizeTemplate,
+  templateOn,
+  madeNames,
+  type ReadSpec,
+  rowAfter,
+  ROLLUP_FNS,
+  type RollupFn,
+  ceilingOf,
+  takingOut,
+} from "@anygriddb/core";
+import { demand } from "../access/declaration.js";
+import { runStatement, type Database } from "@anygriddb/db";
+import { runRows, withAudit, type AuditTx } from "./audit-context.js";
+import {
+  circuitToCopy,
+  type CircuitCopy,
+  endCircuitCopy,
+  placeCopiedRows,
+  startCircuitCopy,
+} from "./circuit-copy.js";
+import { insertComputed } from "./computed.js";
+import {
+  loadEngine,
+  loadEngines,
+  sortColumns,
+  type ColumnRow,
+  type TableRow,
+} from "./engine.js";
+import { moveTableToFolder } from "./folders.js";
+import { liveView, trashedColumnNames } from "./live.js";
+import { addRelation, setLinks } from "./relations.js";
+import {
+  inOneSnapshot,
+  readPage,
+  writeColumns,
+  type RowRecord,
+  type WriteContext,
+} from "./rows.js";
+import type { ReadBudget } from "../read-budget.js";
+import { insertNativeBatch, updateNativeBatch } from "../services/rows.js";
+import { updateExternalRows } from "../sources/writes.js";
+import { addColumn, insertTable, setPrimaryColumn } from "./schema-ops.js";
+import { closedStates } from "./status-circuits.js";
+import { createView } from "./views.js";
+
+/**
+ * Rows read whole into memory: a table's keys for an import that updates
+ * by key, a base snapshot's rows, a field copied with its values. A table
+ * copy reads none (ADR 0065).
+ */
+export const MAX_COPY_ROWS = ceilingOf("copy.max_rows");
+const PAGE = 1000;
+const BATCH = 500;
+
+const COMPUTED_TYPES = new Set<FieldType>(["lookup", "rollup"]);
+const LINK_TYPES = new Set<FieldType>([
+  "relation_one_to_many",
+  "relation_many_to_many",
+]);
+
+function writeContext(
+  userId: string,
+  table: { id: string; physicalName: string; baseId: string },
+  source: string,
+): WriteContext {
+  return {
+    userId,
+    tableId: table.id,
+    physicalName: table.physicalName,
+    baseId: table.baseId,
+    reason: null,
+    source,
+  };
+}
+
+function isRollupFn(value: unknown): value is RollupFn {
+  return (
+    typeof value === "string" &&
+    (ROLLUP_FNS as readonly string[]).includes(value)
+  );
+}
+
+/** A read value back into a writable cell; empty arrays stay empty. */
+export function toCell(value: unknown): CellValue {
+  if (value === undefined || value === null) return null;
+  if (Array.isArray(value)) {
+    return value.map((item) =>
+      item && typeof item === "object" && "key" in item
+        ? String((item as { key: unknown }).key)
+        : String(item),
+    );
+  }
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  ) {
+    return value;
+  }
+  return null;
+}
+
+function creatable(fieldType: FieldType): ColumnDefinition["fieldType"] {
+  const found = CREATABLE_TYPES.find((type) => type === fieldType);
+  if (!found) {
+    throw new AppError("invalid_column");
+  }
+  return found;
+}
+
+function definitionOf(column: ColumnRow): ColumnDefinition {
+  const config = { ...(column.config ?? {}) };
+  const expr = config.expr as FormulaExpr | undefined;
+  delete config.expr;
+  delete config.inverseOf;
+  return {
+    name: column.name,
+    label: column.label,
+    fieldType: creatable(column.fieldType),
+    description: column.description ?? undefined,
+    requireReason: column.requireReason,
+    required: column.required,
+    unique: column.isUnique,
+    config,
+    formula: column.fieldType === "formula" ? expr : undefined,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Templates                                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Builds every table of a template, then its two-way links, rollups,
+ * sample rows, and views. Sample rows are audited with source `template`,
+ * and dated from `today`: what a template says is due next week is due
+ * the week after the base is made.
+ */
+export async function applyTemplate(
+  db: Database,
+  userId: string,
+  baseId: string,
+  source: BaseTemplate,
+  names: MadeNames = madeNames(),
+  today: Date = new Date(),
+): Promise<string[]> {
+  // Written in the asker's language: the base is theirs to read.
+  const template = templateOn(localizeTemplate(source, names.locale), today);
+  const ids = new Map<string, string>();
+  for (const table of template.tables) {
+    const created = await insertTable(db, userId, {
+      baseId,
+      name: table.name,
+      columns: table.columns,
+      viewName: names.grid,
+    });
+    ids.set(table.key, created.id);
+  }
+  const rowIds = new Map<string, string[]>();
+  const made = await loadEngines(db, [...ids.values()], () => true);
+  for (const table of template.tables) {
+    const tableId = ids.get(table.key);
+    if (!tableId || !table.rows?.length) continue;
+    const engine = made.engineOf(tableId);
+    const physical = made.rows.tables.find((item) => item.id === tableId);
+    if (!physical) continue;
+    const writable = new Set(writeColumns(engine).map((column) => column.name));
+    const values = table.rows.map((row) =>
+      Object.fromEntries(
+        Object.entries(row).filter(([key]) => writable.has(key)),
+      ),
+    );
+    rowIds.set(
+      table.key,
+      await insertNativeBatch(
+        db,
+        engine,
+        writeContext(userId, physical, "template"),
+        values,
+      ),
+    );
+  }
+  for (const link of template.links ?? []) {
+    const from = ids.get(link.from);
+    const to = ids.get(link.to);
+    if (!from || !to) continue;
+    const created = await addRelation(db, userId, {
+      tableId: from,
+      label: link.label,
+      kind: link.multiple ? "many_to_many" : "one_to_many",
+      targetTableId: to,
+      twoWay: true,
+      inverseLabel: link.inverseLabel,
+      name: link.name,
+      inverseName: link.inverseName,
+    });
+    if (!link.rows?.length) continue;
+    const fromRows = rowIds.get(link.from) ?? [];
+    const toRows = rowIds.get(link.to) ?? [];
+    const { engine, rows } = await loadEngine(db, from, () => true);
+    const physical = rows.tables.find((item) => item.id === from);
+    const column = engine.table.columns.find(
+      (item) => item.name === created.name,
+    );
+    if (!physical || !column) continue;
+    const byRow = new Map<string, string[]>();
+    for (const [fromIndex, toIndex] of link.rows) {
+      const rowId = fromRows[fromIndex];
+      const targetId = toRows[toIndex];
+      if (rowId && targetId) {
+        byRow.set(rowId, [...(byRow.get(rowId) ?? []), targetId]);
+      }
+    }
+    for (const [rowId, targetIds] of byRow) {
+      await setLinks(db, engine, {
+        userId,
+        tableId: from,
+        physicalName: physical.physicalName,
+        column,
+        rowId,
+        targetIds: link.multiple ? targetIds : targetIds.slice(0, 1),
+        reason: null,
+        source: "template",
+      });
+    }
+  }
+  for (const computed of template.computed ?? []) {
+    const tableId = ids.get(computed.table);
+    if (!tableId) continue;
+    await insertComputed(
+      db,
+      userId,
+      {
+        tableId,
+        label: computed.label,
+        relation: computed.relation,
+        target: computed.target,
+        fn: computed.fn,
+      },
+      () => true,
+    );
+  }
+  // Read again: the links and rollups above added fields.
+  const linked = await loadEngines(db, [...ids.values()], () => true);
+  for (const table of template.tables) {
+    const tableId = ids.get(table.key);
+    if (!tableId || !table.views?.length) continue;
+    const engine = linked.engineOf(tableId);
+    for (const view of table.views) {
+      await createView(db, engine, userId, {
+        tableId,
+        name: view.name,
+        viewType: view.viewType,
+        config: view.config,
+        ownerId: null,
+      });
+    }
+  }
+  return [...ids.values()];
+}
+
+/* ------------------------------------------------------------------ */
+/* Duplication                                                         */
+/* ------------------------------------------------------------------ */
+
+type ReadAllSpec = Omit<ReadSpec, "limit" | "offset" | "fields" | "after">;
+
+/**
+ * Reads every row in pages of 1000, each once though rows go meanwhile:
+ * pages counted by an offset alone would skip a row for each one deleted
+ * before it. Rows kept in AnyGridDB's database (its tables, a client's
+ * copy) are read in one snapshot; a client's live rows, in their key's
+ * order, page after page by their key. Without sorts, each page starts
+ * after the last row of the one before, by its key or its place, and is
+ * found by the index: an offset walks every row before it, and a
+ * table's last pages took longest. Rows grouped come in their groups'
+ * order, as a grouped grid shows them. A table past `max` rows
+ * (`MAX_COPY_ROWS`) is refused with `over`, never cut there: a file or a
+ * copy short of its last rows would read as whole. What a request holds
+ * of the rows it keeps is counted against its `budget`, when it has one.
+ */
+export async function readAll(
+  db: Database,
+  engine: EngineCatalog,
+  fields: string[],
+  onPage: (rows: RowRecord[]) => void | Promise<void>,
+  base: ReadAllSpec = {},
+  max: number = MAX_COPY_ROWS,
+  over: ErrorCode = "too_many_rows",
+  budget?: ReadBudget,
+): Promise<void> {
+  return inOneSnapshot(db, engine, (within) =>
+    readPages(within, engine, fields, onPage, base, { max, over, budget }),
+  );
+}
+
+async function readPages(
+  db: Database,
+  engine: EngineCatalog,
+  fields: string[],
+  onPage: (rows: RowRecord[]) => void | Promise<void>,
+  base: ReadAllSpec,
+  {
+    max,
+    over,
+    budget,
+  }: { max: number; over: ErrorCode; budget: ReadBudget | undefined },
+): Promise<void> {
+  const external = engine.table.external;
+  const byKey =
+    !external?.synced &&
+    (base.sort?.length ?? 0) === 0 &&
+    (base.groupBy?.length ?? 0) === 0 &&
+    !base.newestFirst;
+  let after: string | undefined;
+  for (let offset = 0; offset < max; offset += PAGE) {
+    const limit = Math.min(PAGE, max - offset);
+    const spec: ReadSpec = {
+      ...base,
+      limit,
+      fields,
+      place: byKey && !external,
+    };
+    if (!byKey) spec.offset = offset;
+    else if (after !== undefined) spec.after = after;
+    const page = await readPage(db, engine, spec, {
+      total: false,
+      groups: "none",
+      ...(budget ? { budget } : {}),
+    });
+    // Where the next page starts, then the rows as any read gives them.
+    const last = page.rows.at(-1);
+    const next = !last ? "" : external ? last.id : rowAfter(last);
+    if (spec.place) for (const row of page.rows) delete row.ag_place;
+    await onPage(page.rows);
+    if (page.rows.length < limit) return;
+    after = next;
+  }
+  const next: ReadSpec = { ...base, limit: 1, fields: [] };
+  if (!byKey) next.offset = max;
+  else if (after !== undefined) next.after = after;
+  const beyond = await readPage(db, engine, next, {
+    total: false,
+    groups: "none",
+  });
+  if (beyond.rows.length > 0) throw new AppError(over);
+}
+
+/**
+ * Copies a table's rows into its copy in SQL, `DUPLICATE_CHUNK` rows a
+ * transaction, under the audit triggers (ADR 0065). A link to another
+ * table is copied with its row; a link to the table itself, or a
+ * many-to-many one, once every row exists, through the sequence number
+ * each copied row keeps. Files stay with the table they were sent to.
+ */
+async function copyRows(
+  db: Database,
+  userId: string,
+  input: {
+    source: TableRow;
+    engine: EngineCatalog;
+    copyId: string;
+    circuit: CircuitCopy;
+    /** The source's link fields, by the name each has in the copy. */
+    links: ReadonlyMap<string, string>;
+    total: number | null;
+    onProgress?: (done: number, total: number | null) => Promise<void>;
+  },
+): Promise<number> {
+  const target = await loadEngine(db, input.copyId, () => true);
+  const physical = target.rows.tables.find((item) => item.id === input.copyId);
+  if (!physical) {
+    throw new AppError("no_row");
+  }
+  const own = new Set(writeColumns(input.engine).map((column) => column.name));
+  const columns = writeColumns(target.engine)
+    .filter(
+      (column) => column.fieldType !== "attachment" && own.has(column.name),
+    )
+    .map((column) => ({ from: column.name, to: column.name }));
+  const linked = [...input.links].flatMap(([oldName, newName]) => {
+    const from = input.engine.table.columns.find(
+      (column) => column.name === oldName,
+    )?.relation;
+    const to = target.engine.table.columns.find(
+      (column) => column.name === newName,
+    )?.relation;
+    return from && to
+      ? [{ from, to, field: newName, self: to.targetTableId === input.copyId }]
+      : [];
+  });
+  for (const link of linked) {
+    if (
+      link.from.kind === "one_to_many" &&
+      !link.self &&
+      link.from.fkColumn &&
+      link.to.fkColumn
+    ) {
+      columns.push({ from: link.from.fkColumn, to: link.to.fkColumn });
+    }
+  }
+  const audit = {
+    userId,
+    tableId: input.copyId,
+    source: "duplicate",
+    keepRowState: true,
+  };
+  const ranges: Array<{ after: string; upto: string }> = [];
+  let after = "0";
+  let done = 0;
+  for (;;) {
+    const [chunk] = await withAudit(db, audit, (tx) =>
+      runRows(
+        tx,
+        buildDuplicateRows({
+          from: input.source.physicalName,
+          to: physical.physicalName,
+          columns,
+          after,
+          limit: DUPLICATE_CHUNK,
+        }),
+      ),
+    );
+    const count = Number(chunk?.count ?? 0);
+    const last = typeof chunk?.last === "string" ? chunk.last : undefined;
+    if (count === 0 || !last) break;
+    ranges.push({ after, upto: last });
+    after = last;
+    done += count;
+    await input.onProgress?.(done, input.total);
+  }
+  if (ranges.length === 0) return 0;
+  // Each copied row's comments come along, on the row of its number.
+  for (const range of ranges) {
+    await runStatement(
+      db,
+      buildDuplicateComments({
+        from: input.source.physicalName,
+        to: physical.physicalName,
+        fromTableId: input.source.id,
+        toTableId: input.copyId,
+        ...range,
+      }),
+    );
+  }
+  // A row added to the copy later takes a number none of its rows has.
+  await withAudit(db, audit, (tx) =>
+    runRows(
+      tx,
+      buildSequenceAfter({ table: physical.physicalName, last: after }),
+    ),
+  );
+  for (const link of linked) {
+    for (const range of ranges) {
+      if (link.from.kind === "one_to_many") {
+        const { fkColumn: fromColumn } = link.from;
+        const { fkColumn: toColumn } = link.to;
+        if (!link.self || !fromColumn || !toColumn) continue;
+        await withAudit(db, audit, (tx) =>
+          runRows(
+            tx,
+            buildDuplicateSelfLinks({
+              from: input.source.physicalName,
+              to: physical.physicalName,
+              fromColumn,
+              toColumn,
+              ...range,
+            }),
+          ),
+        );
+      } else if (link.from.junction && link.to.junction) {
+        const { junction: fromJunction } = link.from;
+        const { junction: toJunction } = link.to;
+        await withAudit(db, audit, (tx) =>
+          runRows(
+            tx,
+            buildDuplicateJunction({
+              from: input.source.physicalName,
+              to: physical.physicalName,
+              fromJunction,
+              toJunction,
+              self: link.self,
+              field: link.field,
+              userId,
+              tableId: input.copyId,
+              ...range,
+            }),
+          ),
+        );
+      }
+    }
+  }
+  // Each row's state last: a locked row takes no link.
+  let signed = 0;
+  let placed = "0";
+  for (;;) {
+    const states = await runStatement(
+      db,
+      buildDuplicateStates({
+        from: input.source.physicalName,
+        to: physical.physicalName,
+        first: input.circuit.opened.first,
+        after: placed,
+        upto: after,
+        limit: PAGE,
+      }),
+    );
+    const last = states.at(-1);
+    if (!last) break;
+    placed = String(last.seq);
+    const { signed: without } = await placeCopiedRows(
+      db,
+      input.circuit,
+      states.map((row) => ({
+        seq: String(row.seq),
+        status: String(row.status),
+      })),
+    );
+    signed += without;
+  }
+  return signed;
+}
+
+/**
+ * Whether someone may copy a table with its rows. Copying them takes them
+ * out of the table, an export; and the copy carries no field or row rule,
+ * so it is refused to whom such rules apply there, in the roles that let
+ * them export. Asked when the copy is asked for, and again when the job
+ * runs.
+ */
+export function assertMayCopyRows(
+  reader: { userId: string; bindings: readonly Binding[] },
+  table: { id: string; baseId: string },
+): void {
+  demand(
+    effectiveTableRole(reader.bindings, table.id, table.baseId),
+    "data.export",
+  );
+  const out = takingOut(reader.bindings);
+  if (tableRules(out, table.id, table.baseId)?.narrows) {
+    throw new AppError("copy_under_rules");
+  }
+}
+
+/**
+ * Copies a table into the same base: stored and system columns, formulas,
+ * outgoing links, and the lookups and rollups over them, its status
+ * circuit, plus the first view's settings. With `withData`, rows and their
+ * links come too, audited as inserts with source `duplicate`, with their
+ * dates, authors, and status: a row is as closed in the copy, and comes
+ * without its signature (ADR 0167). Attachment cells are left empty: a file belongs to
+ * exactly one table.
+ */
+export async function duplicateTable(
+  db: Database,
+  userId: string,
+  source: TableRow,
+  input: {
+    name: string;
+    withData: boolean;
+    /** In the transaction that makes the copy: its job notes it. */
+    onCreated?: (tx: AuditTx, id: string) => Promise<void>;
+    /** Called after each page of copied rows. */
+    onProgress?: (done: number, total: number | null) => Promise<void>;
+  },
+): Promise<{ id: string; signaturesLeft?: number }> {
+  // Copying a client's table into AnyGridDB is the synced mode, not yet.
+  // A table this product created in a source is writable, and still not
+  // duplicated: its links are the source's own columns, which are not
+  // added from here.
+  if (source.storage === "external") {
+    throw new AppError(
+      isHomeTable(source)
+        ? "source_home_not_duplicated"
+        : "external_table_read_only",
+    );
+  }
+  const { engine, rows } = await loadEngine(db, source.id, () => true);
+  let total: number | null = null;
+  if (input.withData) {
+    // The rows never leave the database (ADR 0065): no ceiling but its own.
+    const counted = await readPage(
+      db,
+      engine,
+      { limit: 1, fields: [] },
+      { total: true },
+    );
+    total = counted.total ?? 0;
+  }
+  await input.onProgress?.(0, total);
+  const own = sortColumns(
+    rows.columns.filter((column) => column.tableId === source.id),
+  );
+  const stored = own.filter(
+    (column) =>
+      !LINK_TYPES.has(column.fieldType) &&
+      !COMPUTED_TYPES.has(column.fieldType) &&
+      column.fieldType !== "formula",
+  );
+  const created = await insertTable(db, userId, {
+    baseId: source.baseId,
+    name: input.name,
+    description: source.description ?? undefined,
+    trailReads: source.trailReads,
+    columns: stored.map(definitionOf),
+    ...(input.onCreated ? { onCreated: input.onCreated } : {}),
+  });
+  const circuit = await startCircuitCopy(db, {
+    userId,
+    tableId: created.id,
+    source: "duplicate",
+    circuit: (await circuitToCopy(db, source.id)).given,
+  });
+  // The copy lands beside its source, at the end of the same folder.
+  if (source.folderId) {
+    await moveTableToFolder(db, userId, {
+      tableId: created.id,
+      folderId: source.folderId,
+    });
+  }
+
+  const links = new Map<string, string>();
+  for (const column of own.filter((item) => LINK_TYPES.has(item.fieldType))) {
+    const engineColumn = engine.table.columns.find(
+      (item) => item.id === column.id,
+    );
+    const relation = engineColumn?.relation;
+    if (!relation || relation.direction !== "forward") continue;
+    const added = await addRelation(db, userId, {
+      tableId: created.id,
+      name: column.name,
+      label: column.label,
+      kind: relation.kind,
+      targetTableId:
+        relation.targetTableId === source.id
+          ? created.id
+          : relation.targetTableId,
+    });
+    links.set(column.name, added.name);
+  }
+  for (const column of own.filter((item) =>
+    COMPUTED_TYPES.has(item.fieldType),
+  )) {
+    const config = column.config ?? {};
+    const relation =
+      typeof config.relation === "string"
+        ? links.get(config.relation)
+        : undefined;
+    if (!relation || typeof config.target !== "string") continue;
+    await insertComputed(
+      db,
+      userId,
+      {
+        tableId: created.id,
+        name: column.name,
+        label: column.label,
+        relation,
+        target: config.target,
+        fn: isRollupFn(config.fn) ? config.fn : undefined,
+      },
+      () => true,
+    );
+  }
+  // Formulas may reference each other in any order: add what compiles
+  // until a pass makes no progress, then drop the rest.
+  let pending = own.filter((column) => column.fieldType === "formula");
+  while (pending.length > 0) {
+    const failed: ColumnRow[] = [];
+    for (const column of pending) {
+      try {
+        await addColumn(db, userId, created.id, definitionOf(column));
+      } catch (error) {
+        if (
+          !(error instanceof Error) ||
+          !error.message.startsWith("Unknown column")
+        ) {
+          throw error;
+        }
+        failed.push(column);
+      }
+    }
+    if (failed.length === pending.length) break;
+    pending = failed;
+  }
+  const primary = own.find((column) => column.isPrimary);
+  if (primary && stored.some((column) => column.name === primary.name)) {
+    await setPrimaryColumn(db, userId, created.id, primary.name);
+  }
+  const firstView = await db
+    .selectFrom("views")
+    .selectAll()
+    .where("tableId", "=", source.id)
+    .where(liveView())
+    .orderBy("position", "asc")
+    .limit(1)
+    .executeTakeFirst();
+  const copyView = await db
+    .selectFrom("views")
+    .selectAll()
+    .where("tableId", "=", created.id)
+    .limit(1)
+    .executeTakeFirst();
+  if (firstView && copyView) {
+    await withAudit(db, { userId, tableId: created.id, source: "web" }, (tx) =>
+      tx
+        .updateTable("views")
+        .set({ config: firstView.config, name: firstView.name })
+        .where("id", "=", copyView.id)
+        .execute(),
+    );
+  }
+
+  const signaturesLeft = input.withData
+    ? await copyRows(db, userId, {
+        source,
+        engine,
+        copyId: created.id,
+        circuit,
+        links,
+        total,
+        onProgress: input.onProgress,
+      })
+    : 0;
+  await endCircuitCopy(db, circuit);
+  return {
+    id: created.id,
+    ...(signaturesLeft > 0 ? { signaturesLeft } : {}),
+  };
+}
+
+/**
+ * Adds a copy of a stored or formula column right after it. Stored values
+ * are copied with audited updates; rows in a state that does not take the
+ * new field keep an empty cell and are counted in `skipped`.
+ */
+export async function duplicateColumn(
+  db: Database,
+  userId: string,
+  table: TableRow,
+  name: string,
+  names: MadeNames = madeNames(),
+): Promise<{ name: string; skipped: number }> {
+  const { engine, rows } = await loadEngine(db, table.id, () => true);
+  const own = rows.columns.filter((item) => item.tableId === table.id);
+  const column = own.find((item) => item.name === name);
+  if (
+    !column ||
+    (!isWritableType(column.fieldType) && column.fieldType !== "formula")
+  ) {
+    throw new AppError("invalid_column");
+  }
+  // Counted before the copy is made, which a table past the ceiling would
+  // leave half filled; the read refuses past it still.
+  if (isWritableType(column.fieldType)) {
+    const counted = await readPage(
+      db,
+      engine,
+      { limit: 1, fields: [] },
+      { total: true, exact: true },
+    );
+    if ((counted.total ?? 0) > MAX_COPY_ROWS) {
+      throw new AppError("too_many_rows");
+    }
+  }
+  const labels = new Set(own.map((item) => item.label));
+  let label = names.copy(column.label).slice(0, 100);
+  for (let index = 2; labels.has(label); index += 1) {
+    label = names.copy(column.label, index).slice(0, 100);
+  }
+  const definition = definitionOf(column);
+  const created = await addColumn(
+    db,
+    userId,
+    table.id,
+    {
+      ...definition,
+      name: deriveColumnName(
+        label,
+        new Set([
+          ...own.map((item) => item.name),
+          ...(await trashedColumnNames(db, table.id)),
+        ]),
+      ),
+      label,
+      unique: false,
+    },
+    column.position + 1,
+  );
+  let skipped = 0;
+  if (!isWritableType(column.fieldType)) {
+    return { name: created.name, skipped };
+  }
+  const target = await loadEngine(db, table.id, () => true);
+  const closed = await closedStates(db, table.id, { fields: [created.name] });
+  await readAll(db, engine, [column.name], async (page) => {
+    const updates = page.flatMap((row) => {
+      const cell = toCell(row[column.name]);
+      if (cell === null || (Array.isArray(cell) && cell.length === 0)) {
+        return [];
+      }
+      if (closed.has(String(row.ag_status))) {
+        skipped += 1;
+        return [];
+      }
+      return [{ rowId: row.id, values: { [created.name]: cell } }];
+    });
+    for (let index = 0; index < updates.length; index += BATCH) {
+      const slice = updates.slice(index, index + BATCH);
+      // Rows that live in a client's database, in a table AnyGridDB
+      // made there or in one the client already had, go by the client's
+      // key and are written where they live: the copy is then one of
+      // AnyGridDB's own fields beside them.
+      if (table.storage === "external") {
+        // The new column is empty, so that is what the comparison expects.
+        await updateExternalRows(
+          db,
+          {
+            userId,
+            table,
+            engine: target.engine,
+            catalog: target.rows,
+            reason: null,
+            source: "duplicate",
+            depth: 0,
+          },
+          slice.map((update) => ({
+            ...update,
+            expected: { [created.name]: null },
+          })),
+        );
+      } else {
+        await updateNativeBatch(
+          db,
+          target.engine,
+          writeContext(userId, table, "duplicate"),
+          slice,
+        );
+      }
+    }
+  });
+  return { name: created.name, skipped };
+}

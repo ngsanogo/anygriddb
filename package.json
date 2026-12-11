@@ -1,0 +1,71 @@
+{
+  "name": "anygriddb-root",
+  "version": "0.22.0",
+  "description": "AnyGridDB — open-source spreadsheet databases (MIT, no paid feature locks)",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.28.8",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=26",
+      "onFail": "warn"
+    }
+  },
+  "author": {
+    "name": "AnyGridDB contributors",
+    "url": "https://github.com/anygriddb"
+  },
+  "homepage": "https://github.com/anygriddb/anygriddb",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/anygriddb/anygriddb.git"
+  },
+  "bugs": {
+    "url": "https://github.com/anygriddb/anygriddb/issues"
+  },
+  "license": "MIT",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "test:coverage": "turbo test:coverage",
+    "format": "prettier --write . --ignore-path .gitignore --ignore-path .prettierignore --ignore-path \"$(git rev-parse --git-path info/exclude)\"",
+    "format:check": "prettier --check . --ignore-path .gitignore --ignore-path .prettierignore --ignore-path \"$(git rev-parse --git-path info/exclude)\"",
+    "check:conventions": "node scripts/check-conventions.mjs",
+    "check:licenses": "node scripts/check-licenses.mjs",
+    "test:scripts": "node --test \"scripts/**/*.test.mjs\"",
+    "check": "pnpm format:check && pnpm check:conventions && pnpm check:licenses && pnpm test:scripts && turbo run lint typecheck test",
+    "test:integration": "turbo test:integration",
+    "test:integration:coverage": "turbo test:integration:app:coverage test:integration:engines:coverage --concurrency=1",
+    "test:samples": "pnpm --filter @anygriddb/api test:samples",
+    "test:e2e": "turbo test:e2e",
+    "test:e2e:coverage": "E2E_COVERAGE_DIR=coverage/e2e bash scripts/e2e.sh",
+    "ui:shots": "bash scripts/ui-shots.sh",
+    "lab:up": "./scripts/lab/up.sh",
+    "lab:down": "./scripts/lab/down.sh",
+    "lab:seed": "./scripts/lab/seed.sh",
+    "vps:up": "./scripts/vps/up.sh",
+    "vps:down": "./scripts/vps/down.sh",
+    "vps:run": "./scripts/vps/run.sh",
+    "prepare": "husky",
+    "preinstall": "node -e \"if (!(process.env.npm_config_user_agent ?? '').startsWith('pnpm/')) { console.error('Install with pnpm: see CONTRIBUTING.md.'); process.exit(1); }\""
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-regexp": "3.3.3",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.2",
+    "prettier": "3.10.1",
+    "turbo": "2.11.13",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "lint-staged": {
+    "*.{js,cjs,mjs,ts,tsx,json,css,md,yml,yaml}": "prettier --write"
+  }
+}

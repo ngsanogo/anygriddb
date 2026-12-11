@@ -1,0 +1,1122 @@
+import { sign, verify, type KeyRing } from "../auth/key-ring.js";
+import { createHash, randomBytes } from "node:crypto";
+import {
+  type AclSubject,
+  AppError,
+  memberDomainAllowed,
+  type Given,
+  type Grant,
+  normalizeEmbedOrigins,
+  type Role,
+  roleFor,
+  storedEmbedOrigins,
+  ceilingOf,
+} from "@anygriddb/core";
+import type { Database, TableRow, ViewRow } from "@anygriddb/db";
+import { sql } from "kysely";
+import { hashPassword, verifyPassword } from "../auth/argon2.js";
+import { accessEnd } from "../auth/delegated.js";
+import { endOfChanged, liveAttribution } from "./attributions.js";
+import { withAudit } from "./audit-context.js";
+import { liveBase, liveTable, liveView } from "./live.js";
+import {
+  bindingsFrom,
+  givenColumns,
+  givenOf,
+  MADE_COLUMNS,
+} from "./made-roles.js";
+import { readGateSettings } from "../settings.js";
+
+const INVITATION_TTL_MS = ceilingOf("protocol.invitation_ms");
+const SHARE_ACCESS_TTL_MS = ceilingOf("protocol.link_unlocked_ms");
+const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
+
+function newToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function isToken(value: string): boolean {
+  return TOKEN.test(value);
+}
+
+/* ------------------------------------------------------------------ */
+/* Roles on a table                                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Who reaches a table, by a role on its base or on it, their own or a
+ * group's (ADR 0131): what each gives, and the role of their own on the
+ * table, which adds to the base's. Beside them, the groups given a role on
+ * the table itself, with the role each holds on its base.
+ */
+export async function listTableAccess(
+  db: Database,
+  table: { id: string; baseId: string },
+) {
+  const rows = await db
+    .selectFrom("attributions as a")
+    .leftJoin("groupMembers as gm", "gm.groupId", "a.groupId")
+    .innerJoin("users as u", (join) =>
+      join.on(sql<boolean>`u.id = coalesce(a.user_id, gm.user_id)`),
+    )
+    .leftJoin("madeRoles as m", "m.id", "a.madeRoleId")
+    .select([
+      "u.id as userId",
+      "u.displayName",
+      "u.email",
+      "a.role",
+      "a.scope",
+      "a.scopeId",
+      "a.groupId",
+      "a.endsAt",
+      ...MADE_COLUMNS,
+    ])
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb("a.scope", "=", "base"),
+          eb("a.scopeId", "=", table.baseId),
+        ]),
+        eb.and([eb("a.scope", "=", "table"), eb("a.scopeId", "=", table.id)]),
+      ]),
+    )
+    .where(liveAttribution)
+    .execute();
+  const people = new Map<
+    string,
+    {
+      userId: string;
+      displayName: string;
+      email: string;
+      baseRole: Grant | null;
+      tableRole: Grant | null;
+      /** Their own role on the table, which the list changes: a key or an id. */
+      tableGiven: string | null;
+      /** When their own role on the table ends (ADR 0146), or null. */
+      tableEndsAt: string | null;
+      /** Whether they hold a role of their own on the base, not a group's. */
+      baseOwn: boolean;
+      bindings: ReturnType<typeof bindingsFrom>;
+    }
+  >();
+  for (const row of rows) {
+    const relevant =
+      (row.scope === "base" && row.scopeId === table.baseId) ||
+      (row.scope === "table" && row.scopeId === table.id);
+    if (!relevant) continue;
+    const current = people.get(row.userId) ?? {
+      userId: row.userId,
+      displayName: row.displayName,
+      email: row.email,
+      baseRole: null,
+      tableRole: null,
+      tableGiven: null,
+      tableEndsAt: null,
+      baseOwn: false,
+      bindings: [],
+    };
+    current.bindings = [...current.bindings, ...bindingsFrom([row])];
+    current.baseRole = roleFor(current.bindings, "base", table.baseId);
+    current.tableRole = roleFor(current.bindings, "table", table.id);
+    const own = givenOf(row);
+    if (row.scope === "table" && row.groupId === null && own !== null) {
+      current.tableGiven = typeof own === "string" ? own : own.id;
+      current.tableEndsAt = row.endsAt
+        ? new Date(row.endsAt).toISOString()
+        : null;
+    }
+    if (row.scope === "base" && row.groupId === null && own !== null) {
+      current.baseOwn = true;
+    }
+    people.set(row.userId, current);
+  }
+  return {
+    people: [...people.values()].map(
+      ({ bindings: _bindings, ...person }) => person,
+    ),
+    groups: await tableGroups(db, table),
+  };
+}
+
+/**
+ * The groups given a role on a table, by the attribution there (ADR
+ * 0131): its role, which a rule may narrow, and the role the group holds
+ * on the base, which gives the table whole.
+ */
+async function tableGroups(
+  db: Database,
+  table: { id: string; baseId: string },
+) {
+  const rows = await db
+    .selectFrom("attributions as a")
+    .innerJoin("groups as g", "g.id", "a.groupId")
+    .leftJoin("madeRoles as m", "m.id", "a.madeRoleId")
+    .select([
+      "g.id as groupId",
+      "g.displayName",
+      "a.role",
+      "a.scope",
+      "a.scopeId",
+      "a.endsAt",
+      ...MADE_COLUMNS,
+      sql<number>`(select count(*)::int from group_members gm where gm.group_id = g.id)`.as(
+        "members",
+      ),
+    ])
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb("a.scope", "=", "base"),
+          eb("a.scopeId", "=", table.baseId),
+        ]),
+        eb.and([eb("a.scope", "=", "table"), eb("a.scopeId", "=", table.id)]),
+      ]),
+    )
+    .where(liveAttribution)
+    .orderBy(sql`lower(g.display_name)`)
+    .execute();
+  const onBase = new Map(
+    rows
+      .filter((row) => row.scope === "base")
+      .map((row) => [
+        row.groupId,
+        roleFor(bindingsFrom([row]), "base", table.baseId),
+      ]),
+  );
+  return rows.flatMap((row) => {
+    const given = givenOf(row);
+    if (row.scope !== "table" || given === null) return [];
+    return [
+      {
+        groupId: row.groupId,
+        displayName: row.displayName,
+        members: row.members,
+        tableRole: roleFor(bindingsFrom([row]), "table", table.id),
+        tableGiven: typeof given === "string" ? given : given.id,
+        /** When the group's role on the table ends (ADR 0146), or null. */
+        tableEndsAt: row.endsAt ? new Date(row.endsAt).toISOString() : null,
+        baseRole: onBase.get(row.groupId) ?? null,
+      },
+    ];
+  });
+}
+
+/**
+ * The person, when the base already reaches them: a role there, on the
+ * base or one of its tables, their own or a group's, ended or not. Its
+ * members already see them. Anyone else is reached through an invitation
+ * to their address, so an id names no one here whether it is an
+ * account's or not.
+ */
+async function reachedBy(db: Database, userId: string, baseId: string) {
+  return db
+    .selectFrom("attributions as a")
+    .leftJoin("groupMembers as gm", "gm.groupId", "a.groupId")
+    .select(sql<string>`coalesce(a.user_id, gm.user_id)`.as("id"))
+    .where(sql<boolean>`coalesce(a.user_id, gm.user_id) = ${userId}`)
+    .where((eb) =>
+      eb.or([
+        eb.and([eb("a.scope", "=", "base"), eb("a.scopeId", "=", baseId)]),
+        eb.and([
+          eb("a.scope", "=", "table"),
+          eb(
+            "a.scopeId",
+            "in",
+            eb
+              .selectFrom("dataTables")
+              .select("id")
+              .where("baseId", "=", baseId),
+          ),
+        ]),
+      ]),
+    )
+    .limit(1)
+    .executeTakeFirst();
+}
+
+/**
+ * Gives one person the base already reaches, or one group, a role on a
+ * table, which adds to what its base gives them, or takes it away (`role`
+ * null) with its rules. A new role keeps the rules the role there carried.
+ */
+export async function setTableRole(
+  db: Database,
+  actorId: string,
+  table: { id: string; baseId: string },
+  subject: AclSubject,
+  role: Given | null,
+): Promise<void> {
+  const found =
+    "userId" in subject
+      ? await reachedBy(db, subject.userId, table.baseId)
+      : await db
+          .selectFrom("groups")
+          .select("id")
+          .where("id", "=", subject.groupId)
+          .executeTakeFirst();
+  if (!found) {
+    throw new AppError(
+      "userId" in subject ? "unknown_account" : "unknown_group",
+    );
+  }
+  const column = "userId" in subject ? "userId" : "groupId";
+  await withAudit(
+    db,
+    { userId: actorId, tableId: table.id, source: "web" },
+    async (tx) => {
+      if (role) {
+        await tx
+          .insertInto("attributions")
+          .values({
+            ...subject,
+            ...givenColumns(role),
+            scope: "table",
+            scopeId: table.id,
+            givenBy: actorId,
+          })
+          .onConflict((conflict) =>
+            conflict
+              .columns([column, "scope", "scopeId"])
+              .where(column, "is not", null)
+              .doUpdateSet({
+                ...givenColumns(role),
+                givenBy: actorId,
+                endsAt: endOfChanged(role),
+              }),
+          )
+          .execute();
+      } else {
+        await tx
+          .deleteFrom("attributions")
+          .where(column, "=", found.id)
+          .where("scope", "=", "table")
+          .where("scopeId", "=", table.id)
+          .execute();
+      }
+    },
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Invitations                                                         */
+/* ------------------------------------------------------------------ */
+
+export async function createInvitation(
+  db: Database,
+  input: { baseId: string; email: string; role: Given; invitedBy: string },
+): Promise<{ token: string; expiresAt: Date }> {
+  const token = newToken();
+  const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
+  const email = input.email.toLowerCase();
+  await withAudit(
+    db,
+    { userId: input.invitedBy, source: "web" },
+    async (tx) => {
+      // Inviting again replaces the pending invitation: one live link.
+      await tx
+        .deleteFrom("invitations")
+        .where("baseId", "=", input.baseId)
+        .where("email", "=", email)
+        .where("acceptedAt", "is", null)
+        .execute();
+      await tx
+        .insertInto("invitations")
+        .values({
+          baseId: input.baseId,
+          email,
+          ...givenColumns(input.role),
+          tokenHash: hashToken(token),
+          invitedBy: input.invitedBy,
+          expiresAt,
+        })
+        .execute();
+    },
+  );
+  return { token, expiresAt };
+}
+
+export async function listInvitations(db: Database, baseId: string) {
+  const rows = await db
+    .selectFrom("invitations as i")
+    .leftJoin("madeRoles as m", "m.id", "i.madeRoleId")
+    .select(["i.id", "i.email", "i.role", "i.expiresAt", ...MADE_COLUMNS])
+    .where("i.baseId", "=", baseId)
+    .where("i.acceptedAt", "is", null)
+    .where("i.expiresAt", ">", new Date())
+    .orderBy("i.createdAt", "desc")
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    email: row.email,
+    role: givenOf(row),
+    expiresAt: row.expiresAt.toISOString(),
+  }));
+}
+
+export async function revokeInvitation(
+  db: Database,
+  actorId: string,
+  baseId: string,
+  invitationId: string,
+): Promise<void> {
+  await withAudit(db, { userId: actorId, source: "web" }, (tx) =>
+    tx
+      .deleteFrom("invitations")
+      .where("id", "=", invitationId)
+      .where("baseId", "=", baseId)
+      .execute(),
+  );
+}
+
+/**
+ * A pending invitation's new link: a fresh token and expiry, so the one
+ * sent before stops working. For a live base only.
+ */
+export async function renewInvitation(
+  db: Database,
+  actorId: string,
+  invitationId: string,
+): Promise<{
+  token: string;
+  expiresAt: Date;
+  email: string;
+  baseName: string;
+  inviterName: string | null;
+}> {
+  const pending = await db
+    .selectFrom("invitations as i")
+    .innerJoin("bases as b", "b.id", "i.baseId")
+    .leftJoin("users as u", "u.id", "i.invitedBy")
+    .select(["i.id", "i.email", "b.name as baseName", "u.displayName"])
+    .where("i.id", "=", invitationId)
+    .where("i.acceptedAt", "is", null)
+    .where(liveBase("b"))
+    .executeTakeFirst();
+  if (!pending) throw new AppError("invalid_invitation");
+  const token = newToken();
+  const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
+  const renewed = await withAudit(
+    db,
+    { userId: actorId, source: "web" },
+    (tx) =>
+      tx
+        .updateTable("invitations")
+        .set({ tokenHash: hashToken(token), expiresAt })
+        .where("id", "=", pending.id)
+        .where("acceptedAt", "is", null)
+        .returning("id")
+        .executeTakeFirst(),
+  );
+  if (!renewed) throw new AppError("invalid_invitation");
+  return {
+    token,
+    expiresAt,
+    email: pending.email,
+    baseName: pending.baseName,
+    inviterName: pending.displayName,
+  };
+}
+
+type PendingInvitation = {
+  id: string;
+  baseId: string;
+  email: string;
+  role: Role | null;
+  madeRoleId: string | null;
+  invitedBy: string;
+};
+
+/** Gives the invited account its role: the invitation is spent with it. */
+async function joinBase(
+  db: Database,
+  user: { id: string },
+  invitation: PendingInvitation,
+): Promise<{ baseId: string }> {
+  // Sent before invitations kept to the domains: it no longer opens.
+  await assertMemberDomain(db, invitation.email);
+  await withAudit(
+    db,
+    { userId: invitation.invitedBy, source: "invitation" },
+    async (tx) => {
+      // The invitation is taken first: of two acceptances racing, one wins.
+      const taken = await tx
+        .updateTable("invitations")
+        .set({ acceptedAt: new Date() })
+        .where("id", "=", invitation.id)
+        .where("acceptedAt", "is", null)
+        .returning("id")
+        .executeTakeFirst();
+      if (!taken) throw new AppError("invalid_invitation");
+      // A role a group gives does not count: it goes with the group.
+      const existing = await tx
+        .selectFrom("attributions")
+        .select("id")
+        .where("userId", "=", user.id)
+        .where("scope", "=", "base")
+        .where("scopeId", "=", invitation.baseId)
+        .execute();
+      if (existing.length === 0) {
+        await tx
+          .insertInto("attributions")
+          .values({
+            userId: user.id,
+            role: invitation.role,
+            madeRoleId: invitation.madeRoleId,
+            scope: "base",
+            scopeId: invitation.baseId,
+            givenBy: invitation.invitedBy,
+          })
+          .execute();
+      }
+    },
+  );
+  return { baseId: invitation.baseId };
+}
+
+/** Turns a pending invitation into a base role for the signed-in user. */
+export async function acceptInvitation(
+  db: Database,
+  user: { id: string; email: string },
+  token: string,
+): Promise<{ baseId: string }> {
+  if (!isToken(token)) {
+    throw new AppError("invalid_invitation");
+  }
+  const invitation = await db
+    .selectFrom("invitations")
+    .selectAll()
+    .where("tokenHash", "=", hashToken(token))
+    .where("acceptedAt", "is", null)
+    .where("expiresAt", ">", new Date())
+    .executeTakeFirst();
+  if (!invitation) {
+    throw new AppError("invalid_invitation");
+  }
+  if (invitation.email !== user.email.toLowerCase()) {
+    throw new AppError("invalid_invitation");
+  }
+  return joinBase(db, user, invitation);
+}
+
+/**
+ * The invitations waiting for an account's address. An account's address
+ * is proved (ADR 0058), so its holder answers them from the home page,
+ * without the link: whoever invites learns nothing until then, not even
+ * whether the address has an account.
+ */
+export async function listInvitationsFor(db: Database, email: string) {
+  const rows = await db
+    .selectFrom("invitations as i")
+    .innerJoin("bases as b", "b.id", "i.baseId")
+    .leftJoin("users as u", "u.id", "i.invitedBy")
+    .leftJoin("madeRoles as m", "m.id", "i.madeRoleId")
+    .select([
+      "i.id",
+      "i.role",
+      "i.expiresAt",
+      "b.id as baseId",
+      "b.name as baseName",
+      "u.displayName as invitedBy",
+      ...MADE_COLUMNS,
+    ])
+    .where("i.email", "=", email.toLowerCase())
+    .where("i.acceptedAt", "is", null)
+    .where("i.expiresAt", ">", new Date())
+    .where(liveBase("b"))
+    .orderBy("i.createdAt", "desc")
+    .execute();
+  return rows.map(
+    ({ madeId: _id, madeName: _name, madePermissions: _p, ...row }) => ({
+      ...row,
+      role: givenOf({
+        ...row,
+        madeId: _id,
+        madeName: _name,
+        madePermissions: _p,
+      }),
+    }),
+  );
+}
+
+/**
+ * The account's answer to an invitation sent to its address: accepted, it
+ * gets the role; declined, the invitation is gone. Another address's
+ * invitation is not found.
+ */
+export async function answerInvitation(
+  db: Database,
+  user: { id: string; email: string },
+  invitationId: string,
+  accept: boolean,
+): Promise<{ baseId: string } | null> {
+  const invitation = await db
+    .selectFrom("invitations")
+    .selectAll()
+    .where("id", "=", invitationId)
+    .where("email", "=", user.email.toLowerCase())
+    .where("acceptedAt", "is", null)
+    .where("expiresAt", ">", new Date())
+    .executeTakeFirst();
+  if (!invitation) {
+    throw new AppError("invalid_invitation");
+  }
+  if (accept) return joinBase(db, user, invitation);
+  await withAudit(db, { userId: user.id, source: "web" }, (tx) =>
+    tx
+      .deleteFrom("invitations")
+      .where("id", "=", invitation.id)
+      .where("acceptedAt", "is", null)
+      .execute(),
+  );
+  return null;
+}
+
+export async function invitationPreview(db: Database, token: string) {
+  if (!isToken(token)) {
+    throw new AppError("invalid_invitation");
+  }
+  const row = await db
+    .selectFrom("invitations as i")
+    .innerJoin("bases as b", "b.id", "i.baseId")
+    .leftJoin("madeRoles as m", "m.id", "i.madeRoleId")
+    .select([
+      "i.email",
+      "i.role",
+      "b.name as baseName",
+      "i.expiresAt",
+      ...MADE_COLUMNS,
+    ])
+    .where("i.tokenHash", "=", hashToken(token))
+    .where("i.acceptedAt", "is", null)
+    .where("i.expiresAt", ">", new Date())
+    .where(liveBase("b"))
+    .executeTakeFirst();
+  if (!row) {
+    throw new AppError("invalid_invitation");
+  }
+  return { email: row.email, role: givenOf(row), baseName: row.baseName };
+}
+
+/**
+ * Owners give roles only to addresses the instance allows (ADR 0044):
+ * any, unless invitations keep to the sign-up domains.
+ */
+export async function assertMemberDomain(
+  db: Database,
+  email: string,
+): Promise<void> {
+  if (!memberDomainAllowed(email, await readGateSettings(db))) {
+    throw new AppError("invitation_domain_not_allowed");
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Public shares                                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A public link as the code reads it: a delegated access of the kind
+ * `link` (ADR 0131, §5), which shows a view or a whole base.
+ */
+export type ShareRow = {
+  id: string;
+  viewId: string | null;
+  baseId: string | null;
+  createdBy: string;
+  createdAt: Date;
+  expiresAt: Date | null;
+  revokedAt: Date | null;
+  allowCopy: boolean;
+  embedOrigins: string[] | null;
+  passwordHash: string | null;
+  passwordFailures: number;
+  passwordLockedUntil: Date | null;
+};
+
+const LINK_COLUMNS = [
+  "a.id",
+  "a.viewId",
+  "a.baseId",
+  "a.authorId",
+  "a.createdAt",
+  "a.endsAt",
+  "a.revokedAt",
+  "a.allowCopy",
+  "a.embedOrigins",
+  "a.passwordHash",
+  "a.passwordFailures",
+  "a.passwordLockedUntil",
+] as const;
+
+/** The link a row of `LINK_COLUMNS` is. */
+function linkOf(row: {
+  id: string;
+  viewId: string | null;
+  baseId: string | null;
+  authorId: string;
+  createdAt: Date;
+  endsAt: Date | null;
+  revokedAt: Date | null;
+  allowCopy: boolean | null;
+  embedOrigins: string[] | null;
+  passwordHash: string | null;
+  passwordFailures: number | null;
+  passwordLockedUntil: Date | null;
+}): ShareRow {
+  return {
+    id: row.id,
+    viewId: row.viewId,
+    baseId: row.baseId,
+    createdBy: row.authorId,
+    createdAt: row.createdAt,
+    expiresAt: row.endsAt,
+    revokedAt: row.revokedAt,
+    allowCopy: row.allowCopy ?? false,
+    embedOrigins: row.embedOrigins,
+    passwordHash: row.passwordHash,
+    passwordFailures: row.passwordFailures ?? 0,
+    passwordLockedUntil: row.passwordLockedUntil,
+  };
+}
+
+/** A link by its secret, revoked or not. */
+async function linkBySecret(
+  db: Database,
+  token: string,
+): Promise<ShareRow | undefined> {
+  const row = await db
+    .selectFrom("delegatedAccesses as a")
+    .select(LINK_COLUMNS)
+    .where("a.kind", "=", "link")
+    .where("a.secretHash", "=", hashToken(token))
+    .executeTakeFirst();
+  return row ? linkOf(row) : undefined;
+}
+
+export async function createShare(
+  db: Database,
+  input: {
+    viewId: string;
+    createdBy: string;
+    password?: string;
+    /** Its life in days, within the instance's longest; that longest by default. */
+    days?: number;
+    allowCopy: boolean;
+    embedOrigins?: string[] | null;
+  },
+): Promise<{ id: string; token: string }> {
+  const policy = await readGateSettings(db);
+  const { publicLinks } = policy;
+  if (publicLinks === "off") throw new AppError("public_links_disabled");
+  if (publicLinks === "password" && !input.password) {
+    throw new AppError("share_password_required");
+  }
+  const endsAt = accessEnd(input.days, policy);
+  const embedOrigins = normalizeEmbedOrigins(input.embedOrigins);
+  const token = newToken();
+  const passwordHash = input.password
+    ? await hashPassword(input.password)
+    : null;
+  const view = await db
+    .selectFrom("views")
+    .select("tableId")
+    .where("id", "=", input.viewId)
+    .executeTakeFirst();
+  if (!view) throw new AppError("invalid_view");
+  const row = await withAudit(
+    db,
+    { userId: input.createdBy, tableId: view.tableId, source: "web" },
+    (tx) =>
+      tx
+        .insertInto("delegatedAccesses")
+        .values({
+          kind: "link",
+          name: "",
+          viewId: input.viewId,
+          secretHash: hashToken(token),
+          passwordHash,
+          passwordFailures: 0,
+          allowCopy: input.allowCopy,
+          authorId: input.createdBy,
+          endsAt,
+          embedOrigins,
+        })
+        .returning("id")
+        .executeTakeFirst(),
+  );
+  if (!row) {
+    throw new AppError("no_row");
+  }
+  return { id: row.id, token };
+}
+
+export async function listShares(db: Database, viewId: string) {
+  const rows = await db
+    .selectFrom("delegatedAccesses as a")
+    .innerJoin("users as u", "u.id", "a.authorId")
+    .select([
+      "a.id",
+      "a.createdAt",
+      "a.endsAt",
+      "a.revokedAt",
+      "a.passwordHash",
+      "a.allowCopy",
+      "a.embedOrigins",
+      "u.displayName as createdBy",
+    ])
+    .where("a.kind", "=", "link")
+    .where("a.viewId", "=", viewId)
+    .orderBy("a.createdAt", "desc")
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    createdAt: row.createdAt.toISOString(),
+    expiresAt: row.endsAt?.toISOString() ?? null,
+    revoked: row.revokedAt !== null,
+    protected: row.passwordHash !== null,
+    allowCopy: row.allowCopy ?? false,
+    embedOrigins: storedEmbedOrigins(row.embedOrigins) ?? [],
+    createdBy: row.createdBy,
+  }));
+}
+
+export async function revokeShare(
+  db: Database,
+  actorId: string,
+  shareId: string,
+): Promise<void> {
+  const share = await db
+    .selectFrom("delegatedAccesses as a")
+    .leftJoin("views as v", "v.id", "a.viewId")
+    .select(["a.viewId", "a.baseId", "v.tableId"])
+    .where("a.kind", "=", "link")
+    .where("a.id", "=", shareId)
+    .executeTakeFirst();
+  if (!share || (!share.viewId && !share.baseId)) {
+    throw new AppError("no_row");
+  }
+  const row = await withAudit(
+    db,
+    { userId: actorId, tableId: share.tableId ?? undefined, source: "web" },
+    (tx) =>
+      tx
+        .updateTable("delegatedAccesses")
+        .set({ revokedAt: new Date() })
+        .where("id", "=", shareId)
+        .where("kind", "=", "link")
+        .returning("id")
+        .executeTakeFirst(),
+  );
+  if (!row) {
+    throw new AppError("no_row");
+  }
+}
+
+/**
+ * The sites that may show the share behind this link in a frame (ADR
+ * 0067), or null: an unknown, revoked, or expired link is framed nowhere,
+ * as a link that names no site.
+ */
+export async function shareEmbedOriginsForToken(
+  db: Database,
+  token: string,
+): Promise<string[] | null> {
+  if (!isToken(token)) return null;
+  const row = await linkBySecret(db, token);
+  if (!row || row.revokedAt || (row.expiresAt && row.expiresAt < new Date())) {
+    return null;
+  }
+  return storedEmbedOrigins(row.embedOrigins);
+}
+
+/** What a link shows: a view, or a whole base. */
+export async function shareTarget(
+  db: Database,
+  shareId: string,
+): Promise<{ viewId: string } | { baseId: string }> {
+  const row = await db
+    .selectFrom("delegatedAccesses")
+    .select(["viewId", "baseId"])
+    .where("kind", "=", "link")
+    .where("id", "=", shareId)
+    .executeTakeFirst();
+  if (row?.viewId) return { viewId: row.viewId };
+  if (row?.baseId) return { baseId: row.baseId };
+  throw new AppError("no_row");
+}
+
+/**
+ * A link to a whole base, read-only (ROADMAP row 93): what its creator
+ * may read of each of its tables, with the password, expiry, and lock of
+ * a view's link. It writes nothing, so it lets nothing be copied in or
+ * framed.
+ */
+export async function createBaseShare(
+  db: Database,
+  input: {
+    baseId: string;
+    createdBy: string;
+    password?: string;
+    /** Its life in days, within the instance's longest; that longest by default. */
+    days?: number;
+  },
+): Promise<{ id: string; token: string }> {
+  const policy = await readGateSettings(db);
+  const { publicLinks } = policy;
+  if (publicLinks === "off") throw new AppError("public_links_disabled");
+  if (publicLinks === "password" && !input.password) {
+    throw new AppError("share_password_required");
+  }
+  const endsAt = accessEnd(input.days, policy);
+  const token = newToken();
+  const passwordHash = input.password
+    ? await hashPassword(input.password)
+    : null;
+  const row = await withAudit(
+    db,
+    { userId: input.createdBy, source: "web" },
+    (tx) =>
+      tx
+        .insertInto("delegatedAccesses")
+        .values({
+          kind: "link",
+          name: "",
+          baseId: input.baseId,
+          secretHash: hashToken(token),
+          passwordHash,
+          passwordFailures: 0,
+          allowCopy: false,
+          authorId: input.createdBy,
+          endsAt,
+          embedOrigins: null,
+        })
+        .returning("id")
+        .executeTakeFirst(),
+  );
+  if (!row) {
+    throw new AppError("no_row");
+  }
+  return { id: row.id, token };
+}
+
+/** A base's links, newest first, revoked ones too. */
+export async function listBaseShares(db: Database, baseId: string) {
+  const rows = await db
+    .selectFrom("delegatedAccesses as a")
+    .innerJoin("users as u", "u.id", "a.authorId")
+    .select([
+      "a.id",
+      "a.createdAt",
+      "a.endsAt",
+      "a.revokedAt",
+      "a.passwordHash",
+      "u.displayName as createdBy",
+    ])
+    .where("a.kind", "=", "link")
+    .where("a.baseId", "=", baseId)
+    .orderBy("a.createdAt", "desc")
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    createdAt: row.createdAt.toISOString(),
+    expiresAt: row.endsAt?.toISOString() ?? null,
+    revoked: row.revokedAt !== null,
+    protected: row.passwordHash !== null,
+    createdBy: row.createdBy,
+  }));
+}
+
+/** Short-lived proof that the share password was given: `expiry.mac`. */
+export function issueShareAccess(
+  key: KeyRing,
+  shareId: string,
+  now = Date.now(),
+): string {
+  const expiry = now + SHARE_ACCESS_TTL_MS;
+  const mac = sign(key, "share-access", `${shareId}.${expiry}`);
+  return `${expiry}.${mac.toString("base64url")}`;
+}
+
+function verifyShareAccess(
+  key: KeyRing,
+  shareId: string,
+  access: string | undefined,
+  now = Date.now(),
+): boolean {
+  if (!access) return false;
+  const [expiryText, mac] = access.split(".");
+  const expiry = Number(expiryText);
+  if (!mac || !Number.isFinite(expiry) || expiry < now) return false;
+  return verify(
+    key,
+    "share-access",
+    `${shareId}.${expiry}`,
+    Buffer.from(mac, "base64url"),
+  );
+}
+
+type ResolvedShare = {
+  share: ShareRow;
+  view: ViewRow;
+  table: TableRow;
+};
+
+/**
+ * A share with its view and table. A share stops working while its view,
+ * table, or base is in the trash.
+ */
+async function findShare(
+  db: Database,
+  token: string,
+): Promise<ResolvedShare | undefined> {
+  const share = await linkBySecret(db, token);
+  if (!share?.viewId) return undefined;
+  const view = await db
+    .selectFrom("views")
+    .selectAll()
+    .where("id", "=", share.viewId)
+    .where(liveView())
+    .executeTakeFirst();
+  if (!view) return undefined;
+  const table = await db
+    .selectFrom("dataTables as t")
+    .innerJoin("bases as b", "b.id", "t.baseId")
+    .selectAll("t")
+    .where("t.id", "=", view.tableId)
+    .where(liveTable("t"))
+    .where(liveBase("b"))
+    .executeTakeFirst();
+  return table ? { share, view, table } : undefined;
+}
+
+/**
+ * Finds a live share by token. A password-protected share needs either the
+ * password (checked with Argon2id) or a valid access proof.
+ */
+export async function resolveShare(
+  db: Database,
+  key: KeyRing,
+  input: { token: string; password?: string; access?: string },
+): Promise<ResolvedShare & { access: string | null; locked: boolean }> {
+  if (!isToken(input.token)) {
+    throw new AppError("unknown_share");
+  }
+  const row = await findShare(db, input.token);
+  // Public links off, or only with a password (ADR 0043): the others stop.
+  const { publicLinks } = await readGateSettings(db);
+  if (
+    !row ||
+    row.share.revokedAt ||
+    (row.share.expiresAt && row.share.expiresAt < new Date()) ||
+    row.view.ownerId ||
+    publicLinks === "off" ||
+    (publicLinks === "password" && !row.share.passwordHash)
+  ) {
+    throw new AppError("unknown_share");
+  }
+  return { ...row, ...(await unlockShare(db, key, row.share, input)) };
+}
+
+/**
+ * Whether a link opens for this visit: at once without a password; with
+ * one, for its access proof or the right password, which issues a proof.
+ * Wrong passwords count toward its lock.
+ */
+async function unlockShare(
+  db: Database,
+  key: KeyRing,
+  share: ShareRow,
+  input: { password?: string; access?: string },
+): Promise<{ access: string | null; locked: boolean }> {
+  if (!share.passwordHash) return { access: null, locked: false };
+  // Someone who already gave the password keeps reading: the lock stops
+  // guesses, not the people the link was sent to.
+  if (verifyShareAccess(key, share.id, input.access)) {
+    return { access: input.access ?? null, locked: false };
+  }
+  if (share.passwordLockedUntil && share.passwordLockedUntil > new Date()) {
+    throw new AppError("share_locked");
+  }
+  if (!input.password) return { access: null, locked: true };
+  if (await verifyPassword(share.passwordHash, input.password)) {
+    if (share.passwordFailures > 0 || share.passwordLockedUntil) {
+      await db
+        .updateTable("delegatedAccesses")
+        .set({ passwordFailures: 0, passwordLockedUntil: null })
+        .where("id", "=", share.id)
+        .execute();
+    }
+    return { access: issueShareAccess(key, share.id), locked: false };
+  }
+  if (await countSharePasswordFailure(db, share.id)) {
+    throw new AppError("share_locked");
+  }
+  return { access: null, locked: true };
+}
+
+/**
+ * A live link to a whole base, by token, and the base it shows. It stops
+ * while its base is in the trash, as a view's link does.
+ */
+export async function resolveBaseShare(
+  db: Database,
+  key: KeyRing,
+  input: { token: string; password?: string; access?: string },
+): Promise<{
+  share: ShareRow;
+  base: { id: string; name: string };
+  access: string | null;
+  locked: boolean;
+}> {
+  if (!isToken(input.token)) throw new AppError("unknown_share");
+  const share = await linkBySecret(db, input.token);
+  const base = share?.baseId
+    ? await db
+        .selectFrom("bases")
+        .select(["id", "name"])
+        .where("id", "=", share.baseId)
+        .where(liveBase())
+        .executeTakeFirst()
+    : undefined;
+  const { publicLinks } = await readGateSettings(db);
+  if (
+    !share ||
+    !base ||
+    share.revokedAt ||
+    (share.expiresAt && share.expiresAt < new Date()) ||
+    publicLinks === "off" ||
+    (publicLinks === "password" && !share.passwordHash)
+  ) {
+    throw new AppError("unknown_share");
+  }
+  return { share, base, ...(await unlockShare(db, key, share, input)) };
+}
+
+const SHARE_PASSWORD_ATTEMPTS = ceilingOf("link.password_attempts");
+const SHARE_LOCK_MINUTES = ceilingOf("link.lock_minutes");
+
+/**
+ * Counts a wrong password in one statement, so guesses sent at the same
+ * time each count. The last one allowed locks the link and starts the
+ * count again; true when it did.
+ */
+async function countSharePasswordFailure(
+  db: Database,
+  shareId: string,
+): Promise<boolean> {
+  const last = sql<boolean>`password_failures + 1 >= ${SHARE_PASSWORD_ATTEMPTS}`;
+  const counted = await db
+    .updateTable("delegatedAccesses")
+    .set({
+      passwordFailures: sql<number>`case when ${last} then 0 else password_failures + 1 end`,
+      passwordLockedUntil: sql<Date | null>`case when ${last} then now() + make_interval(mins => ${SHARE_LOCK_MINUTES}) else null end`,
+    })
+    .where("id", "=", shareId)
+    .returning("passwordLockedUntil")
+    .executeTakeFirst();
+  return Boolean(counted?.passwordLockedUntil);
+}

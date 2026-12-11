@@ -1,0 +1,124 @@
+import { Avatar, Tooltip } from "@anygriddb/ui";
+import { useLingui } from "@lingui/react/macro";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
+import { ENGINE_NAMES } from "../../lib/limits";
+import type { Presence } from "../../lib/realtime";
+import { useCatalog } from "../../lib/session";
+import { useTRPC } from "../../lib/trpc";
+import type { CatalogTable, Grant, ViewItem } from "../../lib/types";
+import { ENGINE_MARKS, EngineMark } from "../admin/engine-mark";
+import { canEditView } from "./table-rights";
+import { ViewTabs } from "./view-tabs";
+
+export { CopyNote } from "./source-reach";
+
+/** One line: the table, where it lives, its views, who is here. */
+export function TableHeader({
+  baseId,
+  table,
+  views,
+  activeId,
+  role,
+  presence,
+}: {
+  baseId: string;
+  table: CatalogTable;
+  views: ViewItem[];
+  activeId: string | undefined;
+  role: Grant | null;
+  presence: readonly Presence[];
+}) {
+  const { t } = useLingui();
+  const navigate = useNavigate();
+  const catalog = useCatalog();
+  const baseName = catalog.data?.find((item) => item.id === baseId)?.name;
+  const api = useTRPC();
+  const queryClient = useQueryClient();
+  const tableId = table.id;
+  return (
+    <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border bg-card pr-2 pl-4">
+      <div className="flex min-w-0 shrink-0 items-center gap-2">
+        <div className="flex min-w-0 max-w-80 items-center gap-1 text-base">
+          {baseName ? (
+            // The way back to the table's base; the table's name is the
+            // page's heading, not a step of the way.
+            <nav
+              aria-label={t`Breadcrumb`}
+              className="flex min-w-0 items-center gap-1"
+            >
+              <Link
+                to="/b/$baseId"
+                params={{ baseId }}
+                className="max-w-36 truncate text-muted-foreground hover:text-foreground hover:underline"
+              >
+                {baseName}
+              </Link>
+              <ChevronRight
+                className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                aria-hidden
+              />
+            </nav>
+          ) : null}
+          <h1 className="max-w-48 truncate font-semibold">{table.name}</h1>
+        </div>
+        {table.external ? (
+          // A client's table (ADR 0006): its name in the database, always in view.
+          <Tooltip content={ENGINE_NAMES[table.external.engine]}>
+            <button
+              type="button"
+              className="inline-flex h-[22px] max-w-56 items-center gap-1.5 rounded-md border border-border bg-background px-2 font-mono text-xs text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <EngineMark
+                engine={table.external.engine}
+                className="h-3.5 w-3.5"
+                title={ENGINE_MARKS[table.external.engine].label}
+              />
+              <span className="truncate">
+                {table.external.schema}.{table.external.name}
+              </span>
+            </button>
+          </Tooltip>
+        ) : null}
+      </div>
+      <ViewTabs
+        baseId={baseId}
+        tableId={tableId}
+        views={views}
+        activeId={activeId}
+        role={role}
+        userCanEditView={(view) => canEditView(view, role, true)}
+        onChanged={() =>
+          queryClient.invalidateQueries({
+            queryKey: api.catalog.views.queryKey({ tableId }),
+          })
+        }
+        onCreated={(view) =>
+          void navigate({
+            to: "/b/$baseId/t/$tableId/{-$viewId}",
+            params: { baseId: baseId, tableId: tableId, viewId: view.id },
+          })
+        }
+        className="flex-1 self-stretch"
+      />
+      <div
+        role="group"
+        className="flex shrink-0 -space-x-1.5"
+        aria-label={t`People here`}
+      >
+        {presence.slice(0, 6).map((peer) => (
+          <Tooltip key={peer.userId} content={peer.name}>
+            <button
+              type="button"
+              aria-label={peer.name}
+              className="rounded-full ring-2 ring-card outline-none focus-visible:ring-ring"
+            >
+              <Avatar name={peer.name} />
+            </button>
+          </Tooltip>
+        ))}
+      </div>
+    </header>
+  );
+}
