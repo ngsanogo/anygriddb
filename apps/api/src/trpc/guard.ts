@@ -25,7 +25,7 @@ import { liveBase } from "../data/live.js";
 import { rowsInScope } from "../data/rows.js";
 import { findLiveTable } from "../services/rows.js";
 import type { Context } from "./context.js";
-import { requireUser, sharedLookup } from "./init.js";
+import { callFactors, requireUser, sharedLookup } from "./init.js";
 import { mapProcedureError } from "./map-error.js";
 
 export type Actor = { user: SessionUser; bindings: Binding[] };
@@ -63,7 +63,13 @@ async function findActor(ctx: Context, creatingBase: boolean): Promise<Actor> {
     throw new AppError("base_creation_restricted");
   }
   const raw = await loadBindings(ctx.db, user.actingAs?.id ?? user.id);
-  await assertEnrolled(ctx.db, account, raw, creatingBase);
+  await assertEnrolled(
+    ctx.db,
+    account,
+    raw,
+    creatingBase,
+    await callFactors(ctx),
+  );
   if (
     creatingBase &&
     ctx.tokenScope &&
@@ -106,7 +112,7 @@ export async function rowsTheyRead(
 ): Promise<ReadonlySet<string>> {
   const named = rowIds.filter((rowId): rowId is string => rowId !== null);
   if (named.length === 0) return new Set();
-  const { engine } = await readerEngine(ctx.db, access.table.id, {
+  const { engine } = await readerEngine(ctx.db, access.table, {
     userId: access.user.id,
     bindings: access.bindings,
   });

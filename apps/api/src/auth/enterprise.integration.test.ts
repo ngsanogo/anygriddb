@@ -284,7 +284,9 @@ describe("OIDC sign-in through openid-client", () => {
       email_verified: true,
     };
     expect(session(await callback({ state, browser }))).toMatch(/=/);
-    expect(session(await callback({ state, browser }))).toBe("");
+    const again = await callback({ state, browser });
+    expect(session(again)).toBe("");
+    expect(again.headers.location).toBe("/login?refused=challenge_expired");
   });
 
   it("takes the answer only in the browser that started the sign-in", async () => {
@@ -299,13 +301,25 @@ describe("OIDC sign-in through openid-client", () => {
     expect(theirs.browser).not.toBe(mine.browser);
     provider.state.nonce = mine.nonce;
     provider.state.claims = claims;
-    expect(
-      session(await callback({ state: mine.state, browser: theirs.browser })),
-    ).toBe("");
-    expect(session(await callback(mine))).toBe("");
+    // Each refused as a sign-in that has run out, not as a failure.
+    for (const refused of [
+      await callback({ state: mine.state, browser: theirs.browser }),
+      await callback(mine),
+      await callback({ state: mine.state, browser: "not-a-browser-value" }),
+    ]) {
+      expect(session(refused)).toBe("");
+      expect(refused.headers.location).toBe("/login?refused=challenge_expired");
+    }
     const bare = await start();
     provider.state.nonce = bare.nonce;
-    expect(session(await callback({ state: bare.state }))).toBe("");
+    const unmarked = await callback({ state: bare.state });
+    expect(session(unmarked)).toBe("");
+    expect(unmarked.headers.location).toBe("/login?refused=challenge_expired");
+    const unknown = await callback({
+      state: "no-such-state",
+      browser: bare.browser,
+    });
+    expect(unknown.headers.location).toBe("/login?refused=challenge_expired");
 
     // Two sign-ins started in two tabs of one browser both come back.
     const first = await start();

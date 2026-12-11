@@ -25,7 +25,12 @@ type SealedColumn = {
   nonce: string;
 };
 
-const SEALED_COLUMNS: readonly SealedColumn[] = [
+/**
+ * Every column that keeps a sealed value for longer than minutes. A new
+ * one joins this list in the change that adds it: what is not here stays
+ * under the key that sealed it, and is lost the day that key goes.
+ */
+export const SEALED_COLUMNS: readonly SealedColumn[] = [
   {
     table: "totp_secrets",
     id: "user_id",
@@ -101,7 +106,8 @@ const SEALED_COLUMNS: readonly SealedColumn[] = [
 /** The name a value sealed before keys had identifiers is counted under. */
 export const BEFORE_KEY_IDS = "before key identifiers";
 
-const PAGE = 500;
+/** How many values of a column the rotation reads at a time. */
+export const ROTATION_PAGE = 500;
 
 export type KeyRotation = {
   /** How many sealed values each key holds, by its identifier. */
@@ -158,7 +164,7 @@ async function rotateColumn(
        where ${ciphertext} is not null and ${nonce} is not null
          and ${id}::text > ${after}
        order by ${id}::text
-       limit ${PAGE}
+       limit ${ROTATION_PAGE}
     `.execute(db);
     for (const row of page.rows) {
       let opened: ReturnType<typeof openSecret>;
@@ -186,7 +192,7 @@ async function rotateColumn(
       report.rewritten += 1;
     }
     const last = page.rows.at(-1);
-    if (page.rows.length < PAGE || !last) return;
+    if (page.rows.length < ROTATION_PAGE || !last) return;
     after = last.id;
   }
 }

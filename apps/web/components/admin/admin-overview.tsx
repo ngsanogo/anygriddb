@@ -251,16 +251,7 @@ export function AdminOverview() {
   // that all is well.
   const failed = queries.find((query) => query.isError);
   if (failed) {
-    return (
-      <LoadFailed
-        error={failed.error}
-        onRetry={() => {
-          for (const query of queries) {
-            if (query.isError) void query.refetch();
-          }
-        }}
-      />
-    );
+    return <LoadFailed error={failed.error} />;
   }
   const usageNow = usage.data?.current;
   return (

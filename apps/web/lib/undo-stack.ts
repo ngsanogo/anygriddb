@@ -25,7 +25,9 @@ export class StepGivenUp extends Error {
 /**
  * Changes kept for this session, 100 deep. A change is kept as soon as it
  * is sent; undo waits for it to be saved and passes over one whose save
- * failed. Undo and redo run one after the other, in the order asked.
+ * failed. Undo and redo run one after the other, in the order asked. A
+ * change made while one of them runs comes after it: it lies above the
+ * step redone, and the step undone cannot be redone past it.
  *
  * A step whose undoing or redoing fails is dropped, so the steps before it
  * can still be undone: a row locked or deleted since refuses for good.
@@ -38,6 +40,8 @@ export class UndoStack {
   private past: UndoEntry[] = [];
   private future: UndoEntry[] = [];
   private queue: Promise<unknown> = Promise.resolve();
+  /** Changes kept so far, to tell those made while a step ran. */
+  private made = 0;
 
   constructor(
     private readonly onChange: (sizes: UndoSizes) => void,
@@ -46,6 +50,7 @@ export class UndoStack {
 
   push = (entry: UndoEntry): void => {
     this.past.push(entry);
+    this.made += 1;
     if (this.past.length > 100) this.past.shift();
     this.future = [];
     this.changed();
@@ -53,38 +58,53 @@ export class UndoStack {
 
   undo = (): Promise<UndoEntry | undefined> =>
     this.run(async () => {
+      const made = this.made;
       for (;;) {
-        const entry = this.past.pop();
+        const at = this.under(made) - 1;
+        if (at < 0) return undefined;
+        const [entry] = this.past.splice(at, 1);
         if (!entry) return undefined;
         if (entry.settled && !(await entry.settled)) continue;
         try {
           await entry.undo();
         } catch (cause) {
           const givenUp = cause instanceof StepGivenUp;
-          if (givenUp || this.options.keepFailed) this.past.push(entry);
+          if (givenUp || this.options.keepFailed) {
+            this.past.splice(this.under(made), 0, entry);
+          }
           if (givenUp) return undefined;
           throw cause;
         }
-        this.future.push(entry);
+        // A change made meanwhile left nothing to redo, this step included.
+        if (this.made === made) this.future.push(entry);
         return entry;
       }
     });
 
   redo = (): Promise<UndoEntry | undefined> =>
     this.run(async () => {
+      const made = this.made;
       const entry = this.future.pop();
       if (!entry) return undefined;
       try {
         await entry.redo();
       } catch (cause) {
         const givenUp = cause instanceof StepGivenUp;
-        if (givenUp || this.options.keepFailed) this.future.push(entry);
+        if ((givenUp || this.options.keepFailed) && this.made === made) {
+          this.future.push(entry);
+        }
         if (givenUp) return undefined;
         throw cause;
       }
-      this.past.push(entry);
+      this.past.splice(this.under(made), 0, entry);
+      if (this.past.length > 100) this.past.shift();
       return entry;
     });
+
+  /** Where a step ran from: under the changes made since `made` was read. */
+  private under(made: number): number {
+    return Math.max(0, this.past.length - (this.made - made));
+  }
 
   private run<T>(step: () => Promise<T>): Promise<T> {
     const next = this.queue.then(step).finally(() => this.changed());

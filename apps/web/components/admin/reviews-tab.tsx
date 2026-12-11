@@ -75,12 +75,7 @@ export function ReviewsTab() {
   const reviews = useQuery(api.admin.reviews.list.queryOptions());
   const [starting, setStarting] = useState(false);
   if (reviews.isError) {
-    return (
-      <LoadFailed
-        error={reviews.error}
-        onRetry={() => void reviews.refetch()}
-      />
-    );
+    return <LoadFailed error={reviews.error} />;
   }
   if (!reviews.data)
     return (

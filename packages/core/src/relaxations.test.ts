@@ -32,3 +32,18 @@ describe("relaxationSchema", () => {
     }
   });
 });
+
+describe("a relaxation's refusal", () => {
+  it("says the source is what is wrong", () => {
+    for (const value of [
+      { key: "source.plaintext" },
+      { key: "notify.private_networks", sourceId: SOURCE },
+    ]) {
+      expect(
+        relaxationSchema
+          .safeParse(value)
+          .error?.issues.map((issue) => issue.path),
+      ).toEqual([["sourceId"]]);
+    }
+  });
+});

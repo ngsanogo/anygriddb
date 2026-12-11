@@ -2,18 +2,16 @@ import { expect, test } from "./journey";
 import {
   accessibilityViolations,
   enableTotp,
+  failReads,
   mailedCode,
   nextTotp,
+  openBaseSettings,
   signIn,
   signUp,
   signUpWithTable,
   uniqueStamp,
   watchPolicy,
 } from "./setup";
-
-// It makes an account: an address of its own, as sign-ups are counted per
-// client address and the other journeys share theirs.
-test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.70" } });
 
 // Deleting one's own account asks what a sensitive action asks: the
 // password, and a code from the authenticator when the account has one.
@@ -165,7 +163,7 @@ test("a person chooses where each notice goes, and mutes a base", async ({
     page.getByLabel("Mention in a comment — Daily digest"),
   ).toBeChecked();
 
-  await page.goto(`/b/${baseId}/settings`);
+  await openBaseSettings(page, `/b/${baseId}`);
   await page.getByRole("button", { name: "Mute this base" }).click();
   await expect(
     page.getByRole("button", { name: "Unmute this base" }),
@@ -176,14 +174,105 @@ test("a person chooses where each notice goes, and mutes a base", async ({
   });
   await expect(muted).toHaveCount(1);
   await muted.getByRole("button", { name: "Remove" }).click();
+  const nothingMuted = page.getByText(
+    "Nothing muted. A base's settings mute it, or one of its tables.",
+  );
+  await expect(nothingMuted).toBeVisible();
+
+  // A read that failed is no empty list: each part of the page says it
+  // could not be loaded, and one "Try again" reads them all again.
+  const letThrough = await failReads(
+    page,
+    /^(notifications\.preferences|auth\.tokens)$/,
+  );
+  await page.reload();
+  const unread = page
+    .getByRole("alert")
+    .filter({ hasText: "This part of the page could not be loaded" });
+  await expect(unread).toHaveCount(2);
   await expect(
-    page.getByText(
-      "Nothing muted. A base's settings mute it, or one of its tables.",
-    ),
+    page.getByRole("heading", { name: "Account settings" }),
   ).toBeVisible();
+  await expect(page.getByText("Muted places", { exact: true })).toHaveCount(0);
+  await expect(nothingMuted).toHaveCount(0);
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await letThrough();
+  await unread.first().getByRole("button", { name: "Try again" }).click();
+  await expect(
+    page.getByLabel("Mention in a comment — Daily digest"),
+  ).toBeChecked();
+  await expect(nothingMuted).toBeVisible();
+  await expect(unread).toHaveCount(0);
+
+  // So does the bell: a list that could not be read is not "No
+  // notifications".
+  const bellThrough = await failReads(page, /^notifications\.list$/);
+  await page.reload();
+  await expect(
+    page.getByLabel("Mention in a comment — Daily digest"),
+  ).toBeChecked();
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+  await expect(unread).toHaveCount(1);
+  await expect(page.getByText("No notifications")).toHaveCount(0);
+  await bellThrough();
+  const reread = page.waitForResponse(
+    (response) =>
+      response.url().includes("notifications.list") && response.ok(),
+  );
+  await unread.getByRole("button", { name: "Try again" }).click();
+  await reread;
+  await expect(unread).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   await page.goto(`/notify/unsubscribe/${"a".repeat(30)}~${"b".repeat(43)}`);
   await page.getByRole("button", { name: "Stop these emails" }).click();
   await expect(page.getByRole("alert")).toHaveText("This link is not valid.");
+  expect(blocked).toEqual([]);
+});
+
+// The instance takes so many sign-ins a minute from one address. The one
+// past them is refused before any procedure runs, and the page said then
+// that the server could not be reached: someone who mistyped a password a
+// few times too many, or who shares an office's address, was told to
+// check a connection that was fine.
+test("a sign-in past its address's rate is told to wait, not to check its connection", async ({
+  page,
+}) => {
+  const blocked = watchPolicy(page);
+  await page.goto("/login");
+  // The page's own address spends its minute: sign-ins that name nobody,
+  // until one is refused for their number. With little of the minute
+  // left, the next one would be counted from nothing again: it is waited
+  // out, and spent too. (Played twice in a minute, the journey finds the
+  // minute already spent: the first is refused.)
+  const refusedAs = await page.evaluate(async () => {
+    for (let sent = 0; sent < 400; sent += 1) {
+      const answer = await fetch("/trpc/auth.login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      if (answer.status !== 429) continue;
+      const left = Number(answer.headers.get("retry-after"));
+      if (left >= 15) {
+        const said = (await answer.json()) as { code?: string };
+        return said.code;
+      }
+      await new Promise((resolve) => setTimeout(resolve, left * 1_000 + 500));
+    }
+    return "never refused";
+  });
+  expect(refusedAs).toBe("rate_limited");
+
+  await signIn(page, "nobody@example.com", "correct-horse-battery");
+  const limited =
+    "Too many requests came from your network in the last minute. Wait a moment, then try again.";
+  await expect(page.getByRole("alert")).toHaveText(limited);
+  expect(await accessibilityViolations(page)).toEqual([]);
+
+  // The same on the way back from an organization's sign-in, refused for
+  // that address's rate.
+  await page.goto("/login?refused=rate_limited");
+  await expect(page.getByRole("alert")).toHaveText(limited);
   expect(blocked).toEqual([]);
 });

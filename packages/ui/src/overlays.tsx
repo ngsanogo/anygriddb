@@ -294,7 +294,13 @@ export function PopoverContent({
     <AriaPopover
       placement={placement(align)}
       offset={4}
-      className={cn(surface, "max-h-[70vh] overflow-y-auto p-3", className)}
+      // No wider than the screen, less the margin the popover keeps to
+      // its edges: a phone is narrower than some popovers' width.
+      className={cn(
+        surface,
+        "max-h-[70vh] max-w-[calc(100vw-1.5rem)] overflow-y-auto p-3",
+        className,
+      )}
     >
       <AriaDialog className="outline-none" aria-label={label}>
         {children}

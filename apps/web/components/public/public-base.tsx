@@ -61,13 +61,7 @@ export function PublicBase({ token }: { token: string }) {
   // A link that could not be read is not a link that does not exist: only
   // the server says that one.
   if (opened.isError && !refusedAs(opened.error, "unknown_share")) {
-    return (
-      <LoadFailed
-        fullScreen
-        error={opened.error}
-        onRetry={() => void opened.refetch()}
-      />
-    );
+    return <LoadFailed fullScreen error={opened.error} />;
   }
   if (opened.isError || !opened.data) {
     return (

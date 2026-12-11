@@ -53,6 +53,39 @@ function location(uri, method) {
   };
 }
 
+/** Of an alert's instances, those its message describes. */
+const SAID = 3;
+
+/** The longest part of an instance its message quotes. */
+const QUOTED = 300;
+
+function quoted(text) {
+  const value = String(text ?? "");
+  return value.length > QUOTED ? `${value.slice(0, QUOTED)}…` : value;
+}
+
+/**
+ * What ZAP sent and saw for one instance: code scanning keeps a result's
+ * message and drops a location's description, so the request that raised
+ * the alert is read here or nowhere.
+ */
+function instanceSaid(instance) {
+  const parts = [`${instance.method ?? "GET"} ${quoted(instance.uri)}`];
+  if (instance.param) parts.push(`parameter ${quoted(instance.param)}`);
+  if (instance.attack) parts.push(`attack ${quoted(instance.attack)}`);
+  if (instance.evidence) parts.push(`evidence ${quoted(instance.evidence)}`);
+  const said = parts.join(", ");
+  return instance.otherinfo ? `${said}. ${quoted(instance.otherinfo)}` : said;
+}
+
+/** An alert's name, then what raised it, instance by instance. */
+export function messageOf(name, instances) {
+  const said = instances.slice(0, SAID).map(instanceSaid);
+  const more = instances.length - said.length;
+  if (more > 0) said.push(`and ${String(more)} more`);
+  return said.length > 0 ? `${name}.\n${said.join("\n")}` : name;
+}
+
 /** The SARIF code scanning keeps of a ZAP JSON report, by the rules. */
 export function sarifOf(report, rules) {
   const kinds = new Map();
@@ -73,7 +106,7 @@ export function sarifOf(report, rules) {
       results.push({
         ruleId: id,
         level: LEVELS[decision],
-        message: { text: name },
+        message: { text: messageOf(name, alert.instances ?? []) },
         locations: found.length > 0 ? found : root ? [root] : [],
       });
     }

@@ -3,7 +3,9 @@ import {
   TRASH_DAYS,
   purgeCutoff,
   purgeDate,
+  purgeTrashInputSchema,
   restoredName,
+  trashListInputSchema,
   trashPurgeJobInputSchema,
 } from "./trash";
 
@@ -84,5 +86,60 @@ describe("trash purge job input", () => {
         items: [{ kind: "row", id }],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("the trash, at its edges", () => {
+  const item = { kind: "table", id } as const;
+  const items = (count: number) => Array.from({ length: count }, () => item);
+
+  it("lists a base's trash by its id alone", () => {
+    expect(trashListInputSchema.parse({ baseId: id })).toEqual({ baseId: id });
+    expect(trashListInputSchema.safeParse({ baseId: "b" }).success).toBe(false);
+  });
+
+  it("purges 1 to 100 items, or the whole trash", () => {
+    for (const schema of [purgeTrashInputSchema, trashPurgeJobInputSchema]) {
+      for (const count of [1, 2, 100]) {
+        expect(
+          schema.safeParse({ baseId: id, items: items(count) }).success,
+          String(count),
+        ).toBe(true);
+      }
+      for (const count of [0, 101]) {
+        expect(
+          schema.safeParse({ baseId: id, items: items(count) }).success,
+          String(count),
+        ).toBe(false);
+      }
+    }
+    expect(purgeTrashInputSchema.parse({ baseId: id })).toEqual({ baseId: id });
+    expect(purgeTrashInputSchema.safeParse({ baseId: "b" }).success).toBe(
+      false,
+    );
+  });
+
+  it("says a job that asks both or neither is invalid", () => {
+    expect(
+      trashPurgeJobInputSchema
+        .safeParse({ baseId: id, due: true })
+        .error?.issues.map((issue) => issue.message),
+    ).toEqual(["Invalid job"]);
+  });
+
+  it("compares names without their spaces, and refuses once 2 to 999 are all taken", () => {
+    expect(restoredName("Clients", [" clients "])).toBe("Clients (2)");
+    expect(restoredName(" Clients", ["Clients"])).toBe(" Clients (2)");
+    const taken = [
+      "Plan",
+      ...Array.from(
+        { length: 998 },
+        (_, index) => `Plan (${String(index + 2)})`,
+      ),
+    ];
+    expect(() => restoredName("Plan", taken)).toThrow(
+      expect.objectContaining({ code: "invalid_restore" }),
+    );
+    expect(restoredName("Plan", taken.slice(0, -1))).toBe("Plan (999)");
   });
 });

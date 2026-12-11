@@ -49,9 +49,7 @@ export function AttributesTab() {
   const needs = useNeeds();
 
   if (listed.isError) {
-    return (
-      <LoadFailed error={listed.error} onRetry={() => void listed.refetch()} />
-    );
+    return <LoadFailed error={listed.error} />;
   }
   if (!listed.data)
     return (

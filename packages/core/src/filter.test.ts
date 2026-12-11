@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { namedRefusal } from "./errors";
 import {
+  MAX_FILTER_CONDITIONS,
+  MAX_FILTER_DEPTH,
+  andFilters,
+  attributeOf,
+  awaitsValue,
   filterAttributes,
   filterGap,
   filterGroupSchema,
   filterInputSchema,
+  filterKeeping,
   filterRenaming,
   resolveAttributes,
   type FilterGroup,
@@ -114,6 +120,104 @@ describe("a rule naming the reader's attribute (ADR 0142)", () => {
         { column: "status", op: "is", value: "open" },
       ],
     });
+  });
+});
+
+describe("a filter's bounds", () => {
+  const condition = (index: number) => ({
+    column: "amount",
+    op: "is" as const,
+    value: String(index),
+  });
+  /** `levels` groups, each inside the one before, the last with a condition. */
+  const nested = (levels: number): FilterGroup =>
+    levels === 1
+      ? { conjunction: "and", conditions: [condition(0)] }
+      : { conjunction: "or", conditions: [nested(levels - 1)] };
+  const spread = (first: number, second: number): FilterGroup => ({
+    conjunction: "and",
+    conditions: [
+      {
+        conjunction: "or",
+        conditions: Array.from({ length: first }, (_, i) => condition(i)),
+      },
+      {
+        conjunction: "or",
+        conditions: Array.from({ length: second }, (_, i) => condition(i)),
+      },
+    ],
+  });
+
+  it("takes groups up to its depth, and refuses one level more", () => {
+    expect(filterGroupSchema.safeParse(nested(MAX_FILTER_DEPTH)).success).toBe(
+      true,
+    );
+    expect(
+      filterGroupSchema.safeParse(nested(MAX_FILTER_DEPTH + 1)).success,
+    ).toBe(false);
+  });
+
+  it("counts conditions across its groups, and refuses one past the ceiling", () => {
+    const half = MAX_FILTER_CONDITIONS / 2;
+    expect(filterGroupSchema.safeParse(spread(half, half)).success).toBe(true);
+    expect(filterGroupSchema.safeParse(spread(half, half + 1)).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("andFilters", () => {
+  const paid = {
+    conjunction: "and" as const,
+    conditions: [{ column: "paid", op: "is" as const, value: true }],
+  };
+  const empty = { conjunction: "or" as const, conditions: [] };
+
+  it("keeps every filter it is given, and drops only the empty ones", () => {
+    expect(andFilters(own, paid)).toEqual({
+      conjunction: "and",
+      conditions: [own, paid],
+    });
+    expect(andFilters(undefined, empty, own)).toBe(own);
+    expect(andFilters(empty, undefined)).toBeUndefined();
+    expect(andFilters()).toBeUndefined();
+  });
+});
+
+describe("what a filter holds", () => {
+  it("drops a nested group none of whose conditions is kept, and keeps its own", () => {
+    const filter: FilterGroup = {
+      conjunction: "and",
+      conditions: [
+        own,
+        {
+          conjunction: "or",
+          conditions: [{ column: "secret", op: "is", value: "x" }],
+        },
+      ],
+    };
+    expect(filterKeeping(filter, (column) => column !== "secret")).toEqual({
+      conjunction: "and",
+      conditions: [own],
+    });
+    expect(filterKeeping(filter, () => false)).toEqual({
+      conjunction: "and",
+      conditions: [],
+    });
+  });
+
+  it("reads a value naming an attribute, and nothing from an empty one", () => {
+    expect(attributeOf({ attribute: "team" })).toBe("team");
+    expect(attributeOf(null)).toBeUndefined();
+    expect(attributeOf(["team"])).toBeUndefined();
+    expect(attributeOf(undefined)).toBeUndefined();
+  });
+
+  it("waits for no value on `is not empty`, nor on a reader's attribute", () => {
+    expect(awaitsValue({ column: "region", op: "is_not_empty" })).toBe(false);
+    expect(
+      awaitsValue({ column: "region", op: "is", value: { attribute: "team" } }),
+    ).toBe(false);
   });
 });
 

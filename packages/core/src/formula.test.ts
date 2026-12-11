@@ -3,6 +3,7 @@ import {
   checkFormula,
   formatFormula,
   formulaExprSchema,
+  formulaFunction,
   formulaReferences,
   formulaTokens,
   parseFormula,
@@ -319,5 +320,337 @@ describe("a number written in a formula", () => {
 
   it("refuses a number no float holds", () => {
     expect(() => literal("1e999")).toThrow();
+  });
+});
+
+describe("what the formula language reads", () => {
+  it("reads each other name of a function as the function, in any case", () => {
+    for (const [alias, fn] of [
+      ["CONCATENATE", "concat"],
+      ["Ceiling", "ceil"],
+      ["avg", "average"],
+      ["ISBLANK", "is_blank"],
+      ["isnotblank", "is_not_blank"],
+      ["IsError", "is_error"],
+      ["substr", "mid"],
+      ["TEXTBEFORE", "text_before"],
+      ["textafter", "text_after"],
+      ["split", "text_split"],
+      ["REGEXP_MATCH", "regex_match"],
+      ["regexp_extract", "regex_extract"],
+      ["regexp_replace", "regex_replace"],
+      ["TextSplit", "text_split"],
+      ["arraysort", "array_sort"],
+      ["ArraySlice", "array_slice"],
+      ["LENGTH", "len"],
+      ["datetime_add", "date_add"],
+      ["DateAdd", "date_add"],
+      ["DATEDIFF", "datetime_diff"],
+      ["from_now", "fromnow"],
+      ["to_now", "tonow"],
+      ["encode_url", "encode_url_component"],
+    ] as const) {
+      expect(formulaFunction(alias), alias).toBe(fn);
+    }
+    expect(formulaFunction("ROUND")).toBe("round");
+    for (const raw of ["constructor", "toString", "hasOwnProperty", "eval"]) {
+      expect(formulaFunction(raw), raw).toBeUndefined();
+    }
+  });
+
+  it("reads && and || as AND and OR, && first", () => {
+    expect(parseFormula("{Quantité} > 1 && done || false", refs)).toEqual({
+      op: "call",
+      fn: "or",
+      args: [
+        {
+          op: "call",
+          fn: "and",
+          args: [
+            {
+              op: "gt",
+              left: { op: "col", name: "qty" },
+              right: { op: "num", value: 1 },
+            },
+            { op: "col", name: "done" },
+          ],
+        },
+        { op: "bool", value: false },
+      ],
+    });
+    expect(parseFormula("done || done && false", refs)).toMatchObject({
+      fn: "or",
+      args: [{ op: "col" }, { fn: "and" }],
+    });
+  });
+
+  it("takes a semicolon between arguments, and == and <> for = and !=", () => {
+    expect(parseFormula("ROUND({Quantité}; 2)", refs)).toEqual(
+      parseFormula("ROUND({Quantité}, 2)", refs),
+    );
+    expect(parseFormula("1 == 2", refs)).toMatchObject({ op: "eq" });
+    expect(parseFormula("1 <> 2", refs)).toMatchObject({ op: "neq" });
+  });
+
+  it("reads a tab and either quote escaped in a text", () => {
+    expect(parseFormula('"a\\tb"', refs)).toEqual({ op: "str", value: "a\tb" });
+    expect(parseFormula("'it\\'s'", refs)).toEqual({
+      op: "str",
+      value: "it's",
+    });
+    expect(parseFormula('"\\q"', refs)).toEqual({ op: "str", value: "\\q" });
+  });
+
+  it("takes a text of 1,000 characters, and refuses a longer one where it stands", () => {
+    expect(parseFormula(`"${"x".repeat(1000)}"`, refs)).toMatchObject({
+      op: "str",
+    });
+    expect(checkFormula(`1 & "${"x".repeat(1001)}"`, refs)).toMatchObject({
+      code: "invalid_formula",
+      from: 4,
+      to: 1007,
+    });
+  });
+
+  it("reads a field between braces without the spaces around its label", () => {
+    expect(parseFormula("{  Prix TTC }", refs)).toEqual({
+      op: "col",
+      name: "price",
+    });
+  });
+
+  it("reads a number however it is written, and refuses one no float holds where it stands", () => {
+    for (const [text, value] of [
+      [".5", 0.5],
+      [".55", 0.55],
+      ["1e3", 1000],
+      ["1E+3", 1000],
+      ["25e-1", 2.5],
+      ["+2", 2],
+    ] as const) {
+      expect(parseFormula(text, refs), text).toStrictEqual({
+        op: "num",
+        value,
+      });
+    }
+    expect(checkFormula(".e5", refs)).toMatchObject({
+      code: "invalid_number",
+      from: 0,
+      to: 1,
+    });
+    expect(checkFormula("2 * 1e999", refs)).toMatchObject({
+      code: "invalid_number",
+      from: 4,
+      to: 9,
+    });
+    // Negated twice, a number keeps the digits a float would round.
+    expect(parseFormula("- -12345678901234567891", refs)).toStrictEqual({
+      op: "num",
+      value: 12_345_678_901_234_567_000,
+      exact: "12345678901234567891",
+    });
+  });
+
+  it("reads a plus before a value as nothing", () => {
+    expect(parseFormula("1 - +{Quantité}", refs)).toEqual({
+      op: "sub",
+      left: { op: "num", value: 1 },
+      right: { op: "col", name: "qty" },
+    });
+  });
+
+  it("finds a field by its label as written, then whatever its case, then by its name", () => {
+    const fields = [
+      { name: "a", label: "TOTAL" },
+      { name: "b", label: "total" },
+      { name: "price", label: "Cost" },
+      { name: "cost", label: "Price" },
+    ];
+    expect(parseFormula("{total}", fields)).toEqual({ op: "col", name: "b" });
+    expect(parseFormula("{Total}", fields)).toEqual({ op: "col", name: "a" });
+    // A label, whatever its case, before a name.
+    expect(parseFormula("{price}", fields)).toEqual({
+      op: "col",
+      name: "cost",
+    });
+    expect(parseFormula("{a}", fields)).toEqual({ op: "col", name: "a" });
+  });
+
+  it("nests 40 levels deep and no deeper, each level left once closed", () => {
+    const parens = (n: number) => `${"(".repeat(n)}1${")".repeat(n)}`;
+    const minus = (n: number) => `${"-".repeat(n)}1`;
+    const calls = (n: number) => `${"ABS(".repeat(n)}1${")".repeat(n)}`;
+    expect(checkFormula(parens(40), refs)).toBeNull();
+    expect(checkFormula(minus(40), refs)).toBeNull();
+    for (const nested of [parens, minus, calls]) {
+      expect(checkFormula(nested(39), refs), nested(2)).toBeNull();
+      // Refused as it is read, before so deep a formula could exhaust the
+      // stack: the stored formula's own check comes after.
+      expect(checkFormula(nested(50_000), refs)?.code, nested(2)).toBe(
+        "formula_too_large",
+      );
+      expect(checkFormula(nested(41), refs)?.code, nested(2)).toBe(
+        "formula_too_large",
+      );
+      // Twenty levels, closed, then twenty more: forty-one if one stayed.
+      expect(
+        checkFormula(`CONCAT(${nested(20)}, ${nested(20)})`, refs),
+        nested(2),
+      ).toBeNull();
+    }
+  });
+
+  it("closes a function's arguments, and takes no more of them than it has", () => {
+    expect(checkFormula("ABS(", refs)).toMatchObject({
+      code: "unexpected_end_of_formula",
+      from: 4,
+      to: 4,
+    });
+    expect(checkFormula("ROUND({Prix TTC}, 2", refs)).toMatchObject({
+      code: "missing_closing_parenthesis",
+      from: 19,
+      to: 19,
+    });
+    expect(checkFormula("ROUND({Prix TTC}, 2, 3)", refs)).toMatchObject({
+      code: "invalid_arguments",
+      detail: "round",
+      from: 0,
+      to: 5,
+    });
+  });
+
+  it("reads an IF of two arguments as blank otherwise", () => {
+    expect(parseFormula("IF(done, 1)", refs)).toEqual({
+      op: "if",
+      cond: { op: "col", name: "done" },
+      then: { op: "num", value: 1 },
+      else: { op: "call", fn: "blank", args: [] },
+    });
+  });
+
+  it("refuses what follows a whole formula, where it starts", () => {
+    expect(checkFormula("1 2", refs)).toMatchObject({
+      code: "invalid_formula",
+      from: 2,
+      to: 3,
+    });
+    expect(checkFormula("(1) )", refs)).toMatchObject({
+      code: "invalid_formula",
+      from: 4,
+      to: 5,
+    });
+  });
+
+  it("takes 500 parts, and refuses one more", () => {
+    // CONCAT of 16 CONCATs of 30 numbers, and one of `last`.
+    const parts = (last: number) =>
+      `CONCAT(${[...Array.from({ length: 16 }, () => 30), last]
+        .map(
+          (count) =>
+            `CONCAT(${Array.from({ length: count }, () => "1").join(",")})`,
+        )
+        .join(",")})`;
+    expect(checkFormula(parts(2), refs)).toBeNull();
+    expect(checkFormula(parts(3), refs)?.code).toBe("formula_too_large");
+  });
+
+  it("takes a formula's text up to 256,000 characters, spaces included", () => {
+    const spaced = (spaces: number) => `1${" ".repeat(spaces)}+ 1`;
+    expect(spaced(255_996)).toHaveLength(256_000);
+    expect(checkFormula(spaced(255_996), refs)).toBeNull();
+    expect(checkFormula(spaced(255_997), refs)?.code).toBe("invalid_formula");
+  });
+
+  it("places a problem past the spaces and the = before a formula, whatever follows it", () => {
+    expect(checkFormula("  = 1 # 2 ", refs)).toMatchObject({
+      code: "unexpected_character",
+      from: 6,
+      to: 7,
+    });
+    expect(checkFormula("   {Taxe}  ", refs)).toMatchObject({
+      code: "unknown_field",
+      from: 3,
+      to: 9,
+    });
+  });
+
+  it("counts a formula's size as it is written back, without the spaces it adds", () => {
+    /** `formula` in a CONCAT, filled with texts up to `total`. */
+    const filled = (formula: string, total: number) => {
+      const size = formatFormula(parseFormula(formula, refs), refs).replaceAll(
+        " ",
+        "",
+      ).length;
+      // CONCAT( and the formula's comma or ), then each text and its own.
+      let left = total - size - 8;
+      const texts: string[] = [];
+      while (left > 0) {
+        const length = Math.min(1000, left - 3);
+        if (length < 1) throw new Error(`cannot fill ${formula}`);
+        texts.push(`"${"x".repeat(length)}"`);
+        left -= length + 3;
+      }
+      return `CONCAT(${[formula, ...texts].join(",")})`;
+    };
+    for (const formula of [
+      "TRUE & FALSE",
+      "-ABS(1)",
+      "-(1 + 2)",
+      "IF(TRUE, 1, 22)",
+      "TODAY()",
+      "(1 + 2) * 3",
+      "1 - (2 - 3)",
+      "1 - 2 - 3",
+      "1 & (2 = 3)",
+      "ROUND(1.5, 2)",
+    ]) {
+      expect(checkFormula(filled(formula, 4000), refs), formula).toBeNull();
+      expect(checkFormula(filled(formula, 4001), refs)?.code, formula).toBe(
+        "invalid_formula",
+      );
+    }
+  });
+});
+
+describe("a formula written back", () => {
+  it("writes a field gone from the table by its name, a function in capitals, and brackets only where they are needed", () => {
+    expect(formatFormula({ op: "col", name: "gone" }, refs)).toBe("{gone}");
+    expect(formatFormula(parseFormula("round(1) - 2 - 3", refs), refs)).toBe(
+      "ROUND(1) - 2 - 3",
+    );
+    expect(formatFormula(parseFormula("1 - (2 - 3)", refs), refs)).toBe(
+      "1 - (2 - 3)",
+    );
+  });
+
+  it("marks a name that calls nothing as a name, and what it cannot read to the end", () => {
+    expect(formulaTokens("total")).toEqual([{ kind: "name", from: 0, to: 5 }]);
+    expect(formulaTokens('1 + "open')).toEqual([
+      { kind: "number", from: 0, to: 1 },
+      { kind: "operator", from: 2, to: 3 },
+      { kind: "invalid", from: 4, to: 9 },
+    ]);
+  });
+
+  it("takes a stored IF, and a field's name only as a name is written", () => {
+    expect(
+      formulaExprSchema.safeParse({
+        op: "if",
+        cond: { op: "bool", value: true },
+        then: { op: "num", value: 1 },
+        else: { op: "num", value: 2 },
+      }).success,
+    ).toBe(true);
+    for (const name of ["price", "_p2"]) {
+      expect(formulaExprSchema.safeParse({ op: "col", name }).success).toBe(
+        true,
+      );
+    }
+    for (const name of ["Price", "a-b", "2a", "price x", "a".repeat(64)]) {
+      expect(
+        formulaExprSchema.safeParse({ op: "col", name }).success,
+        name,
+      ).toBe(false);
+    }
   });
 });

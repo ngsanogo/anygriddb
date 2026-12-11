@@ -13,7 +13,7 @@ import {
   type TaskList,
   type WorkerEvents,
 } from "graphile-worker";
-import { SESSION_OPTIONS } from "@anygriddb/db";
+import { KEEP_ALIVE, SESSION_OPTIONS } from "@anygriddb/db";
 import pg from "pg";
 
 export type QueueLog = {
@@ -136,6 +136,9 @@ export async function startQueue(options: {
     options: `${SESSION_OPTIONS} -c idle_in_transaction_session_timeout=60s`,
     statement_timeout: 60_000,
     lock_timeout: 15_000,
+    // The runners wait on their connections between jobs: a server gone
+    // without a word is found by the system, not by a job that never comes.
+    ...KEEP_ALIVE,
   });
   const failed = (error: Error) => {
     options.log.error({ err: error }, "queue connection failed");

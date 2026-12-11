@@ -219,5 +219,30 @@ describe("oauth over HTTP", () => {
     );
     expect(password.statusCode).toBe(400);
     expect(password.json()).toEqual({ error: "unsupported_grant_type" });
+    // No cache keeps an answer of the grant, a refusal included.
+    expect(password.headers["cache-control"]).toBe("no-store");
+
+    // Revoking asks the same of the client.
+    const revokeTwice = await post(
+      "/oauth/revoke",
+      { token: "agr_x", client_secret: clientSecret },
+      basic(),
+    );
+    const revokeUnread = await post(
+      "/oauth/revoke",
+      { token: "agr_x" },
+      "Bearer ag_not_a_client",
+    );
+    expect([
+      [revokeTwice.statusCode, revokeTwice.json()],
+      [
+        revokeUnread.statusCode,
+        revokeUnread.json(),
+        revokeUnread.headers["www-authenticate"],
+      ],
+    ]).toEqual([
+      [400, { error: "invalid_request" }],
+      [401, { error: "invalid_client" }, 'Basic realm="oauth"'],
+    ]);
   });
 });

@@ -6,11 +6,14 @@ import {
   accessibilityViolations,
   answered,
   enableTotp,
+  failReads,
   findAccount,
+  loseWrites,
   mailedLink,
   mailedMessage,
   MAKE_ADMINISTRATOR,
   openAdmin,
+  openBaseSettings,
   proveItIsYou,
   savedHere,
   signIn,
@@ -24,16 +27,15 @@ import {
 const controlUrl = journeysDatabaseUrl();
 
 /**
- * Addresses of their own. The e2e server trusts the loopback peer
- * (`ANYGRIDDB_TRUSTED_PROXIES`), so this header is the client address:
- * the accounts these journeys make do not spend the sign-in rate limit
- * the other journeys share.
+ * Another browser, at an address named here. The e2e server trusts the
+ * loopback peer (`ANYGRIDDB_TRUSTED_PROXIES`), so this header is the
+ * client address: someone else's sign-ins are not counted with those of
+ * the journey's own page (`journey.ts`).
  */
 const from = (address: string) => ({
   ignoreHTTPSErrors: true,
   extraHTTPHeaders: { "x-forwarded-for": address },
 });
-test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.30" } });
 
 // Instance controls (ADR 0042) an administrator uses beside everyone's
 // work: sessions, the sign-in trail, an account's tokens, the access
@@ -71,11 +73,9 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await page.goto("/admin");
     expect(await accessibilityViolations(page)).toEqual([]);
     // Reads that fail say so: a count that could not be read is not zero,
-    // and the page must not say that nothing needs attention.
-    const isAdminRead = (url: URL) => url.pathname.includes("/trpc/admin.");
-    await page.route(isAdminRead, (route) =>
-      route.fulfill({ status: 500, body: "" }),
-    );
+    // and the page must not say that nothing needs attention. They go out
+    // with the navigation's own reads, which are answered.
+    const letThrough = await failReads(page, /^admin\./);
     await page.reload();
     const unread = page
       .getByRole("alert")
@@ -84,7 +84,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(page.getByText("Nothing needs your attention.")).toHaveCount(
       0,
     );
-    await page.unroute(isAdminRead);
+    await letThrough();
     await page.getByRole("button", { name: "Try again" }).first().click();
     await expect(
       page.getByText("Accounts active in the last 30 days"),
@@ -653,6 +653,16 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(page.getByLabel("Show")).toHaveValue("error");
     await page.getByLabel("Show").selectOption("info");
     await expect(page.getByLabel("Show")).toHaveValue("info");
+    // Back to the default, the choice is forgotten: leaving and coming
+    // back does not put "error" back.
+    await page.waitForURL((url) => !url.search.includes("level="));
+    await openAdmin(page, "Instance", "Health");
+    await expect(
+      page.locator("dt", { hasText: /^Version$/ }).first(),
+    ).toBeVisible();
+    await openAdmin(page, "Instance", "Logs");
+    await expect(page.getByLabel("Show")).toHaveValue("info");
+    await expect(page).not.toHaveURL(/level=/);
     await expect(
       page.getByText("instance settings changed").first(),
     ).toBeVisible();
@@ -933,6 +943,11 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     const added = answered(page, "admin.groups.addMember");
     await page.getByRole("option", { name: new RegExp(movedEmail) }).click();
     await added;
+    // The page reads the group again, lists the member and closes the
+    // picker: the button below moves, and a click it moves under is lost.
+    await expect(
+      page.getByRole("button", { name: "Add a member" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Give a role on a base" }).click();
     await page.getByLabel("Role", { exact: true }).selectOption("editor");
     await page.getByLabel("Find a base").fill(baseName);
@@ -990,7 +1005,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       "select r.scope_id as id from attributions r join users u on u.id = r.user_id where r.scope = 'base' and r.role = 'owner' and u.email = $1",
       [email],
     );
-    await page.goto(`/b/${adminBase?.id ?? ""}/settings`);
+    await openBaseSettings(page, `/b/${adminBase?.id ?? ""}`);
     const giving = page.locator("form", {
       has: page.getByLabel("Give a group a role on Samples"),
     });
@@ -1083,11 +1098,31 @@ test("an administrator deletes a departed owner and names who takes the base", a
       password: "correct-horse-battery",
     });
 
+    // What takes the keyboard is scrolled clear of what stays (WCAG
+    // 2.4.11): on a long page, the navigation's last page, which stuck
+    // below a laptop's screen; in Accounts, a column's sort, which went
+    // under the actions kept at the table's end.
+    const uncovered = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      const x = Math.min(box.right - 2, window.innerWidth - 1);
+      const y = Math.min(box.top + box.height / 2, window.innerHeight - 1);
+      return element.contains(document.elementFromPoint(x, y));
+    };
+    await page.goto("/admin/security");
+    const lastPage = page
+      .getByRole("navigation", { name: "Administration" })
+      .getByRole("link")
+      .last();
+    await lastPage.focus();
+    await expect.poll(() => lastPage.evaluate(uncovered)).toBe(true);
     await page.goto("/admin/people/accounts");
     await findAccount(page, leavingEmail);
     const row = page.getByRole("row", { name: new RegExp(leavingEmail) });
     // Delete is offered without disabling first.
     await expect(row.getByRole("button", { name: "Delete" })).toBeVisible();
+    const lastSignIn = page.getByRole("button", { name: "Last sign-in" });
+    await lastSignIn.focus();
+    await expect.poll(() => lastSignIn.evaluate(uncovered)).toBe(true);
     await row.getByRole("button", { name: "Delete" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("No one else owns these bases: Lab.");
@@ -1539,6 +1574,9 @@ test("an administrator opens a base to read it, and its owner is told why", asyn
     await owner
       .getByRole("button", { name: /^Notifications, \d+ unread$/ })
       .click();
+    // Their connection drops as they open it: what it is about opens all
+    // the same, and the mark it could not send is said, not lost.
+    const marksThrough = await loseWrites(owner, /^notifications\.markRead$/);
     await owner
       .getByRole("button", {
         name: /^Opening Admin, an administrator, opened Lab to read it until .*An invoice blocks the closing\./,
@@ -1546,6 +1584,12 @@ test("an administrator opens a base to read it, and its owner is told why", asyn
       .click();
     // It opens the base's members, where the opening is written too.
     await owner.waitForURL(new RegExp(`/b/${String(baseId)}/settings$`));
+    await expect(
+      owner.getByText(
+        "The server could not be reached. Check your connection, then try again.",
+      ),
+    ).toBeVisible();
+    await marksThrough();
     await expect(
       owner
         .getByRole("status")
@@ -1730,6 +1774,16 @@ test("an administrator allows scripts, and an automation runs one", async ({
       await dialog.getByRole("button", { name: "New automation" }).click();
       await dialog.getByLabel("Name").fill(name);
       await dialog.getByLabel("When").selectOption({ label: "On a schedule" });
+      // Twelve hours from now by the page's own clock: the schedule's
+      // first time, nine in the morning, came once while the journey ran
+      // and wrote a second row.
+      await dialog.getByLabel("Time", { exact: true }).fill(
+        await page.evaluate(() => {
+          const later = new Date(Date.now() + 12 * 60 * 60 * 1000);
+          const two = (part: number) => String(part).padStart(2, "0");
+          return `${two(later.getHours())}:${two(later.getMinutes())}`;
+        }),
+      );
       await dialog
         .getByLabel("Action", { exact: true })
         .selectOption({ label: "Run a script" });
@@ -1987,7 +2041,7 @@ test("an administrator makes a role, and whoever holds it does what it gives", a
   await expect(page.getByText(name, { exact: true })).toBeVisible();
 
   // Given as the four are: by invitation, from the base's settings.
-  await page.goto(`${base}/settings`);
+  await openBaseSettings(page, base);
   await page.getByLabel("Invite by email").fill(holderEmail);
   await page
     .locator("form", { has: page.getByLabel("Invite by email") })
@@ -2098,7 +2152,7 @@ test("an administrator starts an access review, and a base's owner removes a rol
     name: memberName,
     password: "correct-horse-battery",
   });
-  await page.goto(`${base}/settings`);
+  await openBaseSettings(page, base);
   await page.getByLabel("Invite by email").fill(memberEmail);
   await page.getByRole("button", { name: "Invite", exact: true }).click();
   await expect(page.getByText(/^Invitation (emailed|created)$/)).toBeVisible();

@@ -24,6 +24,7 @@ import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
 import { RuledSection } from "../shell/notebook-page";
+import { LoadFailed } from "../shell/load-failed";
 import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
 
@@ -208,7 +209,9 @@ export function SupportTab() {
         title={t`Message accounts`}
         description={t`Email a plain-text notice about maintenance, a policy change, or an incident. This is not a newsletter: it ignores each person's notification preference.`}
       >
-        {!smtp.data?.ready ? (
+        {smtp.isError && !smtp.data ? (
+          <LoadFailed error={smtp.error} part />
+        ) : smtp.data && !smtp.data.ready ? (
           <p className="text-sm text-muted-foreground">
             {t`Set up email under Connections before you can send a notice.`}
           </p>
@@ -280,6 +283,9 @@ export function SupportTab() {
                 <Loading>
                   <SkeletonRows />
                 </Loading>
+              ) : null}
+              {accounts.isError ? (
+                <LoadFailed error={accounts.error} part />
               ) : null}
               <div className="max-h-48 overflow-y-auto rounded-sm border border-border">
                 <ul className="divide-y divide-border text-sm">
@@ -358,6 +364,7 @@ export function SupportTab() {
             <SkeletonRows />
           </Loading>
         ) : null}
+        {jobs.isError ? <LoadFailed error={jobs.error} part /> : null}
         <AdminTable tableClassName="text-xs">
           <AdminTableHead>
             <tr>
@@ -451,6 +458,9 @@ export function SupportTab() {
           <Loading>
             <SkeletonRows />
           </Loading>
+        ) : null}
+        {deliveries.isError ? (
+          <LoadFailed error={deliveries.error} part />
         ) : null}
         {deliveries.data?.deliveries.length === 0 ? (
           <p className="text-sm text-muted-foreground">

@@ -431,18 +431,38 @@ test.describe("a kanban, a gallery, and a calendar", () => {
 
     // On a phone the calendar's bar goes on to a second line: the field
     // it places rows by and its feed stay within reach. They ran past the
-    // screen's edge, cut, with nothing to scroll them back. A day's
-    // events are whole there too, each tall enough to press.
+    // screen's edge, cut, with nothing to scroll them back.
     await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(cutByTheDay).toBe(0);
     await expect(page.getByRole("combobox", { name: "Date" })).toBeInViewport({
       ratio: 1,
     });
     await expect(
       page.getByRole("button", { name: "Subscribe" }),
     ).toBeInViewport({ ratio: 1 });
+    // A day there is too narrow to name its rows: each read "Row…". It
+    // counts them, and the day chosen lists them under the month, whole,
+    // each opening its row; tapping another day lists its own.
+    const chosenDay = (number: number) =>
+      page.getByRole("region", {
+        name: new RegExp(`\\b${String(number)} ${month}$`),
+      });
+    await expect(chosenDay(5).getByRole("listitem")).toHaveCount(1);
+    await expect(day(17).getByText("8 rows", { exact: true })).toHaveCount(1);
+    await expect(day(17).getByRole("button")).toHaveCount(0);
+    await day(17).click({ position: { x: 20, y: 30 } });
+    await expect(chosenDay(17).getByRole("listitem")).toHaveCount(8);
+    const lastBusy = chosenDay(17).getByRole("button", {
+      name: "Busy 8",
+      exact: true,
+    });
+    await lastBusy.scrollIntoViewIfNeeded();
+    await expect(lastBusy).toBeInViewport({ ratio: 1 });
     expect(await accessibilityViolations(page)).toEqual([]);
+    await lastBusy.click();
+    await expect(panel.getByRole("heading", { name: "Busy 8" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(chosenDay(5)).toHaveCount(0);
     await page.setViewportSize({ width: 1280, height: 720 });
 
     expect(blocked).toEqual([]);
@@ -1107,9 +1127,17 @@ test.describe("a timeline", () => {
       page.getByRole("button", { name: "Build", exact: true }).nth(1),
     ).toBeInViewport();
     await expect(early).toHaveCount(0);
+    // The page shows the setting at once and stores it behind: the reload
+    // below reads what was stored.
+    const stored = page.waitForResponse(
+      (response) =>
+        response.url().includes("/trpc/catalog.updateView") &&
+        response.request().postData()?.includes("dependencyColumn") === true,
+    );
     await page
       .getByRole("combobox", { name: "Comes after" })
       .selectOption({ label: "After" });
+    expect((await stored).ok()).toBe(true);
     await expect(
       page.getByRole("button", {
         name: "Build, comes after Design, starts before Design ends",

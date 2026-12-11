@@ -312,8 +312,9 @@ services:
       - internal
 
   # On demand, as the tables' owner: `docker compose run --rm indexes` builds
-  # the index of a file field that has none, beside the writes. The
-  # application's log says when one is missing; files are served meanwhile.
+  # the index of a file field that has none, and of a large table's sorted
+  # view, beside the writes. The application's log says when one is
+  # missing; files are served and views sorted meanwhile.
   indexes:
     <<: *owner-step
     profiles: ["maintenance"]

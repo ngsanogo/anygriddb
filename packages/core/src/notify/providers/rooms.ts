@@ -1,18 +1,5 @@
 import { z } from "zod";
-import type { NotifyProvider } from "../provider";
-
-const httpsUrl = z
-  .string()
-  .trim()
-  .max(2_000)
-  .refine((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" && !url.username && !url.password;
-    } catch {
-      return false;
-    }
-  });
+import { httpsUrlSchema, type NotifyProvider } from "../provider";
 
 function channel(
   id: string,
@@ -37,7 +24,7 @@ function channel(
 
 export const matrixConfigSchema = z
   .object({
-    homeserver: httpsUrl,
+    homeserver: httpsUrlSchema,
     roomId: z.string().trim().min(1).max(200),
   })
   .strict();
@@ -46,10 +33,12 @@ export const matrixSecretsSchema = z
   .strict();
 
 export const incomingUrlSecretsSchema = z
-  .object({ webhookUrl: httpsUrl })
+  .object({ webhookUrl: httpsUrlSchema })
   .strict();
 
-export const alertmanagerConfigSchema = z.object({ url: httpsUrl }).strict();
+export const alertmanagerConfigSchema = z
+  .object({ url: httpsUrlSchema })
+  .strict();
 export const alertmanagerSecretsSchema = z
   .object({
     username: z.string().trim().min(1).max(200).optional(),

@@ -57,6 +57,12 @@ export function useAlertText(): (
           other:
             "# jobs, deliveries, and automation runs failed in the last 24 hours.",
         });
+      case "indexes_waiting":
+        return plural(Number(detail.count ?? 0), {
+          one: "# index of a sorted view waits for the tables' owner: until then, that view of a large table is sorted without it. Run anygriddb database indexes as that role (under Compose: docker compose run --rm indexes).",
+          other:
+            "# indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. Run anygriddb database indexes as that role (under Compose: docker compose run --rm indexes).",
+        });
     }
   };
 }
@@ -126,6 +132,7 @@ export function AlertsSection() {
     certificate_expiring: t`Certificate close to expiry`,
     source_unreachable: t`Source out of reach`,
     failures: t`Failures piling up`,
+    indexes_waiting: t`Indexes waiting for the tables' owner`,
   };
   /** A threshold chosen in a list, whose first choice turns the alert off. */
   const threshold = (
@@ -161,9 +168,7 @@ export function AlertsSection() {
     );
   };
   if (state.isError) {
-    return (
-      <LoadFailed error={state.error} onRetry={() => void state.refetch()} />
-    );
+    return <LoadFailed error={state.error} />;
   }
   const backups = state.data?.backups ?? [];
   const alerts = state.data?.alerts ?? [];

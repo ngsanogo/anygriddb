@@ -11,6 +11,7 @@ const quiet: AlertFacts = {
   certificateExpires: new Date("2027-11-13T12:00:00Z"),
   unreachableSources: [],
   failures: 0,
+  indexesWaiting: 0,
 };
 const kinds = (facts: Partial<AlertFacts>, settings = INSTANCE_DEFAULTS) =>
   dueAlerts(settings, { ...quiet, ...facts }, now).map((alert) => alert.kind);
@@ -94,6 +95,13 @@ describe("the alerts that are due", () => {
     expect(kinds({ failures: 50 })).toEqual(["failures"]);
   });
 
+  it("tells of indexes waiting for the tables' owner, however few", () => {
+    expect(kinds({ indexesWaiting: 0 })).toEqual([]);
+    expect(
+      dueAlerts(INSTANCE_DEFAULTS, { ...quiet, indexesWaiting: 1 }, now),
+    ).toEqual([{ kind: "indexes_waiting", subject: "", detail: { count: 1 } }]);
+  });
+
   it("raises nothing of a kind that is turned off", () => {
     const failed = { finishedAt: hoursAgo(100), succeeded: false };
     expect(
@@ -121,5 +129,55 @@ describe("the alerts that are due", () => {
     expect(alertMailDue(null, now)).toBe(true);
     expect(alertMailDue(hoursAgo(23), now)).toBe(false);
     expect(alertMailDue(hoursAgo(24), now)).toBe(true);
+  });
+});
+
+describe("each alert, whole, at its threshold", () => {
+  const due = (facts: Partial<AlertFacts>) =>
+    dueAlerts(INSTANCE_DEFAULTS, { ...quiet, ...facts }, now);
+
+  it("finds a backup late once its hours have passed, not at them", () => {
+    const at = (hours: number) => {
+      const good = { finishedAt: hoursAgo(hours), succeeded: true };
+      return due({ lastBackup: good, lastGoodBackup: good });
+    };
+    expect(at(36)).toEqual([]);
+    expect(at(36.001)).toEqual([
+      {
+        kind: "backup_late",
+        subject: "",
+        detail: { hours: 36, lastGoodAt: hoursAgo(36.001).toISOString() },
+      },
+    ]);
+  });
+
+  it("finds a certificate expiring on its last day of warning", () => {
+    const expires = new Date(now.getTime() + 14 * 86_400_000);
+    expect(due({ certificateExpires: expires })).toEqual([
+      {
+        kind: "certificate_expiring",
+        subject: "",
+        detail: { expiresAt: expires.toISOString(), days: 14 },
+      },
+    ]);
+    expect(
+      due({ certificateExpires: new Date(expires.getTime() + 1) }),
+    ).toEqual([]);
+  });
+
+  it("says what each other alert is about", () => {
+    expect(due({ storagePercent: 95 })).toEqual([
+      {
+        kind: "storage_full",
+        subject: "",
+        detail: { percent: 95, threshold: 90 },
+      },
+    ]);
+    expect(due({ unreachableSources: [{ id: "a", name: "ERP" }] })).toEqual([
+      { kind: "source_unreachable", subject: "a", detail: { name: "ERP" } },
+    ]);
+    expect(due({ failures: 60 })).toEqual([
+      { kind: "failures", subject: "", detail: { count: 60, threshold: 50 } },
+    ]);
   });
 });

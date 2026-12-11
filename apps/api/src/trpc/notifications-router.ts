@@ -8,7 +8,7 @@ import {
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { z } from "zod";
-import { listNotifications, markRead, unreadCount } from "../notifications.js";
+import { listNotifications, markRead } from "../notifications.js";
 import {
   addMute,
   channelsFor,
@@ -62,10 +62,7 @@ export const notificationsRouter = t.router({
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
         const user = await requireEnrolledUser(ctx);
-        return {
-          notifications: await listNotifications(ctx.db, user.id, input),
-          unread: await unreadCount(ctx.db, user.id),
-        };
+        return listNotifications(ctx.db, user.id, input);
       }),
     ),
   markRead: asking({ exception: "ownAccount" })

@@ -705,11 +705,16 @@ export function buildReadJunction(input: {
   };
 }
 
+/**
+ * A page of the rows where a field holds a value, with their ids, in the
+ * order of their ids: the next page starts after the last one, along the
+ * primary key, whatever the rows written meanwhile.
+ */
 export function buildNonNullValues(input: {
   table: string;
   column: string;
   limit: number;
-  offset?: number;
+  after?: string;
 }): ParameterizedSql {
   assertIdentifier(input.table, "table name");
   assertIdentifier(input.column, "column name");
@@ -720,13 +725,18 @@ export function buildNonNullValues(input: {
   ) {
     throw new AppError("invalid_limit");
   }
-  const offset = input.offset ?? 0;
-  if (!Number.isInteger(offset) || offset < 0) {
-    throw new AppError("invalid_limit");
+  const column = quoteIdent(input.column);
+  const where = `${column} is not null`;
+  if (input.after === undefined) {
+    return {
+      text: `select "id", ${column} as "value" from ${quoteIdent(input.table)} where ${where} order by "id" limit $1`,
+      values: [input.limit],
+    };
   }
+  assertRowId(input.after);
   return {
-    text: `select ${quoteIdent(input.column)} as "value" from ${quoteIdent(input.table)} where ${quoteIdent(input.column)} is not null order by ctid limit $1 offset $2`,
-    values: [input.limit, offset],
+    text: `select "id", ${column} as "value" from ${quoteIdent(input.table)} where ${where} and "id" > $2::uuid order by "id" limit $1`,
+    values: [input.limit, input.after],
   };
 }
 

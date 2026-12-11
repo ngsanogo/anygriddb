@@ -5,10 +5,12 @@
  */
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
+import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
 import { createTestDatabase } from "../test-database.js";
+import { HISTORY_PAGE } from "../trail-cursor.js";
 import {
   browserFactory,
   enrollTotp,
@@ -22,6 +24,7 @@ const PASSWORD = "correct horse battery staple";
 
 describe("putting a value back", () => {
   let db: Database;
+  let trailOwner: pg.Pool;
   let close: (() => Promise<void>) | undefined;
   const env = {
     AUTH_ENCRYPTION_KEY: keyRing(randomBytes(32)),
@@ -43,6 +46,7 @@ describe("putting a value back", () => {
   beforeAll(async () => {
     const created = await createTestDatabase("revert");
     db = created.db;
+    trailOwner = created.owner.pool;
     close = created.close;
     await owner.signUpFirst({
       email: `owner-${suffix}@example.org`,
@@ -106,6 +110,41 @@ describe("putting a value back", () => {
     expect((await row()).title).toBe("two");
     const again = await owner.call().rows.audit({ tableId, recordId: rowId });
     expect(again.events[0]?.source).toBe("revert");
+  });
+
+  it("gives a long history a page at a time, from the place the page before gave", async () => {
+    const long = await owner
+      .call()
+      .rows.insert({ tableId, values: { title: "long" } });
+    const asked = { tableId, recordId: long.id };
+    // A page's worth of changes after the row was made, by the trail's owner.
+    await trailOwner.query(
+      `insert into audit_events (user_id, action, table_id, record_id, new_value)
+       select e.user_id, 'update', e.table_id, e.record_id, '{"title":"by hand"}'
+         from audit_events e, generate_series(1, $3::int)
+        where e.table_id = $1 and e.record_id = $2`,
+      [tableId, long.id, HISTORY_PAGE],
+    );
+
+    const latest = await owner.call().rows.audit(asked);
+    expect(latest.events).toHaveLength(HISTORY_PAGE);
+    expect(latest.events.every((event) => event.action === "update")).toBe(
+      true,
+    );
+    expect(latest.cut).toBe(false);
+    const earlier = await owner
+      .call()
+      .rows.audit({ ...asked, cursor: latest.next ?? "" });
+    expect(earlier.events.map((event) => event.action)).toEqual(["insert"]);
+    expect(earlier).toMatchObject({ next: null, cut: false });
+
+    // A place is what an answer gave, and nothing else.
+    for (const cursor of ["", "w0", "1", `t2026-01-01T00:00:00Z~${long.id}`]) {
+      expect(
+        await errorCode(owner.call().rows.audit({ ...asked, cursor })),
+        cursor,
+      ).toBe("BAD_REQUEST");
+    }
   });
 
   it("refuses when the value on screen is no longer the one stored", async () => {
@@ -465,6 +504,88 @@ describe("putting a value back", () => {
           id: baseId,
           eventId: role.id,
           seen: { name: "Ledger 2" },
+        }),
+      ),
+    ).toBe("revert_unavailable");
+  });
+
+  it("puts back only the object its event is of, and only a field the trail lets go back", async () => {
+    // A name the owner's base once had, on the trail of a base the editor
+    // does not manage.
+    await owner.call().catalog.updateBase({ baseId, name: "Codename Atlas" });
+    await owner.call().catalog.updateBase({ baseId, name: "Ledger" });
+    const theirs = (
+      await owner.call().catalog.earlier({ kind: "base", id: baseId })
+    ).events.find((event) =>
+      event.changes.some((change) => change.before === "Codename Atlas"),
+    );
+    expect(theirs).toBeDefined();
+    // The editor's own base, named in the call, with the owner's event.
+    await enrollTotp(editor);
+    const mine = (await editor.call().catalog.createBase({ name: "Mine" })).id;
+    expect(
+      await errorCode(
+        editor.call().catalog.revert({
+          kind: "base",
+          id: mine,
+          eventId: theirs?.id ?? "",
+          field: "name",
+          seen: { name: "Mine" },
+        }),
+      ),
+    ).toBe("revert_unavailable");
+    const names = await db
+      .selectFrom("bases")
+      .select(["id", "name"])
+      .where("id", "in", [mine, baseId])
+      .execute();
+    expect(
+      Object.fromEntries(names.map((base) => [base.id, base.name])),
+    ).toEqual({ [mine]: "Mine", [baseId]: "Ledger" });
+    // Its twin, of the editor's own base, goes back.
+    await editor.call().catalog.updateBase({ baseId: mine, name: "Mine 2" });
+    const own = (
+      await editor.call().catalog.earlier({ kind: "base", id: mine })
+    ).events.find((event) =>
+      event.changes.some((change) => change.before === "Mine"),
+    );
+    await editor.call().catalog.revert({
+      kind: "base",
+      id: mine,
+      eventId: own?.id ?? "",
+      field: "name",
+      seen: { name: "Mine 2" },
+    });
+    expect(
+      (
+        await db
+          .selectFrom("bases")
+          .select("name")
+          .where("id", "=", mine)
+          .executeTakeFirstOrThrow()
+      ).name,
+    ).toBe("Mine");
+
+    // A field converted since: its own change is not put back alone.
+    const column = await db
+      .selectFrom("dataColumns")
+      .select("id")
+      .where("tableId", "=", tableId)
+      .where("name", "=", "title")
+      .executeTakeFirstOrThrow();
+    const converted = (
+      await owner.call().catalog.earlier({ kind: "column", id: column.id })
+    ).events.find((event) => event.changes.some((change) => !change.canRevert));
+    const held = converted?.changes.find((change) => !change.canRevert);
+    expect(held).toBeDefined();
+    expect(
+      await errorCode(
+        owner.call().catalog.revert({
+          kind: "column",
+          id: column.id,
+          eventId: converted?.id ?? "",
+          field: held?.field ?? "",
+          seen: { [held?.field ?? ""]: held?.after ?? null },
         }),
       ),
     ).toBe("revert_unavailable");

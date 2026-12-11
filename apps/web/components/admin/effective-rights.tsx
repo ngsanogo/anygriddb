@@ -93,9 +93,7 @@ export function EffectiveRights({
   );
 
   if (rights.isError) {
-    return (
-      <LoadFailed error={rights.error} onRetry={() => void rights.refetch()} />
-    );
+    return <LoadFailed error={rights.error} />;
   }
   if (!rights.data) {
     return (

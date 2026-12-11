@@ -127,10 +127,15 @@ function runnerEntry(): string {
     : join(dirname(here), "script-runner.js");
 }
 
+/** Where a path leads: Node asks leave for that, not for a link to it. */
+function whereItLeads(path: string): string {
+  return existsSync(path) ? realpathSync(path) : path;
+}
+
 /**
  * The only folders the script's process may read: its own code, and the
- * packages it imports, where the installer keeps them. Nothing else of
- * the disk, and nothing to write.
+ * packages it imports, where the installer keeps them, each also where a
+ * link to it leads. Nothing else of the disk, and nothing to write.
  */
 function readablePaths(entry: string): string[] {
   let root = dirname(entry);
@@ -138,7 +143,8 @@ function readablePaths(entry: string): string[] {
     root = dirname(root);
   }
   const modules = join(root, "node_modules");
-  const paths = new Set([dirname(entry), modules, join(root, "package.json")]);
+  const own = [dirname(entry), modules, join(root, "package.json")];
+  const paths = new Set([...own, ...own.map(whereItLeads)]);
   const real = realpathSync(join(modules, "quickjs-emscripten-core"));
   const marker = `${sep}node_modules${sep}`;
   const at = real.indexOf(marker);
@@ -151,11 +157,13 @@ function readablePaths(entry: string): string[] {
  * leave to read its own code and nothing else granted, and a heap of its
  * own.
  */
-export function scriptProcess(limits: Pick<ScriptLimits, "heapMb">): {
+export function scriptProcess(
+  limits: Pick<ScriptLimits, "heapMb">,
+  entry = runnerEntry(),
+): {
   entry: string;
   execArgv: string[];
 } {
-  const entry = runnerEntry();
   return {
     entry,
     execArgv: [

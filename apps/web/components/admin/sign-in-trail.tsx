@@ -22,6 +22,7 @@ import {
   trailRangeInvalid,
   type SignInSearch,
 } from "./trail-search";
+import { LoadFailed } from "../shell/load-failed";
 
 type AuthAction = (typeof SIGN_IN_ACTIONS)[number];
 
@@ -63,7 +64,7 @@ export function SignInTrail({
       from: search.from,
       to: search.to,
       direction: search.dir ?? "desc",
-      before: cursors.at(-1),
+      cursor: cursors.at(-1),
       limit: pageSize,
     }),
     enabled: !invalid,
@@ -255,6 +256,9 @@ export function SignInTrail({
         <Loading>
           <SkeletonRows />
         </Loading>
+      ) : null}
+      {trail.isError && !invalid ? (
+        <LoadFailed error={trail.error} part />
       ) : null}
       {invalid ? null : (
         <>

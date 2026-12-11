@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { AuthFrame } from "./auth-frame";
+import { LoadFailed } from "../shell/load-failed";
 
 /**
  * Choosing a new password from a reset link (ADR 0043). The link works
@@ -35,6 +36,7 @@ export function ResetPasswordPage({ token }: { token: string }) {
           <SkeletonText />
         </Loading>
       ) : null}
+      {link.isError && !link.data ? <LoadFailed error={link.error} /> : null}
       {done ? (
         <div className="flex flex-col gap-3">
           <p role="status" className="text-sm">

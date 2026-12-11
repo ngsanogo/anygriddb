@@ -73,10 +73,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
     return (
       <div className="flex flex-col gap-4">
         {back}
-        <LoadFailed
-          error={detail.error}
-          onRetry={() => void detail.refetch()}
-        />
+        <LoadFailed error={detail.error} />
       </div>
     );
   }

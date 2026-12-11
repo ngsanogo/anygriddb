@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./journey";
+import { expect, test, type Page, type Response } from "./journey";
 import {
   accessibilityViolations,
   pickFieldType,
@@ -241,8 +241,31 @@ test.describe("the field dialog", () => {
       dialog.getByRole("button", { name: "Colour of Open: Purple" }),
     ).toBeVisible();
     await expect(dialog.getByText("API key")).toContainText("stage");
+    // An option named as another, or not named, is said where it stands,
+    // and nothing is sent.
+    const second = dialog.getByLabel("Option name").nth(1);
+    const refused: string[] = [];
+    const noteRefusal = (response: Response) => {
+      if (response.status() >= 400) refused.push(response.url());
+    };
+    page.on("response", noteRefusal);
+    for (const name of ["Closed", " "]) {
+      await second.fill(name);
+      await dialog.getByRole("button", { name: "Save" }).click();
+      await expect(
+        dialog.getByText("Give each option a name of its own."),
+      ).toBeVisible();
+      await expect(second).toBeFocused();
+      await expect(second).toHaveAttribute("aria-invalid", "true");
+    }
+    expect(await accessibilityViolations(page)).toEqual([]);
+    page.off("response", noteRefusal);
+    expect(refused).toEqual([]);
     // An option renamed takes the rows that held it along.
-    await dialog.getByLabel("Option name").nth(1).fill("Opened");
+    await second.fill("Opened");
+    await expect(
+      dialog.getByText("Give each option a name of its own."),
+    ).toBeHidden();
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
     await expect(cells(page, "stage").first()).toHaveText("Opened");

@@ -1,4 +1,4 @@
-import { SESSION_OPTIONS } from "@anygriddb/db";
+import { KEEP_ALIVE, POOL_WAIT_MS, SESSION_OPTIONS } from "@anygriddb/db";
 import pg from "pg";
 import type { QueueLog } from "./worker.js";
 
@@ -68,6 +68,11 @@ export async function holdLiveness(
       connectionString,
       application_name: "anygriddb-worker-liveness",
       options: SESSION_OPTIONS,
+      connectionTimeoutMillis: POOL_WAIT_MS,
+      // It only holds its locks: the system checks that the server still
+      // holds them too. One gone without a word has let them go, and the
+      // jobs of this process with them.
+      ...KEEP_ALIVE,
     });
     opened.on("error", (error) => {
       log.error({ err: error }, "queue liveness connection failed");

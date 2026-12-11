@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
+import { AppError } from "../errors";
 import {
   buildAddColumn,
+  buildAddForeignKeyColumn,
   buildCreateJunction,
   buildCreateTable,
+  buildDropColumn,
+  buildDropIndexConcurrently,
+  buildDropSortIndex,
+  buildDropTable,
+  buildDropUniqueIndex,
   buildFileIndex,
+  buildFileIndexStates,
   buildForeignKeyIndex,
+  buildSetDefault,
+  buildSortIndex,
+  buildSortIndexConcurrently,
+  buildSortIndexTarget,
+  buildTableBytes,
+  buildUniqueIndex,
   indexName,
+  sortIndexName,
 } from "./ddl";
 
 describe("what changes a table's structure", () => {
@@ -107,5 +122,228 @@ describe("what changes a table's structure", () => {
     expect(buildFileIndex({ table: "t_x", column: "files" }).text).toBe(
       "select ag_create_file_index($1::text, $2::text)",
     );
+  });
+});
+
+describe("the names a change of structure is built on", () => {
+  const code = (run: () => unknown): unknown => {
+    try {
+      run();
+    } catch (error) {
+      return error instanceof AppError ? error.code : error;
+    }
+    return "built";
+  };
+  const hostile = 'x"; drop table t_y; --';
+  const text = { fieldType: "text" as const };
+  const asc = (column: string) => ({ column, direction: "asc" as const });
+
+  // Each takes a field of the user's: a field of the system's is refused.
+  const onUserFields: Array<
+    [string, (table: string, column: string) => unknown]
+  > = [
+    [
+      "a table",
+      (table, name) =>
+        buildCreateTable({ table, columns: [{ name, ...text }] }),
+    ],
+    [
+      "a field",
+      (table, name) => buildAddColumn({ table, column: { name, ...text } }),
+    ],
+    [
+      "a default",
+      (table, name) =>
+        buildSetDefault({
+          table,
+          column: { name, ...text },
+          defaultValue: "x",
+        }),
+    ],
+    ["a unique index", (table, column) => buildUniqueIndex({ table, column })],
+    [
+      "a link field",
+      (table, column) =>
+        buildAddForeignKeyColumn({ table, column, targetTable: "t_z" }),
+    ],
+    [
+      "a link's index",
+      (table, column) => buildForeignKeyIndex({ table, column }),
+    ],
+    ["a file index", (table, column) => buildFileIndex({ table, column })],
+    [
+      "a file index beside the writes",
+      (table, column) => buildFileIndex({ table, column, concurrently: true }),
+    ],
+    ["a sort index", (table, column) => buildSortIndex(table, asc(column))],
+    [
+      "a sort index's target",
+      (table, column) => buildSortIndexTarget(table, asc(column)),
+    ],
+  ];
+
+  it.each(onUserFields)(
+    "%s: refuses a name no table takes, by its code",
+    (_, build) => {
+      expect(code(() => build("t_x", "note"))).toBe("built");
+      expect(code(() => build(hostile, "note"))).toBe("invalid_table_name");
+      expect(code(() => build("t_x", hostile))).toBe("invalid_column_name");
+      expect(code(() => build("t_x", "ag_seq"))).toBe("duplicate_column");
+    },
+  );
+
+  it("refuses a bad name where a field or a table is dropped", () => {
+    expect(code(() => buildDropColumn({ table: "t_x", column: "note" }))).toBe(
+      "built",
+    );
+    expect(
+      code(() => buildDropColumn({ table: hostile, column: "note" })),
+    ).toBe("invalid_table_name");
+    expect(code(() => buildDropColumn({ table: "t_x", column: hostile }))).toBe(
+      "invalid_column_name",
+    );
+    expect(
+      code(() => buildDropUniqueIndex({ table: "t_x", column: "note" })),
+    ).toBe("built");
+    expect(
+      code(() => buildDropUniqueIndex({ table: hostile, column: "note" })),
+    ).toBe("invalid_table_name");
+    expect(
+      code(() => buildDropUniqueIndex({ table: "t_x", column: hostile })),
+    ).toBe("invalid_column_name");
+    expect(code(() => buildDropTable("t_x"))).toBe("built");
+    expect(code(() => buildDropTable(hostile))).toBe("invalid_table_name");
+    expect(code(() => buildDropSortIndex("t_x", "sa_x_00000000"))).toBe(
+      "built",
+    );
+    expect(code(() => buildDropSortIndex(hostile, "sa_x_00000000"))).toBe(
+      "invalid_table_name",
+    );
+    expect(code(() => buildDropSortIndex("t_x", hostile))).toBe(
+      "invalid_identifier",
+    );
+    expect(code(() => buildDropIndexConcurrently("ix_x"))).toBe("built");
+    expect(code(() => buildDropIndexConcurrently(hostile))).toBe(
+      "invalid_identifier",
+    );
+    expect(
+      code(() =>
+        buildAddForeignKeyColumn({
+          table: "t_x",
+          column: "link",
+          targetTable: hostile,
+        }),
+      ),
+    ).toBe("invalid_table_name");
+    expect(code(() => buildFileIndexStates(hostile))).toBe(
+      "invalid_table_name",
+    );
+    expect(code(() => buildTableBytes(["t_x", hostile]))).toBe(
+      "invalid_table_name",
+    );
+  });
+
+  it("builds a table of up to 200 fields, each named once", () => {
+    const fields = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        name: `f${String(index)}`,
+        ...text,
+      }));
+    expect(
+      code(() => buildCreateTable({ table: "t_x", columns: fields(200) })),
+    ).toBe("built");
+    expect(
+      code(() => buildCreateTable({ table: "t_x", columns: fields(201) })),
+    ).toBe("invalid_column_count");
+    expect(
+      code(() =>
+        buildCreateTable({
+          table: "t_x",
+          columns: [
+            { name: "a", ...text },
+            { name: "a", ...text },
+          ],
+        }),
+      ),
+    ).toBe("duplicate_column");
+  });
+
+  it("refuses a default no number can be", () => {
+    const column = { name: "amount", fieldType: "number" as const };
+    for (const value of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+    ]) {
+      expect(
+        code(() =>
+          buildAddColumn({ table: "t_x", column, defaultValue: value }),
+        ),
+      ).toBe("invalid_default");
+      expect(
+        code(() =>
+          buildSetDefault({ table: "t_x", column, defaultValue: value }),
+        ),
+      ).toBe("invalid_default");
+    }
+    expect(
+      buildSetDefault({ table: "t_x", column, defaultValue: 2.5 }).values[3],
+    ).toBe("2.5");
+  });
+
+  it("clears a default as none, and gives none to a computed field", () => {
+    expect(
+      buildSetDefault({
+        table: "t_x",
+        column: { name: "note", ...text },
+        defaultValue: null,
+      }).values,
+    ).toEqual(["t_x", "note", "text", null]);
+    const total = { name: "total", fieldType: "formula" as const };
+    expect(
+      code(() =>
+        buildSetDefault({ table: "t_x", column: total, defaultValue: 1 }),
+      ),
+    ).toBe("invalid_column");
+    expect(
+      code(() =>
+        buildSetDefault({ table: "t_x", column: total, defaultValue: null }),
+      ),
+    ).toBe("built");
+  });
+
+  it("names a sort index by its direction, and asks the owner what it is built on", () => {
+    expect(sortIndexName("t_orders", asc("note"))).toBe(
+      indexName("t_orders", "note", "sa"),
+    );
+    expect(
+      sortIndexName("t_orders", { column: "note", direction: "desc" }),
+    ).toBe(indexName("t_orders", "note", "sd"));
+    expect(buildSortIndexTarget("t_orders", asc("note"))).toEqual({
+      text: 'select ag_sort_index_target($1::text, $2::text, $3::text) as "target"',
+      values: ["t_orders", "note", "asc"],
+    });
+  });
+
+  it("builds a sort index beside the writes only on a table of its own schema", () => {
+    const built = buildSortIndexConcurrently(
+      "sa_x_00000000",
+      "ON public.t_x USING btree (note)",
+    );
+    expect(built.text).toBe(
+      'create index concurrently if not exists "sa_x_00000000" ON public.t_x USING btree (note)',
+    );
+    for (const target of [
+      "ON pg_catalog.pg_class (oid)",
+      "; drop table t_x",
+      " ON public.t_x (note)",
+    ]) {
+      expect(
+        code(() => buildSortIndexConcurrently("sa_x_00000000", target)),
+      ).toBe("invalid_identifier");
+    }
+    expect(
+      code(() => buildSortIndexConcurrently(hostile, "ON public.t_x (note)")),
+    ).toBe("invalid_identifier");
   });
 });

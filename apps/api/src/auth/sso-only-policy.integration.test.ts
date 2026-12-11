@@ -367,6 +367,46 @@ describe("single sign-on only", () => {
       );
     });
 
+    it("counts a provider the environment holds whole, and only whole", async () => {
+      await saveInstanceSettings(deps(), actor(), { ssoOnly: true });
+      const oidcVariables = {
+        OIDC_ISSUER: "https://idp.example.org",
+        OIDC_CLIENT_ID: "c",
+        OIDC_CLIENT_SECRET: "s",
+        OIDC_REDIRECT_URL: "https://grid.example.org/auth/oidc/callback",
+      };
+      const samlVariables = {
+        SAML_ENTRY_POINT: "https://idp.example.org/sso",
+        SAML_ISSUER: "urn:grid:test",
+        SAML_CERT: "unused",
+        SAML_CALLBACK_URL: "https://grid.example.org/auth/saml/acs",
+      };
+      const holding = (variables: Record<string, string>): Env => ({
+        ...env,
+        ...variables,
+      });
+      // Each provider with one of its variables left out.
+      const halves = [oidcVariables, samlVariables].flatMap((whole) =>
+        Object.keys(whole).map((left) =>
+          Object.fromEntries(
+            Object.entries(whole).filter(([name]) => name !== left),
+          ),
+        ),
+      );
+      const refused: unknown[] = [];
+      for (const half of halves) {
+        refused.push(await refusal(clearSaml(db, holding(half), adminId)));
+      }
+      expect(refused).toEqual(halves.map(() => "sso_last_provider"));
+      expect(
+        await refusal(clearSaml(db, holding(oidcVariables), adminId)),
+      ).toBe("accepted");
+      await provider();
+      expect(
+        await refusal(clearSaml(db, holding(samlVariables), adminId)),
+      ).toBe("accepted");
+    });
+
     it("lets the last provider go once the setting is off", async () => {
       await writeSettings(db, adminId, { ssoOnly: false });
       await clearSaml(db, env, adminId);

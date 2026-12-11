@@ -7,6 +7,7 @@ import {
   ceilingOf,
 } from "@anygriddb/core";
 import { recordAuthEvent } from "./auth-events.js";
+import { factorColumns, type Factors, factorsIn } from "./factors.js";
 import {
   holdsInstanceRole,
   instanceRolesOf,
@@ -152,10 +153,34 @@ export function withActingRights(user: SessionUser): SessionUser {
     : user;
 }
 
+/**
+ * A live session as one read finds it: its account, the account's second
+ * factors, and when it ends.
+ */
+export type FoundSession = {
+  user: SessionUser;
+  factors: Factors;
+  id: string;
+  createdAt: Date;
+  expiresAt: Date;
+  mustEndAt: Date | null;
+};
+
 export async function findSessionUser(
   db: Database,
   token: string | undefined,
 ): Promise<SessionUser | null> {
+  return (await findSession(db, token))?.user ?? null;
+}
+
+/**
+ * The session a cookie names, with what its renewal reads (`renewSession`):
+ * a call reads it once.
+ */
+export async function findSession(
+  db: Database,
+  token: string | undefined,
+): Promise<FoundSession | null> {
   if (!isSessionToken(token)) {
     return null;
   }
@@ -165,6 +190,9 @@ export async function findSessionUser(
     .leftJoin("users as p", "p.id", "s.impersonatedUserId")
     .select([
       "s.id as sessionId",
+      "s.createdAt",
+      "s.expiresAt",
+      "s.mustEndAt",
       "s.impersonatedUserId",
       "s.impersonateUntil",
       "u.id",
@@ -174,6 +202,7 @@ export async function findSessionUser(
       isSupportOf("u.id").as("isSupport"),
       isAuditorOf("u.id").as("isAuditor"),
       instanceRolesOf("u.id").as("instanceRoles"),
+      ...factorColumns("u.id"),
       "p.displayName as personName",
       "p.disabledAt as personDisabled",
       isAdminOf("p.id").as("personAdmin"),
@@ -204,22 +233,29 @@ export async function findSessionUser(
     });
   }
   return {
-    id: row.id,
-    email: row.email,
-    displayName: row.displayName,
-    isAdmin: row.isAdmin,
-    isSupport: row.isSupport,
-    isAuditor: row.isAuditor,
-    instanceRoles: knownInstanceRoles(row.instanceRoles),
-    sessionId: row.sessionId,
-    actingAs:
-      personId !== null && until !== null && allowed
-        ? {
-            id: personId,
-            displayName: row.personName ?? "",
-            until: until.toISOString(),
-          }
-        : null,
+    user: {
+      id: row.id,
+      email: row.email,
+      displayName: row.displayName,
+      isAdmin: row.isAdmin,
+      isSupport: row.isSupport,
+      isAuditor: row.isAuditor,
+      instanceRoles: knownInstanceRoles(row.instanceRoles),
+      sessionId: row.sessionId,
+      actingAs:
+        personId !== null && until !== null && allowed
+          ? {
+              id: personId,
+              displayName: row.personName ?? "",
+              until: until.toISOString(),
+            }
+          : null,
+    },
+    factors: factorsIn(row),
+    id: row.sessionId,
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+    mustEndAt: row.mustEndAt,
   };
 }
 
@@ -291,22 +327,9 @@ export function planSessionRenewal(
 /** Extends a live session when `planSessionRenewal` allows it. */
 export async function renewSession(
   db: Database,
-  token: string | undefined,
+  session: FoundSession,
   now: Date = new Date(),
 ): Promise<Date | null> {
-  if (!isSessionToken(token)) {
-    return null;
-  }
-  const tokenHash = hashSessionToken(token);
-  const session = await db
-    .selectFrom("sessions")
-    .select(["createdAt", "expiresAt", "mustEndAt"])
-    .where("tokenHash", "=", tokenHash)
-    .where("expiresAt", ">", now)
-    .executeTakeFirst();
-  if (!session) {
-    return null;
-  }
   const next = planSessionRenewal(
     session.createdAt,
     session.expiresAt,
@@ -317,12 +340,16 @@ export async function renewSession(
   if (!next) {
     return null;
   }
-  await db
+  // Read at the call's start: another call may have renewed it since, or
+  // ended it. An ended session stays ended, and a later end stays later.
+  const renewed = await db
     .updateTable("sessions")
     .set({ expiresAt: next })
-    .where("tokenHash", "=", tokenHash)
-    .execute();
-  return next;
+    .where("id", "=", session.id)
+    .where("expiresAt", ">", now)
+    .where("expiresAt", "<", next)
+    .executeTakeFirst();
+  return renewed.numUpdatedRows > 0n ? next : null;
 }
 
 /**

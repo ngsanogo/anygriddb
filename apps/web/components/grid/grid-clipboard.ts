@@ -229,8 +229,9 @@ export function planPaste(input: {
     single && input.range
       ? input.range.columns
       : Math.max(...matrix.map((line) => line.length));
-  const updates = new Map<string, Record<string, CellValue>>();
-  const inserts: Array<Record<string, CellValue>> = [];
+  // Each line of the paste lands on a row of its own.
+  const updates: PastePlan["updates"] = [];
+  const inserts: PastePlan["inserts"] = [];
   let skipped = 0;
   let unplaced = 0;
   let ambiguousDates = 0;
@@ -282,17 +283,11 @@ export function planPaste(input: {
       values[column.name] = reading.value;
     }
     if (Object.keys(values).length === 0) continue;
-    if (target) {
-      updates.set(target.id, { ...(updates.get(target.id) ?? {}), ...values });
-    } else {
-      inserts.push(values);
-    }
+    if (target) updates.push({ rowId: target.id, values });
+    else inserts.push(values);
   }
   return {
-    updates: [...updates.entries()].map(([rowId, values]) => ({
-      rowId,
-      values,
-    })),
+    updates,
     inserts,
     skipped,
     unplaced,

@@ -51,3 +51,26 @@ describe("withExactFloats", () => {
     expect(withExactFloats(row)).toBe(row);
   });
 });
+
+describe("exact floats, at their edges", () => {
+  it("gives a single-precision float the nine digits some need", () => {
+    expect(exactFloatText("f10.190845489501953")).toBe("10.1908455");
+  });
+
+  it("reads no number from a letter alone", () => {
+    for (const coded of ["d", "f", "n"]) {
+      expect(exactFloatText(coded), coded).toBeUndefined();
+    }
+  });
+
+  it("reads the carrier as JSON text, as the engine sends it, and keeps a field whose float does not read", () => {
+    expect(
+      withExactFloats({
+        a: 1,
+        b: 2,
+        [ROW_FLOATS]: '{"a":"d1.0000000000000001E-1","b":"x"}',
+      }),
+    ).toEqual({ a: "0.1", b: 2 });
+    expect(withExactFloats({ a: 1, [ROW_FLOATS]: null })).toEqual({ a: 1 });
+  });
+});

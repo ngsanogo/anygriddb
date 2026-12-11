@@ -1,4 +1,15 @@
-import { execFile } from "node:child_process";
+import { execFile, fork } from "node:child_process";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -487,6 +498,45 @@ describe("the process a script runs in", () => {
          } catch (error) { console.log(error.code); }`,
       ),
     ).toBe("ERR_ACCESS_DENIED");
+  });
+
+  it("starts from a copy that reaches its packages through a link", async () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const own = join(here, "..", "..");
+    const copy = mkdtempSync(join(tmpdir(), "script-copy-"));
+    try {
+      const code = join(copy, "src", "automation-scripts");
+      mkdirSync(code, { recursive: true });
+      const entry = join(code, "runner.ts");
+      copyFileSync(join(here, "runner.ts"), entry);
+      copyFileSync(join(own, "package.json"), join(copy, "package.json"));
+      symlinkSync(join(own, "node_modules"), join(copy, "node_modules"));
+      const { execArgv } = scriptProcess(SCRIPT_LIMITS, entry);
+      // Where the link leads, and nothing around it.
+      expect(execArgv).toContain(
+        `--allow-fs-read=${realpathSync(join(own, "node_modules"))}`,
+      );
+      expect(execArgv).not.toContain(`--allow-fs-read=${realpathSync(own)}`);
+      const child = fork(entry, [String(SCRIPT_LIMITS.memoryBytes)], {
+        execArgv,
+        env: {},
+        stdio: ["ignore", "ignore", "ignore", "ipc"],
+        serialization: "json",
+      });
+      try {
+        const first = await new Promise<unknown>((resolve, reject) => {
+          child.once("message", resolve);
+          child.once("exit", (status) => {
+            reject(new Error(`The process ended: ${String(status)}`));
+          });
+        });
+        expect(first).toEqual({ type: "ready" });
+      } finally {
+        child.kill("SIGKILL");
+      }
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
   });
 
   it("is given nothing of the instance's environment", async () => {

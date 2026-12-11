@@ -34,26 +34,6 @@ export type GroupLevel = {
 
 const SEPARATOR = "\u0000";
 
-/** A group value as its header shows it; empty for no value. */
-function groupKeyOf(value: unknown): string {
-  if (
-    value === null ||
-    value === undefined ||
-    (Array.isArray(value) && value.length === 0)
-  )
-    return "";
-  if (Array.isArray(value)) {
-    return value
-      .map((item) =>
-        item && typeof item === "object" && "label" in item
-          ? String((item as { label: unknown }).label)
-          : String(item),
-      )
-      .join(", ");
-  }
-  return cellText(value);
-}
-
 function pathOf(labels: readonly string[]): string {
   return labels.join(SEPARATOR);
 }
@@ -168,7 +148,9 @@ export function layoutFromStarts(
     const depth = group.depth - 1;
     const level = levels[depth];
     if (!level || start < hiddenUntil) continue;
-    const labels = group.keys.slice(0, depth + 1).map(groupKeyOf);
+    const labels = group.keys
+      .slice(0, depth + 1)
+      .map((value) => cellText(value));
     const label = labels[depth] ?? "";
     const key = pathOf(labels);
     const color = level.colorOf?.(label);
@@ -207,14 +189,16 @@ export function layoutFromRows(
 ): GridItem[] {
   const counted = new Map(
     groups.map((group) => [
-      pathOf(group.keys.slice(0, group.depth).map(groupKeyOf)),
+      pathOf(group.keys.slice(0, group.depth).map((value) => cellText(value))),
       group.count,
     ]),
   );
   const keysOf = (row: RowItem) =>
     levels.map((level) => {
       const value = row[level.column as keyof RowItem];
-      return groupKeyOf(
+      // A group value as its header shows it: empty for no value, a
+      // list's values by their names.
+      return cellText(
         level.exactNumber && isDecimalString(value)
           ? toDecimalString(value)
           : value,

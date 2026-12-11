@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  EMAIL_MIGRATION_EVENTS,
   PERSON_EVENT_CATALOG,
   PERSON_EVENTS,
   channelIsOptional,
+  personChannelsSchema,
   personEvent,
   withRequiredChannels,
-  wantsEmail,
 } from "./person-events";
 
 describe("person event catalogue", () => {
@@ -51,14 +50,52 @@ describe("person event catalogue", () => {
     ]);
   });
 
-  it("migrates the old email flag onto collaborative events only", () => {
-    expect(EMAIL_MIGRATION_EVENTS).toContain("mention");
-    expect(EMAIL_MIGRATION_EVENTS).not.toContain("password_changed");
-    expect(EMAIL_MIGRATION_EVENTS).not.toContain("admin_access");
+  it("keeps each channel a person chooses once, in the order chosen", () => {
+    expect(
+      personChannelsSchema.parse(["in_app", "email_daily", "in_app"]),
+    ).toEqual(["in_app", "email_daily"]);
+  });
+});
+
+describe("each person event, whole", () => {
+  it("says, for each event, what stays on, what is on at first, and whether a base mutes it", () => {
+    const AT_ONCE = ["in_app", "email_immediate"];
+    const MAIL = ["email_immediate"];
+    const work = { required: [], defaults: AT_ONCE, scoped: true };
+    const personal = { required: [], defaults: AT_ONCE, scoped: false };
+    const safety = { required: MAIL, defaults: MAIL, scoped: false };
+    expect(
+      Object.fromEntries(
+        PERSON_EVENT_CATALOG.map(({ id, ...rest }) => [id, rest]),
+      ),
+    ).toEqual({
+      mention: work,
+      reply: work,
+      assigned: work,
+      automation: work,
+      webhook_disabled: work,
+      row_changed: work,
+      role_given: work,
+      owner_named: work,
+      role_ending: personal,
+      access_review: personal,
+      account_locked: personal,
+      admin_access: { required: MAIL, defaults: AT_ONCE, scoped: true },
+      acting_as: { required: MAIL, defaults: AT_ONCE, scoped: false },
+      acting_as_bases: { required: MAIL, defaults: AT_ONCE, scoped: false },
+      password_changed: safety,
+      factors_removed: safety,
+      factor_added: safety,
+      sso_linked: safety,
+      locked: safety,
+      inactive_soon: safety,
+      inactive_disabled: safety,
+    });
   });
 
-  it("detects any email channel", () => {
-    expect(wantsEmail(["in_app"])).toBe(false);
-    expect(wantsEmail(["email_daily"])).toBe(true);
+  it("knows no event the catalogue lacks", () => {
+    expect(() => personEvent("nope" as (typeof PERSON_EVENTS)[number])).toThrow(
+      "unknown person event: nope",
+    );
   });
 });

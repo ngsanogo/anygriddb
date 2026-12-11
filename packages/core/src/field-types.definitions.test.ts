@@ -3,12 +3,14 @@ import {
   FIELD_DEFINITIONS,
   FIELD_TYPES,
   PRIMARY_TYPES,
+  RESERVED_COLUMN_NAMES,
   SYSTEM_COLUMN,
   WRITABLE_TYPES,
   canBeRequired,
   comparedAs,
   hasPhysicalColumn,
   isComputedType,
+  isFieldType,
   isPrimaryType,
   isRelationType,
   isSystemType,
@@ -145,5 +147,111 @@ describe("FIELD_DEFINITIONS", () => {
     // A type nobody defined, or none, is compared as the value it is.
     expect(comparedAs("nonsense")).toBe("value");
     expect(comparedAs(undefined)).toBe("value");
+  });
+});
+
+describe("what each field type is", () => {
+  // Labels a row, may be required, compared as, its own SQL column.
+  it.each([
+    ["text", true, true, "text", "text"],
+    ["long_text", true, true, "text", "text"],
+    ["number", true, true, "value", "numeric"],
+    ["boolean", false, false, "checkbox", "boolean"],
+    ["date", true, true, "instant", "date"],
+    ["datetime", true, true, "instant", "timestamptz"],
+    ["single_select", true, true, "text", "text"],
+    ["multi_select", false, true, "value", "text[]"],
+    ["email", true, true, "text", "text"],
+    ["url", true, true, "text", "text"],
+    ["phone", true, true, "text", "text"],
+    ["color", false, true, "text", "text"],
+    ["place", false, true, "text", "text"],
+    ["json", false, true, "document", "jsonb"],
+    ["rating", false, true, "value", "numeric"],
+    ["duration", false, true, "value", "numeric"],
+    ["user", false, false, "value", "uuid[]"],
+    ["attachment", false, false, "files", "text[]"],
+    ["relation_one_to_many", false, false, "value", "uuid"],
+    ["relation_many_to_many", false, false, "value", null],
+    ["formula", true, false, "value", null],
+    ["lookup", false, false, "value", null],
+    ["rollup", false, false, "value", null],
+    ["created_time", false, false, "value", null],
+    ["last_modified_time", false, false, "value", null],
+    ["created_by", false, false, "value", null],
+    ["last_modified_by", false, false, "value", null],
+    ["autonumber", true, false, "value", null],
+    ["row_id", true, false, "value", null],
+    ["row_state", false, false, "value", null],
+    ["button", false, false, "value", null],
+  ] as const)(
+    "%s: labels a row %s, may be required %s, compared as %s, column %s",
+    (type, primary, required, compared, column) => {
+      expect(isPrimaryType(type)).toBe(primary);
+      expect(PRIMARY_TYPES.has(type)).toBe(primary);
+      expect(canBeRequired(type)).toBe(required);
+      expect(comparedAs(type)).toBe(compared);
+      if (column === null) {
+        expect(hasPhysicalColumn(type)).toBe(false);
+        expect(() => physicalSqlType(type)).toThrow(
+          expect.objectContaining({ code: "invalid_column" }),
+        );
+      } else {
+        expect(hasPhysicalColumn(type)).toBe(true);
+        expect(physicalSqlType(type)).toBe(column);
+      }
+    },
+  );
+
+  it("has a kind only once stored: a computed field's comes with its expression", () => {
+    for (const type of ["formula", "lookup", "rollup"] as const) {
+      expect(() => storedValueKind(type as never), type).toThrow(
+        expect.objectContaining({ code: "invalid_column" }),
+      );
+    }
+  });
+
+  it("compares an unknown type, or none, as values, and knows only its own names", () => {
+    expect(comparedAs(undefined)).toBe("value");
+    expect(comparedAs("nope")).toBe("value");
+    expect(comparedAs("constructor")).toBe("value");
+    expect(isFieldType("text")).toBe(true);
+    expect(isFieldType("Text")).toBe(false);
+    expect(isFieldType("constructor")).toBe(false);
+  });
+
+  it("knows nothing of a type it does not name: none of the kinds, no column, no value", () => {
+    // A catalog can hold a type this version does not know.
+    const unknown = "nope" as FieldType;
+    expect(isPrimaryType(unknown)).toBe(false);
+    expect(isWritableType(unknown)).toBe(false);
+    expect(canBeRequired(unknown)).toBe(false);
+    expect(isSystemType(unknown)).toBe(false);
+    expect(isComputedType(unknown)).toBe(false);
+    expect(isRelationType(unknown)).toBe(false);
+    expect(hasPhysicalColumn(unknown)).toBe(false);
+    expect(() => physicalSqlType(unknown)).toThrow(
+      expect.objectContaining({ code: "invalid_column" }),
+    );
+    expect(() => storedValueKind(unknown as never)).toThrow(
+      expect.objectContaining({ code: "invalid_column" }),
+    );
+  });
+
+  it("makes a button a field of no column that nobody types into", () => {
+    expect(FIELD_DEFINITIONS.button.physical).toEqual({ role: "virtual" });
+  });
+
+  it("keeps a row's own columns from every field's name", () => {
+    expect([...RESERVED_COLUMN_NAMES].sort()).toEqual([
+      "ag_created_at",
+      "ag_created_by",
+      "ag_position",
+      "ag_seq",
+      "ag_status",
+      "ag_updated_at",
+      "ag_updated_by",
+      "id",
+    ]);
   });
 });

@@ -1,12 +1,14 @@
 name: Security
 
 # Dependencies: Dependabot alerts on main, dependency review on each pull
-# request. Code: CodeQL. Trivy scans the image we ship: its operating
-# system packages, which neither sees, and its Node.js packages as they
-# are once installed, so that an advisory published after a dependency
-# was merged shows before a release meets it. Each day it also scans the
-# image last published, which only a new version changes: a fix that
-# came since says that version is to be made again.
+# request. Code: CodeQL. Trivy scans docker/ for Dockerfile misconfig on
+# every run, the lockfile for advisories on each pull request, and the
+# image we ship on main and daily: its operating system packages, which
+# neither sees, and its Node.js packages as they are once installed, so
+# that an advisory published after a dependency was merged shows before a
+# release meets it. Each day it also scans the image last published, which
+# only a new version changes: a fix that came since says that version is
+# to be made again.
 on:
   push:
     branches: [main]
@@ -50,6 +52,72 @@ jobs:
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:javascript-typescript
+
+  trivy-config:
+    name: trivy-config
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # uploads Trivy's findings to the Security tab
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan Docker recipes
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: docker
+          scanners: misconfig
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: sarif
+          output: trivy-config.sarif
+          limit-severities-for-sarif: true
+
+      - name: Upload results
+        if: always() && hashFiles('trivy-config.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-config.sarif
+          category: trivy-config
+
+  trivy-fs:
+    name: trivy-fs
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # uploads Trivy's findings to the Security tab
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan the lockfile for advisories
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: pnpm-lock.yaml
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: sarif
+          output: trivy-fs.sarif
+          limit-severities-for-sarif: true
+
+      - name: Upload results
+        if: always() && hashFiles('trivy-fs.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
 
   trivy:
     name: trivy
@@ -107,7 +175,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
-          image-ref: ghcr.io/anygriddb/anygriddb:latest
+          image-ref: ghcr.io/ngsanogo/anygriddb:latest
           scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL

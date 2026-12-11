@@ -5,6 +5,7 @@
  */
 import { doorTo } from "../access/routes.js";
 import {
+  AppError,
   parseScimFilter,
   parseScimPatch,
   ScimError,
@@ -111,6 +112,15 @@ export function registerScim(
       scope.setErrorHandler((error: unknown, request, reply) => {
         if (error instanceof ScimError) {
           return send(reply, error.status, scimErrorBody(error));
+        }
+        // The address's rate limit: a provider's client waits and sends
+        // again after a 429, and gives a request up after a 400.
+        if (error instanceof AppError && error.code === "rate_limited") {
+          return send(
+            reply,
+            error.status,
+            scimErrorBody(new ScimError(error.status, "Too many requests")),
+          );
         }
         const status =
           typeof error === "object" &&

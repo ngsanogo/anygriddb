@@ -42,9 +42,7 @@ export function ConfirmSignupPage({ token }: { token: string }) {
           <SkeletonText />
         </Loading>
       ) : null}
-      {link.isError ? (
-        <LoadFailed error={link.error} onRetry={() => void link.refetch()} />
-      ) : null}
+      {link.isError ? <LoadFailed error={link.error} /> : null}
       {link.data && !link.data.valid ? (
         <div className="flex flex-col gap-3">
           <p role="alert" className="text-sm">

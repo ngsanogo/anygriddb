@@ -1,7 +1,7 @@
 # Contributing to AnyGridDB
 
-Accepted contributions are published under the [MIT License](LICENSE). By
-opening a pull request you agree that your contribution may be distributed
+Contributions are under the [MIT License](LICENSE), the project's own: by
+opening a pull request you agree that your contribution is distributed
 under that license. This project does not ask contributors to assign copyright.
 
 Build and stack:
@@ -10,7 +10,7 @@ Status: [`ROADMAP.md`](ROADMAP.md). Decisions: [`docs/adr/`](docs/adr/README.md)
 UI / i18n: [`docs/brand.md`](docs/brand.md),
 [`docs/i18n-glossary.md`](docs/i18n-glossary.md),
 [`docs/weblate.md`](docs/weblate.md). Conduct:
-[`.github/CODE_OF_CONDUCT.md`](.github/CODE_OF_CONDUCT.md). Accessibility:
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md). Accessibility:
 [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
 
 ## Hard rule — OSI only
@@ -88,6 +88,7 @@ stack in Docker:
 | `pnpm test:coverage`                          | the unit tests, measured: `coverage/unit/` in each package (lcov and totals)                                            |
 | `pnpm test:integration:coverage`              | the integration tests, measured: `apps/api/coverage/integration/`, and `coverage/engines/` for the client engines'      |
 | `pnpm --filter @anygriddb/core test:mutation` | the core's sources changed one mutant at a time, to find what its tests let pass (`reports/mutation/`); long, not in CI |
+| `pnpm --filter @anygriddb/web test:mutation`  | the same for the app's modules in `.ts` (its screens are the journeys'), the text of its Lingui macros left as it is    |
 | `pnpm test:samples`                           | sample databases on five engines ([`docker/lab/README.md`](docker/lab/README.md))                                       |
 | `pnpm vps:up`, `vps:run`, `vps:down`          | the stack under a small server's limits, and its load report (`scripts/vps/`)                                           |
 | `pnpm --filter @anygriddb/web i18n:extract`   | refresh the Lingui catalogs                                                                                             |
@@ -98,6 +99,31 @@ A shared control of `packages/ui` is changed with its gallery open: under
 hover, focus, disabled, error, read-only), with the type scale and the
 theme's colours, light and dark. `pnpm ui:shots --only ui-gallery*`
 captures it; a release holds neither the page nor its code.
+
+### Third-party terms the tests accept
+
+Two engines the connectors are tested against are not open source. Their
+images are pulled from their publishers when a test or the lab starts
+them, serve only to test the SQL Server and Oracle connectors, and are
+never shipped with AnyGridDB or recommended to an operator
+([`OPEN_SOURCE_POLICY.md`](OPEN_SOURCE_POLICY.md)). Starting one accepts
+its publisher's license terms, in your name:
+
+- **Microsoft SQL Server** (`mcr.microsoft.com/mssql/server`, Developer
+  edition, which Microsoft licenses for non-production use). The tests
+  and the lab set `ACCEPT_EULA=Y`, which confirms acceptance of
+  Microsoft's
+  [End-User Licensing Agreement](https://go.microsoft.com/fwlink/?LinkId=746388).
+- **Oracle Database Free** (`gvenzl/oracle-free`), under Oracle's license
+  terms for Oracle Database Free.
+
+What starts them: `pnpm test:integration` and
+`pnpm --filter @anygriddb/api test:integration:engines` (the suites under
+`apps/api/src/sources/`), `pnpm test:samples`, and the lab's `mssql` and
+`oracle` profiles ([`docker/lab/README.md`](docker/lab/README.md)). Read
+those terms first. `pnpm check`, `pnpm test`, and
+`pnpm --filter @anygriddb/api test:integration:app` start neither; the
+engines' suites also run in CI (the job `engines`).
 
 ## Naming
 
@@ -204,11 +230,11 @@ so they are not checked.
 
 What runs where:
 
-| When             | What                                                                                                                                                                                         |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `git commit`     | Prettier on staged files; commit message format                                                                                                                                              |
-| `pnpm check`, CI | format, `scripts/check-conventions.mjs` (file names, migrations, versions, no merge's conflict marker), `scripts/check-licenses.mjs` (every dependency's license), ESLint, types, unit tests |
-| CI on every PR   | integration and e2e tests, translation catalogs, title, commit messages, CodeQL, dependency review                                                                                           |
+| When             | What                                                                                                                                                                                                                                     |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `git commit`     | Prettier on staged files; commit message format                                                                                                                                                                                          |
+| `pnpm check`, CI | format, `scripts/check-conventions.mjs` (file names, migrations, versions, no merge's conflict marker, no character nobody sees written as itself), `scripts/check-licenses.mjs` (every dependency's license), ESLint, types, unit tests |
+| CI on every PR   | integration and e2e tests, translation catalogs, title, commit messages, CodeQL, dependency review                                                                                                                                       |
 
 ## Messages (i18n)
 
@@ -287,12 +313,14 @@ an allowlist; a new third-party action needs a maintainer to add it. Their
 jobs get the permissions they use and no more, and a checkout keeps no
 token. Every pull request runs ShellCheck on the scripts, Hadolint on the
 image's recipe, and Gitleaks over the whole history
-(`scripts/lint-security.sh`); a value known to be made up is listed by its
-fingerprint in `.gitleaksignore`. A pull request runs the tests of the
+(`scripts/lint-security.sh`); a value known to be made up is let through by
+`.gitleaks.toml`, by its file, its rule and the value itself. A pull request runs the tests of the
 packages it changes, and every test, none replayed from the cache, once it
 changes a file outside the packages: the workflows, `scripts/`, `docker/`,
-or the root's configuration (`scripts/ci-turbo.sh`). Trivy scans the image's
-system and Node.js packages on `main` and daily. Secrets belong in GitHub
+or the root's configuration (`scripts/ci-turbo.sh`). Trivy scans `docker/` for Dockerfile misconfig on every Security run, the
+lockfile for HIGH/CRITICAL advisories on each pull request, and the image's
+system and Node.js packages on `main` and daily. OpenSSF Scorecard runs on
+`main` (and weekly) and publishes its results. Secrets belong in GitHub
 Actions secrets or `docker/.env`, never in the tree.
 
 What takes hours runs in `Verify` (`.github/workflows/verify.yml`): each
@@ -311,7 +339,9 @@ does (`scripts/verify/stack.sh`), then attacks and loads it for hours:
 Schemathesis fuzzes the public and administration APIs from their OpenAPI
 documents, ZAP scans the web app and the APIs, testssl.sh reads its TLS, a
 fixed time of load is held to `scripts/verify/load-thresholds.json`, and
-each of the last three releases is upgraded to it with its data kept. Its
+each of the last three releases is upgraded to it with its data kept (none
+while this repository has published no release: the job is then skipped,
+and says so). Its
 logs print counts only, and ZAP's findings go to code scanning: the logs of
 a public repository are public. Each job's script runs against a local
 stack too, where it shows what it found: `scripts/verify/stack.sh up`, then
@@ -354,7 +384,7 @@ Until 1.0, a release that breaks something raises the second number
    commit. It then builds the image for
    `linux/amd64` and `linux/arm64`, each on a runner of its own, starts
    each as an operator does and scans its packages, and only then
-   pushes them to `ghcr.io/anygriddb/anygriddb` under one name (version,
+   pushes them to `ghcr.io/ngsanogo/anygriddb` under one name (version,
    minor, and `latest`) and opens a GitHub Release with the tag's notes,
    the digest pin (`image-pin.env`), and the packages each image holds
    (`anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`). A step

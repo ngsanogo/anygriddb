@@ -904,6 +904,7 @@ async function refresh(
   const sync = await deps.db
     .selectFrom("externalSyncs as s")
     .innerJoin("dataTables as t", "t.id", "s.tableId")
+    .innerJoin("bases as b", "b.id", "t.baseId")
     .select([
       "s.intervalMinutes",
       "s.columns",
@@ -917,11 +918,15 @@ async function refresh(
       "s.fullEvery",
       "t.baseId",
       "t.deletedAt",
+      "b.deletedAt as baseDeletedAt",
     ])
     .where("s.tableId", "=", tableId)
     .executeTakeFirst();
-  // A table in the trash, or read live again: no next refresh.
-  if (!sync || sync.deletedAt !== null) return null;
+  // In the trash, the table or its base, or read live again: no next
+  // refresh. Put back, the table is queued again within the minute.
+  if (!sync || sync.deletedAt !== null || sync.baseDeletedAt !== null) {
+    return null;
+  }
   const interval = sync.intervalMinutes * 60;
   const started = Date.now();
   const dueFull = incrementalDueFull(sync);
@@ -1118,10 +1123,11 @@ export async function ensureSyncs(db: Database): Promise<void> {
   const synced = await db
     .selectFrom("externalSyncs as s")
     .innerJoin("dataTables as t", "t.id", "s.tableId")
-    .select(["s.tableId", "t.deletedAt"])
+    .innerJoin("bases as b", "b.id", "t.baseId")
+    .select(["s.tableId", "t.deletedAt", "b.deletedAt as baseDeletedAt"])
     .execute();
-  for (const { tableId, deletedAt } of synced) {
-    if (deletedAt === null) {
+  for (const { tableId, deletedAt, baseDeletedAt } of synced) {
+    if (deletedAt === null && baseDeletedAt === null) {
       await queueSync(db, tableId, 0, "preserve_run_at");
     }
   }

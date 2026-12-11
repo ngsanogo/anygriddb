@@ -239,7 +239,9 @@ const INSTANT =
 
 /** A day of the calendar, in the years PostgreSQL and ISO 8601 both write. */
 function isDay(year: string, month: string, day: string): boolean {
-  const at = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  // `Date.UTC` would read the years 0 to 99 as 1900 to 1999.
+  const at = new Date(0);
+  at.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
   return (
     Number(year) >= 1 &&
     at.getUTCFullYear() === Number(year) &&

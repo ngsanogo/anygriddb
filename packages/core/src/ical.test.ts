@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildICalendar, escapeICalText, foldICalLine } from "./ical";
+import {
+  buildICalendar,
+  type CalendarEvent,
+  escapeICalText,
+  foldICalLine,
+} from "./ical";
 
 describe("iCalendar", () => {
   it("escapes text and folds long lines on character boundaries", () => {
@@ -49,5 +54,96 @@ describe("iCalendar", () => {
     expect(text).toContain("DTSTAMP:20261108T120000Z");
     expect(text).not.toContain("Sans date");
     expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+  });
+});
+
+describe("a calendar feed, line by line", () => {
+  const now = new Date("2026-11-08T12:00:00Z");
+  const feed = (...events: CalendarEvent[]) =>
+    buildICalendar({ name: "Team", now, events });
+  const ends = (event: Omit<CalendarEvent, "uid" | "summary">) =>
+    /DTEND[^\r]*/.exec(feed({ uid: "1", summary: "x", ...event }))?.[0];
+
+  it("writes the document a calendar application subscribes to, and nothing else", () => {
+    expect(
+      feed({
+        uid: "1@ag.example",
+        summary: "Stock",
+        start: { date: "2026-02-28" },
+      }),
+    ).toBe(
+      [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//AnyGridDB//Calendar feed//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        "X-WR-CALNAME:Team",
+        "BEGIN:VEVENT",
+        "UID:1@ag.example",
+        "DTSTAMP:20261108T120000Z",
+        "DTSTART;VALUE=DATE:20260228",
+        "DTEND;VALUE=DATE:20260301",
+        "SUMMARY:Stock",
+        "END:VEVENT",
+        "END:VCALENDAR",
+        "",
+      ].join("\r\n"),
+    );
+    expect(
+      feed({
+        uid: "2",
+        summary: "Call",
+        start: { date: "2026-02-28" },
+        url: "https://ag.example/r",
+      }),
+    ).toContain("SUMMARY:Call\r\nURL:https://ag.example/r\r\nEND:VEVENT");
+  });
+
+  it("folds a line past 75 octets, then each next one past 74 after its space", () => {
+    expect(foldICalLine("x".repeat(75))).toBe("x".repeat(75));
+    expect(foldICalLine("x".repeat(76))).toBe(`${"x".repeat(75)}\r\n x`);
+    expect(foldICalLine("x".repeat(149))).toBe(
+      `${"x".repeat(75)}\r\n ${"x".repeat(74)}`,
+    );
+    expect(foldICalLine("x".repeat(150))).toBe(
+      `${"x".repeat(75)}\r\n ${"x".repeat(74)}\r\n x`,
+    );
+  });
+
+  it("ends a day's event the day after its last, never before its first", () => {
+    expect(ends({ start: { date: "2026-02-28" } })).toBe(
+      "DTEND;VALUE=DATE:20260301",
+    );
+    // An end before the start, or of another kind, is not its end.
+    expect(
+      ends({ start: { date: "2026-02-28" }, end: { date: "2026-02-20" } }),
+    ).toBe("DTEND;VALUE=DATE:20260301");
+    expect(
+      ends({
+        start: { date: "2026-02-28" },
+        end: { instant: "2026-03-05T10:00:00Z" },
+      }),
+    ).toBe("DTEND;VALUE=DATE:20260301");
+    // A day read from an instant's text keeps its day.
+    expect(
+      feed({ uid: "1", summary: "x", start: { date: "2026-02-28T22:00:00Z" } }),
+    ).toContain("DTSTART;VALUE=DATE:20260228\r\nDTEND;VALUE=DATE:20260301");
+  });
+
+  it("ends a time's event at its own end when it comes after, an hour later otherwise", () => {
+    const start = { instant: "2026-01-10T09:30:00Z" };
+    expect(ends({ start, end: { instant: "2026-01-10T11:00:00+01:00" } })).toBe(
+      "DTEND:20260110T100000Z",
+    );
+    expect(ends({ start, end: { instant: "2026-01-10T09:30:00Z" } })).toBe(
+      "DTEND:20260110T103000Z",
+    );
+    expect(ends({ start, end: { instant: "2026-01-10T08:00:00Z" } })).toBe(
+      "DTEND:20260110T103000Z",
+    );
+    expect(ends({ start, end: { date: "2026-01-12" } })).toBe(
+      "DTEND:20260110T103000Z",
+    );
   });
 });

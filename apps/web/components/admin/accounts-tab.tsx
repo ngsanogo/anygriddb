@@ -237,7 +237,10 @@ export function AccountsTab({
           className="text-sm whitespace-nowrap text-muted-foreground"
           aria-live="polite"
         >
-          {plural(total, { one: "# account", other: "# accounts" })}
+          {/* Unread is no count of zero. */}
+          {list.data
+            ? plural(total, { one: "# account", other: "# accounts" })
+            : null}
         </p>
         {manages ? (
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -356,9 +359,7 @@ export function AccountsTab({
           <SkeletonRows />
         </Loading>
       ) : null}
-      {list.error ? (
-        <LoadFailed error={list.error} onRetry={() => void list.refetch()} />
-      ) : null}
+      {list.error ? <LoadFailed error={list.error} /> : null}
       {list.data && list.data.users.length === 0 ? (
         <p className="rounded-sm border border-dashed border-border p-4 text-sm text-muted-foreground">
           {filtered(search)
@@ -390,7 +391,10 @@ export function AccountsTab({
               {columns.header("bases", t`Bases`, "px-3 py-2", "right")}
               {columns.header("status", t`Status`, "px-3 py-2")}
               {/* The actions stay in view while the columns scroll. */}
-              <th className="sticky right-0 bg-muted px-3 py-2 before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-border">
+              <th
+                data-stays
+                className="sticky right-0 bg-muted px-3 py-2 before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-border"
+              >
                 <span className="sr-only">{t`Actions`}</span>
               </th>
             </tr>
@@ -452,10 +456,13 @@ export function AccountsTab({
                           {t`You`}
                         </span>
                       ) : (
-                        <>
+                        // On a phone the menu stays alone beside the name,
+                        // and holds these two as well: with them the
+                        // actions took the screen and cut the name.
+                        <span className="flex items-center gap-1 max-md:hidden">
                           {actions.button("disable", target)}
                           {actions.button("delete", target)}
-                        </>
+                        </span>
                       )}
                       <DropdownMenu>
                         <DropdownMenuTrigger

@@ -1,6 +1,7 @@
 # 0001 — TypeScript end to end
 
-- Status: Superseded by [0021](0021-typescript-end-to-end-measured.md)
+- Status: Superseded by [0021](0021-typescript-end-to-end-measured.md); a
+  note on the license added 2026-12-11
 - Date: 2026-11-07
 
 ## Context
@@ -40,6 +41,8 @@ Server, client, and shared core stay in TypeScript.
   of the gain with one image.
 - **Elixir.** Phoenix Presence and Oban fit realtime and jobs very well. The
   contributor pool is too small for an AGPL project that needs one.
+  (Amended 2026-12-11: AGPL-3.0-or-later was the project's license when
+  this was written; it moved to the MIT License on 2026-12-11.)
 - **Rust.** Slower iteration for no product gain at this stage.
 - **Bun.** Weaker compatibility with native modules (sharp, argon2) for a
   self-hosted product. Node LTS is the conservative choice.

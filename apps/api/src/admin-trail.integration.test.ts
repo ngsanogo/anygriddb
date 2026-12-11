@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { instanceAudit } from "./admin.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import { createTestDatabase } from "./test-database.js";
+import { trailCursorSchema } from "./trail-cursor.js";
 
 const suffix = randomBytes(6).toString("hex");
 
@@ -19,6 +20,7 @@ type PlanNode = {
   "Node Type": string;
   "Index Name"?: string;
   "Relation Name"?: string;
+  "Presorted Key"?: string[];
   Plans?: PlanNode[];
 };
 
@@ -62,13 +64,26 @@ describe("the change trail, read through its indexes", () => {
     }
   }
 
-  /** How the plan reaches the trail: the indexes it walks, and its sorts. */
+  /**
+   * How the plan reaches the trail: the indexes it walks, and the sorts
+   * that read it out of their order. The events of one instant follow
+   * their ids, put in order as the index gives each instant (a sort on
+   * what the instant already orders): that reads no more than the instant
+   * holds.
+   */
   function trailAccess(nodes: PlanNode[]) {
     return {
       indexes: nodes
         .filter((node) => node["Relation Name"] === "audit_events")
         .map((node) => node["Index Name"] ?? node["Node Type"]),
-      sorts: nodes.filter((node) => /Sort/.test(node["Node Type"])).length,
+      sorts: nodes.filter(
+        (node) =>
+          /Sort/.test(node["Node Type"]) &&
+          !(
+            node["Node Type"] === "Incremental Sort" &&
+            node["Presorted Key"]?.join() === "e.occurred_at"
+          ),
+      ).length,
     };
   }
 
@@ -201,7 +216,7 @@ describe("the change trail, read through its indexes", () => {
       direction: "asc",
       from: early,
       to: late,
-      before: first.next ?? undefined,
+      cursor: trailCursorSchema.parse(first.next),
     });
     const edge = new Date(first.events.at(-1)?.occurredAt ?? 0).getTime();
     expect(next.events.length).toBeGreaterThan(0);

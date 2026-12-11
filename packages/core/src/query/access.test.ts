@@ -15,6 +15,7 @@ import {
   buildGroupCounts,
   buildReadRows,
   rowHidden,
+  sortIndexOf,
 } from "./read";
 
 function withAccess(access: Partial<EngineAccess>): EngineCatalog {
@@ -155,6 +156,25 @@ describe("a field shown on some rows", () => {
     expectBound(sql);
   });
 
+  it("leaves the index of the field to the reads that see it on every row", () => {
+    const catalog = withAccess({
+      shownOn: (tableId, column) =>
+        tableId === ORDERS_ID && column === "price"
+          ? rule("status", "is", "Open")
+          : undefined,
+    });
+    const sort = { column: "price", direction: "desc" as const };
+    // The table's index orders the value as stored; this reader orders by
+    // what it may see of it, and sorts.
+    expect(sortIndexOf(catalog, sort)).toEqual(sort);
+    expect(buildReadRows(catalog, { limit: 1, sort: [sort] }).text).toMatch(
+      /order by q\."price" desc nulls last/,
+    );
+    expect(buildReadRows(catalog, { limit: 1, sort: [sort] }).text).toContain(
+      'then r."price" else null::numeric end',
+    );
+  });
+
   it("tells each row the fields it hides, as `ag_hidden`", () => {
     const sql = buildReadRows(
       withAccess({
@@ -178,6 +198,24 @@ describe("a field shown on some rows", () => {
     expect(rowHidden(row, "qty")).toBe(false);
     expect(rowHidden({ price: null }, "price")).toBe(false);
     expect(rowHidden({ ag_hidden: { price: null } }, "price")).toBe(false);
+    expect(rowHidden({ ag_hidden: null }, "price")).toBe(false);
+  });
+
+  it("tells no row of a field hidden from the reader, though a rule shows it on some", () => {
+    const sql = buildReadRows(
+      withAccess({
+        hidden: (tableId, column) =>
+          tableId === ORDERS_ID && column === "price",
+        shownOn: (tableId, column) =>
+          tableId === ORDERS_ID && column === "price"
+            ? rule("status", "is", "Open")
+            : undefined,
+      }),
+      { limit: 10 },
+    );
+    expect(sql.text).not.toContain("ag_hidden");
+    expect(sql.text).not.toContain('r."price"');
+    expectBound(sql);
   });
 
   it("leaves a field shown on every row read as it is", () => {

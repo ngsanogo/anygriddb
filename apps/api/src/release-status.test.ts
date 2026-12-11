@@ -11,7 +11,7 @@ function status(
 ): ReleaseStatus {
   return {
     current: "0.1.0",
-    url: "https://github.com/anygriddb/anygriddb/releases/tag/v0.2.0",
+    url: "https://github.com/ngsanogo/anygriddb/releases/tag/v0.2.0",
     checkedAt: new Date("2026-01-01T00:00:00.000Z"),
     dismissedVersion: null,
     ...patch,

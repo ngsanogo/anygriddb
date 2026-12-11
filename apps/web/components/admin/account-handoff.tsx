@@ -15,10 +15,10 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useErrorText } from "../../lib/errors";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { Refusal, useRefusal } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
 import {
   AccountName,
   useAccountChoices,
@@ -75,7 +75,6 @@ function HandoffForm({
 }) {
   const { t } = useLingui();
   const api = useTRPC();
-  const errorText = useErrorText();
   const refusal = useRefusal();
   const queryClient = useQueryClient();
   const [typed, setTyped] = useState("");
@@ -188,7 +187,7 @@ function HandoffForm({
       description={t`Someone who stays becomes an owner of the bases ${name} alone owns, and the author of the automations and webhooks ${name} made, where they may manage them. ${name}'s account and roles are left as they are.`}
     >
       {info.isError ? (
-        <p className="text-sm text-danger">{errorText(info.error)}</p>
+        <LoadFailed error={info.error} part />
       ) : !data ? (
         <Loading>
           <SkeletonText lines={3} />

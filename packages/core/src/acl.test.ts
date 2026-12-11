@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   aclSubjectOf,
   clearTableAclInputSchema,
+  columnAclEntrySchema,
+  getTableAclInputSchema,
   setTableAclInputSchema,
+  viewAsInputSchema,
 } from "./acl";
 
 const tableId = "00000000-0000-4000-8000-000000000001";
@@ -93,5 +96,53 @@ describe("table rules input", () => {
       clearTableAclInputSchema.safeParse({ tableId, userId, groupId }).success,
     ).toBe(false);
     expect(clearTableAclInputSchema.safeParse({ tableId }).success).toBe(false);
+  });
+});
+
+describe("a table's rules, each input's edges", () => {
+  it("says a hidden field's rows are what is wrong", () => {
+    const parsed = columnAclEntrySchema.safeParse({
+      column: "notes",
+      access: "hide",
+      rows: { conjunction: "and", conditions: [] },
+    });
+    expect(parsed.error?.issues.map((issue) => issue.path)).toEqual([["rows"]]);
+  });
+
+  it("reads a table's rules by its id alone", () => {
+    expect(getTableAclInputSchema.parse({ tableId })).toEqual({ tableId });
+    expect(getTableAclInputSchema.safeParse({ tableId: "t" }).success).toBe(
+      false,
+    );
+  });
+
+  it("clears a group's rule as it clears a person's", () => {
+    expect(clearTableAclInputSchema.parse({ tableId, groupId })).toEqual({
+      tableId,
+      groupId,
+    });
+    expect(
+      clearTableAclInputSchema.safeParse({ tableId, groupId: "g" }).success,
+    ).toBe(false);
+  });
+
+  it("shows a table as one person sees it, 1 to 50 rows, 10 unless asked", () => {
+    expect(viewAsInputSchema.parse({ tableId, userId })).toEqual({
+      tableId,
+      userId,
+      limit: 10,
+    });
+    for (const limit of [1, 50]) {
+      expect(
+        viewAsInputSchema.safeParse({ tableId, userId, limit }).success,
+      ).toBe(true);
+    }
+    for (const limit of [0, 51, 2.5]) {
+      expect(
+        viewAsInputSchema.safeParse({ tableId, userId, limit }).success,
+        String(limit),
+      ).toBe(false);
+    }
+    expect(viewAsInputSchema.safeParse({ tableId }).success).toBe(false);
   });
 });

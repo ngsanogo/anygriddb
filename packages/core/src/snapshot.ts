@@ -9,6 +9,7 @@ import {
 } from "./dashboards";
 import { rollupFnSchema, settingsFromBefore } from "./field-config";
 import { filterGroupSchema } from "./filter";
+import { zonedInstantSchema } from "./iso-date";
 import { columnNameSchema, labelSchema } from "./names";
 import {
   circuitDefinitionSchema,
@@ -102,7 +103,7 @@ const snapshotRoleSchema = z.union([
 export type SnapshotRole = z.infer<typeof snapshotRoleSchema>;
 
 /** When a role a snapshot keeps ends (ADR 0146): absent, it does not. */
-const untilSchema = z.iso.datetime({ offset: true }).optional();
+const untilSchema = zonedInstantSchema.optional();
 
 const snapshotMemberSchema = z
   .object({
@@ -707,7 +708,10 @@ export const importSnapshotJobInputSchema = z
 /** Filename for a downloaded snapshot: an archive when it holds files. */
 export function snapshotFilename(baseName: string, archive = false): string {
   const safe = trimRuns(
-    baseName.normalize("NFKD").replace(/[^\w.-]+/g, "_"),
+    baseName
+      .normalize("NFKD")
+      .replace(/\p{M}+/gu, "")
+      .replace(/[^\w.-]+/g, "_"),
     "_",
   ).slice(0, 80);
   return `${safe || "base"}.anygriddb.${archive ? "zip" : "json"}`;

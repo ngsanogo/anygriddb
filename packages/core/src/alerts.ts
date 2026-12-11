@@ -1,7 +1,8 @@
 /**
  * What an instance tells its administrators about (ROADMAP #17, #25): a
  * backup that is late or failed, storage nearly full, a certificate close
- * to its end, a source out of reach, failures piling up. Which alerts are
+ * to its end, a source out of reach, failures piling up, indexes waiting
+ * for the tables' owner. Which alerts are
  * due is decided here, from facts the server gathers and the thresholds
  * the administrators chose: nothing here reads a clock or a database.
  */
@@ -15,6 +16,7 @@ const ALERT_KINDS = [
   "certificate_expiring",
   "source_unreachable",
   "failures",
+  "indexes_waiting",
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
@@ -45,6 +47,11 @@ export type AlertFacts = {
   unreachableSources: ReadonlyArray<{ id: string; name: string }>;
   /** Failed jobs, webhook deliveries, and automation runs in 24 hours. */
   failures: number;
+  /**
+   * Indexes the views of large tables are sorted by that only the tables'
+   * owner can build beside the writes (ADR 0195).
+   */
+  indexesWaiting: number;
 };
 
 /** An alert that should be open: its kind, what it is about, and why. */
@@ -140,6 +147,15 @@ export function dueAlerts(
       kind: "failures",
       subject: "",
       detail: { count: facts.failures, threshold: settings.alertFailures },
+    });
+  }
+  // No threshold: a view is read without its index until the operator
+  // acts. Each administrator may still choose not to be told.
+  if (facts.indexesWaiting > 0) {
+    due.push({
+      kind: "indexes_waiting",
+      subject: "",
+      detail: { count: facts.indexesWaiting },
     });
   }
   return due;

@@ -16,7 +16,12 @@ import {
   nextTotp,
   signUpProved,
 } from "../trpc/caller.test-helpers.js";
-import { FRESH_SIGN_IN_MS } from "./erase-proof.js";
+import { FRESH_SIGN_IN_MS, proveOwnErasure } from "./erase-proof.js";
+import {
+  accountWith,
+  FACTOR_PASSWORD,
+  type FactorShape,
+} from "./factor-accounts.test-helpers.js";
 import { SESSION_COOKIE, createSession } from "./session.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -169,5 +174,70 @@ describe("deleting one's own account", () => {
       await errorCode(frank.call().auth.erase({ password: PASSWORD })),
     ).toBe("account_locked");
     expect(await account(email)).toBeDefined();
+  });
+  describe("by what the account signs in with", () => {
+    const now = new Date("2026-12-09T08:00:00.000Z");
+    const ago = (ms: number) => new Date(now.getTime() - ms);
+    const stale = ago(FRESH_SIGN_IN_MS + 1);
+    const prove = async (
+      shape: FactorShape,
+      startedAt: Date | null,
+      proof: (account: { code: () => string }) => {
+        password?: string;
+        factorCode?: string;
+      },
+    ) => {
+      const account = await accountWith(db, env.AUTH_ENCRYPTION_KEY, shape);
+      return proveOwnErasure(db, env.AUTH_ENCRYPTION_KEY, {
+        userId: account.id,
+        startedAt,
+        proof: proof(account),
+        now,
+      });
+    };
+    const typed = () => ({ password: FACTOR_PASSWORD });
+
+    it("asks what the account has, and says which is missing", async () => {
+      expect({
+        password: await prove({ password: true }, now, () => ({})),
+        code: await prove({ password: true, totp: true }, now, typed),
+      }).toEqual({ password: "missing", code: "missing" });
+    });
+
+    it("takes the password and the code however old the sign-in", async () => {
+      expect({
+        password: await prove({ password: true }, stale, typed),
+        both: await prove({ password: true, totp: true }, stale, (account) => ({
+          ...typed(),
+          factorCode: account.code(),
+        })),
+        withPasskey: await prove(
+          { password: true, totp: true, passkey: true },
+          stale,
+          (account) => ({ ...typed(), factorCode: account.code() }),
+        ),
+      }).toEqual({ password: "ok", both: "ok", withPasskey: "ok" });
+    });
+
+    it("asks a recent sign-in where the second factor cannot be typed", async () => {
+      // A passkey or a code by email: the sign-in alone checks them.
+      expect({
+        passkey: await prove({ password: true, passkey: true }, stale, typed),
+        email: await prove({ password: true, email: true }, stale, typed),
+        recentPasskey: await prove(
+          { password: true, passkey: true },
+          ago(FRESH_SIGN_IN_MS),
+          typed,
+        ),
+      }).toEqual({ passkey: "stale", email: "stale", recentPasskey: "ok" });
+    });
+
+    it("asks a recent sign-in, and a known one, of an account with no password", async () => {
+      expect({
+        unknown: await prove({}, null, () => ({})),
+        stale: await prove({}, stale, () => ({})),
+        justInTime: await prove({}, ago(FRESH_SIGN_IN_MS), () => ({})),
+      }).toEqual({ unknown: "stale", stale: "stale", justInTime: "ok" });
+    });
   });
 });

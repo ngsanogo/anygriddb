@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
+import { ATTACHMENT_REFUSABLE_KINDS } from "./attachment-types";
 import {
   ADMIN_LOCK_MINUTES,
+  ATTACHMENT_MAX_BYTES_CEILING,
   API_SETTING_KEYS,
   apiSettingsPatchSchema,
   DEFAULT_ATTACHMENT_MAX_BYTES,
@@ -448,5 +450,163 @@ describe("the guides", () => {
     expect(security).toContain(
       `accounts nobody used for ${String(min)} to ${String(max)} days disabled`,
     );
+  });
+});
+
+describe("what an administrator may set, value by value", () => {
+  const parsed = (value: Record<string, unknown>) =>
+    instanceSettingsPatchSchema.parse(value);
+  const refused = (value: Record<string, unknown>) =>
+    expect(instanceSettingsPatchSchema.safeParse(value).success).toBe(false);
+
+  it("starts with no list that keeps anyone out, and nothing that runs", () => {
+    expect(INSTANCE_DEFAULTS).toMatchObject({
+      defaultLocale: "en",
+      ssoMfa: "local",
+      ssoOnly: false,
+      signInAllowlist: [],
+      passwordReset: "self",
+      publicLinks: "allowed",
+      signupDomains: [],
+      automationScripts: false,
+      trailToCollector: false,
+      attachmentRefusedExtensions: [],
+      attachmentRefusedKinds: [],
+    });
+    for (const defaultLocale of ["fr", "en"]) {
+      expect(parsed({ defaultLocale }).defaultLocale).toBe(defaultLocale);
+    }
+    refused({ defaultLocale: "de" });
+  });
+
+  it("takes addresses and ranges for sign-in, once each", () => {
+    expect(
+      parsed({
+        signInAllowlist: [
+          "192.0.2.0/24",
+          " 192.0.2.10 ",
+          "2001:db8::/32",
+          "[2001:db8::1]",
+          "0".repeat(64),
+          "192.0.2.0/24",
+        ],
+      }).signInAllowlist,
+    ).toEqual([
+      "192.0.2.0/24",
+      "192.0.2.10",
+      "2001:db8::/32",
+      "[2001:db8::1]",
+      "0".repeat(64),
+    ]);
+    for (const entry of [
+      "192.0.2.0/24 x",
+      "x192.0.2.10",
+      "192.0.2",
+      "1920.0.2.10",
+      "192.0.2.0/",
+      "192.0.2.0/2400",
+      "db8.example.org",
+      "0".repeat(65),
+      "   ",
+    ]) {
+      refused({ signInAllowlist: [entry] });
+    }
+    refused({
+      signInAllowlist: Array.from(
+        { length: 51 },
+        (_, n) => `192.0.2.${String(n)}`,
+      ),
+    });
+  });
+
+  it("takes a sign-up domain of 253 characters at most, labels of one or more", () => {
+    const label = "a".repeat(63);
+    const longest = `${label}.${label}.${label}.${"b".repeat(57)}.org`;
+    expect(longest).toHaveLength(253);
+    expect(
+      parsed({ signupDomains: [longest, "x.example.org"] }).signupDomains,
+    ).toEqual([longest, "x.example.org"]);
+    for (const domain of [
+      `${label}.${label}.${label}.${"b".repeat(58)}.org`,
+      "example.org!",
+      "example.org/x",
+      "-a.example.org",
+    ]) {
+      refused({ signupDomains: [domain] });
+    }
+    expect(emailDomainAllowed("example.org", ["example.org"])).toBe(false);
+  });
+
+  it("reads refused extensions with their dot, in lower case, once each", () => {
+    expect(
+      parsed({
+        attachmentRefusedExtensions: [
+          "EXE",
+          ".Html",
+          " .js ",
+          "exe",
+          "x".repeat(16),
+        ],
+      }).attachmentRefusedExtensions,
+    ).toEqual([".exe", ".html", ".js", `.${"x".repeat(16)}`]);
+    for (const entry of ["a.b", ".", "x".repeat(17), "e x", ".é"]) {
+      refused({ attachmentRefusedExtensions: [entry] });
+    }
+    refused({
+      attachmentRefusedExtensions: Array.from(
+        { length: 101 },
+        (_, n) => `e${String(n)}`,
+      ),
+    });
+    const [kind] = ATTACHMENT_REFUSABLE_KINDS;
+    expect(
+      parsed({ attachmentRefusedKinds: [kind, kind] }).attachmentRefusedKinds,
+    ).toEqual([kind]);
+    refused({
+      attachmentRefusedKinds: [...ATTACHMENT_REFUSABLE_KINDS, kind],
+    });
+  });
+
+  it("keeps an attachment's ceiling between 1 KiB and the top, or none", () => {
+    for (const attachmentMaxBytes of [
+      null,
+      1024,
+      ATTACHMENT_MAX_BYTES_CEILING,
+    ]) {
+      expect(parsed({ attachmentMaxBytes }).attachmentMaxBytes).toBe(
+        attachmentMaxBytes,
+      );
+    }
+    refused({ attachmentMaxBytes: 1023 });
+    refused({ attachmentMaxBytes: ATTACHMENT_MAX_BYTES_CEILING + 1 });
+    // 0 turns an alert off.
+    expect(parsed({ alertStoragePercent: 0, alertCertificateDays: 0 })).toEqual(
+      { alertStoragePercent: 0, alertCertificateDays: 0 },
+    );
+  });
+
+  it("asks a tile template for each of its places, and trims what it shows", () => {
+    for (const mapTileUrl of [
+      "https://tiles.example.org/{x}/{y}.png",
+      "https://tiles.example.org/{z}/{y}.png",
+    ]) {
+      refused({ mapTileUrl });
+    }
+    expect(
+      parsed({
+        mapTileUrl: " https://tiles.example.org/{z}/{x}/{y}.png ",
+        mapTileCredit: " © contributors ",
+      }),
+    ).toEqual({
+      mapTileUrl: "https://tiles.example.org/{z}/{x}/{y}.png",
+      mapTileCredit: "© contributors",
+    });
+  });
+
+  it("writes a signature's lines with one kind of break", () => {
+    expect(
+      parsed({ mailSignatureEn: "  Best,\r\nThe team\rExample  " })
+        .mailSignatureEn,
+    ).toBe("Best,\nThe team\nExample");
   });
 });

@@ -1,14 +1,18 @@
 import { readFile } from "node:fs/promises";
+import pg from "pg";
+import { journeysDatabaseUrl } from "./database-url";
 import {
   expect,
   test,
   type Locator,
   type Page,
   type Request,
+  type Route,
   type WebSocketRoute,
 } from "./journey";
 import {
   accessibilityViolations,
+  openBaseSettings,
   pickFieldType,
   savedHere,
   signUpWithTable,
@@ -27,6 +31,34 @@ async function typeName(page: Page, text: string) {
   await page.keyboard.type(text);
   await page.keyboard.press("Enter");
   await saved;
+}
+
+/**
+ * Follows what a page reads of the rows. The answer waits until no read
+ * is under way and none began for longer than the page waits to read
+ * again after a change (150 ms for a row, 500 ms at most for a burst): a
+ * read it had planned would bring whatever changed meanwhile.
+ */
+function watchReads(page: Page): () => Promise<void> {
+  const reads = { under: 0, lastAt: Date.now() };
+  const isRead = (request: Request) =>
+    /\/trpc\/[^?]*rows\.(read|get)\b/.test(request.url());
+  page.on("request", (request) => {
+    if (!isRead(request)) return;
+    reads.under += 1;
+    reads.lastAt = Date.now();
+  });
+  const ended = (request: Request) => {
+    if (isRead(request)) reads.under -= 1;
+  };
+  page.on("requestfinished", ended);
+  page.on("requestfailed", ended);
+  return () =>
+    expect
+      .poll(() => reads.under === 0 && Date.now() - reads.lastAt > 800, {
+        timeout: 10_000,
+      })
+      .toBe(true);
 }
 
 /**
@@ -122,18 +154,20 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
   await page.keyboard.press("Escape");
   await expect(help).toHaveCount(0);
 
-  // What the license asks an interface to show: no warranty, the license,
-  // the source, and the licenses of the libraries the app is built with.
+  // What the app tells of itself: its license, no warranty, the source,
+  // and the licenses of the libraries the app is built with.
   await page.getByRole("button", { name: "E2E User" }).click();
   await page.getByRole("menuitem", { name: "About AnyGridDB" }).click();
   const about = page.getByRole("dialog", { name: "About AnyGridDB" });
+  await expect(about).toContainText("under the MIT License");
+  await expect(about).toContainText("Copyright © Issa Sanogo");
   await expect(about).toContainText("no warranty");
   await expect(
     about.getByRole("link", { name: "Source code" }),
   ).toHaveAttribute("href", /^https:\/\//);
   expect(await accessibilityViolations(page)).toEqual([]);
   const license = await page.request.get("/license.txt");
-  expect(await license.text()).toContain("GNU AFFERO GENERAL PUBLIC LICENSE");
+  expect(await license.text()).toMatch(/^MIT License$/m);
   const libraries = await page.request.get("/third-party-licenses.txt");
   expect(await libraries.text()).toMatch(/^\d+ packages\.$/m);
   await page.keyboard.press("Escape");
@@ -170,6 +204,23 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
   await expect(nameCell(page)).toContainText("alpha");
   await expect(tips).toHaveCount(0);
 
+  // Tab reaches the sheet before any cell: the sheet is framed, and the
+  // first arrow takes its first cell, which then shows where the keys are.
+  const frame = page.getByTestId("grid-focus");
+  await page.getByRole("button", { name: "Rules", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(grid).toBeFocused();
+  await expect(grid).not.toHaveAttribute("aria-activedescendant", /./);
+  await expect(frame).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(grid).toHaveAttribute("aria-activedescendant", /./);
+  const entered = await grid.getAttribute("aria-activedescendant");
+  await expect(page.locator(`[id="${entered ?? ""}"]`)).toHaveAttribute(
+    "data-column",
+    "name",
+  );
+  await expect(frame).toBeHidden();
+
   // Realtime (ADR 0049). A second tab on the table: its link to the
   // server goes through this route, which the journey can cut.
   const other = await page.context().newPage();
@@ -183,12 +234,16 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
     }
     links.push({ page: route, server: route.connectToServer() });
   });
+  const readsSettled = watchReads(other);
   await other.goto(page.url());
   await expect(nameCell(other)).toContainText("alpha");
 
   // A change in one tab shows in the other, without a reload.
   await typeName(page, "beta");
   await expect(nameCell(other)).toContainText("beta");
+  // What it already planned to read goes through plain requests, not the
+  // link, and would bring the next change too.
+  await readsSettled();
 
   // Cut off, the other tab misses the next change, and says so after 10 s.
   cutOff = true;
@@ -558,14 +613,35 @@ test.describe("a file of more rows than one batch", () => {
       (_, index) => `Item ${index + 1},first`,
     );
     lines.push("Item 3,again");
-    await dialog.locator('input[type="file"]').setInputFiles({
+    const items = {
       name: "items.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(`Name,Notes\n${lines.join("\n")}\n`),
-    });
+    };
+    // The connection drops as the file goes: the page says so, and does
+    // not tell the instance that it failed itself.
+    const reported: string[] = [];
+    const report = (request: Request) => {
+      if (request.url().includes("/api/client-errors")) {
+        reported.push(request.url());
+      }
+    };
+    page.on("request", report);
+    const lose = (route: Route) => route.abort("internetdisconnected");
+    await page.route("**/api/import/preview**", lose);
+    await dialog.locator('input[type="file"]').setInputFiles(items);
+    await expect(
+      dialog.getByText(
+        "The server could not be reached. Check your connection, then try again.",
+      ),
+    ).toBeVisible();
+    await page.unroute("**/api/import/preview**", lose);
+    await dialog.locator('input[type="file"]').setInputFiles(items);
     await expect(
       dialog.getByText(/items\.csv: 1,?201 rows found\./),
     ).toBeVisible();
+    page.off("request", report);
+    expect(reported).toEqual([]);
     await dialog.getByRole("button", { name: "See the preview" }).click();
     await dialog
       .getByLabel("Existing rows")
@@ -807,7 +883,7 @@ test.describe("a base kept for later", () => {
     // And a dashboard, which the point keeps as well.
     await countingDashboard(page, "Follow-up");
 
-    await page.goto(`${base}/settings`);
+    await openBaseSettings(page, base);
     await page.getByLabel("Note (optional)").fill("Before the change");
     await page.getByRole("button", { name: "Make a restore point" }).click();
     await expect(
@@ -825,7 +901,7 @@ test.describe("a base kept for later", () => {
     await page.goto(table);
     await typeName(page, "After");
 
-    await page.goto(`${base}/settings`);
+    await openBaseSettings(page, base);
     await point.getByRole("button", { name: "Restore as a new base" }).click();
     await expect(page.getByText("Base restored, beside this one")).toBeVisible({
       timeout: 60_000,
@@ -885,7 +961,7 @@ test.describe("a base kept for later", () => {
     await typeName(page, "Kept");
     await countingDashboard(page, "Follow-up");
 
-    await page.goto(`${base}/settings`);
+    await openBaseSettings(page, base);
     await page.getByRole("button", { name: "Export with data" }).click();
     await expect(page.getByText("Export ready")).toBeVisible({
       timeout: 60_000,
@@ -949,11 +1025,23 @@ test.describe("a workbook", () => {
       return [...new Uint8Array(await response.arrayBuffer())];
     }, tableId);
 
-    await page.getByRole("button", { name: "New base" }).first().click();
+    // The first page offers a spreadsheet: the new base's page opens on
+    // a workbook.
+    await page.goto("/welcome");
     const dialog = page.getByRole("main");
+    await dialog.getByRole("button", { name: /^Import a spreadsheet/ }).click();
+    await expect(page).toHaveURL(/from=spreadsheet/);
+    // A link read with Enter, the page being one form: refused here,
+    // before anything is asked of it, and the page stays on its step.
     await dialog
-      .getByRole("button", { name: "from a spreadsheet (.xlsx)" })
-      .click();
+      .getByLabel("Or read it from a link")
+      .fill("https://127.0.0.1/Samples.xlsx");
+    await dialog.getByLabel("Or read it from a link").press("Enter");
+    await expect(
+      dialog.getByText("Only a public HTTPS address can be read."),
+    ).toBeVisible();
+    await expect(dialog.getByLabel("Base name")).toHaveCount(0);
+    expect(await accessibilityViolations(page)).toEqual([]);
     await dialog.locator('input[type="file"]').setInputFiles({
       name: "Samples.xlsx",
       mimeType:
@@ -1292,6 +1380,47 @@ test.describe("putting a value back", () => {
       .click();
     await page.getByRole("button", { name: "Close" }).click();
     await expect(nameCell(page)).toContainText("alpha");
+
+    // A history longer than a page: its latest changes, then, asked for,
+    // those before, back to the row's first. The changes are written to
+    // the trail itself: two hundred edits through the page would take
+    // the journey's time.
+    const control = new pg.Client({ connectionString: journeysDatabaseUrl() });
+    await control.connect();
+    try {
+      await control.query(
+        `insert into audit_events
+           (user_id, action, table_id, record_id, old_value, new_value)
+         select e.user_id, 'update', e.table_id, e.record_id,
+                '{"notes":null}', '{"notes":"by hand"}'
+           from (select a.user_id, a.table_id, a.record_id
+                   from audit_events a
+                   join users u on u.id = a.user_id
+                  where u.display_name = 'Earlier User'
+                    and a.table_id is not null and a.record_id is not null
+                  order by a.write_order desc
+                  limit 1) e, generate_series(1, 200)`,
+      );
+    } finally {
+      await control.end();
+    }
+    // Read anew: the page holds the history it showed a moment ago.
+    await page.reload();
+    await expect(nameCell(page)).toContainText("alpha");
+    await nameCell(page).click();
+    await page.keyboard.press(" ");
+    await page.getByRole("tab", { name: "History" }).click();
+    const history = page.getByRole("tabpanel", { name: "History" });
+    const showEarlier = history.getByRole("button", {
+      name: "Show earlier changes",
+    });
+    await expect(showEarlier).toBeVisible();
+    await expect(history.getByText("created the row")).toHaveCount(0);
+    await showEarlier.click();
+    await expect(history.getByText("created the row")).toBeVisible();
+    await expect(showEarlier).toHaveCount(0);
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await page.getByRole("button", { name: "Close" }).click();
 
     await page.getByRole("button", { name: "Base actions" }).click();
     await page.getByRole("menuitem", { name: "Rename" }).click();
@@ -1738,6 +1867,79 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await add.click();
     await expect(nameCells(page)).toHaveCount(2);
   });
+
+  test("a paste of more rows than one request is one step, kept up to a refusal", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium", "the clipboard is Chromium's alone");
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.111" });
+    await signUpWithTable(page, "Long Paster");
+    const tableId = tableOf(page);
+    await call(page, "catalog.addColumn", {
+      tableId,
+      name: "code",
+      label: "code",
+      fieldType: "text",
+      unique: true,
+    });
+    // 600 rows, then one whose code a paste may not take again.
+    for (let part = 0; part < 2; part += 1)
+      await call(page, "rows.insertMany", {
+        tableId,
+        rows: Array.from({ length: 300 }, (_, index) => ({
+          name: `Row ${part * 300 + index + 1}`,
+        })),
+      });
+    await addRow(page, tableId, { name: "Holder", code: "Taken" });
+    const codes = async () => {
+      const input = encodeURIComponent(
+        JSON.stringify({ tableId, offset: 0, limit: 1000, timeZone: "UTC" }),
+      );
+      const response = await page.request.get(`/trpc/rows.read?input=${input}`);
+      const body = (await response.json()) as {
+        result: { data: { rows: Array<{ code?: string | null }> } };
+      };
+      return body.result.data.rows.filter((row) => row.code).length;
+    };
+    await page.reload();
+    const firstCode = page
+      .locator('[role="gridcell"][data-column="code"]')
+      .first();
+    const paste = async (lines: string[]) => {
+      await page.evaluate(
+        (text) => navigator.clipboard.writeText(text),
+        lines.join("\n"),
+      );
+      await firstCode.click();
+      await page.keyboard.press("ControlOrMeta+v");
+    };
+    const lines = Array.from({ length: 600 }, (_, index) => `C${index + 1}`);
+
+    // Written in two requests, undone at once.
+    await paste(lines);
+    await expect.poll(codes, { timeout: 30_000 }).toBe(601);
+    await expect(firstCode).toHaveText("C1");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(codes, { timeout: 30_000 }).toBe(1);
+    await expect(firstCode).toHaveText("");
+
+    // The second request refused: the first stays written and shown, the
+    // page says so, and undo takes it back.
+    const refused = page.waitForResponse(
+      (response) =>
+        response.url().includes("rows.updateMany") && !response.ok(),
+    );
+    await paste(lines.map((line, index) => (index === 549 ? "Taken" : line)));
+    await refused;
+    await expect(
+      page.getByText("The first 500 rows were saved, the others were not."),
+    ).toBeVisible();
+    await expect.poll(codes).toBe(501);
+    await expect(firstCode).toHaveText("C1");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(codes, { timeout: 30_000 }).toBe(1);
+  });
 });
 
 const nameCells = (page: Page) =>
@@ -1839,6 +2041,12 @@ test("a table takes another status circuit, and a row moves along it", async ({
   // words, no editor on it, and a filter that chooses among its states.
   await page.goto(`${base}/t/${tableId}`);
   await page.getByRole("button", { name: "Add a row", exact: true }).click();
+  // The bar says the row is saved, and the grid shows it: until then the
+  // header can move under a click, which is then lost.
+  await expect(page.getByText(/Saved at/)).toBeVisible();
+  await expect(
+    page.locator('[role="gridcell"][data-column="name"]'),
+  ).toHaveCount(2);
   await page.getByRole("button", { name: "Add a field" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Field name").fill("State");
@@ -1889,4 +2097,51 @@ test("a value typed is kept when the page is left at once", async ({
     await page.goto(table);
     await expect(names.nth(before)).toHaveText(name);
   }
+  // A value still being typed has not gone: closing the tab asks first,
+  // and the page stays to send it.
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.type());
+    void dialog.dismiss();
+  });
+  await names.nth(0).click();
+  await page.keyboard.type("Delta");
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => asked).toEqual(["beforeunload"]);
+  expect(page.isClosed()).toBe(false);
+  await page.keyboard.press("Enter");
+  await expect(names.nth(0)).toHaveText("Delta");
+  await page.reload();
+  await expect(names.nth(0)).toHaveText("Delta");
+});
+
+test("two edits of a cell lost on the way show what it held", async ({
+  page,
+}) => {
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.112" });
+  await signUpWithTable(page, "Cut Off");
+  await addRow(page, tableOf(page), { name: "Kept" });
+  await page.reload();
+  const name = page.locator('[role="gridcell"][data-column="name"]').first();
+  await expect(name).toHaveText("Kept");
+  // The server out of reach for rows: both edits are held on their way,
+  // then lost, and no read can say what the row holds. Lost only once the
+  // second shows: lost as it is sent, the cell could be back before the
+  // test looks.
+  const held: Route[] = [];
+  await page.route("**/trpc/rows.updateMany*", (route) => {
+    held.push(route);
+  });
+  await page.route("**/trpc/rows.get*", (route) =>
+    route.abort("internetdisconnected"),
+  );
+  for (const value of ["One", "Two"]) {
+    await name.click();
+    await page.keyboard.type(value);
+    await page.keyboard.press("Enter");
+    await expect(name).toHaveText(value);
+  }
+  await expect.poll(() => held.length).toBe(2);
+  for (const each of held) await each.abort("internetdisconnected");
+  await expect(name).toHaveText("Kept");
 });

@@ -7,7 +7,17 @@
 #             browser) and read without attacking it;
 #   api       the public API from its base's OpenAPI document with its
 #             token, and the administration API from its own with its
-#             token, attacked (active scan) for the time it is given.
+#             token, attacked (active scan) for the time it is given,
+#             one request at a time: a rule that compares two reads (SQL
+#             injection by true and false conditions) took a row another
+#             thread of the scan wrote between them for an injection.
+#
+# Every attack must reach the code: one the API's rate limit refuses is
+# answered 429, and a rule that compares two answers took that for an
+# injection too. So the limit is raised to its top first, as an operator
+# does for many people behind one address (load.sh does the same), the
+# scan is paced under it, and a request the instance refused for a limit,
+# by its own count, fails the scan.
 #
 # Each alert is decided by scripts/verify/zap-rules.tsv (its id, then
 # FAIL, WARN or IGNORE), or else by its risk and ZAP's confidence in it
@@ -30,6 +40,7 @@ if ! [[ "$minutes" =~ ^[0-9]+$ ]]; then
   exit 2
 fi
 eval "$("$here/stack.sh" env)"
+export NODE_EXTRA_CA_CERTS="$VERIFY_CA"
 
 out="$VERIFY_DIR/zap"
 rm -rf "$out"
@@ -88,6 +99,8 @@ YAML
 } >"$out/baseline.yaml"
 
 # Each API is sent its own token, and nothing else is.
+limit=6000 # rate.api's top, requests a minute from one address
+delay=15   # ms between two requests of one thread: some 4,000 a minute at most
 {
   context
   cat <<YAML
@@ -122,6 +135,9 @@ jobs:
   - type: activeScan
     parameters:
       context: instance
+      threadPerHost: 1
+      # At most one request each $delay ms, under the limit set below.
+      delayInMs: $delay
       maxScanDurationInMins: $minutes
       maxRuleDurationInMins: $(((minutes + 9) / 10))
   - type: passiveScan-wait
@@ -138,6 +154,7 @@ zap() { # name
     zap.sh -cmd -autorun "/zap/wrk/$1.yaml" >"$out/$1.log" 2>&1 || true
 }
 zap baseline
+node "$here/fixture.mjs" limits "rate.api=$limit"
 zap api
 
 echo "ZAP 2.17.0, ${minutes} minutes of active scan against $VERIFY_URL"
@@ -156,4 +173,6 @@ for name in baseline api; do
   node "$here/sarif-for-code-scanning.mjs" "$out/$name-redacted.json" \
     "$here/zap-rules.tsv" "$out/$name.sarif"
 done
+echo "== limits"
+node "$here/client.mjs" limited || status=1
 exit "$status"

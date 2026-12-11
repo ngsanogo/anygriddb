@@ -3,6 +3,8 @@
  * proves, how long its session lasts, and what ends it.
  */
 import { giveInstanceRole } from "./instance-roles.test-helpers.js";
+import { isAdminOf } from "./instance-roles.js";
+import { fakeSmtp, mailHolding } from "../mail.test-helpers.js";
 import { randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
 import type { Database } from "@anygriddb/db";
@@ -38,9 +40,11 @@ import { hashBackupCode } from "./backup-code.js";
 import { MFA_COOKIE } from "./challenge.js";
 import { saveTotpSecret } from "./totp.js";
 import { decodeBase32, generateTotpSecret, totpCode } from "./totp-code.js";
+import { purgeExpiredSignIns } from "./expired.js";
 
 const suffix = randomBytes(6).toString("hex");
 const OIDC_ISSUER = `http://idp-${suffix}.test`;
+const MOVED_ISSUER = `http://idp-moved-${suffix}.test`;
 const SAML_ISSUER = `https://saml-idp-${suffix}.example.org`;
 const CLIENT = "anygriddb";
 const APP = "http://localhost:4000";
@@ -55,6 +59,7 @@ describe("single sign-on, end to end", () => {
   let close: (() => Promise<void>) | undefined;
   let app: FastifyInstance;
   let oidc: Awaited<ReturnType<typeof oidcProvider>>;
+  let moved: Awaited<ReturnType<typeof oidcProvider>>;
   let current: SamlIdentity;
   let next: SamlIdentity;
   let stranger: SamlIdentity;
@@ -93,6 +98,7 @@ describe("single sign-on, end to end", () => {
     await giveInstanceRole(db, operator);
     await writeSettings(db, operator, { signup: "open" });
     oidc = await oidcProvider(OIDC_ISSUER, CLIENT);
+    moved = await oidcProvider(MOVED_ISSUER, CLIENT);
     [current, next, stranger] = await Promise.all([
       samlIdentity(),
       samlIdentity(),
@@ -105,7 +111,10 @@ describe("single sign-on, end to end", () => {
     registerEnterpriseAuth(app, {
       env,
       db,
-      oidcTesting: { fetch: oidc.fetch },
+      oidcTesting: {
+        fetch: (url, options) =>
+          (url.startsWith(MOVED_ISSUER) ? moved : oidc).fetch(url, options),
+      },
       closeSession: (hash) => closed.push(hash),
     });
     await app.ready();
@@ -223,6 +232,64 @@ describe("single sign-on, end to end", () => {
   const giveFactor = (userId: string) =>
     saveTotpSecret(db, userId, generateTotpSecret(), key, 0);
 
+  describe("the OIDC provider's configuration", () => {
+    const authorizeAt = async () => {
+      const started = await app.inject({
+        method: "GET",
+        url: "/auth/oidc/start",
+      });
+      return new URL(String(started.headers.location));
+    };
+
+    it("is read again as soon as the issuer, the client or its secret changes", async () => {
+      const claims = { email: address("config"), email_verified: true };
+      expect(opened((await oidcSignIn(claims)).back)).not.toBeNull();
+      expect(oidc.state.secrets).toEqual(["secret"]);
+      const asked = await authorizeAt();
+      expect(asked.origin).toBe(OIDC_ISSUER);
+      expect(asked.searchParams.get("client_id")).toBe(CLIENT);
+      expect(asked.searchParams.get("scope")).toBe("openid email profile");
+      try {
+        // A secret rotated after a leak is the one sent from then on.
+        env.OIDC_CLIENT_SECRET = "rotated";
+        oidc.state.secrets = [];
+        expect(opened((await oidcSignIn(claims)).back)).not.toBeNull();
+        expect(oidc.state.secrets).toEqual(["rotated"]);
+        env.OIDC_CLIENT_ID = "another-client";
+        expect((await authorizeAt()).searchParams.get("client_id")).toBe(
+          "another-client",
+        );
+        env.OIDC_ISSUER = MOVED_ISSUER;
+        expect((await authorizeAt()).origin).toBe(MOVED_ISSUER);
+      } finally {
+        env.OIDC_CLIENT_SECRET = "secret";
+        env.OIDC_CLIENT_ID = CLIENT;
+        env.OIDC_ISSUER = OIDC_ISSUER;
+      }
+    });
+
+    it("is read once an hour", async () => {
+      const claims = { email: address("hourly"), email_verified: true };
+      // Read two hours ago, under a secret of its own so that the cache
+      // holds that reading and no later one.
+      env.OIDC_CLIENT_SECRET = "earlier";
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(Date.now() - 2 * 60 * 60 * 1000);
+        const read = oidc.state.discoveries;
+        expect(opened((await oidcSignIn(claims)).back)).not.toBeNull();
+        expect(opened((await oidcSignIn(claims)).back)).not.toBeNull();
+        expect(oidc.state.discoveries).toBe(read + 1);
+        vi.useRealTimers();
+        expect(opened((await oidcSignIn(claims)).back)).not.toBeNull();
+        expect(oidc.state.discoveries).toBe(read + 2);
+      } finally {
+        vi.useRealTimers();
+        env.OIDC_CLIENT_SECRET = "secret";
+      }
+    });
+  });
+
   describe("the signature of an OIDC token", () => {
     const claims = () => ({ email: address("sig"), email_verified: true });
 
@@ -261,6 +328,104 @@ describe("single sign-on, end to end", () => {
         vi.setSystemTime(Date.now() + 61_000);
         await oidcSignIn(claims());
         vi.useRealTimers();
+      }
+    });
+  });
+
+  describe("an account made or reached through a provider", () => {
+    let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
+    const LINKED = mailHolding(/linked to an identity provider/);
+    const verified = (label: string) => ({
+      sub: `${label}-${randomBytes(4).toString("hex")}`,
+      email: address(label),
+      email_verified: true,
+    });
+
+    beforeAll(async () => {
+      smtp = await fakeSmtp();
+    });
+    afterAll(async () => {
+      await smtp.close();
+    });
+
+    it("is made only as the sign-up policy allows", async () => {
+      try {
+        await writeSettings(db, operator, { signup: "closed" });
+        const closed = verified("closed");
+        expect((await oidcSignIn(closed)).back.headers.location).toBe(
+          "/login?refused=signup_closed",
+        );
+        expect(await idOf(closed.email)).toBeUndefined();
+        await writeSettings(db, operator, {
+          signup: "open",
+          signupDomains: ["example.net"],
+        });
+        const elsewhere = verified("elsewhere");
+        expect((await oidcSignIn(elsewhere)).back.headers.location).toBe(
+          "/login?refused=signup_domain_not_allowed",
+        );
+        expect(await idOf(elsewhere.email)).toBeUndefined();
+      } finally {
+        await writeSettings(db, operator, {
+          signup: "open",
+          signupDomains: [],
+        });
+      }
+      const open = verified("open");
+      expect(opened((await oidcSignIn(open)).back)).not.toBeNull();
+      expect(await idOf(open.email)).toBeDefined();
+    });
+
+    it("is an administrator when ADMIN_EMAILS lists its address, and only then", async () => {
+      const listed = verified("listed");
+      const unlisted = verified("unlisted");
+      env.ADMIN_EMAILS = listed.email;
+      await oidcSignIn(listed);
+      await oidcSignIn(unlisted);
+      const administrator = async (email: string) =>
+        (
+          await db
+            .selectFrom("users")
+            .select(isAdminOf("users.id").as("isAdmin"))
+            .where("email", "=", email)
+            .executeTakeFirst()
+        )?.isAdmin;
+      expect(await administrator(listed.email)).toBe(true);
+      expect(await administrator(unlisted.email)).toBe(false);
+    });
+
+    it("tells the person when a provider is bound to their account, and only then", async () => {
+      Object.assign(env, {
+        SMTP_HOST: "127.0.0.1",
+        SMTP_PORT: smtp.port,
+        SMTP_FROM: "grid@example.org",
+      });
+      try {
+        const made = verified("made-quiet");
+        expect(opened((await oidcSignIn(made)).back)).not.toBeNull();
+        const person = await account("told");
+        const bound = { ...verified("told"), email: person.email };
+        expect(opened((await oidcSignIn(bound)).back)).not.toBeNull();
+        await smtp.next(person.email, 5_000, LINKED);
+        // Signing in again through the bound subject tells nothing new.
+        expect(opened((await oidcSignIn(bound)).back)).not.toBeNull();
+        // A binding told after it: whatever was sent before has arrived.
+        const later = await account("told-later");
+        await oidcSignIn({ ...verified("told-later"), email: later.email });
+        await smtp.next(later.email, 5_000, LINKED);
+        expect(
+          smtp.received.filter(
+            (mail) =>
+              LINKED(mail) &&
+              (mail.to.includes(person.email) || mail.to.includes(made.email)),
+          ),
+        ).toEqual([]);
+      } finally {
+        Object.assign(env, {
+          SMTP_HOST: undefined,
+          SMTP_PORT: undefined,
+          SMTP_FROM: undefined,
+        });
       }
     });
   });
@@ -342,6 +507,69 @@ describe("single sign-on, end to end", () => {
       expect(await idOf(denied)).toBeUndefined();
     });
 
+    it("takes a provider's assertion once, even answering another request", async () => {
+      env.SAML_TRUST_ADDRESSES = true;
+      clearSamlCache(db);
+      const person = await account("replayed");
+      const nameId = `replayed-${randomBytes(4).toString("hex")}`;
+      const assertionId = `_a${randomBytes(16).toString("hex")}`;
+      const first = await samlSignIn({
+        nameId,
+        email: person.email,
+        assertionId,
+      });
+      expect(opened(first.back)).not.toBeNull();
+      const again = await samlSignIn({
+        nameId,
+        email: person.email,
+        assertionId,
+      });
+      expect(opened(again.back)).toBeNull();
+      expect(again.back.headers.location).toBe("/login?refused=sso_refused");
+      // A new assertion for the same person is taken.
+      expect(
+        opened((await samlSignIn({ nameId, email: person.email })).back),
+      ).not.toBeNull();
+    });
+
+    it("keeps out an address the instance does not list, and anyone but an administrator during maintenance", async () => {
+      env.SAML_TRUST_ADDRESSES = true;
+      clearSamlCache(db);
+      const person = await account("kept-out");
+      const admin = await account("kept-in", true);
+      const guarded = await account("kept-out-factor");
+      await giveFactor(guarded.id);
+      const signIn = async (who: { email: string }) =>
+        (await samlSignIn({ nameId: `n-${who.email}`, email: who.email })).back;
+      await writeSettings(db, operator, { signInAllowlist: ["192.0.2.0/24"] });
+      try {
+        const refused = await signIn(person);
+        expect(opened(refused)).toBeNull();
+        expect(refused.headers.location).toBe(
+          "/login?refused=sign_in_address_denied",
+        );
+      } finally {
+        await writeSettings(db, operator, { signInAllowlist: [] });
+      }
+      expect(opened(await signIn(person))).not.toBeNull();
+      await writeSettings(db, operator, { maintenance: true });
+      try {
+        const refused = await signIn(person);
+        expect(opened(refused)).toBeNull();
+        expect(refused.headers.location).toBe(
+          "/login?refused=instance_maintenance",
+        );
+        // Refused before a code is asked, not after.
+        expect((await signIn(guarded)).headers.location).toBe(
+          "/login?refused=instance_maintenance",
+        );
+        const admitted = await signIn(admin);
+        expect(admitted.headers.location).not.toMatch(/refused=/);
+      } finally {
+        await writeSettings(db, operator, { maintenance: false });
+      }
+    });
+
     it("binds a first SAML sign-in when the provider is trusted", async () => {
       env.SAML_TRUST_ADDRESSES = true;
       clearSamlCache(db);
@@ -373,6 +601,67 @@ describe("single sign-on, end to end", () => {
         email,
       });
       expect(opened(transient.back)).toBeNull();
+    });
+
+    it("keeps an account bound through SAML from another OIDC subject while SAML is set up", async () => {
+      env.SAML_TRUST_ADDRESSES = true;
+      clearSamlCache(db);
+      const email = address("saml-bound");
+      const nameId = `holder-${randomBytes(4).toString("hex")}`;
+      expect(opened((await samlSignIn({ nameId, email })).back)).not.toBeNull();
+      const owner = await idOf(email);
+      const other = {
+        sub: `other-${randomBytes(4).toString("hex")}`,
+        email,
+        email_verified: true,
+      };
+      expect(opened((await oidcSignIn(other)).back)).toBeNull();
+      // SAML taken away, its binding no longer keeps the account.
+      env.SAML_CERT = "";
+      clearSamlCache(db);
+      const token = opened((await oidcSignIn(other)).back);
+      expect((await sessionRow(token ?? ""))?.userId).toBe(owner);
+    });
+
+    it("lets SAML bind an account bound through OIDC once OIDC is taken away", async () => {
+      env.SAML_TRUST_ADDRESSES = true;
+      clearSamlCache(db);
+      const email = address("oidc-gone");
+      await oidcSignIn({
+        sub: `gone-${randomBytes(4).toString("hex")}`,
+        email,
+        email_verified: true,
+      });
+      const owner = await idOf(email);
+      const nameId = `next-${randomBytes(4).toString("hex")}`;
+      expect(opened((await samlSignIn({ nameId, email })).back)).toBeNull();
+      env.OIDC_ISSUER = "";
+      try {
+        const token = opened((await samlSignIn({ nameId, email })).back);
+        expect((await sessionRow(token ?? ""))?.userId).toBe(owner);
+      } finally {
+        env.OIDC_ISSUER = OIDC_ISSUER;
+      }
+    });
+
+    it("takes a NameID for an address only when it is one", async () => {
+      env.SAML_TRUST_ADDRESSES = true;
+      clearSamlCache(db);
+      const nameId = `opaque-${randomBytes(4).toString("hex")}`;
+      const opaque = await samlSignIn({ nameId });
+      expect(opened(opaque.back)).toBeNull();
+      expect(await idOf(nameId)).toBeUndefined();
+      const person = await account("named");
+      const token = opened(
+        (
+          await samlSignIn({
+            nameId: person.email,
+            nameIdFormat:
+              "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+          })
+        ).back,
+      );
+      expect((await sessionRow(token ?? ""))?.userId).toBe(person.id);
     });
 
     it("lets a provider replaced by another bind the account anew", async () => {
@@ -589,6 +878,45 @@ describe("single sign-on, end to end", () => {
     });
   });
 
+  describe("what a SAML provider signs (ADR 0194)", () => {
+    beforeEach(() => {
+      env.SAML_TRUST_ADDRESSES = true;
+      clearSamlCache(db);
+    });
+    const signIn = (input: Partial<AssertionInput> = {}) =>
+      samlSignIn({
+        nameId: `signs-${randomBytes(4).toString("hex")}`,
+        email: address("signs"),
+        ...input,
+      });
+
+    it("takes the assertion signed, or the response around it", async () => {
+      expect(
+        opened((await signIn({ signs: "assertion" })).back),
+      ).not.toBeNull();
+      expect(opened((await signIn({ signs: "response" })).back)).not.toBeNull();
+    });
+
+    it("refuses a response nothing signs", async () => {
+      const { back } = await signIn({ signs: "nothing" });
+      expect(back.headers.location).toBe("/login?refused=sso_refused");
+      expect(opened(back)).toBeNull();
+    });
+
+    it("refuses an unsigned assertion put before the signed one", async () => {
+      const { back } = await signIn({
+        signs: "assertion",
+        forgedBefore:
+          `<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_forged" IssueInstant="${new Date().toISOString()}" Version="2.0">` +
+          `<saml:Issuer>${SAML_ISSUER}</saml:Issuer>` +
+          `<saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:2.0:nameid-format:persistent">someone-else</saml:NameID></saml:Subject>` +
+          `</saml:Assertion>`,
+      });
+      expect(back.headers.location).toBe("/login?refused=sso_refused");
+      expect(opened(back)).toBeNull();
+    });
+  });
+
   describe("a certificate's rotation", () => {
     // Its people are new here: their addresses have to be vouched for.
     beforeEach(() => {
@@ -767,6 +1095,30 @@ describe("single sign-on, end to end", () => {
         expect(await bindingsOf(person.id)).toEqual([{ subject: "the-other" }]);
       });
 
+      it("refuses a proof given after its subject was bound to another account", async () => {
+        const person = await guarded("taken");
+        const other = await account("taker");
+        const subject = newSubject("taken");
+        const { back } = await signIn(person.email, subject);
+        const tab = atSecondStep(back);
+        await db
+          .insertInto("ssoIdentities")
+          .values({
+            provider: _name === "OIDC" ? "oidc" : "saml",
+            issuer: _name === "OIDC" ? OIDC_ISSUER : SAML_ISSUER,
+            subject,
+            userId: other.id,
+          })
+          .execute();
+        expect(
+          await errorCode(
+            tab.call().auth.totp.verify({ code: rightCode(person.secret) }),
+          ),
+        ).toBe("invalid_credentials");
+        expect(tab.jar[SESSION_COOKIE]).toBeFalsy();
+        expect(await bindingsOf(person.id)).toEqual([]);
+      });
+
       it("binds an account with no factor at once", async () => {
         const person = await account("no-factor");
         const subject = newSubject("no-factor");
@@ -922,11 +1274,104 @@ describe("single sign-on, end to end", () => {
       expect(await waiting()).toEqual([]);
     });
 
-    it("takes a token once", async () => {
+    it("ends a sign-in waiting for its factor of a person it signed in before, by session or by subject", async () => {
+      const person = await signedIn();
+      const id = (await idOf(person.email)) ?? "";
+      await giveFactor(id);
+      const pending = async (sid: string) => {
+        const { back } = await oidcSignIn({
+          sub: person.sub,
+          email: person.email,
+          email_verified: true,
+          sid,
+        });
+        expect(back.headers.location).toBe("/login?mfa=1");
+      };
+      const waiting = () =>
+        db
+          .selectFrom("loginChallenges")
+          .select("id")
+          .where("userId", "=", id)
+          .execute();
+      // One sign-in waits at a time: another session's logout leaves it.
+      await pending("waiting-one");
+      const logout = async (claims: Record<string, unknown>) =>
+        (await post(await oidc.logoutToken(claims))).statusCode;
+      expect(await logout({ sid: "waiting-two" })).toBe(200);
+      expect(await waiting()).toHaveLength(1);
+      expect(await logout({ sid: "waiting-one" })).toBe(200);
+      expect(await waiting()).toEqual([]);
+      await pending("waiting-three");
+      expect(await waiting()).toHaveLength(1);
+      expect(await logout({ sub: person.sub })).toBe(200);
+      expect(await waiting()).toEqual([]);
+    });
+
+    it("takes a token once, still after the hourly purge", async () => {
       const person = await signedIn();
       const token = await oidc.logoutToken({ sub: person.sub });
       expect((await post(token)).statusCode).toBe(200);
       expect((await post(token)).statusCode).toBe(400);
+      // What says it was spent outlives the token itself.
+      await purgeExpiredSignIns(db);
+      expect((await post(token)).statusCode).toBe(400);
+    });
+
+    it("ends no one else's sessions, and nothing for a subject or session it does not know", async () => {
+      const person = await signedIn();
+      const other = await signedIn();
+      const waiting = await account("logout-other-pending");
+      await giveFactor(waiting.id);
+      const { back } = await oidcSignIn({
+        sub: `pending-${randomBytes(4).toString("hex")}`,
+        email: waiting.email,
+        email_verified: true,
+      });
+      expect(back.headers.location).toBe("/login?mfa=1");
+      const closedBefore = closed.length;
+      const challenges = () =>
+        db
+          .selectFrom("loginChallenges")
+          .select("id")
+          .where("userId", "=", waiting.id)
+          .execute();
+      const answers = {
+        unknownSubject: (
+          await post(
+            await oidc.logoutToken({
+              sub: `nobody-${randomBytes(4).toString("hex")}`,
+            }),
+          )
+        ).statusCode,
+        unknownSession: (
+          await post(await oidc.logoutToken({ sid: "no-such-session" }))
+        ).statusCode,
+        person: (await post(await oidc.logoutToken({ sub: person.sub })))
+          .statusCode,
+      };
+      expect(answers).toEqual({
+        unknownSubject: 200,
+        unknownSession: 200,
+        person: 200,
+      });
+      // The open connections closed: the person's, and no other.
+      expect(closed.slice(closedBefore)).toEqual([
+        hashSessionToken(person.token),
+      ]);
+      expect(await sessionRow(person.token)).toBeUndefined();
+      expect(await sessionRow(other.token)).toBeDefined();
+      expect(await challenges()).toHaveLength(1);
+      const revoked = async (email: string) =>
+        db
+          .selectFrom("authEvents")
+          .select(["method", "detail"])
+          .where("userId", "=", (await idOf(email)) ?? "")
+          .where("action", "=", "session_revoked")
+          .execute();
+      expect(await revoked(person.email)).toEqual([
+        { method: "oidc", detail: "provider_logout" },
+      ]);
+      expect(await revoked(other.email)).toEqual([]);
     });
 
     it("refuses what the provider did not sign, or not for this client", async () => {

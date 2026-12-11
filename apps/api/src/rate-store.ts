@@ -1,4 +1,4 @@
-import type { Database } from "@anygriddb/db";
+import { answeredWithin, type Database } from "@anygriddb/db";
 import { sql } from "kysely";
 
 /** What a rate limit's store answers: the count so far, and when it ends. */
@@ -11,9 +11,12 @@ const KEPT_WINDOWS = 2;
 /**
  * How long a request waits for PostgreSQL's count. Past it the process
  * counts the request itself: a pool busy with long reads must not hold
- * every request behind it, the app's own pages included.
+ * every request behind it, the app's own pages included. A count the
+ * server has and leaves unanswered that long is given up with its
+ * connection: nobody waits for it any more, and it would hold the
+ * connection the request itself is about to ask for.
  */
-const COUNT_WAIT_MS = 2_000;
+export const COUNT_WAIT_MS = 2_000;
 
 /** How many addresses, each by kind of request, a process counts itself. */
 const COUNTED_HERE = 10_000;
@@ -28,7 +31,8 @@ class CountTooSlow extends Error {
   }
 }
 
-function within<T>(promise: Promise<T>, waitMs: number): Promise<T> {
+/** `promise`, or a refusal once it has been waited for `waitMs`. */
+export function within<T>(promise: Promise<T>, waitMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => reject(new CountTooSlow()), waitMs);
@@ -105,8 +109,9 @@ export function rateStoreIn(
     add: boolean,
     callback: Answer,
   ): void => {
-    const counted = count(key, timeWindow, add);
-    within(counted, options.waitMs ?? COUNT_WAIT_MS).then(
+    const waitMs = options.waitMs ?? COUNT_WAIT_MS;
+    const counted = answeredWithin(waitMs, () => count(key, timeWindow, add));
+    within(counted, waitMs).then(
       ({ rows }) => {
         const [row] = rows;
         callback(null, { current: row?.hits ?? 0, ttl: row?.ttl ?? 0 });

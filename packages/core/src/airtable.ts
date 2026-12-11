@@ -165,13 +165,9 @@ function precision(field: AirtableField): number | undefined {
 const text = (value: unknown): Cell =>
   value === null || value === undefined
     ? null
-    : typeof value === "string"
-      ? value
-      : typeof value === "number" || typeof value === "boolean"
-        ? String(value)
-        : Array.isArray(value)
-          ? value.map((item) => textOf(item)).join(", ")
-          : textOf(value);
+    : Array.isArray(value)
+      ? value.map(textOf).join(", ")
+      : textOf(value);
 
 function textOf(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -375,19 +371,6 @@ export function airtableToSnapshot(input: {
       case "barcode":
         return column({ fieldType: "text" }, text);
       case "number":
-        return column(
-          {
-            fieldType: "number",
-            config: {
-              number: {
-                ...(precision(field) === undefined
-                  ? {}
-                  : { precision: precision(field) }),
-              },
-            },
-          },
-          number,
-        );
       case "currency": {
         const symbol =
           typeof field.options?.symbol === "string"
@@ -557,7 +540,6 @@ export function airtableToSnapshot(input: {
         inverseId && target !== table.id && fieldById.has(inverseId)
           ? inverseId
           : undefined;
-      paired.add(field.id);
       if (inverse) paired.add(inverse);
       const rows = (input.records.get(table.id) ?? []).flatMap((record) => {
         const to = names(record.fields[field.id]);
@@ -579,15 +561,6 @@ export function airtableToSnapshot(input: {
         multiple: field.options?.prefersSingleRecordLink !== true,
         ...(rows.length > 0 ? { links: rows } : {}),
       });
-    }
-  }
-  // A link's other end Airtable gave without its own field stays one-way;
-  // a lookup or count through it reads as values.
-  for (const table of tables) {
-    for (const field of table.fields) {
-      if (plans.get(field.id)?.as === "link" && !paired.has(field.id)) {
-        plans.set(field.id, { as: "skip" });
-      }
     }
   }
   for (const table of tables) {

@@ -66,6 +66,7 @@ import { updateExternalRows } from "../sources/writes.js";
 import { addColumn, insertTable, setPrimaryColumn } from "./schema-ops.js";
 import { closedStates } from "./status-circuits.js";
 import { createView } from "./views.js";
+import { queueSortIndexes } from "./sort-indexes.js";
 
 /**
  * Rows read whole into memory: a table's keys for an import that updates
@@ -725,12 +726,17 @@ export async function duplicateTable(
     .limit(1)
     .executeTakeFirst();
   if (firstView && copyView) {
-    await withAudit(db, { userId, tableId: created.id, source: "web" }, (tx) =>
-      tx
-        .updateTable("views")
-        .set({ config: firstView.config, name: firstView.name })
-        .where("id", "=", copyView.id)
-        .execute(),
+    await withAudit(
+      db,
+      { userId, tableId: created.id, source: "web" },
+      async (tx) => {
+        await tx
+          .updateTable("views")
+          .set({ config: firstView.config, name: firstView.name })
+          .where("id", "=", copyView.id)
+          .execute();
+        await queueSortIndexes(tx, created.id);
+      },
     );
   }
 

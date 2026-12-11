@@ -21,9 +21,10 @@ export function parseSignInCidr(entry: string): {
   if (prefix === undefined) {
     return { address, family };
   }
+  // Digits only: `Number` would read "" as 0, a range that holds every
+  // address, and "0x18" or "2e1" as ranges nobody wrote.
   const bits = Number(prefix);
-  const max = family === 4 ? 32 : 128;
-  if (!Number.isInteger(bits) || bits < 0 || bits > max) {
+  if (!/^\d{1,3}$/.test(prefix) || bits > (family === 4 ? 32 : 128)) {
     throw new AppError("invalid_input", "signInAllowlist");
   }
   return { address, bits, family };

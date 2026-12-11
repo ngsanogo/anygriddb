@@ -28,6 +28,8 @@ export const ERRORS = {
   account_locked: [403, "Account locked"],
   /** Guesses about one account take turns; past a few waiting, one is refused. */
   too_many_attempts: [429, "Too many attempts at once"],
+  /** More requests in a minute, from one address, than a rate limit takes (ADR 0132). */
+  rate_limited: [429, "Too many requests from this address"],
   fresh_sign_in_required: [403, "A recent sign-in is required"],
   step_up_required: [403, "Confirm your password or second factor again"],
   signup_closed: [403, "Signup closed"],
@@ -635,11 +637,11 @@ export const SIGN_ON_REFUSALS = [
   "challenge_expired",
   "install_token_required",
   "instance_maintenance",
+  "rate_limited",
   "sign_in_address_denied",
   "signup_closed",
   "signup_domain_not_allowed",
   "sso_refused",
-  "too_many_attempts",
 ] as const satisfies readonly ErrorCode[];
 
 export type SignOnRefusal = (typeof SIGN_ON_REFUSALS)[number];

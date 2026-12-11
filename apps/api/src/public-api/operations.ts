@@ -186,7 +186,7 @@ async function engineFor(
   actor: Actor,
   table: TableRow,
 ): Promise<{ engine: EngineCatalog; rows: CatalogRows }> {
-  return readerEngine(deps.db, table.id, {
+  return readerEngine(deps.db, table, {
     userId: actor.user.id,
     bindings: leaves(actor) ? takingOut(actor.bindings) : actor.bindings,
   });

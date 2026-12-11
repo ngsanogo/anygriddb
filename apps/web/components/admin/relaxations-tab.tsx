@@ -65,7 +65,7 @@ export function RelaxationsPage() {
           <SkeletonRows rows={3} />
         </Loading>
       ) : list.isError ? (
-        <LoadFailed error={list.error} onRetry={() => void list.refetch()} />
+        <LoadFailed error={list.error} />
       ) : list.data.length === 0 ? (
         <p className="rounded-sm border border-dashed border-border px-3 py-6 text-sm text-muted-foreground">
           {t`Nothing is relaxed: every requirement is strict.`}

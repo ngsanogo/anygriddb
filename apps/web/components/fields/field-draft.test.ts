@@ -10,6 +10,7 @@ import {
   draftProblems,
   fieldRequest,
   formulaConfigOf,
+  misnamedOptions,
   moveOption,
   typesOffered,
   type FieldDraft,
@@ -119,6 +120,111 @@ describe("draftOf", () => {
       ).options,
     ).toEqual([{ name: "Open", color: "gray", original: "Open", id: "Open" }]);
   });
+  it("opens a new field on its defaults", () => {
+    expect(draftOf(null, table, tables)).toMatchObject({
+      description: "",
+      unique: false,
+      primary: false,
+      appearance: "",
+      numberMin: "",
+      numberMax: "",
+      textMaxLength: "",
+      textMask: "",
+      ratingIcon: "star",
+      ratingColor: "",
+      durationFormat: "h:mm",
+      multiple: false,
+      formula: "",
+      buttonAction: "open_url",
+      buttonUrl: "",
+      relation: "",
+      targetColumn: "",
+      rollupFn: "count",
+      linkedFilter: { conjunction: "and", conditions: [] },
+    });
+  });
+
+  it("opens each type with the settings it holds", () => {
+    const open = (partial: Partial<CatalogColumn>) =>
+      draftOf(column(partial), table, tables);
+    expect(
+      open({
+        fieldType: "text",
+        description: "The order's reference",
+        isPrimary: true,
+        config: { appearance: "qr", maxLength: 40, mask: "AA-####" },
+      }),
+    ).toMatchObject({
+      description: "The order's reference",
+      primary: true,
+      appearance: "qr",
+      textMaxLength: "40",
+      textMask: "AA-####",
+    });
+    // A setting of the wrong kind is no setting.
+    expect(
+      open({
+        fieldType: "text",
+        config: {
+          maxLength: "40",
+          mask: 7,
+          min: 1,
+        } as unknown as CatalogColumn["config"],
+      }),
+    ).toMatchObject({ textMaxLength: "", textMask: "", numberMin: "" });
+    expect(
+      open({
+        fieldType: "rating",
+        config: { ratingMax: 3, ratingIcon: "heart", ratingColor: "red" },
+      }),
+    ).toMatchObject({
+      ratingMax: "3",
+      ratingIcon: "heart",
+      ratingColor: "red",
+    });
+    expect(
+      open({ fieldType: "duration", config: { durationFormat: "h:mm:ss" } }),
+    ).toMatchObject({ durationFormat: "h:mm:ss" });
+    expect(
+      open({ fieldType: "user", config: { multiple: true } }),
+    ).toMatchObject({ multiple: true });
+    expect(
+      open({ fieldType: "formula", formulaSource: "{amount} * 2" }),
+    ).toMatchObject({ formula: "{amount} * 2" });
+    expect(
+      open({
+        fieldType: "button",
+        config: {
+          button: {
+            label: "Send",
+            action: "run_automation",
+            url: "https://example.org/a",
+            color: "red",
+          },
+        },
+      }),
+    ).toMatchObject({
+      buttonLabel: "Send",
+      buttonAction: "run_automation",
+      buttonUrl: "https://example.org/a",
+      buttonColor: "red",
+    });
+    const filter = {
+      conjunction: "or" as const,
+      conditions: [{ column: "name", op: "is" as const, value: "Apollo" }],
+    };
+    expect(
+      open({
+        fieldType: "rollup",
+        config: { relation: "project", target: "budget", fn: "sum", filter },
+      }),
+    ).toMatchObject({
+      relation: "project",
+      targetColumn: "budget",
+      rollupFn: "sum",
+      linkedFilter: filter,
+    });
+  });
 });
 
 describe("typesOffered", () => {
@@ -150,14 +256,22 @@ describe("typesOffered", () => {
     expect(typesOffered(column({ fieldType: "text" }), table)).not.toContain(
       "formula",
     );
-    expect(typesOffered(column({ fieldType: "formula" }), table)).toEqual([
-      "formula",
-    ]);
+    for (const fieldType of ["formula", "lookup", "rollup"] as const) {
+      expect(typesOffered(column({ fieldType }), table)).toEqual([fieldType]);
+    }
     expect(
       typesOffered(column({ fieldType: "relation_one_to_many" }), table),
     ).toEqual(["link"]);
     expect(typesOffered(column({ fieldType: "user" }), table)).toEqual([
       "user",
+    ]);
+  });
+  it("keeps the type of a client's field: its database holds it", () => {
+    const client = tableOf({
+      external: { enrichable: true } as CatalogTable["external"],
+    });
+    expect(typesOffered(column({ fieldType: "text" }), client)).toEqual([
+      "text",
     ]);
   });
 });
@@ -274,6 +388,40 @@ describe("configOf", () => {
     ).toBeNull();
     expect(configOf(fresh({ fieldType: "long_text" }), {})).toEqual({});
   });
+  it("sends no default a text does not hold, nor a length left blank", () => {
+    expect(configOf(fresh({ fieldType: "text" }), {})).toStrictEqual({});
+    expect(
+      configOf(fresh({ fieldType: "text", textMaxLength: "  " }), {
+        defaultValue: 5,
+      }),
+    ).toStrictEqual({});
+  });
+
+  it("writes a number's largest value, and a button named by its field", () => {
+    expect(
+      configOf(fresh({ fieldType: "number", numberMax: "10" }), {}),
+    ).toEqual({ number: { style: "decimal" }, max: "10" });
+    expect(
+      configOf(
+        fresh({
+          fieldType: "button",
+          buttonLabel: "  ",
+          label: " Run ",
+          buttonAction: "run_automation",
+        }),
+        {},
+      ).button,
+    ).toEqual({ label: "Run", color: "blue", action: "run_automation" });
+  });
+
+  it("draws a code only when one is chosen", () => {
+    expect(
+      codeAppearance(fresh({ fieldType: "text", appearance: "barcode" })),
+    ).toBe("barcode");
+    expect(
+      codeAppearance(fresh({ fieldType: "text", appearance: "" })),
+    ).toBeNull();
+  });
 });
 
 describe("moveOption", () => {
@@ -303,6 +451,13 @@ describe("moveOption", () => {
     expect(names(moveOption(options, 2, 1))).toEqual(names(options));
     expect(names(moveOption(options, 7, -1))).toEqual(names(options));
   });
+  it("moves the second option first", () => {
+    expect(names(moveOption(options, 1, -1))).toEqual([
+      "Waiting",
+      "Open",
+      "Closed",
+    ]);
+  });
 });
 
 describe("formulaConfigOf", () => {
@@ -319,6 +474,9 @@ describe("formulaConfigOf", () => {
     expect(
       formulaConfigOf(fresh({ fieldType: "formula" }), {}),
     ).toBeUndefined();
+    expect(
+      formulaConfigOf(formula, { date: { format: "iso" }, appearance: "qr" }),
+    ).toEqual({ date: { format: "iso" }, appearance: "barcode" });
   });
 });
 
@@ -616,6 +774,129 @@ describe("fieldRequest", () => {
       ),
     ).toMatchObject({ input: { config: {} } });
   });
+  it("makes a formula with its code, and a link to many rows", () => {
+    expect(
+      fieldRequest(
+        fresh({
+          fieldType: "formula",
+          label: "Total",
+          formula: "{amount} * 2",
+        }),
+        { mode: "create" },
+        table,
+      ),
+    ).toMatchObject({
+      call: "addColumn",
+      input: {
+        column: { config: undefined, formulaSource: "{amount} * 2" },
+      },
+    });
+    expect(
+      fieldRequest(fresh({ fieldType: "link" }), { mode: "create" }, table),
+    ).toMatchObject({ input: { kind: "many_to_many" } });
+    for (const fieldType of ["lookup", "rollup"]) {
+      const named = (label: string) =>
+        fieldRequest(
+          fresh({
+            fieldType,
+            label,
+            relation: "project",
+            targetColumn: "name",
+          }),
+          { mode: "create" },
+          table,
+        );
+      expect(named(" Budget ")).toMatchObject({ input: { label: "Budget" } });
+      expect(named("  ")).toMatchObject({ input: { label: undefined } });
+    }
+  });
+
+  it("renames an option only when its name changed, spaces aside", () => {
+    const editing = column({
+      name: "stage",
+      fieldType: "single_select",
+      config: {
+        options: [
+          { name: "Open", color: "gray" },
+          { name: "Done", color: "green" },
+        ],
+      },
+    });
+    const draft = draftOf(editing, table, tables);
+    const [open, done] = draft.options;
+    const request = fieldRequest(
+      {
+        ...draft,
+        options: [
+          ...(open ? [{ ...open, name: " Open " }] : []),
+          ...(done ? [{ ...done, name: " Closed " }] : []),
+        ],
+      },
+      { mode: "edit", column: editing },
+      table,
+    );
+    expect(
+      request.call === "updateColumn" ? request.input.optionRenames : null,
+    ).toEqual([{ from: "Done", to: "Closed" }]);
+  });
+
+  it("sends a link the rows it picks from, and a lookup the rows it reads", () => {
+    const link = column({
+      name: "project",
+      fieldType: "relation_many_to_many",
+    });
+    const condition = {
+      conjunction: "and" as const,
+      conditions: [{ column: "name", op: "is" as const, value: "Apollo" }],
+    };
+    const linked = (selection: FieldDraft["selection"]) =>
+      fieldRequest(
+        { ...draftOf(link, table, tables), selection },
+        { mode: "edit", column: link },
+        table,
+      );
+    expect(linked({ filter: condition })).toMatchObject({
+      input: { config: { selectFrom: { filter: condition } } },
+    });
+    expect(linked({ view: "v1" })).toMatchObject({
+      input: { config: { selectFrom: { view: "v1" } } },
+    });
+    // A condition emptied picks from every row: nothing to keep.
+    const emptied = linked({ filter: { conjunction: "and", conditions: [] } });
+    expect(
+      emptied.call === "updateColumn" ? emptied.input.config : null,
+    ).toStrictEqual({});
+    for (const fieldType of ["lookup", "rollup"] as const) {
+      const computed = column({
+        name: "project_name",
+        fieldType,
+        config: { relation: "project", target: "name" },
+      });
+      expect(
+        fieldRequest(
+          { ...draftOf(computed, table, tables), linkedFilter: condition },
+          { mode: "edit", column: computed },
+          table,
+        ),
+      ).toMatchObject({ input: { config: { filter: condition } } });
+    }
+  });
+
+  it("keeps how a field becoming a list is drawn while it takes its options from its values", () => {
+    for (const fieldType of ["single_select", "multi_select"]) {
+      const request = fieldRequest(
+        fresh({ fieldType, label: "Status", options: [], appearance: "radio" }),
+        { mode: "edit", column: column({ fieldType: "text" }) },
+        table,
+      );
+      const config =
+        request.call === "updateColumn" ? request.input.config : null;
+      expect(config).not.toHaveProperty("options");
+      if (fieldType === "single_select") {
+        expect(config).toEqual({ appearance: "radio" });
+      }
+    }
+  });
 });
 
 describe("draftProblems", () => {
@@ -623,6 +904,9 @@ describe("draftProblems", () => {
 
   it("asks nothing of a type that needs nothing more", () => {
     expect(draftProblems(fresh({ fieldType: "text" }), true)).toEqual([]);
+    expect(draftProblems(fresh({ fieldType: "long_text" }), true)).toEqual([]);
+    // A link to make is no type of its own: its dialog asks for a table.
+    expect(draftProblems(fresh({ fieldType: "link" }), true)).toEqual([]);
     expect(
       draftProblems(
         fresh({ fieldType: "single_select", options: [option] }),
@@ -712,5 +996,38 @@ describe("draftProblems", () => {
         false,
       ),
     ).toEqual([]);
+  });
+  it("takes one bound alone, and a length or its ends as typed", () => {
+    const number = (numberMin: string, numberMax: string) =>
+      draftProblems(fresh({ fieldType: "number", numberMin, numberMax }), true);
+    expect(number("5", "")).toEqual([]);
+    expect(number("", "3")).toEqual([]);
+    expect(number("  ", "")).toEqual([]);
+    const text = (textMaxLength: string) =>
+      draftProblems(fresh({ fieldType: "text", textMaxLength }), true);
+    expect(text(" 40 ")).toEqual([]);
+    expect(text("1")).toEqual([]);
+    expect(text("4000")).toEqual([]);
+  });
+  it("asks each option of a list for a name of its own", () => {
+    const named = (...names: string[]) =>
+      names.map((name) => ({ name, color: "gray" }));
+    expect(misnamedOptions(named("Open", "Done"))).toEqual(new Set());
+    // Spaces aside, as the server keeps a name; a case of its own is a name.
+    expect(misnamedOptions(named("Open", " Done ", "open"))).toEqual(new Set());
+    expect(misnamedOptions(named("Open", "  ", "Done"))).toEqual(new Set([1]));
+    // The option named as one above it is the one to name again.
+    expect(misnamedOptions(named("Open", "Done", " Open", "Done"))).toEqual(
+      new Set([2, 3]),
+    );
+    expect(misnamedOptions(named("", " "))).toEqual(new Set([0, 1]));
+    for (const fieldType of ["single_select", "multi_select"]) {
+      expect(
+        draftProblems(fresh({ fieldType, options: named("Open", "") }), false),
+      ).toEqual(["optionNames"]);
+      expect(
+        draftProblems(fresh({ fieldType, options: named("A", "A") }), true),
+      ).toEqual(["optionNames"]);
+    }
   });
 });

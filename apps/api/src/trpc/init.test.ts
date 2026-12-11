@@ -1,6 +1,9 @@
+import { AppError } from "@anygriddb/core";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import type { Context } from "./context.js";
-import { sharedLookup } from "./init.js";
+import { sharedLookup, t } from "./init.js";
 
 /** A lookup that answers when the test says so. */
 function gate() {
@@ -86,5 +89,54 @@ describe("lookups shared by the procedures of one request", () => {
     lookup.open("alice");
     expect(await again).toBe("alice");
     expect(lookup.runs()).toBe(2);
+  });
+});
+
+describe("what a failed call tells its client", () => {
+  const router = t.router({
+    broken: t.procedure.query(() => {
+      throw new Error('relation "salaries" does not exist');
+    }),
+    counted: t.procedure
+      .input(z.object({ count: z.number() }))
+      .query(({ input }) => input.count),
+    refused: t.procedure.query(() => {
+      throw new AppError("access_denied");
+    }),
+  });
+  const failure = async (path: string, input?: unknown) => {
+    const url = new URL(`https://grid.example.org/trpc/${path}`);
+    if (input !== undefined) {
+      url.searchParams.set("input", JSON.stringify(input));
+    }
+    const response = await fetchRequestHandler({
+      endpoint: "/trpc",
+      req: new Request(url),
+      router,
+      createContext: () => ({}) as Context,
+    });
+    const body = (await response.json()) as {
+      error: {
+        message: string;
+        data: { reason: { code: string }; stack?: string };
+      };
+    };
+    return [
+      body.error.message,
+      body.error.data.reason.code,
+      body.error.data.stack,
+    ];
+  };
+
+  it("keeps what failed and what a schema said in the server's log", async () => {
+    expect([
+      await failure("broken"),
+      await failure("counted", { count: "many" }),
+      await failure("refused"),
+    ]).toEqual([
+      ["Internal error", "internal_error", undefined],
+      ["Invalid input", "invalid_input", undefined],
+      [new AppError("access_denied").message, "access_denied", undefined],
+    ]);
   });
 });

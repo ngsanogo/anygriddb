@@ -7,8 +7,10 @@ import { ERRORS, isErrorCode, type ErrorCode } from "@anygriddb/core";
 import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { useLingui } from "@lingui/react";
+import { TRPCClientError } from "@trpc/client";
 import { useCallback } from "react";
 import { knownText } from "./known-text";
+import { Unreached } from "./reach";
 
 const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   invalid_credentials: msg`Invalid email or password`,
@@ -27,6 +29,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   account_disabled: msg`This account is disabled`,
   account_locked: msg`This account is locked after too many failed attempts. Try again later, or ask an administrator to unlock it.`,
   too_many_attempts: msg`Too many attempts at once. Wait a moment, then try again.`,
+  rate_limited: msg`Too many requests came from your network in the last minute. Wait a moment, then try again.`,
   fresh_sign_in_required: msg`Sign out, sign in again, and do this within ten minutes: your sign-in is the proof it asks for.`,
   step_up_required: msg`Confirm your password or second factor again to continue`,
   signup_closed: msg`Sign-up is not open for this address`,
@@ -361,8 +364,23 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   internal_error: msg`Internal error`,
 };
 
+/**
+ * A call that got no answer of the server's own: the network gone, the
+ * API restarting, a proxy in front of it failing. Nothing refused it.
+ */
+const UNREACHED = msg`The server could not be reached. Check your connection, then try again.`;
+
 /** A message and what it is about, such as a field: `Champ inconnu : prix`. */
 const WITH_DETAIL = msg`${{ message: "" }}: ${{ detail: "" }}`;
+
+/**
+ * The failures whose detail says more than what they are about, each a
+ * sentence of its own around it. A formula past its length names the
+ * field that weighs most in it, the one to shorten or read another way.
+ */
+const SAID_WITH: Partial<Record<ErrorCode, MessageDescriptor>> = {
+  formula_too_large: msg`Formula too long once the fields it reads are written out in it, most of all ${{ detail: "" }}`,
+};
 
 type Reason = { code: ErrorCode; detail?: string };
 
@@ -378,7 +396,9 @@ function asReason(value: unknown): Reason | undefined {
 
 /**
  * The code of a failure, wherever it comes from: a tRPC call
- * (`data.reason`), an HTTP route's body (`code`), or a job (`reason`).
+ * (`data.reason`), one refused before its procedure ran (the `cause`, an
+ * HTTP route's refusal: `hearRefusals`), an HTTP route's body (`code`),
+ * or a job (`reason`).
  */
 export function reasonOf(cause: unknown): Reason {
   return givenReason(cause) ?? { code: "request_rejected" };
@@ -390,6 +410,18 @@ export function reasonOf(cause: unknown): Reason {
  */
 export function hasReason(cause: unknown): boolean {
   return givenReason(cause) !== undefined;
+}
+
+/**
+ * Whether a call to the server got no answer of the server's own, rather
+ * than a refusal: said "Request refused", it sent people looking for a
+ * right they lacked while their connection was gone.
+ */
+export function unreached(cause: unknown): boolean {
+  return (
+    cause instanceof Unreached ||
+    (cause instanceof TRPCClientError && !hasReason(cause))
+  );
 }
 
 /**
@@ -413,6 +445,10 @@ function givenReason(cause: unknown): Reason | undefined {
       "reason" in cause.data ? cause.data.reason : undefined,
     );
     if (fromTrpc) return fromTrpc;
+  }
+  if (cause instanceof TRPCClientError) {
+    const beforeCall = asReason(cause.cause);
+    if (beforeCall) return beforeCall;
   }
   if ("reason" in cause) {
     const fromJob = asReason(cause.reason);
@@ -438,6 +474,30 @@ function storedReason(text: string): Reason | undefined {
 }
 
 /**
+ * What a failure says, before it is put in the person's language: the
+ * catalogs' message, with what it is about when it says (a field, a
+ * value), or the text an older record stored, when no message knows it.
+ */
+export function errorSaid(
+  cause: unknown,
+): string | { message: MessageDescriptor; detail?: string } {
+  if (typeof cause === "string") {
+    const value = knownText(cause);
+    if (value) return { message: value };
+    const stored = storedReason(cause);
+    if (!stored) return cause;
+    cause = stored;
+  }
+  if (unreached(cause)) return { message: UNREACHED };
+  const reason = reasonOf(cause);
+  const sentence = SAID_WITH[reason.code];
+  if (sentence && reason.detail !== undefined) {
+    return { message: { ...sentence, values: { detail: reason.detail } } };
+  }
+  return { message: ERROR_MESSAGES[reason.code], detail: reason.detail };
+}
+
+/**
  * Turns a failure into a sentence in the person's language: a thrown
  * error, a response body, a job, or the text an older record stored.
  */
@@ -445,20 +505,14 @@ export function useErrorText(): (cause: unknown) => string {
   const { i18n } = useLingui();
   return useCallback(
     (cause: unknown) => {
-      if (typeof cause === "string") {
-        const value = knownText(cause);
-        if (value) return i18n._(value);
-        const stored = storedReason(cause);
-        if (!stored) return cause;
-        cause = stored;
-      }
-      const reason = reasonOf(cause);
-      const message = i18n._(ERROR_MESSAGES[reason.code]);
-      return reason.detail === undefined
+      const said = errorSaid(cause);
+      if (typeof said === "string") return said;
+      const message = i18n._(said.message);
+      return said.detail === undefined
         ? message
         : i18n._({
             ...WITH_DETAIL,
-            values: { message, detail: reason.detail },
+            values: { message, detail: said.detail },
           });
     },
     [i18n],

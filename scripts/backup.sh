@@ -143,11 +143,15 @@ project="$("${compose[@]}" config | sed -n 's/^name: *"\{0,1\}\([^"]*\)"\{0,1\} 
 : "${project:?could not read the compose project name}"
 
 # Where the files are: the stack's own volumes, as its composition names them.
+# The composition is given to grep as it is, never through a pipe: a grep
+# that leaves at its first match closes the pipe under whoever still
+# writes, which fails the pipeline, and the store's files would be left
+# out of a backup that says it went well.
 volumes=(files_data tls_data)
 elsewhere=""
-if printf '%s\n' "$config" | grep -q '"rustfs_data"'; then
+if grep -q '"rustfs_data"' <<<"$config"; then
   volumes+=(rustfs_data)
-elif printf '%s\n' "$config" | grep -Eq '"STORAGE_DRIVER": *"s3"'; then
+elif grep -Eq '"STORAGE_DRIVER": *"s3"' <<<"$config"; then
   elsewhere=yes
 fi
 

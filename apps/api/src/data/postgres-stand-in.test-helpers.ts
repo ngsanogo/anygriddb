@@ -1,16 +1,21 @@
 /**
  * A PostgreSQL server of a few lines, for unit tests of how the pool takes
- * a connection that ends: it signs anyone in, and answers each statement
- * as the test says. Simple queries only, and the start of an extended one
- * (a cursor's), which it can only end.
+ * a connection that ends, or a server that says nothing more: it signs
+ * anyone in, and answers each statement as the test says. Simple queries
+ * only, and the start of an extended one (a cursor's), which it can only
+ * end or leave unanswered.
  */
 import { createServer, type Socket } from "node:net";
+import { createDb, type Database } from "@anygriddb/db";
+import { vi } from "vitest";
 
 /** What the server does with a statement. */
 export type StandInAnswer =
   | { done: true }
   | { error: string; severity?: "ERROR" | "FATAL" | "PANIC" }
-  | { end: "closed" | "reset" };
+  | { end: "closed" | "reset" }
+  /** The connection stays, and nothing is said: a host that froze. */
+  | { silent: true };
 
 const SSL_REQUEST = 80_877_103;
 
@@ -60,6 +65,7 @@ function tag(statement: string): string {
 }
 
 function answer(socket: Socket, statement: string, said: StandInAnswer): void {
+  if ("silent" in said) return;
   if ("end" in said) {
     if (said.end === "reset") socket.resetAndDestroy();
     else socket.end();
@@ -90,7 +96,9 @@ export async function postgresStandIn(
 ) {
   const statements: string[] = [];
   const sockets = new Set<Socket>();
+  let opened = 0;
   const server = createServer((socket) => {
+    opened += 1;
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
     socket.on("error", () => undefined);
@@ -129,8 +137,8 @@ export async function postgresStandIn(
         const statement = (type === "Q" ? parts[0] : parts[1]) ?? "";
         statements.push(statement);
         const said = script(statement) ?? { done: true };
-        // A cursor's statement can only be ended here.
-        if (type === "P" && !("end" in said)) {
+        // A cursor's statement can only be ended here, or left unanswered.
+        if (type === "P" && !("end" in said) && !("silent" in said)) {
           socket.destroy();
           return;
         }
@@ -149,6 +157,9 @@ export async function postgresStandIn(
   return {
     url: `postgres://stand:in@127.0.0.1:${String(address.port)}/stand_in`,
     statements,
+    /** How many connections it took, and how many are still open. */
+    opened: () => opened,
+    open: () => sockets.size,
     close: () =>
       new Promise<void>((closed) => {
         for (const socket of sockets) socket.destroy();
@@ -157,4 +168,34 @@ export async function postgresStandIn(
         });
       }),
   };
+}
+
+/**
+ * What `work` meets on a pool whose server answers as `script` says: what
+ * it threw, what the server was asked, and what the pool counted (a
+ * connection lost, a disk found full).
+ */
+export async function onStandIn(
+  script: (statement: string) => StandInAnswer | undefined,
+  work: (db: Database) => Promise<unknown>,
+) {
+  const server = await postgresStandIn(script);
+  const onUnreachable = vi.fn();
+  const onFull = vi.fn();
+  const { db, close } = createDb(server.url, { onUnreachable, onFull });
+  try {
+    const failure: unknown = await work(db).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    return {
+      failure,
+      counted: onUnreachable.mock.calls.length,
+      full: onFull.mock.calls.length,
+      statements: [...server.statements],
+    };
+  } finally {
+    await close();
+    await server.close();
+  }
 }

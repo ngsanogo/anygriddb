@@ -17,10 +17,19 @@ type FailureLog = {
 };
 
 /**
- * A failed request in the log: a fault of the server (5xx) as an error,
- * with its stack; a refused request (4xx: a rate limit, a bad input, a
- * missing right) on one info line, so a client hammering a limit does not
- * flood the errors an operator alerts on.
+ * Whether a failure is the server's fault: a 5xx, but for the instance
+ * under maintenance, which answers 503 because its operator chose so and
+ * refuses every request while it lasts.
+ */
+export function isFault(status: number, code: unknown): boolean {
+  return status >= 500 && code !== "instance_maintenance";
+}
+
+/**
+ * A failed request in the log: a fault of the server as an error, with
+ * its stack; a refused request (4xx: a rate limit, a bad input, a missing
+ * right; the instance under maintenance) on one info line, so a client
+ * hammering a limit does not flood the errors an operator alerts on.
  */
 export function logFailure(
   log: FailureLog,
@@ -31,7 +40,7 @@ export function logFailure(
     context?: Record<string, unknown>;
   },
 ): void {
-  if (failure.status >= 500) {
+  if (isFault(failure.status, failure.context?.code)) {
     log.error({ ...failure.context, err: failure.error }, failure.message);
     return;
   }
@@ -148,6 +157,8 @@ type OriginRequest = {
   headers: {
     origin?: string | string[];
     host?: string;
+    /** Over HTTP/2, the name a request was sent to; it has no `Host`. */
+    ":authority"?: string;
     cookie?: string;
     upgrade?: string;
   };
@@ -199,7 +210,33 @@ export function foreignSessionWrite(
   if (told.protocol === "http:" && isLoopback(from.hostname)) return false;
   // The address the request was sent to names no scheme: AnyGridDB itself
   // serves HTTPS only (ADR 0029), so a page it served is an https one.
-  return from.protocol !== "https:" || from.host !== request.headers.host;
+  const sentTo = request.headers[":authority"] ?? request.headers.host;
+  return from.protocol !== "https:" || from.host !== sentTo;
+}
+
+/**
+ * What failed, once its client is known to have gone. An answer whose
+ * client left while it was being made (a tab closed, a network lost)
+ * fails as its stream closes under it: no fault of the server, and nobody
+ * to tell. It is `request_closed`, as a read left mid-way is. The same
+ * failure with the client still there is the server's: a stream it was
+ * sending broke.
+ */
+export function failureOf(
+  error: unknown,
+  response: {
+    destroyed?: boolean;
+    /** Over HTTP/2, the request's own stream: the response says nothing. */
+    stream?: { destroyed: boolean };
+  },
+): unknown {
+  const prematureClose =
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "ERR_STREAM_PREMATURE_CLOSE";
+  const gone = response.destroyed ?? response.stream?.destroyed ?? false;
+  return prematureClose && gone ? new AppError("request_closed") : error;
 }
 
 export function publicErrorStatus(statusCode: number | undefined): number {

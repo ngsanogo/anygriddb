@@ -122,6 +122,17 @@ describe("parseScimUser", () => {
     });
   });
 
+  it("keeps an account as it is when a replacement does not say", () => {
+    const body = { userName: "ada@corp.example" };
+    // A provider that replaces a turned-off account without `active`
+    // leaves it off; one that says so turns it back on.
+    const off = { ...ada, active: false };
+    expect(parseScimUser(body, off).active).toBe(false);
+    expect(parseScimUser({ ...body, active: true }, off).active).toBe(true);
+    expect(parseScimUser({ ...body, active: false }, ada).active).toBe(false);
+    expect(parseScimUser(body).active).toBe(true);
+  });
+
   it("falls back to the user name as email, and refuses an account without one", () => {
     expect(parseScimUser({ userName: "bob@corp.example" })).toMatchObject({
       email: "bob@corp.example",
@@ -275,6 +286,37 @@ describe("patchScimUser", () => {
     expect(
       scimType(() => parseScimPatch({ Operations: [{ op: "add" }] })),
     ).toBe("400 invalidSyntax");
+    // A removal names what it takes away: none by an object alone.
+    expect(
+      scimType(() =>
+        patchScimUser(ada, patch({ op: "remove", value: { active: false } })),
+      ),
+    ).toBe("400 noTarget");
+    expect(
+      scimType(() =>
+        patchScimUser(ada, patch({ op: "remove", path: "active" })),
+      ),
+    ).toBe("400 mutability");
+  });
+
+  it("takes away what a removal names, and nothing else", () => {
+    const next = patchScimUser(
+      ada,
+      patch(
+        { op: "remove", path: "externalId" },
+        { op: "remove", path: "name.givenName" },
+      ),
+    );
+    expect(next).toMatchObject({
+      externalId: null,
+      givenName: null,
+      familyName: "Lovelace",
+      active: true,
+      email: ada.email,
+    });
+    expect(
+      patchScimUser(ada, patch({ op: "remove", path: "name.familyName" })),
+    ).toMatchObject({ givenName: "Ada", familyName: null });
   });
 });
 
@@ -324,6 +366,77 @@ describe("groups", () => {
         patchScimGroup(group, patch({ op: "add", path: "owners", value: [] })),
       ),
     ).toBe("400 invalidPath");
+  });
+});
+
+describe("a group's members, patched", () => {
+  const group = {
+    displayName: "Ventes",
+    externalId: null,
+    members: ["u1", "u2"],
+  };
+  const add = (...ids: string[]) =>
+    patch({
+      op: "add",
+      path: "members",
+      value: ids.map((value) => ({ value })),
+    });
+
+  it("keeps every member a patch does not name", () => {
+    expect(patchScimGroup(group, add("u3")).members).toEqual([
+      "u1",
+      "u2",
+      "u3",
+    ]);
+    expect(
+      patchScimGroup(
+        group,
+        patch({ op: "remove", path: 'members[value eq "u1"]' }),
+      ).members,
+    ).toEqual(["u2"]);
+    expect(
+      patchScimGroup(
+        group,
+        patch({ op: "replace", value: { displayName: "Nord" } }),
+      ),
+    ).toEqual({ ...group, displayName: "Nord" });
+  });
+
+  it("does only what an operation says exactly", () => {
+    // A member named by a filter is only ever removed.
+    expect(
+      scimType(() =>
+        patchScimGroup(
+          group,
+          patch({ op: "add", path: 'members[value eq "u3"]' }),
+        ),
+      ),
+    ).toBe("400 invalidPath");
+    // A removal names what it removes, and never the group's name.
+    expect(scimType(() => patchScimGroup(group, patch({ op: "remove" })))).toBe(
+      "400 noTarget",
+    );
+    expect(
+      scimType(() =>
+        patchScimGroup(group, patch({ op: "remove", value: { members: [] } })),
+      ),
+    ).toBe("400 noTarget");
+    expect(
+      scimType(() =>
+        patchScimGroup(group, patch({ op: "remove", path: "displayName" })),
+      ),
+    ).toBe("400 mutability");
+  });
+
+  it("holds a group to its ceiling of members", () => {
+    const ids = Array.from(
+      { length: 9_998 },
+      (_, index) => `n${String(index)}`,
+    );
+    expect(patchScimGroup(group, add(...ids)).members).toHaveLength(10_000);
+    expect(scimType(() => patchScimGroup(group, add(...ids, "one-more")))).toBe(
+      "400 invalidValue",
+    );
   });
 });
 

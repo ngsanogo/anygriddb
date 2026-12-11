@@ -8,13 +8,14 @@ import { fillMapTileUrl } from "@anygriddb/core";
 
 /** Past this latitude Web Mercator has no tile. */
 const MAX_LATITUDE = 85.051_128_78;
-/** Tiles across the wider side: each is drawn near its own size. */
+/**
+ * Tiles across the wider side: each is drawn near its own size. A view
+ * off the tiles' grid takes one more each way: 49 images at most.
+ */
 const TILES_ACROSS = 6;
 const MAX_ZOOM = 18;
 /** The narrowest view: a lone point shows its town, not its doorstep. */
 const MIN_SPAN = TILES_ACROSS / 2 ** 14;
-/** The most tile images one map asks for. */
-const MAX_TILES = 64;
 
 type MapPoint = { longitude: number; latitude: number };
 
@@ -57,35 +58,14 @@ export function zoomViewport(
   delta: number,
   aspect: number,
 ): MapViewport {
-  const shape = Number.isFinite(aspect) && aspect > 0 ? aspect : 1.5;
-  const midX = (viewport.minX + viewport.maxX) / 2;
-  const midY = (viewport.minY + viewport.maxY) / 2;
   const factor = delta > 0 ? 0.7 : 1 / 0.7;
-  let spanX = (viewport.maxX - viewport.minX) * factor;
-  let spanY = (viewport.maxY - viewport.minY) * factor;
-  spanX = Math.min(1, Math.max(MIN_SPAN, spanX));
-  spanY = Math.min(1, Math.max(MIN_SPAN, spanY));
-  if (spanX / spanY < shape) spanX = Math.min(1, spanY * shape);
-  else spanY = Math.min(1, spanX / shape);
-  const over = Math.max(spanX, spanY, 1);
-  spanX /= over;
-  spanY /= over;
-  const [left, right] = around(midX, midX, spanX);
-  const [top, bottom] = around(midY, midY, spanY);
-  let zoom = Math.max(
-    0,
-    Math.min(
-      MAX_ZOOM,
-      Math.floor(Math.log2(TILES_ACROSS / Math.max(spanX, spanY))),
-    ),
+  return framed(
+    (viewport.minX + viewport.maxX) / 2,
+    (viewport.minY + viewport.maxY) / 2,
+    (viewport.maxX - viewport.minX) * factor,
+    (viewport.maxY - viewport.minY) * factor,
+    aspect,
   );
-  const count = (level: number) => {
-    const [x0, x1] = tileRange(left, right, level);
-    const [y0, y1] = tileRange(top, bottom, level);
-    return (x1 - x0 + 1) * (y1 - y0 + 1);
-  };
-  while (zoom > 0 && count(zoom) > MAX_TILES) zoom -= 1;
-  return { minX: left, maxX: right, minY: top, maxY: bottom, zoom };
 }
 
 type MapTile = {
@@ -111,9 +91,9 @@ export function mercator(point: MapPoint): { x: number; y: number } {
   };
 }
 
-/** A range of `span` around the middle of [min, max], kept inside 0 to 1. */
-function around(min: number, max: number, span: number): [number, number] {
-  const start = Math.max(0, Math.min(1 - span, (min + max) / 2 - span / 2));
+/** A range of `span` around `middle`, kept inside 0 to 1. */
+function around(middle: number, span: number): [number, number] {
+  const start = Math.max(0, Math.min(1 - span, middle - span / 2));
   return [start, start + span];
 }
 
@@ -135,7 +115,6 @@ export function mapViewport(
   points: readonly MapPoint[],
   aspect: number,
 ): MapViewport {
-  const shape = Number.isFinite(aspect) && aspect > 0 ? aspect : 1.5;
   const places = points.map(mercator);
   const xs = places.map((place) => place.x);
   const ys = places.map((place) => place.y);
@@ -143,30 +122,47 @@ export function mapViewport(
     places.length > 0 ? [Math.min(...xs), Math.max(...xs)] : [0, 1];
   const [minY, maxY] =
     places.length > 0 ? [Math.min(...ys), Math.max(...ys)] : [0, 1];
-  let spanX = Math.max((maxX - minX) * 1.3, MIN_SPAN);
-  let spanY = Math.max((maxY - minY) * 1.3, MIN_SPAN);
-  if (spanX / spanY < shape) spanX = spanY * shape;
-  else spanY = spanX / shape;
-  // The world is one unit wide and high: a view larger than it shrinks,
-  // keeping its shape.
-  const over = Math.max(spanX, spanY, 1);
-  spanX /= over;
-  spanY /= over;
-  const [left, right] = around(minX, maxX, spanX);
-  const [top, bottom] = around(minY, maxY, spanY);
-  let zoom = Math.max(
+  return framed(
+    (minX + maxX) / 2,
+    (minY + maxY) / 2,
+    (maxX - minX) * 1.3,
+    (maxY - minY) * 1.3,
+    aspect,
+  );
+}
+
+/**
+ * The view of at least `spanX` by `spanY` around a middle: no narrower
+ * than a town, widened to the map's shape (`aspect`, its width over its
+ * height), then, when larger than the world, shrunk to it whole, so the
+ * map is never stretched; and the zoom that lays `TILES_ACROSS` tiles
+ * along its wider side.
+ */
+function framed(
+  midX: number,
+  midY: number,
+  spanX: number,
+  spanY: number,
+  aspect: number,
+): MapViewport {
+  const shape = Number.isFinite(aspect) && aspect > 0 ? aspect : 1.5;
+  let width = Math.max(spanX, MIN_SPAN);
+  let height = Math.max(spanY, MIN_SPAN);
+  if (width / height < shape) width = height * shape;
+  else height = width / shape;
+  // The world is one unit wide and high.
+  const over = Math.max(width, height, 1);
+  width /= over;
+  height /= over;
+  const [left, right] = around(midX, width);
+  const [top, bottom] = around(midY, height);
+  const zoom = Math.max(
     0,
     Math.min(
       MAX_ZOOM,
-      Math.floor(Math.log2(TILES_ACROSS / Math.max(spanX, spanY))),
+      Math.floor(Math.log2(TILES_ACROSS / Math.max(width, height))),
     ),
   );
-  const count = (level: number) => {
-    const [x0, x1] = tileRange(left, right, level);
-    const [y0, y1] = tileRange(top, bottom, level);
-    return (x1 - x0 + 1) * (y1 - y0 + 1);
-  };
-  while (zoom > 0 && count(zoom) > MAX_TILES) zoom -= 1;
   return { minX: left, maxX: right, minY: top, maxY: bottom, zoom };
 }
 
