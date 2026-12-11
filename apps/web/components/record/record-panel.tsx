@@ -13,7 +13,11 @@ import {
   SkeletonText,
   Tooltip,
 } from "@anygriddb/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   EyeOff,
   Check,
@@ -48,7 +52,7 @@ import { useLocale } from "../../lib/i18n";
 import { useNarrowScreen } from "../../lib/narrow-screen";
 import { useSession } from "../../lib/session";
 import { useSubmitGuard } from "../../lib/submit-guard";
-import { trpc, useTRPC } from "../../lib/trpc";
+import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { grants, type CatalogColumn, type RowItem } from "../../lib/types";
 import { AttachmentPreview } from "../fields/attachment-preview";
 import { CellEditor } from "../fields/cell-editor";
@@ -60,6 +64,7 @@ import { booleanAppearance } from "../fields/field-appearance";
 import { FieldIcon } from "../fields/field-meta";
 import { isEditableColumn, isEditableLink } from "../grid/grid-clipboard";
 import { ConfirmDialog } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
 import { useTable } from "../table/table-context";
 import { CommentBody, MentionTextarea } from "./mention-input";
 import { linkedTitles } from "./history-links";
@@ -476,6 +481,10 @@ function Comments({ rowId }: { rowId: string }) {
               <SkeletonText lines={2} />
             </Loading>
           </li>
+        ) : comments.isError && !comments.data ? (
+          <li>
+            <LoadFailed error={comments.error} part />
+          </li>
         ) : list.length === 0 ? (
           <li className="text-sm text-muted-foreground">{t`No comments`}</li>
         ) : null}
@@ -571,6 +580,9 @@ const ACTION_LABELS: Record<string, MessageDescriptor> = {
 
 const MOVED = msg`moved the row`;
 
+/** One change of a row's history, of AnyGridDB's own row or of a client's. */
+type HistoryEvent = RouterOutputs["rows"]["audit"]["events"][number];
+
 function History({ row }: { row: RowItem }) {
   const { t } = useLingui();
   const api = useTRPC();
@@ -578,11 +590,16 @@ function History({ row }: { row: RowItem }) {
   const errorText = useErrorText();
   const table = useTable();
   const { locale } = useLocale();
-  const audit = useQuery(
-    api.rows.audit.queryOptions({
-      tableId: table.table.id,
-      recordId: row.id,
-    }),
+  // The latest changes first; each earlier page is asked for from where
+  // the one before it ended.
+  const audit = useInfiniteQuery(
+    api.rows.audit.infiniteQueryOptions(
+      { tableId: table.table.id, recordId: row.id },
+      { getNextPageParam: (page) => page.next ?? undefined },
+    ),
+  );
+  const events = (audit.data?.pages ?? []).flatMap<HistoryEvent>(
+    (page) => page.events,
   );
   async function putBack(eventId: string, field?: string) {
     try {
@@ -594,7 +611,7 @@ function History({ row }: { row: RowItem }) {
         seen: row,
       });
       await queryClient.invalidateQueries({
-        queryKey: api.rows.audit.queryKey({
+        queryKey: api.rows.audit.infiniteQueryKey({
           tableId: table.table.id,
           recordId: row.id,
         }),
@@ -650,8 +667,12 @@ function History({ row }: { row: RowItem }) {
             <SkeletonText lines={3} />
           </Loading>
         </li>
+      ) : audit.isError && !audit.data ? (
+        <li>
+          <LoadFailed error={audit.error} part />
+        </li>
       ) : null}
-      {(audit.data?.events ?? []).map((event, index) => {
+      {events.map((event, index) => {
         const before = (event.oldValue ?? {}) as Record<string, unknown>;
         const after = (event.newValue ?? {}) as Record<string, unknown>;
         const changed = [
@@ -781,6 +802,29 @@ function History({ row }: { row: RowItem }) {
           </li>
         );
       })}
+      {audit.isFetchNextPageError ? (
+        <li>
+          <LoadFailed error={audit.error} part />
+        </li>
+      ) : audit.hasNextPage ? (
+        <li>
+          <Button
+            reads
+            size="sm"
+            variant="outline"
+            disabled={audit.isFetchingNextPage}
+            onClick={() => void audit.fetchNextPage()}
+          >
+            {audit.isFetchingNextPage
+              ? t`Loading earlier changes…`
+              : t`Show earlier changes`}
+          </Button>
+        </li>
+      ) : audit.data?.pages.at(-1)?.cut ? (
+        <li className="text-xs text-muted-foreground">
+          {t`Earlier changes are kept, but not shown here.`}
+        </li>
+      ) : null}
     </ul>
   );
 }

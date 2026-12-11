@@ -5,6 +5,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { calendarFeedDocument } from "../data/calendar-feeds.js";
 import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
 import {
   errorCode,
@@ -270,6 +271,87 @@ describe("the links and feeds of a base", () => {
           stranger.call().catalog.calendarFeed({ viewId: calendarId }),
         ),
       ).toBe("unknown_view");
+    });
+
+    it("is read, and made again, only while its person may take rows out", async () => {
+      const { url } = await world.viewer
+        .call()
+        .catalog.renewCalendarFeed({ viewId: calendarId });
+      const token = /\/ical\/(agcal_[A-Za-z0-9_-]+)/.exec(url)?.[1] ?? "";
+      const read = () =>
+        calendarFeedDocument(world.db, token, "https://grid.example.org");
+      expect(await read()).toContain("BEGIN:VCALENDAR");
+      // A reader takes nothing out of the base: the feed made before says
+      // nothing, and none is made again.
+      const as = (role: "reader" | "viewer") =>
+        joinBase(world.db, {
+          baseId: world.baseId,
+          userId: world.viewerId,
+          role,
+        });
+      await as("reader");
+      try {
+        expect(await read()).toBeNull();
+        expect(
+          await errorCode(
+            world.viewer
+              .call()
+              .catalog.renewCalendarFeed({ viewId: calendarId }),
+          ),
+        ).toBe("access_denied");
+      } finally {
+        await as("viewer");
+      }
+      expect(await read()).toContain("BEGIN:VCALENDAR");
+    });
+
+    it("says nothing while its base is in the trash, and again once it is put back", async () => {
+      const { url } = await world.viewer
+        .call()
+        .catalog.renewCalendarFeed({ viewId: calendarId });
+      const token = /\/ical\/(agcal_[A-Za-z0-9_-]+)/.exec(url)?.[1] ?? "";
+      const read = () =>
+        calendarFeedDocument(world.db, token, "https://grid.example.org");
+      expect(await read()).toContain("BEGIN:VCALENDAR");
+      // A base in the trash keeps its roles, the viewer's too, and its
+      // table its own mark: it is the base that says nothing is read.
+      await world.owner.call().catalog.deleteBase({ baseId: world.baseId });
+      try {
+        expect(await read()).toBeNull();
+      } finally {
+        await world.owner
+          .call()
+          .catalog.restore({ kind: "base", id: world.baseId });
+      }
+      expect(await read()).toContain("BEGIN:VCALENDAR");
+    });
+
+    it("tells its person when it was last read, to the minute", async () => {
+      const { url } = await world.owner
+        .call()
+        .catalog.renewCalendarFeed({ viewId: calendarId });
+      const token = /\/ical\/(agcal_[A-Za-z0-9_-]+)/.exec(url)?.[1] ?? "";
+      const readAt = (at: string) =>
+        calendarFeedDocument(
+          world.db,
+          token,
+          "https://grid.example.org",
+          new Date(at),
+        );
+      const lastUsed = async () =>
+        (
+          await world.owner.call().catalog.calendarFeed({ viewId: calendarId })
+        ).feed?.lastUsedAt?.toISOString();
+      await readAt("2026-03-02T10:00:00.000Z");
+      expect(await lastUsed()).toBe("2026-03-02T10:00:00.000Z");
+      // Read again within the minute: not written each time.
+      await readAt("2026-03-02T10:00:40.000Z");
+      expect(await lastUsed()).toBe("2026-03-02T10:00:00.000Z");
+      await readAt("2026-03-02T10:01:30.000Z");
+      expect(await lastUsed()).toBe("2026-03-02T10:01:30.000Z");
+      await world.owner
+        .call()
+        .catalog.revokeCalendarFeed({ viewId: calendarId });
     });
   });
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sarifOf, scannedPath } from "./sarif-for-code-scanning.mjs";
+import { messageOf, sarifOf, scannedPath } from "./sarif-for-code-scanning.mjs";
 
 describe("scannedPath", () => {
   it("maps an https address to a path under scanned/", () => {
@@ -21,6 +21,51 @@ describe("scannedPath", () => {
     assert.equal(scannedPath("apps/web/page.tsx"), null);
     assert.equal(scannedPath("file:///tmp/report.json"), null);
     assert.equal(scannedPath("not a uri"), null);
+  });
+});
+
+describe("messageOf", () => {
+  const SITE = "https://verify.example.test:8443";
+
+  it("says what ZAP sent and saw, request by request", () => {
+    assert.equal(
+      messageOf("SQL Injection", [
+        {
+          method: "GET",
+          uri: `${SITE}/api/v1/tables/t/records?timeZone=x`,
+          param: "timeZone",
+          attack: "x' AND '1'='2' -- ",
+          otherinfo: "The page results were successfully manipulated.",
+        },
+        { uri: `${SITE}/sign-in`, evidence: "<b>" },
+      ]),
+      [
+        "SQL Injection.",
+        `GET ${SITE}/api/v1/tables/t/records?timeZone=x, parameter timeZone, attack x' AND '1'='2' -- . The page results were successfully manipulated.`,
+        `GET ${SITE}/sign-in, evidence <b>`,
+      ].join("\n"),
+    );
+  });
+
+  it("names three requests at most, and cuts what it quotes", () => {
+    const said = messageOf(
+      "Cross Site Scripting",
+      Array.from({ length: 5 }, (_, n) => ({
+        method: "POST",
+        uri: `${SITE}/page-${String(n)}`,
+        attack: "a".repeat(400),
+      })),
+    ).split("\n");
+    assert.equal(said.length, 5);
+    assert.equal(said[4], "and 2 more");
+    assert.equal(said[1], `POST ${SITE}/page-0, attack ${"a".repeat(300)}…`);
+  });
+
+  it("is the alert's name alone when ZAP names no request", () => {
+    assert.equal(
+      messageOf("Strict-Transport-Security Header Not Set", []),
+      "Strict-Transport-Security Header Not Set",
+    );
   });
 });
 
@@ -76,6 +121,10 @@ describe("sarifOf", () => {
         },
       },
     });
+    assert.equal(
+      run.results[0].message.text,
+      `SQL Injection.\nGET ${SITE}/api/v1/rows?q=1\nPOST ${SITE}/sign-in`,
+    );
     assert.equal(
       run.results[1].locations[0].physicalLocation.artifactLocation.uri,
       "scanned/verify.example.test:8443/index",

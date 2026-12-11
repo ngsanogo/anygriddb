@@ -22,6 +22,7 @@ import {
 } from "react";
 import { formatNumber } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
+import { useNarrowScreen } from "../../lib/narrow-screen";
 import { MAP_CEILING, mapNotice, placeColumns } from "./map-places";
 import {
   mapTiles,
@@ -127,6 +128,10 @@ export function MapView(props: ViewProps) {
       : [];
   });
   const sheetRef = useRef<HTMLDivElement>(null);
+  // On a phone the buttons that move the map stand under it, in one line:
+  // over it, three by three, they covered its top right and the pins
+  // there.
+  const narrow = useNarrowScreen();
   const [aspect, setAspect] = useState(1.5);
   const [manual, setManual] = useState<{
     key: string;
@@ -197,6 +202,78 @@ export function MapView(props: ViewProps) {
       />
     );
   }
+  const zoomIn = (
+    <MapButton key="in" label={t`Zoom in`} onPress={() => zoom(1)}>
+      <Plus className="h-4 w-4" aria-hidden />
+    </MapButton>
+  );
+  const north = (
+    <MapButton
+      key="north"
+      label={t`Move north`}
+      onPress={() => pan(0, -PAN_STEP)}
+    >
+      <ArrowUp className="h-4 w-4" aria-hidden />
+    </MapButton>
+  );
+  const zoomOut = (
+    <MapButton key="out" label={t`Zoom out`} onPress={() => zoom(-1)}>
+      <Minus className="h-4 w-4" aria-hidden />
+    </MapButton>
+  );
+  const west = (
+    <MapButton
+      key="west"
+      label={t`Move west`}
+      onPress={() => pan(-PAN_STEP, 0)}
+    >
+      <ArrowLeft className="h-4 w-4" aria-hidden />
+    </MapButton>
+  );
+  const reset = (
+    <MapButton
+      key="reset"
+      label={t`Reset the map`}
+      disabled={!moved}
+      onPress={() => setManual(null)}
+    >
+      <RotateCcw className="h-4 w-4" aria-hidden />
+    </MapButton>
+  );
+  const east = (
+    <MapButton key="east" label={t`Move east`} onPress={() => pan(PAN_STEP, 0)}>
+      <ArrowRight className="h-4 w-4" aria-hidden />
+    </MapButton>
+  );
+  const south = (
+    <MapButton
+      key="south"
+      label={t`Move south`}
+      className="col-start-2"
+      onPress={() => pan(0, PAN_STEP)}
+    >
+      <ArrowDown className="h-4 w-4" aria-hidden />
+    </MapButton>
+  );
+  // Every move the pointer makes has a button: the keyboard reaches them,
+  // and a pointer that cannot drag presses them. They are written in the
+  // order they are seen, for the keyboard to meet them so.
+  const moves =
+    points.length > 0 ? (
+      <div
+        role="group"
+        aria-label={t`Move the map`}
+        className={
+          narrow
+            ? "flex flex-wrap justify-end gap-1 px-2"
+            : "absolute top-2 right-2 z-handle grid grid-cols-3 gap-1"
+        }
+      >
+        {narrow
+          ? [zoomIn, zoomOut, reset, west, north, south, east]
+          : [zoomIn, north, zoomOut, west, reset, east, south]}
+      </div>
+    ) : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-4 border-b border-border px-4 py-1.5">
@@ -304,48 +381,7 @@ export function MapView(props: ViewProps) {
             drag.current = null;
           }}
         >
-          {points.length > 0 ? (
-            // Every move the pointer makes has a button: the keyboard
-            // reaches them, and a pointer that cannot drag presses them.
-            <div
-              role="group"
-              aria-label={t`Move the map`}
-              className="absolute top-2 right-2 z-handle grid grid-cols-3 gap-1"
-            >
-              <MapButton label={t`Zoom in`} onPress={() => zoom(1)}>
-                <Plus className="h-4 w-4" aria-hidden />
-              </MapButton>
-              <MapButton
-                label={t`Move north`}
-                onPress={() => pan(0, -PAN_STEP)}
-              >
-                <ArrowUp className="h-4 w-4" aria-hidden />
-              </MapButton>
-              <MapButton label={t`Zoom out`} onPress={() => zoom(-1)}>
-                <Minus className="h-4 w-4" aria-hidden />
-              </MapButton>
-              <MapButton label={t`Move west`} onPress={() => pan(-PAN_STEP, 0)}>
-                <ArrowLeft className="h-4 w-4" aria-hidden />
-              </MapButton>
-              <MapButton
-                label={t`Reset the map`}
-                disabled={!moved}
-                onPress={() => setManual(null)}
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden />
-              </MapButton>
-              <MapButton label={t`Move east`} onPress={() => pan(PAN_STEP, 0)}>
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </MapButton>
-              <MapButton
-                label={t`Move south`}
-                className="col-start-2"
-                onPress={() => pan(0, PAN_STEP)}
-              >
-                <ArrowDown className="h-4 w-4" aria-hidden />
-              </MapButton>
-            </div>
-          ) : null}
+          {narrow ? null : moves}
           {tiles.map((tile) => (
             <img
               key={tile.key}
@@ -394,6 +430,7 @@ export function MapView(props: ViewProps) {
             </p>
           ) : null}
         </div>
+        {narrow ? moves : null}
         <ul className="w-64 shrink-0 overflow-y-auto border-l border-border text-sm max-md:min-h-0 max-md:w-auto max-md:flex-1 max-md:border-t max-md:border-l-0">
           {points.map(({ row, latitude, longitude }) => {
             const tint = props.tintOf?.(row);

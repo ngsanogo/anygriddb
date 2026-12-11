@@ -15,6 +15,7 @@ import type { Database } from "@anygriddb/db";
 import { readGateSettings } from "../settings.js";
 import type { Acting } from "../data/acting-context.js";
 import {
+  findSession,
   findSessionUser,
   type SessionUser,
   withActingRights,
@@ -27,8 +28,14 @@ import {
 } from "../data/emergency-access.js";
 import { liveBase, liveTable } from "../data/live.js";
 import { attributionsOf, attributionsOfOne } from "../data/attributions.js";
+import {
+  factorColumns,
+  type FactorMethod,
+  type Factors,
+  factorsIn,
+  readFactors,
+} from "./factors.js";
 
-export type FactorMethod = "totp" | "webauthn" | "email";
 type GridDecision = "ok" | "denied" | "enroll";
 
 /**
@@ -59,58 +66,6 @@ export async function authorBindings(
     .executeTakeFirst();
   return active ? loadBindings(db, userId) : [];
 }
-
-/** The second factors an account set up, read in one query. */
-async function readFactors(db: Database, userId: string) {
-  const found = await db
-    .selectNoFrom((eb) => [
-      eb
-        .exists(
-          eb
-            .selectFrom("totpSecrets")
-            .select("userId")
-            .where("userId", "=", userId)
-            .where("confirmedAt", "is not", null),
-        )
-        .as("totp"),
-      eb
-        .exists(
-          eb
-            .selectFrom("webauthnCredentials")
-            .select("id")
-            .where("userId", "=", userId),
-        )
-        .as("webauthn"),
-      eb
-        .exists(
-          eb
-            .selectFrom("emailFactors")
-            .select("userId")
-            .where("userId", "=", userId),
-        )
-        .as("email"),
-      eb
-        .exists(
-          eb
-            .selectFrom("users")
-            .select("id")
-            .where("id", "=", userId)
-            .where(holdsAnyInstanceRole("users.id")),
-        )
-        .as("administration"),
-    ])
-    .executeTakeFirst();
-  const own: FactorMethod[] = [];
-  if (found?.totp) own.push("totp");
-  if (found?.webauthn) own.push("webauthn");
-  return {
-    own,
-    email: Boolean(found?.email),
-    administration: Boolean(found?.administration),
-  };
-}
-
-type Factors = Awaited<ReturnType<typeof readFactors>>;
 
 /**
  * The second factors an account's sign-in asks for. A code by email (ADR
@@ -143,28 +98,38 @@ export async function factorMethods(
 }
 
 /** Those, and whether the policy counts one (`countsFactor`). */
+export function factorStateOf(factors: Factors): {
+  methods: FactorMethod[];
+  enrolled: boolean;
+} {
+  return { methods: askedFactors(factors), enrolled: countsFactor(factors) };
+}
+
+/** The same, of an account whose factors no statement has read yet. */
 export async function factorState(
   db: Database,
   userId: string,
 ): Promise<{ methods: FactorMethod[]; enrolled: boolean }> {
-  const factors = await readFactors(db, userId);
-  return { methods: askedFactors(factors), enrolled: countsFactor(factors) };
+  return factorStateOf(await readFactors(db, userId));
 }
 
 /**
  * Whether the policy wants this account to confirm a second factor before
  * working (ADR 0043). With `ssoMfa: "provider"`, an account that signs in
  * only through the identity provider counts as enrolled: its provider
- * asked for the second factor.
+ * asked for the second factor. `known` is the account's factors when the
+ * statement that read the account read them too (its session's, its
+ * token's): they are not asked again.
  */
 export async function mfaGate(
   db: Database,
   user: { id: string },
   bindings: readonly Binding[],
   creatingBase = false,
+  known?: Factors,
 ): Promise<"ok" | "enroll"> {
   const policy = await readGateSettings(db);
-  const factors = await readFactors(db, user.id);
+  const factors = known ?? (await readFactors(db, user.id));
   if (countsFactor(factors)) return "ok";
   const providerFactor =
     policy.ssoMfa === "provider" &&
@@ -188,8 +153,9 @@ export async function assertEnrolled(
   user: { id: string },
   bindings: readonly Binding[],
   creatingBase = false,
+  known?: Factors,
 ): Promise<void> {
-  if ((await mfaGate(db, user, bindings, creatingBase)) === "enroll") {
+  if ((await mfaGate(db, user, bindings, creatingBase, known)) === "enroll") {
     throw new AppError("mfa_enrollment_required");
   }
 }
@@ -218,11 +184,17 @@ export async function authorizeGrid(
   const raw = await loadBindings(db, userId);
   const account = await db
     .selectFrom("users")
-    .select(["id", isAdminOf("users.id").as("isAdmin")])
+    .select([
+      "id",
+      isAdminOf("users.id").as("isAdmin"),
+      ...factorColumns("users.id"),
+    ])
     .where("id", "=", userId)
     .executeTakeFirst();
   if (!account) return "denied";
-  if ((await mfaGate(db, account, raw)) === "enroll") {
+  if (
+    (await mfaGate(db, account, raw, false, factorsIn(account))) === "enroll"
+  ) {
     return "enroll";
   }
   // A socket is a person's own session: it follows the bases they have
@@ -521,13 +493,14 @@ export async function requestActor(
 } | null> {
   const bearer = await findApiToken(db, headers.authorization);
   if (!bearer && namesApiToken(headers.authorization)) return null;
-  const user = bearer?.user ?? (await findSessionUser(db, cookie));
-  if (!user) {
+  const caller = bearer ?? (await findSession(db, cookie));
+  if (!caller) {
     return null;
   }
+  const { user } = caller;
   await assertNotInMaintenance(db, user);
   const raw = await loadBindings(db, user.actingAs?.id ?? user.id);
-  await assertEnrolled(db, user, raw);
+  await assertEnrolled(db, user, raw, false, caller.factors);
   // As in `authorize`: the session reads the bases its administrator has
   // open, a token does not.
   const own = bearer

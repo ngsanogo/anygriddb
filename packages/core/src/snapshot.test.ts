@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
+import { PERMISSIONS } from "./rbac";
 import {
   ROW_STATE_KEY,
+  SNAPSHOT_ENTRY,
   SNAPSHOT_KEPT_VERSION,
   SNAPSHOT_KIND,
   SNAPSHOT_VERSION,
   baseSnapshotSchema,
   claimsRowState,
+  duplicateBaseInputSchema,
+  duplicateBaseJobInputSchema,
   exportSnapshotJobInputSchema,
   importSnapshotJobInputSchema,
   ownSnapshotLineSchema,
   snapshotCommentSchema,
+  snapshotCommentsEntry,
   snapshotFilename,
   snapshotLineCells,
   snapshotLineField,
@@ -770,5 +775,319 @@ describe("snapshotFilename", () => {
     );
     expect(snapshotFilename("!!!")).toBe("base.anygriddb.json");
     expect(snapshotFilename("Clients", true)).toBe("Clients.anygriddb.zip");
+  });
+});
+
+describe("what a file given to import may name", () => {
+  const [table] = minimal.tables;
+  if (!table) throw new Error("no table");
+  const takes = (snapshot: object) =>
+    baseSnapshotSchema.safeParse(snapshot).success;
+  const file = {
+    id: "attA",
+    name: "plan.pdf",
+    size: 12,
+    sha256: "a".repeat(64),
+  };
+  const withFile = (change: object) => ({
+    ...minimal,
+    files: [{ ...file, ...change }],
+  });
+
+  it("names a file by 1 to 64 letters, digits, - and _, its digest by 64 hexadecimal digits", () => {
+    expect(takes(withFile({}))).toBe(true);
+    expect(takes(withFile({ id: "A".repeat(64) }))).toBe(true);
+    expect(takes(withFile({ id: "a_b-9" }))).toBe(true);
+    for (const id of ["", "a".repeat(65), "a/b", "/ab", "a.b", "a b", "ab\n"]) {
+      expect(takes(withFile({ id })), JSON.stringify(id)).toBe(false);
+      const cell = {
+        ...minimal,
+        tables: [
+          { ...table, rows: [{ __id: "r1", docs: [{ file: id, name: "x" }] }] },
+        ],
+      };
+      expect(takes(cell), JSON.stringify(id)).toBe(false);
+    }
+    for (const sha256 of [
+      "A".repeat(64),
+      "a".repeat(63),
+      "a".repeat(65),
+      `x${"a".repeat(64)}`,
+      `${"a".repeat(64)}x`,
+      "g".repeat(64),
+    ]) {
+      expect(takes(withFile({ sha256 })), sha256).toBe(false);
+    }
+  });
+
+  it("keys a table by a lowercase name of 63 characters at most", () => {
+    const keyed = (key: string) =>
+      takes({ ...minimal, tables: [{ ...table, key }] });
+    expect(keyed(`a${"b".repeat(62)}`)).toBe(true);
+    expect(keyed("a_1")).toBe(true);
+    for (const key of [
+      "",
+      `a${"b".repeat(63)}`,
+      "1a",
+      "_a",
+      "Ab",
+      "a-b",
+      "-ab",
+      "a/b",
+    ]) {
+      expect(keyed(key), key).toBe(false);
+    }
+  });
+
+  it("gives a made role a name of 1 to 60 characters and some of the permissions, each once", () => {
+    const member = (role: unknown) =>
+      takes({ ...minimal, members: [{ email: "ada@example.com", role }] });
+    const [first] = PERMISSIONS;
+    const made = { name: "Reviewer", permissions: [first] };
+    expect(member(made)).toBe(true);
+    expect(member({ ...made, name: "r".repeat(60) })).toBe(true);
+    expect(member({ ...made, permissions: [...PERMISSIONS] })).toBe(true);
+    for (const role of [
+      { ...made, name: "   " },
+      { ...made, name: "r".repeat(61) },
+      { ...made, permissions: [] },
+      { ...made, permissions: [...PERMISSIONS, first] },
+    ]) {
+      expect(member(role), JSON.stringify(role).slice(0, 60)).toBe(false);
+    }
+  });
+
+  it("fills what a file leaves out: no views, links or computed fields, and a link both ways", () => {
+    const { views: _views, ...bare } = table;
+    const parsed = baseSnapshotSchema.parse({
+      kind: SNAPSHOT_KIND,
+      version: 2,
+      base: { name: "Demo" },
+      tables: [bare],
+    });
+    expect(parsed.tables[0]?.views).toEqual([]);
+    expect(parsed.links).toEqual([]);
+    expect(parsed.computed).toEqual([]);
+    const linked = baseSnapshotSchema.parse({
+      ...minimal,
+      links: [
+        {
+          from: "contacts",
+          to: "contacts",
+          label: "Manager",
+          inverseLabel: "Reports",
+          multiple: false,
+        },
+      ],
+    });
+    expect(linked.links[0]?.twoWay).toBe(true);
+  });
+
+  it("dates a file in 1 to 40 characters", () => {
+    expect(takes({ ...minimal, exportedAt: "x".repeat(40) })).toBe(true);
+    expect(takes({ ...minimal, exportedAt: "x".repeat(41) })).toBe(false);
+    expect(takes({ ...minimal, exportedAt: "" })).toBe(false);
+  });
+
+  it("refuses a circuit on any of its tables but in an instance's own copy", () => {
+    const { rows: _rows, ...schema } = table;
+    const circuit = {
+      name: "Review",
+      states: [
+        {
+          key: "draft",
+          label: "Draft",
+          initial: true,
+          writable: true,
+          writableFields: null,
+          delete: true,
+          seal: false,
+        },
+      ],
+      steps: [],
+    };
+    const tables = [
+      { ...schema, key: "plain" },
+      { ...schema, key: "reviewed", circuit },
+    ];
+    expect(takes({ ...minimal, version: SNAPSHOT_KEPT_VERSION, tables })).toBe(
+      true,
+    );
+    expect(takes({ ...minimal, version: SNAPSHOT_VERSION, tables })).toBe(
+      false,
+    );
+  });
+
+  it("refuses a table's groups in a portable file, even when the base names none", () => {
+    const { rows: _rows, ...schema } = table;
+    const grouped = {
+      ...schema,
+      key: "grouped",
+      groups: [
+        { group: "4f1c2b9e-2f6a-4c3e-9b1d-7e8f9a0b1c2d", role: "editor" },
+      ],
+    };
+    const tables = [{ ...schema, key: "plain" }, grouped];
+    expect(takes({ ...minimal, version: SNAPSHOT_KEPT_VERSION, tables })).toBe(
+      true,
+    );
+    expect(takes({ ...minimal, version: SNAPSHOT_VERSION, tables })).toBe(
+      false,
+    );
+  });
+
+  it("reads a widget only on a table the file lists, and dashboards by names of their own", () => {
+    const widget = {
+      title: "Contacts",
+      kind: "metric" as const,
+      x: 0,
+      y: 0,
+      w: 4,
+      h: 3,
+      table: "orders",
+      config: { column: "nom", fn: "count_all" },
+    };
+    expect(
+      takes({
+        ...minimal,
+        dashboards: [{ name: "Overview", widgets: [widget] }],
+      }),
+    ).toBe(false);
+    expect(
+      takes({
+        ...minimal,
+        dashboards: [
+          { name: "Overview", widgets: [{ ...widget, table: "contacts" }] },
+          { name: "Week", widgets: [] },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  it("refuses a table in a folder it does not list, whichever table it is", () => {
+    expect(
+      takes({
+        ...minimal,
+        folders: [{ name: "Clients" }],
+        tables: [
+          { ...table, key: "first", folder: "Clients" },
+          { ...table, key: "second", folder: "Other" },
+        ],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("a line's number and place, written in full", () => {
+  const line = (seq: string, position: string) =>
+    snapshotLineSchema.safeParse({ __seq: seq, __position: position }).success;
+  const own = (seq: string, position: string) =>
+    ownSnapshotLineSchema.safeParse({ __seq: seq, __position: position })
+      .success;
+
+  it("refuses a number or a place with anything before or after its digits", () => {
+    expect(line("12", "-12.5")).toBe(true);
+    expect(own("1234567890123456789", "-12.5")).toBe(true);
+    expect(own("12345678901234567890", "1")).toBe(false);
+    for (const bad of ["12x", "x12", " 12", "1.5x", "x1.5", "1.5.5"]) {
+      for (const read of [line, own]) {
+        expect(read("1", bad), `place ${bad}`).toBe(false);
+        if (!bad.includes(".")) {
+          expect(read(bad, "1"), `number ${bad}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("reads a row's instants and authors whole", () => {
+    const at = "2026-03-01T08:15:30.123456Z";
+    const state = (change: object) =>
+      ownSnapshotLineSchema.safeParse({
+        __seq: "1",
+        __position: "1",
+        [ROW_STATE_KEY]: {
+          status: "locked",
+          createdAt: at,
+          updatedAt: at,
+          createdBy: id,
+          updatedBy: null,
+          ...change,
+        },
+      }).success;
+    expect(state({})).toBe(true);
+    expect(state({ createdBy: id.toUpperCase() })).toBe(true);
+    for (const change of [
+      { createdAt: `x${at}` },
+      { updatedAt: `${at}x` },
+      { createdBy: `x${id}` },
+      { updatedBy: `${id}x` },
+    ]) {
+      expect(state(change), JSON.stringify(change)).toBe(false);
+    }
+  });
+
+  it("keeps a field named like a line's own key apart, under @fields, and reads it from there", () => {
+    const apart = writeSnapshotLine({
+      seq: "3",
+      position: "2",
+      cells: { __seq: "kept", name: "Ada" },
+    });
+    expect(apart).toEqual({
+      __seq: "3",
+      __position: "2",
+      name: "Ada",
+      "@fields": { __seq: "kept" },
+    });
+    expect(snapshotLineField(apart, "__seq")).toBe("kept");
+    expect(snapshotLineField(apart, "__position")).toBeUndefined();
+    expect(snapshotLineField(apart, "name")).toBe("Ada");
+    const plain = writeSnapshotLine({ seq: "3", position: "2", cells: {} });
+    expect(snapshotLineField(plain, "__seq")).toBeUndefined();
+  });
+
+  it("tells a row that claims its state by any key a state is written under", () => {
+    for (const key of [
+      ROW_STATE_KEY,
+      "__status",
+      "__created_at",
+      "__updated_at",
+      "__created_by",
+      "__updated_by",
+    ]) {
+      expect(claimsRowState({ [key]: "x" }, new Set()), key).toBe(true);
+      expect(claimsRowState({ [key]: "x" }, new Set([key])), key).toBe(false);
+    }
+    expect(claimsRowState({ status: "x" }, new Set())).toBe(false);
+  });
+});
+
+describe("an archive's entries and a copy's choices", () => {
+  it("names the archive's entries as earlier files did", () => {
+    expect(SNAPSHOT_ENTRY).toBe("snapshot.json");
+    expect(ROW_STATE_KEY).toBe("@row");
+    expect(snapshotRowsEntry("contacts")).toBe("rows/contacts.ndjson");
+    expect(snapshotCommentsEntry("contacts")).toBe("comments/contacts.ndjson");
+  });
+
+  it("copies a base with its rows unless told not to, and gives members back only when asked", () => {
+    expect(
+      duplicateBaseJobInputSchema.parse({ baseId: id, name: "Copy" }),
+    ).toEqual({ baseId: id, name: "Copy", withData: true });
+    expect(duplicateBaseInputSchema.parse({ baseId: id })).toEqual({
+      baseId: id,
+      withData: true,
+    });
+    expect(
+      importSnapshotJobInputSchema.parse({ snapshotId: "a".repeat(32) })
+        .restoreMembers,
+    ).toBe(false);
+  });
+
+  it("writes a name's accented letters plain in a file's name", () => {
+    expect(snapshotFilename("Café Élan")).toBe("Cafe_Elan.anygriddb.json");
+    expect(snapshotFilename("Réunion")).toBe("Reunion.anygriddb.json");
+    expect(snapshotFilename("b".repeat(100))).toBe(
+      `${"b".repeat(80)}.anygriddb.json`,
+    );
   });
 });

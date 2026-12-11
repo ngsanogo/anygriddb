@@ -51,8 +51,9 @@ API checks the bounds again (`POLICY_BOUNDS`, `packages/core/src/instance.ts`).
   an administrator); only its hash is kept. A reset ends every session
   and the lock, and keeps the second factors, so a reset alone never opens
   an account that has one. An account with no password (single sign-on
-  only) gets no link. Length is the rule, as NIST SP 800-63B and the CNIL
-  advise: no character classes, no change on a schedule.
+  only) gets no link. Length is the rule, with no character classes and
+  no change on a schedule: the project's reading of NIST SP 800-63B and
+  of the CNIL's recommendation on passwords.
 - **An administrator's reset link** goes to the person's own address when
   email is set up, and the administrator never sees it. Without email the
   administrator gets it to pass on, and the trail names them: an

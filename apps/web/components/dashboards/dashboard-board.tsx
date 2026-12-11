@@ -291,9 +291,7 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
     );
   }
   if (board.isError) {
-    return (
-      <LoadFailed error={board.error} onRetry={() => void board.refetch()} />
-    );
+    return <LoadFailed error={board.error} />;
   }
 
   const { dashboard, widgets } = board.data;

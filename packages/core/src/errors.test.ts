@@ -119,3 +119,36 @@ describe("invalidInputFromZod", () => {
     expect(refused(["values", "amount_2", 3])).toBe("values.amount_2.3");
   });
 });
+
+describe("public errors, at their edges", () => {
+  it("takes a code as a text only, not a value that prints as one", () => {
+    expect(isErrorCode("invalid_input")).toBe(true);
+    expect(isErrorCode(["invalid_input"])).toBe(false);
+    expect(isErrorCode({ toString: () => "invalid_input" })).toBe(false);
+  });
+
+  it("is named AppError, and keeps a cause given without a detail", () => {
+    const cause = new Error("first");
+    const error = new AppError("invalid_input", { cause });
+    expect(error.name).toBe("AppError");
+    expect(error.cause).toBe(cause);
+    expect(error.detail).toBeUndefined();
+  });
+
+  it("says no path for a refusal without issues, and stops at a step that is no key or index", () => {
+    const refused = (issues: unknown[]) =>
+      invalidInputFromZod(Object.assign(new Error("refused"), { issues }));
+    expect(refused([]).detail).toBeUndefined();
+    expect(refused([{ path: ["rows", 2, "title"] }]).detail).toBe(
+      "rows.2.title",
+    );
+    expect(refused([{ path: ["rows", true, "title"] }]).detail).toBe("rows");
+  });
+
+  it("sends no detail key for an error without one", () => {
+    expect(Object.keys(publicError(new AppError("row_locked")))).toEqual([
+      "code",
+      "message",
+    ]);
+  });
+});

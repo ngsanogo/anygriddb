@@ -12,6 +12,7 @@ import { FIELD_SQL, formulaExprOf, rollupFnOf } from "./field-sql";
 import {
   FORMULA_FN_SPECS,
   formulaChildren,
+  formulaReferences,
   type FormulaExpr,
   type FormulaFn,
 } from "../formula";
@@ -134,7 +135,494 @@ export type ExprContext = {
    * while compiling: the field shows it (ADR 0005).
    */
   limits?: Map<string, SourceLimit>;
+  /**
+   * Set by the page read only, while it compiles its fields: the rows
+   * the page links to, whose computed values it reads once (`LinkedRows`).
+   */
+  linked?: LinkedRows;
+  /**
+   * Set by the page read only, while it compiles its fields for the rows
+   * it found: their own computed fields, each computed once (`OwnValues`).
+   */
+  own?: OwnValues;
 };
+
+/**
+ * The computed fields of the page's own rows, each computed once a row.
+ * A formula that reads a formula, a lookup or a rollup of its own row
+ * wrote that field out in full wherever it read it, the fields that one
+ * read with it: a row of formulas over rollups read each rollup's rows
+ * as many times as the chain named it. Here each such field is a column
+ * of a lateral subquery of the page's rows, one a layer, and a field
+ * reads those of the layers before its own (`ownLayersSql`).
+ *
+ * Only on PostgreSQL, on AnyGridDB's own tables. A page computes them
+ * for the fields it shows on its rows once found, and for the filters,
+ * search and sorts that find them; a count, a group or a footer, for the
+ * rows it reads.
+ */
+export type OwnValues = {
+  /** The page's table, read as `alias`. */
+  table: EngineTable;
+  alias: string;
+  /** By field: its value. */
+  values: Map<string, OwnValue>;
+  /** By field: its error, or null where it carries none. */
+  errors: Map<string, OwnValue | null>;
+  /** The deepest layer each value compiling now reads, the innermost last. */
+  frames: number[];
+  /** How many values were made: each takes the next name. */
+  made: number;
+};
+
+type OwnValue = {
+  /** Its column in its layer's subquery. */
+  name: string;
+  layer: number;
+  sql: string;
+  typed: Typed;
+  limits: SourceLimit[];
+  /** How many reads name it: a value read once by its own field shares nothing. */
+  reads: number;
+};
+
+/** A layer's subquery, which its values are read from. */
+function ownLayer(layer: number): string {
+  return `ag_own_${String(layer)}`;
+}
+
+/** A value as the fields after it read it. */
+function ownRef(value: OwnValue): string {
+  return `${quoteIdent(ownLayer(value.layer))}.${quoteIdent(value.name)}`;
+}
+
+/** What reads a value names: `"ag_own_<layer>"."ag_own_<kind><n>"`. */
+const OWN_REF = /"ag_own_\d+"\."ag_own_[ve]\d+"/g;
+
+/** The registry where `table`, read as `alias`, is the page's own. */
+function ownOf(
+  ctx: ExprContext,
+  table: EngineTable,
+  alias: string,
+): OwnValues | undefined {
+  const own = ctx.own;
+  // Another row of the same table (a parent, a child) is read under an
+  // alias of its own, and computes its fields itself.
+  return own && alias === own.alias && table.id === own.table.id
+    ? own
+    : undefined;
+}
+
+/** Reads `value`: the layer compiling now comes after its own. */
+function readOwn(own: OwnValues, value: OwnValue): string {
+  value.reads += 1;
+  const top = own.frames.length - 1;
+  const deepest = own.frames[top];
+  if (deepest !== undefined && deepest < value.layer) {
+    own.frames[top] = value.layer;
+  }
+  return ownRef(value);
+}
+
+/**
+ * A value of the page's own row, compiled the first time something reads
+ * it, in the layer after the deepest of those it reads.
+ */
+function makeOwn(
+  ctx: ExprContext,
+  own: OwnValues,
+  prefix: "v" | "e",
+  compile: () => Typed | undefined,
+): OwnValue | undefined {
+  const outer = ctx.limits;
+  const limits = new Map<string, SourceLimit>();
+  ctx.limits = limits;
+  own.frames.push(-1);
+  let typed: Typed | undefined;
+  let deepest: number | undefined;
+  try {
+    typed = compile();
+  } finally {
+    deepest = own.frames.pop();
+    ctx.limits = outer;
+    for (const [key, limit] of limits) outer?.set(key, limit);
+  }
+  if (!typed || deepest === undefined) return undefined;
+  own.made += 1;
+  return {
+    name: `ag_own_${prefix}${String(own.made)}`,
+    layer: deepest + 1,
+    sql: typed.sql,
+    typed,
+    limits: [...limits.values()],
+    reads: 0,
+  };
+}
+
+/** A computed field's value read from its layer: its kind, its SQL the column. */
+function ownValue(
+  ctx: ExprContext,
+  own: OwnValues,
+  column: EngineColumn,
+  stack: readonly string[],
+): Typed | undefined {
+  const read = FIELD_SQL[column.fieldType].read;
+  if (read !== "formula" && read !== "lookup" && read !== "rollup") {
+    return undefined;
+  }
+  let value = own.values.get(column.name);
+  if (value) {
+    for (const limit of value.limits) ctx.limits?.set(limitKey(limit), limit);
+  } else {
+    let blankValue: Typed | undefined;
+    value = makeOwn(ctx, own, "v", () => {
+      const typed = compileVisibleColumn(
+        ctx,
+        own.table,
+        own.alias,
+        column,
+        stack,
+      );
+      // BLANK() is a value of no type: written where it is read.
+      if (typed.kind !== "null") return typed;
+      blankValue = typed;
+      return undefined;
+    });
+    if (!value) return blankValue;
+    own.values.set(column.name, value);
+  }
+  return { ...value.typed, sql: readOwn(own, value) };
+}
+
+/** A formula's error read from its layer, or undefined where it carries none. */
+function ownError(
+  ctx: ExprContext,
+  own: OwnValues,
+  column: EngineColumn,
+  expr: FormulaExpr,
+  stack: readonly string[],
+): string | undefined {
+  let error = own.errors.get(column.name);
+  if (error === undefined) {
+    error =
+      makeOwn(ctx, own, "e", () => {
+        const sql = formulaError(ctx, own.table, own.alias, expr, stack);
+        return sql === undefined ? undefined : { sql, kind: "text" };
+      }) ?? null;
+    own.errors.set(column.name, error);
+  }
+  return error ? readOwn(own, error) : undefined;
+}
+
+/**
+ * A field of the page's own rows as the page shows it, read from its
+ * layer: its value, and the error it carries where it can carry one.
+ */
+export function compileOwnColumn(
+  ctx: ExprContext,
+  own: OwnValues,
+  column: EngineColumn,
+): { typed: Typed; error: string | undefined } {
+  const { table, alias } = own;
+  const typed = compileColumn(ctx, table, alias, column, []);
+  const expr = formulaExprOf(column);
+  if (!expr || isHidden(ctx, table, column)) {
+    return { typed, error: columnError(ctx, table, alias, column) };
+  }
+  const error = ownError(ctx, own, column, expr, [
+    `${table.id}:${column.name}`,
+  ]);
+  return { typed, error: errorWhereShown(ctx, table, alias, column, error) };
+}
+
+/**
+ * Whether a formula of `table` reads a computed field of its own row:
+ * only then can its fields share a layer (`OwnValues`).
+ */
+export function readsOwnComputed(table: EngineTable): boolean {
+  return table.columns.some((column) => {
+    const expr = formulaExprOf(column);
+    return (
+      expr !== undefined &&
+      formulaReferences(expr).some((name) => {
+        const read = findColumn(table, name);
+        return read !== undefined && isComputedType(read.fieldType);
+      })
+    );
+  });
+}
+
+/**
+ * Whether the layers share anything: a value that another reads, or that
+ * several read. Otherwise each field computes as it did, in one place.
+ */
+export function ownShared(own: OwnValues): boolean {
+  return [...own.values.values(), ...own.errors.values()].some(
+    (value) => value !== null && (value.layer > 0 || value.reads > 1),
+  );
+}
+
+/**
+ * The lateral subqueries `sql` reads its values from, one a layer, each
+ * with the values read and those they read in turn. A layer's subquery
+ * is planned apart (`offset 0`): pulled up, each value would again be
+ * written out wherever it is read.
+ */
+export function ownLayersSql(own: OwnValues, sql: string): string {
+  const byRef = new Map<string, OwnValue>();
+  for (const value of [...own.values.values(), ...own.errors.values()]) {
+    if (value) byRef.set(ownRef(value), value);
+  }
+  const needed = new Set<OwnValue>();
+  const visit = (text: string): void => {
+    for (const [ref] of text.matchAll(OWN_REF)) {
+      const value = byRef.get(ref);
+      if (!value || needed.has(value)) continue;
+      needed.add(value);
+      visit(value.sql);
+    }
+  };
+  visit(sql);
+  const layers = new Map<number, OwnValue[]>();
+  for (const value of needed) {
+    layers.set(value.layer, [...(layers.get(value.layer) ?? []), value]);
+  }
+  return [...layers.keys()]
+    .sort((left, right) => left - right)
+    .map((layer) => {
+      const columns = (layers.get(layer) ?? []).map(
+        (value) => `${value.sql} as ${quoteIdent(value.name)}`,
+      );
+      return ` cross join lateral (select ${columns.join(", ")} offset 0) ${quoteIdent(ownLayer(layer))}`;
+    })
+    .join("");
+}
+
+/**
+ * The rows a page links to, each computed once. A lookup or a rollup of
+ * a computed field (a formula, a lookup, a rollup) through a link computed
+ * that field again for each of the page's rows and for each field that
+ * read it: a page of a few rows that all look up the same row of
+ * formulas over rollups read the rollups' rows thousands of times. Here
+ * the page's lookups and rollups read those values from a materialized
+ * CTE of the rows the page itself links to, computed there once each
+ * (`read.ts` writes it, after the CTE of the page's ids).
+ *
+ * Only on PostgreSQL, between AnyGridDB's own tables, through a link to
+ * one row or to rows of a junction, which rows of the page may share: a
+ * link from the other side (a row's own lines) shares none, and keeps
+ * its index.
+ */
+export type LinkedRows = {
+  /** The page's table, read as `alias`. */
+  table: EngineTable;
+  alias: string;
+  /** The CTE of the page's ids. */
+  page: string;
+  sets: LinkedSet[];
+  /** How many lookups and rollups read a set: a field that raised it reads one. */
+  reads: number;
+  /** Set while a set's value compiles: a set reads no other. */
+  busy: boolean;
+  /** Raised by each set and value made, so that a field that fails takes back its own. */
+  stamp: number;
+};
+
+type LinkedValue = {
+  name: string;
+  typed: Typed;
+  limits: SourceLimit[];
+  stamp: number;
+};
+
+type LinkedSet = {
+  /** The CTE's name. */
+  name: string;
+  /** Its rows' alias, inside it. */
+  alias: string;
+  link: EngineColumn;
+  target: EngineTable;
+  stamp: number;
+  /** By target field: the values the page reads. */
+  values: Map<string, LinkedValue>;
+  /** By condition: whether a linked row is one a lookup or rollup keeps. */
+  keeps: Map<string, LinkedValue>;
+};
+
+/** Takes back the sets and values made since `stamp`: a field that failed made them. */
+export function forgetLinkedSince(linked: LinkedRows, stamp: number): void {
+  linked.sets = linked.sets.filter((set) => set.stamp <= stamp);
+  for (const set of linked.sets) {
+    for (const map of [set.values, set.keeps]) {
+      for (const [key, value] of map) {
+        if (value.stamp > stamp) map.delete(key);
+      }
+    }
+  }
+}
+
+/**
+ * The CTEs of the rows the page links to, one a link: each row once,
+ * with its key, its place, and the values the page reads.
+ */
+export function linkedRowsSql(ctx: ExprContext, linked: LinkedRows): string[] {
+  return linked.sets.map((set) => {
+    const rows = set.alias;
+    const own = nextAlias(ctx);
+    const far = nextAlias(ctx);
+    if (!set.link.relation) throw new AppError("invalid_relation");
+    const source = linkSource(
+      set.link.relation,
+      linked.table,
+      own,
+      set.target,
+      far,
+    );
+    const ids = `select ${keySql(set.target, far)} from ${readTableSql(linked.table)} ${own}, ${source.from} where ${source.where} and ${own}."id" in (select "id" from ${quoteIdent(linked.page)})`;
+    const columns = [
+      keySql(set.target, rows),
+      ...stableOrderSql(set.target, rows),
+      ...[...set.values.values(), ...set.keeps.values()].map(
+        (value) => `${value.typed.sql} as ${quoteIdent(value.name)}`,
+      ),
+    ];
+    return `${quoteIdent(set.name)} as materialized (select ${columns.join(", ")} from ${readTableSql(set.target)} ${rows} where ${keySql(set.target, rows)} in (${ids})${scopeAnd(ctx, set.target, rows)})`;
+  });
+}
+
+/** A value read from a set's column: its kind, not its SQL's own marks. */
+function readFromSet(typed: Typed, sql: string): Typed {
+  if (typed.kind === "null") return { sql, kind: "null" };
+  if (typed.kind === "array") return { sql, kind: "array", elem: typed.elem };
+  return {
+    sql,
+    kind: typed.kind,
+    ...(typed.digits ? { digits: typed.digits } : {}),
+    ...(typed.small ? { small: true } : {}),
+  };
+}
+
+/** A set's value, compiled the first time a field reads it. */
+function linkedValue(
+  ctx: ExprContext,
+  linked: LinkedRows,
+  map: Map<string, LinkedValue>,
+  key: string,
+  prefix: string,
+  compile: () => Typed,
+): LinkedValue {
+  const found = map.get(key);
+  if (found) {
+    for (const limit of found.limits) ctx.limits?.set(limitKey(limit), limit);
+    return found;
+  }
+  const outer = ctx.limits;
+  const limits = new Map<string, SourceLimit>();
+  ctx.limits = limits;
+  linked.busy = true;
+  try {
+    const typed = compile();
+    linked.stamp += 1;
+    const value: LinkedValue = {
+      name: `${prefix}${String(map.size)}`,
+      typed,
+      limits: [...limits.values()],
+      stamp: linked.stamp,
+    };
+    map.set(key, value);
+    return value;
+  } finally {
+    linked.busy = false;
+    ctx.limits = outer;
+    for (const [limitName, limit] of limits) outer?.set(limitName, limit);
+  }
+}
+
+/**
+ * Where a lookup or a rollup of the page's rows reads its linked rows'
+ * values, when they are computed once (`LinkedRows`): the set as a table,
+ * the value as a column of it, and its condition. Undefined where the
+ * link is read as before.
+ */
+function linkedRead(
+  ctx: ExprContext,
+  table: EngineTable,
+  alias: string,
+  link: EngineColumn,
+  target: EngineTable,
+  targetColumn: EngineColumn,
+  filter: FilterGroup | undefined,
+  stack: readonly string[],
+):
+  | {
+      rows: EngineTable;
+      value: (inner: string) => Typed;
+      kept: (inner: string) => string;
+    }
+  | undefined {
+  const linked = ctx.linked;
+  const relation = link.relation;
+  if (
+    !linked ||
+    linked.busy ||
+    ctx.d.name !== "postgres" ||
+    alias !== linked.alias ||
+    table.id !== linked.table.id ||
+    table.external ||
+    target.external ||
+    !relation ||
+    (relation.kind === "one_to_many" && relation.direction !== "forward") ||
+    !isComputedType(targetColumn.fieldType)
+  ) {
+    return undefined;
+  }
+  let set = linked.sets.find((found) => found.link.name === link.name);
+  if (!set) {
+    linked.stamp += 1;
+    set = {
+      name: `ag_linked_${String(linked.sets.length)}`,
+      alias: nextAlias(ctx),
+      link,
+      target,
+      stamp: linked.stamp,
+      values: new Map(),
+      keeps: new Map(),
+    };
+    linked.sets.push(set);
+  }
+  const rowsAlias = set.alias;
+  const value = linkedValue(
+    ctx,
+    linked,
+    set.values,
+    targetColumn.name,
+    `${set.name}_v`,
+    () => compileColumn(ctx, target, rowsAlias, targetColumn, stack),
+  );
+  const condition =
+    filter && filter.conditions.length > 0
+      ? linkedValue(
+          ctx,
+          linked,
+          set.keeps,
+          JSON.stringify(filter),
+          `${set.name}_k`,
+          () => {
+            const sql = linkedFilterSql(ctx, target, rowsAlias, filter, stack);
+            return { sql: sql ? `(${sql}) is true` : "true", kind: "boolean" };
+          },
+        )
+      : undefined;
+  linked.reads += 1;
+  const name = set.name;
+  return {
+    rows: { ...target, physicalName: name },
+    value: (inner) =>
+      readFromSet(value.typed, `${inner}.${quoteIdent(value.name)}`),
+    kept: (inner) =>
+      condition ? ` and ${inner}.${quoteIdent(condition.name)}` : "",
+  };
+}
 
 /** Records that `operation` runs under the engine's limit, if it has one. */
 function noteLimit(ctx: ExprContext, operation: string): void {
@@ -570,12 +1058,14 @@ export function compileColumn(
   stack: readonly string[],
 ): Typed {
   if (!isHidden(ctx, table, column)) {
+    const own = ownOf(ctx, table, alias);
     return onlyWhereShown(
       ctx,
       table,
       alias,
       column,
-      compileVisibleColumn(ctx, table, alias, column, stack),
+      (own && ownValue(ctx, own, column, stack)) ??
+        compileVisibleColumn(ctx, table, alias, column, stack),
     );
   }
   return blank(
@@ -849,17 +1339,27 @@ function compileComputed(
   if (fn && !rollupFitsTarget(fn, targetColumn.fieldType)) {
     throw new AppError("invalid_formula");
   }
-  const inner = nextAlias(ctx);
-  const source = linkSource(
-    relationColumn.relation,
+  // Computed once for the page's rows, where it can be (`LinkedRows`).
+  const linked = linkedRead(
+    ctx,
     table,
     alias,
+    relationColumn,
     target,
-    inner,
+    targetColumn,
+    column.config.filter,
+    stack,
   );
-  const value = compileColumn(ctx, target, inner, targetColumn, stack);
+  const rows = linked?.rows ?? target;
+  const inner = nextAlias(ctx);
+  const source = linkSource(relationColumn.relation, table, alias, rows, inner);
+  const value = linked
+    ? linked.value(inner)
+    : compileColumn(ctx, target, inner, targetColumn, stack);
   // Only the linked rows its condition keeps, besides the reader's.
-  const kept = `${scopeAnd(ctx, target, inner)}${linkedFilterAnd(ctx, target, inner, column.config.filter, stack)}`;
+  const kept = linked
+    ? linked.kept(inner)
+    : `${scopeAnd(ctx, target, inner)}${linkedFilterAnd(ctx, target, inner, column.config.filter, stack)}`;
   if (ctx.d.name !== "postgres") {
     return computedWithoutArrays(ctx, fn, value, {
       from: source.from,
@@ -867,7 +1367,7 @@ function compileComputed(
       order: stableOrderSql(target, inner),
     });
   }
-  const order = `order by ${stableOrderSql(target, inner).join(", ")}`;
+  const order = `order by ${stableOrderSql(rows, inner).join(", ")}`;
   const where = `where ${source.where}${kept}`;
   const scope = `from ${source.from} ${where}`;
   // Each linked row's values, one row each: written whole, never by a
@@ -1762,7 +2262,19 @@ function linkedFilterAnd(
   filter: FilterGroup | undefined,
   stack: readonly string[],
 ): string {
-  if (!filter || filter.conditions.length === 0) return "";
+  const condition = linkedFilterSql(ctx, target, alias, filter, stack);
+  return condition ? ` and ${condition}` : "";
+}
+
+/** That condition alone, or null when it keeps every row. */
+function linkedFilterSql(
+  ctx: ExprContext,
+  target: EngineTable,
+  alias: string,
+  filter: FilterGroup | undefined,
+  stack: readonly string[],
+): string | null {
+  if (!filter || filter.conditions.length === 0) return null;
   const columns = new Map<string, ColumnRef>();
   for (const name of new Set(filterColumns(filter))) {
     const column = findColumn(target, name);
@@ -1807,7 +2319,7 @@ function linkedFilterAnd(
     },
     filter,
   );
-  return condition ? ` and ${condition}` : "";
+  return condition;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1938,12 +2450,15 @@ function formulaError(
       if (!column || !inner || isHidden(ctx, table, column)) return undefined;
       const key = `${table.id}:${column.name}`;
       if (stack.includes(key)) throw new AppError("circular_formula");
+      const own = ownOf(ctx, table, alias);
       return errorWhereShown(
         ctx,
         table,
         alias,
         column,
-        formulaError(ctx, table, alias, inner, [...stack, key]),
+        own
+          ? ownError(ctx, own, column, inner, [...stack, key])
+          : formulaError(ctx, table, alias, inner, [...stack, key]),
       );
     }
     case "if":
@@ -2425,9 +2940,40 @@ export function compileFormula(
 ): Typed {
   const typed = compileNode(ctx, table, alias, expr, stack);
   if (typed.sql.length > MAX_FORMULA_SQL) {
-    throw new AppError("formula_too_large");
+    throw new AppError(
+      "formula_too_large",
+      heaviestRead(ctx, table, alias, expr, stack),
+    );
   }
   return typed;
+}
+
+/**
+ * The label of the computed field that weighs most in an expression past
+ * the limit: a field is written out in full wherever the expression reads
+ * it, and again where a function guards it (a text compared, a number
+ * checked), so the person shortens that field, or reads a smaller one in
+ * its place. Undefined where the expression reads no computed field: its
+ * own nesting makes it long. Asked only on that failure, which drops the
+ * SQL compiled for it.
+ */
+function heaviestRead(
+  ctx: ExprContext,
+  table: EngineTable,
+  alias: string,
+  expr: FormulaExpr,
+  stack: readonly string[],
+): string | undefined {
+  let heaviest: { label: string; size: number } | undefined;
+  for (const name of formulaReferences(expr)) {
+    const column = findColumn(table, name);
+    if (!column || !isComputedType(column.fieldType)) continue;
+    const size = compileColumn(ctx, table, alias, column, stack).sql.length;
+    if (!heaviest || size > heaviest.size) {
+      heaviest = { label: column.label, size };
+    }
+  }
+  return heaviest?.label;
 }
 
 function compileNode(

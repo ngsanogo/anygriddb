@@ -11,6 +11,7 @@ import {
   ceilingOf,
 } from "@anygriddb/core";
 import { recordAuthEvent } from "./auth-events.js";
+import { factorColumns, type Factors, factorsIn } from "./factors.js";
 import { readGateSettings } from "../settings.js";
 import {
   entrustedOf,
@@ -142,7 +143,7 @@ export async function liveTokenScope(
 export async function findApiToken(
   db: Database,
   header: string | undefined,
-): Promise<{ user: SessionUser; scope: TokenScope } | null> {
+): Promise<{ user: SessionUser; scope: TokenScope; factors: Factors } | null> {
   if (!header?.startsWith("Bearer ")) {
     return null;
   }
@@ -162,6 +163,7 @@ export async function findApiToken(
       isAdminOf("u.id").as("isAdmin"),
       isSupportOf("u.id").as("isSupport"),
       isAuditorOf("u.id").as("isAuditor"),
+      ...factorColumns("u.id"),
       "a.id as tokenId",
       "a.baseIds",
       "a.permissions",
@@ -197,6 +199,7 @@ export async function findApiToken(
       instanceRoles: [],
     },
     scope: scopeOf(row),
+    factors: factorsIn(row),
   };
 }
 

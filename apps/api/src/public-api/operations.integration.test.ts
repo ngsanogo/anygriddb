@@ -15,10 +15,12 @@ import { narrowOn } from "../data/rules.test-helpers.js";
 import { withAudit } from "../data/audit-context.js";
 import { insertComputed } from "../data/computed.js";
 import { addRelation } from "../data/relations.js";
+import { createView } from "../data/views.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
+import { saveTableCircuit } from "../data/status-circuits.js";
 import { createTestDatabase } from "../test-database.js";
 import { publicColumns } from "../trpc/catalog-shared.js";
-import { listTables, openApiDocument } from "./operations.js";
+import { listRecords, listTables, openApiDocument } from "./operations.js";
 import type { Actor, PublicApiDeps } from "./types.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -240,6 +242,67 @@ describe("a base's tables, as the public API describes them", () => {
     ).toEqual(["name"]);
   });
 
+  it("names nothing to whoever it does not reach, and keeps a person's view to them", async () => {
+    const someone = async (name: string) =>
+      (
+        await db
+          .insertInto("users")
+          .values({ email: `${name}-${suffix}@example.org`, displayName: name })
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).id;
+    const refusal = (call: Promise<unknown>) =>
+      call.then(
+        () => "ok",
+        (error: unknown) => (error as { code?: string }).code,
+      );
+    const people = tables.People ?? "";
+    const stranger = await actor(await someone("stranger"));
+    expect([
+      await refusal(openApiDocument(deps, stranger, baseId)),
+      await refusal(listRecords(deps, stranger, people, {})),
+    ]).toEqual(["not_found", "not_found"]);
+
+    const own = await actor(owner);
+    const { engine } = await readerEngine(db, people, {
+      userId: owner,
+      bindings: own.bindings,
+    });
+    const mine = await createView(db, engine, owner, {
+      tableId: people,
+      name: "Mine",
+      viewType: "grid",
+      ownerId: owner,
+    });
+    expect([
+      await refusal(listRecords(deps, own, people, { view: mine.id })),
+      await refusal(
+        listRecords(deps, await actor(editor), people, { view: mine.id }),
+      ),
+    ]).toEqual(["ok", "invalid_view"]);
+
+    // A reader reads with their session; a script would take it out.
+    const readerId = await someone("reader");
+    await withAudit(db, { userId: owner, source: "web" }, (tx) =>
+      tx
+        .insertInto("attributions")
+        .values({
+          userId: readerId,
+          role: "reader",
+          scope: "base",
+          scopeId: baseId,
+        })
+        .execute(),
+    );
+    const reader = await actor(readerId);
+    expect([
+      await refusal(listRecords(deps, reader, people, {})),
+      await refusal(
+        listRecords(deps, { ...reader, takesOut: true }, people, {}),
+      ),
+    ]).toEqual(["ok", "access_denied"]);
+  });
+
   it("reads the catalog once, however many tables the base has", async () => {
     const who = await actor(owner);
     const list = await statements(() => listTables(deps, who, baseId));
@@ -251,6 +314,93 @@ describe("a base's tables, as the public API describes them", () => {
     expect(await statements(() => listTables(deps, again, baseId))).toBe(list);
     expect(await statements(() => openApiDocument(deps, again, baseId))).toBe(
       document,
+    );
+  });
+
+  it("names each table's own states and steps, and compliance's for a table without", async () => {
+    const countries = tables.Countries ?? "";
+    const state = (key: string, initial = false) => ({
+      key,
+      label: key,
+      initial,
+      writable: true,
+      writableFields: null,
+      delete: true,
+      seal: false,
+    });
+    const step = (key: string, from: string, to: string) => ({
+      key,
+      label: key,
+      from,
+      to,
+      reason: false,
+      fields: [],
+      signature: "none" as const,
+      fourEyes: false,
+      roles: ["owner" as const],
+      madeRoles: [],
+    });
+    const { physicalName } = await db
+      .selectFrom("dataTables")
+      .select("physicalName")
+      .where("id", "=", countries)
+      .executeTakeFirstOrThrow();
+    await saveTableCircuit(db, {
+      userId: owner,
+      tableId: countries,
+      physicalName,
+      storage: "native",
+      keyed: true,
+      circuit: {
+        name: "Borders",
+        states: [state("open", true), state("closed"), state("watched")],
+        // One step from two states: named once.
+        steps: [
+          step("close", "open", "closed"),
+          step("close", "watched", "closed"),
+          step("watch", "open", "watched"),
+        ],
+      },
+    });
+    const document = (await openApiDocument(
+      deps,
+      await actor(owner),
+      baseId,
+    )) as {
+      paths: Record<string, Record<string, Record<string, unknown>>>;
+    };
+    type Enum = { properties: Record<string, { enum: string[] }> };
+    const states = (tableId: string) =>
+      (
+        document.paths[`/tables/${tableId}/records/{recordId}`]?.get as {
+          responses: Record<
+            string,
+            { content: Record<string, { schema: Enum }> }
+          >;
+        }
+      ).responses["200"]?.content["application/json"]?.schema.properties.status
+        ?.enum;
+    const steps = (tableId: string) =>
+      (
+        document.paths[`/tables/${tableId}/records/{recordId}/transition`]
+          ?.post as {
+          requestBody: { content: Record<string, { schema: Enum }> };
+        }
+      ).requestBody.content["application/json"]?.schema.properties.transition
+        ?.enum;
+    expect(states(countries)).toEqual(["open", "closed", "watched"]);
+    expect(steps(countries)).toEqual(["close", "watch"]);
+    const compliance = await db
+      .selectFrom("statusCircuits as c")
+      .innerJoin("statusStates as s", "s.circuitId", "c.id")
+      .select("s.key")
+      .where("c.tableId", "is", null)
+      .where("c.key", "=", "compliance")
+      .orderBy("s.position")
+      .orderBy("s.key")
+      .execute();
+    expect(states(tables.Cities ?? "")).toEqual(
+      compliance.map((row) => row.key),
     );
   });
 });

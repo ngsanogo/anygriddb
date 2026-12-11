@@ -29,6 +29,7 @@ import {
   trailRangeInvalid,
   type ChangesSearch,
 } from "./trail-search";
+import { LoadFailed } from "../shell/load-failed";
 
 /** A retention purge, as the trail tells it. */
 function purgedText(events: number, before: string): string {
@@ -61,7 +62,7 @@ export function ChangesTrail({
     setSeen(serial);
     setCursors([]);
   }
-  const before = cursors.at(-1);
+  const cursor = cursors.at(-1);
   const oldestFirst = (search.dir ?? "desc") === "asc";
   const log = useQuery({
     ...api.admin.audit.queryOptions({
@@ -70,7 +71,7 @@ export function ChangesTrail({
       from: search.from,
       to: search.to,
       direction: search.dir ?? "desc",
-      before,
+      cursor,
       limit: pageSize,
     }),
     enabled: !invalid,
@@ -228,6 +229,7 @@ export function ChangesTrail({
           <SkeletonRows />
         </Loading>
       ) : null}
+      {log.isError && !invalid ? <LoadFailed error={log.error} part /> : null}
       {invalid ? null : (
         <>
           <AdminTable tableClassName="text-xs">

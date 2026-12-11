@@ -33,6 +33,10 @@ describe("source pools", () => {
     await admin
       .query("create role pools_reader login password 'readerpass'")
       .catch(() => undefined);
+    // A role that asks for machine code: every read turns it off.
+    await admin.query(
+      `alter role pools_reader in database ${name} set jit = on`,
+    );
     const control = await createTestDatabase("pools");
     db = control.db;
     close = control.close;
@@ -72,6 +76,28 @@ describe("source pools", () => {
     await close?.();
     await admin.query(`drop database if exists ${name} with (force)`);
     await admin.end();
+  });
+
+  it("compiles no read to machine code, whatever the role asks", async () => {
+    const read = await pools?.read(sourceId, (run) =>
+      run({ text: "select current_setting('jit') as jit", values: [] }),
+    );
+    expect(read).toEqual([{ jit: "off" }]);
+    // The role's own session, outside a read, asks for it.
+    const url = new URL(inject("adminUrl"));
+    url.pathname = `/${name}`;
+    url.username = "pools_reader";
+    url.password = "readerpass";
+    const reader = new pg.Client({ connectionString: url.toString() });
+    await reader.connect();
+    try {
+      const { rows } = await reader.query(
+        "select current_setting('jit') as jit",
+      );
+      expect(rows).toEqual([{ jit: "on" }]);
+    } finally {
+      await reader.end();
+    }
   });
 
   it("survives the client's database ending a connection mid-transaction", async () => {

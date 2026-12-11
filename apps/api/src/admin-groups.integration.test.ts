@@ -11,6 +11,7 @@ import { keyRing } from "./auth/key-ring.js";
 import { loadBindings } from "./auth/access.js";
 import { withAudit } from "./data/audit-context.js";
 import { setTableAcl } from "./data/acl.js";
+import { ERASED_USER_ID } from "./data/erasure.js";
 import { grantMember } from "./data/members.js";
 import { giveOnTableOnly } from "./data/sharing.test-helpers.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
@@ -308,6 +309,75 @@ describe("local groups and effective rights", () => {
       origins: [{ scope: "table", role: "editor" }],
       narrowed: { rows: true, fields: false },
     });
+  });
+
+  it("shows on a base and on each table only what reaches them", async () => {
+    const person = await member("Wanderer");
+    const base = await insertBase(db, adminId, { name: `Here ${suffix}` });
+    const own = await insertTable(db, adminId, {
+      baseId: base.id,
+      name: "Given",
+      columns: [{ name: "title", fieldType: "text", label: "Title" }],
+    });
+    await insertTable(db, adminId, {
+      baseId: base.id,
+      name: "Plain",
+      columns: [{ name: "title", fieldType: "text", label: "Title" }],
+    });
+    const elsewhere = await insertBase(db, adminId, {
+      name: `Elsewhere ${suffix}`,
+    });
+    const away = await insertTable(db, adminId, {
+      baseId: elsewhere.id,
+      name: "Away",
+      columns: [{ name: "title", fieldType: "text", label: "Title" }],
+    });
+    await grantMember(db, adminId, {
+      baseId: base.id,
+      email: person.email,
+      role: "viewer",
+    });
+    await giveOnTableOnly(db, adminId, own.id, person.id, "editor");
+    // What they hold on another base is that base's alone.
+    await grantMember(db, adminId, {
+      baseId: elsewhere.id,
+      email: person.email,
+      role: "owner",
+    });
+    await giveOnTableOnly(db, adminId, away.id, person.id, "editor");
+
+    const rights = await admin.call().admin.access.effective({
+      userId: person.id,
+      baseId: base.id,
+    });
+    const shown = (origins: ReadonlyArray<{ scope: string; role: string }>) =>
+      origins.map((origin) => `${origin.scope} ${origin.role}`);
+    expect({
+      base: shown(rights.origins),
+      tables: rights.tables.map((table) => ({
+        name: table.tableName,
+        overridden: table.overridden,
+        origins: shown(table.origins),
+      })),
+    }).toEqual({
+      base: ["base viewer"],
+      tables: [
+        {
+          name: "Given",
+          overridden: true,
+          origins: ["base viewer", "table editor"],
+        },
+        { name: "Plain", overridden: false, origins: ["base viewer"] },
+      ],
+    });
+    const nobody = "00000000-0000-4000-8000-0000000000ab";
+    const refusal = (input: { userId: string; baseId: string }) =>
+      code(admin.call().admin.access.effective(input));
+    expect([
+      await refusal({ userId: ERASED_USER_ID, baseId: base.id }),
+      await refusal({ userId: nobody, baseId: base.id }),
+      await refusal({ userId: person.id, baseId: nobody }),
+    ]).toEqual(["invalid_account", "unknown_account", "unknown_base"]);
   });
 
   it("refuses a person who is not an administrator, and a member whose account is disabled", async () => {

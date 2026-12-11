@@ -114,7 +114,11 @@ if [[ -f "$backup/database.dump.age" ]]; then suffix=".age"; fi
 # The volumes this restore replaces, and the files the backup must hold.
 volumes=(files_data tls_data)
 store=""
-if printf '%s\n' "$config" | grep -q '"rustfs_data"'; then store=yes; fi
+# Asked of the composition as it is, never through a pipe: a grep that
+# leaves at its first match closes the pipe under whoever still writes,
+# which fails the pipeline, and a stack with a store would be restored as
+# one without.
+if grep -q '"rustfs_data"' <<<"$config"; then store=yes; fi
 if [[ -f "$backup/rustfs_data.tar.gz$suffix" ]] && [[ -z "$store" ]]; then
   refuse "This backup holds an object store's files: restore it into a stack that runs one (-f compose.yml -f compose.s3.yml)."
 fi

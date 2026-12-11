@@ -67,6 +67,27 @@ describe("every way in declares what it asks", () => {
     ).toEqual([]);
   });
 
+  it("a procedure that runs an automation at once declares what a run asks", () => {
+    // A run the queue starts asks what `automation_run` declares; run by
+    // hand or by a button, it asks the same under the procedure's word.
+    const run = TASK_ASKS.automation_run;
+    const asked = [...(run.asks ?? []), ...(run.also ?? [])];
+    const procedures = walkRouter();
+    for (const path of ["automations.runNow", "automations.pressButton"]) {
+      const declaration = procedures.find(
+        (procedure) => procedure.path === path,
+      )?.declaration;
+      const declared = new Set([
+        ...(declaration?.asks ?? []),
+        ...(declaration?.also ?? []),
+      ]);
+      expect(
+        asked.filter((permission) => !declared.has(permission)),
+        path,
+      ).toEqual([]);
+    }
+  });
+
   it("every HTTP route of the server, as it starts", async () => {
     const env = readEnv({
       DATABASE_URL: url,

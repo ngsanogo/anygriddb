@@ -296,7 +296,7 @@ describe("an export job", () => {
     const stored = await readFile(files, done.fileKey ?? "", 1_000_000);
     const lines = stored?.bytes.toString("utf8").split("\n") ?? [];
     expect(lines).toHaveLength(2_501);
-    expect(lines[0]).toBe("﻿Nom");
+    expect(lines[0]).toBe("\ufeffNom");
     expect(lines.at(-1)).toBe("c2500");
     expect(stored?.bytes.length).toBe((done.result as { size: number }).size);
     expect(seen.at(-1)).toEqual([2_500, 2_500]);
@@ -354,6 +354,34 @@ describe("the file of an export, against the rules of today", () => {
       userId: member,
       rowFilter: null,
       columns: [{ column: "title", access: "write" }],
+    });
+  const hideTitle = () =>
+    narrowOn(db, owner, {
+      tableId,
+      userId: member,
+      rowFilter: null,
+      columns: [{ column: "amount", access: "write" }],
+    });
+  const showAmount = (where?: "open") =>
+    narrowOn(db, owner, {
+      tableId,
+      userId: member,
+      rowFilter: null,
+      columns: [
+        { column: "title", access: "write" },
+        {
+          column: "amount",
+          access: "write",
+          ...(where
+            ? {
+                rows: {
+                  conjunction: "and" as const,
+                  conditions: [{ column: "title", op: "is", value: where }],
+                },
+              }
+            : {}),
+        },
+      ],
     });
   const onlyOpen = () =>
     narrowOn(db, owner, {
@@ -483,6 +511,29 @@ describe("the file of an export, against the rules of today", () => {
         })
       ).download,
     ).toBe(false);
+    await noRule();
+  });
+
+  it("is refused when the field hidden is another than the one it hid", async () => {
+    await hideAmount();
+    const job = await exported();
+    await hideTitle();
+    expect(await readable(job)).toBe(false);
+    await hideAmount();
+    expect(await readable(job)).toBe(true);
+    await noRule();
+  });
+
+  it("is refused once a field it showed on every row is shown on some only", async () => {
+    await showAmount();
+    const everywhere = await exported();
+    expect(await readable(everywhere)).toBe(true);
+    await showAmount("open");
+    expect(await readable(everywhere)).toBe(false);
+    const some = await exported();
+    expect(await readable(some)).toBe(true);
+    await showAmount();
+    expect(await readable(some)).toBe(false);
     await noRule();
   });
 

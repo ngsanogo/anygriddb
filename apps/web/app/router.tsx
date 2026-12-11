@@ -15,7 +15,7 @@ import {
   useRouter,
   type RouteComponent,
 } from "@tanstack/react-router";
-import { lazy, useCallback, type ComponentType } from "react";
+import { useCallback } from "react";
 import { z } from "zod";
 import { accountsSearchSchema } from "../components/admin/accounts-search";
 import {
@@ -31,20 +31,13 @@ import {
   type ChangesSearch,
   type SignInSearch,
 } from "../components/admin/trail-search";
+import { drawing, page } from "../lib/page-code";
 import { useRememberedSearch } from "../lib/remembered-search";
 import { AuthPage } from "../components/auth/auth-page";
 import { InBase } from "../components/shell/in-base";
 import { NotFound } from "../components/shell/not-found";
 import { PageCrashed } from "../components/shell/page-crashed";
 import { reportFailure } from "../lib/report-failure";
-
-/**
- * A page that loads its own code: a share link or the sign-in page does
- * not download the grid. The router shows `Pending` while it loads.
- */
-function page<P extends object>(load: () => Promise<ComponentType<P>>) {
-  return lazy(async () => ({ default: await load() }));
-}
 
 const AppShell = page(() =>
   import("../components/shell/app-shell").then((module) => module.AppShell),
@@ -147,6 +140,9 @@ const NotificationsTab = page(() =>
 );
 const SourcesTab = page(() =>
   import("../components/admin/sources-tab").then((module) => module.SourcesTab),
+);
+const SourcePage = page(() =>
+  import("../components/admin/source-page").then((module) => module.SourcePage),
 );
 const BasesTab = page(() =>
   import("../components/admin/bases-tab").then((module) => module.BasesTab),
@@ -283,9 +279,14 @@ const PublicBase = page(() =>
   ),
 );
 
+/**
+ * What takes a page's place while its code loads. The router keeps the
+ * page before for the wait's first moments (`defaultPendingMs`), so the
+ * shape is drawn at once.
+ */
 function Pending() {
   return (
-    <Loading className="flex-1 overflow-hidden p-6 md:p-10">
+    <Loading waited className="flex-1 overflow-hidden p-6 md:p-10">
       <SkeletonText lines={4} className="max-w-xl" />
     </Loading>
   );
@@ -336,70 +337,70 @@ const signupRoute = createRoute({
 const invitationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/invite/$token",
-  component: function Invitation() {
+  component: drawing([InvitationPage], function Invitation() {
     const { token } = invitationRoute.useParams();
     return <InvitationPage token={token} />;
-  },
+  }),
 });
 
 const resetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/reset/$token",
-  component: function Reset() {
+  component: drawing([ResetPasswordPage], function Reset() {
     const { token } = resetRoute.useParams();
     return <ResetPasswordPage token={token} />;
-  },
+  }),
 });
 
 /** A mail's unsubscribe link (ADR 0123): no session. */
 const unsubscribeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/notify/unsubscribe/$token",
-  component: function Unsubscribe() {
+  component: drawing([UnsubscribePage], function Unsubscribe() {
     const { token } = unsubscribeRoute.useParams();
     return <UnsubscribePage token={token} />;
-  },
+  }),
 });
 
 /** The link a sign-up mails to prove its address (ADR 0058). */
 const confirmSignupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/signup/$token",
-  component: function ConfirmSignup() {
+  component: drawing([ConfirmSignupPage], function ConfirmSignup() {
     const { token } = confirmSignupRoute.useParams();
     return <ConfirmSignupPage token={token} />;
-  },
+  }),
 });
 
 const shareRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/s/$token",
-  component: function Share() {
+  component: drawing([PublicView], function Share() {
     const { token } = shareRoute.useParams();
     return <PublicView key={token} token={token} />;
-  },
+  }),
 });
 
 const baseShareRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/s/b/$token",
-  component: function BaseShare() {
+  component: drawing([PublicBase], function BaseShare() {
     const { token } = baseShareRoute.useParams();
     return <PublicBase key={token} token={token} />;
-  },
+  }),
 });
 
 /** Pages behind a session, inside the sidebar shell. */
-const appRoute = createRoute({
+export const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "app",
-  component: function App() {
+  component: drawing([AppShell], function App() {
     return (
       <AppShell>
         <Outlet />
       </AppShell>
     );
-  },
+  }),
 });
 
 const homeRoute = createRoute({
@@ -415,13 +416,13 @@ const homeRoute = createRoute({
 const adminRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin",
-  component: function Admin() {
+  component: drawing([AdminShell], function Admin() {
     return (
       <div className="flex-1 overflow-y-auto">
         <AdminShell />
       </div>
     );
-  },
+  }),
 });
 
 function adminPage<const Path extends string>(
@@ -455,7 +456,7 @@ const adminAccountsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "people/accounts",
   validateSearch: accountsSearchSchema,
-  component: function Accounts() {
+  component: drawing([AccountsTab], function Accounts() {
     const search = adminAccountsRoute.useSearch();
     const navigate = adminAccountsRoute.useNavigate();
     const router = useRouter();
@@ -472,50 +473,68 @@ const adminAccountsRoute = createRoute({
         }}
       />
     );
-  },
+  }),
 });
 
 const adminAccountRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "people/accounts/$userId",
-  component: function Account() {
+  component: drawing([AccountAdminPage], function Account() {
     const { userId } = adminAccountRoute.useParams();
     return <AccountAdminPage userId={userId} />;
-  },
+  }),
+});
+
+/** A source's connection: a page, since it holds more than a screen. */
+const adminNewSourceRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "sources/new",
+  component: drawing([SourcePage], function NewSource() {
+    return <SourcePage sourceId={null} />;
+  }),
+});
+
+const adminSourceRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "sources/$sourceId",
+  component: drawing([SourcePage], function Source() {
+    const { sourceId } = adminSourceRoute.useParams();
+    return <SourcePage key={sourceId} sourceId={sourceId} />;
+  }),
 });
 
 const adminGroupRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "people/groups/$groupId",
-  component: function Group() {
+  component: drawing([GroupAdminPage], function Group() {
     const { groupId } = adminGroupRoute.useParams();
     return <GroupAdminPage groupId={groupId} />;
-  },
+  }),
 });
 
 const adminReviewRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "people/reviews/$reviewId",
-  component: function Review() {
+  component: drawing([ReviewAdminPage], function Review() {
     const { reviewId } = adminReviewRoute.useParams();
     return <ReviewAdminPage reviewId={reviewId} />;
-  },
+  }),
 });
 
 const adminBaseRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "bases/$baseId",
-  component: function Base() {
+  component: drawing([BaseAdminPage], function Base() {
     const { baseId } = adminBaseRoute.useParams();
     return <BaseAdminPage baseId={baseId} />;
-  },
+  }),
 });
 
 const adminChangesRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "trails",
   validateSearch: changesSearchSchema,
-  component: function Changes() {
+  component: drawing([ChangesTrail], function Changes() {
     const url = adminChangesRoute.useSearch();
     const navigate = adminChangesRoute.useNavigate();
     const go = useCallback(
@@ -538,14 +557,14 @@ const adminChangesRoute = createRoute({
         }}
       />
     );
-  },
+  }),
 });
 
 const adminSignInsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "trails/sign-ins",
   validateSearch: signInSearchSchema,
-  component: function SignIns() {
+  component: drawing([SignInTrail], function SignIns() {
     const url = adminSignInsRoute.useSearch();
     const navigate = adminSignInsRoute.useNavigate();
     const go = useCallback(
@@ -568,14 +587,14 @@ const adminSignInsRoute = createRoute({
         }}
       />
     );
-  },
+  }),
 });
 
 const adminLogsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "instance/logs",
   validateSearch: logsSearchSchema,
-  component: function Logs() {
+  component: drawing([LogsTab], function Logs() {
     const url = adminLogsRoute.useSearch();
     const navigate = adminLogsRoute.useNavigate();
     const go = useCallback(
@@ -598,7 +617,7 @@ const adminLogsRoute = createRoute({
         }}
       />
     );
-  },
+  }),
 });
 
 const adminRoutes = [
@@ -621,6 +640,8 @@ const adminRoutes = [
   adminPage("connections/api", ApiTokensTab),
   adminPage("connections/applications", OauthClientsTab),
   adminPage("sources", SourcesTab),
+  adminNewSourceRoute,
+  adminSourceRoute,
   adminPage("bases", BasesTab),
   adminBaseRoute,
   adminPage("sharing", AccessesTab),
@@ -639,23 +660,23 @@ const adminRoutes = [
 const accountRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/settings",
-  component: function Account() {
+  component: drawing([AccountSettings], function Account() {
     return (
       <div className="flex-1 overflow-y-auto">
         <AccountSettings />
       </div>
     );
-  },
+  }),
 });
 
 /** An access review as whoever manages a base's members answers it. */
 const reviewRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/reviews/$reviewId",
-  component: function Review() {
+  component: drawing([ManagedReviewPage], function Review() {
     const { reviewId } = reviewRoute.useParams();
     return <ManagedReviewPage reviewId={reviewId} />;
-  },
+  }),
 });
 
 const OauthConsentPage = page(() =>
@@ -675,14 +696,14 @@ const oauthConsentRoute = createRoute({
       typeof search.code_challenge === "string" ? search.code_challenge : "",
     state: typeof search.state === "string" ? search.state : undefined,
   }),
-  component: function OauthConsent() {
+  component: drawing([OauthConsentPage], function OauthConsent() {
     const search = oauthConsentRoute.useSearch();
     return (
       <div className="flex-1 overflow-y-auto">
         <OauthConsentPage search={search} />
       </div>
     );
-  },
+  }),
 });
 
 /** A new account's first page: protect it, then bring data. */
@@ -695,7 +716,7 @@ const welcomeRoute = createRoute({
 const baseRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/b/$baseId",
-  component: function Base() {
+  component: drawing([BaseHome], function Base() {
     const { baseId } = baseRoute.useParams();
     // A column, so the page's own spinner stays in the middle.
     return (
@@ -705,13 +726,13 @@ const baseRoute = createRoute({
         </div>
       </InBase>
     );
-  },
+  }),
 });
 
 const baseApiRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/b/$baseId/api",
-  component: function BaseApi() {
+  component: drawing([ApiDocs], function BaseApi() {
     const { baseId } = baseApiRoute.useParams();
     return (
       <InBase baseId={baseId}>
@@ -720,13 +741,13 @@ const baseApiRoute = createRoute({
         </div>
       </InBase>
     );
-  },
+  }),
 });
 
 const baseSettingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/b/$baseId/settings",
-  component: function BaseSettingsPage() {
+  component: drawing([BaseSettings], function BaseSettingsPage() {
     const { baseId } = baseSettingsRoute.useParams();
     return (
       <InBase baseId={baseId}>
@@ -735,13 +756,13 @@ const baseSettingsRoute = createRoute({
         </div>
       </InBase>
     );
-  },
+  }),
 });
 
 const baseActivityRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/b/$baseId/activity",
-  component: function BaseActivityPage() {
+  component: drawing([BaseActivity], function BaseActivityPage() {
     const { baseId } = baseActivityRoute.useParams();
     return (
       <InBase baseId={baseId}>
@@ -750,13 +771,13 @@ const baseActivityRoute = createRoute({
         </div>
       </InBase>
     );
-  },
+  }),
 });
 
 const dashboardsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/b/$baseId/dashboards",
-  component: function Dashboards() {
+  component: drawing([DashboardList], function Dashboards() {
     const { baseId } = dashboardsRoute.useParams();
     return (
       <InBase baseId={baseId}>
@@ -765,20 +786,20 @@ const dashboardsRoute = createRoute({
         </div>
       </InBase>
     );
-  },
+  }),
 });
 
 const dashboardRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/b/$baseId/dashboards/$dashboardId",
-  component: function Dashboard() {
+  component: drawing([DashboardBoard], function Dashboard() {
     const { baseId, dashboardId } = dashboardRoute.useParams();
     return (
       <InBase baseId={baseId}>
         <DashboardBoard baseId={baseId} dashboardId={dashboardId} />
       </InBase>
     );
-  },
+  }),
 });
 
 const tableRoute = createRoute({
@@ -794,7 +815,7 @@ const tableRoute = createRoute({
       .optional()
       .catch(undefined),
   }),
-  component: function Table() {
+  component: drawing([TableWorkspace], function Table() {
     const { baseId, tableId, viewId } = tableRoute.useParams();
     const { row } = tableRoute.useSearch();
     return (
@@ -808,7 +829,7 @@ const tableRoute = createRoute({
         />
       </InBase>
     );
-  },
+  }),
 });
 
 /** A new base: where it starts, then its name, each at its own address. */
@@ -822,10 +843,10 @@ const newBaseRoute = createRoute({
       .optional()
       .catch(undefined),
   }),
-  component: function NewBase() {
+  component: drawing([NewBasePage], function NewBase() {
     const { step, from } = newBaseRoute.useSearch();
     return <NewBasePage step={step} from={from} />;
-  },
+  }),
 });
 
 /** The steps of an import, each at its own address. */
@@ -840,7 +861,7 @@ const baseImportRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/b/$baseId/import",
   validateSearch: importSearch,
-  component: function BaseImportPage() {
+  component: drawing([BaseImport], function BaseImportPage() {
     const { baseId } = baseImportRoute.useParams();
     const { step } = baseImportRoute.useSearch();
     return (
@@ -848,14 +869,14 @@ const baseImportRoute = createRoute({
         <BaseImport baseId={baseId} step={step} />
       </InBase>
     );
-  },
+  }),
 });
 
 const tableImportRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/b/$baseId/t/$tableId/import",
   validateSearch: importSearch,
-  component: function TableImportPage() {
+  component: drawing([TableImport], function TableImportPage() {
     const { baseId, tableId } = tableImportRoute.useParams();
     const { step } = tableImportRoute.useSearch();
     return (
@@ -863,20 +884,20 @@ const tableImportRoute = createRoute({
         <TableImport baseId={baseId} tableId={tableId} step={step} />
       </InBase>
     );
-  },
+  }),
 });
 
 const tableCircuitRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/b/$baseId/t/$tableId/circuit",
-  component: function TableCircuitPage() {
+  component: drawing([TableCircuit], function TableCircuitPage() {
     const { baseId, tableId } = tableCircuitRoute.useParams();
     return (
       <InBase baseId={baseId}>
         <TableCircuit baseId={baseId} tableId={tableId} />
       </InBase>
     );
-  },
+  }),
 });
 
 const tableAutomationsRoute = createRoute({
@@ -886,7 +907,7 @@ const tableAutomationsRoute = createRoute({
     /** The automation's runs rather than its settings. */
     runs: z.boolean().optional().catch(undefined),
   }),
-  component: function TableAutomationsPage() {
+  component: drawing([TableAutomations], function TableAutomationsPage() {
     const { baseId, tableId, automationId } = tableAutomationsRoute.useParams();
     const { runs } = tableAutomationsRoute.useSearch();
     return (
@@ -899,7 +920,7 @@ const tableAutomationsRoute = createRoute({
         />
       </InBase>
     );
-  },
+  }),
 });
 
 /**
@@ -958,6 +979,12 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   defaultPendingComponent: Pending,
+  // A page's code loads with its route (`page`): the page before stays
+  // for these first moments, as any wait draws nothing during them, and
+  // code that came by then is drawn with no wait shown. Once shown, a
+  // wait stays as long as React keeps one, and no longer.
+  defaultPendingMs: 150,
+  defaultPendingMinMs: 0,
   defaultErrorComponent: PageCrashed,
   // The operator learns of a page that could not be drawn.
   defaultOnCatch: (error) => {

@@ -18,6 +18,7 @@ import { VIEW_ICONS } from "../table/view-tabs";
 import { ConfirmDialog } from "./dialogs";
 import { useLingui } from "@lingui/react/macro";
 import { useWhen } from "../../lib/i18n";
+import { LoadFailed } from "./load-failed";
 
 type Entry = RouterOutputs["catalog"]["trash"]["items"][number];
 
@@ -103,6 +104,9 @@ export function TrashDialog(props: {
           <Loading>
             <SkeletonRows />
           </Loading>
+        ) : null}
+        {list.isError && !list.data ? (
+          <LoadFailed error={list.error} part />
         ) : null}
         {list.isSuccess && items.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">

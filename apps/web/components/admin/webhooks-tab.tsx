@@ -10,6 +10,7 @@ import { sortRows } from "../../lib/sort-rows";
 import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
 import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
 
@@ -85,11 +86,7 @@ export function WebhooksTab() {
           <SkeletonRows />
         </Loading>
       ) : null}
-      {access.error ? (
-        <p role="alert" className="text-sm text-danger">
-          {errorText(access.error)}
-        </p>
-      ) : null}
+      {access.error ? <LoadFailed error={access.error} part /> : null}
       {(
         [
           [

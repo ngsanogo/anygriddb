@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FormulaExpr } from "../formula";
+import { MARIADB, MYSQL } from "./dialect";
 import type { EngineCatalog, EngineTable } from "./engine";
 import {
   aggregatesOfField,
@@ -167,7 +168,7 @@ describe("reading a client's table", () => {
       table: { ...kept.table, external: { ...external, dialect: "mysql" } },
     };
     const mysql = buildReadRows(onMysql, { limit: 10 }).text;
-    expect(mysql).toContain("cast(null as char)");
+    expect(mysql).toContain("nullif('', '')");
     expect(mysql).not.toContain("null::");
     const on = (op: "is" | "is_empty") => ({
       conjunction: "and" as const,
@@ -182,6 +183,52 @@ describe("reading a client's table", () => {
         sort: [{ column: "note", direction: "asc" }],
       }),
     ).toThrow(expect.objectContaining({ code: "control_plane_sort" }));
+  });
+
+  it("writes a blank text and a number's text on MySQL as a literal holds its collation", () => {
+    // A cast holds the connection's collation as firmly as a column holds
+    // its own: beside a text field the two have none, and the engine
+    // refuses to compare or sort the value.
+    for (const dialect of [MYSQL, MARIADB]) {
+      expect(dialect.nullOf("text")).toBe("nullif('', '')");
+      expect(dialect.nullOf("number")).toBe("null");
+      const text = dialect.numberText("r.`amount`");
+      expect(text).toContain("concat(r.`amount`)");
+      expect(text).not.toContain(" as char");
+    }
+  });
+
+  it("binds a backslash on MySQL, where a field's SQL is copied by printing it", () => {
+    // To push a condition into the page's subquery, MySQL prints the SQL
+    // of the field it names and reads it again: a backslash written in a
+    // literal comes back as two, and the condition keeps other rows than
+    // the page shows.
+    const space = {
+      pattern: " ",
+      groups: 0,
+      caseless: false,
+      ambiguous: false,
+    };
+    for (const [dialect, signs] of [
+      [MYSQL, ["\\", "\\\\", "\\$"]],
+      [MARIADB, ["\\", "\\\\"]],
+    ] as const) {
+      const bound: unknown[] = [];
+      const bind = (value: unknown) => `$${String(bound.push(value))}`;
+      // A replacement read from a field: its signs are escaped as it is read.
+      const read = dialect.regexReplace("r.`s`", space, { sql: "r.`t`" }, bind);
+      expect(read).not.toContain("\\");
+      expect(bound.slice(0, signs.length)).toEqual(signs);
+      // One written in the formula is escaped once, in its bound text.
+      const written = dialect.regexReplace(
+        "r.`s`",
+        space,
+        [{ text: "a\\b" }, { group: 0 }],
+        bind,
+      );
+      expect(written).not.toContain("\\");
+      expect(bound).toContain(dialect === MYSQL ? "a\\\\b$0" : "a\\\\b\\0");
+    }
   });
 
   it("excludes listed client row ids with a bound NOT IN", () => {

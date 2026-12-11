@@ -5,7 +5,7 @@
  * migration runs in a transaction, where an index cannot be built that way,
  * and built otherwise it would hold every write until it ends.
  */
-import { type Database, SESSION_OPTIONS } from "@anygriddb/db";
+import { type Database, KEEP_ALIVE, SESSION_OPTIONS } from "@anygriddb/db";
 import pg from "pg";
 import { SIGN_IN_INDEXES } from "../integrations/sign-in-feed.js";
 import { indexesValid, TRAIL_INDEXES } from "../integrations/trail-shipping.js";
@@ -46,6 +46,9 @@ export async function buildTrailIndex(
     options: SESSION_OPTIONS,
     connectionTimeoutMillis: CONNECT_MS,
     statement_timeout: BUILD_MS,
+    // A build says nothing until it ends: the system checks meanwhile
+    // that its server is still there.
+    ...KEEP_ALIVE,
   });
   client.on("error", (error: Error) => {
     log.error({ err: error }, "trail index connection failed");

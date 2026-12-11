@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  listRestorePointsInputSchema,
   restoreBaseJobInputSchema,
+  restorePointIdInputSchema,
   restorePointJobInputSchema,
 } from "./restore-points";
 
@@ -39,6 +41,23 @@ describe("restore point inputs", () => {
     expect(
       restoreBaseJobInputSchema.safeParse({ restorePointId: id, extra: 1 })
         .success,
+    ).toBe(false);
+  });
+});
+
+describe("restore points, listed and named", () => {
+  it("lists a base's points by its id, and names one by its own", () => {
+    expect(listRestorePointsInputSchema.parse({ baseId: id })).toEqual({
+      baseId: id,
+    });
+    expect(restorePointIdInputSchema.parse({ restorePointId: id })).toEqual({
+      restorePointId: id,
+    });
+    expect(
+      listRestorePointsInputSchema.safeParse({ baseId: "b" }).success,
+    ).toBe(false);
+    expect(
+      restorePointIdInputSchema.safeParse({ restorePointId: "p" }).success,
     ).toBe(false);
   });
 });

@@ -11,8 +11,16 @@
  *   and logged; publishers chunk their row ids well below that.
  * - The listening connection reconnects on its own. Messages sent while it
  *   was down are lost, so every subscribed tab is told to refresh.
+ * - It only listens: nothing it sends would tell it that its server is
+ *   gone. The system checks for it (`KEEP_ALIVE`), and a server it finds
+ *   gone ends the connection, which reconnects.
  */
-import { SESSION_OPTIONS } from "@anygriddb/db";
+import {
+  ANSWER_MS,
+  KEEP_ALIVE,
+  POOL_WAIT_MS,
+  SESSION_OPTIONS,
+} from "@anygriddb/db";
 import pg from "pg";
 
 const CHANNEL = "anygriddb_realtime";
@@ -61,6 +69,11 @@ export class PgBus implements Bus {
     const client = new pg.Client({
       connectionString: this.connectionString,
       options: SESSION_OPTIONS,
+      // A server that takes the connection and says nothing more would
+      // otherwise hold the next attempt back for as long as it says nothing.
+      connectionTimeoutMillis: POOL_WAIT_MS,
+      query_timeout: POOL_WAIT_MS,
+      ...KEEP_ALIVE,
     });
     client.on("notification", (notice) => {
       if (notice.channel !== CHANNEL || !notice.payload) return;
@@ -142,12 +155,16 @@ export class PgBus implements Bus {
         const batch = this.queue;
         this.queue = [];
         this.flushing = undefined;
-        // One statement: one implicit transaction, one commit lock.
+        // One statement: one implicit transaction, one commit lock. Left
+        // unanswered, it is given up with its connection, as a statement
+        // of the pool's is: whoever waits for it then goes on.
+        const notify = {
+          text: `select pg_notify('${CHANNEL}', p) from unnest($1::text[]) p`,
+          values: [batch],
+          query_timeout: ANSWER_MS,
+        };
         this.pool
-          .query(
-            `select pg_notify('${CHANNEL}', p) from unnest($1::text[]) p`,
-            [batch],
-          )
+          .query(notify)
           .catch((error: unknown) => {
             this.log(error, "realtime publish failed");
           })

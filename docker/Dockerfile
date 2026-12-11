@@ -7,8 +7,20 @@
 # moved tag cannot change it. The weekly dependency update moves the pin.
 FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS base
 ENV TURBO_TELEMETRY_DISABLED=1
-# Node 25 and later ship without Corepack: pnpm comes from npm.
-RUN npm install --global --ignore-scripts pnpm@11.28.8
+# Node 25 and later ship without Corepack: pnpm is its release's archive
+# from npm's registry, held to its SHA-256, so a build stops when what is
+# served under that version is not what was tested. Nothing is installed
+# around it: the archive holds pnpm whole. A new version changes the
+# address and the checksum here (the archive's `sha256sum`, once the
+# archive is held to the registry's `dist.integrity`) and `packageManager`
+# in package.json; `pnpm check` holds the two versions together.
+ADD --checksum=sha256:02bf6cec47fe28f30a224204f924175c2d8750c60e84e315a25cba57ce84da6a \
+    https://registry.npmjs.org/pnpm/-/pnpm-11.28.8.tgz /tmp/pnpm.tgz
+RUN mkdir /opt/pnpm \
+    && tar -xzf /tmp/pnpm.tgz -C /opt/pnpm --strip-components=1 \
+    && rm /tmp/pnpm.tgz \
+    && chmod +x /opt/pnpm/bin/pnpm.mjs \
+    && ln -s /opt/pnpm/bin/pnpm.mjs /usr/local/bin/pnpm
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
 COPY patches patches
@@ -96,10 +108,10 @@ ARG ANYGRIDDB_COMMIT=""
 ARG ANYGRIDDB_CREATED=""
 LABEL org.opencontainers.image.title="AnyGridDB" \
       org.opencontainers.image.description="Open-source spreadsheet interface on real SQL tables" \
-      org.opencontainers.image.licenses="AGPL-3.0-or-later" \
-      org.opencontainers.image.url="https://github.com/anygriddb/anygriddb" \
-      org.opencontainers.image.source="https://github.com/anygriddb/anygriddb" \
-      org.opencontainers.image.documentation="https://github.com/anygriddb/anygriddb/blob/main/docs/operations.md" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.url="https://github.com/ngsanogo/anygriddb" \
+      org.opencontainers.image.source="https://github.com/ngsanogo/anygriddb" \
+      org.opencontainers.image.documentation="https://github.com/ngsanogo/anygriddb/blob/main/docs/operations.md" \
       org.opencontainers.image.version="${ANYGRIDDB_VERSION}" \
       org.opencontainers.image.revision="${ANYGRIDDB_COMMIT}" \
       org.opencontainers.image.created="${ANYGRIDDB_CREATED}"

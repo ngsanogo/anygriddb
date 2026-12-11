@@ -31,19 +31,12 @@ export function NotificationsTab() {
   const providerLabel = useProviderLabel();
   const [draft, setDraft] = useState(newDraft);
 
-  if (providers.isError) {
-    return (
-      <LoadFailed
-        error={providers.error}
-        onRetry={() => void providers.refetch()}
-      />
-    );
-  }
-  if (list.isError) {
-    return (
-      <LoadFailed error={list.error} onRetry={() => void list.refetch()} />
-    );
-  }
+  // What the channels are and what is scheduled: none of it is shown
+  // empty or off for a read that failed.
+  const failed = [providers, list, environment, automations].find(
+    (read) => read.isError && !read.data,
+  );
+  if (failed) return <LoadFailed error={failed.error} />;
   if (!providers.data || !list.data)
     return (
       <Loading>

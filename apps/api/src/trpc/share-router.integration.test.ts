@@ -9,6 +9,8 @@ import { ceilingOf } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
+import { withAudit } from "../data/audit-context.js";
+import { issueShareAccess } from "../data/sharing.js";
 import type { Env } from "../env.js";
 import { createTestDatabase } from "../test-database.js";
 import {
@@ -21,6 +23,7 @@ const suffix = randomBytes(6).toString("hex");
 const PASSWORD = "correct horse battery staple";
 const LINK_PASSWORD = "a link password";
 const ATTEMPTS = ceilingOf("link.password_attempts");
+const PROOF_MS = ceilingOf("protocol.link_unlocked_ms");
 
 describe("a public link's password", () => {
   let db: Database;
@@ -135,6 +138,54 @@ describe("a public link's password", () => {
     expect(
       (await visitor.call().share.rows({ token, access })).rows,
     ).toHaveLength(1);
+  });
+
+  it("takes a proof only within its time", async () => {
+    const made = await link(LINK_PASSWORD);
+    const proof = (at: number) =>
+      issueShareAccess(env.AUTH_ENCRYPTION_KEY, made.id, at);
+    const opens = async (access: string) =>
+      !(await visitor.call().share.open({ token: made.token, access })).locked;
+    expect([
+      await opens(proof(Date.now())),
+      await opens(proof(Date.now() - PROOF_MS - 1_000)),
+    ]).toEqual([true, false]);
+  });
+
+  it("counts the wrong passwords again from nothing once the right one is given", async () => {
+    const { token } = await link(LINK_PASSWORD);
+    for (let attempt = 1; attempt < ATTEMPTS; attempt += 1) {
+      await unlock(token, "a guess");
+    }
+    expect((await unlock(token, LINK_PASSWORD)).locked).toBe(false);
+    for (let attempt = 1; attempt < ATTEMPTS; attempt += 1) {
+      expect((await unlock(token, "a guess")).locked).toBe(true);
+    }
+    expect((await unlock(token, LINK_PASSWORD)).locked).toBe(false);
+  });
+
+  it("knows no link past its end", async () => {
+    const made = await link();
+    expect(
+      (await visitor.call().share.open({ token: made.token })).locked,
+    ).toBe(false);
+    const ownerId = (
+      await db
+        .selectFrom("users")
+        .select("id")
+        .where("email", "=", `owner-${suffix}@example.org`)
+        .executeTakeFirstOrThrow()
+    ).id;
+    await withAudit(db, { userId: ownerId }, (tx) =>
+      tx
+        .updateTable("delegatedAccesses")
+        .set({ endsAt: new Date(Date.now() - 1_000) })
+        .where("id", "=", made.id)
+        .execute(),
+    );
+    expect(
+      await errorCode(visitor.call().share.open({ token: made.token })),
+    ).toBe("unknown_share");
   });
 
   it("knows no link revoked or never made", async () => {

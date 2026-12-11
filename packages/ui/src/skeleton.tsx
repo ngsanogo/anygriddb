@@ -17,9 +17,14 @@ export function Loading(props: {
   children: ReactNode;
   label?: string;
   className?: string;
+  /**
+   * The wait has lasted its first moments already, what was there before
+   * left on screen meanwhile: the shape is drawn at once.
+   */
+  waited?: boolean;
 }) {
   const text = useUiText();
-  const [shown, setShown] = useState(false);
+  const [shown, setShown] = useState(props.waited === true);
   useEffect(() => {
     const timer = window.setTimeout(() => setShown(true), LOADING_DELAY_MS);
     return () => window.clearTimeout(timer);

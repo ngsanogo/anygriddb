@@ -171,9 +171,6 @@ export function typeFormula(
 ): FormulaProblem | FormulaTyped {
   const syntax = checkFormula(source, refs);
   if (syntax) return syntax;
-  if (source.trim() === "") {
-    return { code: "invalid_formula", from: 0, to: 0 };
-  }
   try {
     const expr = parseFormula(source, refs);
     const catalog = catalogForFormulaTypes(ctx);

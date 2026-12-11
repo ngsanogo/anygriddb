@@ -48,6 +48,53 @@ describe("parseJsonPath", () => {
   });
 });
 
+describe("a JSON path, at its edges", () => {
+  const refused = (path: string) => () => parseJsonPath(path);
+
+  it("refuses a path naming JSON_EXTRACT, an empty one first", () => {
+    for (const path of [
+      "",
+      "   ",
+      "a",
+      "$x",
+      '$x"a"]',
+      "$[xyx]",
+      "$.1a",
+      "$.-.b",
+    ]) {
+      expect(refused(path), JSON.stringify(path)).toThrow(
+        expect.objectContaining({
+          code: "invalid_arguments",
+          detail: "json_extract",
+        }),
+      );
+    }
+  });
+
+  it("reads a path written with spaces around it, or from a place without $", () => {
+    expect(parseJsonPath("  $.a  ")).toEqual([{ key: "a" }]);
+    expect(parseJsonPath("[3].a")).toEqual([{ index: 3 }, { key: "a" }]);
+  });
+
+  it("reads a quoted name after a point, then what follows it", () => {
+    expect(parseJsonPath('$."a b".c')).toEqual([{ key: "a b" }, { key: "c" }]);
+  });
+
+  it("reads a place of 1 to 7 digits", () => {
+    expect(parseJsonPath("$[12]")).toEqual([{ index: 12 }]);
+    expect(parseJsonPath("$[9999999]")).toEqual([{ index: 9_999_999 }]);
+    expect(refused("$[12345678]")).toThrow("Invalid arguments");
+  });
+
+  it("reads a path of 1,000 characters and not one more", () => {
+    expect(parseJsonPath(`$.${"a".repeat(998)}`)).toEqual([
+      { key: "a".repeat(998) },
+    ]);
+    expect(refused(`$.${"a".repeat(999)}`)).toThrow("Invalid arguments");
+    expect(parseJsonPath(` $.${"a".repeat(998)} `)).toHaveLength(1);
+  });
+});
+
 describe("server versions", () => {
   it("reads each engine's version text", () => {
     expect(parseServerVersion("16.4 (Debian 16.4-1.pgdg120+1)")).toEqual([

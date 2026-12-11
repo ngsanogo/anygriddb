@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 /**
  * What the instance can tell a channel (ADR 0092). A caller emits one of
  * these and does not know which channels are configured. The payload
@@ -54,28 +52,8 @@ export function jobEventType(
   return "job.failed";
 }
 
-const instanceEventFieldsSchema = z
-  .record(
-    z.string().regex(/^[a-z0-9_]{1,40}$/),
-    z.union([z.string().max(200), z.number(), z.boolean()]),
-  )
-  .refine((fields) => Object.keys(fields).length <= 20, {
-    error: "too many fields",
-  });
-
-export const instanceEventSchema = z
-  .object({
-    id: z.uuid(),
-    type: z.enum(INSTANCE_EVENT_TYPES),
-    at: z.iso.datetime(),
-    subject: z.string().min(1).max(200),
-    fields: instanceEventFieldsSchema,
-  })
-  .strict();
-
-export type InstanceEvent = z.infer<typeof instanceEventSchema>;
-
-export type InstanceEventFields = z.infer<typeof instanceEventFieldsSchema>;
+/** What an event says beyond its subject: ids, codes, counts, never a row. */
+type InstanceEventFields = Readonly<Record<string, string | number | boolean>>;
 
 /** A short English description. Channels that show a sentence use this. */
 export function instanceEventText(event: {

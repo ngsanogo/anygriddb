@@ -29,3 +29,79 @@ describe("made names", () => {
     expect(acceptedLocale("de, it;q=0.5")).toBeUndefined();
   });
 });
+
+describe("made names, each language whole", () => {
+  it("writes every name in English, and every one in French", () => {
+    const en = madeNames("en");
+    expect([
+      en.locale,
+      en.grid,
+      en.field,
+      en.name,
+      en.view,
+      en.account,
+    ]).toEqual(["en", "Grid", "Field", "Name", "View", "Account"]);
+    expect([en.copy("Plan"), en.copy("Plan", 2), en.restored("Plan")]).toEqual([
+      "Plan (copy)",
+      "Plan (copy 2)",
+      "Plan (restored)",
+    ]);
+    expect(en.automation("Close")).toBe("Automation “Close”");
+    const fr = madeNames("fr");
+    expect([
+      fr.locale,
+      fr.grid,
+      fr.field,
+      fr.name,
+      fr.view,
+      fr.account,
+    ]).toEqual(["fr", "Grille", "Champ", "Nom", "Vue", "Compte"]);
+    expect([fr.copy("Plan"), fr.copy("Plan", 2), fr.restored("Plan")]).toEqual([
+      "Plan (copie)",
+      "Plan (copie 2)",
+      "Plan (restaurée)",
+    ]);
+    expect(fr.automation("Clore")).toBe("Automatisation «\u00a0Clore\u00a0»");
+  });
+});
+
+describe("the language a header prefers, at its edges", () => {
+  it("keeps the header's order between equal weights", () => {
+    expect(acceptedLocale("en,fr")).toBe("en");
+    expect(acceptedLocale("fr,en")).toBe("fr");
+    expect(acceptedLocale("de,fr,en")).toBe("fr");
+    expect(acceptedLocale("de,en,fr")).toBe("en");
+  });
+
+  it("leaves out a language of weight 0", () => {
+    expect(acceptedLocale("fr;q=0")).toBeUndefined();
+    expect(acceptedLocale("fr;q=0,en;q=0.1")).toBe("en");
+  });
+
+  it("reads a weight with spaces around its parts, and nothing else as one", () => {
+    for (const header of [
+      "fr; q=0.1,en;q=0.5",
+      "fr;q =0.1,en;q=0.5",
+      "fr;q= 0.1,en;q=0.5",
+      "fr;q=0.1 ;level=1,en;q=0.5",
+      "fr;level=1;q=0.1,en;q=0.5",
+    ]) {
+      expect(acceptedLocale(header), header).toBe("en");
+    }
+    // Not a weight: the language keeps weight 1.
+    for (const header of [
+      "fr;xq=0.1,en;q=0.5",
+      "fr;q=0.1x,en;q=0.5",
+      "fr;level=1,en;q=0.5",
+    ]) {
+      expect(acceptedLocale(header), header).toBe("fr");
+    }
+    expect(acceptedLocale("en;q=0.1, fr ;q=0.9")).toBe("fr");
+  });
+
+  it("reads the first 20 languages a header names, no more", () => {
+    const others = Array.from({ length: 19 }, () => "de");
+    expect(acceptedLocale([...others, "fr"].join(","))).toBe("fr");
+    expect(acceptedLocale([...others, "de", "fr"].join(","))).toBeUndefined();
+  });
+});

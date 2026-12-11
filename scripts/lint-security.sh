@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Checks what the compiler and ESLint do not read: every shell script
 # (ShellCheck), the image's recipe (Hadolint), and the whole git history for
-# secrets (Gitleaks). A value known to be made up is listed by its
-# fingerprint in `.gitleaksignore`, so that the same file can still be
-# refused for a new one.
+# secrets (Gitleaks). A value known to be made up is let through by
+# `.gitleaks.toml`: its file, its rule and the value itself, so that the
+# same file is still refused for a new one, whichever commit holds it.
 #
 #   scripts/lint-security.sh
 #
@@ -15,8 +15,8 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-SHELLCHECK_VERSION=0.11.0
-SHELLCHECK_SHA256=8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+SHELLCHECK_VERSION=0.12.0
+SHELLCHECK_SHA256=28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
 HADOLINT_VERSION=2.15.1
 HADOLINT_SHA256=c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
 GITLEAKS_VERSION=8.30.1
@@ -57,5 +57,5 @@ fi
 mapfile -t scripts < <(git ls-files '*.sh')
 shellcheck --external-sources --source-path=SCRIPTDIR "${scripts[@]}"
 hadolint docker/Dockerfile
-gitleaks git --no-banner --redact --log-level=warn .
+gitleaks git --no-banner --redact --log-level=warn --config .gitleaks.toml .
 echo "Scripts, image recipe and history are clean (${#scripts[@]} scripts)."

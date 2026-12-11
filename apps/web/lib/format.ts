@@ -4,7 +4,6 @@ import type { CatalogColumn, Collaborator } from "./types";
 type Locale = "fr" | "en";
 
 const DATE_STYLES: Record<string, Intl.DateTimeFormatOptions> = {
-  iso: { year: "numeric", month: "2-digit", day: "2-digit" },
   eu: { year: "numeric", month: "2-digit", day: "2-digit" },
   us: { year: "numeric", month: "2-digit", day: "2-digit" },
   long: { year: "numeric", month: "long", day: "numeric" },
@@ -165,6 +164,28 @@ export function formatAggregate(
   return cellText(value);
 }
 
+/** The day an instant falls on in a zone (the reader's when none). */
+function dayIn(
+  at: Date,
+  timeZone: string | undefined,
+): { year: number; month: number; day: number } {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((item) => item.type === type)?.value);
+  return { year: part("year"), month: part("month"), day: part("day") };
+}
+
+/** That day, counted in days: two of them are as many days apart. */
+function dayNumber(at: Date, timeZone: string | undefined): number {
+  const { year, month, day } = dayIn(at, timeZone);
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
 export function formatDate(
   value: string,
   locale: Locale,
@@ -181,10 +202,28 @@ export function formatDate(
     return value;
   }
   if (format?.format === "relative") {
-    const days = Math.round((date.getTime() - Date.now()) / 86_400_000);
+    // Days of the calendar, not spans of 24 hours: a date is the day it
+    // names, an instant the day it falls on where it is shown, and both
+    // are counted from the reader's today there.
+    const zone = withTime ? format.timeZone : undefined;
+    const days =
+      dayNumber(date, withTime ? zone : "UTC") - dayNumber(new Date(), zone);
     return new Intl.RelativeTimeFormat(localeTag(locale), {
       numeric: "auto",
     }).format(days, "day");
+  }
+  if (format?.format === "iso") {
+    // With its time, in the field's zone: the day as ISO writes it, the
+    // time as every other format does.
+    const { year, month, day } = dayIn(date, format.timeZone);
+    const two = (part: number) => String(part).padStart(2, "0");
+    const time = new Intl.DateTimeFormat(localeTag(locale), {
+      timeZone: format.timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: format.hour12 ?? false,
+    }).format(date);
+    return `${String(year).padStart(4, "0")}-${two(month)}-${two(day)} ${time}`;
   }
   const options: Intl.DateTimeFormatOptions = {
     ...(DATE_STYLES[format?.format ?? "eu"] ?? DATE_STYLES.eu),

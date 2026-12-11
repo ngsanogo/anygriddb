@@ -309,7 +309,6 @@ export function FieldInput({
           aria-describedby={aria["aria-describedby"]}
           aria-required={required || undefined}
           onChange={(next) => onChange(next === null ? "" : String(next))}
-          onCommit={(next) => onChange(next === null ? "" : String(next))}
         />
       );
     }
@@ -521,7 +520,7 @@ export function FormView(props: ViewProps) {
           {props.canEdit ? (
             <input
               aria-label={t`Form title`}
-              className="w-full bg-transparent text-title font-semibold outline-none"
+              className="w-full rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring bg-transparent text-title font-semibold"
               defaultValue={form.title ?? ""}
               placeholder={t`Form title`}
               onBlur={(event) =>
@@ -535,7 +534,7 @@ export function FormView(props: ViewProps) {
           {props.canEdit ? (
             <textarea
               aria-label={t`Form description`}
-              className="mt-2 w-full resize-none bg-transparent text-sm text-muted-foreground outline-none"
+              className="mt-2 w-full resize-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring bg-transparent text-sm text-muted-foreground"
               defaultValue={form.description ?? ""}
               placeholder={t`Description (optional)`}
               onBlur={(event) =>

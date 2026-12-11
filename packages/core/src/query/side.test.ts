@@ -125,6 +125,78 @@ describe("side tables", () => {
     ).toThrow(/Invalid cell/);
   });
 
+  it("writes a row's side values on Oracle by a merge", () => {
+    expect(
+      buildSideUpsert(table("oracle", [id, status]), "7", [
+        { column: status, value: "Actif" },
+      ]),
+    ).toEqual({
+      text: `merge into "ag_side"."ag_t_1" t using (select cast($1 as int) as "id", $2 as "ag_status" from dual) src on (t."id" = src."id") when matched then update set t."ag_status" = src."ag_status" when not matched then insert ("id", "ag_status") values (src."id", src."ag_status")`,
+      values: ["7", "Actif"],
+    });
+  });
+
+  it("refuses a side write that sets nothing, or on a table without a side table", () => {
+    expect(() =>
+      buildSideUpsert(table("postgres", [id, status]), "7", []),
+    ).toThrow(expect.objectContaining({ code: "no_columns" }));
+    const { side: _side, ...bare } = table("postgres", [id, status])
+      .external ?? {
+      sourceId: "s",
+      dialect: "postgres" as const,
+      schema: "erp",
+      name: "customers",
+      key: ["id"],
+    };
+    expect(() =>
+      buildSideUpsert(
+        { ...table("postgres", [id, status]), external: bare },
+        "7",
+        [{ column: status, value: "Actif" }],
+      ),
+    ).toThrow(expect.objectContaining({ code: "internal_error" }));
+  });
+
+  it("adds Oracle's empty side rows in one block, each where it is missing", () => {
+    expect(buildSideEnsure(table("oracle", [id]), ["1", "2"])).toEqual({
+      text: `begin insert into "ag_side"."ag_t_1" ("id") select cast($2 as int) from dual where not exists (select 1 from "ag_side"."ag_t_1" where "id" = cast($1 as int)); insert into "ag_side"."ag_t_1" ("id") select cast($4 as int) from dual where not exists (select 1 from "ag_side"."ag_t_1" where "id" = cast($3 as int)); end;`,
+      values: ["1", "1", "2", "2"],
+    });
+  });
+
+  it("keys a side row by every key column of its client's row", () => {
+    const a = column("a", "number", "int");
+    const b = column("b", "text", "varchar(8)");
+    const keyed = (dialect: DialectName): EngineTable => {
+      const base = table(dialect, [a, b, status]);
+      if (!base.external) throw new Error("external");
+      return { ...base, external: { ...base.external, key: ["a", "b"] } };
+    };
+    const values = [{ column: status, value: "Actif" }];
+    expect(buildSideTable(keyed("postgres")).text).toBe(
+      `create table "ag_side"."ag_t_1" ("a" int not null, "b" varchar(8) not null, primary key ("a", "b"))`,
+    );
+    expect(buildSideUpsert(keyed("postgres"), '[1, "X"]', values)).toEqual({
+      text: `insert into "ag_side"."ag_t_1" ("a", "b", "ag_status") values ($1, $2, $3) on conflict ("a", "b") do update set "ag_status" = excluded."ag_status"`,
+      values: ["1", "X", "Actif"],
+    });
+    expect(
+      buildSideUpsert(keyed("sqlserver"), '{"k0": 1, "k1": "X"}', values).text,
+    ).toBe(
+      `update "ag_side"."ag_t_1" set "ag_status" = $3 where "a" = cast($1 as int) and "b" = cast($2 as varchar(8)); if @@rowcount = 0 insert into "ag_side"."ag_t_1" ("a", "b", "ag_status") values (cast($1 as int), cast($2 as varchar(8)), $3)`,
+    );
+    expect(buildSideUpsert(keyed("oracle"), '[1, "X"]', values).text).toBe(
+      `merge into "ag_side"."ag_t_1" t using (select cast($1 as int) as "a", cast($2 as varchar(8)) as "b", $3 as "ag_status" from dual) src on (t."a" = src."a" and t."b" = src."b") when matched then update set t."ag_status" = src."ag_status" when not matched then insert ("a", "b", "ag_status") values (src."a", src."b", src."ag_status")`,
+    );
+    expect(buildSideEnsure(keyed("mysql"), ['[1, "X"]'])).toEqual({
+      text: `insert ignore into "ag_side"."ag_t_1" ("a", "b") values ($1, $2)`,
+      values: ["1", "X"],
+    });
+    expect(buildSideEnsure(keyed("oracle"), ['[1, "X"]'])?.text).toBe(
+      `begin insert into "ag_side"."ag_t_1" ("a", "b") select cast($3 as int), cast($4 as varchar(8)) from dual where not exists (select 1 from "ag_side"."ag_t_1" where "a" = cast($1 as int) and "b" = cast($2 as varchar(8))); end;`,
+    );
+  });
+
   it("locks side rows, adding empty ones where the engine needs a row to lock", () => {
     expect(buildSideEnsure(table("postgres", [id]), ["1", "2"])).toEqual({
       text: `insert into "ag_side"."ag_t_1" ("id") values ($1), ($2) on conflict do nothing`,

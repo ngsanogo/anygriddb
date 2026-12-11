@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { SESSION_COOKIE, sessionIdentities } from "../auth/session.js";
 import { keyRing } from "../auth/key-ring.js";
 import { withAudit } from "./audit-context.js";
+import { ERASED_USER_ID } from "./erasure.js";
 import { bindRole, setMemberRole } from "./members.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 import { giveOnTableOnly } from "./sharing.test-helpers.js";
@@ -283,6 +284,27 @@ describe("acting as another person", () => {
         expect(answer.body).toContain("mine");
         expect(answer.body).not.toContain("theirs");
         expect(answer.body).not.toContain("salary");
+        // What it writes there names the person, as in the app.
+        const made = await app.inject({
+          method: "POST",
+          url: `/api/v1/tables/${tableId}/records`,
+          cookies: { [SESSION_COOKIE]: admin.jar[SESSION_COOKIE] ?? "" },
+          headers: { origin: "https://grid.example.org" },
+          payload: { records: [{ fields: { who: "mine" } }] },
+        });
+        expect(made.statusCode).toBe(200);
+        const id = made.json<{ records: Array<{ id: string }> }>().records[0]
+          ?.id;
+        const event = await db
+          .selectFrom("auditEvents")
+          .select(["userId", "impersonatedUserId"])
+          .where("tableId", "=", tableId)
+          .where("recordId", "=", id ?? "")
+          .executeTakeFirst();
+        expect(event).toEqual({
+          userId: adminId,
+          impersonatedUserId: memberId,
+        });
       } finally {
         await app.close();
       }
@@ -341,6 +363,86 @@ describe("acting as another person", () => {
       }
     });
 
+    it("ends for good the moment its person may no longer be acted as", async () => {
+      const acting = () =>
+        db
+          .updateTable("sessions")
+          .where("userId", "=", adminId)
+          .where("impersonatedUserId", "is not", null);
+      const disable = (at: Date | null) =>
+        withAudit(db, { userId: adminId, source: "test" }, (tx) =>
+          tx
+            .updateTable("users")
+            .set({ disabledAt: at })
+            .where("id", "=", memberId)
+            .execute(),
+        );
+      const ended = async () =>
+        Number(
+          (
+            await db
+              .selectFrom("authEvents")
+              .select(db.fn.countAll<string>().as("n"))
+              .where("action", "=", "acting_as_ended")
+              .where("actorId", "=", adminId)
+              .where("method", "=", "admin")
+              .where("detail", "=", "expired")
+              .executeTakeFirstOrThrow()
+          ).n,
+        );
+      const none = async () => undefined;
+      const changes: [
+        string,
+        () => Promise<unknown>,
+        () => Promise<unknown>,
+      ][] = [
+        [
+          "its window passed",
+          () =>
+            acting()
+              .set({ impersonateUntil: new Date(Date.now() - 1_000) })
+              .execute(),
+          none,
+        ],
+        ["the person disabled", () => disable(new Date()), () => disable(null)],
+        ...(["administrator", "support", "auditor"] as const).map(
+          (role): [string, () => Promise<unknown>, () => Promise<unknown>] => [
+            `the person made ${role}`,
+            () => giveInstanceRole(db, memberId, role, true),
+            () => giveInstanceRole(db, memberId, role, false),
+          ],
+        ),
+        [
+          "the person's account erased",
+          () => acting().set({ impersonatedUserId: ERASED_USER_ID }).execute(),
+          none,
+        ],
+      ];
+      for (const [what, change, undo] of changes) {
+        await act();
+        expect(
+          (await admin.call().session.current())?.actingAs,
+          what,
+        ).not.toBeNull();
+        const before = await ended();
+        await change();
+        try {
+          expect(
+            (await admin.call().session.current())?.actingAs,
+            what,
+          ).toBeNull();
+          expect(await ended(), what).toBe(before + 1);
+        } finally {
+          await undo();
+        }
+        // Ended, not set aside: the change undone, it does not start again.
+        expect(
+          (await admin.call().session.current())?.actingAs,
+          what,
+        ).toBeNull();
+      }
+    });
+
     it("names the person beside the administrator on what an open and a print write", async () => {
       await admin.call().catalog.updateTable({ tableId, trailReads: true });
       // Their own open within the hour does not stand for the person's.
@@ -360,6 +462,10 @@ describe("acting as another person", () => {
         { action: "open", userId: adminId, impersonatedUserId: memberId },
         { action: "export", userId: adminId, impersonatedUserId: memberId },
       ]);
+    });
+
+    it("tells a socket of no session that it holds none", async () => {
+      expect(await sessionIdentities(db, [])).toEqual(new Map());
     });
 
     it("tells a socket whose rights its session holds now", async () => {

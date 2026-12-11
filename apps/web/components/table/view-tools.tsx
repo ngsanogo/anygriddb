@@ -201,6 +201,10 @@ export function FilterControl(props: {
   const { t } = useLingui();
   const { draft } = props;
   const filterCount = countConditions(props.filter);
+  const filterLabel =
+    filterCount > 0
+      ? plural(filterCount, { one: "# filter", other: "# filters" })
+      : t`Filter`;
   return (
     <Popover
       open={props.open}
@@ -213,11 +217,18 @@ export function FilterControl(props: {
       }}
     >
       <PopoverTrigger asChild>
-        <ToolButton active={filterCount > 0 && !props.disabled}>
+        {/* On a phone the bar keeps the funnel and the count alone: with
+            the word it ran past the screen's edge, in French and with
+            filters on. */}
+        <ToolButton
+          active={filterCount > 0 && !props.disabled}
+          aria-label={filterLabel}
+        >
           <Filter className="h-3.5 w-3.5" aria-hidden />
-          {filterCount > 0
-            ? plural(filterCount, { one: "# filter", other: "# filters" })
-            : t`Filter`}
+          {filterCount > 0 ? (
+            <span className="md:hidden">{filterCount}</span>
+          ) : null}
+          <span className="max-md:hidden">{filterLabel}</span>
         </ToolButton>
       </PopoverTrigger>
       <PopoverContent className="w-[40rem] max-w-[95vw]">

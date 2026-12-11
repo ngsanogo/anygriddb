@@ -1,5 +1,17 @@
-import { describe, expect, it } from "vitest";
-import { goesAlone, outlivingFetch } from "./trpc";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  KEEPALIVE_BUDGET_BYTES,
+  releaseKeepalive,
+  reserveKeepalive,
+} from "./keepalive-budget";
+import { refusedAs, unreached } from "./errors";
+import { awaitedFetch, createClient, goesAlone, outlivingFetch } from "./trpc";
+import { hasUnsentChanges } from "./unsent-changes";
+
+afterEach(() => {
+  releaseKeepalive(KEEPALIVE_BUDGET_BYTES);
+  vi.unstubAllGlobals();
+});
 
 describe("calls that leave the batch", () => {
   it("sends the reads that may take seconds on their own", () => {
@@ -17,6 +29,60 @@ describe("calls that leave the batch", () => {
   it("keeps quick reads in the batch", () => {
     expect(goesAlone({ type: "query", path: "rows.read" })).toBe(false);
     expect(goesAlone({ type: "query", path: "catalog.list" })).toBe(false);
+  });
+});
+
+describe("a read its page waits for", () => {
+  /** A browser whose fetch notes what it is asked and answers a batch. */
+  function browser() {
+    const asked: Array<{ url: string; init: RequestInit | undefined }> = [];
+    const fetch = (url: RequestInfo | URL, init?: RequestInit) => {
+      const address =
+        typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
+      asked.push({ url: address, init });
+      const answer = init?.method === "POST" ? {} : [{}];
+      return Promise.resolve(
+        new Response(JSON.stringify(answer), {
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    };
+    vi.stubGlobal("window", { fetch });
+    return asked;
+  }
+
+  it("is sent ahead of what the browser ranks under it", async () => {
+    const asked: Array<RequestInit | undefined> = [];
+    const send = (_url: RequestInfo | URL, init?: RequestInit) => {
+      asked.push(init);
+      return Promise.resolve(new Response("{}"));
+    };
+    const signal = new AbortController().signal;
+    await awaitedFetch(send)("/trpc/session.current", {
+      method: "GET",
+      signal,
+    });
+    expect(asked).toEqual([{ method: "GET", signal, priority: "high" }]);
+  });
+
+  it("is how the app sends its batched reads", async () => {
+    const asked = browser();
+    await createClient()
+      .session.current.query()
+      .catch(() => undefined);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.url).toContain("/trpc/session.current?batch=1");
+    expect(asked[0]?.init?.priority).toBe("high");
+  });
+
+  it("is not what a change is: it keeps the browser's own rank", async () => {
+    const asked = browser();
+    await createClient()
+      .auth.logout.mutate()
+      .catch(() => undefined);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.init?.method).toBe("POST");
+    expect(asked[0]?.init?.priority).toBeUndefined();
   });
 });
 
@@ -50,7 +116,7 @@ describe("a change that outlives its page", () => {
     const fetchOut = outlivingFetch(send);
     const large = fetchOut("/trpc/rows.insertMany", {
       method: "POST",
-      body: "x".repeat(48_001),
+      body: "x".repeat(KEEPALIVE_BUDGET_BYTES + 1),
     });
     const read = fetchOut("/trpc/rows.read?input=%7B%7D", { method: "GET" });
     expect(asked.map((init) => init?.keepalive)).toEqual([
@@ -61,10 +127,32 @@ describe("a change that outlives its page", () => {
     await Promise.all([large, read]);
   });
 
+  it("asks before the page is left while a change it would cut is sent", async () => {
+    const { answers, send } = held();
+    const fetchOut = outlivingFetch(send);
+    const small = fetchOut("/trpc/rows.updateMany", {
+      method: "POST",
+      body: JSON.stringify({ name: "Alpha" }),
+    });
+    const read = fetchOut("/trpc/rows.read?input=%7B%7D", { method: "GET" });
+    expect(hasUnsentChanges()).toBe(false);
+    const large = fetchOut("/trpc/rows.insertMany", {
+      method: "POST",
+      body: "x".repeat(KEEPALIVE_BUDGET_BYTES + 1),
+    });
+    expect(hasUnsentChanges()).toBe(true);
+    for (const answer of answers) answer();
+    await Promise.all([small, read, large]);
+    expect(hasUnsentChanges()).toBe(false);
+  });
+
   it("keeps no more than the browser allows in flight, then frees it", async () => {
     const { asked, answers, send } = held();
     const fetchOut = outlivingFetch(send);
-    const half = { method: "POST", body: "x".repeat(30_000) };
+    const half = {
+      method: "POST",
+      body: "x".repeat(Math.floor(KEEPALIVE_BUDGET_BYTES / 2) + 1),
+    };
     const first = fetchOut("/trpc/a", half);
     const second = fetchOut("/trpc/b", half);
     expect(asked.map((init) => init?.keepalive)).toEqual([true, undefined]);
@@ -75,5 +163,53 @@ describe("a change that outlives its page", () => {
     answers[1]?.();
     answers[2]?.();
     await Promise.all([second, third]);
+  });
+
+  it("leaves a failure's report its share of the budget", async () => {
+    // A report already in flight (some 7 KB) and a change that would
+    // fill what is left together past 64 KiB: the change goes without
+    // keepalive, so the browser does not refuse either.
+    const heldForReport = 7_000;
+    expect(reserveKeepalive(heldForReport)).toBe(true);
+    const { asked, answers, send } = held();
+    const fetchOut = outlivingFetch(send);
+    const almost = fetchOut("/trpc/rows.updateMany", {
+      method: "POST",
+      body: "x".repeat(KEEPALIVE_BUDGET_BYTES - heldForReport + 1),
+    });
+    expect(asked[0]?.keepalive).toBeUndefined();
+    answers[0]?.();
+    await almost;
+    releaseKeepalive(heldForReport);
+  });
+});
+
+describe("a call the server refuses before its procedure runs", () => {
+  it("reaches its caller with the server's code, a read and a change alike", async () => {
+    // The address's rate limit, as the server says it: an HTTP route's
+    // refusal, not the envelope the procedures answer in.
+    const fetch = () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            error: "Too many requests from this address",
+            code: "rate_limited",
+          }),
+          { status: 429, headers: { "content-type": "application/json" } },
+        ),
+      );
+    vi.stubGlobal("window", { fetch });
+    const client = createClient();
+    const read: unknown = await client.session.current
+      .query()
+      .catch((cause: unknown) => cause);
+    const change: unknown = await client.auth.logout
+      .mutate()
+      .catch((cause: unknown) => cause);
+    for (const failure of [read, change]) {
+      expect(refusedAs(failure, "rate_limited")).toBe(true);
+      // Not a connection lost: the page would say to check it.
+      expect(unreached(failure)).toBe(false);
+    }
   });
 });

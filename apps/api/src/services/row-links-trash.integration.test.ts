@@ -145,7 +145,7 @@ describe("a row's links through the trash", () => {
   }
 
   async function events(tableId: string, rowId: string) {
-    return readAudit(db, tableId, rowId);
+    return (await readAudit(db, tableId, rowId)).events;
   }
 
   async function refusal(write: Promise<unknown>): Promise<string> {
@@ -406,6 +406,26 @@ describe("a row's links through the trash", () => {
           deleteRows(deps(), await scopeOf(sources), [source], meta),
         ),
       ).toBe("row_locked");
+    });
+
+    it("comes back with the links of its last deletion, not an earlier one's, beside a row deleted before both", async () => {
+      const { target, sources, targetRow, source } = await manyToMany();
+      const other = await row(target, "other");
+      const early = await row(sources, "early");
+      const scope = async () => scopeOf(sources);
+      await deleteRows(deps(), await scope(), [early], meta);
+      // Deleted linked to the target, back, linked to the other instead,
+      // and deleted again.
+      await deleteRows(deps(), await scope(), [source], meta);
+      await restoreRows(deps(), await scope(), [source], meta);
+      await link(sources, source, "items", [other]);
+      await deleteRows(deps(), await scope(), [source], meta);
+      // Restored with a row deleted before both: what the first deletion
+      // kept is read too, and is not its own.
+      await restoreRows(deps(), await scope(), [early, source], meta);
+      expect(await linked(sources, source, "items")).toEqual([other]);
+      expect(await linked(sources, early, "items")).toEqual([]);
+      expect(targetRow).not.toBe(other);
     });
 
     it("does not link a row locked since, and says so", async () => {
@@ -792,6 +812,26 @@ describe("a row's links through the trash", () => {
       }
     });
 
+    it("leaves what was noted for a deletion to that deletion", async () => {
+      const { target, sources, targetRow, source } = await manyToMany();
+      const early = await row(sources, "early");
+      const scope = async () => scopeOf(sources);
+      await deleteRows(deps(), await scope(), [early], meta);
+      // The target goes, then the source; the target's return notes the
+      // link beside the source's delete, and the source gets it back.
+      await deleteRows(deps(), await scopeOf(target), [targetRow], meta);
+      await deleteRows(deps(), await scope(), [source], meta);
+      await restoreRows(deps(), await scopeOf(target), [targetRow], meta);
+      await restoreRows(deps(), await scope(), [source], meta);
+      expect(await linked(sources, source, "items")).toEqual([targetRow]);
+      // Unlinked, deleted again, and back beside a row deleted before
+      // all of it: the note names the first delete, not this one.
+      await link(sources, source, "items", []);
+      await deleteRows(deps(), await scope(), [source], meta);
+      await restoreRows(deps(), await scope(), [early, source], meta);
+      expect(await linked(sources, source, "items")).toEqual([]);
+    });
+
     it("leaves a key set meanwhile, and a holder locked meanwhile", async () => {
       const first = await oneToMany();
       const other = await row(first.target, "other");
@@ -924,6 +964,35 @@ describe("a row's links through the trash", () => {
       );
       expect(restored.linksNotRestored).toBe(0);
       expect(await linked(holders, holder, "parent")).toEqual([targetRow]);
+    });
+
+    it("are all found when one delete removed many, read a delete a page", async () => {
+      const { target, holders } = await oneToMany();
+      const rows = [await row(target, "one"), await row(target, "two")];
+      for (const [index, rowId] of rows.entries()) {
+        await link(
+          holders,
+          await row(holders, `holder ${String(index)}`),
+          "parent",
+          [rowId],
+        );
+      }
+      const found = await findLiveTable(db, target);
+      if (!found) throw new Error("no table");
+      // One delete, from before the links were kept: its events share an
+      // instant.
+      await withAudit(
+        db,
+        { userId: owner, tableId: target, source: "web" },
+        (tx) =>
+          runRows(tx, {
+            text: `delete from "${found.physicalName}"`,
+            values: [],
+          }),
+      );
+      expect(await recoverTrashedLinks(db, { dryRun: true, page: 1 })).toEqual(
+        await recoverTrashedLinks(db, { dryRun: true }),
+      );
     });
 
     it("leave the key a foreign key clears in its own row's history", async () => {

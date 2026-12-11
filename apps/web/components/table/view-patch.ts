@@ -1,3 +1,4 @@
+import { holdUntilSent } from "../../lib/unsent-changes";
 import type { ViewPatch } from "./view-toolbar";
 
 /**
@@ -15,12 +16,22 @@ export function withoutSaved(local: ViewPatch, saved: ViewPatch): ViewPatch {
 /**
  * Saves run one after another, in the order they were asked: two quick
  * changes of one setting are stored as they were made, the last one last.
- * A save that fails does not stop the next.
+ * A save that fails does not stop the next. A save waiting for its turn
+ * holds the page: left then, it would never be sent. Once sent, the
+ * browser finishes it (`outlivingFetch`).
  */
-export function saveQueue() {
+export function saveQueue(hold: () => () => void = holdUntilSent) {
   let last: Promise<unknown> = Promise.resolve();
-  return <T>(save: () => Promise<T>): Promise<T> => {
-    const next = last.then(save, save);
+  return <T>(send: () => Promise<T>): Promise<T> => {
+    const release = hold();
+    const turn = () => {
+      try {
+        return send();
+      } finally {
+        release();
+      }
+    };
+    const next = last.then(turn, turn);
     last = next.catch(() => undefined);
     return next;
   };

@@ -16,6 +16,12 @@ import {
 import type { AuditAction, Database } from "@anygriddb/db";
 import { sql as sqlTag } from "kysely";
 import { z } from "zod";
+import {
+  exactInstant,
+  lastCursor,
+  pastCursor,
+  type TrailCursor,
+} from "./trail-cursor.js";
 import type { Bus } from "./realtime/bus.js";
 import { factorMethods } from "./auth/access.js";
 import { assertKeepsPasswordAdmin } from "./auth/sso-only.js";
@@ -1152,7 +1158,7 @@ export async function instanceAudit(
     tableId?: string;
     action?: AuditAction;
     source?: string;
-    before?: string;
+    cursor?: TrailCursor;
     from?: string;
     to?: string;
     /** `asc` is oldest first. The cursor walks the same way. */
@@ -1184,10 +1190,8 @@ export async function instanceAudit(
       "t.name as tableName",
       "b.name as baseName",
       // Full precision: a cursor built from a millisecond would find this
-      // row again when walking toward the present.
-      sqlTag<string>`to_char(e.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
-        "occurredExact",
-      ),
+      // row again, or miss its neighbours.
+      exactInstant("e.occurredAt").as("occurredExact"),
     ]);
   if (input.userId) query = query.where("e.userId", "=", input.userId);
   if (input.tableId) query = query.where("e.tableId", "=", input.tableId);
@@ -1202,15 +1206,10 @@ export async function instanceAudit(
   if (input.to) {
     query = query.where("e.occurredAt", "<=", new Date(input.to));
   }
-  if (input.before) {
-    query = asc
-      ? query.where(
-          sqlTag<boolean>`e.occurred_at > ${input.before}::timestamptz`,
-        )
-      : query.where("e.occurredAt", "<", new Date(input.before));
-  }
+  query = query.where(pastCursor(input.cursor, asc));
   const rows = await query
     .orderBy("e.occurredAt", asc ? "asc" : "desc")
+    .orderBy("e.id", asc ? "asc" : "desc")
     .limit(input.limit + 1)
     .execute();
   const page = rows.slice(0, input.limit).map((row) => ({
@@ -1290,11 +1289,6 @@ export async function instanceAudit(
         accessKind: accessKindOf(row.catalogTable, newValue ?? oldValue),
       }),
     ),
-    next:
-      rows.length > input.limit
-        ? asc
-          ? (page.at(-1)?.occurredExact ?? null)
-          : (page.at(-1)?.occurredAt.toISOString() ?? null)
-        : null,
+    next: rows.length > input.limit ? lastCursor(page) : null,
   };
 }

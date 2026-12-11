@@ -7,13 +7,15 @@ import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
-import { insertBase } from "./schema-ops.js";
+import { insertBase, insertTable } from "./schema-ops.js";
+import { giveOnTableOnly } from "./sharing.test-helpers.js";
 import { grantMember, setMemberRole } from "./members.js";
 import { createMadeRole, updateMadeRole } from "./made-roles.js";
-import { rightsAt } from "./rights-at.js";
+import { rightsAt, rightsAtLabels } from "./rights-at.js";
 import {
   addLocalGroupMember,
   createLocalGroup,
+  removeLocalGroupMember,
   setGroupRole,
 } from "../scim/groups.js";
 import type { Env } from "../env.js";
@@ -187,6 +189,76 @@ describe("rights at a date", () => {
       id: checker.id,
       name: `Writer ${suffix}`,
       permissions: ["rows.read", "rows.comment", "rows.write"],
+    });
+  });
+
+  it("gives a group's role only while the person was in the group, and names a table's own", async () => {
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const group = await createLocalGroup(db, adminId, {
+      displayName: `Auditors ${suffix}`,
+      description: null,
+    });
+    await setGroupRole(db, adminId, {
+      baseId,
+      groupId: group.id,
+      role: "editor",
+    });
+    await pause();
+    await addLocalGroupMember(db, adminId, {
+      groupId: group.id,
+      userId: personId,
+    });
+    await pause();
+    await removeLocalGroupMember(db, adminId, {
+      groupId: group.id,
+      userId: personId,
+    });
+    const joined = (
+      await db
+        .selectFrom("auditEvents")
+        .select("occurredAt")
+        .where("catalogTable", "=", "group_members")
+        .where(
+          sql<boolean>`coalesce(new_value->>'group_id', old_value->>'group_id') = ${group.id}`,
+        )
+        .orderBy("occurredAt", "asc")
+        .executeTakeFirstOrThrow()
+    ).occurredAt.getTime();
+    const fromGroup = async (at: number) => {
+      const result = await rightsAt(db, { userId: personId, at: new Date(at) });
+      return result.incomplete
+        ? "incomplete"
+        : result.lines
+            .filter((line) => line.groupId === group.id)
+            .map((line) => `${line.scope} ${line.role ?? ""}`);
+    };
+    expect([
+      await fromGroup(joined - 1),
+      await fromGroup(joined + 1),
+      await fromGroup(Date.now() + 60_000),
+    ]).toEqual([[], ["base editor"], []]);
+
+    const tableId = (
+      await insertTable(db, adminId, {
+        baseId,
+        name: "Entries",
+        columns: [{ name: "title", fieldType: "text", label: "Title" }],
+      })
+    ).id;
+    await giveOnTableOnly(db, adminId, tableId, personId, "editor");
+    const now = await rightsAt(db, {
+      userId: personId,
+      at: new Date(Date.now() + 60_000),
+    });
+    if (now.incomplete) throw new Error("the trail is there");
+    expect(
+      now.lines
+        .filter((line) => line.scope === "table")
+        .map((line) => [line.scopeId, line.role, line.groupId]),
+    ).toEqual([[tableId, "editor", null]]);
+    expect((await rightsAtLabels(db, now.lines)).get(tableId)).toEqual({
+      base: `Ledger ${suffix}`,
+      table: "Entries",
     });
   });
 

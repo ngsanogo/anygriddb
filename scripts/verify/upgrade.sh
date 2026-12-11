@@ -21,8 +21,8 @@ here="$root/scripts/verify"
 candidate="${VERIFY_IMAGE:-anygriddb:local}"
 prefix="${VERIFY_PROJECT:-anygriddb-verify}"
 expected="${VERIFY_VERSION:-$(sed -n 's/^  "version": *"\([^"]*\)".*/\1/p' "$root/package.json" | head -n 1)}"
-repository="https://github.com/anygriddb/anygriddb"
-files="https://raw.githubusercontent.com/anygriddb/anygriddb"
+repository="https://github.com/ngsanogo/anygriddb"
+files="https://raw.githubusercontent.com/ngsanogo/anygriddb"
 
 if [[ "$#" -eq 0 ]]; then
   echo "usage: scripts/verify/upgrade.sh <version>…" >&2
@@ -53,7 +53,7 @@ upgrade() {
   local image digest
   image="$(sed -n 's/^ANYGRIDDB_IMAGE=//p' "$release/image-pin.env")"
   digest="$(sed -n 's/^ANYGRIDDB_DIGEST=//p' "$release/image-pin.env")"
-  if ! [[ "$image" == "ghcr.io/anygriddb/anygriddb:$version" && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+  if ! [[ "$image" == "ghcr.io/ngsanogo/anygriddb:$version" && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     echo "The pin of $version names no image of this project." >&2
     return 1
   fi

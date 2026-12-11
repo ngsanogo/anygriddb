@@ -43,3 +43,52 @@ describe("parseIsoInstant", () => {
     expect(parseIsoInstant("0999-01-01", 1000)).toBeNull();
   });
 });
+
+describe("an instant's calendar and clock, at their edges", () => {
+  const reads = (text: string, minYear?: number, digits?: number) =>
+    parseIsoInstant(text, minYear, digits) !== null;
+
+  it("knows the leap years: every fourth, not every hundredth, every four hundredth", () => {
+    expect(reads("2024-02-29")).toBe(true);
+    expect(reads("2023-02-29")).toBe(false);
+    expect(reads("2023-02-28")).toBe(true);
+    expect(reads("1900-02-29")).toBe(false);
+    expect(reads("2000-02-29")).toBe(true);
+    expect(reads("2024-02-30")).toBe(false);
+  });
+
+  it("ends April, June, September and November on the 30th, the others on the 31st", () => {
+    for (const month of ["04", "06", "09", "11"]) {
+      expect(reads(`2026-${month}-30`), month).toBe(true);
+      expect(reads(`2026-${month}-31`), month).toBe(false);
+    }
+    for (const month of ["01", "03", "05", "07", "08", "10", "12"]) {
+      expect(reads(`2026-${month}-31`), month).toBe(true);
+    }
+  });
+
+  it("reads months 1 to 12, days from the 1st, minutes and seconds to 59", () => {
+    expect(reads("2026-00-10")).toBe(false);
+    expect(reads("2026-12-10")).toBe(true);
+    expect(reads("2026-01-00")).toBe(false);
+    expect(reads("2026-01-10T23:59:59")).toBe(true);
+    expect(reads("2026-01-10T09:60")).toBe(false);
+    expect(reads("2026-01-10T09:30:60")).toBe(false);
+  });
+
+  it("reads a zone up to 23 hours and 59 minutes away", () => {
+    expect(parseIsoInstant("2026-01-10T12:00+23:59")?.timestamp).toBe(
+      "2026-01-09 12:01:00",
+    );
+    expect(reads("2026-01-10T12:00+24:00")).toBe(false);
+    expect(reads("2026-01-10T12:00+01:60")).toBe(false);
+  });
+
+  it("reads from its first year and to its decimals, no further", () => {
+    expect(reads("1000-01-01", 1000)).toBe(true);
+    expect(reads("2026-01-10T09:30:00.123456")).toBe(true);
+    expect(reads("2026-01-10T09:30:00.1234567")).toBe(false);
+    expect(reads("2026-01-10T09:30:00.1234567", 1, 7)).toBe(true);
+    expect(reads("x2026-01-10")).toBe(false);
+  });
+});

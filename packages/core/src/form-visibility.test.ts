@@ -168,3 +168,36 @@ describe("visibleFormFields", () => {
     expect(heldConditionFields(fields)).toEqual(new Set());
   });
 });
+
+describe("a form's condition that holds a group", () => {
+  it("keeps the group, without its conditions on fields placed after", () => {
+    const nested: FormFieldRule[] = [
+      { column: "kind" },
+      {
+        column: "reason",
+        showIf: {
+          conjunction: "and",
+          conditions: [
+            {
+              conjunction: "or",
+              conditions: [
+                { column: "kind", op: "is", value: "Panne" },
+                { column: "due", op: "is_empty" },
+              ],
+            },
+          ],
+        },
+      },
+      { column: "due" },
+    ];
+    expect(visibleFormFields(nested, { kind: "Question" }, context)).toEqual([
+      "kind",
+      "due",
+    ]);
+    expect(visibleFormFields(nested, { kind: "Panne" }, context)).toEqual([
+      "kind",
+      "reason",
+      "due",
+    ]);
+  });
+});

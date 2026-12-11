@@ -6,6 +6,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import {
   AppError,
   BASE_TEMPLATES,
+  type ColumnDefinition,
   findTemplate,
   localizeTemplate,
   madeNames,
@@ -31,7 +32,7 @@ import {
   stageImport,
 } from "./import-commit.js";
 import { purgeStagedUploads } from "./staged-uploads.js";
-import { insertRows, setRowStatus, signRow } from "./rows.js";
+import { insertRows, setRowStatus, signRow, updateRows } from "./rows.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 import {
   dueTrashItems,
@@ -51,7 +52,8 @@ import {
   updateView,
 } from "./views.js";
 import { loadEngine } from "./engine.js";
-import { applyTemplate } from "./data-ops.js";
+import { applyTemplate, duplicateColumn } from "./data-ops.js";
+import { storeAttachment } from "../attachments.js";
 import { readPage } from "./rows.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -466,36 +468,42 @@ describe("jobs, trash, and authors", () => {
   });
 
   describe("a view and a field in the trash", () => {
-    it("keeps a field a signed row holds a value in, and purges an empty one", async () => {
-      const baseId = (await insertBase(db, owner, { name: "Signed" })).id;
-      const tableId = (
-        await insertTable(db, owner, {
-          baseId,
-          name: "Reviewed",
-          columns: [
-            { name: "title", label: "Title", fieldType: "text" },
-            { name: "remark", label: "Remark", fieldType: "text" },
-            { name: "unused", label: "Unused", fieldType: "text" },
-          ],
-        })
-      ).id;
-      const table = await db
+    /** A base of one table of these fields, and that table. */
+    const tableOf = async (
+      name: string,
+      columns: readonly ColumnDefinition[],
+    ) => {
+      const baseId = (await insertBase(db, owner, { name })).id;
+      const { id } = await insertTable(db, owner, { baseId, name, columns });
+      return db
         .selectFrom("dataTables")
         .selectAll()
-        .where("id", "=", tableId)
+        .where("id", "=", id)
         .executeTakeFirstOrThrow();
-      const { engine } = await loadEngine(db, tableId, () => true);
+    };
+    /** What the owner's own writes to that table run with. */
+    const asOwner = (table: Awaited<ReturnType<typeof tableOf>>) => ({
+      userId: owner,
+      tableId: table.id,
+      physicalName: table.physicalName,
+      baseId: table.baseId,
+      reason: null,
+      source: "test",
+    });
+    const engineOf = async (tableId: string) =>
+      (await loadEngine(db, tableId, () => true)).engine;
+
+    it("keeps a field a signed row holds a value in, and purges an empty one", async () => {
+      const table = await tableOf("Reviewed", [
+        { name: "title", label: "Title", fieldType: "text" },
+        { name: "remark", label: "Remark", fieldType: "text" },
+        { name: "unused", label: "Unused", fieldType: "text" },
+      ]);
+      const tableId = table.id;
       const [rowId] = await insertRows(
         db,
-        engine,
-        {
-          userId: owner,
-          tableId,
-          physicalName: table.physicalName,
-          baseId,
-          reason: null,
-          source: "test",
-        },
+        await engineOf(tableId),
+        asOwner(table),
         [{ title: "a", remark: "as signed" }],
       );
       for (const status of ["submitted", "locked"] as const) {
@@ -544,18 +552,62 @@ describe("jobs, trash, and authors", () => {
       ).toBe(true);
     });
 
+    it("keeps the files another field holds when a field of files is purged", async () => {
+      const table = await tableOf("Scans", [
+        { name: "title", label: "Title", fieldType: "text" },
+        { name: "scan", label: "Scan", fieldType: "attachment" },
+      ]);
+      const files = new DiskStore(
+        await mkdtemp(join(tmpdir(), "anygriddb-files-")),
+      );
+      const stored = (filename: string) =>
+        storeAttachment(db, files, {
+          tableId: table.id,
+          userId: owner,
+          filename,
+          bytes: Buffer.from(filename),
+        });
+      const [kept, own] = [await stored("kept.txt"), await stored("own.txt")];
+      const [rowId] = await insertRows(
+        db,
+        await engineOf(table.id),
+        asOwner(table),
+        [{ title: "a", scan: [kept.key] }],
+      );
+      // The field copied with its values: both now name the same file.
+      const copy = await duplicateColumn(db, owner, table, "scan");
+      await updateRows(db, await engineOf(table.id), asOwner(table), [
+        { rowId: rowId ?? "", values: { [copy.name]: [kept.key, own.key] } },
+      ]);
+      // The original in the trash as well: it may come back, with its file.
+      await trashColumn(db, owner, table, "scan");
+      await trashColumn(db, owner, table, copy.name);
+      const copyId = (
+        await db
+          .selectFrom("dataColumns")
+          .select("id")
+          .where("tableId", "=", table.id)
+          .where("name", "=", copy.name)
+          .executeTakeFirstOrThrow()
+      ).id;
+      expect(
+        await purgeItem(
+          { db, files, log: vi.fn() },
+          { kind: "column", id: copyId, actorId: owner },
+        ),
+      ).toBe(true);
+      // The original's file is still there; the copy's own went.
+      expect(await files.open(kept.key)).toBeDefined();
+      expect(await files.open(own.key)).toBeUndefined();
+    });
+
     it("keeps the field's place, settings, colours and conditions in a view saved meanwhile", async () => {
-      const baseId = (await insertBase(db, owner, { name: "Kept" })).id;
       const tableId = (
-        await insertTable(db, owner, {
-          baseId,
-          name: "Items",
-          columns: [
-            { name: "title", label: "Title", fieldType: "text" },
-            { name: "remark", label: "Remark", fieldType: "text" },
-            { name: "size", label: "Size", fieldType: "number" },
-          ],
-        })
+        await tableOf("Items", [
+          { name: "title", label: "Title", fieldType: "text" },
+          { name: "remark", label: "Remark", fieldType: "text" },
+          { name: "size", label: "Size", fieldType: "number" },
+        ])
       ).id;
       const view = await db
         .selectFrom("views")

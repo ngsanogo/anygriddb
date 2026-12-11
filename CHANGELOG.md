@@ -8,13 +8,746 @@ first.
 
 ## Unreleased
 
+**Before upgrading: keep the image of the version you run on the machine
+until this one has started, and do not prune it before: no version
+before this one is published here any more** (see Breaking). An update
+by the guide needs nothing more.
+
+### Breaking
+
+- **0.24.0 is the first version released under the MIT License, and the
+  earliest one this repository publishes.** Versions up to 0.23.x
+  were released under the GNU Affero General Public License, version 3
+  or later, and their images are not distributed at
+  `ghcr.io/ngsanogo/anygriddb`: this replaces what the notes of 0.23.0
+  said of them, that each was there under the digest it always had. The
+  former addresses, `github.com/anygriddb/anygriddb` and
+  `ghcr.io/anygriddb/anygriddb`, are not maintained: rely on neither. An
+  instance of an earlier version keeps running from the image its
+  machine holds, and is updated to this one by the guide's commands.
+  What can no longer be counted on is pulling an earlier version: a pin,
+  a mirror or a script that names one by its tag or its digest must
+  expect to find nothing, and `docs/operations.md` no longer says how to
+  verify one's attestation.
+  Where an upgrade is refused and asks a step of the version that ran
+  before ("Upgrade refused"), that version starts again from the image
+  the machine still holds: keep it until the upgrade has gone through.
+
+### Changed
+
+- AnyGridDB is now published under the MIT License, where it was under
+  the GNU Affero General Public License, version 3 or later. "About
+  AnyGridDB" in the app says so, every instance serves the new text at
+  `/license.txt`, and the image's label names it. `SOURCE_URL` stays for
+  someone who runs a version they changed and publishes its source
+  (`docs/operations.md`). Nothing to do.
+- "About AnyGridDB" names the copyright holder as the license does:
+  Issa Sanogo and the AnyGridDB contributors. Nothing to do.
+- A vulnerability is reported through the repository's private
+  reporting form alone (`SECURITY.md`), and so is conduct in the
+  project's spaces (`CODE_OF_CONDUCT.md`): the e-mail address both gave
+  is no longer a way to report.
+- The documentation says more exactly what the software does and what
+  it does not claim. The README: AnyGridDB is at 0.x, no third party has
+  audited its security, and whoever runs an instance answers for their
+  own regulatory obligations; what an administrator may relax and what
+  the role that owns the tables can still do are said where the
+  protections are listed. `NOTICE.md`: what the license check reads (the
+  npm packages), what else the image holds, the three packages shipped
+  with patches, and the Unicode License's notice for the time zone names
+  taken from CLDR, which the built application now carries too. Nothing
+  to do.
+
 ### Fixed
 
+- On a MySQL source, a filter on a formula that replaces what a pattern
+  matches by a text read from a field
+  (`REGEX_REPLACE({name}, "-", {separator})`) could keep other rows than
+  the ones its page shows, or fail with "Source query failed". It
+  happened when the replacement held a `$` or a backslash, on a table
+  that shows a link, a lookup or a rollup: to filter such a table before
+  it reads its links, MySQL copies the formula into the condition, and
+  it copied a backslash the formula's SQL wrote as two. The cell itself
+  always showed the right text. The backslash is now sent as a value,
+  which MySQL copies as it is. MariaDB was not affected. Nothing to do.
+- A view sorted or grouped by a formula that is blank on every row, one
+  that is only `BLANK()` or `ERROR()`, could not be read from a SQL
+  Server source: every page answered "Source query failed". Such a field
+  orders nothing, and is now left out of the order on every engine.
+  Nothing to do.
+
+## 0.23.1 - 2026-12-11
+
+**Before upgrading: nothing to do.** A program that reads the code of a
+429 finds `rate_limited` where it found `request_rejected`; the status
+and the `Retry-After` header are as before (see Fixed).
+
+### Fixed
+
+- A view sorted twice by one field, or grouped twice by one, could not
+  be read from a SQL Server source: every page answered "Source query
+  failed". The editors of a view's sorts and groups let a second level
+  take a field the first already holds, and so does the `sort` of a
+  read through the API. The first level that names a field now orders
+  by it and a later one is left out, on every engine: it ordered
+  nothing more. Nothing to do.
+- A request refused because its address had sent too many in a minute
+  was not told so. The app said "The server could not be reached. Check
+  your connection, then try again." to someone who had mistyped a
+  password a few times too many, or who shares an office's address with
+  many others: it now says that too many requests came from their
+  network in the last minute, and to wait a moment. So it does for any
+  other refusal the server makes before a procedure runs, each by its
+  own sentence. To a program, the answer was a 429 under the code
+  `request_rejected`, the one of any refused request: its code is now
+  `rate_limited`, and its `Retry-After` header says, as before, how many
+  seconds of the minute are left. A SCIM client was answered 400
+  `invalidSyntax`, which tells an identity provider that its request is
+  wrong and not to send it again: it is now answered 429, as a SCIM
+  error. A person on the way to their organization's sign-in reads the
+  same sentence on the sign-in page.
+- On a MySQL or MariaDB source, some computed texts could not be
+  filtered or sorted, and any search of their table failed, each with
+  "Source query failed". Three things make such a text: a rule that
+  shows a text field on some rows only, for whoever the rule narrows; a
+  formula that gives a text field or nothing, `IF({paid}, {name})`; and
+  a formula that joins a text field and a number, `{name} & {amount}`,
+  or gives one or the other. It happened where the table's collation is
+  not the one AnyGridDB's connection asks for (`utf8mb4_unicode_ci`),
+  which is so of a database made with the defaults of MySQL 8.4 or
+  MariaDB 11.4. The page itself read well, and nothing was shown that
+  should not be. Nothing to do: the same filter, sort or search answers
+  after the update.
+
+## 0.23.0 - 2026-12-11
+
+**Before upgrading: an update by the guide needs nothing more, with the
+guide's commands as they read now. Where the image's name or the
+repository's address was written by hand, change it** (see Breaking).
+After, on a stack that runs the bundled object store: look at the
+backups you keep, and make another where `rustfs_data.tar.gz` is missing
+(see Fixed).
+
+### Breaking
+
+- **The project's repository and its image have a new address:**
+  `github.com/ngsanogo/anygriddb` and `ghcr.io/ngsanogo/anygriddb`, where
+  they were `github.com/anygriddb/anygriddb` and
+  `ghcr.io/anygriddb/anygriddb`. The former ones are not kept: count on
+  neither. An update by the guide needs nothing more: a version's Compose
+  files and its `image-pin.env` are fetched from the new address, and the
+  pin names the new image. Change the address wherever it was written by
+  hand: a Compose file of your own that names the image, a registry
+  mirror, a script that fetches a version's files or its pin, a
+  checkout's remote. Every version published
+  before is at the new name under the digest it always had, and its
+  `image-pin.env`, fetched again, names it there: a pin kept from before
+  holds the right digest and the former name, to change in its
+  `ANYGRIDDB_IMAGE` line. The attestation of such a version names the
+  repository it was built from and is read from the registry, as the
+  guide's "Install" says. An instance of an earlier version that checks
+  for a newer one asks the former address, and its About window links to
+  it: both are right again once it is updated.
+
+### Added
+
+- A row's history goes back as far as the trail does. It showed the
+  latest 200 changes and nothing said that earlier ones existed: a
+  button under them now shows the 200 before, and so on to the row's
+  first, each of which can be put back like the others. The history of
+  a row of a client's database still shows its latest 200 changes, and
+  now says when earlier ones are kept. A write that was abandoned, and
+  the note AnyGridDB keeps of a deleted row's links, no longer take one
+  of the 200 places without being shown.
+
+### Changed
+
+- The list of bases, tables and fields every page starts from is built
+  in a time that follows its size. A part of it grew with the square:
+  for each two-way link, every field of the list was looked through. And
+  the home page, to count the rows of the tables last opened, read that
+  whole list first: it now reads those tables alone. On generated tables
+  of 30 fields with one two-way link each, the list of 500 tables is
+  built in 126 ms where it took 258, and of 1,000 tables in 265 ms where
+  it took 1.3 s; the home page's counts of six tables take 5 ms whatever
+  the instance holds, where they took 222 ms beside 500 tables and 1.2 s
+  beside 1,000.
+- Each call of the app read its session three times before its own
+  work: twice to know who calls, once more to extend it. It reads it
+  once. A page of rows also read its table again once the reader's
+  rights on it were checked, and counted its rows with a second
+  statement where the page, ending short of its limit, already said how
+  many there are. On generated rows, a page of a table of 30 rows asks
+  the database 11 statements where it asked 19, a page of a larger
+  table 16 where it asked 19, and every other call 2 fewer: as many
+  round trips saved to a database across a network.
+- Pages open sooner. Each page loads its own code, and loaded it while
+  it was being drawn: a wait took its place meanwhile, and what follows
+  a wait is held back 300 ms so that it does not flash, however soon the
+  code came, from the browser's cache included. A page's code is now
+  loaded with its address, before the page is drawn: the page before
+  stays meanwhile, and a wait shows only once the code has been 150 ms
+  in coming. A table also read its first rows twice, before it knew its
+  view and again once it did: it reads them once. On generated rows,
+  with the app's files in the browser's cache, a table's page loaded by
+  its address draws its first row after some 140 ms where it took 600,
+  and a table opened for the first time from another page after some
+  80 ms where it took 390.
+- A first visit asks for far fewer files. The server answers a browser
+  six files at a time, and the app was built as 197 script files: 45 of
+  them before the sign-in page could draw, 115 before a table's first
+  row, each round of six a round trip. What every page needs is now 3
+  files, and a table's page 27 in all, for the same bytes. On generated
+  rows, with nothing in the browser's cache and 50 ms between the
+  browser and the server, the sign-in page draws after some 240 ms
+  where it took 640, and a table's first row after some 680 ms where it
+  took 1,620; at 100 ms, 430 for 1,170 and 1,370 for 3,010. Where the
+  browser and the server share a network, a round trip is a few
+  milliseconds and little changes.
+- The instance's port speaks HTTP/2 to browsers, and HTTP/1.1 to
+  whatever does not ask for it, a socket included (ADR 0196). A browser
+  asks an HTTP/1.1 server for six things at a time, and a table opened
+  for the first time is drawn from some twenty files and half a dozen
+  reads: they now leave together on one connection. On generated rows,
+  with nothing in the browser's cache, a table's first row is drawn
+  after some 440 ms where it took 560 with 50 ms between the browser and
+  the server, and after 770 ms where it took 990 with 100 ms; where a
+  round trip is a millisecond or two, nothing changes. There is nothing
+  to set: a proxy in front may forward in either protocol, and the
+  upgrade of `/ws` stays HTTP/1.1. A connection carries at most 100
+  requests at once, the rest waiting their turn, and is closed after two
+  minutes of nothing; a request is received whole within five minutes,
+  as over HTTP/1.1. The three are in Administration's "Limits and
+  usage".
+- A page loaded by its address asked for its words, then for its code,
+  then for who is signed in, then for what is shared with them, one
+  after the other: four round trips before it asked for anything of its
+  own. They now leave together, the words and who asks first. On
+  generated rows, with nothing in the browser's cache, a table's first
+  row comes after some 550 ms where it took 680 with 50 ms between the
+  browser and the server, and after 1,000 ms where it took 1,370 with
+  100 ms.
+- A page loaded by its address asks once for what it asked in three
+  turns. It asked who is signed in, then, once answered, for the bases
+  shared with them, then, once it knew those, for the table's views, its
+  circuit, and its base's people and dashboards: three round trips, each
+  waiting for the one before, and only then the table's rows. One read
+  now answers them all, each part only as far as who asks may read it:
+  nothing of the bases before a second factor the policy asks for,
+  nothing about a table that is not shared with them. On generated rows,
+  with nothing in the browser's cache and 100 ms between the browser and
+  the server, a table's first row is drawn after some 590 ms where it
+  took 770 over HTTP/2, and after 880 ms where it took 990 over
+  HTTP/1.1; any other page behind a session saves one round trip.
+- A full page that still needs a count no longer opens a second
+  transaction for it (begin, set local, count, commit): the count runs
+  in the page's own. A count stopped by the read's time limit still
+  falls back to the estimate, leaving the page. Every read of rows also
+  opens its transaction with its time limit in one message, where it
+  sent two. With both, on generated rows, a page of a table of 30 rows
+  asks the database 10 statements in all, and a page of a larger table 12.
+- Once a call knew who calls, it asked the database again for that
+  account's second factors, to know whether the policy lets it work;
+  the call every page starts with asked three times. They are read with
+  the session, or the token, in the statement that finds it. A table is
+  asked for its relations only where it has link fields, and a write no
+  longer reads again the table its rights were checked on. On generated
+  rows, the call every page starts with asks the database 4 statements
+  where it asked 7, a page of a table of 30 rows 8 where it asked 10, a
+  page of a larger table 10 where it asked 12, a cell changed 16 where
+  it asked 19, and every other call one or two fewer.
+
+### Fixed
+
+- A backup could leave the object store's files out and say that it went
+  well. `scripts/backup.sh` asks the stack's composition whether it runs
+  an object store, and the question could fail where the answer was yes:
+  twice in 3,000 runs on the default composition with every core of the
+  machine busy, never on an idle one, and every time on a composition
+  much longer than the default. The backup then held the database and the
+  app's volumes without `rustfs_data.tar.gz`, and its list of sums named
+  no such file. `scripts/restore.sh` asked the same way: a stack that runs
+  a store could then be restored from a backup without the store's files
+  with no `--keep-store-files` asked for, or refuse a backup that holds
+  them as made for a stack without a store. Both now read the composition
+  whole. **A backup of a stack that runs the bundled object store holds
+  `rustfs_data.tar.gz`** (`.age` when encrypted): look at the ones you
+  keep, and make another where it is missing.
+- A PostgreSQL that stopped answering without closing anything (its
+  host froze, its disk stalled, a failover dropped what it was sent)
+  held every request already sent to it for as long as it said nothing,
+  each with a connection of the pool: a few of them, and the pool had
+  none left. A statement is now waited for as long as its own time limit
+  and 5 s more, 20 s for a read of rows and 65 s for anything else; the
+  request then answers `503 database_unreachable`, as it does when the
+  connection ends, and its connection is closed and replaced. What a
+  request waits 2 s for before its own work (its count, and the limits
+  Administration set) and what `/ready` and `/readyz` ask are given up
+  after those 2 s, with their connection: they held the pool's while
+  nobody waited for them any more, and the limits' settings held the
+  request itself. Every connection AnyGridDB keeps open (the pool's, the
+  queue's, the one realtime listens on, one that builds an index) also
+  has the system check its server after 30 s of silence, so that one
+  gone without a word is found within seconds: a connection that only
+  listens would otherwise never have known, and pages would have
+  stopped following changes until a restart.
+- A change typed then the page left, and a report of the page failing,
+  both ask the browser to finish once the page is gone. They share one
+  64 KiB budget: five reports of some 7 KB each, or a report beside a
+  large change, could fill it and make the browser refuse the change
+  outright. They now reserve from one shared pool; when a report would
+  not fit, it goes as an ordinary request so the change the person saw
+  stays the one kept.
+- A file that took more than five minutes to send was cut with a 408,
+  whatever its pace: a large attachment, a workbook or a base's archive
+  over a slow line never arrived. The time a request is given to arrive
+  whole no longer counts for a file being sent, which is cut only when
+  nothing of it has come for 15 s.
+- A page whose code failed to load stayed broken until the tab was
+  reloaded: going elsewhere and coming back drew "This page stopped
+  working" again, without asking for the code. The next visit asks for
+  it again.
+- The bell could count notifications its list did not show. One about a
+  table its person no longer reads was left out of the list and kept in
+  the count: the home page said that nothing was waiting and that some
+  more were, until everything was marked as read. The count is now of
+  what the list shows, and a notification left out no longer takes one
+  of the places asked for. Both also leave out a table in the trash, or
+  of a base there, until it is put back.
+- An account could run out of live connections without having any open.
+  Each tab holds one, up to what "Limits and usage" allows an account
+  (`sockets.per_account`), and gives it back when it closes: of several
+  tabs closed together, as when a window closes, one stayed counted for
+  as long as the process ran, and so did the connection of a tab closed
+  while the database did not answer. Once enough had stayed, the
+  account's pages no longer followed changes as they happen until the
+  process was restarted. Each connection is now given back, at the next
+  renewal (30 s) when the database could not be told at once. Upgrading
+  restarts the process, which clears what an earlier version left
+  counted.
+- A base in the trash was not gone for everything. Whoever held a role
+  on it was still told the names of its people and, on the home page,
+  how many rows its tables hold and who changed them last; a calendar
+  feed made before went on giving the view's events to the person it
+  belongs to; and a client's table that is watched or copied went on
+  being read in the client's database, a change seen there sent to the
+  table's webhooks. None of it happens now until the base is put back,
+  as every other read already refused: a watched table then tells the
+  changes made meanwhile. The names of a base's people are no longer
+  told either to someone whose only table is in the trash.
+
+## 0.22.10 - 2026-12-09
+
+**Nothing to do before upgrading.**
+
+### Fixed
+
+- After a table's rows change, the files its cells name are read again
+  to tell those still held from those let go. They were read a thousand
+  at a time in the order the rows sat in storage, each page a new read:
+  a row changed or deleted meanwhile moved the pages, so a file could be
+  read twice and another not at all, and the one not read was counted
+  out of the base's storage until the table was looked at again. They
+  are now read along the rows' ids, every page as the table stood when
+  the first was read, without sorting the whole table again for each
+  page.
+- A formula brought back from the trash after a field it reads had been
+  deleted answered with a server error. It is refused as a lookup is in
+  that case, naming the field it misses: bring that field back first.
+- A field of files deleted for good, from the trash or by its nightly
+  purge, took with it every file it named, even one another field of the
+  table still held. A field duplicated with its values names the same
+  files as the field it was copied from: deleting the copy for good left
+  the original's cells naming files that were gone. Only the files no
+  other field names, in the trash included, go with it now. A file lost
+  that way before this version cannot be brought back from the instance;
+  a backup or a restore point made before the purge still holds it.
+
+## 0.22.9 - 2026-12-09
+
+**Nothing to do before upgrading.**
+
+### Fixed
+
+- In Administration, the change trail and the sign-in trail, read page
+  by page, skipped the events written at the same instant as the last
+  one of a page: every event one change writes shares its instant, so
+  rows added, changed or deleted together past a page's end were left
+  out of the next page, either way the trail was read. Each event is now
+  shown once, in a steady order; an export, read in one go, held them
+  all already.
+- An account's data file, which an administrator downloads from the
+  account's page, left out of each list the lines of the same instant as
+  the last line of each page it read, 500 lines a page: rows a person
+  added, changed or deleted together, past a page's end, were missing
+  from the file. Every line is now in it.
+- `anygriddb trash recover-links` read the deletes of the change trail
+  500 at a time, and a delete of more rows than that, made at once by an
+  earlier version, kept the links of its first 500 rows only. It reads
+  them all; running it again finds the rest.
+
+## 0.22.8 - 2026-12-09
+
+**Nothing to do before upgrading.**
+
+### Fixed
+
+- A status step, a lock or a signature asked on an id that names no row
+  answered "Access denied" to someone a row rule narrows, and "Invalid
+  row identifier" to everyone else. It now says the id is invalid,
+  whoever asks.
+- A formula that read another formula, a lookup or a rollup of its own
+  row computed that field again wherever it named it, and the fields
+  that one read with it: a row of formulas over rollups read each
+  rollup's lines as many times as its chain named them, and a page of
+  such rows, its count, groups and footers took seconds. Each such field
+  is now computed once a row. On generated rows, one row of 34 formulas
+  over 14 rollups of 1,000 lines reads in 3 ms instead of 170 ms, a page
+  of 100 such rows in 0.1 s instead of 7.4 s, and the same page sorted
+  by the last formula of a chain in 0.15 s instead of 3.9 s. A client
+  database's tables read as before.
+
+## 0.22.7 - 2026-12-08
+
+**Nothing to do before upgrading.**
+
+### Added
+
+- `/metrics` counts the requests a rate limit refused, by the limit that
+  refused them: `anygriddb_requests_limited_total{limit="rate.api"}`. A
+  limit that turns people away, many of them behind one address, or a
+  client that sends too much, shows there before anyone reports it; the
+  limit is the one to raise in Administration › Limits and usage.
+
+### Fixed
+
+- A page whose fields look up or roll up a formula, a lookup or a
+  rollup of the rows they link to computed it again for each of its
+  rows, and again for each field that read it: a few rows that all link
+  to one row of formulas over rollups took a second to read on a small
+  server. The page now finds its rows first, then computes each row
+  they link to once. On generated rows, 17 rows that each look up the
+  same row of 30 formulas over 14 rollups of 1,000 lines read in 8 ms
+  instead of 240 ms. A client database's tables read as before.
+- A formula refused as too long said only "Formula too long", where
+  what made it long was a field it reads, written out in full wherever
+  the formula reads it, and again where it compares or checks it: a
+  status compared as text, say. It now names the computed field that
+  weighs most in it, the one to shorten or to read in a smaller form, in
+  the app and in the API's `detail`.
+- A page of a client's PostgreSQL table with formulas, lookups or
+  rollups could take seconds, or stop at the source's time limit:
+  PostgreSQL compiled the statement to machine code (JIT) for longer
+  than it took to read it, wherever the client's server or role left
+  JIT on. Each read and write on such a source now turns it off for its
+  own transaction, as AnyGridDB's own database already did.
+- An automation's script never started, and its run stopped with
+  "Script stopped", on an installation run from its sources whose
+  `node_modules` folder is a link to another folder: the script's
+  process may read only its own code and packages, and was refused the
+  folder the link leads to. It is now given that folder too, and nothing
+  around it. The published image was not affected.
+
+## 0.22.6 - 2026-12-08
+
+**Nothing to do before upgrading.**
+
+### Fixed
+
+- A date written relative to today counted spans of 24 hours from the
+  date's midnight in UTC: from noon in UTC, a field's date of today read
+  "yesterday" and tomorrow's "today", and an instant of last night read
+  this morning "today". It now counts the days of the calendar: a date's
+  from the reader's today, an instant's where its field shows it.
+- An instant whose field writes its dates as ISO was written day first,
+  as a European date: `03/04/2026, 22:05`. It reads `2026-04-03 22:05`,
+  its day in the field's zone.
+- A map view zoomed out past the whole world lost its shape: the world
+  was drawn stretched, its tiles wider than high. It now stays the
+  world, at the map's shape.
+- A list's option left without a name, or named as one above it, went
+  to the server as it was: it refused the whole change without saying
+  why, and a new option left blank was dropped. The field's dialog now
+  marks that option, gives it the keyboard, and sends nothing until each
+  option has a name of its own.
+
+## 0.22.5 - 2026-12-07
+
+**Nothing to do before upgrading.**
+
+### Security
+
+- The image no longer carries minimatch 11.0.8, which the static files'
+  server and the spreadsheet writer's zip library pulled in through glob
+  (GHSA-3924-r96c-gp9w): it takes 11.0.10. AnyGridDB never reached the
+  shared cache the advisory fixes, which glob does not use; image
+  scanners named it.
+
+### Fixed
+
+- A base's downloaded file named an accented letter inside a word as the
+  letter and an underscore: "Réunion" gave `Re_union.anygriddb.json`.
+  The accent is dropped: `Reunion.anygriddb.json`.
+- A change made while an undo or a redo was still being saved could be
+  passed over by the next undo: picking a link just after a redo, then
+  undoing, undid the step redone and left the link. A change made then
+  now comes after the step undone or redone, and the next undo takes it
+  first; one made during an undo leaves nothing to redo.
+- A date or an instant of the years 1 to 99, in the copy of a store that
+  speaks no SQL, read empty and was counted among the values that do not
+  fit their field. It is kept as the store gave it.
+- A view's setting changed just after another one waits for the first
+  to be saved before it is sent, and a page reloaded or closed meanwhile
+  lost it without a word. Leaving the page before it has gone now asks
+  first.
+
+## 0.22.4 - 2026-12-07
+
+**Nothing to do before upgrading.** After it, under Compose (where the
+application has a role of its own), a table over 64 MiB whose views are
+sorted or grouped waits for the tables' owner to build their indexes:
+the start's log says how many, and Administration, Health opens the
+alert "Indexes waiting for the tables' owner", mailed to administrators.
+Run `docker compose run --rm indexes` once, beside the running instance:
+it builds them without holding the table's writes. Until then those
+views read as in 0.22.3.
+
+### Changed
+
+- A view sorted or grouped by a text, a number, a rating, a duration, a
+  date, an instant or a checkbox reads its pages by an index of that
+  field, which the instance builds a few seconds after the view is saved
+  and drops once no view needs it: eight at most on a table, those most
+  views use (ADR 0195). On 300,000 generated rows and one core, a page
+  far down a view sorted by a text took 5.6 s and now 61 ms; by a number,
+  0.3 s and now 30 ms. Each such index is written at every change of a
+  row. On a table over 64 MiB, an instance whose application has a role
+  of its own (the default under Compose) leaves the index to the tables'
+  owner: the start log says how many wait, Health opens an alert mailed
+  to administrators while any does, and `docker compose run --rm indexes`
+  builds them beside the writes.
+- A search reads a number or a date field only when the text searched
+  could be one: a word no longer turns every number and day of the table
+  into text. On 300,000 generated rows and one core, a search over a
+  table of three texts, a number and a date counts its rows in 0.3 s
+  instead of 0.45 s.
+
+### Fixed
+
+- A link's grid, and a base's link, read on a phone show their rows as
+  cards, as the app does, and their bar sorts them. They drew a
+  table there, its first column as wide as the screen.
+- A calendar's month on a phone counts each day's rows, and lists the
+  chosen day's under the month, today's until another is tapped. Each
+  event there read "Row…", whatever its name.
+- A card's name on a phone takes two lines before it is cut, in the app
+  and on a link. It kept one, some thirty letters.
+- A map's buttons on a phone stand under it, in one line. Over it, three
+  by three, they covered its top right and the pins there.
+- A table's bar on a phone keeps within the screen in French too, and
+  with filters on: the filter shows its funnel there, and its count. Its
+  last button ran past the screen's edge. A popover is no wider than the
+  screen: a view's sort drew past a phone's edge.
+- Administration, Accounts, on a phone keeps each account's menu alone
+  beside its name, and the menu holds Disable and Delete. With the two
+  buttons the column of actions covered the name.
+- The instance's log no longer says "page failed in a browser" when a
+  browser notes that a size observer's last changes wait for the next
+  frame ("ResizeObserver loop completed with undelivered notifications").
+  Nothing failed: the page drew right, and the warning hid real ones.
+- A page closed, or a network lost, while the instance made its answer
+  was logged as an error (`ERR_STREAM_PREMATURE_CLOSE`), counted as a
+  500 among the server's faults, and sent to the error report when one
+  is set. Nobody was there to answer: it is now `request_closed` (499)
+  on an info line, as a read left mid-way already was.
+- While the instance is under maintenance, each request it refuses
+  (`instance_maintenance`, 503) was logged as an error with its stack,
+  and a refusal of the tables' API was sent to the error report: the
+  operator's own choice read as faults. It is an info line now; the
+  caller still gets a 503, and a sign-in refused for it is still in the
+  trail of sign-ins.
+- An automation run by hand ("Run now") or by a button says it reads,
+  deletes and exports rows, as one run on its trigger does. A script
+  that made, listed or deleted rows from there wrote "asks rows.read
+  without declaring it" in the instance's log and counted it in
+  `anygriddb_undeclared_permission_total`, which asks to report it; who
+  may run it did not change.
+- A part of a page whose read failed says so, with "Try again", where it
+  showed an empty list, a setting off, or a wait with no end: on the
+  account's page its notifications, muted places, tokens and passkeys;
+  a base's members, invitations, links, restore points, rules and
+  webhooks; a table's status circuit and automations; the new base's
+  templates; and in Administration the policy, Health's checks, sources,
+  bases, accesses, webhooks, both trails, notification channels and
+  support. The muted
+  places said "Nothing muted", and Support "Set up email", when their
+  read had failed.
+- "Try again" reads again every part of the page that failed, not only
+  the one that drew it: on a page of several reads lost together, one
+  click brings it back.
+- The notification bell, a row's comments and history, a view's shared
+  links, a base's trash, and the page that resets a password say when
+  their read failed, with "Try again": the bell said "No notifications",
+  and a row "No comments". Administration's accounts no longer read
+  "0 accounts" while their list loads.
+- A change the server refused, or could not receive, is said wherever it
+  was sent from. "Mark all as read", "Sign out", "Stop" acting as
+  someone, and other buttons with no place of their own to say it did
+  nothing visible. A notification opens what it is about even when it
+  cannot be marked read: a click on it did nothing.
+- A change, an import or a file that never reached the server (the
+  network gone, the instance restarting) says "The server could not be
+  reached. Check your connection, then try again." It said "Request
+  refused", which sent people looking for a right they lacked, and an
+  import or a file lost so was told to the instance as a page that
+  failed.
+- When an automation's runs are dropped for waiting too long, its author
+  is told the wait that was passed, as Administration sets it ("Limits
+  and usage": an hour to a week). The notice said "more than a day"
+  whatever the setting. Notices sent before say the runs waited longer
+  than allowed, and so does a dropped run in an automation's runs, which
+  said "more than a day" too. The log line and the metric
+  `anygriddb_automation_runs_paced_total` no longer say a day either.
+- A rating in a form lets Tab go on to the next field: on a form's link,
+  in a form's view and in a new row's dialog, it held Tab, and Escape,
+  which could not close the dialog from there. In a cell, Tab keeps the
+  rating and goes to the next cell, as from any other field; it went
+  down, as Enter does.
+- A table's grid reached with Tab is framed until an arrow takes its
+  first cell, and so is a grid left without a cell after an edit was
+  given up. Nothing showed where the keyboard was.
+- Administration's list of pages scrolls on its own when it is taller
+  than the screen. On a long page its last pages stayed below the
+  screen's edge however far the page went, a page Tab reached included.
+- In Administration's tables, what Tab reaches is brought clear of the
+  header and of the actions that stay at the end of Accounts: a column's
+  sort went under them.
+- A form's title and description, written in place, and a table's import
+  zone show when they have the keyboard. They showed nothing.
+
+## 0.22.3 - 2026-12-06
+
+**Nothing to do before upgrading.** After it, a SQL Server table exposed
+before that has a column whose name holds a double quote or a closing
+bracket shows it, with its own rights, once its fields are refreshed
+(Administration, Sources: Refresh fields, beside the table); an
+OpenSearch table fills its objects at its next copy (Refresh now, or its
+schedule).
+
+### Fixed
+
+- A paste of more than 500 rows is one step: one undo takes it all
+  back, a table that asks for a reason asks once, and leaving the page
+  asks first until its last row is sent. It was a step for every 500
+  rows, asked as many reasons, and a page left between two of them lost
+  the rest without a word.
+- A change of more than 500 rows (a paste, a fill, a range cleared) that
+  the server refuses after its first request stops there, keeps on the
+  page the rows saved before the refusal, says how many, and undo takes
+  them back. A paste went on with the rows after the one refused and
+  added the rows it needed below; a fill or a range cleared showed every
+  row as it was before, and undo passed over it.
+- Two changes of one cell that both fail, the server out of reach, show
+  what the cell held before the first. The cell showed the first change,
+  which no save wrote, until the page could read the row again.
+- A SQL Server source shows every column its account may read, whatever
+  its name holds. A column whose name held a double quote or a closing
+  bracket was left out of the table as if it could not be read, and a
+  column named in brackets, such as `[code]`, took the rights of the one
+  named `code` beside it: shown as one that may be changed, it was then
+  refused by the server.
+- An OpenSearch source copies an object's fields that its documents
+  write with dotted keys (`"ship.city": "Lyon"`, as logs often come):
+  they are gathered into the object, as the index maps them. The copy
+  showed that object empty for those documents.
+
+## 0.22.2 - 2026-12-06
+
+**Nothing to do before upgrading.**
+
+### Changed
+
+- A SAML provider signs people in whether it signs the assertion or the
+  whole response, as most do by default; both were required, and a
+  provider set as it came was refused at every sign-in. A response with
+  neither signature is still refused (ADR 0194).
+
+### Fixed
+
+- Leaving a page (closing its tab, reloading it, typing an address) while
+  a change could not yet reach the server now asks first, in the
+  browser's words: a value still being typed in a cell, a paste of more
+  than 500 rows, which goes in several requests, or one change too large
+  for the browser to finish after its page. Such a paste was left half
+  written, and the value lost, without a word. A small change still goes
+  even when the page is left at once, without asking.
+- A Google Sheet's link that already gives a file is read as it is: a
+  query that answers CSV (`/gviz/tq?tqx=out:csv`, which may name its
+  sheet) brought the first sheet in place of the one it names, and a
+  sheet published to the web at its older address (`/spreadsheets/d/<id>/pub`
+  or `/pubhtml`) was asked by its export, which needs the sheet shared by
+  link as well. Both since 0.22.1.
+- An import from a link answers that no file could be read when its
+  time runs out while an address it was sent to is looked up: it was a
+  server error. An empty file, sent or at a link, is said to be
+  unreadable, no longer too large.
+- A page opened while something changed now shows it: a table's first
+  copy of a client's database that arrived as the page opened, or another
+  person's change made then, stayed unseen until the page was read again.
+  The page's realtime link says how long the page has been reading, and
+  the server answers whether anything changed meanwhile (ADR 0193), from
+  when the page asked, however long the server took to know its session.
+
+## 0.22.1 - 2026-12-06
+
+**Nothing to do before upgrading.** This release holds all of 0.22.0,
+which was never published: read its section below too. A script that
+calls the app's own `rows.read` with the flat list `filters` must send
+`filter` instead (0.22.0, Breaking).
+
+### Added
+
+- An import reads a share link as its file. A Google Sheet's link, the
+  address the browser shows or the one its Share button copies, gives
+  the sheet it shows; a link from Google Drive, Dropbox, SharePoint,
+  GitHub, or GitLab gives its file. The file must be shared with anyone
+  who has the link (ADR 0192).
+- A new base takes a workbook from a link as well as from a file: a
+  Google Sheet's link brings all its sheets, each one a table to keep or
+  leave, as a workbook sent does.
+
+### Changed
+
+- A new account's first page offers to import a spreadsheet beside a new
+  base: it opens the new base's page on a workbook, sent or read from a
+  link. Its "Connect a database" opens the form of a new source rather
+  than the list of sources.
+- A source's connection is set on a page of its own, no longer in a
+  dialog that ran past the screen with its buttons at the bottom:
+  "Add a source" opens `/admin/sources/new`, a source's "Edit" opens
+  `/admin/sources/<id>`, with a link back to the sources over the
+  title. Leaving the page with something typed and not saved asks
+  first; Cancel and Save go back to the list.
+
+### Fixed
+
+- A date and time written with an offset past 15:59 either way
+  (`+16:00` to `+23:59`, which RFC 3339 allows and PostgreSQL does not
+  keep) is refused as an invalid cell, written as it is or by typecast,
+  and an import no longer reads such a column as dates and times; the
+  write failed with a server error. A role's end and an access review's
+  due date with such an offset are refused as invalid input. The API's
+  document says it: a date and time field takes `Z` or an offset of at
+  most 15:59. No zone in use goes past 14:00.
 - A field that asks a reason for every change says so in its column's
   header to a screen reader, as a field that requires a value does: it
   read only "*" there.
 
 ## 0.22.0 - 2026-12-06
+
+Tagged and never published: the checks run before its release found a
+server error on the public API, fixed in 0.22.1, which holds everything
+below.
 
 **Nothing to do before upgrading.** A script that calls the app's own
 `rows.read` with the flat list `filters` must send `filter` instead (see

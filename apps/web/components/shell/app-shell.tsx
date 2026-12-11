@@ -59,13 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [mustEnroll, onSetup, navigate]);
   if (!session.data) {
     if (session.isError) {
-      return (
-        <LoadFailed
-          fullScreen
-          error={session.error}
-          onRetry={() => void session.refetch()}
-        />
-      );
+      return <LoadFailed fullScreen error={session.error} />;
     }
     return (
       <div className="flex h-screen items-center justify-center">

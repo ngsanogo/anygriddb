@@ -1,18 +1,21 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { nestsPast } from "./input-depth.js";
 import "@fastify/cookie";
 import { AppError, holdsUnwritableText, type MadeNames } from "@anygriddb/core";
 import { initTRPC, TRPCError } from "@trpc/server";
-import { actingOf, assertNotInMaintenance } from "../auth/access.js";
+import { assertNotInMaintenance } from "../auth/access.js";
+import type { Factors } from "../auth/factors.js";
 import { findLoginChallenge, MFA_COOKIE } from "../auth/challenge.js";
 import { inTurn } from "../auth/guess-turns.js";
 import { findApiToken, namesApiToken } from "../auth/tokens.js";
 import {
+  type FoundSession,
   SESSION_COOKIE,
-  findSessionUser,
+  findSession,
   renewSession,
   sessionCookieOptions,
 } from "../auth/session.js";
-import { runActing } from "../data/acting-context.js";
+import { type Acting, runActing } from "../data/acting-context.js";
 import { type Declaration, runDeclared } from "../access/declaration.js";
 import type { SessionUser } from "../auth/session.js";
 import type { Context } from "./context.js";
@@ -69,28 +72,34 @@ export const baseProcedure = t.procedure.use(
       if (nestsPast(raw) || holdsUnwritableText(raw, READ_BACK)) {
         throw toTRPCError(new AppError("invalid_input"));
       }
-      await assertTokenMayCall(ctx, type, path);
-      // A token never acts as someone. A session does, for this call only.
-      // A caller built without a request (a test of error mapping) is no one.
+      // Who calls is read once, here, and held for the call, and for the
+      // calls it makes of its own for the same request (a first page's
+      // read asks its parts). A caller built without a request (a test of
+      // error mapping) is no one.
       const request = ctx.req as typeof ctx.req | undefined;
-      const acting = request
-        ? await actingOf(
-            ctx.db,
-            request.headers.authorization,
-            request.cookies[SESSION_COOKIE],
-          )
+      const caller = request
+        ? (callerHeld(ctx) ?? (await callerOf(ctx)))
         : null;
+      // A token's scope, asked per call: the calls of one request may
+      // differ in what they are. A token that no longer works is refused
+      // later, by `requireUser`, and a public procedure does not ask.
+      if (caller?.bearer && !tokenMayCall(caller.bearer.scope, type, path)) {
+        ctx.req.log.warn("access denied");
+        throw toTRPCError(new AppError("access_denied"));
+      }
       // Timed and traced per procedure, under its HTTP request (ADR 0018).
       const run = () =>
         measureProcedure(path, ctx.req, () =>
-          runActing(acting, () =>
-            runDeclared(
-              path,
-              meta ?? {},
-              () => next(),
-              (message) => {
-                ctx.req.log.warn(message);
-              },
+          holdCaller(ctx, caller, () =>
+            runActing(actingOf(caller), () =>
+              runDeclared(
+                path,
+                meta ?? {},
+                () => next(),
+                (message) => {
+                  ctx.req.log.warn(message);
+                },
+              ),
             ),
           ),
         );
@@ -121,28 +130,71 @@ export function asking(declaration: Declaration) {
 }
 
 /**
- * A token's scope, asked per call: the calls of one request may differ in
- * what they are. A token that no longer works is refused later, by
- * `requireUser`, and a public procedure does not ask for it.
+ * Who a request names: an API token, or else the session its cookie
+ * holds. Each is read once a call (`callerOf`), with what the call then
+ * asks of it: whose rights, the renewal.
  */
-async function assertTokenMayCall(
-  ctx: Context,
-  type: "query" | "mutation" | "subscription",
-  path: string,
-): Promise<void> {
-  const request = ctx.req as typeof ctx.req | undefined;
-  if (!namesApiToken(request?.headers.authorization)) return;
-  const bearer = await bearerOf(ctx);
-  if (bearer && !tokenMayCall(bearer.scope, type, path)) {
-    ctx.req.log.warn("access denied");
-    throw toTRPCError(new AppError("access_denied"));
-  }
+type Caller = {
+  bearer: Awaited<ReturnType<typeof findApiToken>>;
+  session: FoundSession | null;
+};
+
+const heldCaller = new AsyncLocalStorage<{
+  ctx: Context;
+  caller: Caller | null;
+}>();
+
+function callerOf(ctx: Context): Promise<Caller> {
+  return sharedLookup(ctx, "caller", async () => {
+    const authorization = ctx.req.headers.authorization;
+    return namesApiToken(authorization)
+      ? { bearer: await findApiToken(ctx.db, authorization), session: null }
+      : {
+          bearer: null,
+          session: await findSession(ctx.db, ctx.req.cookies[SESSION_COOKIE]),
+        };
+  });
 }
 
-function bearerOf(ctx: Context) {
-  return sharedLookup(ctx, "bearer", () =>
-    findApiToken(ctx.db, ctx.req.headers.authorization),
-  );
+function holdCaller<T>(ctx: Context, caller: Caller | null, fn: () => T): T {
+  return heldCaller.run({ ctx, caller }, fn);
+}
+
+/**
+ * Who the call under way read for this request, when there is one: never
+ * what a call read for another request.
+ */
+function callerHeld(ctx: Context): Caller | null | undefined {
+  const held = heldCaller.getStore();
+  return held?.ctx === ctx ? held.caller : undefined;
+}
+
+/** Who this call's request names, as the call read it when it started. */
+async function callerNow(ctx: Context): Promise<Caller> {
+  return callerHeld(ctx) ?? (await callerOf(ctx));
+}
+
+/** A token never acts as someone. A session does, for this call only. */
+function actingOf(caller: Caller | null): Acting | null {
+  const user = caller?.session?.user;
+  return user?.actingAs
+    ? { actorId: user.id, personId: user.actingAs.id }
+    : null;
+}
+
+/** The session the call's cookie names, when the call is not a token's. */
+export async function callSession(ctx: Context): Promise<FoundSession | null> {
+  return (await callerNow(ctx)).session;
+}
+
+/**
+ * The second factors of the account this call is for, as the statement
+ * that found its session or its token read them: the policy's gate asks
+ * nothing more. None when the request names no one.
+ */
+export async function callFactors(ctx: Context): Promise<Factors | undefined> {
+  const { bearer, session } = await callerNow(ctx);
+  return (bearer ?? session)?.factors;
 }
 
 /**
@@ -203,33 +255,28 @@ export function requireUser(ctx: Context): Promise<SessionUser> {
 }
 
 async function findUser(ctx: Context): Promise<SessionUser> {
-  const bearer = await bearerOf(ctx);
+  const { bearer, session } = await callerNow(ctx);
   if (bearer) {
     await assertNotInMaintenance(ctx.db, bearer.user);
     ctx.tokenScope = bearer.scope;
     return bearer.user;
   }
-  if (namesApiToken(ctx.req.headers.authorization)) {
+  if (!session) {
     ctx.req.log.warn("access denied");
     throw new TRPCError({ code: "UNAUTHORIZED" });
   }
-  const token = ctx.req.cookies[SESSION_COOKIE];
-  const user = await findSessionUser(ctx.db, token);
-  if (!user) {
-    ctx.req.log.warn("access denied");
-    throw new TRPCError({ code: "UNAUTHORIZED" });
-  }
-  await assertNotInMaintenance(ctx.db, user);
-  await extendSessionCookie(ctx, token);
-  return user;
+  await assertNotInMaintenance(ctx.db, session.user);
+  await extendSessionCookie(ctx, session);
+  return session.user;
 }
 
 /** Slides the idle timeout and re-sends the cookie with the new expiry. */
 export async function extendSessionCookie(
   ctx: Context,
-  token: string | undefined,
+  session: FoundSession,
 ): Promise<void> {
-  const next = await renewSession(ctx.db, token);
+  const token = ctx.req.cookies[SESSION_COOKIE];
+  const next = await renewSession(ctx.db, session);
   if (next && token) {
     ctx.res.setCookie(SESSION_COOKIE, token, sessionCookieOptions(next));
   }

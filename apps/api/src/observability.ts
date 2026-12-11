@@ -15,7 +15,7 @@ import {
   trace,
   type Tracer,
 } from "@opentelemetry/api";
-import { AppError } from "@anygriddb/core";
+import { AppError, type SettableLimitId } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { BUILD } from "./build-info.js";
@@ -104,11 +104,11 @@ export function clientErrorReported(kind: string): void {
 
 const databaseUnreachable = new Counter({
   name: "anygriddb_database_unreachable_total",
-  help: "Queries that got no connection to AnyGridDB's database, which did not answer, refused the sign-in, or had none left, and connections it ended under a statement (it stopped, restarted or crashed).",
+  help: "Queries that got no connection to AnyGridDB's database, which did not answer, refused the sign-in, or had none left, and connections it ended under a statement (it stopped, restarted or crashed) or left a statement unanswered on.",
   registers: [registry],
 });
 
-/** One query that got no connection, or one connection ended under a statement (`DatabaseUnreachable`). */
+/** One query that got no connection, or one connection ended under a statement or given up for its silence (`DatabaseUnreachable`). */
 export function databaseUnreachableCounted(): void {
   databaseUnreachable.inc();
 }
@@ -196,7 +196,7 @@ export function automationFieldsGoneCounted(): void {
 
 const automationRunsPaced = new Counter({
   name: "anygriddb_automation_runs_paced_total",
-  help: "Runs past their automation's limit: delayed to a later minute, or dropped after a day of waiting.",
+  help: "Runs past their automation's limit: delayed to a later minute, or dropped past the longest wait Administration allows.",
   labelNames: ["outcome"] as const,
   registers: [registry],
 });
@@ -450,6 +450,22 @@ export function websocketRefused(
   reason: "slow_reader" | "too_many_messages" | "too_many_sockets",
 ): void {
   websocketsRefused.inc({ reason });
+}
+
+const requestsLimited = new Counter({
+  name: "anygriddb_requests_limited_total",
+  help: "Requests refused (429) because their address sent more in a minute than a rate limit of Limits and usage allows, by that limit.",
+  labelNames: ["limit"] as const,
+  registers: [registry],
+});
+
+/**
+ * One request a rate limit refused, named as Administration names the
+ * limit, so that a refusal says which one to raise. No address: the
+ * label stays small.
+ */
+export function requestLimited(limit: SettableLimitId): void {
+  requestsLimited.inc({ limit });
 }
 
 /** Open browser sockets on this process. */

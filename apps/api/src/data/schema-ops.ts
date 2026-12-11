@@ -80,6 +80,7 @@ import {
 import { rewriteField, tallyConversion } from "./conversion-rows.js";
 import { assertSelectionConfig } from "./link-selection.js";
 import { postgresCode } from "./pg-error.js";
+import { queueSortIndexes } from "./sort-indexes.js";
 
 const UNIQUE_TYPES: ReadonlySet<FieldType> = new Set([
   "text",
@@ -976,9 +977,41 @@ async function forgetColumn(
 }
 
 /**
+ * The files a field of files names that no other field of its table does,
+ * those in the trash included: a field copied with its values names the
+ * files of the field it was copied from, and a file goes only once no cell
+ * names it (ADR 0136).
+ */
+async function filesOfFieldAlone(
+  db: Database,
+  table: { id: string; physicalName: string },
+  columnId: string,
+  name: string,
+): Promise<string[]> {
+  const own = await columnAttachmentKeys(db, table.physicalName, [name]);
+  const others = await db
+    .selectFrom("dataColumns")
+    .select("name")
+    .where("tableId", "=", table.id)
+    .where("fieldType", "=", "attachment")
+    .where("id", "<>", columnId)
+    .execute();
+  if (own.length === 0 || others.length === 0) return own;
+  const held = new Set(
+    await columnAttachmentKeys(
+      db,
+      table.physicalName,
+      others.map((other) => other.name),
+    ),
+  );
+  return own.filter((key) => !held.has(key));
+}
+
+/**
  * Drops a field in the trash for good: its storage, the other side of a
  * two-way link, and every reference views make to it. Attachment cells
- * are read first so their files can be deleted afterwards.
+ * are read first so their files, those no other field names, can be
+ * deleted afterwards.
  */
 export async function purgeColumn(
   db: Database,
@@ -1018,7 +1051,7 @@ export async function purgeColumn(
       : undefined;
   const attachmentKeys =
     column.fieldType === "attachment" && table.storage === "native"
-      ? await columnAttachmentKeys(db, table.physicalName, [column.name])
+      ? await filesOfFieldAlone(db, table, column.id, column.name)
       : [];
   // A client's table has no column of AnyGridDB to drop: forgetting the
   // field is all a purge does there.
@@ -1618,6 +1651,9 @@ export async function applyColumnUpdate(
             .execute();
         }
       }
+      // A converted field's column is a new one, without the index its
+      // views were sorted by; and a choice no longer sorts by its value.
+      if (converting) await queueSortIndexes(tx, table.id);
     },
   );
 }

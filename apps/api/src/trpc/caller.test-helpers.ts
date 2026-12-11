@@ -50,7 +50,8 @@ export function browserFactory(deps: {
   return function browser() {
     const jar: Record<string, string> = {};
     const log = { warn: vi.fn(), info: vi.fn(), error: vi.fn() };
-    const call = (headers: Record<string, string> = {}) => {
+    /** A request's context, as the server makes one for each. */
+    const context = (headers: Record<string, string> = {}): Context => {
       const req = {
         cookies: jar,
         headers,
@@ -63,7 +64,7 @@ export function browserFactory(deps: {
           jar[name] = value;
         },
       } as unknown as FastifyReply;
-      const ctx: Context = {
+      return {
         db: deps.db(),
         bus: deps.bus?.() ?? recordingBus().bus,
         req,
@@ -78,8 +79,9 @@ export function browserFactory(deps: {
         },
         tls: () => null,
       };
-      return appRouter.createCaller(ctx);
     };
+    const call = (headers: Record<string, string> = {}) =>
+      appRouter.createCaller(context(headers));
     /**
      * The instance's first account, made as its operator makes it: the
      * token asked for as `anygriddb install-token` does, then the sign-up
@@ -97,7 +99,7 @@ export function browserFactory(deps: {
         ...(made ? { installToken: made.token } : {}),
       });
     };
-    return { jar, call, log, signUpFirst };
+    return { jar, call, context, log, signUpFirst };
   };
 }
 

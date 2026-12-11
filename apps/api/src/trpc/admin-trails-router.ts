@@ -4,6 +4,7 @@
 import type { AuthAction } from "@anygriddb/db";
 import { CHANGE_ACTIONS, SIGN_IN_ACTIONS } from "@anygriddb/core";
 import { z } from "zod";
+import { trailCursorSchema } from "../trail-cursor.js";
 import {
   accessReportCsv,
   auditEventsCsv,
@@ -22,7 +23,7 @@ const auditInputSchema = z.object({
   tableId: z.uuid().optional(),
   action: z.enum(CHANGE_ACTIONS).optional(),
   source: z.string().trim().max(100).optional(),
-  before: z.iso.datetime().optional(),
+  cursor: trailCursorSchema.optional(),
   from: z.iso.datetime().optional(),
   to: z.iso.datetime().optional(),
   direction: z.enum(["asc", "desc"]).default("desc"),
@@ -63,7 +64,7 @@ export const adminTrailProcedures = {
         .object({
           userId: z.uuid().optional(),
           action: authActionSchema.optional(),
-          before: z.iso.datetime().optional(),
+          cursor: trailCursorSchema.optional(),
           from: z.iso.datetime().optional(),
           to: z.iso.datetime().optional(),
           direction: z.enum(["asc", "desc"]).default("desc"),
@@ -113,7 +114,7 @@ export const adminTrailProcedures = {
         .object({
           userId: z.uuid().optional(),
           action: authActionSchema.optional(),
-          before: z.iso.datetime().optional(),
+          cursor: trailCursorSchema.optional(),
           from: z.iso.datetime().optional(),
           to: z.iso.datetime().optional(),
           direction: z.enum(["asc", "desc"]).default("desc"),

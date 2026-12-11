@@ -16,7 +16,7 @@
 # Set by the environment:
 #   VERIFY_PROJECT   the Compose project (anygriddb-verify)
 #   VERIFY_IMAGE     the image (anygriddb:local, built by scripts/build-image.sh),
-#                    or a published one, ghcr.io/anygriddb/anygriddb:X.Y.Z
+#                    or a published one, ghcr.io/ngsanogo/anygriddb:X.Y.Z
 #   VERIFY_PORT      the port on 127.0.0.1 (3443)
 #   VERIFY_S3        1: files in the object store (default); 0: on the volume
 #   VERIFY_ACCOUNTS  1: make the first administrator and the tokens (default);

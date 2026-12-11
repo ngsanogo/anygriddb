@@ -133,6 +133,19 @@ describe("the change trail kept for a time", () => {
     expect(last.userId).toBe(ERASED_USER_ID);
   });
 
+  it("deletes in one run a trail older than one statement deletes", async () => {
+    // One more than a batch: the run goes on to the next.
+    await sql`
+      insert into audit_events
+        (user_id, action, table_id, old_value, new_value, reason, source, occurred_at)
+      select ${admin}, 'update', ${tableId}, '{}'::jsonb, '{}'::jsonb,
+        'kept too long', 'web', ${daysAgo(700)}::timestamptz
+      from generate_series(1, 5001)
+    `.execute(db);
+    expect(await purgeAuditEvents(db, 365, now)).toBe(5001);
+    expect(await reasons()).toEqual(["this year"]);
+  });
+
   it("lets nothing else delete from the trail, and nothing at all delete a signature", async () => {
     await expect(
       db.deleteFrom("auditEvents").where("tableId", "=", tableId).execute(),

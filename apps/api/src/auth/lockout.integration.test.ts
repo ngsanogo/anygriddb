@@ -7,11 +7,14 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
-import { keyRing, type KeyRing } from "./key-ring.js";
+import { keyRing, signatures, type KeyRing } from "./key-ring.js";
 import {
+  countFailure,
   countUnknownAddressFailure,
+  lockOf,
   purgeSignInFailures,
   unknownAddressLocked,
+  unlockAccount,
 } from "./lockout.js";
 
 const POLICY = { lockoutThreshold: 3, lockoutMinutes: 15 };
@@ -65,6 +68,57 @@ describe("the lock of an address with no account", () => {
     expect(await locked("someone@example.org")).toBe(false);
   });
 
+  it("locks at the first failure where the instance counts one", async () => {
+    const once = { lockoutThreshold: 1, lockoutMinutes: 15 };
+    await fail("nobody@example.org", 1, AT, once);
+    expect(await locked("nobody@example.org")).toBe(true);
+  });
+
+  it("lifts an account's lock for an administrator, on the trail, and names no account it does not find", async () => {
+    const [actor, person] = await db
+      .insertInto("users")
+      .values(
+        ["actor", "person"].map((name) => ({
+          email: `${name}-${randomBytes(4).toString("hex")}@example.org`,
+          displayName: name,
+        })),
+      )
+      .returning("id")
+      .execute();
+    const actorId = actor?.id ?? "";
+    const personId = person?.id ?? "";
+    await db
+      .updateTable("users")
+      .set({ failedSignIns: 5, lockedAt: AT })
+      .where("id", "=", personId)
+      .execute();
+    await unlockAccount(db, actorId, personId);
+    expect(
+      await db
+        .selectFrom("users")
+        .select(["failedSignIns", "lockedAt"])
+        .where("id", "=", personId)
+        .executeTakeFirst(),
+    ).toEqual({ failedSignIns: 0, lockedAt: null });
+    expect(
+      await db
+        .selectFrom("authEvents")
+        .select(["action", "actorId", "method", "detail"])
+        .where("userId", "=", personId)
+        .execute(),
+    ).toEqual([
+      {
+        action: "account_unlocked",
+        actorId,
+        method: "admin",
+        detail: "admin_unlock",
+      },
+    ]);
+    await expect(
+      unlockAccount(db, actorId, "00000000-0000-4000-8000-00000000abcd"),
+    ).rejects.toMatchObject({ code: "unknown_account" });
+  });
+
   it("counts every failure of guesses that arrive together", async () => {
     await Promise.all(
       Array.from({ length: 3 }, () =>
@@ -89,6 +143,39 @@ describe("the lock of an address with no account", () => {
     expect(
       await locked("nobody@example.org", AT, POLICY, keyRing(randomBytes(32))),
     ).toBe(false);
+  });
+
+  it("keeps an address as every version has, trimmed and in lower case", async () => {
+    // What a version before counted is found by the next: the digest is
+    // of the address as it has always been kept.
+    await fail(" Nobody@Example.ORG ", 1);
+    const [row] = await db
+      .selectFrom("signInFailures")
+      .select("addressDigest")
+      .execute();
+    const [kept] = signatures(ring, "sign-in-address", "nobody@example.org");
+    expect(kept && row?.addressDigest.equals(kept)).toBe(true);
+  });
+
+  it("locks an account it finds at the instance's count, and no other", async () => {
+    const [person] = await db
+      .insertInto("users")
+      .values({
+        email: `counted-${randomBytes(4).toString("hex")}@example.org`,
+        displayName: "counted",
+      })
+      .returning("id")
+      .execute();
+    const personId = person?.id ?? "";
+    expect(await lockOf(db, personId, POLICY)).toEqual({ locked: false });
+    expect(await countFailure(db, personId, POLICY)).toBe(false);
+    expect(await countFailure(db, personId, POLICY)).toBe(false);
+    expect(await countFailure(db, personId, POLICY)).toBe(true);
+    expect(await lockOf(db, personId, POLICY)).toMatchObject({ locked: true });
+    // An id that names no account is not locked, and counts nothing.
+    const nowhere = "00000000-0000-4000-8000-00000000abcd";
+    expect(await countFailure(db, nowhere, POLICY)).toBe(false);
+    expect(await lockOf(db, nowhere, POLICY)).toEqual({ locked: false });
   });
 
   it("lasts as the instance says, then starts its count over", async () => {

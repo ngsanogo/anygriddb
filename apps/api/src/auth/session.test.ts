@@ -1,10 +1,11 @@
-import { INSTANCE_DEFAULTS, sessionWindows } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
+import { ceilingOf, INSTANCE_DEFAULTS, sessionWindows } from "@anygriddb/core";
 import {
   SESSION_COOKIE,
   isSessionToken,
   planSessionRenewal,
   sessionCookieOptions,
+  ssoAgainOptions,
 } from "./session.js";
 
 // The defaults: 15 minutes idle, 12 hours at most.
@@ -25,6 +26,19 @@ describe("session cookies", () => {
       path: "/",
       expires: expiresAt,
     });
+  });
+
+  it("keeps the mark that asks the provider again out of scripts and other sites' posts", () => {
+    expect(ssoAgainOptions(60)).toEqual({
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60,
+    });
+    expect(ssoAgainOptions().maxAge).toBe(
+      ceilingOf("protocol.sign_on_again_seconds"),
+    );
   });
 
   it("rejects session tokens that are the wrong shape", () => {

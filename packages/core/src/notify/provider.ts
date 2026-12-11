@@ -1,4 +1,18 @@
-import type { z } from "zod";
+import { z } from "zod";
+
+/** Where a tool is reached: HTTPS, with no credentials in the address. */
+export const httpsUrlSchema = z
+  .string()
+  .trim()
+  .max(2_000)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  });
 
 export type NotifyFamily =
   "channel" | "heartbeat" | "metrics" | "errors" | "traces";

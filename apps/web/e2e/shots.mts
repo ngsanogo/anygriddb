@@ -145,7 +145,8 @@ function named(locale: Locale, english: string): RegExp {
 function decodeBase32(secret: string): Buffer {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   let bits = "";
-  for (const char of secret.replace(/=+$/, "").toUpperCase()) {
+  // Padding ("=") is not in the alphabet: skipped below like any other.
+  for (const char of secret.toUpperCase()) {
     const index = alphabet.indexOf(char);
     if (index === -1) continue;
     bits += index.toString(2).padStart(5, "0");
@@ -992,7 +993,23 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
           .replace(/^\/trpc\//, "")
           .split(",");
         if (called.some((name) => procedures.includes(name))) return;
-        await route.fallback();
+        // A first page's read answers who asks alone here: what it holds
+        // beside (the bases, a table's first reads) is then asked for by
+        // the page, and held as any read named.
+        const first = called.indexOf("firstPage.read");
+        if (first === -1) {
+          await route.fallback();
+          return;
+        }
+        const response = await route.fetch();
+        const answers = (await response.json()) as Array<{
+          result?: { data?: { session: unknown } };
+        }>;
+        const whole = answers[first]?.result?.data;
+        if (whole) {
+          answers[first] = { result: { data: { session: whole.session } } };
+        }
+        await route.fulfill({ response, json: answers });
       });
       if (from) {
         await page.evaluate((to) => {
@@ -1290,6 +1307,21 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
       open: go(`${base}/dashboards/${seeded.dashboard}`),
     },
     {
+      id: "dashboard-widget-add",
+      who: "admin",
+      open: openFrom(
+        `${base}/dashboards/${seeded.dashboard}`,
+        async (page, locale) => {
+          await page
+            .getByRole("button", { name: named(locale, "Edit") })
+            .click();
+          await page
+            .getByRole("button", { name: named(locale, "Add a widget") })
+            .click();
+        },
+      ),
+    },
+    {
       id: "base-settings",
       who: "admin",
       full: true,
@@ -1346,6 +1378,24 @@ function screens(made: Made, seeded: Seeded, adminPages: string[]): Screen[] {
           .getByRole("navigation", { name: named(locale, "Administration") })
           .getByLabel(say(locale, "Find a setting"))
           .fill("TLS");
+      }),
+    },
+    // A source's connection, on its page, and the tables it offers.
+    {
+      id: "admin-source-new",
+      who: "admin",
+      full: true,
+      open: go("/admin/sources/new"),
+    },
+    {
+      id: "admin-source-tables",
+      who: "admin",
+      open: openFrom("/admin/sources", async (page, locale) => {
+        await page
+          .getByRole("button", { name: named(locale, "Tables") })
+          .first()
+          .click();
+        await page.getByRole("dialog").getByRole("checkbox").first().waitFor();
       }),
     },
     ...(seeded.memberId

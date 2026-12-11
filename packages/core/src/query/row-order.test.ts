@@ -5,6 +5,7 @@ import {
   buildRowPlaces,
   placeTarget,
 } from "./row-order";
+import { MAX_BATCH_ROWS } from "./write";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -87,5 +88,28 @@ describe("row order", () => {
     expect(() =>
       buildMoveRows({ table: "t_orders", rowIds: [], positions: [] }),
     ).toThrow("Invalid limit");
+  });
+});
+
+describe("row order, at its edges", () => {
+  it("refuses a table it cannot name, as a table", () => {
+    const asTable = expect.objectContaining({ code: "invalid_table_name" });
+    expect(() => buildOrderLock('a"b')).toThrow(asTable);
+    expect(() =>
+      buildRowPlaces({ table: 'a"b', place: { after: A }, count: 1 }),
+    ).toThrow(asTable);
+    expect(() =>
+      buildMoveRows({ table: 'a"b', rowIds: [A], positions: ["1"] }),
+    ).toThrow(asTable);
+  });
+
+  it("places as many rows as one call writes", () => {
+    expect(
+      buildRowPlaces({
+        table: "t_orders",
+        place: { after: A },
+        count: MAX_BATCH_ROWS,
+      }).values,
+    ).toEqual([A, MAX_BATCH_ROWS]);
   });
 });

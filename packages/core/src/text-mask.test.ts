@@ -70,3 +70,17 @@ describe("a text field's mask", () => {
     }
   });
 });
+
+describe("a mask, at its edges", () => {
+  it("takes neither a sign nor a space where it asks a digit or a letter", () => {
+    for (const value of ["-", " ", "é"]) {
+      expect(fitsMask("*", value), value).toBe(false);
+    }
+  });
+
+  it("fits nothing to a mask left dangling, and gives it a pattern of nothing", () => {
+    expect(fitsMask("a\\", "a")).toBe(false);
+    expect(fitsMask("a\\", "a\\")).toBe(false);
+    expect(maskPattern("a\\")).toBe("^$");
+  });
+});

@@ -1,7 +1,7 @@
 /**
  * A client's PostgreSQL database on the suites' server, declared as the
- * source of a base of its own, with one table exposed: what a test of
- * writes to a client's table starts from.
+ * source of a base of its own, with one table exposed: what a test of a
+ * client's table starts from.
  */
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
@@ -18,11 +18,16 @@ import {
 import { createTestDatabase } from "../test-database.js";
 import { exposeTables, setTableWrites } from "./expose.js";
 import { setSourcePools, SourcePools } from "./pools.js";
-import { createSource } from "./sources.js";
+import { createSource, type SourceDeps } from "./sources.js";
 
 export type ClientSource = {
   db: Database;
   actor: string;
+  /** The base the table is exposed in, and the source it is read from. */
+  baseId: string;
+  sourceId: string;
+  /** What the sources' own functions ask for. */
+  deps: SourceDeps;
   tableId: string;
   /** The administrator's, as an owner of the base. */
   scope: RowScope;
@@ -45,7 +50,8 @@ export async function clientSource(options: {
   /** What makes the client's table; `role` is the source's account. */
   tables: (role: string) => readonly string[];
   table: string;
-  writes: { update: boolean; insert: boolean; delete: boolean };
+  /** The writes the table takes; none when left out. */
+  writes?: { update: boolean; insert: boolean; delete: boolean };
   /** What makes a replica's table, when the source has one. */
   replica?: (role: string) => readonly string[];
   /** Labels of text fields kept in AnyGridDB's database (ADR 0046). */
@@ -120,7 +126,9 @@ export async function clientSource(options: {
     baseId: base.id,
     tables: [{ schema: "public", name: options.table }],
   });
-  await setTableWrites(deps, actor, { tableId, ...options.writes });
+  if (options.writes) {
+    await setTableWrites(deps, actor, { tableId, ...options.writes });
+  }
   const kept: string[] = [];
   for (const label of options.kept ?? []) {
     kept.push(
@@ -144,6 +152,9 @@ export async function clientSource(options: {
   return {
     db,
     actor,
+    baseId: base.id,
+    sourceId: source.id,
+    deps,
     tableId,
     scope,
     client,

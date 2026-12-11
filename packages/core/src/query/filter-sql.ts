@@ -701,7 +701,31 @@ const SEARCHED_KINDS: ReadonlySet<string> = new Set([
   "links",
 ]);
 
-/** Global search: ILIKE over every text-like column. */
+/**
+ * Every character a number's text holds, in every engine: digits, a sign,
+ * a point, an exponent (`1e+20`, `1.0E+20`), `NaN`, `Inf`, `Infinity`.
+ */
+const NUMBER_TEXT = /^[0-9.+\-aefinty]+$/i;
+/** Every character a day's text holds: `YYYY-MM-DD`. */
+const DATE_TEXT = /^[0-9-]+$/;
+
+/**
+ * Whether a column of this kind could hold the text searched. A number or
+ * a day written as text is never searched for a word: on every row it
+ * would cost a conversion, and could match nothing.
+ */
+function mayHold(kind: string, text: string): boolean {
+  switch (kind) {
+    case "number":
+      return NUMBER_TEXT.test(text);
+    case "date":
+      return DATE_TEXT.test(text);
+    default:
+      return SEARCHED_KINDS.has(kind);
+  }
+}
+
+/** Global search: ILIKE over every text-like column that may hold it. */
 export function compileSearch(
   ctx: FilterContext,
   search: string | undefined,
@@ -710,9 +734,12 @@ export function compileSearch(
   if (!text) {
     return null;
   }
+  const searched = [...ctx.columns.values()].filter((ref) =>
+    mayHold(ref.kind, text),
+  );
   // With nothing to search, the text is not bound: a parameter no statement
   // reads has no type, and PostgreSQL refuses the whole statement (42P18).
-  if (![...ctx.columns.values()].some((ref) => SEARCHED_KINDS.has(ref.kind))) {
+  if (searched.length === 0) {
     return "false";
   }
   const d = ctx.d;
@@ -720,7 +747,7 @@ export function compileSearch(
     ctx.params.bind(likePattern(text, "contains", d)),
   );
   const parts: string[] = [];
-  for (const ref of ctx.columns.values()) {
+  for (const ref of searched) {
     const x = refSql(ref.name);
     switch (ref.kind) {
       case "text":

@@ -8,6 +8,7 @@ import { buildExistingIds } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { runStatement } from "@anygriddb/db";
 import { sql } from "kysely";
+import { exactInstant } from "../trail-cursor.js";
 import {
   linkMapOf,
   linkMarker,
@@ -38,7 +39,7 @@ type Deletion = {
 
 export async function recoverTrashedLinks(
   db: Database,
-  options: { dryRun: boolean },
+  options: { dryRun: boolean; page?: number },
 ): Promise<TrashedLinksReport> {
   const report: TrashedLinksReport = {
     tables: 0,
@@ -69,21 +70,31 @@ export async function recoverTrashedLinks(
 async function recoverTable(
   db: Database,
   table: { id: string; physicalName: string },
-  options: { dryRun: boolean },
+  options: { dryRun: boolean; page?: number },
 ): Promise<{ rows: number; links: number; written: number }> {
   const totals = { rows: 0, links: 0, written: 0 };
   const map = await linkMapOf(db, table.id);
   if (map.holders.length === 0) return totals;
   const seen = new Set<string>();
-  let after: { at: Date; id: string } | undefined;
+  const size = options.page ?? PAGE;
+  // The delete's instant to the microsecond: the rows one delete removed
+  // share it, and a date read back keeps the millisecond only.
+  let after: { at: string; id: string } | undefined;
   for (;;) {
     let query = db
       .selectFrom("auditEvents")
-      .select(["id", "recordId", "userId", "occurredAt"])
+      .select([
+        "id",
+        "recordId",
+        "userId",
+        "occurredAt",
+        exactInstant("occurredAt").as("exactAt"),
+      ])
       .where("tableId", "=", table.id)
       .where("action", "=", "delete");
     if (after) {
-      const { at, id } = after;
+      const { id } = after;
+      const at = sql<Date>`${after.at}::timestamptz`;
       query = query.where((eb) =>
         eb.or([
           eb("occurredAt", "<", at),
@@ -94,11 +105,11 @@ async function recoverTable(
     const page = await query
       .orderBy("occurredAt", "desc")
       .orderBy("id", "desc")
-      .limit(PAGE)
+      .limit(size)
       .execute();
     const last = page.at(-1);
     if (!last) return totals;
-    after = { at: last.occurredAt, id: last.id };
+    after = { at: last.exactAt, id: last.id };
 
     // The last delete of each row is the one that holds it.
     const latest: Deletion[] = [];
@@ -113,7 +124,7 @@ async function recoverTable(
       totals.links += found.links;
       totals.written += found.written;
     }
-    if (page.length < PAGE) return totals;
+    if (page.length < size) return totals;
   }
 }
 

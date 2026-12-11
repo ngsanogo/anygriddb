@@ -116,9 +116,7 @@ function SmtpSection() {
   }
 
   if (smtp.isError) {
-    return (
-      <LoadFailed error={smtp.error} onRetry={() => void smtp.refetch()} />
-    );
+    return <LoadFailed error={smtp.error} />;
   }
   if (!smtp.data)
     return (
@@ -347,9 +345,7 @@ function OidcSection() {
   }
 
   if (oidc.isError) {
-    return (
-      <LoadFailed error={oidc.error} onRetry={() => void oidc.refetch()} />
-    );
+    return <LoadFailed error={oidc.error} />;
   }
   if (!oidc.data)
     return (
@@ -590,9 +586,7 @@ function SamlSection() {
   }
 
   if (saml.isError) {
-    return (
-      <LoadFailed error={saml.error} onRetry={() => void saml.refetch()} />
-    );
+    return <LoadFailed error={saml.error} />;
   }
   if (!saml.data)
     return (
@@ -800,9 +794,7 @@ function SyslogSection() {
   const saving = useSaving();
 
   if (syslog.isError) {
-    return (
-      <LoadFailed error={syslog.error} onRetry={() => void syslog.refetch()} />
-    );
+    return <LoadFailed error={syslog.error} />;
   }
   if (!syslog.data)
     return (
@@ -994,9 +986,7 @@ function SiemSection() {
   }
 
   if (siem.isError) {
-    return (
-      <LoadFailed error={siem.error} onRetry={() => void siem.refetch()} />
-    );
+    return <LoadFailed error={siem.error} />;
   }
   if (!siem.data)
     return (

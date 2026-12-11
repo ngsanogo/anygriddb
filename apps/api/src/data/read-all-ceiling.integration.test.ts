@@ -55,7 +55,11 @@ describe("a table past the ceiling of a whole read", () => {
     );
   }
 
-  const readCount = async (id: string, max: number) => {
+  const readCount = async (
+    id: string,
+    max: number,
+    spec: Parameters<typeof readAll>[4] = {},
+  ) => {
     const { engine } = await loadEngine(db, id, () => true);
     let read = 0;
     await readAll(
@@ -65,7 +69,7 @@ describe("a table past the ceiling of a whole read", () => {
       (page) => {
         read += page.length;
       },
-      {},
+      spec,
       max,
     );
     return read;
@@ -97,6 +101,13 @@ describe("a table past the ceiling of a whole read", () => {
     const small = await table("Small", 2_500);
     expect(await readCount(small.id, 2_500)).toBe(2_500);
     await expect(readCount(small.id, 2_000)).rejects.toMatchObject({
+      code: "too_many_rows",
+    });
+    // Sorted, as a view's export reads it: page after page by place.
+    const sorted = { sort: [{ column: "k", direction: "desc" as const }] };
+    expect(await readCount(small.id, 2_500, sorted)).toBe(2_500);
+    expect(await readCount(small.id, 3_000, sorted)).toBe(2_500);
+    await expect(readCount(small.id, 2_499, sorted)).rejects.toMatchObject({
       code: "too_many_rows",
     });
   });
