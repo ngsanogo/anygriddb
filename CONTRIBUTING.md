@@ -339,7 +339,9 @@ does (`scripts/verify/stack.sh`), then attacks and loads it for hours:
 Schemathesis fuzzes the public and administration APIs from their OpenAPI
 documents, ZAP scans the web app and the APIs, testssl.sh reads its TLS, a
 fixed time of load is held to `scripts/verify/load-thresholds.json`, and
-each of the last three releases is upgraded to it with its data kept. Its
+each of the last three releases is upgraded to it with its data kept (none
+while this repository has published no release: the job is then skipped,
+and says so). Its
 logs print counts only, and ZAP's findings go to code scanning: the logs of
 a public repository are public. Each job's script runs against a local
 stack too, where it shows what it found: `scripts/verify/stack.sh up`, then
