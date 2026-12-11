@@ -560,6 +560,22 @@ function copiedWrong(sql: string): boolean {
   return false;
 }
 
+/** A client's table with its own columns and these formulas alone. */
+function withFormulas<Catalog extends EngineCatalog>(
+  catalog: Catalog,
+  names: readonly string[],
+): Catalog {
+  return {
+    ...catalog,
+    table: {
+      ...catalog.table,
+      columns: catalog.table.columns.filter(
+        (column) => column.physical || names.includes(column.name),
+      ),
+    },
+  };
+}
+
 /** The field name a client column got when exposed (`id` becomes `f_id`). */
 function columnOf(engine: EngineCatalog, physical: string): string {
   const column = engine.table.columns.find(
@@ -1060,6 +1076,19 @@ const NATIVE_TABLES: Record<Engine, readonly string[]> = {
     "insert into native (id) values (3)",
     "grant select on native to reader",
   ],
+};
+
+/**
+ * A plain text beside the native types, added once the rows are in so
+ * that each holds it: what a formula joins a type to, or chooses before it.
+ */
+const NATIVE_LABEL: Record<Engine, string> = {
+  postgres: "alter table native add t_label varchar(20) default 'Label'",
+  mysql: "alter table native add t_label varchar(20) default 'Label'",
+  mariadb: "alter table native add t_label varchar(20) default 'Label'",
+  sqlserver:
+    "alter table native add t_label varchar(20) not null default 'Label'",
+  oracle: "alter table native add (T_LABEL varchar2(20) default 'Label')",
 };
 
 /** Oracle's types a row's JSON refuses as they are: one LONG to a table. */
@@ -1748,15 +1777,7 @@ describe("conformance of formulas across engines", () => {
         if (!field || field.error) continue;
         // The client's columns, the link among them, and this formula
         // alone: a statement of every formula is more than some compile.
-        const catalog = {
-          ...whole,
-          table: {
-            ...whole.table,
-            columns: whole.table.columns.filter(
-              (column) => column.physical || column.name === name,
-            ),
-          },
-        };
+        const catalog = withFormulas(whole, [name]);
         if (
           engine === "mysql" &&
           copiedWrong(
@@ -6799,10 +6820,184 @@ describe("conformance of formulas across engines", () => {
     );
   };
 
+  /**
+   * Oracle takes the results of a CASE in one character set: a national
+   * text chosen beside another text is read, and a result too long for
+   * the national set is blank on its row, which says why.
+   */
+  const nationalChoices = async (tableId: string) => {
+    const long = 'IF({T_NUMBER} > 8, {T_NATIONAL}, REPT("x", 3000))';
+    const cases: ReadonlyArray<[string, ReadonlyArray<string | null>]> = [
+      ['IF({T_NUMBER} > 1, {T_NATIONAL}, "none")', ["plain", "z", "none"]],
+      ["IF({T_NUMBER} > 1, {T_NATIONAL})", ["plain", "z", null]],
+      ["IF({T_NUMBER} > 1, {T_NATIONAL}, {T_NUMBER})", ["plain", "z", null]],
+      [
+        "IF({T_NUMBER} > 1, UPPER({T_NATIONAL}), {T_LABEL})",
+        ["PLAIN", "Z", "Label"],
+      ],
+      [
+        'SWITCH({T_NUMBER}, 7, {T_NATIONAL}, "other")',
+        ["plain", "other", "other"],
+      ],
+      [
+        'IF({T_NUMBER} > 1, {T_NATIONAL} & {T_LABEL}, "none")',
+        ["plainLabel", "zLabel", "none"],
+      ],
+      // A large object beside it makes them all one, as it did.
+      ["IF({T_NUMBER} > 1, {T_NATIONAL}, {T_CLOB})", ["plain", "z", null]],
+      [long, [null, "z", null]],
+      [`LEN(${long})`, [null, "1", null]],
+    ];
+    const names: string[] = [];
+    for (const [source] of cases) {
+      const made = await addColumn(db, actorId, tableId, {
+        label: `n${String(names.length)}`,
+        fieldType: "formula",
+        formulaSource: source,
+      });
+      names.push(made.name);
+    }
+    const { engine: loaded } = await loadEngine(db, tableId, () => true);
+    const catalog = withFormulas(loaded, names);
+    const page = await readPage(
+      db,
+      catalog,
+      { limit: 10, timeZone: "UTC" },
+      { total: false },
+    );
+    cases.forEach(([source, shown], index) => {
+      expect(
+        page.rows.map((row) => row[names[index] ?? ""]),
+        source,
+      ).toEqual(shown);
+    });
+    // The two that hold a text of 3,000 characters say so, row by row.
+    expect(
+      page.rows.map((row) => {
+        const errors = (row.ag_errors ?? {}) as Record<string, string>;
+        return names.map((name) => errors[name] ?? null).slice(-3);
+      }),
+    ).toEqual([
+      [null, "Text too long", "Text too long"],
+      [null, null, null],
+      [null, "Text too long", "Text too long"],
+    ]);
+    // A filter reads the choice on every row: it answers too.
+    const found = await readPage(
+      db,
+      catalog,
+      {
+        limit: 10,
+        timeZone: "UTC",
+        filter: {
+          conjunction: "and",
+          conditions: [
+            { column: names[names.length - 2] ?? "", op: "is", value: "z" },
+          ],
+        },
+      },
+      { total: true },
+    );
+    expect(found.rows.map((row) => row.id)).toEqual(["2"]);
+  };
+
+  /**
+   * A text field joined to each other field of a client's table, and
+   * chosen before it, by a formula: what each formula makes is read,
+   * sorted, grouped, filtered and searched. Answers what was refused.
+   * `apart` names the columns left out.
+   */
+  const joinedToEach = async (
+    tableId: string,
+    catalog: Awaited<ReturnType<typeof loadEngine>>["engine"],
+    text: string,
+    apart: readonly string[],
+  ) => {
+    const quiet = new Set([
+      "function_unavailable",
+      "invalid_filter",
+      "invalid_group",
+      "not_comparable",
+    ]);
+    const refused: string[] = [];
+    const sources = new Map<string, string>();
+    const label = catalog.table.columns.find(
+      (column) => column.name === columnOf(catalog, text),
+    )?.label;
+    for (const column of catalog.table.columns) {
+      if (
+        !column.physical ||
+        column.label === label ||
+        apart.includes(column.physical.name)
+      )
+        continue;
+      for (const source of [
+        `{${String(label)}} & {${column.label}}`,
+        `IF({${String(label)}} = "", {${column.label}}, {${String(label)}})`,
+      ]) {
+        const made = await addColumn(db, actorId, tableId, {
+          label: `j${String(sources.size)}`,
+          fieldType: "formula",
+          formulaSource: source,
+        });
+        sources.set(made.name, source);
+      }
+    }
+    const { engine: joined } = await loadEngine(db, tableId, () => true);
+    const fields = new Map(
+      describeColumns(joined).map((field) => [field.name, field]),
+    );
+    for (const [name, source] of sources) {
+      const field = fields.get(name);
+      if (!field || field.error) {
+        refused.push(`${source}: ${String(field?.error)}`);
+        continue;
+      }
+      const one = withFormulas(joined, [name]);
+      const holding = (op: FilterOperator, value?: string): FilterGroup => ({
+        conjunction: "and",
+        conditions: [
+          { column: name, op, ...(value === undefined ? {} : { value }) },
+        ],
+      });
+      const plays: Array<[string, Partial<Parameters<typeof readPage>[2]>]> = [
+        ["read", {}],
+        ["is_not_empty", { filter: holding("is_not_empty") }],
+        ["searched", { search: "a" }],
+      ];
+      if (!field.noCompare)
+        plays.push(["sorted", { sort: [{ column: name, direction: "desc" }] }]);
+      if (!field.noGroup)
+        plays.push([
+          "grouped",
+          { groupBy: [{ column: name, direction: "asc" }] },
+        ]);
+      if (field.kind === "text")
+        plays.push(["contains", { filter: holding("contains", "a") }]);
+      for (const [what, more] of plays) {
+        try {
+          await readPage(
+            db,
+            one,
+            { limit: 10, timeZone: "UTC", ...more },
+            { total: false },
+          );
+        } catch (error) {
+          if (!(error instanceof AppError && quiet.has(error.code)))
+            refused.push(`${source} | ${what}: ${failed(error)}`);
+        }
+      }
+    }
+    return refused;
+  };
+
   it("reads, sorts, groups, filters and sums every native type", async () => {
     const deps = { db, key, settings };
     for (const [engine, { sourceId, schema }] of declared) {
-      for (const statement of NATIVE_TABLES[engine]) {
+      for (const statement of [
+        ...NATIVE_TABLES[engine],
+        NATIVE_LABEL[engine],
+      ]) {
         await outside(engine, statement);
       }
       const base = await insertBase(db, actorId, { name: `Types ${engine}` });
@@ -6822,6 +7017,18 @@ describe("conformance of formulas across engines", () => {
       );
       expect(page.rows, engine).toHaveLength(3);
       await playEveryField(engine, catalog);
+      // A MySQL JSON has no collation of its own to bring: its text is a
+      // cast, which holds the connection's, and the join is not compared.
+      expect(
+        await joinedToEach(
+          tableId,
+          catalog,
+          engine === "oracle" ? "T_LABEL" : "t_label",
+          engine === "mysql" ? ["t_json"] : [],
+        ),
+        engine,
+      ).toEqual([]);
+      if (engine === "oracle") await nationalChoices(tableId);
 
       // A whole number's sum past its type, and a mean with a fraction.
       const whole = columnOf(

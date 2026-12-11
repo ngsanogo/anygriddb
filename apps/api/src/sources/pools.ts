@@ -688,8 +688,9 @@ function oracleReadError(raised: unknown, log: Log): AppError {
   if (number === 1426 || number === 1438 || number === 1455) {
     return new AppError("source_number_overflow", { cause: raised });
   }
-  // 1489: texts joined past what a text holds.
-  if (number === 1489) {
+  // 1489: texts joined past what a text holds; 1401: a text past what
+  // one of the national character set holds.
+  if (number === 1489 || number === 1401) {
     return new AppError("source_text_too_long", { cause: raised });
   }
   const mapped = oracleSourceError(raised);

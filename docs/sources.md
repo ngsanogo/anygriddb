@@ -207,16 +207,17 @@ TLS over TCPS (2484 typical); paste listener CA. Client cert not required
 logon trigger sets: UTC, Gregorian calendar, `.` decimal, code-point compare,
 literals as written (`CURSOR_SHARING = EXACT`).
 
-| Quirk                                            | Behaviour                                          |
-| ------------------------------------------------ | -------------------------------------------------- |
-| Empty text                                       | `''` is NULL                                       |
-| Text length                                      | 4k / 32k extended; over → blank cell + length note |
-| `NUMBER`                                         | no scale; `NUMBER(p)` refuses decimals             |
-| `NUMBER(1)` / `BOOLEAN`                          | checkbox when constrained to 0/1                   |
-| `DATE`                                           | day only (midnight); use `TIMESTAMP` for time      |
-| Regex formulas                                   | refused (no lookahead; `$` before final NL)        |
-| Locks                                            | 10 s wait                                          |
-| `RAW`/`BLOB`/intervals/`ROWID`/`XMLTYPE`/spatial | read-only text; `JSON` read-only long text         |
+| Quirk                                              | Behaviour                                                                        |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Empty text                                         | `''` is NULL                                                                     |
+| Text length                                        | 4k / 32k extended; over → blank cell + length note                               |
+| `NCHAR`/`NVARCHAR2` beside a text in `IF`/`SWITCH` | results made national; other text over 2k / 16k chars → blank cell + length note |
+| `NUMBER`                                           | no scale; `NUMBER(p)` refuses decimals                                           |
+| `NUMBER(1)` / `BOOLEAN`                            | checkbox when constrained to 0/1                                                 |
+| `DATE`                                             | day only (midnight); use `TIMESTAMP` for time                                    |
+| Regex formulas                                     | refused (no lookahead; `$` before final NL)                                      |
+| Locks                                              | 10 s wait                                                                        |
+| `RAW`/`BLOB`/intervals/`ROWID`/`XMLTYPE`/spatial   | read-only text; `JSON` read-only long text                                       |
 
 ## When the DBA changes a table
 
@@ -314,7 +315,9 @@ AnyGridDB reads or writes.
   match `e`/`É`); use `_bin` / `_as_cs` to distinguish. Formulas always
   code-point.
 - FK links need `FOREIGN KEY … REFERENCES` (inline `REFERENCES` ignored).
-- MariaDB `JSON` → long text to a read-only account.
+- MariaDB `JSON` → long text to a read-only account; a `LONGTEXT` in
+  `utf8mb4_bin`, it filters/sorts by bytes. MySQL `JSON` filters/sorts by
+  `utf8mb4_unicode_ci`; a formula joining it to a text is not compared.
 - SQRT/EXP/LN/LOG/POWER → float, 15 sig digits (ADR 0027).
 
 ## SQL Server (2017 or later)

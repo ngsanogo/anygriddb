@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIELD_TYPES, isWritableType } from "../field-types";
-import { MYSQL, POSTGRES } from "./dialect";
+import { MARIADB, MYSQL, POSTGRES } from "./dialect";
 import { ORACLE } from "./dialect-oracle";
 import {
   FIELD_SQL,
@@ -40,7 +40,7 @@ describe("the SQL of each field type, from its entry", () => {
     expect(readSqlType("json")).toBe("text");
     expect(readSqlType("number")).toBe("numeric");
     expect(readSqlType("formula")).toBe("text");
-    expect(MYSQL.readColumn("`c`", "single_select", column("longtext"))).toBe(
+    expect(MYSQL.readColumn("`c`", "long_text", column("json"))).toBe(
       "cast(`c` as char)",
     );
     expect(MYSQL.readColumn("`c`", "boolean", column("tinyint(1)"))).toBe(
@@ -50,6 +50,44 @@ describe("the SQL of each field type, from its entry", () => {
     expect(ORACLE.readColumn('"c"', "text", column("varchar2(10)"))).toBe(
       '"c"',
     );
+  });
+
+  it("reads a long text and a time on MySQL as texts a formula can join", () => {
+    // A cast holds the connection's collation as firmly as a column holds
+    // its own: joined to a text field by a formula, the two have none, and
+    // the engine refuses to filter, sort or search what they make.
+    expect(MYSQL.readColumn("`c`", "long_text", column("longtext"))).toBe(
+      "`c`",
+    );
+    // MariaDB's may be a JSON, which JSON_OBJECT would nest as an object.
+    expect(MARIADB.readColumn("`c`", "long_text", column("longtext"))).toBe(
+      "concat(`c`)",
+    );
+    for (const dialect of [MYSQL, MARIADB]) {
+      expect(dialect.readColumn("`c`", "text", column("time(3)"))).toBe(
+        "concat(`c`)",
+      );
+      // A text column is read as it is, and so is a number.
+      expect(dialect.readColumn("`c`", "text", column("varchar(20)"))).toBe(
+        "`c`",
+      );
+      expect(dialect.readColumn("`c`", "number", column("longtext"))).toBe(
+        "`c`",
+      );
+      // A document keeps its cast, and no collation is named: MariaDB's
+      // JSON_OBJECT refuses two columns that name different ones.
+      for (const type of ["json", "longtext"]) {
+        const read = dialect.readColumn("`c`", "json", column(type));
+        expect(read, type).toBe("cast(`c` as char)");
+      }
+      expect(dialect.readColumn("`c`", "long_text", column("json"))).toBe(
+        "cast(`c` as char)",
+      );
+    }
+    // A seal made in the first format reads as it did then: the same text.
+    expect(
+      MYSQL.firstSeal?.readColumn("`c`", "long_text", column("longtext")),
+    ).toBe("cast(`c` as char)");
   });
 
   it("reads a formula's expression and a rollup's function, nothing of another type", () => {

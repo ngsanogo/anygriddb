@@ -64,7 +64,7 @@ describe("what a client column is read as", () => {
 
   it("reads MySQL's times and binaries as text", () => {
     expect(MYSQL.readColumn("r.c", "text", physical("time"))).toBe(
-      "cast(r.c as char)",
+      "concat(r.c)",
     );
     for (const type of ["binary(4)", "varbinary(8)", "blob", "longblob"]) {
       expect(MYSQL.readColumn("r.c", "text", physical(type))).toBe(
