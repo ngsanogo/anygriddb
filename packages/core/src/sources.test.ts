@@ -3,6 +3,7 @@ import {
   DEFAULT_SOURCE_PORTS,
   hostSchema,
   isCopySourceEngine,
+  isDeprecatedSourceEngine,
   pemCertificateSchema,
   sourceDatabaseField,
   sourceInputSchema,
@@ -226,5 +227,18 @@ describe("an engine's own words", () => {
     expect(isCopySourceEngine("postgres")).toBe(false);
     expect(isCopySourceEngine(undefined)).toBe(false);
     expect(isCopySourceEngine(null)).toBe(false);
+    expect(isDeprecatedSourceEngine("mongodb")).toBe(true);
+    expect(isDeprecatedSourceEngine("opensearch")).toBe(true);
+    for (const engine of [
+      "postgres",
+      "mysql",
+      "mariadb",
+      "sqlserver",
+      "oracle",
+    ] as const) {
+      expect(isDeprecatedSourceEngine(engine)).toBe(false);
+    }
+    expect(isDeprecatedSourceEngine(undefined)).toBe(false);
+    expect(isDeprecatedSourceEngine(null)).toBe(false);
   });
 });

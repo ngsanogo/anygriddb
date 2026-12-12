@@ -4,7 +4,7 @@
  * over verified TLS by default, or without TLS when that source opts in.
  * The password is written, never shown again.
  */
-import { isCopySourceEngine } from "@anygriddb/core";
+import { isCopySourceEngine, isDeprecatedSourceEngine } from "@anygriddb/core";
 import {
   Button,
   Checkbox,
@@ -280,6 +280,11 @@ export function SourcesTab() {
                     <span className="flex items-center gap-1.5">
                       <EngineMark engine={source.engine} className="h-4 w-4" />
                       {source.name}
+                      {isDeprecatedSourceEngine(source.engine) ? (
+                        <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-micro font-normal text-foreground">
+                          {t`Leaves in 1.0`}
+                        </span>
+                      ) : null}
                       {source.allowPlaintext ? (
                         <span className="rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-micro font-normal text-foreground">
                           {t`Not encrypted`}

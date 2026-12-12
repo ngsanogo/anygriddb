@@ -8605,6 +8605,10 @@ msgstr "Laisser vide pour garder le mot de passe enregistré"
 msgid "Leave without saving?"
 msgstr "Quitter sans enregistrer ?"
 
+#: components/admin/sources-tab.tsx
+msgid "Leaves in 1.0"
+msgstr "Part en 1.0"
+
 #: components/admin/logs-tab.tsx
 msgid "Level"
 msgstr "Niveau"
@@ -16305,6 +16309,10 @@ msgstr "Ce réglage se change dans l’Administration, pas avec un jeton"
 #: components/public/public-view.tsx
 msgid "This share is password protected."
 msgstr "Ce partage est protégé par un mot de passe."
+
+#: components/admin/source-page.tsx
+msgid "This source does not speak SQL. It keeps working until version 1.0, which will no longer connect to it. If you rely on it, say so in an issue: a source that is used stays."
+msgstr "Cette source ne parle pas SQL. Elle fonctionne jusqu’à la version 1.0, qui ne s’y connectera plus. Si elle vous sert, dites-le dans un ticket : une source utilisée reste."
 
 #: components/fields/field-editor.tsx
 msgid "This source has no side schema: the field is kept in AnyGridDB. A view filters on it by value or emptiness; it cannot sort or group, and formulas, automations, and rules do not read it. Fields added once an administrator names a side schema sort and group."
