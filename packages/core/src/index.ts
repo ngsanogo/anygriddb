@@ -212,7 +212,12 @@ export {
   parseFormula,
 } from "./formula";
 
-export { FieldGuess, inferFieldType, type InferredField } from "./import-infer";
+export {
+  FieldGuess,
+  inferFieldType,
+  isDigitCode,
+  type InferredField,
+} from "./import-infer";
 
 export {
   lockMinutes,

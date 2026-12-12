@@ -19,6 +19,10 @@ first.
 - An API token asked with an empty list of bases reached every base of its
   owner. The list is refused now, and the form says "All bases" while none
   is checked.
+- An import proposes a text field for a column of codes written in digits: a
+  postal code (`01000`), a telephone number, a part number. It proposed a
+  number, which dropped their first zero without a word. The whole file is
+  looked at, and a workbook brought in as a base follows the same rule.
 - A webhook's header whose value no call can carry (a space of no width
   pasted with a key, a letter outside Latin-1) is refused when it is saved.
   It was taken, and every delivery failed.
