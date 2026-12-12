@@ -1,6 +1,6 @@
 # 0048 — Versions and releases: a tag, a labelled image, a version the admin sees
 
-- Status: Accepted
+- Status: Accepted; amended by 0200
 - Date: 2026-11-10
 
 ## Context

@@ -353,7 +353,9 @@ stack too, where it shows what it found: `scripts/verify/stack.sh up`, then
 The product's version is the root `package.json`'s, in SemVer; the
 workspace packages stay `0.0.0` ([ADR 0048](docs/adr/0048-versions-and-releases.md)).
 Until 1.0, a release that breaks something raises the second number
-(`0.2.0` → `0.3.0`), anything else the third.
+(`0.2.0` → `0.3.0`), anything else the third. From 1.0 on, what may break,
+when, and after what notice is in
+[ADR 0200](docs/adr/0200-compatibility-and-deprecation-from-1-0.md).
 
 1. On an up-to-date `main`, with `CI` green: `pnpm check`,
    `pnpm test:integration`, and `pnpm test:e2e`. Then, on the image built

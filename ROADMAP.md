@@ -75,9 +75,27 @@ What works today, what is known not to, and what comes next.
 - The opt-in release check stays silent until an administrator turns it on, and tells of published releases only: merges on `main` alone never raise the notice.
 - Putting a value back reads the change trail (ADR 0089). A comment's earlier text, a role, a token, a secret, a journal of runs or deliveries, and the arrangement of the screen are not put back. A field whose type has changed is not put back from before the change. A file the store no longer has cannot come back with the cell. A value written in a client's database outside AnyGridDB is not here. A row's history goes back to its first change, 200 at a time; that of a row of a client's database, and that of a base, a table or a field, shows the latest 200.
 
+## Toward 1.0
+
+Until 1.0, no feature starts unless someone who uses AnyGridDB asks for it.
+What goes in is corrections, speed, what keeps someone from adopting it,
+and what 1.0 asks for:
+
+| 1.0 asks                                             | Shown by                                                                                                                                            | State                                                           |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| An upgrade from any published version keeps the data | The catalog of every release migrated on each change; the last three releases upgraded whole, with their data, by the `Verify live` workflow        | Done                                                            |
+| What is stable, and how it changes, is written down  | [ADR 0200](docs/adr/0200-compatibility-and-deprecation-from-1-0.md): the public interfaces, and six months between a deprecation and a removal      | Written; applies from 1.0.0                                     |
+| A backup restores the instance it was made from      | A workflow that makes a backup of a filled instance, restores it elsewhere, and compares everything                                                 | To do: today a restore is rehearsed by hand before each release |
+| The operations guide is enough                       | Install, upgrade, backup, restore, a key changed, a lost administrator, a proxy: each followed to the letter from the guide alone, on a new machine | To do                                                           |
+| AnyGridDB is tried in one command                    | `scripts/smoke-demo.sh`, on every change                                                                                                            | Done, from 0.26.0 on                                            |
+| Sources without SQL are gone                         | Deprecated in 0.25.0: removed unless someone relies on them                                                                                         | To do                                                           |
+
+After 1.0, a minor version comes out every two weeks at most, and a
+correction as soon as it is ready.
+
 ## Next
 
-What is still missing comes in three tracks: what an instance
+Once 1.0 is out. What is still missing comes in three tracks: what an instance
 administrator cannot yet do from Administration, the applications and
 languages around an instance, and the views and organisation people miss.
 Inside a table, the order is the priority; across tracks, the order of
