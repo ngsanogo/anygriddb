@@ -340,11 +340,9 @@ Schemathesis fuzzes the public and administration APIs from their OpenAPI
 documents, ZAP scans the web app and the APIs, testssl.sh reads its TLS, a
 fixed time of load is held to `scripts/verify/load-thresholds.json`, a
 filled instance is removed and restored elsewhere from each kind of backup
-with nothing missing, and each of the last three releases is upgraded to it with its data kept (none
-while this repository has published no release: the job is then skipped,
-and says so). Its
-logs print counts only, and ZAP's findings go to code scanning: the logs of
-a public repository are public. Each job's script runs against a local
+with nothing missing, and each of the last three releases is upgraded to it
+with its data kept. Its logs print counts only, and ZAP's findings go to
+code scanning: the logs of a public repository are public. Each job's script runs against a local
 stack too, where it shows what it found: `scripts/verify/stack.sh up`, then
 `fuzz.sh`, `zap.sh`, `tls.sh` or `load.sh` in `scripts/verify/`;
 `upgrade.sh <version>` and `restore.sh` start stacks of their own.
@@ -358,11 +356,10 @@ Until 1.0, a release that breaks something raises the second number
 when, and after what notice is in
 [ADR 0200](docs/adr/0200-compatibility-and-deprecation-from-1-0.md).
 
-1. On an up-to-date `main`, with `CI` green: `pnpm check`,
-   `pnpm test:integration`, and `pnpm test:e2e`. Then, on the image built
-   from it and as [`docs/operations.md`](docs/operations.md) says: an
-   install from nothing, and an upgrade of an install of the release
-   before, its data kept. A step the notes will ask of an operator is
+1. Start from an up-to-date `main`, with `CI` green on its last commit (it
+   runs the three suites). On the image built from it, and as
+   [`docs/operations.md`](docs/operations.md) says: an install from nothing,
+   and an upgrade of an install of the release before, its data kept. A step the notes will ask of an operator is
    done as someone who has not read them would meet it: upgrade first.
 2. Open a pull request whose one commit, `chore(release): vX.Y.Z`, sets
    `version` in the root `package.json`, dates the changelog's
