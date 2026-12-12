@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+## 0.24.1 - 2026-12-12
+
+**Before upgrading: nothing to do.** On a MySQL or MariaDB source, a
+filter, a sort or a search of a long text may keep or order rows
+otherwise than before (see Changed).
+
 ### Changed
 
 - On a MySQL or MariaDB source, a long text (`LONGTEXT`) is filtered,
