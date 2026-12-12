@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.26.0 - 2026-12-12
+
 **Before upgrading:** each release now carries what an install is made of,
 `anygriddb.tar.gz`, and `compose.release.yml` and
 `compose.managed.release.yml` are gone. An install made from the published
@@ -35,6 +37,13 @@ update replaces `compose.yml`. From the sources, nothing changes.
   has the settings of Caddy and nginx (`docs/operations.md`, Behind a
   reverse proxy).
 
+### Security
+
+- **A rule hides a field it does not name, whatever the field is called**
+  (GHSA-p695-qgqc-hxwv). On a table with a field named `constructor`,
+  someone whose two roles reach the table could read that field on rows
+  where only the role that hides it applied. No other name was concerned.
+
 ### Changed
 
 - `scripts/backup.sh`, `scripts/restore.sh` and `scripts/upgrade-postgres.sh`
@@ -44,13 +53,6 @@ update replaces `compose.yml`. From the sources, nothing changes.
 - Administration says when a source does not speak SQL: it keeps working,
   and version 1.0 will no longer connect to it. A new one can still be
   added. On the sources list, such a source is marked "Leaves in 1.0".
-
-### Security
-
-- **A rule hides a field it does not name, whatever the field is called**
-  (GHSA-p695-qgqc-hxwv). On a table with a field named `constructor`,
-  someone whose two roles reach the table could read that field on rows
-  where only the role that hides it applied. No other name was concerned.
 
 ### Fixed
 
