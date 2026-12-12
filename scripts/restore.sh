@@ -9,8 +9,10 @@
 #   scripts/restore.sh data/backups/anygriddb-20261108T120000Z
 #   scripts/restore.sh <folder> -p name -f compose.yml -f compose.s3.yml
 #
-# Options after the folder go to `docker compose` as they are, read from
-# docker/: a Compose file is named as it is there, without the folder.
+# With no option after the folder, the stack is the one `docker compose`
+# runs in docker/: the files COMPOSE_FILE names in .env, else compose.yml.
+# Options go to `docker compose` as they are, read from docker/: a Compose
+# file is named as it is there, without the folder.
 #
 # What the stack holds is replaced only once the backup has proved itself,
 # while the application keeps serving: SHA256SUMS covers every file, each
@@ -66,10 +68,9 @@ load_secret_files "$(cd "$(dirname "$env_file")" && pwd)"
 : "${POSTGRES_USER:?set POSTGRES_USER in docker/.env}"
 : "${POSTGRES_DB:?set POSTGRES_DB in docker/.env}"
 
-args=("$@")
-if [[ ${#args[@]} -eq 0 ]]; then args=(-f compose.yml); fi
-compose=(docker compose "${args[@]}")
-if [[ -f "$env_file" ]]; then compose=(docker compose --env-file "$env_file" "${args[@]}"); fi
+compose=(docker compose)
+if [[ -f "$env_file" ]]; then compose+=(--env-file "$env_file"); fi
+compose+=("$@")
 config="$("${compose[@]}" config --format json)"
 # The project's name is the composition's own `name`, at its top: a
 # config, a network or a volume has a name too, further in.

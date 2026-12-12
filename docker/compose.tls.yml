@@ -1,0 +1,16 @@
+# Your own certificate in place of the instance's authority. Put it in the
+# folder own-tls beside this file: cert.pem (the certificate, then its
+# intermediates) and key.pem, both readable by the user 1000. Then, in .env:
+#
+#   COMPOSE_FILE=compose.yml:compose.tls.yml
+#
+# A new pair put there is read within a minute (docs/operations.md, Your own
+# certificate).
+
+services:
+  app:
+    environment:
+      TLS_CERT_FILE: /own-tls/cert.pem
+      TLS_KEY_FILE: /own-tls/key.pem
+    volumes:
+      - ./own-tls:/own-tls:ro

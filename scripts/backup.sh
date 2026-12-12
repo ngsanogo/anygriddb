@@ -11,8 +11,10 @@
 #   scripts/backup.sh                       # the stack in docker/, project "anygriddb"
 #   scripts/backup.sh -p name -f compose.yml -f compose.s3.yml
 #
-# Options go to `docker compose` as they are, read from docker/: a
-# Compose file is named as it is there, without the folder. Settings come from
+# With no option, the stack is the one `docker compose` runs in docker/:
+# the files COMPOSE_FILE names in .env, else compose.yml. Options go to
+# `docker compose` as they are, read from docker/: a Compose file is named
+# as it is there, without the folder. Settings come from
 # docker/.env, or the file ENV_FILE names; the folder from BACKUP_DIR
 # (default data/backups, which git ignores).
 #
@@ -37,7 +39,6 @@ cd "$root/docker"
 
 env_file="${ENV_FILE:-.env}"
 args=("$@")
-if [[ ${#args[@]} -eq 0 ]]; then args=(-f compose.yml); fi
 
 # Tells the instance how this run ended, through its running container:
 # that takes nothing from .env, which may be what stopped the run. A report
@@ -59,7 +60,7 @@ report() {
   if [[ -n "$recipient" ]]; then flags+=(--encrypted); fi
   # Before .env is read the project's name comes from the options alone.
   if [[ -z "$project" ]]; then
-    project="$(docker compose --env-file /dev/null "${args[@]}" config --no-interpolate 2>/dev/null |
+    project="$(docker compose --env-file /dev/null ${args[@]+"${args[@]}"} config --no-interpolate 2>/dev/null |
       sed -n 's/^name: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' | head -n 1)" || project=""
     name="${project:-backup}-${stamp}"
   fi
@@ -134,8 +135,9 @@ case "$keep_days" in
     ;;
 esac
 
-compose=(docker compose "${args[@]}")
-if [[ -f "$env_file" ]]; then compose=(docker compose --env-file "$env_file" "${args[@]}"); fi
+compose=(docker compose)
+if [[ -f "$env_file" ]]; then compose+=(--env-file "$env_file"); fi
+compose+=(${args[@]+"${args[@]}"})
 config="$("${compose[@]}" config --format json)"
 # The project's name is the composition's own `name`, at its top: a
 # config, a network or a volume has a name too, further in.

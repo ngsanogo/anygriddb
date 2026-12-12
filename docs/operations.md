@@ -62,61 +62,74 @@ what they protect. Install for anything you mean to keep.
 
 ## Install
 
-Release tag `vX.Y.Z` only, never `main` (ADR 0048). Needs Docker Engine +
-Compose plugin (2.26+), `curl`, `openssl`, and a free host port (3000 by
-default). Scripts under `scripts/` need a checkout (`git`).
-
-Published image, pinned by version and digest:
-
-```sh
-version=X.Y.Z   # the release to install, from GitHub Releases
-files="https://raw.githubusercontent.com/ngsanogo/anygriddb/v$version/docker"
-mkdir anygriddb && cd anygriddb
-curl -fsSLO "$files/compose.yml"
-curl -fsSLO "$files/compose.release.yml"
-curl -fsSL -o .env "$files/.env.example"
-curl -fsSLO "https://github.com/ngsanogo/anygriddb/releases/download/v$version/image-pin.env"
-# .env before first start: POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB,
-# PUBLIC_URL, AUTH_ENCRYPTION_KEY (`openssl rand -base64 32`). Keep the key apart.
-docker compose -f compose.yml -f compose.release.yml \
-  --env-file .env --env-file image-pin.env up -d
-```
-
-Further commands in this guide are written as from a checkout's `docker/`.
-On an install as above, always pass the release files and pin:
+Needs Docker Engine with its Compose plugin (2.26+), `curl`, `openssl`, and
+the port 3000 free. Each release, from 0.26.0 on, carries what an install
+is made of, `anygriddb.tar.gz`: the Compose files, which run that release's
+image by its digest, and the scripts (ADR 0201).
 
 ```sh
-docker compose -f compose.yml -f compose.release.yml \
-  --env-file .env --env-file image-pin.env …
+curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz | tar -xz
+cd anygriddb/docker
+install -m 600 .env.example .env
 ```
 
-Without them Compose builds or starts the wrong image. Extra overlays
-(`compose.s3.yml`, `compose.proxy.yml`, `compose.secrets.yml`) are fetched
-the same way and added with their own `-f`.
+Fill in five lines of `.env`:
 
-**Product constraints on first start**
+| Line                           | What                                                                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_USER`, `POSTGRES_DB` | Any names, such as `anygriddb`. The user may not be `postgres`: the start refuses it                                                              |
+| `POSTGRES_PASSWORD`            | `openssl rand -hex 24` makes one. Any character goes; between single quotes when it holds a `$` or a space                                        |
+| `AUTH_ENCRYPTION_KEY`          | `openssl rand -base64 32` makes one. It seals what the instance keeps secret: keep a copy elsewhere, since no backup holds it                     |
+| `PUBLIC_URL`                   | The address people will open, `https://grid.example.org:3000` ([which one](#address-people-open-public_url)). `https://localhost:3000` when empty |
 
-- `POSTGRES_PASSWORD`: any character (`openssl rand -hex 24` makes one);
-  single-quoted in `.env` when it holds `$` or a space. Wrong password on
-  empty volumes: `down -v` then `up -d`.
-- `POSTGRES_USER`: any name but `postgres` (refused before create).
-- First account: one-shot token (ADR 0080), once, one hour:
+Then start it, and ask for the token that makes the first account:
 
 ```sh
-docker compose -f compose.yml -f compose.release.yml \
-  --env-file .env --env-file image-pin.env exec app anygriddb install-token
+docker compose up -d
+docker compose exec app anygriddb install-token
 ```
 
-- Give Compose **both** `.env` and `image-pin.env` (pin alone hides `.env`).
-  Image is multi-arch; digest covers both. Verify before install, with the
-  GitHub CLI (2.49 or later) signed in (`gh auth login`, any account: the
-  attestations of a public repository are read with a token):
+Open `PUBLIC_URL` and give the token with your name and password: you are
+the instance's administrator. The token works once, for an hour; the same
+command gives another until the account is made (ADR 0080). Until you
+[give a certificate](#your-own-certificate), the browser warns of the
+instance's own.
+
+Wrong password on volumes that hold nothing yet: `docker compose down -v`,
+correct `.env`, start again.
+
+In this guide, `docker compose` is run in `anygriddb/docker`, and
+`scripts/…` in `anygriddb`.
+
+**A version of your choice**, rather than the latest: the same file under
+`releases/download/vX.Y.Z/`. Never `main` (ADR 0048).
+
+**To check the archive first**, with the GitHub CLI (2.49 or later) signed
+in (`gh auth login`, any account: the attestations of a public repository
+are read with a token). It answers for the image too, which the archive
+names by its digest, for both architectures:
 
 ```sh
-. ./image-pin.env
-gh attestation verify "oci://$ANYGRIDDB_IMAGE@$ANYGRIDDB_DIGEST" \
-  --repo ngsanogo/anygriddb
+curl -fsSLO https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz
+gh attestation verify anygriddb.tar.gz --repo ngsanogo/anygriddb
 ```
+
+**More than `compose.yml`.** Name every file of your stack once, in `.env`,
+in order: each `docker compose` run in this folder reads it there, and so do
+the scripts.
+
+```sh
+COMPOSE_FILE=compose.yml:compose.proxy.yml
+```
+
+| File                  | What it adds                                                                     |
+| --------------------- | -------------------------------------------------------------------------------- |
+| `compose.proxy.yml`   | The port on this machine alone, for a [reverse proxy](#behind-a-reverse-proxy)   |
+| `compose.tls.yml`     | [Your own certificate](#your-own-certificate)                                    |
+| `compose.s3.yml`      | An object store for the [files](#where-files-are-kept)                           |
+| `compose.secrets.yml` | The [secrets in files](#secrets-from-files), through `scripts/compose.sh`        |
+| `compose.managed.yml` | In place of `compose.yml`: [a PostgreSQL of your own](#a-postgresql-of-your-own) |
+| A file of your own    | What you change: an update replaces the files above, and leaves yours            |
 
 0.24.0 is the first version released under the MIT License, and the
 earliest this guide installs. Versions up to 0.23.x were released under
@@ -126,19 +139,16 @@ AGPL-3.0-or-later, and their images are not distributed at
 not maintained: rely on neither.
 
 SPDX SBOMs ship per arch on the release
-(`anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`).
+(`anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`), and
+`image-pin.env` holds the image's name and digest alone.
 
-A PostgreSQL of your own takes `compose.managed.yml` and
-`compose.managed.release.yml` instead: [below](#a-postgresql-of-your-own).
-
-From a checkout instead:
+From the sources instead:
 
 ```sh
 git clone https://github.com/ngsanogo/anygriddb.git && cd anygriddb
 git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
-cd docker && cp .env.example .env
-# fill POSTGRES_*, PUBLIC_URL, AUTH_ENCRYPTION_KEY
-../scripts/build-image.sh
+scripts/build-image.sh
+cd docker && install -m 600 .env.example .env   # filled in as above
 docker compose up -d
 ```
 
@@ -202,9 +212,10 @@ scripts/compose.sh up -d
 ```
 
 `install.sh` writes `secrets/` beside `.env` and mounts via
-`compose.secrets.yml`. `compose.sh`, `backup.sh`, `restore.sh`,
-`upgrade-postgres.sh` read the same files. Pass the same `-f` set the stack
-runs with.
+`compose.secrets.yml`, which it names in `COMPOSE_FILE`. From then on every
+`docker compose` command of this guide is `scripts/compose.sh`, with the same
+words after it: it gives Compose the secrets. `backup.sh`, `restore.sh` and
+`upgrade-postgres.sh` read them by themselves.
 
 ### Email and single sign-on: Administration, or the environment
 
@@ -346,12 +357,22 @@ docker compose up -d
 Workstations and client DBs that trusted the old authority must take the
 new one. Sealed DB secrets stay closed.
 
-### Replacing your own certificate
+### Your own certificate
 
-`TLS_CERT_FILE` holds your certificate, then its intermediates; a private
-root may be left out. Replace `TLS_CERT_FILE` / `TLS_KEY_FILE` together;
-reloaded every minute. Mismatched pair refused (`TLS certificate check
-failed`); old pair stays.
+```sh
+mkdir own-tls   # in anygriddb/docker
+cp fullchain.pem own-tls/cert.pem   # the certificate, then its intermediates
+cp privkey.pem own-tls/key.pem
+sudo chown -R 1000 own-tls && sudo chmod 600 own-tls/key.pem
+# .env
+COMPOSE_FILE=compose.yml:compose.tls.yml
+```
+
+Then `docker compose up -d`. The certificate names the host of
+`PUBLIC_URL`; a private root may be left out. To renew it, replace both
+files: they are read again within a minute. A pair that does not match is
+refused (`TLS certificate check failed` in the log), and the one before
+stays.
 
 A container that is not healthy says why (a certificate lapsed, or for
 another name than `PUBLIC_URL`'s):
@@ -376,8 +397,9 @@ IP in `TLS_NAMES`.
 
 The stack publishes port 3000, so `PUBLIC_URL` names it
 (`https://grid.example.org:3000`). To publish on 443 with no proxy in
-front, add a file of your own beside the others, give it to every command
-with its `-f`, and drop the port from `PUBLIC_URL`:
+front, add a file of your own beside the others, name it in `.env`
+(`COMPOSE_FILE=compose.yml:compose.port.yml`), and drop the port from
+`PUBLIC_URL`:
 
 ```yaml
 # compose.port.yml
@@ -392,9 +414,10 @@ services:
 Set `PUBLIC_URL` to the address people open at the proxy, and
 `ANYGRIDDB_TRUSTED_PROXIES` to the address or range the proxy connects
 from. Publish the instance's own port on the loopback only
-(`compose.proxy.yml`). The proxy passes the `Host` people asked for,
-upgrades `/ws`, and leaves it open 30 s or more with nothing said (a ping
-goes every 25 s): else live updates stall ("Connection lost" after 10 s).
+(`COMPOSE_FILE=compose.yml:compose.proxy.yml` in `.env`). The proxy passes
+the `Host` people asked for, upgrades `/ws`, and leaves it open 30 s or more
+with nothing said (a ping goes every 25 s): else live updates stall
+("Connection lost" after 10 s).
 
 It reaches the instance, on the same port, in one of two ways:
 
@@ -468,15 +491,27 @@ the map's tiles (fetched by the browser, none by default). An import from
 Airtable calls it with the token the person gives. Offline, those fail;
 the rest works.
 
+To install or update a machine with no way out, start on one that has it,
+with the same processor: `anygriddb.tar.gz` unpacked, `.env` filled in, then,
+in `docker/`:
+
 ```sh
-../scripts/build-image.sh
-docker save anygriddb:local postgres:18 | gzip > anygriddb-images.tar.gz
-# copy + docker load; compose up -d (no --build)
+docker compose pull
+# An image loaded from a file has no digest: checked here, it goes by its name.
+for image in $(docker compose config --images | grep @); do docker tag "$image" "${image%@*}"; done
+sed -i 's/@sha256:[0-9a-f]*//' compose*.yml
+docker save $(docker compose config --images | sort -u) | gzip > anygriddb-images.tar.gz
 ```
 
-Add `rustfs/rustfs` when using `compose.s3.yml`, and `postgres:17` for an
-instance that still runs PostgreSQL 17: `scripts/upgrade-postgres.sh` reads
-its data with it.
+On the other, with that `anygriddb` folder:
+
+```sh
+docker load -i anygriddb-images.tar.gz
+docker compose up -d
+```
+
+Add `postgres:17` for an instance that still runs PostgreSQL 17:
+`scripts/upgrade-postgres.sh` reads its data with it.
 
 ### Imports / exports / snapshots / restore points
 
@@ -555,9 +590,7 @@ application's API console, dashboards, a notification's mail.
 ## When no administrator can sign in
 
 ```sh
-docker compose -f compose.yml -f compose.release.yml \
-  --env-file .env --env-file image-pin.env exec app \
-  anygriddb admin recover --email ada@example.org
+docker compose exec app anygriddb admin recover --email ada@example.org
 ```
 
 Prints a one-hour password-set link (ADR 0082). Options:
@@ -575,23 +608,36 @@ On the sign-in trail as CLI. Re-run replaces the link only.
 Back up first, and keep the image the stack runs until the new version
 has started: it is what a refused upgrade goes back to, and an image of a
 version before 0.24.0 cannot be pulled again ([Install](#install)).
-Published image:
+In the folder that holds `anygriddb/`:
 
 ```sh
-version=X.Y.Z
-files="https://raw.githubusercontent.com/ngsanogo/anygriddb/v$version/docker"
-curl -fsSLO "$files/compose.yml"
-curl -fsSLO "$files/compose.release.yml"
-curl -fsSLO "https://github.com/ngsanogo/anygriddb/releases/download/v$version/image-pin.env"
-docker compose -f compose.yml -f compose.release.yml \
-  --env-file .env --env-file image-pin.env up -d
+curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz | tar -xz
+cd anygriddb/docker
+docker compose up -d
 ```
 
-A PostgreSQL of your own: `compose.managed.yml` and
-`compose.managed.release.yml` in their place, after the owner's `prepare`
-when the application has a role of its own.
+It replaces the release's own files and nothing else: `.env`, `secrets/`,
+`own-tls/`, `managed-ca/`, `data/` and the files you added stay. A line you
+changed in one of the release's files is lost: keep it in a file of your
+own, named in `COMPOSE_FILE`. With a PostgreSQL of your own, run the owner's
+`prepare` first when the application has a role of its own.
 
-Checkout: `git checkout v$version` → `scripts/build-image.sh` → `compose up -d`.
+**From an install made by this guide before 0.26.0** (`compose.yml`,
+`compose.release.yml` and `image-pin.env` beside `.env`), once: unpack the
+archive in that folder, and bring in what is yours. The stack keeps its
+name, `anygriddb`, and so its volumes.
+
+```sh
+curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz | tar -xz
+mv .env anygriddb/docker/   # and secrets/, managed-ca/, your own files, if any
+rm compose.yml compose.release.yml image-pin.env
+cd anygriddb/docker
+# In .env, COMPOSE_FILE= with the files you gave with -f, but compose.release.yml
+docker compose up -d
+```
+
+From the sources: `git checkout v$version`, `scripts/build-image.sh`, then
+`docker compose up -d` in `docker/`.
 
 Read notes before major (or minor before 1.0). Migrations run in one-shot
 `prepare` under a lock; failure → app does not start
@@ -669,8 +715,8 @@ Older volumes may still have `POSTGRES_USER` as superuser (warning in log /
 Health). Check:
 
 ```sh
-docker compose exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc \
-  "select rolsuper from pg_roles where rolname = current_user"
+docker compose exec db sh -c 'psql -U "$ANYGRIDDB_DB_USER" -d "$POSTGRES_DB" \
+  -tAc "select rolsuper from pg_roles where rolname = current_user"'
 ```
 
 `t` → migrate: backup, stop, remove `<project>_postgres_18` only, start,
@@ -727,7 +773,7 @@ docker compose cp backup:/backups/anygriddb-20261212T020000Z .
   of an object store outside the stack.
 - Not wanted: `docker compose up -d --scale backup=0`.
 
-From the host instead, with the repository's scripts beside the stack:
+From the host instead:
 
 ```sh
 scripts/backup.sh
@@ -792,9 +838,10 @@ restore before anything changes: run an image that has it. Event triggers,
 publications, subscriptions, and foreign servers, tables and user mappings
 are left out, named at the end, for an administrator to make again.
 
-Pass the same `-f` / `ENV_FILE` the stack uses. Published-image installs:
-checkout the tag beside the install and point scripts at its compose files
-(see script headers).
+Both scripts act on the stack that `docker compose` runs in `docker/`: its
+`.env`, and the files `COMPOSE_FILE` names there. A stack given its files
+another way gives them the same options (`-p`, `-f`, `ENV_FILE`: see the
+scripts' first lines).
 
 Per-base export: Settings → `.anygriddb.json` / `.anygriddb.zip` (ADR 0039).
 
@@ -807,22 +854,16 @@ DATABASE_URL=postgres://anygriddb@pg.example.net:5432/anygriddb?sslmode=verify-f
 DATABASE_PASSWORD='…'
 ```
 
-Then, with the published image, in the folder of `.env` (the files of
-the release as in [Install](#install), these two instead of `compose.yml`
-and `compose.release.yml`):
+Then, with the authority of the server's certificate when your system does
+not trust it (most managed services give theirs):
 
 ```sh
-curl -fsSLO "$files/compose.managed.yml"
-curl -fsSLO "$files/compose.managed.release.yml"
 mkdir -p managed-ca && cp provider-ca.pem managed-ca/ca.pem
-docker compose -f compose.managed.yml -f compose.managed.release.yml \
-  --env-file .env --env-file image-pin.env up -d
+# .env, in place of the bundled PostgreSQL's stack
+COMPOSE_FILE=compose.managed.yml
 ```
 
-From a checkout instead: `docker/managed-ca/ca.pem`, then
-`docker compose -f compose.managed.yml up -d --build` in `docker/`. The
-commands below are written as from a checkout; with the published image,
-pass the release files and pin as above.
+and `docker compose up -d`.
 
 - PostgreSQL ≥ 16 (17/18 recommended); no extension.
 - The server's own address, or a pooler's in session mode. A pooler that
@@ -861,7 +902,7 @@ Before each new version, migrate as owner: its address, then its password
 ```sh
 read -rs DATABASE_URL && read -rs DATABASE_PASSWORD
 export DATABASE_URL DATABASE_PASSWORD
-docker compose -f compose.managed.yml run --rm --no-deps -T -e DATABASE_URL \
+docker compose run --rm --no-deps -T -e DATABASE_URL \
   -e DATABASE_PASSWORD -e DATABASE_PASSWORD_FILE= app anygriddb database prepare
 unset DATABASE_URL DATABASE_PASSWORD
 ```

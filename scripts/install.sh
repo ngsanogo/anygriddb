@@ -45,11 +45,12 @@ chmod 600 "$env_file"
 
 # The values .env gives, as Compose reads them, and not what this shell
 # happens to have under the same names.
-unset DATABASE_URL POSTGRES_USER POSTGRES_DB POSTGRES_PASSWORD AUTH_ENCRYPTION_KEY
+unset DATABASE_URL POSTGRES_USER POSTGRES_DB POSTGRES_PASSWORD \
+  AUTH_ENCRYPTION_KEY COMPOSE_FILE
 # shellcheck source=scripts/env-file.sh
 . "$root/scripts/env-file.sh"
 read_env_file "$env_file" DATABASE_URL POSTGRES_USER POSTGRES_DB \
-  POSTGRES_PASSWORD AUTH_ENCRYPTION_KEY
+  POSTGRES_PASSWORD AUTH_ENCRYPTION_KEY COMPOSE_FILE
 
 if [[ -n "${DATABASE_URL:-}" ]]; then
   echo "install.sh: .env sets DATABASE_URL, a PostgreSQL of your own." >&2
@@ -129,6 +130,14 @@ set_env POSTGRES_PASSWORD
 set_env AUTH_ENCRYPTION_KEY
 set_env POSTGRES_PASSWORD_FILE ./secrets/postgres_password
 set_env AUTH_ENCRYPTION_KEY_FILE ./secrets/auth_encryption_key
+# Named in .env, the overlay is in every command of this folder, a restore's
+# among them: left out, the stack would be given its secrets another way.
+files="${COMPOSE_FILE:-compose.yml}"
+case ":$files:" in
+  *:compose.secrets.yml:*) ;;
+  *) files+=":compose.secrets.yml" ;;
+esac
+set_env COMPOSE_FILE "$files"
 
 printf 'postgres://%s:%s@db:5432/%s?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt\n' \
   "$(url_encode "$user")" "$(url_encode "$password")" \
@@ -137,6 +146,11 @@ chmod 644 "$secrets/database_url"
 
 echo "Secrets kept in $secrets; .env no longer holds them."
 echo "Start, and run every compose command, with:"
-echo "  $root/scripts/compose.sh --dir $target up -d"
-echo "Back up and restore with the same files:"
-echo "  ENV_FILE=$env_file $root/scripts/backup.sh -f $target/compose.yml -f $target/compose.secrets.yml"
+if [[ "$target" = "$root/docker" ]]; then
+  echo "  $root/scripts/compose.sh up -d"
+  echo "Back up and restore as before: scripts/backup.sh, scripts/restore.sh."
+else
+  echo "  $root/scripts/compose.sh --dir $target up -d"
+  echo "Back up and restore with the same files:"
+  echo "  ENV_FILE=$env_file $root/scripts/backup.sh -f $target/${files//:/ -f $target/}"
+fi

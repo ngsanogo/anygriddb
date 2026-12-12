@@ -10,8 +10,10 @@
 #   scripts/upgrade-postgres.sh            # the stack in docker/, project "anygriddb"
 #   scripts/upgrade-postgres.sh -p name -f compose.yml -f other.yml
 #
-# Options after the script's name go to `docker compose` as they are, read
-# from docker/: a Compose file is named as it is there, without the folder.
+# With no option, the stack is the one `docker compose` runs in docker/:
+# the files COMPOSE_FILE names in .env, else compose.yml. Options go to
+# `docker compose` as they are, read from docker/: a Compose file is named
+# as it is there, without the folder.
 # The database's settings come from docker/.env, as the stack reads them,
 # or from the file ENV_FILE names.
 set -euo pipefail
@@ -34,10 +36,9 @@ load_secret_files "$(cd "$(dirname "$env_file")" && pwd)"
 : "${POSTGRES_USER:?set POSTGRES_USER in docker/.env}"
 : "${POSTGRES_DB:?set POSTGRES_DB in docker/.env}"
 
-args=("$@")
-if [[ ${#args[@]} -eq 0 ]]; then args=(-f compose.yml); fi
-compose=(docker compose --env-file "$env_file" "${args[@]}")
-if [[ ! -f "$env_file" ]]; then compose=(docker compose "${args[@]}"); fi
+compose=(docker compose)
+if [[ -f "$env_file" ]]; then compose+=(--env-file "$env_file"); fi
+compose+=("$@")
 # The project's name is the composition's own `name`, at its top: a
 # config, a network or a volume has a name too, further in.
 project="$("${compose[@]}" config | sed -n 's/^name: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' | head -n 1)"
