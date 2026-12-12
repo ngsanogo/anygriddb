@@ -5,6 +5,7 @@
  * say to each other, and the password of the role that reads everything,
  * which the application is not given.
  */
+import { writeFileSync } from "node:fs";
 import { isAgeRecipient } from "@anygriddb/core";
 import { createDb } from "@anygriddb/db";
 import { databaseAddress, secretFromEnv, SettingRefused } from "../env.js";
@@ -85,6 +86,30 @@ export function errorSaid({ message, stack, cause }: Error): object {
   };
 }
 
+/**
+ * Leaves a file dated of the last time the instance was told the service
+ * is there: the container's health is read from it, where asking a
+ * process that serves nothing would start another one every few seconds.
+ * A file that cannot be written leaves the container unhealthy and the
+ * service at work; its log says so once.
+ */
+export function heardIn(
+  file: string | undefined,
+  said: (message: string, error: unknown) => void,
+): (() => void) | undefined {
+  if (!file) return undefined;
+  let failed = false;
+  return () => {
+    try {
+      writeFileSync(file, "");
+      failed = false;
+    } catch (error) {
+      if (!failed) said("the sign of life could not be written", error);
+      failed = true;
+    }
+  };
+}
+
 export async function serveBackups(source: NodeJS.ProcessEnv): Promise<number> {
   const address = databaseAddress(source);
   if (!address) throw new SettingRefused("DATABASE_URL is required");
@@ -107,6 +132,9 @@ export async function serveBackups(source: NodeJS.ProcessEnv): Promise<number> {
     dump: password ? dumpCommand(address, password) : null,
     filesInStore: source.STORAGE_DRIVER === "s3",
     ...fixedSettings(source),
+    heard: heardIn(source.BACKUP_HEARD_FILE, (message, error) => {
+      write(50, message, error);
+    }),
     log: {
       info: (message) => {
         write(30, message);

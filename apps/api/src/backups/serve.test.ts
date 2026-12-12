@@ -1,9 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { mkdtemp, rm, stat, utimes } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { BackupStopped } from "./make.js";
 import {
   dumpCommand,
   errorSaid,
   fixedSettings,
+  heardIn,
   serveBackups,
 } from "./serve.js";
 
@@ -66,6 +70,29 @@ describe("the backup service's environment", () => {
       cause: cause.message,
     });
     expect(errorSaid(new Error("alone"))).not.toHaveProperty("cause");
+  });
+
+  it("dates a file when it was heard, and says once that it cannot", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "anygriddb-heard-"));
+    onTestFinished(() => rm(folder, { recursive: true }));
+    const said: string[] = [];
+    const say = (message: string) => {
+      said.push(message);
+    };
+    const file = join(folder, "heard");
+    const heard = heardIn(file, say);
+    heard?.();
+    await utimes(file, 0, 0);
+    heard?.();
+    expect((await stat(file)).mtimeMs).toBeGreaterThan(0);
+    expect(said).toEqual([]);
+
+    const lost = heardIn(join(folder, "nowhere", "heard"), say);
+    lost?.();
+    lost?.();
+    expect(said).toEqual(["the sign of life could not be written"]);
+    // A stack whose Compose file names none has no file to date.
+    expect(heardIn(undefined, say)).toBeUndefined();
   });
 
   it("does not start without its database or its stack's name", async () => {

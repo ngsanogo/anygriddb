@@ -636,6 +636,8 @@ docker compose cp backup:/backups/anygriddb-20261212T020000Z .
 - An hour missed (the machine was off) is made up once. A backup that
   failed waits for the next hour, or for "Back up now"; why is in
   `docker compose logs backup`.
+- `docker compose ps` says the service healthy while the instance hears
+  from it, and unhealthy after two minutes of silence.
 - Not started without a fifth more room than the last one took.
 - Not in it, as with the script below: `AUTH_ENCRYPTION_KEY`, and the files
   of an object store outside the stack.
