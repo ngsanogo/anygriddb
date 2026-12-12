@@ -51,7 +51,7 @@ In short; [`ROADMAP.md`](ROADMAP.md#done) says what works, area by area.
 - **Data**: import of CSV, TSV, JSON, and Excel, and export to CSV, JSON, and Excel; an Airtable base or a workbook made a base; base backups, restore points, and templates.
 - **Integrations**: a REST API with an OpenAPI 3.1 document per base, an [MCP server](docs/mcp.md) for the AI you run, scoped tokens, OAuth for applications, webhooks, and automations that run scripts of your own.
 - **Dashboards**: metrics, charts, and a view's rows, computed by the database under each reader's rights.
-- **Security**: Argon2id passwords, TOTP and passkeys, OIDC, SAML, and SCIM; an audit trail the application appends to and, in the bundled stack, has no right to rewrite (the role that owns the tables has, which an optional copy sent to a collector detects); row statuses and signatures; HTTPS only, and every connection AnyGridDB opens encrypted with the certificate verified, unless an administrator relaxes it for one client database, which Administration lists ([`SECURITY.md`](SECURITY.md#what-protects-an-instance)).
+- **Security**: Argon2id passwords, TOTP and passkeys, OIDC, SAML, and SCIM; an audit trail the application appends to and, in the bundled stack, has no right to rewrite (the role that owns the tables has, which an optional copy sent to a collector detects); row statuses and signatures; HTTPS for whoever signs in, and every connection AnyGridDB opens encrypted with the certificate verified, unless an administrator relaxes it for one client database, which Administration lists ([`SECURITY.md`](SECURITY.md#what-protects-an-instance)).
 - **Administration**: accounts, the security policy, sources, the trails, and health in one place; support, auditor, account manager and source manager roles; an [administration API](docs/operations.md#the-administration-api) for an operator's scripts. An administrator who opens a base they are not a member of, or acts with a person's rights, gives a reason, and the people concerned are told.
 - **Interface**: English source with a complete French locale, light and dark themes, on a phone and from the keyboard.
 
@@ -87,7 +87,8 @@ docker compose up -d --build
 Open https://localhost:3000. Set `PUBLIC_URL` to the HTTPS origin people type.
 HTTPS only (ADR 0029): your cert via `TLS_CERT_FILE` / `TLS_KEY_FILE`, or the
 instance's own authority (fingerprint in the start log and Administration >
-Health). Passkeys need a DNS hostname (or `localhost`) in `PUBLIC_URL`. TLS,
+Health). A reverse proxy on the same machine may be allowed to forward in clear
+([Behind a reverse proxy](docs/operations.md#behind-a-reverse-proxy)). Passkeys need a DNS hostname (or `localhost`) in `PUBLIC_URL`. TLS,
 S3 files, and every other install detail: [`docs/operations.md`](docs/operations.md).
 
 The first account administers the instance:
