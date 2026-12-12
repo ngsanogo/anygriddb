@@ -8,8 +8,18 @@ first.
 
 ## Unreleased
 
+### Added
+
+- AnyGridDB to try in one command, with nothing to configure: each release
+  carries `anygriddb-demo.yml`, which starts an instance on your own
+  machine, fills it with a made-up base whose rows were submitted, locked
+  and signed, and says how to sign in (`docs/operations.md`, Try it first).
+
 ### Fixed
 
+- The product tour shows all it says: on a computer, the cards of its first
+  and fourth steps had no room beside the navigation and the rows, and were
+  cut to a line, their buttons out of sight.
 - In a grid, the active cell stays in sight when the keyboard takes it past
   the bottom edge: it went under the grid's last line.
 - In a grid of more than nine rows, a row's number, its lock and the button

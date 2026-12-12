@@ -1,9 +1,32 @@
-import { expect, test } from "./journey";
+import { expect, type Locator, type Page, test } from "./journey";
 import {
   accessibilityViolations,
   signUpWithTable,
   watchPolicy,
 } from "./setup.ts";
+
+/** The ring is round what the step shows, and the card shows all it says. */
+async function expectWholeCard(page: Page, tour: Locator, anchor: string) {
+  const corner = async (selector: string) => {
+    const box = await page.locator(selector).boundingBox();
+    return box && [Math.round(box.x), Math.round(box.y)];
+  };
+  // The ring goes to a new step's anchor a moment after its words change.
+  await expect
+    .poll(async () => {
+      const [x = 0, y = 0] = (await corner("[data-tour-ring]")) ?? [];
+      return [x + 4, y + 4];
+    })
+    .toEqual(await corner(`[data-tour-anchor="${anchor}"]`));
+  // The popover around the dialog is what too little room cuts.
+  await expect
+    .poll(() =>
+      tour.evaluate(({ parentElement: card }) =>
+        card ? card.scrollHeight - card.clientHeight : null,
+      ),
+    )
+    .toBe(0);
+}
 
 test("a first grid with rows walks the product tour once", async ({ page }) => {
   const blocked = watchPolicy(page);
@@ -17,15 +40,19 @@ test("a first grid with rows walks the product tour once", async ({ page }) => {
   await expect(tour).toContainText("Your bases");
   await expect(tour).toContainText("1 of 5");
   expect(await accessibilityViolations(page)).toEqual([]);
+  await expectWholeCard(page, tour, "sidebar");
 
-  await tour.getByRole("button", { name: "Next" }).click();
-  await expect(tour).toContainText("Views");
-  await expect(tour).toContainText("2 of 5");
-
-  for (let step = 2; step < 5; step += 1) {
+  for (const [step, anchor, title] of [
+    [2, "views", "Views"],
+    [3, "filter", "Filter and search"],
+    [4, "rows", "Open a row"],
+    [5, "command", "Jump anywhere"],
+  ] as const) {
     await tour.getByRole("button", { name: "Next" }).click();
+    await expect(tour).toContainText(title);
+    await expect(tour).toContainText(`${step} of 5`);
+    await expectWholeCard(page, tour, anchor);
   }
-  await expect(tour).toContainText("5 of 5");
   await tour.getByRole("button", { name: "Finish" }).click();
   await expect(tour).toHaveCount(0);
 

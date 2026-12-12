@@ -30,11 +30,26 @@ function isOnScreen(element: Element): boolean {
 
 type Box = Pick<DOMRect, "top" | "left" | "width" | "height">;
 
+/** What a step's card takes under its anchor, its longest text included. */
+const CARD_ROOM = 240;
+const SHORTEST_RING = 48;
+
+/**
+ * What the ring goes round. The navigation and the rows go down to the
+ * window's end: the ring stops where the card needs the room, which would
+ * otherwise be cut to what is left above them.
+ */
 function readAnchorBox(anchorId: string): Box | null {
   const element = document.querySelector(`[data-tour-anchor="${anchorId}"]`);
   if (!element || !isOnScreen(element)) return null;
   const { top, left, width, height } = element.getBoundingClientRect();
-  return { top, left, width, height };
+  const free = window.innerHeight - top - CARD_ROOM;
+  return {
+    top,
+    left,
+    width,
+    height: Math.min(height, Math.max(free, SHORTEST_RING)),
+  };
 }
 
 function sameBox(a: Box | null, b: Box | null): boolean {
