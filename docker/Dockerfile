@@ -71,11 +71,11 @@ COPY --from=postgres /etc/apt/sources.list.d/pgdg.list /etc/apt/sources.list.d/p
 # digest: what an operator runs has the fixes Debian had published when it
 # was built (its PAM, for one, had a fix the base had not). One library is
 # added, PostgreSQL's client, which pg_dump calls: from the PostgreSQL
-# project's own packages, since Debian's is older than pg_dump needs. The
-# lists go, and that source with them.
+# project's own packages, since Debian's is older than pg_dump needs, and
+# of pg_dump's own major. The lists go, and that source with them.
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends libpq5 \
+    && apt-get install -y --no-install-recommends 'libpq5=18.*' \
     && rm -rf /var/lib/apt/lists/* /etc/apt/sources.list.d/pgdg.list \
          /usr/local/share/keyrings/postgres.gpg.asc
 COPY --from=postgres /usr/lib/postgresql/18/bin/pg_dump /usr/local/bin/pg_dump
