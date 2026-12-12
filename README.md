@@ -111,10 +111,10 @@ owns is the table of [`CONTRIBUTING.md`](CONTRIBUTING.md#where-to-change-what).
 
 ### Architecture
 
-| Doc                                  | What                                           |
-| ------------------------------------ | ---------------------------------------------- |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | How the pieces fit and their contracts         |
-| [`docs/adr/`](docs/adr/README.md)    | Stack decisions, their costs, rejected options |
+| Doc                                  | What                                               |
+| ------------------------------------ | -------------------------------------------------- |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | How the pieces fit and their contracts             |
+| [`docs/adr/`](docs/adr/README.md)    | Decisions by domain, their costs, rejected options |
 
 ## License
 
