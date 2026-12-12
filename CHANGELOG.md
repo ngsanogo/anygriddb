@@ -42,6 +42,15 @@ whole age public key stops it, and its log says so.
 
 ### Fixed
 
+- Over the REST API with `typecast`, a list holding an object or a `null`
+  sent to a text field was kept as the words "[object Object]" or "null",
+  and answered 200. It is now refused as `invalid_cell`, as is any value
+  that cannot be read exactly. A JSON field takes an object as it is,
+  where it took a list alone, and refuses one in which an integer past
+  9007199254740991 was rounded on its way (sent as a text, the document
+  keeps every digit). A list nested thousands of levels deep answered 500
+  and now is refused too. If a program of yours writes lists to text
+  fields, look for "[object Object]" in them.
 - A colour rule on a linked field ("Client has any of Acme") never
   coloured a row, and one on a field the view hides stopped colouring as
   soon as the field was hidden. Beside another condition, theirs was left
