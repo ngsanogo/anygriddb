@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FormulaExpr } from "../formula";
+import type { FormulaExpr, FormulaFn } from "../formula";
 import { MARIADB, MYSQL } from "./dialect";
 import type { EngineCatalog, EngineTable } from "./engine";
 import {
@@ -921,6 +921,145 @@ describe("reading a client's table", () => {
       );
       const plain = chosen("varchar2(20)", choice, true);
       expect(plain).not.toContain("length2(");
+    });
+
+    describe("texts of two collations, put together by a formula", () => {
+      /** The SQL of a formula over a text, a JSON, a number and a lookup. */
+      const made = (
+        dialect: "mysql" | "mariadb" | "sqlserver" | "oracle",
+        expr: FormulaExpr,
+      ): string => {
+        const base = numberColumn(dialect, "varchar(20)", "t");
+        const column = (
+          name: string,
+          fieldType: "text" | "long_text" | "number",
+          type: string,
+        ) => ({
+          id: name,
+          name,
+          label: name,
+          fieldType,
+          config: {},
+          physical: { name: name.toUpperCase(), type, zone: "UTC" },
+        });
+        const table: EngineTable = {
+          ...base.table,
+          columns: [
+            column("t", "text", "varchar(20)"),
+            column("j", "long_text", dialect === "mysql" ? "json" : "text"),
+            column("n", "number", "int"),
+            {
+              id: "f",
+              name: "f",
+              label: "f",
+              fieldType: "formula",
+              config: { expr },
+            },
+          ],
+        };
+        return (
+          buildReadRows(
+            { ...base, table, tables: new Map([[table.id, table]]) },
+            { limit: 5 },
+          ).columns.find((item) => item.name === "f")?.sql ?? ""
+        );
+      };
+      const col = (name: string): FormulaExpr => ({ op: "col", name });
+      const str = (value: string): FormulaExpr => ({ op: "str", value });
+      const call = (fn: FormulaFn, ...args: FormulaExpr[]): FormulaExpr => ({
+        op: "call",
+        fn,
+        args,
+      });
+      const and = (left: FormulaExpr, right: FormulaExpr): FormulaExpr => ({
+        op: "concat",
+        left,
+        right,
+      });
+      const list = call("text_split", str("a,b"), str(","));
+      const listed = call("array_join", list, str("+"));
+      const yields = (sql: string) =>
+        sql.match(/json_unquote\(json_quote\(/g)?.length ?? 0;
+
+      it("has the session's text yield to the column's on MySQL and MariaDB", () => {
+        for (const dialect of ["mysql", "mariadb"] as const) {
+          for (const [what, expr] of [
+            ["a list joined", and(col("t"), listed)],
+            ["a list shown as text", and(col("t"), list)],
+            ["a key", and(call("record_id"), col("t"))],
+            ["CONCAT", call("concat", col("t"), str("-"), listed)],
+            ["IF", call("if", call("true"), listed, col("t"))],
+            ["SWITCH", call("switch", col("n"), str("1"), col("t"), listed)],
+            ["SUBSTITUTE", call("substitute", col("t"), str("a"), listed)],
+            ["REPLACE", call("replace", col("t"), str("1"), str("1"), listed)],
+            [
+              "REGEX_REPLACE",
+              call("regex_replace", col("t"), str("a"), listed),
+            ],
+            ["a separator", call("array_join", list, col("t"))],
+            [
+              "through UPPER",
+              and(call("lower", col("t")), call("upper", listed)),
+            ],
+          ] satisfies Array<[string, FormulaExpr]>) {
+            expect(made(dialect, expr), `${dialect}, ${what}`).toContain(
+              "json_unquote(json_quote(",
+            );
+          }
+        }
+        // A MySQL JSON is read by a cast, as a key is.
+        expect(yields(made("mysql", and(col("t"), col("j"))))).toBe(1);
+      });
+
+      it("leaves a text that meets no column's as it was", () => {
+        for (const dialect of ["mysql", "mariadb"] as const) {
+          for (const [what, expr] of [
+            ["alone", listed],
+            ["beside a literal", and(str("x"), listed)],
+            ["beside a number's", and(col("n"), listed)],
+            ["two of the session's", and(call("record_id"), call("record_id"))],
+            ["two columns", and(col("t"), call("upper", col("t")))],
+            ["a list only counted", and(col("t"), call("counta", list))],
+            [
+              "one only compared",
+              call(
+                "if",
+                { op: "eq", left: col("t"), right: listed },
+                str("a"),
+                str("b"),
+              ),
+            ],
+          ] satisfies Array<[string, FormulaExpr]>) {
+            expect(yields(made(dialect, expr)), `${dialect}, ${what}`).toBe(0);
+          }
+        }
+        expect(yields(made("mariadb", and(col("t"), col("j"))))).toBe(0);
+        // What met the column inside a choice is the column's already.
+        const met = call("if", call("true"), and(col("t"), listed), str("no"));
+        expect(yields(made("mysql", and(met, str("!"))))).toBe(1);
+        expect(yields(made("mysql", and(met, col("t"))))).toBe(1);
+      });
+
+      it("reads a list's values on SQL Server as texts that name no collation", () => {
+        // Their document names one (BIN2): beside a column of another, the
+        // whole statement is refused, the page with it. Unicode first: an
+        // instant's text is one byte a character.
+        const joined = made("sqlserver", and(col("t"), listed));
+        expect(joined).toMatch(
+          /concat\(\w+s\.x, cast\(cast\(cast\(\w+\.v as nvarchar\(max\)\) as varbinary\(max\)\) as nvarchar\(max\)\)\)/,
+        );
+        // The separator is read from VALUES: no aggregate takes a column of
+        // the page's row beside its own.
+        expect(made("sqlserver", call("array_join", list, col("t")))).toMatch(
+          /cross join \(values \(.*"T".*\)\) \w+s\(x\)/,
+        );
+      });
+
+      it("changes nothing where the engine needs none", () => {
+        const sql = made("oracle", and(col("t"), listed));
+        expect(sql).not.toContain("json_unquote(");
+        expect(sql).not.toContain("varbinary");
+      });
     });
 
     it("compares no large object on Oracle, and says so of the field", () => {

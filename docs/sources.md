@@ -317,7 +317,8 @@ AnyGridDB reads or writes.
 - FK links need `FOREIGN KEY … REFERENCES` (inline `REFERENCES` ignored).
 - MariaDB `JSON` → long text to a read-only account; a `LONGTEXT` in
   `utf8mb4_bin`, it filters/sorts by bytes. MySQL `JSON` filters/sorts by
-  `utf8mb4_unicode_ci`; a formula joining it to a text is not compared.
+  `utf8mb4_unicode_ci`; joined to a text field by a formula, by that
+  field's collation, as a list's text and `RECORD_ID()` are.
 - SQRT/EXP/LN/LOG/POWER → float, 15 sig digits (ADR 0027).
 
 ## SQL Server (2017 or later)

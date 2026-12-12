@@ -207,6 +207,16 @@ export interface SqlDialect {
    */
   nationalTooLong?(sql: string): string;
   /**
+   * Whose collation a text column's text holds where it is read: its own,
+   * or the session's, for one read by a cast. Both as firmly: a join, a
+   * choice or a replacement that puts the two together has none, and the
+   * engine refuses to filter, sort or search it. Undefined for a text that
+   * yields to either (a number's), and not given where no engine raises.
+   */
+  textCollation?(physical: PhysicalColumn): "column" | "session" | undefined;
+  /** The same text, whose collation yields to a column's beside it. */
+  yieldingText?(sql: string): string;
+  /**
    * True when `readColumn` reads a date field's day out of a stored value
    * that midnight bounds compare as it is: a filter then compares the
    * column itself, and the engine can use its index.
@@ -1513,6 +1523,17 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
         ? unavailable("contentId")
         : `md5(json_array(${columns.join(", ")}))`,
     keyText: (sql) => `cast(${sql} as char)`,
+    textCollation: (physical) => {
+      const type = typeName(physical.type);
+      // A MySQL JSON has no collation of its own: it is read by a cast.
+      if (type === "json") return "session";
+      return /^((var)?char|(tiny|medium|long)?text|enum|set)$/.test(type)
+        ? "column"
+        : undefined;
+    },
+    // Through JSON and back, the same characters: what JSON_UNQUOTE gives
+    // yields to a column, as no conversion to a character set does.
+    yieldingText: (sql) => `json_unquote(json_quote(${sql}))`,
     // Whole numbers the engine checked, written out: MySQL refuses a
     // bound LIMIT in a prepared statement in some versions.
     limitOffset: (limit, offset) => {

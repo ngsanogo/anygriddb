@@ -28,6 +28,18 @@ function exact(sql: string): string {
   return `cast(${sql} as nvarchar(max)) collate ${BIN}`;
 }
 
+/**
+ * The same text, whose collation yields to a column's beside it. A value
+ * OPENJSON reads keeps its document's, which TEXT_SPLIT names (`exact`):
+ * beside a column of another, the two have none, and the engine refuses
+ * the statement. A text made from bytes holds none of its own. It is made
+ * Unicode first: an instant is written in one byte a character, and its
+ * bytes would be read two by two.
+ */
+function yielding(sql: string): string {
+  return `cast(cast(cast(${sql} as nvarchar(max)) as varbinary(max)) as nvarchar(max))`;
+}
+
 /** Types a sum would keep, to overflow, or a mean round to a whole number. */
 const WHOLE_OR_MONEY: ReadonlySet<string> = new Set([
   "tinyint",
@@ -724,9 +736,11 @@ export const SQLSERVER: SqlDialect = {
   },
   listSortText: (sql) => `lower(${sql})`,
   // STRING_AGG's separator must be written out: each value carries it in
-  // front, and STUFF cuts the first one.
+  // front, and STUFF cuts the first one. It comes through VALUES, as it may
+  // be read from a column: T-SQL aggregates no expression that mixes an
+  // outer column with its own.
   listJoin: (list, alias, text, separator) =>
-    `(select stuff(string_agg(cast(case when ${text} is null then null else concat(${separator}, ${text}) end as nvarchar(max)), '') within group (order by ${alias}.i), 1, len(${separator} + N'.') - 1, '') from ${openItems(list, alias)})`,
+    `(select stuff(string_agg(cast(case when ${text} is null then null else concat(${alias}s.x, ${yielding(text)}) end as nvarchar(max)), '') within group (order by ${alias}.i), 1, max(len(${alias}s.x + N'.')) - 1, '') from ${openItems(list, alias)} cross join (values (${separator})) ${alias}s(x))`,
   listInstant: (sql) => `cast(left(${sql}, len(${sql}) - 6) as datetime2(7))`,
   listUnique: (list) =>
     `coalesce((select '[' + string_agg(cast(u.j as nvarchar(max)), ',') within group (order by u.i) + ']' from (select min(t.i) as i, min(${itemJson("t")}) as j from ${openItems(list, "t")} group by t.t, t.v collate ${BIN}) u), '[]')`,

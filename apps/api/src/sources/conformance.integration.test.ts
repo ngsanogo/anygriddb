@@ -29,6 +29,8 @@ import {
   aggregatesOfField,
   COMPARING_OPERATORS,
   filterOperatorsFor,
+  type FormulaExpr,
+  formulaExprOf,
   type ReadSpec,
   rowError,
   sealRow,
@@ -573,6 +575,32 @@ function withFormulas<Catalog extends EngineCatalog>(
         (column) => column.physical || names.includes(column.name),
       ),
     },
+  };
+}
+
+/** A client's table with its own columns and these formulas, kept nowhere. */
+function withMade<Catalog extends EngineCatalog>(
+  catalog: Catalog,
+  made: Readonly<Record<string, FormulaExpr>>,
+): Catalog {
+  const own = withFormulas(catalog, []);
+  const table = {
+    ...own.table,
+    columns: [
+      ...own.table.columns,
+      ...Object.entries(made).map(([name, expr]) => ({
+        id: name,
+        name,
+        label: name,
+        fieldType: "formula" as const,
+        config: { expr },
+      })),
+    ],
+  };
+  return {
+    ...own,
+    table,
+    tables: new Map([...own.tables, [table.id, table]]),
   };
 }
 
@@ -1849,6 +1877,93 @@ describe("conformance of formulas across engines", () => {
               `${engine} | ${formula} | row ${row.id} is not found by ${JSON.stringify(value)}`,
             );
         }
+      }
+    }
+    expect(said).toEqual([]);
+  }, 1_800_000);
+
+  it("compares a text field joined to each text a formula makes, or chosen beside it", async () => {
+    const said: string[] = [];
+    for (const [engine, { tableId, formulas }] of casesTables) {
+      const { engine: whole } = await loadEngine(db, tableId, () => true);
+      const described = new Map(
+        describeColumns(whole).map((field) => [field.name, field]),
+      );
+      const textField = columnOf(whole, "t");
+      const label: FormulaExpr = { op: "col", name: textField };
+      // The list's separator and the text a replacement writes are texts
+      // put together too.
+      const split = (text: FormulaExpr): FormulaExpr => ({
+        op: "call",
+        fn: "text_split",
+        args: [text, { op: "str", value: "l" }],
+      });
+      const made = new Map<string, FormulaExpr>([
+        [
+          "a list's separator",
+          { op: "call", fn: "array_join", args: [split(label), label] },
+        ],
+        ["a list shown as text", split(label)],
+        ["a key", { op: "call", fn: "record_id", args: [] }],
+      ]);
+      for (const [formula, name] of formulas) {
+        const field = described.get(name);
+        const column = whole.table.columns.find((item) => item.name === name);
+        const expr = column && formulaExprOf(column);
+        if (expr && field?.kind === "text" && !field.error)
+          made.set(formula, expr);
+      }
+      for (const [formula, expr] of made) {
+        const joined: FormulaExpr = { op: "concat", left: label, right: expr };
+        const chosen: FormulaExpr = {
+          op: "if",
+          cond: { op: "eq", left: label, right: { op: "str", value: "x" } },
+          then: expr,
+          else: label,
+        };
+        const replaced: FormulaExpr = {
+          op: "call",
+          fn: "substitute",
+          args: [label, { op: "str", value: "a" }, expr],
+        };
+        const catalog = withMade(whole, { expr, joined, chosen, replaced });
+        const read = async (
+          what: string,
+          more: Pick<Parameters<typeof readPage>[2], "search" | "sort">,
+        ) => {
+          try {
+            const page = await readPage(
+              db,
+              catalog,
+              { limit: 10, timeZone: "UTC", ...more },
+              { total: false },
+            );
+            return page.rows;
+          } catch (error) {
+            const refused =
+              error instanceof AppError && error.code === "not_comparable";
+            if (!refused)
+              said.push(`${engine} | ${formula} | ${what}: ${failed(error)}`);
+            return [];
+          }
+        };
+        const shown = (row: Record<string, unknown>, name: string) =>
+          typeof row[name] === "string" ? row[name] : "";
+        for (const row of await read("read", {})) {
+          // An error, its message empty or not, and a list are no text.
+          const errors = (row.ag_errors ?? {}) as Record<string, string>;
+          if (errors.joined !== undefined || Array.isArray(row.expr)) continue;
+          const both = shown(row, textField) + shown(row, "expr");
+          if (shown(row, "joined") !== both)
+            said.push(
+              `${engine} | ${formula} | joined shows ${shown(row, "joined")}, not ${both}`,
+            );
+        }
+        await read("searched", { search: "a" });
+        for (const column of ["joined", "chosen", "replaced"])
+          await read(`${column}, sorted`, {
+            sort: [{ column, direction: "desc" }],
+          });
       }
     }
     expect(said).toEqual([]);
@@ -6905,13 +7020,11 @@ describe("conformance of formulas across engines", () => {
    * A text field joined to each other field of a client's table, and
    * chosen before it, by a formula: what each formula makes is read,
    * sorted, grouped, filtered and searched. Answers what was refused.
-   * `apart` names the columns left out.
    */
   const joinedToEach = async (
     tableId: string,
     catalog: Awaited<ReturnType<typeof loadEngine>>["engine"],
     text: string,
-    apart: readonly string[],
   ) => {
     const quiet = new Set([
       "function_unavailable",
@@ -6925,12 +7038,7 @@ describe("conformance of formulas across engines", () => {
       (column) => column.name === columnOf(catalog, text),
     )?.label;
     for (const column of catalog.table.columns) {
-      if (
-        !column.physical ||
-        column.label === label ||
-        apart.includes(column.physical.name)
-      )
-        continue;
+      if (!column.physical || column.label === label) continue;
       for (const source of [
         `{${String(label)}} & {${column.label}}`,
         `IF({${String(label)}} = "", {${column.label}}, {${String(label)}})`,
@@ -7017,14 +7125,11 @@ describe("conformance of formulas across engines", () => {
       );
       expect(page.rows, engine).toHaveLength(3);
       await playEveryField(engine, catalog);
-      // A MySQL JSON has no collation of its own to bring: its text is a
-      // cast, which holds the connection's, and the join is not compared.
       expect(
         await joinedToEach(
           tableId,
           catalog,
           engine === "oracle" ? "T_LABEL" : "t_label",
-          engine === "mysql" ? ["t_json"] : [],
         ),
         engine,
       ).toEqual([]);
