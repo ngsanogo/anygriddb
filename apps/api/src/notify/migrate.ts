@@ -69,5 +69,10 @@ export async function notifyMigrationFailure(
         : {}),
     },
   });
-  if (runtime) await deliverNow({ db, ...runtime }, id);
+  // Never in place of the failure itself, which is what the operator reads.
+  if (runtime) {
+    await deliverNow({ db, ...runtime }, id).catch((failure: unknown) => {
+      runtime.log(failure, "the channels could not be told");
+    });
+  }
 }

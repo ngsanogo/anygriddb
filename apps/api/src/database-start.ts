@@ -105,8 +105,9 @@ export async function assertSessionConnection(
 
 /**
  * Whether this session's role owns the tables. A database with no such
- * function is one this version has not migrated yet, or an empty one: only
- * an owner can bring it there, and it says so if it is not one.
+ * function is one this version has not migrated yet, or an empty one: the
+ * role that may make tables there brings it to this version, and another
+ * is told who can (`assertPrepared`).
  */
 export async function signsInAsOwner(
   pool: Pick<pg.Pool, "query">,
@@ -114,7 +115,13 @@ export async function signsInAsOwner(
   const found = await pool.query<{ fn: string | null }>(
     "select to_regprocedure('public.ag_role_owns_store(name)')::text as fn",
   );
-  if (!found.rows[0]?.fn) return true;
+  if (!found.rows[0]?.fn) {
+    const { rows } = await pool.query<{ may: boolean }>(
+      `select has_schema_privilege(oid, 'CREATE') as may
+         from pg_namespace where nspname = 'public'`,
+    );
+    return rows[0]?.may !== false;
+  }
   const { rows } = await pool.query<{ owns: boolean }>(
     "select public.ag_role_owns_store(current_user) as owns",
   );
@@ -128,9 +135,17 @@ export async function signsInAsOwner(
 export async function assertPrepared(
   pool: Pick<pg.Pool, "query">,
 ): Promise<void> {
-  const { rows } = await pool.query<{ name: string; checksum: string }>(
-    "select name, checksum from schema_migrations",
-  );
+  const { rows } = await pool
+    .query<{ name: string; checksum: string }>(
+      "select name, checksum from schema_migrations",
+    )
+    .catch((error: unknown) => {
+      // No such table, or no right to read it: `prepare` makes the one and
+      // gives the other.
+      const { code } = loggedError(error);
+      if (code === "42P01" || code === "42501") throw new DatabaseNotPrepared();
+      throw error;
+    });
   const known = await knownMigrations();
   assertKnownMigrations(
     known,

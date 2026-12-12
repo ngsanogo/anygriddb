@@ -21,6 +21,9 @@ const router = t.router({
   full: procedure.mutation(() => {
     throw new AppError("database_full");
   }),
+  sealed: procedure.mutation(() => {
+    throw new AppError("sealed_unreadable");
+  }),
   fine: procedure.mutation(() => "kept"),
   filtered: procedure.input(filterInputSchema).query(() => "read"),
   held: procedure.mutation(() => {
@@ -106,6 +109,15 @@ describe("tRPC errors", () => {
     expect((await sent("full,faulty", true)).status).toBe(207);
     expect((await sent("full,held", true)).status).toBe(207);
     expect((await sent("fine")).status).toBe(200);
+  });
+
+  it("says that a secret's key is gone, as the server's own fault", async () => {
+    const error = await failure(() => caller.sealed());
+    expect(error.code).toBe("INTERNAL_SERVER_ERROR");
+    expect(describeTRPCError(error).code).toBe("sealed_unreadable");
+    const answer = await sent("sealed");
+    expect(answer.status).toBe(500);
+    expect(answer.body).toContain('"code":"sealed_unreadable"');
   });
 
   it("says the error a schema's refusal names, and invalid input otherwise", async () => {

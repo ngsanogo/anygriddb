@@ -60,7 +60,7 @@ import {
   SESSION_COOKIE,
   sessionIdentities,
 } from "./auth/session.js";
-import type { Env } from "./env.js";
+import { SettingRefused, type Env } from "./env.js";
 import type { FileStore } from "./files/index.js";
 import {
   acceptFormBodies,
@@ -444,7 +444,14 @@ export async function createApp(deps: {
           );
         })
         .catch((error: unknown) => {
-          app.log.error({ err: error }, "TLS certificate check failed");
+          // A refusal names the setting at fault and no value: the one
+          // thing its operator needs, since the one before stays served.
+          app.log.error(
+            error instanceof SettingRefused
+              ? { reason: error.message }
+              : { err: error },
+            "TLS certificate check failed",
+          );
         });
     }, TLS_CHECK_MS);
     timer.unref();

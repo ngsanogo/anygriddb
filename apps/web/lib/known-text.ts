@@ -48,6 +48,7 @@ const KNOWN: Record<string, MessageDescriptor> = {
   "Network error": msg`Network error`,
   "Answer too large": msg`Answer too large`,
   "Mail is not configured": msg`Mail is not configured`,
+  "Sealed with a lost key": msg`The instance no longer holds the key that sealed its secret: give it again`,
   "Webhook disabled": msg`Webhook disabled after too many failures`,
   "Loop limit": msg`Stopped: automation loop`,
   "Rate limit": msg`Stopped: too many runs a minute`,

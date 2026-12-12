@@ -34,6 +34,9 @@ export function outboundFailureText(error: unknown): string {
   if (error instanceof AppError && error.code === "invalid_outbound_target") {
     return said.blocked;
   }
+  if (error instanceof AppError && error.code === "sealed_unreadable") {
+    return said.sealed;
+  }
   if (!(error instanceof Error)) return said.network;
   if (error.message === "Timeout") return said.timeout;
   if (error.message === "Answer too large") return said.tooLarge;

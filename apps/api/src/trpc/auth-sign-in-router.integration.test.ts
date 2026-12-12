@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MFA_ATTEMPT_LIMIT } from "../auth/challenge.js";
+import { encryptSecret } from "../auth/crypto.js";
 import { keyRing } from "../auth/key-ring.js";
 import { createApiToken } from "../auth/tokens.js";
 import type { Env } from "../env.js";
@@ -125,6 +126,25 @@ describe("signing in, and an account's passkeys", () => {
     expect(await browser().call().auth.challenge()).toBeNull();
     await page.call().auth.totp.verify({ code: nextTotp(secret) });
     expect(await page.call().auth.challenge()).toBeNull();
+  });
+
+  it("says that the key which sealed the second factor is gone, and spends no try", async () => {
+    const page = browser();
+    const id = await signUpProved(page, db, account("gina"));
+    const secret = await enrollTotp(page);
+    await atSecondStep(page, "gina");
+    const lost = encryptSecret(secret, keyRing(randomBytes(32)), "totp");
+    await db
+      .updateTable("totpSecrets")
+      .set(lost)
+      .where("userId", "=", id)
+      .execute();
+    const refused: unknown = await page
+      .call()
+      .auth.totp.verify({ code: nextTotp(secret) })
+      .catch((error: unknown) => error);
+    expect(refused).toMatchObject({ cause: { code: "sealed_unreadable" } });
+    expect(await page.call().auth.challenge()).not.toBeNull();
   });
 
   it("names nothing once the second step's tries are spent", async () => {

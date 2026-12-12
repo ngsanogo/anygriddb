@@ -2,13 +2,15 @@
 # (Apache-2.0) runs next to the API; any other S3 service works the same
 # way with STORAGE_DRIVER=s3 and the S3_* variables.
 #
-#   docker compose -f compose.yml -f compose.s3.yml up -d --build
+# In .env: RUSTFS_ACCESS_KEY, RUSTFS_SECRET_KEY, and
 #
-# An instance that kept its files on the volume copies them first, then
-# once more after the switch for what was written meanwhile:
+#   COMPOSE_FILE=compose.yml:compose.s3.yml
 #
-#   docker compose -f compose.yml -f compose.s3.yml run --rm app \
-#     anygriddb storage migrate --from disk --to s3
+# An instance that kept its files on the volume copies them before it
+# starts on the store, then once more for what was written meanwhile
+# (docs/operations.md, Where files are kept):
+#
+#   docker compose run --rm app anygriddb storage migrate --from disk --to s3
 #
 # The bucket belongs to this instance alone: the daily sweep deletes the
 # files no row of this instance names.

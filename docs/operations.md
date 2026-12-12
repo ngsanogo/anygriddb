@@ -313,15 +313,26 @@ other request is received whole within five minutes
 
 ### Where files are kept
 
-Default: `files` volume. S3: `compose.s3.yml` (needs `RUSTFS_ACCESS_KEY` /
-`RUSTFS_SECRET_KEY`) or `STORAGE_DRIVER=s3` + `S3_*`.
+Default: `files` volume. S3: `compose.s3.yml`, a store in the stack (needs
+`RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`), or one of your own with
+`STORAGE_DRIVER=s3` + `S3_*`.
 
-Migrate with both stores configured (`STORAGE_DRIVER` must be `disk` when
-S3 vars are set but you still use disk):
+An instance that holds files already copies them before it switches, and
+once more after, for what was written meanwhile. To the store in the stack,
+its two keys in `.env` and `compose.s3.yml` named in `COMPOSE_FILE`:
 
 ```bash
+docker compose run --rm app anygriddb storage migrate --from disk --to s3
+docker compose up -d
 docker compose exec app anygriddb storage migrate --from disk --to s3
-# switch STORAGE_DRIVER, up -d, migrate again for files written meanwhile
+```
+
+To one of your own, set `S3_*` and leave `STORAGE_DRIVER=disk`, then:
+
+```bash
+docker compose up -d
+docker compose exec app anygriddb storage migrate --from disk --to s3
+# STORAGE_DRIVER=s3, up -d, then the same command again
 ```
 
 `anygriddb storage sweep [--dry-run]` removes orphan uploads older than a
@@ -355,7 +366,14 @@ docker compose up -d
 ```
 
 Workstations and client DBs that trusted the old authority must take the
-new one. Sealed DB secrets stay closed.
+new one. What the lost key sealed in the database stays closed, and is given
+again; `docker compose exec app anygriddb keys status` names each:
+
+- Second factors: an administrator's first, by
+  [`admin recover --clear-factors`](#when-no-administrator-can-sign-in),
+  then the others' in Administration → Accounts. Backup codes are void too.
+- The passwords of client databases, mail and single sign-on, the secrets of
+  channels, webhooks and automations: typed again where each is set.
 
 ### Your own certificate
 
@@ -371,8 +389,8 @@ COMPOSE_FILE=compose.yml:compose.tls.yml
 Then `docker compose up -d`. The certificate names the host of
 `PUBLIC_URL`; a private root may be left out. To renew it, replace both
 files: they are read again within a minute. A pair that does not match is
-refused (`TLS certificate check failed` in the log), and the one before
-stays.
+refused (`TLS certificate check failed` in the log, with the reason), and
+the one before stays.
 
 A container that is not healthy says why (a certificate lapsed, or for
 another name than `PUBLIC_URL`'s):
@@ -597,7 +615,7 @@ Prints a one-hour password-set link (ADR 0082). Options:
 
 | Flag                      | When                                                   |
 | ------------------------- | ------------------------------------------------------ |
-| `--clear-factors`         | Lost second factor                                     |
+| `--clear-factors`         | Lost second factor, or lost `AUTH_ENCRYPTION_KEY`      |
 | `--create "Ada Lovelace"` | No account / SSO-only account needs a password account |
 | `--any-address`           | Sign-in address list blocks you (empties it)           |
 
@@ -630,6 +648,7 @@ name, `anygriddb`, and so its volumes.
 ```sh
 curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz | tar -xz
 mv .env anygriddb/docker/   # and secrets/, managed-ca/, your own files, if any
+chmod 600 anygriddb/docker/.env   # it holds the password and the key
 rm compose.yml compose.release.yml image-pin.env
 cd anygriddb/docker
 # In .env, COMPOSE_FILE= with the files you gave with -f, but compose.release.yml
@@ -796,7 +815,7 @@ BACKUP_KEEP_DAYS=30   # optional; this stack's folders only
 ```
 
 ```cron
-15 2 * * * cd /srv/anygriddb && scripts/backup.sh >> data/backups/backup.log 2>&1
+15 2 * * * cd /srv/anygriddb && scripts/backup.sh >> backup.log 2>&1
 ```
 
 Health shows last runs, whoever made them; admins alerted after failure or
