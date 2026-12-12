@@ -7,7 +7,12 @@
  * The mapping says each field's type; a few documents say which fields
  * hold several values, which no mapping tells.
  */
-import { AppError, type MappedField, ceilingOf } from "@anygriddb/core";
+import {
+  AppError,
+  type MappedField,
+  ceilingOf,
+  ownValue,
+} from "@anygriddb/core";
 import { inScope } from "../table-scope.js";
 import type {
   SourceCheck,
@@ -212,7 +217,7 @@ export function fieldsOf(
     dotted.set(head, [...(dotted.get(head) ?? []), key]);
   }
   return (name) => {
-    const own = document[name];
+    const own = ownValue(document, name);
     const keys = dotted.get(name);
     if (keys === undefined) return own;
     // A copy, read from JSON as the document was: the answer stays as it
@@ -221,7 +226,11 @@ export function fieldsOf(
       ? (JSON.parse(JSON.stringify(own)) as Record<string, unknown>)
       : {};
     for (const key of keys) {
-      place(whole, key.slice(name.length + 1).split("."), document[key]);
+      place(
+        whole,
+        key.slice(name.length + 1).split("."),
+        ownValue(document, key),
+      );
     }
     return whole;
   };
@@ -427,7 +436,7 @@ async function* rows(
         const values: Record<string, CopyValue> = { _id: id };
         for (const name of wanted) {
           const kind = kinds.get(name) ?? "document";
-          const dated: unknown = formatted[name];
+          const dated: unknown = ownValue(formatted, name);
           values[name] =
             kind === "datetime" && Array.isArray(dated)
               ? cell(kind, dated.length === 1 ? dated[0] : dated)

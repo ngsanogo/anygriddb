@@ -20,6 +20,7 @@ import {
   type Permission,
   ROLES,
   type Role,
+  ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { withAudit } from "./audit-context.js";
@@ -114,7 +115,7 @@ export function aclColumnsOf(
   return Object.entries(fields)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([column, access]) => {
-      const where = rows?.[column];
+      const where = ownValue(rows, column);
       return where && access !== "hide"
         ? { column, access, rows: where }
         : { column, access };

@@ -1,5 +1,5 @@
 import type { StatusCircuit, StatusTransition } from "@anygriddb/core";
-import { stateByKey } from "@anygriddb/core";
+import { stateByKey, ownValue } from "@anygriddb/core";
 import { Button, cn } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { msg } from "@lingui/core/macro";
@@ -225,7 +225,7 @@ function DriftAlert({
           <ul className="flex flex-col gap-0.5">
             {drift.fields.map((name) => {
               const column = byName.get(name);
-              const sealed = drift.sealed[name];
+              const sealed = ownValue(drift.sealed, name);
               return (
                 <li key={name}>
                   <span className="font-medium">{column?.label ?? name}</span>

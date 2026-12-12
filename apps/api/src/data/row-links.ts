@@ -17,6 +17,7 @@ import {
   buildReadReferencingIds,
   buildReadStatuses,
   buildSetForeignKeys,
+  ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -480,7 +481,7 @@ export async function detachLinks(
       }),
     );
     for (const key of shown) {
-      const target = cells?.[key.column];
+      const target = ownValue(cells, key.column);
       if (typeof target !== "string" || target === rowId) continue;
       await changeKeySide(tx, who, key, rowId, target, null);
       touched.add(key.tableId);
@@ -705,7 +706,7 @@ export async function planOwnKeys(
   for (const key of map.ownKeys) {
     if (!written.has(key.column)) continue;
     const wanted = rows.flatMap((row) => {
-      const stored = row.snapshot[key.column];
+      const stored = ownValue(row.snapshot, key.column);
       if (typeof stored === "string") {
         return [{ rowId: row.recordId, target: stored, stored: true }];
       }

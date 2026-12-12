@@ -1,3 +1,4 @@
+import { ownValue } from "@anygriddb/core";
 import type { RowEvent } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -47,8 +48,8 @@ export function changedColumns(
     (name) =>
       name !== "id" &&
       !isBookkeeping(name) &&
-      JSON.stringify(before?.[name] ?? null) !==
-        JSON.stringify(after?.[name] ?? null),
+      JSON.stringify(ownValue(before, name) ?? null) !==
+        JSON.stringify(ownValue(after, name) ?? null),
   );
 }
 

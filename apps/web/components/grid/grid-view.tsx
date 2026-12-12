@@ -1,3 +1,4 @@
+import { ownValue } from "@anygriddb/core";
 import type { AggregateFn } from "@anygriddb/core";
 import {
   ContextMenu,
@@ -172,7 +173,7 @@ export function GridView(props: GridProps) {
 
   const widths = columns.map(
     (column) =>
-      props.widths[column.name] ??
+      ownValue(props.widths, column.name) ??
       defaultColumnWidth(
         column.fieldType,
         measureLabel(column.label),

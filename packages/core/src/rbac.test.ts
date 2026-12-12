@@ -625,6 +625,9 @@ describe("tableRules", () => {
     expect(rules?.shownOn("amount")).toBeUndefined();
     expect(rules?.writableOn("amount")).toEqual(theirs);
     expect(rules?.writableOn("name")).toBeUndefined();
+    // Nor is a field the second rule does not name, whatever its name.
+    expect(rules?.shownOn("constructor")).toEqual(theirs);
+    expect(rules?.writableOn("constructor")).toEqual(theirs);
     // The widest access says what may be done somewhere.
     expect(rules?.access("secret")).toBe("write");
     expect(rules?.narrowed).toEqual({ rows: false, fields: true });

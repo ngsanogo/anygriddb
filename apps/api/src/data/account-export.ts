@@ -15,7 +15,12 @@ import { isAdminOf, isSupportOf } from "../auth/instance-roles.js";
 import { once } from "node:events";
 import { createWriteStream, type WriteStream } from "node:fs";
 import { stat } from "node:fs/promises";
-import { AppError, compareCodeUnits, ceilingOf } from "@anygriddb/core";
+import {
+  AppError,
+  compareCodeUnits,
+  ceilingOf,
+  ownValue,
+} from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import {
   type AliasedRawBuilder,
@@ -59,9 +64,14 @@ export function changedFields(oldValue: unknown, newValue: unknown): string[] {
   const names = Object.keys(after).filter((name) => !SYSTEM_KEY.test(name));
   const changed = before
     ? names.filter(
-        (name) => JSON.stringify(before[name]) !== JSON.stringify(after[name]),
+        (name) =>
+          JSON.stringify(ownValue(before, name)) !==
+          JSON.stringify(ownValue(after, name)),
       )
-    : names.filter((name) => after[name] !== null && after[name] !== "");
+    : names.filter(
+        (name) =>
+          ownValue(after, name) !== null && ownValue(after, name) !== "",
+      );
   return changed.sort(compareCodeUnits);
 }
 

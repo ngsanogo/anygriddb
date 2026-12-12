@@ -44,6 +44,7 @@ import {
   type WriteColumn,
   withExactNumbers,
   type FilterGroup,
+  ownValue,
 } from "@anygriddb/core";
 import { type RawBuilder, sql } from "kysely";
 import { reachersOf } from "./attributions.js";
@@ -1076,7 +1077,7 @@ async function assertUserValues(
   const ids = new Set<string>();
   for (const values of rows) {
     for (const column of userColumns) {
-      const value = values[column.name];
+      const value = ownValue(values, column.name);
       if (Array.isArray(value)) {
         value.forEach((id) => ids.add(id.toLowerCase()));
       }
@@ -1194,7 +1195,13 @@ async function assertStoredNow(
     for (const name of fields) {
       const column = engine.table.columns.find((item) => item.name === name);
       if (!column) throw new AppError("unknown_column", name);
-      if (!sameAsSeen(column.fieldType, row[name], update.storedNow[name])) {
+      if (
+        !sameAsSeen(
+          column.fieldType,
+          ownValue(row, name),
+          ownValue(update.storedNow, name),
+        )
+      ) {
         throw new AppError("revert_stale");
       }
     }
@@ -1465,7 +1472,14 @@ async function assertAsSeen(
     for (const name of item.names) {
       const column = engine.table.columns.find((entry) => entry.name === name);
       if (!column) throw new AppError("unknown_column", name);
-      if (sameAsSeen(column.fieldType, row[name], item.seen[name])) continue;
+      if (
+        sameAsSeen(
+          column.fieldType,
+          ownValue(row, name),
+          ownValue(item.seen, name),
+        )
+      )
+        continue;
       throw new AppError("row_conflict", column.label);
     }
   }
@@ -1722,7 +1736,8 @@ export async function listTrash(
   return deleted.map((item) => ({
     rowId: item.recordId,
     label:
-      cellText(named ? item.snapshot[named] : item.recordId) || item.recordId,
+      cellText(named ? ownValue(item.snapshot, named) : item.recordId) ||
+      item.recordId,
     deletedAt: item.deletedAt,
     deletedBy: item.deletedBy,
   }));
@@ -1813,7 +1828,7 @@ export async function restoreRows(
         const held = heldBy.get(item.eventId) ?? {};
         const values: Record<string, unknown> = {};
         for (const column of columns) {
-          const value = held[column.name] ?? null;
+          const value = ownValue(held, column.name) ?? null;
           if (value === null) continue;
           const back = restoredCell(column, value);
           if (back === undefined) cleared += 1;
@@ -1964,7 +1979,7 @@ export async function transitionRow(
         `.execute(tx);
         const values = held[0]?.row ?? {};
         const blank = transition.requireFields.filter((field) =>
-          isBlankCell(values[field]),
+          isBlankCell(ownValue(values, field)),
         );
         if (blank.length > 0) {
           const named = await tx

@@ -5,6 +5,7 @@ import {
   toCsv,
   toCsvRows,
   ceilingOf,
+  ownValue,
 } from "@anygriddb/core";
 import type { RowRecord } from "./rows.js";
 
@@ -34,7 +35,7 @@ export async function exportCsv(
     if (rows.length > 0) {
       const records = rows.map((row) =>
         Object.fromEntries(
-          columns.map((column) => [column.label, row[column.name]]),
+          columns.map((column) => [column.label, ownValue(row, column.name)]),
         ),
       );
       csv += `\n${toCsvRows(headers, records)}`;

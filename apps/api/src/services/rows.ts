@@ -23,6 +23,7 @@ import {
   takesTransition,
   transitionKeyForStatus,
   type RowPlace,
+  ownValue,
 } from "@anygriddb/core";
 import { demand } from "../access/declaration.js";
 import type { Database } from "@anygriddb/db";
@@ -254,7 +255,7 @@ function attachmentKeys(scope: RowScope, rows: readonly RowInput[]): string[] {
     .map((column) => column.name);
   return rows.flatMap((row) =>
     names.flatMap((name) => {
-      const value = row.values[name];
+      const value = ownValue(row.values, name);
       return Array.isArray(value)
         ? value.filter((key): key is string => typeof key === "string")
         : [];
@@ -426,7 +427,9 @@ async function assertSelections(
       if (!link) return [];
       const id = existing[index];
       const had = new Set(
-        linkIds(id === undefined ? undefined : current.get(id)?.[column.name]),
+        linkIds(
+          id === undefined ? undefined : ownValue(current.get(id), column.name),
+        ),
       );
       const asked = "targetIds" in link ? link.targetIds : link.add;
       return asked.filter((target) => !had.has(target));
@@ -528,7 +531,9 @@ async function assertKeyTargetsUnsealed(
   const changed = new Map<string, Set<string>>();
   for (const { rowId, link, tableId } of written) {
     const before = new Set(
-      rowId === undefined ? [] : linkIds(held.get(rowId)?.[link.column]),
+      rowId === undefined
+        ? []
+        : linkIds(ownValue(held.get(rowId), link.column)),
     );
     const after = new Set(link.targetIds);
     const targets = changed.get(tableId) ?? new Set<string>();
@@ -581,7 +586,7 @@ async function writeInverseLinks(
   ]);
   if (!own) throw new AppError("source_row_missing");
   const current = (
-    Array.isArray(own[link.column]) ? own[link.column] : []
+    Array.isArray(ownValue(own, link.column)) ? ownValue(own, link.column) : []
   ) as Array<{ id: string }>;
   const before = new Set(current.map((item) => item.id));
   const after = new Set(link.targetIds);
@@ -609,7 +614,7 @@ async function writeInverseLinks(
           await readByIds(deps.db, target.engine, joining, "UTC", [
             foreignKey.name,
           ])
-        ).flatMap((row) => linkIds(row[foreignKey.name]));
+        ).flatMap((row) => linkIds(ownValue(row, foreignKey.name)));
   await assertWritable(deps.db, scope.table.id, [rowId, ...left], {
     fields: [],
   });
@@ -1033,7 +1038,9 @@ async function wholeList(
   ]);
   if (!own) throw new AppError("source_row_missing");
   const removed = new Set(link.remove);
-  const kept = linkIds(own[link.column]).filter((id) => !removed.has(id));
+  const kept = linkIds(ownValue(own, link.column)).filter(
+    (id) => !removed.has(id),
+  );
   return {
     column: link.column,
     targetIds: [...new Set([...kept, ...link.add])],

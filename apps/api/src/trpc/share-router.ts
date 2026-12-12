@@ -11,6 +11,7 @@ import {
   ROW_ERRORS,
   ROW_HIDDEN,
   visibleFormFields,
+  ownValue,
 } from "@anygriddb/core";
 import { z } from "zod";
 import { openBaseShare, openShare as openLink } from "../data/open-share.js";
@@ -373,7 +374,7 @@ export const shareRouter = t.router({
         );
         const values: Record<string, CellValue> = {};
         for (const column of columns.filter((item) => shown.has(item.name))) {
-          const raw = input.values[column.name];
+          const raw = ownValue(input.values, column.name);
           if (
             raw === undefined ||
             raw === null ||

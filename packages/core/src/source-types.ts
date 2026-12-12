@@ -3,6 +3,7 @@
  * AnyGridDB reads exactly becomes a field of that type; anything else
  * (geometry, XML, ranges, arrays, binary) shows as read-only text.
  */
+import { ownValue } from "./own-value";
 import type { FieldType } from "./field-types";
 import { cutAt, cutAtSpace, withoutOuterGroup } from "./plain-text";
 
@@ -58,7 +59,7 @@ export function mapPostgresType(column: SourceColumnType): MappedField {
   if (column.category === "A" || column.type.endsWith("[]")) {
     return { fieldType: "long_text", readOnly: true };
   }
-  const fieldType = POSTGRES[baseName(column.type)];
+  const fieldType = ownValue(POSTGRES, baseName(column.type));
   if (fieldType) return { fieldType, readOnly: false };
   if (baseName(column.type) === "json" || baseName(column.type) === "jsonb") {
     return { fieldType: "long_text", readOnly: true };
@@ -142,7 +143,7 @@ export function mapMysqlType(column: { type: string }): MappedField {
     return { fieldType: "single_select", readOnly: false, options };
   }
   const base = cutAtSpace(cutAt(type, "("));
-  const fieldType = MYSQL[base];
+  const fieldType = ownValue(MYSQL, base);
   if (fieldType) return { fieldType, readOnly: false };
   if (base === "json") return { fieldType: "long_text", readOnly: true };
   return { fieldType: "text", readOnly: true };
@@ -210,7 +211,7 @@ export function mapOracleType(column: {
       readOnly: false,
     };
   }
-  const fieldType = ORACLE[base];
+  const fieldType = ownValue(ORACLE, base);
   if (fieldType) return { fieldType, readOnly: false };
   if (base === "json") return { fieldType: "long_text", readOnly: true };
   return { fieldType: "text", readOnly: true };
@@ -227,7 +228,7 @@ export function mapSqlServerType(column: { type: string }): MappedField {
   if (/^n?varchar\(max\)$/.test(type)) {
     return { fieldType: "long_text", readOnly: false };
   }
-  const fieldType = SQL_SERVER[base];
+  const fieldType = ownValue(SQL_SERVER, base);
   if (fieldType) return { fieldType, readOnly: false };
   return { fieldType: "text", readOnly: true };
 }

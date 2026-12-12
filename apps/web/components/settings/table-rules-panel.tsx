@@ -1,4 +1,4 @@
-import { filterGap, type FilterGroup } from "@anygriddb/core";
+import { filterGap, type FilterGroup, ownValue } from "@anygriddb/core";
 import {
   Button,
   Loading,
@@ -146,7 +146,7 @@ export function TableRulesPanel(props: {
       // A field's own rows hold to the same: each condition whole.
       for (const [column, rows] of Object.entries(fieldRows)) {
         const fieldGap =
-          rows && access[column] !== "hide" ? filterGap(rows) : null;
+          rows && ownValue(access, column) !== "hide" ? filterGap(rows) : null;
         if (!fieldGap) continue;
         const field = labelOf(column);
         const on = fieldGap.kind === "blank" ? labelOf(fieldGap.column) : "";
@@ -312,9 +312,11 @@ export function TableRulesPanel(props: {
             </span>
             <ul className="divide-y divide-border text-sm">
               {props.columns.map((column) => {
-                const given = access[column.name] ?? "write";
+                const given = ownValue(access, column.name) ?? "write";
                 const rows =
-                  given === "hide" ? null : (fieldRows[column.name] ?? null);
+                  given === "hide"
+                    ? null
+                    : (ownValue(fieldRows, column.name) ?? null);
                 return (
                   <li key={column.name} className="flex flex-col gap-2 py-1.5">
                     <div className="flex flex-wrap items-center gap-2">
@@ -590,7 +592,7 @@ function MemberPreview(props: {
                         <td key={column.name} className="max-w-56 px-2 py-1">
                           <span className="flex min-w-0">
                             <CellValueView
-                              value={row[column.name]}
+                              value={ownValue(row, column.name)}
                               column={column}
                               locale={locale}
                               people={props.people}

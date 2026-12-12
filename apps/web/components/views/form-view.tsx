@@ -6,6 +6,7 @@ import {
   misplacedConditionFields,
   visibleFormFields,
   withRequiredFormFields,
+  ownValue,
 } from "@anygriddb/core";
 import {
   Button,
@@ -575,7 +576,7 @@ export function FormView(props: ViewProps) {
                     description={field.description || column.description}
                     required={Boolean(field.required)}
                     labelClassName="text-sm text-foreground"
-                    error={problems[column.name]}
+                    error={ownValue(problems, column.name)}
                   >
                     {column.fieldType === "attachment" ? (
                       <FormFiles
@@ -584,10 +585,10 @@ export function FormView(props: ViewProps) {
                         descriptionId={describedBy(
                           column.name,
                           Boolean(field.description || column.description),
-                          Boolean(problems[column.name]),
+                          Boolean(ownValue(problems, column.name)),
                         )}
                         required={field.required === true}
-                        files={sent[column.name] ?? []}
+                        files={ownValue(sent, column.name) ?? []}
                         onChange={(files) => {
                           setSent((current) => ({
                             ...current,
@@ -609,9 +610,10 @@ export function FormView(props: ViewProps) {
                         described={Boolean(
                           field.description || column.description,
                         )}
-                        invalid={Boolean(problems[column.name])}
+                        invalid={Boolean(ownValue(problems, column.name))}
                         value={
-                          values[column.name] ?? blankAnswer(column.fieldType)
+                          ownValue(values, column.name) ??
+                          blankAnswer(column.fieldType)
                         }
                         onChange={(value) => answer(column.name, value)}
                         people={table.people}

@@ -38,6 +38,7 @@ import {
   jsonCellText,
   ceilingOf,
   takingOut,
+  ownValue,
 } from "@anygriddb/core";
 import { granted } from "./access/declaration.js";
 import type { AutomationRow, Database, DB } from "@anygriddb/db";
@@ -974,7 +975,7 @@ export function templateValues(
   };
   if (!row) return values;
   for (const column of engine.table.columns) {
-    const value = row[column.name];
+    const value = ownValue(row, column.name);
     if (
       column.fieldType === "user" ||
       column.fieldType === "created_by" ||
@@ -1772,14 +1773,14 @@ async function deletedValues(
   const values: Record<string, string> = {};
   const { access } = engine;
   for (const column of engine.table.columns) {
-    if (!(column.name in before)) continue;
+    if (!Object.hasOwn(before, column.name)) continue;
     if (
       access?.hidden(engine.table.id, column.name) ||
       access?.shownOn?.(engine.table.id, column.name)
     ) {
       continue;
     }
-    const value = before[column.name];
+    const value = ownValue(before, column.name);
     // The trail holds a document as the object or the list it is.
     values[column.name] =
       column.fieldType === "json" ? jsonCellText(value) : cellText(value);

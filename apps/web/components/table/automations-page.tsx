@@ -342,7 +342,7 @@ function ValuesEditor(props: {
   const { t } = useLingui();
   const field = usePart(props.at ?? "", "values");
   const unused = props.columns.filter(
-    (column) => !(column.name in props.values),
+    (column) => !Object.hasOwn(props.values, column.name),
   );
   return (
     <div className="flex flex-col gap-1">

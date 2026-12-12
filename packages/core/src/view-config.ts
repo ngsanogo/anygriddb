@@ -1118,7 +1118,7 @@ function keepPartsOn(
       setChecked(kept, key, list, shape[key]);
     } else if (key === "columnWidths" || key === "aggregations") {
       const entries = Object.entries(stored[key] ?? {}).filter(
-        ([name]) => unseen.has(name) && !(name in (kept[key] ?? {})),
+        ([name]) => unseen.has(name) && !Object.hasOwn(kept[key] ?? {}, name),
       );
       if (entries.length > 0) {
         setChecked(

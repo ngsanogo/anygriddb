@@ -26,6 +26,7 @@ import {
   firstFreeSpot,
   widgetConfigForReader,
   ceilingOf,
+  ownValue,
 } from "@anygriddb/core";
 import type { Database, DashboardRow, WidgetRow } from "@anygriddb/db";
 import { readerAccess, readerEngine } from "./acl.js";
@@ -515,7 +516,7 @@ export async function lastValue(
     },
     { total: false, groups: "none" },
   );
-  return page.rows[0]?.[item.column] ?? null;
+  return ownValue(page.rows[0], item.column) ?? null;
 }
 
 export async function widgetData(

@@ -3,6 +3,7 @@ import {
   definitionOf,
   isWritableType,
   roleGrants,
+  ownValue,
 } from "@anygriddb/core";
 import {
   Button,
@@ -157,7 +158,7 @@ function CircuitForm(props: {
     setBusy(true);
     const remap = Object.fromEntries(
       toMove.flatMap((state) => {
-        const to = moves[state.key];
+        const to = ownValue(moves, state.key);
         return to ? [[state.key, to]] : [];
       }),
     );
@@ -523,7 +524,7 @@ function CircuitForm(props: {
               {t`Rows in “${{ state: state.label }}” (${{ count: state.rows }}) move to`}
               <Select
                 className="h-8 w-48"
-                value={moves[state.key] ?? ""}
+                value={ownValue(moves, state.key) ?? ""}
                 onChange={(event) =>
                   setMoves({ ...moves, [state.key]: event.target.value })
                 }
@@ -562,7 +563,7 @@ function CircuitForm(props: {
         </Button>
         <Button
           type="submit"
-          disabled={busy || toMove.some((state) => !moves[state.key])}
+          disabled={busy || toMove.some((state) => !ownValue(moves, state.key))}
         >
           {busy ? <Spinner /> : null}
           {t`Save`}

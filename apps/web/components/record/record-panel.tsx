@@ -1,4 +1,4 @@
-import { cellText, rowError, rowHidden } from "@anygriddb/core";
+import { cellText, rowError, rowHidden, ownValue } from "@anygriddb/core";
 import {
   Avatar,
   Button,
@@ -681,8 +681,8 @@ function History({ row }: { row: RowItem }) {
           (key) =>
             !SKIP.has(key) &&
             !key.startsWith("ag_tmp_") &&
-            JSON.stringify(before[key] ?? null) !==
-              JSON.stringify(after[key] ?? null),
+            JSON.stringify(ownValue(before, key) ?? null) !==
+              JSON.stringify(ownValue(after, key) ?? null),
         );
         // Only its place changed: the row was moved, not edited.
         const moved =
@@ -767,11 +767,11 @@ function History({ row }: { row: RowItem }) {
                           {t`${{ field: column?.label ?? key }}:`}
                         </span>{" "}
                         <span className="text-danger line-through">
-                          {show(key, before[key])}
+                          {show(key, ownValue(before, key))}
                         </span>{" "}
                         →{" "}
                         <span className="text-primary">
-                          {show(key, after[key])}
+                          {show(key, ownValue(after, key))}
                         </span>
                         {valuePuttable ? (
                           <Button

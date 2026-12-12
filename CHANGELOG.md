@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.26.0 - 2026-12-12
+
 **Before upgrading:** each release now carries what an install is made of,
 `anygriddb.tar.gz`, and `compose.release.yml` and
 `compose.managed.release.yml` are gone. An install made from the published
@@ -35,6 +37,13 @@ update replaces `compose.yml`. From the sources, nothing changes.
   has the settings of Caddy and nginx (`docs/operations.md`, Behind a
   reverse proxy).
 
+### Security
+
+- **A rule hides a field it does not name, whatever the field is called**
+  (GHSA-p695-qgqc-hxwv). On a table with a field named `constructor`,
+  someone whose two roles reach the table could read that field on rows
+  where only the role that hides it applied. No other name was concerned.
+
 ### Changed
 
 - `scripts/backup.sh`, `scripts/restore.sh` and `scripts/upgrade-postgres.sh`
@@ -53,6 +62,9 @@ update replaces `compose.yml`. From the sources, nothing changes.
   your overlays in `COMPOSE_FILE` and it keeps them.
 - The guide's way to install a machine with no way out works with the
   published image.
+- A field or a state named `constructor` works as any other: such a field,
+  when required, could be left empty in a new row, and such a state could
+  not be taken out of a circuit.
 - The product tour shows all it says: on a computer, the cards of its first
   and fourth steps had no room beside the navigation and the rows, and were
   cut to a line, their buttons out of sight.

@@ -1,3 +1,4 @@
+import { ownValue } from "@anygriddb/core";
 import { msg } from "@lingui/core/macro";
 import type { I18n, MessageDescriptor } from "@lingui/core";
 
@@ -45,6 +46,6 @@ export function circuitWord(
   kind: keyof typeof WORDS,
   item: { key: string; label?: string; name?: string },
 ): string {
-  const word = WORDS[kind][item.key];
+  const word = ownValue(WORDS[kind], item.key);
   return word ? i18n._(word) : (item.label ?? item.name ?? item.key);
 }

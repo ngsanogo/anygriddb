@@ -26,6 +26,7 @@ import {
   toCsv,
   toCsvRows,
   takingOut,
+  ownValue,
 } from "@anygriddb/core";
 import { granted, holds } from "./access/declaration.js";
 import type { Database } from "@anygriddb/db";
@@ -303,7 +304,9 @@ export function exportWriter(
   people: ReadonlyMap<string, string>,
 ): ExportWriter {
   const valuesOf = (row: RowRecord) =>
-    columns.map((column) => exportValue(column, row[column.name], people));
+    columns.map((column) =>
+      exportValue(column, ownValue(row, column.name), people),
+    );
   if (format === "xlsx") {
     const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
       filename: path,

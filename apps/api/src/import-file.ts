@@ -22,6 +22,7 @@ import {
   type InferredField,
   MAX_WORKBOOK_SHEETS,
   ceilingOf,
+  ownValue,
 } from "@anygriddb/core";
 import ExcelJS from "exceljs";
 
@@ -112,7 +113,7 @@ const EXTENSIONS: Record<string, ImportFormat> = {
 /** Picks the format from the file extension; the content is checked by the parser. */
 export function detectImportFormat(filename: string): ImportFormat {
   const extension = filename.toLowerCase().split(".").pop() ?? "";
-  const format = EXTENSIONS[extension];
+  const format = ownValue(EXTENSIONS, extension);
   if (!format) {
     throw new AppError("invalid_import");
   }
@@ -135,7 +136,7 @@ const PAGE_TYPES: ReadonlySet<string> = new Set([
 
 function knownExtension(name: string): boolean {
   const extension = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase();
-  return extension !== undefined && extension in EXTENSIONS;
+  return extension !== undefined && Object.hasOwn(EXTENSIONS, extension);
 }
 
 function lastPart(url: string): string | undefined {
@@ -167,7 +168,9 @@ export function linkedFilename(file: {
   const last = lastPart(file.url);
   if (file.filename && knownExtension(file.filename)) return file.filename;
   if (last && knownExtension(last)) return last;
-  const format = file.contentType ? LINKED_TYPES[file.contentType] : undefined;
+  const format = file.contentType
+    ? ownValue(LINKED_TYPES, file.contentType)
+    : undefined;
   if (!format) throw new AppError("invalid_import");
   const stem = (file.filename ?? last ?? "").replace(/\.[^.]*$/, "");
   return `${stem || new URL(file.url).hostname}.${format}`;
@@ -549,13 +552,13 @@ function jsonCells(
   record: Record<string, unknown>,
   keys: readonly string[],
 ): Pick<SheetRow, "cells" | "unreadable" | "lists"> {
-  const cells = keys.map((key) => jsonText(record[key]));
+  const cells = keys.map((key) => jsonText(ownValue(record, key)));
   const unreadable = keys.flatMap((key, index) =>
-    holdsOutOfRange(record[key]) ? [index] : [],
+    holdsOutOfRange(ownValue(record, key)) ? [index] : [],
   );
   const lists: Record<number, string[]> = {};
   for (const [index, key] of keys.entries()) {
-    const items = jsonList(record[key]);
+    const items = jsonList(ownValue(record, key));
     if (items) lists[index] = items;
   }
   return {

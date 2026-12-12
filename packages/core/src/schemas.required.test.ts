@@ -48,6 +48,22 @@ describe("assertRequiredValues", () => {
     ).toBe("value_required");
   });
 
+  it("asks the values for a field, whatever its name", () => {
+    const maker = [
+      { name: "constructor", label: "Constructor", required: true },
+    ];
+    expect(
+      refusal(() => assertRequiredValues(maker, [{ title: "Car" }], "insert"))
+        ?.detail,
+    ).toBe("Constructor");
+    expect(() =>
+      assertRequiredValues(maker, [{ title: "Car" }], "update"),
+    ).not.toThrow();
+    expect(() =>
+      assertRequiredValues(maker, [{ constructor: "Lotus" }], "insert"),
+    ).not.toThrow();
+  });
+
   it("asks nothing of a table without required fields", () => {
     expect(() =>
       assertRequiredValues(

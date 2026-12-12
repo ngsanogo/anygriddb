@@ -9,6 +9,7 @@
  * new copy beside the current one, compares the two, and swaps them in
  * one transaction; a read never sees half a copy.
  */
+import { ownValue } from "../own-value";
 import { AppError } from "../errors";
 import { readSqlType } from "./field-sql";
 import type { EngineTable } from "./engine";
@@ -214,8 +215,8 @@ export function copyRow(
         : source.kind === "key"
           ? (keys[source.index] ?? null)
           : source.link
-            ? linkKey(row[source.name])
-            : (row[source.name] ?? null);
+            ? linkKey(ownValue(row, source.name))
+            : (ownValue(row, source.name) ?? null);
   }
   return out;
 }
@@ -330,7 +331,10 @@ export function copyStoredRow(
       row[column.name] = id;
       continue;
     }
-    const fitted = fitCopyValue(column.type, values[column.name] ?? null);
+    const fitted = fitCopyValue(
+      column.type,
+      ownValue(values, column.name) ?? null,
+    );
     if (fitted === undefined) misfits += 1;
     row[column.name] = fitted ?? null;
   }

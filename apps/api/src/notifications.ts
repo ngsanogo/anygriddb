@@ -3,6 +3,7 @@ import {
   roleGrants,
   type RowEvent,
   ceilingOf,
+  ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql as sqlTag } from "kysely";
@@ -356,7 +357,10 @@ export async function handleAssignments(
   const before = (last.oldValue ?? {}) as Record<string, unknown>;
   const after = (last.newValue ?? {}) as Record<string, unknown>;
   const items: NotificationInput[] = watched.flatMap((column) =>
-    addedPeople(before[column.name], after[column.name]).map((userId) => ({
+    addedPeople(
+      ownValue(before, column.name),
+      ownValue(after, column.name),
+    ).map((userId) => ({
       userId,
       kind: "assigned" as const,
       actorId: event.actorId ?? last.userId,

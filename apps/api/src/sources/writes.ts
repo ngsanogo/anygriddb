@@ -41,6 +41,7 @@ import {
   sameFieldValue,
   type StoredColumn,
   type WatchColumn,
+  ownValue,
 } from "@anygriddb/core";
 import type { Database, DB } from "@anygriddb/db";
 import { sql, type ControlledTransaction } from "kysely";
@@ -273,7 +274,9 @@ function pick(
   names: readonly string[],
 ): Record<string, unknown> | null {
   if (!row) return null;
-  return Object.fromEntries(names.map((name) => [name, row[name] ?? null]));
+  return Object.fromEntries(
+    names.map((name) => [name, ownValue(row, name) ?? null]),
+  );
 }
 
 /** A link's value is the target's key; anything else is the cell. */
@@ -321,7 +324,7 @@ function assertTextKept(
     for (const [name, value] of Object.entries(values)) {
       if (typeof value !== "string") continue;
       if (!CODE_PAGE_FIELDS.has(fieldTypeOf(context, name) ?? "")) continue;
-      if (lostToCodePage(value, row[name])) {
+      if (lostToCodePage(value, ownValue(row, name))) {
         throw new AppError(
           "source_value_unrepresentable",
           labelOf(context, name),
@@ -692,11 +695,15 @@ export async function updateExternalRows(
         }
       }
       for (const [name, value] of Object.entries(update.expected ?? {})) {
-        if (!(name in update.values)) continue;
+        if (!Object.hasOwn(update.values, name)) continue;
         const link = columns.get(name)?.relation;
         const same = link
-          ? sameCell(linkKey(row[name]), linkKey(value))
-          : sameFieldValue(fieldTypeOf(context, name), row[name], value);
+          ? sameCell(linkKey(ownValue(row, name)), linkKey(value))
+          : sameFieldValue(
+              fieldTypeOf(context, name),
+              ownValue(row, name),
+              value,
+            );
         if (!same) {
           throw new AppError("source_conflict", labelOf(context, name));
         }
@@ -1054,7 +1061,7 @@ function valueAfter(
       if (next.requestedAt <= write.requestedAt) continue;
       const old = next.oldValue;
       if (old && typeof old === "object" && Object.hasOwn(old, name)) {
-        return (old as Record<string, unknown>)[name];
+        return ownValue(old as Record<string, unknown>, name);
       }
     }
     return row && Object.hasOwn(row, name) ? row[name] : GONE;
@@ -1421,7 +1428,7 @@ export async function listExternalTrash(
   const rows = await deletedRows(db, engine.table.id, null, limit);
   return rows.map((row) => {
     const values = (row.oldValue ?? {}) as Record<string, unknown>;
-    const label = primary ? linkKey(values[primary]) : null;
+    const label = primary ? linkKey(ownValue(values, primary)) : null;
     return {
       rowId: row.rowId,
       label:
@@ -1470,7 +1477,9 @@ export async function restoreExternalRows(
       if (!column.physical || !insertable.has(column.name)) continue;
       if (!Object.hasOwn(old, column.name)) continue;
       values[column.name] = (
-        column.relation ? linkKey(old[column.name]) : old[column.name]
+        column.relation
+          ? linkKey(ownValue(old, column.name))
+          : ownValue(old, column.name)
       ) as CellValue;
     }
     return values;

@@ -22,6 +22,7 @@ import {
   type RowSort,
   viewConfigToRead,
   takingOut,
+  ownValue,
 } from "@anygriddb/core";
 import { type Declaration, demand } from "../access/declaration.js";
 import { z } from "zod";
@@ -234,7 +235,7 @@ export function presentRecord(
   const out: Record<string, unknown> = {};
   for (const column of engine.table.columns) {
     if (fields && !fields.includes(column.name)) continue;
-    const value = row[column.name];
+    const value = ownValue(row, column.name);
     if (
       value === null ||
       value === undefined ||

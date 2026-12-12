@@ -1,3 +1,4 @@
+import { ownValue } from "@anygriddb/core";
 import type { CellUpdate } from "./row-writes";
 import type { CellValue } from "./table-context";
 
@@ -32,7 +33,7 @@ export class CellSaves {
         const key = keyOf(update.rowId, field);
         const save: Save = { wrote, state: "sending" };
         const cell = this.cells.get(key) ?? {
-          before: shown[index]?.values[field] ?? null,
+          before: ownValue(shown[index]?.values, field) ?? null,
           saves: [],
         };
         cell.saves.push(save);

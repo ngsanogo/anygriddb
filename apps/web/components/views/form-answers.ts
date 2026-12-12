@@ -4,7 +4,7 @@
  * the foot of the form. The public form, the form view, and the dialog of a
  * new row read theirs here.
  */
-import { readCellValue, type CellRefusal } from "@anygriddb/core";
+import { readCellValue, type CellRefusal, ownValue } from "@anygriddb/core";
 import { readingGiven, type Reading } from "../../lib/cell-reading";
 import { dateFormatOf, editZone, formInstant } from "../../lib/dates";
 import type { CatalogColumn } from "../../lib/types";
@@ -39,7 +39,7 @@ export function readFormAnswers(
   const out: Record<string, unknown> = {};
   const problems: AnswerProblem[] = [];
   for (const { column, label, required } of fields) {
-    const raw = values[column.name];
+    const raw = ownValue(values, column.name);
     if (
       raw === undefined ||
       raw === "" ||
@@ -59,7 +59,7 @@ export function readFormAnswers(
         : readCellValue(
             { fieldType: column.fieldType, config: column.config },
             raw,
-            raw === options.given?.[column.name]
+            raw === ownValue(options.given, column.name)
               ? readingGiven()
               : options.reading,
           );

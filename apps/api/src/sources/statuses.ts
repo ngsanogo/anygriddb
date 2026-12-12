@@ -40,6 +40,7 @@ import {
   sealText,
   shownSealValue,
   ceilingOf,
+  ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -237,7 +238,7 @@ export async function attachExternalStatuses(
       missing: drift.missing === true,
       fields,
       sealed: Object.fromEntries(
-        fields.map((name) => [name, shownSealValue(sealed[name])]),
+        fields.map((name) => [name, shownSealValue(ownValue(sealed, name))]),
       ),
     });
   }
@@ -411,8 +412,9 @@ async function readEarlierFormat(
       drift: (sealed, values) =>
         sealDrift(sealed, values).filter(
           (name) =>
-            JSON.stringify(roundedAsFirstRead(values[name]) ?? null) !==
-            JSON.stringify(sealed[name] ?? null),
+            JSON.stringify(
+              roundedAsFirstRead(ownValue(values, name)) ?? null,
+            ) !== JSON.stringify(ownValue(sealed, name) ?? null),
         ),
       renewal: (rowId, sealed) =>
         /\d{16}/.test(sealText(sealed)) ? null : (now.get(rowId) ?? null),
@@ -654,7 +656,7 @@ async function assertRowHolds(
   const { engine } = await sealEngine(db, input.table.id);
   const [row] = await readByIds(db, engine, [input.rowId], "UTC", fields);
   if (!row) throw new AppError("source_row_missing");
-  const blank = fields.find((field) => isBlankCell(row[field]));
+  const blank = fields.find((field) => isBlankCell(ownValue(row, field)));
   if (blank !== undefined) {
     const label =
       engine.table.columns.find((column) => column.name === blank)?.label ??
@@ -1143,7 +1145,7 @@ async function recordFindings(
         ? {
             fields,
             values: Object.fromEntries(
-              fields.map((name) => [name, values[name] ?? null]),
+              fields.map((name) => [name, ownValue(values, name) ?? null]),
             ),
           }
         : null;
@@ -1319,7 +1321,7 @@ export async function readStatusEvents(
       oldValue: changed
         ? visible(
             Object.fromEntries(
-              fields.map((name) => [name, before[name] ?? null]),
+              fields.map((name) => [name, ownValue(before, name) ?? null]),
             ),
           )
         : null,
