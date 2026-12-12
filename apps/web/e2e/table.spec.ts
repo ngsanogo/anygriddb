@@ -137,9 +137,21 @@ test.describe("a field's menu", () => {
     await expect(names).toHaveCount(3);
 
     // Sorted from the menu: the order holds after a reload, a second
-    // choice replaces the first, and rows no longer move by hand.
+    // choice replaces the first, and rows no longer move by hand. The
+    // network changes under that read and loses it: the rows are asked for
+    // again and come, with nothing to click.
+    let lost = 0;
+    await page.route(
+      "**/trpc/*rows.read*",
+      (route) => {
+        lost += 1;
+        return route.abort("connectionfailed");
+      },
+      { times: 1 },
+    );
     await fieldMenu(page, "Name", "Sort Z → A");
     await expect(names).toHaveText(["Charlie", "Bravo", "Alpha"]);
+    expect(lost).toBe(1);
     const sorted = page.getByRole("button", { name: "Sorted by 1 field" });
     await expect(sorted).toBeVisible();
     await names.first().click({ button: "right" });

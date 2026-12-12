@@ -9,6 +9,7 @@ vi.mock("../../lib/trpc", () => ({
 vi.mock("../../lib/realtime", () => ({ useChannel: () => undefined }));
 
 const { RowPages, readAfter } = await import("./use-rows");
+const { Unreached } = await import("../../lib/reach");
 
 const row = (score: number | null) =>
   ({ id: "r1", score }) as unknown as RowItem;
@@ -505,6 +506,64 @@ describe("rows store, page by page", () => {
       ]);
     });
 
+    it("asks once more for a page the network cut, before it says anything", async () => {
+      vi.useFakeTimers();
+      table(25);
+      read.mockRejectedValueOnce(new Unreached());
+      const store = new RowPages("key", "table", {}, 10);
+      store.start();
+      await vi.advanceTimersByTimeAsync(999);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(store.getSnapshot()).toMatchObject({ loading: true, error: null });
+      // Drawing the page meanwhile does not ask for it beside.
+      store.ensure(0, 5);
+      expect(read).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(read.mock.calls[1]).toEqual(read.mock.calls[0]);
+      expect(store.getSnapshot()).toMatchObject({
+        loading: false,
+        error: null,
+        total: 25,
+      });
+      expect(store.rowAt(0)).toBeDefined();
+    });
+
+    it("says the server is away when the second read finds it so too", async () => {
+      vi.useFakeTimers();
+      const away = new Unreached();
+      read.mockRejectedValue(away);
+      const store = new RowPages("key", "table", {}, 10);
+      store.start();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(store.getSnapshot()).toMatchObject({
+        loading: false,
+        error: away,
+      });
+    });
+
+    it("does not ask again for a read a newer one replaced, nor once closed", async () => {
+      vi.useFakeTimers();
+      table(25);
+      const store = new RowPages("key", "table", {}, 10);
+      store.start();
+      await vi.advanceTimersByTimeAsync(0);
+      read.mockRejectedValueOnce(new Unreached());
+      store.refresh();
+      await vi.advanceTimersByTimeAsync(500);
+      store.refresh();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(read).toHaveBeenCalledTimes(3);
+      expect(store.getSnapshot().error).toBeNull();
+      read.mockRejectedValueOnce(new Unreached());
+      store.refresh();
+      await vi.advanceTimersByTimeAsync(500);
+      store.close();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(read).toHaveBeenCalledTimes(4);
+    });
+
     it("drops the failure of a read a newer one replaced", async () => {
       table(1);
       const store = await opened();
@@ -801,6 +860,19 @@ describe("rows store, page by page", () => {
       expect(store.rowAt(3)).toEqual({ id: "r3", score: 1 });
       expect(store.rowAt(4)).toEqual({ id: "r4" });
       expect(store.getSnapshot().version).toBe(3);
+    });
+
+    it("asks once more for rows the network cut: the change is not missed", async () => {
+      table(25);
+      const store = await opened();
+      vi.useFakeTimers();
+      get.mockRejectedValueOnce(new Unreached());
+      get.mockResolvedValueOnce({ rows: [{ id: "r3", score: 7 }] });
+      const reading = store.refetchIds(["r3"]);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await reading;
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(store.rowAt(3)).toMatchObject({ id: "r3", score: 7 });
     });
 
     it("leaves the rows as they were when the read fails or the store closed", async () => {
