@@ -15,6 +15,12 @@ first.
   machine, fills it with a made-up base whose rows were submitted, locked
   and signed, and says how to sign in (`docs/operations.md`, Try it first).
 
+### Fixed
+
+- The product tour shows all it says: on a computer, the cards of its first
+  and fourth steps had no room beside the navigation and the rows, and were
+  cut to a line, their buttons out of sight.
+
 ## 0.25.0 - 2026-12-12
 
 **Before upgrading:** take the Compose files of this version with its
