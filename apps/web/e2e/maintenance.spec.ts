@@ -13,17 +13,6 @@ import {
 
 const controlUrl = journeysDatabaseUrl();
 
-/**
- * Addresses of its own (the e2e server trusts the loopback peer, so this
- * header is the client address): this journey runs last, and the sign-ups
- * and sign-ins of the others must not have spent its rate limit.
- */
-const from = (address: string) => ({
-  ignoreHTTPSErrors: true,
-  extraHTTPHeaders: { "x-forwarded-for": address },
-});
-test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.40" } });
-
 // Maintenance signs everyone but administrators out (ADR 0042): this
 // journey runs alone, after the others (the "maintenance" project).
 test("maintenance keeps everyone but administrators out, and an announcement shows", async ({
@@ -36,7 +25,7 @@ test("maintenance keeps everyone but administrators out, and an announcement sho
   try {
     const { email } = await signUpWithTable(page, "Admin Maintenance");
     await control.query(MAKE_ADMINISTRATOR, [email]);
-    const other = await browser.newContext(from("198.51.100.41"));
+    const other = await browser.newContext();
     const member = await other.newPage();
     const stamp = uniqueStamp();
     const memberEmail = `e2e-out-${stamp}@example.com`;
