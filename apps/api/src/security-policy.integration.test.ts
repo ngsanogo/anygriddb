@@ -1096,6 +1096,59 @@ describe("the security policy", () => {
         authorId: person.id,
         body: "Keep this note",
       });
+      // A review line about them, with a free-text note that names them.
+      const reviewId = (
+        await db
+          .insertInto("accessReviews")
+          .values({
+            name: `Review ${suffix}`,
+            administration: false,
+            dueAt: new Date(Date.now() + 86_400_000),
+            startedBy: adminId,
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).id;
+      const reviewLineId = (
+        await db
+          .insertInto("accessReviewLines")
+          .values({
+            reviewId,
+            place: 1,
+            attributionId: "00000000-0000-4000-8000-00000000abcd",
+            scope: "base",
+            baseId: base.id,
+            baseName: `Gone ${suffix}`,
+            userId: person.id,
+            role: "owner",
+            answer: "keep",
+            answeredBy: adminId,
+            answeredAt: new Date(),
+            note: `Named ${person.email} in the note`,
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).id;
+      const otherLineId = (
+        await db
+          .insertInto("accessReviewLines")
+          .values({
+            reviewId,
+            place: 2,
+            attributionId: "00000000-0000-4000-8000-00000000abce",
+            scope: "base",
+            baseId: base.id,
+            baseName: `Gone ${suffix}`,
+            userId: adminId,
+            role: "editor",
+            answer: "keep",
+            answeredBy: adminId,
+            answeredAt: new Date(),
+            note: "About someone else",
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).id;
       // No one else owns the base: the person hands it over first.
       expect(await code(eraseAccount(db, person.id))).toBe("invalid_owner");
       await grantMember(db, person.id, {
@@ -1126,6 +1179,20 @@ describe("the security policy", () => {
           .where("id", "=", commentId)
           .executeTakeFirst(),
       ).toEqual({ authorId: ERASED_USER_ID, body: "Keep this note" });
+      expect(
+        await db
+          .selectFrom("accessReviewLines")
+          .select(["userId", "note"])
+          .where("id", "=", reviewLineId)
+          .executeTakeFirst(),
+      ).toEqual({ userId: null, note: null });
+      expect(
+        await db
+          .selectFrom("accessReviewLines")
+          .select(["userId", "note"])
+          .where("id", "=", otherLineId)
+          .executeTakeFirst(),
+      ).toEqual({ userId: adminId, note: "About someone else" });
       expect(
         await db
           .selectFrom("auditEvents")

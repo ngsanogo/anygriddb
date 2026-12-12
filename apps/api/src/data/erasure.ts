@@ -68,9 +68,10 @@ async function successorOf(
 /**
  * Removes the account and the addresses that name it. Row history and
  * comments stay, attributed to the tombstone account, so the record of
- * what changed outlives the person. Cell values in bases are not
- * rewritten: a base owner must trash or edit those rows if the content
- * itself must go.
+ * what changed outlives the person. Free-text notes on access-review
+ * lines about them, or that they answered, are cleared. Cell values in
+ * bases are not rewritten: a base owner must trash or edit those rows if
+ * the content itself must go.
  *
  * Every refusal is decided in the transaction that erases, on the locked
  * account, so nothing is written when one applies. The instance keeps an
@@ -186,6 +187,16 @@ export async function eraseAccount(
         .updateTable("comments")
         .set({ authorId: ERASED_USER_ID })
         .where("authorId", "=", userId)
+        .execute();
+      // A reviewer's free-text note can name the person: clear it when the
+      // line was about them or answered by them. The line itself stays as
+      // evidence (user_id / answered_by become null with the account).
+      await tx
+        .updateTable("accessReviewLines")
+        .set({ note: null })
+        .where((eb) =>
+          eb.or([eb("userId", "=", userId), eb("answeredBy", "=", userId)]),
+        )
         .execute();
       await tx
         .deleteFrom("invitations")
