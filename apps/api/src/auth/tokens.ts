@@ -248,10 +248,7 @@ export async function insertApiToken(
       name,
       secretHash: hashSecret(token),
       endsAt: expiresAt,
-      baseIds:
-        scope.baseIds && scope.baseIds.length > 0
-          ? sqlArray(scope.baseIds, "uuid")
-          : null,
+      baseIds: scope.baseIds ? sqlArray(scope.baseIds, "uuid") : null,
       // Omitted, deleting is allowed (scripts keep deleting).
       permissions: entrusted === null ? null : sqlArray(entrusted, "text"),
       clientId: scope.oauthClientId ?? null,

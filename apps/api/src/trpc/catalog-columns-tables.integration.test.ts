@@ -228,7 +228,12 @@ describe("the structure of a base", () => {
     it("names every table of the base, and no other", async () => {
       const before = await tablesOf(baseId);
       const elsewhere = await table();
-      for (const order of [before.slice(1), [...before.slice(1), elsewhere]]) {
+      const [first, second] = before as [string, string];
+      for (const order of [
+        before.slice(1),
+        [...before.slice(1), elsewhere],
+        [first, first, second],
+      ]) {
         expect(
           await errorCode(
             world.owner.call().catalog.reorderTables({ baseId, order }),

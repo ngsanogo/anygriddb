@@ -4,9 +4,11 @@ import {
   auditReadInputSchema,
   columnDefinitionSchema,
   columnFromAddInput,
+  createApiTokenInputSchema,
   createWebhookInputSchema,
   importCommitInputSchema,
   moveRowsInputSchema,
+  reorderTablesInputSchema,
   resolveChangeReason,
   resolveCommentInputSchema,
   rowsReadInputSchema,
@@ -286,6 +288,35 @@ describe("the reason a change gives", () => {
   it("keeps a reason up to 500 characters, the spaces around it left out", () => {
     expect(outcome(["amount"], ` ${"r".repeat(500)} `)).toBe("r".repeat(500));
     expect(outcome(["amount"], "r".repeat(501))).toBe("invalid_reason");
+  });
+});
+
+describe("the bases an API token reaches", () => {
+  const takes = (baseIds: unknown) =>
+    createApiTokenInputSchema.safeParse({ name: "Script", baseIds }).success;
+
+  it("takes the bases named, or none named for every base", () => {
+    expect(takes([TABLE])).toBe(true);
+    expect(takes(undefined)).toBe(true);
+  });
+
+  it("refuses a list that names none, rather than read it as no limit", () => {
+    expect(takes([])).toBe(false);
+  });
+});
+
+describe("a list put in order", () => {
+  const takes = (length: number) =>
+    reorderTablesInputSchema.safeParse({
+      baseId: TABLE,
+      order: Array.from({ length }, () => TABLE),
+    }).success;
+
+  it("holds the tables of several sources, and stops somewhere", () => {
+    expect(takes(1)).toBe(true);
+    expect(takes(10_000)).toBe(true);
+    expect(takes(0)).toBe(false);
+    expect(takes(10_001)).toBe(false);
   });
 });
 

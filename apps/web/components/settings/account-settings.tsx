@@ -236,9 +236,7 @@ export function AccountSettings() {
             <Button type="submit">{t`Create`}</Button>
             <div className="flex w-full flex-wrap items-center gap-3 text-xs text-muted-foreground">
               <span>{t`Reachable bases:`}</span>
-              {(catalog.data ?? []).length === 0 ? (
-                <span>{t`All bases`}</span>
-              ) : null}
+              {tokenBases.length === 0 ? <span>{t`All bases`}</span> : null}
               {(catalog.data ?? []).map((base) => (
                 <label key={base.id} className="flex items-center gap-1">
                   <input

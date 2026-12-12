@@ -14,6 +14,19 @@ first.
   the erased account or that they answered. The lines stay as evidence,
   without that text.
 
+### Fixed
+
+- An API token asked with an empty list of bases reached every base of its
+  owner. The list is refused now, and the form says "All bases" while none
+  is checked.
+- A webhook's header whose value no call can carry (a space of no width
+  pasted with a key, a letter outside Latin-1) is refused when it is saved.
+  It was taken, and every delivery failed.
+- The tables of a base of more than 500 can be put in order again, as can
+  long lists of folders, views and dashboards. An order that names an item
+  twice and forgets another is refused, and moving an item writes only the
+  places that change.
+
 ## 0.26.0 - 2026-12-12
 
 **Before upgrading:** each release now carries what an install is made of,

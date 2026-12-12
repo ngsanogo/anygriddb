@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { headerValueSchema } from "../../http-header";
 import { httpsUrlSchema, type NotifyProvider } from "../provider";
 
 /** A header an administrator may set. Hop-by-hop names are refused. */
@@ -17,7 +18,7 @@ const FORBIDDEN_HEADERS = new Set([
 ]);
 
 const headersSchema = z
-  .record(z.string().regex(HEADER_NAME), z.string().max(500))
+  .record(z.string().regex(HEADER_NAME), headerValueSchema(500))
   .refine((headers) => Object.keys(headers).length <= 20, {
     error: "too many headers",
   })

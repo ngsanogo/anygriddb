@@ -212,6 +212,14 @@ describe("the bounds of each tool's settings", () => {
     );
   });
 
+  it("refuses a header's value that no call could carry", () => {
+    const takes500 = (value: string) =>
+      takes("webhook", "secrets", { headers: { "X-Key": value } });
+    expect(takes500("Bearer abc")).toBe(true);
+    expect(takes500(`abc${String.fromCodePoint(0x200b)}`)).toBe(false);
+    expect(takes500("a\r\nHost: other.example.org")).toBe(false);
+  });
+
   it("names a webhook's header in 1 to 64 letters, digits and -, its value up to 500 characters", () => {
     const header = (name: string, value = "a") =>
       takes("webhook", "secrets", { headers: { [name]: value } });

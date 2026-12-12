@@ -170,6 +170,16 @@ describe("what a token reaches", () => {
     expect(await read({ baseIds: [baseA] }, held.id)).toBe("access_denied");
   });
 
+  it("a token limited to no base reaches none, where one with no limit reaches them all", async () => {
+    const read = async (scope: { baseIds?: string[] }) =>
+      errorCode(
+        as(await token(scope)).rows.read({ tableId: tableA, limit: 1 }),
+      );
+    expect(await read({})).toBe("ok");
+    expect(await read({ baseIds: [baseA] })).toBe("ok");
+    expect(await read({ baseIds: [] })).toBe("access_denied");
+  });
+
   it("a read-only token reads, and changes nothing of its account", async () => {
     const reader = as(await token({ baseIds: [baseA], readOnly: true }));
     expect(
