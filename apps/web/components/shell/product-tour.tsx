@@ -32,7 +32,7 @@ type Box = Pick<DOMRect, "top" | "left" | "width" | "height">;
 
 /** What a step's card takes under its anchor, its longest text included. */
 const CARD_ROOM = 240;
-const RING_MIN_HEIGHT = 48;
+const SHORTEST_RING = 48;
 
 /**
  * What the ring goes round. The navigation and the rows go down to the
@@ -48,7 +48,7 @@ function readAnchorBox(anchorId: string): Box | null {
     top,
     left,
     width,
-    height: Math.min(height, Math.max(free, RING_MIN_HEIGHT)),
+    height: Math.min(height, Math.max(free, SHORTEST_RING)),
   };
 }
 
