@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Added
+
+- AnyGridDB to try in one command, with nothing to configure: each release
+  carries `anygriddb-demo.yml`, which starts an instance on your own
+  machine, fills it with a made-up base whose rows were submitted, locked
+  and signed, and says how to sign in (`docs/operations.md`, Try it first).
+
 ## 0.25.0 - 2026-12-12
 
 **Before upgrading:** take the Compose files of this version with its
