@@ -193,6 +193,20 @@ export interface SqlDialect {
   /** Two texts compared where one is a large object. */
   compareLarge?(a: string, symbol: string, b: string): string;
   /**
+   * Whether the engine holds this column in a second character set, which
+   * a CASE refuses beside a text of the first among its results.
+   */
+  holdsNational?(physical: PhysicalColumn): boolean;
+  /** A text in that second character set, for such a CASE. */
+  nationalText?(sql: string): string;
+  /**
+   * The condition that a text is longer than a text of that second
+   * character set holds, where the engine raises on it. Used as
+   * `joinTooLong` is: the result is blank on that row, and its cell says
+   * why.
+   */
+  nationalTooLong?(sql: string): string;
+  /**
    * True when `readColumn` reads a date field's day out of a stored value
    * that midnight bounds compare as it is: a filter then compares the
    * column itself, and the engine can use its index.
@@ -1366,8 +1380,21 @@ function mysqlRead(
 ): SqlDialect["readColumn"] {
   return (ref, fieldType, physical) => {
     const type = typeName(physical.type);
-    // JSON_OBJECT writes a TIME wrong past 31 hours.
-    if (type === "time") return `cast(${ref} as char)`;
+    // JSON_OBJECT writes a TIME wrong past 31 hours. Its text by CONCAT,
+    // not a cast: a cast holds the connection's collation as firmly as a
+    // column holds its own, and a formula that joins it to a text field,
+    // or chooses between the two, has none: the engine then refuses to
+    // filter, sort or search it.
+    if (type === "time") return `concat(${ref})`;
+    // A long text holds its column's own collation, for the same reason.
+    // MySQL reads the column as it is; on MariaDB it may be a JSON (a
+    // LONGTEXT that a check keeps valid), which JSON_OBJECT would nest as
+    // an object: CONCAT makes it a text again, its collation kept. No
+    // collation is named instead: MariaDB's JSON_OBJECT refuses a page
+    // where two columns name different ones, and a rollup names its own.
+    if (type === "longtext" && holdsOf(fieldType) === "text") {
+      return name === "mysql" ? ref : `concat(${ref})`;
+    }
     // Bytes as hexadecimal, a thousand at most, as on Oracle: raw, they
     // are no text JSON can hold.
     if (MYSQL_BINARY.has(type)) {

@@ -8,6 +8,42 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- On a MySQL or MariaDB source, a long text (`LONGTEXT`) is filtered,
+  sorted and searched by its column's own collation, as every other
+  text column is; it followed the connection's, `utf8mb4_unicode_ci`.
+  Where the two differ in what they tell apart (case, accents), a
+  filter or a sort of that column follows the column from now on. On
+  MariaDB a `JSON` column is such a long text, in `utf8mb4_bin`: a
+  filter, a sort and the search read it by bytes, as MariaDB does, and
+  no longer find in it a word written in another case. Nothing to do.
+
+### Fixed
+
+- On a MySQL or MariaDB source, a formula that joins a text field to a
+  long text (`LONGTEXT`) or a time of day (`TIME`), or that chooses
+  between them with `IF`, showed its values and could not be filtered,
+  sorted or grouped: "Source query failed". The table's search failed
+  with it. It happened wherever the table's collation is not
+  `utf8mb4_unicode_ci`, which is so on a server left to its defaults.
+  Such a column was read as text by a conversion, whose text held the
+  connection's collation as firmly as a text column holds its own, and
+  the two joined had none. A long text is now read with its own
+  collation (see Changed), and a time's text yields to the field beside
+  it. On MySQL a formula that joins a text field to a `JSON` column is
+  still not compared. Nothing to do.
+- On an Oracle source, a formula that chooses with `IF` or `SWITCH`
+  between a text of the national character set (`NCHAR`, `NVARCHAR2`)
+  and any other text, a text written in the formula included, stopped
+  every page of its table: "Source query failed". Oracle takes the
+  results of a choice in one character set: they are now brought to the
+  national one, which holds every character of the other. A result that
+  is not national and is longer than a national text holds (2,000
+  characters, or 16,383 where the database has extended strings) is
+  left blank on its row, and its cell says "Text too long". Nothing to
+  do.
+
 ## 0.24.0 - 2026-12-12
 
 **Before upgrading: keep the image of the version you run on the machine

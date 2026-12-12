@@ -157,9 +157,11 @@ export type EngineCatalog = {
   timeOfDay?: boolean;
   /**
    * Test each join of texts before making it, where the engine raises on
-   * one too long for its text (`SqlDialect.joinTooLong`). The test writes
-   * every joined text again: it is asked for a read done again after the
-   * engine raised, never for a first read.
+   * one too long for its text (`SqlDialect.joinTooLong`), and each text a
+   * choice brings to the engine's second character set
+   * (`nationalTooLong`). The test writes every such text again: it is
+   * asked for a read done again after the engine raised, never for a
+   * first read.
    */
   guardedJoins?: boolean;
   /**

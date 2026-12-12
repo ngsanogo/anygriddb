@@ -480,6 +480,16 @@ export const ORACLE: SqlDialect = {
   // What is not read has nothing to sort, group, or compare either.
   holdsLargeObject: (physical) =>
     isUnread(physical) || /^n?clob$/.test(typeName(physical.type)),
+  // A CASE takes its results in one character set (ORA-12704), and the
+  // national one holds every character of the database's.
+  holdsNational: (physical) =>
+    /^n(char|varchar2)$/.test(typeName(physical.type)),
+  nationalText: (sql) => `to_nchar(${sql})`,
+  // Past its size Oracle raises (ORA-01401), and the whole page is lost
+  // for one row. Two bytes a character, as the default national set
+  // (AL16UTF16) writes them: under the other one, UTF8, a longer text
+  // still raises.
+  nationalTooLong: (sql) => `(length2(${sql}) * 2 > ${TEXT_BYTES})`,
   // `errorJson` takes off a first character, which Oracle needs so that an
   // empty message is not NULL: a stored error carries one too.
   storedError: (ref, physical, fieldType) => {

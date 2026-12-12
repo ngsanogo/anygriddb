@@ -22,6 +22,7 @@ import {
   type EngineColumn,
   type EngineRelation,
   type EngineTable,
+  type PhysicalColumn,
 } from "./engine";
 import {
   columnSql,
@@ -2365,12 +2366,24 @@ function joinOf(
     : sql;
 }
 
+/** Whether `expr` chooses among results: IF, SWITCH. */
+function chooses(expr: FormulaExpr): boolean {
+  return (
+    expr.op === "if" ||
+    (expr.op === "call" && (expr.fn === "if" || expr.fn === "switch"))
+  );
+}
+
+/** What a read tests before the engine would raise on it. */
+type Guards = { joins: boolean; choices: boolean };
+
 /**
  * Whether an error can be reached from `expr`, through the formulas it
- * reads. A join is one where the read guards them.
+ * reads. A join is one where the read guards them, and a choice where it
+ * guards what a choice brings to another character set.
  */
 function canFail(
-  guarded: boolean,
+  guards: Guards,
   table: EngineTable,
   expr: FormulaExpr,
   seen: Set<string> = new Set(),
@@ -2378,7 +2391,8 @@ function canFail(
   if (expr.op === "call" && (expr.fn === "error" || expr.fn === "rept")) {
     return true;
   }
-  if (guarded && joins(expr)) return true;
+  if (guards.joins && joins(expr)) return true;
+  if (guards.choices && chooses(expr)) return true;
   if (expr.op === "call" && expr.fn === "is_error") return false;
   if (expr.op === "col") {
     const column = findColumn(table, expr.name);
@@ -2386,10 +2400,10 @@ function canFail(
     const inner = column ? formulaExprOf(column) : undefined;
     if (!inner || seen.has(key)) return false;
     seen.add(key);
-    return canFail(guarded, table, inner, seen);
+    return canFail(guards, table, inner, seen);
   }
   return formulaChildren(expr).some((child) =>
-    canFail(guarded, table, child, seen),
+    canFail(guards, table, child, seen),
   );
 }
 
@@ -2407,8 +2421,13 @@ function formulaError(
   stack: readonly string[],
 ): string | undefined {
   const joinTooLong = joinGuard(ctx);
-  if (!canFail(joinTooLong !== undefined, table, expr)) return undefined;
   const d = ctx.d;
+  const guards = {
+    joins: joinTooLong !== undefined,
+    choices:
+      ctx.catalog.guardedJoins === true && d.nationalTooLong !== undefined,
+  };
+  if (!canFail(guards, table, expr)) return undefined;
   const of = (node: FormulaExpr) =>
     formulaError(ctx, table, alias, node, stack);
   const first = (errors: ReadonlyArray<string | undefined>) => {
@@ -2420,12 +2439,27 @@ function formulaError(
       ? present[0]
       : `coalesce(${present.join(", ")})`;
   };
+  // A choice's result too long for the character set its results are
+  // brought to (`oneTextType`), where the read guards that.
+  const longAmong = (results: ReadonlyArray<FormulaExpr | undefined>) => {
+    const tooLong = oneText(ctx, table, results, stack)?.tooLong;
+    return (result: FormulaExpr | undefined): string | undefined =>
+      tooLong && result
+        ? `(case when ${tooLong(
+            asText(ctx, compileFormula(ctx, table, alias, result, stack)),
+          )} then ${d.errorMessage("'Text too long'")} end)`
+        : undefined;
+  };
   const choose = (
     condition: FormulaExpr,
     then: FormulaExpr,
     otherwise: FormulaExpr | undefined,
   ) => {
-    const [yes, no] = [of(then), otherwise ? of(otherwise) : undefined];
+    const long = longAmong([then, otherwise]);
+    const [yes, no] = [
+      first([of(then), long(then)]),
+      first([otherwise ? of(otherwise) : undefined, long(otherwise)]),
+    ];
     const taken =
       yes === undefined && no === undefined
         ? undefined
@@ -2502,20 +2536,25 @@ function formulaError(
           const [subject, ...rest] = expr.args;
           if (!subject) return undefined;
           const value = compileFormula(ctx, table, alias, subject, stack);
+          const hasDefault = rest.length % 2 === 1;
+          const long = longAmong(
+            rest.filter(
+              (_, index) =>
+                index % 2 === 1 || (hasDefault && index === rest.length - 1),
+            ),
+          );
           const pairs: string[] = [];
           for (let index = 0; index + 1 < rest.length; index += 2) {
             const match = rest[index];
             const result = rest[index + 1];
             if (!match || !result) continue;
-            const error = of(result);
+            const error = first([of(result), long(result)]);
             pairs.push(
               `when ${compare(ctx, "eq", value, compileFormula(ctx, table, alias, match, stack), comparesLarge(ctx, table, [subject, match], stack))} then ${error ?? d.nullOf("text")}`,
             );
           }
-          const fallback =
-            rest.length % 2 === 1
-              ? of(rest[rest.length - 1] as FormulaExpr)
-              : undefined;
+          const last = hasDefault ? rest[rest.length - 1] : undefined;
+          const fallback = first([last ? of(last) : undefined, long(last)]);
           return first([
             of(subject),
             // The values compared, not the default (the last one, alone).
@@ -2561,31 +2600,31 @@ const PASS_TEXT_ON: ReadonlySet<FormulaFn> = new Set<FormulaFn>([
 ]);
 
 /**
- * Whether a formula's text can be a large object of its engine, which that
- * engine neither sorts nor compares: one it reads and passes on. A number,
- * a date or a flag made from one is not, whatever it read to get there.
+ * Whether a formula's text can be the value of a column `holds` names:
+ * one it reads and passes on. A number, a date or a flag made from one is
+ * not, whatever it read to get there.
  */
-export function givesLargeObject(
+function passesOn(
   ctx: ExprContext,
   table: EngineTable,
   expr: FormulaExpr,
   stack: readonly string[],
+  holds: (physical: PhysicalColumn) => boolean,
 ): boolean {
-  if (!ctx.d.holdsLargeObject) return false;
   const passedOn = (node: FormulaExpr) =>
-    givesLargeObject(ctx, table, node, stack);
+    passesOn(ctx, table, node, stack, holds);
   switch (expr.op) {
     case "col": {
       const column = findColumn(table, expr.name);
       if (!column) return false;
       const { physical } = column;
       if (physical && !physical.side && !physical.controlPlane) {
-        return ctx.d.holdsLargeObject(physical);
+        return holds(physical);
       }
       const inner = formulaExprOf(column);
       const key = `${table.id}:${column.name}`;
       if (!inner || stack.includes(key)) return false;
-      return givesLargeObject(ctx, table, inner, [...stack, key]);
+      return passesOn(ctx, table, inner, [...stack, key], holds);
     }
     case "concat":
       return passedOn(expr.left) || passedOn(expr.right);
@@ -2608,6 +2647,29 @@ export function givesLargeObject(
   }
 }
 
+/**
+ * Whether a formula's text can be a large object of its engine, which that
+ * engine neither sorts nor compares.
+ */
+export function givesLargeObject(
+  ctx: ExprContext,
+  table: EngineTable,
+  expr: FormulaExpr,
+  stack: readonly string[],
+): boolean {
+  const { d } = ctx;
+  return (
+    d.holdsLargeObject !== undefined &&
+    passesOn(
+      ctx,
+      table,
+      expr,
+      stack,
+      (physical) => d.holdsLargeObject?.(physical) ?? false,
+    )
+  );
+}
+
 /** Whether a comparison of these reads a large object of its engine. */
 function comparesLarge(
   ctx: ExprContext,
@@ -2624,27 +2686,59 @@ function comparesLarge(
 }
 
 /**
- * The branches of a CASE, which takes one type: where one is a large
- * object, a short text beside it is made one too.
+ * What brings the text results of a CASE to the one type it takes: where
+ * one is a large object, a short text beside it is made one too; where
+ * one is in the engine's second character set, the others are brought to
+ * it, and a read that guards its texts tests each one's length first.
  */
-function largeBranches(
+function oneText(
+  ctx: ExprContext,
+  table: EngineTable,
+  nodes: ReadonlyArray<FormulaExpr | undefined>,
+  stack: readonly string[],
+):
+  | { text: (sql: string) => string; tooLong?: (sql: string) => string }
+  | undefined {
+  const { d } = ctx;
+  const some = (holds: (physical: PhysicalColumn) => boolean) =>
+    nodes.some(
+      (node) => node !== undefined && passesOn(ctx, table, node, stack, holds),
+    );
+  if (
+    d.largeText &&
+    some((physical) => d.holdsLargeObject?.(physical) ?? false)
+  ) {
+    return { text: (sql) => d.largeText?.(sql) ?? sql };
+  }
+  if (
+    !d.nationalText ||
+    !some((physical) => d.holdsNational?.(physical) ?? false)
+  ) {
+    return undefined;
+  }
+  const text = (sql: string) => d.nationalText?.(sql) ?? sql;
+  return ctx.catalog.guardedJoins && d.nationalTooLong
+    ? { text, tooLong: (sql) => d.nationalTooLong?.(sql) ?? "(1 = 0)" }
+    : { text };
+}
+
+/** The branches of a CASE, its texts brought to one type (`oneText`). */
+function oneTextType(
   ctx: ExprContext,
   table: EngineTable,
   nodes: ReadonlyArray<FormulaExpr | undefined>,
   stack: readonly string[],
   branches: readonly Typed[],
 ): Typed[] {
-  if (
-    !ctx.d.largeText ||
-    !nodes.some(
-      (node) => node !== undefined && givesLargeObject(ctx, table, node, stack),
-    )
-  ) {
-    return [...branches];
-  }
+  const one = oneText(ctx, table, nodes, stack);
+  if (!one) return [...branches];
+  const { text, tooLong } = one;
+  // One too long is blank on its row, and `formulaError` says why.
+  const fitting = (sql: string) =>
+    tooLong ? `(case when not ${tooLong(sql)} then ${sql} end)` : sql;
   return branches.map((branch) =>
     branch.kind === "text"
-      ? { ...branch, sql: ctx.d.largeText?.(branch.sql) ?? branch.sql }
+      ? { ...branch, sql: text(fitting(branch.sql)) }
       : branch,
   );
 }
@@ -3020,7 +3114,7 @@ function compileNode(
     }
     case "if": {
       const cond = compileFormula(ctx, table, alias, expr.cond, stack);
-      const [then, otherwise] = largeBranches(
+      const [then, otherwise] = oneTextType(
         ctx,
         table,
         [expr.then, expr.else],
@@ -3660,7 +3754,7 @@ function compileCall(
       return bool(`(not ${asBool(lazy(0), ctx.d)})`);
     case "if": {
       const cond = lazy(0);
-      const branches = largeBranches(
+      const branches = oneTextType(
         ctx,
         table,
         [rawArgs[1], rawArgs[2]],
@@ -3690,7 +3784,7 @@ function compileCall(
           (_, index, all) =>
             index % 2 === 1 || (hasDefault && index === all.length - 1),
         );
-      const results = largeBranches(
+      const results = oneTextType(
         ctx,
         table,
         given,

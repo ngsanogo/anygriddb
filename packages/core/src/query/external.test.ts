@@ -843,6 +843,86 @@ describe("reading a client's table", () => {
       expect(same).toContain("dbms_lob.compare(");
     });
 
+    it("brings a choice's texts to Oracle's national character set beside a column of it", () => {
+      // A CASE takes its results in one character set: ORA-12704 else.
+      const chosen = (
+        physicalType: string,
+        expr: FormulaExpr,
+        guardedJoins = false,
+      ): string => {
+        const catalog = numberColumn("oracle", physicalType);
+        const [stored] = catalog.table.columns;
+        if (!stored) throw new Error("no column");
+        stored.fieldType = "text";
+        const table: EngineTable = {
+          ...catalog.table,
+          columns: [
+            ...catalog.table.columns,
+            {
+              id: "f",
+              name: "f",
+              label: "f",
+              fieldType: "formula",
+              config: { expr },
+            },
+          ],
+        };
+        return buildReadRows(
+          {
+            ...catalog,
+            table,
+            tables: new Map([[table.id, table]]),
+            guardedJoins,
+          },
+          { limit: 5 },
+        ).text;
+      };
+      const held: FormulaExpr = { op: "col", name: "amount" };
+      const none: FormulaExpr = { op: "str", value: "none" };
+      const yes: FormulaExpr = { op: "bool", value: true };
+      const choice: FormulaExpr = {
+        op: "if",
+        cond: yes,
+        then: { op: "call", fn: "upper", args: [held] },
+        else: none,
+      };
+      for (const type of ["nvarchar2(20)", "nchar(4)"]) {
+        const sql = chosen(type, choice);
+        expect(sql.match(/to_nchar\(/g), type).toHaveLength(2);
+        expect(sql, type).not.toContain("to_clob(");
+      }
+      const switched = chosen("nvarchar2(20)", {
+        op: "call",
+        fn: "switch",
+        args: [none, none, held, none],
+      });
+      expect(switched.match(/to_nchar\(/g)).toHaveLength(2);
+      // What the choice only compares, or counts, brings nothing with it.
+      expect(chosen("varchar2(20)", choice)).not.toContain("to_nchar(");
+      expect(
+        chosen("nvarchar2(20)", {
+          op: "if",
+          cond: { op: "eq", left: held, right: none },
+          then: none,
+          else: { op: "str", value: "other" },
+        }),
+      ).not.toContain("to_nchar(");
+      // A large object beside it decides: both are made one.
+      const large = chosen("nclob", choice);
+      expect(large).toContain("to_clob(");
+      expect(large).not.toContain("to_nchar(");
+      // A read done again after the engine raised tests each result's
+      // length first, and says of one too long that it is.
+      expect(chosen("nvarchar2(20)", choice)).not.toContain("length2(");
+      const guarded = chosen("nvarchar2(20)", choice, true);
+      expect(guarded).toContain("to_nchar((case when not (length2(");
+      expect(guarded).toContain(
+        "* 2 > (select case when lengthb(rpad('x', 4001, 'x')) > 4000 then 32767 else 4000 end from dual)) then ('!' || 'Text too long') end)",
+      );
+      const plain = chosen("varchar2(20)", choice, true);
+      expect(plain).not.toContain("length2(");
+    });
+
     it("compares no large object on Oracle, and says so of the field", () => {
       const catalog = numberColumn("oracle", "clob");
       const [column] = catalog.table.columns;
