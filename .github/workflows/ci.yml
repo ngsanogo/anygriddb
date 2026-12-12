@@ -233,10 +233,12 @@ jobs:
 
   # The image an operator runs, built and started as they start it
   # (scripts/smoke-image.sh): a Dockerfile or a start-up that breaks shows
-  # here, not after the merge. Every pull request, whatever it touches.
+  # here, not after the merge. Every pull request, whatever it touches, and
+  # on the system release.yml builds on: its Docker Compose is not the
+  # newest, as an operator's may not be.
   image:
     name: image
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout

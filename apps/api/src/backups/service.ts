@@ -49,6 +49,8 @@ export type ServiceOptions = {
     info: (message: string) => void;
     error: (message: string, error?: unknown) => void;
   };
+  /** Called each time the instance was told the service is there. */
+  heard?: () => void;
   now?: () => Date;
 };
 
@@ -161,6 +163,7 @@ export class BackupService {
     const now = this.now();
     const findings = await this.findings();
     const asked = await reportIn(db, findings, now);
+    this.options.heard?.();
     let order: Order | null = null;
     if (asked) {
       order = { origin: "person", askedBy: asked.by };
@@ -181,11 +184,11 @@ export class BackupService {
     { freeBytes }: ServiceFindings,
     { recipient, keepDays }: { recipient: string | null; keepDays: number },
   ): Promise<void> {
-    const { db, folder, stack, dump, log } = this.options;
+    const { db, folder, stack, dump, heard, log } = this.options;
     const name = backupName(stack, startedAt);
     await beginBackup(db, startedAt);
     const alive = setInterval(() => {
-      void stillThere(db, this.now()).catch(() => undefined);
+      void stillThere(db, this.now()).then(heard, () => undefined);
     }, TICK_MS);
     const ended: EndedBackup = {
       ...order,

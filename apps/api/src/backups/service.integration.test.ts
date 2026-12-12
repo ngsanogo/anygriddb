@@ -239,6 +239,19 @@ describe("the backup service", () => {
     });
   });
 
+  it("gives a sign of life only once the instance heard from it", async () => {
+    let heard = 0;
+    const counted = { heard: () => (heard += 1) };
+    await service(counted).tick();
+    expect(heard).toBe(1);
+    const away = await createTestDatabase("backup_service_away");
+    await away.close();
+    await expect(
+      service({ ...counted, db: away.db }).tick(),
+    ).rejects.toBeInstanceOf(Error);
+    expect(heard).toBe(1);
+  });
+
   it("tells of the backup it was making when it was killed", async () => {
     const startedAt = new Date("2026-12-12T02:00:00Z");
     await mkdir(join(folder, `.${backupName("grid", startedAt)}.partial`));

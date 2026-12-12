@@ -461,10 +461,19 @@ services:
     group_add:
       - "10002"
     command: ["anygriddb", "backups", "serve"]
-    # It serves nothing to ask: Administration says when it last answered.
+    # Healthy while the instance hears from it, as Administration says: it
+    # serves nothing to ask, and dates a file each time it was heard. A
+    # service with no check fails `up --wait` with some versions of Compose.
     healthcheck:
-      disable: true
+      test: ["CMD-SHELL", 'find "$$BACKUP_HEARD_FILE" -mmin -2 | grep -q .']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 1m
+    tmpfs:
+      - /tmp:size=1m,mode=1777
     environment:
+      BACKUP_HEARD_FILE: /tmp/heard
       # The database as the application signs in to it, for the schedule
       # and the reports; the dump is read as a role of its own.
       DATABASE_URL: postgres://anygriddb_app@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
