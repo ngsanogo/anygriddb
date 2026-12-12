@@ -16,6 +16,10 @@
  *     link's rows, each file's bytes (their SHA-256). Prints it, and what
  *     it counted on the standard error.
  *
+ *   node scripts/verify/fixture.mjs backup
+ *     Asks the instance for a backup, as its administrator does, waits for
+ *     it, and prints its name.
+ *
  *   node scripts/verify/fixture.mjs limits rate.api=6000 …
  *     Sets limits of Administration › Limits and usage, as its
  *     administrator does, with the proof.
@@ -284,6 +288,41 @@ export async function snapshot(base, env) {
   return { tables, views, files, shared };
 }
 
+/** The instance's administrator, signed in and proved. */
+async function administrator(base, env) {
+  const session = await signIn(base, {
+    email: env.VERIFY_EMAIL,
+    password: env.VERIFY_PASSWORD,
+    totpSecret: env.VERIFY_TOTP_SECRET,
+  });
+  await session.call("admin.stepUp", { password: env.VERIFY_PASSWORD });
+  return session;
+}
+
+/** The run that `known` does not hold, or null while there is none. */
+export function newRun(runs, known) {
+  const run = runs.find((one) => !known.has(one.id));
+  if (!run) return null;
+  if (!run.succeeded) {
+    throw new Error(`the backup ${run.name} failed: ${run.failure ?? "?"}`);
+  }
+  return run;
+}
+
+/** Has the instance make a backup of itself, and answers its name. */
+async function backup(base, env) {
+  const session = await administrator(base, env);
+  const runs = async () => (await session.query("admin.backups")).runs;
+  const known = new Set((await runs()).map((run) => run.id));
+  await session.call("admin.backUpNow");
+  for (let tries = 0; tries < 150; tries += 1) {
+    const run = newRun(await runs(), known);
+    if (run) return run.name;
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+  throw new Error("no backup was made within five minutes");
+}
+
 /**
  * Where `after` does not hold what `before` held: a path per place. A key
  * only `after` has is no difference.
@@ -336,6 +375,8 @@ async function main(argv) {
     console.error(
       `read ${String(Object.keys(taken.tables).length)} tables, ${String(records)} records, ${String(Object.keys(taken.files).length)} files, ${String(taken.shared.rows?.length ?? 0)} shared rows`,
     );
+  } else if (command === "backup") {
+    console.log(await backup(base, process.env));
   } else if (command === "limits") {
     const limits = Object.fromEntries(
       rest.map((pair) => {
@@ -346,14 +387,7 @@ async function main(argv) {
         return [id, Number(value)];
       }),
     );
-    const session = await signIn(base, {
-      email: process.env.VERIFY_EMAIL,
-      password: process.env.VERIFY_PASSWORD,
-      totpSecret: process.env.VERIFY_TOTP_SECRET,
-    });
-    await session.call("admin.stepUp", {
-      password: process.env.VERIFY_PASSWORD,
-    });
+    const session = await administrator(base, process.env);
     await session.call("admin.updateSettings", { limits });
     console.log(`limits set: ${rest.join(", ")}`);
   } else if (command === "compare") {
@@ -366,7 +400,7 @@ async function main(argv) {
     console.log("Everything read before reads back the same.");
   } else {
     throw new Error(
-      "usage: fixture.mjs bootstrap | snapshot | compare <before> <after>",
+      "usage: fixture.mjs bootstrap | snapshot | backup | limits <id>=<n>… | compare <before> <after>",
     );
   }
 }
