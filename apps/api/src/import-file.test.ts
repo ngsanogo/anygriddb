@@ -543,6 +543,19 @@ describe("reading an import file", () => {
     ]);
   });
 
+  it("proposes a text for codes written in digits, wherever the first one is", async () => {
+    const far = [
+      ...Array.from({ length: 1_500 }, (_, index) => 10_000 + index),
+      "01000",
+    ];
+    const rows = far.map((code, index) => `${code},${index}`);
+    const read = await readImport("csv", `Code,Rank\n${rows.join("\n")}\n`);
+    expect(read.preview.inferred.map((field) => field.fieldType)).toEqual([
+      "text",
+      "number",
+    ]);
+  });
+
   it("keeps a cell one character past the limit, to refuse it on its line", async () => {
     const over = "x".repeat(IMPORT_LIMITS.maxCell + 5_000);
     const atLimit = "y".repeat(IMPORT_LIMITS.maxCell);

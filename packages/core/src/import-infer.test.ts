@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FieldGuess, inferFieldType } from "./import-infer";
+import { FieldGuess, inferFieldType, isDigitCode } from "./import-infer";
 
 describe("inferFieldType", () => {
   it("recognises numbers, dates, booleans, emails, and repeated choices", () => {
@@ -72,6 +72,42 @@ describe("a column of numbers with commas", () => {
 
   it("stays a text when nobody will be asked", () => {
     expect(inferFieldType(["1,234", "5,678"]).fieldType).toBe("text");
+  });
+});
+
+describe("a column of codes written in digits", () => {
+  it("stays a text, so that none loses its first zero", () => {
+    for (const codes of [
+      ["75001", "01000", "69003"],
+      ["0612345678", "0712345678"],
+      ["06 12 34 56 78"],
+      ["+33612345678"],
+      ["+33 6 12 34 56 78"],
+      ["001", "002", "003"],
+    ]) {
+      expect(inferFieldType(codes).fieldType, codes.join()).toBe("text");
+      expect(inferFieldType(codes, true).fieldType, codes.join()).toBe("text");
+    }
+    expect(
+      inferFieldType(["01", "02", "01", "02", "01", "02"]).options,
+    ).toMatchObject([{ name: "01" }, { name: "02" }]);
+  });
+
+  it("leaves a quantity a number, and a date a date", () => {
+    for (const numbers of [
+      ["0", "10", "200"],
+      ["0.5", "-0.25", "+3"],
+      ["0,5", "12,75"],
+      ["1e5", "2E3"],
+    ]) {
+      expect(inferFieldType(numbers).fieldType, numbers.join()).toBe("number");
+    }
+    expect(inferFieldType(["03.04.2026", "25.12.2026"], true).fieldType).toBe(
+      "date",
+    );
+    expect(isDigitCode(" 01000 ")).toBe(true);
+    expect(isDigitCode("0")).toBe(false);
+    expect(isDigitCode("+12")).toBe(false);
   });
 });
 

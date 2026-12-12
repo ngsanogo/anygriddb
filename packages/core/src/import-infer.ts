@@ -16,6 +16,16 @@ const SELECT_OPTIONS = 25;
 const PLAIN = { config: {} };
 
 /**
+ * Whether digits are a code and no quantity: a postal code, an account or
+ * a part number that begins with a zero, a telephone number that begins
+ * with one or with a plus. A number field would keep `01000` as 1000.
+ */
+export function isDigitCode(value: string): boolean {
+  const text = value.trim();
+  return /^[+-]?0\s?\d/.test(text) || /^\+\d[\d\s]{6,}$/.test(text);
+}
+
+/**
  * A field type guessed from text values seen one at a time, as many as
  * come: the same guess as `inferFieldType` makes of them all, holding
  * only what each candidate type still needs. Empty cells are ignored.
@@ -56,11 +66,12 @@ export class FieldGuess {
     }
     if (
       this.number &&
-      coerceCellValue(
-        { fieldType: "number", ...PLAIN },
-        value,
-        this.asked ? { decimalMark: "." } : {},
-      ) === undefined
+      (isDigitCode(value) ||
+        coerceCellValue(
+          { fieldType: "number", ...PLAIN },
+          value,
+          this.asked ? { decimalMark: "." } : {},
+        ) === undefined)
     ) {
       this.number = false;
     }

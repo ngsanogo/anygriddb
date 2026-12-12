@@ -33,6 +33,10 @@ first.
 - A list's default value follows its option when it is renamed, and goes
   with it when it is taken out: new rows were given an option that no longer
   existed. A default that a field refuses is answered `invalid_default`.
+- An import proposes a text field for a column of codes written in digits: a
+  postal code (`01000`), a telephone number, a part number. It proposed a
+  number, which dropped their first zero without a word. The whole file is
+  looked at, and a workbook brought in as a base follows the same rule.
 
 ## 0.26.0 - 2026-12-12
 

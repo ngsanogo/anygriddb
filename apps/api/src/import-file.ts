@@ -15,6 +15,7 @@ import {
   holdsUnwritableText,
   type ImportFormat,
   inferFieldType,
+  isDigitCode,
   isAmbiguousDate,
   isAmbiguousNumber,
   isAmbiguousPoint,
@@ -737,6 +738,8 @@ type Found = {
   ambiguousDates: number;
   longest: number[];
   guarded: number[];
+  /** Each column's first digits that are a code: `01000`, wherever it is. */
+  codes: string[];
   emptyFormulas: number;
   encoding: TextEncoding;
 };
@@ -753,6 +756,7 @@ function nothingFound(): Found {
     ambiguousDates: 0,
     longest: [],
     guarded: [],
+    codes: [],
     emptyFormulas: 0,
     encoding: "utf-8",
   };
@@ -777,6 +781,9 @@ function keepRow(
     if (isAmbiguousDate(cell)) found.ambiguousDates += 1;
     if (isFormulaGuarded(cell)) {
       found.guarded[index] = (found.guarded[index] ?? 0) + 1;
+    }
+    if (found.codes[index] === undefined && isDigitCode(cell)) {
+      found.codes[index] = cell;
     }
   }
 }
@@ -817,13 +824,19 @@ function scanResult(
       sample: rows.slice(0, PREVIEW_ROWS),
       total: found.total,
       // The preview asks what a comma is and which comes first in a date:
-      // a column of `1,234` is a number, one of `03/04/2026` a date.
-      inferred: headers.map((_, index) =>
-        inferFieldType(
-          rows.map((cells) => cells[index] ?? ""),
+      // a column of `1,234` is a number, one of `03/04/2026` a date. A
+      // code the sample stops before is read with it: in a number field
+      // it would lose its zero, and no line would say so.
+      inferred: headers.map((_, index) => {
+        const sampled = rows.map((cells) => cells[index] ?? "");
+        const code = found.codes[index];
+        return inferFieldType(
+          code === undefined || sampled.includes(code)
+            ? sampled
+            : [code, ...sampled],
           true,
-        ),
-      ),
+        );
+      }),
       ambiguousNumbers: found.ambiguousNumbers,
       ambiguousPoints: found.ambiguousPoints,
       ambiguousDates: found.ambiguousDates,
