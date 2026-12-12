@@ -1,8 +1,9 @@
 /**
- * A filter read in the application, for values that are not rows yet: a
- * form's answers, before they are sent. It means what the compiled filter
- * means (`query/filter-sql.ts`): the same operators, a blank value leaving
- * a condition out, `me`, and relative dates in the reader's time zone.
+ * A filter read in the application: over a form's answers, which are not
+ * rows yet, and over the rows a page holds, for a view's colour rules. It
+ * means what the compiled filter means (`query/filter-sql.ts`): the same
+ * operators, a blank value leaving a condition out, `me`, and relative
+ * dates in the reader's time zone.
  */
 import {
   OPERATORS_BY_KIND,
@@ -89,9 +90,27 @@ function evaluateCondition(
     case "users":
     case "array":
       return listCondition(op, x, value, context.me);
+    case "links":
+      // Rows linked are named by their ids, or by a part of their labels.
+      return listCondition(
+        op,
+        linksRead(x, op === "has_any_of" || op === "has_none_of"),
+        value,
+        context.me,
+      );
     default:
       return null;
   }
+}
+
+/** The ids, or the labels, of the links a cell holds: `[{ id, label }]`. */
+function linksRead(x: unknown, ids: boolean): unknown[] {
+  if (!Array.isArray(x)) return [];
+  return x.map((link: unknown) => {
+    if (typeof link !== "object" || link === null) return undefined;
+    const { id, label } = link as { id?: unknown; label?: unknown };
+    return ids ? id : label;
+  });
 }
 
 function isEmpty(x: unknown, kind: FilterKind): boolean {

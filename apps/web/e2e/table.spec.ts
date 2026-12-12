@@ -436,8 +436,17 @@ test.describe("a field's menu", () => {
     await page.getByRole("menuitem", { name: "Edit colour rules" }).click();
     await expect(rules.getByLabel("Value")).toHaveValue("Alpha");
     await expect(ruleCount).toHaveCount(1);
-    await rules.getByRole("button", { name: "Cancel" }).click();
+    // A rule on a field the view then hides goes on colouring: its colour
+    // went with the field.
+    await rules.getByLabel("Field").selectOption({ label: "Amount" });
+    await rules.getByLabel("Operator").selectOption({ label: "is not empty" });
+    await rules.getByRole("button", { name: "Save" }).click();
     await expect(rules).toBeHidden();
+    const tinted = page.locator('[role="rowheader"].row-tint-green');
+    await expect(tinted).toHaveCount(3);
+    await fieldMenu(page, "Amount", "Hide");
+    await expect(header("Amount")).toHaveCount(0);
+    await expect(tinted).toHaveCount(3);
 
     expect(blocked).toEqual([]);
   });
