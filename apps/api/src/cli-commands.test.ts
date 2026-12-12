@@ -29,3 +29,25 @@ describe("anygriddb database prepare", () => {
     expect(logged).not.toHaveBeenCalled();
   });
 });
+
+describe("anygriddb demo", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("asks for a password before it reaches a database", async () => {
+    vi.stubEnv("DEMO_PASSWORD", "");
+    vi.stubEnv("DEMO_PASSWORD_FILE", "");
+    vi.stubEnv("DATABASE_URL", "");
+    const said: string[] = [];
+    vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      said.push(String(chunk));
+      return true;
+    });
+    expect(await main(["demo"])).toBe(2);
+    expect(said.join("")).toContain(
+      "DEMO_PASSWORD or DEMO_PASSWORD_FILE is required",
+    );
+  });
+});

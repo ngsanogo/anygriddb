@@ -28,6 +28,8 @@ const KEPT_ANOTHER_WAY = {
   backup_secret: "made again",
   // The backups the instance makes: a backup does not hold the others.
   backups_data: "the backups themselves",
+  // A demo's secrets (compose.demo.yml), thrown away with it.
+  demo_secrets: "of a demo, which keeps no backup",
 };
 
 /** The volumes a Compose file declares, at its top. */
