@@ -165,6 +165,12 @@ export async function createWebhook(
   return { id, secret };
 }
 
+/**
+ * Changes a webhook. Whoever says what it sends, and where, is who it
+ * sends as from then on, as whoever saves an automation is who it runs as:
+ * it never takes out, on someone's word, what they could not themselves.
+ * Its name, its headers, and whether it is on change nobody's.
+ */
 export async function updateWebhook(
   db: Database,
   key: KeyRing,
@@ -202,6 +208,17 @@ export async function updateWebhook(
     patch.includeValues = input.includeValues;
   if (input.target !== undefined) patch.target = input.target;
   if (Object.keys(patch).length === 0) return;
+  if (
+    [
+      patch.events,
+      patch.filter,
+      patch.watchColumns,
+      patch.includeValues,
+      patch.target,
+    ].some((part) => part !== undefined)
+  ) {
+    patch.createdBy = actorId;
+  }
   const hook = await db
     .selectFrom("webhooks")
     .select("tableId")

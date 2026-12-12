@@ -189,7 +189,7 @@ export async function clearTableAcl(
 }
 
 /** Who reads: the account and its roles, which decide the rules that apply. */
-type Reader = { userId: string; bindings: readonly Binding[] };
+export type Reader = { userId: string; bindings: readonly Binding[] };
 
 /** Which tables a reader may read: the engine hides the linked ones they may not. */
 export function readableTables(

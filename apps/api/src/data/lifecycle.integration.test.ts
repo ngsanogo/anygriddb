@@ -55,6 +55,7 @@ import { loadEngine } from "./engine.js";
 import { applyTemplate, duplicateColumn } from "./data-ops.js";
 import { storeAttachment } from "../attachments.js";
 import { readPage } from "./rows.js";
+import { ownerOf } from "./views.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 
@@ -634,7 +635,7 @@ describe("jobs, trash, and authors", () => {
         conjunction: "and" as const,
         conditions: [onRemark],
       };
-      await updateView(db, engine, owner, view, {
+      await updateView(db, engine, ownerOf(owner), view, {
         patch: {
           fieldOrder: ["title", "remark", "size"],
           hiddenFields: ["remark"],
@@ -662,22 +663,28 @@ describe("jobs, trash, and authors", () => {
         color: "green" as const,
         filter: { conjunction: "and" as const, conditions: [onSize] },
       };
-      await updateView(db, live.engine, owner, await loadView(db, view.id), {
-        patch: {
-          fieldOrder: ["size", "title"],
-          hiddenFields: null,
-          sort: null,
-          color: {
-            mode: "rules",
-            rules: [...(seen?.config.color?.rules ?? []), painted],
-          },
-          form: {
-            fields: (seen?.config.form?.fields ?? []).map((field) =>
-              field.column === "title" ? { ...field, label: "Name" } : field,
-            ),
+      await updateView(
+        db,
+        live.engine,
+        ownerOf(owner),
+        await loadView(db, view.id),
+        {
+          patch: {
+            fieldOrder: ["size", "title"],
+            hiddenFields: null,
+            sort: null,
+            color: {
+              mode: "rules",
+              rules: [...(seen?.config.color?.rules ?? []), painted],
+            },
+            form: {
+              fields: (seen?.config.form?.fields ?? []).map((field) =>
+                field.column === "title" ? { ...field, label: "Name" } : field,
+              ),
+            },
           },
         },
-      });
+      );
 
       const remark = await db
         .selectFrom("dataColumns")

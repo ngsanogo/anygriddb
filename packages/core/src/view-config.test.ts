@@ -52,6 +52,42 @@ describe("normalizeViewConfig", () => {
     expect(normalizeViewConfig(null)).toEqual({});
   });
 
+  it("takes a setting of now before the one it replaced, and null for none", () => {
+    const old = {
+      hiddenColumns: ["a"],
+      groupColumn: "a",
+      dateColumn: "a",
+    };
+    const now = {
+      hiddenFields: ["b"],
+      stackColumn: "b",
+      startColumn: "b",
+      groupBy: [{ column: "b", direction: "desc" }],
+    };
+    expect(normalizeViewConfig({ ...old, ...now }, "grid")).toEqual(now);
+    // Set to null, a setting says there is none: the older one is read.
+    expect(
+      normalizeViewConfig(
+        { ...old, hiddenFields: null, stackColumn: null, search: null },
+        "kanban",
+      ),
+    ).toEqual({ hiddenFields: ["a"], stackColumn: "a", startColumn: "a" });
+    expect(normalizeViewConfig({ filters: [] })).toEqual({});
+  });
+
+  it("applies an older filter and the one of now together", () => {
+    const filter: FilterGroup = {
+      conjunction: "and",
+      conditions: [{ column: "region", op: "is", value: "north" }],
+    };
+    const config = normalizeViewConfig({
+      filters: [{ column: "status", op: "eq", value: "Open" }],
+      filter,
+    });
+    expect(viewConfigColumns(config).sort()).toEqual(["region", "status"]);
+    expect(normalizeViewConfig({ filters: [], filter })).toEqual({ filter });
+  });
+
   it("keeps folded kanban stacks and a description, and drops bad ones", () => {
     expect(
       normalizeViewConfig({
@@ -265,6 +301,35 @@ describe("a narrowing setting that no longer reads", () => {
     ).toEqual({ filter: [{ column: "a", op: "near" }] });
   });
 
+  it("stays closed through other saves when one of two filters does not read", () => {
+    const filter: FilterGroup = {
+      conjunction: "and",
+      conditions: [{ column: "region", op: "is", value: "north" }],
+    };
+    const older = [{ column: "status", op: "eq", value: "Open" }];
+    for (const raw of [
+      { filter, filters: [{ column: "salary", op: "near" }] },
+      { filter: broken, filters: older },
+    ]) {
+      let config = normalizeViewConfig(raw);
+      // Both are held as they were stored: neither is lost, nor read alone.
+      const held = { filter: raw.filter, filters: raw.filters };
+      for (let save = 0; save < 3; save += 1) {
+        expect(config.filter).toBeUndefined();
+        expect(config.unreadable).toEqual({ filter: held });
+        expect(() => viewFilter(config)).toThrow(
+          expect.objectContaining({ code: "invalid_filter" }),
+        );
+        const saved = applyViewConfigPatch(config, { rowHeight: "tall" });
+        config = normalizeViewConfig(JSON.parse(JSON.stringify(saved)));
+      }
+      // Set again by someone who may, it is the one they set.
+      expect(
+        normalizeViewConfig(applyViewConfigPatch(config, { filter })),
+      ).toEqual({ filter, rowHeight: "tall" });
+    }
+  });
+
   it("is a filter refused, never no filter, unless the view sets its filters aside", () => {
     const config = normalizeViewConfig({ filter: broken });
     expect(() => storedFilter(config)).toThrow(
@@ -452,7 +517,8 @@ describe("pruneViewConfig", () => {
 
 describe("a view saved while a field is in the trash", () => {
   const trashed = new Set(["notes"]);
-  const unseen = { hidden: new Set<string>(), trashed };
+  const fields = ["name", "status", "due"];
+  const unseen = { hidden: new Set<string>(), trashed, fields };
   const stored = normalizeViewConfig({
     fieldOrder: ["name", "notes", "status", "due"],
     hiddenFields: ["notes"],
@@ -528,7 +594,11 @@ describe("a view saved while a field is in the trash", () => {
     const saved = applyViewConfigPatch(stored, {
       fieldOrder: ["status", "name", "due"],
     });
-    const none = { hidden: new Set<string>(), trashed: new Set<string>() };
+    const none = {
+      hidden: new Set<string>(),
+      trashed: new Set<string>(),
+      fields,
+    };
     expect(keepUnseenParts(stored, saved, none, ["fieldOrder"])).toBe(saved);
     const taller = applyViewConfigPatch(stored, { rowHeight: "tall" });
     expect(keepUnseenParts(stored, taller, unseen, ["rowHeight"])).toEqual({
@@ -548,6 +618,29 @@ describe("a view saved while a field is in the trash", () => {
     );
     expect(twice.fieldOrder).toEqual(["status", "name", "notes", "due"]);
     expect(twice.filter?.conditions).toHaveLength(2);
+  });
+
+  it("refuses a save that would show a field the view hides", () => {
+    // The field in the trash is hidden: past the limit with it, the list
+    // was kept without it, and the field came back shown.
+    const full = Array.from({ length: 200 }, (_, index) => `f${String(index)}`);
+    expect(() =>
+      keepUnseenParts(
+        stored,
+        applyViewConfigPatch(stored, { hiddenFields: full }),
+        unseen,
+        ["hiddenFields"],
+      ),
+    ).toThrow(expect.objectContaining({ code: "invalid_view" }));
+    const fits = full.slice(0, 199);
+    expect(
+      keepUnseenParts(
+        stored,
+        applyViewConfigPatch(stored, { hiddenFields: fits }),
+        unseen,
+        ["hiddenFields"],
+      ).hiddenFields,
+    ).toEqual(["notes", ...fits]);
   });
 
   it("drops what no longer fits a setting's limits", () => {
@@ -711,7 +804,7 @@ describe("a view saved while a field is in the trash", () => {
     const kept = keepUnseenParts(
       both,
       { ...sent, color: seen.color },
-      { hidden, trashed },
+      { hidden, trashed, fields },
       ["color", "rowHeight"],
     );
     expect(kept.color).toEqual(both.color);
@@ -748,7 +841,7 @@ describe("a view saved while a field is in the trash", () => {
           conditions: [seen.filter?.conditions[0] ?? onStatus, other],
         },
       },
-      { hidden, trashed },
+      { hidden, trashed, fields },
       ["filter"],
     );
     // The hidden condition stays where it narrowed; the trashed one goes,
@@ -895,8 +988,13 @@ describe("withRequiredFormFields", () => {
 
 describe("a view's settings under a reader's field rules", () => {
   const hidden = new Set(["salary"]);
-  const unseen = { hidden, trashed: new Set<string>() };
-  const nothing = { hidden: new Set<string>(), trashed: new Set<string>() };
+  const fields = ["name", "salary", "team"];
+  const unseen = { hidden, trashed: new Set<string>(), fields };
+  const nothing = {
+    hidden: new Set<string>(),
+    trashed: new Set<string>(),
+    fields,
+  };
   const onSalary = { column: "salary", op: "gt", value: 91234 } as const;
   const onName = { column: "name", op: "is", value: "Ada" } as const;
   const stored = normalizeViewConfig({
@@ -961,6 +1059,76 @@ describe("a view's settings under a reader's field rules", () => {
     expect(keepUnseenParts(stored, { sort: [] }, nothing, ["sort"])).toEqual({
       sort: [],
     });
+  });
+
+  it("lets nobody set aside a filter they do not see whole", () => {
+    const save = (config: ViewConfig, of = unseen) => {
+      const sent = applyViewConfigPatch(config, { filtersDisabled: true });
+      return keepUnseenParts(config, sent, of, ["filtersDisabled"]);
+    };
+    expect(() => save(stored)).toThrow(
+      expect.objectContaining({ code: "access_denied" }),
+    );
+    expect(save(stored, nothing).filtersDisabled).toBe(true);
+    const visible = normalizeViewConfig({
+      filter: { conjunction: "and", conditions: [onName] },
+    });
+    expect(save(visible).filtersDisabled).toBe(true);
+    // Already set aside by someone who saw it whole, it stays so.
+    const aside = { ...stored, filtersDisabled: true };
+    expect(save(aside)).toEqual(aside);
+  });
+
+  it("lets nobody who does not see every field set again what no longer reads", () => {
+    const closed = normalizeViewConfig({ hiddenFields: 3, rowHeight: "tall" });
+    const patch = (key: "hiddenFields" | "rowHeight", of = unseen) =>
+      keepUnseenParts(
+        closed,
+        applyViewConfigPatch(closed, { [key]: null }),
+        of,
+        [key],
+      );
+    expect(() => patch("hiddenFields")).toThrow(
+      expect.objectContaining({ code: "access_denied" }),
+    );
+    expect(patch("rowHeight").unreadable).toEqual({ hiddenFields: 3 });
+    expect(patch("hiddenFields", nothing)).toEqual({ rowHeight: "tall" });
+    // A whole configuration that names it sets it again as well.
+    expect(() =>
+      keepUnseenParts(closed, { hiddenFields: [] }, unseen, "all"),
+    ).toThrow(expect.objectContaining({ code: "access_denied" }));
+    expect(() =>
+      keepUnseenParts(closed, { rowHeight: "short" }, unseen, "all"),
+    ).not.toThrow();
+  });
+
+  it("lists the fields the saver sees in a form whose list they empty", () => {
+    const save = (form: ViewConfig["form"] | null, of = unseen) =>
+      keepUnseenParts(stored, applyViewConfigPatch(stored, { form }), of, [
+        "form",
+      ]).form;
+    const pay = { column: "salary", label: "Pay", required: true };
+    for (const form of [null, {}, { fields: [] }]) {
+      expect(save(form)?.fields).toEqual([
+        {
+          column: "name",
+          showIf: { conjunction: "and", conditions: [onSalary] },
+        },
+        pay,
+        { column: "team" },
+      ]);
+    }
+    expect(save(null, nothing)).toBeUndefined();
+    // A form that held only what they do not see still holds nothing else.
+    const alone = normalizeViewConfig({ form: { fields: [pay] } });
+    expect(
+      keepUnseenParts(
+        alone,
+        applyViewConfigPatch(alone, { form: { title: "Ask" } }),
+        unseen,
+        ["form"],
+      ).form,
+    ).toEqual({ title: "Ask", fields: [pay] });
   });
 
   it("keeps a stack's folded values when the stack stays visible", () => {

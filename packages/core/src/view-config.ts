@@ -222,6 +222,22 @@ export const NARROWING_KEYS = ["filter", "hiddenFields", "form"] as const;
 
 export type NarrowingKey = (typeof NARROWING_KEYS)[number];
 
+/**
+ * Whether a view lets out something else once its settings change from one
+ * to the other: what a public link to it shows then changes too.
+ */
+export function letsOutOtherwise(
+  before: ViewConfig,
+  after: ViewConfig,
+): boolean {
+  const said = (config: ViewConfig) =>
+    JSON.stringify([
+      config.filtersDisabled === true,
+      ...NARROWING_KEYS.map((key) => [config[key], config.unreadable?.[key]]),
+    ]);
+  return said(before) !== said(after);
+}
+
 export type ViewConfig = { [K in keyof Shape]?: z.infer<Shape[K]> } & {
   /** Narrowing settings stored in a form no longer read, as stored. */
   unreadable?: Partial<Record<NarrowingKey, unknown>>;
@@ -396,10 +412,15 @@ export function normalizeViewConfig(
       source.filter === undefined
         ? undefined
         : filterGroupSchema.safeParse(source.filter);
-    if (!legacy.success) {
-      unreadable.filter = source.filter ?? filters;
+    if (current !== undefined && !(legacy.success && current.success)) {
+      // The view applied both. Kept whole, the pair reads as no filter at
+      // any later save; the one that reads, kept alone, would let out at
+      // the next what the other held back.
+      unreadable.filter = { filter: source.filter, filters };
       delete source.filter;
-    } else if (current === undefined || current.success) {
+    } else if (!legacy.success) {
+      unreadable.filter = filters;
+    } else {
       const merged = andFilters(
         current?.data,
         legacy.data.length > 0 ? legacyFiltersToGroup(legacy.data) : undefined,
@@ -890,6 +911,11 @@ function keptUnseenColor(
  * trash: while its field is there, a view whose filter names it shows no
  * row and says why, so a filter saved meanwhile is the one its editor
  * chose, without that field.
+ *
+ * What narrows a view (`NARROWING_KEYS`) never lets out more of what the
+ * saver does not see: they may not set aside a filter with a condition on a
+ * hidden field, nor set again one that no longer reads, which may name one;
+ * and a form whose list of fields they empty lists those they see.
  */
 export function keepUnseenParts(
   stored: ViewConfig,
@@ -899,6 +925,8 @@ export function keepUnseenParts(
     hidden: ReadonlySet<string>;
     /** The fields in the trash, which a view leaves out meanwhile. */
     trashed: ReadonlySet<string>;
+    /** Every field of the table, in its order, those hidden included. */
+    fields: readonly string[];
   },
   /** The settings saved; "all" when the whole configuration was. */
   keys: Iterable<string> | "all",
@@ -920,6 +948,29 @@ export function keepUnseenParts(
       Reflect.deleteProperty(kept, key);
     } else {
       kept[key] = stored[key];
+    }
+  }
+  if (hidden.size > 0) {
+    const named = (key: NarrowingKey): boolean =>
+      keys === "all" ? sent[key] !== undefined : saved.has(key);
+    const setAside =
+      changed.includes("filtersDisabled") &&
+      clean.filtersDisabled === true &&
+      stored.filter !== undefined &&
+      filterColumnNames(stored.filter).some((name) => hidden.has(name));
+    if (setAside || unreadableKeys(stored).some(named)) {
+      throw new AppError("access_denied");
+    }
+    // A form that lists no field shows every one, the hidden ones too.
+    if (
+      changed.includes("form") &&
+      stored.form?.fields?.length &&
+      !clean.form?.fields?.length
+    ) {
+      const seen = saw.form?.fields?.length
+        ? unseen.fields.filter((name) => !hidden.has(name))
+        : [];
+      kept.form = { ...clean.form, fields: seen.map((column) => ({ column })) };
     }
   }
   const out = keepPartsOn(
@@ -1019,7 +1070,11 @@ function keepPartsOn(
   return kept;
 }
 
-/** Sets a key to a value only if the value is still a valid setting. */
+/**
+ * Sets a key to a value only if the value is still a valid setting. One
+ * that narrows the view is refused instead: left as it was sent, it would
+ * let out the fields the person could not see it held back.
+ */
 function setChecked(
   config: ViewConfig,
   key: keyof ViewConfig,
@@ -1030,6 +1085,8 @@ function setChecked(
   const parsed = schema.safeParse(value);
   if (parsed.success) {
     (config as Record<string, unknown>)[key] = parsed.data;
+  } else if (isNarrowing(key)) {
+    throw new AppError("invalid_view");
   }
 }
 

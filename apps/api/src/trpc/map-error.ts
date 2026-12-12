@@ -25,6 +25,7 @@ const TRPC_CODES: Partial<Record<number, TRPCCode>> = {
 /** Refusals worth a warning in the log: someone was stopped, nothing broke. */
 const REFUSALS = new Set<ErrorCode>([
   "access_denied",
+  "view_linked",
   "account_disabled",
   "signup_closed",
   "mfa_enrollment_required",

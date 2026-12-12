@@ -450,6 +450,15 @@ away a role, an invitation, and the members' list ask a person.
 | A table copied with its rows                                          | `schema.manage`, `data.export`, and no field or row rule there          |
 | A base copied, or a restore point read back as a new base             | `base.manage`, `data.export`                                            |
 
+A view's public link shows the view as it is now, with its maker's rights.
+Its filter, its hidden fields and its form are therefore changed only by
+someone who could have made that link: `publish` (and `data.export` for
+rows), and no field or row rule on the table (ADR 0198). Anyone who may
+change the view changes the rest of it, and all of it once it has no link.
+An automation runs as whoever last saved it, and a webhook sends as
+whoever last said what it sends (its events, filter, fields and values):
+each then takes out what that person may, and pauses when they may not.
+
 Each reads through the roles that give the export, and no other: what
 someone reads through another role stays in the application (ADR 0179).
 For a token, that covers files, comments, row counts, a base's activity

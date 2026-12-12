@@ -1,0 +1,390 @@
+/**
+ * What leaves a base goes out with the rights of whoever made it: a view's
+ * public link, a webhook. Someone else who changes it without those rights,
+ * a member whose rules hide a field or some rows, or whose role may not
+ * publish, never makes it let out more.
+ */
+import type { ViewConfig, ViewConfigPatch } from "@anygriddb/core";
+import type { Database } from "@anygriddb/db";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addLocalGroupMember, createLocalGroup } from "../scim/groups.js";
+import { handleWebhookEvent } from "../webhooks.js";
+import { adminBench } from "./admin-bench.test-helpers.js";
+import {
+  enrollTotp,
+  errorCode,
+  joinBase,
+  signUpProved,
+  type TestBrowser,
+} from "./caller.test-helpers.js";
+
+const where = (column: string, value: string) => ({
+  conjunction: "and" as const,
+  conditions: [{ column, op: "is" as const, value }],
+});
+
+describe("a view changed by a member who could not make its link", () => {
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  let owner: TestBrowser;
+  let editor: TestBrowser;
+  let visitor: TestBrowser;
+  let admin: TestBrowser;
+  let tableId = "";
+  let baseId = "";
+  let groupId = "";
+  let serial = 0;
+  const { browser, account, start } = adminBench(
+    "narrowed_editor",
+    "correct horse battery staple",
+  );
+
+  beforeAll(async () => {
+    ({ db, close, admin } = await start());
+    owner = browser();
+    const ownerId = await signUpProved(owner, db, account("owner"));
+    await enrollTotp(owner);
+    editor = browser();
+    const editorId = await signUpProved(editor, db, account("editor"));
+    await enrollTotp(editor);
+    visitor = browser();
+    baseId = (await owner.call().catalog.createBase({ name: "Staff" })).id;
+    tableId = (
+      await owner.call().catalog.createTable({
+        baseId,
+        name: "People",
+        columns: ["title", "team", "salary"].map((name) => ({
+          name,
+          label: name,
+          fieldType: "text" as const,
+        })),
+      })
+    ).id;
+    for (const [title, salary] of [
+      ["Ana", "100"],
+      ["Ben", "900"],
+    ] as const) {
+      await owner
+        .call()
+        .rows.insert({ tableId, values: { title, team: "North", salary } });
+    }
+    groupId = (
+      await createLocalGroup(db, ownerId, {
+        displayName: "Planners",
+        description: null,
+      })
+    ).id;
+    await addLocalGroupMember(db, ownerId, { groupId, userId: editorId });
+    await owner
+      .call()
+      .catalog.setTableRole({ tableId, groupId, role: "editor" });
+    await owner.call().catalog.setTableAcl({
+      tableId,
+      groupId,
+      rowFilter: null,
+      columns: [
+        { column: "title", access: "write" },
+        { column: "team", access: "write" },
+      ],
+    });
+  }, 180_000);
+
+  afterAll(async () => {
+    await close?.();
+  });
+
+  /** A table whose editors by the group read the rows of one team only. */
+  async function ruledByRow() {
+    const { id: base } = await owner
+      .call()
+      .catalog.createBase({ name: "Teams" });
+    const { id } = await owner.call().catalog.createTable({
+      baseId: base,
+      name: "People",
+      columns: ["title", "team"].map((name) => ({
+        name,
+        label: name,
+        fieldType: "text" as const,
+      })),
+    });
+    for (const [title, team] of [
+      ["Ana", "North"],
+      ["Ben", "South"],
+    ] as const) {
+      await owner.call().rows.insert({ tableId: id, values: { title, team } });
+    }
+    await owner
+      .call()
+      .catalog.setTableRole({ tableId: id, groupId, role: "editor" });
+    await owner.call().catalog.setTableAcl({
+      tableId: id,
+      groupId,
+      rowFilter: where("team", "North"),
+      columns: [],
+    });
+    return { baseId: base, tableId: id };
+  }
+
+  /** A view its owner set. */
+  async function viewOf(
+    of: string,
+    viewType: "grid" | "form",
+    config: ViewConfig,
+  ) {
+    serial += 1;
+    const { id: viewId } = await owner.call().catalog.createView({
+      tableId: of,
+      name: `View ${String(serial)}`,
+      viewType,
+    });
+    await owner.call().catalog.updateView({ viewId, config });
+    return viewId;
+  }
+
+  const change = (viewId: string, patch: ViewConfigPatch, by = editor) =>
+    by.call().catalog.updateView({ viewId, patch });
+
+  /** What whoever holds a link to the view sees. */
+  async function linked(viewId: string) {
+    const share = await owner.call().catalog.createShare({ viewId });
+    const { token } = share;
+    return {
+      id: share.id,
+      rows: async () =>
+        (await visitor.call().share.rows({ token, limit: 10 })).rows,
+      opened: async () =>
+        JSON.stringify(await visitor.call().share.open({ token })),
+    };
+  }
+
+  it("leaves what a view's link shows to those who could make that link", async () => {
+    const byField = await viewOf(tableId, "grid", {
+      filter: where("salary", "100"),
+      hiddenFields: ["salary"],
+    });
+    const form = await viewOf(tableId, "form", {
+      form: { fields: [{ column: "title" }] },
+    });
+    const teams = await ruledByRow();
+    const byRow = await viewOf(teams.tableId, "grid", {
+      filter: where("team", "North"),
+    });
+    for (const viewId of [byField, form, byRow]) {
+      const link = await linked(viewId);
+      const before = await link.opened();
+      for (const patch of [
+        { filter: null },
+        { filter: where("title", "Ben") },
+        { filtersDisabled: true },
+        { hiddenFields: [] },
+        { hiddenFields: ["team"] },
+        { form: null },
+        { form: { title: "Ask" } },
+      ]) {
+        const answer = await errorCode(change(viewId, patch));
+        // What the view did not hold, taken away, changes nothing.
+        expect(["view_linked", "access_denied", "ok"]).toContain(answer);
+        expect(await link.opened()).toBe(before);
+      }
+      expect(
+        await errorCode(change(viewId, { filtersDisabled: true })),
+      ).not.toBe("ok");
+      // What arranges it stays theirs to change.
+      await change(viewId, {
+        rowHeight: "tall",
+        sort: [{ column: "title", direction: "desc" }],
+      });
+      // Once the link is gone, the view is theirs again.
+      await owner.call().catalog.revokeShare({ shareId: link.id });
+      await change(viewId, { hiddenFields: ["title"] });
+    }
+
+    // An editor no rule narrows could make the link: they change it.
+    const whole = browser();
+    const wholeId = await signUpProved(whole, db, account("whole"));
+    await enrollTotp(whole);
+    await joinBase(db, {
+      baseId: teams.baseId,
+      userId: wholeId,
+      role: "editor",
+    });
+    const open = await viewOf(teams.tableId, "grid", {
+      filter: where("team", "North"),
+    });
+    const link = await linked(open);
+    expect(await link.rows()).toHaveLength(1);
+    await change(open, { filter: null }, whole);
+    expect(await link.rows()).toHaveLength(2);
+  });
+
+  it("asks the right to publish of who changes what a link shows", async () => {
+    const role = await admin.call().admin.roles.create({
+      name: "Arranger",
+      permissions: ["rows.read", "views.manage"],
+    });
+    const arranger = browser();
+    const arrangerId = await signUpProved(arranger, db, account("arranger"));
+    await enrollTotp(arranger);
+    await joinBase(db, { baseId, userId: arrangerId, role: "reader" });
+    await owner.call().catalog.grant({
+      baseId,
+      email: account("arranger").email,
+      role: role.id,
+    });
+    const viewId = await viewOf(tableId, "grid", {
+      filter: where("title", "Ana"),
+    });
+    await change(viewId, { filter: where("title", "Ben") }, arranger);
+    const link = await linked(viewId);
+    expect(await errorCode(change(viewId, { filter: null }, arranger))).toBe(
+      "view_linked",
+    );
+    expect((await link.rows()).map((row) => row.title)).toEqual(["Ben"]);
+  });
+
+  it("keeps hidden the field a view hides, whatever list of fields they save", async () => {
+    const viewId = await viewOf(tableId, "grid", { hiddenFields: ["salary"] });
+    const names = Array.from(
+      { length: 200 },
+      (_, index) => `f${String(index)}`,
+    );
+    expect(await errorCode(change(viewId, { hiddenFields: names }))).toBe(
+      "invalid_view",
+    );
+    for (const hiddenFields of [["team"], [], null]) {
+      await change(viewId, { hiddenFields });
+    }
+    const [row] = await (await linked(viewId)).rows();
+    expect(row).toMatchObject({ title: "Ana", team: "North" });
+    expect(row).not.toHaveProperty("salary");
+  });
+
+  it("keeps out the rows a condition on the field keeps out", async () => {
+    const viewId = await viewOf(tableId, "grid", {
+      filter: where("salary", "100"),
+    });
+    expect(await errorCode(change(viewId, { filtersDisabled: true }))).toBe(
+      "access_denied",
+    );
+    await change(viewId, { filter: null });
+    const rows = await (await linked(viewId)).rows();
+    expect(rows.map((row) => row.title)).toEqual(["Ana"]);
+    // A filter they see whole, they may set aside.
+    const open = await viewOf(tableId, "grid", {
+      filter: where("title", "Ana"),
+    });
+    await change(open, { filtersDisabled: true });
+    expect(await (await linked(open)).rows()).toHaveLength(2);
+  });
+
+  it("keeps a form's list of fields to those they see, once emptied", async () => {
+    for (const form of [null, { fields: [] }, { title: "Ask" }]) {
+      const viewId = await viewOf(tableId, "form", {
+        form: { fields: [{ column: "title" }] },
+      });
+      await change(viewId, { form });
+      const opened = await (await linked(viewId)).opened();
+      expect(opened).toContain("team");
+      expect(opened).not.toContain("salary");
+    }
+  });
+
+  it("shows and puts back an earlier version only to who sees every field", async () => {
+    const viewId = await viewOf(tableId, "grid", {
+      filter: where("salary", "100"),
+    });
+    const earlier = { kind: "view" as const, id: viewId };
+    expect(await errorCode(editor.call().catalog.earlier(earlier))).toBe(
+      "access_denied",
+    );
+    const { events } = await owner.call().catalog.earlier(earlier);
+    const eventId = events[0]?.id ?? "";
+    expect(eventId).not.toBe("");
+    expect(
+      await errorCode(
+        editor.call().catalog.revert({
+          ...earlier,
+          eventId,
+          field: "config",
+          seen: { config: {} },
+        }),
+      ),
+    ).toBe("access_denied");
+  });
+
+  it("puts back no earlier filter of a linked view by who could not link it", async () => {
+    const { tableId: people } = await ruledByRow();
+    const viewId = await viewOf(people, "grid", {});
+    await owner.call().catalog.updateView({
+      viewId,
+      config: { filter: where("team", "North") },
+    });
+    const link = await linked(viewId);
+    const earlier = { kind: "view" as const, id: viewId };
+    const { events } = await editor.call().catalog.earlier(earlier);
+    const eventId = events[0]?.id ?? "";
+    const { views } = await editor.call().catalog.views({ tableId: people });
+    const seen = { config: views.find((view) => view.id === viewId)?.config };
+    const revert = (by: TestBrowser) =>
+      errorCode(
+        by
+          .call()
+          .catalog.revert({ ...earlier, eventId, field: "config", seen }),
+      );
+    expect(await revert(editor)).toBe("view_linked");
+    expect(await link.rows()).toHaveLength(1);
+    expect(await revert(owner)).toBe("ok");
+    expect(await link.rows()).toHaveLength(2);
+  });
+
+  it("sends a webhook's rows as whoever last said what it sends", async () => {
+    const { tableId: people } = await ruledByRow();
+    const role = await admin.call().admin.roles.create({
+      name: "Hook keeper",
+      permissions: ["rows.read", "data.export", "webhooks.manage"],
+    });
+    await owner
+      .call()
+      .catalog.setTableRole({ tableId: people, groupId, role: role.id });
+    const { id: webhookId } = await owner.call().catalog.createWebhook({
+      tableId: people,
+      kind: "smtp",
+      target: "ops@example.org",
+      events: ["insert"],
+      includeValues: true,
+      filter: where("team", "North"),
+    });
+    /** How many messages a row of each team makes. */
+    const sent = async () => {
+      const before = await count();
+      for (const team of ["North", "South"]) {
+        const row = await owner
+          .call()
+          .rows.insert({ tableId: people, values: { title: "Cy", team } });
+        await handleWebhookEvent(
+          { db, key: new Map() as never, smtp: {}, log: () => undefined },
+          { tableId: people, rowId: row.id, event: "insert" } as never,
+        );
+      }
+      return (await count()) - before;
+    };
+    const count = async () =>
+      (
+        await db
+          .selectFrom("deliveries")
+          .select("id")
+          .where("webhookId", "=", webhookId)
+          .execute()
+      ).length;
+    expect(await sent()).toBe(1);
+    // Switched off and on, it stays its maker's.
+    const hooks = editor.call().catalog;
+    await hooks.updateWebhook({ webhookId, active: false });
+    await hooks.updateWebhook({ webhookId, active: true });
+    await owner.call().catalog.updateWebhook({ webhookId, filter: null });
+    expect(await sent()).toBe(2);
+    // Told by someone else what to send, it sends what they may take out.
+    await hooks.updateWebhook({ webhookId, filter: null });
+    expect(await sent()).toBe(1);
+  });
+});

@@ -28,6 +28,7 @@ import {
   replaceLinks,
   updateRows,
 } from "./rows.js";
+import { ownerOf } from "../data/views.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 const { bus, published } = recordingBus();
@@ -390,7 +391,7 @@ describe("what a link may name", () => {
     await updateView(
       db,
       await engineOf(shelves),
-      owner,
+      ownerOf(owner),
       await loadView(db, shared),
       { config: titled("closed") },
     );

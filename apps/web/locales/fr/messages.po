@@ -16437,6 +16437,10 @@ msgid "This view filters on a field that was deleted: it shows no rows until its
 msgstr "Cette vue filtre sur un champ supprimé : elle n’affiche aucune ligne tant que son filtre n’est pas enregistré sans lui."
 
 #: lib/errors.ts
+msgid "This view has a public link: only someone who sees the whole table and may make public links can change its filter, its hidden fields or its form"
+msgstr "Cette vue a un lien public : seule une personne qui voit toute la table et peut créer des liens publics peut changer son filtre, ses champs masqués ou son formulaire"
+
+#: lib/errors.ts
 msgid "This view has more rows than one print holds: filter it, or export it"
 msgstr "Cette vue a plus de lignes qu’une impression n’en tient : filtrez-la, ou exportez-la"
 

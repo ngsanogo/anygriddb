@@ -31,7 +31,7 @@ import {
   liveView,
 } from "./live.js";
 import { updateBase, updateColumn, updateTable } from "./schema-ops.js";
-import { updateView } from "./views.js";
+import { updateView, type ViewAuthor } from "./views.js";
 import { assertPublicHttps, updateWebhook } from "../webhooks.js";
 
 const SOURCE = "revert";
@@ -58,6 +58,8 @@ export type LoadedRevert = {
   table: TableRow | null;
   column: ColumnRow | null;
   view: ViewRow | null;
+  /** Who asks, where it is a view. */
+  author?: ViewAuthor;
 };
 
 export async function locateRevert(
@@ -511,14 +513,13 @@ async function applyRevert(
       return;
     }
     case "view": {
-      const view = loaded.view;
-      const table = loaded.table;
-      if (!view || !table) throw new AppError("no_row");
+      const { author, table, view } = loaded;
+      if (!author || !view || !table) throw new AppError("no_row");
       const { engine } = await loadEngine(db, table.id, () => true);
       await updateView(
         db,
         engine,
-        actorId,
+        author,
         view,
         {
           ...(fields.includes("name")

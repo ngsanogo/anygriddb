@@ -31,6 +31,7 @@ import {
   trashView,
   updateView,
 } from "./views.js";
+import { ownerOf } from "./views.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 
@@ -129,7 +130,7 @@ describe("the structure of a base, on the change trail", () => {
       viewType: "grid",
       ownerId: null,
     });
-    await updateView(db, engine, owner, await loadView(db, view.id), {
+    await updateView(db, engine, ownerOf(owner), await loadView(db, view.id), {
       locked: true,
     });
     await trashView(db, owner, await loadView(db, view.id));
@@ -155,7 +156,7 @@ describe("the structure of a base, on the change trail", () => {
       viewType: "grid",
       ownerId: owner,
     });
-    await updateView(db, engine, owner, await loadView(db, own.id), {
+    await updateView(db, engine, ownerOf(owner), await loadView(db, own.id), {
       name: "Still mine",
     });
     const shared = await db

@@ -19,6 +19,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   challenge_expired: msg`Time is up: start again`,
   sso_refused: msg`Your organization's sign-in was not accepted here. Ask an administrator to check that it sends a verified email address.`,
   access_denied: msg`Access denied`,
+  view_linked: msg`This view has a public link: only someone who sees the whole table and may make public links can change its filter, its hidden fields or its form`,
   acting_as: msg`Stop acting as this person before using Administration`,
   acting_no_job: msg`Stop acting as this person before starting this: it would run with your own rights`,
   acting_signs_nothing: msg`A signature is its signer's own: the person signs it themselves`,

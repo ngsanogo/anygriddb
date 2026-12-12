@@ -114,6 +114,9 @@ Source page → Lecture → **Copie dans AnyGridDB** + interval (ADR 0034).
 
 ## Stores that speak no SQL
 
+**Deprecated since 0.25.0**: they work as before, and 1.0 is to leave them
+out. If you rely on one, say so in an issue: what is used is kept.
+
 Copy only (ADR 0088): whole table, 1k rows/batch, default hourly. No writes,
 no side schema, no replica. Cap 1M rows. Field types inferred from rows;
 mismatched values read empty (counted); **Refresh fields** re-infers.
