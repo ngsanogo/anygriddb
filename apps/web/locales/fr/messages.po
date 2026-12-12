@@ -15068,7 +15068,7 @@ msgstr "L’instance est en maintenance. Réessayez plus tard."
 
 #: lib/known-text.ts
 msgid "The instance no longer holds the key that sealed its secret: give it again"
-msgstr "L’instance n’a plus la clé qui a scellé son secret : saisissez-le de nouveau"
+msgstr "L’instance n’a plus la clé qui a scellé son secret : saisissez-le de nouveau"
 
 #: lib/errors.ts
 msgid "The instance no longer holds the key that sealed this secret. Its administrator can put that key back, or have the secret given again."
