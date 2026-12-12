@@ -38,6 +38,14 @@ ANYGRIDDB_CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 export ANYGRIDDB_CREATED
 
 cd "$root/docker"
+# Compose reads its files whole before it builds, and refuses one whose
+# settings are not given. The image needs none of those that the stack
+# needs to start: each is given a value here, so that it builds before
+# docker/.env is filled in, and where the secrets are in files. A value a
+# limit on memory or processors takes too.
+for name in $(grep -ohE '\$\{[A-Z][A-Z0-9_]*:\?' compose*.yml | tr -cd 'A-Z0-9_\n' | sort -u); do
+  export "$name=1"
+done
 env_file="${ENV_FILE:-.env}"
 args=("$@")
 if [[ ${#args[@]} -eq 0 ]]; then args=(-f compose.yml); fi
