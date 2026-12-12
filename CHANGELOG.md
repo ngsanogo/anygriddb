@@ -10,6 +10,10 @@ first.
 
 ### Added
 
+- AnyGridDB to try in one command, with nothing to configure: each release
+  carries `anygriddb-demo.yml`, which starts an instance on your own
+  machine, fills it with a made-up base whose rows were submitted, locked
+  and signed, and says how to sign in (`docs/operations.md`, Try it first).
 - A reverse proxy on the same machine, or on the stack's own network, may
   forward to the instance in clear, with no certificate to install in it:
   `ANYGRIDDB_PROXY_ALLOW_PLAINTEXT=true`, beside

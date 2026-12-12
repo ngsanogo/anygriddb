@@ -224,6 +224,9 @@ jobs:
           SMOKE_VERSION: ${{ needs.checks.outputs.version }}
         run: scripts/smoke-image.sh
 
+      - name: Try its demo as a newcomer would
+        run: scripts/smoke-demo.sh
+
       # The system's packages and the Node.js packages the image runs
       # with: a release is not published with a high or critical flaw
       # that has a fix, wherever it sits.
@@ -322,7 +325,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write # creates the GitHub Release and attaches the pin file and package lists
+      contents: write # creates the GitHub Release and attaches the pin file, the demo and the package lists
       packages: write # tags the multi-architecture image, and pushes its attestation
       id-token: write # signs the provenance attestation with a short-lived identity
       attestations: write # stores that attestation with the repository
@@ -397,6 +400,8 @@ jobs:
             echo "ANYGRIDDB_IMAGE=${image}"
             echo "ANYGRIDDB_DIGEST=${digest}"
           } > "$RUNNER_TEMP/image-pin.env"
+          # AnyGridDB to try in one command (README.md), on this very image.
+          scripts/demo-file.sh "$image@$digest" > "$RUNNER_TEMP/anygriddb-demo.yml"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "image=$image" >> "$GITHUB_OUTPUT"
 
@@ -442,9 +447,9 @@ jobs:
           VERSION: ${{ needs.checks.outputs.version }}
         run: |
           set -euo pipefail
-          assets=("$RUNNER_TEMP/image-pin.env" "$RUNNER_TEMP"/sbom/anygriddb-*.spdx.json)
-          if [ "${#assets[@]}" -ne 3 ]; then
-            echo "expected the pin file and two package lists, got ${#assets[@]} files" >&2
+          assets=("$RUNNER_TEMP/image-pin.env" "$RUNNER_TEMP/anygriddb-demo.yml" "$RUNNER_TEMP"/sbom/anygriddb-*.spdx.json)
+          if [ "${#assets[@]}" -ne 4 ]; then
+            echo "expected the pin file, the demo's file and two package lists, got ${#assets[@]} files" >&2
             exit 1
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then

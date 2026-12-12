@@ -263,6 +263,9 @@ jobs:
       - name: Start it as an operator would
         run: scripts/smoke-image.sh
 
+      - name: Try its demo as a newcomer would
+        run: scripts/smoke-demo.sh
+
   # What the compiler and ESLint do not read: the shell scripts, the image's
   # recipe, and every commit for a secret. The whole history is fetched for
   # that last one.

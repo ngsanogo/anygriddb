@@ -6,6 +6,7 @@ collector of your own are known.
 
 | Task                                     | Section                                                                                   |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Try AnyGridDB on your own machine        | [Try it first](#try-it-first)                                                             |
 | Install a release                        | [Install](#install)                                                                       |
 | Choose the machine                       | [What machine](#what-machine)                                                             |
 | Change the encryption key                | [Changing the encryption key](#changing-the-encryption-key)                               |
@@ -33,6 +34,31 @@ collector of your own are known.
 | See whether the instance can serve       | [Health](integrations/health.md)                                                          |
 | Let an application ask people for access | [Applications (OAuth)](integrations/oauth.md)                                             |
 | Acceptance checklist                     | [Acceptance checklist](#acceptance-checklist)                                             |
+
+## Try it first
+
+One command, from 0.26.0 on, with Docker Engine and Compose (2.26+):
+
+```sh
+curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb-demo.yml |
+  docker compose -f - run --rm -T demo
+```
+
+It starts the release's image and a PostgreSQL of its own, fills them with
+a made-up base, and says how to sign in: as the base's owner, or as someone
+a rule hides a field from. Run again, it says the same.
+
+- It answers on this machine alone, at `https://localhost:3000`.
+  `ANYGRIDDB_DEMO_PORT=3443`, given to `docker compose`, chooses another
+  port. The browser warns of the certificate, which the demo made itself.
+- Its secrets are made at random on its first start, on a volume of its own.
+- To see Administration, which asks for a second factor:
+  `docker compose -p anygriddb-demo exec app anygriddb admin recover --email demo@example.org`
+  prints a link that sets a new password for that account, then an administrator.
+- To remove all of it: `docker compose -p anygriddb-demo down --volumes`.
+
+It is not an installation: nothing is backed up, and its secrets lie beside
+what they protect. Install for anything you mean to keep.
 
 ## Install
 

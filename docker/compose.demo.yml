@@ -1,0 +1,128 @@
+# AnyGridDB to try, in one command: compose.yml with nothing to write first.
+# Its secrets are made at random on a volume of its own, it answers on this
+# machine alone, and it opens on a made-up base. scripts/demo-file.sh puts
+# the two files in one, which each release carries as anygriddb-demo.yml:
+#
+#   docker compose -f anygriddb-demo.yml run --rm -T demo
+#
+# Not an installation: no backup is made, and the secrets lie beside what
+# they protect. docs/operations.md says how to install.
+
+name: anygriddb-demo
+
+x-demo-image: &demo-image
+  image: ${ANYGRIDDB_DEMO_IMAGE:?give scripts/demo-file.sh an image}
+
+services:
+  # One-shot, first: each secret once, read by the stack's own accounts.
+  secrets:
+    <<: *demo-image
+    user: "0:0"
+    restart: "no"
+    network_mode: none
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+    healthcheck:
+      disable: true
+    command:
+      - sh
+      - -euc
+      - |
+        umask 077
+        make() {
+          if [ ! -e "/secrets/$$1" ]; then
+            cat > "/secrets/$$1.new"
+            chown 1000:1000 "/secrets/$$1.new"
+            mv "/secrets/$$1.new" "/secrets/$$1"
+          fi
+        }
+        head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' | make postgres_password
+        head -c 32 /dev/urandom | base64 | make auth_encryption_key
+        head -c 10 /dev/urandom | od -An -tx1 | tr -d ' \n' | make demo_password
+    volumes:
+      - demo_secrets:/secrets
+
+  certs:
+    <<: *demo-image
+    build: !reset null
+    environment:
+      AUTH_ENCRYPTION_KEY: ""
+      AUTH_ENCRYPTION_KEY_FILE: /secrets/auth_encryption_key
+    volumes:
+      - demo_secrets:/secrets:ro
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+
+  db:
+    environment:
+      POSTGRES_PASSWORD: ""
+      POSTGRES_PASSWORD_FILE: /secrets/postgres_password
+    volumes:
+      - demo_secrets:/secrets:ro
+
+  prepare:
+    <<: *demo-image
+    build: !reset null
+    environment:
+      DATABASE_PASSWORD: ""
+      DATABASE_PASSWORD_FILE: /secrets/postgres_password
+    volumes:
+      - demo_secrets:/secrets:ro
+
+  app:
+    <<: *demo-image
+    build: !reset null
+    environment:
+      AUTH_ENCRYPTION_KEY: ""
+      AUTH_ENCRYPTION_KEY_FILE: /secrets/auth_encryption_key
+      PUBLIC_URL: https://localhost:${ANYGRIDDB_DEMO_PORT:-3000}
+    volumes:
+      - demo_secrets:/secrets:ro
+    ports: !override
+      - "127.0.0.1:${ANYGRIDDB_DEMO_PORT:-3000}:4000"
+
+  # One-shot, once AnyGridDB answers: fills it the first time, and says
+  # each time how to sign in.
+  demo:
+    <<: *demo-image
+    restart: "no"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      disable: true
+    command: ["anygriddb", "demo"]
+    environment:
+      DATABASE_URL: postgres://anygriddb_app@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
+      DATABASE_PASSWORD_FILE: /certs/app/db_password
+      DEMO_PASSWORD_FILE: /secrets/demo_password
+      PUBLIC_URL: https://localhost:${ANYGRIDDB_DEMO_PORT:-3000}
+    volumes:
+      - service_certs:/certs:ro
+      - demo_secrets:/secrets:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - internal
+
+  # A demo keeps no backup: this profile is never asked for.
+  backup:
+    <<: *demo-image
+    build: !reset null
+    profiles: ["maintenance"]
+
+  indexes:
+    <<: *demo-image
+    build: !reset null
+
+volumes:
+  demo_secrets:

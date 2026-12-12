@@ -15,10 +15,11 @@
  *   anygriddb install-token
  *   anygriddb admin recover --email <address> [--create <name>] [--clear-factors] [--any-address]
  *   anygriddb trash recover-links [--dry-run]
+ *   anygriddb demo
  *
  * They read the API's environment. `migrate` needs only the storage
  * settings; `sweep`, `backups record`, `install-token`, `admin recover`,
- * and `trash recover-links` also need DATABASE_URL; `keys status` and
+ * `trash recover-links`, and `demo` also need DATABASE_URL; `keys status` and
  * `keys rotate` need DATABASE_URL and the encryption keys.
  */
 import { parseArgs } from "node:util";
@@ -40,6 +41,7 @@ import {
   publicUrl,
   readEncryptionKey,
   readFileSettings,
+  secretFromEnv,
   strictInteger,
 } from "./env.js";
 import {
@@ -141,6 +143,11 @@ const USAGE = `Usage:
       Runs one script as an automation would, apart from this process,
       and exits 0 when it answered: where the instance is installed lets
       scripts run.
+  anygriddb demo
+      For trying AnyGridDB (docker/compose.demo.yml): fills an instance
+      that has no account with a made-up base and two people, and says how
+      to sign in. Their password is DEMO_PASSWORD, or what the file
+      DEMO_PASSWORD_FILE names holds. An instance in use is left as it is.
 `;
 
 class UsageError extends Error {}
@@ -745,6 +752,40 @@ async function scriptsCheck(): Promise<number> {
   }
 }
 
+/** A made-up base on an instance nobody uses, and how to sign in to it. */
+async function demo(): Promise<number> {
+  const password = secretFromEnv(process.env, "DEMO_PASSWORD");
+  if (!password) {
+    throw new UsageError("DEMO_PASSWORD or DEMO_PASSWORD_FILE is required");
+  }
+  const address = publicUrl(process.env, Number(process.env.PORT ?? "4000"));
+  const { fillDemo, DEMO_PEOPLE } = await import("./demo/fill.js");
+  const { db, close } = createDb(databaseUrl(), { max: 2 });
+  try {
+    if ((await fillDemo(db, password)) === "in_use") {
+      process.stderr.write(
+        "This instance has accounts of its own: nothing was changed.\n",
+      );
+      return 1;
+    }
+    process.stdout.write(
+      `
+AnyGridDB is ready: ${address}
+Your browser warns once: the certificate is this instance's own.
+
+  ${DEMO_PEOPLE.owner.email}    owns the sample base
+  ${DEMO_PEOPLE.reader.email}  reads it, less one field
+  password: ${password}
+
+To remove all of it: docker compose -p anygriddb-demo down --volumes
+`,
+    );
+    return 0;
+  } finally {
+    await close();
+  }
+}
+
 /** Every command but `health` alone, which `cli.ts` answers itself. */
 export async function main(argv: string[]): Promise<number> {
   const [group, command, ...rest] = argv;
@@ -795,6 +836,9 @@ export async function main(argv: string[]): Promise<number> {
     if (group === "scripts" && command === "check") {
       parseArgs({ args: rest, options: {}, strict: true });
       return await scriptsCheck();
+    }
+    if (group === "demo" && command === undefined) {
+      return await demo();
     }
     if (group === undefined || group === "help" || group === "--help") {
       process.stdout.write(USAGE);
