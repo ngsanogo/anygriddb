@@ -13,10 +13,12 @@
 #
 #   docker compose -f compose.yml -f compose.dev.yml up -d db
 #
-# On a PostgreSQL of your own (managed): compose.managed.yml instead, with
-# compose.managed.release.yml for the published image. From a
-# PostgreSQL 17 stack: scripts/upgrade-postgres.sh. Backups:
+# On a PostgreSQL of your own (managed): compose.managed.yml instead. From
+# a PostgreSQL 17 stack: scripts/upgrade-postgres.sh. Backups:
 # scripts/backup.sh and scripts/restore.sh. See docs/operations.md.
+#
+# In a checkout, this file builds the image. The same one in a release's
+# archive (anygriddb.tar.gz) runs the published image: nothing to build.
 #
 # Behind a reverse proxy on the same host (HTTPS on loopback only):
 #
@@ -423,9 +425,6 @@ services:
       # snapshot) is written whole to /tmp on its way: on disk, never in
       # memory, in a volume that goes with the container.
       - /tmp
-      # The operator's certificate, if any: set TLS_CERT_FILE and
-      # TLS_KEY_FILE to /own-tls/... and mount its folder here.
-      # - ./own-tls:/own-tls:ro
     ports:
       - "3000:4000"
     depends_on:

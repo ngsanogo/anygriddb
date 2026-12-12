@@ -38,21 +38,22 @@ record, whose number and file never change.
 
 ## Platform and toolchain
 
-| #                                                      | Decision                                                                      | Status                                                                            |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [0001](0001-typescript-end-to-end.md)                  | TypeScript end to end                                                         | Superseded by 0021                                                                |
-| [0014](0014-runtime-and-toolchain.md)                  | Node 26, pnpm 11, compiled API, strict type-checked linting                   | Accepted; amended by 0097                                                         |
-| [0019](0019-deployment.md)                             | Single container image, offline install, no telemetry                         | Accepted; amended by 0097 and 0102                                                |
-| [0020](0020-kept-as-is.md)                             | Stack components reviewed and kept                                            | Accepted; exceljs row amended by 0025                                             |
-| [0021](0021-typescript-end-to-end-measured.md)         | TypeScript end to end (rationale by shared code); CodeMirror 6 formula editor | Accepted                                                                          |
-| [0022](0022-application-services.md)                   | One application service layer behind every transport                          | Accepted                                                                          |
-| [0048](0048-versions-and-releases.md)                  | Semantic versioning, release tags, labeled images                             | Accepted; amended by 0200                                                         |
-| [0061](0061-release-only-what-was-checked.md)          | Releases publish only verified images, for amd64 and arm64                    | Accepted; amended by 0100                                                         |
-| [0096](0096-license-shown-and-shipped.md)              | License notices for the app and its bundled libraries                         | Accepted                                                                          |
-| [0097](0097-records-brought-up-to-date.md)             | Errata: statements in seven earlier records that no longer hold               | Accepted (amends 0004, 0005, 0010, 0014, 0017, 0018, 0019)                        |
-| [0100](0100-release-scan-reads-node-packages.md)       | Releases blocked by fixable advisories in Node.js packages                    | Accepted (amends 0061)                                                            |
-| [0102](0102-more-records-brought-up-to-date.md)        | Errata: statements in seven more records that no longer hold                  | Accepted (amends 0006, 0009, 0012, 0019, 0024, 0026, 0088); amended by 0104, 0107 |
-| [0200](0200-compatibility-and-deprecation-from-1-0.md) | Compatibility and deprecation policy from 1.0                                 | Accepted (amends 0048)                                                            |
+| #                                                            | Decision                                                                      | Status                                                                            |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [0001](0001-typescript-end-to-end.md)                        | TypeScript end to end                                                         | Superseded by 0021                                                                |
+| [0014](0014-runtime-and-toolchain.md)                        | Node 26, pnpm 11, compiled API, strict type-checked linting                   | Accepted; amended by 0097                                                         |
+| [0019](0019-deployment.md)                                   | Single container image, offline install, no telemetry                         | Accepted; amended by 0097 and 0102                                                |
+| [0020](0020-kept-as-is.md)                                   | Stack components reviewed and kept                                            | Accepted; exceljs row amended by 0025                                             |
+| [0021](0021-typescript-end-to-end-measured.md)               | TypeScript end to end (rationale by shared code); CodeMirror 6 formula editor | Accepted                                                                          |
+| [0022](0022-application-services.md)                         | One application service layer behind every transport                          | Accepted                                                                          |
+| [0048](0048-versions-and-releases.md)                        | Semantic versioning, release tags, labeled images                             | Accepted; amended by 0200, 0201                                                   |
+| [0061](0061-release-only-what-was-checked.md)                | Releases publish only verified images, for amd64 and arm64                    | Accepted; amended by 0100                                                         |
+| [0096](0096-license-shown-and-shipped.md)                    | License notices for the app and its bundled libraries                         | Accepted                                                                          |
+| [0097](0097-records-brought-up-to-date.md)                   | Errata: statements in seven earlier records that no longer hold               | Accepted (amends 0004, 0005, 0010, 0014, 0017, 0018, 0019)                        |
+| [0100](0100-release-scan-reads-node-packages.md)             | Releases blocked by fixable advisories in Node.js packages                    | Accepted (amends 0061)                                                            |
+| [0102](0102-more-records-brought-up-to-date.md)              | Errata: statements in seven more records that no longer hold                  | Accepted (amends 0006, 0009, 0012, 0019, 0024, 0026, 0088); amended by 0104, 0107 |
+| [0200](0200-compatibility-and-deprecation-from-1-0.md)       | Compatibility and deprecation policy from 1.0                                 | Accepted (amends 0048)                                                            |
+| [0201](0201-a-release-carries-what-an-install-is-made-of.md) | One archive per release to install and update from                            | Accepted (amends 0048)                                                            |
 
 ## Storage and data model
 

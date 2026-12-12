@@ -389,7 +389,9 @@ when, and after what notice is in
    each as an operator does and scans its packages, and only then
    pushes them to `ghcr.io/ngsanogo/anygriddb` under one name (version,
    minor, and `latest`) and opens a GitHub Release with the tag's notes,
-   the digest pin (`image-pin.env`), and the packages each image holds
+   what an operator installs (`anygriddb.tar.gz`: the Compose files and
+   the scripts, on this image), the demo (`anygriddb-demo.yml`), the
+   digest pin (`image-pin.env`), and the packages each image holds
    (`anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`). A step
    that fails publishes nothing: fix, then run the workflow again. The first time, make the
    package public in its GitHub settings: GitHub creates it private. The

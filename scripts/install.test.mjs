@@ -57,6 +57,7 @@ describe("install.sh", () => {
         env,
         /^AUTH_ENCRYPTION_KEY_FILE=\.\/secrets\/auth_encryption_key$/m,
       );
+      assert.match(env, /^COMPOSE_FILE=compose\.yml:compose\.secrets\.yml$/m);
       assert.equal(await modeOf(secrets), 0o700);
       assert.equal(await modeOf(join(secrets, "postgres_password")), 0o644);
       assert.equal(await modeOf(join(dir, ".env")), 0o600);
@@ -87,6 +88,30 @@ describe("install.sh", () => {
       assert.equal(
         await readFile(join(secrets, "database_url"), "utf8"),
         "postgres://grid:p%40ss%2Fw%23rd@db:5432/sheets?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt\n",
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the Compose files .env names, and adds its own last", async () => {
+    const dir = await prepared(
+      "POSTGRES_USER=grid\nPOSTGRES_DB=sheets\nCOMPOSE_FILE=compose.yml:compose.s3.yml\n",
+    );
+    try {
+      const { stdout } = await exec("bash", [install, dir]);
+      assert.match(
+        await readFile(join(dir, ".env"), "utf8"),
+        /^COMPOSE_FILE=compose\.yml:compose\.s3\.yml:compose\.secrets\.yml$/m,
+      );
+      // The backup it says how to make is of the same stack.
+      assert.ok(
+        stdout.includes(
+          ["yml", "s3.yml", "secrets.yml"]
+            .map((name) => ` -f ${dir}/compose.${name}`)
+            .join(""),
+        ),
+        stdout,
       );
     } finally {
       await rm(dir, { recursive: true, force: true });
