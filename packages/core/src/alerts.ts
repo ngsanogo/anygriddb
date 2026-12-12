@@ -6,6 +6,7 @@
  * due is decided here, from facts the server gathers and the thresholds
  * the administrators chose: nothing here reads a clock or a database.
  */
+import type { BackupSchedule } from "./backups";
 import { ceilingOf } from "./limits";
 import type { InstanceSettings } from "./instance";
 
@@ -39,6 +40,8 @@ export type AlertFacts = {
   /** The last backup reported, and the last that succeeded; null if none. */
   lastBackup: { finishedAt: Date; succeeded: boolean } | null;
   lastGoodBackup: { finishedAt: Date } | null;
+  /** When the instance was told to make its own, and how often; null: not. */
+  backupsScheduled: { since: Date; every: BackupSchedule["every"] } | null;
   /** Percent used of the volume the files are on; null when not a disk. */
   storagePercent: number | null;
   /** When the certificate people are served expires; null without TLS. */
@@ -72,9 +75,18 @@ type AlertSettings = Pick<
 >;
 
 /**
- * The alerts that should be open now. A kind turned off is never due,
- * and a backup is never late before a first one was reported: an instance
- * backed up by other means is not told every day that it is not.
+ * Since when no backup is known good, or null when nothing says that one
+ * was to be made: an instance backed up by other means, which reports none
+ * and schedules none, is not told every day that it is not.
+ */
+function backupAwaitedSince(facts: AlertFacts): Date | "ever" | null {
+  if (facts.lastGoodBackup) return facts.lastGoodBackup.finishedAt;
+  if (facts.lastBackup) return "ever";
+  return facts.backupsScheduled?.since ?? null;
+}
+
+/**
+ * The alerts that should be open now. A kind turned off is never due.
  */
 export function dueAlerts(
   settings: AlertSettings,
@@ -82,10 +94,9 @@ export function dueAlerts(
   now: Date,
 ): DueAlert[] {
   const due: DueAlert[] = [];
-  if (settings.alertBackupHours > 0 && facts.lastBackup) {
-    const good = facts.lastGoodBackup?.finishedAt ?? null;
-    const lastGoodAt = good ? good.toISOString() : null;
-    if (!facts.lastBackup.succeeded) {
+  if (settings.alertBackupHours > 0) {
+    const lastGoodAt = facts.lastGoodBackup?.finishedAt.toISOString() ?? null;
+    if (facts.lastBackup && !facts.lastBackup.succeeded) {
       due.push({
         kind: "backup_failed",
         subject: "",
@@ -95,14 +106,19 @@ export function dueAlerts(
         },
       });
     }
+    // The hours are those past a day's backup: one made every week is
+    // not late on the second day.
+    const weekly = facts.backupsScheduled?.every === "week";
+    const hours = settings.alertBackupHours + (weekly ? 6 * 24 : 0);
+    const since = backupAwaitedSince(facts);
     if (
-      !good ||
-      now.getTime() - good.getTime() > settings.alertBackupHours * HOUR_MS
+      since === "ever" ||
+      (since && now.getTime() - since.getTime() > hours * HOUR_MS)
     ) {
       due.push({
         kind: "backup_late",
         subject: "",
-        detail: { hours: settings.alertBackupHours, lastGoodAt },
+        detail: { hours, lastGoodAt },
       });
     }
   }

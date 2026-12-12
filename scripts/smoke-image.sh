@@ -45,7 +45,7 @@ cleanup() {
   if [[ "$status" -ne 0 ]]; then
     echo "The image did not start as it should: what the stack said." >&2
     "${compose[@]}" ps --all >&2 || true
-    "${compose[@]}" logs --no-color --tail 80 certs db app >&2 || true
+    "${compose[@]}" logs --no-color --tail 80 certs db app backup >&2 || true
   fi
   "$root/scripts/verify/stack.sh" down >/dev/null 2>&1 || true
   rm -rf "$work"
@@ -142,7 +142,7 @@ if loud="$("$root/scripts/first-start-log.sh" <<<"$said")"; then
 fi
 # Some versions of Compose begin each line with an erase sequence, even
 # to a pipe: without them a line of JSON starts with its brace again.
-said="$("${compose[@]}" logs --no-color --no-log-prefix certs app 2>&1 |
+said="$("${compose[@]}" logs --no-color --no-log-prefix certs app backup 2>&1 |
   sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g')"
 if loud="$(grep -E '^\{"level":(40|50|60),' <<<"$said")" ||
   loud="$(grep -v '^{' <<<"$said" | grep -iE 'warn|error|fail|fatal|deprecat')"; then
@@ -234,6 +234,34 @@ if [[ "$(in_files 'cat /files/smoke-kept' 2>/dev/null)" != kept ]]; then
 fi
 curl --fail --silent --show-error --insecure "https://localhost:${port}/ready"
 echo
+
+# The backup the instance makes by itself, when an administrator asks for
+# one (ADR 0197): its service reads the database and the files, which it
+# cannot change, and the same script restores what it wrote.
+ask "update backup_service set asked_at = now()" >/dev/null
+made=""
+for _ in $(seq 60); do
+  made="$(ask "select name from backup_runs where origin = 'person' and succeeded")"
+  if [[ -n "$made" ]]; then break; fi
+  sleep 1
+done
+if [[ -z "$made" ]]; then
+  echo "The instance made no backup in the minute after it was asked for." >&2
+  exit 1
+fi
+"${compose[@]}" cp "backup:/backups/$made" "$work/$made"
+if "${compose[@]}" exec -T backup touch /source/files_data/written 2>/dev/null; then
+  echo "The backup service can change the files it reads." >&2
+  exit 1
+fi
+ask "drop table smoke_kept" >/dev/null
+in_files 'rm /files/smoke-kept'
+"${as_operator[@]}" "$root/scripts/restore.sh" "$work/$made" "${options[@]}"
+if [[ "$(ask "select word from smoke_kept")" != kept ]] ||
+  [[ "$(in_files 'cat /files/smoke-kept' 2>/dev/null)" != kept ]]; then
+  echo "The restore did not bring back what the instance's own backup held." >&2
+  exit 1
+fi
 
 # A stack that ran PostgreSQL 17 keeps its data in `postgres_data`. This
 # one must stop in front of it and say how to move it, never start on an

@@ -49,6 +49,7 @@
     "@simplewebauthn/server": "14.1.0",
     "@smithy/node-http-handler": "4.14.2",
     "@trpc/server": "11.36.3",
+    "age-encryption": "0.3.1",
     "exceljs": "4.4.0",
     "fastify": "5.12.8",
     "graphile-worker": "0.18.1",

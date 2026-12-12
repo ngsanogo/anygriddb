@@ -1,6 +1,6 @@
 # 0160 — A backup holds the whole database, and restores without a superuser
 
-- Status: Accepted
+- Status: Accepted; amended by 0197
 - Date: 2026-11-30
 - Relates to: 0003 (the application's role), 0119 (the trail answers to
   its owner)

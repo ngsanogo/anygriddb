@@ -5,7 +5,7 @@
  */
 import { purgeAuditEvents } from "../data/audit-purge.js";
 import { shipTrail } from "../integrations/trail-shipping.js";
-import { checkAlerts } from "../alerts.js";
+import { checkAlerts, tellBackup } from "../alerts.js";
 import { purgeSourceLoad } from "../source-load.js";
 import { purgeUsageDaily, snapshotUsage } from "../usage-stats.js";
 import { queueJobsReleased } from "../observability.js";
@@ -56,6 +56,7 @@ import {
 } from "../outbound/deliveries.js";
 import {
   addJobs,
+  backupEndedPayloadSchema,
   eventPayloadSchema,
   purgeFailedTasks,
   rowEventsPayloadSchema,
@@ -292,6 +293,7 @@ export async function eachStep(
  */
 export const INSTANCE_TASKS: ReadonlySet<string> = new Set<string>([
   TASKS.alerts,
+  TASKS.backupEnded,
   TASKS.trailShip,
   TASKS.signInFeed,
   TASKS.jobsRecover,
@@ -446,6 +448,10 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
         certificateExpires: deps.certificateExpires ?? (() => null),
         indexesWaiting: () => sortIndexesWaiting(deps.db),
       });
+    },
+    [TASKS.backupEnded]: async (payload) => {
+      const { runId } = backupEndedPayloadSchema.parse(payload);
+      await tellBackup(deps.db, runId, { key: deps.env.AUTH_ENCRYPTION_KEY });
     },
     [TASKS.notificationDigestDaily]: async () => {
       await sendDigests(
@@ -836,6 +842,7 @@ export const TASK_ASKS: Record<TaskName, Declaration> = {
   delivery_sweep: { exception: "instance" },
   purge: { exception: "instance" },
   alerts: { exception: "instance" },
+  backup_ended: { exception: "instance" },
   audit_purge: { exception: "instance" },
   trash_purge: { exception: "instance" },
   file_sweep: { exception: "instance" },

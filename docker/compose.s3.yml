@@ -96,5 +96,16 @@ services:
       rustfs:
         condition: service_healthy
 
+  # The files of the store are in the backups the instance makes, as in
+  # those of scripts/backup.sh.
+  backup:
+    # The group the store keeps its folder to: enough to read it.
+    group_add:
+      - "10001"
+    environment:
+      STORAGE_DRIVER: s3
+    volumes:
+      - rustfs_data:/source/rustfs_data:ro
+
 volumes:
   rustfs_data:

@@ -13,10 +13,13 @@ import {
   type AlertChoice,
   type AlertFacts,
   type AlertKind,
+  type BackupFailure,
+  type BackupOrigin,
   type DueAlert,
   trimEndRun,
   ceilingOf,
 } from "@anygriddb/core";
+import { readBackupSettings } from "./backups/state.js";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { ERASED_USER_ID } from "./data/erasure.js";
@@ -41,6 +44,9 @@ type BackupRun = {
   bytes: number | null;
   encrypted: boolean;
   name: string;
+  /** Who or what started it, and why it failed when the instance knows. */
+  origin: BackupOrigin;
+  failure: BackupFailure | null;
 };
 
 type OpenAlert = {
@@ -68,10 +74,25 @@ export async function recordBackup(
     .values(input)
     .returning("id")
     .executeTakeFirstOrThrow();
+  await tellBackup(db, row.id, notify);
+}
+
+/** Tells the channels and the heartbeats how a backup on record ended. */
+export async function tellBackup(
+  db: Database,
+  runId: string,
+  notify?: { key: import("./auth/key-ring.js").KeyRing },
+): Promise<void> {
+  const run = await db
+    .selectFrom("backupRuns")
+    .select("succeeded")
+    .where("id", "=", runId)
+    .executeTakeFirst();
+  if (!run) return;
   const { emitInstanceEvent } = await import("./notify/dispatch.js");
   await emitInstanceEvent(db, () => undefined, {
-    type: input.succeeded ? "backup.succeeded" : "backup.failed",
-    subject: row.id,
+    type: run.succeeded ? "backup.succeeded" : "backup.failed",
+    subject: runId,
     fields: {},
   });
   if (notify) {
@@ -79,7 +100,7 @@ export async function recordBackup(
     await pulse(
       { db, key: notify.key, log: () => undefined },
       "backup",
-      input.succeeded ? "success" : "fail",
+      run.succeeded ? "success" : "fail",
     );
   }
 }
@@ -104,6 +125,8 @@ export async function listBackups(
     bytes: row.bytes === null ? null : Number(row.bytes),
     encrypted: row.encrypted,
     name: row.name,
+    origin: row.origin,
+    failure: row.failure,
   }));
 }
 
@@ -216,9 +239,14 @@ async function alertFacts(deps: AlertDeps, now: Date): Promise<AlertFacts> {
       .executeTakeFirst(),
   ]);
   const expires = deps.certificateExpires();
+  const { schedule, scheduledSince } = await readBackupSettings(deps.db);
   return {
     lastBackup: last ?? null,
     lastGoodBackup: lastGood ?? null,
+    backupsScheduled:
+      schedule && scheduledSince
+        ? { since: scheduledSince, every: schedule.every }
+        : null,
     storagePercent: await storagePercent(deps.files),
     certificateExpires: expires ? new Date(expires) : null,
     unreachableSources,

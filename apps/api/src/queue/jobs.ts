@@ -41,6 +41,8 @@ export const TASKS = {
   purge: "purge",
   /** The alerts kept in step with what the instance finds. */
   alerts: "alerts",
+  /** A backup the instance made has ended: whoever asked is told (ADR 0197). */
+  backupEnded: "backup_ended",
   /** The change trail's events older than it is kept for. */
   auditPurge: "audit_purge",
   trashPurge: "trash_purge",
@@ -195,6 +197,8 @@ export async function queueTransactionEvents(
     )
   `.execute(executor);
 }
+
+export const backupEndedPayloadSchema = z.object({ runId: z.uuid() });
 
 export const eventPayloadSchema = z.object({ event: rowEventSchema });
 

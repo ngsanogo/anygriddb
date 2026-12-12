@@ -49,6 +49,7 @@ what comes next is in the [roadmap](ROADMAP.md#next).
 | Email              | `nodemailer`, only when SMTP is configured                                                                           | MIT-0              |
 | Uploads            | `@fastify/multipart`                                                                                                 | MIT                |
 | Object storage     | `@aws-sdk/client-s3`, only with `STORAGE_DRIVER=s3`                                                                  | Apache-2.0         |
+| Backups            | `pg_dump` of the stack's PostgreSQL, in the image; `age-encryption` when a key is given (ADR 0197)                   | BSD-3-Clause       |
 | Thumbnails         | `sharp` (prebuilt libvips is LGPL-3.0-or-later)                                                                      | Apache-2.0         |
 | Rate limits        | `@fastify/rate-limit`, counted in PostgreSQL (ADR 0132)                                                              | MIT                |
 | Compression        | `@fastify/compress`: answers in Brotli or gzip; built files compressed at build time                                 | MIT                |

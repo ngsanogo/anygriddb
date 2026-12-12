@@ -9,15 +9,14 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CheckCircle2, XCircle } from "lucide-react";
 import { useId } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
-import { useFormatBytes } from "../../lib/format-bytes";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { SavedHere, useSaving } from "../shell/save-state";
+import { BackupsSection } from "./backups-section";
 import { NotificationDefaultsSection } from "./notification-defaults-section";
 import { intlLocale } from "../../lib/format";
 
@@ -41,7 +40,7 @@ export function useAlertText(): (
         const last = when(detail.lastGoodAt);
         return last
           ? t`No backup has succeeded for more than ${{ hours: detail.hours }} hours. The last that did: ${{ last }}.`
-          : t`No backup has succeeded yet: every one reported so far failed.`;
+          : t`No backup has succeeded yet.`;
       }
       case "backup_failed":
         return t`The last backup failed, on ${{ when: when(detail.failedAt) ?? "" }}.`;
@@ -68,13 +67,12 @@ export function useAlertText(): (
 }
 
 /**
- * The backups reported to the instance, the alerts open now, and what
- * administrators are told about (ROADMAP #17, #25). A scheduled task
- * keeps the alerts in step: this page reads them.
+ * The alerts open now, what administrators are told about (ROADMAP #25),
+ * and the instance's backups. A scheduled task keeps the alerts in step:
+ * this page reads them.
  */
 export function AlertsSection() {
   const { t, i18n } = useLingui();
-  const formatBytes = useFormatBytes();
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
@@ -170,7 +168,6 @@ export function AlertsSection() {
   if (state.isError) {
     return <LoadFailed error={state.error} />;
   }
-  const backups = state.data?.backups ?? [];
   const alerts = state.data?.alerts ?? [];
   return (
     <>
@@ -281,54 +278,7 @@ export function AlertsSection() {
 
       <NotificationDefaultsSection />
 
-      <RuledSection
-        title={t`Backups`}
-        description={t`The last backups reported to this instance. The backup script reports each of its runs; a backup made by other means can report itself (see the operations guide).`}
-        className="text-sm"
-      >
-        {state.data && backups.length === 0 ? (
-          <p className="text-muted-foreground">
-            {t`No backup has been reported yet. Until one is, no alert says that backups are late.`}
-          </p>
-        ) : null}
-        {backups.length > 0 ? (
-          <ul className="divide-y divide-border rounded-sm border border-border">
-            {backups.map((run) => (
-              <li
-                key={run.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
-              >
-                {run.succeeded ? (
-                  <CheckCircle2
-                    className="h-4 w-4 shrink-0 text-primary"
-                    aria-hidden
-                  />
-                ) : (
-                  <XCircle
-                    className="h-4 w-4 shrink-0 text-danger"
-                    aria-hidden
-                  />
-                )}
-                <span className="min-w-0 flex-1">
-                  {run.succeeded ? t`Succeeded` : t`Failed`} ·{" "}
-                  {when(run.finishedAt)}
-                  <span className="block truncate font-mono text-xs text-muted-foreground">
-                    {run.name}
-                  </span>
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {[
-                    run.bytes === null ? null : formatBytes(run.bytes),
-                    run.encrypted ? t`encrypted` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </RuledSection>
+      <BackupsSection />
     </>
   );
 }

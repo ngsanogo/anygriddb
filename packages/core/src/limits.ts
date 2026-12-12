@@ -481,6 +481,8 @@ export const LIMITS = {
   // More of what is kept, and for how long.
   "retention.closed_alerts_days": fixed("days", 90, "instance"),
   "retention.backup_runs_days": fixed("days", 400, "instance"),
+  "backup.service_tick_ms": fixed("milliseconds", 15_000, "instance"),
+  "backup.service_silence_ms": fixed("milliseconds", 90_000, "instance"),
   "retention.staged_file_hours": fixed("hours", 24, "instance"),
   "trail.table_open_hours": fixed("hours", 1, "account"),
   "logs.lines_kept": fixed("items", 500, "instance"),

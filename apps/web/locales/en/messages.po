@@ -802,6 +802,7 @@ msgstr "{dashboards, plural, one {# dashboard} other {# dashboards}}"
 msgid "{days, plural, one {# day} other {# days}}"
 msgstr "{days, plural, one {# day} other {# days}}"
 
+#: components/admin/backups-section.tsx
 #: components/settings/account-settings.tsx
 msgid "{days} days"
 msgstr "{days} days"
@@ -1187,6 +1188,10 @@ msgstr "{role}, through the group {group}"
 msgid "{size} B"
 msgstr "{size} B"
 
+#: components/admin/backups-section.tsx
+msgid "{size} free where they are kept."
+msgstr "{size} free where they are kept."
+
 #: lib/format-bytes.ts
 msgid "{size} GiB"
 msgstr "{size} GiB"
@@ -1384,6 +1389,7 @@ msgid "3 years"
 msgstr "3 years"
 
 #: components/admin/alerts-section.tsx
+#: components/admin/backups-section.tsx
 #: components/admin/health-tab.tsx
 #: components/settings/base-links.tsx
 #: components/table/share-dialog.tsx
@@ -1411,6 +1417,7 @@ msgid "6 months"
 msgstr "6 months"
 
 #: components/admin/alerts-section.tsx
+#: components/admin/backups-section.tsx
 #: components/admin/health-tab.tsx
 #: components/settings/base-links.tsx
 #: components/table/share-dialog.tsx
@@ -1421,6 +1428,7 @@ msgstr "7 days"
 msgid "9 months"
 msgstr "9 months"
 
+#: components/admin/backups-section.tsx
 #: components/settings/base-links.tsx
 #: components/table/share-dialog.tsx
 msgid "90 days"
@@ -1445,6 +1453,10 @@ msgstr "A backup failed"
 #: components/admin/notify-form.tsx
 msgid "A backup finished"
 msgstr "A backup finished"
+
+#: components/admin/backups-section.tsx
+msgid "A backup is being made, since {when}."
+msgstr "A backup is being made, since {when}."
 
 #: components/admin/limits-tab.tsx
 msgid "A backup's report"
@@ -2280,6 +2292,10 @@ msgstr "A workbook sent, not yet imported"
 msgid "A workbook waiting for its job"
 msgstr "A workbook waiting for its job"
 
+#: components/admin/backups-section.tsx
+msgid "A year"
+msgstr "A year"
+
 #: components/admin/security-tab.tsx
 msgid "A year at least: the trash restores a deleted row from this trail. What a shorter choice deletes cannot be brought back; signatures are never deleted."
 msgstr "A year at least: the trash restores a deleted row from this trail. What a shorter choice deletes cannot be brought back; signatures are never deleted."
@@ -3044,6 +3060,10 @@ msgctxt "keyboard key"
 msgid "Alt"
 msgstr "Alt"
 
+#: components/admin/backups-section.tsx
+msgid "Always"
+msgstr "Always"
+
 #: components/auth/auth-frame.tsx
 msgid "Amount"
 msgstr "Amount"
@@ -3499,6 +3519,10 @@ msgstr "Ask for AnyGridDB's own second factor too"
 msgid "Asked by the person"
 msgstr "Asked by the person"
 
+#: components/admin/backups-section.tsx
+msgid "asked for"
+msgstr "asked for"
+
 #: components/admin/limits-tab.tsx
 msgid "Asking for a newer version"
 msgstr "Asking for a newer version"
@@ -3679,6 +3703,14 @@ msgstr "Back to the fields"
 msgid "Back to the starting points"
 msgstr "Back to the starting points"
 
+#: components/admin/backups-section.tsx
+msgid "Back up"
+msgstr "Back up"
+
+#: components/admin/backups-section.tsx
+msgid "Back up now"
+msgstr "Back up now"
+
 #: components/admin/integrations-tab.tsx
 msgid "Back-channel logout URL"
 msgstr "Back-channel logout URL"
@@ -3690,6 +3722,10 @@ msgstr "Back-channel logout URL, to end sessions here when they end there:"
 #: components/admin/admin-overview.tsx
 msgid "Background jobs, deliveries of webhooks and notification channels, or automation runs that did not go through."
 msgstr "Background jobs, deliveries of webhooks and notification channels, or automation runs that did not go through."
+
+#: components/admin/backups-section.tsx
+msgid "Backing up…"
+msgstr "Backing up…"
 
 #: lib/key-names.ts
 msgctxt "keyboard key"
@@ -3721,7 +3757,7 @@ msgstr "Backup late"
 msgid "Backup report"
 msgstr "Backup report"
 
-#: components/admin/alerts-section.tsx
+#: components/admin/backups-section.tsx
 msgid "Backups"
 msgstr "Backups"
 
@@ -5252,6 +5288,7 @@ msgstr "Dates of the columns grouped by"
 msgid "Dates of the lines grouped by"
 msgstr "Dates of the lines grouped by"
 
+#: components/admin/backups-section.tsx
 #: components/dashboards/widget-form.tsx
 #: components/table/automations-page.tsx
 msgid "Day"
@@ -6063,7 +6100,11 @@ msgstr "Enabled again"
 msgid "Encodes the text to put it in a web address."
 msgstr "Encodes the text to put it in a web address."
 
-#: components/admin/alerts-section.tsx
+#: components/admin/backups-section.tsx
+msgid "Encrypt them to this age key"
+msgstr "Encrypt them to this age key"
+
+#: components/admin/backups-section.tsx
 msgid "encrypted"
 msgstr "encrypted"
 
@@ -6253,6 +6294,7 @@ msgstr "Every base"
 msgid "Every base of its author"
 msgstr "Every base of its author"
 
+#: components/admin/backups-section.tsx
 #: components/table/automations-page.tsx
 msgid "Every day"
 msgstr "Every day"
@@ -6311,6 +6353,7 @@ msgstr "Every token of every account stops working now, yours too: scripts, inte
 msgid "Every token of the instance"
 msgstr "Every token of the instance"
 
+#: components/admin/backups-section.tsx
 #: components/table/automations-page.tsx
 msgid "Every week"
 msgstr "Every week"
@@ -6494,7 +6537,7 @@ msgstr "Extend the selection"
 msgid "Extra tall"
 msgstr "Extra tall"
 
-#: components/admin/alerts-section.tsx
+#: components/admin/backups-section.tsx
 #: components/admin/support-tab.tsx
 #: components/table/automations-page.tsx
 msgid "Failed"
@@ -8336,6 +8379,10 @@ msgstr "Keep changes for"
 msgid "Keep deleted items for"
 msgstr "Keep deleted items for"
 
+#: components/admin/backups-section.tsx
+msgid "Keep each one for"
+msgstr "Keep each one for"
+
 #: components/admin/security-tab.tsx
 msgid "Keep events for"
 msgstr "Keep events for"
@@ -8423,6 +8470,10 @@ msgstr "Last activity {when}"
 #: components/admin/bases-tab.tsx
 msgid "Last activity is the newest change or export in one of the base's tables. Reading leaves no trace, unless a table records who opens it."
 msgstr "Last activity is the newest change or export in one of the base's tables. Reading leaves no trace, unless a table records who opens it."
+
+#: components/admin/backups-section.tsx
+msgid "Last backups"
+msgstr "Last backups"
 
 #: components/admin/security-tab.tsx
 msgid "Last batch sent {sent}, number {batch}."
@@ -9548,6 +9599,10 @@ msgstr "Newer release"
 msgid "Next"
 msgstr "Next"
 
+#: components/admin/backups-section.tsx
+msgid "Next backup: {when}."
+msgstr "Next backup: {when}."
+
 #: components/shell/shortcut-list.ts
 msgid "Next cell ({shift}: previous); at either end of the row, leaves the grid"
 msgstr "Next cell ({shift}: previous); at either end of the row, leaves the grid"
@@ -9664,10 +9719,6 @@ msgid "No automations on this table."
 msgstr "No automations on this table."
 
 #: components/admin/alerts-section.tsx
-msgid "No backup has been reported yet. Until one is, no alert says that backups are late."
-msgstr "No backup has been reported yet. Until one is, no alert says that backups are late."
-
-#: components/admin/alerts-section.tsx
 msgid "No backup has succeeded for"
 msgstr "No backup has succeeded for"
 
@@ -9676,8 +9727,20 @@ msgid "No backup has succeeded for more than {hours} hours. The last that did: {
 msgstr "No backup has succeeded for more than {hours} hours. The last that did: {last}."
 
 #: components/admin/alerts-section.tsx
-msgid "No backup has succeeded yet: every one reported so far failed."
-msgstr "No backup has succeeded yet: every one reported so far failed."
+msgid "No backup has succeeded yet."
+msgstr "No backup has succeeded yet."
+
+#: components/admin/backups-section.tsx
+msgid "No backup is scheduled."
+msgstr "No backup is scheduled."
+
+#: components/admin/backups-section.tsx
+msgid "No backup service runs beside this instance, so it makes no backup by itself. The operations guide says how to run one, and how a backup made by other means reports itself here."
+msgstr "No backup service runs beside this instance, so it makes no backup by itself. The operations guide says how to run one, and how a backup made by other means reports itself here."
+
+#: components/admin/backups-section.tsx
+msgid "No backup yet."
+msgstr "No backup yet."
 
 #: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
@@ -10507,6 +10570,10 @@ msgstr "Only the rows that match"
 #: components/oauth/consent-page.tsx
 msgid "Only these tables: {tables}"
 msgstr "Only these tables: {tables}"
+
+#: components/admin/backups-section.tsx
+msgid "Only when asked"
+msgstr "Only when asked"
 
 #: components/admin/source-page.tsx
 msgid "Only when the database offers no TLS. The password and every row then travel in clear on the network. Prefer pasting a certificate below."
@@ -11973,6 +12040,10 @@ msgstr "Reply"
 msgid "Reply to your comment"
 msgstr "Reply to your comment"
 
+#: components/admin/backups-section.tsx
+msgid "reported"
+msgstr "reported"
+
 #: components/admin/logs-tab.tsx
 msgid "Request"
 msgstr "Request"
@@ -12629,6 +12700,7 @@ msgid "Saturday"
 msgstr "Saturday"
 
 #: components/admin/account-actions.tsx
+#: components/admin/backups-section.tsx
 #: components/admin/group-page.tsx
 #: components/admin/limits-tab.tsx
 #: components/admin/roles-tab.tsx
@@ -12741,6 +12813,10 @@ msgstr "Scale"
 #: components/settings/second-factor.tsx
 msgid "Scan this code with your authenticator app."
 msgstr "Scan this code with your authenticator app."
+
+#: components/admin/backups-section.tsx
+msgid "scheduled"
+msgstr "scheduled"
 
 #: components/admin/notify-form.tsx
 msgid "Scheduled automations"
@@ -13218,6 +13294,14 @@ msgstr "Set by AnyGridDB."
 msgid "Set by AnyGridDB. How long a link, a code or a challenge lasts is the exchange's own and never changes."
 msgstr "Set by AnyGridDB. How long a link, a code or a challenge lasts is the exchange's own and never changes."
 
+#: components/admin/backups-section.tsx
+msgid "Set by the operator, in BACKUP_AGE_RECIPIENT."
+msgstr "Set by the operator, in BACKUP_AGE_RECIPIENT."
+
+#: components/admin/backups-section.tsx
+msgid "Set by the operator, in BACKUP_KEEP_DAYS."
+msgstr "Set by the operator, in BACKUP_KEEP_DAYS."
+
 #: components/admin/limits-tab.tsx
 msgid "Set here, each within its bounds; the pages one connection follows, by AnyGridDB."
 msgstr "Set here, each within its bounds; the pages one connection follows, by AnyGridDB."
@@ -13643,6 +13727,10 @@ msgstr "Signs in"
 #: components/admin/account-actions.tsx
 msgid "Signs in through its identity provider"
 msgstr "Signs in through its identity provider"
+
+#: components/admin/limits-tab.tsx
+msgid "Silence after which the backup service is away"
+msgstr "Silence after which the backup service is away"
 
 #: components/record/circuit-labels.ts
 msgid "Simple review"
@@ -14117,7 +14205,7 @@ msgstr "Subscribe"
 msgid "Subscribe to this calendar"
 msgstr "Subscribe to this calendar"
 
-#: components/admin/alerts-section.tsx
+#: components/admin/backups-section.tsx
 #: components/table/automations-page.tsx
 msgid "Succeeded"
 msgstr "Succeeded"
@@ -14550,6 +14638,30 @@ msgstr "The automation open"
 msgid "The automation ran"
 msgstr "The automation ran"
 
+#: lib/errors.ts
+msgid "The backup service does not answer: no backup was asked for"
+msgstr "The backup service does not answer: no backup was asked for"
+
+#: components/admin/backups-section.tsx
+msgid "The backup service has no password to read the database with. Start the whole stack again: it is made at the start."
+msgstr "The backup service has no password to read the database with. Start the whole stack again: it is made at the start."
+
+#: components/admin/backups-section.tsx
+msgid "The backup service has not answered since {when}. No backup is made until it runs again."
+msgstr "The backup service has not answered since {when}. No backup is made until it runs again."
+
+#: components/admin/limits-tab.tsx
+msgid "The backup service looks for a backup to make"
+msgstr "The backup service looks for a backup to make"
+
+#: components/admin/backups-section.tsx
+msgid "The backup service stopped before its end."
+msgstr "The backup service stopped before its end."
+
+#: components/admin/backups-section.tsx
+msgid "The backup service's log says why."
+msgstr "The backup service's log says why."
+
 #: components/admin/permission-labels.ts
 msgid "The base"
 msgstr "The base"
@@ -14717,6 +14829,14 @@ msgstr "The copy has not arrived. The table stays empty until then."
 msgid "The data and attached files will be erased. The audit history is kept."
 msgstr "The data and attached files will be erased. The audit history is kept."
 
+#: components/admin/backups-section.tsx
+msgid "The database could not be read to its end: the backup service's log says why."
+msgstr "The database could not be read to its end: the backup service's log says why."
+
+#: components/admin/backups-section.tsx
+msgid "The database, the files and the certificates, kept together. The encryption key of the instance is not in them: keep it apart, a backup's secrets stay sealed without it."
+msgstr "The database, the files and the certificates, kept together. The encryption key of the instance is not in them: keep it apart, a backup's secrets stay sealed without it."
+
 #: components/fields/formula-docs.ts
 msgid "The date after this many working days, Monday to Friday, skipping holidays."
 msgstr "The date after this many working days, Monday to Friday, skipping holidays."
@@ -14789,6 +14909,14 @@ msgstr "The file of this import is no longer kept. Drop it again, without the li
 msgid "The file's first rows, each value as the file holds it, under the field it goes to."
 msgstr "The file's first rows, each value as the file holds it, under the field it goes to."
 
+#: components/admin/backups-section.tsx
+msgid "The files could not be read to their end: the backup service's log says why."
+msgstr "The files could not be read to their end: the backup service's log says why."
+
+#: components/admin/backups-section.tsx
+msgid "The files of this instance are in an object store outside its stack: its backups do not hold them. Keep that bucket by its service's own means."
+msgstr "The files of this instance are in an object store outside its stack: its backups do not hold them. Keep that bucket by its service's own means."
+
 #: components/fields/field-editor.tsx
 msgid "The filter of these views will no longer apply, and they will show no rows until it is corrected: {views}."
 msgstr "The filter of these views will no longer apply, and they will show no rows until it is corrected: {views}."
@@ -14852,6 +14980,14 @@ msgstr "The first rows as {name} reads them"
 #: components/table/import-page.tsx
 msgid "The first rows of the file"
 msgstr "The first rows of the file"
+
+#: components/admin/backups-section.tsx
+msgid "The folder backups go to cannot be written. The operations guide says who must own it."
+msgstr "The folder backups go to cannot be written. The operations guide says who must own it."
+
+#: components/admin/backups-section.tsx
+msgid "The folder backups go to could not be written."
+msgstr "The folder backups go to could not be written."
 
 #: components/views/form-view.tsx
 msgid "The form closes before it opens: its link takes no answer."
@@ -14965,10 +15101,6 @@ msgstr "The largest value, number or date."
 #: components/admin/alerts-section.tsx
 msgid "The last backup failed, on {when}."
 msgstr "The last backup failed, on {when}."
-
-#: components/admin/alerts-section.tsx
-msgid "The last backups reported to this instance. The backup script reports each of its runs; a backup made by other means can report itself (see the operations guide)."
-msgstr "The last backups reported to this instance. The backup script reports each of its runs; a backup made by other means can report itself (see the operations guide)."
 
 #: components/fields/formula-docs.ts
 msgid "The last characters."
@@ -15141,6 +15273,10 @@ msgstr "The person, with a link sent by email"
 #: components/admin/limits-tab.tsx
 msgid "The proof Administration asks for"
 msgstr "The proof Administration asks for"
+
+#: components/admin/backups-section.tsx
+msgid "The public key age-keygen prints. Keep the private one away from this server: without it, nobody reads these backups back. Empty, they are not encrypted."
+msgstr "The public key age-keygen prints. Keep the private one away from this server: without it, nobody reads these backups back. Empty, they are not encrypted."
 
 #: components/table/filter-builder.tsx
 msgid "The reader's {attribute}"
@@ -15979,6 +16115,10 @@ msgstr "This invitation does not exist or has expired"
 msgid "This invitation does not exist or has expired."
 msgstr "This invitation does not exist or has expired."
 
+#: components/admin/backups-section.tsx
+msgid "This is not a whole age public key: one starts with age1 and is 62 characters long."
+msgstr "This is not a whole age public key: one starts with age1 and is 62 characters long."
+
 #: components/admin/sessions-tab.tsx
 msgid "This is who is signed in on the instance. Who has a table open is shown as “People here” on that table, not here."
 msgstr "This is who is signed in on the instance. Who has a table open is shown as “People here” on that table, not here."
@@ -16360,6 +16500,7 @@ msgstr "Tickets"
 msgid "Tickets with severity, assignee, and a report form."
 msgstr "Tickets with severity, assignee, and a report form."
 
+#: components/admin/backups-section.tsx
 #: components/admin/logs-tab.tsx
 #: components/table/automations-page.tsx
 msgid "Time"
@@ -16493,6 +16634,10 @@ msgstr "Told by the file's first bytes, so renaming it does not help. Nothing ti
 #: components/table/filter-builder.tsx
 msgid "tomorrow"
 msgstr "tomorrow"
+
+#: components/admin/backups-section.tsx
+msgid "Too little room was left where backups are kept."
+msgstr "Too little room was left where backups are kept."
 
 #: lib/errors.ts
 msgid "Too long for its field. Most characters allowed"

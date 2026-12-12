@@ -222,7 +222,7 @@ What each package owns, and where a change usually goes, is the table of
 cd docker && docker compose up -d --build
 ```
 
-The stack is PostgreSQL and AnyGridDB, with files on the `files` volume. `compose.s3.yml` adds RustFS and moves files there.
+The stack is PostgreSQL and AnyGridDB, with files on the `files` volume, and the service that makes the backups (ADR 0197, `apps/api/src/backups/`), which the application can neither read nor remove. `compose.s3.yml` adds RustFS and moves files there.
 
 Operator commands run in the API image as `anygriddb`: the first account's token, an administrator's way back in, the encryption keys, moving files between stores, a backup's report. [`docs/operations.md`](docs/operations.md) has each with its procedure.
 

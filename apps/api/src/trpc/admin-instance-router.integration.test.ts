@@ -652,10 +652,8 @@ describe("alerts", () => {
   });
 
   it("shows the backups reported and the alerts the scheduled check opened", async () => {
-    expect(await admin.call().admin.alerts()).toEqual({
-      backups: [],
-      alerts: [],
-    });
+    expect(await admin.call().admin.alerts()).toEqual({ alerts: [] });
+    expect((await admin.call().admin.backups()).runs).toEqual([]);
     await recordBackup(db, {
       startedAt: new Date(Date.now() - 600_000),
       succeeded: false,
@@ -665,13 +663,18 @@ describe("alerts", () => {
     });
     await checkAlerts(deps());
     const shown = await admin.call().admin.alerts();
-    expect(shown.backups).toEqual([
+    expect((await auditor.call().admin.backups()).runs).toEqual([
       expect.objectContaining({
         name: "nightly",
         succeeded: false,
         encrypted: true,
+        origin: "script",
+        failure: null,
       }),
     ]);
+    expect(await errorCode(manager.call().admin.backups())).toBe(
+      "access_denied",
+    );
     expect(shown.alerts.map((alert) => alert.kind).sort()).toEqual([
       "backup_failed",
       "backup_late",
@@ -682,6 +685,24 @@ describe("alerts", () => {
       "access_denied",
     );
     expect(await errorCode(person.call().admin.alerts())).toBe("access_denied");
+  });
+
+  it("asks the backup service for one, from whoever operates the instance", async () => {
+    expect(await errorCode(admin.call().admin.backUpNow())).toBe(
+      "backup_service_away",
+    );
+    await db.updateTable("backupService").set({ seenAt: new Date() }).execute();
+    for (const other of [auditor, manager, person]) {
+      expect(await errorCode(other.call().admin.backUpNow())).toBe(
+        "access_denied",
+      );
+    }
+    expect((await admin.call().admin.backups()).service.asked).toBe(false);
+    await admin.call().admin.backUpNow();
+    expect((await admin.call().admin.backups()).service).toMatchObject({
+      up: true,
+      asked: true,
+    });
   });
 
   it("spares an administrator the kinds they turn off, and no one else", async () => {

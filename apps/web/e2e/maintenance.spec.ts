@@ -112,3 +112,69 @@ test("maintenance keeps everyone but administrators out, and an announcement sho
     await control.end();
   }
 });
+
+// The journeys run the application alone: this one answers for the backup
+// service through the row the two share (ADR 0197), and takes what it
+// changes back, for the instance is everyone's.
+test("an administrator schedules the backups, and asks for one", async ({
+  page,
+}) => {
+  const control = new pg.Client({ connectionString: controlUrl });
+  await control.connect();
+  const started = new Date();
+  try {
+    const { email } = await signUpWithTable(page, "Admin Backups");
+    await control.query(MAKE_ADMINISTRATOR, [email]);
+    await page.goto("/admin/instance/health");
+    const section = page.locator("section").filter({
+      has: page.getByRole("heading", { name: "Backups", exact: true }),
+    });
+    await expect(section).toContainText("No backup service runs beside");
+    await expect(
+      section.getByRole("button", { name: "Back up now" }),
+    ).toBeHidden();
+
+    await control.query("update backup_service set seen_at = now()");
+    await page.reload();
+    await expect(section).toContainText("No backup is scheduled.");
+    await section.getByLabel("Back up", { exact: true }).selectOption("week");
+    await proveItIsYou(page);
+    await expect(section).toContainText("Next backup:");
+    await section.getByLabel("Day").selectOption({ label: "Wednesday" });
+    await expect(section.getByLabel("Day")).toHaveValue("3");
+    const key = section.getByLabel("Encrypt them to this age key");
+    await key.fill("age1notakey");
+    await expect(section).toContainText("This is not a whole age public key");
+    await expect(section.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(await accessibilityViolations(page)).toEqual([]);
+
+    await section.getByRole("button", { name: "Back up now" }).click();
+    await expect(
+      section.getByRole("button", { name: "Backing up…" }),
+    ).toBeDisabled();
+    // The service takes the request, makes the backup, and reports it.
+    await control.query(
+      "insert into backup_runs (started_at, succeeded, bytes, encrypted, name, origin, asked_by) select now(), true, 2048, false, 'grid-20261212T020000Z', 'person', asked_by from backup_service where asked_at is not null",
+    );
+    await control.query(
+      "update backup_service set seen_at = now(), asked_at = null, asked_by = null",
+    );
+    await expect(
+      section.getByRole("list", { name: "Last backups" }),
+    ).toContainText("grid-20261212T020000Z");
+    await expect(
+      section.getByRole("button", { name: "Back up now" }),
+    ).toBeEnabled();
+  } finally {
+    await control.query(
+      "update backup_service set seen_at = null, asked_at = null, asked_by = null",
+    );
+    await control.query("delete from backup_runs where started_at >= $1", [
+      started,
+    ]);
+    await control.query(
+      "delete from instance_settings where key = 'backupSchedule'",
+    );
+    await control.end();
+  }
+});

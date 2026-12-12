@@ -167,7 +167,9 @@ describe("backup.sh", () => {
     const done = await run(0);
     assert.equal(done.code, 0, done.stderr);
     assert.match(done.sql, /ALTER ROLE anygriddb_backup LOGIN/);
-    assert.match(done.sql, /PASSWORD NULL\s+NOSUPERUSER/);
+    assert.match(done.sql, /BYPASSRLS\s+NOSUPERUSER/);
+    // The one it has is the backup service's: it would lose its sign-in.
+    assert.doesNotMatch(done.sql, /PASSWORD/);
     assert.match(done.sql, /GRANT pg_read_all_data TO anygriddb_backup/);
     // As psql reads it: a backslash, not two.
     assert.match(done.sql, /^SELECT .* AS absent \\gset$/m);

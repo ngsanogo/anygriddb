@@ -1,11 +1,15 @@
 import { createHash, randomBytes, X509Certificate } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import {
+  chmod,
+  mkdir,
   mkdtemp,
   open,
   readdir,
   readFile,
   rm,
   stat,
+  symlink,
   utimes,
   writeFile,
 } from "node:fs/promises";
@@ -16,6 +20,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { keyRing, mintKey, parseKeyRing } from "../auth/key-ring.js";
 import {
   issueApplicationPassword,
+  issueBackupPassword,
   issueServiceCertificates,
   loadTls,
   refreshTls,
@@ -23,6 +28,7 @@ import {
   resetTlsFolder,
   sealedBy,
   serverNames,
+  shareWithBackups,
   TLS_CHECK_MS,
   TlsKeyUnreadable,
   type TlsSettings,
@@ -723,5 +729,54 @@ describe("the password of the application's role", () => {
     await rm(forApplication);
     await issueApplicationPassword(out, db, app);
     expect(await readFile(forApplication, "utf8")).toBe(made);
+  });
+});
+
+describe("what the backup service is given (ADR 0197)", () => {
+  const me = { uid: process.getuid?.() ?? 0, gid: process.getgid?.() ?? 0 };
+  const modeOf = async (path: string) => (await stat(path)).mode & 0o777;
+
+  it("is a password of its own, the application's folder without it", async () => {
+    const out = await mkdtemp(join(tmpdir(), "anygriddb-role-"));
+    const secret = await mkdtemp(join(tmpdir(), "anygriddb-role-"));
+    dirs.push(out, secret);
+    const [db, app] = [{ name: "db" }, { name: "app" }];
+    await issueApplicationPassword(out, db, app);
+    await issueBackupPassword(out, db, secret, me);
+    const made = await readFile(join(secret, "db_password"), "utf8");
+    expect(made).toMatch(/^[0-9a-f]{64}\n$/);
+    expect(await modeOf(join(secret, "db_password"))).toBe(0o400);
+    expect(await readFile(join(out, "db", "backup_password"), "utf8")).toBe(
+      made,
+    );
+    expect(await readdir(join(out, "app"))).toEqual(["db_password"]);
+    expect(await readFile(join(out, "app", "db_password"), "utf8")).not.toBe(
+      made,
+    );
+    await issueBackupPassword(out, db, secret, me);
+    expect(await readFile(join(secret, "db_password"), "utf8")).toBe(made);
+  });
+
+  it("reads by its group what is not the application's, and follows nothing put there", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "anygriddb-tls-"));
+    const elsewhere = await mkdtemp(join(tmpdir(), "anygriddb-tls-"));
+    dirs.push(dir, elsewhere);
+    const sealed = join(dir, "authority.key.enc");
+    const outside = join(elsewhere, "outside");
+    for (const path of [sealed, outside]) {
+      await writeFile(path, "sealed", { mode: 0o600 });
+      await chmod(path, 0o600);
+    }
+    await mkdir(join(dir, "moved"), { mode: 0o700 });
+    await symlink(outside, join(dir, "link"));
+    execFileSync("mkfifo", [join(dir, "pipe")]);
+    // The application's own are left as they are: it is the same user.
+    await shareWithBackups(dir, me, me.gid);
+    expect(await modeOf(sealed)).toBe(0o600);
+
+    await shareWithBackups(dir, { ...me, uid: me.uid + 1 }, me.gid);
+    expect(await modeOf(sealed)).toBe(0o640);
+    expect(await modeOf(join(dir, "moved"))).toBe(0o750);
+    expect(await modeOf(outside)).toBe(0o600);
   });
 });

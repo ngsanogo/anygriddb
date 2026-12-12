@@ -8,6 +8,38 @@ first.
 
 ## Unreleased
 
+**Before upgrading:** take the Compose files of this version with its
+image, as always: the stack has one more service, `backup`, and two more
+volumes. If you set `BACKUP_AGE_RECIPIENT` or `BACKUP_KEEP_DAYS` for
+`scripts/backup.sh`, the service keeps to them too; a key that is not a
+whole age public key stops it, and its log says so.
+
+### Added
+
+- The instance makes its own backups. In Administration, Instance,
+  Health: every day or every week at the hour chosen, or at once with
+  "Back up now"; how long each is kept; an age public key to encrypt them
+  to. They hold what those of `scripts/backup.sh` hold, and
+  `scripts/restore.sh` restores both. A service of its own makes them
+  (`backup` in `docker/compose.yml`, some 50 MB of memory): the
+  application can neither read nor remove them. Nothing is scheduled
+  until an administrator does it, and a crontab that runs
+  `scripts/backup.sh` goes on as before. They go to a volume of the
+  stack; `BACKUP_SERVICE_DIR` names a folder on another disk instead
+  (`docs/operations.md`, Backups). An instance on a PostgreSQL of your
+  own has no such service.
+- With a schedule set, administrators are told of a late backup from the
+  first one on. Until now an instance that had never reported a backup
+  raised no such alert.
+
+### Changed
+
+- The database role `anygriddb_backup`, which reads everything and
+  changes nothing, now has a password, made at the start and kept in a
+  volume only the database and the backup service mount. Nothing to do.
+- The last backups say who made them (the schedule, a person, or a report
+  from outside) and why one failed.
+
 ## 0.24.1 - 2026-12-12
 
 **Before upgrading: nothing to do.** On a MySQL or MariaDB source, a

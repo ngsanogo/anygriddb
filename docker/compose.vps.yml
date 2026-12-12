@@ -34,6 +34,9 @@ services:
   indexes:
     <<: *anygriddb-vps-image
 
+  backup:
+    <<: *anygriddb-vps-image
+
   app:
     <<: *anygriddb-vps-image
     ports: !override
