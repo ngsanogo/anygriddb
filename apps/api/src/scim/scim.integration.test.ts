@@ -246,6 +246,15 @@ describe("SCIM 2.0", () => {
         .execute(),
     ).toEqual([]);
 
+    // The same by its whole name, the schema before it (RFC 7644, 3.10).
+    for (const active of [true, false]) {
+      const turned = await call("PATCH", `/Users/${ada}`, {
+        schemas: [PATCH],
+        Operations: [{ op: "replace", path: `${USER}:active`, value: active }],
+      });
+      expect(turned.body.active).toBe(active);
+    }
+
     const replaced = await call("PUT", `/Users/${ada}`, {
       schemas: [USER],
       userName,
@@ -440,6 +449,18 @@ describe("SCIM 2.0", () => {
     expect(await role(eve)).toBe("editor");
     await setGroupRole(db, admin, { baseId, groupId, role: "viewer" });
     expect(await role(eve)).toBe("viewer");
+
+    // Okta renames a group with its id beside the new name.
+    for (const displayName of [`Sales ${suffix}`, `Ventes ${suffix}`]) {
+      const renamed = await call("PATCH", `/Groups/${groupId}`, {
+        schemas: [PATCH],
+        Operations: [{ op: "replace", value: { id: groupId, displayName } }],
+      });
+      expect(renamed.status).toBe(204);
+      expect((await call("GET", `/Groups/${groupId}`)).body.displayName).toBe(
+        displayName,
+      );
+    }
 
     const listed = await call(
       "GET",

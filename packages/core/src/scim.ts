@@ -73,6 +73,18 @@ export function scimErrorBody(error: ScimError) {
 const invalid = (message: string, type: ScimErrorType = "invalidValue") =>
   new ScimError(400, message, type);
 
+/**
+ * An attribute as it is named alone. A client may write its schema before
+ * it (RFC 7644, section 3.10), in any case: `urn:…:User:active`.
+ */
+function bareAttribute(path: string, schema: string): string {
+  const named = path.trim();
+  const prefix = `${schema}:`;
+  return named.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase()
+    ? named.slice(prefix.length)
+    : named;
+}
+
 /* ------------------------------------------------------------------ */
 /* Filters                                                             */
 /* ------------------------------------------------------------------ */
@@ -109,8 +121,8 @@ export function parseScimFilter(
 ): ScimFilter | null {
   if (filter === undefined || filter.trim() === "") return null;
   const match =
-    /^\s*([A-Za-z][\w.]*(?:\[\s*type\s+eq\s+"work"\s*\]\.value)?)\s+eq\s+"((?:[^"\\]|\\.)*)"\s*$/i.exec(
-      filter,
+    /^([A-Za-z][\w.]*(?:\[\s*type\s+eq\s+"work"\s*\]\.value)?)\s+eq\s+"((?:[^"\\]|\\.)*)"\s*$/i.exec(
+      bareAttribute(filter, resource === "user" ? SCIM_USER : SCIM_GROUP),
     );
   if (!match)
     throw invalid(
@@ -283,13 +295,23 @@ export function scimDisplayName(
   return unnamed;
 }
 
-/** The email of a user body: its primary email, else its user name. */
+type ScimEmail = { value: string; primary?: unknown; type?: unknown };
+
+/** The one said to be the account's main address, or its work one. */
+function mainEmail(emails: readonly ScimEmail[]): ScimEmail | undefined {
+  return (
+    emails.find((item) => flagSchema.safeParse(item.primary).data === true) ??
+    emails.find(
+      (item) =>
+        typeof item.type === "string" && item.type.toLowerCase() === "work",
+    )
+  );
+}
+
+/** The email of a user body: its main one, the first, or its user name. */
 function emailOf(body: z.infer<typeof userBodySchema>): string {
   const emails = body.emails ?? [];
-  const chosen =
-    emails.find((item) => item.primary === true) ??
-    emails.find((item) => item.type === "work") ??
-    emails[0];
+  const chosen = mainEmail(emails) ?? emails[0];
   for (const candidate of [chosen?.value, body.userName]) {
     const email = candidate?.trim().toLowerCase();
     if (email && isEmail(email)) return email;
@@ -359,6 +381,17 @@ export function parseScimPatch(body: unknown): ScimPatchOperation[] {
   return parsed.data.Operations;
 }
 
+/** The addresses an operation's value holds: texts, or `{ value }`. */
+function patchedEmails(value: unknown): ScimEmail[] {
+  return (Array.isArray(value) ? value : [value]).flatMap((item: unknown) => {
+    if (typeof item === "string") return [{ value: item }];
+    const email = item as ScimEmail | null | undefined;
+    return typeof email === "object" && typeof email?.value === "string"
+      ? [email]
+      : [];
+  });
+}
+
 const textValue = (value: unknown, path: string): string => {
   if (typeof value === "string") return value.trim();
   throw invalid(`${path} takes a text`);
@@ -386,7 +419,9 @@ export function patchScimUser(
     family?: string | null;
   } = {};
   const set = (rawPath: string, value: unknown, op: string) => {
-    const path = rawPath.trim().toLowerCase().replace(/\s+/g, " ");
+    const path = bareAttribute(rawPath, SCIM_USER)
+      .toLowerCase()
+      .replace(/\s+/g, " ");
     const enterprise = SCIM_ENTERPRISE.toLowerCase();
     if (path === enterprise) {
       // The extension whole: each field it holds, as its own path.
@@ -459,17 +494,12 @@ export function patchScimUser(
       case "emails":
       case "emails.value":
       case 'emails[type eq "work"].value': {
-        const list = Array.isArray(value) ? value : [value];
-        const first = list
-          .map((item) =>
-            typeof item === "string"
-              ? item
-              : item && typeof item === "object"
-                ? (item as { value?: unknown }).value
-                : undefined,
-          )
-          .find((item): item is string => typeof item === "string");
-        const email = first?.trim().toLowerCase();
+        const emails = patchedEmails(value);
+        const main = mainEmail(emails);
+        // An address added beside the account's own, another of its
+        // kinds: AnyGridDB keeps one, and it stays.
+        if (op === "add" && !main && emails[0]?.type !== undefined) return;
+        const email = (main ?? emails[0])?.value.trim().toLowerCase();
         if (!email || !isEmail(email)) throw invalid("Invalid email");
         next.email = email;
         return;
@@ -615,6 +645,9 @@ function memberIds(value: unknown): string[] {
   });
 }
 
+/** What a provider may repeat of a group, and nobody changes. */
+const GROUP_IDENTITY = new Set(["id", "schemas", "meta"]);
+
 /** Applies a group PatchOp's operations, in order. */
 export function patchScimGroup(
   current: ScimGroupState,
@@ -623,7 +656,7 @@ export function patchScimGroup(
   const next = { ...current, members: [...current.members] };
   const members = new Set(next.members);
   const apply = (op: string, rawPath: string | undefined, value: unknown) => {
-    const path = rawPath?.trim() ?? "";
+    const path = bareAttribute(rawPath ?? "", SCIM_GROUP);
     const one = /^members\[\s*value\s+eq\s+"([^"]+)"\s*\]$/i.exec(path);
     if (one) {
       if (op !== "remove")
@@ -662,7 +695,8 @@ export function patchScimGroup(
         for (const [key, inner] of Object.entries(
           value as Record<string, unknown>,
         )) {
-          apply(op, key, inner);
+          // What the group is called by, repeated beside what changes.
+          if (!GROUP_IDENTITY.has(key.toLowerCase())) apply(op, key, inner);
         }
         return;
       }

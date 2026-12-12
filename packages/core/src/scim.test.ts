@@ -10,8 +10,13 @@ import {
   SCIM_PATCH,
   ScimError,
   scimDisplayName,
+  scimErrorBody,
+  scimGroupResource,
+  scimList,
   scimPage,
+  scimResourceTypes,
   scimSchemas,
+  scimServiceProviderConfig,
   scimUserResource,
   type ScimUserState,
 } from "./scim";
@@ -62,6 +67,16 @@ describe("parseScimFilter", () => {
       value: "Ventes",
     });
     expect(parseScimFilter("user", undefined)).toBeNull();
+    expect(parseScimFilter("user", "  ")).toBeNull();
+    for (const spaced of [
+      '  emails.value   eq   "a@b.c"  ',
+      'emails[type  eq  "work"].value eq "a@b.c"',
+    ]) {
+      expect(parseScimFilter("user", spaced)).toEqual({
+        attribute: "email",
+        value: "a@b.c",
+      });
+    }
   });
 
   it("refuses what it cannot answer exactly", () => {
@@ -510,5 +525,461 @@ describe("SCIM's enterprise extension (ADR 0142)", () => {
         (schema) => schema.id,
       ),
     ).toContain(ENTERPRISE);
+  });
+});
+
+describe("what a provider may write otherwise", () => {
+  const USER = "urn:ietf:params:scim:schemas:core:2.0:User";
+  const GROUP = "urn:ietf:params:scim:schemas:core:2.0:Group";
+  const group = { displayName: "Ventes", externalId: null, members: ["u1"] };
+
+  it("renames a group whose id comes beside its name", () => {
+    expect(
+      patchScimGroup(
+        group,
+        patch({
+          op: "replace",
+          value: { id: "g1", schemas: [GROUP], displayName: "Ventes Europe" },
+        }),
+      ),
+    ).toEqual({ ...group, displayName: "Ventes Europe" });
+    // Named as what to change, it is refused: an id never changes.
+    expect(
+      scimType(() =>
+        patchScimGroup(
+          group,
+          patch({ op: "replace", path: "id", value: "g2" }),
+        ),
+      ),
+    ).toBe("400 invalidPath");
+  });
+
+  it("takes an attribute by its whole name, its schema before it", () => {
+    expect(
+      patchScimUser(
+        ada,
+        patch(
+          { op: "replace", path: `${USER}:active`, value: false },
+          { op: "replace", path: `${USER}:name.familyName`, value: "King" },
+          { op: "remove", path: `${USER.toUpperCase()}:externalId` },
+        ),
+      ),
+    ).toMatchObject({
+      active: false,
+      displayName: "Ada King",
+      externalId: null,
+    });
+    expect(
+      patchScimUser(
+        ada,
+        patch({ op: "replace", value: { [`${USER}:active`]: "False" } }),
+      ).active,
+    ).toBe(false);
+    expect(
+      scimType(() =>
+        patchScimUser(ada, patch({ op: "remove", path: `${USER}:active` })),
+      ),
+    ).toBe("400 mutability");
+    expect(
+      patchScimGroup(
+        group,
+        patch(
+          { op: "add", path: `${GROUP}:members`, value: [{ value: "u2" }] },
+          { op: "remove", path: `${GROUP}:members[value eq "u1"]` },
+        ),
+      ).members,
+    ).toEqual(["u2"]);
+    expect(
+      parseScimFilter("user", `${USER}:userName eq "ada@corp.example"`),
+    ).toEqual({ attribute: "userName", value: "ada@corp.example" });
+    expect(parseScimFilter("group", `${GROUP}:displayName eq "V"`)).toEqual({
+      attribute: "displayName",
+      value: "V",
+    });
+    // The other resource's schema is not this one's.
+    expect(
+      scimType(() => parseScimFilter("user", `${GROUP}:displayName eq "V"`)),
+    ).toBe("400 invalidFilter");
+  });
+
+  it("knows an account by its main address, wherever it is in the list", () => {
+    const addresses = [
+      { value: "ada@home.example", type: "home" },
+      { value: "Ada@New.Example", type: "Work" },
+      { value: "a.lovelace@new.example", primary: "True" },
+    ];
+    const emailAfter = (op: string, value: unknown, path = "emails") =>
+      patchScimUser(ada, patch({ op, path, value })).email;
+    expect(emailAfter("replace", addresses)).toBe("a.lovelace@new.example");
+    expect(emailAfter("replace", addresses.slice(0, 2))).toBe(
+      "ada@new.example",
+    );
+    expect(emailAfter("replace", addresses.slice(0, 1))).toBe(
+      "ada@home.example",
+    );
+    expect(
+      parseScimUser({ userName: "ada", emails: addresses.slice(0, 2) }).email,
+    ).toBe("ada@new.example");
+    // Added beside the account's own, one that is not said to be the main
+    // one takes nothing's place.
+    expect(emailAfter("add", addresses.slice(0, 1))).toBe(ada.email);
+    expect(emailAfter("add", addresses[0])).toBe(ada.email);
+    expect(emailAfter("add", addresses)).toBe("a.lovelace@new.example");
+    expect(emailAfter("add", "ada@plain.example")).toBe("ada@plain.example");
+    expect(emailAfter("add", [{ value: "ada@bare.example" }])).toBe(
+      "ada@bare.example",
+    );
+    expect(scimType(() => emailAfter("replace", []))).toBe("400 invalidValue");
+    expect(
+      scimType(() => emailAfter("replace", [{ value: "no address" }])),
+    ).toBe("400 invalidValue");
+  });
+});
+
+describe("what a provider reads", () => {
+  const base = "https://grid.example.org/scim/v2";
+  const core = "urn:ietf:params:scim:schemas:core:2.0";
+  const messages = "urn:ietf:params:scim:api:messages:2.0";
+  const enterprise =
+    "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User";
+  const created = new Date("2026-01-01T00:00:00Z");
+  const updated = new Date("2026-02-01T00:00:00Z");
+
+  it("is an account, with its groups, and only the fields it has", () => {
+    expect(
+      scimUserResource(
+        {
+          ...ada,
+          id: "u1",
+          created,
+          groups: [{ id: "g1", displayName: "Ventes" }],
+        },
+        base,
+      ),
+    ).toEqual({
+      schemas: [`${core}:User`],
+      id: "u1",
+      externalId: "00u1",
+      userName: "ada@corp.example",
+      displayName: "Ada Lovelace",
+      name: {
+        formatted: "Ada Lovelace",
+        givenName: "Ada",
+        familyName: "Lovelace",
+      },
+      emails: [{ value: "ada@corp.example", type: "work", primary: true }],
+      active: true,
+      groups: [{ value: "g1", display: "Ventes", $ref: `${base}/Groups/g1` }],
+      meta: {
+        resourceType: "User",
+        created: "2026-01-01T00:00:00.000Z",
+        lastModified: "2026-01-01T00:00:00.000Z",
+        location: `${base}/Users/u1`,
+      },
+    });
+    const bare = scimUserResource(
+      {
+        ...ada,
+        id: "u1",
+        created,
+        externalId: null,
+        givenName: null,
+        familyName: null,
+      },
+      base,
+    );
+    expect(bare).not.toHaveProperty("externalId");
+    expect(bare.name).toEqual({ formatted: "Ada Lovelace" });
+    expect(bare.groups).toEqual([]);
+  });
+
+  it("is a group, with its members only when they were read", () => {
+    const group = {
+      id: "g1",
+      displayName: "Ventes",
+      externalId: "00g1",
+      created,
+      updated,
+    };
+    const read = {
+      schemas: [`${core}:Group`],
+      id: "g1",
+      externalId: "00g1",
+      displayName: "Ventes",
+      meta: {
+        resourceType: "Group",
+        created: "2026-01-01T00:00:00.000Z",
+        lastModified: "2026-02-01T00:00:00.000Z",
+        location: `${base}/Groups/g1`,
+      },
+    };
+    expect(scimGroupResource(group, base)).toEqual(read);
+    expect(
+      scimGroupResource(
+        {
+          ...group,
+          externalId: null,
+          members: [{ id: "u1", displayName: "Ada" }],
+        },
+        base,
+      ),
+    ).toEqual({
+      ...read,
+      externalId: undefined,
+      members: [{ value: "u1", display: "Ada", $ref: `${base}/Users/u1` }],
+    });
+  });
+
+  it("is a page of a list, and an error in SCIM's own words", () => {
+    expect(scimList([{ id: "u1" }], 12, 11)).toEqual({
+      schemas: [`${messages}:ListResponse`],
+      totalResults: 12,
+      startIndex: 11,
+      itemsPerPage: 1,
+      Resources: [{ id: "u1" }],
+    });
+    expect(
+      scimErrorBody(new ScimError(409, "Already there", "uniqueness")),
+    ).toEqual({
+      schemas: [`${messages}:Error`],
+      status: "409",
+      scimType: "uniqueness",
+      detail: "Already there",
+    });
+    expect(scimErrorBody(new ScimError(404, "Not found"))).toEqual({
+      schemas: [`${messages}:Error`],
+      status: "404",
+      detail: "Not found",
+    });
+  });
+
+  it("is what this server can do, and no more", () => {
+    expect(scimServiceProviderConfig(base)).toEqual({
+      schemas: [`${core}:ServiceProviderConfig`],
+      documentationUri: "https://datatracker.ietf.org/doc/html/rfc7644",
+      patch: { supported: true },
+      bulk: { supported: false, maxOperations: 0, maxPayloadSize: 0 },
+      filter: { supported: true, maxResults: 200 },
+      changePassword: { supported: false },
+      sort: { supported: false },
+      etag: { supported: false },
+      authenticationSchemes: [
+        expect.objectContaining({ type: "oauthbearertoken", primary: true }),
+      ],
+      meta: {
+        resourceType: "ServiceProviderConfig",
+        location: `${base}/ServiceProviderConfig`,
+      },
+    });
+    const described = (
+      id: string,
+      endpoint: string,
+      extra: Record<string, unknown> = {},
+    ) => ({
+      schemas: [`${core}:ResourceType`],
+      id,
+      name: id,
+      endpoint,
+      schema: `${core}:${id}`,
+      ...extra,
+      meta: {
+        resourceType: "ResourceType",
+        location: `${base}/ResourceTypes/${id}`,
+      },
+    });
+    expect(scimResourceTypes(base)).toEqual([
+      described("User", "/Users", {
+        schemaExtensions: [{ schema: enterprise, required: false }],
+      }),
+      described("Group", "/Groups"),
+    ]);
+  });
+
+  it("is each attribute it keeps, as it keeps it", () => {
+    type Attribute = {
+      name: string;
+      type: string;
+      multiValued: boolean;
+      required: boolean;
+      mutability: string;
+      uniqueness: string;
+      subAttributes?: Attribute[];
+    };
+    // A line for each: its name, then what is not the common case.
+    const line = (held: Attribute): string =>
+      [
+        held.name,
+        held.type === "string" ? "" : held.type,
+        held.multiValued ? "many" : "",
+        held.required ? "required" : "",
+        held.mutability === "readWrite" ? "" : held.mutability,
+        held.uniqueness === "none" ? "" : held.uniqueness,
+        held.subAttributes
+          ? `(${held.subAttributes.map(line).join(", ")})`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    const schemas = scimSchemas(base);
+    expect(
+      schemas.map(({ id, name, attributes }) => [
+        id,
+        name,
+        ...attributes.map((held) => line(held as Attribute)),
+      ]),
+    ).toEqual([
+      [
+        `${core}:User`,
+        "User",
+        "userName required server",
+        "displayName",
+        "name complex (formatted, givenName, familyName)",
+        "emails complex many (value, type, primary boolean)",
+        "active boolean",
+        "groups complex many readOnly (value, display)",
+      ],
+      [
+        enterprise,
+        "EnterpriseUser",
+        "department",
+        "division",
+        "organization",
+        "costCenter",
+      ],
+      [
+        `${core}:Group`,
+        "Group",
+        "displayName required server",
+        "members complex many (value, display)",
+      ],
+    ]);
+    expect(schemas[0]?.attributes[1]).toEqual({
+      name: "displayName",
+      type: "string",
+      multiValued: false,
+      required: false,
+      caseExact: false,
+      mutability: "readWrite",
+      returned: "default",
+      uniqueness: "none",
+    });
+    for (const { schemas: of, id, meta } of schemas) {
+      expect(of).toEqual([`${core}:Schema`]);
+      expect(meta).toEqual({
+        resourceType: "Schema",
+        location: `${base}/Schemas/${id}`,
+      });
+    }
+  });
+});
+
+describe("what a provider is refused", () => {
+  const group = { displayName: "Ventes", externalId: "00g1", members: ["u1"] };
+  const user = (...operations: unknown[]) =>
+    scimType(() => patchScimUser(ada, patch(...operations)));
+  const onGroup = (...operations: unknown[]) =>
+    scimType(() => patchScimGroup(group, patch(...operations)));
+
+  it("is a value of another kind than the attribute's", () => {
+    for (const path of [
+      "userName",
+      "externalId",
+      "displayName",
+      "name.formatted",
+      "name.givenName",
+      "name.familyName",
+      "name",
+    ]) {
+      expect([path, user({ op: "replace", path, value: 7 })]).toEqual([
+        path,
+        "400 invalidValue",
+      ]);
+    }
+    expect(user({ op: "replace", path: "userName", value: " " })).toBe(
+      "400 invalidValue",
+    );
+    expect(user({ op: "replace", path: "name", value: null })).toBe(
+      "400 invalidValue",
+    );
+    for (const value of [" ", 7, null]) {
+      expect(onGroup({ op: "replace", path: "displayName", value })).toBe(
+        "400 invalidValue",
+      );
+      expect(onGroup({ op: "add", path: "members", value: [value] })).toBe(
+        "400 invalidValue",
+      );
+    }
+    expect(onGroup({ op: "add", path: "externalId", value: 7 })).toBe(
+      "400 invalidValue",
+    );
+  });
+
+  it("is an operation that does not say on what", () => {
+    for (const value of [undefined, null, "Ventes"]) {
+      expect(user({ op: "replace", value })).toBe("400 noTarget");
+      expect(onGroup({ op: "replace", value })).toBe("400 noTarget");
+    }
+  });
+
+  it("is a request whose shape is not SCIM's", () => {
+    for (const body of [
+      null,
+      { Operations: [{ op: "add", path: "active", value: true }] },
+      { schemas: [SCIM_PATCH], Operations: [] },
+      { schemas: [SCIM_PATCH], Operations: [{ op: "move", path: "active" }] },
+    ]) {
+      expect(scimType(() => parseScimPatch(body))).toBe("400 invalidSyntax");
+    }
+    expect(scimType(() => parseScimGroup({ displayName: " " }))).toBe(
+      "400 invalidSyntax",
+    );
+    expect(
+      scimType(() =>
+        parseScimGroup({ displayName: "Ventes", members: [{ value: "" }] }),
+      ),
+    ).toBe("400 invalidSyntax");
+  });
+
+  it("takes the rest: a name whole, a key taken back, a member by its id", () => {
+    expect(
+      patchScimUser(
+        ada,
+        patch(
+          { op: "replace", path: "externalId", value: null },
+          { op: "replace", path: "userName", value: " ada.king " },
+          {
+            op: "replace",
+            path: "name",
+            value: { givenName: "Ada", familyName: "King" },
+          },
+        ),
+      ),
+    ).toMatchObject({
+      externalId: null,
+      userName: "ada.king",
+      displayName: "Ada King",
+      familyName: "King",
+    });
+    expect(
+      patchScimUser(
+        ada,
+        patch({ op: "replace", path: "name", value: { formatted: "A. King" } }),
+      ),
+    ).toEqual({ ...ada, displayName: "A. King" });
+    expect(
+      patchScimGroup(
+        group,
+        patch(
+          { op: "add", path: "members", value: " u2 " },
+          { op: "remove", path: "externalId" },
+        ),
+      ),
+    ).toEqual({ ...group, externalId: null, members: ["u1", "u2"] });
+    expect(
+      patchScimGroup(
+        group,
+        patch({ op: "replace", path: "externalId", value: "00g2" }),
+      ).externalId,
+    ).toBe("00g2");
   });
 });
