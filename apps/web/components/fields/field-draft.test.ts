@@ -1,3 +1,4 @@
+import type { FieldType } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn, CatalogTable } from "../../lib/types";
 import {
@@ -809,6 +810,93 @@ describe("fieldRequest", () => {
       expect(named(" Budget ")).toMatchObject({ input: { label: "Budget" } });
       expect(named("  ")).toMatchObject({ input: { label: undefined } });
     }
+  });
+
+  it("keeps what it has no control for, whatever the setting changed", () => {
+    const sent = (
+      fieldType: FieldType,
+      config: Record<string, unknown>,
+      change: Partial<FieldDraft> = {},
+    ) => {
+      const editing = column({ name: "f", fieldType, config });
+      const request = fieldRequest(
+        { ...draftOf(editing, table, tables), ...change },
+        { mode: "edit", column: editing },
+        table,
+      );
+      return request.call === "updateColumn" ? request.input.config : null;
+    };
+    // A client's key, shown in plain digits; a default given through the API.
+    expect(
+      sent(
+        "number",
+        {
+          number: { precision: 0, thousands: false },
+          min: "0",
+          defaultValue: 5,
+        },
+        { precision: "2", numberMin: "" },
+      ),
+    ).toEqual({
+      number: { precision: 2, style: "decimal", thousands: false },
+      defaultValue: 5,
+    });
+    expect(
+      sent(
+        "datetime",
+        { date: { format: "iso", timeZone: "Asia/Tokyo", hour12: true } },
+        { dateFormat: "eu" },
+      ),
+    ).toEqual({ date: { format: "eu", timeZone: "Asia/Tokyo", hour12: true } });
+    const options = [{ name: "Open", color: "gray" }];
+    expect(
+      sent("single_select", {
+        options,
+        preventNewOptions: true,
+        defaultValue: "Open",
+        appearance: "radio",
+      }),
+    ).toEqual({
+      options,
+      preventNewOptions: true,
+      defaultValue: "Open",
+      appearance: "radio",
+    });
+    expect(sent("long_text", { richText: true, defaultValue: "-" })).toEqual({
+      richText: true,
+      defaultValue: "-",
+    });
+    expect(
+      sent("rollup", {
+        relation: "project",
+        target: "name",
+        fn: "count",
+        number: { precision: 1 },
+      }),
+    ).toEqual({ number: { precision: 1 } });
+    // A setting it has a control for goes when its control is emptied.
+    expect(
+      sent(
+        "text",
+        { mask: "AA", maxLength: 2, appearance: "qr" },
+        { textMask: "", textMaxLength: "", appearance: "" },
+      ),
+    ).toEqual({});
+  });
+
+  it("keeps none of another type's settings when the type changes", () => {
+    const editing = column({
+      name: "f",
+      fieldType: "number",
+      config: { number: { thousands: false }, defaultValue: 5 },
+    });
+    expect(
+      fieldRequest(
+        { ...draftOf(editing, table, tables), fieldType: "duration" },
+        { mode: "edit", column: editing },
+        table,
+      ),
+    ).toMatchObject({ input: { config: { durationFormat: "h:mm" } } });
   });
 
   it("renames an option only when its name changed, spaces aside", () => {

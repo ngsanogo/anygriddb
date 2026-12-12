@@ -26,6 +26,13 @@ first.
   long lists of folders, views and dashboards. An order that names an item
   twice and forgets another is refused, and moving an item writes only the
   places that change.
+- Changing a field in its dialog keeps the settings the dialog does not
+  show. Renaming a field, or writing its description, took away its default
+  value, a date's own time zone, the plain digits of a client's key (`1234`
+  became `1,234`), and the mark that closes a client's list to new options.
+- A list's default value follows its option when it is renamed, and goes
+  with it when it is taken out: new rows were given an option that no longer
+  existed. A default that a field refuses is answered `invalid_default`.
 
 ## 0.26.0 - 2026-12-12
 
