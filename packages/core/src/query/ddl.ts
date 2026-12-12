@@ -6,6 +6,7 @@ import {
 import { isReservedColumnName } from "../names";
 import { assertIdentifier, quoteIdent, type ParameterizedSql } from "./params";
 import { AppError } from "../errors";
+import { MAX_TABLE_FIELDS } from "../limits";
 import type { SortIndex } from "./read";
 
 /**
@@ -75,7 +76,7 @@ export function buildCreateTable(input: {
   columns: readonly DdlColumn[];
 }): ParameterizedSql[] {
   assertIdentifier(input.table, "table name");
-  if (input.columns.length > 200) {
+  if (input.columns.length > MAX_TABLE_FIELDS) {
     throw new AppError("invalid_column_count");
   }
   const seen = new Set<string>();

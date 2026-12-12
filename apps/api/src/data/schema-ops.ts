@@ -59,6 +59,7 @@ import {
   storedFilter,
   viewConfigToRead,
   ceilingOf,
+  MAX_TABLE_FIELDS,
 } from "@anygriddb/core";
 
 export { PRIMARY_TYPES };
@@ -619,7 +620,7 @@ export async function addColumn(
 ): Promise<{ id: string; name: string }> {
   const { table, rows } = await tableRows(db, tableId);
   const existing = ownColumns(rows, table.id);
-  if (existing.length >= 500) {
+  if (existing.length >= MAX_TABLE_FIELDS) {
     throw new AppError("invalid_column_count");
   }
   const planned = planColumn(

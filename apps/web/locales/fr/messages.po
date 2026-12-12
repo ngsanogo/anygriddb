@@ -6685,6 +6685,10 @@ msgstr "Champs à remplir"
 msgid "Fields marked with an asterisk need a value before the row is added."
 msgstr "Les champs marqués d’un astérisque doivent être remplis avant l’ajout de la ligne."
 
+#: components/admin/limits-tab.tsx
+msgid "Fields of a table"
+msgstr "Champs d’une table"
+
 #: components/admin/source-page.tsx
 msgid "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
 msgstr "Les champs ajoutés aux tables de cette source y sont conservés, une table latérale par table exposée (une base de données sur MySQL et MariaDB, le schéma du compte lui-même sur Oracle). Laissé vide, AnyGridDB les conserve dans sa propre base : ils filtrent une vue, mais ne peuvent ni la trier ni la regrouper. Les tables du client ne sont jamais modifiées."
@@ -8758,6 +8762,10 @@ msgstr "Liens qu’un instantané porte par champ"
 #: components/admin/bases-tab.tsx
 msgid "Links and feeds"
 msgstr "Liens et flux"
+
+#: components/admin/limits-tab.tsx
+msgid "Links of a snapshot"
+msgstr "Liens d’un instantané"
 
 #: components/admin/security-tab.tsx
 msgid "Links that no longer fit stop opening at once, and open again if you change your mind."
@@ -17323,6 +17331,10 @@ msgstr "Vues"
 #: components/admin/permission-labels.ts
 msgid "Views everyone with a role sees, and their order."
 msgstr "Les vues que voit quiconque a un rôle, et leur ordre."
+
+#: components/admin/limits-tab.tsx
+msgid "Views of a table in a snapshot"
+msgstr "Vues d’une table dans un instantané"
 
 #: components/admin/security-tab.tsx
 msgid "Waiting for the trail's index, which a long trail gets after the start: run anygriddb database indexes as the tables' owner."

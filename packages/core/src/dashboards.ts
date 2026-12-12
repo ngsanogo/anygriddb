@@ -4,6 +4,9 @@ import { columnNameSchema, labelSchema } from "./names";
 import { AGGREGATE_FNS, MAX_HISTOGRAM_BINS } from "./query/read";
 import { descriptionSchema, wholeOrderSchema } from "./schemas";
 
+/** The widgets of one dashboard: all of them move in one call. */
+export const MAX_DASHBOARD_WIDGETS = ceilingOf("snapshot.widgets");
+
 export const DASHBOARD_WIDGET_KINDS = [
   "metric",
   "chart",
@@ -379,7 +382,7 @@ export const layoutWidgetsInputSchema = z
     widgets: z
       .array(z.object({ id: z.uuid(), ...widgetPlace }).strict())
       .min(1)
-      .max(48),
+      .max(MAX_DASHBOARD_WIDGETS),
   })
   .strict();
 

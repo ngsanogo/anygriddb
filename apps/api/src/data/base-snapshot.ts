@@ -34,6 +34,8 @@ import {
   MAX_SNAPSHOT_LINE_BYTES,
   MAX_SNAPSHOT_LINK_PAIRS,
   MAX_SNAPSHOT_ROWS,
+  MAX_SNAPSHOT_LINKS,
+  MAX_SNAPSHOT_VIEWS,
   MAX_SNAPSHOT_WIDGETS,
   normalizeViewConfig,
   ownSnapshotLineSchema,
@@ -535,6 +537,9 @@ async function describeBase(
     const shared = (viewsOf.get(table.id) ?? []).filter(
       (view) => !view.ownerId,
     );
+    if (shared.length > MAX_SNAPSHOT_VIEWS) {
+      throw new AppError("too_large_snapshot");
+    }
     placed.set(table.id, {
       key,
       views: new Map(shared.map((view, rank) => [view.id, rank])),
@@ -625,6 +630,12 @@ async function describeBase(
       userColumns: typed("user"),
       links,
     });
+  }
+  if (
+    snapshotLinks.length > MAX_SNAPSHOT_LINKS ||
+    computed.length > MAX_SNAPSHOT_LINKS
+  ) {
+    throw new AppError("too_large_snapshot");
   }
   return {
     base: { name: base.name, description: base.description },

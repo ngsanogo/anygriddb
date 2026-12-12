@@ -5,6 +5,7 @@ import {
   deleteWidgetInputSchema,
   getDashboardInputSchema,
   layoutWidgetsInputSchema,
+  MAX_DASHBOARD_WIDGETS,
   listDashboardsInputSchema,
   updateDashboardInputSchema,
   widgetDataInputSchema,
@@ -470,13 +471,14 @@ describe("what each call on dashboards takes", () => {
     ]);
   });
 
-  it("lays out 1 to 48 widgets, each on the grid", () => {
+  it("lays out every widget a dashboard holds, each on the grid", () => {
     const place = { id, x: 5, y: WIDGET_ROW_MAX, w: 2, h: 12 };
     const layout = (widgets: unknown[]) =>
       takes(layoutWidgetsInputSchema, { dashboardId: id, widgets });
     expect(layout([place])).toBe(true);
-    expect(layout(Array.from({ length: 48 }, () => place))).toBe(true);
-    expect(layout(Array.from({ length: 49 }, () => place))).toBe(false);
+    const most = Array.from({ length: MAX_DASHBOARD_WIDGETS }, () => place);
+    expect(layout(most)).toBe(true);
+    expect(layout([...most, place])).toBe(false);
     expect(layout([])).toBe(false);
     for (const wrong of [
       { x: -1 },

@@ -33,6 +33,12 @@ first.
 - A list's default value follows its option when it is renamed, and goes
   with it when it is taken out: new rows were given an option that no longer
   existed. A default that a field refuses is answered `invalid_default`.
+- A base that holds a table of more than 200 fields or 50 shared views, or
+  more than 500 links, can be exported, copied, and kept as a restore
+  point: each failed with no reason given. Such a table's columns can be
+  put in order and hidden, its form laid out, and its rules set. A table is
+  made, copied and written whole up to the 500 fields it may hold.
+- A dashboard of more than 48 widgets can be arranged again.
 
 ## 0.26.0 - 2026-12-12
 

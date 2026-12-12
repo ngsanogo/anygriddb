@@ -15,7 +15,7 @@ import {
 import { isIsoDateTime } from "./iso-date";
 import { columnNameSchema } from "./names";
 import { AGGREGATE_FNS, groupSpecSchema, rowSortSchema } from "./query/read";
-import { ceilingOf } from "./limits";
+import { ceilingOf, MAX_TABLE_FIELDS } from "./limits";
 
 const VIEW_TYPES = [
   "grid",
@@ -39,7 +39,7 @@ export const MAX_VIEW_SORTS = ceilingOf("view.sorts");
 export const MAX_VIEW_GROUPS = ceilingOf("view.groups");
 export const MAX_FROZEN_COLUMNS = ceilingOf("view.frozen_fields");
 
-const columnList = z.array(columnNameSchema).max(200);
+const columnList = z.array(columnNameSchema).max(MAX_TABLE_FIELDS);
 
 const formFieldSchema = z
   .object({
@@ -72,7 +72,7 @@ const formConfigSchema = z
      */
     openFrom: instantSchema.optional(),
     openUntil: instantSchema.optional(),
-    fields: z.array(formFieldSchema).max(200).optional(),
+    fields: z.array(formFieldSchema).max(MAX_TABLE_FIELDS).optional(),
   })
   .strict();
 

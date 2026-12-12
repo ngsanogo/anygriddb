@@ -12,6 +12,7 @@
 import type { CellValue } from "../cell-values";
 import { numberToDecimal } from "../decimal";
 import { AppError } from "../errors";
+import { MAX_TABLE_FIELDS } from "../limits";
 import { isTimeZone } from "../field-config";
 import { dialectOf, type DialectName } from "./dialect";
 import { FIELD_SQL, sideColumnType, type SideFieldType } from "./field-sql";
@@ -496,7 +497,8 @@ function assignments(
   /** An update's: each value may read the one it replaces. */
   update = false,
 ): Array<{ name: string; sql: string }> {
-  if (values.length > 200) throw new AppError("invalid_column_count");
+  if (values.length > MAX_TABLE_FIELDS)
+    throw new AppError("invalid_column_count");
   return values.map(({ column, value }) => {
     const name = quoteExternalIdent(column.physical.name);
     return {

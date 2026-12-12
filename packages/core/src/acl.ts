@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_TABLE_FIELDS } from "./limits";
 import { columnNameSchema } from "./names";
 import { filterGroupSchema, type FilterGroup } from "./filter";
 
@@ -36,7 +37,7 @@ export type AclSubject = { userId: string } | { groupId: string };
 const ruleShape = {
   tableId: z.uuid(),
   rowFilter: filterGroupSchema.nullable(),
-  columns: z.array(columnAclEntrySchema).max(200),
+  columns: z.array(columnAclEntrySchema).max(MAX_TABLE_FIELDS),
 };
 
 export const setTableAclInputSchema = z.union([
