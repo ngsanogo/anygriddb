@@ -20,7 +20,7 @@ import {
 import { listItems } from "./csv";
 import { AppError } from "./errors";
 import { isIsoDate, isIsoDateTime } from "./iso-date";
-import { isJsonDocument, parseJsonDocument } from "./json-text";
+import { isJsonDocument, JSON_MAX_DEPTH, parseJsonDocument } from "./json-text";
 import { holdsUnwritableText } from "./plain-text";
 import {
   type DayOrder,
@@ -147,6 +147,38 @@ export const CELL_TEXT_LIMITS = { text: 4_000, long_text: 20_000 } as const;
 /** Past 2^53 a JSON integer has already been rounded: it is not what was sent. */
 function isRoundedInteger(value: number): boolean {
   return Number.isInteger(value) && !Number.isSafeInteger(value);
+}
+
+/** A JSON number as it was sent, as far as can be told: `1e400` is infinite. */
+function isSentNumber(value: number): boolean {
+  return Number.isFinite(value) && !isRoundedInteger(value);
+}
+
+/** An item a text can say: not an object, a list, or the absence of one. */
+function isPlainItem(item: unknown): boolean {
+  return (
+    typeof item === "string" ||
+    typeof item === "boolean" ||
+    (typeof item === "number" && isSentNumber(item))
+  );
+}
+
+/**
+ * The text of an object or a list a JSON request sends as such, or nothing
+ * when it is not what was sent, a number in it having changed on the way,
+ * or when it nests past any document: it is not followed further down,
+ * which would exhaust the stack.
+ */
+function sentDocument(raw: object): string | undefined {
+  const asSent = (value: unknown, depth: number): boolean => {
+    if (typeof value === "number") return isSentNumber(value);
+    if (typeof value !== "object" || value === null) return true;
+    return (
+      depth < JSON_MAX_DEPTH &&
+      Object.values(value).every((item) => asSent(item, depth + 1))
+    );
+  };
+  return asSent(raw, 0) ? JSON.stringify(raw) : undefined;
 }
 
 export function isEmail(value: string): boolean {
@@ -352,8 +384,8 @@ type CellRule = {
   readsEmpty?: true;
   /** A JSON number or boolean, which is otherwise read as its text. */
   readScalar?: (raw: number | boolean) => CellValue | undefined;
-  /** A list sent as such, read as one document, not as its items written out. */
-  readList?: "document";
+  /** An object or a list sent as such is one document, read as its text. */
+  readsDocument?: true;
   /**
    * A list's items, each a whole value: a list sent as such is read so, a
    * text as `listItems` reads it, at its commas, semicolons and lines, an
@@ -505,14 +537,8 @@ const CELL_RULES = {
   },
   json: {
     keeps: (value) => isJsonDocument(value),
-    // A list sent as such is the document itself.
-    readList: "document",
-    read: ({ trimmed }) => {
-      const document = parseJsonDocument(trimmed);
-      return document !== undefined && spellsUnwritableText(document)
-        ? undefined
-        : document;
-    },
+    readsDocument: true,
+    read: ({ trimmed }) => parseJsonDocument(trimmed),
   },
   number: {
     keeps: (value, column) => {
@@ -718,14 +744,6 @@ export function coerceCellValue(
   return "value" in reading ? reading.value : undefined;
 }
 
-/** A document whose escapes spell what `holdsUnwritableText` refuses. */
-function spellsUnwritableText(document: string): boolean {
-  return (
-    document.includes("\\u") &&
-    holdsUnwritableText(JSON.parse(document) as unknown)
-  );
-}
-
 function coerceRaw(
   column: CellColumn,
   raw: unknown,
@@ -735,15 +753,16 @@ function coerceRaw(
     return null;
   }
   const rule = cellRuleOf(column.fieldType);
-  if (typeof raw === "number" && isRoundedInteger(raw)) {
+  if (typeof raw === "number" && !isSentNumber(raw)) {
     return undefined;
   }
+  if (rule?.readsDocument && typeof raw === "object") {
+    const document = sentDocument(raw);
+    return document === undefined ? undefined : parseJsonDocument(document);
+  }
   if (Array.isArray(raw)) {
-    if (raw.some((item) => typeof item === "number" && isRoundedInteger(item)))
-      return undefined;
-    if (rule?.readList === "document") {
-      return parseJsonDocument(JSON.stringify(raw));
-    }
+    // Written out, an object would be kept as `[object Object]`.
+    if (!raw.every(isPlainItem)) return undefined;
     if (rule?.readItems) {
       const items: string[] = [];
       for (const item of raw as unknown[]) {

@@ -324,6 +324,44 @@ describe("a JSON field", () => {
     ]);
   });
 
+  it("takes an object as a document by typecast, and keeps nothing it was not sent", async () => {
+    const before = (await rows()).length;
+    const kept = await write(
+      { name: "Object", meta: { address: { city: "Nantes" } } },
+      true,
+    );
+    expect(kept.statusCode, kept.body).toBe(200);
+    expect((await named("Object"))?.meta).toBe(
+      '{"address": {"city": "Nantes"}}',
+    );
+    const deep = "[".repeat(5_000) + "]".repeat(5_000);
+    for (const fields of [
+      // Rounded by the request's own JSON before anything reads it.
+      '{"name":"Never","meta":{"n":9007199254740993}}',
+      // No text says an object, nor the absence of one.
+      '{"name":[{"first":"Ada"}]}',
+      '{"name":["Ada",null]}',
+      `{"name":${deep}}`,
+      `{"name":"Never","meta":${deep}}`,
+    ]) {
+      const answer = await app.inject({
+        method: "POST",
+        url: `/api/v1/tables/${tableId}/records`,
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+        },
+        payload: `{"typecast":true,"records":[{"fields":${fields}}]}`,
+      });
+      expect([fields.slice(0, 40), answer.statusCode]).toEqual([
+        fields.slice(0, 40),
+        400,
+      ]);
+      expect(answer.json<{ code: string }>().code).toBe("invalid_cell");
+    }
+    expect(await rows()).toHaveLength(before + 1);
+  });
+
   it("gives its text back to a text field", async () => {
     const table = await findLiveTable(db, tableId);
     if (!table) throw new Error("no table");

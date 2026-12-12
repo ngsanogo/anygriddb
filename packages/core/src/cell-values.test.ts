@@ -322,6 +322,73 @@ describe("a list sent as such", () => {
   });
 });
 
+describe("what a JSON request sends as such", () => {
+  const kinds = {
+    text: { fieldType: "text" as const, config: {} },
+    long: { fieldType: "long_text" as const, config: {} },
+    json: { fieldType: "json" as const, config: {} },
+    number: { fieldType: "number" as const, config: {} },
+  };
+  const refused = { refused: { code: "invalid_cell" } };
+
+  it("writes a list of plain values out as a text", () => {
+    expect(readCellValue(kinds.text, ["a", 2, true])).toEqual({
+      value: "a, 2, true",
+    });
+    expect(readCellValue(kinds.text, [])).toEqual({ value: null });
+  });
+
+  it("refuses a list no text says, rather than keep what it is not", () => {
+    for (const list of [[{ name: "x" }], ["a", null], [["a", "b"], "c"]]) {
+      expect(readCellValue(kinds.text, list)).toEqual(refused);
+      expect(readCellValue(kinds.long, list)).toEqual(refused);
+    }
+    expect(readCellValue(kinds.text, { name: "x" })).toEqual(refused);
+  });
+
+  it("takes an object or a list as a JSON field's document", () => {
+    expect(
+      readCellValue(kinds.json, { a: [1, null, { b: true }], c: "d" }),
+    ).toEqual({ value: '{"a": [1, null, {"b": true}], "c": "d"}' });
+    expect(readCellValue(kinds.json, [{ a: 1.5 }])).toEqual({
+      value: '[{"a": 1.5}]',
+    });
+    expect(readCellValue(kinds.json, [])).toEqual({ value: "[]" });
+  });
+
+  it("refuses a number JSON has already changed, however deep it lies", () => {
+    const sent = (body: string): unknown => JSON.parse(body);
+    for (const body of [
+      "[9007199254740993]",
+      '[{"n": 9007199254740993}]',
+      '{"a": {"b": [9007199254740993]}}',
+      '{"a": 1e400}',
+    ]) {
+      expect(readCellValue(kinds.json, sent(body)), body).toEqual(refused);
+    }
+    // Sent as a text, the same document keeps every digit.
+    expect(readCellValue(kinds.json, '{"n": 9007199254740993}')).toEqual({
+      value: '{"n": 9007199254740993}',
+    });
+    for (const kind of [kinds.text, kinds.number]) {
+      expect(readCellValue(kind, sent("1e400"))).toEqual(refused);
+      expect(readCellValue(kind, sent("[1e400]"))).toEqual(refused);
+    }
+  });
+
+  it("refuses what nests past any document, without following it down", () => {
+    const deep = (levels: number): unknown =>
+      JSON.parse("[".repeat(levels) + "]".repeat(levels));
+    expect(readCellValue(kinds.json, deep(100))).toEqual({
+      value: "[".repeat(100) + "]".repeat(100),
+    });
+    for (const levels of [101, 100_000]) {
+      expect(readCellValue(kinds.json, deep(levels))).toEqual(refused);
+      expect(readCellValue(kinds.text, deep(levels))).toEqual(refused);
+    }
+  });
+});
+
 const number = { fieldType: "number" as const, config: {} };
 const text = { fieldType: "text" as const, config: {} };
 const longText = { fieldType: "long_text" as const, config: {} };
@@ -457,6 +524,42 @@ describe("an integer past what JSON keeps exact", () => {
     );
     expect(() => assertCellValue(number, 1e300)).toThrow("Invalid cell");
     expect(() => assertCellValue(number, 1.5)).not.toThrow();
+  });
+});
+
+describe("why a value was not taken", () => {
+  const twoWays = { refused: { code: "ambiguous_number" } };
+
+  it("says a number reads two ways, for each field that takes one", () => {
+    for (const column of [number, duration, rating]) {
+      expect(readCellValue(column, "1,234")).toEqual(twoWays);
+      expect(readCellValue(column, "1.234", { decimalMark: "," })).toEqual({
+        refused: { code: "ambiguous_point" },
+      });
+      // Said to a comma's reader alone, and of a number alone.
+      expect(readCellValue(column, "abc", { decimalMark: "," })).toEqual({
+        refused: { code: "invalid_cell" },
+      });
+      expect(readCellValue(column, "abc")).toEqual({
+        refused: { code: "invalid_cell" },
+      });
+    }
+  });
+
+  it("says no number is ambiguous once its mark is declared", () => {
+    expect(readCellValue(rating, "1,234", { decimalMark: "." })).toEqual({
+      refused: { code: "invalid_cell" },
+    });
+  });
+
+  it("says how long a text may be, past it and not at it", () => {
+    expect(readCellValue(text, "a".repeat(4_001))).toEqual({
+      refused: { code: "value_too_long", limit: 4_000 },
+    });
+    expect(readCellValue(longText, "a".repeat(20_001))).toEqual({
+      refused: { code: "value_too_long", limit: 20_000 },
+    });
+    expect(readCellValue(longText, "a".repeat(20_000))).toHaveProperty("value");
   });
 });
 
@@ -651,6 +754,29 @@ describe("an instant", () => {
 describe("a duration", () => {
   it.each(["1d 1:01", "1j 1:01"])("reads %s", (written) => {
     expect(coerceCellValue(duration, written)).toBe(90_060);
+  });
+
+  it.each([
+    ["0:00:07", 7],
+    ["12:34:56", 45_296],
+    ["0:01:02.25", 62.25],
+    ["1d 1:01:07.5", 90_067.5],
+    ["  2d   0:30 ", 174_600],
+    ["90.5", 90.5],
+  ])("reads %s to its last second, and the part of one", (written, seconds) => {
+    expect(coerceCellValue(duration, written)).toBe(seconds);
+  });
+
+  it.each([
+    "1:60",
+    "1:01:60",
+    "1:1",
+    "1:01:5",
+    "1:01 h",
+    "1:01:02.",
+    "1:01:ab",
+  ])("refuses %s, which is no time", (written) => {
+    expect(coerceCellValue(duration, written)).toBeUndefined();
   });
 
   it("refuses an unknown unit", () => {
