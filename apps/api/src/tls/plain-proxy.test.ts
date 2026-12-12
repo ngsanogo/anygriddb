@@ -30,15 +30,17 @@ afterEach(() => {
 /** A listener that says what it received, and from where it may in clear. */
 async function listening(declares: (address?: string) => boolean) {
   const told: string[] = [];
+  const received: string[] = [];
   const server: Http2SecureServer = createListener(
     { key: issued.key, cert: issued.cert + authority.cert },
     (request, response) => {
       let length = 0;
       request.on("data", (chunk: Buffer) => (length += chunk.length));
       request.on("end", () => {
-        response.end(
+        received.push(
           `${request.method} ${request.url} ${length} bytes, HTTP/${request.httpVersion}`,
         );
+        response.end("served");
       });
     },
     { receivedMs: 200 },
@@ -54,6 +56,7 @@ async function listening(declares: (address?: string) => boolean) {
     server,
     port: (server.address() as AddressInfo).port,
     told,
+    received,
   };
 }
 
@@ -109,16 +112,15 @@ const UPGRADE = [
 
 describe("a declared proxy in clear", () => {
   it("is served what people asked it over HTTPS, a large body included", async () => {
-    const { port, told } = await listening(() => true);
-    expect(await forwarded(port, { proto: "https" })).toEqual({
-      status: 200,
-      location: undefined,
-      body: "GET /login?next=%2F 0 bytes, HTTP/1.1",
-    });
+    const { port, told, received } = await listening(() => true);
+    const served = { status: 200, location: undefined, body: "served" };
+    expect(await forwarded(port, { proto: "https" })).toEqual(served);
     const body = Buffer.alloc(3_000_000, "a");
-    expect(await forwarded(port, { proto: "HTTPS", body })).toMatchObject({
-      body: "POST /login?next=%2F 3000000 bytes, HTTP/1.1",
-    });
+    expect(await forwarded(port, { proto: "HTTPS", body })).toEqual(served);
+    expect(received).toEqual([
+      "GET /login?next=%2F 0 bytes, HTTP/1.1",
+      "POST /login?next=%2F 3000000 bytes, HTTP/1.1",
+    ]);
     expect(told).toEqual([]);
   });
 
@@ -132,7 +134,7 @@ describe("a declared proxy in clear", () => {
   });
 
   it("leaves HTTPS on the same port as it was", async () => {
-    const { port } = await listening(() => true);
+    const { port, received } = await listening(() => true);
     const asked = httpsGet({
       host: "127.0.0.1",
       port,
@@ -142,13 +144,15 @@ describe("a declared proxy in clear", () => {
     const [answer] = (await once(asked, "response")) as [IncomingMessage];
     let body = "";
     for await (const chunk of answer) body += String(chunk);
-    expect(body).toBe("GET / 0 bytes, HTTP/1.1");
+    expect(body).toBe("served");
+    expect(received).toEqual(["GET / 0 bytes, HTTP/1.1"]);
   });
 
   it("has its sockets taken, when they were asked over HTTPS", async () => {
-    const { server, port, told } = await listening(() => true);
+    const { server, port, told, received } = await listening(() => true);
     server.on("upgrade", (request: IncomingMessage, socket: Socket) => {
-      socket.end(`taken ${request.url ?? ""}`);
+      received.push(`socket ${request.url ?? ""}`);
+      socket.end("taken");
     });
     for (const proto of ["https", "wss"])
       expect(
@@ -157,7 +161,8 @@ describe("a declared proxy in clear", () => {
           `${UPGRADE}\r\nX-Forwarded-Proto: ${proto}\r\n\r\n`,
         ),
         proto,
-      ).toBe("taken /ws");
+      ).toBe("taken");
+    expect(received).toEqual(["socket /ws", "socket /ws"]);
     expect(await exchanged(port, `${UPGRADE}\r\n\r\n`)).toMatch(
       /^HTTP\/1\.1 308 .*\r\nLocation: https:\/\/grid\.example\.org\/ws\r\n/,
     );
@@ -192,7 +197,7 @@ describe("a declared proxy in clear", () => {
 describe("anyone else in clear", () => {
   it("is redirected, whatever they say", async () => {
     const seen: Array<string | undefined> = [];
-    const { port, told } = await listening((address) => {
+    const { port, told, received } = await listening((address) => {
       seen.push(address);
       return false;
     });
@@ -201,6 +206,7 @@ describe("anyone else in clear", () => {
     expect(told).toEqual([]);
     expect(await forwarded(port, { proto: "https" })).toEqual(redirected);
     expect(told).toEqual(["undeclared 127.0.0.1"]);
+    expect(received).toEqual([]);
     expect(seen).toEqual(["127.0.0.1", "127.0.0.1"]);
   });
 });
