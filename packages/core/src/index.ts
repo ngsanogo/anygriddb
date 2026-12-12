@@ -122,6 +122,7 @@ export {
   boundsText,
   isTimeZone,
   parseColumnConfig,
+  withOptionDefault,
   rollupFitsTarget,
   linkColumnConfig,
   readerColumnConfig,

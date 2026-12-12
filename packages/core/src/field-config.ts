@@ -492,9 +492,39 @@ export function parseColumnConfig(
   }
   const parsed = CONFIG_SCHEMAS[fieldType].safeParse(source);
   if (!parsed.success) {
-    throw new AppError("invalid_column");
+    // No screen shows a default: a refusal that is its own names it.
+    throw new AppError(
+      parsed.error.issues.every((issue) => issue.path[0] === "defaultValue")
+        ? "invalid_default"
+        : "invalid_column",
+    );
   }
   return parsed.data;
+}
+
+/**
+ * A list's default is one of its options. It follows an option that is
+ * renamed and goes with one that is taken out; a new one that names no
+ * option is refused.
+ */
+export function withOptionDefault(
+  config: ColumnConfig,
+  before: string | number | boolean | undefined,
+  renames: ReadonlyArray<{ from: string; to: string }> = [],
+): ColumnConfig {
+  const { defaultValue, ...rest } = config;
+  const names = selectOptionNames(config);
+  if (
+    defaultValue === undefined ||
+    (typeof defaultValue === "string" && names.includes(defaultValue))
+  ) {
+    return config;
+  }
+  if (defaultValue !== before) throw new AppError("invalid_default");
+  const renamed = renames.find((rename) => rename.from === defaultValue)?.to;
+  return renamed !== undefined && names.includes(renamed)
+    ? { ...rest, defaultValue: renamed }
+    : rest;
 }
 
 export function selectOptionNames(config: ColumnConfig): string[] {

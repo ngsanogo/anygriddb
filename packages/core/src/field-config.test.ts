@@ -8,6 +8,7 @@ import {
   rollupFitsTarget,
   selectOptionNames,
   settingsFromBefore,
+  withOptionDefault,
 } from "./field-config";
 
 describe("parseColumnConfig", () => {
@@ -59,8 +60,10 @@ describe("parseColumnConfig", () => {
     expect(
       parseColumnConfig("number", { min: "0", max: "10.5", defaultValue: 0 }),
     ).toMatchObject({ min: "0", max: "10.5" });
+    expect(() =>
+      parseColumnConfig("number", { min: "0", defaultValue: -1 }),
+    ).toThrow("Invalid default");
     for (const config of [
-      { min: "0", defaultValue: -1 },
       { min: "2", max: "1" },
       { min: "1e3" },
       { min: 0 },
@@ -81,6 +84,12 @@ describe("parseColumnConfig", () => {
     for (const config of [
       { mask: "AA-##", defaultValue: "FR" },
       { maxLength: 2, defaultValue: "abc" },
+    ]) {
+      expect(() => parseColumnConfig("text", config)).toThrow(
+        "Invalid default",
+      );
+    }
+    for (const config of [
       { mask: "" },
       { mask: "A\\" },
       { maxLength: 0 },
@@ -341,7 +350,9 @@ describe("a field's settings, value by value", () => {
   });
 
   it("refuses a default a number cannot hold, and choices that are no list", () => {
-    refused("number")({ defaultValue: 1e300 });
+    expect(() => parseColumnConfig("number", { defaultValue: 1e300 })).toThrow(
+      "Invalid default",
+    );
     refused("single_select")({ options: "Red" });
   });
 
@@ -356,7 +367,9 @@ describe("a field's settings, value by value", () => {
     expect(
       parseColumnConfig("text", { mask: "###", defaultValue: "" }),
     ).toEqual({ mask: "###", defaultValue: "" });
-    refused("text")({ mask: "###", defaultValue: "12" });
+    expect(() =>
+      parseColumnConfig("text", { mask: "###", defaultValue: "12" }),
+    ).toThrow("Invalid default");
   });
 });
 
@@ -590,6 +603,41 @@ describe("a field's settings under a reader's field rules", () => {
       rules,
     );
     expect(kept.button?.url).toBe("https://example.org//{{title}}//");
+  });
+});
+
+describe("a list's default", () => {
+  const list = (defaultValue: string | undefined, ...names: string[]) => ({
+    options: names.map((name) => ({ name, color: "gray" as const })),
+    ...(defaultValue === undefined ? {} : { defaultValue }),
+  });
+
+  it("stays while it is one of the options, or where there is none", () => {
+    for (const config of [list("Open", "Open", "Done"), list(undefined, "A")]) {
+      expect(withOptionDefault(config, undefined)).toEqual(config);
+    }
+  });
+
+  it("follows its option when it is renamed, and goes with it when taken out", () => {
+    const renames = [{ from: "Open", to: "Opened" }];
+    expect(
+      withOptionDefault(list("Open", "Opened", "Done"), "Open", renames),
+    ).toEqual(list("Opened", "Opened", "Done"));
+    expect(withOptionDefault(list("Open", "Done"), "Open")).toEqual(
+      list(undefined, "Done"),
+    );
+    expect(withOptionDefault(list("Open", "Done"), "Open", renames)).toEqual(
+      list(undefined, "Done"),
+    );
+  });
+
+  it("is refused when it is new and no option", () => {
+    expect(() => withOptionDefault(list("Closed", "Open"), "Open")).toThrow(
+      "Invalid default",
+    );
+    expect(() =>
+      withOptionDefault({ ...list(undefined, "1"), defaultValue: 1 }, "1"),
+    ).toThrow("Invalid default");
   });
 });
 

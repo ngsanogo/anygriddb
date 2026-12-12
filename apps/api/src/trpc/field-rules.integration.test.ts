@@ -139,12 +139,60 @@ describe("a field's rules on its values", () => {
     for (const [fieldType, config] of [
       ["number", { min: "10", max: "1" }],
       ["number", { nonNegative: true }],
-      ["number", { min: "0", defaultValue: -2 }],
       ["text", { mask: "AA\\" }],
     ] as const) {
       expect(await add(fieldType, config)).toMatchObject({
         code: "invalid_column",
       });
     }
+    expect(await add("number", { min: "0", defaultValue: -2 })).toMatchObject({
+      code: "invalid_default",
+    });
+  });
+
+  it("gives a new row a list's default as its options are now", async () => {
+    const option = (name: string) => ({ name, color: "gray" });
+    const name = `s_${randomBytes(3).toString("hex")}`;
+    await as().catalog.addColumn({
+      tableId,
+      name,
+      label: name,
+      fieldType: "single_select",
+      config: {
+        options: [option("Open"), option("Done")],
+        defaultValue: "Open",
+      },
+    });
+    const update = (
+      options: string[],
+      defaultValue: string,
+      optionRenames?: Array<{ from: string; to: string }>,
+    ) =>
+      refusal(
+        as().catalog.updateColumn({
+          tableId,
+          name,
+          config: { options: options.map(option), defaultValue },
+          optionRenames,
+        }),
+      );
+    const written = async () => {
+      const { ids } = await insert({ name: "New" });
+      const read = await as().rows.get({ tableId, rowIds: ids });
+      const [row] = read.rows as Array<Record<string, unknown>>;
+      return row?.[name];
+    };
+    expect(await written()).toBe("Open");
+    expect(
+      await update(["Opened", "Done"], "Open", [
+        { from: "Open", to: "Opened" },
+      ]),
+    ).toBe("ok");
+    expect(await written()).toBe("Opened");
+    expect(await update(["Opened", "Done"], "Closed")).toMatchObject({
+      code: "invalid_default",
+    });
+    expect(await update(["Done"], "Opened")).toBe("ok");
+    expect(await written()).toBeNull();
   });
 });

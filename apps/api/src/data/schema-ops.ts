@@ -51,6 +51,7 @@ import {
   normalizeViewConfig,
   OPTION_COLORS,
   parseColumnConfig,
+  withOptionDefault,
   PRIMARY_TYPES,
   rollupFitsTarget,
   parseFormula,
@@ -1376,7 +1377,8 @@ export async function planColumnUpdate(
   if (isRelationType(fieldType) && current.inverseOf) {
     raw.inverseOf = current.inverseOf;
   }
-  const config = converting
+  const renames = input.optionRenames ?? [];
+  const settled = converting
     ? await convertedConfig(db, table, column, fieldType, raw)
     : parseColumnConfig(fieldType, {
         ...raw,
@@ -1390,6 +1392,10 @@ export async function planColumnUpdate(
             }
           : {}),
       });
+  const config =
+    fieldType === "single_select"
+      ? withOptionDefault(settled, current.defaultValue, renames)
+      : settled;
   // A selection names a shared view of the linked table, or a filter on it.
   if (isRelationType(fieldType) && config.selectFrom) {
     const engine = assembleEngine(table.id, rows, () => true);
@@ -1463,7 +1469,6 @@ export async function planColumnUpdate(
       throw new AppError("duplicate_values");
     }
   }
-  const renames = input.optionRenames ?? [];
   const names = new Set((config.options ?? []).map((option) => option.name));
   for (const rename of renames) {
     if (!names.has(rename.to)) {
@@ -1554,6 +1559,13 @@ export async function applyColumnUpdate(
           fieldType,
           plan.asked,
         );
+        if (fieldType === "single_select") {
+          config = withOptionDefault(
+            config,
+            columnConfig(column).defaultValue,
+            renames,
+          );
+        }
         const beside = !isStoredAlike(column.fieldType, fieldType);
         if (beside) {
           await runRows(

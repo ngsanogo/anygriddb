@@ -1,6 +1,7 @@
 import {
   BOOLEAN_APPEARANCES,
   canBeRequired,
+  type ColumnConfig,
   compareDecimals,
   type FieldType,
   type FilterGroup,
@@ -326,24 +327,28 @@ function boundOf(key: "min" | "max", text: string): Record<string, string> {
   return typeof bound === "string" ? { [key]: bound } : {};
 }
 
+/** A text's default, which another kind of text keeps when it becomes one. */
+const textDefault: Settings = (_draft, stored) =>
+  typeof stored.defaultValue === "string"
+    ? { defaultValue: stored.defaultValue }
+    : {};
+
 /**
  * The settings of each type, as the server keeps them: one entry per type,
  * which the compiler refuses to leave out. `stored` is what the field holds
- * now: a text's default, given through the API, has no control here and
- * stays.
+ * now. A setting with no control here is kept by
+ * `editedConfigOf`.
  */
 const SETTINGS: Record<FieldType, Settings> = {
   text: (draft, stored) => ({
-    ...(typeof stored.defaultValue === "string"
-      ? { defaultValue: stored.defaultValue }
-      : {}),
+    ...textDefault(draft, stored),
     ...drawn(draft, stored),
     ...(draft.textMaxLength.trim()
       ? { maxLength: Number(draft.textMaxLength.trim()) }
       : {}),
     ...(draft.textMask ? { mask: draft.textMask } : {}),
   }),
-  long_text: NO_SETTINGS,
+  long_text: textDefault,
   number: (draft) => ({
     number: {
       ...(draft.precision === "" ? {} : { precision: Number(draft.precision) }),
@@ -414,6 +419,61 @@ export function configOf(
   return isFieldType(draft.fieldType)
     ? SETTINGS[draft.fieldType](draft, stored)
     : {};
+}
+
+/** The settings this dialog has a control for, and those inside a format. */
+const CONTROLLED: ReadonlySet<string> = new Set<keyof ColumnConfig>([
+  "options",
+  "appearance",
+  "min",
+  "max",
+  "maxLength",
+  "mask",
+  "ratingMax",
+  "ratingIcon",
+  "ratingColor",
+  "durationFormat",
+  "multiple",
+  "notify",
+  "button",
+]);
+const CONTROLLED_IN: Record<"number" | "date", ReadonlySet<string>> = {
+  number: new Set(["precision", "style", "currency"]),
+  date: new Set(["format"]),
+};
+
+function without(
+  value: unknown,
+  controlled: ReadonlySet<string>,
+): Record<string, unknown> {
+  return value !== null && typeof value === "object"
+    ? Object.fromEntries(
+        Object.entries(value).filter(([key]) => !controlled.has(key)),
+      )
+    : {};
+}
+
+/**
+ * What a field whose type stays sends: the settings the dialog shows, over
+ * those it has no control for. A default or a date's own zone given through
+ * the API, the plain digits of a client's key, a list its database closes:
+ * changing a label never takes them away.
+ */
+export function editedConfigOf(
+  draft: FieldDraft,
+  stored: Record<string, unknown>,
+): Record<string, unknown> {
+  const shown = configOf(draft, stored);
+  const next = { ...without(stored, CONTROLLED), ...shown };
+  for (const [key, controlled] of Object.entries(CONTROLLED_IN)) {
+    if (key in shown) {
+      next[key] = {
+        ...without(stored[key], controlled),
+        ...without(shown[key], new Set()),
+      };
+    }
+  }
+  return next;
 }
 
 /**
@@ -613,12 +673,15 @@ export function fieldRequest(
     fieldType === "link"
       ? selection
       : fieldType === "lookup" || fieldType === "rollup"
-        ? condition
-          ? { filter: condition }
-          : {}
+        ? {
+            ...(stored.number ? { number: stored.number } : {}),
+            ...(condition ? { filter: condition } : {}),
+          }
         : formula
           ? formulaConfigOf(draft, stored)
-          : configOf(draft, stored);
+          : converting
+            ? configOf(draft, stored)
+            : editedConfigOf(draft, stored);
   // A field becoming a list with no option named takes them from its values.
   const config =
     converting &&
