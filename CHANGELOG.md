@@ -43,6 +43,14 @@ first.
 - A list's default value follows its option when it is renamed, and goes
   with it when it is taken out: new rows were given an option that no longer
   existed. A default that a field refuses is answered `invalid_default`.
+- A client's tables can be exposed together when one is linked to another
+  that has a column of its name (`orders`, and `customers.orders`): it was
+  refused as "Table already exists". Two keys of one table to the same other
+  one make two lists there, `orders` and `orders (shipping_id)`, where both
+  were called `orders`.
+- A formula that reads one of two fields with the same label keeps it when
+  it is saved again: it took the first of them. Such a field is written by
+  its own name in the formula's text.
 - A second factor, or any other secret, sealed with an `AUTH_ENCRYPTION_KEY`
   the instance no longer has is refused by saying so (`sealed_unreadable`),
   where it answered "Internal error". The guide says how an administrator

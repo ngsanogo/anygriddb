@@ -3,6 +3,7 @@ import {
   checkFormula,
   formatFormula,
   formulaExprSchema,
+  formulaField,
   formulaFunction,
   formulaReferences,
   formulaTokens,
@@ -102,6 +103,39 @@ describe("formatFormula", () => {
     expect(formatFormula(expr, refs)).toBe("({Prix TTC} + 1) * 2");
     expect(parseFormula(formatFormula(expr, refs), refs)).toEqual(expr);
     expect(formulaReferences(expr)).toEqual(["price"]);
+  });
+
+  it("writes a field by its name when another has its label, whatever their order", () => {
+    const twins = [
+      { name: "amount", label: "Amount" },
+      { name: "amount_2", label: "Amount" },
+      { name: "tax", label: "Tax {VAT}" },
+    ];
+    const expr = {
+      op: "sub",
+      left: { op: "col", name: "amount_2" },
+      right: { op: "col", name: "amount" },
+    } as const;
+    for (const fields of [twins, [...twins].reverse()]) {
+      const text = formatFormula(expr, fields);
+      expect(text).toBe("{amount_2} - {amount}");
+      expect(parseFormula(text, fields)).toEqual(expr);
+    }
+    // One of them has the label for a name too, as a client's links had.
+    const lists = [
+      { name: "orders_2", label: "orders" },
+      { name: "orders", label: "orders" },
+    ];
+    for (const fields of [lists, [...lists].reverse()]) {
+      for (const { name } of lists) {
+        expect(parseFormula(formulaField(name, fields), fields)).toEqual({
+          op: "col",
+          name,
+        });
+      }
+    }
+    expect(formulaField("tax", twins)).toBe("{Tax {VAT\\}}");
+    expect(formulaField("gone", twins)).toBe("{gone}");
   });
 });
 
