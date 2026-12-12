@@ -37,6 +37,10 @@ first.
 - In a grid of more than nine rows, a row's number, its lock and the button
   that opens it no longer run over its first cell. On a row with comments,
   their count is the button that opens it.
+- A view's filter keeps its meaning when someone who does not see one of its
+  fields changes it. Where a condition on that field stood inside one
+  alternative of an "or", it was set beside the others instead, and the view
+  showed more rows than meant: look again at such filters.
 
 ## 0.25.0 - 2026-12-12
 
