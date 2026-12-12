@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.24.0 - 2026-12-12
+
 **Before upgrading: keep the image of the version you run on the machine
 until this one has started, and do not prune it before: no version
 before this one is published here any more** (see Breaking). An update
