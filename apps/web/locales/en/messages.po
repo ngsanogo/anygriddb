@@ -8605,6 +8605,10 @@ msgstr "Leave blank to keep the stored password"
 msgid "Leave without saving?"
 msgstr "Leave without saving?"
 
+#: components/admin/sources-tab.tsx
+msgid "Leaves in 1.0"
+msgstr "Leaves in 1.0"
+
 #: components/admin/logs-tab.tsx
 msgid "Level"
 msgstr "Level"
@@ -16305,6 +16309,10 @@ msgstr "This setting is changed in Administration, not with a token"
 #: components/public/public-view.tsx
 msgid "This share is password protected."
 msgstr "This share is password protected."
+
+#: components/admin/source-page.tsx
+msgid "This source does not speak SQL. It keeps working until version 1.0, which will no longer connect to it. If you rely on it, say so in an issue: a source that is used stays."
+msgstr "This source does not speak SQL. It keeps working until version 1.0, which will no longer connect to it. If you rely on it, say so in an issue: a source that is used stays."
 
 #: components/fields/field-editor.tsx
 msgid "This source has no side schema: the field is kept in AnyGridDB. A view filters on it by value or emptiness; it cannot sort or group, and formulas, automations, and rules do not read it. Fields added once an administrator names a side schema sort and group."

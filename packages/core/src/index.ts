@@ -1041,6 +1041,7 @@ export {
   SOURCE_ENGINES,
   hostSchema,
   isCopySourceEngine,
+  isDeprecatedSourceEngine,
   pemCertificateSchema,
   sourceDatabaseField,
   sourceInputSchema,

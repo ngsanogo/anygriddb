@@ -8,6 +8,7 @@ import {
   DEFAULT_SOURCE_PORTS,
   SOURCE_ENGINES,
   isCopySourceEngine,
+  isDeprecatedSourceEngine,
   sourceDatabaseField,
   type SourceEngine,
   type SourceInput,
@@ -329,6 +330,14 @@ function SourceForm(props: {
           })}
         </div>
       </fieldset>
+      {isDeprecatedSourceEngine(engine) ? (
+        <p
+          role="status"
+          className="col-span-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-sm"
+        >
+          {t`This source does not speak SQL. It keeps working until version 1.0, which will no longer connect to it. If you rely on it, say so in an issue: a source that is used stays.`}
+        </p>
+      ) : null}
       <div className="flex flex-col gap-1">
         <Label htmlFor="source-database">
           {databaseField === "service"

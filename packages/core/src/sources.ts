@@ -51,6 +51,16 @@ export function isCopySourceEngine(
   return (COPY_SOURCE_ENGINES as readonly string[]).includes(engine ?? "");
 }
 
+/**
+ * True for a source 1.0 will no longer connect to. It keeps working until
+ * then, and a new one can still be added: what is used stays.
+ */
+export function isDeprecatedSourceEngine(
+  engine: string | null | undefined,
+): engine is CopySourceEngine {
+  return isCopySourceEngine(engine);
+}
+
 export const DEFAULT_SOURCE_PORTS: Record<SourceEngine, number> = {
   postgres: 5432,
   mysql: 3306,
