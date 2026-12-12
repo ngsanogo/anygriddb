@@ -48,6 +48,15 @@ describe("outboundLookup blocks what the socket would reach", () => {
     expect(error).toBeInstanceOf(Error);
     expect(outboundFailureText(error)).toBe("Blocked target");
   });
+
+  it("tells a secret whose key is gone from a network that failed", () => {
+    expect(outboundFailureText(new AppError("sealed_unreadable"))).toBe(
+      "Sealed with a lost key",
+    );
+    expect(outboundFailureText(new AppError("internal_error"))).toBe(
+      "Network error",
+    );
+  });
 });
 
 describe("requestOutbound security", () => {

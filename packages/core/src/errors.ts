@@ -62,6 +62,8 @@ export const ERRORS = {
   instance_storage_full: [507, "File storage full"],
   /** The object store did not answer, or failed to serve: nothing was saved or read. */
   storage_unavailable: [503, "File storage unavailable"],
+  /** Sealed under an AUTH_ENCRYPTION_KEY that is no longer given (ADR 0066). */
+  sealed_unreadable: [500, "Sealed with a key this instance does not hold"],
   uploads_busy: [503, "Too many uploads at once"],
   reads_busy: [503, "Too many large reads at once"],
   imports_busy: [503, "Too many files read at once"],
