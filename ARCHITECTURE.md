@@ -1,5 +1,10 @@
 # AnyGridDB architecture
 
+How AnyGridDB is built today. A pull request that changes what is written here
+changes this page with it. The ADR numbers are
+[decision records](docs/adr/README.md), which say why; where an older one says
+otherwise, this page is right.
+
 The product is a Turborepo / pnpm workspace.
 
 ## Shape
