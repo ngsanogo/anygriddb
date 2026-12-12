@@ -1,9 +1,21 @@
-import { expect, test } from "./journey";
+import { expect, type Locator, test } from "./journey";
 import {
   accessibilityViolations,
   signUpWithTable,
   watchPolicy,
 } from "./setup.ts";
+
+/** The card shows all it says: the room left beside its anchor is enough. */
+async function expectWholeCard(tour: Locator) {
+  // The popover around the dialog is what the room left cuts.
+  await expect
+    .poll(() =>
+      tour.evaluate(({ parentElement: card }) =>
+        card ? card.scrollHeight - card.clientHeight : null,
+      ),
+    )
+    .toBe(0);
+}
 
 test("a first grid with rows walks the product tour once", async ({ page }) => {
   const blocked = watchPolicy(page);
@@ -17,15 +29,18 @@ test("a first grid with rows walks the product tour once", async ({ page }) => {
   await expect(tour).toContainText("Your bases");
   await expect(tour).toContainText("1 of 5");
   expect(await accessibilityViolations(page)).toEqual([]);
+  await expectWholeCard(tour);
 
   await tour.getByRole("button", { name: "Next" }).click();
   await expect(tour).toContainText("Views");
   await expect(tour).toContainText("2 of 5");
 
   for (let step = 2; step < 5; step += 1) {
+    await expectWholeCard(tour);
     await tour.getByRole("button", { name: "Next" }).click();
   }
   await expect(tour).toContainText("5 of 5");
+  await expectWholeCard(tour);
   await tour.getByRole("button", { name: "Finish" }).click();
   await expect(tour).toHaveCount(0);
 

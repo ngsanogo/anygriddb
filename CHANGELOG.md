@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- The first step of the product tour shows all it says: on a computer its
+  card had no room above or under the navigation, and was cut to a line.
+
 ## 0.25.0 - 2026-12-12
 
 **Before upgrading:** take the Compose files of this version with its

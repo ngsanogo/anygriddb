@@ -152,6 +152,9 @@ export function ProductTour({ onFinished }: { onFinished: () => void }) {
         />
       </PopoverTrigger>
       <PopoverContent
+        // The navigation is as tall as the window: beside it, since no room
+        // is left above or under it.
+        side={stepId === "sidebar" && !viaMenu ? "right" : "bottom"}
         align="start"
         className="w-80 max-w-[min(20rem,calc(100vw-1.5rem))]"
         aria-label={t`Product tour`}

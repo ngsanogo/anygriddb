@@ -53,7 +53,14 @@ const menuItem =
 
 type Align = "start" | "center" | "end";
 
-function placement(align: Align) {
+function placement(align: Align, side: "bottom" | "right" = "bottom") {
+  if (side === "right") {
+    return align === "end"
+      ? ("right bottom" as const)
+      : align === "center"
+        ? ("right" as const)
+        : ("right top" as const);
+  }
   return align === "end"
     ? ("bottom end" as const)
     : align === "center"
@@ -282,17 +289,20 @@ export function PopoverTrigger({
 export function PopoverContent({
   className,
   align = "start",
+  side,
   children,
   "aria-label": label,
 }: {
   className?: string;
   align?: Align;
+  /** Beside its trigger, for one that leaves no room above or under it. */
+  side?: "bottom" | "right";
   children?: ReactNode;
   "aria-label"?: string;
 }) {
   return (
     <AriaPopover
-      placement={placement(align)}
+      placement={placement(align, side)}
       offset={4}
       // No wider than the screen, less the margin the popover keeps to
       // its edges: a phone is narrower than some popovers' width.
