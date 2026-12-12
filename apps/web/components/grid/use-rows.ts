@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { unreached } from "../../lib/errors";
 import { useChannel } from "../../lib/realtime";
 import type { ServerMessage } from "../../lib/realtime-connection";
 import { trpc, type RouterInputs } from "../../lib/trpc";
@@ -8,6 +9,8 @@ import { ceilingOf } from "@anygriddb/core";
 const PAGE_SIZE = 100;
 /** A page that failed is asked again no sooner than this. */
 const RETRY_AFTER_MS = 5_000;
+/** A read that got no answer is asked once more, this long after. */
+const UNREACHED_AGAIN_MS = 1_000;
 /**
  * Changes made elsewhere are re-read once per burst: this long after the
  * first one, plus a random part so the tabs of a table do not all ask at
@@ -43,6 +46,28 @@ export type Groups = Array<{
  * (the views that lay out what they hold on the client).
  */
 export type RowsLayout = "pages" | "grouped" | "stacks" | "onePage";
+
+/**
+ * Asks for rows, and once more when no answer came: a laptop that goes
+ * from one network to another loses what it had asked, and is answered a
+ * moment later. The page's other reads do the same (`retry`,
+ * `lib/trpc.ts`). What the server says, a refusal or a read too long, is
+ * its answer, and is not asked again. `dropped` says that nobody waits
+ * for these rows any more.
+ */
+async function askedAgain<T>(
+  ask: () => Promise<T>,
+  dropped: () => boolean,
+): Promise<T> {
+  try {
+    return await ask();
+  } catch (error) {
+    if (!unreached(error) || dropped()) throw error;
+    await new Promise((resolve) => setTimeout(resolve, UNREACHED_AGAIN_MS));
+    if (dropped()) throw error;
+    return ask();
+  }
+}
 
 /** What rendering reads; a new object whenever a loaded row changes. */
 type Snapshot = {
@@ -211,15 +236,19 @@ export class RowPages {
     const before = new Map(this.edits);
     try {
       // The first page counts the rows; the next ones need not.
-      const result = await trpc.rows.read.query({
-        ...this.query,
-        tableId: this.tableId,
-        offset: page * this.pageSize,
-        limit: this.pageSize,
-        timeZone: TIME_ZONE,
-        withTotal: page === 0,
-        withGroups: page === 0 ? this.groups : "none",
-      });
+      const result = await askedAgain(
+        () =>
+          trpc.rows.read.query({
+            ...this.query,
+            tableId: this.tableId,
+            offset: page * this.pageSize,
+            limit: this.pageSize,
+            timeZone: TIME_ZONE,
+            withTotal: page === 0,
+            withGroups: page === 0 ? this.groups : "none",
+          }),
+        () => this.closed() || superseded(),
+      );
       if (this.closed() || superseded()) return;
       this.failed.delete(page);
       const current = new Map(
@@ -409,11 +438,15 @@ export class RowPages {
     const before = this.editsOf(rowIds);
     let result;
     try {
-      result = await trpc.rows.get.query({
-        tableId: this.tableId,
-        rowIds: rowIds.slice(0, MAX_ROWS_PER_READ),
-        timeZone: TIME_ZONE,
-      });
+      result = await askedAgain(
+        () =>
+          trpc.rows.get.query({
+            tableId: this.tableId,
+            rowIds: rowIds.slice(0, MAX_ROWS_PER_READ),
+            timeZone: TIME_ZONE,
+          }),
+        () => this.closed(),
+      );
     } catch {
       // The rows stay as they were; the next change or refresh reads them.
       return;

@@ -23,6 +23,13 @@ first.
   the list for the account's; it now takes the one said to be primary,
   then the work one, then the first. An address of another kind added
   beside the account's own no longer takes its place.
+- A view whose rows were being read when the network changed (a laptop
+  that leaves its cable for the Wi-Fi, a gateway that restarts) showed
+  "The rows could not be read" in place of its rows until someone asked
+  again. The rows are now asked for once more a moment later, as the rest
+  of the page was, and the message comes only if that fails too. A row
+  changed by someone else, or a link just saved, is read again the same
+  way instead of staying as it was.
 
 ## 0.24.1 - 2026-12-12
 
