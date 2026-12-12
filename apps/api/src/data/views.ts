@@ -5,9 +5,12 @@ import {
   type EngineCatalog,
   keepUnreadable,
   keepUnseenParts,
+  letsOutOtherwise,
+  LINK_PERMISSIONS,
   normalizeViewConfig,
   pruneViewConfig,
   REMOVED_FIELD,
+  takingOut,
   type Grant,
   type ViewConfig,
   viewConfigColumns,
@@ -19,8 +22,10 @@ import {
 import { granted } from "../access/declaration.js";
 import type { Database, ViewRow } from "@anygriddb/db";
 import { sql as sqlTag } from "kysely";
+import { hiddenColumnNames, type Reader, readerAccess } from "./acl.js";
 import { withAudit } from "./audit-context.js";
 import { liveColumnNames, liveView, trashedColumnNames } from "./live.js";
+import { hasOpenLink } from "./sharing.js";
 import { queueSortIndexes } from "./sort-indexes.js";
 import { clientFilter } from "../sources/control-plane-read-filter.js";
 
@@ -146,6 +151,43 @@ export function canEditView(
   return granted(role, view.locked ? "schema.manage" : "views.manage");
 }
 
+/** Who changes a view, and how much of it is theirs to change. */
+export type ViewAuthor = {
+  userId: string;
+  /** Fields their rules hide: what the view says of them stays. */
+  hidden: ReadonlySet<string>;
+  /**
+   * Whether they could make the view's public link themselves and have it
+   * show as much: one made by someone else opens with its maker's rights.
+   */
+  publishes: boolean;
+};
+
+export async function viewAuthor(
+  db: Database,
+  reader: Reader,
+  table: { id: string; baseId: string },
+  view: ViewRow,
+  role: Grant,
+): Promise<ViewAuthor> {
+  const form = view.viewType === "form";
+  const rules = readerAccess(
+    form
+      ? reader
+      : { userId: reader.userId, bindings: takingOut(reader.bindings) },
+    [table],
+  );
+  return {
+    userId: reader.userId,
+    hidden: await hiddenColumnNames(db, reader, table),
+    publishes:
+      rules === undefined &&
+      LINK_PERMISSIONS[form ? "form" : "view"].every((asked) =>
+        granted(role, asked),
+      ),
+  };
+}
+
 export async function createView(
   db: Database,
   engine: EngineCatalog,
@@ -198,7 +240,7 @@ export async function createView(
 export async function updateView(
   db: Database,
   engine: EngineCatalog,
-  userId: string,
+  author: ViewAuthor,
   view: ViewRow,
   input: {
     name?: string;
@@ -207,9 +249,8 @@ export async function updateView(
     locked?: boolean;
   },
   source = "web",
-  /** Fields the author's rules hide: what the view says of them stays. */
-  hidden: ReadonlySet<string> = NO_FIELDS,
 ) {
+  const { userId, hidden } = author;
   const current = normalizeViewConfig(view.config, view.viewType);
   const base = input.config
     ? normalizeViewConfig(input.config, view.viewType)
@@ -223,11 +264,22 @@ export async function updateView(
     keepUnseenParts(
       current,
       input.patch ? applyViewConfigPatch(base, input.patch) : base,
-      { hidden, trashed },
+      {
+        hidden,
+        trashed,
+        fields: engine.table.columns.map((column) => column.name),
+      },
       keys,
     ),
     Object.keys(input.config ?? input.patch ?? {}),
   );
+  if (
+    !author.publishes &&
+    letsOutOtherwise(current, next) &&
+    (await hasOpenLink(db, view.id))
+  ) {
+    throw new AppError("view_linked");
+  }
   // A condition on a field deleted for good stays until its filter is
   // saved without it: what else is saved meanwhile is still taken.
   assertViewConfig(engine, next, new Set([...trashed, REMOVED_FIELD]));

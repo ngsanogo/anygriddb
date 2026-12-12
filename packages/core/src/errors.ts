@@ -16,6 +16,10 @@ export const ERRORS = {
   /** A provider's answer this instance cannot take an account from. */
   sso_refused: [403, "Single sign-on refused"],
   access_denied: [403, "Access denied"],
+  view_linked: [
+    403,
+    "This view has a public link: only someone who sees the whole table and may make public links can change what it shows",
+  ],
   /** Administration is closed while the administrator acts as someone. */
   acting_as: [403, "Acting as someone"],
   acting_no_job: [403, "No job while acting as someone"],

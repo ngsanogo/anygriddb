@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.25.0 - 2026-12-12
+
 **Before upgrading:** take the Compose files of this version with its
 image, as always: the stack has one more service, `backup`, and two more
 volumes. If you set `BACKUP_AGE_RECIPIENT` or `BACKUP_KEEP_DAYS` for
@@ -31,6 +33,32 @@ whole age public key stops it, and its log says so.
 - With a schedule set, administrators are told of a late backup from the
   first one on. Until now an instance that had never reported a backup
   raised no such alert.
+
+### Security
+
+- **What a view's public link shows is changed only by those who could
+  have made that link** (GHSA-5qhg-fw5x-vwjc, ADR 0198). A member may
+  change a table's views while a rule hides fields or rows from them, or
+  without the right to publish. By what they changed of a view, they could
+  have a link made by someone else show rows and fields kept from them.
+  While a view has a link that opens, its filter, its hidden fields and
+  its form now ask the right to make such a link, and no field or row rule
+  on the table. With or without a link, a save no longer drops what a view
+  says of a field its author does not see, and a view's earlier versions
+  are for those who see every field. The change trail names who changed
+  each view.
+- **A webhook sends as whoever last said what it sends** (ADR 0198): its
+  events, its filter, its fields, its values. It went on with the rights
+  of whoever made it, rows its last editor may not read included. One
+  changed so by someone who may not read or export the table pauses, as
+  an automation does, until someone who may saves it.
+
+### Deprecated
+
+- Sources without SQL: databases that speak the MongoDB wire protocol, and
+  OpenSearch. They work as before in this version; 1.0 is to leave them
+  out. If you rely on one, say so in an issue: what is used is kept.
+  Nothing changes for PostgreSQL, MySQL, MariaDB, SQL Server and Oracle.
 
 ### Changed
 
@@ -77,6 +105,10 @@ whole age public key stops it, and its log says so.
   of the page was, and the message comes only if that fails too. A row
   changed by someone else, or a link just saved, is read again the same
   way instead of staying as it was.
+- A view that held two filters, one from an early version and one set
+  since, applied both; once one of them no longer read, the next change
+  to the view kept the other alone. The view now stays closed, as with
+  any filter that no longer reads, until its filter is set again.
 
 ## 0.24.1 - 2026-12-12
 

@@ -754,6 +754,25 @@ export async function createShare(
   return { id: row.id, token };
 }
 
+/** Whether a view has a public link that opens, or will once links are on. */
+export async function hasOpenLink(
+  db: Database,
+  viewId: string,
+): Promise<boolean> {
+  const link = await db
+    .selectFrom("delegatedAccesses as a")
+    .select("a.id")
+    .where("a.kind", "=", "link")
+    .where("a.viewId", "=", viewId)
+    .where("a.revokedAt", "is", null)
+    .where((eb) =>
+      eb.or([eb("a.endsAt", "is", null), eb("a.endsAt", ">", new Date())]),
+    )
+    .limit(1)
+    .executeTakeFirst();
+  return link !== undefined;
+}
+
 export async function listShares(db: Database, viewId: string) {
   const rows = await db
     .selectFrom("delegatedAccesses as a")

@@ -22,6 +22,7 @@ import {
   reorderViews,
   trashView,
   updateView,
+  viewAuthor,
 } from "../data/views.js";
 import { hiddenColumnNames, readableTables } from "../data/acl.js";
 import { publishViews } from "../realtime/channels.js";
@@ -98,7 +99,7 @@ export const catalogViewProcedures = {
     ),
   updateView: asking({
     asks: ["rows.read"],
-    also: ["views.manage", "schema.manage"],
+    also: ["views.manage", "schema.manage", "publish", "data.export"],
   })
     .input(updateViewInputSchema)
     .mutation(({ ctx, input }) =>
@@ -122,15 +123,15 @@ export const catalogViewProcedures = {
         const updated = await updateView(
           ctx.db,
           engine,
-          user.id,
-          view,
-          input,
-          "web",
-          await hiddenColumnNames(
+          await viewAuthor(
             ctx.db,
             { userId: user.id, bindings: actor.bindings },
             table,
+            view,
+            role,
           ),
+          view,
+          input,
         );
         await tellViews(ctx, table, view.ownerId === null);
         return updated;

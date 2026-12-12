@@ -5,7 +5,7 @@ import {
   type RevertKind,
   revertCatalogInputSchema,
 } from "@anygriddb/core";
-import { canEditView } from "../data/views.js";
+import { canEditView, viewAuthor } from "../data/views.js";
 import { listEarlier, locateRevert, revertCatalog } from "../data/revert.js";
 import { publishCatalog } from "../realtime/channels.js";
 import { authorize, baseAccess, handle, tableAccess } from "./guard.js";
@@ -43,7 +43,7 @@ async function guarded(
   const absent = REVERT_ABSENT[kind];
   if (kind === "view") {
     if (!loaded.tableId || !loaded.view) throw new AppError("no_row");
-    const { user, role } = await tableAccess(
+    const { user, role, bindings, table } = await tableAccess(
       ctx,
       actor,
       loaded.tableId,
@@ -53,7 +53,17 @@ async function guarded(
     if (loaded.personal || !canEditView(loaded.view, user.id, role)) {
       throw new AppError("access_denied");
     }
-    return { userId: user.id, loaded };
+    // An earlier version is shown and put back whole, with what it says of
+    // the fields their rules hide: it is for those who see every field.
+    const author = await viewAuthor(
+      ctx.db,
+      { userId: user.id, bindings },
+      table,
+      loaded.view,
+      role,
+    );
+    if (author.hidden.size > 0) throw new AppError("access_denied");
+    return { userId: user.id, loaded: { ...loaded, author } };
   }
   if (loaded.tableId) {
     const { user } = await tableAccess(
@@ -79,7 +89,7 @@ async function guarded(
 export const catalogRevertProcedures = {
   earlier: asking({
     asks: ["schema.manage"],
-    also: ["rows.read", "views.manage"],
+    also: ["rows.read", "views.manage", "publish", "data.export"],
   })
     .input(earlierInputSchema)
     .query(({ ctx, input }) =>
@@ -92,7 +102,7 @@ export const catalogRevertProcedures = {
     ),
   revert: asking({
     asks: ["schema.manage"],
-    also: ["rows.read", "views.manage"],
+    also: ["rows.read", "views.manage", "publish", "data.export"],
   })
     .input(revertCatalogInputSchema)
     .mutation(({ ctx, input }) =>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assertCellValue } from "./cell-values";
 import {
+  type ApiField,
   apiValueExample,
   apiValueNote,
   apiValueSchema,
@@ -69,6 +70,66 @@ describe("the API's description of a field's value", () => {
     expect(String(example)).toMatch(new RegExp(String(schema.pattern)));
     expect(apiValueNote("number")).toMatch(/as a string/);
     expect(apiValueNote("text")).toBeUndefined();
+  });
+
+  it("describes a field of several values by the values it holds", () => {
+    const list = (items: unknown) => ({ type: "array", items });
+    const of = (fieldType: ApiField["fieldType"], more = {}) =>
+      apiValueSchema({ fieldType, kind: "array", ...more });
+    expect(of("multi_select", { options: OPTIONS })).toEqual(
+      list({ type: "string", enum: OPTIONS }),
+    );
+    expect(of("multi_select")).toEqual(list({ type: "string" }));
+    expect(of("user")).toEqual(list({ type: "string", format: "uuid" }));
+    expect(of("attachment")).toEqual(
+      list({
+        oneOf: [
+          { type: "string", description: "Attachment key (write)" },
+          { $ref: "#/components/schemas/Attachment" },
+        ],
+      }),
+    );
+    for (const link of [
+      "relation_one_to_many",
+      "relation_many_to_many",
+    ] as const) {
+      expect(of(link)).toEqual(
+        list({
+          oneOf: [
+            { type: "string", format: "uuid" },
+            { $ref: "#/components/schemas/Link" },
+          ],
+        }),
+      );
+    }
+    expect(of("lookup")).toEqual(list({}));
+  });
+
+  it("names the format of a text that has one, and of no other", () => {
+    const formats = Object.fromEntries(
+      (["date", "email", "url", "text", "phone", "json"] as const).map(
+        (fieldType) => [fieldType, apiValueSchema({ fieldType, kind: "text" })],
+      ),
+    );
+    const plain = { type: "string" };
+    expect(formats).toEqual({
+      date: { type: "string", format: "date" },
+      email: { type: "string", format: "email" },
+      url: { type: "string", format: "uri" },
+      text: plain,
+      phone: plain,
+      json: plain,
+    });
+  });
+
+  it("shows two options at most of a field that has many", () => {
+    const options = ["One", "Two", "Three"];
+    const example = (fieldType: "single_select" | "multi_select", more = {}) =>
+      apiValueExample({ fieldType, kind: "array", ...more }, "");
+    expect(example("multi_select", { options })).toEqual(["One", "Two"]);
+    expect(example("single_select", { options })).toBe("One");
+    expect(example("multi_select")).toEqual([]);
+    expect(example("single_select")).toBe("Option");
   });
 
   it("types a computed field by what it reads as", () => {

@@ -1011,6 +1011,25 @@ describe("a stored filter whose field changed or went", () => {
       expect(await shown(token)).toBe(2);
     });
 
+    it("stays closed through other saves when one of its two filters no longer reads", async () => {
+      // A view made before the filters of now, filtered again since: both apply.
+      const { id, viewId, token } = await stored({
+        filter: where({ column: "title", op: "is_not", value: "Case 1" }),
+        filters: [{ column: "secret", op: "near", value: "no" }],
+      });
+      for (const rowHeight of ["tall", "medium", "short"] as const) {
+        expect(await refusal(token)).toBe("invalid_filter");
+        expect(await unreadable(id, viewId)).toEqual(["filter"]);
+        await owner.call().catalog.updateView({ viewId, patch: { rowHeight } });
+      }
+      expect(await refusal(token)).toBe("invalid_filter");
+      await owner.call().catalog.updateView({
+        viewId,
+        patch: { filter: where({ column: "secret", op: "is", value: "no" }) },
+      });
+      expect(await shown(token)).toBe(2);
+    });
+
     it("closes a link whose shown fields no longer read", async () => {
       const { id, viewId, token } = await stored({ hiddenFields: "secret" });
       expect(await refusal(token)).toBe("invalid_view");

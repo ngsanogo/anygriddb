@@ -28,6 +28,7 @@ import {
   syncSortIndexes,
 } from "./sort-indexes.js";
 import { createView, loadView, trashView, updateView } from "./views.js";
+import { ownerOf } from "./views.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
 const ROWS = 2_000;
@@ -99,7 +100,9 @@ describe("the indexes a view's sort is read by", () => {
 
   async function sortBy(config: ViewConfig) {
     const { engine } = await loadEngine(db, tableId, () => true);
-    await updateView(db, engine, owner, await loadView(db, viewId), { config });
+    await updateView(db, engine, ownerOf(owner), await loadView(db, viewId), {
+      config,
+    });
   }
 
   const nameOf = (sort: RowSort) => sortIndexName(physical, sort);
@@ -443,9 +446,15 @@ describe("the indexes a view's sort is read by", () => {
       .select("id")
       .where("tableId", "=", rooms)
       .execute();
-    await updateView(db, engine, owner, await loadView(db, view?.id ?? ""), {
-      config: { sort: [sort] },
-    });
+    await updateView(
+      db,
+      engine,
+      ownerOf(owner),
+      await loadView(db, view?.id ?? ""),
+      {
+        config: { sort: [sort] },
+      },
+    );
     const roomIndexes = async () =>
       (
         await sql<{ name: string }>`
