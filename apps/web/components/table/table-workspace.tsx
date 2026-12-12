@@ -420,6 +420,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           baseId={baseId}
           table={table}
           views={viewList}
+          seesEveryField={views.data.seesEveryField}
           activeId={activeView?.id}
           role={role}
           presence={presence}

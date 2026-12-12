@@ -90,6 +90,8 @@ export function ViewTabs(props: {
   baseId: string;
   tableId: string;
   views: readonly ViewItem[];
+  /** An earlier version says what it did of every field. */
+  seesEveryField: boolean;
   activeId: string | undefined;
   role: Grant | null;
   userCanEditView: (view: ViewItem) => boolean;
@@ -256,7 +258,7 @@ export function ViewTabs(props: {
                     <Pencil className="h-4 w-4" aria-hidden />
                     {t`Rename`}
                   </DropdownMenuItem>
-                  {view.personal ? null : (
+                  {view.personal || !props.seesEveryField ? null : (
                     <DropdownMenuItem
                       disabled={!editable}
                       onSelect={() => setEarlier(view)}
@@ -420,7 +422,7 @@ export function ViewTabs(props: {
             )
           }
         >
-          {renaming.personal ? null : (
+          {renaming.personal || !props.seesEveryField ? null : (
             <Earlier
               kind="view"
               id={renaming.id}

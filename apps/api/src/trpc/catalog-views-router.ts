@@ -62,6 +62,8 @@ export const catalogViewProcedures = {
         );
         return {
           views: await listViews(ctx.db, input.tableId, user.id, hidden),
+          /** Whether a view's earlier versions are theirs to see. */
+          seesEveryField: hidden.size === 0,
         };
       }),
     ),

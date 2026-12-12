@@ -305,6 +305,11 @@ test("an owner invites an address, its account accepts, and reads what its permi
   await expect(
     guest.getByRole("columnheader", { name: /Unit price/ }),
   ).toHaveCount(0);
+  // A view's earlier versions speak of every field: not offered to them.
+  await guest.getByRole("button", { name: "View actions" }).click();
+  await expect(guest.getByRole("menuitem", { name: "Rename" })).toBeVisible();
+  await expect(guest.getByRole("menuitem", { name: "Earlier" })).toHaveCount(0);
+  await guest.keyboard.press("Escape");
 
   // A field on some of the rule's rows only: the seller on the chair's.
   await rules

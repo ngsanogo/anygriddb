@@ -297,6 +297,13 @@ describe("a view changed by a member who could not make its link", () => {
     expect(await errorCode(editor.call().catalog.earlier(earlier))).toBe(
       "access_denied",
     );
+    // The list of views says it, so that the page offers it to no one else.
+    const seesAll = async (by: TestBrowser) =>
+      (await by.call().catalog.views({ tableId })).seesEveryField;
+    expect([await seesAll(owner), await seesAll(editor)]).toEqual([
+      true,
+      false,
+    ]);
     const { events } = await owner.call().catalog.earlier(earlier);
     const eventId = events[0]?.id ?? "";
     expect(eventId).not.toBe("");
