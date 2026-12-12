@@ -21,6 +21,12 @@ first.
   has the settings of Caddy and nginx (`docs/operations.md`, Behind a
   reverse proxy).
 
+### Changed
+
+- Administration says when a source does not speak SQL: it keeps working,
+  and version 1.0 will no longer connect to it. A new one can still be
+  added. On the sources list, such a source is marked "Leaves in 1.0".
+
 ### Fixed
 
 - The product tour shows all it says: on a computer, the cards of its first

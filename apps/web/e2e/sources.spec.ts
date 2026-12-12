@@ -71,6 +71,9 @@ test("an administrator shows a client's tables in a base, read where they live",
       connection.getByText(/AnyGridDB reads this source from a copy/),
     ).toBeVisible();
     await expect(
+      connection.getByText(/will no longer connect to it/),
+    ).toBeVisible();
+    await expect(
       connection.getByLabel("Time zone", { exact: true }),
     ).toHaveCount(0);
     await expect(
@@ -83,6 +86,9 @@ test("an administrator shows a client's tables in a base, read where they live",
     await expect(
       engine.getByRole("radio", { name: "PostgreSQL" }),
     ).toBeChecked();
+    await expect(
+      connection.getByText(/will no longer connect to it/),
+    ).toHaveCount(0);
     await expect(
       connection.getByLabel(/Schema kept for AnyGridDB/),
     ).toBeVisible();
