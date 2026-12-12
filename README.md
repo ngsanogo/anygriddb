@@ -36,7 +36,7 @@ Teams that share data they must answer for, and outgrew a spreadsheet: a laborat
 | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ![A signed row: its state, who signed it, when, and what the signature means, above its fields and its history.](docs/images/signed-row.png) | ![The circuit of a table: four states, Draft, Submitted, Locked and Signed, with what each allows, and the first of the steps between them.](docs/images/status-circuit.png) |
 
-**Maturity.** AnyGridDB is at 0.x: a minor version may ask a step of an operator, which [`CHANGELOG.md`](CHANGELOG.md) says first. No third party has audited its security. Evaluate it yourself before trusting it with regulated or sensitive data. Whoever runs an instance stays responsible for their own regulatory obligations (notices to the people whose data it holds, retention, and the like): this repository ships no legal templates and claims no compliance with any regulation or standard.
+**Maturity.** AnyGridDB is at 0.x: a minor version may ask a step of an operator, which [`CHANGELOG.md`](CHANGELOG.md) says first. What 1.0 asks, and what is left of it, is in [`ROADMAP.md`](ROADMAP.md#toward-10). No third party has audited its security. Evaluate it yourself before trusting it with regulated or sensitive data. Whoever runs an instance stays responsible for their own regulatory obligations (notices to the people whose data it holds, retention, and the like): this repository ships no legal templates and claims no compliance with any regulation or standard.
 
 ## Features
 
@@ -57,15 +57,20 @@ In short; [`ROADMAP.md`](ROADMAP.md#done) says what works, area by area.
 
 ## Install
 
-To run an instance people will use, install a release: the published
-image, pinned by version and digest, as [`docs/operations.md`](docs/operations.md#install)
-shows.
+For an instance people will use, the latest release: its Compose files, its image by digest, and its backup and restore scripts, in one archive.
+
+```sh
+curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz | tar -xz
+cd anygriddb/docker
+install -m 600 .env.example .env   # five lines to fill in
+docker compose up -d
+```
+
+[`docs/operations.md`](docs/operations.md#install) says what goes in the five lines, how the first account is made, and the rest: your own certificate, a reverse proxy, backups, a PostgreSQL of your own, a machine with no way out. The same archive, unpacked again, updates the instance.
 
 ## Develop
 
-The two ways below run this checkout; `main` is not a release.
-
-Host development (AnyGridDB on the machine, PostgreSQL in Docker):
+From a checkout, with Node, pnpm and Docker ([`CONTRIBUTING.md`](CONTRIBUTING.md)); `main` is not a release.
 
 ```bash
 cp docker/.env.example docker/.env   # fill POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, AUTH_ENCRYPTION_KEY
@@ -74,26 +79,7 @@ cd docker && docker compose -f compose.yml -f compose.dev.yml up -d db
 cd .. && pnpm install && pnpm dev
 ```
 
-Open http://localhost:3000, the development server on this machine; it forwards to the API, which serves HTTPS.
-
-The full stack, in one image:
-
-```bash
-cd docker
-cp .env.example .env          # every required value, no defaults for secrets
-docker compose up -d --build
-```
-
-Open https://localhost:3000. Set `PUBLIC_URL` to the HTTPS origin people type.
-HTTPS only (ADR 0029): your cert via `TLS_CERT_FILE` / `TLS_KEY_FILE`, or the
-instance's own authority (fingerprint in the start log and Administration >
-Health). A reverse proxy on the same machine may be allowed to forward in clear
-([Behind a reverse proxy](docs/operations.md#behind-a-reverse-proxy)). Passkeys need a DNS hostname (or `localhost`) in `PUBLIC_URL`. TLS,
-S3 files, and every other install detail: [`docs/operations.md`](docs/operations.md).
-
-The first account administers the instance:
-`docker compose exec app anygriddb install-token`. Creating a base requires a
-second factor (TOTP, passkey, or email code where mail is set up).
+Open http://localhost:3000, the development server on this machine; it forwards to the API, which serves HTTPS. For the whole stack in its image, as an instance runs it: `docker compose up -d --build` in `docker/`, then https://localhost:3000.
 
 ## Layout
 
