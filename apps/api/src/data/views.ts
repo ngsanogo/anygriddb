@@ -361,7 +361,10 @@ export async function reorderViews(
     .where(liveView())
     .execute();
   const ids = new Set(rows.map((row) => row.id));
-  if (order.some((id) => !ids.has(id))) {
+  if (
+    new Set(order).size !== order.length ||
+    order.some((id) => !ids.has(id))
+  ) {
     throw new AppError("invalid_order");
   }
   await withAudit(db, { userId, tableId, source: "web" }, async (tx) => {

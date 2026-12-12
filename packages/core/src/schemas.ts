@@ -4,6 +4,7 @@ import { z } from "zod";
 import { cellValueSchema } from "./cell-values";
 import { rollupFnSchema } from "./field-config";
 import { formulaExprSchema } from "./formula";
+import { headerValueSchema } from "./http-header";
 import { FIELD_TYPES, type FieldType } from "./field-types";
 import { filterInputSchema } from "./filter";
 import { zonedInstantSchema } from "./iso-date";
@@ -138,9 +139,15 @@ export const updateTableInputSchema = z.object({
 
 export const deleteTableInputSchema = z.object({ tableId: z.uuid() });
 
+/**
+ * A list put in order, given whole. One source alone brings in two
+ * thousand tables, and a base may read several.
+ */
+export const wholeOrderSchema = z.array(z.uuid()).min(1).max(10_000);
+
 export const reorderTablesInputSchema = z.object({
   baseId: z.uuid(),
-  order: z.array(z.uuid()).min(1).max(500),
+  order: wholeOrderSchema,
 });
 
 export const addColumnInputSchema = z.object({
@@ -740,7 +747,7 @@ export const duplicateViewInputSchema = z.object({
 
 export const reorderViewsInputSchema = z.object({
   tableId: z.uuid(),
-  order: z.array(z.uuid()).min(1).max(200),
+  order: wholeOrderSchema,
 });
 
 export const listCommentsInputSchema = z.object({
@@ -781,8 +788,11 @@ export const addRollupInputSchema = addLookupInputSchema.extend({
 });
 export const createApiTokenInputSchema = z.object({
   name: labelSchema,
-  /** Limit the token to these bases. Absent means every base of its owner. */
-  baseIds: z.array(z.uuid()).max(50).optional(),
+  /**
+   * Limit the token to these bases. Absent means every base of its owner;
+   * a list that names none is refused, never read as no limit.
+   */
+  baseIds: z.array(z.uuid()).min(1).max(50).optional(),
   readOnly: z.boolean().optional(),
   /**
    * When false on a write token, create and update stay, delete is refused
@@ -814,13 +824,7 @@ function isAllowedWebhookHeader(name: string): boolean {
 }
 
 const webhookHeadersSchema = z
-  .record(
-    z.string(),
-    z
-      .string()
-      .max(1_000)
-      .regex(/^[^\r\n]*$/),
-  )
+  .record(z.string(), headerValueSchema(1_000))
   .refine(
     (headers) =>
       Object.keys(headers).length <= 10 &&

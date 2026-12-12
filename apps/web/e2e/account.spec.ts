@@ -116,6 +116,12 @@ test("an API token is made, listed with the day it ends, and revoked once confir
   const blocked = watchPolicy(page);
   await signUpWithTable(page, "Token Maker");
   await page.goto("/settings");
+  // With no base checked, it reaches them all, and the form says so.
+  const form = page.locator("form").filter({ hasText: "Reachable bases:" });
+  await expect(form.getByText("All bases", { exact: true })).toBeVisible();
+  await form.getByRole("checkbox").first().check();
+  await expect(form.getByText("All bases", { exact: true })).toHaveCount(0);
+  await form.getByRole("checkbox").first().uncheck();
   await page.getByLabel("Token name").fill("Nightly");
   await page.getByLabel("Days").fill("7");
   await page.getByRole("button", { name: "Create", exact: true }).click();

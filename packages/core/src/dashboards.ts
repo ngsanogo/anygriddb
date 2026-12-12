@@ -2,7 +2,7 @@ import { ceilingOf } from "./limits";
 import { z } from "zod";
 import { columnNameSchema, labelSchema } from "./names";
 import { AGGREGATE_FNS, MAX_HISTOGRAM_BINS } from "./query/read";
-import { descriptionSchema } from "./schemas";
+import { descriptionSchema, wholeOrderSchema } from "./schemas";
 
 export const DASHBOARD_WIDGET_KINDS = [
   "metric",
@@ -301,7 +301,7 @@ export const listDashboardsInputSchema = z
 export const reorderDashboardsInputSchema = z
   .object({
     baseId: z.uuid(),
-    order: z.array(z.uuid()).min(1).max(200),
+    order: wholeOrderSchema,
   })
   .strict();
 

@@ -81,6 +81,7 @@ import { rewriteField, tallyConversion } from "./conversion-rows.js";
 import { assertSelectionConfig } from "./link-selection.js";
 import { postgresCode } from "./pg-error.js";
 import { queueSortIndexes } from "./sort-indexes.js";
+import { placesMoved } from "./whole-order.js";
 
 const UNIQUE_TYPES: ReadonlySet<FieldType> = new Set([
   "text",
@@ -555,22 +556,21 @@ export async function reorderTables(
   baseId: string,
   order: readonly string[],
 ): Promise<void> {
-  const existing = await db
-    .selectFrom("dataTables")
-    .select("id")
-    .where("baseId", "=", baseId)
-    .where("folderId", "is", null)
-    .where(liveTable())
-    .execute();
-  const ids = new Set(existing.map((row) => row.id));
-  if (order.length !== ids.size || order.some((id) => !ids.has(id))) {
-    throw new AppError("invalid_order");
-  }
   await withAudit(db, { userId, source: "web" }, async (tx) => {
-    for (const [index, id] of order.entries()) {
+    // Held until the end: two people who move at once do it one after the other.
+    const items = await tx
+      .selectFrom("dataTables")
+      .select(["id", "position"])
+      .where("baseId", "=", baseId)
+      .where("folderId", "is", null)
+      .where(liveTable())
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+    for (const { id, position } of placesMoved(items, order)) {
       await tx
         .updateTable("dataTables")
-        .set({ position: index })
+        .set({ position })
         .where("id", "=", id)
         .execute();
     }

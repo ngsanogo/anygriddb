@@ -1,9 +1,10 @@
-import { AppError, labelSchema } from "@anygriddb/core";
+import { AppError, labelSchema, wholeOrderSchema } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { withAudit } from "./audit-context.js";
 import { liveFolder, liveTable } from "./live.js";
+import { placesMoved } from "./whole-order.js";
 
 export const createFolderInputSchema = z.object({
   baseId: z.uuid(),
@@ -27,12 +28,12 @@ export const moveTableToFolderInputSchema = z.object({
 
 export const reorderFoldersInputSchema = z.object({
   baseId: z.uuid(),
-  order: z.array(z.uuid()).min(1).max(500),
+  order: wholeOrderSchema,
 });
 
 export const reorderFolderTablesInputSchema = z.object({
   folderId: z.uuid(),
-  order: z.array(z.uuid()).min(1).max(500),
+  order: wholeOrderSchema,
 });
 
 type FolderRow = {
@@ -239,21 +240,20 @@ export async function reorderFolders(
   baseId: string,
   order: readonly string[],
 ): Promise<void> {
-  const existing = await db
-    .selectFrom("tableFolders")
-    .select("id")
-    .where("baseId", "=", baseId)
-    .where(liveFolder())
-    .execute();
-  const ids = new Set(existing.map((row) => row.id));
-  if (order.length !== ids.size || order.some((id) => !ids.has(id))) {
-    throw new AppError("invalid_order");
-  }
   await withAudit(db, { userId, source: "web" }, async (tx) => {
-    for (const [index, id] of order.entries()) {
+    // Held until the end: two people who move at once do it one after the other.
+    const items = await tx
+      .selectFrom("tableFolders")
+      .select(["id", "position"])
+      .where("baseId", "=", baseId)
+      .where(liveFolder())
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+    for (const { id, position } of placesMoved(items, order)) {
       await tx
         .updateTable("tableFolders")
-        .set({ position: index })
+        .set({ position })
         .where("id", "=", id)
         .execute();
     }
@@ -267,22 +267,21 @@ export async function reorderFolderTables(
   order: readonly string[],
 ): Promise<void> {
   const folder = await folderOf(db, folderId);
-  const existing = await db
-    .selectFrom("dataTables")
-    .select("id")
-    .where("baseId", "=", folder.baseId)
-    .where("folderId", "=", folder.id)
-    .where(liveTable())
-    .execute();
-  const ids = new Set(existing.map((row) => row.id));
-  if (order.length !== ids.size || order.some((id) => !ids.has(id))) {
-    throw new AppError("invalid_order");
-  }
   await withAudit(db, { userId, source: "web" }, async (tx) => {
-    for (const [index, id] of order.entries()) {
+    // Held until the end: two people who move at once do it one after the other.
+    const items = await tx
+      .selectFrom("dataTables")
+      .select(["id", "position"])
+      .where("baseId", "=", folder.baseId)
+      .where("folderId", "=", folder.id)
+      .where(liveTable())
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+    for (const { id, position } of placesMoved(items, order)) {
       await tx
         .updateTable("dataTables")
-        .set({ position: index })
+        .set({ position })
         .where("id", "=", id)
         .execute();
     }

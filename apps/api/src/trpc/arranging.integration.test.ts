@@ -78,6 +78,14 @@ describe("orders and places the API takes", () => {
     ).toBe("invalid_order");
     expect(
       await errorCode(
+        owner.call().catalog.reorderViews({
+          tableId,
+          order: [second.id, second.id],
+        }),
+      ),
+    ).toBe("invalid_order");
+    expect(
+      await errorCode(
         viewer.call().catalog.reorderViews({
           tableId,
           order: [first?.id ?? "", second.id],
@@ -127,6 +135,14 @@ describe("orders and places the API takes", () => {
         owner.call().dashboards.reorder({
           baseId,
           order: [...rest, first.id, foreign],
+        }),
+      ),
+    ).toBe("invalid_order");
+    expect(
+      await errorCode(
+        owner.call().dashboards.reorder({
+          baseId,
+          order: [...rest, first.id, first.id],
         }),
       ),
     ).toBe("invalid_order");

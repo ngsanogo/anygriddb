@@ -44,6 +44,7 @@ import { applyControlPlaneReadSpec } from "../sources/control-plane-read-filter.
 import { loadView } from "./views.js";
 import { type GroupedColumn, keyOrder, keyText } from "./group-keys.js";
 import { type PivotTable, readPivot } from "./pivot.js";
+import { placesMoved } from "./whole-order.js";
 export async function listDashboards(db: Database, baseId: string) {
   return db
     .selectFrom("dashboards")
@@ -218,20 +219,19 @@ export async function reorderDashboards(
   baseId: string,
   order: readonly string[],
 ): Promise<void> {
-  const rows = await db
-    .selectFrom("dashboards")
-    .select("id")
-    .where("baseId", "=", baseId)
-    .execute();
-  const ids = new Set(rows.map((row) => row.id));
-  if (order.length !== ids.size || order.some((id) => !ids.has(id))) {
-    throw new AppError("invalid_order");
-  }
   await withAudit(db, { userId, source: "web" }, async (tx) => {
-    for (const [index, id] of order.entries()) {
+    // Held until the end: two people who move at once do it one after the other.
+    const items = await tx
+      .selectFrom("dashboards")
+      .select(["id", "position"])
+      .where("baseId", "=", baseId)
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+    for (const { id, position } of placesMoved(items, order)) {
       await tx
         .updateTable("dashboards")
-        .set({ position: index, updatedAt: new Date() })
+        .set({ position, updatedAt: new Date() })
         .where("id", "=", id)
         .execute();
     }
