@@ -8,8 +8,22 @@ first.
 
 ## Unreleased
 
+**Before upgrading:** each release now carries what an install is made of,
+`anygriddb.tar.gz`, and `compose.release.yml` and
+`compose.managed.release.yml` are gone. An install made from the published
+image moves to it once, in four commands that keep its volumes and its
+settings (`docs/operations.md`, Update AnyGridDB). If you had mounted your own
+certificate by a line in `compose.yml`, use `compose.tls.yml` instead: an
+update replaces `compose.yml`. From the sources, nothing changes.
+
 ### Added
 
+- `anygriddb.tar.gz`, on each release: the Compose files, which run that
+  release's image by its digest, and the scripts that back up and restore.
+  One command to install, the same one to update, and every command of the
+  guide works as it is written (ADR 0201).
+- `compose.tls.yml` puts your own certificate in place: two files in a
+  folder, one line in `.env`.
 - AnyGridDB to try in one command, with nothing to configure: each release
   carries `anygriddb-demo.yml`, which starts an instance on your own
   machine, fills it with a made-up base whose rows were submitted, locked
@@ -21,8 +35,21 @@ first.
   has the settings of Caddy and nginx (`docs/operations.md`, Behind a
   reverse proxy).
 
+### Changed
+
+- `scripts/backup.sh`, `scripts/restore.sh` and `scripts/upgrade-postgres.sh`
+  act on the stack that `docker compose` runs: the files `COMPOSE_FILE` names
+  in `.env`, else `compose.yml`. `scripts/compose.sh` reads it too, and
+  `scripts/install.sh` writes it.
+
 ### Fixed
 
+- A restore given no option started the stack again from `compose.yml`
+  alone. An instance behind a proxy, or with your own certificate, came back
+  with its port open to every address and the instance's certificate. Name
+  your overlays in `COMPOSE_FILE` and it keeps them.
+- The guide's way to install a machine with no way out works with the
+  published image.
 - The product tour shows all it says: on a computer, the cards of its first
   and fourth steps had no room beside the navigation and the rows, and were
   cut to a line, their buttons out of sight.

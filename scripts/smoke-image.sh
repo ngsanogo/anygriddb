@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Starts an AnyGridDB image the way an operator does (docker/compose.yml:
-# its certificates, PostgreSQL over verified TLS, the migrations), then
-# asks it what an operator would: /health, /ready, and its version, reads
-# what a first start wrote, and makes a backup and restores it. A
-# throwaway stack: its own project name, volumes, secrets, and port on the
-# loopback, removed afterwards whatever happened.
+# Starts an AnyGridDB image the way an operator does, from the archive a
+# release carries (scripts/release-archive.sh): its certificates,
+# PostgreSQL over verified TLS, the migrations. Then asks it what an
+# operator would: /health, /ready, and its version, reads what a first
+# start wrote, and makes a backup and restores it. A throwaway stack: its
+# own project name, volumes, secrets, and port on the loopback, removed
+# afterwards whatever happened.
 #
 #   scripts/smoke-image.sh                        # the image anygriddb:local
 #   SMOKE_IMAGE=anygriddb:x scripts/smoke-image.sh  # another image
@@ -21,7 +22,8 @@ project="${SMOKE_PROJECT:-anygriddb-smoke-$$}"
 # files on the volume, and no account: what a first start leaves is read.
 export VERIFY_PROJECT="$project" VERIFY_PORT="$port" VERIFY_DIR="$work/stack" \
   VERIFY_IMAGE="${SMOKE_IMAGE:-anygriddb:local}" VERIFY_S3=0 VERIFY_ACCOUNTS=0 \
-  VERIFY_OVERLAY="$work/compose.smoke.yml"
+  VERIFY_OVERLAY="$work/compose.smoke.yml" VERIFY_DOCKER="$work/anygriddb/docker"
+"$root/scripts/release-archive.sh" "$VERIFY_IMAGE" | tar --extract --gzip --directory "$work"
 
 # The new cluster takes its time, as on a slow disk. The image keeps a
 # server on its socket alone meanwhile: AnyGridDB must wait for the one
@@ -155,7 +157,7 @@ fi
 # (docs/operations.md, Backups). A table and a file made before the
 # backup, and taken out after it, are there again once it is restored.
 as_operator=(env ENV_FILE="$work/stack/compose.env" BACKUP_DIR="$work/backups")
-options=(-p "$project" -f "$root/docker/compose.yml"
+options=(-p "$project" -f "$VERIFY_DOCKER/compose.yml"
   -f "$work/stack/compose.verify.yml" -f "$work/compose.smoke.yml")
 ask() {
   "${compose[@]}" exec -T db psql -U anygriddb -d anygriddb -tAc "$1"
@@ -171,7 +173,7 @@ in_files() {
 }
 ask "create table smoke_kept (word text); insert into smoke_kept values ('kept')" >/dev/null
 in_files 'echo kept > /files/smoke-kept'
-"${as_operator[@]}" "$root/scripts/backup.sh" "${options[@]}"
+"${as_operator[@]}" "$work/anygriddb/scripts/backup.sh" "${options[@]}"
 if [[ "$(told)" != "1 0" ]]; then
   echo "The instance was not told, once, of the backup just made: $(told)" >&2
   exit 1
@@ -182,7 +184,7 @@ mkdir "$work/bin"
 printf '#!/bin/sh\nexit 1\n' >"$work/bin/age"
 chmod +x "$work/bin/age"
 if PATH="$work/bin:$PATH" BACKUP_AGE_RECIPIENT=age1smoke \
-  "${as_operator[@]}" "$root/scripts/backup.sh" "${options[@]}"; then
+  "${as_operator[@]}" "$work/anygriddb/scripts/backup.sh" "${options[@]}"; then
   echo "A backup whose files could not be written ended well." >&2
   exit 1
 fi
@@ -211,7 +213,7 @@ cp -R "${backup[0]}" "$damaged"
 dump_size="$(wc -c <"${backup[0]}/database.dump")"
 head -c "$((dump_size / 2))" "${backup[0]}/database.dump" >"$damaged/database.dump"
 (cd "$damaged" && sha256sum database.dump files_data.tar.gz tls_data.tar.gz >SHA256SUMS)
-if "${as_operator[@]}" "$root/scripts/restore.sh" "$damaged" "${options[@]}"; then
+if "${as_operator[@]}" "$work/anygriddb/scripts/restore.sh" "$damaged" "${options[@]}"; then
   echo "A restore from a dump cut in half ended well." >&2
   exit 1
 fi
@@ -223,7 +225,7 @@ curl --fail --silent --show-error --insecure "https://localhost:${port}/ready"
 echo
 ask "drop table smoke_kept" >/dev/null
 in_files 'rm /files/smoke-kept'
-"${as_operator[@]}" "$root/scripts/restore.sh" "${backup[0]}" "${options[@]}"
+"${as_operator[@]}" "$work/anygriddb/scripts/restore.sh" "${backup[0]}" "${options[@]}"
 if [[ "$(ask "select word from smoke_kept")" != kept ]]; then
   echo "The restore did not bring back the rows the backup held." >&2
   exit 1
@@ -256,7 +258,13 @@ if "${compose[@]}" exec -T backup touch /source/files_data/written 2>/dev/null; 
 fi
 ask "drop table smoke_kept" >/dev/null
 in_files 'rm /files/smoke-kept'
-"${as_operator[@]}" "$root/scripts/restore.sh" "$work/$made" "${options[@]}"
+# With no option this time: the stack's files are named in its settings, as
+# the guide has an operator name an overlay (docs/operations.md, Install).
+cat >>"$work/stack/compose.env" <<EOF
+COMPOSE_PROJECT_NAME=$project
+COMPOSE_FILE=compose.yml:$work/stack/compose.verify.yml:$work/compose.smoke.yml
+EOF
+"${as_operator[@]}" "$work/anygriddb/scripts/restore.sh" "$work/$made"
 if [[ "$(ask "select word from smoke_kept")" != kept ]] ||
   [[ "$(in_files 'cat /files/smoke-kept' 2>/dev/null)" != kept ]]; then
   echo "The restore did not bring back what the instance's own backup held." >&2

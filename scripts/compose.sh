@@ -5,11 +5,11 @@
 # which mounts the files and leaves the variables empty in the containers.
 #
 #   scripts/compose.sh up -d
-#   scripts/compose.sh --dir /srv/anygriddb -f compose.release.yml \
-#     --env-file image-pin.env up -d
+#   scripts/compose.sh --dir /srv/anygriddb/docker up -d
 #
-# Options before the command go to `docker compose`, after compose.yml and
-# compose.secrets.yml. Never prints a secret.
+# The stack's files are those COMPOSE_FILE names in .env, else compose.yml,
+# with compose.secrets.yml last. Options before the command go to
+# `docker compose`, after them. Never prints a secret.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,10 +26,16 @@ if [[ -f .env ]]; then env_files=(--env-file "$target/.env"); fi
 # shellcheck source=scripts/env-file.sh
 . "$root/scripts/env-file.sh"
 read_env_file "$target/.env" POSTGRES_PASSWORD AUTH_ENCRYPTION_KEY \
-  POSTGRES_PASSWORD_FILE AUTH_ENCRYPTION_KEY_FILE
+  POSTGRES_PASSWORD_FILE AUTH_ENCRYPTION_KEY_FILE COMPOSE_FILE
 # shellcheck source=scripts/secret-files.sh
 . "$root/scripts/secret-files.sh"
 load_secret_files "$target"
 
+files=()
+IFS=: read -r -a named <<<"${COMPOSE_FILE:-compose.yml}"
+for file in "${named[@]}"; do
+  if [[ "$file" != compose.secrets.yml ]]; then files+=(-f "$file"); fi
+done
+
 exec docker compose ${env_files[@]+"${env_files[@]}"} \
-  -f compose.yml -f compose.secrets.yml "$@"
+  ${files[@]+"${files[@]}"} -f compose.secrets.yml "$@"

@@ -325,7 +325,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write # creates the GitHub Release and attaches the pin file, the demo and the package lists
+      contents: write # creates the GitHub Release and attaches the archive, the pin file, the demo and the package lists
       packages: write # tags the multi-architecture image, and pushes its attestation
       id-token: write # signs the provenance attestation with a short-lived identity
       attestations: write # stores that attestation with the repository
@@ -395,13 +395,15 @@ jobs:
           esac
           {
             echo "# AnyGridDB ${VERSION}, written by the Release workflow (ADR 0048)."
-            echo "# docker compose -f compose.yml -f compose.release.yml --env-file .env --env-file image-pin.env up -d"
+            echo "# The image that anygriddb.tar.gz installs, by its digest."
             echo "ANYGRIDDB_VERSION=${VERSION}"
             echo "ANYGRIDDB_IMAGE=${image}"
             echo "ANYGRIDDB_DIGEST=${digest}"
           } > "$RUNNER_TEMP/image-pin.env"
-          # AnyGridDB to try in one command (README.md), on this very image.
+          # AnyGridDB to try in one command (README.md), and what an operator
+          # installs (docs/operations.md), both on this very image.
           scripts/demo-file.sh "$image@$digest" > "$RUNNER_TEMP/anygriddb-demo.yml"
+          scripts/release-archive.sh "$image@$digest" > "$RUNNER_TEMP/anygriddb.tar.gz"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "image=$image" >> "$GITHUB_OUTPUT"
 
@@ -414,6 +416,13 @@ jobs:
           subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.pin.outputs.digest }}
           push-to-registry: true
+
+      # The archive names that image by its digest: checked before it is
+      # unpacked, it answers for both.
+      - name: Attest the archive's provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/anygriddb.tar.gz
 
       - name: Release notes from annotated tag
         env:
@@ -447,9 +456,9 @@ jobs:
           VERSION: ${{ needs.checks.outputs.version }}
         run: |
           set -euo pipefail
-          assets=("$RUNNER_TEMP/image-pin.env" "$RUNNER_TEMP/anygriddb-demo.yml" "$RUNNER_TEMP"/sbom/anygriddb-*.spdx.json)
-          if [ "${#assets[@]}" -ne 4 ]; then
-            echo "expected the pin file, the demo's file and two package lists, got ${#assets[@]} files" >&2
+          assets=("$RUNNER_TEMP/anygriddb.tar.gz" "$RUNNER_TEMP/image-pin.env" "$RUNNER_TEMP/anygriddb-demo.yml" "$RUNNER_TEMP"/sbom/anygriddb-*.spdx.json)
+          if [ "${#assets[@]}" -ne 5 ]; then
+            echo "expected the archive, the pin file, the demo's file and two package lists, got ${#assets[@]} files" >&2
             exit 1
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
