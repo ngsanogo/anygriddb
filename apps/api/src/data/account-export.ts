@@ -178,6 +178,8 @@ const ON_WRITES =
   "who made, changed or removed it, kept beside it: the act is among the writes";
 const ON_SIGN_INS =
   "who changed a setting of the instance last: the change is among the sign-in events";
+const BACKUP =
+  "who asked for a backup of the instance: the backup's own record, which holds nothing else of theirs (ADR 0197)";
 const REVIEW =
   "who started or closed a review of the instance: the review's own record, exported with it (ADR 0150)";
 
@@ -207,6 +209,8 @@ export const ACCOUNT_COLUMNS: Readonly<
   "automation_runs.triggered_by": { in: "automationRuns" },
   "automations.created_by": { out: ON_WRITES },
   "backup_codes.user_id": { out: SECRET },
+  "backup_runs.asked_by": { out: BACKUP },
+  "backup_service.asked_by": { out: BACKUP },
   "bases.deleted_by": { out: ON_WRITES },
   "comments.author_id": { in: "comments" },
   "comments.resolved_by": { in: "comments" },
