@@ -41,6 +41,9 @@ update replaces `compose.yml`. From the sources, nothing changes.
   act on the stack that `docker compose` runs: the files `COMPOSE_FILE` names
   in `.env`, else `compose.yml`. `scripts/compose.sh` reads it too, and
   `scripts/install.sh` writes it.
+- Administration says when a source does not speak SQL: it keeps working,
+  and version 1.0 will no longer connect to it. A new one can still be
+  added. On the sources list, such a source is marked "Leaves in 1.0".
 
 ### Fixed
 
