@@ -296,11 +296,6 @@ msgstr "{0, plural, one {# base} other {# bases}}"
 msgid "{0, plural, one {# cell skipped: incompatible value or computed field} other {# cells skipped: incompatible value or computed field}}"
 msgstr "{0, plural, one {# cellule ignorée : valeur incompatible ou champ calculé} other {# cellules ignorées : valeur incompatible ou champ calculé}}"
 
-#. placeholder {0}: props.comments
-#: components/grid/grid-rows.tsx
-msgid "{0, plural, one {# comment} other {# comments}}"
-msgstr "{0, plural, one {# commentaire} other {# commentaires}}"
-
 #. placeholder {0}: preview.ambiguousDates
 #: components/table/import-page.tsx
 msgid "{0, plural, one {# date can be read in two ways, such as 03/04/2026. A field with its own date format follows it.} other {# dates can be read in two ways, such as 03/04/2026. A field with its own date format follows it.}}"
@@ -620,6 +615,11 @@ msgstr "{0, plural, one {# webhook} other {# webhooks}}"
 #: components/grid/grid-footer.tsx
 msgid "{0, plural, one {≈ # row} other {≈ # rows}}"
 msgstr "{0, plural, one {≈ # ligne} other {≈ # lignes}}"
+
+#. placeholder {0}: props.comments
+#: components/grid/grid-rows.tsx
+msgid "{0, plural, one {Expand row, # comment} other {Expand row, # comments}}"
+msgstr "{0, plural, one {Développer la ligne, # commentaire} other {Développer la ligne, # commentaires}}"
 
 #. placeholder {0}: staged.members
 #: components/shell/new-base-page.tsx

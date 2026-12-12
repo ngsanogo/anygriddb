@@ -9,7 +9,7 @@ import {
   Tooltip,
 } from "@anygriddb/ui";
 import { FieldMarks } from "./field-marks";
-import { ADD_FIELD_WIDTH, GUTTER, marginColumn } from "./margin-column";
+import { ADD_FIELD_WIDTH, marginColumn } from "./margin-column";
 import {
   ArrowDownAZ,
   ArrowLeft,
@@ -62,6 +62,8 @@ export function GridHeader(props: {
   columns: readonly CatalogColumn[];
   widths: readonly number[];
   offsets: readonly number[];
+  /** The row gutter's width (`gutterWidth`). */
+  gutter: number;
   frozenCount: number;
   virtualColumns: readonly number[];
   padStart: number;
@@ -349,7 +351,7 @@ export function GridHeader(props: {
           marginColumn(props.frozenCount) === -1 &&
             "border-r-2 border-r-margin",
         )}
-        style={{ width: GUTTER }}
+        style={{ width: props.gutter }}
       >
         <Tooltip
           content={
