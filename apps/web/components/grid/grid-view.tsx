@@ -54,7 +54,7 @@ import {
   readPrefix,
   viewItems,
 } from "./group-layout";
-import { ADD_FIELD_WIDTH, GUTTER } from "./margin-column";
+import { ADD_FIELD_WIDTH, gutterWidth } from "./margin-column";
 import { RowsError } from "./rows-error";
 import { cellId, GridSelection, useEditedRowId, type Cell } from "./selection";
 import { SelectionSummaryBar } from "./selection-summary";
@@ -181,8 +181,15 @@ export function GridView(props: GridProps) {
   );
   // The sheet ends after its last field, and the column that adds one; the
   // space past it only lets the last field scroll clear of the edge.
+  const gutter = gutterWidth(rows.total);
   const { offsets, sheetWidth, totalWidth, frozenCount, frozenWidth } =
-    sheetGeometry(widths, frozen, props.canManage ? ADD_FIELD_WIDTH : 0, shown);
+    sheetGeometry(
+      gutter,
+      widths,
+      frozen,
+      props.canManage ? ADD_FIELD_WIDTH : 0,
+      shown,
+    );
 
   // A grouped grid whose read said where each group starts places every
   // row at once; otherwise it lays out the rows read so far, in order, and
@@ -239,8 +246,10 @@ export function GridView(props: GridProps) {
           ? 34
           : rowHeight,
     overscan: 10,
-    scrollPaddingStart: HEADER,
-    scrollPaddingEnd: FOOTER,
+    // Rows are drawn under the header, so HEADER lower than the virtualizer
+    // places them: a row scrolled to is clear of the header as it is, and of
+    // the footer once the header's height is counted too.
+    scrollPaddingEnd: HEADER + FOOTER,
   });
   useEffect(() => {
     rowVirtualizer.measure();
@@ -252,7 +261,7 @@ export function GridView(props: GridProps) {
     count: scrollable.length,
     getScrollElement: () => scroller.current,
     estimateSize: (index) => widths[frozenCount + index] ?? 180,
-    paddingStart: GUTTER + frozenWidth,
+    paddingStart: gutter + frozenWidth,
     overscan: 4,
   });
   const widthsKey = widths.join(",");
@@ -266,7 +275,7 @@ export function GridView(props: GridProps) {
   // the same for the header, each row and the footer.
   const scrolled = virtualColumns.map((item) => item.index + frozenCount);
   const padStart =
-    (virtualColumns[0]?.start ?? GUTTER + frozenWidth) - GUTTER - frozenWidth;
+    (virtualColumns[0]?.start ?? gutter + frozenWidth) - gutter - frozenWidth;
   // Comments on the rows on screen, for the badge in the row header. A
   // client's rows carry comments too: they are kept in AnyGridDB.
   const shownIds = virtualRows.flatMap((virtual) => {
@@ -490,6 +499,7 @@ export function GridView(props: GridProps) {
         position={position}
         line={line}
         rowHeight={rowHeight}
+        gutter={gutter}
         frozenCount={frozenCount}
         tint={row && props.tintOf ? props.tintOf(row) : undefined}
         checked={row ? checked.has(row.id) : false}
@@ -601,7 +611,7 @@ export function GridView(props: GridProps) {
             className="peer relative min-h-0 flex-1 overflow-auto outline-none select-none"
             // A control that takes the keyboard among the columns that
             // scroll is brought clear of those that stay, not under them.
-            style={{ scrollPaddingLeft: GUTTER + frozenWidth }}
+            style={{ scrollPaddingLeft: gutter + frozenWidth }}
             onKeyDown={onKeyDown}
             onCopy={onCopy}
             onPaste={(event) => void onPaste(event)}
@@ -611,6 +621,7 @@ export function GridView(props: GridProps) {
                 columns={columns}
                 widths={widths}
                 offsets={offsets}
+                gutter={gutter}
                 frozenCount={frozenCount}
                 virtualColumns={scrolled}
                 padStart={padStart}
@@ -686,6 +697,7 @@ export function GridView(props: GridProps) {
                         line={line}
                         span={columns.length + 1}
                         sheetWidth={sheetWidth}
+                        gutter={gutter}
                         frozenCount={frozenCount}
                         adding={addingRow.busy}
                         onAdd={() =>
@@ -708,6 +720,7 @@ export function GridView(props: GridProps) {
                 columns={columns}
                 widths={widths}
                 offsets={offsets}
+                gutter={gutter}
                 frozenCount={frozenCount}
                 virtualColumns={scrolled}
                 padStart={padStart}
@@ -807,7 +820,7 @@ export function GridView(props: GridProps) {
           className="absolute right-4 max-w-md"
           style={{
             top: HEADER + (canAdd ? 34 : 0) + FOOTER + 24,
-            left: GUTTER + 8,
+            left: gutter + 8,
           }}
         >
           {props.emptyHint}

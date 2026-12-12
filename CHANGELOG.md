@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- In a grid, the active cell stays in sight when the keyboard takes it past
+  the bottom edge: it went under the grid's last line.
+- In a grid of more than nine rows, a row's number, its lock and the button
+  that opens it no longer run over its first cell. On a row with comments,
+  their count is the button that opens it.
+
 ## 0.25.0 - 2026-12-12
 
 **Before upgrading:** take the Compose files of this version with its

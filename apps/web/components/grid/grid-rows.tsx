@@ -24,7 +24,7 @@ import {
 } from "../fields/use-row-states";
 import { rowLets } from "../record/row-status-model";
 import type { GridItem } from "./group-layout";
-import { GUTTER, marginColumn } from "./margin-column";
+import { marginColumn } from "./margin-column";
 import { type GridSelection, useEditingRow } from "./selection";
 
 /** The grid's rows, as one list to move rows within. */
@@ -134,6 +134,8 @@ export function GridAddRow(props: {
   span: number;
   /** Up to the end of the last field: the line is as wide as the sheet. */
   sheetWidth: number;
+  /** The row gutter's width (`gutterWidth`). */
+  gutter: number;
   frozenCount: number;
   /** A row is being added: another press waits for it. */
   adding: boolean;
@@ -166,7 +168,7 @@ export function GridAddRow(props: {
               marginColumn(props.frozenCount) === -1 &&
                 "border-r-2 border-r-margin",
             )}
-            style={{ width: GUTTER }}
+            style={{ width: props.gutter }}
           >
             <Plus className="h-3.5 w-3.5" aria-hidden />
           </span>
@@ -193,6 +195,8 @@ export function GridDataRow(props: {
   position: number;
   line: Line;
   rowHeight: number;
+  /** The row gutter's width (`gutterWidth`). */
+  gutter: number;
   frozenCount: number;
   /** The colour the view gives it, if any. */
   tint: string | undefined;
@@ -215,6 +219,8 @@ export function GridDataRow(props: {
   // One mark beside the number, the most pressing: a change made
   // elsewhere, then a state that holds the row, then its comments.
   const mark = row?.ag_drift ? "drift" : fixed ? "fixed" : null;
+  // Its comments open the row, as the button they stand in place of.
+  const commented = row !== undefined && comments > 0 && mark === null;
   return (
     <EditingRow
       selection={selection}
@@ -256,7 +262,7 @@ export function GridDataRow(props: {
             "border-r-2 border-r-margin",
           props.tint && `row-tint-${props.tint}`,
         )}
-        style={{ width: GUTTER, height: props.rowHeight }}
+        style={{ width: props.gutter, height: props.rowHeight }}
       >
         <Checkbox
           aria-label={t`Select row ${{ index: index + 1 }}`}
@@ -284,13 +290,13 @@ export function GridDataRow(props: {
               changes, is the record panel's. */}
           {index + 1}
         </span>
-        {row && comments > 0 && mark === null ? (
+        {commented ? (
           <button
             type="button"
             className="ml-auto inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-md px-0.5 text-micro text-muted-foreground hover:bg-muted hover:text-foreground"
             aria-label={plural(props.comments, {
-              one: `# comment`,
-              other: `# comments`,
+              one: `Expand row, # comment`,
+              other: `Expand row, # comments`,
             })}
             onClick={props.onOpen}
           >
@@ -318,7 +324,7 @@ export function GridDataRow(props: {
             <AlertTriangle className="h-3.5 w-3.5 text-danger" aria-hidden />
           </span>
         ) : null}
-        {row ? (
+        {row && !commented ? (
           <button
             type="button"
             aria-label={t`Expand row`}
