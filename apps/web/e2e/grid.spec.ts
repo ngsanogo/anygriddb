@@ -1868,6 +1868,90 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await expect(nameCells(page)).toHaveCount(2);
   });
 
+  test("the active cell stays clear of the grid's head and foot", async ({
+    page,
+  }) => {
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.113" });
+    await signUpWithTable(page, "Arrow Keys");
+    await call(page, "rows.insertMany", {
+      tableId: tableOf(page),
+      rows: Array.from({ length: 200 }, () => ({ name: "Plain" })),
+    });
+    await page.reload();
+    await nameCell(page).click();
+    const grid = page.getByRole("grid");
+    const rows = page.getByRole("row");
+    /** Where the active cell is, between the grid's first and last lines. */
+    const clear = async () => {
+      const id = await grid.getAttribute("aria-activedescendant");
+      const cell = await page.locator(`[id="${id}"]`).boundingBox();
+      const head = await rows.first().boundingBox();
+      const foot = await rows.last().boundingBox();
+      if (!cell || !head || !foot) return null;
+      return (
+        cell.y >= head.y + head.height - 1 && cell.y + cell.height <= foot.y + 1
+      );
+    };
+    for (let press = 0; press < 40; press += 1)
+      await page.keyboard.press("ArrowDown");
+    await expect.poll(clear).toBe(true);
+    await page.keyboard.press("ControlOrMeta+End");
+    await expect.poll(clear).toBe(true);
+    for (let press = 0; press < 40; press += 1)
+      await page.keyboard.press("ArrowUp");
+    await expect.poll(clear).toBe(true);
+    await page.keyboard.press("ControlOrMeta+Home");
+    await expect.poll(clear).toBe(true);
+  });
+
+  test("a long table's numbers leave each row its mark and its button", async ({
+    page,
+  }) => {
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.112" });
+    await signUpWithTable(page, "Long Numbers");
+    const tableId = tableOf(page);
+    for (let part = 0; part < 4; part += 1)
+      await call(page, "rows.insertMany", {
+        tableId,
+        rows: Array.from({ length: 300 }, () => ({ name: "Plain" })),
+      });
+    const locked = await addRow(page, tableId, { name: "Locked" });
+    for (const transitionKey of ["submit", "lock"])
+      await call(page, "rows.transition", {
+        tableId,
+        rowId: locked,
+        transitionKey,
+      });
+    const discussed = await addRow(page, tableId, { name: "Discussed" });
+    await call(page, "rows.addComment", {
+      tableId,
+      rowId: discussed,
+      body: "Seen",
+    });
+    await page.reload();
+    await nameCell(page).click();
+    await page.keyboard.press("ControlOrMeta+End");
+    const row = (name: string) =>
+      page.getByRole("row").filter({ hasText: name });
+
+    await expect(row("Locked").getByRole("img")).toBeVisible();
+    for (const [name, button] of [
+      ["Locked", "Expand row"],
+      ["Discussed", "Expand row, 1 comment"],
+    ] as const) {
+      const opens = row(name).getByRole("button", { name: button });
+      const edge = await opens.boundingBox();
+      const cell = await row(name)
+        .locator('[data-column="name"]')
+        .boundingBox();
+      expect(edge && edge.x + edge.width).toBeLessThanOrEqual(cell?.x ?? 0);
+    }
+    await row("Discussed")
+      .getByRole("button", { name: "Expand row, 1 comment" })
+      .click();
+    await expect(page.getByText("Seen", { exact: true })).toBeVisible();
+  });
+
   test("a paste of more rows than one request is one step, kept up to a refusal", async ({
     page,
     browserName,

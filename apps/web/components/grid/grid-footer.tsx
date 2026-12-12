@@ -7,7 +7,7 @@ import {
   DropdownMenuTrigger,
   Tooltip,
 } from "@anygriddb/ui";
-import { GUTTER, marginColumn } from "./margin-column";
+import { marginColumn } from "./margin-column";
 import { AGGREGATE_LABELS } from "../../lib/aggregate-labels";
 import { formatAggregate } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
@@ -20,6 +20,8 @@ export function GridFooter(props: {
   columns: readonly CatalogColumn[];
   widths: readonly number[];
   offsets: readonly number[];
+  /** The row gutter's width (`gutterWidth`). */
+  gutter: number;
   frozenCount: number;
   virtualColumns: readonly number[];
   padStart: number;
@@ -117,7 +119,7 @@ export function GridFooter(props: {
           marginColumn(props.frozenCount) === -1 &&
             "border-r-2 border-r-margin",
         )}
-        style={{ width: GUTTER }}
+        style={{ width: props.gutter }}
       >
         {props.estimated ? (
           <Tooltip
