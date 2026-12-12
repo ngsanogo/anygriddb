@@ -227,6 +227,12 @@ if (
     "PUBLIC_URL is a plain HTTP address on this machine: the development server's. The API itself serves HTTPS.",
   );
 }
+if (env.PROXY_ALLOW_PLAINTEXT) {
+  app.log.warn(
+    { proxies: env.TRUSTED_PROXIES },
+    "ANYGRIDDB_PROXY_ALLOW_PLAINTEXT is on: the proxies named may forward in clear, and whoever reads the network between them and this instance reads passwords and rows. Keep them on this machine or on the stack's own network.",
+  );
+}
 if (!passkeysEligible(env.PUBLIC_URL)) {
   app.log.warn(
     {

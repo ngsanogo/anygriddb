@@ -116,7 +116,8 @@ cd docker && cp .env.example .env
 docker compose up -d
 ```
 
-HTTPS only on `PUBLIC_URL` (ADR 0029). Without your cert, the instance
+HTTPS only on `PUBLIC_URL` (ADR 0029), but for a declared proxy on the same
+machine ([Behind a reverse proxy](#behind-a-reverse-proxy)). Without your cert, the instance
 makes its own authority; fingerprint in the start log and Administration >
 Health. TLS 1.2 or 1.3; over 1.2, AES-GCM and ChaCha20-Poly1305 with an
 ECDHE exchange only, never CBC, for browsers and a proxy in front alike.
@@ -362,17 +363,74 @@ services:
 
 ### Behind a reverse proxy
 
-Forward to HTTPS (`https://app:4000` on the stack network, or
-`https://127.0.0.1:3000`), upgrade `/ws`, idle ≥ 30 s (ping every 25). Else
-live updates stall ("Connection lost" after 10 s).
+Set `PUBLIC_URL` to the address people open at the proxy, and
+`ANYGRIDDB_TRUSTED_PROXIES` to the address or range the proxy connects
+from. Publish the instance's own port on the loopback only
+(`compose.proxy.yml`). The proxy passes the `Host` people asked for,
+upgrades `/ws`, and leaves it open 30 s or more with nothing said (a ping
+goes every 25 s): else live updates stall ("Connection lost" after 10 s).
+
+It reaches the instance, on the same port, in one of two ways:
+
+| The proxy is                                             | It forwards to                                | Set                                                                                                             |
+| -------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| On another machine                                       | `https://<instance>:3000`                     | The proxy trusts the instance's authority (`/tls/authority.crt`) or your certificate, and keeps verification on |
+| On the same machine, or a container on the stack network | `http://127.0.0.1:3000`, or `http://app:4000` | `ANYGRIDDB_PROXY_ALLOW_PLAINTEXT=true` (from 0.26.0 on, ADR 0199); or HTTPS, as above                           |
+
+In clear, the instance serves a request only when it comes from a declared
+proxy, over the loopback or a private network, and says
+`X-Forwarded-Proto: https`. Anything else in clear is redirected to HTTPS.
+Between two machines, keep HTTPS: whoever reads that network would read
+passwords and rows. Administration › Security › Relaxed requirements lists
+the option while it is on.
+
+With Caddy, in a container on the stack's network (Caddy and Traefik send
+the headers by themselves):
+
+```caddyfile
+grid.example.org {
+	reverse_proxy app:4000
+}
+```
+
+With nginx, in the `http` block:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      '';
+}
+server {
+  listen 443 ssl;
+  server_name grid.example.org;
+  ssl_certificate     /etc/nginx/tls/cert.pem;
+  ssl_certificate_key /etc/nginx/tls/key.pem;
+  client_max_body_size 0;  # the instance has limits of its own
+
+  location / {
+    proxy_pass http://app:4000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+  }
+}
+```
+
+A page that redirects for ever means the proxy was not recognised: the
+application's log says why, once, with the address it came from. A proxy
+installed on the host itself reaches the container from the Docker
+network's gateway, not from `127.0.0.1`: declare that network's range, as
+`docker network inspect anygriddb_internal` gives it.
 
 The instance speaks HTTP/2 to whoever offers it and HTTP/1.1 to the rest,
 on the same port (ADR 0196): a proxy may forward in either. The upgrade of
 `/ws` is HTTP/1.1.
 
-Loopback-only publish: `compose.proxy.yml`. Set `ANYGRIDDB_TRUSTED_PROXIES`
-to the proxy CIDR; empty when published directly. Untrusted proxy → all
-clients share one rate-limit/sign-in address.
+Published directly, leave `ANYGRIDDB_TRUSTED_PROXIES` empty. Behind a proxy
+that is not declared, all clients share one rate-limit and sign-in address.
 
 ### Offline
 

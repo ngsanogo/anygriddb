@@ -547,6 +547,22 @@ describe("isLoopback", () => {
       ).toThrow(/ANYGRIDDB_TRUSTED_PROXIES/);
     }
   });
+
+  it("lets a proxy forward in clear only when asked, and only one named", () => {
+    expect(readEnv(base).PROXY_ALLOW_PLAINTEXT).toBe(false);
+    expect(
+      readEnv({
+        ...base,
+        ANYGRIDDB_PROXY_ALLOW_PLAINTEXT: "true",
+        ANYGRIDDB_TRUSTED_PROXIES: "172.18.0.0/16",
+      }).PROXY_ALLOW_PLAINTEXT,
+    ).toBe(true);
+    expect(() =>
+      readEnv({ ...base, ANYGRIDDB_PROXY_ALLOW_PLAINTEXT: "true" }),
+    ).toThrow(
+      "ANYGRIDDB_PROXY_ALLOW_PLAINTEXT needs ANYGRIDDB_TRUSTED_PROXIES",
+    );
+  });
 });
 
 describe("readFileSettings", () => {

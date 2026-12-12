@@ -21,6 +21,7 @@ describe("operatorFixedFromEnv", () => {
       publicUrl: "https://grid.example.org",
       storage: { driver: "disk", path: "/var/lib/anygriddb/files" },
       trustedProxies: ["192.0.2.0/24", "198.51.100.10"],
+      proxyPlaintext: false,
       attachmentMaxBytes: null,
     });
     const json = JSON.stringify(fixed);

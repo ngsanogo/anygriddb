@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
-import { trustProxy } from "./trust-proxy.js";
+import { nearbyProxy, trustProxy } from "./trust-proxy.js";
 
 /** The client address the API keeps for a request from `peer`. */
 async function clientAddress(
@@ -53,5 +53,38 @@ describe("trustProxy", () => {
         "192.0.2.99, 203.0.113.5",
       ),
     ).toBe("203.0.113.5");
+  });
+});
+
+describe("nearbyProxy", () => {
+  it("knows a proxy named, on this machine or a private network", () => {
+    const nearby = nearbyProxy(["127.0.0.1", "172.18.0.0/16", "fd00::/8"]);
+    for (const address of [
+      "127.0.0.1",
+      "172.18.0.4",
+      "::ffff:172.18.0.4",
+      "fd00::7",
+    ])
+      expect(nearby(address), address).toBe(true);
+    expect(nearbyProxy(["::1"])("::1")).toBe(true);
+  });
+
+  it("knows no other, and none whose address is public", () => {
+    const nearby = nearbyProxy(["172.18.0.4", "198.51.100.0/24"]);
+    for (const address of [
+      "172.18.0.5",
+      "198.51.100.7",
+      "::ffff:198.51.100.7",
+      "::1",
+      "proxy",
+      "",
+      undefined,
+    ])
+      expect(nearby(address), String(address)).toBe(false);
+    // A range that holds every address makes no public one near.
+    const any = nearbyProxy(["0.0.0.0/0", "::/0"]);
+    expect(any("198.51.100.7")).toBe(false);
+    expect(any("2001:db8::7")).toBe(false);
+    expect(any("10.0.0.7")).toBe(true);
   });
 });

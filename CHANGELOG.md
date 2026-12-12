@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Added
+
+- A reverse proxy on the same machine, or on the stack's own network, may
+  forward to the instance in clear, with no certificate to install in it:
+  `ANYGRIDDB_PROXY_ALLOW_PLAINTEXT=true`, beside
+  `ANYGRIDDB_TRUSTED_PROXIES` (ADR 0199). Off unless you set it. The guide
+  has the settings of Caddy and nginx (`docs/operations.md`, Behind a
+  reverse proxy).
+
 ### Fixed
 
 - The product tour shows all it says: on a computer, the cards of its first
