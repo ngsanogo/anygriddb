@@ -1,3 +1,4 @@
+import { ownValue } from "@anygriddb/core";
 import { Button, Label, Textarea } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -52,10 +53,12 @@ export function AccountAttributes(props: {
   const attributes = catalogue.data?.attributes ?? [];
   if (attributes.length === 0 || !held.data) return null;
   const values = held.data.values;
-  const textOf = (key: string) => draft[key] ?? (values[key] ?? []).join("\n");
+  const textOf = (key: string) =>
+    ownValue(draft, key) ?? (ownValue(values, key) ?? []).join("\n");
   const changed = Object.keys(draft).filter(
     (key) =>
-      valuesOf(draft[key] ?? "").join("\n") !== (values[key] ?? []).join("\n"),
+      valuesOf(ownValue(draft, key) ?? "").join("\n") !==
+      (ownValue(values, key) ?? []).join("\n"),
   );
 
   async function save() {
@@ -67,7 +70,7 @@ export function AccountAttributes(props: {
     const request = {
       userId: props.userId,
       values: Object.fromEntries(
-        changed.map((key) => [key, valuesOf(draft[key] ?? "")]),
+        changed.map((key) => [key, valuesOf(ownValue(draft, key) ?? "")]),
       ),
       ...(reason ? { reason } : {}),
     };
@@ -105,7 +108,8 @@ export function AccountAttributes(props: {
               <Label htmlFor={id}>{attribute.label}</Label>
               {provided || !props.canChange ? (
                 <p id={id} className="text-sm">
-                  {(values[attribute.key] ?? []).join(", ") || t`No value`}
+                  {(ownValue(values, attribute.key) ?? []).join(", ") ||
+                    t`No value`}
                   {provided && attribute.scimField ? (
                     <span className="block text-xs text-muted-foreground">
                       {t`Sent by your identity provider, as ${{ field: scimLabel(attribute.scimField) }}`}

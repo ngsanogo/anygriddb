@@ -1,3 +1,4 @@
+import { ownValue } from "../own-value";
 import { ceilingOf } from "../limits";
 import { assertCellValue, type CellColumn } from "../cell-values";
 import {
@@ -144,7 +145,7 @@ function assignments(
     if (isRelationType(column.fieldType)) {
       throw new AppError("invalid_relation");
     }
-    const value = values[key] ?? null;
+    const value = ownValue(values, key) ?? null;
     assertCellValue(column, value);
     if (!isWritableType(column.fieldType)) {
       throw new AppError("invalid_column");
@@ -253,7 +254,9 @@ export function buildInsertMany(input: {
     const assigned = assignments(
       params,
       input.columns,
-      Object.fromEntries(names.map((name) => [name, values[name] ?? null])),
+      Object.fromEntries(
+        names.map((name) => [name, ownValue(values, name) ?? null]),
+      ),
       { typedNulls: true },
     );
     fields = assigned.map((item) => item.name);

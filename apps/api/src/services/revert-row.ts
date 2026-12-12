@@ -8,6 +8,7 @@ import {
   cellFromAudit,
   isDecimalString,
   isWritableType,
+  ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -45,7 +46,7 @@ export async function revertRow(
       (item) => item.name === field,
     );
     if (!column) throw new AppError("revert_unavailable");
-    const raw = past[field];
+    const raw = ownValue(past, field);
     if (isDirectLink(column)) {
       links.push({ column: field, targetIds: linkIds(raw) });
       continue;
@@ -85,7 +86,7 @@ export async function revertRow(
     const seen: Record<string, unknown> = {};
     if (external || input.field) {
       for (const field of Object.keys(values)) {
-        seen[field] = input.seen[field];
+        seen[field] = ownValue(input.seen, field);
       }
     } else {
       seen.ag_updated_at = input.seen.ag_updated_at;
@@ -128,8 +129,8 @@ export async function revertRow(
       if (!Object.hasOwn(input.seen, link.column)) {
         throw new AppError("revert_stale");
       }
-      const seen = linkIds(input.seen[link.column]);
-      const now = linkIds(current[link.column]);
+      const seen = linkIds(ownValue(input.seen, link.column));
+      const now = linkIds(ownValue(current, link.column));
       if (!sameIds(seen, now)) throw new AppError("revert_stale");
       if (sameIds(link.targetIds, now)) continue;
       await replaceLinks(deps, scope, input.recordId, link, meta);
@@ -267,7 +268,7 @@ async function assertFiles(
     .filter((column) => column.fieldType === "attachment")
     .map((column) => column.name);
   const keys = names.flatMap((name) => {
-    const value = values[name];
+    const value = ownValue(values, name);
     return Array.isArray(value)
       ? value.filter((key): key is string => typeof key === "string")
       : [];

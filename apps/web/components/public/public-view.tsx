@@ -4,6 +4,7 @@ import {
   rowError,
   rowHidden,
   visibleFormFields,
+  ownValue,
 } from "@anygriddb/core";
 import {
   Button,
@@ -248,7 +249,7 @@ function PublicForm({
               description={field?.description || column.description}
               required={Boolean(field?.required)}
               labelClassName="text-sm text-foreground"
-              error={problems[column.name]}
+              error={ownValue(problems, column.name)}
             >
               {column.fieldType === "attachment" ? (
                 <FormFiles
@@ -257,10 +258,10 @@ function PublicForm({
                   descriptionId={describedBy(
                     column.name,
                     Boolean(field?.description || column.description),
-                    Boolean(problems[column.name]),
+                    Boolean(ownValue(problems, column.name)),
                   )}
                   required={field?.required === true}
-                  files={sent[column.name] ?? []}
+                  files={ownValue(sent, column.name) ?? []}
                   onChange={(files) => {
                     setSent((current) => ({
                       ...current,
@@ -284,9 +285,12 @@ function PublicForm({
                   column={column}
                   required={field?.required === true}
                   described={Boolean(field?.description || column.description)}
-                  invalid={Boolean(problems[column.name])}
+                  invalid={Boolean(ownValue(problems, column.name))}
                   people={NO_PEOPLE}
-                  value={values[column.name] ?? blankAnswer(column.fieldType)}
+                  value={
+                    ownValue(values, column.name) ??
+                    blankAnswer(column.fieldType)
+                  }
                   onChange={(value) => answer(column.name, value)}
                 />
               )}
@@ -489,7 +493,7 @@ export function PublicRows({
                     )}
                   >
                     <CellValueView
-                      value={row[titleField.name]}
+                      value={ownValue(row, titleField.name)}
                       error={rowError(row, titleField.name)}
                       column={titleField}
                       locale={locale}
@@ -573,7 +577,7 @@ export function PublicRows({
                           </span>
                         ) : (
                           <CellValueView
-                            value={row[column.name]}
+                            value={ownValue(row, column.name)}
                             error={rowError(row, column.name)}
                             column={column}
                             locale={locale}

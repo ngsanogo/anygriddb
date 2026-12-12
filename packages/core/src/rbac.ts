@@ -1,3 +1,4 @@
+import { ownValue } from "./own-value";
 import type { ColumnAccess } from "./acl";
 import type { FilterGroup } from "./filter";
 
@@ -620,7 +621,7 @@ function rowsThrough(binding: Binding): FilterGroup | null {
 function fieldThrough(binding: Binding, column: string): ColumnAccess {
   if (!bindingGrants(binding, "rows.read")) return "hide";
   const fields = narrowing(binding) ? binding.fields : null;
-  const said = fields ? (fields[column] ?? "hide") : "write";
+  const said = fields ? (ownValue(fields, column) ?? "hide") : "write";
   if (said === "write" && !bindingGrants(binding, "rows.write")) {
     return "read";
   }
@@ -649,7 +650,9 @@ function rowsReached(
 
 /** The rows of its own on which an attribution shows a field it names. */
 function fieldWhere(binding: Binding, column: string): FilterGroup | null {
-  return narrowing(binding) ? (binding.fieldRows?.[column] ?? null) : null;
+  return narrowing(binding)
+    ? (ownValue(binding.fieldRows, column) ?? null)
+    : null;
 }
 
 /** The rows on which an attribution gives a field: its own, or some of them. */

@@ -34,6 +34,7 @@ import {
   viewConfigToRead,
   viewFilter,
   takingOut,
+  ownValue,
 } from "@anygriddb/core";
 import {
   type FilterFault,
@@ -593,7 +594,7 @@ export const rowsRouter = t.router({
           [input.rowId],
           "UTC",
         );
-        return { link: row?.[input.column] ?? [] };
+        return { link: ownValue(row, input.column) ?? [] };
       }),
     ),
   linkCandidates: asking({ asks: ["rows.read"], also: ["data.export"] })

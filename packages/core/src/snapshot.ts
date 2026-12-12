@@ -1,3 +1,4 @@
+import { ownValue } from "./own-value";
 import { ceilingOf } from "./limits";
 import { z } from "zod";
 import { columnAclEntrySchema } from "./acl";
@@ -597,7 +598,7 @@ export function snapshotLineCells(line: SnapshotLine): Record<string, unknown> {
 
 /** One field of a line, by its name. */
 export function snapshotLineField(line: SnapshotLine, name: string): unknown {
-  if (name !== "__seq" && name !== "__position") return line[name];
+  if (name !== "__seq" && name !== "__position") return ownValue(line, name);
   return (line[LINE_FIELDS_KEY] as Record<string, unknown> | undefined)?.[name];
 }
 

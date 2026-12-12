@@ -1,3 +1,4 @@
+import { ownValue } from "./own-value.js";
 import { AppError } from "./errors.js";
 import {
   type Grant,
@@ -187,11 +188,6 @@ export function transitionsFrom(
 }
 
 /**
- * Finds the transition the actor may take from `fromKey` with `transitionKey`.
- * Role must be listed on the transition (owner may take any grant that lists
- * owner; the former ladder is expressed in the circuit grants).
- */
-/**
  * The act that stands for each of the four in a circuit's grants, for a
  * made role (ADR 0128): a transition given to editors is open to a made
  * role that writes rows, one given to owners to a made role that locks
@@ -230,6 +226,10 @@ export function takesTransition(
   );
 }
 
+/**
+ * The step `transitionKey` names from the state `fromKey`, when the grant
+ * may take it: refused as a step that does not exist otherwise.
+ */
 export function findAllowedTransition(
   circuit: StatusCircuit,
   fromKey: string,
@@ -267,9 +267,9 @@ export function assertCircuitEdit(input: {
   }
   const remaining = new Set(input.remainingStateKeys);
   for (const key of input.removedKeys) {
-    const count = input.rowStatusCounts[key] ?? 0;
+    const count = ownValue(input.rowStatusCounts, key) ?? 0;
     if (count === 0) continue;
-    const target = input.remap[key];
+    const target = ownValue(input.remap, key);
     if (!target || !remaining.has(target)) {
       throw new AppError("invalid_status");
     }

@@ -7,8 +7,11 @@ import {
   findAllowedTransition,
   initialState,
   stateAllows,
+  stateByKey,
+  stepBetween,
   takesTransition,
   transitionKeyForStatus,
+  transitionsFrom,
   type StatusCircuit,
 } from "./status-circuit.js";
 import type { Permission } from "./rbac.js";
@@ -144,6 +147,56 @@ describe("status circuit", () => {
     expect(edit({ locked: "draft", submitted: "draft" })).toThrow(AppError);
     // A removed state that holds no row needs nowhere to go.
     expect(edit({}, {})).not.toThrow();
+  });
+
+  it("counts a removed state's rows by its own key, whatever the key", () => {
+    const edit =
+      (
+        rowStatusCounts: Record<string, number>,
+        remap: Record<string, string> = {},
+      ) =>
+      () =>
+        assertCircuitEdit({
+          remainingStateKeys: ["draft"],
+          initialKey: "draft",
+          rowStatusCounts,
+          removedKeys: ["constructor"],
+          remap,
+        });
+    expect(edit({})).not.toThrow();
+    expect(edit({ constructor: 2 })).toThrow(AppError);
+    expect(edit({ constructor: 2 }, { constructor: "draft" })).not.toThrow();
+  });
+
+  it("finds a state by its key, and the steps that leave it", () => {
+    expect(stateByKey(compliance, "locked")?.seal).toBe(true);
+    expect(stateByKey(compliance, "gone")).toBeUndefined();
+    expect(
+      transitionsFrom(compliance, "draft").map((step) => step.key),
+    ).toEqual(["submit"]);
+    expect(transitionsFrom(compliance, "gone")).toEqual([]);
+  });
+
+  it("names the step between two states, the first in order of several", () => {
+    const [submit, lock, unlock] = compliance.transitions;
+    if (!submit || !lock || !unlock) throw new Error("three steps");
+    const hurry = { ...submit, key: "hurry", position: -1 };
+    const circuit = {
+      ...compliance,
+      transitions: [submit, lock, unlock, hurry],
+    };
+    expect(stepBetween(compliance, "draft", "submitted")?.key).toBe("submit");
+    expect(stepBetween(circuit, "draft", "submitted")?.key).toBe("hurry");
+    // Only that way, and only where a step goes.
+    expect(stepBetween(compliance, "submitted", "draft")).toBeNull();
+    expect(stepBetween(compliance, "draft", "locked")).toBeNull();
+    // The circuit keeps the order it has.
+    expect(circuit.transitions.map((step) => step.key)).toEqual([
+      "submit",
+      "lock",
+      "unlock",
+      "hurry",
+    ]);
   });
 
   it("refuses removing the initial state without naming another", () => {

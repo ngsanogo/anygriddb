@@ -1,3 +1,4 @@
+import { ownValue } from "@anygriddb/core";
 import { readingIn } from "../../lib/cell-reading";
 import {
   Button,
@@ -253,20 +254,23 @@ export function NewRowDialog(props: {
               name={column.name}
               label={column.label}
               required={column.required}
-              error={problems[column.name]}
+              error={ownValue(problems, column.name)}
             >
               {isForwardLink(column) ? (
                 <LinkInput
                   column={column}
-                  value={String(values[column.name] ?? "")}
+                  value={String(ownValue(values, column.name) ?? "")}
                   onChange={(id) => answer(column.name, id)}
                 />
               ) : (
                 <FieldInput
                   column={column}
                   required={column.required}
-                  invalid={Boolean(problems[column.name])}
-                  value={values[column.name] ?? blankAnswer(column.fieldType)}
+                  invalid={Boolean(ownValue(problems, column.name))}
+                  value={
+                    ownValue(values, column.name) ??
+                    blankAnswer(column.fieldType)
+                  }
                   onChange={(value) => answer(column.name, value)}
                   people={people}
                 />

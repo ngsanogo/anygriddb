@@ -21,6 +21,7 @@ import {
   normalizeViewConfig,
   ceilingOf,
   takingOut,
+  ownValue,
 } from "@anygriddb/core";
 import { granted } from "../access/declaration.js";
 import type { Database } from "@anygriddb/db";
@@ -260,10 +261,12 @@ export async function calendarFeedDocument(
       { total: false, budget },
     );
     for (const row of read.rows) {
-      const from = momentOf(row[start], kinds.get(start) ?? "date");
+      const from = momentOf(ownValue(row, start), kinds.get(start) ?? "date");
       if (!from) continue;
-      const to = end ? momentOf(row[end], kinds.get(end) ?? "date") : undefined;
-      const title = primary ? row[primary] : undefined;
+      const to = end
+        ? momentOf(ownValue(row, end), kinds.get(end) ?? "date")
+        : undefined;
+      const title = primary ? ownValue(row, primary) : undefined;
       events.push({
         uid: `${row.id}.${view.tableId}@${host}`,
         summary:

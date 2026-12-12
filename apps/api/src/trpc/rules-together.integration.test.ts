@@ -254,6 +254,38 @@ describe("what several rules give together", () => {
     expect(JSON.stringify(shown.events)).toContain("flu");
   });
 
+  it("keeps a field made after its rules to the rows that give it, whatever its name", async () => {
+    await giveBoth("viewer", "hide");
+    for (const name of ["cause", "constructor"]) {
+      await as("owner").catalog.addColumn({
+        tableId,
+        name,
+        label: name,
+        fieldType: "text",
+      });
+      // A change of one field leaves this one, which it does not name.
+      await as("owner").rows.updateMany({
+        tableId,
+        updates: [{ rowId: rowIds.alba, values: { ward: "3" } }],
+      });
+      await as("owner").rows.updateMany({
+        tableId,
+        updates: [
+          { rowId: rowIds.alba, values: { [name]: "draught" } },
+          { rowId: rowIds.boris, values: { [name]: "rain" } },
+        ],
+      });
+      // Her own rule came before the field and does not name it.
+      expect(await seen(name)).toEqual({ Alba: "draught", Boris: null });
+      expect(await seen(name, { search: "rain" })).toEqual({});
+      const history = await as("nina").rows.audit({
+        tableId,
+        recordId: rowIds.boris,
+      });
+      expect(JSON.stringify(history.events)).not.toContain("rain");
+    }
+  });
+
   it("writes each attribution's fields on its own rows only", async () => {
     await giveBoth("editor", "read");
     const update = (rowId: string, values: Record<string, string>) =>

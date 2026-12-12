@@ -31,6 +31,7 @@ import {
   type RollupFn,
   ceilingOf,
   takingOut,
+  ownValue,
 } from "@anygriddb/core";
 import { demand } from "../access/declaration.js";
 import { runStatement, type Database } from "@anygriddb/db";
@@ -824,7 +825,7 @@ export async function duplicateColumn(
   const closed = await closedStates(db, table.id, { fields: [created.name] });
   await readAll(db, engine, [column.name], async (page) => {
     const updates = page.flatMap((row) => {
-      const cell = toCell(row[column.name]);
+      const cell = toCell(ownValue(row, column.name));
       if (cell === null || (Array.isArray(cell) && cell.length === 0)) {
         return [];
       }

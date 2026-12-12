@@ -2,7 +2,7 @@
  * What a write changed, read from the trail's snapshots of a row (or a
  * catalog item) before and after it: field names only, never values.
  */
-import { compareCodeUnits } from "@anygriddb/core";
+import { compareCodeUnits, ownValue } from "@anygriddb/core";
 
 /**
  * Keys every write touches, which say nothing of what it changed: who
@@ -41,8 +41,8 @@ export function changedKeys(oldValue: unknown, newValue: unknown): string[] {
     .filter((key) => !(whole && GIVEN_WITH_THE_ROW.has(key)))
     .filter(
       (key) =>
-        JSON.stringify(before[key] ?? null) !==
-        JSON.stringify(after[key] ?? null),
+        JSON.stringify(ownValue(before, key) ?? null) !==
+        JSON.stringify(ownValue(after, key) ?? null),
     )
     .sort(compareCodeUnits);
 }

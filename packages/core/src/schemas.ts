@@ -1,3 +1,4 @@
+import { ownValue } from "./own-value";
 import { ceilingOf } from "./limits";
 import { z } from "zod";
 import { cellValueSchema } from "./cell-values";
@@ -702,8 +703,8 @@ export function assertRequiredValues(
   if (required.length === 0) return;
   for (const values of rows) {
     for (const column of required) {
-      if (mode === "update" && !(column.name in values)) continue;
-      if (isBlankCell(values[column.name])) {
+      if (mode === "update" && !Object.hasOwn(values, column.name)) continue;
+      if (isBlankCell(ownValue(values, column.name))) {
         throw new AppError("value_required", column.label);
       }
     }

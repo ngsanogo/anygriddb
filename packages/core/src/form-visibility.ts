@@ -16,6 +16,7 @@
  *   answered: it hides its field until it is set again (the form's editor
  *   says so).
  */
+import { ownValue } from "./own-value";
 import {
   isFilterGroup,
   type FilterCondition,
@@ -51,7 +52,7 @@ export function visibleFormFields(
       continue;
     }
     shown.push(field.column);
-    read[field.column] = answers[field.column];
+    read[field.column] = ownValue(answers, field.column);
   }
   return shown;
 }

@@ -15,6 +15,7 @@ import {
   effectiveTableRole,
   type EngineAccess,
   roleGrants,
+  ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -276,7 +277,7 @@ async function withRowNames(
       { total: false },
     );
     for (const row of page.rows) {
-      const name = cellText(row[primary]).trim();
+      const name = cellText(ownValue(row, primary)).trim();
       if (name) names.set(row.id, name.slice(0, 200));
     }
   }

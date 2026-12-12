@@ -78,6 +78,8 @@ export function formPrefill(
       if (column) hide.add(column.name);
     }
   }
-  const hidden = new Set([...hide].filter((name) => name in values));
+  const hidden = new Set(
+    [...hide].filter((name) => Object.hasOwn(values, name)),
+  );
   return { values, hidden };
 }

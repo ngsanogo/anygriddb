@@ -254,6 +254,7 @@ export {
 } from "./instance-logo";
 
 export { acceptedLocale, madeNames, type MadeNames } from "./made-names";
+export { ownValue } from "./own-value";
 
 export {
   MAX_AUTOMATION_ACTIONS,

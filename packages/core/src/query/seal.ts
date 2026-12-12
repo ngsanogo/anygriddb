@@ -10,6 +10,7 @@
  * a value is read would look like a change of the value. From format 3 a
  * date seals the time of day its column stores too (ADR 0184).
  */
+import { ownValue } from "../own-value";
 import { numberToDecimal, toDecimalString } from "../decimal";
 import { compareCodeUnits } from "../text-order";
 import type { EngineColumn, EngineTable } from "./engine";
@@ -97,7 +98,7 @@ export function sealRow(
   for (const column of sealedFields(table)) {
     // A day read out of a value that holds a time seals that time too.
     const time = format >= 3 ? rowTime(row, column.name) : null;
-    const read = row[column.name];
+    const read = ownValue(row, column.name);
     const value = sealValue(
       column,
       time !== null && typeof read === "string" ? `${read} ${time}` : read,
@@ -114,7 +115,9 @@ export function sealRow(
 /** The text a fingerprint hashes: `[name, value]` pairs in name order. */
 export function sealText(values: Readonly<Record<string, unknown>>): string {
   const names = Object.keys(values).sort(compareCodeUnits);
-  return JSON.stringify(names.map((name) => [name, values[name] ?? null]));
+  return JSON.stringify(
+    names.map((name) => [name, ownValue(values, name) ?? null]),
+  );
 }
 
 /**
@@ -129,8 +132,8 @@ export function sealDrift(
     .filter((name) => Object.hasOwn(current, name))
     .filter(
       (name) =>
-        JSON.stringify(sealed[name] ?? null) !==
-        JSON.stringify(current[name] ?? null),
+        JSON.stringify(ownValue(sealed, name) ?? null) !==
+        JSON.stringify(ownValue(current, name) ?? null),
     )
     .sort(compareCodeUnits);
 }

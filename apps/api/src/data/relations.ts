@@ -19,6 +19,7 @@ import {
   type EngineCatalog,
   type EngineColumn,
   isReservedColumnName,
+  ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql as sqlTag } from "kysely";
@@ -392,7 +393,7 @@ export async function setLinks(
                     columns: [relation.fkColumn],
                   }),
                 );
-                const stored = cells?.[relation.fkColumn];
+                const stored = ownValue(cells, relation.fkColumn);
                 held = typeof stored === "string" ? stored : null;
               }
               const single = change
@@ -654,7 +655,7 @@ export async function linkCandidates(
     ),
   );
   return rows.map((row) => {
-    const value = primary ? row[primary] : null;
+    const value = primary ? ownValue(row, primary) : null;
     const text = cellText(value);
     return { id: String(row.id), label: text === "" ? String(row.id) : text };
   });

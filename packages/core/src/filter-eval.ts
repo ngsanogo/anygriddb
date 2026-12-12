@@ -5,6 +5,7 @@
  * operators, a blank value leaving a condition out, `me`, and relative
  * dates in the reader's time zone.
  */
+import { ownValue } from "./own-value";
 import {
   OPERATORS_BY_KIND,
   attributeOf,
@@ -65,7 +66,7 @@ function evaluateCondition(
   // A condition still naming the reader's attribute keeps no row, as the
   // compiler reads it (ADR 0142).
   if (attributeOf(condition.value) !== undefined) return false;
-  const x = values[condition.column];
+  const x = ownValue(values, condition.column);
   const { op, value } = condition;
   if (op === "is_empty") return isEmpty(x, kind);
   if (op === "is_not_empty") return !isEmpty(x, kind);

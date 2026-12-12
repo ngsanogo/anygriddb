@@ -3,7 +3,12 @@
  * of its fields a copy can keep, and what a field's values make it.
  */
 import { createHash } from "node:crypto";
-import { compareCodeUnits, type MappedField, ceilingOf } from "@anygriddb/core";
+import {
+  compareCodeUnits,
+  type MappedField,
+  ceilingOf,
+  ownValue,
+} from "@anygriddb/core";
 
 /** A row id is a text of this many characters at most. */
 const ID_MAX = ceilingOf("copy.id_chars");
@@ -33,7 +38,9 @@ export function typedRowId(type: string, text: string): string {
 /** The id of a row that has no key: its content, so the same row keeps it. */
 export function contentId(row: Readonly<Record<string, unknown>>): string {
   const names = Object.keys(row).sort(compareCodeUnits);
-  return digestId(JSON.stringify(names.map((name) => [name, row[name]])));
+  return digestId(
+    JSON.stringify(names.map((name) => [name, ownValue(row, name)])),
+  );
 }
 
 function digestId(text: string): string {

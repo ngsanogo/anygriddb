@@ -15,6 +15,7 @@ import {
   type RevertKind,
   sameDocument,
   updateAutomationInputSchema,
+  ownValue,
 } from "@anygriddb/core";
 import type { Database, TableRow, ViewRow } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -389,7 +390,12 @@ export async function revertCatalog(
   const fields = fieldsToWrite(input.kind, input.field, listed);
   for (const field of fields) {
     if (!Object.hasOwn(input.seen, field)) throw new AppError("revert_stale");
-    if (!sameDocument(loaded.current[field], input.seen[field])) {
+    if (
+      !sameDocument(
+        ownValue(loaded.current, field),
+        ownValue(input.seen, field),
+      )
+    ) {
       throw new AppError("revert_stale");
     }
   }

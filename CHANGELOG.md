@@ -45,6 +45,13 @@ update replaces `compose.yml`. From the sources, nothing changes.
   and version 1.0 will no longer connect to it. A new one can still be
   added. On the sources list, such a source is marked "Leaves in 1.0".
 
+### Security
+
+- **A rule hides a field it does not name, whatever the field is called**
+  (GHSA-p695-qgqc-hxwv). On a table with a field named `constructor`,
+  someone whose two roles reach the table could read that field on rows
+  where only the role that hides it applied. No other name was concerned.
+
 ### Fixed
 
 - A restore given no option started the stack again from `compose.yml`
@@ -53,6 +60,9 @@ update replaces `compose.yml`. From the sources, nothing changes.
   your overlays in `COMPOSE_FILE` and it keeps them.
 - The guide's way to install a machine with no way out works with the
   published image.
+- A field or a state named `constructor` works as any other: such a field,
+  when required, could be left empty in a new row, and such a state could
+  not be taken out of a circuit.
 - The product tour shows all it says: on a computer, the cards of its first
   and fourth steps had no room beside the navigation and the rows, and were
   cut to a line, their buttons out of sight.

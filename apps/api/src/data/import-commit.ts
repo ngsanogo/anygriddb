@@ -21,6 +21,7 @@ import {
   unguarded,
   type WriteColumn,
   ceilingOf,
+  ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import type { FileStore } from "../files/index.js";
@@ -718,7 +719,7 @@ export async function importIntoTable(
       : new Set();
     await readAll(db, engine, [keyName], (page) => {
       for (const row of page) {
-        const text = cellText(row[keyName]).trim();
+        const text = cellText(ownValue(row, keyName)).trim();
         if (text !== "" && !known.has(text)) {
           known.set(text, {
             id: row.id,
@@ -736,8 +737,8 @@ export async function importIntoTable(
   ) =>
     required.find(
       (column) =>
-        (mode === "insert" || column.name in values) &&
-        isBlankCell(values[column.name]),
+        (mode === "insert" || Object.hasOwn(values, column.name)) &&
+        isBlankCell(ownValue(values, column.name)),
     );
   const refuseMissing = (line: number, column: { label: string }) => {
     failed += 1;
@@ -910,7 +911,7 @@ export async function importIntoTable(
         }
       >();
       for (const item of valid) {
-        const text = cellText(item.values[keyName]).trim();
+        const text = cellText(ownValue(item.values, keyName)).trim();
         if (text === "") {
           inserts.push(item);
           continue;

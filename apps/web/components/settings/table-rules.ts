@@ -1,4 +1,9 @@
-import { type FilterGroup, type Grant, roleGrants } from "@anygriddb/core";
+import {
+  type FilterGroup,
+  type Grant,
+  roleGrants,
+  ownValue,
+} from "@anygriddb/core";
 
 export type FieldAccess = "hide" | "read" | "write";
 
@@ -164,7 +169,7 @@ export function ruleToSave(
 ): { rowFilter: FilterGroup | null; columns: StoredRule["columns"] } {
   const entries = Object.entries(access);
   const rowsOf = (column: string, value: FieldAccess) =>
-    value === "hide" ? null : (fieldRows[column] ?? null);
+    value === "hide" ? null : (ownValue(fieldRows, column) ?? null);
   return {
     rowFilter,
     columns: entries.every(

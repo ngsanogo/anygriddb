@@ -4,6 +4,7 @@
  * before a person may write again, and how a stored value becomes the
  * cell the writers accept.
  */
+import { ownValue } from "./own-value";
 import { z } from "zod";
 import { type CellValue } from "./cell-values";
 import { numberToDecimal, toDecimalString } from "./decimal";
@@ -95,7 +96,7 @@ function auditKey(field: string): string {
 
 export function auditValue(payload: AuditPayload, field: string): unknown {
   if (!payload) return undefined;
-  return payload[auditKey(field)];
+  return ownValue(payload, auditKey(field));
 }
 
 const PREVIEW = 280;
@@ -187,7 +188,7 @@ export function withExactNumbers(payload: unknown, texts: unknown): unknown {
   if (!fields || !numbers) return payload;
   const exact = { ...fields };
   for (const [name, text] of Object.entries(numbers)) {
-    const read = exact[name];
+    const read = ownValue(exact, name);
     if (typeof text !== "string" || typeof read !== "number") continue;
     const decimal = toDecimalString(text);
     if (decimal === undefined || numberToDecimal(read) !== decimal) {

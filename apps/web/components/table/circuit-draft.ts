@@ -1,3 +1,4 @@
+import { ownValue } from "@anygriddb/core";
 import type { CircuitDefinition } from "@anygriddb/core";
 
 export type DraftState = CircuitDefinition["states"][number];
@@ -147,6 +148,8 @@ export function statesToMove(
 ): Array<{ key: string; label: string; rows: number }> {
   const kept = new Set(draft.states.map((state) => state.key));
   return saved
-    .filter((state) => !kept.has(state.key) && (counts[state.key] ?? 0) > 0)
-    .map((state) => ({ ...state, rows: counts[state.key] ?? 0 }));
+    .filter(
+      (state) => !kept.has(state.key) && (ownValue(counts, state.key) ?? 0) > 0,
+    )
+    .map((state) => ({ ...state, rows: ownValue(counts, state.key) ?? 0 }));
 }

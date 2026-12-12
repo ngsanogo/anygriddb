@@ -1,4 +1,4 @@
-import { type AggregateFn, aggregatesOfField } from "@anygriddb/core";
+import { type AggregateFn, aggregatesOfField, ownValue } from "@anygriddb/core";
 import {
   cn,
   DropdownMenu,
@@ -41,7 +41,7 @@ export function GridFooter(props: {
   function cell(index: number) {
     const column = props.columns[index];
     if (!column) return null;
-    const fn = props.aggregations[column.name];
+    const fn = ownValue(props.aggregations, column.name);
     const valueIndex = fn ? names.indexOf(column.name) : -1;
     const frozen = index < props.frozenCount;
     return (

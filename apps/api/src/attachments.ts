@@ -22,6 +22,7 @@ import {
   isImageAttachmentMime,
   isInlineAttachmentMime,
   resolveAttachmentMaxBytes,
+  ownValue,
 } from "@anygriddb/core";
 import { granted } from "./access/declaration.js";
 import type { Database } from "@anygriddb/db";
@@ -346,7 +347,7 @@ export async function enrichAttachments(
   const keys: string[] = [];
   for (const row of rows) {
     for (const column of attachmentColumns) {
-      const value = row[column];
+      const value = ownValue(row, column);
       if (Array.isArray(value)) {
         keys.push(
           ...value.filter((item): item is string => typeof item === "string"),
@@ -357,7 +358,7 @@ export async function enrichAttachments(
   const meta = await loadAttachmentMeta(db, keys);
   for (const row of rows) {
     for (const column of attachmentColumns) {
-      const value = row[column];
+      const value = ownValue(row, column);
       if (!Array.isArray(value)) continue;
       row[column] = (value as unknown[]).map((key) => {
         const stored = typeof key === "string" ? meta.get(key) : undefined;

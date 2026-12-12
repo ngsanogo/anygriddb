@@ -1,3 +1,4 @@
+import { ownValue } from "@anygriddb/core";
 import { Button, cn, Select } from "@anygriddb/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -577,7 +578,10 @@ function Bar(props: {
     setHeld(null);
     if (!moving) return;
     const seen = Object.fromEntries(
-      Object.keys(moving).map((name) => [name, held.seen[name] ?? null]),
+      Object.keys(moving).map((name) => [
+        name,
+        ownValue(held.seen, name) ?? null,
+      ]),
     );
     setSaving(moving);
     void props.onMove(moving, seen).finally(() => setSaving(null));

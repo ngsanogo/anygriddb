@@ -8,7 +8,7 @@
  * other members a server tells of: the operator's list of allowed hosts
  * holds for every address AnyGridDB reaches.
  */
-import { AppError, ceilingOf } from "@anygriddb/core";
+import { AppError, ceilingOf, ownValue } from "@anygriddb/core";
 import {
   Binary,
   BSONRegExp,
@@ -476,7 +476,7 @@ async function* rows(
     for await (const document of found) {
       const values: Record<string, CopyValue> = {};
       for (const name of request.fields) {
-        values[name] = describe(document[name])?.value ?? null;
+        values[name] = describe(ownValue(document, name))?.value ?? null;
       }
       page.push(
         keyed

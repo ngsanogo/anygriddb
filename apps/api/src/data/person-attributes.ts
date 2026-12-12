@@ -16,6 +16,7 @@ import {
   SCIM_ENTERPRISE_FIELDS,
   type ScimEnterprise,
   type ScimEnterpriseField,
+  ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -246,14 +247,18 @@ export async function setAccountAttributes(
     }
     const held = await accountAttributes(tx, input.userId);
     const changed = known.filter(
-      ({ key }) => !sameValues(held[key] ?? [], input.values[key] ?? []),
+      ({ key }) =>
+        !sameValues(
+          ownValue(held, key) ?? [],
+          ownValue(input.values, key) ?? [],
+        ),
     );
     await writeValues(
       tx,
       actorId,
       input.userId,
       Object.fromEntries(
-        changed.map(({ key }) => [key, input.values[key] ?? []]),
+        changed.map(({ key }) => [key, ownValue(input.values, key) ?? []]),
       ),
     );
     return changed.map(({ key, label }) => ({ key, label }));
@@ -397,7 +402,9 @@ export async function provisionAttributes(
   const changed = bound.flatMap(({ key, field }) => {
     const sent = enterprise[field];
     const next = sent === null ? [] : [sent];
-    return sameValues(held[key] ?? [], next) ? [] : [[key, next] as const];
+    return sameValues(ownValue(held, key) ?? [], next)
+      ? []
+      : [[key, next] as const];
   });
   if (changed.length > 0) {
     await writeValues(tx, actorId, userId, Object.fromEntries(changed));

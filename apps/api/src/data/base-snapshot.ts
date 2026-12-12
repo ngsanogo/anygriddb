@@ -67,6 +67,7 @@ import {
   widgetConfigOn,
   widgetSettings,
   writeSnapshotLine,
+  ownValue,
 } from "@anygriddb/core";
 import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -789,7 +790,8 @@ async function* tableLines(
         throw new AppError("circuit_changed");
       }
       const cells: Record<string, CellValue | string | undefined> = {};
-      for (const name of table.writable) cells[name] = toCell(source[name]);
+      for (const name of table.writable)
+        cells[name] = toCell(ownValue(source, name));
       rows.push({
         source,
         seq: String(key.seq),
@@ -820,14 +822,16 @@ async function* tableLines(
     );
     for (const link of table.links) {
       const targets = [
-        ...new Set(rows.flatMap((row) => linkIds(row.source[link.name]))),
+        ...new Set(
+          rows.flatMap((row) => linkIds(ownValue(row.source, link.name))),
+        ),
       ];
       const seqs =
         targets.length > 0
           ? await seqsOf(db, link.targetPhysical, targets)
           : new Map<string, string>();
       for (const row of rows) {
-        const named = linkIds(row.source[link.name]).flatMap((id) => {
+        const named = linkIds(ownValue(row.source, link.name)).flatMap((id) => {
           const seq = seqs.get(id);
           return seq ? [seq] : [];
         });
@@ -1256,10 +1260,10 @@ async function describeCells(
   const userIds = new Set<string>();
   for (const row of rows) {
     for (const name of input.fileColumns) {
-      for (const key of strings(row[name])) keys.add(key);
+      for (const key of strings(ownValue(row, name))) keys.add(key);
     }
     for (const name of input.userColumns) {
-      for (const id of strings(row[name])) userIds.add(id);
+      for (const id of strings(ownValue(row, name))) userIds.add(id);
     }
   }
   const meta = await loadAttachmentMeta(db, [...keys]);
@@ -1275,8 +1279,8 @@ async function describeCells(
   }
   for (const row of rows) {
     for (const name of input.fileColumns) {
-      if (!(name in row)) continue;
-      const files = strings(row[name]).flatMap((key) => {
+      if (!Object.hasOwn(row, name)) continue;
+      const files = strings(ownValue(row, name)).flatMap((key) => {
         const found = meta.get(key);
         if (!found || found.tableId !== tableId) return [];
         input.attachments.set(key, { name: found.filename, size: found.size });
@@ -1285,8 +1289,8 @@ async function describeCells(
       row[name] = files.length > 0 ? files : null;
     }
     for (const name of input.userColumns) {
-      if (!(name in row)) continue;
-      const people = strings(row[name]).flatMap((id) => {
+      if (!Object.hasOwn(row, name)) continue;
+      const people = strings(ownValue(row, name)).flatMap((id) => {
         const email = emails.get(id);
         return email ? [email] : [];
       });
@@ -2657,7 +2661,7 @@ async function restoreFiles(
   const wanted = new Map<string, string>();
   for (const row of input.rows) {
     for (const name of input.fileColumns) {
-      for (const ref of fileRefs(row[name])) {
+      for (const ref of fileRefs(ownValue(row, name))) {
         if (!input.stored.has(ref.file) && !wanted.has(ref.file)) {
           wanted.set(ref.file, ref.name);
         }

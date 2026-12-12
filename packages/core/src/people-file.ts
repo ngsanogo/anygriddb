@@ -4,6 +4,7 @@
  * the page and the server agree on it; what needs the database (an address
  * already taken, a base's name) is the server's to say.
  */
+import { ownValue } from "./own-value";
 import { ceilingOf } from "./limits";
 import { z } from "zod";
 import { DelimitedReader, detectDelimiter } from "./csv";
@@ -81,13 +82,13 @@ function readBases(cell: string): PeopleFileLine["bases"] | null {
     if (!written) continue;
     const colon = written.lastIndexOf(":");
     const base = written.slice(0, Math.max(colon, 0)).trim();
-    const role =
-      ROLE_WORDS[
-        written
-          .slice(colon + 1)
-          .trim()
-          .toLowerCase()
-      ];
+    const role = ownValue(
+      ROLE_WORDS,
+      written
+        .slice(colon + 1)
+        .trim()
+        .toLowerCase(),
+    );
     if (!base || !role) return null;
     bases.push({ base, role });
   }
