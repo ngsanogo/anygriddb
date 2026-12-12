@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+## 0.26.1 - 2026-12-13
+
+**If you copied the guide's line for `cron`, check that your backups are
+there.** It wrote its log in a folder that a new install does not have, and no
+backup was made: end it with `>> backup.log 2>&1` instead.
+
+**If you installed before 0.26.0, close your settings file**: every user of the
+machine may be able to read it. `chmod 600 anygriddb/docker/.env`.
+
 ### Security
 
 - Account erasure clears free-text notes on access-review lines that named
@@ -61,11 +70,8 @@ first.
 - A renewed certificate that is refused gives its reason in the log.
 - `scripts/build-image.sh` builds before `docker/.env` is filled in, and
   where the secrets are in files.
-- The guide's line for `cron` wrote its log in a folder that a new install
-  does not have, and no backup was made: if you copied it, check that your
-  backups are there, and use `>> backup.log` instead.
-- An install made before 0.26.0 has an `.env` that every user of the machine
-  can read: `chmod 600 anygriddb/docker/.env`.
+- The guide's line for `cron` makes its backup on a new install, and its update
+  closes the settings file.
 - Files are copied to the object store of the stack before the instance
   switches to it, so that none is missing meanwhile.
 
