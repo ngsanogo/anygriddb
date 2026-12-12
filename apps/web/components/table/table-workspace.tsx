@@ -179,8 +179,9 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const ordered = orderColumns(allColumns, config.fieldOrder);
   const visible = visibleColumns(ordered, config.hiddenFields);
   const groupBy = isGrid ? (config.groupBy ?? []) : [];
+  // A field the view does not show still colours its rows: the rows hold it.
   const tintContext = {
-    kinds: new Map(visible.map((column) => [column.name, column.kind])),
+    kinds: new Map(allColumns.map((column) => [column.name, column.kind])),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     me: session.data?.id,
   };
@@ -384,7 +385,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   };
 
   const tintOf = (row: RowItem) =>
-    resolveRowTint(row, visible, config.color, tintContext);
+    resolveRowTint(row, allColumns, config.color, tintContext);
   const viewProps: ViewProps = {
     rows: loaded,
     total: rows.total,

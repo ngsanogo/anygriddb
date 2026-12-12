@@ -10,6 +10,12 @@ first.
 
 ### Fixed
 
+- A colour rule on a linked field ("Client has any of Acme") never
+  coloured a row, and one on a field the view hides stopped colouring as
+  soon as the field was hidden. Beside another condition, theirs was left
+  out, so that the rule coloured rows it says it does not. Rows are now
+  coloured as a filter of the same conditions would keep them, and by the
+  options of a hidden field too.
 - An identity provider that renames a group over SCIM and repeats the
   group's `id` beside the new name, as Okta does, was refused ("Unsupported
   path: id"): the group kept its old name. The name is now taken.
