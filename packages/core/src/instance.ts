@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ATTACHMENT_REFUSABLE_KINDS } from "./attachment-types";
+import { ageRecipientSchema, backupScheduleSchema } from "./backups";
 import { boundsOf, ceilingOf, limitValuesSchema } from "./limits";
 
 /** The product's name: what an instance is called until it names itself. */
@@ -56,6 +57,8 @@ export const POLICY_BOUNDS = {
   alertStoragePercent: { min: 50, max: 99 },
   alertCertificateDays: { min: 1, max: 90 },
   alertFailures: { min: 1, max: 10_000 },
+  /** How long a backup the instance made is kept; 0 keeps them all. */
+  backupKeepDays: { min: 1, max: 999 },
 } as const;
 
 /** An administrator is never locked out for good: the instance needs one. */
@@ -278,6 +281,14 @@ const fields = {
   /** Failed jobs, webhook deliveries, and automation runs in 24 hours. */
   alertFailures: z.union([z.literal(0), bounded("alertFailures")]),
   /**
+   * When the backup service makes a backup (ADR 0197); null, the default,
+   * makes none but those an administrator asks for.
+   */
+  backupSchedule: backupScheduleSchema.nullable(),
+  backupKeepDays: z.union([z.literal(0), bounded("backupKeepDays")]),
+  /** The age public key each backup is encrypted to; null encrypts none. */
+  backupRecipient: ageRecipientSchema.nullable(),
+  /**
    * The tile server map views draw their basemap from (ADR 0068); null,
    * the default, keeps the plain projection and asks nothing of anyone.
    */
@@ -352,6 +363,9 @@ export const INSTANCE_DEFAULTS: InstanceSettings = {
   alertCertificateDays: 14,
   alertSources: true,
   alertFailures: 50,
+  backupSchedule: null,
+  backupKeepDays: 30,
+  backupRecipient: null,
   mapTileUrl: null,
   mapTileCredit: null,
   instanceName: null,
@@ -439,6 +453,15 @@ export const instanceSettingsSchema = z.object({
   ),
   alertSources: fields.alertSources.default(INSTANCE_DEFAULTS.alertSources),
   alertFailures: fields.alertFailures.default(INSTANCE_DEFAULTS.alertFailures),
+  backupSchedule: fields.backupSchedule.default(
+    INSTANCE_DEFAULTS.backupSchedule,
+  ),
+  backupKeepDays: fields.backupKeepDays.default(
+    INSTANCE_DEFAULTS.backupKeepDays,
+  ),
+  backupRecipient: fields.backupRecipient.default(
+    INSTANCE_DEFAULTS.backupRecipient,
+  ),
   mapTileUrl: fields.mapTileUrl.default(INSTANCE_DEFAULTS.mapTileUrl),
   mapTileCredit: fields.mapTileCredit.default(INSTANCE_DEFAULTS.mapTileCredit),
   instanceName: fields.instanceName.default(INSTANCE_DEFAULTS.instanceName),
@@ -500,6 +523,9 @@ export const instanceSettingsPatchSchema = z
     alertCertificateDays: fields.alertCertificateDays.optional(),
     alertSources: fields.alertSources.optional(),
     alertFailures: fields.alertFailures.optional(),
+    backupSchedule: fields.backupSchedule.optional(),
+    backupKeepDays: fields.backupKeepDays.optional(),
+    backupRecipient: fields.backupRecipient.optional(),
     mapTileUrl: fields.mapTileUrl.optional(),
     mapTileCredit: fields.mapTileCredit.optional(),
     instanceName: fields.instanceName.optional(),

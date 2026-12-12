@@ -113,6 +113,8 @@ function useLimitNames(): Record<LimitId, string> {
     "widget.rows": t`Rows a widget shows`,
     "retention.closed_alerts_days": t`An alert that has ended`,
     "retention.backup_runs_days": t`A backup's report`,
+    "backup.service_tick_ms": t`The backup service looks for a backup to make`,
+    "backup.service_silence_ms": t`Silence after which the backup service is away`,
     "export.account_list_rows": t`Lines of each list in an account's data`,
     "auth.second_factor_attempts": t`Tries at a second factor`,
     "auth.email_code_attempts": t`Tries at a code by email`,

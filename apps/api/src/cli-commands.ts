@@ -11,6 +11,7 @@
  *   anygriddb keys status
  *   anygriddb keys rotate
  *   anygriddb backups record --name <name> --started <time> [--failed] [--bytes <n>] [--encrypted]
+ *   anygriddb backups serve
  *   anygriddb install-token
  *   anygriddb admin recover --email <address> [--create <name>] [--clear-factors] [--any-address]
  *   anygriddb trash recover-links [--dry-run]
@@ -43,8 +44,10 @@ import {
 } from "./env.js";
 import {
   issueApplicationPassword,
+  issueBackupPassword,
   issueServiceCertificates,
   resetTlsFolder,
+  shareWithBackups,
   type StackService,
 } from "./tls/authority.js";
 import { ScriptRunner } from "./automation-scripts/sandbox.js";
@@ -95,7 +98,10 @@ const USAGE = `Usage:
       internal authority: <dir>/<name>/<name>_cert.pem and _key.pem, owned
       by uid:gid, and <dir>/internal-authority.crt. With --application, also
       the password of the role the application signs in as, made once:
-      <dir>/<name>/db_password, and PostgreSQL's copy of it.
+      <dir>/<name>/db_password, and PostgreSQL's copy of it. With
+      BACKUP_SECRET_DIR set, the one of the role backups are read as too,
+      in that folder, and the certificates folder is made readable to the
+      group BACKUP_GROUP names.
   anygriddb tls reset --yes
       Only when the key that sealed the certificates is lost for good.
       Moves them to a folder beside them; the next start issues new ones,
@@ -128,6 +134,9 @@ const USAGE = `Usage:
       Tells the instance a backup ended, for Administration to show and
       to raise an alert when backups stop: scripts/backup.sh runs it, and
       so can a backup made by other means. <time> is ISO 8601.
+  anygriddb backups serve
+      Makes the backups Administration schedules or asks for, until it is
+      stopped: the stack's backup service runs it.
   anygriddb scripts check
       Runs one script as an automation would, apart from this process,
       and exits 0 when it answered: where the instance is installed lets
@@ -432,6 +441,26 @@ async function tlsServices(args: string[]): Promise<number> {
       );
     }
     await issueApplicationPassword(values.out, database, application);
+    const secret = process.env.BACKUP_SECRET_DIR;
+    if (secret) {
+      await issueBackupPassword(
+        values.out,
+        database,
+        secret,
+        application.owner,
+      );
+      const group = process.env.BACKUP_GROUP;
+      if (!group || !/^[1-9]\d{0,9}$/.test(group)) {
+        throw new UsageError(
+          "BACKUP_SECRET_DIR needs BACKUP_GROUP, the number of the group the backup service reads the certificates by",
+        );
+      }
+      await shareWithBackups(
+        process.env.TLS_DIR || "./data/tls",
+        application.owner,
+        Number(group),
+      );
+    }
   }
   process.stdout.write(
     `issued ${services.map((item) => item.name).join(", ")}; internal authority ${fingerprint}\n`,

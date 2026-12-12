@@ -14,8 +14,10 @@ import type { KeyRing } from "../auth/key-ring.js";
 import { createPrivateKey, randomBytes, X509Certificate } from "node:crypto";
 import {
   chown,
+  constants,
   link,
   mkdir,
+  open,
   readdir,
   readFile,
   rename,
@@ -653,17 +655,83 @@ export async function issueApplicationPassword(
   database: StackService,
   application: StackService,
 ): Promise<void> {
-  const copies = [
-    { service: database, path: join(out, database.name, "app_password") },
-    { service: application, path: join(out, application.name, "db_password") },
-  ];
+  await issuePassword([
+    { service: database, dir: join(out, database.name), name: "app_password" },
+    {
+      service: application,
+      dir: join(out, application.name),
+      name: "db_password",
+    },
+  ]);
+}
+
+/**
+ * The password of the role the backups are read as (ADR 0197), made once
+ * and kept: PostgreSQL's copy, and the backup service's in `secret`, a
+ * folder the application is not given.
+ */
+export async function issueBackupPassword(
+  out: string,
+  database: StackService,
+  secret: string,
+  owner: NonNullable<StackService["owner"]>,
+): Promise<void> {
+  await issuePassword([
+    {
+      service: database,
+      dir: join(out, database.name),
+      name: "backup_password",
+    },
+    { service: { name: "backup", owner }, dir: secret, name: "db_password" },
+  ]);
+}
+
+/**
+ * Lets the backup service read the whole certificates folder, by a group
+ * of its own. The internal authority's sealed key is `certs`'s alone: the
+ * application, which holds the key that opens it, may not read it, and is
+ * not in that group. What the application owns the service reads already,
+ * as the same user.
+ */
+export async function shareWithBackups(
+  dir: string,
+  owner: NonNullable<StackService["owner"]>,
+  group: number,
+): Promise<void> {
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isFile() && !entry.isDirectory()) continue;
+    // The application may write in this folder, and this runs as root: a
+    // link put there in the meantime is not followed, nor a pipe waited on.
+    const file = await open(
+      join(entry.parentPath, entry.name),
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
+    try {
+      const { uid, gid, mode } = await file.stat();
+      if (uid === owner.uid) continue;
+      const wanted = mode | (entry.isDirectory() ? 0o050 : 0o040);
+      if (gid !== group) await file.chown(uid, group);
+      if (wanted !== mode) await file.chmod(wanted & 0o7777);
+    } finally {
+      await file.close();
+    }
+  }
+}
+
+async function issuePassword(
+  held: ReadonlyArray<{ service: StackService; dir: string; name: string }>,
+): Promise<void> {
+  const copies = held.map((copy) => ({
+    ...copy,
+    path: join(copy.dir, copy.name),
+  }));
   let password: string | undefined;
   for (const { path } of copies) {
     password ||= (await readText(path))?.trim();
   }
   const value = password ?? randomBytes(32).toString("hex");
-  for (const { service, path } of copies) {
-    const dir = join(out, service.name);
+  for (const { service, dir, path } of copies) {
     await mkdir(dir, { recursive: true, mode: 0o750 });
     await writeAtomic(path, `${value}\n`, 0o400);
     if (service.owner) {

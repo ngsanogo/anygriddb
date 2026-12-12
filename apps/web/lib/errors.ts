@@ -237,6 +237,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   invalid_logo: msg`A logo is a PNG, JPEG, or WebP image of 256 KiB at most`,
   file_too_large: msg`File too large`,
   smtp_not_configured: msg`Email is not set up on this instance`,
+  backup_service_away: msg`The backup service does not answer: no backup was asked for`,
   invalid_smtp: msg`Invalid email settings: check the host, port, and password`,
   smtp_unreachable: msg`No mail relay answers at this host and port`,
   smtp_tls: msg`The connection to the mail relay cannot be encrypted and verified: 465 for TLS from the start, or 587 with STARTTLS, and a certificate this instance trusts (paste its authority under Connections if it is private)`,

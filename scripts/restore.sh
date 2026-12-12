@@ -119,6 +119,10 @@ store=""
 # which fails the pipeline, and a stack with a store would be restored as
 # one without.
 if grep -q '"rustfs_data"' <<<"$config"; then store=yes; fi
+# The service that makes the instance's own backups stops and starts with
+# the application: what it would make meanwhile is half of each data.
+served=(app)
+if grep -q '"backup_secret"' <<<"$config"; then served+=(backup); fi
 if [[ -f "$backup/rustfs_data.tar.gz$suffix" ]] && [[ -z "$store" ]]; then
   refuse "This backup holds an object store's files: restore it into a stack that runs one (-f compose.yml -f compose.s3.yml)."
 fi
@@ -248,7 +252,7 @@ start_database() {
 
 put_back() {
   local volume failed="" back="$VOLUME_BACK" held
-  "${compose[@]}" stop app >/dev/null 2>&1
+  "${compose[@]}" stop "${served[@]}" >/dev/null 2>&1
   if [[ -n "$store" ]]; then "${compose[@]}" stop rustfs >/dev/null 2>&1; fi
   start_database >/dev/null 2>&1
   if ! held="$("${compose[@]}" exec -T db psql -X -At -U "$db_admin" -d "$maintenance" \
@@ -314,7 +318,7 @@ start_what_ran() {
   if [[ -n "$app_ran" ]]; then
     # The database takes its certificate from the authority put back.
     "${compose[@]}" stop db >/dev/null 2>&1
-    if "${compose[@]}" up -d app >/dev/null 2>&1 && wait_for_app; then
+    if "${compose[@]}" up -d "${served[@]}" >/dev/null 2>&1 && wait_for_app; then
       echo "AnyGridDB is running again on what it held before this restore." >&2
     else
       echo "AnyGridDB did not come back by itself: its data is in place, start it with: docker compose up -d" >&2
@@ -506,7 +510,7 @@ SQL
   drop_database "$new_db"
   say "Replacing in place, as asked: a failure from here cannot be undone"
   stage=in-place
-  "${compose[@]}" stop app
+  "${compose[@]}" stop "${served[@]}"
   if [[ -n "$store" ]]; then "${compose[@]}" stop rustfs; fi
   in_db --set=name="$POSTGRES_DB" --set=owner="$POSTGRES_USER" >/dev/null <<'SQL'
 SET client_min_messages = warning;
@@ -545,7 +549,7 @@ prove_key "$new_db"
 
 say "Stopping AnyGridDB"
 stage=switching
-"${compose[@]}" stop app
+"${compose[@]}" stop "${served[@]}"
 if [[ -n "$store" ]]; then "${compose[@]}" stop rustfs; fi
 
 for volume in "${volumes[@]}"; do

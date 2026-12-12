@@ -93,6 +93,8 @@ export const FAMILY_OF = {
   "widget.rows": "reads",
   "retention.closed_alerts_days": "kept",
   "retention.backup_runs_days": "kept",
+  "backup.service_tick_ms": "work",
+  "backup.service_silence_ms": "work",
   "export.account_list_rows": "files",
   "auth.second_factor_attempts": "access",
   "auth.email_code_attempts": "access",

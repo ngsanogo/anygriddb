@@ -76,10 +76,12 @@ EOF
   fi
   # The image to run, and the port: a published image is pulled, the one
   # built here is not.
-  local service
+  local service services=(certs prepare indexes)
+  # An earlier release has no backup service: named here, it would be one.
+  if grep -q '^  backup:' "$docker_dir/compose.yml"; then services+=(backup); fi
   {
     echo "services:"
-    for service in certs prepare indexes app; do
+    for service in "${services[@]}" app; do
       echo "  $service:"
       echo "    image: $image"
       echo "    build: !reset null"

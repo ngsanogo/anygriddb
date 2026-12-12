@@ -23,6 +23,11 @@ const KEPT_ANOTHER_WAY = {
   // application signs in as, made again at each start; the authority
   // that signs the certificates is in `tls_data`.
   service_certs: "made again",
+  // The password of the role the backup service reads the database as,
+  // made again at each start, like the one above.
+  backup_secret: "made again",
+  // The backups the instance makes: a backup does not hold the others.
+  backups_data: "the backups themselves",
 };
 
 /** The volumes a Compose file declares, at its top. */

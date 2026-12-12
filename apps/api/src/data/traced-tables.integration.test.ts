@@ -37,6 +37,8 @@ const UNTRACED: Record<string, string> = {
   deliveries: JOURNAL,
   automation_runs: JOURNAL,
   backup_runs: JOURNAL,
+  backup_service:
+    "what the backup service says of itself, and a request it takes: each backup made is a line of `backup_runs`, its schedule a setting of the instance",
   trail_shipping: JOURNAL,
   sign_in_feeds: JOURNAL,
   notifications: JOURNAL,

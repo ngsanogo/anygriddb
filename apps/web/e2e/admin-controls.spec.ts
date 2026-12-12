@@ -510,7 +510,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     // was reported, and a threshold is changed from there.
     await expect(page.getByText("No alert is open.")).toBeVisible();
     await expect(
-      page.getByText(/No backup has been reported yet/),
+      page.getByText(/No backup service runs beside this instance/),
     ).toBeVisible();
     const backupDelay = page.getByLabel("No backup has succeeded for");
     await expect(backupDelay).toHaveValue("36");

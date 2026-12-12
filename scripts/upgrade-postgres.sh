@@ -66,7 +66,9 @@ if docker volume inspect "$new" >/dev/null 2>&1 \
 fi
 
 say "Stopping AnyGridDB and the database"
-"${compose[@]}" stop app db >/dev/null 2>&1 || true
+running=(app db)
+if grep -qx backup <<<"$("${compose[@]}" config --services)"; then running+=(backup); fi
+"${compose[@]}" stop "${running[@]}" >/dev/null 2>&1 || true
 
 # Beside the stack's other local files, which git ignores (data/).
 backups="${BACKUP_DIR:-$root/data/backups}"

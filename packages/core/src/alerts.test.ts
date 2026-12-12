@@ -7,6 +7,7 @@ const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
 const quiet: AlertFacts = {
   lastBackup: null,
   lastGoodBackup: null,
+  backupsScheduled: null,
   storagePercent: 40,
   certificateExpires: new Date("2027-11-13T12:00:00Z"),
   unreachableSources: [],
@@ -148,6 +149,37 @@ describe("each alert, whole, at its threshold", () => {
         subject: "",
         detail: { hours: 36, lastGoodAt: hoursAgo(36.001).toISOString() },
       },
+    ]);
+  });
+
+  it("awaits the first backup from when one was scheduled", () => {
+    const daily = (hours: number) =>
+      due({ backupsScheduled: { since: hoursAgo(hours), every: "day" } });
+    expect(daily(36)).toEqual([]);
+    expect(daily(37)).toEqual([
+      {
+        kind: "backup_late",
+        subject: "",
+        detail: { hours: 36, lastGoodAt: null },
+      },
+    ]);
+  });
+
+  it("gives a backup made every week its week", () => {
+    const weekly = (hours: number) => {
+      const good = { finishedAt: hoursAgo(hours), succeeded: true };
+      return due({
+        lastBackup: good,
+        lastGoodBackup: good,
+        backupsScheduled: { since: hoursAgo(1_000), every: "week" },
+      });
+    };
+    expect(weekly(180)).toEqual([]);
+    expect(weekly(181)).toEqual([
+      expect.objectContaining({
+        kind: "backup_late",
+        detail: { hours: 180, lastGoodAt: hoursAgo(181).toISOString() },
+      }),
     ]);
   });
 

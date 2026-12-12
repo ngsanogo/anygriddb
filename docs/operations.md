@@ -598,6 +598,42 @@ added as a restore does ("What others add to the database", below).
 
 ## Backups
 
+The instance makes its own, through the service `backup` of
+`compose.yml` (ADR 0197). In Administration → Instance → Health: every day
+or every week at an hour, or at once; the days they are kept; an
+[age](https://age-encryption.org) public key to encrypt them to. Nothing is
+scheduled until someone does it there.
+
+They go to the volume `<project>_backups_data`, on the same disk as the
+rest: that disk lost, they are too. Give them another, in `docker/.env`,
+its folder owned by the user 1000:
+
+```sh
+sudo install -d -o 1000 -g 1000 -m 700 /mnt/backups
+# docker/.env
+BACKUP_SERVICE_DIR=/mnt/backups
+```
+
+or take them out, each a folder `<project>-<UTC instant>`:
+
+```sh
+docker compose exec backup ls /backups
+docker compose cp backup:/backups/anygriddb-20261212T020000Z .
+```
+
+- `BACKUP_AGE_RECIPIENT` and `BACKUP_KEEP_DAYS` in `docker/.env` win over
+  Administration. Set them where an administrator's account must not be
+  able to change who reads the backups, or for how long they are kept.
+- An hour missed (the machine was off) is made up once. A backup that
+  failed waits for the next hour, or for "Back up now"; why is in
+  `docker compose logs backup`.
+- Not started without a fifth more room than the last one took.
+- Not in it, as with the script below: `AUTH_ENCRYPTION_KEY`, and the files
+  of an object store outside the stack.
+- Not wanted: `docker compose up -d --scale backup=0`.
+
+From the host instead, with the repository's scripts beside the stack:
+
 ```sh
 scripts/backup.sh
 ```
@@ -610,7 +646,7 @@ keep it elsewhere. The instance keeps serving: the database is dumped
 first, so a file sent while the files are copied is one it does not name
 yet, which the next backup keeps.
 
-Optional [age](https://age-encryption.org) encryption:
+Optional encryption, with `age` on the host:
 
 ```sh
 # docker/.env
@@ -622,15 +658,16 @@ BACKUP_KEEP_DAYS=30   # optional; this stack's folders only
 15 2 * * * cd /srv/anygriddb && scripts/backup.sh >> data/backups/backup.log 2>&1
 ```
 
-Health shows last runs; admins alerted after failure or 36 h without success
-(configurable). External backups can report:
+Health shows last runs, whoever made them; admins alerted after failure or
+36 h without success (configurable; six days more when every week). Other
+backups can report:
 
 ```sh
 docker compose exec app anygriddb backups record \
   --name nightly-2026-11-13 --started 2026-11-13T02:15:00Z
 ```
 
-Restore (same `AUTH_ENCRYPTION_KEY`):
+Restore either kind (same `AUTH_ENCRYPTION_KEY`):
 
 ```sh
 scripts/restore.sh data/backups/anygriddb-20261108T021500Z
@@ -648,9 +685,10 @@ object-store files. `RESTORE_START_SECONDS` default 600.
 ### What others add to the database
 
 A backup holds all of it: an extension, a view or a schema for reports. It
-is made by the role `anygriddb_backup` (reads everything, changes nothing,
-no password, the container's socket only), which the script creates
-(ADR 0160).
+is made by the role `anygriddb_backup`, which reads everything and changes
+nothing (ADR 0160). Its password, made at the start, is in a volume only
+the database and the backup service mount; the script signs in through the
+container's socket.
 
 A restore puts it back as `POSTGRES_USER`, which then owns it: give views
 and schemas back to their owner and readers. Extensions are made again
@@ -874,10 +912,10 @@ Over → `page_too_large` (400) or `reads_busy` (503). Client gone →
 
 ## Recovery objectives (RPO / RTO)
 
-| Objective | With the scripts                                                                                 |
-| --------- | ------------------------------------------------------------------------------------------------ |
-| **RPO**   | Time since last successful `scripts/backup.sh` (~24 h on sample cron); WAL archiving shortens it |
-| **RTO**   | `scripts/restore.sh` on a spare + DNS/LB cutover; measure once                                   |
+| Objective | With the scripts                                                                            |
+| --------- | ------------------------------------------------------------------------------------------- |
+| **RPO**   | Time since the last backup that succeeded (~24 h when every day); WAL archiving shortens it |
+| **RTO**   | `scripts/restore.sh` on a spare + DNS/LB cutover; measure once                              |
 
 Restore onto a spare after every major upgrade.
 

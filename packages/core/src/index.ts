@@ -749,6 +749,20 @@ export {
 } from "./alerts";
 
 export {
+  BACKUP_FAILURES,
+  BACKUP_ORIGINS,
+  backupName,
+  backupServiceIsUp,
+  expiredBackups,
+  hasRoom,
+  isAgeRecipient,
+  nextBackup,
+  type BackupFailure,
+  type BackupOrigin,
+  type BackupSchedule,
+} from "./backups";
+
+export {
   buildCopyCreate,
   buildCopyDiff,
   buildCopyDrop,

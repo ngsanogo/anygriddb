@@ -23,6 +23,20 @@ function appVariables(text) {
   return names.sort();
 }
 
+/** A service's own lines in a Compose file, without its name or comments. */
+function serviceLines(text, name) {
+  const lines = text.split("\n");
+  const start = lines.indexOf(`  ${name}:`);
+  assert.notEqual(start, -1, `no service ${name}`);
+  const end = lines.findIndex(
+    (line, at) => at > start && /^(?: {2}[a-z_-]+:|\S)/.test(line),
+  );
+  return lines
+    .slice(start + 1, end === -1 ? undefined : end)
+    .filter((line) => !line.trimStart().startsWith("#"))
+    .join("\n");
+}
+
 /**
  * The arguments a Compose file gives `certs`, read from its flow list, or
  * null when its `certs` gives none.
@@ -66,6 +80,36 @@ describe("the two ways to run AnyGridDB under Compose", () => {
     assert.match(app, /DATABASE_URL: postgres:\/\/anygriddb_app@db:/);
     assert.match(app, /DATABASE_PASSWORD_FILE: \/certs\/app\/db_password/);
     assert.doesNotMatch(app, /POSTGRES_USER|POSTGRES_PASSWORD/);
+  });
+
+  it("keep the backups, and the role they are read as, out of the application", async () => {
+    const bundled = await readFile(join(root, "docker", "compose.yml"), "utf8");
+    const app = serviceLines(bundled, "app");
+    assert.doesNotMatch(app, /backup/i);
+    const backup = serviceLines(bundled, "backup");
+    assert.match(backup, /backup_secret:\/backup-secret:ro/);
+    // What it copies, it cannot change.
+    for (const volume of ["files_data", "tls_data"]) {
+      assert.match(backup, new RegExp(`${volume}:/source/${volume}:ro`));
+    }
+    assert.doesNotMatch(backup, /AUTH_ENCRYPTION_KEY|POSTGRES_PASSWORD/);
+    // The group `certs` opens the authority's sealed key to is its own.
+    const group = /BACKUP_GROUP: "(\d+)"/.exec(bundled)?.[1];
+    assert.match(backup, new RegExp(`group_add:\n {6}- "${group}"`));
+  });
+
+  it("dump the database with the PostgreSQL they run", async () => {
+    const [bundled, image] = await Promise.all(
+      ["compose.yml", "Dockerfile"].map((file) =>
+        readFile(join(root, "docker", file), "utf8"),
+      ),
+    );
+    const served = /image: postgres:(\d+)$/m.exec(
+      serviceLines(bundled, "db"),
+    )?.[1];
+    assert.ok(served, "the version of compose.yml's db");
+    assert.match(image, new RegExp(`^FROM postgres:${served}-\\S+ AS`, "m"));
+    assert.ok(image.includes(`/usr/lib/postgresql/${served}/bin/pg_dump`));
   });
 
   it("give the tables' owner its password apart from its address", async () => {

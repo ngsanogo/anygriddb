@@ -22,14 +22,15 @@
 # `postgres`, or the role an older volume was first made with.
 SUPERUSER_SQL="select rolname from pg_roles where rolsuper order by rolname = 'postgres' desc, oid limit 1"
 
-# It has no password, and so signs in through the container's socket alone.
+# Here it signs in through the container's socket, without a password. The
+# one it may have is the backup service's (ADR 0197), and stays.
 BACKUP_ROLE=anygriddb_backup
 BACKUP_ROLE_SQL="SET client_min_messages = warning;
 SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$BACKUP_ROLE') AS absent \\gset
 \\if :absent
   CREATE ROLE $BACKUP_ROLE;
 \\endif
-ALTER ROLE $BACKUP_ROLE LOGIN INHERIT BYPASSRLS PASSWORD NULL
+ALTER ROLE $BACKUP_ROLE LOGIN INHERIT BYPASSRLS
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
 GRANT pg_read_all_data TO $BACKUP_ROLE;"
 

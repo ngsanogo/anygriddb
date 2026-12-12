@@ -334,6 +334,7 @@ export const ERRORS = {
   invalid_logo: [BAD, "Invalid logo"],
   file_too_large: [413, "File too large"],
   smtp_not_configured: [412, "SMTP not configured"],
+  backup_service_away: [412, "No backup service answers"],
   invalid_smtp: [BAD, "Invalid email settings"],
   smtp_unreachable: [BAD, "Mail relay unreachable"],
   smtp_tls: [BAD, "Mail relay connection not verified"],

@@ -33,6 +33,7 @@ import {
   resolveOperatorRecipients,
 } from "../operator-mail.js";
 import { instanceHealth } from "../admin.js";
+import { askBackup, backupServiceState } from "../backups/state.js";
 import { processLog } from "../process-log.js";
 import { readSourceLoad } from "../source-load.js";
 import { readUsage } from "../usage-stats.js";
@@ -272,17 +273,37 @@ export const adminInstanceProcedures = {
       }),
     ),
   /**
-   * The backups reported and the alerts open now (ROADMAP #17, #25).
-   * Reading changes nothing: a scheduled task keeps the alerts in step.
+   * The alerts open now (ROADMAP #25). Reading changes nothing: a scheduled
+   * task keeps them in step.
    */
   alerts: asking({ asks: ["instance.operate"] }).query(({ ctx }) =>
     handle(ctx, async () => {
       await requireInstance(ctx);
-      const [backups, alerts] = await Promise.all([
+      return { alerts: await listOpenAlerts(ctx.db) };
+    }),
+  ),
+  /**
+   * The last backups (ROADMAP #17), and the service that makes the
+   * instance's own (ADR 0197): whether it answers, what it is doing, and
+   * when the next one is due.
+   */
+  backups: asking({ asks: ["instance.operate"] }).query(({ ctx }) =>
+    handle(ctx, async () => {
+      await requireInstance(ctx);
+      const [runs, service] = await Promise.all([
         listBackups(ctx.db, 10),
-        listOpenAlerts(ctx.db),
+        backupServiceState(ctx.db, new Date()),
       ]);
-      return { backups, alerts };
+      return { runs, service };
+    }),
+  ),
+  /** Asks that service for a backup now. */
+  backUpNow: asking({ asks: ["instance.operate"] }).mutation(({ ctx }) =>
+    handle(ctx, async () => {
+      const admin = await requireInstance(ctx);
+      await askBackup(ctx.db, admin.id, new Date());
+      ctx.req.log.info({ actor: admin.id }, "backup asked for");
+      return { ok: true as const };
     }),
   ),
   /**

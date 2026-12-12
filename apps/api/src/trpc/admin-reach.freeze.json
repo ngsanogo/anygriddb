@@ -23,6 +23,8 @@
   "admin.attributes.update": ["administrator"],
   "admin.audit": ["administrator", "support", "auditor"],
   "admin.authAudit": ["administrator", "support", "auditor"],
+  "admin.backUpNow": ["administrator"],
+  "admin.backups": ["administrator", "auditor"],
   "admin.baseOverview.close": ["administrator"],
   "admin.baseOverview.get": ["administrator", "auditor"],
   "admin.baseOverview.list": ["administrator", "auditor"],

@@ -88,9 +88,16 @@ services:
       # With the operator's certificate, the public authority is not in use:
       # a key of it that no longer opens does not stop the stack.
       TLS_CERT_FILE: ${TLS_CERT_FILE:-}
+      # Where the backup service finds the password of the role it reads
+      # the database as (ADR 0197): a volume the application has not.
+      BACKUP_SECRET_DIR: /backup-secret
+      # The group by which that service reads the internal authority's
+      # sealed key, which the application may not read.
+      BACKUP_GROUP: "10002"
     volumes:
       - tls_data:/data/tls
       - service_certs:/certs
+      - backup_secret:/backup-secret
 
   # One-shot, before PostgreSQL: a stack that ran PostgreSQL 17 keeps its
   # data in `postgres_data`, which PostgreSQL 18 does not open. Rather than
@@ -198,6 +205,24 @@ services:
           (
             until pg_isready -q -h 127.0.0.1 -U "$$ANYGRIDDB_DB_USER" -d "$$POSTGRES_DB"; do sleep 1; done
             admin="$$(psql -X -At -U "$$ANYGRIDDB_DB_USER" -d "$$POSTGRES_DB" -c "select rolname from pg_roles where rolsuper order by rolname = 'postgres' desc, oid limit 1")"
+            # The role backups are read as, which reads everything and
+            # changes nothing (ADR 0160, ADR 0197). First: the server is
+            # healthy once the application's role is there.
+            if [ -r /certs/db/backup_password ]; then
+              psql -X -q -v ON_ERROR_STOP=1 -U "$$admin" -d "$$POSTGRES_DB" <<'SQL'
+        SET log_statement = 'none';
+        SET log_min_duration_statement = -1;
+        \set password `cat /certs/db/backup_password`
+        BEGIN;
+        SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'anygriddb_backup') AS absent \gset
+        \if :absent
+          CREATE ROLE anygriddb_backup;
+        \endif
+        ALTER ROLE anygriddb_backup LOGIN INHERIT BYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'password';
+        GRANT pg_read_all_data TO anygriddb_backup;
+        COMMIT;
+        SQL
+            fi
             psql -X -q -v ON_ERROR_STOP=1 -U "$$admin" -d "$$POSTGRES_DB" \
               --set=owner="$$ANYGRIDDB_DB_USER" <<'SQL'
         SET log_statement = 'none';
@@ -418,6 +443,56 @@ services:
     networks:
       - internal
 
+  # Makes the backups Administration schedules or asks for (ADR 0197). Apart
+  # from the application, which can then neither read them nor remove them:
+  # it listens to nothing, and only reads the files and the database. A
+  # backup is as safe as its disk: BACKUP_SERVICE_DIR names a folder of
+  # another one, writable by the user 1000, in place of the volume.
+  backup:
+    <<: *anygriddb-image
+    restart: unless-stopped
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    cap_drop:
+      - ALL
+    logging: *default-logging
+    group_add:
+      - "10002"
+    command: ["anygriddb", "backups", "serve"]
+    # It serves nothing to ask: Administration says when it last answered.
+    healthcheck:
+      disable: true
+    environment:
+      # The database as the application signs in to it, for the schedule
+      # and the reports; the dump is read as a role of its own.
+      DATABASE_URL: postgres://anygriddb_app@db:5432/${POSTGRES_DB}?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt
+      DATABASE_PASSWORD_FILE: /certs/app/db_password
+      BACKUP_DATABASE_PASSWORD_FILE: /backup-secret/db_password
+      # Each backup's folder starts with the stack's name.
+      BACKUP_STACK: ${COMPOSE_PROJECT_NAME}
+      # Set, they win over what Administration says (scripts/backup.sh
+      # reads them too).
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-}
+    volumes:
+      - files_data:/source/files_data:ro
+      - tls_data:/source/tls_data:ro
+      - service_certs:/certs:ro
+      - backup_secret:/backup-secret:ro
+      - ${BACKUP_SERVICE_DIR:-backups_data}:/backups
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      prepare:
+        condition: service_completed_successfully
+    networks:
+      - internal
+
 networks:
   # Dedicated network. `internal: true` would block published ports, so the host
   # could not reach Postgres or AnyGridDB.
@@ -430,3 +505,5 @@ volumes:
   files_data:
   tls_data:
   service_certs:
+  backup_secret:
+  backups_data:

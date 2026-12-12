@@ -71,6 +71,8 @@ describe("the catalogue of limits", () => {
       "widget.rows": 20,
       "retention.closed_alerts_days": 90,
       "retention.backup_runs_days": 400,
+      "backup.service_tick_ms": 15_000,
+      "backup.service_silence_ms": 90_000,
       "export.account_list_rows": 10_000,
       "auth.second_factor_attempts": 5,
       "auth.email_code_attempts": 5,

@@ -59,15 +59,26 @@ RUN pnpm install --frozen-lockfile --prod --filter @anygriddb/api \
     && find node_modules apps/api/node_modules \( -type l -name typescript \
          -o -path '*/.bin/tsc' -o -path '*/.bin/tsserver' \) -delete
 
+# Where pg_dump comes from, for the backup service (ADR 0197): the same
+# PostgreSQL as docker/compose.yml runs, which no older pg_dump reads.
+FROM postgres:18-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35 AS postgres
+
 FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
 ENV NODE_ENV=production
+COPY --from=postgres /usr/local/share/keyrings/postgres.gpg.asc /usr/local/share/keyrings/postgres.gpg.asc
+COPY --from=postgres /etc/apt/sources.list.d/pgdg.list /etc/apt/sources.list.d/pgdg.list
 # Debian's updates, which the pinned base carries only from its next
 # digest: what an operator runs has the fixes Debian had published when it
-# was built (its PAM, for one, had a fix the base had not). Nothing is
-# added, and the lists go.
+# was built (its PAM, for one, had a fix the base had not). One library is
+# added, PostgreSQL's client, which pg_dump calls: from the PostgreSQL
+# project's own packages, since Debian's is older than pg_dump needs, and
+# of pg_dump's own major. The lists go, and that source with them.
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install -y --no-install-recommends 'libpq5=18.*' \
+    && rm -rf /var/lib/apt/lists/* /etc/apt/sources.list.d/pgdg.list \
+         /usr/local/share/keyrings/postgres.gpg.asc
+COPY --from=postgres /usr/lib/postgresql/18/bin/pg_dump /usr/local/bin/pg_dump
 # The process needs node alone. The base image's package manager, which
 # nothing here runs, stays out: it would bring its own dependencies, and
 # their advisories, into what an operator runs.
@@ -83,8 +94,10 @@ COPY --from=build /app/apps/web/dist /app/apps/web/dist
 COPY LICENSE /app/LICENSE
 # Files (attachments, exports, staged imports) go to a volume mounted here.
 # The directory belongs to the runtime user, so a fresh named volume does too.
-RUN mkdir -p /data/files /data/tls && chown 1000:1000 /data/files /data/tls \
-    && chmod 700 /data/tls
+# So does the one the backup service writes to, and nobody else reads it.
+RUN mkdir -p /data/files /data/tls /backups \
+    && chown 1000:1000 /data/files /data/tls /backups \
+    && chmod 700 /data/tls /backups
 ENV STORAGE_PATH=/data/files
 # HTTPS only (ADR 0029): the instance's own authority and certificate live
 # here when the operator brings none.

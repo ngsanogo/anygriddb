@@ -363,13 +363,30 @@ export interface BackupCodes {
 }
 
 export interface BackupRuns {
+  askedBy: string | null;
   bytes: Int8 | null;
   encrypted: Generated<boolean>;
+  failure:
+    "database" | "files" | "folder" | "interrupted" | "other" | "room" | null;
   finishedAt: Generated<Timestamp>;
   id: Generated<string>;
   name: string;
+  origin: Generated<"person" | "schedule" | "script">;
   startedAt: Timestamp;
   succeeded: boolean;
+}
+
+export interface BackupService {
+  askedAt: Timestamp | null;
+  askedBy: string | null;
+  filesElsewhere: Generated<boolean>;
+  fixedKeepDays: number | null;
+  fixedRecipient: string | null;
+  freeBytes: Int8 | null;
+  id: Generated<boolean>;
+  runningSince: Timestamp | null;
+  seenAt: Timestamp | null;
+  trouble: "folder" | "sign_in" | null;
 }
 
 export interface Bases {
@@ -1340,6 +1357,7 @@ export interface DB {
   automations: Automations;
   backupCodes: BackupCodes;
   backupRuns: BackupRuns;
+  backupService: BackupService;
   bases: Bases;
   bindingsBeforeUnion: BindingsBeforeUnion;
   comments: Comments;
