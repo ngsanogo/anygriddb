@@ -40,6 +40,22 @@ whole age public key stops it, and its log says so.
 - The last backups say who made them (the schedule, a person, or a report
   from outside) and why one failed.
 
+### Fixed
+
+- An identity provider that renames a group over SCIM and repeats the
+  group's `id` beside the new name, as Okta does, was refused ("Unsupported
+  path: id"): the group kept its old name. The name is now taken.
+- Over SCIM, an attribute written with its schema before it
+  (`urn:ietf:params:scim:schemas:core:2.0:User:active`), which the
+  standard allows, was passed over without a word in a change to an
+  account, the one that turns it off included, and refused for a group or
+  in a filter. It is now taken as the attribute alone is. If your
+  provider writes them so, have it send its accounts again.
+- Over SCIM, a change to an account's list of addresses took the first of
+  the list for the account's; it now takes the one said to be primary,
+  then the work one, then the first. An address of another kind added
+  beside the account's own no longer takes its place.
+
 ## 0.24.1 - 2026-12-12
 
 **Before upgrading: nothing to do.** On a MySQL or MariaDB source, a
