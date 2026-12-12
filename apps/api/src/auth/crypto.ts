@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { AppError } from "@anygriddb/core";
 import {
   currentKey,
   keyOf,
@@ -106,7 +107,9 @@ export function openSecret(
     const plaintext = open(ciphertext, nonce, master);
     if (plaintext !== undefined) return { plaintext, keyId: null };
   }
-  throw new Error("No key of this instance opens this secret");
+  // The key was lost or left out: told as it is, for nothing the person
+  // does again would open it.
+  throw new AppError("sealed_unreadable");
 }
 
 /** The secret, sealed by any key the ring holds. */

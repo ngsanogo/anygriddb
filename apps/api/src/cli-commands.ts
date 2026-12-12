@@ -224,7 +224,9 @@ async function migrate(args: string[], settings: FileSettings) {
   );
   if (!values["dry-run"] && report.failed === 0 && report.copied > 0) {
     process.stdout.write(
-      `Next: set STORAGE_DRIVER=${to}, restart the API, then run this command again to copy what was written meanwhile.\n`,
+      settings.STORAGE_DRIVER === to
+        ? `This instance keeps its files in ${to}: those copied are read there now.\n`
+        : `Next: set STORAGE_DRIVER=${to}, restart the API, then run this command again to copy what was written meanwhile.\n`,
     );
   }
   return report.failed === 0 ? 0 : 1;

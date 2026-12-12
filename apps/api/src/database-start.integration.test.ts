@@ -7,7 +7,9 @@ import {
 } from "@anygriddb/db";
 import { sql } from "kysely";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { keyRing } from "./auth/key-ring.js";
 import {
   assertPrepared,
   assertSessionConnection,
@@ -15,6 +17,8 @@ import {
   PooledConnection,
   signsInAsOwner,
 } from "./database-start.js";
+import type { Env } from "./env.js";
+import { notifyMigrationFailure } from "./notify/migrate.js";
 import { createTestDatabase } from "./test-database.js";
 
 describe("what a process checks of its database at the start", () => {
@@ -95,6 +99,53 @@ describe("what a process checks of its database at the start", () => {
         "insert into schema_migrations (name, checksum) values ($1, $2)",
         [rows[0]?.name, rows[0]?.checksum],
       );
+    }
+  });
+
+  it("says the same to a role that `prepare` has given nothing yet", async () => {
+    const { rows } = await application.query<{ me: string }>(
+      "select quote_ident(current_user) as me",
+    );
+    const me = rows[0]?.me ?? "";
+    await owner.query(`revoke select on schema_migrations from ${me}`);
+    try {
+      await expect(assertPrepared(application)).rejects.toThrow(
+        DatabaseNotPrepared,
+      );
+    } finally {
+      await owner.query(`grant select on schema_migrations to ${me}`);
+    }
+    await expect(assertPrepared(application)).resolves.toBeUndefined();
+  });
+
+  it("says the same on an empty database where the role may make nothing", async () => {
+    const empty = new URL(applicationUrl);
+    empty.pathname = "/postgres";
+    const pool = new pg.Pool({ connectionString: empty.toString(), max: 1 });
+    const { db, close: leave } = createDb(empty.toString());
+    const logged: string[] = [];
+    const said = vi.spyOn(console, "error").mockReturnValue();
+    try {
+      expect(await signsInAsOwner(pool)).toBe(false);
+      await expect(assertPrepared(pool)).rejects.toThrow(DatabaseNotPrepared);
+      // No channel is kept there: the failure is told, and nothing thrown
+      // in its place.
+      await expect(
+        notifyMigrationFailure(db, new Error("refused"), {
+          key: keyRing(randomBytes(32)),
+          log: (_error, message) => logged.push(message),
+          env: {} as Env,
+        }),
+      ).resolves.toBeUndefined();
+      expect(said).toHaveBeenCalledWith(
+        "database migration failed",
+        expect.anything(),
+      );
+      expect(logged).toContain("the channels could not be told");
+    } finally {
+      said.mockRestore();
+      await pool.end();
+      await leave();
     }
   });
 

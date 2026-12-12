@@ -26,6 +26,12 @@ first.
   long lists of folders, views and dashboards. An order that names an item
   twice and forgets another is refused, and moving an item writes only the
   places that change.
+- A base that holds a table of more than 200 fields or 50 shared views, or
+  more than 500 links, can be exported, copied, and kept as a restore
+  point: each failed with no reason given. Such a table's columns can be
+  put in order and hidden, its form laid out, and its rules set. A table is
+  made, copied and written whole up to the 500 fields it may hold.
+- A dashboard of more than 48 widgets can be arranged again.
 - Changing a field in its dialog keeps the settings the dialog does not
   show. Renaming a field, or writing its description, took away its default
   value, a date's own time zone, the plain digits of a client's key (`1234`
@@ -33,12 +39,23 @@ first.
 - A list's default value follows its option when it is renamed, and goes
   with it when it is taken out: new rows were given an option that no longer
   existed. A default that a field refuses is answered `invalid_default`.
-- A base that holds a table of more than 200 fields or 50 shared views, or
-  more than 500 links, can be exported, copied, and kept as a restore
-  point: each failed with no reason given. Such a table's columns can be
-  put in order and hidden, its form laid out, and its rules set. A table is
-  made, copied and written whole up to the 500 fields it may hold.
-- A dashboard of more than 48 widgets can be arranged again.
+- A second factor, or any other secret, sealed with an `AUTH_ENCRYPTION_KEY`
+  the instance no longer has is refused by saying so (`sealed_unreadable`),
+  where it answered "Internal error". The guide says how an administrator
+  gets back in, and what is to be given again.
+- The application started as a role of its own before `database prepare` has
+  run says to run it, on an empty database too. It ended on a failure of
+  the alert it tried to send.
+- A renewed certificate that is refused gives its reason in the log.
+- `scripts/build-image.sh` builds before `docker/.env` is filled in, and
+  where the secrets are in files.
+- The guide's line for `cron` wrote its log in a folder that a new install
+  does not have, and no backup was made: if you copied it, check that your
+  backups are there, and use `>> backup.log` instead.
+- An install made before 0.26.0 has an `.env` that every user of the machine
+  can read: `chmod 600 anygriddb/docker/.env`.
+- Files are copied to the object store of the stack before the instance
+  switches to it, so that none is missing meanwhile.
 
 ## 0.26.0 - 2026-12-12
 

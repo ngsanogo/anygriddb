@@ -13,4 +13,5 @@ export const OUTBOUND_FAILURES = {
   refused: "Connection refused",
   tls: "TLS error",
   noMail: "Mail is not configured",
+  sealed: "Sealed with a lost key",
 } as const;
