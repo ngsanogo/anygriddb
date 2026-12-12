@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiToken } from "../auth/tokens.js";
+import { withAudit } from "../data/audit-context.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
@@ -33,6 +34,8 @@ describe("a field's rules on its values", () => {
   const page = plainBrowsers(() => db)();
   let token = "";
   let tableId = "";
+  let billsId = "";
+  let ownerId = "";
 
   const as = () => page.call({ authorization: `Bearer ${token}` });
   const insert = (values: Record<string, string | number | null>) =>
@@ -49,11 +52,20 @@ describe("a field's rules on its values", () => {
         .returning("id")
         .executeTakeFirstOrThrow()
     ).id;
+    ownerId = owner;
     await writeSettings(db, owner, { mfaScope: "admins" });
     token = (await createApiToken(db, owner, "owner", { days: 1 })).token;
+    const baseId = (await insertBase(db, owner, { name: "Ward" })).id;
+    billsId = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Bills",
+        columns: [{ name: "amount", label: "Amount", fieldType: "number" }],
+      })
+    ).id;
     tableId = (
       await insertTable(db, owner, {
-        baseId: (await insertBase(db, owner, { name: "Ward" })).id,
+        baseId,
         name: "Patients",
         columns: [
           { name: "name", label: "Name", fieldType: "text" },
@@ -82,6 +94,52 @@ describe("a field's rules on its values", () => {
 
   afterAll(async () => {
     await close?.();
+  });
+
+  it("keeps what a formula reads when two fields share a label", async () => {
+    await as().catalog.addColumn({
+      tableId: billsId,
+      name: "amount_2",
+      label: "Amount 2",
+      fieldType: "number",
+    });
+    await as().catalog.addColumn({
+      tableId: billsId,
+      name: "net",
+      label: "Net",
+      fieldType: "formula",
+      formulaSource: "{Amount 2} - {Amount}",
+    });
+    // As two links of a client's tables were named before 0.26.1.
+    await withAudit(db, { userId: ownerId }, (tx) =>
+      tx
+        .updateTable("dataColumns")
+        .set({ label: "Amount" })
+        .where("tableId", "=", billsId)
+        .where("name", "=", "amount_2")
+        .execute(),
+    );
+    const net = async () =>
+      (await as().catalog.list())
+        .flatMap((base) => base.tables)
+        .find((table) => table.id === billsId)
+        ?.columns.find((column) => column.name === "net");
+    const reads = {
+      op: "sub",
+      left: { op: "col", name: "amount_2" },
+      right: { op: "col", name: "amount" },
+    };
+    const made = await net();
+    expect(made?.formula).toEqual(reads);
+    expect(made?.formulaSource).toBe("{amount_2} - {amount}");
+    // As the field's dialog saves it, its description alone changed.
+    await as().catalog.updateColumn({
+      tableId: billsId,
+      name: "net",
+      description: "What is left",
+      formulaSource: made?.formulaSource ?? "",
+    });
+    expect((await net())?.formula).toEqual(reads);
   });
 
   it("takes a row whose values fit, the bounds themselves included", async () => {

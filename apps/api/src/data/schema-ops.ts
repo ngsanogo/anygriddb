@@ -1358,7 +1358,10 @@ export async function planColumnUpdate(
         ? {}
         : { ...current };
   if (fieldType === "formula") {
-    const refs = own.map((item) => ({ name: item.name, label: item.label }));
+    // The field itself comes last: a label it shares means the other field.
+    const refs = [...own.filter((item) => item.id !== column.id), column].map(
+      (item) => ({ name: item.name, label: item.label }),
+    );
     // Drop keys a round-trip of the catalog may put in config: only the
     // AST is stored, and top-level formulaSource is the authority when set.
     delete raw.formulaSource;

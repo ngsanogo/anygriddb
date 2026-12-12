@@ -69,7 +69,8 @@ async function columnNamesOf(db: Database, tableId: string) {
   };
 }
 
-function uniqueLabel(
+/** The label, or the label and a number no other field of the table has. */
+export function uniqueLabel(
   existing: readonly { label: string }[],
   label: string,
 ): string {

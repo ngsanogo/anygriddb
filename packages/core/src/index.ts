@@ -203,6 +203,7 @@ export {
 export {
   checkFormula,
   formatFormula,
+  formulaField,
   FORMULA_FNS,
   type FormulaExpr,
   type FormulaFn,
@@ -382,6 +383,7 @@ export {
 
 export {
   columnNameSchema,
+  columnLabelSchema,
   deriveColumnName,
   isReservedColumnName,
   labelSchema,

@@ -7,6 +7,7 @@
 import {
   checkFormula,
   FORMULA_FNS,
+  formulaField,
   formulaLimits,
   formulaTokens,
   typeFormula,
@@ -222,11 +223,18 @@ export default function FormulaEditor(props: {
       if (field) {
         return {
           from: field.from,
-          options: current().refs.map((ref) => ({
-            label: `{${ref.label}}`,
-            type: "variable",
-            apply: replaceWith(`{${ref.label}}`, "}"),
-          })),
+          options: current().refs.map((ref, _, refs) => {
+            const text = formulaField(ref.name, refs);
+            return {
+              label: `{${ref.label}}`,
+              type: "variable",
+              // Fields that share a label are told apart by their names.
+              ...(text === `{${ref.name}}` && ref.label !== ref.name
+                ? { detail: ref.name }
+                : {}),
+              apply: replaceWith(text, "}"),
+            };
+          }),
           validFor: /^\{[^{}]*$/,
         };
       }

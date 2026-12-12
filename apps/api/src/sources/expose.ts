@@ -6,6 +6,7 @@
  */
 import {
   AppError,
+  columnLabelSchema,
   deriveColumnName,
   isCopySourceEngine,
   isHomeTable,
@@ -17,6 +18,7 @@ import {
 import { randomBytes } from "node:crypto";
 import { sql } from "kysely";
 import { withAudit, type AuditTx } from "../data/audit-context.js";
+import { uniqueLabel } from "../data/relations.js";
 import { isUniqueViolation } from "../data/schema-ops.js";
 import { followedField } from "./follow-field.js";
 import { namedSourceTables, type SourceDeps } from "./sources.js";
@@ -156,10 +158,21 @@ function clientConfig(
     : {};
 }
 
+/** A link made from a client's foreign key, its other side still to make. */
+type ClientLink = {
+  /** The field that links, in `table`, and the place it has there. */
+  fieldId: string;
+  tableId: string;
+  table: SourceTable;
+  column: SourceColumn;
+  position: number;
+  target: string;
+};
+
 /**
  * A client's column as a field of the table `tableId`; a link when it is
- * a foreign key to an exposed table's key, with the list of the rows that
- * point to it on the other side.
+ * a foreign key to an exposed table's key, which `linkBack` completes once
+ * every column of the tables it joins has its field.
  */
 async function addClientColumn(
   tx: AuditTx,
@@ -169,21 +182,23 @@ async function addClientColumn(
     column: SourceColumn;
     position: number;
     taken: Set<string>;
+    /** Labels of the table's fields that are no column of the client's. */
+    labelled?: readonly { label: string }[];
     /** The exposed table the column's foreign key points to. */
     target: string | undefined;
     isPrimary: boolean;
   },
-): Promise<{ id: string; name: string }> {
-  const { table, column, target } = input;
+): Promise<ClientLink | undefined> {
+  const { table, column, target, position, tableId } = input;
   const fieldType: FieldType = target
     ? "relation_one_to_many"
     : column.field.fieldType;
   const inserted = await tx
     .insertInto("dataColumns")
     .values({
-      tableId: input.tableId,
+      tableId,
       name: deriveColumnName(column.name, input.taken),
-      label: column.name,
+      label: uniqueLabel(input.labelled ?? [], column.name),
       description: column.comment,
       physicalName: column.name,
       externalType: column.type,
@@ -191,43 +206,56 @@ async function addClientColumn(
       externalInsertable: !column.field.readOnly && column.canInsert,
       fieldType,
       config: clientConfig(table, column, fieldType),
-      position: input.position,
+      position,
       isPrimary: input.isPrimary && !target,
     })
     .returning(["id", "name"])
     .executeTakeFirstOrThrow();
   input.taken.add(inserted.name);
-  if (!target) return inserted;
+  return target
+    ? { fieldId: inserted.id, tableId, table, column, position, target }
+    : undefined;
+}
+
+/**
+ * The two sides of a link. The other one lists the rows that point to it;
+ * it has no column of its own in the client's table. It is called as the
+ * linking table and, where a field has that name already (a column of the
+ * client's, the list of another key of the same table), says its key too.
+ */
+async function linkBack(tx: AuditTx, link: ClientLink): Promise<void> {
+  const { table, column, target } = link;
   await tx
     .insertInto("relations")
     .values({
-      fromColumnId: inserted.id,
+      fromColumnId: link.fieldId,
       toTableId: target,
       kind: "one_to_many",
     })
     .execute();
-  // The other side lists the rows that point to it; it has no column of
-  // its own in the client's table.
-  const inverseTaken = new Set(
-    (
-      await tx
-        .selectFrom("dataColumns")
-        .select("name")
-        .where("tableId", "=", target)
-        .execute()
-    ).map((item) => item.name),
-  );
+  const fields = await tx
+    .selectFrom("dataColumns")
+    .select(["name", "label", "deletedAt"])
+    .where("tableId", "=", target)
+    .execute();
+  const live = fields.filter((field) => field.deletedAt === null);
+  const keyed = `${table.name} (${column.name})`;
+  const free = uniqueLabel(live, table.name);
+  const label =
+    free === table.name || !columnLabelSchema.safeParse(keyed).success
+      ? free
+      : uniqueLabel(live, keyed);
   const inverse = await tx
     .insertInto("dataColumns")
     .values({
       tableId: target,
-      name: deriveColumnName(table.name, inverseTaken),
-      label: table.name,
+      name: deriveColumnName(label, new Set(fields.map((field) => field.name))),
+      label,
       physicalName: `x_${randomBytes(12).toString("hex")}`,
       externalType: null,
       fieldType: "relation_one_to_many",
-      config: { inverseOf: inserted.id },
-      position: 10_000 + input.position,
+      config: { inverseOf: link.fieldId },
+      position: 10_000 + link.position,
     })
     .returning("id")
     .executeTakeFirstOrThrow();
@@ -235,11 +263,10 @@ async function addClientColumn(
     .insertInto("relations")
     .values({
       fromColumnId: inverse.id,
-      toTableId: input.tableId,
+      toTableId: link.tableId,
       kind: "one_to_many",
     })
     .execute();
-  return inserted;
 }
 
 /** The exposed tables a table's foreign keys of one column point to, by column. */
@@ -484,6 +511,7 @@ export async function exposeTables(
           created.push({ id: row.id, table });
         }
 
+        const made: ClientLink[] = [];
         for (const { id, table } of created) {
           // A foreign key of one column, to an exposed table's own key,
           // becomes the link field; other columns keep their mapped type.
@@ -491,7 +519,7 @@ export async function exposeTables(
           const taken = new Set<string>();
           const primary = primaryColumn(table, links);
           for (const [index, column] of table.columns.entries()) {
-            await addClientColumn(tx, {
+            const link = await addClientColumn(tx, {
               tableId: id,
               table,
               column,
@@ -500,6 +528,7 @@ export async function exposeTables(
               target: links.get(column.name),
               isPrimary: column === primary,
             });
+            if (link) made.push(link);
           }
           await tx
             .insertInto("views")
@@ -517,6 +546,9 @@ export async function exposeTables(
             await startCopy(tx, id, actorId);
           }
         }
+        // Once every table has its own fields: a list of linking rows
+        // takes a name they leave free.
+        for (const link of made) await linkBack(tx, link);
         return { tableIds: created.map((item) => item.id) };
       },
     );
@@ -636,6 +668,12 @@ export async function refreshExposedTable(
           .map((column) => [column.physicalName, column]),
       );
       const taken = new Set(stored.map((column) => column.name));
+      const labelled = stored.filter(
+        (column) =>
+          column.deletedAt === null &&
+          (column.externalType === null || column.externalSide),
+      );
+      const made: ClientLink[] = [];
       // Lists of linking rows sit at 10,000 and past; fields before them.
       let position = Math.max(
         -1,
@@ -651,15 +689,17 @@ export async function refreshExposedTable(
         const field = byPhysical.get(column.name);
         if (!field) {
           position += 1;
-          await addClientColumn(tx, {
+          const link = await addClientColumn(tx, {
             tableId: table.id,
             table: client,
             column,
             position,
             taken,
+            labelled,
             target: links.get(column.name),
             isPrimary: false,
           });
+          if (link) made.push(link);
           result.added.push(column.name);
           continue;
         }
@@ -710,6 +750,7 @@ export async function refreshExposedTable(
           .execute();
         result.changed.push(field.label);
       }
+      for (const link of made) await linkBack(tx, link);
       // A client column that is gone: its field would break every read.
       const present = new Set(client.columns.map((column) => column.name));
       for (const field of byPhysical.values()) {

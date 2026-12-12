@@ -33,6 +33,14 @@ first.
 - A list's default value follows its option when it is renamed, and goes
   with it when it is taken out: new rows were given an option that no longer
   existed. A default that a field refuses is answered `invalid_default`.
+- A client's tables can be exposed together when one is linked to another
+  that has a column of its name (`orders`, and `customers.orders`): it was
+  refused as "Table already exists". Two keys of one table to the same other
+  one make two lists there with two names, `orders` and `orders
+(shipping_id)`; both were called `orders`.
+- A formula that reads one of two fields with the same label keeps it when
+  it is saved again: it took the first of them. Such a field is written by
+  its own name in the formula's text.
 
 ## 0.26.0 - 2026-12-12
 

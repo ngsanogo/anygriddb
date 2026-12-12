@@ -312,6 +312,40 @@ export function formulaReferences(expr: FormulaExpr): string[] {
 
 export type FormulaRef = { name: string; label: string };
 
+/**
+ * The field `written` means: the one with that label, then with that label
+ * whatever its case, then the one of that name. A client's fields may share
+ * a label: the name tells them apart.
+ */
+function fieldMeant(
+  written: string,
+  refs: readonly FormulaRef[],
+): FormulaRef | undefined {
+  const named = refs.find((ref) => ref.name === written);
+  const among = (labelled: readonly FormulaRef[]) =>
+    named && labelled.includes(named) ? named : labelled[0];
+  const exact = refs.filter((ref) => ref.label === written);
+  if (exact.length > 0) return among(exact);
+  const folded = refs.filter(
+    (ref) => ref.label.toLowerCase() === written.toLowerCase(),
+  );
+  return folded.length > 1 ? (named ?? folded[0]) : (folded[0] ?? named);
+}
+
+/**
+ * A field as a formula's text writes it, `{Label}`: by its name when
+ * another field has the same label, so that the text read back means it.
+ */
+export function formulaField(
+  name: string,
+  refs: readonly FormulaRef[],
+): string {
+  const label = refs.find((ref) => ref.name === name)?.label ?? name;
+  const shared = refs.filter((ref) => ref.label === label).length > 1;
+  const text = shared && fieldMeant(name, refs)?.name === name ? name : label;
+  return `{${text.replace(/[\\}]/g, (char) => `\\${char}`)}}`;
+}
+
 /** Where a token sits in the text the tokenizer read: `[from, to)`. */
 type Span = { from: number; to: number };
 
@@ -560,11 +594,7 @@ export function parseFormula(
     return token?.type === "op" && token.value === value;
   };
   const resolveRef = (raw: string, span: Span): FormulaExpr => {
-    const byLabel = refs.find((ref) => ref.label === raw);
-    const byLabelFolded =
-      byLabel ??
-      refs.find((ref) => ref.label.toLowerCase() === raw.toLowerCase());
-    const match = byLabelFolded ?? refs.find((ref) => ref.name === raw);
+    const match = fieldMeant(raw, refs);
     if (!match) {
       throw new FormulaError("unknown_field", shift(span), raw);
     }
@@ -812,15 +842,11 @@ function quoteText(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n")}"`;
 }
 
-/** Formats an AST back to text, with `{Label}` for each column it reads. */
+/** Formats an AST back to text, each column it reads as `formulaField`. */
 export function formatFormula(
   expr: FormulaExpr,
   refs: readonly FormulaRef[],
 ): string {
-  const labelOf = (name: string): string => {
-    const label = refs.find((ref) => ref.name === name)?.label ?? name;
-    return `{${label.replace(/[\\}]/g, (char) => `\\${char}`)}}`;
-  };
   const format = (node: FormulaExpr, parent: number): string => {
     switch (node.op) {
       case "num":
@@ -830,7 +856,7 @@ export function formatFormula(
       case "bool":
         return node.value ? "TRUE" : "FALSE";
       case "col":
-        return labelOf(node.name);
+        return formulaField(node.name, refs);
       case "neg":
         return `-${format(node.arg, 5)}`;
       case "if":

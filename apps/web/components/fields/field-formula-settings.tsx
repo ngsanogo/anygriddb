@@ -1,4 +1,8 @@
-import type { FormulaTypeColumn, FormulaTypeContext } from "@anygriddb/core";
+import {
+  formulaField,
+  type FormulaTypeColumn,
+  type FormulaTypeContext,
+} from "@anygriddb/core";
 import { useLingui } from "@lingui/react/macro";
 import { lazy, Suspense, useRef } from "react";
 import { formulaEngine } from "../../lib/limits";
@@ -123,7 +127,7 @@ export function FormulaSettings({
                 key={column.name}
                 type="button"
                 className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-xs hover:bg-muted"
-                onClick={() => insert(`{${column.label}}`)}
+                onClick={() => insert(formulaField(column.name, scope.refs))}
               >
                 <FieldIcon fieldType={column.fieldType} />
                 {column.label}
