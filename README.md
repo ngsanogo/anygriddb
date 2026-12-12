@@ -1,29 +1,50 @@
 # AnyGridDB
 
-A spreadsheet interface on the databases you already run: open source, **MIT**, OSI-approved, with no paid feature locks.
+Edit your SQL tables like a spreadsheet, and keep a record of every change: who made it, when and why, who reviewed the row, and who signed it.
+
+Open source, **MIT**, self-hosted, with no paid feature. On AnyGridDB's own PostgreSQL, or on the database you already run: PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![OSI](https://img.shields.io/badge/OSI-approved-green.svg)](https://opensource.org/licenses/MIT)
 [![Release](https://img.shields.io/github/v/release/ngsanogo/anygriddb?sort=semver)](https://github.com/ngsanogo/anygriddb/releases/latest)
 [![CI](https://github.com/ngsanogo/anygriddb/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ngsanogo/anygriddb/actions/workflows/ci.yml?query=branch%3Amain)
 [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=ngsanogo_anygriddb&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ngsanogo_anygriddb)
 
-Every table is a real SQL table, in AnyGridDB's own PostgreSQL or in your own database: PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle.
+![A table of water samples, some of them locked, and one open beside it: its history shows a figure corrected from 84.0 to 8.4, by whom, when, and the reason given.](docs/images/row-history.png)
+
+## Try it
+
+One command, with Docker Engine and Compose (2.26+):
+
+```sh
+curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb-demo.yml |
+  docker compose -f - run --rm -T demo
+```
+
+It starts an instance on your own machine, fills it with the made-up samples shown here, and says how to sign in at `https://localhost:3000` (the browser warns of its certificate, which it made itself). To remove all of it: `docker compose -p anygriddb-demo down --volumes`. More in [`docs/operations.md`](docs/operations.md#try-it-first).
+
+## What it is for
+
+Teams that share data they must answer for, and outgrew a spreadsheet: a laboratory, a hospital's data team, a research group, a public service.
+
+- **Every change is kept.** The history of a row says who changed what, when, through what (a person, the API, an import, an automation), and the reason they gave. An earlier value is put back as a new change. In the bundled stack the application can add to this trail and has no right to rewrite it.
+- **Rows are reviewed, locked, and signed.** Each table has its circuit: the states a row goes through, who may take each step, which fields it needs filled, whether a second person must take it, and whether it asks for a signature. AnyGridDB refuses any change to a sealed row.
+- **Each person sees what they should.** Roles are given on a base or on one table. Rules hide a field, or keep it read-only, for one person or one group, on every row or on some, and choose the rows they reach. They hold on every surface, exports and the API included.
+- **Your data stays in your database.** AnyGridDB reads a client's tables through a dedicated account, over TLS with the certificate verified by default, and never changes the definition of a table it finds there. Before it writes, it compares the row with what the person saw.
+- **Changes made elsewhere are noticed.** When another application changes a row signed in AnyGridDB, the change is detected and the right people are told.
+
+| A signed row                                                                                                                                 | A table's circuit                                                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![A signed row: its state, who signed it, when, and what the signature means, above its fields and its history.](docs/images/signed-row.png) | ![The circuit of a table: four states, Draft, Submitted, Locked and Signed, with what each allows, and the first of the steps between them.](docs/images/status-circuit.png) |
 
 **Maturity.** AnyGridDB is at 0.x: a minor version may ask a step of an operator, which [`CHANGELOG.md`](CHANGELOG.md) says first. No third party has audited its security. Evaluate it yourself before trusting it with regulated or sensitive data. Whoever runs an instance stays responsible for their own regulatory obligations (notices to the people whose data it holds, retention, and the like): this repository ships no legal templates and claims no compliance with any regulation or standard.
-
-- **Data stays where it lives.** AnyGridDB reads a client's tables through a dedicated account, over TLS with the certificate verified by default, and never changes the definition of a table it finds there. It makes tables of its own in a client's database only where an administrator asks for them and its account was granted the rights: the fields it adds beside a table, kept in a side schema, or a base held there ([`docs/sources.md`](docs/sources.md)).
-- **One query per page, in the engine that holds the rows.** Formulas, lookups, rollups, filters, sorts, groups, and charts are computed there. They mean the same on every engine, which a conformance suite checks; where an engine computes differently, the field says so.
-- **Writes are compared and recorded.** A change to a client's row is checked against what the person saw. Every write made through AnyGridDB is recorded in its audit trail.
-- **Locked and signed rows are protected.** AnyGridDB refuses changes to them. A change another application makes is detected, and the right people are told.
 
 ## Features
 
 In short; [`ROADMAP.md`](ROADMAP.md#done) says what works, area by area.
 
-- **Your databases**: PostgreSQL, MySQL, MariaDB, SQL Server, and Oracle tables, read and edited where they live; a refreshed copy when live queries are not welcome, which is also how an OpenSearch cluster and a database that speaks the MongoDB wire protocol are read (tested against FerretDB; MongoDB's own server is not in the test suite).
+- **Your databases**: PostgreSQL, MySQL, MariaDB, SQL Server, and Oracle tables, read and edited where they live, one query per page in the engine that holds the rows. Tables of AnyGridDB's own are made in a client's database only where an administrator asks for them and its account was granted the rights ([`docs/sources.md`](docs/sources.md)). A refreshed copy when live queries are not welcome, which is also how an OpenSearch cluster and a database that speaks the MongoDB wire protocol are read (tested against FerretDB; MongoDB's own server is not in the test suite), two sources deprecated since 0.25 and removed in 1.0 unless someone needs them.
 - **Grid**: virtualized rows and columns, keyboard navigation, copy and paste with spreadsheets, fill down, undo and redo, grouping, footers, and frozen columns.
-- **Fields**: 31 types, with links, lookups, rollups, and formulas (94 functions) computed by the database that holds the rows.
+- **Fields**: 31 types, with links, lookups, rollups, and formulas (94 functions) computed by the database that holds the rows. They mean the same on every engine, which a conformance suite checks; where an engine computes differently, the field says so.
 - **Views**: grid, form, kanban, gallery, list, calendar, timeline, and map; personal and locked views; nested filters.
 - **Collaboration**: live updates and presence, comments and @mentions, notifications, row history, and a trash that keeps what was deleted for 30 days.
 - **Sharing**: owner, editor, commenter, and viewer roles per base or per table, given to people or to groups, and roles an administrator makes of their permissions (export, import, publish, delete apart), with field and row rules; public views, forms, and read-only bases, with a password and an expiry.
@@ -34,12 +55,15 @@ In short; [`ROADMAP.md`](ROADMAP.md#done) says what works, area by area.
 - **Administration**: accounts, the security policy, sources, the trails, and health in one place; support, auditor, account manager and source manager roles; an [administration API](docs/operations.md#the-administration-api) for an operator's scripts. An administrator who opens a base they are not a member of, or acts with a person's rights, gives a reason, and the people concerned are told.
 - **Interface**: English source with a complete French locale, light and dark themes, on a phone and from the keyboard.
 
-## Quick start
+## Install
 
 To run an instance people will use, install a release: the published
 image, pinned by version and digest, as [`docs/operations.md`](docs/operations.md#install)
-shows. The two ways below run this checkout for development; `main` is
-not a release.
+shows.
+
+## Develop
+
+The two ways below run this checkout; `main` is not a release.
 
 Host development (AnyGridDB on the machine, PostgreSQL in Docker):
 
