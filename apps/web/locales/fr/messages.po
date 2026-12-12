@@ -17571,7 +17571,7 @@ msgstr "Ce qui a été fait dans {base}, du plus récent au plus ancien : dans 
 
 #: components/admin/relaxations-tab.tsx
 msgid "What was relaxed on this instance: by an administrator, each after confirming what it exposes, or by its operator in its environment. Everything not listed here is strict. Going back to strict holds from the next connection or call."
-msgstr "Ce qui a été assoupli sur cette instance : par un administrateur, après confirmation de ce que cela expose, ou par son opérateur dans son environnement. Tout ce qui n’est pas listé ici est strict. Le retour au strict vaut dès la connexion ou l’appel suivant."
+msgstr "Ce qui a été assoupli sur cette instance : par un administrateur, après confirmation de ce que cela expose, ou par son opérateur dans son environnement. Tout ce qui n’est pas listé ici est strict. Le retour au strict vaut dès la connexion ou l’appel suivant."
 
 #: components/shell/leave-guard.tsx
 msgid "What you changed on this page is not saved, and is lost if you leave it."
