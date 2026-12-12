@@ -50,10 +50,12 @@ When a report or an alert looks real:
    opens a private advisory (or replies on the existing one), confirms
    severity, and decides whether a fix, a workaround, or a documentation
    change is enough.
-2. **Fix** — work stays in the private advisory fork until a release is
-   ready. Public issues and pull requests must not describe the exploit.
-3. **Disclose** — publish the advisory with the fix, and mention the
-   operator impact in the release notes when a version is cut.
+2. **Fix** — the correction and its tests stay private until the version that
+   holds them is ready. Its pull request is opened then, and the version
+   published as soon as it is merged. Public issues and pull requests must
+   not describe the exploit.
+3. **Disclose** — publish the advisory once that version is out, and say in
+   its release notes what it means for an operator.
 4. **Notify** — there is no separate mailing list yet; GitHub Security
    Advisories and the release notes are the channels.
 
