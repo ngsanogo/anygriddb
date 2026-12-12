@@ -18,6 +18,11 @@ first.
   MariaDB a `JSON` column is such a long text, in `utf8mb4_bin`: a
   filter, a sort and the search read it by bytes, as MariaDB does, and
   no longer find in it a word written in another case. Nothing to do.
+- On a SQL Server source, a text a formula makes of a list that
+  `TEXT_SPLIT` cut (`ARRAY_JOIN(TEXT_SPLIT({tags}, ","), " ")`) is
+  filtered, sorted and grouped by the database's collation, as the other
+  texts a formula makes are; it was compared by code point, case and
+  accents told apart. Nothing to do.
 
 ### Fixed
 
@@ -31,8 +36,7 @@ first.
   connection's collation as firmly as a text column holds its own, and
   the two joined had none. A long text is now read with its own
   collation (see Changed), and a time's text yields to the field beside
-  it. On MySQL a formula that joins a text field to a `JSON` column is
-  still not compared. Nothing to do.
+  it. Nothing to do.
 - On an Oracle source, a formula that chooses with `IF` or `SWITCH`
   between a text of the national character set (`NCHAR`, `NVARCHAR2`)
   and any other text, a text written in the formula included, stopped
@@ -43,6 +47,20 @@ first.
   characters, or 16,383 where the database has extended strings) is
   left blank on its row, and its cell says "Text too long". Nothing to
   do.
+- On a SQL Server source, a formula that puts a text field beside a text
+  made of a list that `TEXT_SPLIT` cut, such as
+  `{name} & ARRAY_JOIN(TEXT_SPLIT({tags}, ","), " ")`, stopped every page
+  of its table: "Source query failed". So did `ARRAY_JOIN` with a
+  separator read from a field. Both now answer. Nothing to do.
+- On a MySQL source, a formula that puts a text field beside a text made
+  of a list (`ARRAY_JOIN`, `TEXT_SPLIT` and the other list functions), the
+  row's own id (`RECORD_ID()`) or a `JSON` column, by `&`, `IF`, `SWITCH`,
+  `SUBSTITUTE`, `REPLACE` or `REGEX_REPLACE`, showed its values and could
+  not be filtered, sorted or grouped, and the table's search failed with
+  it: "Source query failed". On MariaDB `RECORD_ID()` did the same, and a
+  list where the field's collation is not the database's. It happened
+  wherever the field's collation is not the one the other text holds. The
+  other text now follows the field's. Nothing to do.
 
 ## 0.24.0 - 2026-12-12
 

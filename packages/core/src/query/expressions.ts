@@ -742,11 +742,13 @@ function asText(ctx: ExprContext, typed: Typed): string {
 /**
  * A list's values as text joined by `separator`, each written as `asText`
  * writes it, the same on every engine: an instant in the reader's zone.
+ * `beside` is what each takes to sit beside the separator (`yieldingTo`).
  */
 function listText(
   ctx: ExprContext,
   list: Extract<Typed, { kind: "array" }>,
   separator: string,
+  beside = (text: string) => text,
 ): string {
   const d = ctx.d;
   const alias = nextAlias(ctx);
@@ -757,7 +759,7 @@ function listText(
       : list.elem === "datetime"
         ? d.localDatetimeText(d.listInstant(value), ctx.tz, ctx.zone)
         : value;
-  return d.listJoin(list.sql, alias, text, separator);
+  return d.listJoin(list.sql, alias, beside(text), separator);
 }
 
 function asNumber(ctx: ExprContext, typed: Typed): string {
@@ -2599,32 +2601,51 @@ const PASS_TEXT_ON: ReadonlySet<FormulaFn> = new Set<FormulaFn>([
   "encode_url_component",
 ]);
 
+/** The texts looked for in a formula (`passesOn`). */
+type TextSource = {
+  /** A client's column, read as it is. */
+  holds: (physical: PhysicalColumn) => boolean;
+  /** What these functions make. */
+  makes?: ReadonlySet<FormulaFn>;
+  /** The linked column a lookup shows. */
+  lookups?: true;
+};
+
 /**
- * Whether a formula's text can be the value of a column `holds` names:
- * one it reads and passes on. A number, a date or a flag made from one is
- * not, whatever it read to get there.
+ * Whether a formula's text can be one `source` names: one it reads and
+ * passes on. A number, a date or a flag made from one is not, whatever it
+ * read to get there.
  */
 function passesOn(
   ctx: ExprContext,
   table: EngineTable,
   expr: FormulaExpr,
   stack: readonly string[],
-  holds: (physical: PhysicalColumn) => boolean,
+  source: TextSource,
 ): boolean {
   const passedOn = (node: FormulaExpr) =>
-    passesOn(ctx, table, node, stack, holds);
+    passesOn(ctx, table, node, stack, source);
   switch (expr.op) {
     case "col": {
       const column = findColumn(table, expr.name);
       if (!column) return false;
       const { physical } = column;
       if (physical && !physical.side && !physical.controlPlane) {
-        return holds(physical);
+        return source.holds(physical);
       }
-      const inner = formulaExprOf(column);
       const key = `${table.id}:${column.name}`;
-      if (!inner || stack.includes(key)) return false;
-      return passesOn(ctx, table, inner, [...stack, key], holds);
+      if (stack.includes(key)) return false;
+      const inner = formulaExprOf(column);
+      if (inner) return passesOn(ctx, table, inner, [...stack, key], source);
+      const linked = source.lookups && lookedUp(ctx, table, column);
+      if (!linked) return false;
+      return passesOn(
+        ctx,
+        linked.table,
+        { op: "col", name: linked.name },
+        [...stack, key],
+        source,
+      );
     }
     case "concat":
       return passedOn(expr.left) || passedOn(expr.right);
@@ -2641,10 +2662,28 @@ function passesOn(
               (index % 2 === 1 || index === rest.length - 1) && passedOn(node),
           );
       }
-      return PASS_TEXT_ON.has(expr.fn) && expr.args.some(passedOn);
+      return (
+        source.makes?.has(expr.fn) === true ||
+        (PASS_TEXT_ON.has(expr.fn) && expr.args.some(passedOn))
+      );
     default:
       return false;
   }
+}
+
+/** The table and the column a lookup shows the values of. */
+function lookedUp(
+  ctx: ExprContext,
+  table: EngineTable,
+  column: EngineColumn,
+): { table: EngineTable; name: string } | undefined {
+  const { relation, target } = column.config;
+  if (FIELD_SQL[column.fieldType].read !== "lookup" || !relation || !target) {
+    return undefined;
+  }
+  const link = findColumn(table, relation);
+  const linked = link ? linkedTable(ctx, link) : undefined;
+  return linked ? { table: linked, name: target } : undefined;
 }
 
 /**
@@ -2660,13 +2699,9 @@ export function givesLargeObject(
   const { d } = ctx;
   return (
     d.holdsLargeObject !== undefined &&
-    passesOn(
-      ctx,
-      table,
-      expr,
-      stack,
-      (physical) => d.holdsLargeObject?.(physical) ?? false,
-    )
+    passesOn(ctx, table, expr, stack, {
+      holds: (physical) => d.holdsLargeObject?.(physical) ?? false,
+    })
   );
 }
 
@@ -2702,7 +2737,8 @@ function oneText(
   const { d } = ctx;
   const some = (holds: (physical: PhysicalColumn) => boolean) =>
     nodes.some(
-      (node) => node !== undefined && passesOn(ctx, table, node, stack, holds),
+      (node) =>
+        node !== undefined && passesOn(ctx, table, node, stack, { holds }),
     );
   if (
     d.largeText &&
@@ -2722,7 +2758,61 @@ function oneText(
     : { text };
 }
 
-/** The branches of a CASE, its texts brought to one type (`oneText`). */
+/**
+ * The functions whose text, or whose list shown as a text, holds the
+ * session's collation where an engine tells it apart (`textCollation`).
+ */
+const MAKE_SESSION_TEXT: ReadonlySet<FormulaFn> = new Set<FormulaFn>([
+  "record_id",
+  "array_join",
+  "array_unique",
+  "array_compact",
+  "array_sort",
+  "array_slice",
+  "array_flatten",
+  "text_split",
+]);
+
+/**
+ * Texts put together, by a join, a choice or a replacement, where the
+ * engine gives the result no collation when a column's meets the
+ * session's (`SqlDialect.textCollation`): the texts that hold the
+ * session's give way, and what is made compares as the column does.
+ * `nodes` are what the texts come from, in the order they are asked for.
+ */
+function yieldingTo(
+  ctx: ExprContext,
+  table: EngineTable,
+  nodes: ReadonlyArray<FormulaExpr | undefined>,
+  stack: readonly string[],
+): (index: number, sql: string) => string {
+  const { d } = ctx;
+  const asIs = (_index: number, sql: string) => sql;
+  if (!d.textCollation || !d.yieldingText) return asIs;
+  const holding = (
+    node: FormulaExpr | undefined,
+    collation: "column" | "session",
+  ) =>
+    node !== undefined &&
+    passesOn(ctx, table, node, stack, {
+      holds: (physical) => d.textCollation?.(physical) === collation,
+      ...(collation === "column"
+        ? { lookups: true as const }
+        : { makes: MAKE_SESSION_TEXT }),
+    });
+  const made = nodes.map((node) => holding(node, "session"));
+  if (!made.includes(true)) return asIs;
+  // One that holds both was made the column's where the two met.
+  const columns = nodes.map((node) => holding(node, "column"));
+  if (!columns.includes(true)) return asIs;
+  return (index, sql) =>
+    made[index] && !columns[index] ? (d.yieldingText?.(sql) ?? sql) : sql;
+}
+
+/**
+ * The branches of a CASE, its texts brought to one type (`oneText`) and
+ * one collation (`yieldingTo`).
+ */
 function oneTextType(
   ctx: ExprContext,
   table: EngineTable,
@@ -2731,7 +2821,14 @@ function oneTextType(
   branches: readonly Typed[],
 ): Typed[] {
   const one = oneText(ctx, table, nodes, stack);
-  if (!one) return [...branches];
+  if (!one) {
+    const yielded = yieldingTo(ctx, table, nodes, stack);
+    return branches.map((branch, index) =>
+      branch.kind === "text"
+        ? { ...branch, sql: yielded(index, branch.sql) }
+        : branch,
+    );
+  }
   const { text, tooLong } = one;
   // One too long is blank on its row, and `formulaError` says why.
   const fitting = (sql: string) =>
@@ -3139,11 +3236,15 @@ function compileNode(
       // A chain of `&` is one join: each part is written once, however
       // long the chain.
       const parts = joinedParts(expr);
+      const yielded = yieldingTo(ctx, table, parts, stack);
       return {
         sql: joinOf(
           ctx,
-          parts.map((part) =>
-            asText(ctx, compileFormula(ctx, table, alias, part, stack)),
+          parts.map((part, index) =>
+            yielded(
+              index,
+              asText(ctx, compileFormula(ctx, table, alias, part, stack)),
+            ),
           ),
           parts.some((part) => givesLargeObject(ctx, table, part, stack)),
         ),
@@ -3421,6 +3522,16 @@ function compileCall(
   const d = ctx.d;
   const num = (index: number): string => asNumber(ctx, lazy(index));
   const text = (index: number): string => asText(ctx, lazy(index));
+  // The text of an argument put together with the others at `beside`.
+  const textAmong = (beside: readonly number[]) => {
+    const yielded = yieldingTo(
+      ctx,
+      table,
+      beside.map((index) => rawArgs[index]),
+      stack,
+    );
+    return (index: number) => yielded(beside.indexOf(index), text(index));
+  };
   // What the engine computes differently runs, and the field says so.
   noteLimit(ctx, fn);
   const number = (sql: string, digits?: Digits): Typed =>
@@ -3589,10 +3700,11 @@ function compileCall(
     }
     case "concat": {
       const args = compileArgs(ctx, table, alias, rawArgs, stack);
+      const yielded = yieldingTo(ctx, table, rawArgs, stack);
       return textResult(
         joinOf(
           ctx,
-          args.map((arg) => asText(ctx, arg)),
+          args.map((arg, index) => yielded(index, asText(ctx, arg))),
           rawArgs.some((arg) => givesLargeObject(ctx, table, arg, stack)),
         ),
       );
@@ -3656,7 +3768,8 @@ function compileCall(
       }
       const regex = portableRegex(written.value, fn);
       const bind = (value: unknown) => ctx.params.bind(value);
-      const value = text(0);
+      const among = textAmong([0, 2]);
+      const value = among(0);
       if (fn === "regex_match") {
         return bool(d.truth(d.regexMatch(value, regex, bind)));
       }
@@ -3674,7 +3787,7 @@ function compileCall(
           regex,
           replacement?.op === "str"
             ? regexReplacement(replacement.value, regex.groups, fn)
-            : { sql: `coalesce(${text(2)}, '')` },
+            : { sql: `coalesce(${among(2)}, '')` },
           bind,
         ),
       );
@@ -3712,19 +3825,23 @@ function compileCall(
         `(case when ${needle} is null or ${haystack} is null then null else ${d.locate(needle, haystack, start, false)}::numeric end)`,
       );
     }
-    case "substitute":
+    case "substitute": {
+      const among = textAmong([0, 1, 2]);
       return textResult(
-        d.replaceText(text(0), text(1), `coalesce(${text(2)}, '')`),
+        d.replaceText(among(0), among(1), `coalesce(${among(2)}, '')`),
       );
-    case "replace":
+    }
+    case "replace": {
+      const among = textAmong([0, 3]);
       return textResult(
         d.overlay(
-          text(0),
-          `coalesce(${text(3)}, '')`,
+          among(0),
+          `coalesce(${among(3)}, '')`,
           clampInt(ctx, num(1), 1, 100_000),
           clampInt(ctx, num(2), 0, 100_000),
         ),
       );
+    }
     case "rept": {
       const value = text(0);
       const times = reptCount(ctx, num(1));
@@ -4036,8 +4153,11 @@ function compileCall(
     case "array_join": {
       const arg = lazy(0);
       const separator = rawArgs.length > 1 ? text(1) : "', '";
+      const yielded = yieldingTo(ctx, table, rawArgs, stack);
       return textResult(
-        arg.kind === "array" ? listText(ctx, arg, separator) : asText(ctx, arg),
+        arg.kind === "array"
+          ? listText(ctx, arg, separator, (value) => yielded(0, value))
+          : asText(ctx, arg),
       );
     }
     case "text_split":
