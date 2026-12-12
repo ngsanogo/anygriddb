@@ -29,7 +29,8 @@ not have this gap: it runs as whoever last saved it.
 - **With or without a link, a save never widens what the saver does not
   see.** What a view says of a field hidden from them is kept; where it
   cannot be, the save is refused. Whoever makes a link later finds the
-  view as narrow as it was.
+  view as narrow as it was. An alternative of an "or" that they take out
+  goes with the condition that held it back.
 - **A webhook sends as whoever last said what it sends**, as an
   automation does: its events, its filter, the fields it watches, whether
   it carries values, its address. Its name, its headers and whether it is

@@ -1243,6 +1243,62 @@ describe("a view's settings under a reader's field rules", () => {
     });
   });
 
+  describe("with a hidden condition inside one alternative", () => {
+    const is = (column: string, value: string) =>
+      ({ column, op: "is", value }) as const;
+    const all = (...conditions: FilterGroup["conditions"]): FilterGroup => ({
+      conjunction: "and",
+      conditions,
+    });
+    const any = (...conditions: FilterGroup["conditions"]): FilterGroup => ({
+      conjunction: "or",
+      conditions,
+    });
+    const north = is("team", "North");
+    const east = is("team", "East");
+    const held = any(all(north, onSalary), onName);
+    const save = (from: FilterGroup, filter: FilterGroup | undefined) =>
+      keepUnseenParts({ filter: from }, { filter }, unseen, ["filter"]).filter;
+
+    it("keeps it in the alternative they change", () => {
+      expect(save(held, any(all(east), onName))).toEqual(
+        any(all(east, onSalary), onName),
+      );
+    });
+
+    it("leaves the alternative whole when they change another", () => {
+      expect(save(held, any(all(north), is("name", "Eve")))).toEqual(
+        any(all(north, onSalary), is("name", "Eve")),
+      );
+    });
+
+    it("drops it with the alternative they take out", () => {
+      expect(save(held, any(onName))).toEqual(any(onName));
+      // An alternative on the hidden field alone stays.
+      expect(save(any(any(north, onSalary), onName), any(onName))).toEqual(
+        any(onName, any(onSalary)),
+      );
+    });
+
+    it("keeps it alone when they empty the filter", () => {
+      expect(save(held, undefined)).toEqual(any(all(onSalary)));
+    });
+
+    it("keeps it when the alternative was all they saw", () => {
+      const alone = any(all(north, onSalary), onSalary);
+      expect(save(alone, any(east, onName))).toEqual(
+        any(all(any(east, onName), onSalary), onSalary),
+      );
+    });
+
+    it("refuses two alternatives changed for one, not knowing which is which", () => {
+      const two = any(all(north, onSalary), all(east, onSalary), onName);
+      expect(() => save(two, any(all(is("team", "West")), onName))).toThrow(
+        expect.objectContaining({ code: "invalid_view" }),
+      );
+    });
+  });
+
   it("refuses a filter that no longer fits with what the reader cannot see", () => {
     const sent: ViewConfig = {
       filter: {

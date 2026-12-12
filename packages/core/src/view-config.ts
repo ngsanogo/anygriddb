@@ -813,10 +813,45 @@ export function viewConfigForReader(
 }
 
 /**
+ * What an alternative of an "or", taken out by someone who saw part of it,
+ * leaves there: the alternatives it held on unseen fields alone. An unseen
+ * condition that held back what they saw goes with it: alone, it would let
+ * rows in.
+ */
+function unseenAlternatives(
+  group: FilterGroup,
+  unseen: ReadonlySet<string>,
+): FilterGroup | undefined {
+  if (filterColumnNames(group).every((name) => unseen.has(name))) return group;
+  if (group.conjunction === "and") return undefined;
+  const conditions: FilterGroup["conditions"] = [];
+  for (const node of group.conditions) {
+    if ("conjunction" in node) {
+      const left = unseenAlternatives(node, unseen);
+      if (left) conditions.push(left);
+    } else if (unseen.has(node.column)) {
+      conditions.push(node);
+    }
+  }
+  return conditions.length > 0 ? { ...group, conditions } : undefined;
+}
+
+/** A condition as text, a group that holds one group alone as that group. */
+function readAs(node: FilterGroup["conditions"][number]): string {
+  if (!("conjunction" in node)) return JSON.stringify(node);
+  const [only, ...others] = node.conditions;
+  if (only && others.length === 0 && "conjunction" in only) return readAs(only);
+  return `${node.conjunction}(${node.conditions.map(readAs).join()})`;
+}
+
+/**
  * The filter to store when someone changed one that also held conditions
  * on fields they did not see: theirs, with each of those conditions where
  * it applied. A group that mixes both comes back whole while they left
- * what they saw of it, and with its unseen conditions alone if not.
+ * what they saw of it, and keeps its unseen conditions once changed; a save
+ * that does not tell which group is which, having changed several at once,
+ * is refused. Taken out, it leaves them alone where they keep rows out, and
+ * goes with them where they would let rows in (`unseenAlternatives`).
  */
 function keptUnseenFilter(
   stored: FilterGroup | undefined,
@@ -824,28 +859,76 @@ function keptUnseenFilter(
   unseen: ReadonlySet<string>,
 ): FilterGroup | undefined {
   if (!stored) return next;
-  const mentions = (node: FilterGroup["conditions"][number]) =>
-    "conjunction" in node
-      ? filterColumnNames(node).some((name) => unseen.has(name))
-      : unseen.has(node.column);
-  if (!stored.conditions.some(mentions)) return next;
+  // A group that holds one group alone reads as that group.
+  const only = stored.conditions.length === 1 && stored.conditions[0];
+  if (only && "conjunction" in only) {
+    return keptUnseenFilter(only, next, unseen);
+  }
+  if (!filterColumnNames(stored).some((name) => unseen.has(name))) return next;
   const visible = (name: string) => !unseen.has(name);
+  const same = (
+    left: FilterGroup["conditions"][number] | undefined,
+    right: FilterGroup["conditions"][number],
+  ) => left !== undefined && readAs(left) === readAs(right);
+  // Each condition, with what they saw of it.
+  const parts = stored.conditions.map((node) => {
+    const alone = { ...stored, conditions: [node] };
+    return { node, seen: filterKeeping(alone, visible).conditions[0] };
+  });
+  const shown = parts.flatMap(({ node, seen }) =>
+    seen ? [{ node, seen }] : [],
+  );
   const own = next?.conditions.length ? next : undefined;
+  // A filter whose one group is all they saw of it, or all they left, was
+  // shown as that group: what they send is that group, unless it still
+  // holds one of the conditions as they saw it.
+  const asGroup =
+    shown.some(
+      ({ seen }) =>
+        "conjunction" in seen && (shown.length === 1 || same(own, seen)),
+    ) &&
+    !own?.conditions.some((node) => shown.some(({ seen }) => same(node, seen)));
   const conditions: FilterGroup["conditions"] =
     own === undefined
       ? []
-      : own.conjunction === stored.conjunction
+      : own.conjunction === stored.conjunction && !asGroup
         ? [...own.conditions]
         : [own];
-  for (const node of stored.conditions.filter(mentions)) {
-    if (!("conjunction" in node)) {
-      conditions.push(node);
-      continue;
+  // Each condition is looked for once, in its place before elsewhere, as
+  // two of them may show the same; found, it comes back whole.
+  const found = new Set<number>();
+  const missing = (part: (typeof shown)[number], at: number): boolean => {
+    if (found.has(at) || !same(conditions[at], part.seen)) return true;
+    found.add(at);
+    conditions[at] = part.node;
+    return false;
+  };
+  const changed = shown
+    .filter((part, at) => missing(part, at))
+    .filter((part) => conditions.every((_, at) => missing(part, at)))
+    .flatMap(({ node, seen }) =>
+      "conjunction" in node && !same(node, seen) ? [node] : [],
+    );
+  const edited = conditions.flatMap((node, at) =>
+    "conjunction" in node && node.conditions.length > 0 && !found.has(at)
+      ? [{ at, group: node }]
+      : [],
+  );
+  for (const { node, seen } of parts) if (!seen) conditions.push(node);
+  if (changed.length > 0 && edited.length > 0) {
+    if (edited.length !== changed.length) throw new AppError("invalid_view");
+    edited.forEach(({ at, group }, index) => {
+      const merged = keptUnseenFilter(changed[index], group, unseen);
+      if (merged) conditions[at] = merged;
+    });
+  } else {
+    for (const node of changed) {
+      const left =
+        own && stored.conjunction === "or"
+          ? unseenAlternatives(node, unseen)
+          : filterKeeping(node, (name) => unseen.has(name));
+      if (left) conditions.push(left);
     }
-    const seen = JSON.stringify(filterKeeping(node, visible));
-    const at = conditions.findIndex((item) => JSON.stringify(item) === seen);
-    if (at >= 0) conditions[at] = node;
-    else conditions.push(filterKeeping(node, (name) => unseen.has(name)));
   }
   const merged = filterGroupSchema.safeParse({
     conjunction: stored.conjunction,
