@@ -58,7 +58,7 @@ describe("sealed secrets", () => {
         keyRing(newMaster, "2026"),
         "smtp",
       ),
-    ).toThrow("No key of this instance opens this secret");
+    ).toThrow("Sealed with a key this instance does not hold");
   });
 
   it("refuses a value of another use, an altered one, and a truncated one", () => {

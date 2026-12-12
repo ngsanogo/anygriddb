@@ -36,11 +36,28 @@ first.
 - A client's tables can be exposed together when one is linked to another
   that has a column of its name (`orders`, and `customers.orders`): it was
   refused as "Table already exists". Two keys of one table to the same other
-  one make two lists there with two names, `orders` and `orders
-(shipping_id)`; both were called `orders`.
+  one make two lists there, `orders` and `orders (shipping_id)`, where both
+  were called `orders`.
 - A formula that reads one of two fields with the same label keeps it when
   it is saved again: it took the first of them. Such a field is written by
   its own name in the formula's text.
+- A second factor, or any other secret, sealed with an `AUTH_ENCRYPTION_KEY`
+  the instance no longer has is refused by saying so (`sealed_unreadable`),
+  where it answered "Internal error". The guide says how an administrator
+  gets back in, and what is to be given again.
+- The application started as a role of its own before `database prepare` has
+  run says to run it, on an empty database too. It ended on a failure of
+  the alert it tried to send.
+- A renewed certificate that is refused gives its reason in the log.
+- `scripts/build-image.sh` builds before `docker/.env` is filled in, and
+  where the secrets are in files.
+- The guide's line for `cron` wrote its log in a folder that a new install
+  does not have, and no backup was made: if you copied it, check that your
+  backups are there, and use `>> backup.log` instead.
+- An install made before 0.26.0 has an `.env` that every user of the machine
+  can read: `chmod 600 anygriddb/docker/.env`.
+- Files are copied to the object store of the stack before the instance
+  switches to it, so that none is missing meanwhile.
 
 ## 0.26.0 - 2026-12-12
 
