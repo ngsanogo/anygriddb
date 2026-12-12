@@ -49,7 +49,7 @@ import { shareEmbedOriginsForToken } from "./data/sharing.js";
 import { queueWebhookRun } from "./automations.js";
 import { logUrl } from "./log-url.js";
 import { logDestination } from "./process-log.js";
-import { trustProxy } from "./trust-proxy.js";
+import { nearbyProxy, trustProxy } from "./trust-proxy.js";
 import { registerOauth } from "./oauth/routes.js";
 import { registerScim } from "./scim/routes.js";
 import { registerEnterpriseAuth } from "./auth/enterprise.js";
@@ -87,6 +87,7 @@ import type { SourceSettings } from "./sources/types.js";
 import { refreshTls, TLS_CHECK_MS, type TlsState } from "./tls/authority.js";
 import { serializeError } from "./logged-error.js";
 import { createListener, serveCertificate } from "./tls/listener.js";
+import type { PlainProxy } from "./tls/plain-proxy.js";
 import { RENEW_MS, seatFor, SocketSeats } from "./socket-seats.js";
 import { readGateSettings } from "./settings.js";
 import { registerWebApp } from "./web-app.js";
@@ -143,11 +144,24 @@ export async function createApp(deps: {
   const first = deps.tls;
   let tls = first;
   let secure: Http2SecureServer | undefined;
+  // Each is said once: the proxy's every request would say it again.
+  const said = new Set<string>();
+  const sayRedirected: PlainProxy["redirected"] = (why, address) => {
+    if (said.has(why)) return;
+    said.add(why);
+    app.log.warn(
+      { address },
+      why === "unsaid"
+        ? "a request in clear from a declared proxy's address did not say it was asked over HTTPS: it was redirected. If it is your proxy's, have it send `X-Forwarded-Proto: https` (docs/operations.md, Behind a reverse proxy)."
+        : "a proxy forwarded in clear from an address ANYGRIDDB_TRUSTED_PROXIES does not hold, or a public one: it was redirected. Declare that address if it is your proxy's (docs/operations.md, Behind a reverse proxy).",
+    );
+  };
   const app = Fastify({
     ...(first
       ? {
           // HTTPS only, HTTP/2 where the client offers it; plain HTTP on
-          // the same port gets a redirect. The app is typed by the HTTP/1.1
+          // the same port gets a redirect, unless it comes from a proxy
+          // the operator lets forward in clear (ADR 0199). The app is typed by the HTTP/1.1
           // shapes: over HTTP/2 Node hands the handler the same ones, and
           // the few places that reach past them tell the two apart
           // (`http.ts`, `upload-slots.ts`).
@@ -156,6 +170,12 @@ export async function createApp(deps: {
               first,
               handler as unknown as Parameters<typeof createListener>[1],
               deps.waits,
+              deps.env.PROXY_ALLOW_PLAINTEXT
+                ? {
+                    declares: nearbyProxy(deps.env.TRUSTED_PROXIES),
+                    redirected: sayRedirected,
+                  }
+                : undefined,
             );
             return secure as unknown as HttpsServer;
           },

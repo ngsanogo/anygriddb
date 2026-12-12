@@ -98,6 +98,11 @@ export type Env = {
    * forwarded header is ignored.
    */
   TRUSTED_PROXIES: readonly string[];
+  /**
+   * Those proxies may forward in clear, from this machine or a private
+   * network, what people asked them over HTTPS (ADR 0199).
+   */
+  PROXY_ALLOW_PLAINTEXT: boolean;
   /** Development only: connect to sources without TLS (ADR 0026). */
   SOURCES_ALLOW_PLAINTEXT: boolean;
   /**
@@ -634,6 +639,14 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     );
   }
 
+  const proxies = trustedProxies(source);
+  const proxyPlaintext = flag(source, "ANYGRIDDB_PROXY_ALLOW_PLAINTEXT");
+  if (proxyPlaintext && proxies.length === 0) {
+    throw new SettingRefused(
+      "ANYGRIDDB_PROXY_ALLOW_PLAINTEXT needs ANYGRIDDB_TRUSTED_PROXIES: the address of the proxy that may forward in clear",
+    );
+  }
+
   const databaseUrl = databaseAddress(source);
   if (!databaseUrl) {
     throw new SettingRefused("DATABASE_URL or DATABASE_URL_FILE is required");
@@ -706,7 +719,8 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     JOB_CONCURRENCY: count(source, "JOB_CONCURRENCY", 2),
     SOURCES_ALLOWED_HOSTS: source.ANYGRIDDB_SOURCES_ALLOWED_HOSTS ?? "",
     SOURCES_ALLOW_PLAINTEXT: allowPlaintext,
-    TRUSTED_PROXIES: trustedProxies(source),
+    TRUSTED_PROXIES: proxies,
+    PROXY_ALLOW_PLAINTEXT: proxyPlaintext,
     ...(metricsToken ? { METRICS_TOKEN: metricsToken } : {}),
     ...(source.OTEL_EXPORTER_OTLP_ENDPOINT
       ? { OTEL_EXPORTER_OTLP_ENDPOINT: source.OTEL_EXPORTER_OTLP_ENDPOINT }

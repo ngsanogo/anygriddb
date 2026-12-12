@@ -3,7 +3,8 @@
  * it gets a redirect to `https://` and nothing else: no page, no cookie
  * (they are all `Secure`), no data. The first byte of a connection tells
  * them apart: a TLS handshake starts with 0x16, an HTTP request with a
- * letter.
+ * letter. A proxy the operator declared may be served in clear instead,
+ * where they said so (`plain-proxy.ts`, ADR 0199).
  *
  * Over TLS the port speaks HTTP/2 to whoever offers it, and HTTP/1.1 to
  * the rest: a socket, a script, a proxy (ADR 0196).
@@ -16,9 +17,14 @@ import {
   type Http2ServerRequest,
   type Http2ServerResponse,
 } from "node:http2";
-import type { IncomingMessage } from "node:http";
+import { createServer, type IncomingMessage } from "node:http";
 import type { Socket } from "node:net";
 import type { SecureVersion, Server } from "node:tls";
+import {
+  servePlainProxy,
+  type PlainConnections,
+  type PlainProxy,
+} from "./plain-proxy.js";
 
 /**
  * The suites offered: TLS 1.3's, and over TLS 1.2 only those that
@@ -151,11 +157,14 @@ export function stopReceptionClock(request: object): void {
  * `IDLE_CONNECTION_MS` is closed once its requests have ended. A request
  * is received whole within `REQUEST_RECEIVED_MS` over either protocol,
  * unless its handler stops that clock (`stopReceptionClock`).
+ *
+ * `proxy`, when there is one, is served in clear as well.
  */
 export function createListener(
   certificate: { key: string; cert: string },
   handler: (request: Http2ServerRequest, response: Http2ServerResponse) => void,
   waits: { idleMs?: number; receivedMs?: number } = {},
+  proxy?: PlainProxy,
 ): Http2SecureServer {
   const idleMs = waits.idleMs ?? IDLE_CONNECTION_MS;
   const receivedMs = waits.receivedMs ?? REQUEST_RECEIVED_MS;
@@ -178,7 +187,19 @@ export function createListener(
       session.close();
     });
   });
-  redirectPlainHttp(server);
+  redirectPlainHttp(
+    server,
+    proxy &&
+      servePlainProxy(
+        server,
+        // A request is counted by `boundReception` here too; a connection
+        // at rest is kept as long as one over HTTP/2, for a proxy to take
+        // up again.
+        createServer({ requestTimeout: 0, keepAliveTimeout: idleMs }),
+        proxy,
+        redirectToHttps,
+      ),
+  );
   return server;
 }
 
@@ -200,10 +221,7 @@ export function listeningText(address: string): string {
   return `Server listening at ${address.replace(/^http:/, "https:")}`;
 }
 
-/**
- * The response to a plain HTTP request: a permanent redirect to the same
- * host and path over HTTPS, or 400 when the request names no valid host.
- */
+/** The response to a plain HTTP request, from its first lines. */
 export function plainResponse(head: string): string {
   const [line = "", ...headers] = head.split("\r\n");
   const [, target = "/"] = line.split(" ");
@@ -211,35 +229,44 @@ export function plainResponse(head: string): string {
     .find((header) => /^host:/i.test(header))
     ?.slice(5)
     .trim();
+  return redirectToHttps(target, host);
+}
+
+/**
+ * A permanent redirect to the same host and path over HTTPS, or 400 when
+ * the request names no valid host.
+ */
+function redirectToHttps(target: string, host: string | undefined): string {
   if (!host || !HOST.test(host) || !TARGET.test(target)) {
     return "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
   }
   return `HTTP/1.1 308 Permanent Redirect\r\nLocation: https://${host}${target}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`;
 }
 
-function answerPlain(socket: Socket): void {
+function answerPlain(socket: Socket, proxies?: PlainConnections): void {
   let head = "";
   const onData = (chunk: Buffer) => {
     head += chunk.toString("latin1");
     const end = head.indexOf("\r\n\r\n");
     if (end === -1 && head.length < HEAD_LIMIT) return;
     socket.off("data", onData);
-    socket.end(
-      plainResponse(
-        end === -1 ? head.slice(0, HEAD_LIMIT) : head.slice(0, end),
-      ),
-    );
+    const read = head.slice(0, end === -1 ? HEAD_LIMIT : end);
+    proxies?.leave(read, socket.remoteAddress);
+    socket.end(plainResponse(read));
   };
   socket.on("data", onData);
   socket.resume();
 }
 
 /**
- * Makes `server` answer plain HTTP on its own port with a redirect. Its
- * TLS handling stays as it was: the first byte is put back, and Node's TLS
- * socket reads it from there.
+ * Makes `server` answer plain HTTP on its own port with a redirect, but
+ * for the connections `proxies` takes. Its TLS handling stays as it was:
+ * the first byte is put back, and Node's TLS socket reads it from there.
  */
-export function redirectPlainHttp(server: Server): void {
+export function redirectPlainHttp(
+  server: Server,
+  proxies?: PlainConnections,
+): void {
   const handlers = server.listeners("connection") as Array<
     (socket: Socket) => void
   >;
@@ -261,7 +288,8 @@ export function redirectPlainHttp(server: Server): void {
         for (const handler of handlers) handler.call(server, socket);
         return;
       }
-      answerPlain(socket);
+      if (proxies?.take(socket)) socket.off("error", ignore);
+      else answerPlain(socket, proxies);
     };
     sniff();
   });

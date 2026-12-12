@@ -500,6 +500,28 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(
       page.getByText("Nothing is relaxed: every requirement is strict."),
     ).toBeVisible();
+    // What the operator relaxes in the environment is listed there too, and
+    // goes back where it was set: this server has nothing of the kind, so
+    // its answer is the one changed.
+    const operatorRead = "**/trpc/*admin.operatorSettings*";
+    await page.route(operatorRead, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body: (await response.text()).replace(
+          '"proxyPlaintext":false',
+          '"proxyPlaintext":true',
+        ),
+      });
+    });
+    await page.reload();
+    const byOperator = relaxed.getByRole("row", {
+      name: /Its proxy forwards without TLS/,
+    });
+    await expect(byOperator).toContainText("The operator, in the environment");
+    await expect(relaxed.getByRole("button")).toHaveCount(0);
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await page.unroute(operatorRead);
     await openAdmin(page, "Instance", "Health");
     await expect(
       page

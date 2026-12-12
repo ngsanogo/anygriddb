@@ -1,6 +1,6 @@
 # 0029 — HTTPS only, with the instance's own authority when no certificate is given
 
-- Status: Accepted; amended by 0196
+- Status: Accepted; amended by 0196, 0199
 - Date: 2026-11-08
 
 ## Context

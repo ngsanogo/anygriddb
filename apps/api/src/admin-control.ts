@@ -923,6 +923,7 @@ export async function instanceRuntime(deps: {
     publicUrl: operator.publicUrl,
     storage: deps.files.driver,
     trustedProxies: operator.trustedProxies,
+    proxyPlaintext: operator.proxyPlaintext,
     smtp: smtpReady(smtp.config),
     oidc: oidc.config !== null,
     saml: saml.config !== null,
