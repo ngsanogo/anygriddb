@@ -904,7 +904,7 @@ function keptUnseenFilter(
     return false;
   };
   const changed = shown
-    .filter(missing)
+    .filter((part, at) => missing(part, at))
     .filter((part) => conditions.every((_, at) => missing(part, at)))
     .flatMap(({ node, seen }) =>
       "conjunction" in node && !same(node, seen) ? [node] : [],
