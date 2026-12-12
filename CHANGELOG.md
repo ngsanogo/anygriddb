@@ -10,8 +10,9 @@ first.
 
 ### Fixed
 
-- The first step of the product tour shows all it says: on a computer its
-  card had no room above or under the navigation, and was cut to a line.
+- The product tour shows all it says: on a computer, the cards of its first
+  and fourth steps had no room beside the navigation and the rows, and were
+  cut to a line, their buttons out of sight.
 
 ## 0.25.0 - 2026-12-12
 

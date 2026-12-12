@@ -30,11 +30,26 @@ function isOnScreen(element: Element): boolean {
 
 type Box = Pick<DOMRect, "top" | "left" | "width" | "height">;
 
+/** What a step's card takes under its anchor, its longest text included. */
+const CARD_ROOM = 240;
+const RING_MIN_HEIGHT = 48;
+
+/**
+ * What the ring goes round. The navigation and the rows go down to the
+ * window's end: the ring stops where the card needs the room, which would
+ * otherwise be cut to what is left above them.
+ */
 function readAnchorBox(anchorId: string): Box | null {
   const element = document.querySelector(`[data-tour-anchor="${anchorId}"]`);
   if (!element || !isOnScreen(element)) return null;
   const { top, left, width, height } = element.getBoundingClientRect();
-  return { top, left, width, height };
+  const free = window.innerHeight - top - CARD_ROOM;
+  return {
+    top,
+    left,
+    width,
+    height: Math.min(height, Math.max(free, RING_MIN_HEIGHT)),
+  };
 }
 
 function sameBox(a: Box | null, b: Box | null): boolean {
@@ -152,9 +167,6 @@ export function ProductTour({ onFinished }: { onFinished: () => void }) {
         />
       </PopoverTrigger>
       <PopoverContent
-        // The navigation is as tall as the window: beside it, since no room
-        // is left above or under it.
-        side={stepId === "sidebar" && !viaMenu ? "right" : "bottom"}
         align="start"
         className="w-80 max-w-[min(20rem,calc(100vw-1.5rem))]"
         aria-label={t`Product tour`}
