@@ -1,10 +1,11 @@
 import { ownValue } from "./own-value";
-import { ceilingOf } from "./limits";
+import { ceilingOf, MAX_TABLE_FIELDS } from "./limits";
 import { z } from "zod";
 import { columnAclEntrySchema } from "./acl";
 import {
   DASHBOARD_WIDGET_KINDS,
   dashboardWidgetConfigSchema,
+  MAX_DASHBOARD_WIDGETS,
   widgetConfigOn,
   widgetPlace,
 } from "./dashboards";
@@ -45,6 +46,10 @@ export const MAX_SNAPSHOT_ROWS = ceilingOf("snapshot.rows");
 /** One row's line in a version 3 entry. */
 export const MAX_SNAPSHOT_LINE_BYTES = ceilingOf("snapshot.line_bytes");
 export const MAX_SNAPSHOT_TABLES = ceilingOf("snapshot.tables");
+/** The views everyone has, of one table. */
+export const MAX_SNAPSHOT_VIEWS = ceilingOf("snapshot.views");
+/** A base's links, and as many lookups and rollups read through them. */
+export const MAX_SNAPSHOT_LINKS = ceilingOf("snapshot.links");
 /** Past these, a snapshot keeps the folders that hold a table. */
 export const MAX_SNAPSHOT_FOLDERS = ceilingOf("snapshot.folders");
 export const MAX_SNAPSHOT_BYTES = ceilingOf("snapshot.bytes");
@@ -55,7 +60,7 @@ export const MAX_SNAPSHOT_FILES = ceilingOf("snapshot.files");
 export const MAX_SNAPSHOT_COMMENTS = ceilingOf("snapshot.comments");
 export const MAX_SNAPSHOT_DASHBOARDS = ceilingOf("snapshot.dashboards");
 /** The widgets of one dashboard. */
-export const MAX_SNAPSHOT_WIDGETS = ceilingOf("snapshot.widgets");
+export const MAX_SNAPSHOT_WIDGETS = MAX_DASHBOARD_WIDGETS;
 /** The JSON inside an archive. */
 export const SNAPSHOT_ENTRY = "snapshot.json";
 
@@ -125,7 +130,7 @@ const snapshotTableAccessSchema = z
     role: snapshotRoleSchema.optional(),
     until: untilSchema,
     rowFilter: filterGroupSchema.optional(),
-    columns: z.array(columnAclEntrySchema).max(200).optional(),
+    columns: z.array(columnAclEntrySchema).max(MAX_TABLE_FIELDS).optional(),
   })
   .strict();
 
@@ -140,7 +145,7 @@ const snapshotGroupRoleSchema = z
 const snapshotGroupAccessSchema = snapshotGroupRoleSchema
   .extend({
     rowFilter: filterGroupSchema.optional(),
-    columns: z.array(columnAclEntrySchema).max(200).optional(),
+    columns: z.array(columnAclEntrySchema).max(MAX_TABLE_FIELDS).optional(),
   })
   .strict();
 
@@ -170,9 +175,9 @@ const snapshotTableSchema = z
       .max(63),
     name: labelSchema,
     description: descriptionSchema.optional(),
-    columns: z.array(snapshotColumnSchema).min(1).max(200),
+    columns: z.array(snapshotColumnSchema).min(1).max(MAX_TABLE_FIELDS),
     primary: columnNameSchema.optional(),
-    views: z.array(snapshotViewSchema).max(50).default([]),
+    views: z.array(snapshotViewSchema).max(MAX_SNAPSHOT_VIEWS).default([]),
     /**
      * Versions 1 and 2: row cells keyed by column name; `__id` is the
      * source row id for links.
@@ -223,7 +228,11 @@ const snapshotWidgetSchema = z
     kind: z.enum(DASHBOARD_WIDGET_KINDS),
     ...widgetPlace,
     table: z.string().min(1).max(63),
-    view: z.int().min(0).max(49).optional(),
+    view: z
+      .int()
+      .min(0)
+      .max(MAX_SNAPSHOT_VIEWS - 1)
+      .optional(),
     config: z.record(z.string(), z.unknown()),
   })
   .strict();
@@ -306,8 +315,11 @@ export const baseSnapshotSchema = z
       })
       .strict(),
     tables: z.array(snapshotTableSchema).min(1).max(MAX_SNAPSHOT_TABLES),
-    links: z.array(snapshotLinkSchema).max(500).default([]),
-    computed: z.array(snapshotComputedSchema).max(500).default([]),
+    links: z.array(snapshotLinkSchema).max(MAX_SNAPSHOT_LINKS).default([]),
+    computed: z
+      .array(snapshotComputedSchema)
+      .max(MAX_SNAPSHOT_LINKS)
+      .default([]),
     /** Version 2: the base's members. User cells hold their emails. */
     members: z.array(snapshotMemberSchema).max(5_000).optional(),
     /**

@@ -243,17 +243,17 @@ describe("the names a change of structure is built on", () => {
     );
   });
 
-  it("builds a table of up to 200 fields, each named once", () => {
+  it("builds a table of up to 500 fields, each named once", () => {
     const fields = (count: number) =>
       Array.from({ length: count }, (_, index) => ({
         name: `f${String(index)}`,
         ...text,
       }));
     expect(
-      code(() => buildCreateTable({ table: "t_x", columns: fields(200) })),
+      code(() => buildCreateTable({ table: "t_x", columns: fields(500) })),
     ).toBe("built");
     expect(
-      code(() => buildCreateTable({ table: "t_x", columns: fields(201) })),
+      code(() => buildCreateTable({ table: "t_x", columns: fields(501) })),
     ).toBe("invalid_column_count");
     expect(
       code(() =>

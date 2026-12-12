@@ -219,6 +219,9 @@ export const LIMITS = {
   "read.rows_per_page": enforce("rows", 1_000, "request"),
   "read.groups": enforce("groups", 2_000, "request"),
   "view.groups": enforce("groups", 5, "view"),
+  // What a table made here holds, and so what a rule on its fields names, a
+  // row written to it sets, and a snapshot of it carries.
+  "table.fields": fixed("items", 500, "table"),
   // The indexes a table's sorted views read by (ADR 0195): each is one
   // more to write at every change of a row.
   "view.sort_indexes": fixed("items", 8, "table"),
@@ -261,6 +264,8 @@ export const LIMITS = {
   "snapshot.rows": fixed("rows", 100_000, "file"),
   "snapshot.line_bytes": fixed("bytes", 4_194_304, "file"),
   "snapshot.tables": fixed("items", 100, "file"),
+  "snapshot.views": fixed("items", 1_000, "table"),
+  "snapshot.links": fixed("items", 5_000, "file"),
   "snapshot.folders": fixed("items", 500, "file"),
   "snapshot.bytes": fixed("bytes", 41_943_040, "file"),
   "snapshot.archive_bytes": fixed("bytes", 2_147_483_648, "file"),
@@ -544,6 +549,9 @@ export function ceilingOf(id: LimitId): number {
   if (!Object.hasOwn(LIMITS, id)) throw new Error(`no limit ${id}`);
   return LIMITS[id].value;
 }
+
+/** The fields a table made here holds. */
+export const MAX_TABLE_FIELDS = ceilingOf("table.fields");
 
 /** The limits an administrator sets, in Administration's "Limits and usage". */
 export type SettableLimitId = {

@@ -1,5 +1,5 @@
 import { ownValue } from "./own-value";
-import { ceilingOf } from "./limits";
+import { ceilingOf, MAX_TABLE_FIELDS } from "./limits";
 import { z } from "zod";
 import { cellValueSchema } from "./cell-values";
 import { rollupFnSchema } from "./field-config";
@@ -126,7 +126,7 @@ export const createTableInputSchema = z.object({
   baseId: z.uuid(),
   name: labelSchema,
   description: descriptionSchema.optional(),
-  columns: z.array(columnDefinitionSchema).min(1).max(200),
+  columns: z.array(columnDefinitionSchema).min(1).max(MAX_TABLE_FIELDS),
 });
 
 export const updateTableInputSchema = z.object({
@@ -472,7 +472,10 @@ export const circuitDefinitionSchema = z
             initial: z.boolean(),
             writable: z.boolean(),
             /** Null: every field the person may write; else these alone. */
-            writableFields: z.array(columnNameSchema).max(200).nullable(),
+            writableFields: z
+              .array(columnNameSchema)
+              .max(MAX_TABLE_FIELDS)
+              .nullable(),
             delete: z.boolean(),
             seal: z.boolean(),
           })

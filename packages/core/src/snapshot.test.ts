@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { MAX_TABLE_FIELDS } from "./limits";
 import { PERMISSIONS } from "./rbac";
 import {
+  MAX_SNAPSHOT_LINKS,
+  MAX_SNAPSHOT_VIEWS,
   ROW_STATE_KEY,
   SNAPSHOT_ENTRY,
   SNAPSHOT_KEPT_VERSION,
@@ -73,6 +76,43 @@ describe("baseSnapshotSchema", () => {
       ],
     });
     expect(parsed.tables[0]?.columns[1]?.config).toEqual({ min: "0" });
+  });
+
+  it("takes as many fields, views and links as a base may hold, and no more", () => {
+    const base = (count: { fields: number; views: number; links: number }) =>
+      baseSnapshotSchema.safeParse({
+        ...minimal,
+        tables: [
+          {
+            ...minimal.tables[0],
+            columns: Array.from({ length: count.fields }, (_, index) => ({
+              label: `F${String(index)}`,
+              fieldType: "text",
+            })),
+            views: Array.from({ length: count.views }, (_, index) => ({
+              name: `View ${String(index)}`,
+              viewType: "grid",
+              config: {},
+            })),
+          },
+        ],
+        links: Array.from({ length: count.links }, () => ({
+          from: "contacts",
+          to: "contacts",
+          label: "Knows",
+          inverseLabel: "Known by",
+          multiple: true,
+        })),
+      }).success;
+    const most = {
+      fields: MAX_TABLE_FIELDS,
+      views: MAX_SNAPSHOT_VIEWS,
+      links: MAX_SNAPSHOT_LINKS,
+    };
+    expect(base(most)).toBe(true);
+    for (const key of ["fields", "views", "links"] as const) {
+      expect(base({ ...most, [key]: most[key] + 1 }), key).toBe(false);
+    }
   });
 
   it("takes groups' roles in an instance's own copy only, where they keep their ids", () => {

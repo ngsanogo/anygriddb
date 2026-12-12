@@ -1,5 +1,5 @@
 import { ownValue } from "../own-value";
-import { ceilingOf } from "../limits";
+import { ceilingOf, MAX_TABLE_FIELDS } from "../limits";
 import { assertCellValue, type CellColumn } from "../cell-values";
 import {
   type FieldType,
@@ -132,7 +132,7 @@ function assignments(
   options: { typedNulls?: boolean } = {},
 ): Array<{ name: string; sql: string }> {
   const keys = Object.keys(values);
-  if (keys.length > 200) {
+  if (keys.length > MAX_TABLE_FIELDS) {
     throw new AppError("invalid_column_count");
   }
   const known = new Map(columns.map((column) => [column.name, column]));
@@ -405,7 +405,7 @@ export function buildReadCells(input: {
 }): ParameterizedSql {
   assertIdentifier(input.table, "table name");
   assertRowId(input.id);
-  if (input.columns.length < 1 || input.columns.length > 200) {
+  if (input.columns.length < 1 || input.columns.length > MAX_TABLE_FIELDS) {
     throw new AppError("invalid_limit");
   }
   for (const column of input.columns) {

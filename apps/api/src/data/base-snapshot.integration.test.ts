@@ -40,7 +40,7 @@ import {
   moveTableToFolder,
 } from "./folders.js";
 import { insertRows, readPage } from "./rows.js";
-import { insertBase, insertTable } from "./schema-ops.js";
+import { addColumn, insertBase, insertTable } from "./schema-ops.js";
 import { openStagedSnapshot, stageSnapshotFile } from "./snapshot-stage.js";
 import { createView } from "./views.js";
 import { isZip, ZipReader } from "./zip.js";
@@ -193,6 +193,79 @@ describe("snapshots with files and people", () => {
       await expect(
         snapshotOf(db, files, wide, { withData }),
       ).rejects.toMatchObject({ code: "snapshot_too_many_tables" });
+    }
+  }, 120_000);
+
+  it("takes a table with more fields and views than most, and brings them all back", async () => {
+    const wide = (await insertBase(db, owner, { name: "Wide" })).id;
+    const tableId = (
+      await insertTable(db, owner, {
+        baseId: wide,
+        name: "Measures",
+        columns: [{ name: "name", label: "Name", fieldType: "text" }],
+      })
+    ).id;
+    const names = Array.from({ length: 220 }, (_, index) => `f${index}`);
+    for (const name of names) {
+      await addColumn(db, owner, tableId, {
+        name,
+        label: name.toUpperCase(),
+        fieldType: "text",
+      });
+    }
+    const { engine, rows } = await loadEngine(db, tableId, () => true);
+    for (let index = 0; index < 60; index += 1) {
+      await createView(db, engine, owner, {
+        tableId,
+        name: `View ${index}`,
+        viewType: "grid",
+        ownerId: null,
+      });
+    }
+    await insertRows(
+      db,
+      engine,
+      {
+        userId: owner,
+        tableId,
+        physicalName: rows.tables[0]?.physicalName ?? "",
+        baseId: wide,
+        reason: null,
+        source: "test",
+      },
+      [Object.fromEntries(names.map((name) => [name, `value of ${name}`]))],
+    );
+    const written = await snapshotOf(db, files, wide, { withData: true });
+    try {
+      expect(written.snapshot.tables[0]?.columns).toHaveLength(221);
+      expect(written.snapshot.tables[0]?.views).toHaveLength(61);
+      const copy = await importBaseSnapshot(
+        db,
+        files,
+        owner,
+        written.snapshot,
+        {
+          names: madeNames("en"),
+          maxRows: 1_000,
+          readLines: written.readLines,
+        },
+      );
+      const brought = await rowsOf(copy.baseId);
+      const there = await loadEngine(db, brought.tableId, () => true);
+      expect(there.rows.columns).toHaveLength(221);
+      expect(brought.rows).toHaveLength(1);
+      expect(brought.rows[0]).toMatchObject({
+        f0: "value of f0",
+        f219: "value of f219",
+      });
+      const views = await db
+        .selectFrom("views")
+        .select("name")
+        .where("tableId", "=", brought.tableId)
+        .execute();
+      expect(views).toHaveLength(61);
+    } finally {
+      await written.close();
     }
   }, 120_000);
 

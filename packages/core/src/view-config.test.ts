@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_TABLE_FIELDS } from "./limits";
 import { MAX_FILTER_CONDITIONS, type FilterGroup } from "./filter";
 import {
   applyViewConfigPatch,
@@ -623,7 +624,10 @@ describe("a view saved while a field is in the trash", () => {
   it("refuses a save that would show a field the view hides", () => {
     // The field in the trash is hidden: past the limit with it, the list
     // was kept without it, and the field came back shown.
-    const full = Array.from({ length: 200 }, (_, index) => `f${String(index)}`);
+    const full = Array.from(
+      { length: MAX_TABLE_FIELDS },
+      (_, index) => `f${String(index)}`,
+    );
     expect(() =>
       keepUnseenParts(
         stored,
@@ -632,7 +636,7 @@ describe("a view saved while a field is in the trash", () => {
         ["hiddenFields"],
       ),
     ).toThrow(expect.objectContaining({ code: "invalid_view" }));
-    const fits = full.slice(0, 199);
+    const fits = full.slice(1);
     expect(
       keepUnseenParts(
         stored,

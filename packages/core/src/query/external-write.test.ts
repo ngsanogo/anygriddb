@@ -493,18 +493,18 @@ describe("external statements", () => {
     });
   });
 
-  it("refuses a write of more than 200 fields, an update that sets none, and a table of AnyGridDB's own", () => {
+  it("refuses a write of more than 500 fields, an update that sets none, and a table of AnyGridDB's own", () => {
     const name = column("name", "text", "text");
     const lines = table("postgres", ["id"], [id, name]);
     const values = (count: number) =>
       Array.from({ length: count }, () => ({ column: name, value: "a" }));
-    expect(buildExternalUpdate(lines, "1", values(200)).values).toHaveLength(
-      201,
+    expect(buildExternalUpdate(lines, "1", values(500)).values).toHaveLength(
+      501,
     );
-    expect(() => buildExternalUpdate(lines, "1", values(201))).toThrow(
+    expect(() => buildExternalUpdate(lines, "1", values(501))).toThrow(
       expect.objectContaining({ code: "invalid_column_count" }),
     );
-    expect(() => buildExternalInsert(lines, values(201))).toThrow(
+    expect(() => buildExternalInsert(lines, values(501))).toThrow(
       expect.objectContaining({ code: "invalid_column_count" }),
     );
     expect(() => buildExternalUpdate(lines, "1", [])).toThrow(

@@ -4,7 +4,11 @@
  * a member whose rules hide a field or some rows, or whose role may not
  * publish, never makes it let out more.
  */
-import type { ViewConfig, ViewConfigPatch } from "@anygriddb/core";
+import {
+  MAX_TABLE_FIELDS,
+  type ViewConfig,
+  type ViewConfigPatch,
+} from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addLocalGroupMember, createLocalGroup } from "../scim/groups.js";
@@ -245,7 +249,7 @@ describe("a view changed by a member who could not make its link", () => {
   it("keeps hidden the field a view hides, whatever list of fields they save", async () => {
     const viewId = await viewOf(tableId, "grid", { hiddenFields: ["salary"] });
     const names = Array.from(
-      { length: 200 },
+      { length: MAX_TABLE_FIELDS },
       (_, index) => `f${String(index)}`,
     );
     expect(await errorCode(change(viewId, { hiddenFields: names }))).toBe(

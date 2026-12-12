@@ -295,8 +295,8 @@ describe("write builders", () => {
     expect(lock(10_001)).toThrow("Invalid limit");
   });
 
-  it("writes up to 200 fields of a row, and refuses more", () => {
-    const many = Array.from({ length: 201 }, (_, index) => ({
+  it("writes up to 500 fields of a row, and refuses more", () => {
+    const many = Array.from({ length: 501 }, (_, index) => ({
       name: `f${String(index)}`,
       fieldType: "text" as const,
       config: {},
@@ -312,8 +312,8 @@ describe("write builders", () => {
         id: "11111111-1111-4111-8111-111111111111",
         values: values(count),
       });
-    expect(update(200)().values).toHaveLength(201);
-    expect(update(201)).toThrow("Invalid column count");
+    expect(update(500)().values).toHaveLength(501);
+    expect(update(501)).toThrow("Invalid column count");
   });
 
   it("writes up to 500 rows in one statement, each with its place, number and stamp", () => {
@@ -484,7 +484,7 @@ describe("what a row write is built on", () => {
     ).toBe("invalid_table_name");
   });
 
-  it("reads a locked row's fields, one to 200 of them", () => {
+  it("reads a locked row's fields, one to 500 of them", () => {
     const fields = (count: number) =>
       Array.from({ length: count }, (_, index) => `f${String(index)}`);
     expect(
@@ -495,12 +495,12 @@ describe("what a row write is built on", () => {
     });
     expect(
       code(() =>
-        buildReadCells({ table: "t_orders", id, columns: fields(200) }),
+        buildReadCells({ table: "t_orders", id, columns: fields(500) }),
       ),
     ).toBe("built");
     expect(
       code(() =>
-        buildReadCells({ table: "t_orders", id, columns: fields(201) }),
+        buildReadCells({ table: "t_orders", id, columns: fields(501) }),
       ),
     ).toBe("invalid_limit");
     expect(

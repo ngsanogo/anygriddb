@@ -6685,6 +6685,10 @@ msgstr "Fields it needs filled"
 msgid "Fields marked with an asterisk need a value before the row is added."
 msgstr "Fields marked with an asterisk need a value before the row is added."
 
+#: components/admin/limits-tab.tsx
+msgid "Fields of a table"
+msgstr "Fields of a table"
+
 #: components/admin/source-page.tsx
 msgid "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
 msgstr "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
@@ -8758,6 +8762,10 @@ msgstr "Links a snapshot carries per field"
 #: components/admin/bases-tab.tsx
 msgid "Links and feeds"
 msgstr "Links and feeds"
+
+#: components/admin/limits-tab.tsx
+msgid "Links of a snapshot"
+msgstr "Links of a snapshot"
 
 #: components/admin/security-tab.tsx
 msgid "Links that no longer fit stop opening at once, and open again if you change your mind."
@@ -17331,6 +17339,10 @@ msgstr "Views"
 #: components/admin/permission-labels.ts
 msgid "Views everyone with a role sees, and their order."
 msgstr "Views everyone with a role sees, and their order."
+
+#: components/admin/limits-tab.tsx
+msgid "Views of a table in a snapshot"
+msgstr "Views of a table in a snapshot"
 
 #: components/admin/security-tab.tsx
 msgid "Waiting for the trail's index, which a long trail gets after the start: run anygriddb database indexes as the tables' owner."
