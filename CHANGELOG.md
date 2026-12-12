@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Security
+
+- Account erasure clears free-text notes on access-review lines that named
+  the erased account or that they answered. The lines stay as evidence,
+  without that text.
+
 ## 0.26.0 - 2026-12-12
 
 **Before upgrading:** each release now carries what an install is made of,
