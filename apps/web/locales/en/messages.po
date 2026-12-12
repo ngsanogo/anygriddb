@@ -296,11 +296,6 @@ msgstr "{0, plural, one {# base} other {# bases}}"
 msgid "{0, plural, one {# cell skipped: incompatible value or computed field} other {# cells skipped: incompatible value or computed field}}"
 msgstr "{0, plural, one {# cell skipped: incompatible value or computed field} other {# cells skipped: incompatible value or computed field}}"
 
-#. placeholder {0}: props.comments
-#: components/grid/grid-rows.tsx
-msgid "{0, plural, one {# comment} other {# comments}}"
-msgstr "{0, plural, one {# comment} other {# comments}}"
-
 #. placeholder {0}: preview.ambiguousDates
 #: components/table/import-page.tsx
 msgid "{0, plural, one {# date can be read in two ways, such as 03/04/2026. A field with its own date format follows it.} other {# dates can be read in two ways, such as 03/04/2026. A field with its own date format follows it.}}"
@@ -620,6 +615,11 @@ msgstr "{0, plural, one {# webhook} other {# webhooks}}"
 #: components/grid/grid-footer.tsx
 msgid "{0, plural, one {≈ # row} other {≈ # rows}}"
 msgstr "{0, plural, one {≈ # row} other {≈ # rows}}"
+
+#. placeholder {0}: props.comments
+#: components/grid/grid-rows.tsx
+msgid "{0, plural, one {Expand row, # comment} other {Expand row, # comments}}"
+msgstr "{0, plural, one {Expand row, # comment} other {Expand row, # comments}}"
 
 #. placeholder {0}: staged.members
 #: components/shell/new-base-page.tsx
@@ -7080,6 +7080,10 @@ msgstr "from Airtable"
 msgid "from sources"
 msgstr "from sources"
 
+#: components/admin/settings-tab.tsx
+msgid "From the proxy"
+msgstr "From the proxy"
+
 #: components/admin/sources-tab.tsx
 msgid "Full copy"
 msgstr "Full copy"
@@ -8277,6 +8281,10 @@ msgstr "Its operator changes it where the instance is installed. What was saved 
 #: components/admin/open-base.tsx
 msgid "Its owners are told now, with your name and this reason. You will read every table of the base and change nothing."
 msgstr "Its owners are told now, with your name and this reason. You will read every table of the base and change nothing."
+
+#: components/admin/relaxations-tab.tsx
+msgid "Its proxy forwards without TLS"
+msgstr "Its proxy forwards without TLS"
 
 #: components/admin/api-tokens-tab.tsx
 msgid "Its requests are described, in OpenAPI 3.1, at:"
@@ -15234,6 +15242,10 @@ msgstr "The number of characters."
 msgid "The number without its sign."
 msgstr "The number without its sign."
 
+#: components/admin/relaxations-tab.tsx
+msgid "The operator, in the environment"
+msgstr "The operator, in the environment"
+
 #: components/fields/formula-docs.ts
 msgid "The opposite of the condition."
 msgstr "The opposite of the condition."
@@ -17437,10 +17449,6 @@ msgstr "What a script of yours asks of Administration: list and make accounts, l
 msgid "What administrators are told about: here, on the first page of Administration, and by email when it is set up, once a day at most while an alert stays open. An alert closes by itself once its cause is gone."
 msgstr "What administrators are told about: here, on the first page of Administration, and by email when it is set up, once a day at most while an alert stays open. An alert closes by itself once its cause is gone."
 
-#: components/admin/relaxations-tab.tsx
-msgid "What an administrator relaxed on this instance, each after confirming what it exposes. Everything not listed here is strict. Going back to strict holds from the next connection or call."
-msgstr "What an administrator relaxed on this instance, each after confirming what it exposes. Everything not listed here is strict. Going back to strict holds from the next connection or call."
-
 #: components/admin/security-tab.tsx
 msgid "What an automation may run on this instance besides its own actions."
 msgstr "What an automation may run on this instance besides its own actions."
@@ -17560,6 +17568,10 @@ msgstr "What waits for a slow connection"
 #: components/shell/base-activity.tsx
 msgid "What was done in {base}, newest first: in the tables and fields you see, without their values. A row's values are in its history."
 msgstr "What was done in {base}, newest first: in the tables and fields you see, without their values. A row's values are in its history."
+
+#: components/admin/relaxations-tab.tsx
+msgid "What was relaxed on this instance: by an administrator, each after confirming what it exposes, or by its operator in its environment. Everything not listed here is strict. Going back to strict holds from the next connection or call."
+msgstr "What was relaxed on this instance: by an administrator, each after confirming what it exposes, or by its operator in its environment. Everything not listed here is strict. Going back to strict holds from the next connection or call."
 
 #: components/shell/leave-guard.tsx
 msgid "What you changed on this page is not saved, and is lost if you leave it."
@@ -17799,6 +17811,10 @@ msgstr "Without a primary key, this table stays read-only."
 #: components/admin/bases-tab.tsx
 msgid "Without an active owner"
 msgstr "Without an active owner"
+
+#: components/admin/settings-tab.tsx
+msgid "Without TLS, where the proxy is on this machine or a private network"
+msgstr "Without TLS, where the proxy is on this machine or a private network"
 
 #: components/settings/webhooks-panel.tsx
 msgid "without values"

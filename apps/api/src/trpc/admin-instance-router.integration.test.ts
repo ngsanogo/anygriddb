@@ -140,6 +140,7 @@ const operated = () =>
     S3_SERVER_SIDE_ENCRYPTION: "aws:kms",
     S3_KMS_KEY_ID: SECRETS.kms,
     TRUSTED_PROXIES: ["192.0.2.10", "198.51.100.0/24"],
+    PROXY_ALLOW_PLAINTEXT: true,
     ATTACHMENT_MAX_BYTES: 10_485_760,
     SMTP_HOST: "mail.example.org",
     SMTP_PORT: 587,
@@ -157,6 +158,7 @@ const onDisk = () =>
     STORAGE_DRIVER: "disk",
     STORAGE_PATH: "/var/lib/anygriddb/files",
     TRUSTED_PROXIES: [],
+    PROXY_ALLOW_PLAINTEXT: false,
   }) as unknown as Env;
 
 type Place = Partial<
@@ -887,6 +889,7 @@ describe("what the operator fixed, and the certificate", () => {
         encryption: "aws:kms",
       },
       trustedProxies: ["192.0.2.10", "198.51.100.0/24"],
+      proxyPlaintext: true,
       attachmentMaxBytes: 10_485_760,
     });
     expect(
@@ -895,6 +898,7 @@ describe("what the operator fixed, and the certificate", () => {
       publicUrl: "https://grid.example.org",
       storage: { driver: "disk", path: "/var/lib/anygriddb/files" },
       trustedProxies: [],
+      proxyPlaintext: false,
       attachmentMaxBytes: null,
     });
   });
@@ -936,6 +940,7 @@ describe("the support bundle", () => {
       publicUrl: "https://grid.example.org",
       storage: "s3",
       trustedProxies: ["192.0.2.10", "198.51.100.0/24"],
+      proxyPlaintext: true,
       smtp: true,
       oidc: false,
       saml: false,

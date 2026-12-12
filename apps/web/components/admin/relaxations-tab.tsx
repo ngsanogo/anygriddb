@@ -29,7 +29,8 @@ function useRelaxationWords() {
 /**
  * Administration › Security › Relaxed requirements: every requirement an
  * administrator relaxed, with who did and when, and the way back to
- * strict. What is not listed is strict.
+ * strict; and the one the operator relaxes in the instance's environment,
+ * where it goes back (ADR 0199). What is not listed is strict.
  */
 export function RelaxationsPage() {
   const { t } = useLingui();
@@ -38,6 +39,7 @@ export function RelaxationsPage() {
   const when = useWhen();
   const words = useRelaxationWords();
   const list = useQuery(api.admin.relaxations.list.queryOptions());
+  const operator = useQuery(api.admin.operatorSettings.queryOptions());
   const [ending, setEnding] = useState<Relaxation | null>(null);
 
   async function backToStrict(relaxation: Relaxation) {
@@ -58,15 +60,17 @@ export function RelaxationsPage() {
   return (
     <RuledSection
       title={t`Relaxed requirements`}
-      description={t`What an administrator relaxed on this instance, each after confirming what it exposes. Everything not listed here is strict. Going back to strict holds from the next connection or call.`}
+      description={t`What was relaxed on this instance: by an administrator, each after confirming what it exposes, or by its operator in its environment. Everything not listed here is strict. Going back to strict holds from the next connection or call.`}
     >
-      {list.isPending ? (
+      {list.isPending || operator.isPending ? (
         <Loading>
           <SkeletonRows rows={3} />
         </Loading>
       ) : list.isError ? (
         <LoadFailed error={list.error} />
-      ) : list.data.length === 0 ? (
+      ) : operator.isError ? (
+        <LoadFailed error={operator.error} />
+      ) : list.data.length === 0 && !operator.data.proxyPlaintext ? (
         <p className="rounded-sm border border-dashed border-border px-3 py-6 text-sm text-muted-foreground">
           {t`Nothing is relaxed: every requirement is strict.`}
         </p>
@@ -89,6 +93,17 @@ export function RelaxationsPage() {
             </tr>
           </AdminTableHead>
           <tbody>
+            {operator.data.proxyPlaintext ? (
+              <tr className="border-t border-border">
+                <th scope="row" className="px-3 py-2 text-left font-medium">
+                  {t`Its proxy forwards without TLS`}
+                </th>
+                <td className="px-3 py-2">{t`The instance`}</td>
+                <td className="px-3 py-2">{t`The operator, in the environment`}</td>
+                <td className="px-3 py-2">—</td>
+                <td />
+              </tr>
+            ) : null}
             {list.data.map((relaxation) => (
               <tr
                 key={`${relaxation.key}:${relaxation.source?.id ?? ""}`}

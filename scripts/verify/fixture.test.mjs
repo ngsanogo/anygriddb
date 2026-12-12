@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { differences, ITEM_FIELDS, itemFields } from "./fixture.mjs";
+import { differences, ITEM_FIELDS, itemFields, newRun } from "./fixture.mjs";
 
 describe("itemFields", () => {
   it("writes the same row for the same number", () => {
@@ -39,5 +39,20 @@ describe("differences", () => {
     assert.deepEqual(differences(before, { rows: [] }), [
       "$.rows: 1 items before, 0 after",
     ]);
+  });
+});
+
+describe("newRun", () => {
+  const made = { id: "b", name: "grid-20261212T020000Z", succeeded: true };
+
+  it("waits past the runs already known, then gives the new one", () => {
+    const earlier = { ...made, id: "a" };
+    assert.equal(newRun([earlier], new Set(["a"])), null);
+    assert.equal(newRun([made, earlier], new Set(["a"])), made);
+  });
+
+  it("says why when that one failed", () => {
+    const failed = { ...made, succeeded: false, failure: "no_room" };
+    assert.throws(() => newRun([failed], new Set()), /20261212.*no_room/);
   });
 });

@@ -20,6 +20,8 @@ type OperatorFixed = {
   publicUrl: string;
   storage: OperatorFixedStorage;
   trustedProxies: readonly string[];
+  /** Whether those proxies may forward in clear (ADR 0199). */
+  proxyPlaintext: boolean;
   /** The largest attachment, when the environment sets it (ADR 0083). */
   attachmentMaxBytes: number | null;
 };
@@ -50,6 +52,7 @@ export function operatorFixedFromEnv(env: Env): OperatorFixed {
     publicUrl: env.PUBLIC_URL,
     storage,
     trustedProxies: [...env.TRUSTED_PROXIES],
+    proxyPlaintext: env.PROXY_ALLOW_PLAINTEXT,
     attachmentMaxBytes: env.ATTACHMENT_MAX_BYTES ?? null,
   };
 }

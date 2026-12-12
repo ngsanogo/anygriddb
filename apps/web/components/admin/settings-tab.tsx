@@ -362,6 +362,12 @@ export function SettingsTab() {
                 ? t`None: a request's address is its client's`
                 : operator.data.trustedProxies.join(", ")}
             </dd>
+            {operator.data.proxyPlaintext ? (
+              <>
+                <dt className="text-muted-foreground">{t`From the proxy`}</dt>
+                <dd>{t`Without TLS, where the proxy is on this machine or a private network`}</dd>
+              </>
+            ) : null}
           </dl>
         )}
         <p className="text-xs text-muted-foreground">

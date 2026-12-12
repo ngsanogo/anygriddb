@@ -1,5 +1,3 @@
-import { GUTTER } from "./margin-column";
-
 /** Room past the last field, so that it scrolls clear of the edge. */
 const END_ROOM = 120;
 
@@ -13,12 +11,13 @@ export const SCROLL_ROOM = 240;
 
 /**
  * Where a grid's columns stand, from their widths. The sheet starts after
- * the row gutter and ends after its last field and the column that adds
- * one (`trailing` wide, when there is one); the first `frozen` columns
+ * the row gutter (`gutterWidth`) and ends after its last field and the
+ * column that adds one (`trailing` wide, when there is one); the first `frozen` columns
  * stay in view as the others scroll, as many of them as leave the others
  * `SCROLL_ROOM` of the `shown` width, once it is known.
  */
 export function sheetGeometry(
+  gutter: number,
   widths: readonly number[],
   frozen: number,
   trailing: number,
@@ -36,7 +35,7 @@ export function sheetGeometry(
   frozenWidth: number;
 } {
   const offsets: number[] = [];
-  let end = GUTTER;
+  let end = gutter;
   for (const width of widths) {
     offsets.push(end);
     end += width;
@@ -55,6 +54,6 @@ export function sheetGeometry(
     sheetWidth: end + trailing,
     totalWidth: end + END_ROOM,
     frozenCount,
-    frozenWidth: (offsets[frozenCount] ?? end) - GUTTER,
+    frozenWidth: (offsets[frozenCount] ?? end) - gutter,
   };
 }

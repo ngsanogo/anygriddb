@@ -81,14 +81,14 @@ Until 1.0, no feature starts unless someone who uses AnyGridDB asks for it.
 What goes in is corrections, speed, what keeps someone from adopting it,
 and what 1.0 asks for:
 
-| 1.0 asks                                             | Shown by                                                                                                                                            | State                                                           |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| An upgrade from any published version keeps the data | The catalog of every release migrated on each change; the last three releases upgraded whole, with their data, by the `Verify live` workflow        | Done                                                            |
-| What is stable, and how it changes, is written down  | [ADR 0200](docs/adr/0200-compatibility-and-deprecation-from-1-0.md): the public interfaces, and six months between a deprecation and a removal      | Written; applies from 1.0.0                                     |
-| A backup restores the instance it was made from      | A workflow that makes a backup of a filled instance, restores it elsewhere, and compares everything                                                 | To do: today a restore is rehearsed by hand before each release |
-| The operations guide is enough                       | Install, upgrade, backup, restore, a key changed, a lost administrator, a proxy: each followed to the letter from the guide alone, on a new machine | To do                                                           |
-| AnyGridDB is tried in one command                    | `scripts/smoke-demo.sh`, on every change                                                                                                            | Done, from 0.26.0 on                                            |
-| Sources without SQL are gone                         | Deprecated in 0.25.0: removed unless someone relies on them                                                                                         | To do                                                           |
+| 1.0 asks                                             | Shown by                                                                                                                                            | State                       |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| An upgrade from any published version keeps the data | The catalog of every release migrated on each change; the last three releases upgraded whole, with their data, by the `Verify live` workflow        | Done                        |
+| What is stable, and how it changes, is written down  | [ADR 0200](docs/adr/0200-compatibility-and-deprecation-from-1-0.md): the public interfaces, and six months between a deprecation and a removal      | Written; applies from 1.0.0 |
+| A backup restores the instance it was made from      | `scripts/verify/restore.sh`, each night: a filled instance is removed, and restored elsewhere from each kind of backup, with nothing missing        | Done                        |
+| The operations guide is enough                       | Install, upgrade, backup, restore, a key changed, a lost administrator, a proxy: each followed to the letter from the guide alone, on a new machine | To do                       |
+| AnyGridDB is tried in one command                    | `scripts/smoke-demo.sh`, on every change                                                                                                            | Done, from 0.26.0 on        |
+| Sources without SQL are gone                         | Deprecated in 0.25.0: removed unless someone relies on them                                                                                         | To do                       |
 
 After 1.0, a minor version comes out every two weeks at most, and a
 correction as soon as it is ready.

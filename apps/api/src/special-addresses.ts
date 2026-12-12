@@ -46,7 +46,12 @@ function mappedIpv4(address: string): string | null {
   return [high >> 8, high & 255, low >> 8, low & 255].join(".");
 }
 
-function listed(list: BlockList, address: string, family: number): boolean {
+/** Whether `list` holds `address`, an IPv4 one written as IPv6 included. */
+export function listed(
+  list: BlockList,
+  address: string,
+  family: number,
+): boolean {
   if (family === 6) {
     // Node's BlockList would match an IPv4-mapped rule against every IPv4
     // address, so mapped addresses are unwrapped and checked as IPv4.

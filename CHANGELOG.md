@@ -14,12 +14,23 @@ first.
   carries `anygriddb-demo.yml`, which starts an instance on your own
   machine, fills it with a made-up base whose rows were submitted, locked
   and signed, and says how to sign in (`docs/operations.md`, Try it first).
+- A reverse proxy on the same machine, or on the stack's own network, may
+  forward to the instance in clear, with no certificate to install in it:
+  `ANYGRIDDB_PROXY_ALLOW_PLAINTEXT=true`, beside
+  `ANYGRIDDB_TRUSTED_PROXIES` (ADR 0199). Off unless you set it. The guide
+  has the settings of Caddy and nginx (`docs/operations.md`, Behind a
+  reverse proxy).
 
 ### Fixed
 
 - The product tour shows all it says: on a computer, the cards of its first
   and fourth steps had no room beside the navigation and the rows, and were
   cut to a line, their buttons out of sight.
+- In a grid, the active cell stays in sight when the keyboard takes it past
+  the bottom edge: it went under the grid's last line.
+- In a grid of more than nine rows, a row's number, its lock and the button
+  that opens it no longer run over its first cell. On a row with comments,
+  their count is the button that opens it.
 
 ## 0.25.0 - 2026-12-12
 

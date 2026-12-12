@@ -5,8 +5,9 @@ name: Verify live
 # own TLS, its first administrator made through the install flow), then
 # attacked and loaded: its APIs fuzzed from their OpenAPI documents, its
 # web app and APIs scanned by ZAP, its TLS read, a fixed time of load held
-# to thresholds, and the last three releases upgraded to it with their
-# data. Each night for hours; on a pull request that changes it, for
+# to thresholds, the instance lost and restored elsewhere from its
+# backups, and the last three releases upgraded to it with their data. Each
+# night for hours; on a pull request that changes it, for
 # minutes.
 #
 # The logs and artifacts of this repository are public: a scanner's
@@ -303,11 +304,38 @@ jobs:
           docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
           scripts/verify/upgrade.sh "$VERSION"
 
+  restore:
+    name: restore
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: The image under test
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}
+
+      - name: Back it up, lose it, and restore it elsewhere
+        run: |
+          docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
+          scripts/verify/restore.sh
+
   # The one check that says whether everything passed.
   verify-live-ok:
     name: verify-live-ok
     if: always()
-    needs: [build, api-fuzz, dast, tls, load, upgrade]
+    needs: [build, api-fuzz, dast, tls, load, restore, upgrade]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -315,12 +343,12 @@ jobs:
         env:
           RESULTS: >-
             ${{ needs.build.result }} ${{ needs.api-fuzz.result }} ${{ needs.dast.result }}
-            ${{ needs.tls.result }} ${{ needs.load.result }}
+            ${{ needs.tls.result }} ${{ needs.load.result }} ${{ needs.restore.result }}
           UPGRADE: ${{ needs.upgrade.result }}
           VERSIONS: ${{ needs.build.outputs.versions }}
         run: |
           set -eu
-          echo "build api-fuzz dast tls load: $RESULTS"
+          echo "build api-fuzz dast tls load restore: $RESULTS"
           echo "upgrade: $UPGRADE, from the releases $VERSIONS"
           for result in $RESULTS; do
             if [ "$result" != "success" ]; then
