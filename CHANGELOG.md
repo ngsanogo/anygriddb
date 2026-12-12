@@ -32,6 +32,10 @@ first.
 - The product tour shows all it says: on a computer, the cards of its first
   and fourth steps had no room beside the navigation and the rows, and were
   cut to a line, their buttons out of sight.
+- REST API: a base's OpenAPI document says that `createdTime` and
+  `lastModifiedTime` are `null` on a record of a client's table, as they
+  always were. A program generated from the document, in a strict language,
+  refused every record of such a table: generate it again.
 - In a grid, the active cell stays in sight when the keyboard takes it past
   the bottom edge: it went under the grid's last line.
 - In a grid of more than nine rows, a row's number, its lock and the button

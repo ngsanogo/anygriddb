@@ -264,12 +264,20 @@ export function buildOpenApi(
         table.columns.map((column) => [column.name, fieldSchema(column)]),
       ),
     };
+    const recordTime = table.external
+      ? {
+          type: ["string", "null"],
+          format: "date-time",
+          description:
+            "null: the client's table does not say when its rows were made or changed",
+        }
+      : { type: "string", format: "date-time" };
     const record = {
       type: "object",
       properties: {
         id: recordId,
-        createdTime: { type: "string", format: "date-time" },
-        lastModifiedTime: { type: "string", format: "date-time" },
+        createdTime: recordTime,
+        lastModifiedTime: recordTime,
         status: {
           type: "string",
           description: "The record's state in its table's circuit",
