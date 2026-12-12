@@ -60,6 +60,8 @@ update replaces `compose.yml`. From the sources, nothing changes.
   `lastModifiedTime` are `null` on a record of a client's table, as they
   always were. A program generated from the document, in a strict language,
   refused every record of such a table: generate it again.
+- A view's menu no longer offers its earlier versions to someone whose rules
+  hide a field of the table: they were refused once they asked.
 - In a grid, the active cell stays in sight when the keyboard takes it past
   the bottom edge: it went under the grid's last line.
 - In a grid of more than nine rows, a row's number, its lock and the button

@@ -19,6 +19,7 @@ export function TableHeader({
   baseId,
   table,
   views,
+  seesEveryField,
   activeId,
   role,
   presence,
@@ -26,6 +27,7 @@ export function TableHeader({
   baseId: string;
   table: CatalogTable;
   views: ViewItem[];
+  seesEveryField: boolean;
   activeId: string | undefined;
   role: Grant | null;
   presence: readonly Presence[];
@@ -86,6 +88,7 @@ export function TableHeader({
         baseId={baseId}
         tableId={tableId}
         views={views}
+        seesEveryField={seesEveryField}
         activeId={activeId}
         role={role}
         userCanEditView={(view) => canEditView(view, role, true)}
