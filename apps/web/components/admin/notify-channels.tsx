@@ -1,18 +1,38 @@
 /**
  * The channels and heartbeats saved, each with what it watches, its
  * state and its last delivery: changed, switched, tested or removed
- * from its line, and its deliveries read below.
+ * from its line, and its deliveries read in a window.
  */
-import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
+import {
+  Button,
+  cn,
+  Dialog,
+  DialogContent,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Loading,
+  SkeletonRows,
+} from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { MoreHorizontal } from "lucide-react";
+import { Fragment, useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
-import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
+import { trpc, useTRPC } from "../../lib/trpc";
+import { LoadFailed } from "../shell/load-failed";
+import {
+  ActionsCell,
+  ActionsHead,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 import {
   RemoveIntegrationDialog,
+  useEventLabel,
   useProviderLabel,
   useSavedNotice,
   useSystemSchedules,
@@ -41,14 +61,13 @@ export function ChannelTable(props: {
   const savedNotice = useSavedNotice();
   const testText = useTestText();
   const systemSchedules = useSystemSchedules();
-  const [testOf, setTestOf] = useState<string | null>(null);
-  const [testResult, setTestResult] = useState<string | null>(null);
+  const [testing, setTesting] = useState<string | null>(null);
+  /** What the last test answered, said under its own line. */
+  const [tested, setTested] = useState<{ id: string; said: string } | null>(
+    null,
+  );
   const [historyOf, setHistoryOf] = useState<string | null>(null);
   const [removeId, setRemoveId] = useState<string | null>(null);
-  const history = useQuery({
-    ...api.admin.notify.deliveries.queryOptions({ id: historyOf ?? "" }),
-    enabled: historyOf !== null,
-  });
 
   const scheduleLabel = (id: string): string =>
     systemSchedules.find((job) => job.id === id)?.label ??
@@ -75,23 +94,18 @@ export function ChannelTable(props: {
   }
 
   function sendTest(id: string) {
-    setTestOf(id);
-    setTestResult(null);
+    setTesting(id);
+    setTested(null);
     void trpc.admin.notify.test
       .mutate({ id })
       .then(async (result) => {
-        setTestResult(testText(result));
+        setTested({ id, said: testText(result) });
         await queryClient.invalidateQueries({
           queryKey: api.admin.notify.list.queryKey(),
         });
-        if (historyOf === id) {
-          await queryClient.invalidateQueries({
-            queryKey: api.admin.notify.deliveries.queryKey({ id }),
-          });
-        }
       })
-      .catch((error: unknown) => setTestResult(errorText(error)))
-      .finally(() => setTestOf(null));
+      .catch((error: unknown) => setTested({ id, said: errorText(error) }))
+      .finally(() => setTesting(null));
   }
 
   return (
@@ -101,120 +115,140 @@ export function ChannelTable(props: {
           {t`No integration yet. Add one above and send a test.`}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-sm border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted text-xs">
-              <tr>
-                <th className="px-3 py-2 text-left font-medium">{t`Name`}</th>
-                <th className="px-3 py-2 text-left font-medium">{t`Provider`}</th>
-                <th className="px-3 py-2 text-left font-medium">{t`Watches`}</th>
-                <th className="px-3 py-2 text-left font-medium">{t`State`}</th>
-                <th className="px-3 py-2 text-left font-medium">{t`Last delivery`}</th>
-                <th className="px-3 py-2 text-left font-medium">{t`Last error`}</th>
-                <th className="px-3 py-2 text-right font-medium">{t`Actions`}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {props.channels.map((row) => {
-                const kind = props.providers.find(
-                  (item) => item.id === row.provider,
-                );
-                const watches =
-                  kind?.family === "heartbeat"
-                    ? row.schedules.length === 0
-                      ? t`No schedule`
-                      : row.schedules.map(scheduleLabel).join(", ")
-                    : row.events.length === 0
-                      ? t`No event`
-                      : t`${row.events.length} events`;
-                return (
-                  <tr key={row.id} className="border-t border-border">
-                    <td className="px-3 py-2">{row.name}</td>
+        <AdminTable>
+          <AdminTableHead>
+            <tr>
+              <th className="px-3 py-2 font-medium">{t`Name`}</th>
+              <th className="px-3 py-2 font-medium">{t`State`}</th>
+              <th className="px-3 py-2 font-medium">{t`Last delivery`}</th>
+              <th className="px-3 py-2 font-medium">{t`Watches`}</th>
+              <ActionsHead />
+            </tr>
+          </AdminTableHead>
+          <tbody>
+            {props.channels.map((row) => {
+              const kind = props.providers.find(
+                (item) => item.id === row.provider,
+              );
+              const watches =
+                kind?.family === "heartbeat"
+                  ? row.schedules.length === 0
+                    ? t`No schedule`
+                    : row.schedules.map(scheduleLabel).join(", ")
+                  : row.events.length === 0
+                    ? t`No event`
+                    : t`${row.events.length} events`;
+              return (
+                <Fragment key={row.id}>
+                  <tr className="border-t border-border">
                     <td className="px-3 py-2">
-                      {providerLabel(row.provider, kind?.label ?? row.provider)}
+                      {row.name}
+                      <span className="block text-xs text-muted-foreground">
+                        {providerLabel(
+                          row.provider,
+                          kind?.label ?? row.provider,
+                        )}
+                      </span>
                     </td>
-                    <td className="max-w-56 truncate px-3 py-2" title={watches}>
-                      {watches}
+                    <td
+                      className={cn(
+                        "px-3 py-2",
+                        row.status === "error" && "text-danger",
+                      )}
+                    >
+                      {statusLabel(row.status)}
+                      {row.lastError ? (
+                        <span className="block text-xs text-muted-foreground">
+                          {errorText(row.lastError)}
+                        </span>
+                      ) : null}
                     </td>
-                    <td className="px-3 py-2">{statusLabel(row.status)}</td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2 whitespace-nowrap">
                       {row.lastDeliveryAt
                         ? when.instant(row.lastDeliveryAt)
                         : t`Never`}
                     </td>
-                    <td className="px-3 py-2">
-                      {row.lastError ? errorText(row.lastError) : ""}
+                    <td className="max-w-56 truncate px-3 py-2" title={watches}>
+                      {watches}
                     </td>
-                    <td className="px-3 py-2 text-right">
-                      <div className="flex justify-end gap-1">
+                    <ActionsCell>
+                      <div className="flex items-center justify-end gap-1">
+                        {/* On a phone the menu, which holds it too, is alone. */}
                         <Button
-                          type="button"
                           size="xs"
-                          variant="outline"
-                          onClick={() => props.onEdit(row)}
-                        >
-                          {t`Edit`}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          onClick={() => toggle(row)}
-                        >
-                          {row.status === "error"
-                            ? t`Resume`
-                            : row.enabled
-                              ? t`Disable`
-                              : t`Enable`}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          disabled={testOf === row.id}
+                          variant="ghost"
+                          className="whitespace-nowrap max-md:hidden"
+                          disabled={testing === row.id}
                           onClick={() => sendTest(row.id)}
                         >
                           {t`Send a test`}
                         </Button>
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="ghost"
-                          onClick={() =>
-                            setHistoryOf((current) =>
-                              current === row.id ? null : row.id,
-                            )
-                          }
-                        >
-                          {t`History`}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="danger"
-                          onClick={() => setRemoveId(row.id)}
-                        >
-                          {t`Remove`}
-                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            aria-label={t`Actions for ${{ name: row.name }}`}
+                            className="rounded p-1 hover:bg-muted"
+                          >
+                            <MoreHorizontal className="h-4 w-4" aria-hidden />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent>
+                            <DropdownMenuItem
+                              disabled={testing === row.id}
+                              onSelect={() => sendTest(row.id)}
+                            >
+                              {t`Send a test`}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => setHistoryOf(row.id)}
+                            >
+                              {t`Delivery log`}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => props.onEdit(row)}
+                            >
+                              {t`Edit`}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => toggle(row)}>
+                              {row.status === "error"
+                                ? t`Resume`
+                                : row.enabled
+                                  ? t`Disable`
+                                  : t`Enable`}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="text-danger"
+                              onSelect={() => setRemoveId(row.id)}
+                            >
+                              {t`Remove`}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
-                    </td>
+                    </ActionsCell>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                  {tested?.id === row.id ? (
+                    <tr>
+                      <td colSpan={5} className="px-3 pb-2">
+                        {/* As wide as the page shows, not as the table is. */}
+                        <p
+                          role="status"
+                          className="sticky left-3 max-w-[min(36rem,70vw)] text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground"
+                        >
+                          {tested.said}
+                        </p>
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </AdminTable>
       )}
-      {testResult ? (
-        <p role="status" className="mt-3 text-sm whitespace-pre-wrap">
-          {testResult}
-        </p>
-      ) : null}
       {historyOf ? (
-        <DeliveryHistory
-          rows={history.data}
-          loading={history.isLoading}
-          error={history.error}
+        <DeliveriesDialog
+          id={historyOf}
+          scheduleLabel={scheduleLabel}
+          onClose={() => setHistoryOf(null)}
         />
       ) : null}
       <RemoveIntegrationDialog
@@ -225,7 +259,6 @@ export function ChannelTable(props: {
           if (notice) toast.message(notice);
           if (removeId === null) return;
           props.onRemoved(removeId);
-          if (historyOf === removeId) setHistoryOf(null);
         }}
       />
     </>
@@ -241,62 +274,85 @@ function useStatusLabel() {
   };
 }
 
-function DeliveryHistory({
-  rows,
-  loading,
-  error,
-}: {
-  rows: RouterOutputs["admin"]["notify"]["deliveries"] | undefined;
-  loading: boolean;
-  error: unknown;
+function useDeliveryState() {
+  const { t } = useLingui();
+  return (row: {
+    status: "pending" | "success" | "failed";
+    responseStatus: number | null;
+  }): string => {
+    if (row.status === "pending") return t`Waiting to be sent`;
+    if (row.status === "failed") return t`Failed`;
+    return row.responseStatus === null
+      ? t`Sent`
+      : t`Sent (${{ status: row.responseStatus }})`;
+  };
+}
+
+/** A channel's deliveries, read again while the window is open. */
+function DeliveriesDialog(props: {
+  id: string;
+  scheduleLabel: (id: string) => string;
+  onClose: () => void;
 }) {
   const { t } = useLingui();
   const when = useWhen();
+  const api = useTRPC();
   const errorText = useErrorText();
-  if (loading)
-    return (
-      <Loading>
-        <SkeletonRows />
-      </Loading>
-    );
-  if (error)
-    return <p className="mt-3 text-sm text-danger">{errorText(error)}</p>;
-  if (!rows || rows.length === 0) {
-    return (
-      <p className="mt-3 text-sm text-muted-foreground">{t`No delivery yet.`}</p>
-    );
-  }
+  const eventLabel = useEventLabel();
+  const stateLabel = useDeliveryState();
+  const history = useQuery({
+    ...api.admin.notify.deliveries.queryOptions({ id: props.id }),
+    refetchInterval: 5_000,
+  });
   return (
-    <div className="mt-3 overflow-x-auto rounded-sm border border-border">
-      <table className="w-full text-sm">
-        <thead className="bg-muted text-xs">
-          <tr>
-            <th className="px-3 py-2 text-left font-medium">{t`When`}</th>
-            <th className="px-3 py-2 text-left font-medium">{t`Event`}</th>
-            <th className="px-3 py-2 text-left font-medium">{t`State`}</th>
-            <th className="px-3 py-2 text-left font-medium">{t`Attempts`}</th>
-            <th className="px-3 py-2 text-left font-medium">{t`Error`}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id} className="border-t border-border">
-              <td className="px-3 py-2">{when.instant(row.createdAt)}</td>
-              <td className="px-3 py-2">{row.event}</td>
-              <td className="px-3 py-2">
-                {row.status}
-                {row.responseStatus !== null
-                  ? ` ${String(row.responseStatus)}`
-                  : ""}
-              </td>
-              <td className="px-3 py-2">{row.attempts}</td>
-              <td className="px-3 py-2">
-                {row.error ? errorText(row.error) : ""}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
+      <DialogContent title={t`Delivery log`} wide>
+        {history.isLoading ? (
+          <Loading>
+            <SkeletonRows />
+          </Loading>
+        ) : null}
+        {history.isError && !history.data ? (
+          <LoadFailed error={history.error} part />
+        ) : null}
+        {history.data?.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t`No delivery yet.`}</p>
+        ) : null}
+        {history.data?.length ? (
+          <div className="max-h-[56vh] overflow-auto">
+            <table className="w-full text-xs">
+              <thead className="sticky top-0 bg-muted text-left">
+                <tr>
+                  <th className="px-2 py-1">{t`When`}</th>
+                  <th className="px-2 py-1">{t`Event`}</th>
+                  <th className="px-2 py-1">{t`State`}</th>
+                  <th className="px-2 py-1">{t`Attempts`}</th>
+                  <th className="px-2 py-1">{t`Error`}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.data.map((row) => (
+                  <tr key={row.id} className="border-t border-border">
+                    <td className="px-2 py-1 whitespace-nowrap">
+                      {when.instant(row.createdAt)}
+                    </td>
+                    <td className="px-2 py-1">
+                      {row.event.startsWith("heartbeat.")
+                        ? `${props.scheduleLabel(row.subject)} · ${eventLabel(row.event)}`
+                        : eventLabel(row.event)}
+                    </td>
+                    <td className="px-2 py-1">{stateLabel(row)}</td>
+                    <td className="px-2 py-1 tabular-nums">{row.attempts}</td>
+                    <td className="px-2 py-1">
+                      {row.error ? errorText(row.error) : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }

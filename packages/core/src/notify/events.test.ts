@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CHANNEL_EVENTS,
+  failureEndedBy,
+  failureEndOf,
+  failureSubject,
   INSTANCE_EVENT_TYPES,
+  instanceEventPage,
   instanceEventText,
   jobEventType,
 } from "./events";
@@ -43,6 +47,73 @@ describe("notification events", () => {
     expect(jobEventType("import", "failed")).toBe("import.failed");
     expect(jobEventType("export", "failed")).toBe("job.failed");
     expect(jobEventType("export", "done")).toBe("job.succeeded");
+  });
+});
+
+describe("the page an event leads to", () => {
+  const ID = "6f1c1c3e-7b2a-4c1a-9d2e-1a2b3c4d5e6f";
+  it.each([
+    ["job.failed", "/admin/instance/logs"],
+    ["job.succeeded", null],
+    ["backup.failed", "/admin/instance/health"],
+    ["backup.succeeded", "/admin/instance/health"],
+    ["import.failed", "/admin/instance/logs"],
+    ["datasource.unreachable", `/admin/sources/${ID}`],
+    ["datasource.recovered", `/admin/sources/${ID}`],
+    ["migration.failed", null],
+    ["disk.low", "/admin/instance/health"],
+    ["auth.login_failed_burst", `/admin/people/accounts/${ID}`],
+    ["user.created", `/admin/people/accounts/${ID}`],
+    ["user.deleted", "/admin/trails/sign-ins"],
+    ["integration.failing", "/admin/connections/notifications"],
+    ["test", "/admin/connections/notifications"],
+  ])("opens %s at %s", (type, page) => {
+    expect(instanceEventPage({ type, subject: ID })).toBe(page);
+  });
+
+  it("opens the list for a subject that is not an id, and nothing for an event it does not know", () => {
+    const at = (type: string, subject: string) =>
+      instanceEventPage({ type, subject });
+    expect(at("datasource.unreachable", "source")).toBe("/admin/sources");
+    expect(at("user.created", "../login")).toBe("/admin/people/accounts");
+    expect(at("constructor", ID)).toBeNull();
+  });
+
+  it("is written under the message, and left out when there is none", () => {
+    const event = { type: "disk.low", subject: "disk", fields: {} };
+    const page = "https://grid.example.org/admin/instance/health";
+    expect(instanceEventText({ ...event, page }).body).toBe(
+      `The file volume is low on space.\n${page}`,
+    );
+    expect(instanceEventText(event).body).toBe(
+      "The file volume is low on space.",
+    );
+  });
+});
+
+describe("the failures another event ends", () => {
+  it("pairs each with its end, and no other event with one", () => {
+    const ends = INSTANCE_EVENT_TYPES.filter((type) => failureEndedBy(type));
+    expect(ends).toEqual(["backup.succeeded", "datasource.recovered"]);
+    expect(ends.map(failureEndedBy)).toEqual([
+      "backup.failed",
+      "datasource.unreachable",
+    ]);
+    const failures = INSTANCE_EVENT_TYPES.filter((type) => failureEndOf(type));
+    expect(failures).toEqual(["backup.failed", "datasource.unreachable"]);
+    expect(failures.map(failureEndOf)).toEqual(ends);
+    expect(failureEndedBy("constructor")).toBeUndefined();
+    expect(failureEndOf("constructor")).toBeUndefined();
+  });
+
+  it("tells one source from another, and takes every backup for the same thing", () => {
+    expect(failureSubject({ type: "datasource.recovered", subject: "a" })).toBe(
+      "a",
+    );
+    expect(
+      failureSubject({ type: "backup.succeeded", subject: "a" }),
+    ).toBeNull();
+    expect(failureSubject({ type: "backup.failed", subject: "b" })).toBeNull();
   });
 });
 

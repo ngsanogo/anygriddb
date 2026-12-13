@@ -1,6 +1,9 @@
 import {
   alertmanagerConfigSchema,
   alertmanagerSecretsSchema,
+  failureEndedBy,
+  failureEndOf,
+  failureSubject,
   incomingUrlSecretsSchema,
   instanceEventText,
   matrixConfigSchema,
@@ -27,7 +30,6 @@ function textOf(event: NotifyPayload): string {
 export async function sendMatrix(input: SendInput): Promise<OutboundResponse> {
   const config = matrixConfigSchema.parse(input.config);
   const secrets = matrixSecretsSchema.parse(input.secrets);
-  const text = instanceEventText(input.event);
   const room = encodeURIComponent(config.roomId);
   const base = trimEndRun(config.homeserver, "/");
   return input.send(
@@ -36,7 +38,7 @@ export async function sendMatrix(input: SendInput): Promise<OutboundResponse> {
       method: "PUT",
       body: JSON.stringify({
         msgtype: "m.text",
-        body: `${text.title}\n\n${text.body}`,
+        body: textOf(input.event),
       }),
       headers: {
         "content-type": "application/json",
@@ -47,42 +49,56 @@ export async function sendMatrix(input: SendInput): Promise<OutboundResponse> {
   );
 }
 
-async function postText(
+/**
+ * POST `{ "text": … }` to an incoming webhook. Mattermost and Rocket.Chat
+ * take it as they are, Zulip at its Slack-compatible address.
+ */
+export async function sendIncomingText(
   input: SendInput,
-  body: string,
-  contentType: string,
 ): Promise<OutboundResponse> {
   const secrets = incomingUrlSecretsSchema.parse(input.secrets);
   return input.send(
     {
       url: secrets.webhookUrl,
       method: "POST",
-      body,
-      headers: { "content-type": contentType },
+      body: JSON.stringify({ text: textOf(input.event) }),
+      headers: { "content-type": "application/json" },
     },
     input.allowPrivate,
   );
 }
 
-export function sendMattermost(input: SendInput): Promise<OutboundResponse> {
-  return postText(
-    input,
-    JSON.stringify({ text: textOf(input.event) }),
-    "application/json",
-  );
-}
+/** How long a failure stays up when nothing says it has ended. */
+const FAILURE_LASTS_MS = 7 * 24 * 60 * 60 * 1000;
 
-export function sendRocketChat(input: SendInput): Promise<OutboundResponse> {
-  return postText(
-    input,
-    JSON.stringify({ text: textOf(input.event) }),
-    "application/json",
-  );
-}
-
-export function sendZulip(input: SendInput): Promise<OutboundResponse> {
-  const body = new URLSearchParams({ content: textOf(input.event) }).toString();
-  return postText(input, body, "application/x-www-form-urlencoded");
+/**
+ * An event as an alert. Alertmanager knows an alert by its labels, and
+ * drops after a few minutes one that is not sent again: a failure another
+ * event ends carries a far end, and that event is the same alert, ended.
+ */
+function alertOf(event: NotifyPayload) {
+  const { page, endedAt, ...told } = event;
+  const text = instanceEventText(told);
+  const failure = failureEndedBy(event.type);
+  const type = failure ?? event.type;
+  const subject = failureSubject(event);
+  const at = new Date(event.at).getTime();
+  const endsAt =
+    failure !== undefined
+      ? event.at
+      : failureEndOf(type)
+        ? (endedAt ?? new Date(at + FAILURE_LASTS_MS).toISOString())
+        : undefined;
+  return {
+    labels: {
+      alertname: type,
+      ...(subject === null ? {} : { subject }),
+    },
+    annotations: { summary: text.title, description: text.body },
+    startsAt: event.at,
+    ...(endsAt === undefined ? {} : { endsAt }),
+    ...(page ? { generatorURL: page } : {}),
+  };
 }
 
 export async function sendAlertmanager(
@@ -90,29 +106,18 @@ export async function sendAlertmanager(
 ): Promise<OutboundResponse> {
   const config = alertmanagerConfigSchema.parse(input.config);
   const secrets = alertmanagerSecretsSchema.parse(input.secrets);
-  const text = instanceEventText(input.event);
   const headers: Record<string, string> = {
     "content-type": "application/json",
   };
   if (secrets.username && secrets.password) {
     headers.authorization = `Basic ${Buffer.from(`${secrets.username}:${secrets.password}`).toString("base64")}`;
   }
-  const resolved =
-    input.event.type.endsWith(".recovered") ||
-    input.event.type.endsWith(".succeeded");
   return input.send(
     {
       url: `${trimEndRun(config.url, "/")}/api/v2/alerts`,
       method: "POST",
       headers,
-      body: JSON.stringify([
-        {
-          labels: { alertname: input.event.type, subject: input.event.subject },
-          annotations: { summary: text.title, description: text.body },
-          startsAt: input.event.at,
-          ...(resolved ? { endsAt: input.event.at } : {}),
-        },
-      ]),
+      body: JSON.stringify([alertOf(input.event)]),
     },
     input.allowPrivate,
   );

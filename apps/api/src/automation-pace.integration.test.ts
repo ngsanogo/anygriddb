@@ -471,26 +471,37 @@ describe("an automation past its limit of runs", () => {
     return saved;
   }
 
+  /**
+   * A heartbeat that watches an automation: with no address, each beat is
+   * noted failed, which is enough to see it given.
+   */
+  const heartbeatOn = (automationId: string) =>
+    withAudit(db, { userId: owner, source: "web" }, async (tx) => {
+      const { id } = await tx
+        .insertInto("instanceIntegrations")
+        .values({ name: "Beat", provider: "heartbeat" })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await tx
+        .insertInto("integrationSchedules")
+        .values({ integrationId: id, schedule: `automation:${automationId}` })
+        .execute();
+      return id;
+    });
+
+  async function beatsOf(channel: string) {
+    const beats = await db
+      .selectFrom("deliveries")
+      .select("event")
+      .where("integrationId", "=", channel)
+      .orderBy("createdAt")
+      .execute();
+    return beats.map((beat) => beat.event);
+  }
+
   it("queues a due schedule's run with its claim, and beats as it runs", async () => {
     const saved = await dueSchedule();
-    // A heartbeat watches it: with no address, each beat is noted failed,
-    // which is enough to see it given.
-    const channel = await withAudit(
-      db,
-      { userId: owner, source: "web" },
-      async (tx) => {
-        const { id } = await tx
-          .insertInto("instanceIntegrations")
-          .values({ name: "Beat", provider: "heartbeat" })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        await tx
-          .insertInto("integrationSchedules")
-          .values({ integrationId: id, schedule: `automation:${saved.id}` })
-          .execute();
-        return id;
-      },
-    );
+    const channel = await heartbeatOn(saved.id);
     const before = deps;
     deps = { ...deps, key: keyRing(randomBytes(32)) };
     try {
@@ -498,20 +509,42 @@ describe("an automation past its limit of runs", () => {
       // Claimed with its run queued: the process that claimed it may stop.
       const claimed = { runs: await runsOf(saved.id), queued: await waiting() };
       await drain();
-      const beats = await db
-        .selectFrom("deliveries")
-        .select("event")
-        .where("integrationId", "=", channel)
-        .orderBy("createdAt")
-        .execute();
       expect({
         claimed,
         runs: (await runsOf(saved.id)).map((run) => run.status),
-        beats: beats.map((beat) => beat.event),
+        beats: await beatsOf(channel),
       }).toEqual({
         claimed: { runs: [], queued: 1 },
         runs: ["success"],
         beats: ["heartbeat.start", "heartbeat.success"],
+      });
+    } finally {
+      deps = before;
+    }
+  });
+
+  it("tells a schedule's monitor of a run that failed without stopping the queue", async () => {
+    const saved = await dueSchedule();
+    const channel = await heartbeatOn(saved.id);
+    // Its author is gone: the run is refused, and logged as failed.
+    await withAudit(db, { userId: owner, source: "web" }, (tx) =>
+      tx
+        .updateTable("automations")
+        .set({ createdBy: null })
+        .where("id", "=", saved.id)
+        .execute(),
+    );
+    const before = deps;
+    deps = { ...deps, key: keyRing(randomBytes(32)) };
+    try {
+      await runDueSchedules(deps);
+      await drain();
+      expect({
+        runs: (await runsOf(saved.id)).map((run) => run.status),
+        beats: await beatsOf(channel),
+      }).toEqual({
+        runs: ["failed"],
+        beats: ["heartbeat.start", "heartbeat.fail"],
       });
     } finally {
       deps = before;

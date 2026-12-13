@@ -20,6 +20,7 @@ import {
 import { runDelivery } from "../outbound/deliveries.js";
 import {
   channelDestination,
+  emitInstanceEvent,
   notifyJobOutcome,
   testIntegration,
   type NotifyRuntime,
@@ -254,6 +255,144 @@ describe("notification channels", () => {
       { event: "user.deleted" },
     ]);
     await admin.call().admin.notify.delete({ id: saved.id });
+  });
+
+  it("tells Alertmanager the end of a failure it was told of, and a room only what was checked", async () => {
+    const source = "33333333-3333-4333-8333-333333333333";
+    const events = ["datasource.unreachable" as const];
+    const alerts = await admin.call().admin.notify.create({
+      provider: "alertmanager",
+      name: "Alerts",
+      events,
+      config: { url: "https://203.0.113.12" },
+      secrets: {},
+    });
+    const room = await admin.call().admin.notify.create({
+      provider: "mattermost",
+      name: "Room",
+      events,
+      config: {},
+      secrets: { webhookUrl: "https://203.0.113.13/hooks/abcdef" },
+    });
+    for (const type of [
+      "datasource.unreachable",
+      "datasource.recovered",
+      "backup.succeeded",
+    ] as const) {
+      await emitInstanceEvent(db, () => undefined, {
+        type,
+        subject: source,
+        fields: {},
+      });
+    }
+    const sent: string[] = [];
+    const told = async (id: string) => {
+      const rows = await db
+        .selectFrom("deliveries")
+        .select(["id", "event"])
+        .where("integrationId", "=", id)
+        .orderBy("createdAt")
+        .execute();
+      for (const row of rows) {
+        await runIntegrationDelivery(
+          {
+            db,
+            env,
+            key: env.AUTH_ENCRYPTION_KEY,
+            log: () => undefined,
+            send: (request) => {
+              sent.push(request.body ?? "");
+              return Promise.resolve({ status: 200, body: "" });
+            },
+          },
+          row.id,
+        );
+      }
+      return rows.map((row) => row.event);
+    };
+    expect(await told(alerts.id)).toEqual([
+      "datasource.unreachable",
+      "datasource.recovered",
+    ]);
+    expect(await told(room.id)).toEqual(["datasource.unreachable"]);
+    // The event names its subject by an id alone: the page says which it is.
+    const page = `https://grid.example.org/admin/sources/${source}`;
+    expect(sent.map((body) => body.includes(page))).toEqual([true, true, true]);
+    for (const { id } of [alerts, room]) {
+      await admin.call().admin.notify.delete({ id });
+    }
+  });
+
+  it("follows a source that comes and goes, whatever the channel's pace", async () => {
+    const source = "44444444-4444-4444-8444-444444444444";
+    const alerts = await admin.call().admin.notify.create({
+      provider: "alertmanager",
+      name: "Alerts",
+      events: ["datasource.unreachable", "job.failed"],
+      config: { url: "https://203.0.113.14" },
+      secrets: {},
+    });
+    const emit = (type: "datasource.unreachable" | "datasource.recovered") =>
+      emitInstanceEvent(db, () => undefined, {
+        type,
+        subject: source,
+        fields: {},
+      });
+    // Four changes inside five minutes: each is the state the tool keeps.
+    await emit("datasource.unreachable");
+    await emit("datasource.recovered");
+    await emit("datasource.unreachable");
+    await emit("datasource.recovered");
+    const queued = await db
+      .selectFrom("deliveries")
+      .select(["id", "event", "createdAt"])
+      .where("integrationId", "=", alerts.id)
+      .orderBy("createdAt")
+      .execute();
+    expect(queued.map((row) => row.event)).toEqual([
+      "datasource.unreachable",
+      "datasource.recovered",
+      "datasource.unreachable",
+      "datasource.recovered",
+    ]);
+    // The last failure arrives after its end did, as one tried again does:
+    // it says when it was over, or it would stay up.
+    const bodies: { startsAt: string; endsAt: string }[][] = [];
+    const [, , failed, over] = queued;
+    for (const row of [over, failed]) {
+      await runIntegrationDelivery(
+        {
+          db,
+          env,
+          key: env.AUTH_ENCRYPTION_KEY,
+          log: () => undefined,
+          send: (request) => {
+            bodies.push(JSON.parse(request.body ?? "") as (typeof bodies)[0]);
+            return Promise.resolve({ status: 200, body: "" });
+          },
+        },
+        row?.id ?? "",
+      );
+    }
+    const end = over?.createdAt.toISOString();
+    expect(bodies.map(([alert]) => alert?.endsAt)).toEqual([end, end]);
+    expect(bodies[1]?.[0]?.startsAt).toBe(failed?.createdAt.toISOString());
+    // What lasts no longer than its message keeps the channel's pace.
+    for (let i = 0; i < 2; i += 1) {
+      await emitInstanceEvent(db, () => undefined, {
+        type: "job.failed",
+        subject: source,
+        fields: {},
+      });
+    }
+    const jobs = await db
+      .selectFrom("deliveries")
+      .select("id")
+      .where("integrationId", "=", alerts.id)
+      .where("event", "=", "job.failed")
+      .execute();
+    expect(jobs).toHaveLength(1);
+    await admin.call().admin.notify.delete({ id: alerts.id });
   });
 
   it("seals the secret, delivers a failed job, and pauses after repeated failures", async () => {

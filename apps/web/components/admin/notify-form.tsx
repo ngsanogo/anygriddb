@@ -13,6 +13,7 @@ import { useTRPC } from "../../lib/trpc";
 import {
   ProviderFieldInput,
   saveIntegration,
+  useEventLabel,
   useProviderHelp,
   useProviderLabel,
   useSavedNotice,
@@ -316,42 +317,4 @@ function EventChoices(props: {
       ))}
     </fieldset>
   );
-}
-
-function useEventLabel() {
-  const { t } = useLingui();
-  return (type: InstanceEventType): string => {
-    switch (type) {
-      case "job.failed":
-        return t`A background job failed`;
-      case "job.succeeded":
-        return t`A background job finished`;
-      case "backup.failed":
-        return t`A backup failed`;
-      case "backup.succeeded":
-        return t`A backup finished`;
-      case "import.failed":
-        return t`An import failed`;
-      case "datasource.unreachable":
-        return t`A source is unreachable`;
-      case "datasource.recovered":
-        return t`A source is reachable again`;
-      case "migration.failed":
-        return t`A database migration failed`;
-      case "disk.low":
-        return t`Disk space is low`;
-      case "auth.login_failed_burst":
-        return t`An account was locked after failed sign-ins`;
-      case "user.created":
-        return t`An account was created`;
-      case "user.deleted":
-        return t`An account was deleted`;
-      case "integration.failing":
-        return t`An integration is failing`;
-      default: {
-        const neverType: never = type;
-        return neverType;
-      }
-    }
-  };
 }

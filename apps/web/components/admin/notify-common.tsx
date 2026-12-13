@@ -3,8 +3,10 @@
  * typed, how it is saved, its test and its removal, and the words for
  * its provider and its schedules.
  */
-import type { InstanceEventType } from "@anygriddb/core";
+import type { DeliveredEvent, InstanceEventType } from "@anygriddb/core";
 import { Input, Label, Textarea } from "@anygriddb/ui";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
@@ -132,7 +134,7 @@ export function useProviderHelp() {
       return t`Pings a Healthchecks address: /start when a job starts, the address itself when it succeeds, /fail when it fails.`;
     }
     if (id === "uptime-kuma") {
-      return t`Calls the push address of an Uptime Kuma monitor, with status up or down.`;
+      return t`Calls the push address of an Uptime Kuma monitor when a job ends: up when it succeeds, down when it fails.`;
     }
     if (id === "heartbeat") {
       return t`Calls one address when a job starts, one when it succeeds, and one when it fails.`;
@@ -144,10 +146,10 @@ export function useProviderHelp() {
       return t`Posts the message to an incoming webhook. The address is a secret.`;
     }
     if (id === "zulip") {
-      return t`Posts the message to a generic incoming webhook. The address contains the key and is a secret.`;
+      return t`Posts the message to Zulip's Slack-compatible incoming webhook. The address contains the key and is a secret.`;
     }
     if (id === "alertmanager") {
-      return t`Posts an alert to the Alertmanager API.`;
+      return t`Posts an alert to the Alertmanager API. A source that stops answering and a backup that fails stay up until the source answers or a backup succeeds.`;
     }
     if (id === "metrics") {
       return t`Opens /metrics for a bearer token. The environment token wins when it is set.`;
@@ -160,6 +162,32 @@ export function useProviderHelp() {
     }
     return "";
   };
+}
+
+/** What a delivery carried, in the words the form offers it with. */
+const EVENT_LABELS: Record<DeliveredEvent, MessageDescriptor> = {
+  test: msg`Test`,
+  "heartbeat.start": msg`Started`,
+  "heartbeat.success": msg`Succeeded`,
+  "heartbeat.fail": msg`Failed`,
+  "job.failed": msg`A background job failed`,
+  "job.succeeded": msg`A background job finished`,
+  "backup.failed": msg`A backup failed`,
+  "backup.succeeded": msg`A backup finished`,
+  "import.failed": msg`An import failed`,
+  "datasource.unreachable": msg`A source is unreachable`,
+  "datasource.recovered": msg`A source is reachable again`,
+  "migration.failed": msg`A database migration failed`,
+  "disk.low": msg`Disk space is low`,
+  "auth.login_failed_burst": msg`An account was locked after failed sign-ins`,
+  "user.created": msg`An account was created`,
+  "user.deleted": msg`An account was deleted`,
+  "integration.failing": msg`An integration is failing`,
+};
+
+export function useEventLabel() {
+  const { i18n } = useLingui();
+  return (type: DeliveredEvent): string => i18n._(EVENT_LABELS[type]);
 }
 
 /** The instance's own jobs a heartbeat may follow, and when each runs. */

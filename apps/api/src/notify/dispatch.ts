@@ -4,9 +4,15 @@ import {
   heartbeatSecretsSchema,
   NOTIFY_DEDUPE_MS,
   NOTIFY_FAILURE_LIMIT,
+  failureEndedBy,
+  failureEndOf,
+  failureSubject,
+  instanceEventPage,
   jobEventType,
   notifyProvider,
+  ownValue,
   rateDecision,
+  trimEndRun,
   type InstanceEventType,
 } from "@anygriddb/core";
 import type { Database, DeliveryRow } from "@anygriddb/db";
@@ -36,10 +42,8 @@ import { sendGotify } from "./providers/gotify.js";
 import { sendNtfy } from "./providers/ntfy.js";
 import {
   sendAlertmanager,
-  sendMattermost,
+  sendIncomingText,
   sendMatrix,
-  sendRocketChat,
-  sendZulip,
 } from "./providers/rooms.js";
 import { sendSmtpChannel } from "./providers/smtp.js";
 import { sendWebhook, type NotifyPayload } from "./providers/webhook.js";
@@ -79,9 +83,9 @@ const SENDERS = {
   apprise: sendApprise,
   smtp: sendSmtpChannel,
   matrix: sendMatrix,
-  mattermost: sendMattermost,
-  rocketchat: sendRocketChat,
-  zulip: sendZulip,
+  mattermost: sendIncomingText,
+  rocketchat: sendIncomingText,
+  zulip: sendIncomingText,
   alertmanager: sendAlertmanager,
   sentry: sendSentry,
 } as const;
@@ -95,18 +99,7 @@ async function mailFor(deps: NotifyRuntime): Promise<MailSender | undefined> {
 }
 
 function senderFor(provider: string) {
-  if (provider === "webhook") return SENDERS.webhook;
-  if (provider === "ntfy") return SENDERS.ntfy;
-  if (provider === "gotify") return SENDERS.gotify;
-  if (provider === "apprise") return SENDERS.apprise;
-  if (provider === "smtp") return SENDERS.smtp;
-  if (provider === "matrix") return SENDERS.matrix;
-  if (provider === "mattermost") return SENDERS.mattermost;
-  if (provider === "rocketchat") return SENDERS.rocketchat;
-  if (provider === "zulip") return SENDERS.zulip;
-  if (provider === "alertmanager") return SENDERS.alertmanager;
-  if (provider === "sentry") return SENDERS.sentry;
-  return undefined;
+  return ownValue(SENDERS, provider);
 }
 
 /**
@@ -174,39 +167,24 @@ async function queueEvent(tx: SqlExecutor, event: StoredEvent): Promise<void> {
     const provider = notifyProvider(row.provider);
     if (!provider?.subscribes) continue;
     const events = Array.isArray(row.events) ? row.events : [];
-    if (!events.includes(event.type)) continue;
+    // The lasting failure this event starts or ends, for a tool that keeps it.
+    const lasting = !provider.keepsFailures
+      ? undefined
+      : failureEndOf(event.type)
+        ? event.type
+        : failureEndedBy(event.type);
+    if (
+      !events.includes(event.type) &&
+      !(lasting !== undefined && events.includes(lasting))
+    ) {
+      continue;
+    }
     if (event.type === "integration.failing" && event.subject === row.id) {
       continue;
     }
-    const recent = await tx
-      .selectFrom("deliveries")
-      .select("createdAt")
-      .where("integrationId", "=", row.id)
-      .where("event", "=", event.type)
-      .where("subject", "=", event.subject)
-      .where("createdAt", ">", new Date(now - NOTIFY_DEDUPE_MS))
-      .orderBy("createdAt", "desc")
-      .limit(1)
-      .executeTakeFirst();
-    const decision = rateDecision(
-      {
-        now,
-        windowStartedAt: row.rateWindowStartedAt?.getTime() ?? null,
-        sent: row.rateSent,
-        lastSameAt: recent?.createdAt.getTime() ?? null,
-      },
-      row.suppressedCount,
-    );
-    await tx
-      .updateTable("instanceIntegrations")
-      .set({
-        rateWindowStartedAt: new Date(decision.windowStartedAt),
-        rateSent: decision.sent,
-        suppressedCount: decision.suppressed,
-      })
-      .where("id", "=", row.id)
-      .execute();
-    if (decision.action === "suppress") continue;
+    if (lasting === undefined && !(await withinPace(tx, row, event, now))) {
+      continue;
+    }
     await addDeliveries(tx, [
       {
         integrationId: row.id,
@@ -217,6 +195,49 @@ async function queueEvent(tx: SqlExecutor, event: StoredEvent): Promise<void> {
       },
     ]);
   }
+}
+
+/** Whether the channel's pace lets this event go; held back, it is counted. */
+async function withinPace(
+  tx: SqlExecutor,
+  row: {
+    id: string;
+    rateWindowStartedAt: Date | null;
+    rateSent: number;
+    suppressedCount: number;
+  },
+  event: StoredEvent,
+  now: number,
+): Promise<boolean> {
+  const recent = await tx
+    .selectFrom("deliveries")
+    .select("createdAt")
+    .where("integrationId", "=", row.id)
+    .where("event", "=", event.type)
+    .where("subject", "=", event.subject)
+    .where("createdAt", ">", new Date(now - NOTIFY_DEDUPE_MS))
+    .orderBy("createdAt", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  const decision = rateDecision(
+    {
+      now,
+      windowStartedAt: row.rateWindowStartedAt?.getTime() ?? null,
+      sent: row.rateSent,
+      lastSameAt: recent?.createdAt.getTime() ?? null,
+    },
+    row.suppressedCount,
+  );
+  await tx
+    .updateTable("instanceIntegrations")
+    .set({
+      rateWindowStartedAt: new Date(decision.windowStartedAt),
+      rateSent: decision.sent,
+      suppressedCount: decision.suppressed,
+    })
+    .where("id", "=", row.id)
+    .execute();
+  return decision.action !== "suppress";
 }
 
 type Channel = {
@@ -235,6 +256,44 @@ function payloadOf(delivery: DeliveryRow): NotifyPayload {
     subject: delivery.subject,
     fields: asFields(delivery.payload),
   };
+}
+
+/**
+ * When the failure a delivery tells was over, if it already is: one tried
+ * again may reach the channel after its end did, and would stay up.
+ */
+async function endedAt(
+  db: Database,
+  channel: Channel,
+  delivery: DeliveryRow,
+): Promise<string | undefined> {
+  if (!notifyProvider(channel.provider)?.keepsFailures) return undefined;
+  const end = failureEndOf(delivery.event);
+  if (!end) return undefined;
+  const subject = failureSubject({
+    type: delivery.event,
+    subject: delivery.subject,
+  });
+  const row = await db
+    .selectFrom("deliveries")
+    .select("createdAt")
+    .where("integrationId", "=", channel.id)
+    .where("event", "=", end)
+    .$if(subject !== null, (query) =>
+      query.where("subject", "=", subject ?? ""),
+    )
+    .where("createdAt", ">", delivery.createdAt)
+    .orderBy("createdAt", "asc")
+    .limit(1)
+    .executeTakeFirst();
+  return row?.createdAt.toISOString();
+}
+
+/** The event, with the address of its page where this process knows its own. */
+function withPage(env: Env | undefined, event: NotifyPayload): NotifyPayload {
+  const path = instanceEventPage(event);
+  if (!env || path === null) return event;
+  return { ...event, page: `${trimEndRun(env.PUBLIC_URL, "/")}${path}` };
 }
 
 function openedSecrets(
@@ -262,10 +321,14 @@ async function sendToChannel(
       deps.db,
       "notify.private_networks",
     );
+    const over = await endedAt(deps.db, channel, delivery);
     response = await send({
       config: channel.config,
       secrets: openedSecrets(channel, deps.key),
-      event: payloadOf(delivery),
+      event: {
+        ...withPage(deps.env, payloadOf(delivery)),
+        ...(over === undefined ? {} : { endedAt: over }),
+      },
       send: outbound,
       allowPrivate,
       mail: await mailFor(deps),
@@ -460,7 +523,7 @@ export async function testIntegration(
         config: row.config,
         secrets,
         mail: await mailFor(deps),
-        event,
+        event: withPage(deps.env, event),
         send: outbound,
         allowPrivate,
       });

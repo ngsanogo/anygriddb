@@ -75,7 +75,13 @@ export function NotificationsTab() {
           channels={channels}
           providers={kinds}
           scheduled={scheduled}
-          onEdit={(row) => setDraft(draftOf(row, kinds))}
+          onEdit={(row) => {
+            setDraft(draftOf(row, kinds));
+            // The form is at the top of the page, the channel's line below.
+            requestAnimationFrame(() =>
+              document.getElementById("notify-name")?.focus(),
+            );
+          }}
           onRemoved={(id) =>
             setDraft((current) =>
               current.editing === id ? newDraft() : current,

@@ -1,3 +1,5 @@
+import { ownValue } from "../own-value";
+
 /**
  * What the instance can tell a channel (ADR 0092). A caller emits one of
  * these and does not know which channels are configured. The payload
@@ -20,6 +22,14 @@ export const INSTANCE_EVENT_TYPES = [
 ] as const;
 
 export type InstanceEventType = (typeof INSTANCE_EVENT_TYPES)[number];
+
+/** What a delivery carried: an event, a schedule's beat, or a test. */
+export type DeliveredEvent =
+  | InstanceEventType
+  | "heartbeat.start"
+  | "heartbeat.success"
+  | "heartbeat.fail"
+  | "test";
 
 /** Checked when a channel is created. Success and account events stay off. */
 export const DEFAULT_CHANNEL_EVENTS: readonly InstanceEventType[] = [
@@ -52,17 +62,95 @@ export function jobEventType(
   return "job.failed";
 }
 
+/** What an event puts an end to, for a channel that keeps an alert up. */
+const ENDS: Readonly<Record<string, InstanceEventType>> = {
+  "datasource.recovered": "datasource.unreachable",
+  "backup.succeeded": "backup.failed",
+};
+
+/** The failure this event ends; undefined for an event that ends none. */
+export function failureEndedBy(type: string): InstanceEventType | undefined {
+  return ownValue(ENDS, type);
+}
+
+/** The event that says this failure is over; undefined when none does. */
+export function failureEndOf(type: string): InstanceEventType | undefined {
+  return INSTANCE_EVENT_TYPES.find((end) => failureEndedBy(end) === type);
+}
+
+/**
+ * What a failure that lasts is about: the source it names, or nothing for a
+ * backup, whose subject is a run of its own. The good one is another run.
+ */
+export function failureSubject(event: {
+  type: string;
+  subject: string;
+}): string | null {
+  return event.type.startsWith("backup.") ? null : event.subject;
+}
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/**
+ * The page of Administration where an event is looked into, or null. An
+ * event names its subject by an id alone: the page says which it is.
+ */
+export function instanceEventPage(event: {
+  type: string;
+  subject: string;
+}): string | null {
+  const one = UUID.test(event.subject) ? `/${event.subject}` : "";
+  switch (event.type) {
+    case "job.failed":
+    case "import.failed":
+      return "/admin/instance/logs";
+    case "backup.failed":
+    case "backup.succeeded":
+    case "disk.low":
+      return "/admin/instance/health";
+    case "datasource.unreachable":
+    case "datasource.recovered":
+      return `/admin/sources${one}`;
+    case "auth.login_failed_burst":
+    case "user.created":
+      return `/admin/people/accounts${one}`;
+    case "user.deleted":
+      return "/admin/trails/sign-ins";
+    case "integration.failing":
+    case "test":
+      return "/admin/connections/notifications";
+    // A failed migration left nothing running to open.
+    default:
+      return null;
+  }
+}
+
 /** What an event says beyond its subject: ids, codes, counts, never a row. */
 type InstanceEventFields = Readonly<Record<string, string | number | boolean>>;
 
-/** A short English description. Channels that show a sentence use this. */
-export function instanceEventText(event: {
+type ToldEvent = {
   type: string;
   subject: string;
   fields: InstanceEventFields;
-}): { title: string; body: string } {
+};
+
+/**
+ * A short English message. Channels that show a sentence use this, with the
+ * address of the page to open under it when there is one.
+ */
+export function instanceEventText(event: ToldEvent & { page?: string }): {
+  title: string;
+  body: string;
+} {
+  const { title, body } = eventSentence(event);
+  return { title, body: event.page ? `${body}\n${event.page}` : body };
+}
+
+function eventSentence(event: ToldEvent): { title: string; body: string } {
   const code = typeof event.fields.code === "string" ? event.fields.code : "";
   const kind = typeof event.fields.kind === "string" ? event.fields.kind : "";
+  const provider =
+    typeof event.fields.provider === "string" ? event.fields.provider : "";
   switch (event.type) {
     case "test":
       return {
@@ -143,7 +231,7 @@ export function instanceEventText(event: {
     case "integration.failing":
       return {
         title: "An integration is failing",
-        body: `Integration ${event.subject} has failed repeatedly and was paused.`,
+        body: `Integration ${event.subject}${provider ? ` (${provider})` : ""} has failed repeatedly and was paused.`,
       };
     default:
       return { title: "AnyGridDB", body: "An event was recorded." };

@@ -316,8 +316,13 @@ export {
 export {
   DEFAULT_CHANNEL_EVENTS,
   INSTANCE_EVENT_TYPES,
+  failureEndedBy,
+  failureEndOf,
+  failureSubject,
+  instanceEventPage,
   instanceEventText,
   jobEventType,
+  type DeliveredEvent,
   type InstanceEventType,
 } from "./notify/events";
 export {

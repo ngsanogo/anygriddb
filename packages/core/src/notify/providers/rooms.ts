@@ -71,7 +71,7 @@ export const mattermostProvider = channel(
 export const rocketchatProvider = channel(
   "rocketchat",
   "Rocket.Chat",
-  "https://docs.rocket.chat/docs/incoming-webhooks",
+  "https://docs.rocket.chat/docs/integrations",
   [{ key: "webhookUrl", kind: "secret", required: true, secret: true }],
   z.object({}).strict(),
   incomingUrlSecretsSchema,
@@ -80,21 +80,24 @@ export const rocketchatProvider = channel(
 export const zulipProvider = channel(
   "zulip",
   "Zulip",
-  "https://zulip.com/integrations/doc/generic",
+  "https://zulip.com/integrations/slack_incoming",
   [{ key: "webhookUrl", kind: "secret", required: true, secret: true }],
   z.object({}).strict(),
   incomingUrlSecretsSchema,
 );
 
-export const alertmanagerProvider = channel(
-  "alertmanager",
-  "Alertmanager",
-  "https://prometheus.io/docs/alerting/latest/alerts_api/",
-  [
-    { key: "url", kind: "url", required: true, secret: false },
-    { key: "username", kind: "secret", required: false, secret: true },
-    { key: "password", kind: "secret", required: false, secret: true },
-  ],
-  alertmanagerConfigSchema,
-  alertmanagerSecretsSchema,
-);
+export const alertmanagerProvider: NotifyProvider = {
+  ...channel(
+    "alertmanager",
+    "Alertmanager",
+    "https://prometheus.io/docs/alerting/latest/alerts_api/",
+    [
+      { key: "url", kind: "url", required: true, secret: false },
+      { key: "username", kind: "secret", required: false, secret: true },
+      { key: "password", kind: "secret", required: false, secret: true },
+    ],
+    alertmanagerConfigSchema,
+    alertmanagerSecretsSchema,
+  ),
+  keepsFailures: true,
+};
