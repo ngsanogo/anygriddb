@@ -46,7 +46,13 @@ import {
   usersQuery,
   type AccountsSearch,
 } from "./accounts-search";
-import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
+import {
+  ActionsCell,
+  ActionsHead,
+  AdminPager,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 import { useAdminPageSize } from "./admin-page-size";
 import { BaseName, useBaseChoices } from "./base-choices";
 import { InvitationsPanel } from "./invitations-panel";
@@ -390,13 +396,7 @@ export function AccountsTab({
               {columns.header("mfa", t`Second factor`, "px-3 py-2")}
               {columns.header("bases", t`Bases`, "px-3 py-2", "right")}
               {columns.header("status", t`Status`, "px-3 py-2")}
-              {/* The actions stay in view while the columns scroll. */}
-              <th
-                data-stays
-                className="sticky right-0 bg-muted px-3 py-2 before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-border"
-              >
-                <span className="sr-only">{t`Actions`}</span>
-              </th>
+              <ActionsHead />
             </tr>
           </AdminTableHead>
           <tbody>
@@ -449,7 +449,7 @@ export function AccountsTab({
                   <td className="px-3 py-2 text-xs">
                     <StatusText user={user} />
                   </td>
-                  <td className="sticky right-0 bg-background px-3 py-2 before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-border">
+                  <ActionsCell>
                     <div className="flex items-center justify-end gap-1">
                       {self ? (
                         <span className="px-2 text-xs text-muted-foreground">
@@ -478,7 +478,7 @@ export function AccountsTab({
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                  </td>
+                  </ActionsCell>
                 </tr>
               );
             })}

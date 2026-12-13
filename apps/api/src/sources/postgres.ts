@@ -90,7 +90,7 @@ export function postgresSourceError(error: unknown): AppError {
     return new AppError("source_unreachable", "ETIMEDOUT", { cause: error });
   }
   if (code === "57014" || /timeout/i.test(message))
-    return new AppError("source_timeout");
+    return new AppError("source_timeout", { cause: error });
   if (message.includes("does not support SSL"))
     return new AppError("source_tls_unavailable");
   return connectionError(error) ?? new AppError("source_unreachable");

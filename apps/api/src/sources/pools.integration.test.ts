@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { AppError } from "@anygriddb/core";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import { createTestDatabase } from "../test-database.js";
 import { SourcePools } from "./pools.js";
@@ -196,4 +196,62 @@ describe("source pools", () => {
       await limited.close();
     }
   }, 60_000);
+
+  it("leaves a replica that stops answering alone, and reads it again once it does", async () => {
+    const url = new URL(inject("adminUrl"));
+    const relay = await startRelay({
+      host: url.hostname,
+      port: Number(url.port),
+    });
+    const standby = `${name}_standby`;
+    await admin.query(`create database ${standby}`);
+    const { id } = await createSource({ db, key, settings }, actor, {
+      name: "ERP with a replica",
+      engine: "postgres",
+      host: url.hostname,
+      port: Number(url.port),
+      database: name,
+      username: "pools_reader",
+      password: "readerpass",
+      tlsCa: null,
+      allowPlaintext: true,
+      connectionLimit: 2,
+      queryTimeoutMs: 1_000,
+      timeZone: "UTC",
+      replicaHost: "127.0.0.1",
+      replicaPort: relay.port,
+      replicaDatabase: standby,
+    });
+    const readFrom = async () => {
+      const rows = await pools?.read(id, (run) =>
+        run({ text: "select current_database() as name", values: [] }),
+      );
+      return rows?.[0]?.name;
+    };
+    try {
+      expect(await readFrom()).toBe(standby);
+      relay.freeze();
+      // Waited for once, at the source's limit; then no read waits for it.
+      expect(await readFrom()).toBe(name);
+      expect(
+        await settledWithin(
+          Promise.all([readFrom(), readFrom(), readFrom()]),
+          1_000,
+        ),
+      ).toEqual([name, name, name]);
+      relay.thaw();
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 30_000 });
+      await vi.waitFor(async () => {
+        expect(await readFrom()).toBe(standby);
+      }, 10_000);
+      // A server that is gone says so at once.
+      await relay.close();
+      expect(await readFrom()).toBe(name);
+    } finally {
+      vi.useRealTimers();
+      await pools?.forget(id);
+      await relay.close().catch(() => undefined);
+      await admin.query(`drop database if exists ${standby} with (force)`);
+    }
+  }, 30_000);
 });

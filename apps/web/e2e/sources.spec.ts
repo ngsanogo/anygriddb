@@ -79,7 +79,7 @@ test("an administrator shows a client's tables in a base, read where they live",
     await expect(
       connection.getByLabel(/Schema kept for AnyGridDB/),
     ).toHaveCount(0);
-    await expect(connection.getByLabel(/Read replica host/)).toHaveCount(0);
+    await expect(connection.getByLabel("Replica host")).toHaveCount(0);
     expect(await accessibilityViolations(page)).toEqual([]);
     // A SQL engine's form has them back.
     await engine.getByText("PostgreSQL", { exact: true }).click();
@@ -156,10 +156,13 @@ test("an administrator shows a client's tables in a base, read where they live",
 
     // Edited, the form is tried as it stands, not as it was saved, with
     // the password kept; then as it was.
-    await page
-      .getByRole("row", { name: new RegExp(`ERP ${stamp}`) })
-      .getByRole("link", { name: "Edit" })
-      .click();
+    const line = page.getByRole("row", { name: new RegExp(`ERP ${stamp}`) });
+    // What a source is opened and changed by is in view, its line wider
+    // than the page or not.
+    await expect(line.getByRole("button", { name: "Tables" })).toBeInViewport({
+      ratio: 1,
+    });
+    await line.getByRole("link", { name: "Edit" }).click();
     const tried = connection.getByRole("button", {
       name: "Test the connection",
     });
@@ -172,6 +175,17 @@ test("an administrator shows a client's tables in a base, read where they live",
     await name.fill(database);
     await tried.click();
     await expect(page.getByText(/^Connected \(version /)).toBeVisible();
+    // A read replica is another address: no saved password goes there.
+    await connection.getByLabel("Replica host").fill(server.hostname);
+    await expect(connection.getByLabel("Replica password")).toBeVisible();
+    await expect(
+      connection.getByText(/^Type it, even when it is the primary's/),
+    ).toBeVisible();
+    await expect(tried).toBeDisabled();
+    await connection.getByLabel("Replica password").fill(password);
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await tried.click();
+    await expect(page.getByText(/^Connected \(primary /)).toBeVisible();
     await connection.getByRole("button", { name: "Cancel" }).click();
     await expect(page).toHaveURL(/\/admin\/sources$/);
 

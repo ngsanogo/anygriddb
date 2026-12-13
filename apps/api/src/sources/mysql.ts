@@ -253,7 +253,7 @@ export function mysqlSourceError(error: unknown): AppError {
   // does not name), a lock waited for past it (1205: a write says the row
   // is busy before this), or no answer within it.
   if (errno === 3024 || errno === 1969 || errno === 1205 || unanswered(error))
-    return new AppError("source_timeout");
+    return new AppError("source_timeout", { cause: error });
   if (code === "HANDSHAKE_NO_SSL_SUPPORT" || /secure connection/i.test(message))
     return new AppError("source_tls_unavailable");
   // mysql2 writes its own code over that of a certificate it refuses.
