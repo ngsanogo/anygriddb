@@ -497,6 +497,54 @@ export function buildReadHeldCells(input: {
 }
 
 /**
+ * The rows whose file fields hold each of `keys`, a thousand a key at most:
+ * each key is looked up on its own, through the fields' index.
+ */
+export function buildReadFileHolders(input: {
+  table: string;
+  columns: readonly string[];
+  keys: readonly string[];
+}): ParameterizedSql {
+  assertIdentifier(input.table, "table name");
+  if (input.columns.length < 1 || input.keys.length < 1) {
+    throw new AppError("invalid_limit");
+  }
+  for (const name of input.columns) assertIdentifier(name, "column name");
+  const params = new SqlParams();
+  const keys = params.bindTextArray(input.keys);
+  const held = input.columns
+    .map((name) => `${quoteIdent(name)} @> array[k."key"]`)
+    .join(" or ");
+  return {
+    text: `select k."key", h."id" from unnest(${keys}) as k("key") cross join lateral (select "id" from ${quoteIdent(input.table)} where ${held} limit ${MAX_READ_LIMIT}) h`,
+    values: params.values,
+  };
+}
+
+/**
+ * Which of these files a row's own field held before, by the change trail:
+ * each is asked of the one row and the one field it is named with.
+ */
+export function buildReadFilesHeld(input: {
+  tableId: string;
+  files: ReadonlyArray<{ rowId: string; field: string; key: string }>;
+}): ParameterizedSql {
+  assertRowId(input.tableId);
+  if (input.files.length < 1) throw new AppError("invalid_limit");
+  for (const { rowId, field } of input.files) {
+    assertRowId(rowId);
+    assertIdentifier(field, "column name");
+  }
+  const params = new SqlParams();
+  const files = params.bind(JSON.stringify(input.files));
+  const table = params.bind(input.tableId);
+  return {
+    text: `select f."rowId", f."field", f."key" from jsonb_to_recordset(${files}::text::jsonb) as f("rowId" uuid, "field" text, "key" text) where exists (select 1 from "audit_events" e where e."table_id" = ${table}::uuid and e."record_id" = f."rowId" and (e."old_value" -> f."field") ? f."key")`,
+    values: params.values,
+  };
+}
+
+/**
  * Re-inserts a deleted row from the `delete` event of the trail that kept
  * it (`old_value`), keeping its id, sequence number, place, and creation
  * stamp. It always comes back as a draft. Columns that no longer exist are

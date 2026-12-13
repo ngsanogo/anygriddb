@@ -6476,6 +6476,144 @@ describe("conformance of formulas across engines", () => {
     }
   }, 300_000);
 
+  it("keeps the links a rule hides when the rest of the list is written", async () => {
+    const deps = { db, key, settings };
+    const services = { db, bus: recordingBus().bus, log: () => undefined };
+    const meta = { source: "web" };
+    for (const [engine, { sourceId, schema }] of declared) {
+      const base = await insertBase(db, actorId, { name: `Hidden ${engine}` });
+      const {
+        tableIds: [ledgerId = "", teamsId = ""],
+      } = await exposeTables(deps, actorId, {
+        sourceId,
+        baseId: base.id,
+        tables: [
+          { schema, name: "ledger" },
+          { schema, name: "teams" },
+        ],
+      });
+      await setTableWrites(deps, actorId, {
+        tableId: ledgerId,
+        update: true,
+        insert: true,
+        delete: false,
+      });
+      const { id: member } = await db
+        .insertInto("users")
+        .values({
+          email: `hidden-links-${engine}@example.org`,
+          displayName: "Member",
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      const scopeOf = async (
+        tableId: string,
+        userId: string,
+        bindings: Parameters<typeof loadRowScope>[1]["bindings"],
+      ) =>
+        loadRowScope(
+          db,
+          { userId, bindings },
+          await db
+            .selectFrom("dataTables")
+            .selectAll()
+            .where("id", "=", tableId)
+            .executeTakeFirstOrThrow(),
+        );
+      const asOwner = (tableId: string) =>
+        scopeOf(tableId, actorId, [
+          { role: "owner", scope: "base", scopeId: base.id },
+        ]);
+      const asMember = async (tableId: string) =>
+        scopeOf(tableId, member, await loadBindings(db, member));
+      const ledger = await asOwner(ledgerId);
+      const teams = await asOwner(teamsId);
+      const label = columnOf(ledger.engine, "label");
+      const team = columnOf(ledger.engine, "team");
+      const teamKey = columnOf(teams.engine, "id");
+      const inverse =
+        teams.engine.table.columns.find(
+          (column) => column.relation?.direction === "inverse",
+        )?.name ?? "";
+      const tag = engine.slice(0, 3);
+      const [seen = "", hidden = ""] = await createRows(
+        services,
+        ledger,
+        ["seen", "kept"].map((kind) => ({
+          values: { [label]: `${kind}-${tag}`, [team]: "3" },
+        })),
+        meta,
+      );
+      const teamsOf = async () =>
+        (
+          await readPage(
+            db,
+            ledger.engine,
+            {
+              rowIds: [seen, hidden],
+              fields: [label, team],
+              sort: [{ column: label, direction: "desc" }],
+              limit: 5,
+              timeZone: "UTC",
+            },
+            { total: false },
+          )
+        ).rows.map(
+          (row) => (row[team] as Array<{ id: string }>)[0]?.id ?? null,
+        );
+      const only = (column: string, op: "is_not", value: string) => ({
+        conjunction: "and" as const,
+        conditions: [{ column, op, value }],
+      });
+      await giveOnTableOnly(db, actorId, ledgerId, member, "editor");
+      await giveOnTableOnly(db, actorId, teamsId, member, "editor");
+
+      // From the team, a line its writer does not see keeps its key.
+      await narrowOn(db, actorId, {
+        tableId: ledgerId,
+        userId: member,
+        rowFilter: only(label, "is_not", `kept-${tag}`),
+        columns: [],
+      });
+      await replaceLinks(
+        services,
+        await asMember(teamsId),
+        "3",
+        { column: inverse, targetIds: [] },
+        meta,
+      );
+      expect(await teamsOf(), engine).toEqual([null, "3"]);
+
+      // From the line, a team its writer does not see shows as an empty
+      // cell: emptied, it stays, and another team takes its place.
+      await narrowOn(db, actorId, {
+        tableId: ledgerId,
+        userId: member,
+        rowFilter: null,
+        columns: [],
+      });
+      await narrowOn(db, actorId, {
+        tableId: teamsId,
+        userId: member,
+        rowFilter: only(teamKey, "is_not", "3"),
+        columns: [],
+      });
+      const relink = async (targetIds: string[]) =>
+        updateRows(
+          services,
+          await asMember(ledgerId),
+          [{ rowId: hidden, values: {}, links: [{ column: team, targetIds }] }],
+          meta,
+        );
+      await relink([]);
+      expect(await teamsOf(), engine).toEqual([null, "3"]);
+      await relink(["2"]);
+      expect(await teamsOf(), engine).toEqual([null, "2"]);
+      await relink([]);
+      expect(await teamsOf(), engine).toEqual([null, null]);
+    }
+  }, 300_000);
+
   it("groups exact numbers, and sums computed ones, as canonical text", async () => {
     const deps = { db, key, settings };
     for (const [engine, { sourceId, schema }] of declared) {

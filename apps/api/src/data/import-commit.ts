@@ -24,6 +24,7 @@ import {
   ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
+import { refusedFileCells } from "../attachments.js";
 import type { FileStore } from "../files/index.js";
 import { z } from "zod";
 import type { SheetRow, SheetShape } from "../import-file.js";
@@ -31,7 +32,11 @@ import { MAX_COPY_ROWS, readAll } from "./data-ops.js";
 import { loadEngine, type TableRow } from "./engine.js";
 import type { AuditTx } from "./audit-context.js";
 import { readPage, writeColumns, type WriteContext } from "./rows.js";
-import { insertNativeBatch, updateNativeBatch } from "../services/rows.js";
+import {
+  fileCellsOf,
+  insertNativeBatch,
+  updateNativeBatch,
+} from "../services/rows.js";
 import { addColumn, updateColumn } from "./schema-ops.js";
 import { closedStates } from "./status-circuits.js";
 import type { SummaryEvent } from "../queue/jobs.js";
@@ -995,6 +1000,41 @@ export async function importIntoTable(
         if (blank) refuseMissing(item.line, blank);
         return !blank;
       });
+    }
+
+    // An import names files as any write does: those its writer may name.
+    const unreachable = new Map(
+      (
+        await refusedFileCells(
+          db,
+          writer,
+          input.userId,
+          [...inserts, ...updates].flatMap((item) =>
+            fileCellsOf(
+              writer,
+              item.values,
+              "rowId" in item ? item.rowId : undefined,
+            ).map((cell) => ({ ...cell, line: item.line })),
+          ),
+        )
+      ).map((cell) => [cell.line, cell.field]),
+    );
+    if (unreachable.size > 0) {
+      const reached = (item: { line: number }) => {
+        const field = unreachable.get(item.line);
+        if (field === undefined) return true;
+        failed += 1;
+        note({
+          line: item.line,
+          column: own.find((column) => column.name === field)?.label ?? field,
+          value: "",
+          message: "Refused",
+          code: "invalid_attachment",
+        });
+        return false;
+      };
+      inserts = inserts.filter(reached);
+      updates = updates.filter(reached);
     }
 
     // A line with no key adds a row that a second attempt from the start
