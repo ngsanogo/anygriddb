@@ -2393,6 +2393,10 @@ msgstr "Ce compte est désactivé"
 msgid "Account events"
 msgstr "Événements de compte"
 
+#: components/admin/sign-in-trail.tsx
+msgid "Account linked to another identity"
+msgstr "Compte lié à une autre identité"
+
 #: components/admin/auth-labels.ts
 #: components/admin/sign-in-trail.tsx
 msgid "Account locked"
@@ -2824,6 +2828,10 @@ msgstr "Adresse copiée"
 #: components/admin/api-tokens-tab.tsx
 msgid "Address of the API"
 msgstr "Adresse de l’API"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Address outside the sign-up domains"
+msgstr "Adresse hors des domaines autorisés"
 
 #: components/admin/limits-tab.tsx
 msgid "Addresses refused"
@@ -4053,6 +4061,10 @@ msgstr "Appelle une adresse au démarrage d’une tâche, une autre quand elle r
 msgid "Calls the push address of an Uptime Kuma monitor when a job ends: up when it succeeds, down when it fails."
 msgstr "Appelle l’adresse push d’un moniteur Uptime Kuma à la fin d’une tâche : up si elle réussit, down si elle échoue."
 
+#: components/admin/sign-in-trail.tsx
+msgid "Came back too late, or from another browser"
+msgstr "Revenu trop tard, ou d’un autre navigateur"
+
 #: components/admin/account-attributes.tsx
 #: components/admin/account-bases.tsx
 #: components/admin/account-handoff.tsx
@@ -4101,6 +4113,10 @@ msgstr "Annuler l’import"
 #: components/shell/jobs-menu.tsx
 msgid "Cancelled"
 msgstr "Annulée"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Cancelled or not allowed at the provider"
+msgstr "Annulé ou non autorisé chez le fournisseur"
 
 #: lib/known-text.ts
 msgid "Candidates"
@@ -9485,6 +9501,10 @@ msgstr "Restreignez ce que la vue montre avec un filtre, ou cherchez une valeur.
 msgid "Natural logarithm; blank for 0 or less."
 msgstr "Logarithme népérien ; vide pour 0 ou moins."
 
+#: components/admin/sign-in-trail.tsx
+msgid "Network address not allowed"
+msgstr "Adresse réseau non autorisée"
+
 #: lib/known-text.ts
 msgid "Network error"
 msgstr "Erreur réseau"
@@ -10175,6 +10195,10 @@ msgstr "Aucune"
 #: components/admin/settings-tab.tsx
 msgid "None: a request's address is its client's"
 msgstr "Aucun : l’adresse d’une requête est celle de son client"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Not accepted"
+msgstr "Non accepté"
 
 #: components/admin/accounts-tab.tsx
 msgid "Not administrators"
@@ -13657,6 +13681,10 @@ msgstr "Les connexions, les échecs et ce que les administrateurs ont modifié, 
 msgid "Sign-up"
 msgstr "Inscription"
 
+#: components/admin/sign-in-trail.tsx
+msgid "Sign-up closed"
+msgstr "Inscription fermée"
+
 #: components/admin/settings-tab.tsx
 #: components/admin/sign-in-trail.tsx
 msgid "Sign-up domains"
@@ -14643,6 +14671,10 @@ msgstr "Le compte n’a pas le droit {rights} sur cette table."
 msgid "The account may read no table: grant it SELECT on the tables to expose."
 msgstr "Le compte ne peut lire aucune table : accordez-lui SELECT sur les tables à exposer."
 
+#: lib/errors.ts
+msgid "The account with your address is linked to another identity of your organization. Ask an administrator to unlink its single sign-on."
+msgstr "Le compte qui porte votre adresse est lié à une autre identité de votre organisation. Demandez à un administrateur de délier son authentification unique."
+
 #: components/admin/integrations-tab.tsx
 msgid "The ACS URL is derived from PUBLIC_URL after you save."
 msgstr "L’URL ACS est dérivée de PUBLIC_URL après l’enregistrement."
@@ -14985,6 +15017,10 @@ msgstr "Les {shown} premiers lieux sur {total}"
 #: components/views/list-view.tsx
 msgid "The first {shown} of {total} rows"
 msgstr "Les {shown} premières lignes sur {total}"
+
+#: components/admin/sign-in-trail.tsx
+msgid "The first account needs the install token"
+msgstr "Le premier compte demande le jeton d’installation"
 
 #: lib/errors.ts
 msgid "The first account needs the install token: whoever runs this instance asks for it with the command anygriddb install-token"
@@ -15335,6 +15371,22 @@ msgstr "La personne, avec un lien envoyé par email"
 msgid "The proof Administration asks for"
 msgstr "Preuve que demande l’administration"
 
+#: components/admin/sign-in-trail.tsx
+msgid "The provider did not answer"
+msgstr "Le fournisseur n’a pas répondu"
+
+#: components/admin/sign-in-trail.tsx
+msgid "The provider does not say the address is verified"
+msgstr "Le fournisseur ne dit pas que l’adresse est vérifiée"
+
+#: components/admin/sign-in-trail.tsx
+msgid "The provider refuses this application"
+msgstr "Le fournisseur refuse cette application"
+
+#: components/admin/sign-in-trail.tsx
+msgid "The provider's answer could not be verified"
+msgstr "La réponse du fournisseur n’a pas pu être vérifiée"
+
 #: components/admin/backups-section.tsx
 msgid "The public key age-keygen prints. Keep the private one away from this server: without it, nobody reads these backups back. Empty, they are not encrypted."
 msgstr "La clé publique qu’affiche age-keygen. Gardez la clé privée loin de ce serveur : sans elle, personne ne relit ces sauvegardes. Si le champ est vide, elles ne sont pas chiffrées."
@@ -15514,6 +15566,10 @@ msgstr "Le serveur n’est pas du moteur choisi : MySQL et MariaDB se distingue
 #: components/admin/source-page.tsx
 msgid "The server's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted."
 msgstr "L’autorité de certification interne du serveur, ou son certificat auto-signé. Sans certificat, les autorités du système sont reconnues."
+
+#: lib/errors.ts
+msgid "The sign-in stopped at your organization: it was cancelled there, or you are not given access to this application."
+msgstr "La connexion s’est arrêtée chez votre organisation : elle y a été annulée, ou l’accès à cette application ne vous est pas donné."
 
 #: components/admin/limits-tab.tsx
 msgid "The sign-in trail"
@@ -16731,6 +16787,10 @@ msgstr "Trop long pour cette instance. Nombre de jours maximal"
 #: components/fields/code-image.tsx
 msgid "Too long to draw as a QR code"
 msgstr "Trop long pour être dessiné en QR code"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Too many attempts"
+msgstr "Trop de tentatives"
 
 #: lib/errors.ts
 msgid "Too many attempts at once. Wait a moment, then try again."
@@ -18099,8 +18159,24 @@ msgid "Your organization's directory keeps your name and address: change them th
 msgstr "L’annuaire de votre organisation tient votre nom et votre adresse : changez-les là-bas."
 
 #: lib/errors.ts
-msgid "Your organization's sign-in was not accepted here. Ask an administrator to check that it sends a verified email address."
-msgstr "L’authentification de votre organisation n’a pas été acceptée ici. Demandez à un administrateur de vérifier qu’elle transmet une adresse e-mail vérifiée."
+msgid "Your organization's sign-in answered, but its answer could not be verified. Ask an administrator to check the provider's certificate and issuer, and the time on both servers."
+msgstr "L’authentification de votre organisation a répondu, mais sa réponse n’a pas pu être vérifiée. Demandez à un administrateur de vérifier le certificat et l’émetteur du fournisseur, et l’heure des deux serveurs."
+
+#: lib/errors.ts
+msgid "Your organization's sign-in does not accept this application. Ask an administrator to check its client ID, its secret and its address at the identity provider."
+msgstr "L’authentification de votre organisation n’accepte pas cette application. Demandez à un administrateur de vérifier son identifiant client, son secret et son adresse chez le fournisseur d’identité."
+
+#: lib/errors.ts
+msgid "Your organization's sign-in does not answer. Try again in a moment, and tell an administrator if it lasts."
+msgstr "L’authentification de votre organisation ne répond pas. Réessayez dans un instant, et prévenez un administrateur si cela dure."
+
+#: lib/errors.ts
+msgid "Your organization's sign-in does not say that your email address is verified. Ask an administrator to have it say so, or to trust its addresses here."
+msgstr "L’authentification de votre organisation ne dit pas que votre adresse email est vérifiée. Demandez à un administrateur qu’elle le dise, ou de se fier ici à ses adresses."
+
+#: lib/errors.ts
+msgid "Your organization's sign-in was not accepted here. Ask an administrator to look at the sign-in trail."
+msgstr "L’authentification de votre organisation n’a pas été acceptée ici. Demandez à un administrateur de consulter le journal des connexions."
 
 #: components/admin/account-actions.tsx
 msgid "Your own account: from your settings"

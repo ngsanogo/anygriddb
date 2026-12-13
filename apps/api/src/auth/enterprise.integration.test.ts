@@ -4,7 +4,7 @@ import cookie from "@fastify/cookie";
 import type { Database } from "@anygriddb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { SignJWT, exportJWK, generateKeyPair, type JWK } from "jose";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "./key-ring.js";
 import type { Env } from "../env.js";
 import { createTestDatabase } from "../test-database.js";
@@ -32,6 +32,8 @@ async function fakeProvider() {
     claims: {} as Claims,
     nonce: "",
     codes: [] as string[],
+    /** What a path answers in place of the provider's own, if set. */
+    instead: {} as Record<string, () => Response>,
   };
   const json = (body: unknown) =>
     new Response(JSON.stringify(body), {
@@ -42,6 +44,8 @@ async function fakeProvider() {
     options: RequestInit,
   ): Promise<Response> => {
     const target = new URL(url);
+    const instead = state.instead[target.pathname];
+    if (instead) return instead();
     if (target.pathname === "/.well-known/openid-configuration") {
       return json({
         issuer: ISSUER,
@@ -207,7 +211,9 @@ describe("OIDC sign-in through openid-client", () => {
     provider.state.nonce = nonce;
     provider.state.claims = { email, name: "Ada", sub: `other-${suffix}` };
     const response = await callback({ state, browser });
-    expect(response.headers.location).toBe("/login?refused=sso_refused");
+    expect(response.headers.location).toBe(
+      "/login?refused=sso_address_unproved",
+    );
     expect(session(response)).toBe("");
   });
 
@@ -217,7 +223,9 @@ describe("OIDC sign-in through openid-client", () => {
     provider.state.nonce = nonce;
     provider.state.claims = { email, name: "New" };
     const response = await callback({ state, browser });
-    expect(response.headers.location).toBe("/login?refused=sso_refused");
+    expect(response.headers.location).toBe(
+      "/login?refused=sso_address_unproved",
+    );
     expect(session(response)).toBe("");
     const user = await database
       .selectFrom("users")
@@ -236,7 +244,9 @@ describe("OIDC sign-in through openid-client", () => {
       email_verified: false,
     };
     const response = await callback({ state, browser });
-    expect(response.headers.location).toBe("/login?refused=sso_refused");
+    expect(response.headers.location).toBe(
+      "/login?refused=sso_address_unproved",
+    );
     expect(session(response)).toBe("");
   });
 
@@ -264,6 +274,73 @@ describe("OIDC sign-in through openid-client", () => {
     });
     expect(response.headers.location).toBe("/login?refused=account_disabled");
     expect(session(response)).toBe("");
+  });
+
+  describe("when it stops at the provider", () => {
+    const lastRefusal = async () =>
+      (
+        await database
+          .selectFrom("authEvents")
+          .select("detail")
+          .where("action", "=", "login_failure")
+          .orderBy("id", "desc")
+          .executeTakeFirst()
+      )?.detail;
+
+    it("says what the provider sent the browser back with", async () => {
+      for (const [error, refusal] of [
+        ["access_denied", "sso_cancelled"],
+        ["invalid_request", "sso_client_refused"],
+        ["temporarily_unavailable", "sso_unavailable"],
+      ]) {
+        const { state, browser } = await start();
+        const response = await app.inject({
+          method: "GET",
+          url: `/auth/oidc/callback?error=${error}&state=${encodeURIComponent(state)}`,
+          cookies: { [BROWSER]: browser },
+        });
+        expect(response.headers.location).toBe(`/login?refused=${refusal}`);
+        expect(await lastRefusal()).toBe(refusal);
+      }
+    });
+
+    it("says the secret is refused, and keeps it in the trail", async () => {
+      const { state, browser } = await start();
+      provider.state.instead["/token"] = () =>
+        Response.json({ error: "invalid_client" }, { status: 401 });
+      try {
+        const response = await callback({ state, browser });
+        expect(response.headers.location).toBe(
+          "/login?refused=sso_client_refused",
+        );
+        expect(await lastRefusal()).toBe("sso_client_refused");
+        expect(session(response)).toBe("");
+      } finally {
+        provider.state.instead = {};
+      }
+    });
+
+    it("sends the browser to a page when the provider does not answer the start", async () => {
+      // Another process, which has asked the provider nothing yet.
+      const late = new Date(Date.now() + 2 * 60 * 60 * 1000);
+      vi.useFakeTimers({ now: late, toFake: ["Date"] });
+      provider.state.instead["/.well-known/openid-configuration"] = () =>
+        new Response("down", { status: 503 });
+      try {
+        const response = await app.inject({
+          method: "GET",
+          url: "/auth/oidc/start",
+        });
+        expect(response.statusCode).toBe(302);
+        expect(response.headers.location).toBe(
+          "/login?refused=sso_unavailable",
+        );
+        expect(await lastRefusal()).toBe("sso_unavailable");
+      } finally {
+        vi.useRealTimers();
+        provider.state.instead = {};
+      }
+    });
   });
 
   it("refuses a token minted for another sign-in", async () => {
@@ -372,6 +449,9 @@ describe("OIDC sign-in through openid-client", () => {
     it("refuses another subject that brings a bound account's address", async () => {
       const response = await signInAs({ sub: `intruder-${suffix}`, email });
       expect(session(response)).toBe("");
+      expect(response.headers.location).toBe(
+        "/login?refused=sso_account_linked",
+      );
       const bindings = await database
         .selectFrom("ssoIdentities")
         .select("subject")

@@ -19,6 +19,13 @@ first.
 
 ### Fixed
 
+- **A refused single sign-on says why.** A wrong client secret, a person who
+  cancelled, an identity provider that was down, an answer that could not be
+  verified and an account linked to another identity were all told as an
+  address not verified, or as a sign-in that took too long. Each has its own
+  sentence on the sign-in page, and its own line in the sign-in trail, which
+  said "Wrong email or password" for most. A provider that does not answer now
+  brings people back to the sign-in page: they were shown a JSON error.
 - **A workbook whose archive lies about its sizes is refused at once.** Its
   reading waited for five minutes, and held one of the two places an
   instance reads files in: others were told to try again later.

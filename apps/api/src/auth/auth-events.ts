@@ -6,7 +6,7 @@
  * address, kept six months to a year as the instance says.
  */
 import { isIP } from "node:net";
-import type { InstanceSettings } from "@anygriddb/core";
+import type { InstanceSettings, SignOnRefusal } from "@anygriddb/core";
 import type { AuthAction, Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { loggedError } from "../logged-error.js";
@@ -39,9 +39,9 @@ export type ProofPurpose =
 
 export type AuthDetail =
   | ProofPurpose
+  /** Why a single sign-on was refused: what its sign-in page said. */
+  | SignOnRefusal
   | "invalid_credentials"
-  | "account_disabled"
-  | "instance_maintenance"
   | "mfa_failed"
   | "admin_disable"
   | "admin_erase"

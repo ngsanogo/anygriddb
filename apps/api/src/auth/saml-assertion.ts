@@ -84,7 +84,7 @@ export function samlSessionEnd(parsed: unknown): Date | null {
     const text = attribute(statement, "SessionNotOnOrAfter");
     if (text === undefined) continue;
     const at = Date.parse(text);
-    if (!Number.isFinite(at)) throw new AppError("invalid_credentials");
+    if (!Number.isFinite(at)) throw new AppError("sso_answer_invalid");
     end = end === null ? at : Math.min(end, at);
   }
   return end === null ? null : new Date(end);

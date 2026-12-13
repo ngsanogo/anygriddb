@@ -15,6 +15,18 @@ export const ERRORS = {
   challenge_expired: [401, "Challenge expired"],
   /** A provider's answer this instance cannot take an account from. */
   sso_refused: [403, "Single sign-on refused"],
+  /** The provider did not answer, or said it cannot for now. */
+  sso_unavailable: [503, "Identity provider unavailable"],
+  /** The person, or their organization, said no at the provider. */
+  sso_cancelled: [403, "Single sign-on cancelled at the identity provider"],
+  /** The provider refuses this application: its client, its secret, its address. */
+  sso_client_refused: [403, "Identity provider refused this application"],
+  /** The provider's answer does not hold: its signature, issuer, audience, dates. */
+  sso_answer_invalid: [403, "Identity provider's answer not valid"],
+  /** A first sign-on with no address, or with one nobody says is verified. */
+  sso_address_unproved: [403, "Single sign-on without a verified address"],
+  /** The account with this address is bound to another identity. */
+  sso_account_linked: [403, "Account linked to another identity"],
   access_denied: [403, "Access denied"],
   view_linked: [
     403,
@@ -642,7 +654,6 @@ export function invalidInputFromZod(
     : new AppError(code, steps.join("."));
 }
 
-/** What a client receives about a failure: its code, detail, and message. */
 /**
  * What a single sign-on that came back refused may say on the sign-in
  * page. The page's address carries the code, and nothing else is read
@@ -657,7 +668,13 @@ export const SIGN_ON_REFUSALS = [
   "sign_in_address_denied",
   "signup_closed",
   "signup_domain_not_allowed",
+  "sso_account_linked",
+  "sso_address_unproved",
+  "sso_answer_invalid",
+  "sso_cancelled",
+  "sso_client_refused",
   "sso_refused",
+  "sso_unavailable",
 ] as const satisfies readonly ErrorCode[];
 
 export type SignOnRefusal = (typeof SIGN_ON_REFUSALS)[number];
@@ -668,6 +685,7 @@ export function signOnRefusal(error: unknown): SignOnRefusal {
   return SIGN_ON_REFUSALS.find((code) => code === error.code) ?? "sso_refused";
 }
 
+/** What a client receives about a failure: its code, detail, and message. */
 export type PublicError = {
   code: ErrorCode;
   detail?: string;

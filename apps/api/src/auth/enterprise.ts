@@ -34,6 +34,7 @@ import {
   type SignOn,
 } from "./session.js";
 import { samlRequestCache } from "./saml-cache.js";
+import { oidcAnswered, oidcFailure, samlFailure } from "./sign-on-refusal.js";
 import { sendSecurityNotice } from "./security-mail.js";
 import { stableNameId, userForIdentity } from "./sso.js";
 import { isUniqueViolation } from "../data/schema-ops.js";
@@ -307,7 +308,7 @@ async function oidcDiscovered(
   oidc.enableNonRepudiationChecks(config);
   const jwksUri = config.serverMetadata().jwks_uri;
   if (!jwksUri || (!testing && !jwksUri.startsWith("https://"))) {
-    throw new AppError("invalid_oidc");
+    throw new AppError("sso_answer_invalid");
   }
   const keys = createRemoteJWKSet(new URL(jwksUri), {
     timeoutDuration: 5_000,
@@ -323,7 +324,11 @@ async function oidcConfig(
   deps: Deps,
   env: OidcConfig,
 ): Promise<oidc.Configuration> {
-  return (await oidcDiscovered(deps, env)).config;
+  try {
+    return (await oidcDiscovered(deps, env)).config;
+  } catch (error) {
+    throw oidcFailure(error);
+  }
 }
 
 async function signedIn(
@@ -413,28 +418,30 @@ function tellOfBinding(deps: Deps, request: FastifyRequest) {
   };
 }
 
-/** The trail keeps why, without the provider's account: it may be anyone. */
+/**
+ * A sign-on that failed: the trail keeps why, without the provider's
+ * account, as it may be anyone, and the browser goes back to the sign-in
+ * page, which says the same.
+ */
 async function signInRefused(
   db: Database,
   request: FastifyRequest,
   method: "oidc" | "saml",
   error: unknown,
-): Promise<void> {
-  const detail =
-    error instanceof AppError &&
-    (error.code === "account_disabled" || error.code === "instance_maintenance")
-      ? error.code
-      : "invalid_credentials";
+): Promise<string> {
+  request.log.warn({ err: error }, "authentication failed");
+  const refusal = signOnRefusal(error);
   try {
     await recordAuthEvent(db, {
       action: "login_failure",
       method,
-      detail,
+      detail: refusal,
       ip: request.ip,
     });
   } catch (cause) {
     logFault(request, cause, "sign-in trail write failed");
   }
+  return `/login?refused=${refusal}`;
 }
 
 export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
@@ -446,7 +453,15 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
       if (!oidcEnv) {
         return reply.code(404).send({ error: "Not found" });
       }
-      const config = await oidcConfig(deps, oidcEnv);
+      let config: oidc.Configuration;
+      try {
+        config = await oidcConfig(deps, oidcEnv);
+      } catch (error) {
+        // A person's browser is waiting: told on a page, never as JSON.
+        return reply.redirect(
+          await signInRefused(deps.db, request, "oidc", error),
+        );
+      }
       const verifier = oidc.randomPKCECodeVerifier();
       const nonce = oidc.randomNonce();
       const state = await saveState(
@@ -476,9 +491,14 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
       if (!oidcEnv) {
         return reply.code(404).send({ error: "Not found" });
       }
-      const query = request.query as { code?: unknown; state?: unknown };
+      const query = request.query as {
+        code?: unknown;
+        state?: unknown;
+        error?: unknown;
+      };
       let next: string;
       try {
+        if (typeof query.error === "string") throw oidcAnswered(query.error);
         if (typeof query.code !== "string" || typeof query.state !== "string") {
           throw new AppError("challenge_expired");
         }
@@ -495,14 +515,18 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
         const current = new URL(oidcEnv.OIDC_REDIRECT_URL);
         const raw = request.raw.url ?? "";
         current.search = raw.includes("?") ? raw.slice(raw.indexOf("?")) : "";
-        const tokens = await oidc.authorizationCodeGrant(config, current, {
-          pkceCodeVerifier: saved.verifier,
-          expectedNonce: saved.nonce,
-          expectedState: query.state,
-          idTokenExpected: true,
-        });
+        const tokens = await oidc
+          .authorizationCodeGrant(config, current, {
+            pkceCodeVerifier: saved.verifier,
+            expectedNonce: saved.nonce,
+            expectedState: query.state,
+            idTokenExpected: true,
+          })
+          .catch((error: unknown) => {
+            throw oidcFailure(error);
+          });
         const claims = tokens.claims();
-        if (!claims) throw new AppError("invalid_credentials");
+        if (!claims) throw new AppError("sso_answer_invalid");
         const email = typeof claims.email === "string" ? claims.email : null;
         // The subject finds a bound account, whatever the address says. A
         // first binding reads the address, proved by a boolean `true`, or
@@ -535,9 +559,7 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
           oneFactor: oidcAnnouncesOneFactor(claims),
         });
       } catch (error) {
-        request.log.warn({ err: error }, "authentication failed");
-        await signInRefused(deps.db, request, "oidc", error);
-        next = `/login?refused=${signOnRefusal(error)}`;
+        next = await signInRefused(deps.db, request, "oidc", error);
       }
       // Signed in or told why, the browser goes back to the app.
       return reply.redirect(next);
@@ -636,17 +658,15 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
           body.RelayState,
           request,
         );
-        const result = await samlClient(
-          deps,
-          samlEnv,
-        ).validatePostResponseAsync({
-          SAMLResponse: body.SAMLResponse,
-        });
-        const profile = result.profile;
-        if (!profile) throw new AppError("invalid_credentials");
+        const { profile } = await samlClient(deps, samlEnv)
+          .validatePostResponseAsync({ SAMLResponse: body.SAMLResponse })
+          .catch((error: unknown) => {
+            throw samlFailure(error);
+          });
+        if (!profile) throw new AppError("sso_answer_invalid");
         const assertion = profile.getAssertion?.();
         if (!samlRecipientHolds(assertion, samlEnv.SAML_CALLBACK_URL)) {
-          throw new AppError("invalid_credentials");
+          throw new AppError("sso_answer_invalid");
         }
         const mustEndAt = samlSessionEnd(assertion);
         const named = profile.email ?? profile.mail ?? profile.nameID;
@@ -683,9 +703,7 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
           oneFactor: samlAnnouncesOneFactor(assertion),
         });
       } catch (error) {
-        request.log.warn({ err: error }, "authentication failed");
-        await signInRefused(deps.db, request, "saml", error);
-        next = `/login?refused=${signOnRefusal(error)}`;
+        next = await signInRefused(deps.db, request, "saml", error);
       }
       // Signed in or told why, the browser goes back to the app.
       return reply.redirect(next);
