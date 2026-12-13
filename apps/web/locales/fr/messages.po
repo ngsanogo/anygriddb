@@ -4135,7 +4135,7 @@ msgstr "Catégorie"
 #. placeholder {0}: failureName(failure)
 #: components/admin/logs-tab.tsx
 msgid "Cause: {0}"
-msgstr "Cause : {0}"
+msgstr "Cause : {0}"
 
 #: components/admin/integrations-tab.tsx
 #: components/admin/source-page.tsx

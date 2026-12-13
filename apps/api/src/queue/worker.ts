@@ -33,11 +33,23 @@ function taskNamed(
   return typeof name === "string" ? name : undefined;
 }
 
+/**
+ * The words of a line, without what the failure it speaks of said: the
+ * library quotes its message there, sometimes its whole stack. Its kind and
+ * its code stand in their place, and `err` holds the rest.
+ */
+function worded(said: string, error: unknown): string {
+  const quoted = error instanceof Error ? error.message : "";
+  const words = quoted
+    ? said.split(quoted).join(quietError(error).message)
+    : said;
+  return words.split("\n", 1).join().replace(/:$/, "");
+}
+
 /** graphile-worker's logs, in the API's structured log. */
-function queueLogger(log: QueueLog): Logger {
+export function queueLogger(log: QueueLog): Logger {
   const factory: LogFunctionFactory = (scope) => (level, said, meta) => {
-    // A failed task's stack follows its first line: `err` has it already.
-    const message = said.split("\n", 1).join().replace(/:$/, "");
+    const message = worded(said, meta.error);
     // The queue's own fields hold the job, payload included, and the
     // error as it was thrown: a log line keeps neither, but the task's name.
     const task = taskNamed(meta);
