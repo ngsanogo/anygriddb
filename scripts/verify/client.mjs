@@ -55,7 +55,7 @@ export function totpCode(secretBase32, atMs = Date.now()) {
 }
 
 /** A failed call, by its procedure and status: never the body it carried. */
-export class CallError extends Error {
+class CallError extends Error {
   constructor(what, status, code) {
     super(`${what} failed (${String(status)}${code ? ` ${code}` : ""})`);
     this.status = status;
@@ -174,7 +174,7 @@ export async function signIn(base, { email, password, totpSecret }) {
 }
 
 /** A call of an API with a bearer token: its status, headers and JSON. */
-export async function api(base, token, path, { method = "GET", body } = {}) {
+async function api(base, token, path, { method = "GET", body } = {}) {
   const headers = { authorization: `Bearer ${token}` };
   if (body !== undefined) headers["content-type"] = "application/json";
   const response = await fetch(new URL(path, base), {
@@ -228,7 +228,7 @@ export function limitedRequests(metricsText) {
 }
 
 /** The instance's metrics, read with its token. */
-export async function metrics(base, token) {
+async function metrics(base, token) {
   const response = await fetch(new URL("/metrics", base), {
     headers: { authorization: `Bearer ${token}` },
   });

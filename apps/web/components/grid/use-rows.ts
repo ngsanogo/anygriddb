@@ -89,7 +89,7 @@ type Snapshot = {
 };
 
 /** Why a view's filter cannot be applied (`rows.read`). */
-export type ViewFilterFault = "unreadable" | "gone" | "changed";
+type ViewFilterFault = "unreadable" | "gone" | "changed";
 
 export type RowsState = Snapshot & {
   rowAt: (index: number) => RowItem | undefined;

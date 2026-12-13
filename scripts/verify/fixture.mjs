@@ -36,8 +36,8 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { apiOk, Session, signIn, signUpFirst } from "./client.mjs";
 
-export const STAGES = ["Draft", "Review", "Final"];
-export const TAGS = ["red", "green", "blue"];
+const STAGES = ["Draft", "Review", "Final"];
+const TAGS = ["red", "green", "blue"];
 
 /** The fields of the table that holds every type a client writes. */
 export const ITEM_FIELDS = [
@@ -121,7 +121,7 @@ const PIXEL = Buffer.from(
   "base64",
 );
 
-export async function bootstrap(base, installToken) {
+async function bootstrap(base, installToken) {
   const email = `admin-${randomBytes(4).toString("hex")}@verify.test`;
   const password = randomBytes(24).toString("hex");
   const { session, totpSecret } = await signUpFirst(base, {
@@ -248,7 +248,7 @@ async function fileDigest(session, key) {
   };
 }
 
-export async function snapshot(base, env) {
+async function snapshot(base, env) {
   const session = await signIn(base, {
     email: env.VERIFY_EMAIL,
     password: env.VERIFY_PASSWORD,

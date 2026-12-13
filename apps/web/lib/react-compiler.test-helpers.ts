@@ -22,7 +22,7 @@ import type { LoggerEvent } from "babel-plugin-react-compiler";
 // made the suite's last test, and went past its limit on a busy machine.
 
 /** How many parts the sources are compiled in: one test file each. */
-export const PARTS = 4;
+const PARTS = 4;
 
 const WEB = fileURLToPath(new URL("..", import.meta.url));
 const LIST = fileURLToPath(

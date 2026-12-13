@@ -180,7 +180,7 @@ function initialChoices(preview: Preview, target: ImportTarget): Choice[] {
   });
 }
 
-export const IMPORT_STEPS = ["file", "fields", "preview", "result"] as const;
+const IMPORT_STEPS = ["file", "fields", "preview", "result"] as const;
 export type ImportStep = (typeof IMPORT_STEPS)[number];
 
 /**

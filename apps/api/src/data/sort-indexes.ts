@@ -45,7 +45,7 @@ export const MAX_SORT_INDEXES = ceilingOf("view.sort_indexes");
  * one core. A larger one waits for the tables' owner, who builds it beside
  * the writes.
  */
-export const INLINE_BYTES = 64 * 1024 * 1024;
+const INLINE_BYTES = 64 * 1024 * 1024;
 
 /** One run at a time, the owner's build included: neither drops what the other builds. */
 const LOCK = "anygriddb.sort_indexes";
@@ -114,7 +114,7 @@ export async function queueSortIndexes(
  * What each table should have and has: the tables named, or every table
  * whose views order by a field or that has a sort index.
  */
-export async function planSortIndexes(
+async function planSortIndexes(
   db: Executor,
   tableIds?: readonly string[],
   onError?: (error: unknown, tableId: string) => void,

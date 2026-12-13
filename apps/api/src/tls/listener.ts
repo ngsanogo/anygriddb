@@ -46,7 +46,7 @@ const CIPHERS = [
 ].join(":");
 
 /** What the HTTPS server is given at its start (`serveCertificate` after). */
-export function serverTls(certificate: { key: string; cert: string }): {
+function serverTls(certificate: { key: string; cert: string }): {
   key: string;
   cert: string;
   minVersion: SecureVersion;
@@ -263,10 +263,7 @@ function answerPlain(socket: Socket, proxies?: PlainConnections): void {
  * for the connections `proxies` takes. Its TLS handling stays as it was:
  * the first byte is put back, and Node's TLS socket reads it from there.
  */
-export function redirectPlainHttp(
-  server: Server,
-  proxies?: PlainConnections,
-): void {
+function redirectPlainHttp(server: Server, proxies?: PlainConnections): void {
   const handlers = server.listeners("connection") as Array<
     (socket: Socket) => void
   >;

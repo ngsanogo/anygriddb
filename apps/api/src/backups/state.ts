@@ -16,7 +16,7 @@ import type { Database } from "@anygriddb/db";
 import { addJob, TASKS } from "../queue/jobs.js";
 
 /** Why the service could make no backup now, before it tries. */
-export type BackupTrouble = "folder" | "sign_in";
+type BackupTrouble = "folder" | "sign_in";
 
 /** What the service finds around it each time it looks. */
 export type ServiceFindings = {
