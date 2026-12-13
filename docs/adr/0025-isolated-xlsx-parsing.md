@@ -1,6 +1,6 @@
 # 0025 — XLSX files are parsed in an isolated worker
 
-- Status: Accepted; amended by 0183
+- Status: Accepted; amended by 0183, 0203
 - Date: 2026-11-07
 - Amends: the exceljs row of [0020](0020-kept-as-is.md)
 

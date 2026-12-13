@@ -1,5 +1,5 @@
 // Bundles the API for production: our code and the workspace packages
-// (TypeScript sources) go into dist/index.js, dist/import-worker.js,
+// (TypeScript sources) go into dist/index.js, dist/import-reader.js,
 // dist/script-runner.js, and dist/cli.js (the operator commands, split in
 // chunks beside it); npm packages stay external and are installed next to
 // them, native ones included.
@@ -82,11 +82,11 @@ const options = {
 };
 const server = await build({
   ...options,
-  // The import parser runs in a worker thread of its own (ADR 0025), and
-  // an automation's scripts in a process of their own (ADR 0099).
+  // An import's file is read in a process of its own (ADR 0203), and so
+  // are an automation's scripts (ADR 0099).
   entryPoints: {
     index: "src/index.ts",
-    "import-worker": "src/import-worker.ts",
+    "import-reader": "src/import-reader.ts",
     "script-runner": "src/automation-scripts/runner.ts",
   },
 });

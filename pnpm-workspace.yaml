@@ -62,9 +62,12 @@ overrides:
 # exceljs reads an XLSX import as a stream: unzipper ends it before the last
 # parts are read when a sheet is parked in a temporary file first, and the
 # import failed or lost its shared strings (import-file.test.ts).
+# It names that file itself: the library that did walked the whole path,
+# which a process confined to its folder may not (import-isolated.test.ts).
 # It also hands unzipper the most an archive may inflate to, and unzipper
 # counts what each part inflates to, whatever its headers say: it stopped
-# at nothing (import-isolated.test.ts).
+# at nothing. A part past it, or that its archive ends before, fails for
+# whoever reads it, who waited for it without end (import-file.test.ts).
 # mysql2 gives TLS no host for a server reached by address, and its
 # certificate was then checked against "localhost" (mysql.integration.test.ts).
 patchedDependencies:

@@ -1,3 +1,20 @@
+diff --git a/lib/PullStream.js b/lib/PullStream.js
+index 93f18e47d9aa24003d3806e2c583d67087310063..6461390a702b1672f3565bbf3d57fa8e50835f41 100644
+--- a/lib/PullStream.js
++++ b/lib/PullStream.js
+@@ -75,7 +75,11 @@ PullStream.prototype.stream = function(eof, includeEof) {
+     if (!done) {
+       if (self.finished) {
+         self.removeListener('chunk', pull);
+-        self.emit('error', new Error('FILE_ENDED'));
++        // Whoever reads this part is told too: the part would neither end nor
++        // fail, and be waited for.
++        const error = new Error('FILE_ENDED');
++        p.destroy(error);
++        self.emit('error', error);
+         return;
+       }
+ 
 diff --git a/lib/parse.js b/lib/parse.js
 index 0921f4ac27ae1a2cb01e4ee709eabff84187b902..14a8edddc8966d11f769b5077e394df72f80605a 100644
 --- a/lib/parse.js

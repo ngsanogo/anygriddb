@@ -9,10 +9,16 @@ import {
   linkedFilename,
   maxImportBytes,
   readImportFile,
+  scanImportFile,
   scanWorkbook,
   type SheetRow,
 } from "./import-file.js";
-import { cellsOf, onDisk, readImport } from "./import-file.test-helpers.js";
+import {
+  archiveOf,
+  cellsOf,
+  onDisk,
+  readImport,
+} from "./import-file.test-helpers.js";
 
 async function workbookBytes(rows: unknown[][]): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
@@ -602,6 +608,82 @@ describe("reading an import file", () => {
     expect(maxImportBytes("csv")).toBeGreaterThan(maxImportBytes("xlsx"));
     expect(maxImportBytes("xlsx")).toBeGreaterThan(maxImportBytes("json"));
   });
+});
+
+describe("a workbook that cannot be read to its end", () => {
+  const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const DOC =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const PACKAGE =
+    "http://schemas.openxmlformats.org/package/2006/relationships";
+  const SHEET = "xl/worksheets/sheet1.xml";
+  const parts = [
+    [
+      "xl/_rels/workbook.xml.rels",
+      `<Relationships xmlns="${PACKAGE}"><Relationship Id="rId1" Type="${DOC}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    ],
+    [
+      "xl/workbook.xml",
+      `<workbook xmlns="${MAIN}" xmlns:r="${DOC}"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    ],
+    ["xl/styles.xml", `<styleSheet xmlns="${MAIN}"></styleSheet>`],
+    [
+      "xl/sharedStrings.xml",
+      `<sst xmlns="${MAIN}"><si><t>Name</t></si><si><t>Initech</t></si></sst>`,
+    ],
+    [
+      SHEET,
+      `<worksheet xmlns="${MAIN}"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row><row r="2"><c r="A2" t="s"><v>1</v></c></row></sheetData></worksheet>`,
+    ],
+  ] as const;
+  // A sheet read before its strings is parked on the disk until they are.
+  const orders = [
+    ["read as it comes", parts],
+    ["parked first", [parts[4], ...parts.slice(0, 4)]],
+  ] as const;
+  const scan = (bytes: Buffer, entryBytes = 1_000_000) =>
+    onDisk(bytes, (path) =>
+      scanImportFile("xlsx", path, 100, "Field", {
+        entryBytes,
+        totalBytes: 10_000_000,
+      }),
+    );
+
+  // Each refusal is waited for a test's time only: a part that neither ends
+  // nor fails holds a reading's place until its time is up.
+  for (const [how, order] of orders) {
+    it(`is the same workbook, its sheet ${how}`, async () => {
+      const { preview } = await scan(archiveOf(order));
+      expect(preview.sample).toEqual([["Initech"]]);
+    });
+
+    it.each(parts.map(([name]) => name))(
+      `is refused at once when %s inflates past its ceiling, its sheet ${how}`,
+      async (name) => {
+        const long = order.map(
+          ([part, text]) =>
+            [
+              part,
+              part === name ? `${text}<!--${"x".repeat(300_000)}-->` : text,
+            ] as const,
+        );
+        await expect(scan(archiveOf(long), 100_000)).rejects.toMatchObject({
+          code: "invalid_import",
+          cause: { code: "ZIP_INFLATED_PAST_LIMIT" },
+        });
+      },
+    );
+
+    it.each(parts.map(([name]) => name))(
+      `is refused at once when the archive ends inside %s, its sheet ${how}`,
+      async (name) => {
+        await expect(scan(archiveOf(order, name))).rejects.toMatchObject({
+          code: "invalid_import",
+          cause: { message: "FILE_ENDED" },
+        });
+      },
+    );
+  }
 });
 
 describe("a workbook made a base", () => {

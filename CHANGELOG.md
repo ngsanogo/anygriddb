@@ -8,6 +8,21 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- **A file is read for an import in a process of its own** (ADR 0203). It
+  was read in a thread, whose memory ceiling did not always hold: a file
+  that took more could end the API process, and every page with it. The
+  process opens that file and nothing else of the instance, and has no
+  network. Nothing to do; a container that limits its processes
+  (`pids_limit`) needs room for two more, of a dozen threads each.
+
+### Fixed
+
+- **A workbook whose archive lies about its sizes is refused at once.** Its
+  reading waited for five minutes, and held one of the two places an
+  instance reads files in: others were told to try again later.
+
 ## 0.27.0 - 2026-12-14
 
 **If you copy tables through the API, read them again once.** `total` could be

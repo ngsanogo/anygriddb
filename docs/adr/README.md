@@ -266,7 +266,7 @@ record, whose number and file never change.
 
 | #                                                            | Decision                                                  | Status                                                    |
 | ------------------------------------------------------------ | --------------------------------------------------------- | --------------------------------------------------------- |
-| [0025](0025-isolated-xlsx-parsing.md)                        | XLSX parsing in an isolated worker                        | Accepted; amended by 0183                                 |
+| [0025](0025-isolated-xlsx-parsing.md)                        | XLSX parsing in an isolated worker                        | Accepted; amended by 0183, 0203                           |
 | [0037](0037-airtable-import.md)                              | Airtable import through its Web API                       | Accepted                                                  |
 | [0039](0039-snapshot-archives.md)                            | Base snapshots as ZIP archives, with files and members    | Accepted; amended by 0108                                 |
 | [0064](0064-imports-read-as-they-are-written.md)             | Streaming imports                                         | Accepted; amended by 0188                                 |
@@ -283,6 +283,7 @@ record, whose number and file never change.
 | [0169](0169-an-imports-file-is-kept-while-it-may-be-read.md) | Import files retained while in use                        | Accepted (amends 0149)                                    |
 | [0181](0181-groups-come-back-while-still-in-the-base.md)     | Restore points restore group access                       | Accepted (amends 0077)                                    |
 | [0183](0183-an-archive-is-counted-as-it-inflates.md)         | Decompression limits and bounded parsing concurrency      | Accepted (amends 0025)                                    |
+| [0203](0203-a-file-is-read-in-a-process-of-its-own.md)       | Uploaded files parsed in a confined child process         | Accepted (amends 0025)                                    |
 | [0188](0188-an-import-reads-a-file-from-a-link.md)           | Import from a URL                                         | Accepted (amends 0064, 0125); amended by 0192             |
 | [0192](0192-a-share-link-is-read-as-its-file.md)             | Import from file-sharing links, workbooks included        | Accepted (amends 0078, 0188)                              |
 | [0197](0197-the-instance-makes-its-own-backups.md)           | Built-in scheduled backups                                | Accepted (amends 0160)                                    |
