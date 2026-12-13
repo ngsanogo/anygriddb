@@ -70,7 +70,7 @@ describe("opening a session", () => {
         provider: "oidc",
         mustEndAt: new Date(Date.now() - 1_000),
       }),
-    ).rejects.toMatchObject({ code: "invalid_credentials" });
+    ).rejects.toMatchObject({ code: "challenge_expired" });
     expect(await sessionsOf(userId)).toEqual([]);
     const end = new Date(Date.now() + 60_000);
     const opened = await createSession(db, userId, {
