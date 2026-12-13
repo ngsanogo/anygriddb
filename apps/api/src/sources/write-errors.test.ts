@@ -133,6 +133,27 @@ describe("writeError", () => {
     ).toMatchObject({ code: "source_write_refused", detail: "Closed" });
   });
 
+  it("says which right SQL Server's account lacks to make a schema or a table", () => {
+    // CREATE SCHEMA refused: 15247, then 2759, "failed due to previous errors".
+    for (const refused of [
+      new AggregateError([
+        failure({
+          number: 15247,
+          message: "User does not have permission to perform this action.",
+        }),
+        failure({ number: 2759, message: "CREATE SCHEMA failed." }),
+      ]),
+      failure({
+        number: 262,
+        message: "CREATE TABLE permission denied in database 'erp'.",
+      }),
+    ]) {
+      expect(writeError("sqlserver", refused)?.code).toBe(
+        "source_write_denied",
+      );
+    }
+  });
+
   it("reads the first of the errors tedious gathers", () => {
     // A refused statement, then 3621: "The statement has been terminated."
     const gathered = new AggregateError([

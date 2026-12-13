@@ -24,6 +24,7 @@ import { narrowOn } from "../data/rules.test-helpers.js";
 import { loadRowScope, updateRows } from "../services/rows.js";
 import { createTestDatabase } from "../test-database.js";
 import { exposeTables, setTableWrites } from "./expose.js";
+import { attachHome } from "./host-table.js";
 import { exerciseHostedBase } from "./host-table.test-helpers.js";
 import { setSourcePools, SourcePools } from "./pools.js";
 import { checkConnection, createSource } from "./sources.js";
@@ -892,7 +893,7 @@ describe("SQL Server sources", () => {
         `set nocount on; ${query}`,
       ]);
     const granted = await sqlcmd(
-      `create login holder with password = '${READER_PASSWORD}'; create user holder for login holder; grant create schema, create table to holder`,
+      `create login holder with password = '${READER_PASSWORD}'; create user holder for login holder`,
     );
     expect(granted?.exitCode, granted?.output).toBe(0);
     const deps = { db, key, settings };
@@ -904,6 +905,13 @@ describe("SQL Server sources", () => {
       connectionLimit: 2,
       timeZone: "UTC",
     });
+    // Without the rights the guide asks for, it says that they lack.
+    const base = await insertBase(db, admin, { name: "Too soon" });
+    await expect(
+      attachHome(db, admin, base.id, source.id),
+    ).rejects.toMatchObject({ code: "source_write_denied" });
+    const rights = await sqlcmd("grant create schema, create table to holder");
+    expect(rights?.exitCode, rights?.output).toBe(0);
     await exerciseHostedBase({
       deps,
       admin,

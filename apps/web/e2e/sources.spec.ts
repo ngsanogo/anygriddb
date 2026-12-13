@@ -154,6 +154,27 @@ test("an administrator shows a client's tables in a base, read where they live",
       page.getByRole("cell", { name: `ERP ${stamp}`, exact: true }),
     ).toBeVisible();
 
+    // Edited, the form is tried as it stands, not as it was saved, with
+    // the password kept; then as it was.
+    await page
+      .getByRole("row", { name: new RegExp(`ERP ${stamp}`) })
+      .getByRole("link", { name: "Edit" })
+      .click();
+    const tried = connection.getByRole("button", {
+      name: "Test the connection",
+    });
+    const name = connection.getByLabel("Database", { exact: true });
+    await name.fill(`${database}_gone`);
+    await tried.click();
+    await expect(connection.getByRole("alert")).toHaveText(
+      "Database not found on the source",
+    );
+    await name.fill(database);
+    await tried.click();
+    await expect(page.getByText(/^Connected \(version /)).toBeVisible();
+    await connection.getByRole("button", { name: "Cancel" }).click();
+    await expect(page).toHaveURL(/\/admin\/sources$/);
+
     // The administrator picks the tables; nothing shows by default.
     await page
       .getByRole("row", { name: new RegExp(`ERP ${stamp}`) })
@@ -231,8 +252,12 @@ test("an administrator shows a client's tables in a base, read where they live",
       (response) =>
         response.url().includes("admin.sources.setWrites") && response.ok(),
     );
-    await invoices.getByLabel("Edit rows").check();
+    const edits = invoices.getByLabel("Edit rows");
+    await edits.check();
     await enabled;
+    // It moves at once, then shows what the server kept.
+    await expect(edits).toBeEnabled();
+    await expect(edits).toBeChecked();
     await page.keyboard.press("Escape");
 
     await page.goto("/");

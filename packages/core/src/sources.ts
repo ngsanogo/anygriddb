@@ -79,7 +79,14 @@ export const DEFAULT_COPY_INTERVAL_MINUTES = 60;
 const PEM = /^-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----\s*$/;
 
 /** A pasted PEM certificate authority or self-signed leaf. */
-export const pemCertificateSchema = z.string().trim().max(65_536).regex(PEM);
+export const pemCertificateSchema = z
+  .string()
+  .trim()
+  .max(65_536)
+  .refine((text) => PEM.test(text), {
+    error: "Not a PEM certificate",
+    params: { code: "invalid_certificate" },
+  });
 
 /** A host name or an IP address, as typed: no scheme, no port, no path. */
 export const hostSchema = z

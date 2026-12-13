@@ -15,9 +15,28 @@ import {
   generateKeyPairSync,
   randomBytes,
   sign,
+  X509Certificate,
   type KeyObject,
 } from "node:crypto";
 import { isIP } from "node:net";
+import { AppError } from "@anygriddb/core";
+
+/**
+ * Refuses a pasted certificate, or one of a chain, that cannot be read: cut
+ * or altered on the way. A TLS context takes such a text without a word,
+ * and the server it should vouch for is then the one that looks at fault.
+ */
+export function assertCertificates(pem: string): void {
+  const blocks =
+    pem.match(
+      /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g,
+    ) ?? [];
+  try {
+    blocks.forEach((block) => new X509Certificate(block));
+  } catch (error) {
+    throw new AppError("invalid_certificate", { cause: error });
+  }
+}
 
 function length(size: number): Buffer {
   if (size < 0x80) return Buffer.from([size]);

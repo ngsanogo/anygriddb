@@ -7,6 +7,7 @@ import { keyRing } from "../auth/key-ring.js";
 import { removeTable } from "../data/tables.js";
 import { addComment, countComments } from "../data/comments.js";
 import { randomBytes } from "node:crypto";
+import { isIP } from "node:net";
 import { AppError, buildReadRows, homePhysicalName } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -178,6 +179,58 @@ describe("PostgreSQL sources", () => {
     );
     // A PostgreSQL server is not the engine chosen: nothing signs in.
     expect(await refused({ engine: "sqlserver" })).toBe("source_unreachable");
+  });
+
+  it("tells an address pg_hba.conf keeps out from a wrong password, and whom it tells the address", async () => {
+    const rule = "host all all all reject";
+    const hba = async (command: string) => {
+      const done = await server?.exec([
+        "bash",
+        "-c",
+        `${command} "$PGDATA/pg_hba.conf" && psql -U postgres -c 'select pg_reload_conf()'`,
+      ]);
+      expect(done?.exitCode, done?.output).toBe(0);
+    };
+    const deps = { db, key, settings };
+    const source = await createSource(deps, admin, {
+      name: "Kept out",
+      ...connection(),
+      connectionLimit: 2,
+    });
+    const own = new SourcePools({ db, key, settings, log: () => undefined });
+    try {
+      await hba(`sed -i '1i ${rule}'`);
+      // The server reads its file again a moment after it is asked to.
+      const refused = await vi.waitFor(async () => {
+        const error: unknown = await checkConnection(
+          settings,
+          connection(),
+        ).catch((raised: unknown) => raised);
+        expect(error).toMatchObject({ code: "source_address_refused" });
+        return error as AppError;
+      });
+      // The administrator who checks is given what the server has to allow.
+      expect(isIP(refused.detail ?? "")).not.toBe(0);
+      const read: unknown = await own
+        .read(source.id, (run) => run({ text: "select 1", values: [] }))
+        .catch((raised: unknown) => raised);
+      expect(read).toMatchObject({ code: "source_address_refused" });
+      expect((read as AppError).detail).toBeUndefined();
+      expect((read as AppError).message).not.toContain(refused.detail);
+    } finally {
+      await hba("sed -i '1d'");
+      await own.close();
+    }
+    await vi.waitFor(() => checkConnection(settings, connection()));
+    await deleteSource(deps, admin, source.id);
+  });
+
+  it("refuses a certificate cut on its way, rather than the server it names", async () => {
+    const lines = certificate.trim().split("\n");
+    const cut = [...lines.slice(0, 3), ...lines.slice(4)].join("\n");
+    await expect(
+      checkConnection(settings, connection({ tlsCa: cut })),
+    ).rejects.toMatchObject({ code: "invalid_certificate" });
   });
 
   it("reads the tables the account may read, with their keys and rights", async () => {

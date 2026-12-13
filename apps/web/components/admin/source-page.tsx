@@ -202,6 +202,17 @@ function SourceForm(props: {
     };
   }
 
+  /** What the form says of a source saved before; no password, the one kept. */
+  function change(id: string) {
+    const { password: typed, replicaPassword: typedReplica, ...next } = input();
+    return {
+      id,
+      ...next,
+      ...(typed ? { password: typed } : {}),
+      ...(typedReplica ? { replicaPassword: typedReplica } : {}),
+    };
+  }
+
   // What the page holds that was not saved: leaving it asks first.
   const shown = JSON.stringify(input());
   const [kept] = useState(shown);
@@ -220,18 +231,11 @@ function SourceForm(props: {
 
   async function test() {
     await run(async () => {
-      if (existing && !password && !retype) {
-        const result = await trpc.admin.sources.check.mutate({
-          id: existing.id,
-        });
-        toast.success(
-          result.replicaServerVersion
-            ? t`Connected (primary ${{ version: result.serverVersion }}, replica ${{ replica: result.replicaServerVersion }})`
-            : t`Connected (version ${{ version: result.serverVersion }})`,
-        );
-        return;
-      }
-      const result = await trpc.admin.sources.test.mutate(input());
+      const result = !existing
+        ? await trpc.admin.sources.test.mutate(input())
+        : shown === kept
+          ? await trpc.admin.sources.check.mutate({ id: existing.id })
+          : await trpc.admin.sources.testChange.mutate(change(existing.id));
       toast.success(
         result.replicaServerVersion
           ? t`Connected (primary ${{ version: result.serverVersion }}, replica ${{ replica: result.replicaServerVersion }})`
@@ -244,28 +248,7 @@ function SourceForm(props: {
     event.preventDefault();
     void run(async () => {
       if (existing) {
-        const next = input();
-        await trpc.admin.sources.update.mutate({
-          id: existing.id,
-          name: next.name,
-          engine: next.engine,
-          host: next.host,
-          port: next.port,
-          database: next.database,
-          username: next.username,
-          tlsCa: next.tlsCa,
-          allowPlaintext: next.allowPlaintext,
-          connectionLimit: next.connectionLimit,
-          queryTimeoutMs: next.queryTimeoutMs,
-          timeZone: next.timeZone,
-          sideSchema: next.sideSchema,
-          replicaHost: next.replicaHost,
-          replicaPort: next.replicaPort,
-          replicaDatabase: next.replicaDatabase,
-          replicaUsername: next.replicaUsername,
-          ...(password ? { password } : {}),
-          ...(replicaPassword ? { replicaPassword } : {}),
-        });
+        await trpc.admin.sources.update.mutate(change(existing.id));
       } else {
         await trpc.admin.sources.create.mutate(input());
       }

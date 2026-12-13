@@ -24,6 +24,7 @@ import {
   listSourceTables,
   listSources,
   recheckSource,
+  testSourceChange,
   testSource,
   updateSource,
   type SourceDeps,
@@ -152,6 +153,16 @@ export const sourcesRouter = t.router({
         const admin = await requireInstance(ctx);
         await assertMayRelax(ctx, admin, input.allowPlaintext, input.id);
         return updateSource(sourceDeps(ctx), admin.id, input, ctx.req.ip);
+      }),
+    ),
+  // As `test`, for a source saved before: the password nobody typed again
+  // is the one stored, so the proof is asked as for the change itself.
+  testChange: asking({ asks: ["sources.manage"] })
+    .input(sourceUpdateSchema)
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        await requireInstance(ctx);
+        return testSourceChange(sourceDeps(ctx), input);
       }),
     ),
   check: asking({ asks: ["sources.manage"] })

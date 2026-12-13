@@ -34,7 +34,7 @@ import type {
   SourceTable,
   TableScope,
 } from "../types.js";
-import { connectionError } from "./errors.js";
+import { connectionError } from "../connection-error.js";
 import type {
   ConnectOptions,
   CopyConnector,

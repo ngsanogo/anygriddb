@@ -47,6 +47,20 @@ describe("Oracle sign-in errors", () => {
     expect(
       oracleSourceError(failure("ORA-12514: Cannot connect", 12514)).code,
     ).toBe("source_unknown_database");
+    expect(
+      oracleSourceError(
+        failure(
+          'NJS-518: cannot connect to Oracle Database. Service "ERP" is not registered with the listener at host 10.0.0.9 port 2484.',
+        ),
+      ).code,
+    ).toBe("source_unknown_database");
+    expect(
+      oracleSourceError(
+        failure(
+          'NJS-510: connection to host 10.0.0.9 port 2484 timed out. Request exceeded "connectTimeout" of 10 seconds.',
+        ),
+      ),
+    ).toMatchObject({ code: "source_unreachable", detail: "ETIMEDOUT" });
   });
 
   it("keep anything else as unreachable, never as the thick client", () => {

@@ -287,6 +287,8 @@ export const ERRORS = {
   invalid_group: [BAD, "Invalid group"],
   invalid_aggregate: [BAD, "Invalid aggregate"],
   invalid_limit: [BAD, "Invalid limit"],
+  /** A pasted text that is no certificate, or one cut on the way. */
+  invalid_certificate: [BAD, "Invalid certificate"],
   invalid_offset: [BAD, "Invalid offset"],
   invalid_body: [BAD, "Invalid body"],
 
@@ -423,6 +425,8 @@ export const ERRORS = {
   source_tls_unavailable: [BAD, "Source does not offer TLS"],
   source_tls_failed: [BAD, "Source certificate not trusted"],
   source_auth_failed: [BAD, "Source sign-in failed"],
+  /** The server takes no such connection from AnyGridDB: `detail` is the address it saw. */
+  source_address_refused: [BAD, "Source refuses this address"],
   source_unknown_database: [BAD, "Source database not found"],
   source_admin_account: [BAD, "Source account is an administrator"],
   /** The account signs in, and is refused an act it needs: `detail` names it. */

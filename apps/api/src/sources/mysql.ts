@@ -2,6 +2,11 @@ import { AppError, cutAt } from "@anygriddb/core";
 import mysql from "mysql2/promise";
 import type { SourceCheck, SourceConnection } from "./types.js";
 import { ANSWER_GRACE_MS, unanswered } from "./answer-limit.js";
+import {
+  addressRefused,
+  certificateCode,
+  connectionError,
+} from "./connection-error.js";
 
 /**
  * The oldest servers supported: window functions and JSON_TABLE; on MySQL,
@@ -221,26 +226,6 @@ export async function checkMysql(
   return { serverVersion };
 }
 
-const TLS_CODES = new Set([
-  "SELF_SIGNED_CERT_IN_CHAIN",
-  "DEPTH_ZERO_SELF_SIGNED_CERT",
-  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
-  "CERT_HAS_EXPIRED",
-  "CERT_NOT_YET_VALID",
-  "ERR_TLS_CERT_ALTNAME_INVALID",
-]);
-
-const NETWORK_CODES = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "ETIMEDOUT",
-]);
-
 /** What went wrong, as an administrator can fix it; never the raw text. */
 export function mysqlSourceError(error: unknown): AppError {
   if (error instanceof AppError) return error;
@@ -260,6 +245,10 @@ export function mysqlSourceError(error: unknown): AppError {
     error && typeof error === "object" && "errno" in error
       ? Number(error.errno)
       : undefined;
+  // 1130: no account of this name for where AnyGridDB calls from; 1129:
+  // the server blocked that host after too many broken connections.
+  if (error instanceof Error && (errno === 1130 || errno === 1129))
+    return addressRefused(error);
   // MySQL's statement time limit (3024) and MariaDB's (1969, which mysql2
   // does not name), a lock waited for past it (1205: a write says the row
   // is busy before this), or no answer within it.
@@ -267,12 +256,11 @@ export function mysqlSourceError(error: unknown): AppError {
     return new AppError("source_timeout");
   if (code === "HANDSHAKE_NO_SSL_SUPPORT" || /secure connection/i.test(message))
     return new AppError("source_tls_unavailable");
-  // mysql2 reports a certificate it could not verify under its own code.
-  if (code === "HANDSHAKE_SSL_ERROR")
-    return new AppError("source_tls_failed", code);
-  if (code && (TLS_CODES.has(code) || code.startsWith("ERR_TLS")))
-    return new AppError("source_tls_failed", code);
-  if (code && NETWORK_CODES.has(code))
-    return new AppError("source_unreachable", code);
-  return new AppError("source_unreachable");
+  // mysql2 writes its own code over that of a certificate it refuses.
+  if (code === "HANDSHAKE_SSL_ERROR") {
+    return new AppError("source_tls_failed", certificateCode(message) ?? code, {
+      cause: error,
+    });
+  }
+  return connectionError(error) ?? new AppError("source_unreachable");
 }

@@ -144,9 +144,13 @@ function sqlServer(error: unknown): Mapped | undefined {
     case 8114:
     case 544:
       return { code: "source_value_invalid", detail: column };
+    // 262: no right to make a table; 15247, then 2759: nor a schema.
     case 229:
     case 230:
+    case 262:
+    case 2759:
     case 3906:
+    case 15247:
       return { code: "source_write_denied" };
     case 1222:
     case 1205:
