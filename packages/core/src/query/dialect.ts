@@ -969,6 +969,9 @@ function mysqlKeyOrder(sql: string): string {
   return `cast(concat(left(cast(${sql} as char), ${String(MYSQL_KEY_CHARS)}), sha2(${sql}, 256)) as binary)`;
 }
 
+/** A limit that leaves no row out: the engines have no word for it. */
+const MYSQL_EVERY_ROW = "18446744073709551615";
+
 /**
  * What a statement groups its keys by. MySQL compares them whole, as JSON.
  * MariaDB has them as text: a long one is grouped by its digest, and the
@@ -992,7 +995,10 @@ function mysqlGrouping(
       (key, index) =>
         `(case when ${by[index] ?? ""} is not null then min(cast(${key} as char)) end) as ${key}`,
     ),
-    source: `select s.*, ${marks.join(", ")} from (${source}) s`,
+    // With a limit MariaDB keeps the rows apart, each key computed once. It
+    // would write the key in place of each of its names otherwise, and read
+    // a list of links as many times.
+    source: `select s.*, ${marks.join(", ")} from (${source} limit ${MYSQL_EVERY_ROW}) s`,
   };
 }
 
