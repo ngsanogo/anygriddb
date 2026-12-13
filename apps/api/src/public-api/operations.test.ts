@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createBodySchema, recordIds, updateBodySchema } from "./operations.js";
+import {
+  announcedTotal,
+  createBodySchema,
+  recordIds,
+  updateBodySchema,
+} from "./operations.js";
 import { listQuerySchema } from "./types.js";
 
 describe("recordIds", () => {
@@ -78,5 +83,27 @@ describe("the bodies of a write", () => {
     ]) {
       expect(updateBodySchema.safeParse(body).success).toBe(false);
     }
+  });
+});
+
+describe("the total a page announces", () => {
+  const rows = (count: number) => Array.from({ length: count }, () => ({}));
+  const asked = { offset: 900, limit: 100 };
+
+  it("is the count, where there is one", () => {
+    expect(
+      announcedTotal(
+        { total: 1000, totalEstimated: false, rows: rows(100) },
+        asked,
+      ),
+    ).toBe(1000);
+  });
+
+  it("leaves room for a next page after a full one, when it is an estimate", () => {
+    const estimated = (total: number, read: number) =>
+      announcedTotal({ total, totalEstimated: true, rows: rows(read) }, asked);
+    expect(estimated(1000, 100)).toBe(1001);
+    expect(estimated(5000, 100)).toBe(5000);
+    expect(estimated(1000, 0)).toBe(1000);
   });
 });

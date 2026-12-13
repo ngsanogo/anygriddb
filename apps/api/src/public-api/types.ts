@@ -23,6 +23,12 @@ function wholeNumber(bounds: { min: number; max: number; fallback: number }) {
   );
 }
 
+/** A yes or no as a query writes one, or as a tool's argument is one. */
+const yesOrNo = z.preprocess(
+  (value) => (value === "true" ? true : value === "false" ? false : value),
+  z.boolean().default(false),
+);
+
 /**
  * What a list of records takes in its query. The document's parameters are
  * written from it, so that it cannot say otherwise than the server reads.
@@ -33,6 +39,9 @@ export const listQuerySchema = z.object({
   ),
   offset: wholeNumber({ min: 0, max: 10_000_000, fallback: 0 }).describe(
     "Records to skip",
+  ),
+  exactTotal: yesOrNo.describe(
+    "Count the records of a table read whole, however many it holds. `total` is otherwise estimated past a million, and `totalEstimated` says so",
   ),
   view: z
     .uuid()

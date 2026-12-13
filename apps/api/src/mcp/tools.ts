@@ -160,7 +160,7 @@ export function registerPublicApiTools(
     {
       title: "List records",
       description:
-        "A page of a table's records, filtered, sorted and searched on the server, with the total that matches. A field left out of a record is empty.",
+        "A page of a table's records, filtered, sorted and searched on the server, with the total that matches (an estimate when totalEstimated says so). A field left out of a record is empty.",
       inputSchema: z.strictObject({
         tableId: z.uuid(),
         ...listQuerySchema.shape,

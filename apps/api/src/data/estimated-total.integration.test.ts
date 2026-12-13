@@ -9,6 +9,9 @@ import { runStatement, type Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { loadBindings } from "../auth/access.js";
+import { listRecords } from "../public-api/operations.js";
+import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import { withAudit } from "./audit-context.js";
 import { loadEngine } from "./engine.js";
@@ -37,7 +40,12 @@ describe("the estimated total of a large table", () => {
 
   async function page(offset: number, exact = false) {
     const { engine } = await loadEngine(db, tableId, () => true);
-    return readPage(db, engine, { offset, limit: 100 }, { total: true, exact });
+    return readPage(
+      db,
+      engine,
+      { offset, limit: 100 },
+      { total: true, ...(exact ? { countUpTo: Infinity } : {}) },
+    );
   }
 
   beforeAll(async () => {
@@ -90,6 +98,73 @@ describe("the estimated total of a large table", () => {
     expect(last).toMatchObject({ total: 12_000, totalEstimated: true });
   });
 
+  it("is counted for a program that reads by the total, and said when it is not", async () => {
+    const deps = {
+      db,
+      bus: recordingBus().bus,
+      publicUrl: "https://grid.example.org",
+      log: () => undefined,
+    };
+    const person = {
+      id: owner,
+      email: `owner-${suffix}@example.org`,
+      displayName: "Olive",
+      isAdmin: false,
+      isSupport: false,
+      isAuditor: false,
+      instanceRoles: [],
+    };
+    const bindings = await loadBindings(db, owner);
+    const list = async (query: Record<string, unknown>) => {
+      const { records, ...said } = await listRecords(
+        deps,
+        { user: person, bindings },
+        tableId,
+        { limit: "1000", ...query },
+      );
+      return { read: records.length, ...said };
+    };
+    // The statistics say 10,500: a reader who stopped there lost the rest.
+    expect(await list({})).toEqual({
+      read: 1000,
+      total: 12_000,
+      totalEstimated: false,
+      offset: 0,
+    });
+    let read = 0;
+    for (let total = 1; read < total;) {
+      const page = await list({ offset: String(read) });
+      read += page.read;
+      total = page.total;
+    }
+    expect(read).toBe(12_000);
+    // Past a million by its statistics, a table is not counted unasked.
+    const says = async (rows: number) => {
+      await sql`select pg_restore_relation_stats('schemaname', 'public', 'relname', ${physical}::text, 'reltuples', ${rows}::real)`.execute(
+        asOwner,
+      );
+    };
+    await says(2_000_000);
+    try {
+      expect(await list({})).toMatchObject({
+        total: 2_000_000,
+        totalEstimated: true,
+      });
+      for (const exactTotal of ["true", true]) {
+        expect(await list({ exactTotal })).toMatchObject({
+          total: 12_000,
+          totalEstimated: false,
+        });
+      }
+      await expect(list({ exactTotal: "yes" })).rejects.toMatchObject({
+        code: "invalid_query",
+        detail: "exactTotal",
+      });
+    } finally {
+      await says(10_500);
+    }
+  });
+
   it("keeps the page, and the transaction it is read in, when its count runs past the time limit", async () => {
     const { engine } = await loadEngine(db, tableId, () => true);
     // The count's place is taken by a statement the server stops as it
@@ -135,7 +210,7 @@ describe("the estimated total of a large table", () => {
           within,
           engine,
           { offset: 0, limit: 100 },
-          { total: true, exact: true },
+          { total: true, countUpTo: Infinity },
         );
         expect(counted.totalEstimated).toBe(true);
         return readPage(

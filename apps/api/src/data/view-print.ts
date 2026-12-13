@@ -105,7 +105,7 @@ export async function readViewPrint(
     db,
     engine,
     { ...spec, limit: 1, fields },
-    { total: true, exact: true, groups: "none" },
+    { total: true, countUpTo: Infinity, groups: "none" },
   );
   if ((counted.total ?? 0) > MAX_PRINT_ROWS) {
     throw new AppError("print_too_large");

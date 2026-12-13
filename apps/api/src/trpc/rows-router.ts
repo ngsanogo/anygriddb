@@ -333,7 +333,7 @@ export const rowsRouter = t.router({
         }
         const page = await readPage(ctx.db, engine, spec, {
           total: input.withTotal,
-          exact: input.exactTotal,
+          ...(input.exactTotal ? { countUpTo: Infinity } : {}),
           groups: input.withGroups,
           budget: ctx.readBudget,
         });

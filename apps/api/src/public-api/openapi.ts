@@ -379,7 +379,16 @@ export function buildOpenApi(
                   type: "object",
                   properties: {
                     records: { type: "array", items: record },
-                    total: { type: "integer" },
+                    total: {
+                      type: "integer",
+                      description:
+                        "The records the request matches, every page together",
+                    },
+                    totalEstimated: {
+                      type: "boolean",
+                      description:
+                        "Whether `total` is an estimate: the table is read whole and holds more than a million records, or counting them took too long. Ask `exactTotal` for the count",
+                    },
                     offset: { type: "integer" },
                   },
                 },

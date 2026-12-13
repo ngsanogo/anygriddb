@@ -707,7 +707,7 @@ export async function importIntoTable(
       db,
       engine,
       { limit: 1, fields: [] },
-      { total: true, exact: true },
+      { total: true, countUpTo: Infinity },
     );
     if ((counted.total ?? 0) > MAX_COPY_ROWS) {
       throw new AppError("too_many_rows");

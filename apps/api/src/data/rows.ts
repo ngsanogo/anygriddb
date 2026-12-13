@@ -276,8 +276,13 @@ function groupRows(
   );
 }
 
-/** Above this many rows by its statistics, a table's total is estimated. */
-const ESTIMATE_FROM = 10_000;
+/**
+ * A table read whole is counted up to this many rows, by its statistics,
+ * and its total estimated past it, unless its reader asks for another
+ * number (`countUpTo`): a screen draws its first page sooner, and says
+ * "about".
+ */
+const COUNTED_UP_TO = 10_000;
 
 function parseEstimate(
   row: Record<string, unknown> | undefined,
@@ -365,7 +370,8 @@ export async function readPage(
   spec: ReadSpec,
   options: {
     total: boolean;
-    exact?: boolean;
+    /** Rows past which a whole table's total is estimated; none if infinite. */
+    countUpTo?: number;
     groups?: GroupsWanted;
     budget?: ReadBudget;
   },
@@ -391,6 +397,7 @@ export async function readPage(
   // (`inOneSnapshot`) it runs under a savepoint and rolls back to it, so
   // the next read still answers; in the page's own nothing follows it.
   const shared = db.isTransaction;
+  const { countUpTo = COUNTED_UP_TO } = options;
   return readTransaction(db, engine, async (run, stream) => {
     const rows = (await pageRows(
       page,
@@ -426,7 +433,7 @@ export async function readPage(
           )[0],
         )
       : null;
-    if (!options.exact && estimate !== null && estimate >= ESTIMATE_FROM) {
+    if (estimate !== null && estimate >= countUpTo) {
       return {
         rows,
         total: Math.max(estimate, seen),
@@ -461,18 +468,18 @@ export async function readPage(
 /**
  * How many rows of a native table a read keeps. Same rule as external
  * tables: an unfiltered large table gives the planner's estimate instead
- * of paying for COUNT(*) each time, unless `exact` asks for the count.
+ * of paying for COUNT(*) each time, up to the number `countUpTo` gives.
  */
 async function nativeTotal(
   db: Database,
   engine: EngineCatalog,
   spec: ReadSpec,
-  options: { seen: number; exact: boolean },
+  options: { seen: number; countUpTo: number },
 ): Promise<{ total: number; estimated: boolean }> {
   const estimate = readsEveryRow(engine, spec)
     ? await estimateNativeRows(db, engine)
     : null;
-  if (!options.exact && estimate !== null && estimate >= ESTIMATE_FROM) {
+  if (estimate !== null && estimate >= options.countUpTo) {
     // Statistics taken before the table grew may say fewer rows than the
     // page has passed: never fewer than those.
     return { total: Math.max(estimate, options.seen), estimated: true };
@@ -493,13 +500,18 @@ async function nativeTotal(
 
 /**
  * How many rows of a native table its reader sees, every one of them
- * (their row rules applied): estimated past `ESTIMATE_FROM`.
+ * (their row rules applied): estimated past `COUNTED_UP_TO`.
  */
 export function countVisibleRows(
   db: Database,
   engine: EngineCatalog,
 ): Promise<{ total: number; estimated: boolean }> {
-  return nativeTotal(db, engine, { limit: 1 }, { seen: 0, exact: false });
+  return nativeTotal(
+    db,
+    engine,
+    { limit: 1 },
+    { seen: 0, countUpTo: COUNTED_UP_TO },
+  );
 }
 
 function isReadTimeout(error: unknown): boolean {
@@ -563,7 +575,8 @@ async function readExternalPage(
   spec: ReadSpec,
   options: {
     total: boolean;
-    exact?: boolean;
+    /** Rows past which a whole table's total is estimated; none if infinite. */
+    countUpTo?: number;
     groups?: GroupsWanted;
     budget?: ReadBudget;
   },
@@ -616,12 +629,16 @@ async function readExternalPage(
   const merged = await mergeControlPlane(db, engine, rows, clientSpec.fields);
   if (!options.total)
     return { rows: merged, total: null, totalEstimated: false, groups };
+  const seen = (clientSpec.offset ?? 0) + merged.length;
+  // As for a native table: a page shorter than its limit read the last row.
+  if (merged.length < clientSpec.limit && (merged.length > 0 || seen === 0)) {
+    return { rows: merged, total: seen, totalEstimated: false, groups };
+  }
   const estimate = readsEveryRow(engine, clientSpec)
     ? await estimateRows(db, engine)
     : null;
   // At least the rows already seen, whatever the estimate says.
-  const seen = (clientSpec.offset ?? 0) + merged.length;
-  if (!options.exact && estimate !== null && estimate >= ESTIMATE_FROM) {
+  if (estimate !== null && estimate >= (options.countUpTo ?? COUNTED_UP_TO)) {
     return {
       rows: merged,
       total: Math.max(estimate, seen),

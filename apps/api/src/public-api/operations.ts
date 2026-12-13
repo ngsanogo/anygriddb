@@ -533,6 +533,28 @@ export async function openApiDocument(
   return buildOpenApi(base, described, deps.publicUrl);
 }
 
+/**
+ * A table read whole is counted up to this many records, and its total
+ * estimated past it. Far above what a screen counts (`countUpTo`): a program
+ * reads pages until the total, where a person sees "about".
+ */
+const COUNTED_UP_TO = 1_000_000;
+
+/**
+ * The total a page announces. Statistics may say fewer records than there
+ * are: after a full page an estimate leaves room for one more, so that
+ * whoever reads until the total never stops before the last record.
+ */
+export function announcedTotal(
+  page: { total: number | null; totalEstimated: boolean; rows: unknown[] },
+  asked: { offset: number; limit: number },
+): number {
+  const total = page.total ?? 0;
+  return page.totalEstimated && page.rows.length === asked.limit
+    ? Math.max(total, asked.offset + page.rows.length + 1)
+    : total;
+}
+
 export async function listRecords(
   deps: PublicApiDeps,
   actor: Actor,
@@ -587,7 +609,11 @@ export async function listRecords(
       timeZone: safeTimeZone(query.data.timeZone),
       me: rulesOwner(actor.user.id),
     },
-    { total: true, budget: actor.readBudget },
+    {
+      total: true,
+      countUpTo: query.data.exactTotal ? Infinity : COUNTED_UP_TO,
+      budget: actor.readBudget,
+    },
   );
   await enrichAttachments(
     deps.db,
@@ -602,7 +628,8 @@ export async function listRecords(
     records: page.rows.map((row) =>
       presentRecord(row, engine, query.data.fieldKey, fields),
     ),
-    total: page.total ?? 0,
+    total: announcedTotal(page, query.data),
+    totalEstimated: page.totalEstimated,
     offset: query.data.offset,
   };
 }
