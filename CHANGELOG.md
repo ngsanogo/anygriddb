@@ -22,6 +22,16 @@ first.
 - **A workbook whose archive lies about its sizes is refused at once.** Its
   reading waited for five minutes, and held one of the two places an
   instance reads files in: others were told to try again later.
+- **A page of a MySQL table is read when it is sorted or grouped by long
+  values.** With the memory MySQL gives a sort by default, grouping by a link
+  that lists thousands of rows, or sorting by texts of hundreds of thousands of
+  characters, answered "Source query failed". AnyGridDB now asks for up to 16 MB
+  for its own sessions, taken only by a sort that fills them, and keeps a higher
+  setting of the server's. Nothing to set, and no right to give the account.
+- **Long values that start alike are two groups on MariaDB.** Values the same
+  over their first 1,024 bytes were counted as one group, in a grid and in some
+  charts. On MySQL and MariaDB, texts are now sorted by their first 1,024
+  characters.
 
 ## 0.27.0 - 2026-12-14
 

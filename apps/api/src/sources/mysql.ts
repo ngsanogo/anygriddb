@@ -124,12 +124,21 @@ const SQL_MODES = [
 ].join(",");
 
 /**
+ * What a MySQL session may sort in, at least. The server's own 256 KiB must
+ * hold some fifteen of the values a sort carries, or it refuses the
+ * statement: a page grouped by a link that lists thousands of rows was
+ * never read. MySQL takes of it what a sort fills. MariaDB refuses none of
+ * these sorts, and keeps its own.
+ */
+const SORT_BUFFER_BYTES = 16 * 1024 * 1024;
+
+/**
  * What every session reads and writes with (see dialect.ts), set after
  * sign-in, whatever the server, its `init_connect` or the account set
  * before: UTF-8 both ways, the modes above, UTC, long link lists, exact
- * division, every row a select asks for, and the source's limits on a
- * statement and on a lock, a row's or a table's definition (a DBA's ALTER
- * TABLE or LOCK TABLES).
+ * division, every row a select asks for, room to sort, and the source's
+ * limits on a statement and on a lock, a row's or a table's definition (a
+ * DBA's ALTER TABLE or LOCK TABLES).
  */
 export function mysqlSession(
   source: { engine: string; queryTimeoutMs: number },
@@ -138,11 +147,11 @@ export function mysqlSession(
   const lockWait = String(
     Math.max(1, Math.ceil(Math.min(source.queryTimeoutMs, lockWaitMs) / 1000)),
   );
-  const timeLimit =
+  const ownToEngine =
     source.engine === "mariadb"
       ? `max_statement_time = ${String(source.queryTimeoutMs / 1000)}`
-      : `max_execution_time = ${String(source.queryTimeoutMs)}`;
-  return `set names utf8mb4 collate utf8mb4_unicode_ci, sql_mode = '${SQL_MODES}', time_zone = '+00:00', group_concat_max_len = 16777216, div_precision_increment = 30, sql_select_limit = 18446744073709551615, innodb_lock_wait_timeout = ${lockWait}, lock_wait_timeout = ${lockWait}, ${timeLimit}`;
+      : `max_execution_time = ${String(source.queryTimeoutMs)}, sort_buffer_size = cast(greatest(@@sort_buffer_size, ${String(SORT_BUFFER_BYTES)}) as unsigned)`;
+  return `set names utf8mb4 collate utf8mb4_unicode_ci, sql_mode = '${SQL_MODES}', time_zone = '+00:00', group_concat_max_len = 16777216, div_precision_increment = 30, sql_select_limit = 18446744073709551615, innodb_lock_wait_timeout = ${lockWait}, lock_wait_timeout = ${lockWait}, ${ownToEngine}`;
 }
 
 /**

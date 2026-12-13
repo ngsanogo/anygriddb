@@ -6752,6 +6752,157 @@ describe("conformance of formulas across engines", () => {
     }
   }, 300_000);
 
+  it("sorts and groups a page by long texts and by long lists of links", async () => {
+    const deps = { db, key, settings };
+    // Eighteen texts of 400,000 characters, two of them alike but for their
+    // end, then short, empty and missing ones; and eighteen teams of 1,500
+    // people each. MySQL sorts in 256 KiB unless told otherwise.
+    const long = (n: string) => ({
+      postgres: `lpad(${n}::text, 2, '0') || repeat(' é', 200000)`,
+      mysql: `concat(lpad(${n}, 2, '0'), repeat(' é', 200000))`,
+      mariadb: `concat(lpad(${n}, 2, '0'), repeat(' é', 200000))`,
+      sqlserver: `right(concat(N'0', ${n}), 2) + replicate(cast(N' é' as nvarchar(max)), 200000)`,
+    });
+    const numbers = (last: number) => ({
+      postgres: `(select generate_series(1, ${String(last)}) as n) x`,
+      mysql: `(select @n := @n + 1 as n from information_schema.columns a, information_schema.columns b, (select @n := 0) z limit ${String(last)}) x`,
+      mariadb: `(select seq as n from seq_1_to_${String(last)}) x`,
+      sqlserver: `(select top ${String(last)} cast(row_number() over (order by (select 1)) as int) as n from sys.all_columns a cross join sys.all_columns b) x`,
+    });
+    for (const engine of [
+      "postgres",
+      "mysql",
+      "mariadb",
+      "sqlserver",
+    ] as const) {
+      const source = declared.get(engine);
+      if (!source) throw new Error(`no ${engine} source declared`);
+      const text = {
+        postgres: "text",
+        mysql: "longtext",
+        mariadb: "longtext",
+        sqlserver: "nvarchar(max)",
+      }[engine];
+      for (const statement of [
+        `create table long_notes (id int primary key, note ${text})`,
+        `insert into long_notes select n, ${long("n")[engine]} from ${numbers(17)[engine]}`,
+        engine === "postgres"
+          ? "insert into long_notes select 18, note || '!' from long_notes where id = 17"
+          : engine === "sqlserver"
+            ? "insert into long_notes select 18, note + N'!' from long_notes where id = 17"
+            : "insert into long_notes select 18, concat(note, '!') from long_notes where id = 17",
+        "insert into long_notes values (19, '50 short'), (20, ''), (21, null)",
+        // The first of the two again, its row made after the other's.
+        "insert into long_notes select 22, note from long_notes where id = 17",
+        "create table long_teams (id int primary key, name varchar(20))",
+        `insert into long_teams select n, ${engine === "postgres" ? "'T' || n" : "concat('T', n)"} from ${numbers(18)[engine]}`,
+        "create table long_people (id int primary key, name varchar(200), team int references long_teams(id))",
+        ...(engine === "mysql" || engine === "mariadb"
+          ? [
+              "alter table long_people add foreign key (team) references long_teams(id)",
+            ]
+          : []),
+        `insert into long_people select n, ${engine === "postgres" ? "n || repeat('x', 180)" : engine === "sqlserver" ? "concat(n, replicate('x', 180))" : "concat(n, repeat('x', 180))"}, 1 + n % 18 from ${numbers(27_000)[engine]}`,
+        ...["long_notes", "long_teams", "long_people"].map((table) =>
+          engine === "postgres"
+            ? `grant select on ${table} to conformance_reader`
+            : engine === "sqlserver"
+              ? `grant select on ${table} to reader`
+              : `grant select on erp.${table} to 'reader'@'%'`,
+        ),
+      ]) {
+        await outside(engine, statement);
+      }
+      const base = await insertBase(db, actorId, { name: `Long ${engine}` });
+      const { tableIds } = await exposeTables(deps, actorId, {
+        sourceId: source.sourceId,
+        baseId: base.id,
+        tables: ["long_notes", "long_teams", "long_people"].map((name) => ({
+          schema: source.schema,
+          name,
+        })),
+      });
+      const [notesId = "", teamsId = ""] = tableIds;
+      const { engine: notes } = await loadEngine(db, notesId, () => true);
+      const note = columnOf(notes, "note");
+      const read = (spec: Pick<ReadSpec, "sort" | "groupBy">) =>
+        readPage(
+          db,
+          notes,
+          { limit: 100, timeZone: "UTC", ...spec },
+          { total: false, groups: "starts" },
+        );
+      const ids = (rows: ReadonlyArray<{ id: string }>) =>
+        rows.map((row) => Number(row.id));
+      const first = Array.from({ length: 16 }, (_, index) => index + 1);
+      const alike = (rows: readonly number[]) =>
+        [...rows].sort((left, right) => left - right);
+      // MySQL and MariaDB order by the start of a text: the three that start
+      // alike follow each other, whichever comes first.
+      const ascending = ids(
+        (await read({ sort: [{ column: note, direction: "asc" }] })).rows,
+      );
+      expect(ascending.slice(0, 16), engine).toEqual(first);
+      expect(alike(ascending.slice(16, 19)), engine).toEqual([17, 18, 22]);
+      expect(ascending.slice(19), engine).toEqual([19, 20, 21]);
+      const descending = ids(
+        (await read({ sort: [{ column: note, direction: "desc" }] })).rows,
+      );
+      expect(descending[0], engine).toBe(19);
+      expect(alike(descending.slice(1, 4)), engine).toEqual([17, 18, 22]);
+      expect(descending.slice(4), engine).toEqual(
+        [...first].reverse().concat([20, 21]),
+      );
+      // Two texts that differ at their end only are two groups, the rows of
+      // each together, and what holds nothing is one.
+      const grouped = await read({
+        groupBy: [{ column: note, direction: "asc" }],
+      });
+      const members = grouped.groups.map((group) => {
+        const start = group.start ?? 0;
+        return ids(grouped.rows.slice(start, start + group.count));
+      });
+      expect(members.slice(0, 16), engine).toEqual(first.map((id) => [id]));
+      expect(members.slice(16, 18), engine).toEqual(
+        expect.arrayContaining([[17, 22], [18]]),
+      );
+      expect(members.slice(18), engine).toEqual([[19], [20, 21]]);
+      // A chart counts them apart too, whatever it computes of each.
+      const statement = buildGroupAggregates(
+        notes,
+        { timeZone: "UTC" },
+        {
+          groups: [note],
+          item: { column: columnOf(notes, "id"), fn: "count_unique" },
+        },
+      );
+      const bars = await readTransaction(db, notes, (run) => run(statement));
+      expect(alike(bars.map((bar) => Number(bar.a0))), engine).toEqual([
+        ...Array.from({ length: 18 }, () => 1),
+        2,
+        2,
+      ]);
+
+      const { engine: teams } = await loadEngine(db, teamsId, () => true);
+      const people = teams.table.columns.find(
+        (column) => column.fieldType === "relation_one_to_many",
+      );
+      if (!people) throw new Error(`${engine}: no link to the people`);
+      const byPeople = await readPage(
+        db,
+        teams,
+        {
+          limit: 100,
+          timeZone: "UTC",
+          groupBy: [{ column: people.name, direction: "asc" }],
+        },
+        { total: false, groups: "starts" },
+      );
+      expect(byPeople.groups, engine).toHaveLength(18);
+      expect(byPeople.rows, engine).toHaveLength(18);
+    }
+  }, 300_000);
+
   it("orders a page once by a field its sorts or its groups name twice", async () => {
     const deps = { db, key, settings };
     for (const [engine, { sourceId, schema }] of declared) {
