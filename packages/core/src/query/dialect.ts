@@ -943,12 +943,63 @@ export const POSTGRES: SqlDialect = {
 };
 
 /**
+ * What MySQL and MariaDB sort a text by: its first 1,024 characters. Asked
+ * for the whole of it, MySQL keeps each text whole in its sort buffer, and
+ * refuses the page when some fifteen of them do not fit there.
+ */
+function mysqlSorted(sql: string): string {
+  return `left(${sql}, 1024)`;
+}
+
+/**
+ * The characters of a group's key that MySQL and MariaDB compare as they
+ * are. Both may stop at 1,024 bytes of a value they sort (MariaDB's GROUP BY
+ * with them): two keys that start alike past that would be one group, or
+ * have their rows mixed. A longer key is told apart by its digest, 64
+ * characters, which fits beside 240 of at most four bytes.
+ */
+const MYSQL_KEY_CHARS = 240;
+
+/**
  * The order of a group's key on MySQL and MariaDB: its bytes. MySQL sorts
  * no JSON array, and a collation can call two texts equal that GROUP BY
  * keeps apart.
  */
 function mysqlKeyOrder(sql: string): string {
-  return `cast(cast(${sql} as char) as binary)`;
+  return `cast(concat(left(cast(${sql} as char), ${String(MYSQL_KEY_CHARS)}), sha2(${sql}, 256)) as binary)`;
+}
+
+/** A limit that leaves no row out: the engines have no word for it. */
+const MYSQL_EVERY_ROW = "18446744073709551615";
+
+/**
+ * What a statement groups its keys by. MySQL compares them whole, as JSON.
+ * MariaDB has them as text: a long one is grouped by its digest, and the
+ * key itself is read beside it, null where ROLLUP rolled it up. The cast
+ * gives it a collation, which a key made of links does not have.
+ */
+function mysqlGrouping(
+  name: "mysql" | "mariadb",
+  names: readonly string[],
+  source: string,
+): { by: string[]; keys: string[]; source: string } {
+  if (name === "mysql") return { by: [...names], keys: [...names], source };
+  const by = names.map((_, index) => `"g${String(index)}"`);
+  const marks = names.map(
+    (key, index) =>
+      `if(char_length(${key}) > ${String(MYSQL_KEY_CHARS)}, sha2(${key}, 256), ${key}) as ${by[index] ?? ""}`,
+  );
+  return {
+    by,
+    keys: names.map(
+      (key, index) =>
+        `(case when ${by[index] ?? ""} is not null then min(cast(${key} as char)) end) as ${key}`,
+    ),
+    // With a limit MariaDB keeps the rows apart, each key computed once. It
+    // would write the key in place of each of its names otherwise, and read
+    // a list of links as many times.
+    source: `select s.*, ${marks.join(", ")} from (${source} limit ${MYSQL_EVERY_ROW}) s`,
+  };
 }
 
 /** MySQL's and MariaDB's text of a number: `12.50` reads `12.5`, `3.0` reads `3`. */
@@ -1479,7 +1530,7 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
     inTexts: (sql, list) => `${sql} in (${list})`,
     orderTerm: (sql, direction) => `(${sql} is null), ${sql} ${direction}`,
     optionPosition: (sql, list) => `nullif(field(${sql}, ${list}), 0)`,
-    sortText: (sql) => sql,
+    sortText: mysqlSorted,
     countWhere: (condition) => `sum(case when ${condition} then 1 else 0 end)`,
     json: mysqlJson,
     row: (entries) =>
@@ -1550,10 +1601,11 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
         { length: keys },
         (_, index) => `"k${String(index)}"`,
       );
-      const depth = names.map((name) => `(${name} is not null)`).join(" + ");
+      const grouped = mysqlGrouping(name, names, source);
+      const depth = grouped.by.map((by) => `(${by} is not null)`).join(" + ");
       const row = [
         ...names.map(
-          (name, index) => `'k${String(index)}', json_extract(${name}, '$[0]')`,
+          (key, index) => `'k${String(index)}', json_extract(${key}, '$[0]')`,
         ),
         `'depth', "depth"`,
         `'count', "count"`,
@@ -1564,7 +1616,7 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
         : "";
       // ROLLUP takes no ORDER BY beside it in MariaDB: the outer query orders.
       const order = starts ? ` order by "start", "depth"` : "";
-      return `select json_object(${row.join(", ")}) as "ag_row" from (select ${names.join(", ")}, ${depth} as "depth", count(*) as "count"${placed} from (${source}) g group by ${names.join(", ")} with rollup) r where "k0" is not null${order} limit ${String(Math.trunc(limit))}`;
+      return `select json_object(${row.join(", ")}) as "ag_row" from (select ${grouped.keys.join(", ")}, ${depth} as "depth", count(*) as "count"${placed} from (${grouped.source}) g group by ${grouped.by.join(", ")} with rollup) r where "k0" is not null${order} limit ${String(Math.trunc(limit))}`;
     },
     groupAggregates: ({ keys, source, value, kind, limit }) => {
       const names = Array.from(
@@ -1573,13 +1625,14 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
       );
       const row = [
         ...names.map(
-          (name, index) => `'k${String(index)}', json_extract(${name}, '$[0]')`,
+          (key, index) => `'k${String(index)}', json_extract(${key}, '$[0]')`,
         ),
         `'a0', ${mysqlJson(`r."a0"`, kind)}`,
       ];
+      const grouped = mysqlGrouping(name, names, source);
       // Ordered by the keys' bytes: by the keys themselves, the groups past
       // the limit would be any (a chart's, a pivot table's lines).
-      return `select json_object(${row.join(", ")}) as "ag_row" from (select ${names.join(", ")}, ${value} as "a0" from (${source}) q group by ${names.join(", ")}) r order by ${names.map(mysqlKeyOrder).join(", ")} limit ${String(Math.trunc(limit))}`;
+      return `select json_object(${row.join(", ")}) as "ag_row" from (select ${grouped.keys.join(", ")}, ${value} as "a0" from (${grouped.source}) q group by ${grouped.by.join(", ")}) r order by ${names.map(mysqlKeyOrder).join(", ")} limit ${String(Math.trunc(limit))}`;
     },
     histogramBucket: (value, lo, width, bins) =>
       `least(${String(bins - 1)}, greatest(0, floor(((${value}) - ${lo}) / ${width})))`,
@@ -1709,7 +1762,7 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
         }
       }
     },
-    listSortText: (sql) => `lower(cast(${sql} as char))`,
+    listSortText: (sql) => mysqlSorted(`lower(cast(${sql} as char))`),
     // GROUP_CONCAT's separator must be written out: each value carries it
     // in front, and the first one is cut.
     listJoin: (list, alias, text, separator) =>

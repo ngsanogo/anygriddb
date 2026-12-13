@@ -70,7 +70,11 @@ describe("mysqlSession", () => {
     );
     // Nothing the server or its init_connect set is kept: no mode that
     // changes what a statement means, every row a select asks for.
-    expect(session).not.toContain("@@");
+    // Only the room to sort looks at the server's own, and never lowers it.
+    expect(session.match(/@@\w+/g)).toEqual(["@@sort_buffer_size"]);
+    expect(session).toContain(
+      "sort_buffer_size = cast(greatest(@@sort_buffer_size, 16777216) as unsigned)",
+    );
     expect(session).not.toMatch(/EMPTY_STRING_IS_NULL|HIGH_NOT_PRECEDENCE/);
     expect(session).toContain("sql_select_limit = 18446744073709551615");
     expect(session).toContain("max_execution_time = 15000");
@@ -84,6 +88,9 @@ describe("mysqlSession", () => {
     );
     expect(session).toContain("max_statement_time = 0.5");
     expect(session).not.toContain("max_execution_time");
+    // MariaDB refuses no sort for its size: its own setting is left alone.
+    expect(session).not.toContain("@@");
+    expect(session).not.toContain("sort_buffer_size");
     // A lock waits a whole second at least.
     expect(session).toContain("innodb_lock_wait_timeout = 1,");
     expect(

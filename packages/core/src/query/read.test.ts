@@ -1601,9 +1601,53 @@ describe("count, groups, aggregates", () => {
       expect(counted, dialect.name).not.toContain(`"rn"`);
       expect(counted, dialect.name).not.toContain("order by");
     }
-    // MySQL orders no JSON array: the key's bytes order it.
-    expect(MYSQL.groupKeyOrder(`k`)).toBe(`cast(cast(k as char) as binary)`);
+    // MySQL orders no JSON array: the bytes of the key's start order it, and
+    // its digest tells apart two keys that start alike.
+    expect(MYSQL.groupKeyOrder(`k`)).toBe(
+      `cast(concat(left(cast(k as char), 240), sha2(k, 256)) as binary)`,
+    );
     expect(POSTGRES.groupKeyOrder(`k`)).toBe(`k`);
+  });
+
+  it("groups a long key by its digest on MariaDB, which compares its start only", () => {
+    const input = {
+      keys: 2,
+      source: "select 1",
+      limit: 2000,
+      bind: () => "$1",
+    };
+    const digest =
+      /select s\.\*, if\(char_length\("k0"\) > 240, sha2\("k0", 256\), "k0"\) as "g0", if\(.*\) as "g1" from \(select 1 limit 18446744073709551615\) s/;
+    const counted = MARIADB.groupCounts({ ...input, starts: true });
+    expect(counted).toMatch(digest);
+    expect(counted).toContain(`group by "g0", "g1" with rollup`);
+    // A key rolled up reads null, and so does its depth.
+    expect(counted).toContain(
+      `(case when "g1" is not null then min(cast("k1" as char)) end) as "k1"`,
+    );
+    expect(counted).toContain(
+      `("g0" is not null) + ("g1" is not null) as "depth"`,
+    );
+    const summed = MARIADB.groupAggregates({
+      ...input,
+      value: "count(*)",
+      kind: "number",
+    });
+    expect(summed).toMatch(digest);
+    expect(summed).toContain(`group by "g0", "g1") r`);
+    // MySQL compares the keys whole.
+    const whole = MYSQL.groupCounts({ ...input, starts: true });
+    expect(whole).toContain(`group by "k0", "k1" with rollup`);
+    expect(whole).not.toContain("sha2");
+  });
+
+  it("sorts MySQL's and MariaDB's texts and lists by their start", () => {
+    for (const dialect of [MYSQL, MARIADB]) {
+      expect(dialect.sortText("t"), dialect.name).toBe("left(t, 1024)");
+      expect(dialect.listSortText("t"), dialect.name).toBe(
+        "left(lower(cast(t as char)), 1024)",
+      );
+    }
   });
 
   it("counts, groups with grouping sets, and aggregates", () => {
@@ -2020,7 +2064,7 @@ describe("buildGroupAggregates", () => {
     // groups past the limit would be any.
     for (const dialect of [MYSQL, MARIADB]) {
       expect(dialect.groupAggregates(input), dialect.name).toMatch(
-        /order by cast\(cast\("k0" as char\) as binary\), cast\(cast\("k1" as char\) as binary\) limit 2000$/,
+        /order by cast\(concat\(left\(cast\("k0" as char\), 240\), sha2\("k0", 256\)\) as binary\), cast\(concat\(left\(cast\("k1" as char\), 240\), sha2\("k1", 256\)\) as binary\) limit 2000$/,
       );
     }
     expect(POSTGRES.groupAggregates(input)).toContain(
