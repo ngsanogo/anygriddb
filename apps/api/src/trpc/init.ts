@@ -89,19 +89,26 @@ export const baseProcedure = t.procedure.use(
       }
       // Timed and traced per procedure, under its HTTP request (ADR 0018).
       const run = () =>
-        measureProcedure(path, ctx.req, () =>
-          holdCaller(ctx, caller, () =>
-            runActing(actingOf(caller), () =>
-              runDeclared(
-                path,
-                meta ?? {},
-                () => next(),
-                (message) => {
-                  ctx.req.log.warn(message);
-                },
+        measureProcedure(
+          path,
+          ctx.req,
+          () =>
+            holdCaller(ctx, caller, () =>
+              runActing(actingOf(caller), () =>
+                runDeclared(
+                  path,
+                  meta ?? {},
+                  () => next(),
+                  (message) => {
+                    ctx.req.log.warn(message);
+                  },
+                ),
               ),
             ),
-          ),
+          (result) =>
+            !result.ok &&
+            result.error.code === "INTERNAL_SERVER_ERROR" &&
+            publicFailure(result.error.cause) === null,
         );
       const subject = request
         ? await guessSubject(ctx, path, meta, await getRawInput())

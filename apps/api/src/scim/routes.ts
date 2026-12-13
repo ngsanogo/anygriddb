@@ -34,6 +34,7 @@ import {
   type ScimContext,
 } from "./store.js";
 import { scimActor } from "./tokens.js";
+import { logFault } from "../http.js";
 
 const CONTENT_TYPE = "application/scim+json; charset=utf-8";
 
@@ -129,8 +130,7 @@ export function registerScim(
           typeof error.statusCode === "number"
             ? error.statusCode
             : 500;
-        if (status >= 500)
-          request.log.error({ err: error }, "scim request failed");
+        if (status >= 500) logFault(request, error, "scim request failed");
         const scimError =
           status === 413
             ? new ScimError(413, "Request too large")

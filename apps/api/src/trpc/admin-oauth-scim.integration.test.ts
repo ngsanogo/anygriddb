@@ -120,20 +120,21 @@ describe("what lets another system in, from Administration", () => {
       ).toEqual([{ userId: ids.admin, detail: "oauth_client" }]);
     });
 
-    it("refuses an address that is not HTTPS or the machine itself, that carries a fragment or an account", async () => {
+    it("refuses an address that is not HTTPS or the machine itself, or that carries a fragment, an account or a backslash", async () => {
       const make = (uri: string) =>
         errorCode(
           admin
             .call()
             .admin.oauthClients.create({ name: "Bad", redirectUris: [uri] }),
         );
-      expect(await make("http://app.example.org/callback")).toBe("BAD_REQUEST");
-      expect(await make("https://app.example.org/callback#done")).toBe(
-        "invalid_input",
-      );
-      expect(await make("https://someone:secret@app.example.org/cb")).toBe(
-        "invalid_input",
-      );
+      for (const uri of [
+        "http://app.example.org/callback",
+        "https://app.example.org/callback#done",
+        "https://someone:secret@app.example.org/cb",
+        "https://other.example\\@app.example.test/cb",
+      ]) {
+        expect(await make(uri), uri).toBe("BAD_REQUEST");
+      }
       expect(await admin.call().admin.oauthClients.list()).toHaveLength(1);
     });
 

@@ -24,6 +24,7 @@ import {
 } from "../access/declaration.js";
 import { asksProof } from "./proof-rule.js";
 import { baseProcedure, callFactors, requireUser } from "./init.js";
+import { logFault } from "../http.js";
 
 /** Whether the call under way is one an auditor may make. */
 const auditorCall = new AsyncLocalStorage<boolean>();
@@ -140,7 +141,7 @@ export async function roleNoticeDeps(ctx: Context): Promise<AccessNoticeDeps> {
   return {
     db: ctx.db,
     bus: ctx.bus,
-    log: (error, message) => ctx.req.log.error({ err: error }, message),
+    log: (error, message) => logFault(ctx.req, error, message),
     smtp,
     publicUrl: ctx.env.PUBLIC_URL,
     keys: ctx.env.AUTH_ENCRYPTION_KEY,

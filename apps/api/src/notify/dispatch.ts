@@ -48,7 +48,7 @@ import {
 import { sendSmtpChannel } from "./providers/smtp.js";
 import { sendWebhook, type NotifyPayload } from "./providers/webhook.js";
 import { heartbeatAccepted, heartbeatTarget } from "./pulse.js";
-import { captureServerError, sendSentry } from "./sentry.js";
+import { sendSentry } from "./sentry.js";
 import { asFields } from "./store.js";
 import { relaxationAllows } from "../relaxations.js";
 
@@ -571,7 +571,6 @@ export async function notifyJobOutcome(
     status: "done" | "failed";
     errorCode: string | null;
   },
-  key?: KeyRing,
 ): Promise<void> {
   const type = jobEventType(job.kind, job.status);
   if (!type) return;
@@ -582,9 +581,5 @@ export async function notifyJobOutcome(
       kind: job.kind,
       ...(job.errorCode ? { code: job.errorCode } : {}),
     },
-  });
-  if (job.status !== "failed" || !key) return;
-  await captureServerError(db, key).catch((error: unknown) => {
-    log(error, "error report failed");
   });
 }

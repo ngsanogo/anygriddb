@@ -123,6 +123,7 @@ import {
 import { asking, requestNames, requireUser, t } from "./init.js";
 import { liveColumnNames } from "../data/live.js";
 import { resolveSmtp } from "../integrations/smtp.js";
+import { logFault } from "../http.js";
 
 /** AnyGridDB's own rows are named by a uuid. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -165,7 +166,7 @@ function serviceDeps(ctx: Context): RowServiceDeps {
   return {
     db: ctx.db,
     bus: ctx.bus,
-    log: (error, message) => ctx.req.log.error({ err: error }, message),
+    log: (error, message) => logFault(ctx.req, error, message),
     proveSigner: (userId, signature, given) =>
       proveSigner(ctx, userId, signature, given),
   };
@@ -206,7 +207,7 @@ async function notifyDeps(ctx: Context): Promise<NotifyDeps> {
     bus: ctx.bus,
     smtp,
     webOrigin: ctx.env.PUBLIC_URL,
-    log: (error, message) => ctx.req.log.error({ err: error }, message),
+    log: (error, message) => logFault(ctx.req, error, message),
     keys: ctx.env.AUTH_ENCRYPTION_KEY,
   };
 }
@@ -836,7 +837,7 @@ export const rowsRouter = t.router({
         });
         if (created) {
           await publishCatalog(ctx.bus, access.table.baseId, (error) => {
-            ctx.req.log.error({ err: error }, "realtime publish failed");
+            logFault(ctx.req, error, "realtime publish failed");
           });
         }
         return { jobId: job.id, tableId: access.table.id };

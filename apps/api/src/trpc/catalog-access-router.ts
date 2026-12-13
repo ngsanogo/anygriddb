@@ -68,6 +68,7 @@ import {
 import { authorize, guardBase, guardTable, handle } from "./guard.js";
 import type { Context } from "./context.js";
 import { asking } from "./init.js";
+import { logFault } from "../http.js";
 
 /** A member whose own role is beyond the giver's keeps it (ADR 0128). */
 async function assertMayTouchMember(
@@ -425,7 +426,7 @@ export const catalogAccessProcedures = {
             });
             mailed = true;
           } catch (error) {
-            ctx.req.log.error({ err: error }, "invitation mail failed");
+            logFault(ctx.req, error, "invitation mail failed");
           }
         }
         return { status: "invited" as const, token: created.token, mailed };

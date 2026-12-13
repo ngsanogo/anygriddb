@@ -183,23 +183,22 @@ describe("tRPC errors", () => {
     }
   });
 
-  it("logs refusals as warnings and failures as errors", () => {
-    const log = { warn: vi.fn(), error: vi.fn() };
+  it("logs refusals as warnings, and gives a failure to the log by its cause", () => {
+    const log = { warn: vi.fn() };
     expect(() => mapProcedureError(new AppError("access_denied"), log)).toThrow(
       "Access denied",
     );
     expect(log.warn).toHaveBeenCalledWith("access denied");
-    expect(() => mapProcedureError(new Error("boom"), log)).toThrow(
-      "Internal error",
+    const boom = new Error("boom");
+    expect(() => mapProcedureError(boom, log)).toThrow(
+      expect.objectContaining({ message: "Internal error", cause: boom }),
     );
-    expect(log.error).toHaveBeenCalledOnce();
     const unique = Object.assign(new Error("duplicate key value"), {
       code: "23505",
       constraint: "users_email_unique",
       detail: "Key (email)=(ada@example.com) already exists.",
     });
     expect(() => mapProcedureError(unique, log)).toThrow(/Duplicate values/);
-    expect(log.error).toHaveBeenCalledOnce();
     // Told by the failure's own log line, as a public error is.
     expect(() =>
       mapProcedureError(
@@ -209,7 +208,7 @@ describe("tRPC errors", () => {
         log,
       ),
     ).toThrow("Database unreachable");
-    expect(log.error).toHaveBeenCalledOnce();
+    expect(log.warn).toHaveBeenCalledOnce();
     expect(
       describeTRPCError(new TRPCError({ code: "UNAUTHORIZED" })).code,
     ).toBe("unauthenticated");

@@ -23,12 +23,15 @@ const TOKEN = /^[\w.:-]{1,64}$/;
 const METHOD = /^[A-Z]{1,10}$/;
 const ADDRESS = /^[0-9a-fA-F:.]+$/;
 
+/** What `type` says beside a procedure's `path` (server.ts). */
+const PROCEDURE_KINDS = new Set<unknown>(["query", "mutation", "subscription"]);
+
 const INCOMING = "incoming request";
 const COMPLETED = "request completed";
 
 type ProcessLogLevel = "info" | "warn" | "error";
 
-type ProcessLogFailure = {
+export type ProcessLogFailure = {
   type: string;
   code?: string;
   constraint?: string;
@@ -44,6 +47,10 @@ export type ProcessLogLine = {
   /** An application code a refusal was logged with, when it is one. */
   code?: string;
   status?: number;
+  /** The procedure a page called, when it is what failed. */
+  procedure?: string;
+  /** The background task, when it is what failed. */
+  task?: string;
   request?: {
     method: string;
     url: string;
@@ -80,6 +87,11 @@ export type ProcessLog = {
   capture(chunk: string | Buffer): void;
   /** A failure that is written beside the logger (the pool, the bus). */
   rememberFailure(message: string, error: unknown): void;
+  /**
+   * Calls `told` with each line kept as an error from now on, until the
+   * function it returns is called. What `told` throws is not heard.
+   */
+  onFailure(told: (line: ProcessLogLine) => void): () => void;
   /**
    * Lines at this level and above. A word and a time range narrow them
    * before the limit, so an old range is not hidden by newer lines.
@@ -132,6 +144,7 @@ export function createProcessLog(limits?: {
   // push out the failure the page exists to show.
   const failures: Ring = { stored: [], bytes: 0 };
   const ordinary: Ring = { stored: [], bytes: 0 };
+  const listeners = new Set<(line: ProcessLogLine) => void>();
   let seq = 0;
   let pending = "";
 
@@ -161,7 +174,16 @@ export function createProcessLog(limits?: {
       seq += 1;
       return seq;
     });
-    if (kept) push(kept.level, kept.line);
+    if (!kept) return;
+    push(kept.level, kept.line);
+    if (kept.level < 50) return;
+    for (const told of listeners) {
+      try {
+        told(kept.line);
+      } catch {
+        // The log goes on, whoever listens to it.
+      }
+    }
   };
 
   return {
@@ -188,6 +210,10 @@ export function createProcessLog(limits?: {
             : { err: serializeError(error) }),
         }),
       );
+    },
+    onFailure(told) {
+      listeners.add(told);
+      return () => listeners.delete(told);
     },
     list(options) {
       const min =
@@ -306,6 +332,8 @@ function lineText(line: ProcessLogLine): string {
     line.message,
     line.level,
     line.code ?? "",
+    line.procedure ?? "",
+    line.task ?? "",
     line.status === undefined ? "" : String(line.status),
     line.time,
     line.request?.method ?? "",
@@ -362,6 +390,10 @@ function keep(
   if (code) line.code = code;
   const status = statusOf(raw);
   if (status !== undefined) line.status = status;
+  const procedure = PROCEDURE_KINDS.has(raw.type) ? token(raw.path) : undefined;
+  if (procedure) line.procedure = procedure;
+  const task = token(raw.task);
+  if (task) line.task = task;
   const request = requestOf(raw.req);
   if (request) line.request = request;
   const error = failureOf(raw.err, 0);
@@ -470,7 +502,11 @@ function frames(value: unknown): string | undefined {
   if (typeof source !== "string") return undefined;
   const lines = source.split("\n").filter((line) => /^\s*at /.test(line));
   if (lines.length === 0) return undefined;
-  return lines.join("\n").slice(0, MAX_STACK);
+  const whole = lines.join("\n");
+  if (whole.length <= MAX_STACK) return whole;
+  // Cut between two frames: half a frame names a file that is not there.
+  const end = whole.lastIndexOf("\n", MAX_STACK);
+  return whole.slice(0, end === -1 ? MAX_STACK : end);
 }
 
 function clientOf(value: unknown): ProcessLogLine["client"] | undefined {

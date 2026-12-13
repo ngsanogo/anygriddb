@@ -32,6 +32,7 @@ import {
   transitionRecord,
   updateRecords,
 } from "./public-api/index.js";
+import { logFault } from "./http.js";
 
 export { buildOpenApi } from "./public-api/index.js";
 
@@ -109,7 +110,7 @@ async function run(
     result = await body({ ...actor, readBudget: budgetFor(reply.raw) });
   } catch (error) {
     const { status, body: failed } = failure(error);
-    if (status >= 500) request.log.error({ err: error }, "api request failed");
+    if (status >= 500) logFault(request, error, "api request failed");
     return reply.code(status).send(errorBody(failed));
   }
   return reply.send(result);

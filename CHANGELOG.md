@@ -24,6 +24,15 @@ first.
 - A message to a channel ends with the address of the page where the event is
   looked into. It named its source or account by an identifier alone. The JSON
   a webhook receives is as it was.
+- **An error store (a Sentry-compatible DSN) is told each failure the log
+  holds**, with its place, its kind and code, its stack and the version, and
+  still no message or value. A page's failures never reached it, nor did those
+  of most background tasks; what did said "Error: internal" and no more. The
+  same failure is sent once a minute at most. If yours counts events, expect
+  more of them. [Errors and traces](docs/integrations/errors.md) lists what is
+  sent.
+- A traced request goes by its method and route, where each was "HTTP GET", and
+  is a server span. A call that failed is marked as an error under it.
 - [Connecting a client database](docs/sources.md) is written anew, in the
   order one needs it, and says what each refused connection means. Its
   statement for SQL Server's side schema failed when pasted whole, and it now
@@ -84,10 +93,26 @@ first.
 - The table of channels hid the name of each behind its buttons, at every
   width of window. Its actions stay in view, the answer to a test is said
   under its line, and the delivery log opens in a window, in words.
+- An application is registered with each address it may send people back to.
+  The form took one, where the API and the guide take several, and it says
+  which address cannot be used and why. An address with a backslash is
+  refused: a browser reads it as the end of the host.
+- The page that asks a person to allow an application had a **Cancel** beside
+  **Deny**, which left the application waiting for an answer. **Deny** answers
+  it. **Allow** says that a base is to be chosen, where it stayed grey.
 - Links to the documentation of Rocket.Chat, Zulip and Uptime Kuma led
   nowhere.
 - The file the application gave for Claude Desktop held an address, which that
   client does not take. It gives one that starts `mcp-remote`.
+- Each failure is one line in the log, where a page's was two, and says which
+  request it was. The log page shows what caused it, and its **Copy** takes the
+  failure with the rest.
+- `increase()` and the starter alerts miss no first event any more: a counter
+  with known labels starts at zero, where it appeared with its first event.
+- A DSN whose store is served under a path (`https://key@example.com/errors/12`)
+  was posted to the wrong address.
+- A channel or a probe whose address no DNS knows says so. It was "not
+  allowed", and proposed to allow private networks.
 
 ## 0.26.1 - 2026-12-13
 

@@ -48,6 +48,7 @@ import { setAutomationEnabled } from "../automations.js";
 import { updateWebhook } from "../webhooks.js";
 import { t } from "./init.js";
 import { asking, requireInstance, roleNoticeDeps } from "./admin-procedure.js";
+import { logFault } from "../http.js";
 
 export const adminBaseProcedures = {
   /** The instance's bases, to give a person a role on (ADR 0057). */
@@ -443,7 +444,7 @@ export const adminBaseProcedures = {
           const admin = await requireInstance(ctx);
           await trashBase(ctx.db, admin.id, input.baseId);
           await publishCatalog(ctx.bus, input.baseId, (error) => {
-            ctx.req.log.error({ err: error }, "realtime publish failed");
+            logFault(ctx.req, error, "realtime publish failed");
           });
           ctx.req.log.info(
             { actor: admin.id, base: input.baseId },
@@ -460,7 +461,7 @@ export const adminBaseProcedures = {
           const admin = await requireInstance(ctx);
           await restoreBase(ctx.db, admin.id, input.baseId);
           await publishCatalog(ctx.bus, input.baseId, (error) => {
-            ctx.req.log.error({ err: error }, "realtime publish failed");
+            logFault(ctx.req, error, "realtime publish failed");
           });
           ctx.req.log.info(
             { actor: admin.id, base: input.baseId },
@@ -542,7 +543,7 @@ export const adminBaseProcedures = {
         } catch (error) {
           // The invitation is renewed: its link is handed, and why it
           // did not go is said.
-          ctx.req.log.error({ err: error }, "invitation mail failed");
+          logFault(ctx.req, error, "invitation mail failed");
           return { ...handed, reason: smtpRefusal(error) };
         }
         return { mailed: true as const, to: renewed.email };

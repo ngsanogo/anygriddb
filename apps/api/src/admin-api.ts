@@ -34,6 +34,7 @@ import type { Env } from "./env.js";
 import { saveInstanceSettings } from "./instance-settings.js";
 import { TOO_LONG } from "./public-api/openapi.js";
 import { readSettings } from "./settings.js";
+import { logFault } from "./http.js";
 
 type Deps = {
   db: Database;
@@ -108,7 +109,7 @@ async function run(
     const failed = publicError(error);
     const status = error instanceof AppError ? error.status : 500;
     if (status >= 500) {
-      request.log.error({ err: error }, "administration api request failed");
+      logFault(request, error, "administration api request failed");
     }
     return reply.code(status).send(errorBody(failed));
   }

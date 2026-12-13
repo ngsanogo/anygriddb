@@ -30,13 +30,26 @@ function frames(stack: unknown): string | undefined {
   return lines.length > 0 ? lines.join("\n") : undefined;
 }
 
+/** Names that say nothing of what failed: a class under one says more. */
+const PLAIN_NAMES = new Set([undefined, "Error", "error"]);
+
+/**
+ * The kind of a failure: the name it goes by, or its class's where it goes
+ * by `Error` (PostgreSQL's go by `error`). What was logged once already
+ * (the queue's lines pass through twice) keeps the kind it was given.
+ */
+function kindOf(error: object): string {
+  const name = token(error, "name");
+  const made = token(error.constructor, "name");
+  if (made === "Object") return name ?? token(error, "type") ?? made;
+  return (PLAIN_NAMES.has(name) ? (made ?? name) : name) ?? "Object";
+}
+
 export function loggedError(error: unknown, depth = 0): LoggedError {
   if (error === null || typeof error !== "object") {
     return { type: typeof error };
   }
-  const logged: LoggedError = {
-    type: token(error, "name") ?? token(error.constructor, "name") ?? "Object",
-  };
+  const logged: LoggedError = { type: kindOf(error) };
   const code = token(error, "code");
   if (code) logged.code = code;
   const constraint = token(error, "constraint");
@@ -97,8 +110,14 @@ export function loggedFields(
  */
 export function quietError(error: unknown): Error {
   const logged = loggedError(error);
-  const quiet = new Error(summary(logged));
-  quiet.name = "Failure";
+  const quiet = Object.assign(
+    new Error(
+      summary(logged),
+      logged.cause ? { cause: logged.cause } : undefined,
+    ),
+    logged.code ? { code: logged.code } : {},
+  );
+  quiet.name = logged.type;
   quiet.stack = `${quiet.name}: ${quiet.message}${logged.stack ? `\n${logged.stack}` : ""}`;
   return quiet;
 }
