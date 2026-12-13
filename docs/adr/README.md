@@ -321,3 +321,4 @@ record, whose number and file never change.
 | [0155](0155-limits-keep-their-codes.md)                | Specific error codes per limit                              | Accepted (amends 0131, 0132)                                                            |
 | [0161](0161-limits-as-built.md)                        | Limits as implemented; in-memory fallback for rate limiting | Accepted (amends 0017, 0110, 0132, 0140)                                                |
 | [0175](0175-sign-in-events-leave-from-their-trail.md)  | Sign-in event export driven by the sign-in log              | Accepted (amends 0056, 0084, 0125)                                                      |
+| [0202](0202-what-an-error-store-is-told.md)            | What an operator's error store is told                      | Accepted (extends 0087)                                                                 |

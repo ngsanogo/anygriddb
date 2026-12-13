@@ -154,6 +154,8 @@ export const FAMILY_OF = {
   "notice.per_hour": "outside",
   "logs.lines_kept": "kept",
   "logs.bytes_kept": "kept",
+  "reports.same_failure_ms": "outside",
+  "reports.at_once": "outside",
   "api.records_per_call": "reads",
   "sockets.message_chars": "work",
   "sockets.buffered_bytes": "work",

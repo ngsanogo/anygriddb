@@ -33,6 +33,7 @@ import { readerEngine } from "../data/acl.js";
 import { liveColumn, liveView } from "../data/live.js";
 import { assertRowsInScope } from "../data/rows.js";
 import { resolveSmtp } from "../integrations/smtp.js";
+import { logFault } from "../http.js";
 
 async function automationDeps(ctx: Context): Promise<AutomationDeps> {
   const { config: smtp } = await resolveSmtp(ctx.db, ctx.env);
@@ -41,7 +42,7 @@ async function automationDeps(ctx: Context): Promise<AutomationDeps> {
     bus: ctx.bus,
     smtp,
     webOrigin: ctx.env.PUBLIC_URL,
-    log: (error, message) => ctx.req.log.error({ err: error }, message),
+    log: (error, message) => logFault(ctx.req, error, message),
     // A run started by hand opens its automation's secrets as any other.
     key: ctx.env.AUTH_ENCRYPTION_KEY,
   };

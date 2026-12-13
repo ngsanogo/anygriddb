@@ -27,7 +27,7 @@ function recordingLog() {
     info: (object: Record<string, unknown>, message: string) =>
       lines.push(["info", object, message]),
   };
-  return { lines, log };
+  return { lines, request: { log } };
 }
 
 describe("API security headers", () => {
@@ -81,32 +81,34 @@ describe("API security headers", () => {
   });
 
   it("logs a server fault as an error, with its stack", () => {
-    const { lines, log } = recordingLog();
+    const { lines, request } = recordingLog();
     const fault = new Error("connection reset");
-    logFailure(log, {
+    logFailure(request, {
       error: fault,
       status: 500,
       message: "trpc failed",
       context: { path: "rows.read" },
     });
     expect(lines).toEqual([
-      ["error", { path: "rows.read", err: fault }, "trpc failed"],
+      ["error", { path: "rows.read", req: request, err: fault }, "trpc failed"],
     ]);
   });
 
   it("keeps a refused request off the errors, on one line", () => {
-    const { lines, log } = recordingLog();
-    logFailure(log, {
+    const { lines, request } = recordingLog();
+    logFailure(request, {
       error: { statusCode: 429, error: "Too many requests" },
       status: 429,
       message: "request failed",
     });
-    expect(lines).toEqual([["info", { status: 429 }, "request failed"]]);
+    expect(lines).toEqual([
+      ["info", { req: request, status: 429 }, "request failed"],
+    ]);
   });
 
   it("keeps a read its client left off the errors", () => {
-    const { lines, log } = recordingLog();
-    logFailure(log, {
+    const { lines, request } = recordingLog();
+    logFailure(request, {
       error: new AppError("request_closed"),
       status: 499,
       message: "trpc failed",
@@ -115,7 +117,12 @@ describe("API security headers", () => {
     expect(lines).toEqual([
       [
         "info",
-        { path: "rows.read", code: "request_closed", status: 499 },
+        {
+          path: "rows.read",
+          code: "request_closed",
+          req: request,
+          status: 499,
+        },
         "trpc failed",
       ],
     ]);
@@ -148,15 +155,19 @@ describe("API security headers", () => {
 describe("a refusal of the instance under maintenance", () => {
   it("is logged on an info line, as no fault of the server", () => {
     expect(isFault(503, "instance_maintenance")).toBe(false);
-    const { lines, log } = recordingLog();
-    logFailure(log, {
+    const { lines, request } = recordingLog();
+    logFailure(request, {
       error: new AppError("instance_maintenance"),
       status: 503,
       message: "trpc failed",
       context: { code: "instance_maintenance" },
     });
     expect(lines).toEqual([
-      ["info", { code: "instance_maintenance", status: 503 }, "trpc failed"],
+      [
+        "info",
+        { code: "instance_maintenance", req: request, status: 503 },
+        "trpc failed",
+      ],
     ]);
   });
 
@@ -164,8 +175,8 @@ describe("a refusal of the instance under maintenance", () => {
     expect(isFault(503, "reads_busy")).toBe(true);
     expect(isFault(500, undefined)).toBe(true);
     expect(isFault(429, undefined)).toBe(false);
-    const { lines, log } = recordingLog();
-    logFailure(log, {
+    const { lines, request } = recordingLog();
+    logFailure(request, {
       error: new AppError("reads_busy"),
       status: 503,
       message: "trpc failed",
@@ -184,8 +195,12 @@ describe("an answer whose client left", () => {
     const failure = failureOf(closed, { destroyed: true });
     expect(failure).toBeInstanceOf(AppError);
     expect(replyFromError(failure).status).toBe(499);
-    const { lines, log } = recordingLog();
-    logFailure(log, { error: failure, status: 499, message: "request failed" });
+    const { lines, request } = recordingLog();
+    logFailure(request, {
+      error: failure,
+      status: 499,
+      message: "request failed",
+    });
     expect(lines.map(([level]) => level)).toEqual(["info"]);
   });
 

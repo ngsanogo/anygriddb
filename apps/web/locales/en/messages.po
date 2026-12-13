@@ -3925,6 +3925,10 @@ msgstr "Before the yearly import"
 msgid "Between two codes by email"
 msgstr "Between two codes by email"
 
+#: components/admin/limits-tab.tsx
+msgid "Between two reports of the same failure to the error store"
+msgstr "Between two reports of the same failure to the error store"
+
 #: components/dashboards/widget-form.tsx
 msgid "Bins"
 msgstr "Bins"
@@ -4130,6 +4134,11 @@ msgstr "Categories shown"
 #: components/dashboards/chart-view.tsx
 msgid "Category"
 msgstr "Category"
+
+#. placeholder {0}: failureName(failure)
+#: components/admin/logs-tab.tsx
+msgid "Cause: {0}"
+msgstr "Cause: {0}"
 
 #: components/admin/integrations-tab.tsx
 #: components/admin/source-page.tsx
@@ -9929,6 +9938,10 @@ msgid "No longer an administrator"
 msgstr "No longer an administrator"
 
 #: lib/errors.ts
+msgid "No machine answers to this name. Check its spelling, and that the instance's DNS knows it."
+msgstr "No machine answers to this name. Check its spelling, and that the instance's DNS knows it."
+
+#: lib/errors.ts
 msgid "No mail relay answers at this host and port"
 msgstr "No mail relay answers at this host and port"
 
@@ -12067,6 +12080,10 @@ msgstr "Reply to your comment"
 #: components/admin/backups-section.tsx
 msgid "reported"
 msgstr "reported"
+
+#: components/admin/limits-tab.tsx
+msgid "Reports leaving at once for the error store"
+msgstr "Reports leaving at once for the error store"
 
 #: components/admin/logs-tab.tsx
 msgid "Request"

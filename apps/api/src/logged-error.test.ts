@@ -55,6 +55,24 @@ describe("loggedError", () => {
     });
   });
 
+  it("says the class of a failure that goes by no name of its own", () => {
+    class RowsUnreadable extends Error {}
+    class DatabaseError extends Error {
+      override name = "error";
+    }
+    expect(loggedError(new RowsUnreadable("x")).type).toBe("RowsUnreadable");
+    expect(loggedError(new DatabaseError("x")).type).toBe("DatabaseError");
+    expect(loggedError(new TypeError("x")).type).toBe("TypeError");
+  });
+
+  it("keeps the kind of what was logged once already", () => {
+    const once = loggedError(refused());
+    expect(loggedError({ ...once, type: "SmtpRefused" })).toEqual({
+      ...once,
+      type: "SmtpRefused",
+    });
+  });
+
   it("stops following causes that loop", () => {
     const loop: Error & { cause?: unknown } = new Error("a");
     loop.cause = loop;
@@ -94,6 +112,14 @@ describe("quietError", () => {
     const quiet = quietError(refused());
     expect(quiet.message).toBe("Error EENVELOPE");
     expect(quiet.stack).toMatch(/\n\s+at /);
+    // What the queue writes of it says as much as the failure would have.
+    const { stack, ...rest } = loggedError(quiet);
+    expect(stack).toBe(loggedError(quiet).stack);
+    expect(rest).toMatchObject({
+      type: "Error",
+      code: "EENVELOPE",
+      cause: { type: "Error", code: "23505" },
+    });
   });
 
   it("quotes nothing of the failure", () => {

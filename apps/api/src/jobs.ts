@@ -559,17 +559,12 @@ export async function runJob(
   if (finished) {
     await publishJob(deps.bus, finished, deps.log);
     if (finished.status === "failed" || finished.status === "done") {
-      await notifyJobOutcome(
-        deps.db,
-        deps.log,
-        {
-          id: finished.id,
-          kind: finished.kind,
-          status: finished.status,
-          errorCode: finished.errorCode,
-        },
-        deps.key,
-      );
+      await notifyJobOutcome(deps.db, deps.log, {
+        id: finished.id,
+        kind: finished.kind,
+        status: finished.status,
+        errorCode: finished.errorCode,
+      });
     }
   }
   return finished;
@@ -616,17 +611,12 @@ export async function recoverJobs(deps: RunDeps): Promise<number> {
       );
     }
     await publishJob(deps.bus, job, deps.log);
-    await notifyJobOutcome(
-      deps.db,
-      deps.log,
-      {
-        id: job.id,
-        kind: job.kind,
-        status: "failed",
-        errorCode: job.errorCode,
-      },
-      deps.key,
-    );
+    await notifyJobOutcome(deps.db, deps.log, {
+      id: job.id,
+      kind: job.kind,
+      status: "failed",
+      errorCode: job.errorCode,
+    });
   }
   return lapsed.length;
 }

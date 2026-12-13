@@ -295,9 +295,22 @@ async function targetsOf(
     try {
       await assertOutboundTarget(url, { allowPrivate });
     } catch (error) {
-      throw new AppError("invalid_notify_target", { cause: error });
+      throw new AppError(
+        unknownHost(error) ? "notify_unknown_host" : "invalid_notify_target",
+        { cause: error },
+      );
     }
   }
+}
+
+/**
+ * Whether an address was refused for its name alone, which no DNS answers
+ * for: whoever mistyped it is not told to allow private networks.
+ */
+function unknownHost(refusal: unknown): boolean {
+  const cause = refusal instanceof Error ? refusal.cause : undefined;
+  const code = cause instanceof Error && "code" in cause ? cause.code : "";
+  return code === "ENOTFOUND" || code === "EAI_AGAIN";
 }
 
 function originOf(url: string): string {

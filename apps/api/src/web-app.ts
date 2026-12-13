@@ -11,7 +11,7 @@ import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import fastifyStatic from "@fastify/static";
 import type { FastifyInstance } from "fastify";
-import { publicErrorBody } from "./http.js";
+import { publicErrorBody, logFault } from "./http.js";
 
 /** `apps/web/dist`, from the sources and from the bundle alike. */
 const DEFAULT_WEB_ROOT = fileURLToPath(
@@ -193,13 +193,13 @@ export async function registerWebApp(
     const origins =
       token && shareEmbedOrigins
         ? await shareEmbedOrigins(token).catch((error: unknown) => {
-            request.log.error({ err: error }, "share embed lookup failed");
+            logFault(request, error, "share embed lookup failed");
             return null;
           })
         : null;
     const tiles = tileOrigin
       ? await tileOrigin().catch((error: unknown) => {
-          request.log.error({ err: error }, "map tile setting lookup failed");
+          logFault(request, error, "map tile setting lookup failed");
           return null;
         })
       : null;

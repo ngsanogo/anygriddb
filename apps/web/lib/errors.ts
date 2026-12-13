@@ -266,6 +266,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   integration_untestable: msg`This integration sends nothing as a test: what it receives shows that it works.`,
   integration_limit: msg`This instance already has as many integrations as it can`,
   invalid_notify_target: msg`This address is not allowed. Use HTTPS. A private network stays blocked unless you allow it on this page.`,
+  notify_unknown_host: msg`No machine answers to this name. Check its spelling, and that the instance's DNS knows it.`,
   download_unreadable: msg`No file could be read at this address. Check that it opens the file without signing in.`,
   download_too_large: msg`The file at this address is too large to import (256 MB, 64 MB for Excel, 20 MB for JSON).`,
   download_is_a_page: msg`This address opens a web page, not a file. Use the link that downloads the file, shared with anyone who has it.`,

@@ -11,9 +11,12 @@ type HeaderReply = {
   header: (name: string, value: string) => void;
 };
 
-type FailureLog = {
-  error: (object: Record<string, unknown>, message: string) => void;
-  info: (object: Record<string, unknown>, message: string) => void;
+/** A request as its log line names it: the logger keeps its method and path. */
+type LoggedRequest = {
+  log: {
+    error: (object: Record<string, unknown>, message: string) => void;
+    info: (object: Record<string, unknown>, message: string) => void;
+  };
 };
 
 /**
@@ -26,13 +29,27 @@ export function isFault(status: number, code: unknown): boolean {
 }
 
 /**
+ * A fault met while a request was answered, whether or not the request
+ * itself failed. Its line says which request it was: the one that says a
+ * request came in is written apart, and kept by fewer.
+ */
+export function logFault(
+  request: LoggedRequest,
+  error: unknown,
+  message: string,
+  context?: Record<string, unknown>,
+): void {
+  request.log.error({ ...context, req: request, err: error }, message);
+}
+
+/**
  * A failed request in the log: a fault of the server as an error, with
  * its stack; a refused request (4xx: a rate limit, a bad input, a missing
  * right; the instance under maintenance) on one info line, so a client
  * hammering a limit does not flood the errors an operator alerts on.
  */
 export function logFailure(
-  log: FailureLog,
+  request: LoggedRequest,
   failure: {
     error: unknown;
     status: number;
@@ -41,10 +58,13 @@ export function logFailure(
   },
 ): void {
   if (isFault(failure.status, failure.context?.code)) {
-    log.error({ ...failure.context, err: failure.error }, failure.message);
+    logFault(request, failure.error, failure.message, failure.context);
     return;
   }
-  log.info({ ...failure.context, status: failure.status }, failure.message);
+  request.log.info(
+    { ...failure.context, req: request, status: failure.status },
+    failure.message,
+  );
 }
 
 /**
