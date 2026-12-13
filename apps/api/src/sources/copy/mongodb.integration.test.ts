@@ -329,7 +329,7 @@ describe("a MongoDB-protocol source, read from a copy", () => {
         db,
         engine,
         { limit: 50, timeZone: "UTC", ...spec },
-        { total: true, exact: true },
+        { total: true, countUpTo: Infinity },
       );
       return { engine, total: page.total, rows: page.rows };
     };
@@ -513,13 +513,13 @@ describe("a MongoDB-protocol source, read from a copy", () => {
         db,
         engine,
         { limit: 50, timeZone: "UTC", rowIds: [...rowIds] },
-        { total: false, exact: false },
+        { total: false },
       );
       const all = await readPage(
         db,
         engine,
         { limit: 1, timeZone: "UTC" },
-        { total: true, exact: true },
+        { total: true, countUpTo: Infinity },
       );
       const name = columnOf(engine, "name");
       return {

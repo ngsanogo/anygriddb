@@ -647,7 +647,7 @@ describe("PostgreSQL sources", () => {
     // On demand, an exact count.
     const exact = await readPage(db, engine, spec, {
       total: true,
-      exact: true,
+      countUpTo: Infinity,
     });
     expect(exact).toMatchObject({ total: 20_000, totalEstimated: false });
     // Filtered, the count is exact.
@@ -694,6 +694,15 @@ describe("PostgreSQL sources", () => {
       );
       expect(past.rows).toHaveLength(100);
       expect(past).toMatchObject({ total: 22_000, totalEstimated: true });
+      // A page shorter than its limit read the last row: nothing is guessed.
+      const last = await readPage(
+        db,
+        engine,
+        { ...spec, offset: 21_950 },
+        { total: true },
+      );
+      expect(last.rows).toHaveLength(50);
+      expect(last).toMatchObject({ total: 22_000, totalEstimated: false });
     } finally {
       await erp("delete from events where id > 20000");
       await erp("alter table events reset (autovacuum_enabled)");

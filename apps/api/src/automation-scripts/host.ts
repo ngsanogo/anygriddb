@@ -38,6 +38,7 @@ const listSchema = z
       .object({
         limit: z.int().min(1).max(1000).optional(),
         offset: z.int().min(0).max(10_000_000).optional(),
+        exactTotal: z.boolean().optional(),
         view: z.uuid().optional(),
         /** `name` or `-name`, comma-separated, or a list of them. */
         sort: z

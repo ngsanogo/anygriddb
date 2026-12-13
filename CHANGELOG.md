@@ -48,6 +48,13 @@ first.
 - A pasted certificate that is not one, or lost a line on the way, is named as
   the fault, for a source as for the mail relay. The first was "Invalid
   input", and the second blamed the server.
+- **The API's `total` could be short of the records there are**, and said
+  nothing of it: past ten thousand, a table read whole was given the number its
+  engine's statistics held, so that a program reading until `total` left out the
+  last records. REST, MCP and the scripts of automations now count up to a
+  million, `totalEstimated` says when the number is an estimate, and
+  `exactTotal=true` asks for the count. If you copy a table through the API,
+  read it again once.
 - A filter refused over the API or MCP was "Invalid filter" and nothing more.
   It says where the filter is wrong and what goes there: its shape, the
   operators the field takes, the values they compare with. The OpenAPI

@@ -491,7 +491,7 @@ export async function exportTable(
     deps.db,
     engine,
     { ...spec, limit: 1, fields: columns.map((column) => column.name) },
-    { total: true, exact: true },
+    { total: true, countUpTo: Infinity },
   );
   const total = counted.total ?? 0;
   const ceiling = exportRowCeiling(query.format, options.maxRows);
