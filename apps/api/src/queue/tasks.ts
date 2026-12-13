@@ -75,6 +75,7 @@ import { readSettings } from "../settings.js";
 import { purgeStagedUploads } from "../data/staged-uploads.js";
 import { purgeStagedAttachments } from "../data/staged-attachments.js";
 import { purgeLocks } from "../realtime/locks.js";
+import { withPulse } from "../notify/pulse.js";
 import { endRoles } from "../data/role-ends.js";
 import { tellRoleEnds } from "../data/role-end-notices.js";
 import { remindReviews } from "../data/access-review-notices.js";
@@ -106,7 +107,8 @@ import { runScheduledReleaseCheck } from "../release-status.js";
 import { transactionEvents } from "./row-events.js";
 import type { WorkerGroup } from "./worker.js";
 
-const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 
 type TaskDeps = {
   db: Database;
@@ -238,32 +240,6 @@ async function fanOut(db: Database, events: readonly RowEvent[]) {
   );
 }
 
-async function withPulse(
-  deps: TaskDeps,
-  schedule: string,
-  body: () => Promise<void>,
-): Promise<void> {
-  const { pulse } = await import("../notify/pulse.js");
-  const beat = (phase: "start" | "success" | "fail") =>
-    pulse(
-      {
-        db: deps.db,
-        key: deps.env.AUTH_ENCRYPTION_KEY,
-        log: deps.log,
-      },
-      schedule,
-      phase,
-    );
-  await beat("start");
-  try {
-    await body();
-    await beat("success");
-  } catch (error) {
-    await beat("fail");
-    throw error;
-  }
-}
-
 /**
  * Runs each step in turn, whatever became of the ones before it. A step
  * that fails is logged under its name, and the task fails once every one
@@ -365,6 +341,11 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
       key: deps.env.AUTH_ENCRYPTION_KEY,
     };
   }
+  const pulseDeps = {
+    db: deps.db,
+    key: deps.env.AUTH_ENCRYPTION_KEY,
+    log: deps.log,
+  };
   const sealDeps: SealDeps = {
     db: deps.db,
     log: deps.log,
@@ -488,12 +469,12 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
       });
     },
     [TASKS.auditPurge]: () =>
-      withPulse(deps, "audit_purge", async () => {
+      withPulse(pulseDeps, "audit_purge", async () => {
         const { auditRetentionDays } = await readSettings(deps.db);
         await purgeAuditEvents(deps.db, auditRetentionDays);
       }),
     [TASKS.purge]: () =>
-      withPulse(deps, "purge", async () => {
+      withPulse(pulseDeps, "purge", async () => {
         const settings = await readSettings(deps.db);
         await eachStep(
           {
@@ -545,13 +526,11 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
         typeof payload === "object" && payload !== null && "tableId" in payload
           ? String(payload.tableId)
           : null;
-      await withPulse(deps, "file_release", async () => {
-        if (tableId) await releaseFilesOf(deps.db, tableId);
-        else await releaseAllFiles(deps.db, deps.log);
-      });
+      if (tableId) await releaseFilesOf(deps.db, tableId);
+      else await releaseAllFiles(deps.db, deps.log);
     },
     [TASKS.fileSweep]: () =>
-      withPulse(deps, "file_sweep", async () => {
+      withPulse(pulseDeps, "file_sweep", async () => {
         await sweepOrphanFiles(deps, {
           onError: (_key, error) => {
             deps.log(error, "orphan file delete failed");
@@ -589,16 +568,11 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
         tableId && rowIds ? { tableId, rowIds } : undefined,
       );
     },
-    [TASKS.trashPurge]: () =>
-      withPulse(deps, "trash_purge", async () => {
-        // The purge itself is a product job: it is logged like the others.
-        await enqueueSystemJob(
-          queueDeps,
-          "trash_purge",
-          { due: true },
-          3_600_000,
-        );
-      }),
+    [TASKS.trashPurge]: async () => {
+      // The purge itself is a product job: it is logged like the others,
+      // and its monitor hears how it ended, not that it was queued.
+      await enqueueSystemJob(queueDeps, "trash_purge", { due: true }, HOUR_MS);
+    },
     [TASKS.sortIndexes]: async (payload) => {
       const { tableId } = sortIndexesPayloadSchema.parse(payload ?? {});
       await runSortIndexes(deps.db, tableId, deps.log, deps.info);

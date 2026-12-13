@@ -4,6 +4,7 @@ import {
   MAX_INTEGRATIONS,
   notifyProvider,
   parseProviderConfig,
+  type DeliveredEvent,
   type InstanceEventType,
 } from "@anygriddb/core";
 import type { Database, Json } from "@anygriddb/db";
@@ -40,7 +41,7 @@ export type PublicIntegration = {
 
 export type PublicDelivery = {
   id: string;
-  event: string;
+  event: DeliveredEvent;
   subject: string;
   status: "pending" | "success" | "failed";
   attempts: number;
@@ -399,7 +400,8 @@ export async function integrationDeliveries(
     .execute();
   return rows.map((row) => ({
     id: row.id,
-    event: row.event,
+    // Written by the dispatcher and the heartbeats, and by nothing else.
+    event: row.event as DeliveredEvent,
     subject: row.subject,
     status:
       row.status === "success" || row.status === "failed"

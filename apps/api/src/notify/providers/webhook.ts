@@ -8,6 +8,10 @@ export type NotifyPayload = {
   at: string;
   subject: string;
   fields: Record<string, string | number | boolean>;
+  /** The page to open, for a message a person reads: never in the JSON. */
+  page?: string;
+  /** When this failure was over, for one sent once it was: never in the JSON. */
+  endedAt?: string;
 };
 
 /** The JSON a webhook receives, signed over the exact bytes. */

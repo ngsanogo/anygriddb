@@ -42,7 +42,7 @@ export const healthchecksProvider = heartbeat(
 export const uptimeKumaProvider = heartbeat(
   "uptime-kuma",
   "Uptime Kuma",
-  "https://uptime.kuma.pet/docs/push/",
+  "https://github.com/louislam/uptime-kuma/wiki",
   [{ key: "pushUrl", kind: "secret", required: true, secret: true }],
   heartbeatSecretsSchema.refine((value) => Boolean(value.pushUrl)),
 );

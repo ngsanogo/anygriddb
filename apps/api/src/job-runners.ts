@@ -113,6 +113,7 @@ import {
 } from "./row-ceilings.js";
 import { writeAccountDataFile } from "./data/account-export.js";
 import { recordAuthEvent } from "./auth/auth-events.js";
+import { withPulse } from "./notify/pulse.js";
 
 type RunnerDeps = {
   db: Database;
@@ -495,7 +496,7 @@ const runDuplicate =
  * database reads its table) keeps only itself: the rest goes, and the job
  * then fails with how many went.
  */
-const runTrashPurge =
+const purgeTrash =
   (deps: RunnerDeps): JobRunner =>
   async ({ job, progress }) => {
     const input = trashPurgeJobInputSchema.parse(job.input);
@@ -558,6 +559,16 @@ const runTrashPurge =
     }
     return { result: { purged } };
   };
+
+/** The trash's purge; each night's beats for the monitors that watch it. */
+const runTrashPurge = (deps: RunnerDeps): JobRunner => {
+  const purge = purgeTrash(deps);
+  const { db, key, log } = deps;
+  return async (run) =>
+    key && trashPurgeJobInputSchema.parse(run.job.input).due
+      ? withPulse({ db, key, log }, "trash_purge", () => purge(run))
+      : purge(run);
+};
 
 /**
  * A restore point of a base (ADR 0077): its snapshot with its data and

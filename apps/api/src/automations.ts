@@ -63,6 +63,7 @@ import {
 } from "./data/rows.js";
 import { sendMail, type SmtpConfig } from "./mail.js";
 import { notify, type NotifyDeps } from "./notifications.js";
+import { withPulse } from "./notify/pulse.js";
 import { postOutbound, type requestOutbound } from "./outbound/index.js";
 import { assertPublicHttps, failureText } from "./webhooks.js";
 import { type Actor, presentRecord } from "./public-api/index.js";
@@ -1902,39 +1903,21 @@ export async function runQueuedAutomation(
     if (!place) return;
     startedAt = place;
   }
-  const watched =
-    parsed?.trigger.type === "schedule" ? `automation:${automation.id}` : null;
-  if (watched && deps.key) {
-    const { pulse } = await import("./notify/pulse.js");
-    await pulse(
-      { db: deps.db, key: deps.key, log: deps.log },
-      watched,
-      "start",
-    );
-  }
-  try {
-    await runAutomation(deps, automation, {
+  const run = () =>
+    runAutomation(deps, automation, {
       ...context,
       ...(startedAt ? { startedAt } : {}),
     });
-    if (watched && deps.key) {
-      const { pulse } = await import("./notify/pulse.js");
-      await pulse(
-        { db: deps.db, key: deps.key, log: deps.log },
-        watched,
-        "success",
-      );
-    }
-  } catch (error) {
-    if (watched && deps.key) {
-      const { pulse } = await import("./notify/pulse.js");
-      await pulse(
-        { db: deps.db, key: deps.key, log: deps.log },
-        watched,
-        "fail",
-      );
-    }
-    throw error;
+  if (parsed?.trigger.type === "schedule" && deps.key) {
+    // A run that fails is logged, and answers so rather than throwing.
+    await withPulse(
+      { db: deps.db, key: deps.key, log: deps.log },
+      `automation:${automation.id}`,
+      run,
+      ({ status }) => status !== "success",
+    );
+  } else {
+    await run();
   }
 }
 

@@ -2307,8 +2307,25 @@ test("an administrator adds an email channel, tests it, and removes it", async (
   await expect(page.getByText(/^Test sent/)).toBeVisible();
   await mailedMessage(desk, "test");
 
+  // Its line's menu: what was sent is read in words, and Edit goes to the
+  // form above, filled.
+  const menu = channel.getByRole("button", { name: "Actions for Night desk" });
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Delivery log" }).click();
+  const log = page.getByRole("dialog", { name: "Delivery log" });
+  await expect(log.getByRole("row").nth(1)).toContainText(/Test\s*Sent/);
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await expect(form.getByLabel("Name", { exact: true })).toBeFocused();
+  await expect(form.getByLabel("Name", { exact: true })).toHaveValue(
+    "Night desk",
+  );
+
   // Removed once confirmed: the list says it holds none.
-  await channel.getByRole("button", { name: "Remove" }).click();
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
   await page
     .getByRole("dialog", { name: "Remove this integration?" })
     .getByRole("button", { name: "Remove" })

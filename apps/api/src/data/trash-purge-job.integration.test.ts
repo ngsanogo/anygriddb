@@ -10,6 +10,7 @@ import { join } from "node:path";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { keyRing } from "../auth/key-ring.js";
 import { DiskStore } from "../files/index.js";
 import { jobRunners } from "../job-runners.js";
 import { type JobRow, runJob } from "../jobs.js";
@@ -112,7 +113,8 @@ describe("a purge of the trash with an item that cannot go", () => {
     const log = (_error: unknown, message: string) => {
       logged.push(message);
     };
-    const runners = jobRunners({ db, bus, files, log });
+    const key = keyRing(randomBytes(32));
+    const runners = jobRunners({ db, bus, files, log, key });
     return runJob(
       { db, bus, files, log },
       job,
@@ -121,7 +123,31 @@ describe("a purge of the trash with an item that cannot go", () => {
     );
   }
 
+  /** A heartbeat with no address: each beat is noted, and goes nowhere. */
+  async function watchedPurge() {
+    const { id } = await db
+      .insertInto("instanceIntegrations")
+      .values({ name: "Nightly", provider: "heartbeat" })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto("integrationSchedules")
+      .values({ integrationId: id, schedule: "trash_purge" })
+      .execute();
+    return async () => {
+      const beats = await db
+        .deleteFrom("deliveries")
+        .where("integrationId", "=", id)
+        .returning(["event", "createdAt"])
+        .execute();
+      return beats
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map((beat) => beat.event);
+    };
+  }
+
   it("removes the rest each night, restore points included, and says it failed", async () => {
+    const beats = await watchedPurge();
     const old = new Date(Date.now() - 60 * DAY_MS);
     const held = await trashedTable(old);
     const dropReport = await readElsewhere(held.physicalName);
@@ -151,6 +177,8 @@ describe("a purge of the trash with an item that cannot go", () => {
 
     const done = await purge(null, { due: true });
     expect(done).toMatchObject({ status: "failed", result: { purged: 2 } });
+    // Its monitor hears how the purge ended, not that it was queued.
+    expect(await beats()).toEqual(["heartbeat.start", "heartbeat.fail"]);
     expect(logged).toContain("trash item not purged");
     expect(await tableLeft(held.id)).toBe(true);
     expect(await tableLeft(after.id)).toBe(false);
@@ -182,7 +210,12 @@ describe("a purge of the trash with an item that cannot go", () => {
       status: "done",
       result: { purged: 1 },
     });
+    expect(await beats()).toEqual(["heartbeat.start", "heartbeat.success"]);
     expect(await tableLeft(held.id)).toBe(false);
+
+    // What a person empties is no night's purge.
+    await purge(owner, { baseId, items: [] });
+    expect(await beats()).toEqual([]);
   });
 
   it("removes the rest of what a person empties, and says it failed", async () => {

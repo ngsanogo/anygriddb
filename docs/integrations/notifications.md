@@ -8,6 +8,11 @@ A channel hears the events that were checked when it was saved. A
 failed background job is one of them. The work that failed does not
 wait for the channel, and does not fail again because the channel did.
 
+A message says what happened, and ends with the address of the page of
+Administration where it is looked into: the source that stopped
+answering, the failed job, the account. What an event names, it names by
+its identifier: no name of yours leaves the instance.
+
 ## A signed webhook
 
 The channel is an HTTPS address. AnyGridDB POSTs the event as JSON and
@@ -31,7 +36,7 @@ AnyGridDB.
 ```
 
 `subject` and `fields` are identifiers and codes. They are not a row,
-an address, or a secret.
+an address, or a secret. The address of the page is not in this JSON.
 
 Check the signature over the raw body with the secret, and reject a
 body whose digest does not match. A delivery waits at most ten
@@ -41,8 +46,8 @@ channel starts at most twenty deliveries an hour. After five exhausted
 deliveries the channel pauses, and the other channels may hear
 `integration.failing`.
 
-Send a test from the page. The status and a short excerpt of the
-answer are shown there. A secret that the answer echoes is replaced.
+**Send a test**, on the channel's line, shows under it the status and a
+short excerpt of the answer. A secret that the answer echoes is replaced.
 
 ## Addresses
 
@@ -60,10 +65,10 @@ the same way the stack's own services are (`NODE_EXTRA_CA_CERTS`).
 
 ## What the page keeps
 
-The list shows the name, the provider, whether the channel is on, the
-last delivery, the last short error, and how many messages were held
-back. History shows the last 50 deliveries. They are removed after 30
-days.
+The list shows the name, the provider, what the channel watches, whether
+it is on, the last delivery, and the last short error. **Delivery log**,
+in the menu of its line, shows the last 50 deliveries. They are removed
+after 30 days.
 
 Creating, changing, and removing a channel is written to the sign-in
 trail as a settings change. The secret is not.

@@ -1434,11 +1434,11 @@ msgstr "9 months"
 msgid "90 days"
 msgstr "90 days"
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "A background job failed"
 msgstr "A background job failed"
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "A background job finished"
 msgstr "A background job finished"
 
@@ -1446,11 +1446,11 @@ msgstr "A background job finished"
 msgid "A background task that failed for good"
 msgstr "A background task that failed for good"
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "A backup failed"
 msgstr "A backup failed"
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "A backup finished"
 msgstr "A backup finished"
 
@@ -1619,7 +1619,7 @@ msgstr "A CSV file downloaded"
 msgid "A CSV or text file imported"
 msgstr "A CSV or text file imported"
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "A database migration failed"
 msgstr "A database migration failed"
 
@@ -2179,11 +2179,11 @@ msgstr "A snapshot's archive"
 msgid "A source already has this name"
 msgstr "A source already has this name"
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "A source is reachable again"
 msgstr "A source is reachable again"
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "A source is unreachable"
 msgstr "A source is unreachable"
 
@@ -2512,7 +2512,6 @@ msgstr "actions"
 #: components/admin/admin-list.tsx
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/invitations-panel.tsx
-#: components/admin/notify-channels.tsx
 #: components/admin/relaxations-tab.tsx
 #: components/admin/sessions-tab.tsx
 #: components/admin/support-tab.tsx
@@ -2524,6 +2523,7 @@ msgid "Actions"
 msgstr "Actions"
 
 #: components/admin/accounts-tab.tsx
+#: components/admin/notify-channels.tsx
 #: components/admin/sources-tab.tsx
 msgid "Actions for {name}"
 msgstr "Actions for {name}"
@@ -3092,15 +3092,15 @@ msgstr "An account dedicated to AnyGridDB, never an administrator. The connectio
 msgid "An account that locks: whether you hear of it, and how, is one of your notification preferences."
 msgstr "An account that locks: whether you hear of it, and how, is one of your notification preferences."
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "An account was created"
 msgstr "An account was created"
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "An account was deleted"
 msgstr "An account was deleted"
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "An account was locked after failed sign-ins"
 msgstr "An account was locked after failed sign-ins"
 
@@ -3249,7 +3249,7 @@ msgstr "An HTTP/2 connection that carries nothing"
 msgid "An identity provider's settings, read again"
 msgstr "An identity provider's settings, read again"
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "An import failed"
 msgstr "An import failed"
 
@@ -3261,7 +3261,7 @@ msgstr "An import waiting for its job"
 msgid "An import's working folder"
 msgstr "An import's working folder"
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "An integration is failing"
 msgstr "An integration is failing"
 
@@ -4042,8 +4042,8 @@ msgid "Calls one address when a job starts, one when it succeeds, and one when i
 msgstr "Calls one address when a job starts, one when it succeeds, and one when it fails."
 
 #: components/admin/notify-common.tsx
-msgid "Calls the push address of an Uptime Kuma monitor, with status up or down."
-msgstr "Calls the push address of an Uptime Kuma monitor, with status up or down."
+msgid "Calls the push address of an Uptime Kuma monitor when a job ends: up when it succeeds, down when it fails."
+msgstr "Calls the push address of an Uptime Kuma monitor when a job ends: up when it succeeds, down when it fails."
 
 #: components/admin/account-attributes.tsx
 #: components/admin/account-bases.tsx
@@ -5592,6 +5592,7 @@ msgstr "Deliveries that failed"
 msgid "deliveries, switch off"
 msgstr "deliveries, switch off"
 
+#: components/admin/notify-channels.tsx
 #: components/settings/webhooks-panel.tsx
 msgid "Delivery log"
 msgstr "Delivery log"
@@ -5688,7 +5689,7 @@ msgstr "Disabled on {date}, unused"
 msgid "Disk"
 msgstr "Disk"
 
-#: components/admin/notify-form.tsx
+#: components/admin/notify-common.tsx
 msgid "Disk space is low"
 msgstr "Disk space is low"
 
@@ -6542,6 +6543,8 @@ msgid "Extra tall"
 msgstr "Extra tall"
 
 #: components/admin/backups-section.tsx
+#: components/admin/notify-channels.tsx
+#: components/admin/notify-common.tsx
 #: components/admin/support-tab.tsx
 #: components/table/automations-page.tsx
 msgid "Failed"
@@ -7517,7 +7520,6 @@ msgstr "Hiring"
 msgid "Histogram"
 msgstr "Histogram"
 
-#: components/admin/notify-channels.tsx
 #: components/record/record-panel.tsx
 msgid "History"
 msgstr "History"
@@ -8507,10 +8509,6 @@ msgstr "Last day"
 #: components/admin/notify-channels.tsx
 msgid "Last delivery"
 msgstr "Last delivery"
-
-#: components/admin/notify-channels.tsx
-msgid "Last error"
-msgstr "Last error"
 
 #: components/fields/field-meta.tsx
 msgid "Last modified by"
@@ -11195,16 +11193,16 @@ msgid "Posts a message to your Gotify server with the application token."
 msgstr "Posts a message to your Gotify server with the application token."
 
 #: components/admin/notify-common.tsx
-msgid "Posts an alert to the Alertmanager API."
-msgstr "Posts an alert to the Alertmanager API."
-
-#: components/admin/notify-common.tsx
-msgid "Posts the message to a generic incoming webhook. The address contains the key and is a secret."
-msgstr "Posts the message to a generic incoming webhook. The address contains the key and is a secret."
+msgid "Posts an alert to the Alertmanager API. A source that stops answering and a backup that fails stay up until the source answers or a backup succeeds."
+msgstr "Posts an alert to the Alertmanager API. A source that stops answering and a backup that fails stay up until the source answers or a backup succeeds."
 
 #: components/admin/notify-common.tsx
 msgid "Posts the message to an incoming webhook. The address is a secret."
 msgstr "Posts the message to an incoming webhook. The address is a secret."
+
+#: components/admin/notify-common.tsx
+msgid "Posts the message to Zulip's Slack-compatible incoming webhook. The address contains the key and is a secret."
+msgstr "Posts the message to Zulip's Slack-compatible incoming webhook. The address contains the key and is a secret."
 
 #: components/admin/notify-common.tsx
 msgid "Posts to an Apprise API. The destination URLs are a secret and are sent in the body."
@@ -11326,7 +11324,6 @@ msgstr "Proof refused"
 msgid "Protect your account"
 msgstr "Protect your account"
 
-#: components/admin/notify-channels.tsx
 #: components/admin/notify-form.tsx
 msgid "Provider"
 msgstr "Provider"
@@ -13222,6 +13219,11 @@ msgstr "Sends to these addresses through the mail relay configured under Connect
 msgid "Sends traces to an OTLP HTTP collector. A restart is asked for only when a live reload fails."
 msgstr "Sends traces to an OTLP HTTP collector. A restart is asked for only when a live reload fails."
 
+#: components/admin/notify-channels.tsx
+msgid "Sent"
+msgstr "Sent"
+
+#: components/admin/notify-channels.tsx
 #: components/settings/webhooks-panel.tsx
 msgid "Sent ({status})"
 msgstr "Sent ({status})"
@@ -14051,6 +14053,7 @@ msgstr "Start the review"
 msgid "Start with no table, or import a file."
 msgstr "Start with no table, or import a file."
 
+#: components/admin/notify-common.tsx
 #: components/admin/support-tab.tsx
 msgid "Started"
 msgstr "Started"
@@ -14230,6 +14233,7 @@ msgid "Subscribe to this calendar"
 msgstr "Subscribe to this calendar"
 
 #: components/admin/backups-section.tsx
+#: components/admin/notify-common.tsx
 #: components/table/automations-page.tsx
 msgid "Succeeded"
 msgstr "Succeeded"
@@ -14509,6 +14513,7 @@ msgstr "Tell me about"
 msgid "Temporarily disable filters"
 msgstr "Temporarily disable filters"
 
+#: components/admin/notify-common.tsx
 #: components/settings/webhooks-panel.tsx
 msgid "Test"
 msgstr "Test"
@@ -17367,6 +17372,7 @@ msgstr "Views of a table in a snapshot"
 msgid "Waiting for the trail's index, which a long trail gets after the start: run anygriddb database indexes as the tables' owner."
 msgstr "Waiting for the trail's index, which a long trail gets after the start: run anygriddb database indexes as the tables' owner."
 
+#: components/admin/notify-channels.tsx
 #: components/settings/webhooks-panel.tsx
 msgid "Waiting to be sent"
 msgstr "Waiting to be sent"

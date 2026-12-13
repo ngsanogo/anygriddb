@@ -22,18 +22,23 @@ type Secrets = {
   failUrl?: string;
 };
 
+/** The address to call for this phase; null when the monitor has none. */
 export function heartbeatTarget(
   provider: string,
   secrets: Secrets,
   phase: PulsePhase,
 ): string | null {
   if (provider === "healthchecks" && secrets.pingUrl) {
-    const base = trimEndRun(secrets.pingUrl, "/");
-    if (phase === "start") return `${base}/start`;
-    if (phase === "fail") return `${base}/fail`;
-    return base;
+    // The phase ends the path: a check named by its slug has a query after.
+    const url = new URL(secrets.pingUrl);
+    const path = trimEndRun(url.pathname, "/");
+    url.pathname = phase === "success" ? path : `${path}/${phase}`;
+    return url.href;
   }
   if (provider === "uptime-kuma" && secrets.pushUrl) {
+    // It knows up and down, not started: "up" at the start would pass a job
+    // that never ends for one that succeeded.
+    if (phase === "start") return null;
     const url = new URL(secrets.pushUrl);
     url.searchParams.set("status", phase === "fail" ? "down" : "up");
     url.searchParams.set("msg", phase === "fail" ? "failed" : "ok");
@@ -57,17 +62,42 @@ export function heartbeatAccepted(
   return true;
 }
 
+type PulseDeps = {
+  db: Database;
+  key: KeyRing;
+  log: (error: unknown, message: string) => void;
+  send?: Outbound;
+};
+
+/**
+ * Runs a watched schedule's work between its beats: its start, then its
+ * success or its failure. Work that fails without throwing says so by
+ * `failed`, read on what it answered.
+ */
+export async function withPulse<T>(
+  deps: PulseDeps,
+  schedule: string,
+  work: () => Promise<T>,
+  failed: (result: T) => boolean = () => false,
+): Promise<T> {
+  await pulse(deps, schedule, "start");
+  let result: T;
+  try {
+    result = await work();
+  } catch (error) {
+    await pulse(deps, schedule, "fail");
+    throw error;
+  }
+  await pulse(deps, schedule, failed(result) ? "fail" : "success");
+  return result;
+}
+
 /**
  * Tells the monitors bound to this schedule. A failure here is recorded
  * and does not fail the job that just ran.
  */
 export async function pulse(
-  deps: {
-    db: Database;
-    key: KeyRing;
-    log: (error: unknown, message: string) => void;
-    send?: Outbound;
-  },
+  deps: PulseDeps,
   schedule: string,
   phase: PulsePhase,
 ): Promise<void> {
@@ -120,6 +150,7 @@ export async function pulse(
       failure = notifyFailureText(error);
       deps.log(error, "heartbeat failed");
     }
+    const error = failure?.slice(0, 200) ?? null;
     await noteDelivery(deps.db, {
       integrationId: row.id,
       eventId: randomUUID(),
@@ -127,7 +158,15 @@ export async function pulse(
       subject: schedule,
       status: failure ? "failed" : "success",
       responseStatus: status,
-      error: failure?.slice(0, 200) ?? null,
+      error,
     });
+    // Told on its line, and not counted towards a pause: a monitor that
+    // hears nothing raises its own alarm.
+    const now = new Date();
+    await deps.db
+      .updateTable("instanceIntegrations")
+      .set({ lastDeliveryAt: now, lastError: error, updatedAt: now })
+      .where("id", "=", row.id)
+      .execute();
   }
 }

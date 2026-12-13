@@ -39,6 +39,12 @@ export type NotifyProvider = {
   label: string;
   docsUrl: string;
   subscribes: boolean;
+  /**
+   * Set for a tool that keeps a failure up until it is told of its end: it
+   * hears that end with the failure, checked or not, and neither is held
+   * back by the channel's pace, or what it shows would not be so.
+   */
+  keepsFailures?: true;
   singleton: boolean;
   fields: readonly ProviderField[];
   config: z.ZodType;

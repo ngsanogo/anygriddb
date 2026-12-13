@@ -10,6 +10,20 @@ first.
 
 ### Changed
 
+- **A Zulip channel takes another address.** It posted to a webhook Zulip
+  does not have, and delivered nothing. Paste the Slack-compatible address of
+  an incoming webhook bot, as [Rooms and alerts](docs/integrations/rooms.md)
+  says.
+- A source that stops answering and a backup that fails stay up in
+  Alertmanager until the source answers or a backup succeeds. They closed by
+  themselves after five minutes, and what should have closed them raised an
+  alert of its own. `backup.failed` carries no `subject` label any more: look
+  at your routes if one reads it.
+- Uptime Kuma is no longer told "up" when a job starts: one that never ended
+  passed for one that succeeded.
+- A message to a channel ends with the address of the page where the event is
+  looked into. It named its source or account by an identifier alone. The JSON
+  a webhook receives is as it was.
 - [Connecting a client database](docs/sources.md) is written anew, in the
   order one needs it, and says what each refused connection means. Its
   statement for SQL Server's side schema failed when pasted whole, and it now
@@ -61,6 +75,17 @@ first.
   document and the MCP tools say how a filter is written, which nothing did.
 - A value refused over the API or MCP names its field, a body or a query its
   key, and a step of a status circuit that cannot be taken those that can.
+- A scheduled automation that failed told its heartbeat it had succeeded, and
+  the trash purge told it before its work was done.
+- A Healthchecks address with a slug and `?create=1` lost its start and its
+  failure: `/start` and `/fail` went after the query.
+- A heartbeat that could not be sent showed nothing on its line. It shows its
+  error and the time of its last call.
+- The table of channels hid the name of each behind its buttons, at every
+  width of window. Its actions stay in view, the answer to a test is said
+  under its line, and the delivery log opens in a window, in words.
+- Links to the documentation of Rocket.Chat, Zulip and Uptime Kuma led
+  nowhere.
 - The file the application gave for Claude Desktop held an address, which that
   client does not take. It gives one that starts `mcp-remote`.
 
