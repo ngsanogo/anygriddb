@@ -8,6 +8,22 @@ first.
 
 ## Unreleased
 
+## 0.27.0 - 2026-12-14
+
+**If you copy tables through the API, read them again once.** `total` could be
+short of the records there are, past ten thousand, without saying so.
+
+**If you post to Zulip, change the channel's address** to the Slack-compatible
+one of an incoming webhook bot, then send a test: the former one delivered
+nothing.
+
+**If an MCP client sends arguments of its own making, read what it is
+answered**: an argument a tool does not know is refused, where it was passed
+over.
+
+**If an Alertmanager route reads the `subject` label of `backup.failed`,
+change it**: the label is gone.
+
 ### Changed
 
 - **A Zulip channel takes another address.** It posted to a webhook Zulip
