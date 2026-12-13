@@ -39,7 +39,8 @@ import type { Connection as OracleConnection } from "oracledb";
 import type { SourceSettings } from "./types.js";
 import { copyConnector, type CopyRequest, type CopyRow } from "./copy/index.js";
 import { connectionQueue } from "./connection-queue.js";
-import { ANSWER_GRACE_MS, Watched } from "./answer-limit.js";
+import { ANSWER_GRACE_MS, unanswered, Watched } from "./answer-limit.js";
+import { ReplicaWatch } from "./replica-watch.js";
 import { writeError } from "./write-errors.js";
 import { measureSource } from "../observability.js";
 import { plaintextColumn } from "../relaxations.js";
@@ -113,9 +114,12 @@ function unpacked(row: Record<string, unknown>): Record<string, unknown> {
   );
 }
 
+/** A source's read replica, and whether it is asked. */
+type Replica = { backend: Backend; watch: ReplicaWatch };
+
 type Entry = {
   backend: Backend;
-  replica: Backend | null;
+  replica: Replica | null;
   stamp: string;
   engine: string;
 };
@@ -839,7 +843,7 @@ export class SourcePools {
     if (current) {
       this.pools.delete(sourceId);
       void current.backend.end().catch(() => undefined);
-      void current.replica?.end().catch(() => undefined);
+      void current.replica?.backend.end().catch(() => undefined);
     }
     const source: SourceRow = {
       engine: row.engine,
@@ -878,7 +882,7 @@ export class SourcePools {
       }
     };
     const backend = open(source);
-    let replica: Backend | null = null;
+    let replica: Replica | null = null;
     if (row.replicaHost && row.replicaPort) {
       if (!this.deps.settings.allows(row.replicaHost)) {
         throw new AppError("source_host_not_allowed", row.replicaHost);
@@ -892,7 +896,7 @@ export class SourcePools {
               "source",
             )
           : source.password;
-      replica = open({
+      const standby = open({
         ...source,
         host: row.replicaHost,
         port: row.replicaPort,
@@ -900,6 +904,13 @@ export class SourcePools {
         username: row.replicaUsername ?? row.username,
         password: replicaPassword,
       });
+      // A transaction that reads nothing: it signs in, or does not.
+      const reach = () =>
+        standby.read(
+          () => Promise.resolve(),
+          () => undefined,
+        );
+      replica = { backend: standby, watch: new ReplicaWatch(reach) };
     }
     const entry = { backend, replica, stamp, engine: row.engine };
     this.pools.set(sourceId, entry);
@@ -922,14 +933,20 @@ export class SourcePools {
           this.deps.log(cause, "source read failed"),
         ),
       );
-    if (!replica || options.primary) return runRead(backend);
+    if (!replica || options.primary || !replica.watch.asked())
+      return runRead(backend);
     try {
-      return await runRead(replica);
+      return await runRead(replica.backend);
     } catch (error) {
-      // A replica that cannot be reached hands the read to the primary. One
-      // that ran out of time does not: the same query would load the
-      // primary as long, which the replica is there to spare.
-      if (error instanceof AppError && error.code === "source_unreachable") {
+      // A replica that cannot be reached, or went silent, hands the read to
+      // the primary. One whose own limit ended the query does not: the same
+      // query would load the primary as long, which the replica is there to
+      // spare.
+      if (
+        error instanceof AppError &&
+        (error.code === "source_unreachable" || unanswered(error.cause))
+      ) {
+        replica.watch.silent();
         this.deps.log(error, "source replica unreachable; reading primary");
         return runRead(backend);
       }
@@ -1021,7 +1038,7 @@ export class SourcePools {
     const current = this.pools.get(sourceId);
     this.pools.delete(sourceId);
     await current?.backend.end().catch(() => undefined);
-    await current?.replica?.end().catch(() => undefined);
+    await current?.replica?.backend.end().catch(() => undefined);
   }
 
   async close(): Promise<void> {
@@ -1030,7 +1047,7 @@ export class SourcePools {
     await Promise.allSettled(
       all.flatMap((entry) => [
         entry.backend.end(),
-        ...(entry.replica ? [entry.replica.end()] : []),
+        ...(entry.replica ? [entry.replica.backend.end()] : []),
       ]),
     );
   }

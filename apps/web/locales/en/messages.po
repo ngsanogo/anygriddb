@@ -2509,13 +2509,12 @@ msgid "actions"
 msgstr "actions"
 
 #: components/admin/accesses-tab.tsx
-#: components/admin/accounts-tab.tsx
+#: components/admin/admin-list.tsx
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/invitations-panel.tsx
 #: components/admin/notify-channels.tsx
 #: components/admin/relaxations-tab.tsx
 #: components/admin/sessions-tab.tsx
-#: components/admin/sources-tab.tsx
 #: components/admin/support-tab.tsx
 #: components/admin/webhooks-tab.tsx
 #: components/grid/grid-view.tsx
@@ -2525,6 +2524,7 @@ msgid "Actions"
 msgstr "Actions"
 
 #: components/admin/accounts-tab.tsx
+#: components/admin/sources-tab.tsx
 msgid "Actions for {name}"
 msgstr "Actions for {name}"
 
@@ -8601,10 +8601,6 @@ msgstr "Leave blank to keep the current secret"
 msgid "Leave blank to keep the current value"
 msgstr "Leave blank to keep the current value"
 
-#: components/admin/source-page.tsx
-msgid "Leave blank to keep the stored password"
-msgstr "Leave blank to keep the stored password"
-
 #: components/shell/leave-guard.tsx
 msgid "Leave without saving?"
 msgstr "Leave without saving?"
@@ -11517,8 +11513,8 @@ msgid "Read only"
 msgstr "Read only"
 
 #: components/admin/source-page.tsx
-msgid "Read replica host (optional)"
-msgstr "Read replica host (optional)"
+msgid "Read replica (optional)"
+msgstr "Read replica (optional)"
 
 #: components/admin/permission-labels.ts
 #: components/settings/api-docs.tsx
@@ -12033,8 +12029,16 @@ msgid "Replica"
 msgstr "Replica"
 
 #: components/admin/source-page.tsx
+msgid "Replica account"
+msgstr "Replica account"
+
+#: components/admin/source-page.tsx
 msgid "Replica database"
 msgstr "Replica database"
+
+#: components/admin/source-page.tsx
+msgid "Replica host"
+msgstr "Replica host"
 
 #: components/admin/sources-tab.tsx
 msgid "Replica host not allowed"
@@ -12047,10 +12051,6 @@ msgstr "Replica password"
 #: components/admin/source-page.tsx
 msgid "Replica port"
 msgstr "Replica port"
-
-#: components/admin/source-page.tsx
-msgid "Replica username"
-msgstr "Replica username"
 
 #: components/record/record-panel.tsx
 msgid "Reply"
@@ -16952,6 +16952,10 @@ msgstr "Type a name or an address"
 msgid "Type it again: a saved password goes only to the address, the engine and the encryption it was given for."
 msgstr "Type it again: a saved password goes only to the address, the engine and the encryption it was given for."
 
+#: components/admin/source-page.tsx
+msgid "Type it, even when it is the primary's: a saved password goes only to the address, the engine and the encryption it was given for."
+msgstr "Type it, even when it is the primary's: a saved password goes only to the address, the engine and the encryption it was given for."
+
 #: components/table/import-page.tsx
 msgid "Type of {name}"
 msgstr "Type of {name}"
@@ -17220,7 +17224,6 @@ msgstr "Used {when}"
 
 #: components/admin/integrations-tab.tsx
 #: components/admin/notify-common.tsx
-#: components/admin/source-page.tsx
 msgid "Username"
 msgstr "Username"
 

@@ -17,6 +17,14 @@ first.
 
 ### Fixed
 
+- A read replica that stopped answering without closing its connections, as
+  when frozen or behind a firewall, held every page of its source up for as
+  long as a connection may take to open, or had it refused. The primary is read
+  at once, and the replica again once it answers.
+- The list of sources hid each one's **Tables**, **Edit** and **Delete** past
+  its right edge, at every width of window. They stay in view.
+- The form of a source says which password a new read replica asks for, and
+  names each of its fields.
 - A write right opened or closed on a client's table showed its former state
   for up to fifteen seconds once saved. It shows what was saved, and asks the
   client's database nothing more.

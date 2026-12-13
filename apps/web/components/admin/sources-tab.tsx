@@ -15,6 +15,10 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Input,
   Label,
   Loading,
@@ -29,8 +33,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { Plus, RefreshCw, ShieldAlert, Table2 } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { MoreHorizontal, Plus, ShieldAlert, Table2 } from "lucide-react";
 import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
@@ -41,7 +45,13 @@ import { raw } from "../../lib/known-text";
 import { FIELD_LABELS } from "../fields/field-meta";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
-import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
+import {
+  ActionsCell,
+  ActionsHead,
+  AdminPager,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
 import { EngineMark } from "./engine-mark";
 import { RefreshFields } from "./refresh-fields";
@@ -55,10 +65,16 @@ type SourceTableItem =
 type Exposure = SourceTableItem["exposedIn"][number];
 type Right = keyof Exposure["writes"];
 
+/** A server's version without its build: "17.12", of "17.12 (Debian …)". */
+function shortVersion(version: string | null): string {
+  return version?.split(/[\s-]/)[0] ?? "—";
+}
+
 export function SourcesTab() {
   const { t } = useLingui();
   const when = useWhen();
   const errorText = useErrorText();
+  const navigate = useNavigate();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const settings = useQuery(api.admin.sources.settings.queryOptions());
@@ -272,9 +288,7 @@ export function SourcesTab() {
                 {columns.header("version", t`Version`, "px-3 py-2")}
                 {columns.header("replica", t`Replica`, "px-3 py-2")}
                 {columns.header("checked", t`Checked`, "px-3 py-2")}
-                <th className="px-3 py-2">
-                  <span className="sr-only">{t`Actions`}</span>
-                </th>
+                <ActionsHead />
               </tr>
             </AdminTableHead>
             <tbody>
@@ -314,14 +328,16 @@ export function SourcesTab() {
                       <span className="text-muted-foreground">{t`Not set`}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2">{source.serverVersion ?? "—"}</td>
+                  <td className="px-3 py-2">
+                    {shortVersion(source.serverVersion)}
+                  </td>
                   <td className="px-3 py-2 text-xs">
                     {source.replicaHost ? (
                       <span className="font-mono">
                         {source.replicaHost}:{source.replicaPort}/
                         {source.replicaDatabase ?? source.database}
                         {source.replicaServerVersion
-                          ? ` · ${source.replicaServerVersion}`
+                          ? ` · ${shortVersion(source.replicaServerVersion)}`
                           : ""}
                       </span>
                     ) : (
@@ -331,41 +347,62 @@ export function SourcesTab() {
                   <td className="px-3 py-2">
                     {source.checkedAt ? when.instant(source.checkedAt) : "—"}
                   </td>
-                  <td className="px-3 py-2">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        onClick={() => void check(source)}
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-                        {t`Verify`}
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        onClick={() => setBrowsing(source)}
-                      >
-                        {t`Tables`}
-                      </Button>
-                      <Button size="xs" variant="ghost" asChild>
-                        <Link
-                          to="/admin/sources/$sourceId"
-                          params={{ sourceId: source.id }}
+                  <ActionsCell>
+                    <div className="flex items-center justify-end gap-1">
+                      {/* On a phone the menu, which holds them too, is alone. */}
+                      <span className="flex items-center gap-1 max-md:hidden">
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => setBrowsing(source)}
                         >
-                          {t`Edit`}
-                        </Link>
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        className="text-danger"
-                        onClick={() => setRemoving(source)}
-                      >
-                        {t`Delete`}
-                      </Button>
+                          {t`Tables`}
+                        </Button>
+                        <Button size="xs" variant="ghost" asChild>
+                          <Link
+                            to="/admin/sources/$sourceId"
+                            params={{ sourceId: source.id }}
+                          >
+                            {t`Edit`}
+                          </Link>
+                        </Button>
+                      </span>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          aria-label={t`Actions for ${{ name: source.name }}`}
+                          className="rounded p-1 hover:bg-muted"
+                        >
+                          <MoreHorizontal className="h-4 w-4" aria-hidden />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                          <DropdownMenuItem
+                            onSelect={() => setBrowsing(source)}
+                          >
+                            {t`Tables`}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              void navigate({
+                                to: "/admin/sources/$sourceId",
+                                params: { sourceId: source.id },
+                              })
+                            }
+                          >
+                            {t`Edit`}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => void check(source)}>
+                            {t`Verify`}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-danger"
+                            onSelect={() => setRemoving(source)}
+                          >
+                            {t`Delete`}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
-                  </td>
+                  </ActionsCell>
                 </tr>
               ))}
             </tbody>

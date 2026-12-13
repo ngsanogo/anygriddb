@@ -7,7 +7,7 @@ import { clearance } from "./table-clearance";
 /**
  * What takes the keyboard in a table is scrolled clear of what stays while
  * it scrolls: the header row, and a column kept at the end (`data-stays`,
- * the actions of Accounts), by `clearance`. Tab brought a sort's button
+ * `ActionsHead`), by `clearance`. Tab brought a sort's button
  * under the actions, and Shift+Tab a row under the header. What lies in a
  * cell that stays is left where it is: it is always in view. Returns what
  * stops the watch.
@@ -93,6 +93,25 @@ export function AdminTableHead({
       {children}
     </thead>
   );
+}
+
+/** Keeps a column at the table's end in view while the others scroll. */
+const STAYS =
+  "sticky right-0 px-3 py-2 before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-border";
+
+/** The head of the column of a row's actions, which stays in view. */
+export function ActionsHead() {
+  const { t } = useLingui();
+  return (
+    <th data-stays className={cn(STAYS, "bg-muted")}>
+      <span className="sr-only">{t`Actions`}</span>
+    </th>
+  );
+}
+
+/** A row's actions, in view wherever the other columns are scrolled. */
+export function ActionsCell({ children }: { children: ReactNode }) {
+  return <td className={cn(STAYS, "bg-background")}>{children}</td>;
 }
 
 /**

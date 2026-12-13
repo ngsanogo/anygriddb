@@ -172,6 +172,16 @@ function SourceForm(props: {
       host.trim() !== existing.host ||
       Number(port) !== existing.port ||
       (allowPlaintext && !existing.allowPlaintext));
+  // So does a replica's: its own, or the primary's typed beside it.
+  const retypeReplica =
+    existing !== undefined &&
+    !copyOnly &&
+    replicaHost.trim() !== "" &&
+    (engine !== existing.engine ||
+      (allowPlaintext && !existing.allowPlaintext) ||
+      replicaHost.trim() !== existing.replicaHost ||
+      Number(replicaPort || port) !== existing.replicaPort) &&
+    (existing.replicaHost !== null || !password);
 
   function input(): SourceInput {
     const primaryPort = Number(port);
@@ -262,7 +272,8 @@ function SourceForm(props: {
     database.trim() &&
     host.trim() &&
     username.trim() &&
-    (password || (existing && !retype));
+    (password || (existing && !retype)) &&
+    (replicaPassword || !retypeReplica);
   const databaseField = sourceDatabaseField(engine);
   return (
     <form onSubmit={submit} className="grid grid-cols-2 gap-3">
@@ -502,52 +513,85 @@ function SourceForm(props: {
               {t`Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed.`}
             </p>
           </div>
-          <div className="col-span-2 flex flex-col gap-1">
-            <Label htmlFor="source-replica-host">{t`Read replica host (optional)`}</Label>
-            <div className="grid grid-cols-[1fr_6rem_1fr] gap-2">
+          <fieldset
+            className="col-span-2 grid grid-cols-2 gap-3"
+            aria-describedby="source-replica-help"
+          >
+            <legend className="mb-1 text-sm font-medium">
+              {t`Read replica (optional)`}
+            </legend>
+            <p
+              id="source-replica-help"
+              className="col-span-2 text-xs text-muted-foreground"
+            >
+              {t`Grid and API reads use the replica when set; writes stay on the primary. If the replica is unreachable, reads fall back to the primary.`}
+            </p>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="source-replica-host">{t`Replica host`}</Label>
               <Input
                 id="source-replica-host"
                 value={replicaHost}
-                placeholder={t`Same as primary when empty`}
                 onChange={(event) => setReplicaHost(event.target.value)}
               />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="source-replica-port">{t`Replica port`}</Label>
               <Input
-                aria-label={t`Replica port`}
+                id="source-replica-port"
+                inputMode="numeric"
                 value={replicaPort}
                 placeholder={port}
                 onChange={(event) => setReplicaPort(event.target.value)}
               />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="source-replica-database">{t`Replica database`}</Label>
               <Input
-                aria-label={t`Replica database`}
+                id="source-replica-database"
                 value={replicaDatabase}
-                placeholder={database || t`Database`}
+                placeholder={database}
                 onChange={(event) => setReplicaDatabase(event.target.value)}
               />
             </div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="source-replica-account">{t`Replica account`}</Label>
               <Input
-                aria-label={t`Replica username`}
+                id="source-replica-account"
+                autoComplete="off"
                 value={replicaUsername}
-                placeholder={username || t`Username`}
+                placeholder={username}
                 onChange={(event) => setReplicaUsername(event.target.value)}
               />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="source-replica-password">{t`Replica password`}</Label>
               <Input
+                id="source-replica-password"
                 type="password"
-                aria-label={t`Replica password`}
+                autoComplete="new-password"
                 value={replicaPassword}
                 placeholder={
-                  existing?.replicaHost
-                    ? t`Leave blank to keep the stored password`
-                    : t`Same as primary when empty`
+                  retypeReplica
+                    ? undefined
+                    : existing?.replicaHost
+                      ? t`Unchanged`
+                      : t`Same as primary when empty`
+                }
+                aria-describedby={
+                  retypeReplica ? "source-replica-password-help" : undefined
                 }
                 onChange={(event) => setReplicaPassword(event.target.value)}
-                autoComplete="new-password"
               />
+              {retypeReplica ? (
+                <p
+                  id="source-replica-password-help"
+                  className="text-xs text-muted-foreground"
+                >
+                  {t`Type it, even when it is the primary's: a saved password goes only to the address, the engine and the encryption it was given for.`}
+                </p>
+              ) : null}
             </div>
-            <p className="text-xs text-muted-foreground">
-              {t`Grid and API reads use the replica when set; writes stay on the primary. If the replica is unreachable, reads fall back to the primary.`}
-            </p>
-          </div>
+          </fieldset>
         </>
       )}
       <Refusal text={refusal.text} className="col-span-2" />

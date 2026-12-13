@@ -454,10 +454,12 @@ changed.
 - **A date and time without a zone** is read in the source's, UTC unless the
   form says otherwise, whatever the year. On MySQL and MariaDB, outside 1970
   to 2037, its offsets come from the instance's own data (ADR 0187).
-- **A read replica** may be named in the form; its host must be allowed too.
-  Grids and the API read it, and the primary when it does not answer. Writes
-  go to the primary, and so do the reads that decide them, seals and their
-  checks, and the reading that confirms a write: a replica may be behind.
+- **A read replica** may be named in the form, with its password typed even
+  when it is the primary's; its host must be allowed too. Grids and the API
+  read it. When it does not answer, they read the primary, and the replica is
+  tried again every 30 seconds without holding anyone up. Writes go to the
+  primary, and so do the reads that decide them, seals and their checks, and
+  the reading that confirms a write: a replica may be behind.
 - **A host taken off the allowed list** is cut off at once: live tables and
   bases held there are refused until it is allowed again, their fields and
   views kept; copied tables go on showing their last copy, and their
