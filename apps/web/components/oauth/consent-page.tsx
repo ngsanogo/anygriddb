@@ -1,12 +1,13 @@
 import { Button, Checkbox, Loading, SkeletonText } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { useNeeds } from "../../lib/form-needs";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
+import { Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { NotebookPage } from "../shell/notebook-page";
 
@@ -37,7 +38,7 @@ export function returnAddressHost(
 export function OauthConsentPage({ search }: { search: OauthConsentSearch }) {
   const { t } = useLingui();
   const errorText = useErrorText();
-  const navigate = useNavigate();
+  const needs = useNeeds();
   const session = useSession();
   const api = useTRPC();
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
@@ -177,8 +178,15 @@ export function OauthConsentPage({ search }: { search: OauthConsentSearch }) {
             {t`Deny`}
           </Button>
           <Button
-            disabled={busy || chosen.size === 0}
+            disabled={busy || bases.length === 0}
             onClick={() => {
+              const ready = needs.met([
+                {
+                  missing: chosen.size === 0,
+                  say: t`Choose at least one base, or deny the access.`,
+                },
+              ]);
+              if (!ready) return;
               void (async () => {
                 setBusy(true);
                 try {
@@ -202,14 +210,8 @@ export function OauthConsentPage({ search }: { search: OauthConsentSearch }) {
           >
             {t`Allow`}
           </Button>
-          <Button
-            reads
-            variant="ghost"
-            onClick={() => void navigate({ to: "/" })}
-          >
-            {t`Cancel`}
-          </Button>
         </div>
+        <Refusal text={needs.said} className="mt-0" />
       </div>
     </NotebookPage>
   );

@@ -84,6 +84,12 @@ first.
 - The table of channels hid the name of each behind its buttons, at every
   width of window. Its actions stay in view, the answer to a test is said
   under its line, and the delivery log opens in a window, in words.
+- An application is registered with each address it may send people back to.
+  The form took one, where the API and the guide take several, and it says
+  which address cannot be used and why.
+- The page that asks a person to allow an application had a **Cancel** beside
+  **Deny**, which left the application waiting for an answer. **Deny** answers
+  it. **Allow** says that a base is to be chosen, where it stayed grey.
 - Links to the documentation of Rocket.Chat, Zulip and Uptime Kuma led
   nowhere.
 - The file the application gave for Claude Desktop held an address, which that

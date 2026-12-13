@@ -127,13 +127,13 @@ describe("what lets another system in, from Administration", () => {
             .call()
             .admin.oauthClients.create({ name: "Bad", redirectUris: [uri] }),
         );
-      expect(await make("http://app.example.org/callback")).toBe("BAD_REQUEST");
-      expect(await make("https://app.example.org/callback#done")).toBe(
-        "invalid_input",
-      );
-      expect(await make("https://someone:secret@app.example.org/cb")).toBe(
-        "invalid_input",
-      );
+      for (const uri of [
+        "http://app.example.org/callback",
+        "https://app.example.org/callback#done",
+        "https://someone:secret@app.example.org/cb",
+      ]) {
+        expect(await make(uri), uri).toBe("BAD_REQUEST");
+      }
       expect(await admin.call().admin.oauthClients.list()).toHaveLength(1);
     });
 

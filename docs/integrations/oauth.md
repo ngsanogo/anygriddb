@@ -12,8 +12,8 @@ itself.
 ## Register the application
 
 Administration, Connections, Applications: a name, and the addresses
-the application is sent back to (`https://…`, or `http://` on the
-machine's own loopback). The page shows a client id (`agc_…`) and a
+the application is sent back to, one per line (`https://…`, or `http://`
+on the machine's own loopback). The page shows a client id (`agc_…`) and a
 secret (`ags_…`), once.
 
 ## Where the addresses are
