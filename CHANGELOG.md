@@ -14,6 +14,11 @@ first.
   order one needs it, and says what each refused connection means. Its
   statement for SQL Server's side schema failed when pasted whole, and it now
   gives the trigger that watching a PostgreSQL table needs.
+- [Connecting an AI](docs/mcp.md) is written anew, in the order one needs it.
+- An MCP tool refuses an argument it does not know. A filter sent under
+  another name was passed over, and every row was answered.
+- The OpenAPI document tells the parameters of a list once, among its
+  components, and names them from each table.
 
 ### Fixed
 
@@ -43,6 +48,14 @@ first.
 - A pasted certificate that is not one, or lost a line on the way, is named as
   the fault, for a source as for the mail relay. The first was "Invalid
   input", and the second blamed the server.
+- A filter refused over the API or MCP was "Invalid filter" and nothing more.
+  It says where the filter is wrong and what goes there: its shape, the
+  operators the field takes, the values they compare with. The OpenAPI
+  document and the MCP tools say how a filter is written, which nothing did.
+- A value refused over the API or MCP names its field, a body or a query its
+  key, and a step of a status circuit that cannot be taken those that can.
+- The file the application gave for Claude Desktop held an address, which that
+  client does not take. It gives one that starts `mcp-remote`.
 
 ## 0.26.1 - 2026-12-13
 

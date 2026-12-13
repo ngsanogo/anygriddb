@@ -9,12 +9,14 @@ import {
   deleteRecords,
   getRecord,
   listBases,
+  listQuerySchema,
   listRecords,
   listTables,
   openApiDocument,
   OPERATION_ASKS,
   type Operation,
   type PublicApiDeps,
+  recordQuerySchema,
   transitionBodySchema,
   transitionRecord,
   updateRecords,
@@ -122,7 +124,7 @@ export function registerPublicApiTools(
       title: "List bases",
       description:
         "List bases the API token reaches (id, name, and the role it holds on the base itself with the permissions it gives; none when it holds roles on some of its tables only).",
-      inputSchema: z.object({}),
+      inputSchema: z.strictObject({}),
       annotations: reads,
     },
     async () => run("listBases", (actor) => listBases(deps, actor)),
@@ -132,8 +134,9 @@ export function registerPublicApiTools(
     "list_tables",
     {
       title: "List tables",
-      description: "List tables and field metadata for a base.",
-      inputSchema: z.object({ baseId: z.uuid() }),
+      description:
+        "The tables of a base and their fields: each field's name (what the other tools take), its label (what people read), its type, and its kind, which says how it is filtered.",
+      inputSchema: z.strictObject({ baseId: z.uuid() }),
       annotations: reads,
     },
     async ({ baseId }) =>
@@ -145,7 +148,7 @@ export function registerPublicApiTools(
     {
       title: "OpenAPI document",
       description: "OpenAPI 3.1 document for a base (same as /openapi.json).",
-      inputSchema: z.object({ baseId: z.uuid() }),
+      inputSchema: z.strictObject({ baseId: z.uuid() }),
       annotations: reads,
     },
     async ({ baseId }) =>
@@ -157,18 +160,10 @@ export function registerPublicApiTools(
     {
       title: "List records",
       description:
-        "Page records of a table. limit 1..1000 (default 100). Optional view, sort, filter JSON, search, fields, fieldKey.",
-      inputSchema: z.object({
+        "A page of a table's records, filtered, sorted and searched on the server, with the total that matches. A field left out of a record is empty.",
+      inputSchema: z.strictObject({
         tableId: z.uuid(),
-        limit: z.number().int().min(1).max(1000).optional(),
-        offset: z.number().int().min(0).optional(),
-        view: z.uuid().optional(),
-        sort: z.string().max(500).optional(),
-        filter: z.string().max(20_000).optional(),
-        search: z.string().trim().min(1).max(200).optional(),
-        fields: z.string().max(5_000).optional(),
-        fieldKey: z.enum(["name", "label"]).optional(),
-        timeZone: z.string().max(64).optional(),
+        ...listQuerySchema.shape,
       }),
       annotations: reads,
     },
@@ -181,16 +176,16 @@ export function registerPublicApiTools(
     {
       title: "Get one record",
       description: "Fetch a single record by id.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         tableId: z.uuid(),
         recordId: rowIdSchema,
-        fieldKey: z.enum(["name", "label"]).optional(),
+        ...recordQuerySchema.shape,
       }),
       annotations: reads,
     },
     async ({ tableId, recordId, fieldKey }) =>
       run("getRecord", (actor) =>
-        getRecord(deps, actor, tableId, recordId, fieldKey ?? "name"),
+        getRecord(deps, actor, tableId, recordId, fieldKey),
       ),
   );
 
@@ -200,7 +195,8 @@ export function registerPublicApiTools(
     "create_records",
     {
       title: "Create records",
-      description: "Create up to 100 records. Honours token write rights.",
+      description:
+        "Create up to 100 records, each {fields: {name: value}}. typecast reads loose values, such as a date in words or an option's name in another case.",
       inputSchema: writeRecordsSchema(createBodySchema.shape),
       annotations: {
         readOnlyHint: false,
@@ -219,7 +215,7 @@ export function registerPublicApiTools(
     {
       title: "Update records",
       description:
-        "Update up to 100 records (each needs id). Honours token write rights.",
+        "Update up to 100 records, each {id, fields: {name: value}}; a field left out keeps its value, null empties it. expected holds what was last read of those fields: the update is refused if they changed since.",
       inputSchema: writeRecordsSchema(updateBodySchema.shape),
       annotations: {
         readOnlyHint: false,
@@ -239,8 +235,8 @@ export function registerPublicApiTools(
     {
       title: "Take a step of a record's circuit",
       description:
-        "Move one record along its table's status circuit by a step's key (for example submit). A step that asks a signature is taken in the application.",
-      inputSchema: z.object({
+        "Move one record along its table's status circuit by a step's key (for example submit); one that is not open is refused with those that are. A step that asks a signature is taken in the application.",
+      inputSchema: z.strictObject({
         tableId: z.uuid(),
         recordId: rowIdSchema,
         transition: transitionBodySchema.shape.transition,
@@ -269,9 +265,8 @@ export function registerPublicApiTools(
     "delete_records",
     {
       title: "Delete records",
-      description:
-        "Delete up to 100 records by id. Honours token write rights.",
-      inputSchema: z.object({
+      description: "Delete up to 100 records by id.",
+      inputSchema: z.strictObject({
         tableId: z.uuid(),
         recordIds: z.array(rowIdSchema).min(1).max(100),
         reason: z.string().max(500).optional(),

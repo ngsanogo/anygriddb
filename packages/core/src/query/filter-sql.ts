@@ -253,7 +253,7 @@ function betweenSql(
     return unusable(ctx, condition);
   }
   if (!Array.isArray(value) || value.length !== 2) {
-    throw new AppError("invalid_filter");
+    throw new AppError("invalid_filter", condition.column);
   }
   const d = ctx.d;
   const x = ref.expression ?? refSql(ref.name);
@@ -277,7 +277,7 @@ function betweenSql(
       return isIsoDate(day) ? dateParam(ctx, day) : undefined;
     };
   } else {
-    throw new AppError("invalid_filter");
+    throw new AppError("invalid_filter", condition.column);
   }
   const [from, to] = value.map((end) => {
     const sql = bound(end);
@@ -463,7 +463,7 @@ export function compileCondition(
     throw new AppError("invalid_filter", condition.column);
   }
   if (!OPERATORS_BY_KIND[ref.kind].includes(condition.op)) {
-    throw new AppError("invalid_filter");
+    throw new AppError("invalid_filter", condition.column);
   }
   if (ref.noCompare && COMPARING_OPERATORS.has(condition.op)) {
     throw new AppError("not_comparable", condition.column);
@@ -521,7 +521,7 @@ export function compileCondition(
         case "ends_with":
           return `(${d.like(x, ctx.params.bind(likePattern(text, "ends", d)))})`;
         default:
-          throw new AppError("invalid_filter");
+          throw new AppError("invalid_filter", condition.column);
       }
     }
     case "number": {
@@ -539,7 +539,7 @@ export function compileCondition(
         lte: "<=",
       }[op as "is" | "is_not" | "gt" | "gte" | "lt" | "lte"];
       if (!symbol) {
-        throw new AppError("invalid_filter");
+        throw new AppError("invalid_filter", condition.column);
       }
       return op === "is_not"
         ? `(${x} is null or ${x} <> ${bound})`
@@ -571,7 +571,7 @@ export function compileCondition(
         case "is_on_or_after":
           return `(${day} >= ${range.start})`;
         default:
-          throw new AppError("invalid_filter");
+          throw new AppError("invalid_filter", condition.column);
       }
     }
     case "user": {
@@ -587,7 +587,7 @@ export function compileCondition(
         case "is_none_of":
           return `(${x} is null or not (${x}::text = any(${list})))`;
         default:
-          throw new AppError("invalid_filter");
+          throw new AppError("invalid_filter", condition.column);
       }
     }
     case "links": {
@@ -633,7 +633,7 @@ export function compileCondition(
         } as const;
         const kind = test[op as keyof typeof test] as
           (typeof test)[keyof typeof test] | undefined;
-        if (!kind) throw new AppError("invalid_filter");
+        if (!kind) throw new AppError("invalid_filter", condition.column);
         return d.listHas(x, kind, items, (item) => ctx.params.bind(item));
       }
       const asText =
@@ -661,7 +661,7 @@ export function compileCondition(
         case "is_exactly":
           return `coalesce(${asText} @> ${list} and ${asText} <@ ${list}, false)`;
         default:
-          throw new AppError("invalid_filter");
+          throw new AppError("invalid_filter", condition.column);
       }
     }
   }

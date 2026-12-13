@@ -1074,22 +1074,25 @@ async function assertUserValues(
   rows: ReadonlyArray<Readonly<Record<string, CellValue>>>,
 ): Promise<void> {
   const userColumns = columns.filter((column) => column.fieldType === "user");
-  const ids = new Set<string>();
+  // Each account once, with the first field that names it.
+  const named = new Map<string, string>();
   for (const values of rows) {
-    for (const column of userColumns) {
-      const value = ownValue(values, column.name);
-      if (Array.isArray(value)) {
-        value.forEach((id) => ids.add(id.toLowerCase()));
+    for (const { name } of userColumns) {
+      const value = ownValue(values, name);
+      if (!Array.isArray(value)) continue;
+      for (const id of value) {
+        const folded = id.toLowerCase();
+        if (!named.has(folded)) named.set(folded, name);
       }
     }
   }
-  if (ids.size === 0) {
+  if (named.size === 0) {
     return;
   }
   const members = await baseCollaboratorIds(db, baseId);
-  for (const id of ids) {
+  for (const [id, name] of named) {
     if (!members.has(id)) {
-      throw new AppError("invalid_cell");
+      throw new AppError("invalid_cell", name);
     }
   }
 }

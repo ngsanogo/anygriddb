@@ -192,6 +192,8 @@ export {
   type FilterOperator,
   type FilterValue,
 } from "./filter";
+export { filterFault, filterKindNote, filterNote } from "./filter-help";
+export { MCP_TOOLS } from "./mcp-tools";
 
 export {
   checkFormulaTyped,

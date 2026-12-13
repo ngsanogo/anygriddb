@@ -1,54 +1,43 @@
 # Connecting an AI (MCP)
 
-[Model Context Protocol](https://modelcontextprotocol.io) over Streamable
-HTTP. AnyGridDB embeds no model and calls no outside AI (ADR 0040).
+An assistant that speaks the [Model Context
+Protocol](https://modelcontextprotocol.io) can read and write the rows of
+an instance, with a token you give it. AnyGridDB holds no model and calls
+none (ADR 0040): the assistant is yours, and comes to the instance.
 
-## Endpoint and token
+## 1. Make a token
 
-- `https://<instance>/mcp`
-- `Authorization: Bearer ag_…` (Settings → API tokens). Session cookie refused.
-- Who may create tokens: Administration → Security (everyone or admins only).
-  Admins-only also disables existing non-admin tokens (ADR 0044).
-- Effective rights = min(token scope, owner's roles / field / row rules).
-- Prefer read-only. Write tokens can omit deletes (`allowDelete` false, ADR 0079) → no `delete_records`; REST/tRPC delete → `token_cannot_delete`.
-- Rate limit: 600/min per address, across every process (shared with REST).
+Account settings, **API tokens**: a name, how many days it lives, the
+bases it reaches. It is shown once.
 
-## Tools
+- **Read only** is ticked. Leave it so until you know how your assistant
+  uses its tools.
+- Without it, the token writes. It deletes rows only if **Allow deleting
+  rows** is ticked as well.
+- A token never does more than you may: your roles, and the rules on
+  fields and rows, hold for it as they do for you.
 
-| Tool                | Does                                       | REST equivalent                          |
-| ------------------- | ------------------------------------------ | ---------------------------------------- |
-| `list_bases`        | Bases the token reaches, with the role     | `GET /api/v1/bases`                      |
-| `list_tables`       | A base's tables and their fields           | `GET /api/v1/bases/:baseId/tables`       |
-| `get_openapi`       | A base's OpenAPI 3.1 document              | `GET /api/v1/bases/:baseId/openapi.json` |
-| `list_records`      | A page of rows: view, sort, filter, search | `GET /api/v1/tables/:tableId/records`    |
-| `get_record`        | One row                                    | `GET …/records/:id`                      |
-| `create_records`    | Up to 100 rows                             | `POST …/records`                         |
-| `update_records`    | Up to 100 rows, each with its id           | `PATCH …/records`                        |
-| `delete_records`    | Up to 100 rows by id                       | `DELETE …/records`                       |
-| `transition_record` | One row's step of its table's circuit      | `POST …/records/:id/transition`          |
+An administrator can keep tokens to administrators: Administration, Policy,
+**Who can create API tokens**. The tokens others made stop working while it
+is so.
 
-Read-only → read tools only. No deletes on token → no `delete_records`.
-Writes use the same service as the grid (locks, signatures, trail, live
-updates). Schema / views / members / settings out of reach. A step
-that asks a signature is taken in the application: a token proves
-nothing of its holder.
-
-## Errors
-
-Tool failure → HTTP 200 + JSON-RPC result with `isError: true` and `code`.
-Bad args → `invalid_input` + `detail`. Tool not offered → JSON-RPC `-32602`.
-
-## A token an application asks for
-
-Registered OAuth app → person grants bases → token usable here:
+An application can also ask each person for a token of their own:
 [Applications (OAuth)](integrations/oauth.md).
 
-## Clients
+## 2. Tell the assistant
+
+The address is `https://<instance>/mcp` (Streamable HTTP). In the
+application, a base's menu, **API and documentation**, **MCP (AI)** gives
+the lines below with your instance's address in them.
+
+For Claude Code:
 
 ```bash
 claude mcp add --transport http anygriddb https://grid.example.org/mcp \
   --header "Authorization: Bearer ag_…"
 ```
+
+For Cursor, and other clients whose file takes an address:
 
 ```json
 {
@@ -61,30 +50,81 @@ claude mcp add --transport http anygriddb https://grid.example.org/mcp \
 }
 ```
 
-Local models (Ollama, etc.): run beside the instance; reach rows only via
-`/mcp` + bearer. Stdio-only clients need an HTTP bridge (e.g. `mcp-remote`).
-No `anygriddb mcp` CLI (would need DB credentials on the AI host).
+For Claude Desktop, and other clients that only start a program,
+`mcp-remote` connects the two. It needs Node.js on the assistant's machine:
 
-| Ask                                       | Through MCP?                            |
-| ----------------------------------------- | --------------------------------------- |
-| Counts / lists (filters, views, search)   | Yes, under token rights                 |
-| Create / update                           | Write token; prefer client confirmation |
-| Delete                                    | Only if `allowDelete`                   |
-| Tables / fields                           | Yes                                     |
-| Schema, members, settings, Administration | No                                      |
-| Who is signed in                          | No — Administration → People → Sessions |
+```json
+{
+  "mcpServers": {
+    "anygriddb": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://grid.example.org/mcp",
+        "--header",
+        "Authorization:${AUTHORIZATION}"
+      ],
+      "env": { "AUTHORIZATION": "Bearer ag_…" }
+    }
+  }
+}
+```
 
-Hard limits: never paste `aga_…` or a session cookie; no raw SQL; prefer
-read-only until tool use is known; keep the model on your network for
-personal data.
+A model you run yourself (Ollama, for one) is reached the same way, through
+the client you run it with.
 
-## The instance's certificate
+### If the instance made its own certificate
 
-Self-issued authority (ADR 0029): download
-`https://<instance>/tls/authority.crt`, then
-`NODE_EXTRA_CA_CERTS=/path/authority.crt` or system trust store.
+The assistant refuses the connection ("self-signed certificate in
+certificate chain") until it knows the instance's authority (ADR 0029).
+Download `https://<instance>/tls/authority.crt`, then start the assistant
+with `NODE_EXTRA_CA_CERTS=/path/authority.crt`, add that variable to `env`
+in the last file above, or put the authority in the system's own store.
 
-## Trying the REST API
+## What it can do
 
-Base menu → **API and documentation**: OpenAPI + **Try it** tab (session;
-writes are real and trailed).
+| Tool                | Does                                                    | Over REST                                |
+| ------------------- | ------------------------------------------------------- | ---------------------------------------- |
+| `list_bases`        | The bases the token reaches, with its role on each      | `GET /api/v1/bases`                      |
+| `list_tables`       | A base's tables and their fields                        | `GET /api/v1/bases/:baseId/tables`       |
+| `get_openapi`       | A base's OpenAPI 3.1 document                           | `GET /api/v1/bases/:baseId/openapi.json` |
+| `list_records`      | A page of rows, through a view, a filter, a sort, words | `GET /api/v1/tables/:tableId/records`    |
+| `get_record`        | One row                                                 | `GET …/records/:id`                      |
+| `create_records`    | Up to 100 rows                                          | `POST …/records`                         |
+| `update_records`    | Up to 100 rows, each by its id                          | `PATCH …/records`                        |
+| `transition_record` | One step of a row's status circuit                      | `POST …/records/:id/transition`          |
+| `delete_records`    | Up to 100 rows by id                                    | `DELETE …/records`                       |
+
+A read-only token is offered the first five. One that may not delete is
+offered all but the last.
+
+A write goes the way the grid's does: it is refused on a locked or signed
+row, recorded on the trail under your name, and seen at once by whoever has
+the table open. A step that asks for a signature is taken in the
+application, since a token proves nothing of who holds it.
+
+Tables, fields, views, members, settings and Administration are out of
+reach, and so is SQL.
+
+## When something is refused
+
+The refusal gives the assistant what it needs to correct itself: a filter
+that is not one is answered with the shape it should have, a field with the
+operators it takes, a step with those that are open.
+
+A tool that fails answers HTTP 200 with `isError: true` and a JSON text:
+`code`, `error` and, where there is more to say, `detail`. A tool the token
+is not offered is a JSON-RPC error, `-32602`.
+
+| Answer                | What it means                                                                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 401 `unauthenticated` | The token is wrong, revoked or past its days, or tokens are kept to administrators. A session cookie and an `aga_…` token are refused too |
+| 405                   | The client opened the address with `GET`: it is set to the older SSE transport, and wants Streamable HTTP                                 |
+| 429                   | More requests in a minute from one address than the instance takes, REST included: 600, unless an administrator changed it                |
+
+## Before you give it personal data
+
+What the assistant reads goes to the model it runs on. Keep the model on
+your own network for rows that must not leave it, give the token only the
+bases it needs, and let your client ask you before each write.

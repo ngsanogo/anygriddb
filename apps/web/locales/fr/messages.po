@@ -4416,6 +4416,10 @@ msgstr "Choisie : {label}"
 msgid "Circular formula: it depends on itself"
 msgstr "Formule circulaire : elle dépend d’elle-même"
 
+#: components/settings/api-docs.tsx
+msgid "Claude Desktop, and other clients that start a program"
+msgstr "Claude Desktop et les autres clients qui lancent un programme"
+
 #: components/admin/integrations-tab.tsx
 #: components/table/view-tools.tsx
 msgid "Clear"
@@ -5179,8 +5183,8 @@ msgid "Current password"
 msgstr "Mot de passe actuel"
 
 #: components/settings/api-docs.tsx
-msgid "Cursor, Claude Desktop, and other clients"
-msgstr "Cursor, Claude Desktop et autres clients"
+msgid "Cursor, and other clients that take an address"
+msgstr "Cursor et les autres clients qui prennent une adresse"
 
 #: components/settings/webhooks-panel.tsx
 msgid "custom headers"
@@ -15701,6 +15705,10 @@ msgstr "Celui des dates et heures que la base enregistre sans fuseau."
 msgid "Their authenticator, passkeys, and backup codes are removed, and their sessions end. They sign in with their password and set up a second factor again. For a lost phone or key."
 msgstr "Son application d’authentification, ses clés d’accès et ses codes de secours sont retirés, et ses sessions prennent fin. La personne se connecte avec son mot de passe et configure de nouveau un second facteur. Pour un téléphone ou une clé perdus."
 
+#: components/settings/api-docs.tsx
+msgid "Their file takes no address: mcp-remote, which needs Node.js, connects them to this instance."
+msgstr "Leur fichier ne prend pas d’adresse : mcp-remote, qui demande Node.js, les relie à cette instance."
+
 #: components/admin/sign-in-trail.tsx
 msgid "Their own API token"
 msgstr "Son propre jeton d’API"
@@ -16746,8 +16754,8 @@ msgid "Too much is being read right now. Try again in a moment."
 msgstr "Trop de données sont en cours de lecture. Réessayez dans un instant."
 
 #: components/settings/api-docs.tsx
-msgid "Tools: list_bases, list_tables, get_openapi, list_records, get_record, create_records, update_records, delete_records."
-msgstr "Outils : list_bases, list_tables, get_openapi, list_records, get_record, create_records, update_records, delete_records."
+msgid "Tools: {tools}."
+msgstr "Outils : {tools}."
 
 #: components/admin/notify-common.tsx
 msgid "Topic"
