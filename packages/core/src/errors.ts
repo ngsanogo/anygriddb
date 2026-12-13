@@ -613,18 +613,21 @@ const PATH_STEP = /^[A-Za-z0-9_]{1,64}$/;
 
 /**
  * What a Zod (or Zod-shaped) refusal becomes when it names no product
- * code: `invalid_input`, with the first issue's path as detail so a
- * client can say which field was wrong. A record's key is the caller's
- * own text: the path stops before any step that is not a plain key or an
- * index, so nothing it typed is said back or logged.
+ * code: `invalid_input`, or the code given, with the first issue's path as
+ * detail so a client can say which field was wrong. A record's key is the
+ * caller's own text: the path stops before any step that is not a plain
+ * key or an index, so nothing it typed is said back or logged.
  */
-export function invalidInputFromZod(error: unknown): AppError {
+export function invalidInputFromZod(
+  error: unknown,
+  code: ErrorCode = "invalid_input",
+): AppError {
   const issues =
     error instanceof Error ? (error as { issues?: unknown }).issues : undefined;
   const path = Array.isArray(issues)
     ? (issues[0] as { path?: unknown } | undefined)?.path
     : undefined;
-  if (!Array.isArray(path)) return new AppError("invalid_input");
+  if (!Array.isArray(path)) return new AppError(code);
   const steps: string[] = [];
   for (const step of path) {
     const text =
@@ -633,8 +636,8 @@ export function invalidInputFromZod(error: unknown): AppError {
     steps.push(text);
   }
   return steps.length === 0
-    ? new AppError("invalid_input")
-    : new AppError("invalid_input", steps.join("."));
+    ? new AppError(code)
+    : new AppError(code, steps.join("."));
 }
 
 /** What a client receives about a failure: its code, detail, and message. */

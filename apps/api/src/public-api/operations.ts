@@ -4,13 +4,12 @@ import {
   andFilters,
   AppError,
   type CellValue,
-  checkFilter,
   cellValueSchema,
   readCellValue,
   effectiveTableRole,
   type EngineCatalog,
-  type FilterGroup,
-  filterInputSchema,
+  type Grant,
+  invalidInputFromZod,
   isRelationType,
   isWritableType,
   normalizeViewConfig,
@@ -21,6 +20,7 @@ import {
   rowIdSchema,
   type RowSort,
   viewConfigToRead,
+  takesTransition,
   takingOut,
   ownValue,
 } from "@anygriddb/core";
@@ -39,7 +39,7 @@ import {
 } from "../data/rows.js";
 import { appliedViewFilter } from "../data/stored-filter.js";
 import { loadView } from "../data/views.js";
-import { circuitKeysOf } from "../data/status-circuits.js";
+import { circuitKeysOf, loadTableCircuit } from "../data/status-circuits.js";
 import { liveBase, liveTable } from "../data/live.js";
 import { attachExternalStatuses } from "../sources/statuses.js";
 import { publicColumns } from "../trpc/catalog-shared.js";
@@ -53,6 +53,7 @@ import {
   type RowScope,
   type RowServiceDeps,
 } from "../services/rows.js";
+import { readFilter } from "./filter.js";
 import { buildOpenApi } from "./openapi.js";
 import {
   type Actor,
@@ -272,19 +273,6 @@ function parseSort(
     });
 }
 
-function parseFilter(raw: string | undefined): FilterGroup | undefined {
-  if (!raw) return undefined;
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    throw new AppError("invalid_filter");
-  }
-  const parsed = filterInputSchema.safeParse(json);
-  if (!parsed.success) throw new AppError("invalid_filter");
-  return parsed.data;
-}
-
 async function prepareWrites(
   deps: PublicApiDeps,
   engine: EngineCatalog,
@@ -321,12 +309,12 @@ async function prepareWrites(
               item && typeof item === "object" && "id" in item ? item.id : item,
             ),
           );
-        if (!parsed.success) throw new AppError("invalid_relation");
+        if (!parsed.success) throw new AppError("invalid_relation", key);
         links.push({ column: column.name, ids: parsed.data });
         continue;
       }
       if (!isWritableType(column.fieldType))
-        throw new AppError("formula_column_is_computed");
+        throw new AppError("formula_column_is_computed", key);
       if (body.typecast) {
         const reading = readCellValue(column, raw, { resolveUser });
         if ("refused" in reading) {
@@ -552,7 +540,7 @@ export async function listRecords(
   queryInput: unknown,
 ) {
   const query = listQuerySchema.safeParse(queryInput);
-  if (!query.success) throw new AppError("invalid_query");
+  if (!query.success) throw invalidInputFromZod(query.error, "invalid_query");
   const table = await tableFor(deps, actor, tableId, "rows.read");
   const { engine } = await engineFor(deps, actor, table);
   const { fromKey } = keyMap(engine, query.data.fieldKey);
@@ -578,10 +566,11 @@ export async function listRecords(
       if (!name) throw new AppError("unknown_column", key);
       return name;
     });
-  // A value the field cannot hold is refused, not left out: the read
-  // would answer rows the filter was sent to keep out.
-  const asked = parseFilter(query.data.filter);
-  if (asked) checkFilter(engine, asked, "values", rulesOwner(actor.user.id));
+  const asked = readFilter(
+    engine,
+    query.data.filter,
+    rulesOwner(actor.user.id),
+  );
   const page = await readPage(
     deps.db,
     engine,
@@ -673,7 +662,7 @@ export async function createRecords(
   origin?: WriteOrigin,
 ) {
   const body = createBodySchema.safeParse(bodyInput);
-  if (!body.success) throw new AppError("invalid_body");
+  if (!body.success) throw invalidInputFromZod(body.error, "invalid_body");
   const table = await tableFor(deps, actor, tableId, "rows.write");
   const scope = await scopeFor(deps, actor, table);
   const prepared = await prepareWrites(deps, scope.engine, table, body.data);
@@ -698,7 +687,7 @@ export async function updateRecords(
   origin?: WriteOrigin,
 ) {
   const body = updateBodySchema.safeParse(bodyInput);
-  if (!body.success) throw new AppError("invalid_body");
+  if (!body.success) throw invalidInputFromZod(body.error, "invalid_body");
   const table = await tableFor(deps, actor, tableId, "rows.write");
   const scope = await scopeFor(deps, actor, table);
   const prepared = await prepareWrites(deps, scope.engine, table, body.data);
@@ -735,6 +724,30 @@ export const transitionBodySchema = z
  * caller's roles, as the row's panel does. A step that asks a signature
  * is taken in the application: a token proves nothing of its holder.
  */
+/**
+ * Why a record does not take the step a caller named: its state, and the
+ * steps this caller may take from there. None names itself otherwise, and
+ * the keys of a circuit are its administrator's.
+ */
+async function stepsOpen(
+  deps: PublicApiDeps,
+  scope: RowScope,
+  role: Grant,
+  recordId: string,
+): Promise<string | undefined> {
+  const [row] = await readByIds(deps.db, scope.engine, [recordId], "UTC", []);
+  if (!row) return undefined;
+  await attachExternalStatuses(deps.db, scope.engine, [row]);
+  const circuit = await loadTableCircuit(deps.db, scope.table.id);
+  const steps = circuit.transitions
+    .filter(
+      (step) =>
+        step.fromStateKey === row.ag_status && takesTransition(step, role),
+    )
+    .map((step) => step.key);
+  return `from ${String(row.ag_status)}, ${steps.length === 0 ? "no step is open to you" : `the steps open to you are ${steps.join(", ")}`}`;
+}
+
 export async function transitionRecord(
   deps: PublicApiDeps,
   actor: Actor,
@@ -744,7 +757,7 @@ export async function transitionRecord(
   origin?: WriteOrigin,
 ) {
   const body = transitionBodySchema.safeParse(bodyInput);
-  if (!body.success) throw new AppError("invalid_body");
+  if (!body.success) throw invalidInputFromZod(body.error, "invalid_body");
   const table = await tableFor(deps, actor, tableId, "rows.transition");
   const role = effectiveTableRole(actor.bindings, table.id, table.baseId);
   if (!role) throw new AppError("access_denied");
@@ -758,7 +771,15 @@ export async function transitionRecord(
       reason: body.data.reason,
     },
     origin ?? { source: "api" },
-  );
+  ).catch(async (error: unknown) => {
+    if (!(error instanceof AppError) || error.code !== "invalid_status")
+      throw error;
+    throw new AppError(
+      "invalid_status",
+      await stepsOpen(deps, scope, role, recordId),
+      { cause: error },
+    );
+  });
   return {
     id: recordId,
     from: outcome.from,

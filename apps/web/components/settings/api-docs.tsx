@@ -1,4 +1,4 @@
-import { apiValueExample, takesApiWrites } from "@anygriddb/core";
+import { apiValueExample, MCP_TOOLS, takesApiWrites } from "@anygriddb/core";
 import { Button, cn } from "@anygriddb/ui";
 import { Copy, ExternalLink } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -244,7 +244,7 @@ function McpGuide({ origin }: { origin: string }) {
       <Code
         text={`claude mcp add --transport http anygriddb ${endpoint} \\\n  --header "Authorization: Bearer ag_…"`}
       />
-      <h3 className="text-sm font-medium">{t`Cursor, Claude Desktop, and other clients`}</h3>
+      <h3 className="text-sm font-medium">{t`Cursor, and other clients that take an address`}</h3>
       <Code
         text={JSON.stringify(
           {
@@ -259,6 +259,33 @@ function McpGuide({ origin }: { origin: string }) {
           2,
         )}
       />
+      <h3 className="text-sm font-medium">{t`Claude Desktop, and other clients that start a program`}</h3>
+      <p className="text-xs text-muted-foreground">
+        {t`Their file takes no address: mcp-remote, which needs Node.js, connects them to this instance.`}
+      </p>
+      <Code
+        text={JSON.stringify(
+          {
+            mcpServers: {
+              anygriddb: {
+                command: "npx",
+                // The header comes from the environment: some clients cut an
+                // argument at its spaces.
+                args: [
+                  "-y",
+                  "mcp-remote",
+                  endpoint,
+                  "--header",
+                  "Authorization:${AUTHORIZATION}",
+                ],
+                env: { AUTHORIZATION: "Bearer ag_…" },
+              },
+            },
+          },
+          null,
+          2,
+        )}
+      />
       <p className="text-xs text-muted-foreground">
         {t`If the instance uses its own certificate authority, tell the client about it: download it, then start the client with NODE_EXTRA_CA_CERTS pointing at that file.`}{" "}
         <a className="text-primary underline" href="/tls/authority.crt">
@@ -266,7 +293,7 @@ function McpGuide({ origin }: { origin: string }) {
         </a>
       </p>
       <p className="text-xs text-muted-foreground">
-        {t`Tools: list_bases, list_tables, get_openapi, list_records, get_record, create_records, update_records, delete_records.`}
+        {t`Tools: ${{ tools: MCP_TOOLS.join(", ") }}.`}
       </p>
     </RuledSection>
   );

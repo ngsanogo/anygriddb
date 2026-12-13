@@ -41,6 +41,10 @@ test("the API page lists and creates rows with the reader's session", async ({
 
   await page.getByRole("tab", { name: "MCP (AI)" }).click();
   await expect(page.getByText(/\/mcp/).first()).toBeVisible();
+  // Every tool the server offers, and a file for a client that takes none
+  // of its address.
+  await expect(page.getByText(/transition_record/)).toBeVisible();
+  await expect(page.getByText(/"mcp-remote"/)).toBeVisible();
   expect(blocked).toEqual([]);
 });
 

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
+import { filterNote, MCP_TOOLS } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -143,17 +144,8 @@ describe("the MCP server", () => {
     });
     const listed = await rpc(writer, "tools/list");
     const tools = listed.body.result?.tools ?? [];
-    expect(tools.map((tool) => tool.name).sort()).toEqual([
-      "create_records",
-      "delete_records",
-      "get_openapi",
-      "get_record",
-      "list_bases",
-      "list_records",
-      "list_tables",
-      "transition_record",
-      "update_records",
-    ]);
+    // The application's page about MCP tells these, and no other.
+    expect(tools.map((tool) => tool.name)).toEqual([...MCP_TOOLS]);
     // What a client goes by to ask its person first: a write that
     // replaces or removes says so, and none reaches past the instance.
     const reads = { readOnlyHint: true, openWorldHint: false };
@@ -308,6 +300,91 @@ describe("the MCP server", () => {
     expect(Object.keys(body(ill)).sort()).toEqual(
       [...Object.keys(body(unknown)), "detail"].sort(),
     );
+  });
+
+  it("says in a refusal what goes in its place", async () => {
+    const refused = async (name: string, args: Record<string, unknown>) => {
+      const reply = await rpc(writer, "tools/call", {
+        name,
+        arguments: { tableId, ...args },
+      });
+      const said = JSON.parse(
+        reply.body.result?.content?.[0]?.text ?? "{}",
+      ) as {
+        code?: string;
+        detail?: string;
+      };
+      return `${String(said.code)} ${String(said.detail)}`;
+    };
+    const filtered = (filter: unknown) =>
+      refused("list_records", {
+        filter: typeof filter === "string" ? filter : JSON.stringify(filter),
+      });
+    const where = (column: string, op: string, value?: unknown) =>
+      filtered({ conjunction: "and", conditions: [{ column, op, value }] });
+
+    expect(await filtered("name is Acme")).toBe("invalid_filter not JSON");
+    expect(await filtered({ name: "Acme" })).toContain(
+      'a group is {"conjunction"',
+    );
+    expect(await where("name", "equals", "Acme")).toContain(
+      "invalid_filter conditions.0.op: one of is, is_not",
+    );
+    // A label, where the field's name goes.
+    expect(await where("Le nom", "is", "Acme")).toContain("never its label");
+    expect(await where("name", "gt", "A")).toContain(
+      "invalid_filter name: a field of kind text takes is, is_not, contains",
+    );
+    expect(await where("name", "is", true)).toContain("with a text");
+    expect(await where("price", "is", "1")).toBe("unknown_column price");
+    // An argument no tool takes is told, not passed over: a filter under
+    // another name would have answered every record.
+    expect(await refused("list_records", { where: "name = 'Acme'" })).toContain(
+      "invalid_input",
+    );
+    expect(
+      await refused("create_records", { records: [{ fields: { name: 12 } }] }),
+    ).toBe("invalid_cell name");
+    const made = await rpc(writer, "tools/call", {
+      name: "create_records",
+      arguments: { tableId, records: [{ fields: { name: "Step" } }] },
+    });
+    const [record] = made.body.result?.structuredContent?.records as Array<{
+      id: string;
+    }>;
+    expect(
+      await refused("transition_record", {
+        recordId: record?.id,
+        transition: "approve",
+      }),
+    ).toBe("invalid_status from draft, the steps open to you are submit");
+    await rpc(writer, "tools/call", {
+      name: "delete_records",
+      arguments: { tableId, recordIds: [record?.id] },
+    });
+  });
+
+  it("tells a client where to begin, and how a filter is written", async () => {
+    const hello = await rpc(reader, "initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "test", version: "1" },
+    });
+    expect(
+      (hello.body.result as { instructions?: string }).instructions,
+    ).toContain("list_bases");
+    const listed = await rpc(reader, "tools/list");
+    const schema = (
+      listed.body.result?.tools as Array<{
+        name: string;
+        inputSchema?: {
+          properties?: Record<string, { description?: string; type?: string }>;
+        };
+      }>
+    ).find((tool) => tool.name === "list_records")?.inputSchema?.properties;
+    expect(schema?.filter?.description).toBe(filterNote());
+    expect(schema?.limit).toMatchObject({ type: "integer", maximum: 1000 });
+    expect(schema?.sort?.description).toContain("descending");
   });
 
   it("offers a read-only token no tool that writes, and refuses its writes", async () => {

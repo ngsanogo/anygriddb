@@ -4416,6 +4416,10 @@ msgstr "Chosen: {label}"
 msgid "Circular formula: it depends on itself"
 msgstr "Circular formula: it depends on itself"
 
+#: components/settings/api-docs.tsx
+msgid "Claude Desktop, and other clients that start a program"
+msgstr "Claude Desktop, and other clients that start a program"
+
 #: components/admin/integrations-tab.tsx
 #: components/table/view-tools.tsx
 msgid "Clear"
@@ -5179,8 +5183,8 @@ msgid "Current password"
 msgstr "Current password"
 
 #: components/settings/api-docs.tsx
-msgid "Cursor, Claude Desktop, and other clients"
-msgstr "Cursor, Claude Desktop, and other clients"
+msgid "Cursor, and other clients that take an address"
+msgstr "Cursor, and other clients that take an address"
 
 #: components/settings/webhooks-panel.tsx
 msgid "custom headers"
@@ -15701,6 +15705,10 @@ msgstr "The zone of the dates and times the database stores without one."
 msgid "Their authenticator, passkeys, and backup codes are removed, and their sessions end. They sign in with their password and set up a second factor again. For a lost phone or key."
 msgstr "Their authenticator, passkeys, and backup codes are removed, and their sessions end. They sign in with their password and set up a second factor again. For a lost phone or key."
 
+#: components/settings/api-docs.tsx
+msgid "Their file takes no address: mcp-remote, which needs Node.js, connects them to this instance."
+msgstr "Their file takes no address: mcp-remote, which needs Node.js, connects them to this instance."
+
 #: components/admin/sign-in-trail.tsx
 msgid "Their own API token"
 msgstr "Their own API token"
@@ -16746,8 +16754,8 @@ msgid "Too much is being read right now. Try again in a moment."
 msgstr "Too much is being read right now. Try again in a moment."
 
 #: components/settings/api-docs.tsx
-msgid "Tools: list_bases, list_tables, get_openapi, list_records, get_record, create_records, update_records, delete_records."
-msgstr "Tools: list_bases, list_tables, get_openapi, list_records, get_record, create_records, update_records, delete_records."
+msgid "Tools: {tools}."
+msgstr "Tools: {tools}."
 
 #: components/admin/notify-common.tsx
 msgid "Topic"

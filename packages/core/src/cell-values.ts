@@ -135,6 +135,8 @@ export const cellValueSchema = z.union([
 export type CellValue = z.infer<typeof cellValueSchema>;
 
 export type CellColumn = {
+  /** Said in a refusal, so that its reader knows which field it is. */
+  name?: string;
   fieldType: FieldType;
   config: ColumnConfig;
   /** The decimals of a second this column keeps, when it is not the usual. */
@@ -212,25 +214,26 @@ function isUniqueStrings(value: unknown, max: number): value is string[] {
 /**
  * Checks a value against its column before it reaches SQL. Throws a stable
  * message: `Formula column is computed`, `Column is read-only`,
- * `Invalid relation`, `Invalid attachment`, or `Invalid cell`.
+ * `Invalid relation`, `Invalid attachment`, or `Invalid cell`. The detail
+ * is the column's name, where the caller gives it.
  */
 export function assertCellValue(column: CellColumn, value: unknown): void {
   const { fieldType } = column;
   if (isComputedType(fieldType)) {
-    throw new AppError("formula_column_is_computed");
+    throw new AppError("formula_column_is_computed", column.name);
   }
   if (isSystemType(fieldType)) {
-    throw new AppError("column_is_read_only");
+    throw new AppError("column_is_read_only", column.name);
   }
   if (isRelationType(fieldType)) {
-    throw new AppError("invalid_relation");
+    throw new AppError("invalid_relation", column.name);
   }
   if (value === null) {
     return;
   }
   const rule = cellRuleOf(fieldType);
   if (rule?.keeps(value, column)) return;
-  throw new AppError(rule?.refusedAs ?? "invalid_cell");
+  throw new AppError(rule?.refusedAs ?? "invalid_cell", column.name);
 }
 
 const TRUE_WORDS = new Set([

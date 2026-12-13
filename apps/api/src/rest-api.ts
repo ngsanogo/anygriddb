@@ -64,7 +64,7 @@ function read<Schema extends z.ZodType>(
   refusal: ErrorCode = "invalid_input",
 ): z.infer<Schema> {
   const parsed = schema.safeParse(value);
-  if (!parsed.success) throw new AppError(refusal);
+  if (!parsed.success) throw invalidInputFromZod(parsed.error, refusal);
   return parsed.data;
 }
 

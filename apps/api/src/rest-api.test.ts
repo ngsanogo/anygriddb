@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { filterNote } from "@anygriddb/core";
 import { listQuerySchema } from "./public-api/types.js";
 import { buildOpenApi } from "./rest-api.js";
 
@@ -197,8 +198,21 @@ describe("buildOpenApi", () => {
     );
     const records = document.paths[
       "/tables/11111111-2222-4333-8444-555555555555/records"
-    ] as Record<string, { parameters: Parameter[]; requestBody?: unknown }>;
-    const listed = records.get?.parameters ?? [];
+    ] as Record<
+      string,
+      {
+        parameters: Array<Parameter & { $ref?: string }>;
+        requestBody?: unknown;
+      }
+    >;
+    // Told once for every table, and named from each.
+    const said = document.components.parameters as Record<string, Parameter>;
+    const meant = (parameter: Parameter & { $ref?: string }) =>
+      parameter.$ref
+        ? (said[parameter.$ref.replace("#/components/parameters/", "")] ??
+          parameter)
+        : parameter;
+    const listed = (records.get?.parameters ?? []).map(meant);
     // Every name the server reads, and no other: `timeZone` was read
     // and not said.
     expect(listed.map((parameter) => parameter.name).sort()).toEqual(
@@ -217,6 +231,7 @@ describe("buildOpenApi", () => {
     expect(named("search")).toMatchObject({ minLength: 1, maxLength: 200 });
     expect(named("sort")).toMatchObject({ minLength: 1 });
     expect(named("fieldKey")).toMatchObject({ enum: ["name", "label"] });
+    expect(said.filter?.description).toBe(filterNote());
     // A write says the reason a field may ask for, and holds a record.
     for (const method of ["post", "patch", "delete"]) {
       expect(
@@ -245,9 +260,8 @@ describe("buildOpenApi", () => {
     const one = document.paths[
       "/tables/11111111-2222-4333-8444-555555555555/records/{recordId}"
     ] as Record<string, { parameters: Parameter[] }>;
-    expect(one.get?.parameters.map((parameter) => parameter.name)).toEqual([
-      "recordId",
-      "fieldKey",
-    ]);
+    expect(
+      one.get?.parameters.map((parameter) => meant(parameter).name),
+    ).toEqual(["recordId", "fieldKey"]);
   });
 });

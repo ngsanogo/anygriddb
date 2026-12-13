@@ -2,6 +2,10 @@ import { McpServer } from "@modelcontextprotocol/server";
 import type { Actor, PublicApiDeps } from "../public-api/index.js";
 import { registerPublicApiTools } from "./tools.js";
 
+/** What a client gives its model before any tool: where to begin. */
+const INSTRUCTIONS =
+  "AnyGridDB holds tables of records, grouped in bases. Start with list_bases, then list_tables: it gives each table's id and its fields, with the name every other tool takes for a field. Read with list_records, which filters, sorts and searches on the server: ask for what is needed rather than every page, and take a count from its total. A refusal says what was wrong and what goes there.";
+
 /** A fresh MCP server, with the record tools its caller's token allows. */
 export function createAnyGridMcpServer(
   deps: PublicApiDeps,
@@ -9,7 +13,7 @@ export function createAnyGridMcpServer(
 ): McpServer {
   const server = new McpServer(
     { name: "anygriddb", version: "1.0.0" },
-    { capabilities: { tools: {} } },
+    { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
   );
   registerPublicApiTools(server, deps, actor);
   return server;

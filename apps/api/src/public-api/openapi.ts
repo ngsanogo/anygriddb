@@ -13,20 +13,34 @@ import { listQuerySchema, MAX_RECORDS, recordQuerySchema } from "./types.js";
 
 /**
  * The parameters of a query, as the schema it is read with describes them:
- * the document cannot say otherwise than the server does.
+ * the document cannot say otherwise than the server does. Every table takes
+ * the same ones, and how a filter is written is long to say: they are told
+ * once, among the document's components, and named from each table.
  */
-function queryParameters(schema: z.ZodType): unknown[] {
+function queryParameters(schema: z.ZodType): Record<string, unknown> {
   const described = z.toJSONSchema(schema, { io: "input" }) as {
     properties?: Record<string, { description?: string }>;
   };
-  return Object.entries(described.properties ?? {}).map(
-    ([name, { description, ...rest }]) => ({
-      name,
-      in: "query",
-      ...(description === undefined ? {} : { description }),
-      schema: rest,
-    }),
+  return Object.fromEntries(
+    Object.entries(described.properties ?? {}).map(
+      ([name, { description, ...rest }]) => [
+        name,
+        {
+          name,
+          in: "query",
+          ...(description === undefined ? {} : { description }),
+          schema: rest,
+        },
+      ],
+    ),
   );
+}
+
+/** A query's parameters, each by its name among the components. */
+function namedParameters(schema: z.ZodObject): unknown[] {
+  return Object.keys(schema.shape).map((name) => ({
+    $ref: `#/components/parameters/${name}`,
+  }));
 }
 
 /**
@@ -355,7 +369,7 @@ export function buildOpenApi(
       get: {
         summary: `List ${table.name}`,
         tags: [table.name],
-        parameters: queryParameters(listQuerySchema),
+        parameters: namedParameters(listQuerySchema),
         responses: {
           "200": {
             description: "Records",
@@ -428,7 +442,7 @@ export function buildOpenApi(
             required: true,
             schema: recordId,
           },
-          ...queryParameters(recordQuerySchema),
+          ...namedParameters(recordQuerySchema),
         ],
         responses: {
           "200": {
@@ -491,6 +505,7 @@ export function buildOpenApi(
     security: [{ bearer: [] }],
     components: {
       securitySchemes: { bearer: { type: "http", scheme: "bearer" } },
+      parameters: queryParameters(listQuerySchema),
       schemas,
     },
     paths,

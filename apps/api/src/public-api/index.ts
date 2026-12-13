@@ -21,6 +21,7 @@ export {
 export {
   type Actor,
   HttpError,
+  listQuerySchema,
   type PublicApiDeps,
   recordQuerySchema,
 } from "./types.js";

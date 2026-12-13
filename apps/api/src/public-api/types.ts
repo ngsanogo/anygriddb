@@ -1,4 +1,4 @@
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf, filterNote } from "@anygriddb/core";
 import type { Binding } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import type { Bus } from "../realtime/bus.js";
@@ -43,13 +43,10 @@ export const listQuerySchema = z.object({
     .min(1)
     .max(500)
     .optional()
-    .describe("Comma list of fields, `-` before one for descending"),
-  filter: z
-    .string()
-    .min(1)
-    .max(20_000)
-    .optional()
-    .describe("JSON filter group with field names"),
+    .describe(
+      "Comma list of fields, `-` before one for descending, such as `-due,title`",
+    ),
+  filter: z.string().min(1).max(20_000).optional().describe(filterNote()),
   search: z
     .string()
     .trim()
@@ -66,7 +63,9 @@ export const listQuerySchema = z.object({
   fieldKey: z
     .enum(["name", "label"])
     .default("name")
-    .describe("Whether fields are keyed by their name or by their label"),
+    .describe(
+      "Whether `sort`, `fields` and the records answered key a field by its name or by its label; a filter takes names",
+    ),
   timeZone: z
     .string()
     .max(64)
