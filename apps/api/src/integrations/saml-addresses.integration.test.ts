@@ -82,7 +82,7 @@ describe("a SAML provider's addresses", () => {
           proved: false,
         },
       ),
-    ).rejects.toMatchObject({ code: "invalid_credentials" });
+    ).rejects.toMatchObject({ code: "sso_address_unproved" });
     const bound = await db
       .selectFrom("ssoIdentities")
       .select("userId")
@@ -143,7 +143,7 @@ describe("a SAML provider's addresses", () => {
         .where("email", "=", email)
         .executeTakeFirst();
     await expect(signOn(false)).rejects.toMatchObject({
-      code: "invalid_credentials",
+      code: "sso_address_unproved",
     });
     expect(await made()).toBeUndefined();
     const { userId } = await signOn(true);

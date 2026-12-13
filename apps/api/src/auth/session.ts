@@ -394,7 +394,7 @@ export async function createSession(
   if (!signOn) assertLocalSignInAllowed(settings, account);
   const mustEndAt = signOn?.mustEndAt ?? null;
   if (mustEndAt && mustEndAt.getTime() <= Date.now()) {
-    throw new AppError("invalid_credentials");
+    throw new AppError("challenge_expired");
   }
   const token = randomBytes(32).toString("base64url");
   const idleEnd = Date.now() + sessionWindows(settings).idleMs;

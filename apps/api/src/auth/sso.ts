@@ -72,7 +72,7 @@ async function assertAccountFree(
       bindingHolds(binding, identity, otherProtocolLive),
     )
   ) {
-    throw new AppError("invalid_credentials");
+    throw new AppError("sso_account_linked");
   }
 }
 
@@ -137,7 +137,7 @@ export async function userForIdentity(
       }
     }
     if (email === null || !options.proved) {
-      throw new AppError("invalid_credentials");
+      throw new AppError("sso_address_unproved");
     }
     const normalized = email.toLowerCase();
     // Locked: two subjects bringing one address bind it one at a time.
@@ -240,5 +240,5 @@ export async function bindAfterProof(
     .onConflict((conflict) => conflict.doNothing())
     .returning("userId")
     .executeTakeFirst();
-  if (!written) throw new AppError("invalid_credentials");
+  if (!written) throw new AppError("sso_account_linked");
 }

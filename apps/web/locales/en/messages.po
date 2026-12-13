@@ -2393,6 +2393,10 @@ msgstr "Account disabled"
 msgid "Account events"
 msgstr "Account events"
 
+#: components/admin/sign-in-trail.tsx
+msgid "Account linked to another identity"
+msgstr "Account linked to another identity"
+
 #: components/admin/auth-labels.ts
 #: components/admin/sign-in-trail.tsx
 msgid "Account locked"
@@ -2824,6 +2828,10 @@ msgstr "Address copied"
 #: components/admin/api-tokens-tab.tsx
 msgid "Address of the API"
 msgstr "Address of the API"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Address outside the sign-up domains"
+msgstr "Address outside the sign-up domains"
 
 #: components/admin/limits-tab.tsx
 msgid "Addresses refused"
@@ -4053,6 +4061,10 @@ msgstr "Calls one address when a job starts, one when it succeeds, and one when 
 msgid "Calls the push address of an Uptime Kuma monitor when a job ends: up when it succeeds, down when it fails."
 msgstr "Calls the push address of an Uptime Kuma monitor when a job ends: up when it succeeds, down when it fails."
 
+#: components/admin/sign-in-trail.tsx
+msgid "Came back too late, or from another browser"
+msgstr "Came back too late, or from another browser"
+
 #: components/admin/account-attributes.tsx
 #: components/admin/account-bases.tsx
 #: components/admin/account-handoff.tsx
@@ -4101,6 +4113,10 @@ msgstr "Cancel the import"
 #: components/shell/jobs-menu.tsx
 msgid "Cancelled"
 msgstr "Cancelled"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Cancelled or not allowed at the provider"
+msgstr "Cancelled or not allowed at the provider"
 
 #: lib/known-text.ts
 msgid "Candidates"
@@ -9485,6 +9501,10 @@ msgstr "Narrow what the view shows with a filter, or search for a value."
 msgid "Natural logarithm; blank for 0 or less."
 msgstr "Natural logarithm; blank for 0 or less."
 
+#: components/admin/sign-in-trail.tsx
+msgid "Network address not allowed"
+msgstr "Network address not allowed"
+
 #: lib/known-text.ts
 msgid "Network error"
 msgstr "Network error"
@@ -10175,6 +10195,10 @@ msgstr "None"
 #: components/admin/settings-tab.tsx
 msgid "None: a request's address is its client's"
 msgstr "None: a request's address is its client's"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Not accepted"
+msgstr "Not accepted"
 
 #: components/admin/accounts-tab.tsx
 msgid "Not administrators"
@@ -13657,6 +13681,10 @@ msgstr "Sign-ins, failures, and what administrators changed, with the address. T
 msgid "Sign-up"
 msgstr "Sign-up"
 
+#: components/admin/sign-in-trail.tsx
+msgid "Sign-up closed"
+msgstr "Sign-up closed"
+
 #: components/admin/settings-tab.tsx
 #: components/admin/sign-in-trail.tsx
 msgid "Sign-up domains"
@@ -14643,6 +14671,10 @@ msgstr "The account lacks {rights} on this table."
 msgid "The account may read no table: grant it SELECT on the tables to expose."
 msgstr "The account may read no table: grant it SELECT on the tables to expose."
 
+#: lib/errors.ts
+msgid "The account with your address is linked to another identity of your organization. Ask an administrator to unlink its single sign-on."
+msgstr "The account with your address is linked to another identity of your organization. Ask an administrator to unlink its single sign-on."
+
 #: components/admin/integrations-tab.tsx
 msgid "The ACS URL is derived from PUBLIC_URL after you save."
 msgstr "The ACS URL is derived from PUBLIC_URL after you save."
@@ -14985,6 +15017,10 @@ msgstr "The first {shown} of {total} places"
 #: components/views/list-view.tsx
 msgid "The first {shown} of {total} rows"
 msgstr "The first {shown} of {total} rows"
+
+#: components/admin/sign-in-trail.tsx
+msgid "The first account needs the install token"
+msgstr "The first account needs the install token"
 
 #: lib/errors.ts
 msgid "The first account needs the install token: whoever runs this instance asks for it with the command anygriddb install-token"
@@ -15335,6 +15371,22 @@ msgstr "The person, with a link sent by email"
 msgid "The proof Administration asks for"
 msgstr "The proof Administration asks for"
 
+#: components/admin/sign-in-trail.tsx
+msgid "The provider did not answer"
+msgstr "The provider did not answer"
+
+#: components/admin/sign-in-trail.tsx
+msgid "The provider does not say the address is verified"
+msgstr "The provider does not say the address is verified"
+
+#: components/admin/sign-in-trail.tsx
+msgid "The provider refuses this application"
+msgstr "The provider refuses this application"
+
+#: components/admin/sign-in-trail.tsx
+msgid "The provider's answer could not be verified"
+msgstr "The provider's answer could not be verified"
+
 #: components/admin/backups-section.tsx
 msgid "The public key age-keygen prints. Keep the private one away from this server: without it, nobody reads these backups back. Empty, they are not encrypted."
 msgstr "The public key age-keygen prints. Keep the private one away from this server: without it, nobody reads these backups back. Empty, they are not encrypted."
@@ -15514,6 +15566,10 @@ msgstr "The server is not of the chosen engine: MySQL and MariaDB differ"
 #: components/admin/source-page.tsx
 msgid "The server's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted."
 msgstr "The server's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted."
+
+#: lib/errors.ts
+msgid "The sign-in stopped at your organization: it was cancelled there, or you are not given access to this application."
+msgstr "The sign-in stopped at your organization: it was cancelled there, or you are not given access to this application."
 
 #: components/admin/limits-tab.tsx
 msgid "The sign-in trail"
@@ -16731,6 +16787,10 @@ msgstr "Too long for this instance. Most days allowed"
 #: components/fields/code-image.tsx
 msgid "Too long to draw as a QR code"
 msgstr "Too long to draw as a QR code"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Too many attempts"
+msgstr "Too many attempts"
 
 #: lib/errors.ts
 msgid "Too many attempts at once. Wait a moment, then try again."
@@ -18099,8 +18159,24 @@ msgid "Your organization's directory keeps your name and address: change them th
 msgstr "Your organization's directory keeps your name and address: change them there."
 
 #: lib/errors.ts
-msgid "Your organization's sign-in was not accepted here. Ask an administrator to check that it sends a verified email address."
-msgstr "Your organization's sign-in was not accepted here. Ask an administrator to check that it sends a verified email address."
+msgid "Your organization's sign-in answered, but its answer could not be verified. Ask an administrator to check the provider's certificate and issuer, and the time on both servers."
+msgstr "Your organization's sign-in answered, but its answer could not be verified. Ask an administrator to check the provider's certificate and issuer, and the time on both servers."
+
+#: lib/errors.ts
+msgid "Your organization's sign-in does not accept this application. Ask an administrator to check its client ID, its secret and its address at the identity provider."
+msgstr "Your organization's sign-in does not accept this application. Ask an administrator to check its client ID, its secret and its address at the identity provider."
+
+#: lib/errors.ts
+msgid "Your organization's sign-in does not answer. Try again in a moment, and tell an administrator if it lasts."
+msgstr "Your organization's sign-in does not answer. Try again in a moment, and tell an administrator if it lasts."
+
+#: lib/errors.ts
+msgid "Your organization's sign-in does not say that your email address is verified. Ask an administrator to have it say so, or to trust its addresses here."
+msgstr "Your organization's sign-in does not say that your email address is verified. Ask an administrator to have it say so, or to trust its addresses here."
+
+#: lib/errors.ts
+msgid "Your organization's sign-in was not accepted here. Ask an administrator to look at the sign-in trail."
+msgstr "Your organization's sign-in was not accepted here. Ask an administrator to look at the sign-in trail."
 
 #: components/admin/account-actions.tsx
 msgid "Your own account: from your settings"

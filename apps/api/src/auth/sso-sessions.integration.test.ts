@@ -458,7 +458,9 @@ describe("single sign-on, end to end", () => {
         email: taken.email,
         email_verified: false,
       });
-      expect(first.back.headers.location).toBe("/login?refused=sso_refused");
+      expect(first.back.headers.location).toBe(
+        "/login?refused=sso_address_unproved",
+      );
       const fresh = address("fresh");
       const second = await oidcSignIn({
         sub,
@@ -477,12 +479,14 @@ describe("single sign-on, end to end", () => {
         sub: `unsaid-${randomBytes(4).toString("hex")}`,
         email: oidcAddress,
       });
-      expect(back.headers.location).toBe("/login?refused=sso_refused");
+      expect(back.headers.location).toBe("/login?refused=sso_address_unproved");
       const saml = await samlSignIn({
         nameId: `unsaid-${randomBytes(4).toString("hex")}`,
         email: samlAddress,
       });
-      expect(saml.back.headers.location).toBe("/login?refused=sso_refused");
+      expect(saml.back.headers.location).toBe(
+        "/login?refused=sso_address_unproved",
+      );
       expect(await idOf(oidcAddress)).toBeUndefined();
       expect(await idOf(samlAddress)).toBeUndefined();
     });
@@ -825,7 +829,7 @@ describe("single sign-on, end to end", () => {
       const { back } = await signIn({
         recipient: "https://other.example.org/acs",
       });
-      expect(back.headers.location).toBe("/login?refused=sso_refused");
+      expect(back.headers.location).toBe("/login?refused=sso_answer_invalid");
       expect(opened(back)).toBeNull();
     });
 
@@ -899,7 +903,7 @@ describe("single sign-on, end to end", () => {
 
     it("refuses a response nothing signs", async () => {
       const { back } = await signIn({ signs: "nothing" });
-      expect(back.headers.location).toBe("/login?refused=sso_refused");
+      expect(back.headers.location).toBe("/login?refused=sso_answer_invalid");
       expect(opened(back)).toBeNull();
     });
 
@@ -912,7 +916,7 @@ describe("single sign-on, end to end", () => {
           `<saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:2.0:nameid-format:persistent">someone-else</saml:NameID></saml:Subject>` +
           `</saml:Assertion>`,
       });
-      expect(back.headers.location).toBe("/login?refused=sso_refused");
+      expect(back.headers.location).toBe("/login?refused=sso_answer_invalid");
       expect(opened(back)).toBeNull();
     });
   });
@@ -1090,7 +1094,7 @@ describe("single sign-on, end to end", () => {
           await errorCode(
             tab.call().auth.totp.verify({ code: rightCode(person.secret) }),
           ),
-        ).toBe("invalid_credentials");
+        ).toBe("sso_account_linked");
         expect(tab.jar[SESSION_COOKIE]).toBeFalsy();
         expect(await bindingsOf(person.id)).toEqual([{ subject: "the-other" }]);
       });
@@ -1114,7 +1118,7 @@ describe("single sign-on, end to end", () => {
           await errorCode(
             tab.call().auth.totp.verify({ code: rightCode(person.secret) }),
           ),
-        ).toBe("invalid_credentials");
+        ).toBe("sso_account_linked");
         expect(tab.jar[SESSION_COOKIE]).toBeFalsy();
         expect(await bindingsOf(person.id)).toEqual([]);
       });

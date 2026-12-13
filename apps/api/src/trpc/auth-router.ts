@@ -368,8 +368,15 @@ async function issueSession(
     }
     if (
       error instanceof AppError &&
-      (error.code === "password_sign_in_disabled" ||
-        error.code === "invalid_credentials")
+      (error.code === "sso_account_linked" ||
+        error.code === "challenge_expired")
+    ) {
+      clearCookie(ctx, MFA_COOKIE);
+      await signInFailed(ctx, method, userId, error.code);
+    }
+    if (
+      error instanceof AppError &&
+      error.code === "password_sign_in_disabled"
     ) {
       clearCookie(ctx, MFA_COOKIE);
       await signInFailed(ctx, method, userId, "invalid_credentials");
