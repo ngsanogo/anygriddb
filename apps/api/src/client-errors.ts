@@ -14,15 +14,12 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { publicErrorBody, stripCrlf } from "./http.js";
 import { logUrl } from "./log-url.js";
-import { clientErrorReported } from "./observability.js";
-
-const CLIENT_ERROR_KINDS = ["render", "error", "rejection"] as const;
+import { CLIENT_ERROR_KINDS, clientErrorReported } from "./observability.js";
 
 const MAX_STACK_LINES = 30;
 const MAX_LINE_CHARS = 300;
 
 const reportSchema = z.object({
-  /** A page that could not be drawn, an uncaught error, a refused promise. */
   kind: z.enum(CLIENT_ERROR_KINDS),
   message: z.string().max(500),
   stack: z.string().max(8_000).optional(),

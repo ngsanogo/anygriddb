@@ -492,6 +492,9 @@ export const LIMITS = {
   "trail.table_open_hours": fixed("hours", 1, "account"),
   "logs.lines_kept": fixed("items", 500, "instance"),
   "logs.bytes_kept": fixed("bytes", 524_288, "instance"),
+  // What an error store is told of the log (ADR 0202).
+  "reports.same_failure_ms": fixed("milliseconds", 60_000, "instance"),
+  "reports.at_once": fixed("items", 5, "instance"),
   "restore.points_per_base": fixed("items", 20, "instance"),
   "retention.staged_import_seconds": fixed("seconds", 1800, "request"),
   "retention.queued_import_seconds": fixed("seconds", 7200, "request"),

@@ -72,6 +72,7 @@ import { queueDeps } from "./jobs-router.js";
 import { readingBindings } from "../auth/access.js";
 import { encryptSecret } from "../auth/crypto.js";
 import { publicColumns, logPublish } from "./catalog-shared.js";
+import { logFault } from "../http.js";
 
 function baseIndex(rows: CatalogRows): Map<string, string> {
   return new Map(rows.tables.map((table) => [table.id, table.baseId]));
@@ -514,7 +515,7 @@ export const catalogBaseProcedures = {
             user.id,
             created.id,
             (cleanup) => {
-              ctx.req.log.error({ err: cleanup }, "template cleanup failed");
+              logFault(ctx.req, cleanup, "template cleanup failed");
             },
           );
           throw error;
@@ -766,10 +767,7 @@ export const catalogBaseProcedures = {
           ctx.files,
           { id: point.id, userId: user.id },
           (error) =>
-            ctx.req.log.error(
-              { err: error },
-              "restore point file delete failed",
-            ),
+            logFault(ctx.req, error, "restore point file delete failed"),
         );
         return { ok: true as const };
       }),

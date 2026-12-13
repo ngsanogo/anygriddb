@@ -16,6 +16,7 @@ import { requestActor } from "../auth/access.js";
 import type { Actor, PublicApiDeps } from "../public-api/index.js";
 import type { Bus } from "../realtime/bus.js";
 import { createAnyGridMcpServer } from "./server.js";
+import { logFault } from "../http.js";
 
 type Deps = { db: Database; bus: Bus; publicUrl: string };
 
@@ -122,7 +123,7 @@ export function registerMcp(app: FastifyInstance, deps: Deps): void {
     try {
       await transport.handleRequest(request.raw, reply.raw, request.body);
     } catch (error) {
-      request.log.error({ err: error }, "mcp request failed");
+      logFault(request, error, "mcp request failed");
       if (!reply.raw.headersSent) {
         reply.raw.statusCode = 500;
         reply.raw.setHeader("content-type", "application/json");

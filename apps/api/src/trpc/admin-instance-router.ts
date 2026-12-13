@@ -60,6 +60,7 @@ import {
 import { handle } from "./guard.js";
 import { t } from "./init.js";
 import { asking, requireInstance } from "./admin-procedure.js";
+import { logFault } from "../http.js";
 
 const stepUpProofInput = z
   .object({
@@ -420,7 +421,7 @@ export const adminInstanceProcedures = {
           {
             db: ctx.db,
             bus: ctx.bus,
-            log: (error, message) => ctx.req.log.error({ err: error }, message),
+            log: (error, message) => logFault(ctx.req, error, message),
           },
           input.jobId,
         );

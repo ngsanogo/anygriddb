@@ -387,6 +387,8 @@ export const ERRORS = {
   integration_limit: [BAD, "Too many integrations"],
   /** An https address the notification rules refuse (ADR 0092). */
   invalid_notify_target: [BAD, "Invalid notification target"],
+  /** A channel's or a probe's address whose name no DNS answers for. */
+  notify_unknown_host: [BAD, "Unknown host"],
   /** An https address the outbound service refuses (ADR 0125). */
   invalid_outbound_target: [BAD, "Invalid outbound target"],
   notify_secret_again: [BAD, "Enter the channel's secret again"],

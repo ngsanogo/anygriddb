@@ -21,6 +21,7 @@ import {
   type CatalogRows,
 } from "../data/engine.js";
 import type { Context } from "./context.js";
+import { logFault } from "../http.js";
 
 /** Public shape of a table's columns, with the kind each one reads as. */
 export function publicColumns(
@@ -194,6 +195,6 @@ export function linkColumns(
 
 export function logPublish(ctx: Context): (error: unknown) => void {
   return (error) => {
-    ctx.req.log.error({ err: error }, "realtime publish failed");
+    logFault(ctx.req, error, "realtime publish failed");
   };
 }

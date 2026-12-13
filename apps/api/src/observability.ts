@@ -11,6 +11,7 @@ import type pg from "pg";
 import {
   context,
   type Span,
+  SpanKind,
   SpanStatusCode,
   trace,
   type Tracer,
@@ -46,6 +47,20 @@ new Gauge({
   labelNames: ["version", "commit"] as const,
   registers: [registry],
 }).set({ version: BUILD.version, commit: BUILD.commit ?? "" }, 1);
+
+/**
+ * A counter's known words, each from zero. A series that only appears with
+ * its first event hides that event from `increase()`: an alert on it would
+ * miss what it waits for.
+ */
+function fromZero(
+  counter: {
+    labels: (word: string) => { inc: (value: number) => void };
+  },
+  words: readonly string[],
+): void {
+  for (const word of words) counter.labels(word).inc(0);
+}
 
 const SECONDS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30];
 
@@ -97,8 +112,14 @@ const clientErrors = new Counter({
   registers: [registry],
 });
 
+/** What a page reports: not drawn, an uncaught error, a refused promise. */
+export const CLIENT_ERROR_KINDS = ["render", "error", "rejection"] as const;
+fromZero(clientErrors, CLIENT_ERROR_KINDS);
+
 /** One failure a page reported (`client-errors.ts`). */
-export function clientErrorReported(kind: string): void {
+export function clientErrorReported(
+  kind: (typeof CLIENT_ERROR_KINDS)[number],
+): void {
   clientErrors.inc({ kind });
 }
 
@@ -142,6 +163,8 @@ const actingAs = new Counter({
   registers: [registry],
 });
 
+fromZero(actingAs, ["started", "ended", "refused"]);
+
 /** `started`, `ended`, or `refused`. No account id: the label stays small. */
 export function actingAsCounted(result: "started" | "ended" | "refused"): void {
   actingAs.inc({ result });
@@ -164,6 +187,14 @@ const automationScripts = new Counter({
   labelNames: ["outcome"] as const,
   registers: [registry],
 });
+
+fromZero(automationScripts, [
+  "success",
+  "error",
+  "timeout",
+  "memory",
+  "stopped",
+]);
 
 /** One script of an automation, ended (ADR 0099). */
 export function automationScriptCounted(
@@ -201,6 +232,8 @@ const automationRunsPaced = new Counter({
   registers: [registry],
 });
 
+fromZero(automationRunsPaced, ["delayed", "dropped"]);
+
 /** One run that could not start when it was asked (ADR 0115). */
 export function automationRunPaced(outcome: "delayed" | "dropped"): void {
   automationRunsPaced.inc({ outcome });
@@ -212,6 +245,8 @@ const queueJobsReleasedTotal = new Counter({
   labelNames: ["outcome"] as const,
   registers: [registry],
 });
+
+fromZero(queueJobsReleasedTotal, ["retried", "failed"]);
 
 /** What one sweep released of the jobs stopped processes held. */
 export function queueJobsReleased(released: {
@@ -445,6 +480,12 @@ const websocketsRefused = new Counter({
   registers: [registry],
 });
 
+fromZero(websocketsRefused, [
+  "slow_reader",
+  "too_many_messages",
+  "too_many_sockets",
+]);
+
 /** One socket closed or refused. No account id: the label stays small. */
 export function websocketRefused(
   reason: "slow_reader" | "too_many_messages" | "too_many_sockets",
@@ -458,6 +499,11 @@ const requestsLimited = new Counter({
   labelNames: ["limit"] as const,
   registers: [registry],
 });
+
+/** The limits a request may meet (`rate-limit.ts`), each from zero. */
+export function requestLimitsCounted(limits: readonly SettableLimitId[]): void {
+  fromZero(requestsLimited, limits);
+}
 
 /**
  * One request a rate limit refused, named as Administration names the
@@ -563,12 +609,19 @@ async function traced<T>(
   name: string,
   attributes: Record<string, string>,
   body: () => Promise<T>,
-  parent?: Span,
+  options: {
+    parent?: Span | undefined;
+    kind?: SpanKind;
+    /** A body that answers its failure, rather than throw it. */
+    failed?: (value: T) => boolean;
+  } = {},
 ): Promise<T> {
+  const { parent, kind = SpanKind.INTERNAL, failed } = options;
   const active = parent ? trace.setSpan(context.active(), parent) : undefined;
   const run = (span: Span) =>
     body().then(
       (value) => {
+        if (failed?.(value)) span.setStatus({ code: SpanStatusCode.ERROR });
         span.end();
         return value;
       },
@@ -579,8 +632,8 @@ async function traced<T>(
       },
     );
   return active
-    ? tracer.startActiveSpan(name, { attributes }, active, run)
-    : tracer.startActiveSpan(name, { attributes }, run);
+    ? tracer.startActiveSpan(name, { attributes, kind }, active, run)
+    : tracer.startActiveSpan(name, { attributes, kind }, run);
 }
 
 /* ------------------------------------------------------------------ */
@@ -594,6 +647,7 @@ export function requestStarted(request: object, method: string, url: string) {
   requestSpans.set(
     request,
     tracer.startSpan(`HTTP ${method}`, {
+      kind: SpanKind.SERVER,
       attributes: { "http.request.method": method, "url.path": url },
     }),
   );
@@ -626,6 +680,8 @@ export function requestAnswered(
   httpDuration.observe({ method: input.method, route }, input.seconds);
   const span = requestSpans.get(request);
   if (span) {
+    // Known once answered: a collector groups requests by this name.
+    span.updateName(`${input.method} ${route}`);
     span.setAttribute("http.route", input.route);
     span.setAttribute("http.response.status_code", input.status);
     if (input.status >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
@@ -634,18 +690,22 @@ export function requestAnswered(
   }
 }
 
-/** A tRPC procedure, timed and traced under its request. */
+/**
+ * A tRPC procedure, timed and traced under its request. A refusal is an
+ * outcome like another; `fault` says which answers are the server's own.
+ */
 export async function measureProcedure<T extends { ok: boolean }>(
   procedure: string,
   request: object,
   body: () => Promise<T>,
+  fault: (result: T) => boolean,
 ): Promise<T> {
   const started = performance.now();
   const result = await traced(
     `trpc ${procedure}`,
     { "rpc.method": procedure },
     body,
-    requestSpans.get(request),
+    { parent: requestSpans.get(request), failed: fault },
   );
   procedureDuration.observe(
     { procedure, outcome: result.ok ? "ok" : "error" },
@@ -669,6 +729,7 @@ export async function measureSource<T>(
       `source ${kind}`,
       { "db.system.name": source.engine, "anygriddb.source": source.id },
       body,
+      { kind: SpanKind.CLIENT },
     );
   } catch (error) {
     outcome =

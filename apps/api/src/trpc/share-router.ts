@@ -27,6 +27,7 @@ import { linkColumns } from "./catalog-shared.js";
 import type { Context } from "./context.js";
 import { handle } from "./guard.js";
 import { asking, t } from "./init.js";
+import { logFault } from "../http.js";
 
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{32,64}$/);
 const accessSchema = z.string().max(200).optional();
@@ -400,7 +401,7 @@ export const shareRouter = t.router({
             db: ctx.db,
             bus: ctx.bus,
             log: (error: unknown, message: string) =>
-              ctx.req.log.error({ err: error }, message),
+              logFault(ctx.req, error, message),
           },
           {
             actorId: opened.share.createdBy,

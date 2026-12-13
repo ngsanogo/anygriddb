@@ -57,6 +57,7 @@ import {
   revokeCalendarFeed,
 } from "../data/calendar-feeds.js";
 import { assertStoredFilter } from "../data/stored-filter.js";
+import { logFault } from "../http.js";
 
 /** Watched columns must exist and a filter must compile against the table. */
 async function assertWebhookColumns(
@@ -320,7 +321,7 @@ export const catalogSharingProcedures = {
             db: ctx.db,
             key: ctx.env.AUTH_ENCRYPTION_KEY,
             smtp,
-            log: (error, message) => ctx.req.log.error({ err: error }, message),
+            log: (error, message) => logFault(ctx.req, error, message),
           },
           input.webhookId,
         );

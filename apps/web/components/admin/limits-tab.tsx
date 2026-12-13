@@ -174,6 +174,8 @@ function useLimitNames(): Record<LimitId, string> {
     "notice.per_hour": t`Notices to accounts an hour`,
     "logs.lines_kept": t`Lines of the log Administration shows`,
     "logs.bytes_kept": t`The log Administration shows`,
+    "reports.same_failure_ms": t`Between two reports of the same failure to the error store`,
+    "reports.at_once": t`Reports leaving at once for the error store`,
     "api.records_per_call": t`Records one call of the API writes`,
     "sockets.message_chars": t`A message a page sends live`,
     "sockets.buffered_bytes": t`What waits for a slow connection`,

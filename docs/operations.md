@@ -504,7 +504,7 @@ that is not declared, all clients share one rate-limit and sign-in address.
 Nothing leaves the instance unless an operator or an administrator points
 it somewhere: mail, single sign-on, an object store, client databases,
 webhooks and automations' calls, notification channels, the trails'
-collectors, traces (OTLP), the release check (Health, off by default), and
+collectors, traces (OTLP), an error store, the release check (Health, off by default), and
 the map's tiles (fetched by the browser, none by default). An import from
 Airtable calls it with the token the person gives. Offline, those fail;
 the rest works.
@@ -1159,6 +1159,7 @@ scrape_configs:
 | `anygriddb_database_size_bytes` / `_reachable`                                         | size; 0 if DB down (`/metrics` still answers)   |
 | `anygriddb_database_unreachable_total`                                                 | DB connections not given, ended, or unanswered  |
 | `anygriddb_database_full_total`                                                        | statements refused for a full DB disk           |
+| `anygriddb_storage_unavailable_total`                                                  | calls the object store could not serve          |
 | `anygriddb_source_operation_duration_seconds`, `anygriddb_source_operations_in_flight` | client-DB ops                                   |
 | `anygriddb_job_duration_seconds` / `anygriddb_queue_jobs`                              | jobs                                            |
 | `anygriddb_queue_jobs_released_total`                                                  | jobs a stopped process held: rerun / failed     |

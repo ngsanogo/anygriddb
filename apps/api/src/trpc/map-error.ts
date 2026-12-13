@@ -96,10 +96,7 @@ export function describeTRPCError(error: TRPCError) {
   return publicError(new AppError(code));
 }
 
-type ProcedureLog = {
-  warn: (message: string) => void;
-  error: (object: { err: unknown }, message: string) => void;
-};
+type ProcedureLog = { warn: (message: string) => void };
 
 export function mapProcedureError(error: unknown, log: ProcedureLog): never {
   if (error instanceof TRPCError) throw error;
@@ -111,9 +108,11 @@ export function mapProcedureError(error: unknown, log: ProcedureLog): never {
   if (duplicate) throw toTRPCError(duplicate);
   const failure = databaseFailure(error);
   if (failure) throw toTRPCError(failure);
-  log.error({ err: error }, "request failed");
+  // Its cause rides along for the log, which the server writes once for
+  // every procedure (`onError`); the client is told of none of it.
   throw new TRPCError({
     code: "INTERNAL_SERVER_ERROR",
     message: "Internal error",
+    cause: error,
   });
 }

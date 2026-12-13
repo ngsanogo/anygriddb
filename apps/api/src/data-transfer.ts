@@ -69,7 +69,7 @@ import { jobFileReadableBy, loadOwnJob } from "./jobs.js";
 import { readerEngine } from "./data/acl.js";
 import { recordExport } from "./data/export-audit.js";
 import type { FileStore } from "./files/index.js";
-import { publicErrorBody } from "./http.js";
+import { publicErrorBody, logFault } from "./http.js";
 import { importCeiling, type RowsFixed } from "./row-ceilings.js";
 
 type Deps = {
@@ -610,7 +610,7 @@ async function answerPreview(
     if (error instanceof AppError && error.code === "imports_busy") {
       return await denyBusy(reply, "imports_busy");
     }
-    request.log.error({ err: error }, "import preview failed");
+    logFault(request, error, "import preview failed");
     return await deny(reply, 500);
   }
 }
@@ -680,7 +680,7 @@ async function answerWorkbook(
     if (error instanceof AppError && error.code === "imports_busy") {
       return await denyBusy(reply, "imports_busy");
     }
-    request.log.error({ err: error }, "workbook preview failed");
+    logFault(request, error, "workbook preview failed");
     return await deny(reply, 500);
   }
 }
@@ -726,7 +726,7 @@ function denyLink(
     request.log.warn({ err: error }, "import link refused");
     return deny(reply, status, code);
   }
-  request.log.error({ err: error }, "import link failed");
+  logFault(request, error, "import link failed");
   return deny(reply, 500);
 }
 
@@ -1002,7 +1002,7 @@ export function registerDataTransferRoutes(
         ) {
           return deny(reply, 400, error.code);
         }
-        request.log.error({ err: error }, "export failed");
+        logFault(request, error, "export failed");
         return deny(reply, 500);
       }
       // The folder goes once the answer has left, or was cut short.
@@ -1072,7 +1072,7 @@ export function registerDataTransferRoutes(
       try {
         file = await deps.files.open(job.fileKey);
       } catch (error) {
-        request.log.error({ err: error }, "job file read failed");
+        logFault(request, error, "job file read failed");
         return error instanceof AppError
           ? deny(reply, error.status, error.code)
           : deny(reply, 500);
@@ -1157,7 +1157,7 @@ export function registerDataTransferRoutes(
           ) {
             return await deny(reply, 400, "invalid_snapshot");
           }
-          request.log.error({ err: error }, "snapshot upload failed");
+          logFault(request, error, "snapshot upload failed");
           return await deny(reply, 500);
         }
         return await reply.send({

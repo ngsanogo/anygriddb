@@ -131,6 +131,8 @@ describe("the catalogue of limits", () => {
       "notice.per_hour": 5,
       "logs.lines_kept": 500,
       "logs.bytes_kept": 524_288,
+      "reports.same_failure_ms": 60_000,
+      "reports.at_once": 5,
       "api.records_per_call": 100,
       "sockets.message_chars": 16_384,
       "sockets.buffered_bytes": 1_048_576,

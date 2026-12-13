@@ -106,6 +106,52 @@ describe("the process log", () => {
     expect(printed).not.toContain("user@example.org");
   });
 
+  it("cuts a long stack between two frames", () => {
+    const log = createProcessLog();
+    const frame = `    at read (${"deep/".repeat(40)}rows.ts:1:1)`;
+    const stack = Array.from({ length: 60 }, () => frame).join("\n");
+    log.capture(
+      line({ level: 50, msg: "failed", err: { type: "TypeError", stack } }),
+    );
+    const kept = log.list({ level: "error", limit: 1 }).lines[0]?.error?.stack;
+    expect(kept?.split("\n").length).toBeGreaterThan(5);
+    expect(new Set(kept?.split("\n"))).toEqual(new Set([frame]));
+  });
+
+  it("tells who listens each error it keeps, until they stop", () => {
+    const log = createProcessLog();
+    const heard: ProcessLogLine[] = [];
+    log.onFailure(() => {
+      throw new Error("whoever listens may fail");
+    });
+    const stop = log.onFailure((item) => heard.push(item));
+    log.capture(line({ level: 40, msg: "only a warning" }));
+    log.capture(
+      line({
+        level: 50,
+        msg: "trpc failed",
+        path: "rows.list",
+        type: "query",
+      }),
+    );
+    log.capture(
+      line({
+        level: 50,
+        msg: "Failed task",
+        task: "trash_purge",
+      }),
+    );
+    log.rememberFailure("database connection failed", new Error("gone"));
+    stop();
+    log.capture(line({ level: 60, msg: "unheard" }));
+    expect(heard).toMatchObject([
+      { message: "trpc failed", procedure: "rows.list" },
+      { message: "Failed task", task: "trash_purge" },
+      { message: "database connection failed" },
+    ]);
+    expect(messages(log, "error")).toHaveLength(4);
+  });
+
   it("forgets the oldest line once the ring is full", () => {
     const log = createProcessLog({ maxLines: 2, maxBytes: 1_000_000 });
     log.capture(line({ level: 40, msg: "one" }));
