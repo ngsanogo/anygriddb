@@ -151,12 +151,14 @@ describe("the backup service", () => {
   });
 
   it("makes a day's backup at its hour, not before, and one a day", async () => {
-    await schedule(hourIn(2));
+    // Read once: the minute may turn before the hour is compared.
+    const hour = hourIn(2);
+    await schedule(hour);
     const running = service();
     await running.tick();
     expect(await listBackups(db, 10)).toEqual([]);
     const next = (await backupServiceState(db, now)).nextAt;
-    expect(next?.slice(11, 16)).toBe(hourIn(2));
+    expect(next?.slice(11, 16)).toBe(hour);
     now = new Date(Date.now() + 3 * HOUR_MS);
     await running.tick();
     now = new Date(Date.now() + 4 * HOUR_MS);
