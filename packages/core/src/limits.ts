@@ -417,6 +417,12 @@ export const LIMITS = {
     "session",
     "protocol",
   ),
+  "protocol.sign_on_unasked_seconds": fixed(
+    "seconds",
+    60,
+    "session",
+    "protocol",
+  ),
   "protocol.acting_as_ms": fixed(
     "milliseconds",
     1_800_000,

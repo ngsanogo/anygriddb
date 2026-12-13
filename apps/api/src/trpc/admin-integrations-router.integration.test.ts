@@ -580,14 +580,14 @@ describe("collectors and identity providers, in Administration", () => {
     });
 
     it("refuses an OIDC provider that names another issuer, lacks its endpoints, has no document, or is not HTTPS", async () => {
-      for (const issuer of [
-        `https://${HOST}/shared`,
-        `https://${HOST}/partial`,
-        `https://${HOST}/missing`,
-        `http://${HOST}/idp`,
-      ]) {
+      for (const [issuer, code] of [
+        [`https://${HOST}/shared`, "oidc_other_issuer"],
+        [`https://${HOST}/partial`, "oidc_no_discovery"],
+        [`https://${HOST}/missing`, "oidc_no_discovery"],
+        [`http://${HOST}/idp`, "invalid_oidc"],
+      ] as const) {
         expect(await errorCode(admin.call().admin.oidc.test({ issuer }))).toBe(
-          "invalid_oidc",
+          code,
         );
       }
       expect(

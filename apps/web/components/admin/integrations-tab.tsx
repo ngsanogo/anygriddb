@@ -23,6 +23,7 @@ import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { SavedHere, useSaving } from "../shell/save-state";
+import { CopyField } from "./copy-field";
 import { needsTenant, OIDC_PRESETS, TENANT_PLACEHOLDER } from "./oidc-presets";
 
 /**
@@ -36,6 +37,25 @@ function useSourceLabel() {
     if (source === "env") return t`Set in the instance's environment`;
     return t`Not configured`;
   };
+}
+
+/**
+ * One half of an identity provider's settings: what is typed there, then
+ * what it gives back.
+ */
+function ProviderStep({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="mb-2 text-sm font-medium">{title}</legend>
+      {children}
+    </fieldset>
+  );
 }
 
 /**
@@ -331,6 +351,7 @@ function OidcSection() {
   const [clientId, setClientId] = useState<string | null>(null);
   const [clientSecret, setClientSecret] = useState("");
   const [trustsAddresses, setTrustsAddresses] = useState<boolean | null>(null);
+  const [certificate, setCertificate] = useState<string | null>(null);
   const [clearAsk, setClearAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const saving = useSaving();
@@ -357,6 +378,7 @@ function OidcSection() {
   const issuerValue = issuer ?? oidc.data.issuer ?? "";
   const clientIdValue = clientId ?? oidc.data.clientId ?? "";
   const trustsValue = trustsAddresses ?? oidc.data.trustsAddresses;
+  const certificateValue = certificate ?? oidc.data.tlsCa ?? "";
   const tenantMissing = needsTenant(issuerValue);
 
   const clearSaved = oidc.data.configured ? (
@@ -385,17 +407,19 @@ function OidcSection() {
             [t`Client ID`, oidc.data.clientId],
             [t`Redirect URL`, oidc.data.redirectUrl],
             [t`Back-channel logout URL`, oidc.data.logoutUrl],
+            [t`Sign-in address`, oidc.data.startUrl],
             [
               t`Provider verifies addresses`,
               oidc.data.trustsAddresses ? t`Yes` : t`No`,
             ],
+            [t`Private authority`, oidc.data.tlsCa ? t`Yes` : t`No`],
           ]}
         >
           {clearSaved}
         </HeldByEnvironment>
       ) : (
         <form
-          className="flex max-w-lg flex-col gap-3"
+          className="flex max-w-lg flex-col gap-5"
           onSubmit={(event) => {
             event.preventDefault();
             void (async () => {
@@ -406,108 +430,141 @@ function OidcSection() {
                   clientId: clientIdValue.trim(),
                   ...(clientSecret ? { clientSecret } : {}),
                   trustsAddresses: trustsValue,
+                  tlsCa: certificateValue.trim() || null,
                 });
                 setClientSecret("");
                 setIssuer(null);
                 setClientId(null);
                 setTrustsAddresses(null);
+                setCertificate(null);
                 await refresh();
               });
               setBusy(false);
             })();
           }}
         >
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="oidc-issuer">{t`Issuer URL`}</Label>
-            <Input
-              id="oidc-issuer"
-              required
-              autoComplete="off"
-              placeholder="https://login.example.org/"
-              aria-describedby="oidc-issuer-help"
-              value={issuerValue}
-              onChange={(event) => setIssuer(event.target.value)}
+          <ProviderStep title={t`To give the provider`}>
+            <CopyField
+              id="oidc-redirect"
+              label={t`Redirect URL`}
+              value={oidc.data.redirectUrl}
+              copyLabel={t`Copy the redirect URL`}
+              copied={t`Address copied`}
+              help={t`Register this instance with the provider as a web application, with this address.`}
             />
-            <div
-              role="group"
-              aria-label={t`Fill the issuer of a provider`}
-              className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
-            >
-              {t`Fill it for`}
-              {OIDC_PRESETS.map((preset) => (
-                <Button
-                  key={preset.id}
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => setIssuer(preset.issuer)}
-                >
-                  {preset.name}
-                </Button>
-              ))}
+            <CopyField
+              id="oidc-logout"
+              label={t`Back-channel logout URL`}
+              value={oidc.data.logoutUrl}
+              copyLabel={t`Copy the back-channel logout URL`}
+              copied={t`Address copied`}
+              help={t`Optional: sessions here then end when they end at the provider.`}
+            />
+            <CopyField
+              id="oidc-start"
+              label={t`Sign-in address`}
+              value={oidc.data.startUrl}
+              copyLabel={t`Copy the sign-in address`}
+              copied={t`Address copied`}
+              help={t`Optional: what the provider's own page of applications opens to sign someone in here.`}
+            />
+          </ProviderStep>
+          <ProviderStep title={t`From the provider`}>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="oidc-issuer">{t`Issuer URL`}</Label>
+              <Input
+                id="oidc-issuer"
+                required
+                autoComplete="off"
+                placeholder="https://login.example.org/"
+                aria-describedby="oidc-issuer-help"
+                value={issuerValue}
+                onChange={(event) => setIssuer(event.target.value)}
+              />
+              <div
+                role="group"
+                aria-label={t`Fill the issuer of a provider`}
+                className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+              >
+                {t`Fill it for`}
+                {OIDC_PRESETS.map((preset) => (
+                  <Button
+                    key={preset.id}
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setIssuer(preset.issuer)}
+                  >
+                    {preset.name}
+                  </Button>
+                ))}
+              </div>
+              <p
+                id="oidc-issuer-help"
+                className="text-xs text-muted-foreground"
+              >
+                {tenantMissing
+                  ? t`Replace ${{ placeholder: TENANT_PLACEHOLDER }} with your directory (tenant) ID: Microsoft has one issuer per directory.`
+                  : t`Exactly as the provider writes it, its last slash included.`}
+              </p>
             </div>
-            <p id="oidc-issuer-help" className="text-xs text-muted-foreground">
-              {tenantMissing
-                ? t`Replace ${{ placeholder: TENANT_PLACEHOLDER }} with your directory (tenant) ID: Microsoft has one issuer per directory.`
-                : t`You register an application with the provider, and type its client ID and secret below.`}
-            </p>
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="oidc-client-id">{t`Client ID`}</Label>
-            <Input
-              id="oidc-client-id"
-              required
-              autoComplete="off"
-              value={clientIdValue}
-              onChange={(event) => setClientId(event.target.value)}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="oidc-client-secret">{t`Client secret`}</Label>
-            <Input
-              id="oidc-client-secret"
-              type="password"
-              autoComplete="new-password"
-              required={!oidc.data.hasClientSecret}
-              placeholder={
-                oidc.data.hasClientSecret
-                  ? t`Leave blank to keep the current secret`
-                  : undefined
-              }
-              value={clientSecret}
-              onChange={(event) => setClientSecret(event.target.value)}
-            />
-          </div>
-          <label className="flex items-start gap-2 text-sm">
-            <Checkbox
-              checked={trustsValue}
-              onChange={(event) => setTrustsAddresses(event.target.checked)}
-            />
-            <span>
-              {t`This identity provider verifies addresses`}
-              <span className="block text-xs text-muted-foreground">
-                {t`For a provider that does not say whether an address is verified: without it, such an address makes no account and reaches none. An address it says is not verified is always refused. Leave it off if people can change their address at the provider without proving it.`}
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="oidc-client-id">{t`Client ID`}</Label>
+              <Input
+                id="oidc-client-id"
+                required
+                autoComplete="off"
+                value={clientIdValue}
+                onChange={(event) => setClientId(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="oidc-client-secret">{t`Client secret`}</Label>
+              <Input
+                id="oidc-client-secret"
+                type="password"
+                autoComplete="new-password"
+                required={!oidc.data.hasClientSecret}
+                placeholder={
+                  oidc.data.hasClientSecret
+                    ? t`Leave blank to keep the current secret`
+                    : undefined
+                }
+                value={clientSecret}
+                onChange={(event) => setClientSecret(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="oidc-certificate">{t`Certificate (optional)`}</Label>
+              <Textarea
+                id="oidc-certificate"
+                aria-describedby="oidc-certificate-help"
+                className="min-h-24 font-mono text-xs"
+                placeholder="-----BEGIN CERTIFICATE-----"
+                value={certificateValue}
+                onChange={(event) => setCertificate(event.target.value)}
+              />
+              <p
+                id="oidc-certificate-help"
+                className="text-xs text-muted-foreground"
+              >
+                {t`The internal certificate authority that signed the provider's certificate. Without one, the system's authorities are trusted. Verification stays on.`}
+              </p>
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox
+                checked={trustsValue}
+                onChange={(event) => setTrustsAddresses(event.target.checked)}
+              />
+              <span>
+                {t`This identity provider verifies addresses`}
+                <span className="block text-xs text-muted-foreground">
+                  {t`For a provider that does not say whether an address is verified: without it, such an address makes no account and reaches none. An address it says is not verified is always refused. Leave it off if people can change their address at the provider without proving it.`}
+                </span>
               </span>
-            </span>
-          </label>
-          {oidc.data.redirectUrl ? (
-            <p className="text-xs text-muted-foreground">
-              {t`Redirect URL for the identity provider:`}{" "}
-              <code className="rounded bg-muted px-1">
-                {oidc.data.redirectUrl}
-              </code>
-              <br />
-              {t`Back-channel logout URL, to end sessions here when they end there:`}{" "}
-              <code className="rounded bg-muted px-1">
-                {oidc.data.logoutUrl}
-              </code>
-            </p>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              {t`The redirect URL is derived from PUBLIC_URL after you save.`}
-            </p>
-          )}
+            </label>
+          </ProviderStep>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" size="sm" disabled={busy || tenantMissing}>
               <Cable className="h-4 w-4" aria-hidden />
@@ -524,6 +581,7 @@ function OidcSection() {
                   try {
                     await trpc.admin.oidc.test.mutate({
                       issuer: issuerValue.trim(),
+                      tlsCa: certificateValue.trim() || null,
                     });
                     toast.success(t`OpenID discovery answered`);
                   } catch (cause) {
@@ -596,7 +654,7 @@ function SamlSection() {
     );
 
   const entryValue = entryPoint ?? saml.data.entryPoint ?? "";
-  const issuerValue = issuer ?? saml.data.issuer ?? "";
+  const issuerValue = issuer ?? saml.data.issuer ?? saml.data.suggestedIssuer;
   const trustsValue = trustsAddresses ?? saml.data.trustsAddresses;
   // The certificate saved is never sent back: the field starts empty.
   const certValue = idpCert ?? "";
@@ -624,8 +682,9 @@ function SamlSection() {
           saved={saml.data.configured}
           values={[
             [t`Entry point (SSO URL)`, saml.data.entryPoint],
-            [t`Issuer / Entity ID`, saml.data.issuer],
+            [t`Entity ID of this instance`, saml.data.issuer],
             [t`ACS URL`, saml.data.callbackUrl],
+            [t`Sign-in address`, saml.data.startUrl],
             [
               t`Provider verifies addresses`,
               saml.data.trustsAddresses ? t`Yes` : t`No`,
@@ -636,7 +695,7 @@ function SamlSection() {
         </HeldByEnvironment>
       ) : (
         <form
-          className="flex max-w-lg flex-col gap-3"
+          className="flex max-w-lg flex-col gap-5"
           onSubmit={(event) => {
             event.preventDefault();
             void (async () => {
@@ -663,66 +722,86 @@ function SamlSection() {
             })();
           }}
         >
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="saml-entry">{t`Entry point (SSO URL)`}</Label>
-            <Input
-              id="saml-entry"
-              required
-              autoComplete="off"
-              placeholder="https://idp.example.org/sso"
-              value={entryValue}
-              onChange={(event) => setEntryPoint(event.target.value)}
+          <ProviderStep title={t`To give the provider`}>
+            <CopyField
+              id="saml-acs"
+              label={t`ACS URL`}
+              value={saml.data.callbackUrl}
+              copyLabel={t`Copy the ACS URL`}
+              copied={t`Address copied`}
+              help={t`Where the provider posts its answer. This instance does not sign its requests: the provider must take them unsigned.`}
             />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="saml-issuer">{t`Issuer / Entity ID`}</Label>
-            <Input
-              id="saml-issuer"
-              required
-              autoComplete="off"
-              value={issuerValue}
-              onChange={(event) => setIssuer(event.target.value)}
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="saml-issuer">{t`Entity ID of this instance`}</Label>
+              <Input
+                id="saml-issuer"
+                required
+                autoComplete="off"
+                aria-describedby="saml-issuer-help"
+                value={issuerValue}
+                onChange={(event) => setIssuer(event.target.value)}
+              />
+              <p
+                id="saml-issuer-help"
+                className="text-xs text-muted-foreground"
+              >
+                {t`The name this instance goes by at the provider, the same on both sides. It is also the audience of the provider's answers.`}
+              </p>
+            </div>
+            <CopyField
+              id="saml-start"
+              label={t`Sign-in address`}
+              value={saml.data.startUrl}
+              copyLabel={t`Copy the sign-in address`}
+              copied={t`Address copied`}
+              help={t`Optional: what the provider's own page of applications opens to sign someone in here.`}
             />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="saml-cert">{t`IdP certificate (PEM)`}</Label>
-            <Textarea
-              id="saml-cert"
-              rows={4}
-              required={!saml.data.hasIdpCert}
-              placeholder={
-                saml.data.hasIdpCert
-                  ? t`Leave blank to keep the current certificate`
-                  : "-----BEGIN CERTIFICATE-----"
-              }
-              value={certValue}
-              onChange={(event) => setIdpCert(event.target.value)}
-            />
-          </div>
-          <label className="flex items-start gap-2 text-sm">
-            <Checkbox
-              checked={trustsValue}
-              onChange={(event) => setTrustsAddresses(event.target.checked)}
-            />
-            <span>
-              {t`This identity provider verifies addresses`}
-              <span className="block text-xs text-muted-foreground">
-                {t`A first sign-in then makes an account, or reaches the one with the same address. Without it, it does neither. Leave it off if people can change their address at the provider without proving it.`}
+          </ProviderStep>
+          <ProviderStep title={t`From the provider`}>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="saml-entry">{t`Entry point (SSO URL)`}</Label>
+              <Input
+                id="saml-entry"
+                required
+                autoComplete="off"
+                placeholder="https://idp.example.org/sso"
+                value={entryValue}
+                onChange={(event) => setEntryPoint(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="saml-cert">{t`Signing certificate`}</Label>
+              <Textarea
+                id="saml-cert"
+                rows={4}
+                className="font-mono text-xs"
+                aria-describedby="saml-cert-help"
+                required={!saml.data.hasIdpCert}
+                placeholder={
+                  saml.data.hasIdpCert
+                    ? t`Leave blank to keep the current certificate`
+                    : "-----BEGIN CERTIFICATE-----"
+                }
+                value={certValue}
+                onChange={(event) => setIdpCert(event.target.value)}
+              />
+              <p id="saml-cert-help" className="text-xs text-muted-foreground">
+                {t`As a PEM file, or as the provider's metadata writes it. While the provider changes it, paste the old one and the new one, both as PEM.`}
+              </p>
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox
+                checked={trustsValue}
+                onChange={(event) => setTrustsAddresses(event.target.checked)}
+              />
+              <span>
+                {t`This identity provider verifies addresses`}
+                <span className="block text-xs text-muted-foreground">
+                  {t`A first sign-in then makes an account, or reaches the one with the same address. Without it, it does neither. Leave it off if people can change their address at the provider without proving it.`}
+                </span>
               </span>
-            </span>
-          </label>
-          {saml.data.callbackUrl ? (
-            <p className="text-xs text-muted-foreground">
-              {t`ACS URL for the identity provider:`}{" "}
-              <code className="rounded bg-muted px-1">
-                {saml.data.callbackUrl}
-              </code>
-            </p>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              {t`The ACS URL is derived from PUBLIC_URL after you save.`}
-            </p>
-          )}
+            </label>
+          </ProviderStep>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" size="sm" disabled={busy}>
               <Shield className="h-4 w-4" aria-hidden />

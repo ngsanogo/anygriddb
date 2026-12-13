@@ -605,12 +605,20 @@ export function AuthPage({
           )}
           {providers.data?.oidc ? (
             <Button variant="outline" asChild>
-              <a href={`/auth/oidc/start`}>{t`Sign in with OIDC`}</a>
+              <a href={`/auth/oidc/start`}>
+                {providers.data.saml
+                  ? t`Sign in with OIDC`
+                  : t`Sign in with your organization`}
+              </a>
             </Button>
           ) : null}
           {providers.data?.saml ? (
             <Button variant="outline" asChild>
-              <a href={`/auth/saml/start`}>{t`Sign in with SAML`}</a>
+              <a href={`/auth/saml/start`}>
+                {providers.data.oidc
+                  ? t`Sign in with SAML`
+                  : t`Sign in with your organization`}
+              </a>
             </Button>
           ) : null}
           <p className="text-center text-sm text-muted-foreground">

@@ -15,6 +15,7 @@ import { RuledSection } from "../shell/notebook-page";
 import { sortRows } from "../../lib/sort-rows";
 import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
+import { CopyField } from "./copy-field";
 
 /**
  * Provisioning by an identity provider (SCIM 2.0): its address, the tokens
@@ -71,24 +72,13 @@ export function ScimTab() {
         title={t`SCIM 2.0 provisioning`}
         description={t`Your identity provider (Okta, Microsoft Entra ID, …) creates, changes, and deactivates accounts, and keeps groups. Existing accounts are taken over by their email. Local groups are made under People → Groups. Then give groups a role in each base's settings or in Administration.`}
       >
-        <Label htmlFor="scim-url">{t`SCIM address`}</Label>
-        <div className="flex gap-2">
-          <Input
-            id="scim-url"
-            readOnly
-            value={url}
-            onFocus={(event) => event.target.select()}
-          />
-          <Button
-            reads
-            size="icon"
-            variant="outline"
-            aria-label={t`Copy the SCIM address`}
-            onClick={() => copy(url, t`Address copied`)}
-          >
-            <Copy className="h-4 w-4" aria-hidden />
-          </Button>
-        </div>
+        <CopyField
+          id="scim-url"
+          label={t`SCIM address`}
+          value={url}
+          copyLabel={t`Copy the SCIM address`}
+          copied={t`Address copied`}
+        />
       </RuledSection>
 
       <RuledSection

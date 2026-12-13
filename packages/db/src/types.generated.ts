@@ -753,6 +753,7 @@ export interface InstanceOidc {
   clientSecretNonce: Buffer;
   id: Generated<boolean>;
   issuer: string;
+  tlsCa: string | null;
   trustsAddresses: Generated<boolean>;
   updatedAt: Generated<Timestamp>;
   updatedBy: string | null;

@@ -1,10 +1,13 @@
 import { AppError } from "@anygriddb/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { outboundFetch } from "./fetch.js";
+import { rootCertificates } from "node:tls";
+import { authoritiesWith, outboundFetch } from "./fetch.js";
+import { isUnverified } from "./redact.js";
 import {
   closeLocalHttps,
   HOST,
   localHttps,
+  loopbackLookup,
   pinAgent,
   publicLookup,
   resolvePublic,
@@ -84,5 +87,27 @@ describe("the outbound service as a fetch", () => {
     expect(await refusal(capped(`https://${HOST}:${String(port)}/`))).not.toBe(
       "ok",
     );
+  });
+
+  it("verifies a target by the private authority given for it, and refuses it without", async () => {
+    const { port, ca } = await localHttps((_request, response) => {
+      response.end("known");
+    });
+    const reach = (authority: string | null) =>
+      outboundFetch({
+        allowPrivate: false,
+        maxBytes: 1_024,
+        authority,
+        through: { resolve: resolvePublic, lookup: loopbackLookup },
+      })(`https://${HOST}:${String(port)}/`);
+    expect(await (await reach(ca)).text()).toBe("known");
+    const refused = await reach(null).catch((error: unknown) => error);
+    expect(isUnverified(refused)).toBe(true);
+  });
+
+  it("trusts a private authority beside the system's, never in their place", () => {
+    const trusted = authoritiesWith("a private authority");
+    expect(trusted.at(-1)).toBe("a private authority");
+    expect(trusted).toContain(rootCertificates[0]);
   });
 });

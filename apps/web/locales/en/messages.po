@@ -2489,10 +2489,6 @@ msgstr "Accounts, bases, tables"
 msgid "ACS URL"
 msgstr "ACS URL"
 
-#: components/admin/integrations-tab.tsx
-msgid "ACS URL for the identity provider:"
-msgstr "ACS URL for the identity provider:"
-
 #. placeholder {0}: props.account.displayName
 #: components/admin/account-page.tsx
 msgid "Act as {0}"
@@ -2819,6 +2815,7 @@ msgid "Address (Streamable HTTP)"
 msgstr "Address (Streamable HTTP)"
 
 #: components/admin/api-tokens-tab.tsx
+#: components/admin/integrations-tab.tsx
 #: components/admin/scim-tab.tsx
 #: components/table/automations-page.tsx
 #: components/views/calendar-feed.tsx
@@ -3499,6 +3496,10 @@ msgstr "Approved once"
 msgid "Area"
 msgstr "Area"
 
+#: components/admin/integrations-tab.tsx
+msgid "As a PEM file, or as the provider's metadata writes it. While the provider changes it, paste the old one and the new one, both as PEM."
+msgstr "As a PEM file, or as the provider's metadata writes it. While the provider changes it, paste the old one and the new one, both as PEM."
+
 #: components/admin/account-export.tsx
 msgid "as actor"
 msgstr "as actor"
@@ -3726,10 +3727,6 @@ msgstr "Back up now"
 #: components/admin/integrations-tab.tsx
 msgid "Back-channel logout URL"
 msgstr "Back-channel logout URL"
-
-#: components/admin/integrations-tab.tsx
-msgid "Back-channel logout URL, to end sessions here when they end there:"
-msgstr "Back-channel logout URL, to end sessions here when they end there:"
 
 #: components/admin/admin-overview.tsx
 msgid "Background jobs, deliveries of webhooks and notification channels, or automation runs that did not go through."
@@ -4958,6 +4955,10 @@ msgstr "Copy of the client's database from {date}, refreshed every {minutes} min
 msgid "Copy row link"
 msgstr "Copy row link"
 
+#: components/admin/integrations-tab.tsx
+msgid "Copy the ACS URL"
+msgstr "Copy the ACS URL"
+
 #: components/table/automations-page.tsx
 #: components/views/calendar-feed.tsx
 msgid "Copy the address"
@@ -4966,6 +4967,10 @@ msgstr "Copy the address"
 #: components/admin/api-tokens-tab.tsx
 msgid "Copy the address of the API"
 msgstr "Copy the address of the API"
+
+#: components/admin/integrations-tab.tsx
+msgid "Copy the back-channel logout URL"
+msgstr "Copy the back-channel logout URL"
 
 #: components/admin/oauth-clients-tab.tsx
 msgid "Copy the client id"
@@ -4991,6 +4996,10 @@ msgstr "Copy the key"
 msgid "Copy the link"
 msgstr "Copy the link"
 
+#: components/admin/integrations-tab.tsx
+msgid "Copy the redirect URL"
+msgstr "Copy the redirect URL"
+
 #: components/admin/scim-tab.tsx
 msgid "Copy the SCIM address"
 msgstr "Copy the SCIM address"
@@ -4998,6 +5007,10 @@ msgstr "Copy the SCIM address"
 #: components/grid/grid-tips.tsx
 msgid "Copy the selection, to paste it into any spreadsheet."
 msgstr "Copy the selection, to paste it into any spreadsheet."
+
+#: components/admin/integrations-tab.tsx
+msgid "Copy the sign-in address"
+msgstr "Copy the sign-in address"
 
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/scim-tab.tsx
@@ -6237,6 +6250,10 @@ msgid "Enter your password."
 msgstr "Enter your password."
 
 #: components/admin/integrations-tab.tsx
+msgid "Entity ID of this instance"
+msgstr "Entity ID of this instance"
+
+#: components/admin/integrations-tab.tsx
 msgid "Entry point (SSO URL)"
 msgstr "Entry point (SSO URL)"
 
@@ -6435,6 +6452,10 @@ msgstr "Everything that reaches the instance without someone signed in: API toke
 #: components/shell/shortcut-list.ts
 msgid "Everywhere"
 msgstr "Everywhere"
+
+#: components/admin/integrations-tab.tsx
+msgid "Exactly as the provider writes it, its last slash included."
+msgstr "Exactly as the provider writes it, its last slash included."
 
 #: components/settings/api-docs.tsx
 msgid "Example"
@@ -7123,6 +7144,10 @@ msgstr "from Airtable"
 msgid "from sources"
 msgstr "from sources"
 
+#: components/admin/integrations-tab.tsx
+msgid "From the provider"
+msgstr "From the provider"
+
 #: components/admin/settings-tab.tsx
 msgid "From the proxy"
 msgstr "From the proxy"
@@ -7658,10 +7683,6 @@ msgstr "Identity provider (SCIM)"
 msgid "identity provider, synchronisation, tokens, groups"
 msgstr "identity provider, synchronisation, tokens, groups"
 
-#: components/admin/integrations-tab.tsx
-msgid "IdP certificate (PEM)"
-msgstr "IdP certificate (PEM)"
-
 #: components/settings/api-console.tsx
 msgid "Ids, separated by commas"
 msgstr "Ids, separated by commas"
@@ -8021,8 +8042,8 @@ msgid "Invalid number of fields"
 msgstr "Invalid number of fields"
 
 #: lib/errors.ts
-msgid "Invalid OpenID Connect settings: the issuer must answer OpenID discovery over HTTPS, and name itself by this address"
-msgstr "Invalid OpenID Connect settings: the issuer must answer OpenID discovery over HTTPS, and name itself by this address"
+msgid "Invalid OpenID Connect settings: the issuer must be an address in https://, and a provider saved for the first time needs its client secret"
+msgstr "Invalid OpenID Connect settings: the issuer must be an address in https://, and a provider saved for the first time needs its client secret"
 
 #: lib/errors.ts
 msgid "Invalid option"
@@ -8057,8 +8078,8 @@ msgid "Invalid row identifier"
 msgstr "Invalid row identifier"
 
 #: lib/errors.ts
-msgid "Invalid SAML settings: the entry point must be HTTPS and the certificate must be a valid, unexpired PEM"
-msgstr "Invalid SAML settings: the entry point must be HTTPS and the certificate must be a valid, unexpired PEM"
+msgid "Invalid SAML settings: the entry point must be an address in https://, and the certificate must be valid and not expired"
+msgstr "Invalid SAML settings: the entry point must be an address in https://, and the certificate must be valid and not expired"
 
 #: lib/errors.ts
 msgid "Invalid table name"
@@ -8191,10 +8212,6 @@ msgstr "is within"
 #: lib/known-text.ts
 msgid "Issue tracking"
 msgstr "Issue tracking"
-
-#: components/admin/integrations-tab.tsx
-msgid "Issuer / Entity ID"
-msgstr "Issuer / Entity ID"
 
 #: components/admin/integrations-tab.tsx
 msgid "Issuer URL"
@@ -9929,6 +9946,10 @@ msgstr "No group yet. Create one, or connect an identity provider under Provisio
 msgid "No host is allowed: the operator sets ANYGRIDDB_SOURCES_ALLOWED_HOSTS. New sources cannot be added. Live tables and bases held in a source cannot reach the client; synced tables keep their last copy until the host is allowed again."
 msgstr "No host is allowed: the operator sets ANYGRIDDB_SOURCES_ALLOWED_HOSTS. New sources cannot be added. Live tables and bases held in a source cannot reach the client; synced tables keep their last copy until the host is allowed again."
 
+#: lib/errors.ts
+msgid "No identity provider answers at this address. Check it, and that this instance may reach it."
+msgstr "No identity provider answers at this address. Check it, and that this instance may reach it."
+
 #: components/admin/notify-channels.tsx
 msgid "No integration yet. Add one above and send a test."
 msgstr "No integration yet. Add one above and send a test."
@@ -10803,9 +10824,17 @@ msgstr "Option name"
 msgid "Optional HTTPS endpoint that receives selected sign-in and administration events. The body never includes an email, password, or token. An address of a private network is refused unless private networks are allowed, under Notifications."
 msgstr "Optional HTTPS endpoint that receives selected sign-in and administration events. The body never includes an email, password, or token. An address of a private network is refused unless private networks are allowed, under Notifications."
 
+#: components/admin/integrations-tab.tsx
+msgid "Optional: sessions here then end when they end at the provider."
+msgstr "Optional: sessions here then end when they end at the provider."
+
 #: components/admin/accounts-tab.tsx
 msgid "Optional: the bases they reach from the start, and their role on each. Any base of the instance; each role is on the change trail under your name."
 msgstr "Optional: the bases they reach from the start, and their role on each. Any base of the instance; each role is on the change trail under your name."
+
+#: components/admin/integrations-tab.tsx
+msgid "Optional: what the provider's own page of applications opens to sign someone in here."
+msgstr "Optional: what the provider's own page of applications opens to sign someone in here."
 
 #: components/fields/field-settings.tsx
 msgid "Options"
@@ -11316,6 +11345,10 @@ msgstr "Print the view"
 msgid "Printed by {name} on {when}"
 msgstr "Printed by {name} on {when}"
 
+#: components/admin/integrations-tab.tsx
+msgid "Private authority"
+msgstr "Private authority"
+
 #: components/admin/notifications-tab.tsx
 msgid "Private networks"
 msgstr "Private networks"
@@ -11711,10 +11744,6 @@ msgstr "Redirect URIs"
 msgid "Redirect URL"
 msgstr "Redirect URL"
 
-#: components/admin/integrations-tab.tsx
-msgid "Redirect URL for the identity provider:"
-msgstr "Redirect URL for the identity provider:"
-
 #: components/admin/limits-tab.tsx
 msgid "Redirects followed by a file read from a link"
 msgstr "Redirects followed by a file read from a link"
@@ -11776,6 +11805,10 @@ msgstr "Register a passkey"
 #: components/settings/second-factor.tsx
 msgid "Register the passkey"
 msgstr "Register the passkey"
+
+#: components/admin/integrations-tab.tsx
+msgid "Register this instance with the provider as a web application, with this address."
+msgstr "Register this instance with the provider as a web application, with this address."
 
 #: components/record/circuit-labels.ts
 msgid "Reject"
@@ -13601,6 +13634,10 @@ msgstr "Sign in with OIDC"
 msgid "Sign in with SAML"
 msgstr "Sign in with SAML"
 
+#: components/auth/auth-page.tsx
+msgid "Sign in with your organization"
+msgstr "Sign in with your organization"
+
 #: components/admin/account-actions.tsx
 #: components/admin/emergency-section.tsx
 #: components/admin/sessions-tab.tsx
@@ -13624,10 +13661,18 @@ msgstr "Sign out, sign in again, and do this within ten minutes: your sign-in is
 msgid "Sign this step in the application: a token cannot sign"
 msgstr "Sign this step in the application: a token cannot sign"
 
+#: components/admin/integrations-tab.tsx
+msgid "Sign-in address"
+msgstr "Sign-in address"
+
 #: components/admin/security-tab.tsx
 #: components/admin/sign-in-trail.tsx
 msgid "Sign-in addresses"
 msgstr "Sign-in addresses"
+
+#: components/admin/limits-tab.tsx
+msgid "Sign-in begun at the identity provider"
+msgstr "Sign-in begun at the identity provider"
 
 #: lib/errors.ts
 msgid "Sign-in is not allowed from this network address"
@@ -13781,6 +13826,10 @@ msgstr "Signed with the password"
 #: components/table/circuit-editor.tsx
 msgid "Signed with the password or a second factor"
 msgstr "Signed with the password or a second factor"
+
+#: components/admin/integrations-tab.tsx
+msgid "Signing certificate"
+msgstr "Signing certificate"
 
 #: components/admin/limits-tab.tsx
 msgid "Signing in, codes and links"
@@ -13937,6 +13986,10 @@ msgstr "Someone other than whoever took the last step must take this one"
 #: components/admin/account-handoff.tsx
 msgid "Someone who stays becomes an owner of the bases {name} alone owns, and the author of the automations and webhooks {name} made, where they may manage them. {name}'s account and roles are left as they are."
 msgstr "Someone who stays becomes an owner of the bases {name} alone owns, and the author of the automations and webhooks {name} made, where they may manage them. {name}'s account and roles are left as they are."
+
+#: lib/errors.ts
+msgid "Something answers at this address, but not as an OpenID Connect issuer. Copy the issuer from the provider's own page, without /.well-known/openid-configuration at its end."
+msgstr "Something answers at this address, but not as an OpenID Connect issuer. Copy the issuer from the provider's own page, without /.well-known/openid-configuration at its end."
 
 #: components/public/public-view.tsx
 #: components/table/view-toolbar.tsx
@@ -14675,10 +14728,6 @@ msgstr "The account may read no table: grant it SELECT on the tables to expose."
 msgid "The account with your address is linked to another identity of your organization. Ask an administrator to unlink its single sign-on."
 msgstr "The account with your address is linked to another identity of your organization. Ask an administrator to unlink its single sign-on."
 
-#: components/admin/integrations-tab.tsx
-msgid "The ACS URL is derived from PUBLIC_URL after you save."
-msgstr "The ACS URL is derived from PUBLIC_URL after you save."
-
 #: components/table/automations-page.tsx
 msgid "The address of a Teams workflow that posts to a channel when it receives a webhook request."
 msgstr "The address of a Teams workflow that posts to a channel when it receives a webhook request."
@@ -15102,6 +15151,14 @@ msgstr "The hour, from 0 to 23."
 msgid "The id the API and links name the row by"
 msgstr "The id the API and links name the row by"
 
+#: lib/errors.ts
+msgid "The identity provider answered, but its certificate could not be verified. If a private authority signed it, paste that authority under Certificate."
+msgstr "The identity provider answered, but its certificate could not be verified. If a private authority signed it, paste that authority under Certificate."
+
+#: lib/errors.ts
+msgid "The identity provider calls itself by another address. Type the issuer exactly as it gives it"
+msgstr "The identity provider calls itself by another address. Type the issuer exactly as it gives it"
+
 #: components/admin/scim-tab.tsx
 msgid "The identity provider will no longer be able to provision anything with this token."
 msgstr "The identity provider will no longer be able to provision anything with this token."
@@ -15166,6 +15223,10 @@ msgstr "The instance's environment sets this: its operator changes it where the 
 #: components/admin/limits-tab.tsx
 msgid "The instance's logo"
 msgstr "The instance's logo"
+
+#: components/admin/integrations-tab.tsx
+msgid "The internal certificate authority that signed the provider's certificate. Without one, the system's authorities are trusted. Verification stays on."
+msgstr "The internal certificate authority that signed the provider's certificate. Without one, the system's authorities are trusted. Verification stays on."
 
 #: components/fields/formula-docs.ts
 msgid "The ISO week number."
@@ -15307,6 +15368,10 @@ msgstr "The name is missing, or holds a sign a name cannot"
 msgid "The name others see and the address they sign in with. A new address ends the reset links sent to the old one."
 msgstr "The name others see and the address they sign in with. A new address ends the reset links sent to the old one."
 
+#: components/admin/integrations-tab.tsx
+msgid "The name this instance goes by at the provider, the same on both sides. It is also the audience of the provider's answers."
+msgstr "The name this instance goes by at the provider, the same on both sides. It is also the audience of the provider's answers."
+
 #: components/fields/formula-docs.ts
 msgid "The next even number, away from zero."
 msgstr "The next even number, away from zero."
@@ -15398,10 +15463,6 @@ msgstr "The reader's {attribute}"
 #: components/admin/limits-tab.tsx
 msgid "The reason for acting as someone"
 msgstr "The reason for acting as someone"
-
-#: components/admin/integrations-tab.tsx
-msgid "The redirect URL is derived from PUBLIC_URL after you save."
-msgstr "The redirect URL is derived from PUBLIC_URL after you save."
 
 #: components/admin/integrations-tab.tsx
 msgid "The relay's internal certificate authority, or its self-signed certificate. Without one, the system's authorities are trusted. Verification stays on."
@@ -16719,6 +16780,10 @@ msgstr "To delete their account"
 msgid "To do"
 msgstr "To do"
 
+#: components/admin/integrations-tab.tsx
+msgid "To give the provider"
+msgstr "To give the provider"
+
 #: components/views/list-view.tsx
 msgid "To nest rows under one another, add a link to a row of this table."
 msgstr "To nest rows under one another, add a link to a row of this table."
@@ -17779,6 +17844,10 @@ msgstr "Where"
 msgid "Where do you want to start?"
 msgstr "Where do you want to start?"
 
+#: components/admin/integrations-tab.tsx
+msgid "Where the provider posts its answer. This instance does not sign its requests: the provider must take them unsigned."
+msgstr "Where the provider posts its answer. This instance does not sign its requests: the provider must take them unsigned."
+
 #: components/fields/field-meta.tsx
 msgid "Where the row stands in its table's circuit"
 msgstr "Where the row stands in its table's circuit"
@@ -18101,10 +18170,6 @@ msgstr "You joined {base}"
 #: components/admin/admin-shell.tsx
 msgid "You read Administration as an auditor: every page is open to you, and nothing in it can be changed. What you export is written to the change trail under your name."
 msgstr "You read Administration as an auditor: every page is open to you, and nothing in it can be changed. What you export is written to the change trail under your name."
-
-#: components/admin/integrations-tab.tsx
-msgid "You register an application with the provider, and type its client ID and secret below."
-msgstr "You register an application with the provider, and type its client ID and secret below."
 
 #: components/settings/person-event-labels.ts
 msgid "Your account linked to an identity provider"

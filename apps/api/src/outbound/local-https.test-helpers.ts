@@ -61,14 +61,21 @@ export async function localHttps(
   };
 }
 
-export const publicLookup: LookupFunction = (_hostname, options, callback) => {
-  const list = [{ address: PUBLIC, family: 4 }];
-  if (typeof options === "object" && options.all) {
-    callback(null, list);
-    return;
-  }
-  callback(null, PUBLIC, 4);
-};
+/** A lookup that gives every name one address. */
+function lookupOf(address: string): LookupFunction {
+  return (_hostname, options, callback) => {
+    if (typeof options === "object" && options.all) {
+      callback(null, [{ address, family: 4 }]);
+      return;
+    }
+    callback(null, address, 4);
+  };
+}
+
+export const publicLookup = lookupOf(PUBLIC);
+
+/** Dials the local listener itself, its certificate verified as any is. */
+export const loopbackLookup = lookupOf("127.0.0.1");
 
 /**
  * An agent that dials the local listener over TLS. Lookup still claims a

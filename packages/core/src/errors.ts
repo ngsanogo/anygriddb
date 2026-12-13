@@ -363,6 +363,12 @@ export const ERRORS = {
   too_many_recipients: [BAD, "Too many recipients"],
   operator_mail_limited: [429, "Operator mail rate limited"],
   invalid_oidc: [BAD, "Invalid OIDC settings"],
+  oidc_unreachable: [BAD, "Identity provider unreachable"],
+  oidc_tls: [BAD, "Identity provider's certificate not verified"],
+  /** Something answered there, and it is not OpenID discovery. */
+  oidc_no_discovery: [BAD, "No OpenID discovery at this address"],
+  /** The provider names itself otherwise: the detail is the name it gives. */
+  oidc_other_issuer: [BAD, "The identity provider names another issuer"],
   invalid_saml: [BAD, "Invalid SAML settings"],
   /** Password sign-in while the instance is SSO-only (non-admin). */
   password_sign_in_disabled: [403, "Password sign-in is disabled"],

@@ -124,6 +124,7 @@ export const FAMILY_OF = {
   "protocol.logout_token_chars": "access",
   "protocol.logout_token_seconds": "access",
   "protocol.sign_on_again_seconds": "access",
+  "protocol.sign_on_unasked_seconds": "access",
   "protocol.acting_as_ms": "access",
   "protocol.base_opening_minutes": "access",
   "protocol.invitation_ms": "access",

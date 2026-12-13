@@ -5,6 +5,7 @@ import {
   publicSaml,
   samlCallbackUrl,
   samlCertificates,
+  samlCertificateText,
   samlUpdateSchema,
 } from "./saml.js";
 
@@ -36,7 +37,7 @@ describe("operator SAML", () => {
     );
   });
 
-  it("shows a saved row without its certificate, and nothing for none", () => {
+  it("shows a saved row without its certificate, and what the provider asks before any", () => {
     const shown = publicSaml(
       {
         entryPoint: "https://idp.example.org/sso",
@@ -55,12 +56,17 @@ describe("operator SAML", () => {
       hasIdpCert: true,
       trustsAddresses: false,
       callbackUrl: "https://app.example.org/auth/saml/acs",
+      startUrl: "https://app.example.org/auth/saml/start",
+      suggestedIssuer: "https://app.example.org",
       updatedAt: "2026-01-01T00:00:00.000Z",
     });
     expect(publicSaml(null, "https://app.example.org")).toMatchObject({
       configured: false,
+      issuer: null,
       hasIdpCert: false,
-      callbackUrl: null,
+      callbackUrl: "https://app.example.org/auth/saml/acs",
+      startUrl: "https://app.example.org/auth/saml/start",
+      suggestedIssuer: "https://app.example.org",
       trustsAddresses: false,
     });
   });
@@ -85,6 +91,17 @@ describe("operator SAML", () => {
   it("accepts a valid PEM and refuses garbage", () => {
     expect(() => proveSamlCertificate(VALID_CERT)).not.toThrow();
     expect(() => proveSamlCertificate("not-pem")).toThrow(AppError);
+  });
+
+  it("takes a certificate as the provider's metadata gives it, without its armour", () => {
+    const bare = VALID_CERT.replace(/-----[A-Z ]+-----/g, "");
+    for (const pasted of [bare, bare.replace(/\s/g, ""), `  ${bare}\r\n`]) {
+      const text = samlCertificateText(pasted);
+      expect(text).toBe(VALID_CERT);
+      expect(() => proveSamlCertificate(text)).not.toThrow();
+    }
+    expect(samlCertificateText(`\n${VALID_CERT}\n`)).toBe(VALID_CERT);
+    expect(samlCertificateText("not a certificate")).toBe("not a certificate");
   });
 
   it("reads every certificate of the field, for a rotation", () => {

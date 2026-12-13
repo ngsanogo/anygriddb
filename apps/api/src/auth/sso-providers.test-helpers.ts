@@ -240,6 +240,8 @@ export type AssertionInput = {
   nameId: string;
   nameIdFormat?: string;
   email?: string;
+  /** Other attributes, by the name the provider gives them. */
+  attributes?: Record<string, string>;
   /** `null` leaves the attribute out; a value replaces the ACS. */
   recipient?: string | null;
   sessionNotOnOrAfter?: Date;
@@ -262,9 +264,17 @@ export function samlResponse(input: AssertionInput): string {
   const sessionEnd = input.sessionNotOnOrAfter
     ? ` SessionNotOnOrAfter="${input.sessionNotOnOrAfter.toISOString()}"`
     : "";
-  const attribute = input.email
-    ? `<saml:AttributeStatement><saml:Attribute Name="email"><saml:AttributeValue>${input.email}</saml:AttributeValue></saml:Attribute></saml:AttributeStatement>`
-    : "";
+  const attributes = Object.entries({
+    ...(input.email ? { email: input.email } : {}),
+    ...input.attributes,
+  }).map(
+    ([name, value]) =>
+      `<saml:Attribute Name="${name}"><saml:AttributeValue>${value}</saml:AttributeValue></saml:Attribute>`,
+  );
+  const attribute =
+    attributes.length > 0
+      ? `<saml:AttributeStatement>${attributes.join("")}</saml:AttributeStatement>`
+      : "";
   const assertion =
     `<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="${input.assertionId ?? `_a${randomUUID()}`}" IssueInstant="${instant}" Version="2.0">` +
     `<saml:Issuer>${input.issuer}</saml:Issuer>` +

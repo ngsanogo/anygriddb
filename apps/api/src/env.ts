@@ -58,6 +58,8 @@ export type Env = {
   OIDC_CLIENT_SECRET?: string;
   OIDC_REDIRECT_URL?: string;
   OIDC_TRUST_ADDRESSES?: boolean;
+  /** PEM CA of the env OIDC provider (from `OIDC_CA_FILE`). */
+  OIDC_TLS_CA?: string;
   SAML_ENTRY_POINT?: string;
   SAML_ISSUER?: string;
   SAML_CERT?: string;
@@ -215,22 +217,26 @@ export function readSyslogCollector(
 }
 
 /**
- * Optional CA for the environment SMTP relay (`SMTP_CA_FILE`). Without a
- * host it is refused: the file alone would do nothing.
+ * The optional CA of a server the environment names (`SMTP_CA_FILE`,
+ * `OIDC_CA_FILE`). Without that server it is refused: the file alone would
+ * do nothing.
  */
-function readSmtpCa(source: NodeJS.ProcessEnv): string | undefined {
-  if (!source.SMTP_CA_FILE) return undefined;
-  if (!source.SMTP_HOST?.trim()) {
-    throw new SettingRefused("SMTP_CA_FILE needs SMTP_HOST");
+function authorityFor(
+  source: NodeJS.ProcessEnv,
+  name: "SMTP_CA_FILE" | "OIDC_CA_FILE",
+  server: "SMTP_HOST" | "OIDC_ISSUER",
+): string | undefined {
+  const path = source[name];
+  if (!path) return undefined;
+  if (!source[server]?.trim()) {
+    throw new SettingRefused(`${name} needs ${server}`);
   }
-  const file = settingFile(source.SMTP_CA_FILE);
+  const file = settingFile(path);
   if ("failure" in file) {
-    throw new SettingRefused(
-      `SMTP_CA_FILE could not be read (${file.failure})`,
-    );
+    throw new SettingRefused(`${name} could not be read (${file.failure})`);
   }
   if (!CERTIFICATE_PEM.test(file.text)) {
-    throw new SettingRefused("SMTP_CA_FILE must hold a PEM certificate");
+    throw new SettingRefused(`${name} must hold a PEM certificate`);
   }
   return file.text;
 }
@@ -697,6 +703,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     OIDC_CLIENT_SECRET: secretFromEnv(source, "OIDC_CLIENT_SECRET"),
     OIDC_REDIRECT_URL: source.OIDC_REDIRECT_URL,
     OIDC_TRUST_ADDRESSES: flag(source, "OIDC_TRUST_ADDRESSES"),
+    OIDC_TLS_CA: authorityFor(source, "OIDC_CA_FILE", "OIDC_ISSUER"),
     SAML_ENTRY_POINT: source.SAML_ENTRY_POINT,
     SAML_ISSUER: source.SAML_ISSUER,
     SAML_CERT: source.SAML_CERT,
@@ -707,7 +714,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     SMTP_USER: source.SMTP_USER,
     SMTP_PASSWORD: secretFromEnv(source, "SMTP_PASSWORD"),
     SMTP_FROM: source.SMTP_FROM,
-    SMTP_TLS_CA: readSmtpCa(source),
+    SMTP_TLS_CA: authorityFor(source, "SMTP_CA_FILE", "SMTP_HOST"),
     ADMIN_EMAILS: adminEmails(source),
     // A read holds one connection and asks for others meanwhile: fewer
     // than four and requests would wait on each other.

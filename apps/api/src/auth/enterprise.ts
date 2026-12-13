@@ -20,7 +20,9 @@ import {
 } from "./oidc-logout.js";
 import {
   oidcAnnouncesOneFactor,
+  samlAddress,
   samlAnnouncesOneFactor,
+  samlDisplayName,
   samlRecipientHolds,
   samlSessionEnd,
 } from "./saml-assertion.js";
@@ -75,6 +77,25 @@ export const SSO_BROWSER_COOKIES = {
   saml: "__Host-ag_sso_saml",
 } as const;
 const BROWSER_VALUE = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * Set while a SAML sign-in this instance did not ask for is asked again:
+ * a provider whose answer to that still names no request is not asked a
+ * third time.
+ */
+export const SAML_UNASKED_COOKIE = "__Host-ag_sso_unasked";
+const SAML_UNASKED_AGE_S = ceilingOf("protocol.sign_on_unasked_seconds");
+
+function unaskedOptions(maxAge: number) {
+  return {
+    httpOnly: true as const,
+    secure: true as const,
+    // The provider posts its answer from its own site.
+    sameSite: "none" as const,
+    path: "/",
+    maxAge,
+  };
+}
 
 /**
  * The browser's value, kept if it has one: two sign-ins started in two
@@ -242,15 +263,17 @@ export function samlAssertionId(parsed: unknown): string | null {
 }
 
 /** The OpenID client's calls, through the outbound service (ADR 0135). */
-const providerFetch: oidc.CustomFetch = (url, options) =>
-  oidcFetch(url, {
-    ...options,
-    // A copy that owns its buffer, as every fetch's typing accepts.
-    body:
-      options.body instanceof Uint8Array
-        ? new Uint8Array(options.body)
-        : options.body,
-  });
+function providerFetch(reach: typeof fetch): oidc.CustomFetch {
+  return (url, options) =>
+    reach(url, {
+      ...options,
+      // A copy that owns its buffer, as every fetch's typing accepts.
+      body:
+        options.body instanceof Uint8Array
+          ? new Uint8Array(options.body)
+          : options.body,
+    });
+}
 
 const DISCOVERY_TTL_MS = ceilingOf("protocol.provider_discovery_ms");
 let discovered:
@@ -280,11 +303,13 @@ async function oidcDiscovered(
     discovered.for.OIDC_ISSUER === env.OIDC_ISSUER &&
     discovered.for.OIDC_CLIENT_ID === env.OIDC_CLIENT_ID &&
     discovered.for.OIDC_CLIENT_SECRET === env.OIDC_CLIENT_SECRET &&
+    discovered.for.OIDC_TLS_CA === env.OIDC_TLS_CA &&
     Date.now() - discovered.at < DISCOVERY_TTL_MS
   ) {
     return discovered;
   }
   const testing = deps.oidcTesting;
+  const reach = oidcFetch(env.OIDC_TLS_CA);
   const config = await oidc.discovery(
     new URL(env.OIDC_ISSUER),
     env.OIDC_CLIENT_ID,
@@ -300,11 +325,11 @@ async function oidcDiscovered(
             // eslint-disable-next-line @typescript-eslint/no-deprecated
             execute: [oidc.allowInsecureRequests],
           }
-        : { [oidc.customFetch]: providerFetch }),
+        : { [oidc.customFetch]: providerFetch(reach) }),
     },
   );
   // Every later call (the code's exchange, the user's claims) too.
-  config[oidc.customFetch] = testing ? testing.fetch : providerFetch;
+  config[oidc.customFetch] = testing ? testing.fetch : providerFetch(reach);
   oidc.enableNonRepudiationChecks(config);
   const jwksUri = config.serverMetadata().jwks_uri;
   if (!jwksUri || (!testing && !jwksUri.startsWith("https://"))) {
@@ -312,9 +337,7 @@ async function oidcDiscovered(
   }
   const keys = createRemoteJWKSet(new URL(jwksUri), {
     timeoutDuration: 5_000,
-    [customFetch]: testing
-      ? (testing.fetch as unknown as typeof fetch)
-      : oidcFetch,
+    [customFetch]: testing ? (testing.fetch as unknown as typeof fetch) : reach,
   });
   discovered = { at: Date.now(), for: env, config, keys };
   return discovered;
@@ -639,14 +662,34 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
       if (!samlEnv) {
         return reply.code(404).send({ error: "Not found" });
       }
+      const body = request.body as {
+        SAMLResponse?: unknown;
+        RelayState?: unknown;
+      } | null;
+      // Opened from the organization's own page of applications: the
+      // response answers no request, so nothing in it is read. The sign-in
+      // is asked from here instead, and the provider, where the person is
+      // signed in, answers at once (ADR 0204).
+      const unasked =
+        typeof body?.SAMLResponse === "string" &&
+        !(
+          typeof body.RelayState === "string" &&
+          BROWSER_VALUE.test(body.RelayState)
+        );
+      if (request.cookies[SAML_UNASKED_COOKIE] !== undefined) {
+        reply.setCookie(SAML_UNASKED_COOKIE, "", unaskedOptions(0));
+      } else if (unasked) {
+        reply.setCookie(
+          SAML_UNASKED_COOKIE,
+          "1",
+          unaskedOptions(SAML_UNASKED_AGE_S),
+        );
+        return reply.redirect("/auth/saml/start", 303);
+      }
       let next: string;
       try {
-        const body = request.body as {
-          SAMLResponse?: unknown;
-          RelayState?: unknown;
-        };
         if (
-          typeof body.SAMLResponse !== "string" ||
+          typeof body?.SAMLResponse !== "string" ||
           typeof body.RelayState !== "string"
         ) {
           throw new AppError("challenge_expired");
@@ -669,9 +712,7 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
           throw new AppError("sso_answer_invalid");
         }
         const mustEndAt = samlSessionEnd(assertion);
-        const named = profile.email ?? profile.mail ?? profile.nameID;
-        const email =
-          typeof named === "string" && named.includes("@") ? named : null;
+        const email = samlAddress(profile);
         await spendSamlAssertion(deps, profile);
         // A persistent NameID binds the account, and finds it from then on;
         // a transient or address-shaped one says nothing lasting. An
@@ -686,7 +727,7 @@ export function registerEnterpriseAuth(app: FastifyInstance, deps: Deps): void {
             subject: stableNameId(profile.nameID, profile.nameIDFormat),
           },
           email,
-          email ?? "",
+          samlDisplayName(profile) ?? email ?? "",
           deps.env.ADMIN_EMAILS,
           {
             proved: samlEnv.SAML_TRUST_ADDRESSES,

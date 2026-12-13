@@ -179,7 +179,7 @@ record, whose number and file never change.
 | [0043](0043-security-policy.md)                                    | Configurable security policy: lockout, MFA, passwords, sessions             | Accepted (refines 0042); amended by 0114, 0132, 0163 |
 | [0044](0044-account-policies.md)                                   | Who may create bases and tokens; invitations; idle accounts; lockout alerts | Accepted (extends 0043); amended by 0132             |
 | [0051](0051-admin-account-erasure.md)                              | Administrator-initiated account erasure                                     | Erase-when-disabled part superseded by 0059          |
-| [0053](0053-sso-prove-and-sso-only.md)                             | SSO verified on save; SSO-only mode with administrator break-glass          | Accepted; amended by 0114                            |
+| [0053](0053-sso-prove-and-sso-only.md)                             | SSO verified on save; SSO-only mode with administrator break-glass          | Accepted; amended by 0114, 0204                      |
 | [0055](0055-signin-allowlist.md)                                   | Sign-in IP allowlist (CIDR)                                                 | Accepted                                             |
 | [0058](0058-signup-proves-address.md)                              | Email verification before account creation                                  | Accepted; amended by 0164, 0176                      |
 | [0059](0059-delete-account-in-one-step.md)                         | One-step account deletion by an administrator                               | Accepted; amended by 0177                            |
@@ -199,6 +199,7 @@ record, whose number and file never change.
 | [0173](0173-the-account-file-names-every-column-of-the-account.md) | Personal data export coverage checked against the schema                    | Accepted (amends 0081)                               |
 | [0176](0176-a-sign-up-link-lets-its-mailbox-choose.md)             | Password chosen through the sign-up verification link                       | Accepted (amends 0058)                               |
 | [0194](0194-a-saml-response-signed-where-its-provider-signs.md)    | SAML signature accepted on the response or the assertion                    | Accepted (amends 0050)                               |
+| [0204](0204-an-identity-provider-of-ones-own.md)                   | Self-hosted identity providers: private CA, SAML begun at the provider      | Accepted (amends 0053)                               |
 
 ## Administration
 
