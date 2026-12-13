@@ -733,6 +733,10 @@ msgstr "{actor}, qui administre l’instance, a ouvert {base} pour la lire jusqu
 msgid "{added, plural, one {# person added. Their link is on its way by email.} other {# people added. Their links are on their way by email.}}"
 msgstr "{added, plural, one {# personne ajoutée. Son lien part par email.} other {# personnes ajoutées. Leurs liens partent par email.}}"
 
+#: components/admin/oauth-clients-tab.tsx
+msgid "{address} cannot be used: an address starts with https://, or http:// on this machine (127.0.0.1, localhost), and holds no #, no account and no backslash."
+msgstr "{address} ne peut pas servir : une adresse commence par https://, ou http:// sur cette machine (127.0.0.1, localhost), et ne contient ni #, ni compte, ni barre oblique inverse."
+
 #: components/admin/admin-overview.tsx
 msgid "{alertCount, plural, one {alert is open} other {alerts are open}}"
 msgstr "{alertCount, plural, one {alerte ouverte} other {alertes ouvertes}}"
@@ -4067,7 +4071,6 @@ msgstr "Appelle l’adresse push d’un moniteur Uptime Kuma à la fin d’une t
 #: components/admin/support-tab.tsx
 #: components/fields/field-editor.tsx
 #: components/grid/number-prompt.tsx
-#: components/oauth/consent-page.tsx
 #: components/record/record-panel.tsx
 #: components/record/take-step.tsx
 #: components/settings/role-end.tsx
@@ -4376,6 +4379,10 @@ msgstr "Changer de fichier"
 #: components/admin/identity-tab.tsx
 msgid "Choose another image"
 msgstr "Choisir une autre image"
+
+#: components/oauth/consent-page.tsx
+msgid "Choose at least one base, or deny the access."
+msgstr "Choisissez au moins une base, ou refusez l’accès."
 
 #: components/table/automations-page.tsx
 msgid "Choose at least one person to notify."
@@ -7615,10 +7622,6 @@ msgstr "HTTPS seulement. Exemple : https://hooks.example.com/anygriddb"
 msgid "HTTPS URL"
 msgstr "URL HTTPS"
 
-#: components/admin/oauth-clients-tab.tsx
-msgid "HTTPS, or http on 127.0.0.1 / localhost for development."
-msgstr "HTTPS, ou http sur 127.0.0.1 / localhost pour le développement."
-
 #: components/settings/second-factor.tsx
 msgid "I saved the codes"
 msgstr "J’ai copié les codes"
@@ -10530,6 +10533,10 @@ msgstr "Une option d’une liste"
 msgid "One per line (for example .exe). Empty: every extension is taken. Checked with the file name."
 msgstr "Une par ligne (par exemple .exe). Vide : toutes les extensions sont acceptées. Vérifié avec le nom du fichier."
 
+#: components/admin/oauth-clients-tab.tsx
+msgid "One per line, as the application sends it. HTTPS, or http on 127.0.0.1 / localhost for development."
+msgstr "Une par ligne, telle que l’application l’envoie. HTTPS, ou http sur 127.0.0.1 / localhost pour le développement."
+
 #: components/table/automations-page.tsx
 msgid "One row read, created, changed, or deleted."
 msgstr "Une ligne lue, créée, modifiée ou supprimée."
@@ -11671,10 +11678,6 @@ msgstr "Rouge"
 #: components/views/form-view.tsx
 msgid "Redirect after submit"
 msgstr "Redirection après envoi"
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Redirect URI"
-msgstr "URI de redirection"
 
 #: components/admin/oauth-clients-tab.tsx
 msgid "Redirect URIs"

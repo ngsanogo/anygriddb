@@ -1,6 +1,7 @@
 /**
  * OAuth clients in Administration (ADR 0094): register, list, revoke.
  */
+import { isRedirectAddress } from "@anygriddb/core";
 import { z } from "zod";
 import {
   listOauthClients,
@@ -16,12 +17,7 @@ const redirectUri = z
   .trim()
   .min(1)
   .max(2_000)
-  .refine(
-    (uri) =>
-      /^https:\/\//i.test(uri) ||
-      /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/.*)?$/i.test(uri),
-    { error: "redirect" },
-  );
+  .refine(isRedirectAddress, { error: "redirect" });
 
 export const oauthClientsRouter = t.router({
   list: asking({ asks: ["settings.manage"] }).query(({ ctx }) =>

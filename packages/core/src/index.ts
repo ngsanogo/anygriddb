@@ -22,6 +22,8 @@ export { cutAt, holdsUnwritableText, trimEndRun } from "./plain-text";
 
 export { firstPageInputSchema, mayRead } from "./first-page";
 
+export { isRedirectAddress, redirectAddresses } from "./oauth-redirect";
+
 export { OUTBOUND_FAILURES } from "./outbound-failures";
 
 export { CHANGE_ACTIONS, SIGN_IN_ACTIONS } from "./trail-actions";

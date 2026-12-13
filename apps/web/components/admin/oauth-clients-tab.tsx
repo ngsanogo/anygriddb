@@ -1,4 +1,12 @@
-import { Button, Input, Label, Loading, SkeletonRows } from "@anygriddb/ui";
+import { isRedirectAddress, redirectAddresses } from "@anygriddb/core";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  SkeletonRows,
+  Textarea,
+} from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { Copy, Trash2 } from "lucide-react";
@@ -26,9 +34,7 @@ export function OauthClientsTab() {
   const queryClient = useQueryClient();
   const listed = useQuery(api.admin.oauthClients.list.queryOptions());
   const [name, setName] = useState("");
-  const [redirectUri, setRedirectUri] = useState(
-    "http://127.0.0.1:3000/callback",
-  );
+  const [typed, setTyped] = useState("");
   const needs = useNeeds();
   const [fresh, setFresh] = useState<{
     clientId: string;
@@ -137,11 +143,15 @@ export function OauthClientsTab() {
               {live.map((client) => (
                 <tr key={client.id} className="border-t border-border">
                   <td className="px-2 py-1.5 font-medium">{client.name}</td>
-                  <td className="px-2 py-1.5 font-mono text-micro">
+                  <td className="px-2 py-1.5 font-mono text-micro break-all">
                     {client.clientId}
                   </td>
-                  <td className="px-2 py-1.5">
-                    {client.redirectUris.join(", ")}
+                  <td className="px-2 py-1.5 break-all">
+                    {client.redirectUris.map((uri) => (
+                      <span key={uri} className="block">
+                        {uri}
+                      </span>
+                    ))}
                   </td>
                   <td className="px-2 py-1.5">{date(client.createdAt)}</td>
                   <td className="px-2 py-1.5 text-right">
@@ -166,6 +176,8 @@ export function OauthClientsTab() {
           className="flex flex-col gap-2"
           onSubmit={(event) => {
             event.preventDefault();
+            const redirectUris = redirectAddresses(typed);
+            const wrong = redirectUris.find((uri) => !isRedirectAddress(uri));
             const ready = needs.met([
               {
                 missing: !name.trim(),
@@ -173,8 +185,13 @@ export function OauthClientsTab() {
                 field: "oauth-client-name",
               },
               {
-                missing: !redirectUri.trim(),
+                missing: redirectUris.length === 0,
                 say: t`Give the address it comes back to.`,
+                field: "oauth-redirect",
+              },
+              {
+                missing: wrong !== undefined,
+                say: t`${{ address: wrong ?? "" }} cannot be used: an address starts with https://, or http:// on this machine (127.0.0.1, localhost), and holds no #, no account and no backslash.`,
                 field: "oauth-redirect",
               },
             ]);
@@ -183,13 +200,14 @@ export function OauthClientsTab() {
               try {
                 const created = await trpc.admin.oauthClients.create.mutate({
                   name: name.trim(),
-                  redirectUris: [redirectUri.trim()],
+                  redirectUris,
                 });
                 setFresh({
                   clientId: created.clientId,
                   clientSecret: created.clientSecret,
                 });
                 setName("");
+                setTyped("");
                 await refresh();
               } catch (cause) {
                 toast.error(errorText(cause));
@@ -197,8 +215,8 @@ export function OauthClientsTab() {
             })();
           }}
         >
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="flex min-w-48 flex-1 flex-col gap-1">
+          <div className="flex flex-col items-start gap-3">
+            <div className="flex w-full flex-col gap-1">
               <Label htmlFor="oauth-client-name">{t`Name`}</Label>
               <Input
                 id="oauth-client-name"
@@ -208,22 +226,26 @@ export function OauthClientsTab() {
                 onChange={(event) => setName(event.target.value)}
               />
             </div>
-            <div className="flex min-w-60 flex-[2] flex-col gap-1">
-              <Label htmlFor="oauth-redirect">{t`Redirect URI`}</Label>
-              <Input
+            <div className="flex w-full flex-col gap-1">
+              <Label htmlFor="oauth-redirect">{t`Redirect URIs`}</Label>
+              <Textarea
                 id="oauth-redirect"
+                aria-describedby="oauth-redirect-help"
                 aria-invalid={needs.invalid("oauth-redirect")}
-                maxLength={2_000}
-                value={redirectUri}
-                onChange={(event) => setRedirectUri(event.target.value)}
+                placeholder="https://app.example.org/callback"
+                value={typed}
+                onChange={(event) => setTyped(event.target.value)}
               />
+              <p
+                id="oauth-redirect-help"
+                className="text-xs text-muted-foreground"
+              >
+                {t`One per line, as the application sends it. HTTPS, or http on 127.0.0.1 / localhost for development.`}
+              </p>
             </div>
+            <Refusal text={needs.said} className="mt-0" />
             <Button type="submit">{t`Register`}</Button>
           </div>
-          <Refusal text={needs.said} className="mt-0" />
-          <p className="text-xs text-muted-foreground">
-            {t`HTTPS, or http on 127.0.0.1 / localhost for development.`}
-          </p>
         </form>
       </RuledSection>
 
