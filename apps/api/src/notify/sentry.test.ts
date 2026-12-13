@@ -172,6 +172,18 @@ describe("a failure told to the store", () => {
     ]);
   });
 
+  it("leaves a line's own numbers out of the words a store groups by", () => {
+    const { logentry } = failureEvent({
+      seq: 1,
+      time: "2026-12-13T18:00:00.000Z",
+      level: "error",
+      message: "listener lost (trying again in 114.5ms, try 3): Error 57P01",
+    });
+    expect(logentry?.formatted).toBe(
+      "listener lost (trying again in …ms, try …): Error 57P01",
+    );
+  });
+
   it("keeps a frame that has no place, and drops what is none", () => {
     const event = failureEvent({
       seq: 1,

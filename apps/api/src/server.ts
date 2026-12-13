@@ -226,9 +226,10 @@ export async function createApp(deps: {
   const deaf = processLog.onFailure((line) => {
     failures.report(line);
   });
+  app.addHook("onReady", () => failures.learn());
   app.addHook("onClose", async () => {
     deaf();
-    await failures.settled();
+    await failures.close();
   });
   // Every route says what it asks; one that does not stops the start.
   declareRoutes(app);

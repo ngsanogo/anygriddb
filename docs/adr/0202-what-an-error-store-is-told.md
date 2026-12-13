@@ -27,7 +27,7 @@ which quotes the value that failed.
   log, not to each way in: what comes to be logged is told, with nothing
   to add where it happens.
 - **It is told no more than the log page shows.** The words of the line,
-  without a task's number and time, so that a store groups them; the failure's
+  without its numbers (a job's, a delay), so that a store groups them; the failure's
   kind, its code and its frames, and the same of its causes; the
   procedure, the background task, or the request's method and path, without
   its identifiers, its query or a secret it holds; the version and the
@@ -36,8 +36,9 @@ which quotes the value that failed.
 - **The same failure is told once a minute**, with how many times it was met
   in between. Five reports leave at once at most, and a store that answers
   429 is left alone for a minute. A report is not tried again: the log has it.
-- **The store last read stays in use while the database is away**, which is
-  a failure worth hearing of.
+- **The store is read when the process starts**, and the one last read stays
+  in use while the database is away. That outage is often the first failure of
+  a process, and the one most worth hearing of.
 - **A report that fails is a warning**, not an error, or it would report
   itself. The card in Administration says why.
 

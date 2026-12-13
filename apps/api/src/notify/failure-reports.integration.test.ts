@@ -25,7 +25,7 @@ import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { createApp } from "../server.js";
 import { createTestDatabase } from "../test-database.js";
 import { browserFactory, enrollTotp } from "../trpc/caller.test-helpers.js";
-import { errorStoreChanged, failureReporter } from "./failure-reports.js";
+import { failureReporter } from "./failure-reports.js";
 import type { Outbound, OutboundRequest } from "./outbound.js";
 
 const PASSWORD = "correct horse battery staple";
@@ -286,10 +286,12 @@ describe("failures told to the operator's error store", () => {
             : value;
         },
       });
-      const { report, settled } = reporter(send, leaving);
+      const { report, learn, settled } = reporter(send, leaving);
+      // Nothing failed before: the outage is the first thing to tell.
+      await learn();
+      away = true;
       report(line({ procedure: "f" }));
       await settled();
-      away = true;
       const later = Date.now() + 10_000;
       const now = vi.spyOn(Date, "now").mockReturnValue(later);
       try {
@@ -301,16 +303,20 @@ describe("failures told to the operator's error store", () => {
       }
     });
 
-    it("tells nothing more once the store is removed", async () => {
+    it("tells nothing more once the store is removed, or the process stops", async () => {
       const { got, send } = storeOf(() => 200);
-      const { report, settled } = reporter(send);
+      const { report, settled, close: stop } = reporter(send);
       report(line({ procedure: "h" }));
-      await settled();
-      await admin.call().admin.notify.delete({ id: storeId });
-      report(line({ procedure: "i" }));
+      await stop();
+      report(line({ procedure: "closed" }));
       await settled();
       expect(got).toHaveLength(1);
-      errorStoreChanged();
+      const other = reporter(send);
+      await other.learn();
+      await admin.call().admin.notify.delete({ id: storeId });
+      other.report(line({ procedure: "i" }));
+      await other.close();
+      expect(got).toHaveLength(1);
     });
   });
 });

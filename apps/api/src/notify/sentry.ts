@@ -169,9 +169,11 @@ function placeOf(line: ProcessLogLine): string | undefined {
 /** A line the log wrote as an error, as the event the store receives. */
 export function failureEvent(line: ProcessLogLine): SentryEvent {
   const place = placeOf(line);
-  // The queue's line counts the job and times it: a store that groups by
-  // these words would make each failure of one task an issue of its own.
-  const words = line.task ? "background task failed" : line.message;
+  // A store groups by these words: a line's own numbers (a job's, the time
+  // until it is tried again) would make each failure an issue of its own.
+  const words = line.task
+    ? "background task failed"
+    : line.message.replace(/\b\d+(?:\.\d+)?(?=ms\b|\b)/g, "…");
   const said = line.error?.code ? `${line.error.code}, ${words}` : words;
   return {
     timestamp: line.time,
