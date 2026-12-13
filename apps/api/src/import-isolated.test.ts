@@ -1,3 +1,4 @@
+import { execFile, fork } from "node:child_process";
 import {
   mkdir,
   mkdtemp,
@@ -8,8 +9,20 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { build } from "esbuild";
 import ExcelJS from "exceljs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { SheetRow } from "./import-file.js";
 import { onDisk } from "./import-file.test-helpers.js";
 import {
@@ -17,6 +30,7 @@ import {
   purgeParseLeftovers,
   READ_PLACES,
   ReadPlaces,
+  readerArgs,
   readImportFileIsolated,
   scanImportFileIsolated,
 } from "./import-isolated.js";
@@ -43,12 +57,53 @@ function declareSize(zip: Buffer, size: number): Buffer {
   return copy;
 }
 
+/** The package's own folder, where its packages are found. */
+const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
+
 /**
- * From sources each worker loads tsx and compiles the parser first, which
- * a busy machine (turbo runs lint and typecheck beside) can make slower
- * than a parse's own limit. The bundle's worker is plain JavaScript.
+ * The reader as an instance runs it: one file, confined to what it may
+ * open. From sources it would be compiled at each start, and not confined.
+ * Its time is longer than any test's here: what only time would stop fails.
  */
-const FROM_SOURCE = { heapMb: 512, timeMs: 240_000 };
+const BUNDLED = { heapMb: 512, timeMs: 60_000, entry: "" };
+let bundle = "";
+
+beforeAll(async () => {
+  bundle = await mkdtemp(join(PACKAGE, "node_modules", ".reader-"));
+  await build({
+    entryPoints: [join(PACKAGE, "src", "import-reader.ts")],
+    outdir: bundle,
+    outExtension: { ".js": ".mjs" },
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    logLevel: "warning",
+    plugins: [
+      {
+        name: "external-packages",
+        setup(context) {
+          context.onResolve({ filter: /^[^./]/ }, ({ path }) =>
+            path.startsWith("@anygriddb/")
+              ? undefined
+              : { path, external: true },
+          );
+        },
+      },
+    ],
+  });
+  BUNDLED.entry = join(bundle, "import-reader.mjs");
+});
+
+afterAll(async () => {
+  await rm(bundle, { recursive: true, force: true });
+});
+
+/** A reader of the test's own making, in the place of the product's. */
+async function readerThat(does: string): Promise<string> {
+  const entry = join(bundle, `${crypto.randomUUID()}.mjs`);
+  await writeFile(entry, does);
+  return entry;
+}
 
 describe("a parser's temporary files", () => {
   let root = "";
@@ -69,7 +124,7 @@ describe("a parser's temporary files", () => {
 
   it(
     "keeps a folder while it reads, and removes it when stopped part way",
-    { timeout: 600_000 },
+    { timeout: 30_000 },
     async () => {
       const rows = Array.from({ length: 300 }, (_, i) => [`Firm ${i}`, "Lyon"]);
       await onDisk(
@@ -80,7 +135,7 @@ describe("a parser's temporary files", () => {
             path,
             1_000,
             "Column",
-            FROM_SOURCE,
+            BUNDLED,
           );
           expect(await leftovers()).toEqual([]);
           const reading = readImportFileIsolated(
@@ -88,7 +143,7 @@ describe("a parser's temporary files", () => {
             path,
             10,
             1_000,
-            FROM_SOURCE,
+            BUNDLED,
           );
           expect((await reading.next()).done).toBe(false);
           expect(await leftovers()).toHaveLength(1);
@@ -118,8 +173,8 @@ describe("a parser's temporary files", () => {
 
 describe("isolated import reading", () => {
   it(
-    "scans, then reads in batches, CSV and XLSX in a worker thread",
-    { timeout: 600_000 },
+    "scans, then reads in batches, CSV and XLSX in a process of its own",
+    { timeout: 30_000 },
     async () => {
       const lines = Array.from({ length: 5 }, (_, i) => `Firm ${i},Lyon`);
       const csv = await onDisk(
@@ -130,7 +185,7 @@ describe("isolated import reading", () => {
             path,
             100,
             "Field",
-            FROM_SOURCE,
+            BUNDLED,
           );
           const batches: SheetRow[][] = [];
           for await (const batch of readImportFileIsolated(
@@ -138,7 +193,7 @@ describe("isolated import reading", () => {
             path,
             2,
             100,
-            FROM_SOURCE,
+            BUNDLED,
           )) {
             batches.push(batch);
           }
@@ -154,8 +209,7 @@ describe("isolated import reading", () => {
           ["Name", "Amount"],
           ["Initech", "12"],
         ]),
-        (path) =>
-          scanImportFileIsolated("xlsx", path, 100, "Field", FROM_SOURCE),
+        (path) => scanImportFileIsolated("xlsx", path, 100, "Field", BUNDLED),
       );
       expect(xlsx.preview.headers).toEqual(["Name", "Amount"]);
       expect(xlsx.preview.sample).toEqual([["Initech", "12"]]);
@@ -182,7 +236,7 @@ describe("isolated import reading", () => {
 
   it(
     "stops a workbook whose headers say less than it inflates to, as it inflates",
-    { timeout: 600_000 },
+    { timeout: 30_000 },
     async () => {
       // Each part declares a byte; the sheet inflates to some 60 KB.
       const rows = Array.from({ length: 2000 }, (_, i) => [
@@ -191,7 +245,7 @@ describe("isolated import reading", () => {
       ]);
       const understated = declareSize(await workbook(rows), 1);
       const small = {
-        ...FROM_SOURCE,
+        ...BUNDLED,
         zip: { ...PARSE_LIMITS.zip, maxEntryBytes: 16_384 },
       };
       await onDisk(understated, async (path) => {
@@ -206,7 +260,7 @@ describe("isolated import reading", () => {
           path,
           10_000,
           "Field",
-          FROM_SOURCE,
+          BUNDLED,
         );
         expect(read.shape.total).toBe(1999);
       });
@@ -227,18 +281,132 @@ describe("isolated import reading", () => {
 
   it(
     "keeps the row ceiling's message for the person who uploaded",
-    { timeout: 600_000 },
+    { timeout: 30_000 },
     async () => {
       const records = JSON.stringify(
         Array.from({ length: 1_001 }, () => ({ a: 1 })),
       );
       await onDisk(records, async (path) => {
         await expect(
-          scanImportFileIsolated("json", path, 1_000, "Field", FROM_SOURCE),
+          scanImportFileIsolated("json", path, 1_000, "Field", BUNDLED),
         ).rejects.toThrow("Too many rows to import");
       });
     },
   );
+});
+
+describe("the process a file is read in", () => {
+  it("ends alone when the file takes more than its memory", async () => {
+    // One array that grows past a heap ends the whole process that holds
+    // it, whatever the thread it grows in.
+    const entry = await readerThat(`
+      const items = [];
+      for (;;) items.push(items.length + 0.5);`);
+    await onDisk("Name\nInitech\n", async (path) => {
+      const read = scanImportFileIsolated("csv", path, 100, "Field", {
+        ...BUNDLED,
+        heapMb: 64,
+        entry,
+      });
+      await expect(read).rejects.toMatchObject({
+        code: "invalid_import",
+        cause: { message: "The reader ended: SIGABRT" },
+      });
+      // The place it held is free, and the next file is read.
+      const next = await scanImportFileIsolated(
+        "csv",
+        path,
+        100,
+        "Field",
+        BUNDLED,
+      );
+      expect(next.shape.total).toBe(1);
+    });
+  });
+
+  it("opens its file, its code and its folder, and nothing else", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "reader-folder-"));
+    try {
+      await onDisk("Name\nInitech\n", async (path) => {
+        const other = `${path}.other`;
+        await writeFile(other, "another person's file");
+        try {
+          const attempt = (body: string) => `
+            try { ${body}; console.log("allowed"); }
+            catch (error) { console.log(error.code ?? error.message); }`;
+          const { stdout } = await promisify(execFile)(
+            process.execPath,
+            [
+              ...readerArgs({
+                entry: BUNDLED.entry,
+                path,
+                folder,
+                heapMb: 64,
+              }),
+              "--input-type=module",
+              "--eval",
+              `import { readFileSync, writeFileSync } from "node:fs";
+               import { spawnSync } from "node:child_process";
+               import { Worker } from "node:worker_threads";
+               import { connect } from "node:net";
+               ${attempt(`readFileSync(${JSON.stringify(path)})`)}
+               ${attempt(`writeFileSync(${JSON.stringify(join(folder, "sheet"))}, "x")`)}
+               ${attempt(`readFileSync(${JSON.stringify(other)})`)}
+               ${attempt(`writeFileSync(${JSON.stringify(path)}, "x")`)}
+               ${attempt(`writeFileSync(${JSON.stringify(BUNDLED.entry)}, "x")`)}
+               ${attempt(`spawnSync("ls")`)}
+               ${attempt(`new Worker("1", { eval: true })`)}
+               connect(9, "127.0.0.1")
+                 .once("connect", () => console.log("allowed"))
+                 .once("error", (error) => console.log(error.code));`,
+            ],
+            { env: {} },
+          );
+          expect(stdout.trim().split("\n")).toEqual([
+            "allowed",
+            "allowed",
+            ...Array.from({ length: 6 }, () => "ERR_ACCESS_DENIED"),
+          ]);
+        } finally {
+          await rm(other);
+        }
+      });
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("is given nothing of the instance's environment", async () => {
+    const entry = await readerThat(`
+      process.once("message", () => {
+        const headers = Object.keys(process.env).sort();
+        process.send({ kind: "scan", shape: { headers }, preview: {} });
+      });
+      process.send({ kind: "ready" });`);
+    vi.stubEnv("READER_PROBE_SECRET", "secret");
+    try {
+      const { shape } = await onDisk("Name\n", (path) =>
+        scanImportFileIsolated("csv", path, 100, "Field", {
+          ...BUNDLED,
+          entry,
+        }),
+      );
+      expect(shape.headers).toEqual(["TEMP", "TMP", "TMPDIR"]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("goes with the process that asked", async () => {
+    const child = fork(BUNDLED.entry, [], {
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+      serialization: "advanced",
+    });
+    const ended = new Promise((resolve) => child.once("exit", resolve));
+    await new Promise((resolve) => child.once("message", resolve));
+    child.disconnect();
+    expect(await ended).toBe(0);
+  });
 });
 
 describe("files read at once", () => {
@@ -294,7 +462,7 @@ describe("files read at once", () => {
 
   it(
     "refuses a first pass past them, and lets an import's reading wait",
-    { timeout: 600_000 },
+    { timeout: 30_000 },
     async () => {
       await onDisk("Name\nInitech\n", async (path) => {
         const { shape } = await scanImportFileIsolated(
@@ -302,7 +470,7 @@ describe("files read at once", () => {
           path,
           100,
           "Field",
-          FROM_SOURCE,
+          BUNDLED,
         );
         const held: Array<() => void> = [];
         for (let place = READ_PLACES.tryTake(); place;) {
@@ -311,7 +479,7 @@ describe("files read at once", () => {
         }
         try {
           await expect(
-            scanImportFileIsolated("csv", path, 100, "Field", FROM_SOURCE),
+            scanImportFileIsolated("csv", path, 100, "Field", BUNDLED),
           ).rejects.toThrow("Too many files read at once");
           let read: SheetRow[] | undefined;
           const reading = (async () => {
@@ -321,13 +489,13 @@ describe("files read at once", () => {
               path,
               10,
               100,
-              FROM_SOURCE,
+              BUNDLED,
             )) {
               rows.push(...batch);
             }
             read = rows;
           })();
-          // It waits in line, its worker not started.
+          // It waits in line, its reader not started.
           await vi.waitFor(() => {
             expect(READ_PLACES.waiters).toBe(1);
           });

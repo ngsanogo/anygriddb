@@ -1,7 +1,29 @@
 diff --git a/lib/stream/xlsx/workbook-reader.js b/lib/stream/xlsx/workbook-reader.js
-index 0d3afd62a54ebc566ac430a0741c9d51f8b12888..1db627a7968e95e416a86d030ec773cee6e1407c 100644
+index 0d3afd62a54ebc566ac430a0741c9d51f8b12888..d1b14f3e011d0b8899af1cf9f9cbdd4dabcc146f 100644
 --- a/lib/stream/xlsx/workbook-reader.js
 +++ b/lib/stream/xlsx/workbook-reader.js
+@@ -1,9 +1,11 @@
++const {randomUUID} = require('crypto');
+ const fs = require('fs');
++const {tmpdir} = require('os');
++const {join} = require('path');
+ const {EventEmitter} = require('events');
+ const {PassThrough, Readable} = require('readable-stream');
+ const nodeStream = require('stream');
+ const unzip = require('unzipper');
+-const tmp = require('tmp');
+ const iterateStream = require('../../utils/iterate-stream');
+ const parseSax = require('../../utils/parse-sax');
+ 
+@@ -14,8 +16,6 @@ const RelationshipsXform = require('../../xlsx/xform/core/relationships-xform');
+ const WorksheetReader = require('./worksheet-reader');
+ const HyperlinkReader = require('./hyperlink-reader');
+ 
+-tmp.setGracefulCleanup();
+-
+ class WorkbookReader extends EventEmitter {
+   constructor(input, options = {}) {
+     super();
 @@ -79,7 +79,8 @@ class WorkbookReader extends EventEmitter {
    async *parse(input, options) {
      if (options) this.options = options;
@@ -12,6 +34,63 @@ index 0d3afd62a54ebc566ac430a0741c9d51f8b12888..1db627a7968e95e416a86d030ec773ce
      stream.pipe(zip);
  
      // worksheets, deferred for parsing after shared strings reading
+@@ -111,21 +112,17 @@ class WorkbookReader extends EventEmitter {
+               yield* this._parseWorksheet(iterateStream(entry), sheetNo);
+             } else {
+               // create temp file for each worksheet
+-              await new Promise((resolve, reject) => {
+-                tmp.file((err, path, fd, tempFileCleanupCallback) => {
+-                  if (err) {
+-                    return reject(err);
+-                  }
+-                  waitingWorkSheets.push({sheetNo, path, tempFileCleanupCallback});
+-
+-                  const tempStream = fs.createWriteStream(path);
+-                  tempStream.on('error', reject);
+-                  entry.pipe(tempStream);
+-                  return tempStream.on('finish', () => {
+-                    return resolve();
+-                  });
+-                });
+-              });
++              // A name nobody can guess, in a file made here or not at all:
++              // the folder's own path is not walked, which a process that
++              // may only read that folder could not do.
++              const path = join(tmpdir(), `sheet-${randomUUID()}`);
++              waitingWorkSheets.push({sheetNo, path});
++              // A part that fails as it inflates fails here, and is not waited
++              // for: a pipe alone tells its end only.
++              await nodeStream.promises.pipeline(
++                entry,
++                fs.createWriteStream(path, {flags: 'wx', mode: 0o600})
++              );
+             }
+           } else if (entry.path.match(/xl\/worksheets\/_rels\/sheet\d+[.]xml.rels/)) {
+             match = entry.path.match(/xl\/worksheets\/_rels\/sheet(\d+)[.]xml.rels/);
+@@ -137,15 +134,15 @@ class WorkbookReader extends EventEmitter {
+       entry.autodrain();
+     }
+ 
+-    for (const {sheetNo, path, tempFileCleanupCallback} of waitingWorkSheets) {
+-      let fileStream = fs.createReadStream(path);
+-      // TODO: Remove once node v8 is deprecated
+-      // Detect and upgrade old fileStreams
+-      if (!fileStream[Symbol.asyncIterator]) {
+-        fileStream = fileStream.pipe(new PassThrough());
++    try {
++      for (const {sheetNo, path} of waitingWorkSheets) {
++        yield* this._parseWorksheet(fs.createReadStream(path), sheetNo);
++      }
++    } finally {
++      // Read to their end or not.
++      for (const {path} of waitingWorkSheets) {
++        await fs.promises.rm(path, {force: true});
+       }
+-      yield* this._parseWorksheet(fileStream, sheetNo);
+-      tempFileCleanupCallback();
+     }
+   }
+ 
 diff --git a/lib/utils/iterate-stream.js b/lib/utils/iterate-stream.js
 index 08b974e9a1425d85a96f30eb7869920ed8644b80..b07d82fec46f11cf7f4804e8361636ede99b0f77 100644
 --- a/lib/utils/iterate-stream.js

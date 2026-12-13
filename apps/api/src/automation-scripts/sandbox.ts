@@ -1,9 +1,9 @@
 import { ceilingOf } from "@anygriddb/core";
 import { type ChildProcess, fork } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { confinedArgs } from "../confined-process.js";
 
 /**
  * What one script may use before it is stopped (ADR 0099). The time
@@ -127,35 +127,9 @@ function runnerEntry(): string {
     : join(dirname(here), "script-runner.js");
 }
 
-/** Where a path leads: Node asks leave for that, not for a link to it. */
-function whereItLeads(path: string): string {
-  return existsSync(path) ? realpathSync(path) : path;
-}
-
 /**
- * The only folders the script's process may read: its own code, and the
- * packages it imports, where the installer keeps them, each also where a
- * link to it leads. Nothing else of the disk, and nothing to write.
- */
-function readablePaths(entry: string): string[] {
-  let root = dirname(entry);
-  while (!existsSync(join(root, "node_modules")) && dirname(root) !== root) {
-    root = dirname(root);
-  }
-  const modules = join(root, "node_modules");
-  const own = [dirname(entry), modules, join(root, "package.json")];
-  const paths = new Set([...own, ...own.map(whereItLeads)]);
-  const real = realpathSync(join(modules, "quickjs-emscripten-core"));
-  const marker = `${sep}node_modules${sep}`;
-  const at = real.indexOf(marker);
-  if (at >= 0) paths.add(real.slice(0, at + marker.length - 1));
-  return [...paths];
-}
-
-/**
- * How the script's process is started: Node's permission model on, with
- * leave to read its own code and nothing else granted, and a heap of its
- * own.
+ * How the script's process is started: confined to its own code
+ * (`confinedArgs`), with a heap of its own.
  */
 export function scriptProcess(
   limits: Pick<ScriptLimits, "heapMb">,
@@ -166,11 +140,11 @@ export function scriptProcess(
 } {
   return {
     entry,
-    execArgv: [
-      "--permission",
-      ...readablePaths(entry).map((path) => `--allow-fs-read=${path}`),
-      `--max-old-space-size=${String(limits.heapMb)}`,
-    ],
+    execArgv: confinedArgs({
+      entry,
+      sample: "quickjs-emscripten-core",
+      heapMb: limits.heapMb,
+    }),
   };
 }
 

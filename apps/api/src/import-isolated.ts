@@ -1,9 +1,11 @@
+import { type ChildProcess, fork } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Worker } from "node:worker_threads";
+import { fileURLToPath } from "node:url";
 import { AppError, type ImportFormat, ceilingOf } from "@anygriddb/core";
+import { confinedArgs } from "./confined-process.js";
 import type {
   ImportPreview,
   Inflation,
@@ -14,8 +16,8 @@ import type {
 import { assertZipFileWithinLimits, type ZipLimits } from "./zip-limits.js";
 
 /**
- * What reading an import file may use before it is stopped (ADR 0025,
- * ADR 0064): a heap of its own, a time for the first pass over the whole
+ * What reading an import file may use before it is stopped (ADRs 0025,
+ * 0064, 0203): a heap of its own, a time for the first pass over the whole
  * file, and a time for each batch of the second, the writes between
  * batches apart.
  */
@@ -30,10 +32,16 @@ export const PARSE_LIMITS = {
   },
 } as const;
 
-type ParseLimits = { heapMb: number; timeMs: number; zip?: ZipLimits };
+type ParseLimits = {
+  heapMb: number;
+  timeMs: number;
+  zip?: ZipLimits;
+  /** The reader's code, when it is not the one beside this file. */
+  entry?: string;
+};
 
 /**
- * Files read at once by this process, each by a worker with a heap of its
+ * Files read at once for this process, each by a process with a heap of its
  * own. A first pass, which a person waits for, takes any free place or is
  * refused at once, as an upload is (`imports_busy`). An import's reading
  * waits its turn, and those that wait hold one place less than there are:
@@ -110,13 +118,13 @@ function placeNow(): () => void {
   return place;
 }
 
-/** What the worker may let an archive inflate to: what it may declare. */
+/** What the reader may let an archive inflate to: what it may declare. */
 function inflationOf(zip: ZipLimits): Inflation {
   return { entryBytes: zip.maxEntryBytes, totalBytes: zip.maxTotalBytes };
 }
 
-/** What the worker is asked to do. */
-export type WorkerTask =
+/** What the reader is asked to do. */
+export type ReaderTask =
   | {
       mode: "scan";
       format: ImportFormat;
@@ -142,22 +150,43 @@ export type WorkerTask =
     };
 
 /** What it answers. Only the refusals a person can act on cross over. */
-export type WorkerReply =
+export type ReaderReply =
+  | { kind: "ready" }
   | { kind: "scan"; shape: SheetShape; preview: ImportPreview }
   | { kind: "workbook"; sheets: WorkbookSheet[] }
   | { kind: "batch"; rows: SheetRow[] }
   | { kind: "done" }
   | { kind: "error"; code: "invalid_import" | "import_too_large" };
 
-/** From sources (tsx, Vitest) the worker is TypeScript; in the bundle, not. */
-function workerEntry(): { url: URL; execArgv: string[] } {
-  const fromSource = import.meta.url.endsWith(".ts");
-  return fromSource
-    ? {
-        url: new URL("./import-worker.ts", import.meta.url),
-        execArgv: ["--import", "tsx"],
-      }
-    : { url: new URL("./import-worker.js", import.meta.url), execArgv: [] };
+/** From sources (tsx, Vitest) the reader is TypeScript; in the bundle, not. */
+function readerEntry(): string {
+  const beside = import.meta.url.endsWith(".ts")
+    ? "./import-reader.ts"
+    : "./import-reader.js";
+  return fileURLToPath(new URL(beside, import.meta.url));
+}
+
+/**
+ * How the reader of `path` is started: confined to its own code, that file
+ * and `folder` (`confinedArgs`). From sources it is compiled as it loads,
+ * which takes a process and a cache of its own: only its heap is held.
+ */
+export function readerArgs(input: {
+  entry: string;
+  path: string;
+  folder: string;
+  heapMb: number;
+}): string[] {
+  const { entry, path, folder, heapMb } = input;
+  return entry.endsWith(".ts")
+    ? ["--import", "tsx", `--max-old-space-size=${String(heapMb)}`]
+    : confinedArgs({
+        entry,
+        sample: "exceljs",
+        heapMb,
+        reads: [path],
+        writes: [folder],
+      });
 }
 
 /** The folders parsers write their temporary files in. */
@@ -187,53 +216,66 @@ export async function purgeParseLeftovers(
 }
 
 /**
- * A worker thread for one task, with a capped heap, and its replies in
- * the order they come. A reply waited for longer than `timeMs`, a crash,
- * or an exit ends it with `invalid_import`.
+ * A process for one task, with a capped heap, and its replies in the order
+ * they come. A reply waited for longer than `timeMs`, a crash, or an exit
+ * ends it with `invalid_import`.
  */
-class ParseWorker {
-  private readonly worker: Worker;
-  private readonly replies: WorkerReply[] = [];
+class FileReader {
+  private readonly child: ChildProcess;
+  /** Once the process is there no more, or never was. */
+  private readonly gone: Promise<void>;
+  private readonly replies: ReaderReply[] = [];
   private failure: unknown;
   private waiting: (() => void) | undefined;
   private timer: NodeJS.Timeout | undefined;
-  /** Where its parser spills a sheet: terminating a thread cleans nothing. */
+  /** Where its parser spills a sheet: a process killed cleans nothing. */
   private readonly folder: string;
 
-  constructor(task: WorkerTask, heapMb: number) {
-    const entry = workerEntry();
+  constructor(task: ReaderTask, { heapMb, entry }: ParseLimits) {
+    const code = entry ?? readerEntry();
     this.folder = mkdtempSync(join(tmpdir(), PARSE_FOLDER));
-    this.worker = new Worker(entry.url, {
-      workerData: task,
-      execArgv: entry.execArgv,
-      env: {
-        ...process.env,
-        TMPDIR: this.folder,
-        TMP: this.folder,
-        TEMP: this.folder,
-      },
-      resourceLimits: {
-        maxOldGenerationSizeMb: heapMb,
-        maxYoungGenerationSizeMb: 64,
-      },
-      stdout: false,
-      stderr: false,
+    const child = fork(code, [], {
+      execArgv: readerArgs({
+        entry: code,
+        path: task.path,
+        folder: this.folder,
+        heapMb,
+      }),
+      // Nothing of the instance: no address, no key.
+      env: { TMPDIR: this.folder, TMP: this.folder, TEMP: this.folder },
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+      // Rows hold what JSON would lose: `undefined`, sparse arrays.
+      serialization: "advanced",
     });
-    this.worker.on("message", (reply: WorkerReply) => {
+    this.child = child;
+    child.on("message", (raw) => {
+      const reply = raw as ReaderReply;
+      if (reply.kind === "ready") {
+        this.tell(task);
+        return;
+      }
       this.replies.push(reply);
       this.wake();
     });
-    // Out of memory, or a crash inside the parser.
-    this.worker.once("error", (error) => {
-      this.fail(new AppError("invalid_import", { cause: error }));
-    });
-    this.worker.once("exit", () => {
-      this.fail(new AppError("invalid_import"));
+    this.gone = new Promise((resolve) => {
+      // Out of memory, or a crash inside the parser.
+      child.once("exit", (status, signal) => {
+        resolve();
+        const cause = new Error(
+          `The reader ended: ${signal ?? String(status)}`,
+        );
+        this.fail(new AppError("invalid_import", { cause }));
+      });
+      child.on("error", (cause) => {
+        // A process that never started says so here, and never exits.
+        if (child.pid === undefined) resolve();
+        this.fail(new AppError("invalid_import", { cause }));
+      });
     });
   }
 
   /** The next reply, within `timeMs` of asking for it. */
-  async next(timeMs: number): Promise<WorkerReply> {
+  async next(timeMs: number): Promise<ReaderReply> {
     if (this.replies.length === 0 && this.failure === undefined) {
       this.timer = setTimeout(() => {
         this.fail(new AppError("invalid_import"));
@@ -247,19 +289,22 @@ class ParseWorker {
     throw this.failure;
   }
 
-  /** Lets the worker read its next batch. */
+  /** Lets the reader read its next batch. */
   more(): void {
-    this.worker.postMessage("next");
+    this.tell("next");
   }
 
+  /** Ends the process, which has no say in it, and removes its folder. */
   async stop(): Promise<void> {
     clearTimeout(this.timer);
-    this.worker.removeAllListeners();
-    try {
-      await this.worker.terminate();
-    } finally {
-      await rm(this.folder, { recursive: true, force: true });
-    }
+    this.child.kill("SIGKILL");
+    await this.gone;
+    await rm(this.folder, { recursive: true, force: true });
+  }
+
+  private tell(message: ReaderTask | "next"): void {
+    // Told to a process that has just ended, it is its end that counts.
+    this.child.send(message, () => undefined);
   }
 
   private fail(error: unknown): void {
@@ -275,13 +320,13 @@ class ParseWorker {
   }
 }
 
-function refused(reply: WorkerReply): never {
+function refused(reply: ReaderReply): never {
   throw new AppError(reply.kind === "error" ? reply.code : "invalid_import");
 }
 
 /**
- * The first pass over an uploaded file, in a worker thread: its columns,
- * how many rows it holds, and a sample. A spreadsheet's zip directory is
+ * The first pass over an uploaded file, in a process of its own: its
+ * columns, how many rows it holds, and a sample. A spreadsheet's zip directory is
  * checked first, before anything is inflated.
  */
 export async function scanImportFileIsolated(
@@ -291,15 +336,12 @@ export async function scanImportFileIsolated(
   blank: string,
   limits?: ParseLimits,
 ): Promise<{ shape: SheetShape; preview: ImportPreview }> {
-  const { heapMb, timeMs } = limits ?? {
-    heapMb: PARSE_LIMITS.heapMb,
-    timeMs: PARSE_LIMITS.scanMs,
-  };
-  const zip = limits?.zip ?? PARSE_LIMITS.zip;
+  const held = { ...PARSE_LIMITS, timeMs: PARSE_LIMITS.scanMs, ...limits };
+  const { timeMs, zip } = held;
   const place = placeNow();
   try {
     if (format === "xlsx") await assertZipFileWithinLimits(path, zip);
-    const worker = new ParseWorker(
+    const reader = new FileReader(
       {
         mode: "scan",
         format,
@@ -308,14 +350,14 @@ export async function scanImportFileIsolated(
         blank,
         inflated: inflationOf(zip),
       },
-      heapMb,
+      held,
     );
     try {
-      const reply = await worker.next(timeMs);
+      const reply = await reader.next(timeMs);
       if (reply.kind !== "scan") refused(reply);
       return { shape: reply.shape, preview: reply.preview };
     } finally {
-      await worker.stop();
+      await reader.stop();
     }
   } finally {
     place();
@@ -323,8 +365,8 @@ export async function scanImportFileIsolated(
 }
 
 /**
- * The first pass over an uploaded workbook, in a worker thread: each of
- * its worksheets that holds a header (ADR 0078). Its zip directory is
+ * The first pass over an uploaded workbook, in a process of its own:
+ * each of its worksheets that holds a header (ADR 0078). Its zip directory is
  * checked first, before anything is inflated.
  */
 export async function scanWorkbookIsolated(
@@ -333,24 +375,21 @@ export async function scanWorkbookIsolated(
   blank: string,
   limits?: ParseLimits,
 ): Promise<WorkbookSheet[]> {
-  const { heapMb, timeMs } = limits ?? {
-    heapMb: PARSE_LIMITS.heapMb,
-    timeMs: PARSE_LIMITS.scanMs,
-  };
-  const zip = limits?.zip ?? PARSE_LIMITS.zip;
+  const held = { ...PARSE_LIMITS, timeMs: PARSE_LIMITS.scanMs, ...limits };
+  const { timeMs, zip } = held;
   const place = placeNow();
   try {
     await assertZipFileWithinLimits(path, zip);
-    const worker = new ParseWorker(
+    const reader = new FileReader(
       { mode: "workbook", path, maxRows, blank, inflated: inflationOf(zip) },
-      heapMb,
+      held,
     );
     try {
-      const reply = await worker.next(timeMs);
+      const reply = await reader.next(timeMs);
       if (reply.kind !== "workbook") refused(reply);
       return reply.sheets;
     } finally {
-      await worker.stop();
+      await reader.stop();
     }
   } finally {
     place();
@@ -358,8 +397,8 @@ export async function scanWorkbookIsolated(
 }
 
 /**
- * The file's rows, `size` at a time, read in a worker thread as the first
- * pass found them. The worker reads the next batch while the caller
+ * The file's rows, `size` at a time, read in a process of its own as the
+ * first pass found them. The reader reads the next batch while the caller
  * writes this one, and never more.
  */
 export async function* readImportFileIsolated(
@@ -369,28 +408,25 @@ export async function* readImportFileIsolated(
   maxRows: number,
   limits?: ParseLimits,
 ): AsyncGenerator<SheetRow[]> {
-  const { heapMb, timeMs } = limits ?? {
-    heapMb: PARSE_LIMITS.heapMb,
-    timeMs: PARSE_LIMITS.batchMs,
-  };
-  const zip = limits?.zip ?? PARSE_LIMITS.zip;
+  const held = { ...PARSE_LIMITS, timeMs: PARSE_LIMITS.batchMs, ...limits };
+  const { timeMs, zip } = held;
   const place = await READ_PLACES.take();
   try {
     if (shape.format === "xlsx") await assertZipFileWithinLimits(path, zip);
-    const worker = new ParseWorker(
+    const reader = new FileReader(
       { mode: "read", shape, path, size, maxRows, inflated: inflationOf(zip) },
-      heapMb,
+      held,
     );
     try {
       for (;;) {
-        const reply = await worker.next(timeMs);
+        const reply = await reader.next(timeMs);
         if (reply.kind === "done") return;
         if (reply.kind !== "batch") refused(reply);
-        worker.more();
+        reader.more();
         yield reply.rows;
       }
     } finally {
-      await worker.stop();
+      await reader.stop();
     }
   } finally {
     place();
