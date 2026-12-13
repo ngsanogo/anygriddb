@@ -27,6 +27,7 @@ import type { Context } from "./context.js";
 import { handle } from "./guard.js";
 import { t } from "./init.js";
 import { asking, requireInstance } from "./admin-procedure.js";
+import { logFault } from "../http.js";
 
 /** What telling people of a review needs: the app, and mail when set up. */
 async function reviewNoticeDeps(ctx: Context): Promise<DeliverDeps> {
@@ -36,7 +37,7 @@ async function reviewNoticeDeps(ctx: Context): Promise<DeliverDeps> {
     bus: ctx.bus,
     smtp,
     webOrigin: ctx.env.PUBLIC_URL,
-    log: (error, message) => ctx.req.log.error({ err: error }, message),
+    log: (error, message) => logFault(ctx.req, error, message),
     keys: ctx.env.AUTH_ENCRYPTION_KEY,
   };
 }

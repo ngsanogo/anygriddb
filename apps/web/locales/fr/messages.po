@@ -3921,6 +3921,10 @@ msgstr "Avant l’import annuel"
 msgid "Between two codes by email"
 msgstr "Entre deux codes par courriel"
 
+#: components/admin/limits-tab.tsx
+msgid "Between two reports of the same failure to the error store"
+msgstr "Entre deux envois de la même panne au magasin d’erreurs"
+
 #: components/dashboards/widget-form.tsx
 msgid "Bins"
 msgstr "Classes"
@@ -4127,6 +4131,11 @@ msgstr "Catégories affichées"
 #: components/dashboards/chart-view.tsx
 msgid "Category"
 msgstr "Catégorie"
+
+#. placeholder {0}: failureName(failure)
+#: components/admin/logs-tab.tsx
+msgid "Cause: {0}"
+msgstr "Cause : {0}"
 
 #: components/admin/integrations-tab.tsx
 #: components/admin/source-page.tsx
@@ -9926,6 +9935,10 @@ msgid "No longer an administrator"
 msgstr "N’est plus administrateur"
 
 #: lib/errors.ts
+msgid "No machine answers to this name. Check its spelling, and that the instance's DNS knows it."
+msgstr "Aucune machine ne répond à ce nom. Vérifiez son orthographe, et que le DNS de l’instance le connaît."
+
+#: lib/errors.ts
 msgid "No mail relay answers at this host and port"
 msgstr "Aucun relais de courrier ne répond à cet hôte et sur ce port"
 
@@ -12064,6 +12077,10 @@ msgstr "Réponse à votre commentaire"
 #: components/admin/backups-section.tsx
 msgid "reported"
 msgstr "signalée"
+
+#: components/admin/limits-tab.tsx
+msgid "Reports leaving at once for the error store"
+msgstr "Pannes envoyées en même temps au magasin d’erreurs"
 
 #: components/admin/logs-tab.tsx
 msgid "Request"

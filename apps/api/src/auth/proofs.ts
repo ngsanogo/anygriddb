@@ -21,6 +21,7 @@ import { sendSecurityNotice } from "./security-mail.js";
 import { sessionStartedAt } from "./erase-proof.js";
 import { SESSION_COOKIE } from "./session.js";
 import { proveSignature } from "./signature-proof.js";
+import { logFault } from "../http.js";
 
 /** What a person gives: a password, a code, or both. */
 export type GivenProof = {
@@ -63,7 +64,7 @@ export async function failedAttempt(
     { db: ctx.db, bus: ctx.bus, env: ctx.env, log: ctx.req.log },
     { userId, failures, until },
   ).catch((error: unknown) => {
-    ctx.req.log.error({ err: error }, "lock alert failed");
+    logFault(ctx.req, error, "lock alert failed");
   });
 }
 

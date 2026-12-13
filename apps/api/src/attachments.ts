@@ -38,7 +38,7 @@ import { readerEngine } from "./data/acl.js";
 import { liveBase, liveTable } from "./data/live.js";
 import { fileFieldsIndexed } from "./data/file-indexes.js";
 import { attachmentVisible } from "./data/rows.js";
-import { publicErrorBody } from "./http.js";
+import { publicErrorBody, logFault } from "./http.js";
 import { readGateSettings } from "./settings.js";
 import { cutIdleUpload, type UploadSlots } from "./upload-slots.js";
 import { acceptsFormFile, openShare } from "./data/open-share.js";
@@ -542,7 +542,7 @@ async function receiveAttachment(
       // store that failed, or has no room left, is the operator's.
       const failure = fileFailureStatus(error);
       if (failure.status >= 500) {
-        request.log.error({ err: error }, "attachment upload failed");
+        logFault(request, error, "attachment upload failed");
       }
       return await deny(reply, failure.status, failure.code);
     }
@@ -682,7 +682,7 @@ export async function registerAttachmentRoutes(
       reply.header("Content-Length", file.size);
     } catch (error) {
       // A store that failed is no file that is gone: said as what it is.
-      request.log.error({ err: error }, "attachment download failed");
+      logFault(request, error, "attachment download failed");
       const failure = fileFailureStatus(error);
       return deny(reply, failure.status, failure.code);
     }

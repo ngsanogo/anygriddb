@@ -36,6 +36,7 @@ import type { Context } from "./context.js";
 import { handle } from "./guard.js";
 import { requestNames, t } from "./init.js";
 import { asking, requireInstance } from "./admin-procedure.js";
+import { logFault } from "../http.js";
 
 function sourceDeps(ctx: Context): SourceDeps {
   return {
@@ -212,7 +213,7 @@ export const sourcesRouter = t.router({
           (await requestNames(ctx)).grid,
         );
         await publishCatalog(ctx.bus, input.baseId, (error) => {
-          ctx.req.log.error({ err: error }, "catalog publish failed");
+          logFault(ctx.req, error, "catalog publish failed");
         });
         return result;
       }),
@@ -231,7 +232,7 @@ export const sourcesRouter = t.router({
         const admin = await requireInstance(ctx);
         const result = await setTableWrites(sourceDeps(ctx), admin.id, input);
         await publishCatalog(ctx.bus, result.baseId, (error) => {
-          ctx.req.log.error({ err: error }, "catalog publish failed");
+          logFault(ctx.req, error, "catalog publish failed");
         });
         return result;
       }),
@@ -247,7 +248,7 @@ export const sourcesRouter = t.router({
           input.tableId,
         );
         await publishCatalog(ctx.bus, result.baseId, (error) => {
-          ctx.req.log.error({ err: error }, "catalog publish failed");
+          logFault(ctx.req, error, "catalog publish failed");
         });
         return result;
       }),
@@ -284,7 +285,7 @@ export const sourcesRouter = t.router({
         const admin = await requireInstance(ctx);
         const { baseId } = await setTableSync(ctx.db, admin.id, input);
         await publishCatalog(ctx.bus, baseId, (error) => {
-          ctx.req.log.error({ err: error }, "catalog publish failed");
+          logFault(ctx.req, error, "catalog publish failed");
         });
         return { ok: true as const };
       }),

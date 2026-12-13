@@ -19,12 +19,13 @@ import {
 import type { Context } from "./context.js";
 import { authorize, guardTable, handle } from "./guard.js";
 import { asking, t } from "./init.js";
+import { logFault } from "../http.js";
 
 export function queueDeps(ctx: Context): QueueDeps {
   return {
     db: ctx.db,
     bus: ctx.bus,
-    log: (error, message) => ctx.req.log.error({ err: error }, message),
+    log: (error, message) => logFault(ctx.req, error, message),
     ...(ctx.tokenScope ? { tokenId: ctx.tokenScope.tokenId } : {}),
   };
 }

@@ -11,10 +11,10 @@ import { publishCatalog } from "../realtime/channels.js";
 import { authorize, baseAccess, handle, tableAccess } from "./guard.js";
 import type { Context } from "./context.js";
 import { asking } from "./init.js";
+import { logFault } from "../http.js";
 
 function logPublish(ctx: Context) {
-  return (error: unknown) =>
-    ctx.req.log.error({ err: error }, "catalog publish failed");
+  return (error: unknown) => logFault(ctx.req, error, "catalog publish failed");
 }
 
 /**

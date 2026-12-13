@@ -77,6 +77,7 @@ import { enqueueJob } from "../jobs.js";
 import { queueDeps } from "./jobs-router.js";
 import { t } from "./init.js";
 import { asking, requireInstance, roleNoticeDeps } from "./admin-procedure.js";
+import { logFault } from "../http.js";
 
 /** A gesture that mails people is refused before it starts without mail. */
 async function requireMail(ctx: Context): Promise<void> {
@@ -696,7 +697,7 @@ export const adminAccountProcedures = {
             bus: ctx.bus,
             smtp,
             publicUrl: ctx.env.PUBLIC_URL,
-            log: (error, message) => ctx.req.log.error({ err: error }, message),
+            log: (error, message) => logFault(ctx.req, error, message),
             keys: ctx.env.AUTH_ENCRYPTION_KEY,
           },
         );

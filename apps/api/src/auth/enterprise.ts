@@ -47,6 +47,7 @@ import {
 import { assertSignInAddressAllowed } from "./sign-in-allowlist.js";
 import { readSettings } from "../settings.js";
 import { AppError, signOnRefusal, ceilingOf } from "@anygriddb/core";
+import { logFault } from "../http.js";
 
 type Deps = {
   env: Env;
@@ -432,7 +433,7 @@ async function signInRefused(
       ip: request.ip,
     });
   } catch (cause) {
-    request.log.error({ err: cause }, "sign-in trail write failed");
+    logFault(request, cause, "sign-in trail write failed");
   }
 }
 

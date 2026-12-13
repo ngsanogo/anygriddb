@@ -48,7 +48,8 @@ import { calendarFeedDocument } from "./data/calendar-feeds.js";
 import { shareEmbedOriginsForToken } from "./data/sharing.js";
 import { queueWebhookRun } from "./automations.js";
 import { logUrl } from "./log-url.js";
-import { logDestination } from "./process-log.js";
+import { failureReporter } from "./notify/failure-reports.js";
+import { logDestination, processLog } from "./process-log.js";
 import { nearbyProxy, trustProxy } from "./trust-proxy.js";
 import { registerOauth } from "./oauth/routes.js";
 import { registerScim } from "./scim/routes.js";
@@ -67,7 +68,6 @@ import {
   applyApiSecurityHeaders,
   failureOf,
   foreignSessionWrite,
-  isFault,
   logFailure,
   publicErrorBody,
   refuseAsUnknownAddress,
@@ -75,6 +75,7 @@ import {
   replyFromError,
   sayWhenToRetry,
   unservedProcedureMethod,
+  logFault,
 } from "./http.js";
 import type { Context } from "./trpc/context.js";
 import { describeTRPCError, procedureStatus } from "./trpc/map-error.js";
@@ -212,6 +213,22 @@ export async function createApp(deps: {
         err: serializeError,
       },
     },
+  });
+  // What the log keeps as an error, the operator's error store is told
+  // (ADR 0202). Set first, closed last: a failure while closing is told too.
+  const failures = failureReporter({
+    db: deps.db,
+    key: deps.env.AUTH_ENCRYPTION_KEY,
+    warn: (error, message) => {
+      app.log.warn({ err: error }, message);
+    },
+  });
+  const deaf = processLog.onFailure((line) => {
+    failures.report(line);
+  });
+  app.addHook("onClose", async () => {
+    deaf();
+    await failures.settled();
   });
   // Every route says what it asks; one that does not stops the start.
   declareRoutes(app);
@@ -484,21 +501,12 @@ export async function createApp(deps: {
     // else is a fault.
     const error = failureOf(thrown, reply.raw);
     const { status, body } = replyFromError(error);
-    logFailure(request.log, {
+    logFailure(request, {
       error,
       status,
       message: "request failed",
       ...(error instanceof AppError ? { context: { code: error.code } } : {}),
     });
-    if (isFault(status, error instanceof AppError ? error.code : undefined)) {
-      void import("./notify/sentry.js")
-        .then(({ captureServerError }) =>
-          captureServerError(deps.db, deps.env.AUTH_ENCRYPTION_KEY),
-        )
-        .catch((reportError: unknown) => {
-          request.log.error({ err: reportError }, "error report failed");
-        });
-    }
     if (reply.sent) {
       return;
     }
@@ -665,7 +673,7 @@ export async function createApp(deps: {
         })
         .catch((error: unknown) => {
           socket.off("message", hold);
-          request.log.error({ err: error }, "websocket session lookup failed");
+          logFault(request, error, "websocket session lookup failed");
           socket.close(1011, "Internal error");
         });
     },
@@ -697,8 +705,9 @@ export async function createApp(deps: {
             error instanceof TRPCError
               ? describeTRPCError(error).code
               : "internal_error";
-          logFailure(ctx.req.log, {
-            error,
+          logFailure(ctx.req, {
+            // The failure itself, not the envelope tRPC puts it in.
+            error: error instanceof TRPCError ? (error.cause ?? error) : error,
             status: ERRORS[code][0],
             message: "trpc failed",
             context: { path, type, code },

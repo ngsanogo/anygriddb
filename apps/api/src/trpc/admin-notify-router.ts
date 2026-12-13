@@ -15,7 +15,7 @@ import {
 } from "../notify/store.js";
 import { testIntegration } from "../notify/dispatch.js";
 import { clearMetricsBearer } from "../notify/metrics-token.js";
-import { clearSentryDsn } from "../notify/sentry.js";
+import { errorStoreChanged } from "../notify/failure-reports.js";
 import { applyTracing, savedTracing } from "../notify/tracing.js";
 import { BUILD } from "../build-info.js";
 import type { Database } from "@anygriddb/db";
@@ -29,6 +29,7 @@ import {
 import { handle } from "./guard.js";
 import { t } from "./init.js";
 import { asking, requireInstance } from "./admin-procedure.js";
+import { logFault } from "../http.js";
 
 /** Applies a saved metrics token or collector. True when traces need a restart. */
 export async function refreshProbe(
@@ -37,7 +38,7 @@ export async function refreshProbe(
   provider: string,
 ): Promise<boolean> {
   if (provider === "metrics") clearMetricsBearer();
-  if (provider === "sentry") clearSentryDsn();
+  if (provider === "sentry") errorStoreChanged();
   if (provider !== "otlp" || env.OTEL_EXPORTER_OTLP_ENDPOINT) return false;
   const savedTraces = await savedTracing(db, env.AUTH_ENCRYPTION_KEY);
   const tracing = await applyTracing({
@@ -199,7 +200,7 @@ export const notifyRouter = t.router({
             db: ctx.db,
             key: ctx.env.AUTH_ENCRYPTION_KEY,
             env: ctx.env,
-            log: (error, message) => ctx.req.log.error({ err: error }, message),
+            log: (error, message) => logFault(ctx.req, error, message),
           },
           input.id,
         );

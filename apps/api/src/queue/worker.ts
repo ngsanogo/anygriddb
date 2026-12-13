@@ -23,12 +23,29 @@ export type QueueLog = {
   debug: (meta: Record<string, unknown>, message: string) => void;
 };
 
+/** The task a line of the queue speaks of, from the job it holds. */
+function taskNamed(
+  meta: Readonly<Record<string, unknown>>,
+): string | undefined {
+  const { job } = meta;
+  if (job === null || typeof job !== "object") return undefined;
+  const name: unknown = Reflect.get(job, "task_identifier");
+  return typeof name === "string" ? name : undefined;
+}
+
 /** graphile-worker's logs, in the API's structured log. */
 function queueLogger(log: QueueLog): Logger {
-  const factory: LogFunctionFactory = (scope) => (level, message, meta) => {
+  const factory: LogFunctionFactory = (scope) => (level, said, meta) => {
+    // A failed task's stack follows its first line: `err` has it already.
+    const message = said.split("\n", 1).join().replace(/:$/, "");
     // The queue's own fields hold the job, payload included, and the
-    // error as it was thrown: a log line keeps neither.
-    const fields = { queue: scope, ...loggedFields(meta) };
+    // error as it was thrown: a log line keeps neither, but the task's name.
+    const task = taskNamed(meta);
+    const fields = {
+      queue: scope,
+      ...loggedFields(meta),
+      ...(task ? { task } : {}),
+    };
     if (level === "error") log.error(fields, message);
     else if (level === "warning") log.warn(fields, message);
     else if (level === "info") log.info(fields, message);

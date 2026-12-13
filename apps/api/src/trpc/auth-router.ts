@@ -165,6 +165,7 @@ import {
   t,
 } from "./init.js";
 import { mapProcedureError } from "./map-error.js";
+import { logFault } from "../http.js";
 
 function clearCookie(ctx: Context, name: string): void {
   ctx.res.setCookie(name, "", sessionCookieOptions(new Date(0)));
@@ -563,7 +564,7 @@ export const authRouter = t.router({
             ? { to: email, locale, kind: "link", ...link }
             : { to: email, locale, kind: "exists" },
         ).catch((error: unknown) => {
-          ctx.req.log.error({ err: error }, "sign-up mail failed");
+          logFault(ctx.req, error, "sign-up mail failed");
         });
       }
       return { status: "verify" as const };
@@ -1174,7 +1175,7 @@ export const authRouter = t.router({
           ...link,
           byAdmin: false,
         }).catch((error: unknown) => {
-          ctx.req.log.error({ err: error }, "reset mail failed");
+          logFault(ctx.req, error, "reset mail failed");
         });
       }
       return { ok: true as const };

@@ -11,7 +11,7 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTRPC } from "../../lib/trpc";
 import { SortHeader } from "../sort-header";
@@ -19,6 +19,13 @@ import { LoadFailed } from "../shell/load-failed";
 import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
 import { InstantRange } from "./instant-range";
+import {
+  copiedLine,
+  failureChain,
+  failureName,
+  lineContext,
+  type LogLine,
+} from "./log-line";
 import {
   logsQuery,
   logsRangeInvalid,
@@ -105,23 +112,14 @@ export function LogsTab({
       onSort={() => onSearch((current) => sortLogs(current, key))}
     />
   );
-  const copy = async (line: {
-    time: string;
-    level: string;
-    message: string;
-    request?: { method: string; url: string; remoteAddress?: string };
-  }) => {
-    const body = [
-      when(line.time),
-      levelLabel(line.level),
-      line.message,
-      line.request ? `${line.request.method} ${line.request.url}` : "",
-      line.request?.remoteAddress ?? "",
-    ]
-      .filter((part) => part !== "")
-      .join("\n");
+  const copy = async (line: LogLine) => {
     try {
-      await navigator.clipboard.writeText(body);
+      await navigator.clipboard.writeText(
+        copiedLine(line, {
+          time: when(line.time),
+          level: levelLabel(line.level),
+        }),
+      );
       toast.success(t`Copied`);
     } catch {
       toast.error(t`Could not copy.`);
@@ -270,11 +268,11 @@ export function LogsTab({
                   >
                     {levelLabel(line.level)}
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className="w-1/2 px-2 py-1.5">
                     <span className="font-mono">{line.message}</span>
-                    {line.code ? (
+                    {lineContext(line) ? (
                       <span className="mt-0.5 block text-muted-foreground">
-                        {line.code}
+                        {lineContext(line)}
                       </span>
                     ) : null}
                     {line.client ? (
@@ -283,22 +281,23 @@ export function LogsTab({
                         {line.client.message ? ` — ${line.client.message}` : ""}
                       </span>
                     ) : null}
-                    {line.error ? (
-                      <span className="mt-0.5 block text-muted-foreground">
-                        {line.error.type}
-                        {line.error.code ? ` ${line.error.code}` : ""}
-                        {line.error.constraint
-                          ? ` ${line.error.constraint}`
-                          : ""}
-                      </span>
-                    ) : null}
-                    {line.error?.stack ? (
-                      <pre className="mt-1 font-mono break-all whitespace-pre-wrap text-muted-foreground">
-                        {line.error.stack}
-                      </pre>
-                    ) : null}
+                    {failureChain(line).map((failure, depth) => (
+                      // A chain is read in its order, which never changes.
+                      <Fragment key={depth}>
+                        <span className="mt-0.5 block text-muted-foreground">
+                          {depth === 0
+                            ? failureName(failure)
+                            : t`Cause: ${failureName(failure)}`}
+                        </span>
+                        {failure.stack ? (
+                          <pre className="mt-1 font-mono break-all whitespace-pre-wrap text-muted-foreground">
+                            {failure.stack}
+                          </pre>
+                        ) : null}
+                      </Fragment>
+                    ))}
                   </td>
-                  <td className="px-2 py-1.5 font-mono whitespace-nowrap">
+                  <td className="min-w-48 px-2 py-1.5 font-mono break-all">
                     {line.request
                       ? `${line.request.method} ${line.request.url}`
                       : "—"}

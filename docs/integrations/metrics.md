@@ -23,6 +23,10 @@ scrape_configs:
       - targets: ["anygriddb.example.net:3000"]
 ```
 
+`ca_file` is the authority that signed the instance's certificate:
+download it at `https://<instance>/tls/authority.crt`. With a certificate
+of a public authority, leave `tls_config` out.
+
 The series already described in [operations](../operations.md#metrics-and-traces)
 stay as they are. Four more are added there:
 

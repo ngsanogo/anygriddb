@@ -7,16 +7,34 @@ What the environment already sets still wins (ADR 0083).
 ## Errors
 
 Paste a Sentry-compatible DSN, for example
-`https://publickey@errors.example.com/12`. AnyGridDB POSTs one envelope
-to `{scheme}://{host}/api/{project}/envelope/` with `X-Sentry-Auth`.
-There is no SDK and no restart.
+`https://publickey@errors.example.com/12`. A store served under a path is
+named by it: `https://publickey@example.com/errors/12`. There is no SDK
+and no restart.
 
-The envelope is sent for an internal server error and for a background
-job that failed. It says that an internal error happened. It does not
-include a cookie, an authorization header, an address, or a row.
+The store is told what the process writes in its log as an error: a page,
+an API request or a background task that failed for a reason of the
+instance's own. A request that was refused, or an import whose file is
+wrong, is neither.
 
-Send a test from the same page to confirm the store accepted one
-envelope.
+| What it is told             | Example                                                  |
+| --------------------------- | -------------------------------------------------------- |
+| Where                       | `rows.list`, `GET /api/v1/tables/:id`, `task purge`      |
+| What: the kind and the code | `DatabaseError`, `42P01`, and the same of what caused it |
+| The stack                   | The functions, files and lines                           |
+| Which version               | `anygriddb@0.27.0`, and the commit                       |
+
+It is never told the message of an error, which quotes the value that
+failed, nor a row, a cookie, a header, an account, or an address. The line
+in the log, at the same time, says which request it was
+(Administration, Instance, Logs).
+
+The same failure is sent once a minute at most, with how many times it was
+met in between. If the store refuses a report, the card says why.
+
+**Send a test** sends one message that says it is a test.
+
+A failure in a browser is not sent: pages report it to the instance, which
+keeps it in its log and counts it in `anygriddb_client_errors_total`.
 
 ## Traces
 
@@ -24,6 +42,15 @@ Set the collector's HTTPS address, for example
 `https://collector.example.com`. Spans are posted to
 `{endpoint}/v1/traces`. Headers, when the collector wants them, are
 `k=v,k2=v2`. They are a secret.
+
+| Span                             | What it times                                   |
+| -------------------------------- | ----------------------------------------------- |
+| `GET /api/v1/tables/:tableId`, … | A request, by its method and route              |
+| `trpc rows.list`, …              | A call a page made, under its request           |
+| `source read`, `source write`    | A transaction in a client's database, by engine |
+| `job purge`, …                   | A background task                               |
+
+A span is marked as an error when the instance failed, not when it refused.
 
 Saving replaces the exporter that is running. The page says that traces
 are being sent. If the process cannot replace the exporter, the page

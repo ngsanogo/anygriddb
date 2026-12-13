@@ -1,7 +1,7 @@
 import rateLimit, { normalizeIP } from "@fastify/rate-limit";
 import type { FastifyInstance } from "fastify";
 import { publicErrorBody } from "./http.js";
-import { requestLimited } from "./observability.js";
+import { requestLimited, requestLimitsCounted } from "./observability.js";
 import { COUNT_WAIT_MS, within } from "./rate-store.js";
 import {
   AppError,
@@ -34,6 +34,7 @@ export const BUCKET_LIMITS = {
   report: "rate.report",
   app: "rate.app",
 } as const satisfies Record<RateBucket, SettableLimitId>;
+requestLimitsCounted(Object.values(BUCKET_LIMITS));
 
 /** Requests allowed per minute and per client address, by bucket, as shipped. */
 export const RATE_LIMITS: Record<RateBucket, number> = {
