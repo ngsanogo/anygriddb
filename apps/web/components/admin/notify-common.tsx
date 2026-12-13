@@ -5,6 +5,8 @@
  */
 import type { DeliveredEvent, InstanceEventType } from "@anygriddb/core";
 import { Input, Label, Textarea } from "@anygriddb/ui";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
@@ -162,50 +164,30 @@ export function useProviderHelp() {
   };
 }
 
+/** What a delivery carried, in the words the form offers it with. */
+const EVENT_LABELS: Record<DeliveredEvent, MessageDescriptor> = {
+  test: msg`Test`,
+  "heartbeat.start": msg`Started`,
+  "heartbeat.success": msg`Succeeded`,
+  "heartbeat.fail": msg`Failed`,
+  "job.failed": msg`A background job failed`,
+  "job.succeeded": msg`A background job finished`,
+  "backup.failed": msg`A backup failed`,
+  "backup.succeeded": msg`A backup finished`,
+  "import.failed": msg`An import failed`,
+  "datasource.unreachable": msg`A source is unreachable`,
+  "datasource.recovered": msg`A source is reachable again`,
+  "migration.failed": msg`A database migration failed`,
+  "disk.low": msg`Disk space is low`,
+  "auth.login_failed_burst": msg`An account was locked after failed sign-ins`,
+  "user.created": msg`An account was created`,
+  "user.deleted": msg`An account was deleted`,
+  "integration.failing": msg`An integration is failing`,
+};
+
 export function useEventLabel() {
-  const { t } = useLingui();
-  return (type: DeliveredEvent): string => {
-    switch (type) {
-      case "test":
-        return t`Test`;
-      case "heartbeat.start":
-        return t`Started`;
-      case "heartbeat.success":
-        return t`Succeeded`;
-      case "heartbeat.fail":
-        return t`Failed`;
-      case "job.failed":
-        return t`A background job failed`;
-      case "job.succeeded":
-        return t`A background job finished`;
-      case "backup.failed":
-        return t`A backup failed`;
-      case "backup.succeeded":
-        return t`A backup finished`;
-      case "import.failed":
-        return t`An import failed`;
-      case "datasource.unreachable":
-        return t`A source is unreachable`;
-      case "datasource.recovered":
-        return t`A source is reachable again`;
-      case "migration.failed":
-        return t`A database migration failed`;
-      case "disk.low":
-        return t`Disk space is low`;
-      case "auth.login_failed_burst":
-        return t`An account was locked after failed sign-ins`;
-      case "user.created":
-        return t`An account was created`;
-      case "user.deleted":
-        return t`An account was deleted`;
-      case "integration.failing":
-        return t`An integration is failing`;
-      default: {
-        const neverType: never = type;
-        return neverType;
-      }
-    }
-  };
+  const { i18n } = useLingui();
+  return (type: DeliveredEvent): string => i18n._(EVENT_LABELS[type]);
 }
 
 /** The instance's own jobs a heartbeat may follow, and when each runs. */
