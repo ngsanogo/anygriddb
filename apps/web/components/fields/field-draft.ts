@@ -459,7 +459,7 @@ function without(
  * the API, the plain digits of a client's key, a list its database closes:
  * changing a label never takes them away.
  */
-export function editedConfigOf(
+function editedConfigOf(
   draft: FieldDraft,
   stored: Record<string, unknown>,
 ): Record<string, unknown> {

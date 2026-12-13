@@ -4,7 +4,7 @@ import { useKeyNames } from "../../lib/key-names";
 /** The shortcuts the command palette shows beside a command. */
 export type ShortcutId = "palette" | "help" | "undo" | "redo";
 
-export type Shortcut = {
+type Shortcut = {
   id?: ShortcutId;
   keys: readonly string[];
   label: string;

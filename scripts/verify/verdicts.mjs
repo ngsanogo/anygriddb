@@ -31,7 +31,7 @@ const SEVERITIES = [
  * Findings of medium severity or above that the instance's design
  * answers for, by testssl.sh's id.
  */
-export const TLS_ACCEPTED = new Map([
+const TLS_ACCEPTED = new Map([
   [
     "cert_revocation",
     "The instance's own authority (ADR 0029) publishes no revocation list: a certificate of the operator's carries its own.",
@@ -134,7 +134,7 @@ export function parseRules(text) {
  * read a status and nothing else (the app answers every path it does not
  * know with its page); low warns; informational is ignored.
  */
-export function byRisk(risk, confidence) {
+function byRisk(risk, confidence) {
   if (confidence === 0) return "IGNORE";
   if (risk >= 3) return "FAIL";
   if (risk === 2) return confidence === 1 ? "WARN" : "FAIL";

@@ -218,7 +218,7 @@ type Shape = typeof shape;
  * dates a calendar reads, a search (a reader's own takes its place, and a
  * link applies none). One of those that no longer reads is dropped.
  */
-export const NARROWING_KEYS = ["filter", "hiddenFields", "form"] as const;
+const NARROWING_KEYS = ["filter", "hiddenFields", "form"] as const;
 
 export type NarrowingKey = (typeof NARROWING_KEYS)[number];
 

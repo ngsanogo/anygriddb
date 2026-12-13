@@ -61,15 +61,9 @@ type Workbook = {
   }>;
 };
 
-export const NEW_BASE_SOURCES = [
-  "start",
-  "backup",
-  "spreadsheet",
-  "airtable",
-] as const;
-type Source = (typeof NEW_BASE_SOURCES)[number];
+type Source = "start" | "backup" | "spreadsheet" | "airtable";
 
-export const NEW_BASE_STEPS = ["start", "name"] as const;
+const NEW_BASE_STEPS = ["start", "name"] as const;
 export type NewBaseStep = (typeof NEW_BASE_STEPS)[number];
 
 const ACCEPT: Partial<Record<Source, string>> = {

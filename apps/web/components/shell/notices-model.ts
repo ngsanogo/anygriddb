@@ -1,5 +1,5 @@
 /** What the app has to say to everyone in it, by who needs it first. */
-export const NOTICE_ORDER = [
+const NOTICE_ORDER = [
   "acting",
   "maintenance",
   "connection",
