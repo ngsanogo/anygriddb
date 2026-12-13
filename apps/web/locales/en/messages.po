@@ -734,8 +734,8 @@ msgid "{added, plural, one {# person added. Their link is on its way by email.} 
 msgstr "{added, plural, one {# person added. Their link is on its way by email.} other {# people added. Their links are on their way by email.}}"
 
 #: components/admin/oauth-clients-tab.tsx
-msgid "{address} cannot be used: an address starts with https://, or http:// on this machine (127.0.0.1, localhost), and holds no # nor account."
-msgstr "{address} cannot be used: an address starts with https://, or http:// on this machine (127.0.0.1, localhost), and holds no # nor account."
+msgid "{address} cannot be used: an address starts with https://, or http:// on this machine (127.0.0.1, localhost), and holds no #, no account and no backslash."
+msgstr "{address} cannot be used: an address starts with https://, or http:// on this machine (127.0.0.1, localhost), and holds no #, no account and no backslash."
 
 #: components/admin/admin-overview.tsx
 msgid "{alertCount, plural, one {alert is open} other {alerts are open}}"

@@ -14,12 +14,15 @@ describe("the address an application is sent back to", () => {
     }
   });
 
-  it("is refused elsewhere, with a fragment, or with an account", () => {
+  it("is refused elsewhere, with a fragment, an account, or a backslash", () => {
     for (const address of [
       "http://app.example.org/callback",
       "http://127.0.0.1.example.org/callback",
       "https://app.example.org/callback#part",
       "https://someone:secret@app.example.org/callback",
+      // A browser reads the host as other.example, and the rest as the path.
+      "https://other.example\\@app.example.test/cb",
+      "https://app.example.test%5c@other.example/cb",
       "javascript:alert(1)",
       "app.example.org/callback",
       "https://",

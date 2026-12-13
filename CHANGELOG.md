@@ -86,7 +86,8 @@ first.
   under its line, and the delivery log opens in a window, in words.
 - An application is registered with each address it may send people back to.
   The form took one, where the API and the guide take several, and it says
-  which address cannot be used and why.
+  which address cannot be used and why. An address with a backslash is
+  refused: a browser reads it as the end of the host.
 - The page that asks a person to allow an application had a **Cancel** beside
   **Deny**, which left the application waiting for an answer. **Deny** answers
   it. **Allow** says that a base is to be chosen, where it stayed grey.

@@ -191,7 +191,7 @@ export function OauthClientsTab() {
               },
               {
                 missing: wrong !== undefined,
-                say: t`${{ address: wrong ?? "" }} cannot be used: an address starts with https://, or http:// on this machine (127.0.0.1, localhost), and holds no # nor account.`,
+                say: t`${{ address: wrong ?? "" }} cannot be used: an address starts with https://, or http:// on this machine (127.0.0.1, localhost), and holds no #, no account and no backslash.`,
                 field: "oauth-redirect",
               },
             ]);
