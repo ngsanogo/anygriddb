@@ -212,6 +212,49 @@ describe.each(FLAVORS)("$engine sources", (flavor) => {
     ).toBe("source_engine_mismatch");
   });
 
+  it("tells a host no account is for from a wrong password", async () => {
+    const asRoot = async (query: string) => {
+      const done = await server?.exec([
+        flavor.client,
+        "-uroot",
+        "-prootpass",
+        "-N",
+        "-e",
+        query,
+      ]);
+      expect(done?.exitCode, done?.output).toBe(0);
+      return done?.stdout ?? "";
+    };
+    // One account open to any host is enough for a server to ask for a
+    // password, and to say nothing of the host.
+    const open = (await asRoot("select user from mysql.user where host = '%'"))
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    expect(open).toContain("reader");
+    const move = (from: string, to: string) =>
+      asRoot(
+        open
+          .map((user) => `rename user '${user}'@'${from}' to '${user}'@'${to}'`)
+          // A server remembers that it was open to any host until it reads
+          // its accounts again.
+          .concat("flush privileges")
+          .join("; "),
+      );
+    await move("%", "192.0.2.9");
+    try {
+      await expect(
+        checkConnection(settings, connection()),
+      ).rejects.toMatchObject({
+        code: "source_address_refused",
+        detail: expect.stringMatching(/^[0-9a-f.:]+$/),
+      });
+    } finally {
+      await move("192.0.2.9", "%");
+    }
+    await checkConnection(settings, connection());
+  });
+
   describe("the name on the server's certificate", () => {
     let authority = "";
 

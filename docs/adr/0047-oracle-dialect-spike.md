@@ -29,7 +29,8 @@ or write a `QueryCompiler`, driver `node-oracledb` in thin mode (OSI).
 5. **Verified TLS** over TCPS: the thin driver takes trusted authorities
    only in a wallet that holds a key, so AnyGridDB adds a client identity
    made for the process to the pasted authority. It is never sent unless
-   the listener asks for one.
+   the listener asks for one. With no authority pasted there is no wallet,
+   and the driver trusts the system's, as on every engine.
 6. **Introspection** reads the `ALL_*` views: every schema the account may
    read, with its object and column grants. A side table goes in the
    account's own schema.

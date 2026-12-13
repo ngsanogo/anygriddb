@@ -206,6 +206,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   invalid_group: msg`Invalid grouping`,
   invalid_aggregate: msg`Invalid aggregate`,
   invalid_limit: msg`Invalid limit`,
+  invalid_certificate: msg`This text is not a whole certificate: paste everything from BEGIN CERTIFICATE to END CERTIFICATE, those two lines included`,
   invalid_offset: msg`Invalid position`,
   invalid_body: msg`Invalid request body`,
 
@@ -298,6 +299,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   source_tls_unavailable: msg`The source does not offer TLS: enable it on the server`,
   source_tls_failed: msg`The source's certificate is not trusted, or does not name this host: paste its certificate authority or its certificate, and use a host it names`,
   source_auth_failed: msg`Sign-in refused: check the account and the password`,
+  source_address_refused: msg`The server does not let AnyGridDB in: allow this account there, on this database, from AnyGridDB's address`,
   source_unknown_database: msg`Database not found on the source`,
   source_admin_account: msg`This account is an administrator: create an account dedicated to AnyGridDB`,
 

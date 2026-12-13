@@ -26,6 +26,7 @@ import { introspectMysql } from "./mysql-schema.js";
 import { introspectPostgres } from "./postgres-schema.js";
 import { copyConnector } from "./copy/index.js";
 import { exactly } from "./table-scope.js";
+import { assertCertificates } from "../tls/certificate.js";
 import type {
   SourceCheck,
   SourceConnection,
@@ -104,6 +105,7 @@ export async function checkConnection(
   if (!settings.allows(source.host)) {
     throw new AppError("source_host_not_allowed", source.host);
   }
+  if (source.tlsCa) assertCertificates(source.tlsCa);
   const options = {
     allowPlaintext: connectionAllowsPlaintext(settings, source),
   };
@@ -321,17 +323,13 @@ function assertPasswordStaysWhereItWent(
 }
 
 /**
- * Changes a source. Its connection is checked again with the new values;
- * a password left out stays the stored one, and is replaced only whole. A
- * new address takes it typed again.
+ * A source as it would be once changed, what the change leaves out read as
+ * stored, its passwords included: refused where they may not go.
  */
-export async function updateSource(
+async function changedSource(
   deps: SourceDeps,
-  actorId: string,
   patch: SourceUpdate,
-  /** Where the administrator acts from, for the sign-in trail. */
-  ip?: string,
-) {
+): Promise<SourceInput> {
   const row = await loadSource(deps.db, patch.id);
   const password =
     patch.password ??
@@ -352,9 +350,8 @@ export async function updateSource(
       : null;
   // A replica without a password of its own uses the primary's, the new
   // one included when it changes.
-  const typedReplicaPassword = patch.replicaPassword || undefined;
   const replicaPassword =
-    typedReplicaPassword ?? storedReplicaPassword ?? password;
+    (patch.replicaPassword || undefined) ?? storedReplicaPassword ?? password;
   const next: SourceInput = {
     name: patch.name ?? row.name,
     engine: patch.engine ?? row.engine,
@@ -399,6 +396,30 @@ export async function updateSource(
       .executeTakeFirst();
     if (exposed) throw new AppError("source_in_use");
   }
+  return next;
+}
+
+/** Connects as a source would once changed, and saves nothing of it. */
+export async function testSourceChange(
+  deps: SourceDeps,
+  patch: SourceUpdate,
+): Promise<SourceCheck> {
+  return testSource(deps, await changedSource(deps, patch));
+}
+
+/**
+ * Changes a source. Its connection is checked again with the new values;
+ * a password left out stays the stored one, and is replaced only whole. A
+ * new address takes it typed again.
+ */
+export async function updateSource(
+  deps: SourceDeps,
+  actorId: string,
+  patch: SourceUpdate,
+  /** Where the administrator acts from, for the sign-in trail. */
+  ip?: string,
+) {
+  const next = await changedSource(deps, patch);
   const checked = await testSource(deps, next);
   const replica = replicaConnectionOf(next);
   const sealed = patch.password
@@ -441,7 +462,7 @@ export async function updateSource(
                 }
               : {}),
             ...(replica
-              ? replicaSecret(deps, replica, typedReplicaPassword)
+              ? replicaSecret(deps, replica, patch.replicaPassword || undefined)
               : {
                   replicaPasswordCiphertext: null,
                   replicaPasswordNonce: null,

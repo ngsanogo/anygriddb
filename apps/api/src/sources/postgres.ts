@@ -1,5 +1,6 @@
 import { AppError } from "@anygriddb/core";
 import pg from "pg";
+import { addressRefused, connectionError } from "./connection-error.js";
 import type { SourceCheck, SourceConnection } from "./types.js";
 
 /**
@@ -65,26 +66,6 @@ export async function checkPostgres(
   return { serverVersion };
 }
 
-const TLS_CODES = new Set([
-  "SELF_SIGNED_CERT_IN_CHAIN",
-  "DEPTH_ZERO_SELF_SIGNED_CERT",
-  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
-  "CERT_HAS_EXPIRED",
-  "CERT_NOT_YET_VALID",
-  "ERR_TLS_CERT_ALTNAME_INVALID",
-]);
-
-const NETWORK_CODES = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "ETIMEDOUT",
-]);
-
 /** What went wrong, as an administrator can fix it; never the raw text. */
 export function postgresSourceError(error: unknown): AppError {
   if (error instanceof AppError) return error;
@@ -93,16 +74,24 @@ export function postgresSourceError(error: unknown): AppError {
       ? String(error.code)
       : undefined;
   const message = error instanceof Error ? error.message : "";
+  // No line of pg_hba.conf lets this account in, for this database, from
+  // this address: the server says so under the code of a refused account.
+  if (
+    error instanceof Error &&
+    code === "28000" &&
+    /pg_hba\.conf/.test(message)
+  )
+    return addressRefused(error);
   if (code === "28P01" || code === "28000")
     return new AppError("source_auth_failed");
   if (code === "3D000") return new AppError("source_unknown_database");
+  // No connection in time: pg's words, a lone client's then its pool's.
+  if (/^timeout expired$|due to connection timeout$/.test(message)) {
+    return new AppError("source_unreachable", "ETIMEDOUT", { cause: error });
+  }
   if (code === "57014" || /timeout/i.test(message))
     return new AppError("source_timeout");
   if (message.includes("does not support SSL"))
     return new AppError("source_tls_unavailable");
-  if (code && (TLS_CODES.has(code) || code.startsWith("ERR_TLS")))
-    return new AppError("source_tls_failed", code);
-  if (code && NETWORK_CODES.has(code))
-    return new AppError("source_unreachable", code);
-  return new AppError("source_unreachable");
+  return connectionError(error) ?? new AppError("source_unreachable");
 }

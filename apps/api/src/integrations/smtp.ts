@@ -10,6 +10,7 @@ import { decryptSecret, encryptSecret } from "../auth/crypto.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
 import type { SmtpConfig } from "../mail.js";
 import { smtpReady, verifySmtp } from "../mail.js";
+import { assertCertificates } from "../tls/certificate.js";
 
 const CACHE_TTL_MS = 5_000;
 
@@ -188,6 +189,7 @@ export async function saveSmtp(
   input: SmtpUpdate,
   options: { ip?: string } = {},
 ): Promise<PublicSmtp> {
+  if (input.tlsCa) assertCertificates(input.tlsCa);
   const existing = await db
     .selectFrom("instanceSmtp")
     .selectAll()

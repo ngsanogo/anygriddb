@@ -154,6 +154,7 @@
   "admin.sources.tableListing": ["administrator", "auditor", "source_manager"],
   "admin.sources.tables": ["administrator", "source_manager"],
   "admin.sources.test": ["administrator", "source_manager"],
+  "admin.sources.testChange": ["administrator", "source_manager"],
   "admin.sources.update": ["administrator", "source_manager"],
   "admin.startActing": ["administrator"],
   "admin.stepUp": [

@@ -12,7 +12,12 @@ import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { createPrivateKey, randomBytes, X509Certificate } from "node:crypto";
 import { once } from "node:events";
 import { connect, type AddressInfo } from "node:net";
-import { createServer, type Server } from "node:tls";
+import {
+  createServer,
+  getCACertificates,
+  setDefaultCACertificates,
+  type Server,
+} from "node:tls";
 import { AppError, buildReadRows } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import oracledb from "oracledb";
@@ -207,6 +212,19 @@ describe("Oracle sources", () => {
         checkConnection(settings, connection({ database: "FREEPDB1)(X=" })),
       ),
     ).toBe("source_unknown_database");
+    // A closed port: the driver says neither this nor a name unknown.
+    await expect(
+      checkConnection(settings, connection({ port: 1 })),
+    ).rejects.toMatchObject({
+      code: "source_unreachable",
+      detail: "ECONNREFUSED",
+    });
+    // A service its listener does not know.
+    expect(
+      await outcome(
+        checkConnection(settings, connection({ database: "NOWHERE" })),
+      ),
+    ).toBe("source_unknown_database");
   });
 
   it("connects over verified TLS only, to the name its certificate gives", async () => {
@@ -231,21 +249,44 @@ describe("Oracle sources", () => {
     const front = await tlsFront(port, identity);
     fronts.push(front.server);
     const through = (host: string, at: number, tlsCa: string | null) =>
-      outcome(checkConnection(verified, connection({ host, port: at, tlsCa })));
+      checkConnection(verified, connection({ host, port: at, tlsCa })).then(
+        () => "connected",
+        (error: unknown) =>
+          error instanceof AppError
+            ? [error.code, error.detail].filter(Boolean).join(" ")
+            : String(error),
+      );
     expect(await through("127.0.0.1", front.port, authority.cert)).toBe(
       "connected",
     );
-    expect(await through("127.0.0.1", front.port, other.cert)).toBe(
-      "source_tls_failed",
+    expect(await through("127.0.0.1", front.port, other.cert)).toMatch(
+      /^source_tls_failed (SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_\w+)$/,
     );
     // The same front by a name its certificate does not give.
     expect(await through("localhost", front.port, authority.cert)).toBe(
-      "source_tls_failed",
+      "source_tls_failed ERR_TLS_CERT_ALTNAME_INVALID",
     );
-    // No authority, no development flag: no plaintext either.
-    expect(await through("127.0.0.1", port, null)).toBe(
-      "source_tls_unavailable",
+    // Without a pasted authority, the system's decide: they do not know
+    // this one, then they do, and the name is checked all the same.
+    expect(await through("127.0.0.1", front.port, null)).toMatch(
+      /^source_tls_failed (SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_\w+)$/,
     );
+    const system = getCACertificates("default");
+    setDefaultCACertificates([...system, authority.cert]);
+    try {
+      expect(await through("127.0.0.1", front.port, null)).toBe("connected");
+      expect(await through("localhost", front.port, null)).toBe(
+        "source_tls_failed ERR_TLS_CERT_ALTNAME_INVALID",
+      );
+    } finally {
+      setDefaultCACertificates(system);
+    }
+    // A listener in clear, with an authority or without: no plaintext.
+    for (const tlsCa of [null, authority.cert]) {
+      expect(await through("127.0.0.1", port, tlsCa)).toBe(
+        "source_tls_unavailable",
+      );
+    }
   });
 
   it("lists what the account may read, and what it may change", async () => {

@@ -3,7 +3,12 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { connect, createServer } from "node:tls";
 import { afterEach, describe, expect, it } from "vitest";
-import { issueAuthority, issueServer, type Issued } from "./certificate.js";
+import {
+  assertCertificates,
+  issueAuthority,
+  issueServer,
+  type Issued,
+} from "./certificate.js";
 
 const NAMES = ["localhost", "grid.lan", "127.0.0.1", "::1", "192.168.1.10"];
 
@@ -91,5 +96,29 @@ describe("AnyGridDB's authority", () => {
     expect(await handshake(rogue, ca.issued.cert, "bank.example")).toMatch(
       /PERMITTED|permitted|constraint/i,
     );
+  });
+});
+
+describe("a pasted certificate", () => {
+  const whole = authority().issued.cert;
+  const refused = (pem: string) => {
+    try {
+      assertCertificates(pem);
+      return "taken";
+    } catch (error) {
+      return (error as { code?: string }).code;
+    }
+  };
+
+  it("is taken whole, alone or in a chain", () => {
+    expect(refused(whole)).toBe("taken");
+    expect(refused(`${whole}${authority().issued.cert}`)).toBe("taken");
+  });
+
+  it("is refused once a line of it is lost, wherever it is in the chain", () => {
+    const lines = whole.trim().split("\n");
+    const cut = [...lines.slice(0, 2), ...lines.slice(3)].join("\n");
+    expect(refused(cut)).toBe("invalid_certificate");
+    expect(refused(`${whole}${cut}`)).toBe("invalid_certificate");
   });
 });

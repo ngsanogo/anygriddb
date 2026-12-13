@@ -1,5 +1,6 @@
 import { AppError } from "@anygriddb/core";
 import { Connection, Request, TYPES } from "tedious";
+import { codesOf, connectionError } from "./connection-error.js";
 import type { SourceCheck, SourceConnection } from "./types.js";
 
 /** SQL Server 2017 (14) or later: STRING_AGG, TRIM, and CONCAT_WS. */
@@ -162,41 +163,6 @@ export async function checkSqlServer(
   return { serverVersion };
 }
 
-const TLS_CODES = new Set([
-  "SELF_SIGNED_CERT_IN_CHAIN",
-  "DEPTH_ZERO_SELF_SIGNED_CERT",
-  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
-  "CERT_HAS_EXPIRED",
-  "CERT_NOT_YET_VALID",
-  "ERR_TLS_CERT_ALTNAME_INVALID",
-]);
-
-const NETWORK_CODES = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "ETIMEDOUT",
-]);
-
-/** The code of an error, or of the error it wraps. */
-function codesOf(error: unknown): string[] {
-  const codes: string[] = [];
-  let current: unknown = error;
-  for (
-    let depth = 0;
-    depth < 4 && current && typeof current === "object";
-    depth += 1
-  ) {
-    if ("code" in current) codes.push(String(current.code));
-    current = "cause" in current ? current.cause : undefined;
-  }
-  return codes;
-}
-
 /**
  * The error SQL Server raised first. tedious gathers a request's errors in
  * an AggregateError: a refused statement is followed by 3621, "The
@@ -231,16 +197,16 @@ export function sqlServerSourceError(raised: unknown): AppError {
       : new AppError("source_auth_failed");
   }
   if (number === 4060) return new AppError("source_unknown_database");
-  if (codes.includes("ETIMEOUT") && /request/i.test(message))
-    return new AppError("source_timeout");
-  const tls = codes.find(
-    (code) => TLS_CODES.has(code) || code.startsWith("ERR_TLS"),
-  );
-  if (tls) return new AppError("source_tls_failed", tls);
+  // tedious names a request and a connection out of time alike.
+  if (codes.includes("ETIMEOUT")) {
+    return /request/i.test(message)
+      ? new AppError("source_timeout")
+      : new AppError("source_unreachable", "ETIMEDOUT", { cause: error });
+  }
+  const failed = connectionError(error);
+  if (failed) return failed;
   if (/certificate|self[- ]signed/i.test(message))
     return new AppError("source_tls_failed");
   if (/encrypt/i.test(message)) return new AppError("source_tls_unavailable");
-  const network = codes.find((code) => NETWORK_CODES.has(code));
-  if (network) return new AppError("source_unreachable", network);
   return new AppError("source_unreachable");
 }

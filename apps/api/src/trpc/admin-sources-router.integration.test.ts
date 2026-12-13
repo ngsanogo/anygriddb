@@ -9,6 +9,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { SourceInput } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
+import { TRPCError } from "@trpc/server";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { sql } from "kysely";
 import pg from "pg";
@@ -29,6 +30,7 @@ import {
   TEST_IP,
   type TestBrowser,
 } from "./caller.test-helpers.js";
+import { describeTRPCError } from "./map-error.js";
 import { appRouter } from "./router.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -327,6 +329,18 @@ describe("a client database, as Administration declares it", () => {
     ).toBe("source_admin_account");
     expect(await tried({}, closed)).toBe("source_host_not_allowed");
     expect(await tried({ port: 0 })).toBe("BAD_REQUEST");
+    // A text that is no certificate, then one cut on its way.
+    const pem = (body: string) =>
+      `-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----`;
+    for (const tlsCa of ["not a certificate", pem("MIIB")]) {
+      const refused: unknown = await callIn(admin, allowed)
+        .admin.sources.test(connection({ allowPlaintext: false, tlsCa }))
+        .catch((error: unknown) => error);
+      expect(refused).toBeInstanceOf(TRPCError);
+      expect(describeTRPCError(refused as TRPCError).code).toBe(
+        "invalid_certificate",
+      );
+    }
   });
 
   it("connects to a declared source again and notes when", async () => {
@@ -344,6 +358,26 @@ describe("a client database, as Administration declares it", () => {
     expect((await checkedAt())?.getTime()).toBeGreaterThan(
       before?.getTime() ?? Number.POSITIVE_INFINITY,
     );
+  });
+
+  it("tries a change to a declared source before it is saved, with the password kept", async () => {
+    const before = await callIn(admin).admin.sources.list();
+    const tried = (change: Partial<SourceInput>, page = admin) =>
+      code(callIn(page).admin.sources.testChange({ id: sourceId, ...change }));
+    expect(
+      await callIn(admin).admin.sources.testChange({
+        id: sourceId,
+        timeZone: "Europe/Paris",
+      }),
+    ).toEqual({ serverVersion: expect.stringMatching(/^18\./) });
+    expect(await tried({ database: `missing_${suffix}` })).toBe(
+      "source_unknown_database",
+    );
+    expect(await tried({ password: "wrong" })).toBe("source_auth_failed");
+    // The password kept goes only where it was given for.
+    expect(await tried({ port: 1 })).toBe("source_password_required");
+    expect(await tried({}, unproved)).toBe("step_up_required");
+    expect(await callIn(admin).admin.sources.list()).toEqual(before);
   });
 
   it("tells at once a password changed at the client, or a host taken off the list", async () => {
@@ -557,6 +591,7 @@ describe("a client database, as Administration declares it", () => {
     const changes = (page: TestBrowser) => [
       () => callIn(page).admin.sources.test(connection({ name: "Trial" })),
       () => callIn(page).admin.sources.check({ id: sourceId }),
+      () => callIn(page).admin.sources.testChange({ id: sourceId }),
       () => callIn(page).admin.sources.refreshTable({ tableId: orders }),
       () =>
         callIn(page).admin.sources.setWatch({

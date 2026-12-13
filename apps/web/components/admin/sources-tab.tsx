@@ -4,7 +4,11 @@
  * over verified TLS by default, or without TLS when that source opts in.
  * The password is written, never shown again.
  */
-import { isCopySourceEngine, isDeprecatedSourceEngine } from "@anygriddb/core";
+import {
+  isCopySourceEngine,
+  isDeprecatedSourceEngine,
+  ownValue,
+} from "@anygriddb/core";
 import {
   Button,
   Checkbox,
@@ -405,13 +409,30 @@ export function SourcesTab() {
   );
 }
 
+/**
+ * Reads again where a source's tables stand once one changed, and the bases
+ * they show in: from AnyGridDB's own database, so that a box ticked here
+ * asks nothing more of the client's.
+ */
+function useSourceReread(sourceId: string): () => Promise<unknown> {
+  const api = useTRPC();
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all(
+      [
+        api.admin.sources.exposures.queryKey({ id: sourceId }),
+        api.catalog.list.queryKey(),
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    );
+}
+
 /** What the source's account may read, as introspection found it. */
 function SourceTables(props: { source: Source }) {
   const { t, i18n } = useLingui();
   const copyOnly = isCopySourceEngine(props.source.engine);
   const errorText = useErrorText();
   const api = useTRPC();
-  const queryClient = useQueryClient();
+  const reread = useSourceReread(props.source.id);
   // A search reaches the tables a list of this source stops before.
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
@@ -464,20 +485,23 @@ function SourceTables(props: { source: Source }) {
   const owned = (bases.data ?? []).filter((base) =>
     grants(base.role, "schema.manage"),
   );
+  const keyOf = (table: { schema: string; name: string }) =>
+    `${table.schema}.${table.name}`;
+  // The list says it too, as of when the client's database was asked.
+  const exposedIn = (table: SourceTableItem) =>
+    exposures.data
+      ? (ownValue(exposures.data, keyOf(table)) ?? [])
+      : table.exposedIn;
   // Until one is picked: the base this source's tables already show in.
   const exposedBase = list
-    .flatMap((table) => table.exposedIn)
+    .flatMap(exposedIn)
     .find((item) => owned.some((base) => base.id === item.baseId))?.baseId;
   const target =
     owned.find((base) => base.id === (baseId || exposedBase)) ?? owned[0];
-  const keyOf = (table: { schema: string; name: string }) =>
-    `${table.schema}.${table.name}`;
   const exposureIn = (table: SourceTableItem) =>
     target === undefined
       ? undefined
-      : (exposures.data?.[keyOf(table)] ?? table.exposedIn).find(
-          (item) => item.baseId === target.id,
-        );
+      : exposedIn(table).find((item) => item.baseId === target.id);
   const picked = list.filter(
     (table) =>
       chosen.has(keyOf(table)) && target !== undefined && !exposureIn(table),
@@ -506,14 +530,7 @@ function SourceTables(props: { source: Source }) {
         ),
       );
       setChosen(new Set());
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: api.admin.sources.tableListing.pathKey(),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: api.catalog.list.queryKey(),
-        }),
-      ]);
+      await reread();
     } catch (cause) {
       toast.error(errorText(cause));
     } finally {
@@ -695,8 +712,7 @@ function TableWrites(props: {
 }) {
   const { t } = useLingui();
   const errorText = useErrorText();
-  const api = useTRPC();
-  const queryClient = useQueryClient();
+  const reread = useSourceReread(props.sourceId);
   const [busy, setBusy] = useState(false);
   // The switch moves at once; it goes back if the server refuses.
   const [pending, setPending] = useState<Partial<Exposure["writes"]>>({});
@@ -741,14 +757,7 @@ function TableWrites(props: {
         ...writes,
         [key]: value,
       });
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: api.admin.sources.tableListing.pathKey(),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: api.catalog.list.queryKey(),
-        }),
-      ]);
+      await reread();
     } catch (cause) {
       toast.error(errorText(cause));
     } finally {
@@ -807,8 +816,7 @@ function TableSync(props: {
 }) {
   const { t, i18n } = useLingui();
   const errorText = useErrorText();
-  const api = useTRPC();
-  const queryClient = useQueryClient();
+  const reread = useSourceReread(props.sourceId);
   const { exposure } = props;
   const sync = exposure.sync;
   const [minutes, setMinutes] = useState(String(sync?.intervalMinutes ?? 15));
@@ -823,12 +831,7 @@ function TableSync(props: {
     setBusy(true);
     try {
       await action();
-      await queryClient.invalidateQueries({
-        queryKey: api.admin.sources.tableListing.pathKey(),
-      });
-      await queryClient.invalidateQueries({
-        queryKey: api.admin.sources.exposures.queryKey({ id: props.sourceId }),
-      });
+      await reread();
     } catch (cause) {
       toast.error(errorText(cause));
     } finally {
@@ -1043,8 +1046,7 @@ function TableWatch(props: {
 }) {
   const { t, i18n } = useLingui();
   const errorText = useErrorText();
-  const api = useTRPC();
-  const queryClient = useQueryClient();
+  const reread = useSourceReread(props.sourceId);
   const { table, exposure } = props;
   const watch = exposure.watch;
   const current =
@@ -1077,12 +1079,7 @@ function TableWatch(props: {
           : {}),
         intervalSeconds: seconds,
       });
-      await queryClient.invalidateQueries({
-        queryKey: api.admin.sources.tableListing.pathKey(),
-      });
-      await queryClient.invalidateQueries({
-        queryKey: api.admin.sources.exposures.queryKey({ id: props.sourceId }),
-      });
+      await reread();
     } catch (cause) {
       toast.error(errorText(cause));
     } finally {

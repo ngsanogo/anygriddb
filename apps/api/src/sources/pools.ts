@@ -133,6 +133,17 @@ type SourceRow = {
   queryTimeoutMs: number;
 };
 
+/**
+ * A failed connection as whoever reads the table is told of it, a visitor
+ * of a shared view included: the address AnyGridDB calls from is for the
+ * administrator who checks the source.
+ */
+function forReader(mapped: AppError): AppError {
+  return mapped.code === "source_address_refused"
+    ? new AppError(mapped.code, { cause: mapped.cause })
+    : mapped;
+}
+
 /** What a failed PostgreSQL read tells the person. */
 function postgresReadError(error: unknown, log: Log): AppError {
   const code =
@@ -146,13 +157,11 @@ function postgresReadError(error: unknown, log: Log): AppError {
     return new AppError("source_number_overflow", { cause: error });
   }
   const mapped = postgresSourceError(error);
-  if (mapped.code !== "source_unreachable" || code === undefined) {
-    if (mapped.code === "source_unreachable") log(error);
-    return mapped;
-  }
-  // A SQL error of the client's database, not a network one.
-  if (/^[0-9A-Z]{5}$/.test(code)) {
-    log(error);
+  if (mapped.code !== "source_unreachable") return forReader(mapped);
+  log(error);
+  // A SQL error of the client's database, not a network one: `mapped`
+  // names those, and EPIPE is written as a SQL state is.
+  if (mapped.detail === undefined && code && /^[0-9A-Z]{5}$/.test(code)) {
     return new AppError("source_query_failed", { cause: error });
   }
   return mapped;
@@ -171,7 +180,7 @@ function mysqlReadError(error: unknown, log: Log): AppError {
     return new AppError("source_number_overflow", { cause: error });
   }
   const mapped = mysqlSourceError(error);
-  if (mapped.code !== "source_unreachable") return mapped;
+  if (mapped.code !== "source_unreachable") return forReader(mapped);
   log(error);
   // A SQL error of the client's database carries its SQL state.
   if (error && typeof error === "object" && "sqlState" in error) {

@@ -15471,6 +15471,10 @@ msgid "The server could not be reached. Check your connection, then try again."
 msgstr "Le serveur n’a pas pu être joint. Vérifiez votre connexion, puis réessayez."
 
 #: lib/errors.ts
+msgid "The server does not let AnyGridDB in: allow this account there, on this database, from AnyGridDB's address"
+msgstr "Le serveur ne laisse pas entrer AnyGridDB : autorisez-y ce compte, sur cette base de données, depuis l’adresse d’AnyGridDB"
+
+#: lib/errors.ts
 msgid "The server has no time zone tables: ask its administrator to load them (mysql_tzinfo_to_sql)"
 msgstr "Le serveur n’a pas ses tables de fuseaux horaires : demandez à son administrateur de les charger (mysql_tzinfo_to_sql)"
 
@@ -16435,6 +16439,10 @@ msgstr "Cette table a été créée dans la source externe. Le champ est une col
 #: components/fields/attachment-preview.tsx
 msgid "This text file cannot be previewed: download it."
 msgstr "Ce fichier texte ne peut pas être prévisualisé : téléchargez-le."
+
+#: lib/errors.ts
+msgid "This text is not a whole certificate: paste everything from BEGIN CERTIFICATE to END CERTIFICATE, those two lines included"
+msgstr "Ce texte n’est pas un certificat entier : collez tout, de BEGIN CERTIFICATE à END CERTIFICATE, ces deux lignes comprises"
 
 #: lib/errors.ts
 msgid "This text is too long for the client's database to compute"

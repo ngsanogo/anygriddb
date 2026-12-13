@@ -8,6 +8,34 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- [Connecting a client database](docs/sources.md) is written anew, in the
+  order one needs it, and says what each refused connection means. Its
+  statement for SQL Server's side schema failed when pasted whole, and it now
+  gives the trigger that watching a PostgreSQL table needs.
+
+### Fixed
+
+- A write right opened or closed on a client's table showed its former state
+  for up to fifteen seconds once saved. It shows what was saved, and asks the
+  client's database nothing more.
+- Testing the connection of a source being edited tried it as it was saved,
+  whatever the form held, and said "Connected". It tries what the form holds,
+  with the password kept unless another is typed.
+- An Oracle listener whose certificate a public authority signed was refused
+  unless that authority was pasted, where the form says it need not be.
+- A refused connection to a client's database says what is wrong where it
+  said something else: a PostgreSQL or MySQL server that does not let
+  AnyGridDB's address in (a wrong password, or an unreachable server), an
+  Oracle service that does not exist, an Oracle listener that speaks no TLS,
+  a firewall that drops the call, a SQL Server account that may not make a
+  schema, a certificate whose key or signature is too weak, and which fault a
+  certificate has on MySQL, MariaDB and Oracle.
+- A pasted certificate that is not one, or lost a line on the way, is named as
+  the fault, for a source as for the mail relay. The first was "Invalid
+  input", and the second blamed the server.
+
 ## 0.26.1 - 2026-12-13
 
 **If you copied the guide's line for `cron`, check that your backups are

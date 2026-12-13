@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { namedRefusal } from "./errors.js";
 import {
   DEFAULT_SOURCE_PORTS,
   hostSchema,
@@ -28,10 +29,13 @@ describe("sourceInputSchema", () => {
     ).toBe(true);
   });
 
-  it("refuses a certificate that is not PEM", () => {
-    expect(() =>
-      sourceInputSchema.parse({ ...base, tlsCa: "not a certificate" }),
-    ).toThrow();
+  it("refuses a certificate that is not PEM, and says it is the certificate", () => {
+    const refused = sourceInputSchema.safeParse({
+      ...base,
+      tlsCa: "not a certificate",
+    });
+    expect(refused.success).toBe(false);
+    expect(namedRefusal(refused.error)?.code).toBe("invalid_certificate");
   });
 });
 

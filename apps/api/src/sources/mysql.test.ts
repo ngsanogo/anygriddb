@@ -125,6 +125,34 @@ describe("mysqlSourceError", () => {
     }
   });
 
+  it("says why a certificate was refused, under the driver's own code", () => {
+    const handshake = (message: string) =>
+      mysqlSourceError(
+        Object.assign(new Error(message), { code: "HANDSHAKE_SSL_ERROR" }),
+      );
+    expect(handshake("certificate has expired")).toMatchObject({
+      code: "source_tls_failed",
+      detail: "CERT_HAS_EXPIRED",
+    });
+    expect(handshake("anything else")).toMatchObject({
+      code: "source_tls_failed",
+      detail: "HANDSHAKE_SSL_ERROR",
+    });
+  });
+
+  it("tells a host the server does not let in from a wrong password", () => {
+    expect(
+      mysqlSourceError(
+        Object.assign(
+          new Error(
+            "Host '192.0.2.7' is not allowed to connect to this MySQL server",
+          ),
+          { errno: 1130, code: "ER_HOST_NOT_PRIVILEGED", sqlState: "HY000" },
+        ),
+      ),
+    ).toMatchObject({ code: "source_address_refused", detail: "192.0.2.7" });
+  });
+
   it("does not take another refusal for one", () => {
     expect(mysqlSourceError(raised(1146, "ER_NO_SUCH_TABLE")).code).toBe(
       "source_unreachable",

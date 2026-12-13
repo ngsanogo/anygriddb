@@ -6,6 +6,8 @@
 import { AppError } from "@anygriddb/core";
 import oracledb, { type Connection } from "oracledb";
 import { issueClient, type Issued } from "../tls/certificate.js";
+import { helloFailure } from "../outbound/source-hello.js";
+import { connectionError } from "./connection-error.js";
 import type { SourceCheck, SourceConnection } from "./types.js";
 
 /** Oracle 19c or later: the JSON functions and OFFSET … FETCH reads use. */
@@ -110,20 +112,41 @@ async function openThin(
     password: source.password,
     connectTimeout: 10,
   };
-  // Verified TLS (ADR 0026); plaintext only under the development flag.
-  if (!source.tlsCa) {
-    if (!options.allowPlaintext) throw new AppError("source_tls_unavailable");
+  if (!source.tlsCa && options.allowPlaintext) {
     return oracledb.getConnection({
       ...common,
       connectString: address(source, "tcp"),
     });
   }
+  // Verified TLS (ADR 0026): against the authority given, or the system's,
+  // which the driver trusts when it is handed no wallet.
   return oracledb.getConnection({
     ...common,
     connectString: address(source, "tcps"),
-    walletContent: wallet(source.tlsCa),
+    ...(source.tlsCa ? { walletContent: wallet(source.tlsCa) } : {}),
     sslServerDNMatch: true,
   });
+}
+
+/**
+ * A failed connection, with what the driver does not say: NJS-506 for a
+ * listener in clear as for a certificate refused, NJS-503 for a name that
+ * does not resolve as for a closed port. A hello to the same address tells
+ * them apart; what it says of another failure is left out.
+ */
+async function explained(
+  source: SourceConnection,
+  mapped: AppError,
+): Promise<AppError> {
+  const same =
+    mapped.code === "source_tls_failed"
+      ? ["source_tls_failed", "source_tls_unavailable"]
+      : mapped.code === "source_unreachable" && mapped.detail === undefined
+        ? ["source_unreachable"]
+        : [];
+  if (same.length === 0) return mapped;
+  const found = await helloFailure(source);
+  return found && same.includes(found.code) ? found : mapped;
 }
 
 /**
@@ -164,7 +187,7 @@ export async function connectOracle(
     return { connection, serverVersion };
   } catch (error) {
     await connection?.close().catch(() => undefined);
-    throw oracleSourceError(error);
+    throw await explained(source, oracleSourceError(error));
   }
 }
 
@@ -187,44 +210,31 @@ export function oracleErrorNumber(error: unknown): number {
   return Number(/ORA-(\d{5})/.exec(message)?.[1] ?? 0);
 }
 
-const NETWORK_CODES = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "ETIMEDOUT",
-]);
-
-function codesOf(error: unknown): string[] {
-  const codes: string[] = [];
-  let current: unknown = error;
-  for (let depth = 0; depth < 4; depth += 1) {
-    if (!current || typeof current !== "object") break;
-    if ("code" in current) codes.push(String(current.code));
-    current = "cause" in current ? current.cause : undefined;
-  }
-  return codes;
-}
-
 /** What went wrong signing in, as an administrator can fix it. */
 export function oracleSourceError(raised: unknown): AppError {
   if (raised instanceof AppError) return raised;
   const number = oracleErrorNumber(raised);
   const message = raised instanceof Error ? raised.message : "";
-  const codes = codesOf(raised);
   // Invalid credentials, or an account locked or expired.
   if (number === 1017 || number === 28000 || number === 28001) {
     return new AppError("source_auth_failed");
   }
-  // Not open, unknown service.
-  if (number === 1033 || number === 1034 || number === 12514) {
+  // Not open, or a service its listener does not know (NJS-518).
+  if (
+    number === 1033 ||
+    number === 1034 ||
+    number === 12514 ||
+    /NJS-518/.test(message)
+  ) {
     return new AppError("source_unknown_database");
   }
   // DPI-1047: the thick client was asked for; it is not in the image.
   if (/DPI-1047/.test(message)) {
     return new AppError("source_unreachable", "thick");
+  }
+  // NJS-510: no connection in time.
+  if (/NJS-510/.test(message)) {
+    return new AppError("source_unreachable", "ETIMEDOUT", { cause: raised });
   }
   // NJS-123: the call ran past callTimeout; ORA-01013: cancelled.
   if (number === 1013 || /NJS-123|call timeout/i.test(message)) {
@@ -235,8 +245,8 @@ export function oracleSourceError(raised: unknown): AppError {
   if (/NJS-50[678]|certificate|self[- ]signed|SSL|TLS/i.test(message)) {
     return new AppError("source_tls_failed");
   }
-  const network = codes.find((code) => NETWORK_CODES.has(code));
-  if (network) return new AppError("source_unreachable", network);
+  const failed = connectionError(raised);
+  if (failed) return failed;
   if (/timeout|timed out/i.test(message)) return new AppError("source_timeout");
   return new AppError("source_unreachable");
 }
