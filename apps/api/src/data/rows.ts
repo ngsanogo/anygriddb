@@ -20,6 +20,7 @@ import {
   buildReadStatus,
   buildReadStatuses,
   buildLockForRowWrite,
+  buildReadFileHolders,
   buildReadHeldCells,
   buildRestoreRow,
   restoredCell,
@@ -34,7 +35,6 @@ import {
   isWritableType,
   MAX_READ_LIMIT,
   type ParameterizedSql,
-  quoteIdent,
   readsComputedText,
   type ReadSpec,
   type RowPlace,
@@ -716,17 +716,17 @@ export function visibleFields(
 }
 
 /**
- * True when the file `key` sits in an attachment field the reader may see,
+ * Of these files, those that sit in an attachment field the reader may see,
  * on a row where they see it. Rows are found on the physical table, then
- * counted through the engine so the row rules apply.
+ * read through the engine so the row rules apply.
  */
-export async function attachmentVisible(
+export async function filesShown(
   db: Database,
   engine: EngineCatalog,
-  key: string,
+  keys: readonly string[],
   /** Only this field, when the caller names one. */
   only?: string,
-): Promise<boolean> {
+): Promise<ReadonlySet<string>> {
   const access = engine.access;
   const id = engine.table.id;
   // A field shown on some rows only holds the file there (ADR 0144): each
@@ -749,24 +749,32 @@ export async function attachmentVisible(
     entry.names.push(column.name);
     byRule.set(ruleKey, entry);
   }
+  const shown = new Set<string>();
   for (const { rule, names } of byRule.values()) {
-    const holders = names
-      .map((name) => `${quoteIdent(name)} @> array[$1::text]`)
-      .join(" or ");
-    const found = await runStatement(db, {
-      text: `select "id" from ${quoteIdent(engine.table.physicalName)} where ${holders} limit ${MAX_READ_LIMIT}`,
-      values: [key],
-    });
-    const rowIds = found.map((row) => String(row.id));
-    if (rowIds.length === 0) continue;
-    const shown = rule ? keptBy(engine, rule) : engine;
-    const seen = await readTransaction(db, shown, async (run) => {
-      const [row] = await run(buildCountRows(shown, { rowIds }));
-      return Number(row?.total ?? 0) > 0;
-    });
-    if (seen) return true;
+    const left = [...new Set(keys)].filter((key) => !shown.has(key));
+    if (left.length === 0) break;
+    const holders = await runStatement<{ key: string; id: string }>(
+      db,
+      buildReadFileHolders({
+        table: engine.table.physicalName,
+        columns: names,
+        keys: left,
+      }),
+    );
+    const scoped = rule ? keptBy(engine, rule) : engine;
+    const rowIds = [...new Set(holders.map((holder) => holder.id))];
+    const seen = new Set<string>();
+    for (let start = 0; start < rowIds.length; start += MAX_READ_LIMIT) {
+      const chunk = rowIds.slice(start, start + MAX_READ_LIMIT);
+      for (const row of await rowsInScope(db, scoped, chunk, "rows.read")) {
+        seen.add(row);
+      }
+    }
+    for (const holder of holders) {
+      if (seen.has(holder.id)) shown.add(holder.key);
+    }
   }
-  return false;
+  return shown;
 }
 
 /** True when a field or row rule restricts the reader on the engine's table. */

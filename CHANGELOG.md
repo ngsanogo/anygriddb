@@ -24,6 +24,17 @@ over.
 **If an Alertmanager route reads the `subject` label of `backup.failed`,
 change it**: the label is gone.
 
+### Security
+
+- **Field and row rules hold for the links and the files a write names**
+  (GHSA-hh4g-rjcx-9xrr). A link to a row that a rule keeps from someone stays
+  when they write the rest of the list, where it was removed without a word. A
+  link written from the other table asks the right to write each row it
+  changes, as that row's own page does. Someone a rule narrows names only files
+  they sent, files they see on a row, and those the same cell held before, in
+  the app, the API and an import. Nobody else's writes change. Instances where
+  no table has a field or row rule were not concerned.
+
 ### Changed
 
 - **A Zulip channel takes another address.** It posted to a webhook Zulip

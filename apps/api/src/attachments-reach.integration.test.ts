@@ -18,6 +18,7 @@ import {
   fileIndexesMissing,
 } from "./data/file-indexes.js";
 import { readerEngine } from "./data/acl.js";
+import { importIntoTable, rowsSource } from "./data/import-commit.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import type { Env } from "./env.js";
 import { DiskStore } from "./files/index.js";
@@ -25,6 +26,16 @@ import { writeSettings } from "./settings.js";
 import { createTestDatabase } from "./test-database.js";
 import { browserFactory, errorCode } from "./trpc/caller.test-helpers.js";
 import { uploadSlots } from "./upload-slots.js";
+import { setMemberRole } from "./data/members.js";
+import { narrowOn } from "./data/rules.test-helpers.js";
+import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
+import {
+  createRows,
+  findLiveTable,
+  loadRowScope,
+  updateRows,
+} from "./services/rows.js";
+import { revertRow } from "./services/revert-row.js";
 
 const suffix = randomBytes(6).toString("hex");
 
@@ -293,5 +304,289 @@ describe("which file a key opens", () => {
     await buildFileIndexes(db, url, { error: vi.fn(), info: vi.fn() });
     expect(await canRead("no-such-cell")).toBe(false);
     expect(await canRead("waiting")).toBe(true);
+  });
+});
+
+describe("which files a write may name", () => {
+  const ruleSuffix = randomBytes(6).toString("hex");
+  const META = { source: "test" };
+  const { bus } = recordingBus();
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  let owner = "";
+  let editor = "";
+  let baseId = "";
+  let cases = "";
+  let visible = "";
+  let hidden = "";
+
+  const ruleKey = (name: string) =>
+    `att${ruleSuffix}${name}`.padEnd(30, "0").slice(0, 30);
+  const deps = () => ({ db, bus, log: () => undefined });
+  const scopeOf = async (userId: string) => {
+    const table = await findLiveTable(db, cases);
+    if (!table) throw new Error("no table");
+    return loadRowScope(
+      db,
+      { userId, bindings: await loadBindings(db, userId) },
+      table,
+    );
+  };
+  const addRuleFile = (name: string, by: string) =>
+    withAudit(db, { userId: by, source: "web" }, (tx) =>
+      tx
+        .insertInto("attachments")
+        .values({
+          key: ruleKey(name),
+          tableId: cases,
+          filename: `${name}.txt`,
+          mime: "text/plain",
+          size: 7,
+          createdBy: by,
+        })
+        .execute(),
+    );
+  const answer = (work: Promise<unknown>) =>
+    work.then(
+      () => "ok",
+      (error: unknown) => (error as { code?: string }).code ?? String(error),
+    );
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("attachments_rule");
+    db = created.db;
+    close = created.close;
+    [owner, editor] = (
+      await db
+        .insertInto("users")
+        .values([
+          { email: `owner3-${ruleSuffix}@example.org`, displayName: "Owner" },
+          { email: `editor3-${ruleSuffix}@example.org`, displayName: "Editor" },
+        ])
+        .returning("id")
+        .execute()
+    ).map((row) => row.id) as [string, string];
+    baseId = (await insertBase(db, owner, { name: "Cases" })).id;
+    await setMemberRole(db, owner, { baseId, userId: editor, role: "editor" });
+    cases = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Cases",
+        columns: [
+          { name: "title", label: "Title", fieldType: "text" as const },
+          { name: "ward", label: "Ward", fieldType: "text" as const },
+          { name: "doc", label: "Doc", fieldType: "attachment" as const },
+        ],
+      })
+    ).id;
+    [visible] = (await createRows(
+      deps(),
+      await scopeOf(owner),
+      [{ values: { title: "A", ward: "a" } }],
+      META,
+    )) as [string];
+    [hidden] = (await createRows(
+      deps(),
+      await scopeOf(owner),
+      [{ values: { title: "B", ward: "b" } }],
+      META,
+    )) as [string];
+    // The editor writes ward a of the cases, and sees no other.
+    await narrowOn(db, owner, {
+      tableId: cases,
+      userId: editor,
+      rowFilter: {
+        conjunction: "and",
+        conditions: [{ column: "ward", op: "is", value: "a" }],
+      },
+      columns: [
+        { column: "title", access: "write" },
+        { column: "ward", access: "write" },
+        { column: "doc", access: "write" },
+      ],
+    });
+    // A file the owner puts on the hidden row.
+    await addRuleFile("onhidden", owner);
+    await updateRows(
+      deps(),
+      await scopeOf(owner),
+      [{ rowId: hidden, values: { doc: [ruleKey("onhidden")] } }],
+      META,
+    );
+  }, 120_000);
+
+  afterAll(async () => {
+    await close?.();
+  });
+
+  it("refuses a file a rule keeps from its writer", async () => {
+    // Whoever sees a row opens its files: a file is named there only by
+    // someone who may open it already.
+    expect(
+      await answer(
+        updateRows(
+          deps(),
+          await scopeOf(editor),
+          [{ rowId: visible, values: { doc: [ruleKey("onhidden")] } }],
+          META,
+        ),
+      ),
+    ).toBe("invalid_attachment");
+  });
+
+  it("allows a key the writer uploaded, or one already shown to them", async () => {
+    await addRuleFile("mine", editor);
+    expect(
+      await answer(
+        updateRows(
+          deps(),
+          await scopeOf(editor),
+          [{ rowId: visible, values: { doc: [ruleKey("mine")] } }],
+          META,
+        ),
+      ),
+    ).toBe("ok");
+    // The owner puts a file on the editor's own visible row; the editor,
+    // who now sees it there, may keep it when they write that row again.
+    await addRuleFile("shared", owner);
+    await updateRows(
+      deps(),
+      await scopeOf(owner),
+      [
+        {
+          rowId: visible,
+          values: { doc: [ruleKey("mine"), ruleKey("shared")] },
+        },
+      ],
+      META,
+    );
+    expect(
+      await answer(
+        updateRows(
+          deps(),
+          await scopeOf(editor),
+          [
+            {
+              rowId: visible,
+              values: { doc: [ruleKey("mine"), ruleKey("shared")] },
+            },
+          ],
+          META,
+        ),
+      ),
+    ).toBe("ok");
+  });
+
+  /** Writes one row's files as `userId`: `ok`, or the refusal's code. */
+  const putFiles = async (
+    userId: string,
+    rowId: string,
+    names: readonly string[],
+  ) =>
+    answer(
+      updateRows(
+        deps(),
+        await scopeOf(userId),
+        [{ rowId, values: { doc: names.map(ruleKey) } }],
+        META,
+      ),
+    );
+
+  it("refuses it on a new row too", async () => {
+    expect(
+      await answer(
+        createRows(
+          deps(),
+          await scopeOf(editor),
+          [{ values: { title: "C", ward: "a", doc: [ruleKey("onhidden")] } }],
+          META,
+        ),
+      ),
+    ).toBe("invalid_attachment");
+  });
+
+  it("refuses it on the line of an import", async () => {
+    const scope = await scopeOf(editor);
+    await addRuleFile("imported", editor);
+    const result = await importIntoTable(db, {
+      userId: editor,
+      table: scope.table,
+      source: rowsSource(
+        ["title", "ward", "doc"],
+        [
+          ["own file", "a", ruleKey("imported")],
+          ["another's", "a", ruleKey("onhidden")],
+          ["no file", "a", ""],
+        ],
+      ),
+      mapping: [
+        { source: 0, column: "title" },
+        { source: 1, column: "ward" },
+        { source: 2, column: "doc" },
+      ],
+      addOptions: false,
+      canManage: false,
+      eventKey: `test:${randomBytes(4).toString("hex")}`,
+      rowScope: scope.engine,
+    });
+    expect(result).toMatchObject({ inserted: 2, failed: 1 });
+    expect(result.errors).toEqual([
+      expect.objectContaining({ line: 3, code: "invalid_attachment" }),
+    ]);
+    const reader = {
+      userId: editor,
+      bindings: await loadBindings(db, editor),
+    };
+    expect(
+      await visibleToReader({ db }, reader, cases, ruleKey("onhidden")),
+    ).toBe(false);
+  });
+
+  it("puts back a file just taken off its row, whoever sent it", async () => {
+    await addRuleFile("undone", owner);
+    expect(await putFiles(owner, visible, ["undone"])).toBe("ok");
+    // An undo writes again what the cell held: the file is on no row by
+    // then, and the row's own history is where the writer saw it.
+    expect(await putFiles(editor, visible, [])).toBe("ok");
+    expect(await putFiles(editor, visible, ["undone"])).toBe("ok");
+    // Someone no rule narrows reads every row's history.
+    await addRuleFile("freely", editor);
+    expect(await putFiles(owner, visible, ["freely"])).toBe("ok");
+    expect(await putFiles(owner, visible, [])).toBe("ok");
+    expect(await putFiles(owner, visible, ["freely"])).toBe("ok");
+  });
+
+  it("puts a row back to an earlier write that held a file", async () => {
+    await addRuleFile("earlier", owner);
+    expect(await putFiles(owner, visible, ["earlier"])).toBe("ok");
+    expect(await putFiles(editor, visible, [])).toBe("ok");
+    const event = await db
+      .selectFrom("auditEvents")
+      .select("id")
+      .where("tableId", "=", cases)
+      .where("recordId", "=", visible)
+      .where("userId", "=", editor)
+      .orderBy("occurredAt", "desc")
+      .executeTakeFirstOrThrow();
+    expect(
+      await answer(
+        revertRow(deps(), await scopeOf(editor), {
+          recordId: visible,
+          eventId: event.id,
+          field: "doc",
+          seen: { doc: [] },
+        }),
+      ),
+    ).toBe("ok");
+  });
+
+  it("does not take another row's history for this one's", async () => {
+    // The file left the hidden row: that row's history is as hidden.
+    await addRuleFile("left", owner);
+    expect(await putFiles(owner, hidden, ["onhidden", "left"])).toBe("ok");
+    expect(await putFiles(owner, hidden, ["onhidden"])).toBe("ok");
+    expect(await putFiles(editor, visible, ["left"])).toBe(
+      "invalid_attachment",
+    );
   });
 });

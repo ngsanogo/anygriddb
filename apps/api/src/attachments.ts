@@ -16,8 +16,10 @@ import {
   ATTACHMENT_MAX_BYTES_CEILING,
   attachmentIsRefused,
   type Binding,
+  buildReadFilesHeld,
   columnNameSchema,
   effectiveTableRole,
+  type EngineCatalog,
   type ErrorCode,
   isImageAttachmentMime,
   isInlineAttachmentMime,
@@ -25,7 +27,7 @@ import {
   ownValue,
 } from "@anygriddb/core";
 import { granted } from "./access/declaration.js";
-import type { Database } from "@anygriddb/db";
+import { type Database, runStatement } from "@anygriddb/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import sharp from "sharp";
 import { z } from "zod";
@@ -37,7 +39,7 @@ import { sniffContentType } from "./storage.js";
 import { readerEngine } from "./data/acl.js";
 import { liveBase, liveTable } from "./data/live.js";
 import { fileFieldsIndexed } from "./data/file-indexes.js";
-import { attachmentVisible } from "./data/rows.js";
+import { filesShown } from "./data/rows.js";
 import { publicErrorBody, logFault } from "./http.js";
 import { readGateSettings } from "./settings.js";
 import { cutIdleUpload, type UploadSlots } from "./upload-slots.js";
@@ -331,6 +333,97 @@ export async function assertAttachmentKeys(
   }
 }
 
+/** The files one cell is written with. */
+export type FileCell = {
+  /** The row written, when it is there already. */
+  rowId?: string | undefined;
+  field: string;
+  keys: readonly string[];
+};
+
+/**
+ * Among the cells a write fills, those that name a file their writer may
+ * not: one that is no file of this table, or that a form's answer has yet
+ * to claim, or that a rule keeps from them. Whoever sees a row opens its
+ * files (`visibleToReader`): a writer whom a rule narrows names there the
+ * files they sent, those they see on a row, and those the same cell held
+ * before, which its history shows them: an undo puts those back.
+ */
+export async function refusedFileCells<Cell extends FileCell>(
+  db: Database,
+  engine: EngineCatalog,
+  userId: string,
+  cells: readonly Cell[],
+): Promise<Cell[]> {
+  const named = [...new Set(cells.flatMap((cell) => cell.keys))];
+  if (named.length === 0) return [];
+  const files = await db
+    .selectFrom("attachments")
+    .select(["key", "createdBy"])
+    .where("tableId", "=", engine.table.id)
+    .where("key", "in", named)
+    .where("stagedShareId", "is", null)
+    .execute();
+  const known = new Set(files.map((file) => file.key));
+  if (!hidesFiles(engine)) {
+    return cells.filter((cell) => cell.keys.some((key) => !known.has(key)));
+  }
+  const reached = new Set(
+    files.flatMap((file) => (file.createdBy === userId ? [file.key] : [])),
+  );
+  const unsent = [...known].filter((key) => !reached.has(key));
+  if (unsent.length > 0) {
+    for (const key of await filesShown(db, engine, unsent)) reached.add(key);
+  }
+  const heldBefore = (
+    cell: FileCell,
+  ): Array<{ rowId: string; field: string; key: string }> => {
+    const { rowId, field } = cell;
+    if (rowId === undefined) return [];
+    return cell.keys.flatMap((key) =>
+      known.has(key) && !reached.has(key)
+        ? [{ rowId: rowId.toLowerCase(), field, key }]
+        : [],
+    );
+  };
+  const asked = cells.flatMap(heldBefore);
+  const place = (file: { rowId: string; field: string; key: string }) =>
+    `${file.rowId} ${file.field} ${file.key}`;
+  const held = new Set(
+    asked.length === 0
+      ? []
+      : (
+          await runStatement<{ rowId: string; field: string; key: string }>(
+            db,
+            buildReadFilesHeld({ tableId: engine.table.id, files: asked }),
+          )
+        ).map(place),
+  );
+  return cells.filter((cell) => {
+    const before = new Set(
+      heldBefore(cell).flatMap((file) =>
+        held.has(place(file)) ? [file.key] : [],
+      ),
+    );
+    return cell.keys.some((key) => !reached.has(key) && !before.has(key));
+  });
+}
+
+/** Whether a rule may keep a file of the engine's table from its reader. */
+function hidesFiles(engine: EngineCatalog): boolean {
+  const { access, table } = engine;
+  if (!access) return false;
+  return (
+    access.rowFilter(table.id) !== undefined ||
+    table.columns.some(
+      (column) =>
+        column.fieldType === "attachment" &&
+        (access.hidden(table.id, column.name) ||
+          access.shownOn?.(table.id, column.name) !== undefined),
+    )
+  );
+}
+
 /**
  * Replaces attachment keys in rows with their metadata, for display. Only
  * a file of this table has any: another's key reads as an unknown one.
@@ -415,7 +508,7 @@ export async function visibleToReader(
   if (!engine.access && !(await fileFieldsIndexed(deps.db, engine))) {
     return true;
   }
-  return attachmentVisible(deps.db, engine, key);
+  return (await filesShown(deps.db, engine, [key])).has(key);
 }
 
 async function tableAccess(

@@ -27,7 +27,11 @@ import {
 } from "@anygriddb/core";
 import { demand } from "../access/declaration.js";
 import type { Database } from "@anygriddb/db";
-import { assertAttachmentKeys } from "../attachments.js";
+import {
+  assertAttachmentKeys,
+  type FileCell,
+  refusedFileCells,
+} from "../attachments.js";
 import type { GivenProof } from "../auth/proofs.js";
 import { readerEngine } from "../data/acl.js";
 import { announceRows, type AnnounceDeps } from "../data/announce.js";
@@ -248,37 +252,59 @@ function linkedTables(
   ];
 }
 
+/** The file cells of one row's values, with the keys each is written with. */
+export function fileCellsOf(
+  engine: EngineCatalog,
+  values: Readonly<Record<string, CellValue>>,
+  rowId?: string,
+): FileCell[] {
+  return engine.table.columns.flatMap((column) => {
+    if (column.fieldType !== "attachment") return [];
+    const value = ownValue(values, column.name);
+    if (!Array.isArray(value) || value.length === 0) return [];
+    const keys = value.filter((key): key is string => typeof key === "string");
+    return [{ rowId, field: column.name, keys }];
+  });
+}
+
 /** The attachment keys these values write. */
 function attachmentKeys(scope: RowScope, rows: readonly RowInput[]): string[] {
-  const names = scope.engine.table.columns
-    .filter((column) => column.fieldType === "attachment")
-    .map((column) => column.name);
   return rows.flatMap((row) =>
-    names.flatMap((name) => {
-      const value = ownValue(row.values, name);
-      return Array.isArray(value)
-        ? value.filter((key): key is string => typeof key === "string")
-        : [];
-    }),
+    fileCellsOf(scope.engine, row.values).flatMap((cell) => cell.keys),
   );
 }
 
 /**
- * Attachment keys written in these values must belong to the table; a
- * public form's answer may carry only the files its link sent.
+ * The files written in these values are ones their writer may name
+ * (`refusedFileCells`); a public form's answer may carry only the files its
+ * link sent. `rows` match `existing` by place, and a new row has none.
  */
 async function assertAttachments(
   db: Database,
   scope: RowScope,
   rows: readonly RowInput[],
+  existing: readonly string[],
   stagedShareId: string | undefined,
 ): Promise<void> {
-  await assertAttachmentKeys(
-    db,
-    scope.table.id,
-    attachmentKeys(scope, rows),
-    stagedShareId,
+  if (stagedShareId !== undefined) {
+    await assertAttachmentKeys(
+      db,
+      scope.table.id,
+      attachmentKeys(scope, rows),
+      stagedShareId,
+    );
+    return;
+  }
+  const cells = rows.flatMap((row, index) =>
+    fileCellsOf(scope.engine, row.values, existing[index]),
   );
+  const refused = await refusedFileCells(
+    db,
+    scope.engine,
+    scope.actorId,
+    cells,
+  );
+  if (refused.length > 0) throw new AppError("invalid_attachment");
 }
 
 function relationColumn(scope: RowScope, name: string): EngineColumn {
@@ -287,10 +313,27 @@ function relationColumn(scope: RowScope, name: string): EngineColumn {
   return column;
 }
 
+/** Whether a link is kept as a key of the row that shows it: one row at most. */
+function holdsOneKey(column: EngineColumn): boolean {
+  return (
+    column.relation?.kind === "one_to_many" &&
+    column.relation.direction === "forward"
+  );
+}
+
+/** Whether writing a link writes the other table's foreign key. */
+function writesOtherKey(column: EngineColumn): boolean {
+  return (
+    column.relation?.kind === "one_to_many" &&
+    column.relation.direction === "inverse"
+  );
+}
+
 /**
- * A link may change only rows the actor can see on the other side. An
+ * A link may name only rows the actor can see on the other side. An
  * inverse one-to-many link writes the other table's foreign key, so it
- * also needs write access there, and that key must be writable.
+ * also needs write access there, and that key must be writable; which of
+ * its rows are written is asked apart (`assertKeysWritable`).
  */
 async function assertLinkAllowed(
   deps: RowServiceDeps,
@@ -300,8 +343,7 @@ async function assertLinkAllowed(
   const column = relationColumn(scope, link.column);
   const relation = column.relation;
   if (!relation) throw new AppError("invalid_relation");
-  const writesOther =
-    relation.direction === "inverse" && relation.kind === "one_to_many";
+  const writesOther = writesOtherKey(column);
   const targetTable = await findLiveTable(deps.db, relation.targetTableId);
   const role = targetTable
     ? effectiveTableRole(
@@ -360,18 +402,22 @@ async function writeLinks(
   return touched;
 }
 
-/** Checks every rule a write must satisfy before anything is written. */
-async function prepare(
+/**
+ * Checks every rule a write must satisfy before anything is written, and
+ * answers the rows with each link as the change it makes
+ * (`linksAsChanges`).
+ */
+async function prepare<Row extends RowInput>(
   deps: RowServiceDeps,
   scope: RowScope,
-  rows: readonly RowInput[],
+  given: readonly Row[],
   existing: readonly string[],
   stagedShareId?: string,
-): Promise<Map<string, EngineColumn>> {
-  assertFieldsWritable(scope.engine, touchedColumns(rows));
+): Promise<{ rows: Row[]; checked: Map<string, EngineColumn> }> {
+  assertFieldsWritable(scope.engine, touchedColumns(given));
   assertRequiredValues(
     scope.catalog.columns.filter((column) => column.tableId === scope.table.id),
-    rows.map((row) => row.values),
+    given.map((row) => row.values),
     existing.length > 0 ? "update" : "insert",
   );
   if (existing.length > 0) {
@@ -380,18 +426,138 @@ async function prepare(
       deps.db,
       scope.engine,
       existing,
-      touchedColumns(rows),
+      touchedColumns(given),
     );
   }
   const checked = new Map<string, EngineColumn>();
-  for (const row of rows) {
+  for (const row of given) {
     for (const link of row.links ?? []) {
       checked.set(link.column, await assertLinkAllowed(deps, scope, link));
     }
   }
-  await assertSelections(deps, scope, rows, existing, checked);
-  await assertAttachments(deps.db, scope, rows, stagedShareId);
-  return checked;
+  const shown = await linksShown(deps, scope, existing, checked);
+  await assertSelections(deps, scope, given, existing, checked, shown);
+  const rows = linksAsChanges(scope, given, existing, checked, shown);
+  await assertKeysWritable(deps, scope, rows, checked);
+  await assertAttachments(deps.db, scope, rows, existing, stagedShareId);
+  return { rows, checked };
+}
+
+/** The links each row shows its writer, by row then by field. */
+type LinksShown = ReadonlyMap<string, RowRecord>;
+
+/**
+ * The links the rows show their writer now, read once, in the fields that
+ * ask it: those limited to a selection and, where rules narrow the writer,
+ * all of them.
+ */
+async function linksShown(
+  deps: RowServiceDeps,
+  scope: RowScope,
+  existing: readonly string[],
+  checked: ReadonlyMap<string, EngineColumn>,
+): Promise<LinksShown> {
+  const asked = [...checked.values()].filter(
+    (column) =>
+      scope.engine.access !== undefined ||
+      column.config.selectFrom !== undefined,
+  );
+  if (asked.length === 0 || existing.length === 0) return new Map();
+  const read = await readByIds(
+    deps.db,
+    scope.engine,
+    existing,
+    "UTC",
+    asked.map((column) => column.name),
+  );
+  const byId = new Map(read.map((row) => [row.id, row]));
+  // An id of AnyGridDB's own may be written in capitals.
+  return new Map(
+    existing.flatMap((id) => {
+      const row = byId.get(id) ?? byId.get(id.toLowerCase());
+      return row ? [[id, row] as const] : [];
+    }),
+  );
+}
+
+/**
+ * Each link of a row already there as what it adds and removes, where rules
+ * narrow its writer. A whole list speaks for what the cell showed and for
+ * nothing else: a link to a row kept from the writer is not in the cell, so
+ * a list without it does not take it away. The key of a single link is
+ * replaced by the row a list names; emptied where the cell showed nothing,
+ * it stays.
+ */
+function linksAsChanges<Row extends RowInput>(
+  scope: RowScope,
+  rows: readonly Row[],
+  existing: readonly string[],
+  checked: ReadonlyMap<string, EngineColumn>,
+  shown: LinksShown,
+): Row[] {
+  if (scope.engine.access === undefined) return [...rows];
+  // A row named twice in one write shows the second what the first left.
+  const now = new Map<string, readonly string[]>();
+  return rows.map((row, index) => {
+    const id = existing[index];
+    if (id === undefined || !row.links?.length) return row;
+    const links = row.links.map((link): LinkWrite => {
+      const column = checked.get(link.column);
+      if (!column) return link;
+      const cell = `${id} ${link.column}`;
+      const before =
+        now.get(cell) ?? linkIds(ownValue(shown.get(id), link.column));
+      const had = new Set(before);
+      const asked = new Set("targetIds" in link ? link.targetIds : link.add);
+      const removed =
+        "targetIds" in link
+          ? before.filter((target) => !asked.has(target))
+          : link.remove.filter((target) => had.has(target));
+      const gone = new Set(removed);
+      now.set(cell, [
+        ...new Set([...before.filter((target) => !gone.has(target)), ...asked]),
+      ]);
+      if (holdsOneKey(column)) {
+        const empty = "targetIds" in link && asked.size + before.length === 0;
+        return empty ? { column: link.column, add: [], remove: [] } : link;
+      }
+      return {
+        column: link.column,
+        add: [...asked].filter((target) => !had.has(target)),
+        remove: removed,
+      };
+    });
+    return { ...row, links };
+  });
+}
+
+/**
+ * An inverse one-to-many link writes the key of each row it adds or
+ * removes: the actor may write that key on that row, as they would from the
+ * row itself. A row the list keeps is not written, and is not asked.
+ */
+async function assertKeysWritable(
+  deps: RowServiceDeps,
+  scope: RowScope,
+  rows: readonly RowInput[],
+  checked: ReadonlyMap<string, EngineColumn>,
+): Promise<void> {
+  for (const [name, column] of checked) {
+    const key = column.relation?.fkColumn;
+    const target = scope.engine.tables.get(
+      column.relation?.targetTableId ?? "",
+    );
+    if (!writesOtherKey(column) || !key || !target) continue;
+    const written = rows.flatMap((row) =>
+      (row.links ?? []).flatMap((link) =>
+        link.column === name ? namedTargets(link) : [],
+      ),
+    );
+    if (written.length === 0) continue;
+    const engine = { ...scope.engine, table: target };
+    await assertRowsInScope(deps.db, engine, written, "rows.write");
+    await assertFieldsInScope(deps.db, engine, written, [key]);
+  }
 }
 
 /**
@@ -405,22 +571,11 @@ async function assertSelections(
   rows: readonly RowInput[],
   existing: readonly string[],
   checked: ReadonlyMap<string, EngineColumn>,
+  shown: LinksShown,
 ): Promise<void> {
   const limited = [...checked.values()].filter(
     (column) => column.config.selectFrom !== undefined,
   );
-  if (limited.length === 0) return;
-  const current = new Map<string, RowRecord>();
-  if (existing.length > 0) {
-    const read = await readByIds(
-      deps.db,
-      scope.engine,
-      existing,
-      "UTC",
-      limited.map((column) => column.name),
-    );
-    for (const row of read) current.set(row.id, row);
-  }
   for (const column of limited) {
     const added = rows.flatMap((row, index) => {
       const link = row.links?.find((item) => item.column === column.name);
@@ -428,7 +583,7 @@ async function assertSelections(
       const id = existing[index];
       const had = new Set(
         linkIds(
-          id === undefined ? undefined : ownValue(current.get(id), column.name),
+          id === undefined ? undefined : ownValue(shown.get(id), column.name),
         ),
       );
       const asked = "targetIds" in link ? link.targetIds : link.add;
@@ -480,16 +635,17 @@ function withLinks(
   if (!row.links?.length) return row.values;
   const values: Record<string, CellValue> = { ...row.values };
   for (const link of row.links) {
-    const relation = relationColumn(scope, link.column).relation;
+    const named = namedTargets(link);
+    // A change that names no row writes nothing (`linksAsChanges`).
+    if (!("targetIds" in link) && named.length === 0) continue;
     if (
       !("targetIds" in link) ||
-      relation?.kind !== "one_to_many" ||
-      relation.direction !== "forward" ||
-      link.targetIds.length > 1
+      !holdsOneKey(relationColumn(scope, link.column)) ||
+      named.length > 1
     ) {
       throw new AppError("invalid_relation");
     }
-    values[link.column] = link.targetIds[0] ?? null;
+    values[link.column] = named[0] ?? null;
   }
   return values;
 }
@@ -649,9 +805,14 @@ export async function createRows(
   meta: WriteMeta,
   place?: RowPlace,
 ): Promise<string[]> {
-  const rows = withoutExponents(scope, given);
   if (place) await assertPlace(deps, scope, place);
-  const checked = await prepare(deps, scope, rows, [], meta.stagedShareId);
+  const { rows, checked } = await prepare(
+    deps,
+    scope,
+    withoutExponents(scope, given),
+    [],
+    meta.stagedShareId,
+  );
   const reason = resolveReason(scope, touchedColumns(rows), meta);
   if (isExternal(scope)) {
     await assertKeyTargetsUnsealed(deps, scope, rows);
@@ -813,9 +974,12 @@ export async function updateRows(
   given: readonly RowUpdate[],
   meta: WriteMeta,
 ): Promise<string[]> {
-  const updates = withoutExponents(scope, given);
-  const rowIds = updates.map((update) => update.rowId);
-  const checked = await prepare(deps, scope, updates, rowIds);
+  const { rows: updates, checked } = await prepare(
+    deps,
+    scope,
+    withoutExponents(scope, given),
+    given.map((update) => update.rowId),
+  );
   await assertUnchangedRowsExist(deps, scope, updates);
   const touched = touchedColumns(updates);
   const reason = resolveReason(scope, touched, meta);
@@ -1070,7 +1234,7 @@ export async function replaceLinks(
     );
     return;
   }
-  const checked = await prepare(
+  const { rows, checked } = await prepare(
     deps,
     scope,
     [{ values: {}, links: [link] }],
@@ -1081,7 +1245,7 @@ export async function replaceLinks(
     deps,
     scope,
     rowId,
-    [link],
+    rows.flatMap((row) => row.links),
     checked,
     reason,
     meta,

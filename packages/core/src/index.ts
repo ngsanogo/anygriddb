@@ -877,6 +877,8 @@ export {
   type KeptRowStamp,
   buildNonNullValues,
   buildReadJunction,
+  buildReadFileHolders,
+  buildReadFilesHeld,
   buildReadHolders,
   buildReadJunctionRows,
   buildReadReferencing,

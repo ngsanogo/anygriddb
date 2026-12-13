@@ -14,6 +14,8 @@ import {
   buildNonNullValues,
   buildReadCells,
   buildReadHeldCells,
+  buildReadFileHolders,
+  buildReadFilesHeld,
   buildReadHolders,
   buildReadJunction,
   buildReadJunctionRows,
@@ -679,6 +681,7 @@ describe("what a link is built on", () => {
   };
   const t = { table: "t_orders", column: "client" };
   const j = { junction: "j_orders_clients" };
+  const file = "att0123456789abcdefghij";
 
   it("builds each statement over names and ids it checked, the ids bound", () => {
     const built: Array<[ParameterizedSql, string, readonly string[]]> = [
@@ -719,6 +722,23 @@ describe("what a link is built on", () => {
       ],
       [buildReadJunction({ ...j, side: "left_id", id }), j.junction, [id]],
       [
+        buildReadFileHolders({
+          table: t.table,
+          columns: ["doc"],
+          keys: [file],
+        }),
+        t.table,
+        [file],
+      ],
+      [
+        buildReadFilesHeld({
+          tableId: other,
+          files: [{ rowId: id, field: "doc", key: file }],
+        }),
+        "audit_events",
+        [other, id, file],
+      ],
+      [
         buildReadHeldCells({ events: [id], columns: ["title"] }),
         "audit_events",
         [id],
@@ -741,6 +761,40 @@ describe("what a link is built on", () => {
         "invalid_table_name",
       ],
       [() => buildExistingIds({ table: t.table, ids: [] }), "invalid_limit"],
+      [
+        () =>
+          buildReadFileHolders({
+            table: t.table,
+            columns: [hostile],
+            keys: [file],
+          }),
+        "invalid_column_name",
+      ],
+      [
+        () =>
+          buildReadFileHolders({ table: t.table, columns: ["doc"], keys: [] }),
+        "invalid_limit",
+      ],
+      [
+        () =>
+          buildReadFilesHeld({
+            tableId: other,
+            files: [{ rowId: "1", field: "doc", key: file }],
+          }),
+        "invalid_row_id",
+      ],
+      [
+        () =>
+          buildReadFilesHeld({
+            tableId: other,
+            files: [{ rowId: id, field: hostile, key: file }],
+          }),
+        "invalid_column_name",
+      ],
+      [
+        () => buildReadFilesHeld({ tableId: other, files: [] }),
+        "invalid_limit",
+      ],
       [
         () => buildExistingIds({ table: t.table, ids: [id, "1"] }),
         "invalid_row_id",

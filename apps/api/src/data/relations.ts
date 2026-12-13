@@ -445,19 +445,19 @@ export async function setLinks(
                 )
               : listed;
             const wanted = new Set(targetIds);
-            for (const row of current) {
-              const id = String(row.id);
-              if (!wanted.has(id)) {
-                await runRows(
-                  tx,
-                  buildSetLink({
-                    table: target.physicalName,
-                    column: relation.fkColumn,
-                    rowId: id,
-                    targetId: null,
-                  }),
-                );
-              }
+            const leavingIds = current.flatMap((row) =>
+              wanted.has(String(row.id)) ? [] : [String(row.id)],
+            );
+            for (const id of leavingIds) {
+              await runRows(
+                tx,
+                buildSetLink({
+                  table: target.physicalName,
+                  column: relation.fkColumn,
+                  rowId: id,
+                  targetId: null,
+                }),
+              );
             }
             const have = new Set(current.map((row) => String(row.id)));
             const joining = targetIds.filter((id) => !have.has(id));
@@ -509,6 +509,12 @@ export async function setLinks(
                 );
               }
             }
+            // Their key was written: the writer's rule holds for what these
+            // rows become, as it does for a key written from their side.
+            await assertOwnRowsStayInRule(tx, { ...engine, table: target }, [
+              ...leavingIds,
+              ...joining,
+            ]);
             await sqlTag`select set_config('anygrid.table_id', ${input.tableId}, true)`.execute(
               tx,
             );

@@ -10,6 +10,7 @@ import type { LinkSelection } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
+import { setTableAcl } from "../data/acl.js";
 import { setMemberRole } from "../data/members.js";
 import { addRelation, linkCandidates } from "../data/relations.js";
 import { readByIds } from "../data/rows.js";
@@ -20,6 +21,11 @@ import { purgeItem } from "../data/trash.js";
 import { createView, loadView, trashView, updateView } from "../data/views.js";
 import { noFiles } from "../jobs.test-helpers.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
+import {
+  addLocalGroupMember,
+  createLocalGroup,
+  removeLocalGroupMember,
+} from "../scim/groups.js";
 import { createTestDatabase } from "../test-database.js";
 import {
   createRows,
@@ -231,6 +237,40 @@ describe("what a link may name", () => {
     });
   });
 
+  it("keeps a link it cannot see when a whole list is written without it", async () => {
+    // The owner puts a book on a shelf the editor sees and one it does not.
+    const placed = await book(owner, [shelf.open ?? "", shelf.hidden ?? ""]);
+    const scope = await scopeOf(books, editor);
+    // A whole list of what the editor sees must not drop the hidden shelf:
+    // the editor never knew it was there.
+    await replaceLinks(
+      deps(),
+      scope,
+      placed,
+      { column: "shelf", targetIds: [shelf.open ?? ""] },
+      META,
+    );
+    expect(await on(placed)).toEqual(["hidden", "open"]);
+    // Adding one it sees keeps the hidden shelf too.
+    await replaceLinks(
+      deps(),
+      scope,
+      placed,
+      { column: "shelf", targetIds: [shelf.open ?? "", shelf.also ?? ""] },
+      META,
+    );
+    expect(await on(placed)).toEqual(["also", "hidden", "open"]);
+    // Emptying its own view leaves the hidden shelf.
+    await replaceLinks(
+      deps(),
+      scope,
+      placed,
+      { column: "shelf", targetIds: [] },
+      META,
+    );
+    expect(await on(placed)).toEqual(["hidden"]);
+  });
+
   it("keeps a field's selection, and the links already there when it changes", async () => {
     const table = await findLiveTable(db, books);
     if (!table) throw new Error("no table");
@@ -408,6 +448,441 @@ describe("what a link may name", () => {
         { db, files: noFiles, log: () => undefined },
         { kind: "view", id: shared, actorId: owner },
       );
+    }
+  });
+});
+
+describe("an inverse one-to-many written from the one side", () => {
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  let owner = "";
+  let editor = "";
+  let baseId = "";
+  let orders = "";
+  let lines = "";
+  const line: Record<string, string> = {};
+  let order = "";
+  let renamersId = "";
+
+  const deps = () => ({ db, bus, log: () => undefined });
+  const scopeOf = async (id: string, userId: string) => {
+    const table = await findLiveTable(db, id);
+    if (!table) throw new Error("no table");
+    return loadRowScope(
+      db,
+      { userId, bindings: await loadBindings(db, userId) },
+      table,
+    );
+  };
+  const answer = (work: Promise<unknown>) =>
+    work.then(
+      () => "ok",
+      (error: unknown) => (error as { code?: string }).code ?? String(error),
+    );
+  /** The lines held under the order, by name, read as the owner. */
+  const under = async () => {
+    const [row] = await readByIds(
+      db,
+      (await scopeOf(orders, owner)).engine,
+      [order],
+      "UTC",
+      ["children"],
+    );
+    const ids = ((row?.children ?? []) as Array<{ id: string }>).map(
+      (item) => item.id,
+    );
+    return Object.keys(line)
+      .filter((name) => ids.includes(line[name] ?? ""))
+      .sort();
+  };
+  /** Whether a line still names the order, read as the owner. */
+  const stillUnder = async (name: string) => {
+    const [row] = await readByIds(
+      db,
+      (await scopeOf(lines, owner)).engine,
+      [line[name] ?? ""],
+      "UTC",
+      ["order"],
+    );
+    const held = (row?.order ?? []) as Array<{ id: string }>;
+    return held.some((item) => item.id === order);
+  };
+  const setChildren = (userId: string, ids: readonly string[]) =>
+    scopeOf(orders, userId).then((scope) =>
+      replaceLinks(
+        deps(),
+        scope,
+        order,
+        { column: "children", targetIds: [...ids] },
+        META,
+      ),
+    );
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("inverse_links");
+    db = created.db;
+    close = created.close;
+    [owner, editor] = (
+      await db
+        .insertInto("users")
+        .values(
+          ["owner2", "editor2"].map((name) => ({
+            email: `${name}-${suffix}@example.org`,
+            displayName: name,
+          })),
+        )
+        .returning("id")
+        .execute()
+    ).map((row) => row.id) as [string, string];
+    baseId = (await insertBase(db, owner, { name: "Depot" })).id;
+    await setMemberRole(db, owner, { baseId, userId: editor, role: "editor" });
+    orders = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Orders",
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      })
+    ).id;
+    lines = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Lines",
+        columns: [
+          { name: "title", label: "Title", fieldType: "text" },
+          { name: "ward", label: "Ward", fieldType: "text" },
+        ],
+      })
+    ).id;
+    // A line names one order (`order`); the order holds many (`children`).
+    await addRelation(db, owner, {
+      tableId: lines,
+      name: "order",
+      kind: "one_to_many",
+      targetTableId: orders,
+      twoWay: true,
+      inverseName: "children",
+    });
+    [order] = (await createRows(
+      deps(),
+      await scopeOf(orders, owner),
+      [{ values: { title: "An order" } }],
+      META,
+    )) as [string];
+    for (const [title, ward] of [
+      ["seen", "a"],
+      ["seen2", "a"],
+      ["hidden", "b"],
+      ["readable", "c"],
+      ["readable2", "c"],
+      ["keyless", "d"],
+    ] as const) {
+      const [id] = await createRows(
+        deps(),
+        await scopeOf(lines, owner),
+        [{ values: { title, ward } }],
+        META,
+      );
+      line[title] = id ?? "";
+    }
+    // The editor writes ward a of the lines, and sees no other.
+    await narrowOn(db, owner, {
+      tableId: lines,
+      userId: editor,
+      rowFilter: {
+        conjunction: "and",
+        conditions: [{ column: "ward", op: "is", value: "a" }],
+      },
+      columns: [
+        { column: "title", access: "write" },
+        { column: "ward", access: "write" },
+        { column: "order", access: "write" },
+      ],
+    });
+    // Through a group, they read ward c as well, and write none of it.
+    const readers = await createLocalGroup(db, owner, {
+      displayName: `Readers ${suffix}`,
+      description: null,
+    });
+    const table = { id: lines, baseId };
+    await setTableRole(db, owner, table, { groupId: readers.id }, "viewer");
+    await setTableAcl(db, owner, {
+      tableId: lines,
+      groupId: readers.id,
+      rowFilter: {
+        conjunction: "and",
+        conditions: [{ column: "ward", op: "is", value: "c" }],
+      },
+      columns: [],
+    });
+    await addLocalGroupMember(db, owner, {
+      groupId: readers.id,
+      userId: editor,
+    });
+    // Another writes ward d, its order apart: joined for one test alone.
+    const renamers = await createLocalGroup(db, owner, {
+      displayName: `Renamers ${suffix}`,
+      description: null,
+    });
+    await setTableRole(db, owner, table, { groupId: renamers.id }, "editor");
+    await setTableAcl(db, owner, {
+      tableId: lines,
+      groupId: renamers.id,
+      rowFilter: {
+        conjunction: "and",
+        conditions: [{ column: "ward", op: "is", value: "d" }],
+      },
+      columns: [
+        { column: "title", access: "write" },
+        { column: "ward", access: "read" },
+        { column: "order", access: "read" },
+      ],
+    });
+    renamersId = renamers.id;
+  }, 120_000);
+
+  afterAll(async () => {
+    await close?.();
+  });
+
+  it("keeps a child it cannot see when the one side is written without it", async () => {
+    await setChildren(owner, [line.seen ?? "", line.hidden ?? ""]);
+    expect(await under()).toEqual(["hidden", "seen"]);
+    // The editor sees only `seen`; writing the children it sees must not
+    // clear the key of the line it cannot see.
+    await setChildren(editor, [line.seen ?? "", line.seen2 ?? ""]);
+    expect(await stillUnder("hidden")).toBe(true);
+    expect(await under()).toEqual(["hidden", "seen", "seen2"]);
+    // Emptying its own view leaves the hidden line under the order.
+    await setChildren(editor, []);
+    expect(await stillUnder("hidden")).toBe(true);
+    expect(await under()).toEqual(["hidden"]);
+  });
+
+  it("refuses to name a child it cannot see, added or removed", async () => {
+    await setChildren(owner, [line.seen ?? "", line.hidden ?? ""]);
+    const scope = await scopeOf(orders, editor);
+    for (const link of [
+      { column: "children", add: [line.hidden ?? ""], remove: [] },
+      { column: "children", add: [], remove: [line.hidden ?? ""] },
+    ]) {
+      expect(await answer(replaceLinks(deps(), scope, order, link, META))).toBe(
+        "access_denied",
+      );
+    }
+    // Nothing moved.
+    expect(await stillUnder("hidden")).toBe(true);
+    expect(await under()).toEqual(["hidden", "seen"]);
+  });
+
+  it("leaves in the list a child it reads and may not write", async () => {
+    await setChildren(owner, [line.seen ?? "", line.readable ?? ""]);
+    // The whole list names every child the cell shows, the one that does
+    // not change included: only a child that changes asks the right to
+    // write it.
+    expect(
+      await answer(
+        setChildren(editor, [
+          line.seen ?? "",
+          line.readable ?? "",
+          line.seen2 ?? "",
+        ]),
+      ),
+    ).toBe("ok");
+    expect(await under()).toEqual(["readable", "seen", "seen2"]);
+  });
+
+  it("refuses to add or take away a child it reads and may not write", async () => {
+    await setChildren(owner, [line.seen ?? "", line.readable ?? ""]);
+    const scope = await scopeOf(orders, editor);
+    for (const link of [
+      // Left out of a whole list, then named.
+      { column: "children", targetIds: [line.seen ?? ""] },
+      { column: "children", add: [], remove: [line.readable ?? ""] },
+      {
+        column: "children",
+        targetIds: [line.seen ?? "", line.readable ?? "", line.readable2 ?? ""],
+      },
+      { column: "children", add: [line.readable2 ?? ""], remove: [] },
+    ]) {
+      expect(await answer(replaceLinks(deps(), scope, order, link, META))).toBe(
+        "access_denied",
+      );
+    }
+    expect(await under()).toEqual(["readable", "seen"]);
+  });
+
+  it("refuses a child it writes whose key it may only read", async () => {
+    await setChildren(owner, [line.seen ?? ""]);
+    const renamer = { groupId: renamersId, userId: editor };
+    await addLocalGroupMember(db, owner, renamer);
+    try {
+      const lineScope = await scopeOf(lines, editor);
+      const rename = [{ rowId: line.keyless ?? "", values: { title: "Line" } }];
+      expect(await answer(updateRows(deps(), lineScope, rename, META))).toBe(
+        "ok",
+      );
+      // As from the line itself.
+      expect(
+        await answer(
+          replaceLinks(
+            deps(),
+            lineScope,
+            line.keyless ?? "",
+            { column: "order", targetIds: [order] },
+            META,
+          ),
+        ),
+      ).toBe("access_denied");
+      expect(
+        await answer(
+          setChildren(editor, [line.seen ?? "", line.keyless ?? ""]),
+        ),
+      ).toBe("access_denied");
+      expect(await under()).toEqual(["seen"]);
+    } finally {
+      await removeLocalGroupMember(db, owner, renamer);
+    }
+  });
+
+  it("applies two lists for one row in order, the hidden child kept", async () => {
+    await setChildren(owner, [line.seen ?? "", line.hidden ?? ""]);
+    const list = (ids: string[]) => ({
+      // An id is the same in capitals.
+      rowId: order.toUpperCase(),
+      values: {},
+      links: [{ column: "children", targetIds: ids }],
+    });
+    await updateRows(
+      deps(),
+      await scopeOf(orders, editor),
+      [list([line.seen ?? "", line.seen2 ?? ""]), list([line.seen2 ?? ""])],
+      META,
+    );
+    expect(await under()).toEqual(["hidden", "seen2"]);
+    // The row's history says what it holds, the hidden child with the rest.
+    const event = await db
+      .selectFrom("auditEvents")
+      .select("newValue")
+      .where("tableId", "=", orders)
+      .where("recordId", "=", order)
+      .orderBy("occurredAt", "desc")
+      .orderBy("writeOrder", "desc")
+      .executeTakeFirstOrThrow();
+    expect(
+      [...(event.newValue as { children: string[] }).children].sort(),
+    ).toEqual([line.hidden ?? "", line.seen2 ?? ""].sort());
+    await updateRows(deps(), await scopeOf(orders, editor), [list([])], META);
+    expect(await under()).toEqual(["hidden"]);
+  });
+
+  it("writes none of a row's values when one of its links is refused", async () => {
+    await setChildren(owner, [line.seen ?? "", line.readable ?? ""]);
+    expect(
+      await answer(
+        updateRows(
+          deps(),
+          await scopeOf(orders, editor),
+          [
+            {
+              rowId: order,
+              values: { title: "Renamed" },
+              links: [{ column: "children", targetIds: [line.seen ?? ""] }],
+            },
+          ],
+          META,
+        ),
+      ),
+    ).toBe("access_denied");
+    const [row] = await readByIds(
+      db,
+      (await scopeOf(orders, owner)).engine,
+      [order],
+      "UTC",
+      ["title"],
+    );
+    expect(row?.title).toBe("An order");
+  });
+
+  it("holds a child to its writer's rule once the link is written", async () => {
+    // Written on the line itself, a key that pushes the line out of the
+    // rule is refused (ADR 0112): from the other side too.
+    await setChildren(owner, [line.seen ?? ""]);
+    const rules = (linked: boolean) =>
+      setTableAcl(db, owner, {
+        tableId: lines,
+        userId: editor,
+        rowFilter: {
+          conjunction: "and",
+          conditions: [
+            { column: "ward", op: "is", value: "a" },
+            ...(linked
+              ? [{ column: "order", op: "is_not_empty" as const }]
+              : []),
+          ],
+        },
+        columns: [
+          { column: "title", access: "write" },
+          { column: "ward", access: "write" },
+          { column: "order", access: "write" },
+        ],
+      });
+    await rules(true);
+    try {
+      expect(
+        await answer(
+          replaceLinks(
+            deps(),
+            await scopeOf(lines, editor),
+            line.seen ?? "",
+            { column: "order", targetIds: [] },
+            META,
+          ),
+        ),
+      ).toBe("row_outside_rule");
+      expect(await answer(setChildren(editor, []))).toBe("row_outside_rule");
+      expect(await under()).toEqual(["seen"]);
+    } finally {
+      await rules(false);
+    }
+  });
+
+  it("keeps a hidden row a single link names when the cell is emptied", async () => {
+    // From the lines, the order is one key: an editor who does not see the
+    // order it names sees an empty cell, and emptying it changes nothing.
+    await setChildren(owner, [line.seen ?? ""]);
+    const rule = (hidden: boolean) =>
+      narrowOn(db, owner, {
+        tableId: orders,
+        userId: editor,
+        rowFilter: hidden
+          ? {
+              conjunction: "and",
+              conditions: [{ column: "title", op: "is", value: "Another" }],
+            }
+          : null,
+        columns: [],
+      });
+    await rule(true);
+    try {
+      const scope = await scopeOf(lines, editor);
+      const [shown] = await readByIds(
+        db,
+        scope.engine,
+        [line.seen ?? ""],
+        "UTC",
+        ["order"],
+      );
+      expect(shown?.order ?? []).toEqual([]);
+      await replaceLinks(
+        deps(),
+        scope,
+        line.seen ?? "",
+        { column: "order", targetIds: [] },
+        META,
+      );
+      expect(await stillUnder("seen")).toBe(true);
+    } finally {
+      await rule(false);
     }
   });
 });
