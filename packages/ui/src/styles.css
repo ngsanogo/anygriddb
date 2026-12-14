@@ -282,17 +282,12 @@
  * for what is chosen, on the element and on all it holds.
  */
 @utility contrast-fill {
-  @media (forced-colors: active) {
-    & {
-      --ag-foreground: HighlightText;
-      --ag-muted-foreground: HighlightText;
-      --ag-primary: HighlightText;
-      --ag-ring: CanvasText;
-      background-color: Highlight !important;
-      color: HighlightText !important;
-      forced-color-adjust: none;
-    }
-  }
+  @apply forced-colors:forced-color-adjust-none;
+  @apply forced-colors:bg-[Highlight]! forced-colors:text-[HighlightText]!;
+  @apply forced-colors:[--ag-foreground:HighlightText];
+  @apply forced-colors:[--ag-muted-foreground:HighlightText];
+  @apply forced-colors:[--ag-primary:HighlightText];
+  @apply forced-colors:[--ag-ring:CanvasText];
 }
 /* The fills that say something by themselves, beside Tailwind's own rule. */
 @utility bg-primary {
@@ -315,35 +310,20 @@
 /* A colour that is the data (a swatch, a rule's band): kept in every theme. */
 @utility contrast-own {
   forced-color-adjust: none;
-  @media (forced-colors: active) {
-    & {
-      --ag-background: Canvas;
-      --ag-card: Canvas;
-      --ag-foreground: CanvasText;
-      --ag-border: CanvasText;
-      --ag-strong-border: CanvasText;
-      --ag-rule: CanvasText;
-      --ag-ring: CanvasText;
-    }
-  }
+  @apply forced-colors:[--ag-background:Canvas] forced-colors:[--ag-card:Canvas];
+  @apply forced-colors:[--ag-foreground:CanvasText];
+  @apply forced-colors:[--ag-border:CanvasText];
+  @apply forced-colors:[--ag-strong-border:CanvasText];
+  @apply forced-colors:[--ag-rule:CanvasText] forced-colors:[--ag-ring:CanvasText];
 }
 /* The edge of what its fill alone sets apart: a chip, a track, a tooltip. */
 @utility contrast-edge {
-  @media (forced-colors: active) {
-    & {
-      outline: 1px solid;
-      outline-offset: -1px;
-    }
-  }
+  @apply forced-colors:outline-1 forced-colors:-outline-offset-1;
 }
 /* Room kept for a border that comes with a state: seen in no theme. */
 @utility border-unseen {
   border-color: transparent;
-  @media (forced-colors: active) {
-    & {
-      border-color: Canvas;
-    }
-  }
+  @apply forced-colors:border-[Canvas];
 }
 
 /* Select option colours: one background/foreground pair per palette entry. */
