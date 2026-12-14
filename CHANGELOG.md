@@ -36,6 +36,18 @@ set in Administration. Remove the ones you no longer mean.
   copies it. `docs/operations.md` has the steps, for OpenID Connect and for
   SAML. With one provider set up, its button on the sign-in page reads "Sign
   in with your organization".
+- **The API's OpenAPI documents are written for client generators** (ADR 0205).
+  Functions and types take the tables' names (`listOrdersRecords`,
+  `OrdersRecord`) where they took their ids, what a read gives is described
+  apart from what a write takes, and every answer is described. The requests
+  and the answers have not changed: a client already written goes on as it
+  does, and one written again from the new document has other names.
+- **The API says which fields a token may not write**: `readOnly`, in a base's
+  list of tables, is now true of a field its reader may only see, and of a
+  client's table closed to writes. It was true of computed fields alone. A link
+  of a client's table is written from the table that holds its key, and is
+  read only on the other side, as it already was in fact; a refusal names it.
+  The API page of a base says the same.
 - **A syslog collector is told which instance speaks.** Each line names its
   sender by the host of `PUBLIC_URL`. It was the container's identifier, which
   changes with every update: a rule of your collector's that expects one is to
@@ -53,6 +65,14 @@ set in Administration. Remove the ones you no longer mean.
   said they could be set there, and the Compose files did not pass them on:
   nothing happened, and nothing said so. `compose.ca.yml` mounts the private
   authorities that `SMTP_CA_FILE`, `OIDC_CA_FILE` and `SYSLOG_CA_FILE` name.
+- **A client generated from the OpenAPI document works.** In Python, it read no
+  record that held a date and time, and could make no account with the
+  administration API. In any language, it did not learn the id of a record it
+  made, could not empty a field, and one that checks what it receives stopped
+  reading a table once a list gained an option.
+- **A new field keeps its letters that count for two.** "Main-d'œuvre" is
+  named `main_d_oeuvre` in the API, where it was `main_d_uvre`. Fields that
+  exist keep their name.
 - **`anygriddb trail verify` reads what a collector keeps as JSON**, where the
   message is a field of its own. Every batch was reported missing.
 - **A refused single sign-on says why.** A wrong client secret, a person who

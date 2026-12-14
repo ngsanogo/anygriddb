@@ -54,6 +54,41 @@ export function isReservedColumnName(name: string): boolean {
   return RESERVED_COLUMN_NAMES.has(name) || name.startsWith("ag_");
 }
 
+/** Letters that stand for two, or carry a stroke, which no form takes apart. */
+const WHOLE_LETTERS: Readonly<Record<string, string>> = {
+  œ: "oe",
+  Œ: "Oe",
+  æ: "ae",
+  Æ: "Ae",
+  ß: "ss",
+  ø: "o",
+  Ø: "O",
+  ł: "l",
+  Ł: "L",
+  đ: "d",
+  Đ: "D",
+};
+
+/** A text without its accents: `Main d'œuvre` becomes `Main d'oeuvre`. */
+function unaccented(text: string): string {
+  return text
+    .replace(/[œŒæÆßøØłŁđĐ]/g, (letter) => WHOLE_LETTERS[letter] ?? letter)
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+/**
+ * A name in capitals run together, as a program names a type: `Purchase
+ * orders (€)` becomes `PurchaseOrders`. Empty when the text holds no letter
+ * or digit of the Latin alphabet.
+ */
+export function pascalName(text: string): string {
+  return unaccented(text)
+    .split(/[^A-Za-z0-9]+/)
+    .map((word) => word.slice(0, 1).toUpperCase() + word.slice(1))
+    .join("");
+}
+
 /**
  * Derives a stable snake_case column name from a label, unique against
  * `taken`. `Prix TTC (€)` becomes `prix_ttc`, a clash becomes `prix_ttc_2`.
@@ -64,9 +99,7 @@ export function deriveColumnName(
 ): string {
   const base =
     trimRuns(
-      label
-        .normalize("NFKD")
-        .replace(/[̀-ͯ]/g, "")
+      unaccented(label)
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "_"),
       "_",

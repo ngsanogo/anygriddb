@@ -1,6 +1,7 @@
 import {
+  apiReadSchema,
   apiValueNote,
-  apiValueSchema,
+  apiWriteSchema,
   boundsText,
   type ColumnConfig,
   ERROR_CODES,
@@ -9,6 +10,7 @@ import {
 } from "@anygriddb/core";
 import { publicColumns } from "../trpc/catalog-shared.js";
 import { z } from "zod";
+import { tableIdentifiers } from "./openapi-names.js";
 import { listQuerySchema, MAX_RECORDS, recordQuerySchema } from "./types.js";
 
 /**
@@ -43,6 +45,76 @@ function namedParameters(schema: z.ZodObject): unknown[] {
   }));
 }
 
+type Schema = Record<string, unknown>;
+type Column = ReturnType<typeof publicColumns>[number];
+
+/** Which writes a table takes, whoever asks. */
+export type TableWrites = {
+  adds: boolean;
+  changes: boolean;
+  removes: boolean;
+  /** A client's table: a link is written where its key is held. */
+  external?: boolean;
+};
+/** A table of AnyGridDB's own takes them all. */
+export const EVERY_WRITE: TableWrites = {
+  adds: true,
+  changes: true,
+  removes: true,
+};
+
+export type DescribedTable = {
+  id: string;
+  name: string;
+  /** A client's table: ids are its key, and writes compare what was read. */
+  external?: boolean;
+  /** What its administrator opened, for a client's table. */
+  writes?: TableWrites;
+  columns: Column[];
+  /** The keys of its circuit's states and steps; compliance's otherwise. */
+  circuit?: { states: string[]; steps: string[] };
+};
+
+const TEXT: Schema = { type: "string" };
+const FLAG: Schema = { type: "boolean" };
+const UUID: Schema = { type: "string", format: "uuid" };
+
+const ref = (schema: string): Schema => ({
+  $ref: `#/components/schemas/${schema}`,
+});
+const response = (name: string): Schema => ({
+  $ref: `#/components/responses/${name}`,
+});
+const json = (schema: Schema): Schema => ({
+  content: { "application/json": { schema } },
+});
+const list = (items: Schema, more: Schema = {}): Schema => ({
+  type: "array",
+  items,
+  ...more,
+});
+
+/**
+ * What an answer holds. Every part is named as always there, and none is
+ * said to be the only ones: a later version may add some (ADR 0200).
+ */
+function answer(properties: Record<string, Schema>, more: Schema = {}): Schema {
+  return {
+    type: "object",
+    required: Object.keys(properties),
+    ...more,
+    properties,
+  };
+}
+
+/** What a request holds: a key it does not name is refused. */
+function request(
+  required: readonly string[],
+  properties: Record<string, Schema>,
+): Schema {
+  return { type: "object", required, additionalProperties: false, properties };
+}
+
 /**
  * What any request may meet before the server reads it: Node answers 431
  * to an address and headers longer than 16 KB together, a long filter or
@@ -55,22 +127,278 @@ export const TOO_LONG = {
   },
 };
 
+/**
+ * A refusal, as every route answers one. The codes are examples, not an
+ * `enum`: a later version adds some (ADR 0200), and a program written from a
+ * closed list would fail on the refusal rather than read it.
+ */
+export const API_ERROR = {
+  type: "object",
+  required: ["error", "code"],
+  properties: {
+    error: { type: "string", description: "English message, for people" },
+    code: {
+      type: "string",
+      examples: [...ERROR_CODES],
+      description:
+        "Stable code, for programs. `examples` holds those of this version; a later one may add some",
+    },
+    detail: {
+      type: "string",
+      description: "What the error is about, such as a field name",
+    },
+  },
+};
+
+/** The refusals the operations share, each told once. */
+const RESPONSES: Record<string, Schema> = {
+  InvalidRequest: { description: "Invalid request", ...json(ref("ApiError")) },
+  Unauthenticated: {
+    description: "Missing or invalid token",
+    ...json(ref("ApiError")),
+  },
+  Forbidden: {
+    description: "Role or token scope refuses the action",
+    ...json(ref("ApiError")),
+  },
+  UnknownBase: {
+    description: "Unknown or unreadable base",
+    ...json(ref("ApiError")),
+  },
+  UnknownTable: {
+    description: "Unknown or unreadable table, or record",
+    ...json(ref("ApiError")),
+  },
+  Conflict: {
+    description:
+      "Record locked or signed, changed since it was read, or a value already used",
+    ...json(ref("ApiError")),
+  },
+  ClientConflict: {
+    description:
+      "Row changed since it was read, gone, held by another write, or a value already used",
+    ...json(ref("ApiError")),
+  },
+  RateLimited: {
+    description: "Too many requests this minute",
+    headers: {
+      "Retry-After": {
+        description: "Seconds until the next request is taken",
+        schema: { type: "integer" },
+      },
+    },
+    ...json(ref("ApiError")),
+  },
+  TooLong: TOO_LONG["431"],
+};
+
 /** Why a write is made, where a field asks for it. */
-const REASON_HEADER = {
+const REASON: Schema = {
   name: "X-Reason",
   in: "header",
-  schema: { type: "string" },
+  schema: TEXT,
   description:
     "Why the change is made. A field that requires a reason refuses a write without one (400 `reason_required`). Percent-encode it to carry what a header cannot; its first 500 characters are kept.",
 };
 
-/** JSON type of a field in OpenAPI terms. */
-function fieldSchema(
-  column: ReturnType<typeof publicColumns>[number],
-): Record<string, unknown> {
+/** What describes the bases and their tables, and what records share. */
+const SCHEMAS: Record<string, Schema> = {
+  ApiError: API_ERROR,
+  Attachment: answer({
+    key: { ...TEXT, description: "What a write names the file by" },
+    label: TEXT,
+    filename: TEXT,
+    mime: TEXT,
+    size: { type: "integer", description: "Bytes" },
+    width: { type: ["integer", "null"], description: "An image's, in pixels" },
+    height: { type: ["integer", "null"] },
+    thumb: { ...FLAG, description: "Whether it has a thumbnail" },
+  }),
+  Base: answer({
+    id: UUID,
+    name: TEXT,
+    role: {
+      type: ["string", "null"],
+      description:
+        "owner, editor, commenter or viewer, or the names of the roles an administrator made that apply, joined by +; null when the token reaches only some of its tables, which the base's list of tables gives",
+    },
+    permissions: list(TEXT, {
+      description:
+        "What the roles that apply give on the base; empty when only roles on some of its tables apply",
+    }),
+  }),
+  BaseList: answer({ bases: list(ref("Base")) }),
+  BaseTableList: answer({ tables: list(ref("BaseTable")) }),
+  BaseTable: answer({ id: UUID, name: TEXT, fields: list(ref("TableField")) }),
+  TableField: answer({
+    name: { ...TEXT, description: "The key of its value in a record" },
+    label: TEXT,
+    type: TEXT,
+    kind: { ...TEXT, description: "What it reads as, which a filter goes by" },
+    primary: FLAG,
+    required: {
+      ...FLAG,
+      description: "A new record fills it; a change never empties it",
+    },
+    readOnly: {
+      ...FLAG,
+      description: "Whether a write that names it is refused",
+    },
+    config: { type: "object", description: "Its settings, by its type" },
+  }),
+  FieldKey: {
+    type: "string",
+    enum: ["name", "label"],
+    description:
+      "Whether `fields` keys a value by its field's name, as this document writes it, or by its label",
+  },
+  Typecast: {
+    type: "boolean",
+    description:
+      'Read loose values as their field keeps them (text, numbers, dates, option names). Nothing is cut, rounded, or guessed: a value that cannot be read exactly, such as 1,234 whose comma could be a decimal or a thousands separator, is refused as invalid_cell; a date such as 03/04/2026 that reads two ways, on a field with no date format, is refused as ambiguous_date. Several options or people may be one text, split at its commas, semicolons and lines: an item that holds one, starts with a double quote, or starts or ends with a space is written in double quotes, a quote in it doubled, as a CSV or Excel export writes it: "a, b", Plain. A JSON field takes an object or a list as it is; one that holds an integer past 9007199254740991 is sent as a text, which keeps every digit',
+  },
+};
+
+/** Ids of AnyGridDB's records: a comma list of them, or a JSON array. */
+const RECORD_ID =
+  "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+const RECORD_IDS = `^(?:${RECORD_ID}(?:,${RECORD_ID}){0,${String(MAX_RECORDS - 1)}}|\\[.+\\])$`;
+
+/**
+ * Where AnyGridDB's own records and a client's differ: how one is named, in
+ * an answer, a link and a list of ids, and what a write meets.
+ */
+const OWN = {
+  id: UUID,
+  time: { type: "string", format: "date-time" },
+  prefix: "",
+  conflict: "Conflict",
+  changed: "row_conflict",
+  ids: { type: "string", pattern: RECORD_IDS },
+  // What each id is, as the table's records name them: an id that names no
+  // record of this table is refused.
+  idsNote:
+    "Comma list of record ids (UUIDs), or a JSON array of them, 100 at most; any other id is refused as invalid_row_id",
+} as const;
+const CLIENT = {
+  id: {
+    type: "string",
+    description:
+      "The client table's key as text; a key of several columns as JSON",
+  },
+  time: {
+    type: ["string", "null"],
+    format: "date-time",
+    description:
+      "null: the client's table does not say when its rows were made or changed",
+  },
+  prefix: "Client",
+  conflict: "ClientConflict",
+  changed: "source_conflict",
+  ids: { type: "string", minLength: 1 },
+  idsNote:
+    "Comma list of the client table's keys as text, or a JSON array of them (a key of several columns as JSON), 100 at most",
+} as const;
+type Naming = typeof OWN | typeof CLIENT;
+
+/** A link, and what the writes answer, for records named that way. */
+function sharedByRecords({ id, prefix }: Naming): Record<string, Schema> {
+  return {
+    [`${prefix}Link`]: answer({
+      id,
+      label: { ...TEXT, description: "What its primary field reads as" },
+    }),
+    [`${prefix}WrittenRecord`]: answer({ id }),
+    [`${prefix}Written`]: answer({
+      records: list(ref(`${prefix}WrittenRecord`)),
+    }),
+    [`${prefix}DeletedRecord`]: answer({ id, deleted: FLAG }),
+    [`${prefix}Deleted`]: answer({
+      records: list(ref(`${prefix}DeletedRecord`)),
+    }),
+    [`${prefix}Step`]: answer({
+      id,
+      from: { ...TEXT, description: "The state the record left" },
+      to: { ...TEXT, description: "The state it took" },
+      transition: TEXT,
+    }),
+  };
+}
+
+function apiField(column: Column, external: boolean) {
   const options = (
     column.config as { options?: Array<{ name: string }> }
   ).options?.map((option) => option.name);
+  return {
+    fieldType: column.fieldType,
+    kind: column.kind,
+    external,
+    ...(options ? { options } : {}),
+  };
+}
+
+const said = (...parts: Array<string | undefined>) =>
+  parts.filter((part) => part !== undefined).join(". ");
+
+/** A field's value as a read gives it. */
+function readField(column: Column, external: boolean): Schema {
+  return {
+    description: column.description ?? column.label,
+    ...apiReadSchema(apiField(column, external)),
+  };
+}
+
+type WrittenColumn = Pick<
+  Column,
+  "fieldType" | "access" | "insertable" | "relation"
+>;
+
+const isWritten = (column: WrittenColumn, writes: TableWrites) =>
+  takesApiWrites({
+    fieldType: column.fieldType,
+    relation: column.relation,
+    external: writes.external === true,
+  });
+
+/** Whether the caller may change the field of a record that exists. */
+function takesChanges(column: WrittenColumn, writes: TableWrites): boolean {
+  return (
+    writes.changes && isWritten(column, writes) && column.access === "write"
+  );
+}
+
+/** Whether the caller may write the field, on a new record or on any. */
+export function takesWrites(
+  column: WrittenColumn,
+  writes: TableWrites,
+): boolean {
+  return (
+    takesChanges(column, writes) ||
+    (writes.adds && isWritten(column, writes) && column.insertable)
+  );
+}
+
+/** Which writes a program may send the table, given the fields it may write. */
+function writesOf(table: DescribedTable): TableWrites {
+  const writes = table.writes ?? EVERY_WRITE;
+  return {
+    ...writes,
+    changes: table.columns.some((column) => takesChanges(column, writes)),
+  };
+}
+
+/** A schema that takes null too, which empties the field. */
+function orNull(schema: Schema): Schema {
+  const closed = schema.enum as unknown[] | undefined;
+  return {
+    ...schema,
+    type: [schema.type, "null"],
+    ...(closed === undefined ? {} : { enum: [...closed, null] }),
+  };
+}
+
+/** A field's value as a write takes it, with the rules it is held to. */
+function writtenField(column: Column, table: DescribedTable): Schema {
   const rules = column.config as Pick<
     ColumnConfig,
     "min" | "max" | "maxLength" | "mask"
@@ -78,20 +406,8 @@ function fieldSchema(
   const bounded =
     column.fieldType === "number" &&
     (rules.min !== undefined || rules.max !== undefined);
-  const notes = [
-    column.description ?? column.label,
-    apiValueNote(column.fieldType),
-    // A decimal travels as text: its bounds are said, not typed (ADR 0141).
-    bounded ? `Takes ${boundsText(rules)}` : undefined,
-  ].filter((part) => part !== undefined);
-  return {
-    description: notes.join(". "),
-    ...(takesApiWrites(column.fieldType) ? {} : { readOnly: true }),
-    ...apiValueSchema({
-      fieldType: column.fieldType,
-      kind: column.kind,
-      ...(options ? { options } : {}),
-    }),
+  const value = {
+    ...apiWriteSchema(apiField(column, table.external === true)),
     ...(column.fieldType === "text" && rules.maxLength !== undefined
       ? { maxLength: rules.maxLength }
       : {}),
@@ -99,408 +415,317 @@ function fieldSchema(
       ? { pattern: maskPattern(rules.mask) }
       : {}),
   };
+  return {
+    description: said(
+      column.description ?? column.label,
+      apiValueNote(column.fieldType),
+      // A decimal travels as text: its bounds are said, not typed (ADR 0141).
+      bounded ? `Takes ${boundsText(rules)}` : undefined,
+      column.required ? "Required" : undefined,
+      takesChanges(column, table.writes ?? EVERY_WRITE)
+        ? undefined
+        : "Written on a new record only",
+    ),
+    ...(column.required ? value : orNull(value)),
+  };
 }
 
-/** Ids of AnyGridDB's records: a comma list of them, or a JSON array. */
-const RECORD_ID =
-  "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
-const RECORD_IDS = `^(?:${RECORD_ID}(?:,${RECORD_ID}){0,${String(MAX_RECORDS - 1)}}|\\[.+\\])$`;
-
-export function buildOpenApi(
-  base: { id: string; name: string },
-  tableList: Array<{
-    id: string;
-    name: string;
-    /** A client's table: ids are its key, and writes compare what was read. */
-    external?: boolean;
-    columns: ReturnType<typeof publicColumns>;
-    /** The keys of its circuit's states and steps; compliance's otherwise. */
-    circuit?: { states: string[]; steps: string[] };
-  }>,
-  serverUrl: string,
-) {
-  const paths: Record<string, unknown> = {};
-  const schemas: Record<string, unknown> = {
-    Link: {
-      type: "object",
-      properties: {
-        id: { type: "string", format: "uuid" },
-        label: { type: "string" },
-      },
-    },
-    Attachment: {
-      type: "object",
-      properties: {
-        key: { type: "string" },
-        filename: { type: "string" },
-        mime: { type: "string" },
-        size: { type: "integer" },
-        thumb: { type: "boolean" },
-      },
-    },
-    Error: {
-      type: "object",
-      required: ["error", "code"],
-      properties: {
-        error: { type: "string", description: "English message, for people" },
-        code: {
-          type: "string",
-          enum: ERROR_CODES,
-          description: "Stable code, for programs",
-        },
-        detail: {
-          type: "string",
-          description: "What the error is about, such as a field name",
-        },
-      },
-    },
-  };
-  // The routes that lead to the tables, and to this document.
-  const json = (schema: unknown) => ({ "application/json": { schema } });
-  const text = { type: "string" };
-  const flag = { type: "boolean" };
-  const refused = {
-    "401": { description: "Missing or invalid token" },
-    "404": { description: "Unknown or unreadable base" },
-    "429": { description: "Rate limited" },
-    ...TOO_LONG,
-  };
-  paths["/bases"] = {
-    get: {
-      summary: "List the bases the token reaches",
-      tags: ["Bases"],
-      responses: {
-        "200": {
-          description:
-            "Bases the token reaches through a role on the base or on one of its tables, each with the role the token has on the base itself",
-          content: json({
-            type: "object",
-            properties: {
-              bases: {
-                type: "array",
-                items: {
-                  type: "object",
-                  properties: {
-                    id: { type: "string", format: "uuid" },
-                    name: text,
-                    role: {
-                      type: ["string", "null"],
-                      description:
-                        "owner, editor, commenter or viewer, or the names of the roles an administrator made that apply, joined by +; null when the token reaches only some of its tables, which the base's list of tables gives",
-                    },
-                    permissions: {
-                      type: "array",
-                      items: { type: "string" },
-                      description:
-                        "What the roles that apply give on the base; empty when only roles on some of its tables apply",
-                    },
-                  },
-                },
-              },
-            },
-          }),
-        },
-        "401": refused["401"],
-        "429": refused["429"],
-        ...TOO_LONG,
-      },
-    },
-  };
-  paths[`/bases/${base.id}/tables`] = {
-    get: {
-      summary: `List the tables of ${base.name}, with their fields`,
-      tags: ["Bases"],
-      responses: {
-        "200": {
-          description: "Tables the token reads, in the base's order",
-          content: json({
-            type: "object",
-            properties: {
-              tables: {
-                type: "array",
-                items: {
-                  type: "object",
-                  properties: {
-                    id: { type: "string", format: "uuid" },
-                    name: text,
-                    fields: {
-                      type: "array",
-                      items: {
-                        type: "object",
-                        properties: {
-                          name: text,
-                          label: text,
-                          type: text,
-                          kind: text,
-                          primary: flag,
-                          required: flag,
-                          readOnly: flag,
-                          config: { type: "object" },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          }),
-        },
-        ...refused,
-      },
-    },
-  };
-  paths[`/bases/${base.id}/openapi.json`] = {
-    get: {
-      summary: "This document",
-      tags: ["Bases"],
-      responses: {
-        "200": {
-          description: "OpenAPI 3.1, written for the tables the token reads",
-          content: json({ type: "object" }),
-        },
-        ...refused,
-      },
-    },
-  };
-  for (const table of tableList) {
-    const schemaName = `Table_${table.id.replace(/-/g, "")}`;
-    const recordId = table.external
-      ? {
-          type: "string",
-          description:
-            "The client table's key as text; a key of several columns as JSON",
-        }
-      : { type: "string", format: "uuid" };
-    schemas[schemaName] = {
+/** One table's schemas, each named from the table's own name. */
+function tableSchemas(
+  table: DescribedTable,
+  name: string,
+  naming: Naming,
+): Record<string, Schema> {
+  const external = table.external === true;
+  const states = table.circuit?.states ?? [
+    "draft",
+    "submitted",
+    "locked",
+    "signed",
+  ];
+  const writes = writesOf(table);
+  const batch = (item: string) =>
+    request(["records"], {
+      records: list(ref(item), { minItems: 1, maxItems: MAX_RECORDS }),
+      typecast: ref("Typecast"),
+      fieldKey: ref("FieldKey"),
+    });
+  // As `createBodySchema` and `updateBodySchema` read them: a key either
+  // does not name is refused, and a new record's id is the instance's.
+  const input = {
+    [`${name}Input`]: {
       type: "object",
       title: table.name,
+      description: `What a write gives a record of ${table.name}. A field left out is left as it is, and null empties one`,
       properties: Object.fromEntries(
-        table.columns.map((column) => [column.name, fieldSchema(column)]),
+        table.columns
+          .filter((column) => takesWrites(column, table.writes ?? EVERY_WRITE))
+          .map((column) => [column.name, writtenField(column, table)]),
       ),
-    };
-    const recordTime = table.external
-      ? {
-          type: ["string", "null"],
-          format: "date-time",
-          description:
-            "null: the client's table does not say when its rows were made or changed",
-        }
-      : { type: "string", format: "date-time" };
-    const record = {
+    },
+  };
+  const creation = {
+    [`${name}New`]: request(["fields"], { fields: ref(`${name}Input`) }),
+    [`${name}Creation`]: batch(`${name}New`),
+  };
+  const update = {
+    [`${name}Change`]: request(["id", "fields"], {
+      id: naming.id,
+      fields: ref(`${name}Input`),
+      expected: {
+        ...ref(`${name}Input`),
+        description: `What you last read in the fields you change: the update is refused (409, ${naming.changed}) if they changed since. Left out, the update is not compared`,
+      },
+    }),
+    [`${name}Update`]: batch(`${name}Change`),
+  };
+  return {
+    ...(writes.adds || writes.changes ? input : {}),
+    ...(writes.adds ? creation : {}),
+    ...(writes.changes ? update : {}),
+    [`${name}Fields`]: {
       type: "object",
-      properties: {
-        id: recordId,
-        createdTime: recordTime,
-        lastModifiedTime: recordTime,
-        status: {
-          type: "string",
-          description: "The record's state in its table's circuit",
-          enum: table.circuit?.states ?? [
-            "draft",
-            "submitted",
-            "locked",
-            "signed",
-          ],
-        },
-        fields: { $ref: `#/components/schemas/${schemaName}` },
+      title: table.name,
+      description: `What a record of ${table.name} holds. A field that holds nothing is left out`,
+      properties: Object.fromEntries(
+        table.columns.map((column) => [
+          column.name,
+          readField(column, external),
+        ]),
+      ),
+    },
+    [`${name}Record`]: answer({
+      id: naming.id,
+      createdTime: naming.time,
+      lastModifiedTime: naming.time,
+      status: {
+        type: "string",
+        description: `The key of the record's state in its table's circuit, which may gain others: ${states.join(", ")}`,
       },
-    };
-    // As `createBodySchema` and `updateBodySchema` read them: a key either
-    // does not name is refused, and a new record's id is the instance's.
-    const fields = { $ref: `#/components/schemas/${schemaName}` };
-    const writeRequest = (items: {
-      required: string[];
-      properties: Record<string, unknown>;
-    }) => ({
-      type: "object",
-      required: ["records"],
-      additionalProperties: false,
-      properties: {
-        records: {
-          type: "array",
-          minItems: 1,
-          maxItems: MAX_RECORDS,
-          items: { type: "object", additionalProperties: false, ...items },
-        },
-        typecast: {
-          type: "boolean",
-          description:
-            'Read loose values as their field keeps them (text, numbers, dates, option names). Nothing is cut, rounded, or guessed: a value that cannot be read exactly, such as 1,234 whose comma could be a decimal or a thousands separator, is refused as invalid_cell; a date such as 03/04/2026 that reads two ways, on a field with no date format, is refused as ambiguous_date. Several options or people may be one text, split at its commas, semicolons and lines: an item that holds one, starts with a double quote, or starts or ends with a space is written in double quotes, a quote in it doubled, as a CSV or Excel export writes it: "a, b", Plain. A JSON field takes an object or a list as it is; one that holds an integer past 9007199254740991 is sent as a text, which keeps every digit',
-        },
-        fieldKey: { type: "string", enum: ["name", "label"] },
+      fields: ref(`${name}Fields`),
+    }),
+    [`${name}Page`]: answer({
+      records: list(ref(`${name}Record`)),
+      total: {
+        type: "integer",
+        description: "The records the request matches, every page together",
       },
-    });
-    const createRequest = writeRequest({
-      required: ["fields"],
-      properties: { fields },
-    });
-    const updateRequest = writeRequest({
-      required: ["id", "fields"],
-      properties: {
-        id: recordId,
-        fields,
-        expected: {
-          ...fields,
-          description: `What you last read in the fields you change: the update is refused (409, ${table.external ? "source_conflict" : "row_conflict"}) if they changed since. Left out, the update is not compared`,
-        },
+      totalEstimated: {
+        type: "boolean",
+        description:
+          "Whether `total` is an estimate: the table is read whole and holds more than a million records, or counting them took too long. Ask `exactTotal` for the count",
       },
-    });
-    const errors = {
-      "400": {
-        description: "Invalid request",
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/Error" },
-          },
-        },
+      offset: { type: "integer" },
+    }),
+    [`${name}Transition`]: request(["transition"], {
+      transition: {
+        type: "string",
+        enum: table.circuit?.steps ?? ["submit", "lock", "sign", "unlock"],
       },
-      "401": { description: "Missing or invalid token" },
-      "403": { description: "Role or token scope refuses the action" },
-      "404": { description: "Unknown or unreadable table" },
-      "409": {
-        description: table.external
-          ? "Row changed since it was read, gone, held by another write, or a value already used"
-          : "Row locked or signed",
-      },
-      "429": { description: "Rate limited" },
-      ...TOO_LONG,
-    };
-    paths[`/tables/${table.id}/records`] = {
+      reason: { type: "string", minLength: 1, maxLength: 500 },
+    }),
+  };
+}
+
+/**
+ * One table's operations, by their path: those the table takes. What the
+ * caller's roles refuse is still there, and answers 403.
+ */
+function tablePaths(
+  table: DescribedTable,
+  name: string,
+  naming: Naming,
+): Record<string, Schema> {
+  const tags = [name];
+  const writes = writesOf(table);
+  const refusals = {
+    "400": response("InvalidRequest"),
+    "401": response("Unauthenticated"),
+    "403": response("Forbidden"),
+    "404": response("UnknownTable"),
+    "409": response(naming.conflict),
+    "429": response("RateLimited"),
+    "431": response("TooLong"),
+  };
+  const answers = (description: string, schema: string) => ({
+    "200": { description, ...json(ref(schema)) },
+    ...refusals,
+  });
+  const body = (schema: Schema) => ({ required: true, ...json(schema) });
+  const reason = { $ref: "#/components/parameters/reason" };
+  const recordId = {
+    name: "recordId",
+    in: "path",
+    required: true,
+    schema: naming.id,
+  };
+  const records = `/tables/${table.id}/records`;
+  return {
+    [records]: {
       get: {
+        operationId: `list${name}Records`,
         summary: `List ${table.name}`,
-        tags: [table.name],
+        tags,
         parameters: namedParameters(listQuerySchema),
-        responses: {
-          "200": {
-            description: "Records",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    records: { type: "array", items: record },
-                    total: {
-                      type: "integer",
-                      description:
-                        "The records the request matches, every page together",
-                    },
-                    totalEstimated: {
-                      type: "boolean",
-                      description:
-                        "Whether `total` is an estimate: the table is read whole and holds more than a million records, or counting them took too long. Ask `exactTotal` for the count",
-                    },
-                    offset: { type: "integer" },
-                  },
-                },
-              },
+        responses: answers("Records", `${name}Page`),
+      },
+      ...(writes.adds
+        ? {
+            post: {
+              operationId: `create${name}Records`,
+              summary: `Create ${table.name} records`,
+              tags,
+              parameters: [reason],
+              requestBody: body(ref(`${name}Creation`)),
+              responses: answers(
+                "The new records' ids, in the order sent",
+                `${naming.prefix}Written`,
+              ),
             },
-          },
-          ...errors,
-        },
-      },
-      post: {
-        summary: `Create ${table.name} records`,
-        tags: [table.name],
-        parameters: [REASON_HEADER],
-        requestBody: {
-          required: true,
-          content: { "application/json": { schema: createRequest } },
-        },
-        responses: { "200": { description: "Created ids" }, ...errors },
-      },
-      patch: {
-        summary: `Update ${table.name} records`,
-        tags: [table.name],
-        parameters: [REASON_HEADER],
-        requestBody: {
-          required: true,
-          content: { "application/json": { schema: updateRequest } },
-        },
-        responses: { "200": { description: "Updated ids" }, ...errors },
-      },
-      delete: {
-        summary: `Delete ${table.name} records`,
-        tags: [table.name],
-        parameters: [
-          {
-            name: "records",
-            in: "query",
-            required: true,
-            schema: table.external
-              ? { type: "string", minLength: 1 }
-              : { type: "string", pattern: RECORD_IDS },
-            // What each id is, as the table's records name them: an id
-            // that names no record of this table is refused.
-            description: table.external
-              ? "Comma list of the client table's keys as text, or a JSON array of them (a key of several columns as JSON), 100 at most"
-              : "Comma list of record ids (UUIDs), or a JSON array of them, 100 at most; any other id is refused as invalid_row_id",
-          },
-          REASON_HEADER,
-        ],
-        responses: { "200": { description: "Deleted ids" }, ...errors },
-      },
-    };
-    paths[`/tables/${table.id}/records/{recordId}`] = {
+          }
+        : {}),
+      ...(writes.changes
+        ? {
+            patch: {
+              operationId: `update${name}Records`,
+              summary: `Update ${table.name} records`,
+              tags,
+              parameters: [reason],
+              requestBody: body(ref(`${name}Update`)),
+              responses: answers("Updated ids", `${naming.prefix}Written`),
+            },
+          }
+        : {}),
+      ...(writes.removes
+        ? {
+            delete: {
+              operationId: `delete${name}Records`,
+              summary: `Delete ${table.name} records`,
+              tags,
+              parameters: [
+                {
+                  name: "records",
+                  in: "query",
+                  required: true,
+                  schema: naming.ids,
+                  description: naming.idsNote,
+                },
+                reason,
+              ],
+              responses: answers("Deleted ids", `${naming.prefix}Deleted`),
+            },
+          }
+        : {}),
+    },
+    [`${records}/{recordId}`]: {
       get: {
+        operationId: `get${name}Record`,
         summary: `Get one ${table.name} record`,
-        tags: [table.name],
-        parameters: [
-          {
-            name: "recordId",
-            in: "path",
-            required: true,
-            schema: recordId,
-          },
-          ...namedParameters(recordQuerySchema),
-        ],
-        responses: {
-          "200": {
-            description: "Record",
-            content: { "application/json": { schema: record } },
-          },
-          ...errors,
-        },
+        tags,
+        parameters: [recordId, ...namedParameters(recordQuerySchema)],
+        responses: answers("Record", `${name}Record`),
       },
-    };
-    paths[`/tables/${table.id}/records/{recordId}/transition`] = {
+    },
+    [`${records}/{recordId}/transition`]: {
       post: {
+        operationId: `transition${name}Record`,
         summary: `Take a step of a ${table.name} record's circuit`,
         description:
           "Moves the record by one step of its table's circuit, for the caller's roles. A step that asks a signature is taken in the application.",
-        tags: [table.name],
-        parameters: [
-          { name: "recordId", in: "path", required: true, schema: recordId },
-        ],
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: ["transition"],
-                properties: {
-                  transition: {
-                    type: "string",
-                    enum: table.circuit?.steps ?? [
-                      "submit",
-                      "lock",
-                      "sign",
-                      "unlock",
-                    ],
-                  },
-                  reason: { type: "string", minLength: 1, maxLength: 500 },
-                },
-                additionalProperties: false,
-              },
-            },
-          },
-        },
+        tags,
+        parameters: [recordId],
+        requestBody: body(ref(`${name}Transition`)),
+        responses: answers(
+          "The state the record left and took",
+          `${naming.prefix}Step`,
+        ),
+      },
+    },
+  };
+}
+
+/** A table's tag is one word: this one, of two, is never a table's. */
+const BASE_TAG = "Base catalog";
+
+/** The routes that lead to the tables, and to this document. */
+function basePaths(base: { id: string; name: string }): Record<string, Schema> {
+  const tags = [BASE_TAG];
+  const anyone = {
+    "401": response("Unauthenticated"),
+    "429": response("RateLimited"),
+    "431": response("TooLong"),
+  };
+  const refusals = { ...anyone, "404": response("UnknownBase") };
+  return {
+    "/bases": {
+      get: {
+        operationId: "listBases",
+        summary: "List the bases the token reaches",
+        tags,
         responses: {
-          "200": { description: "The state the record left and took" },
-          ...errors,
+          "200": {
+            description:
+              "Bases the token reaches through a role on the base or on one of its tables, each with the role the token has on the base itself",
+            ...json(ref("BaseList")),
+          },
+          ...anyone,
         },
       },
-    };
+    },
+    [`/bases/${base.id}/tables`]: {
+      get: {
+        operationId: "listTables",
+        summary: `List the tables of ${base.name}, with their fields`,
+        tags,
+        responses: {
+          "200": {
+            description: "Tables the token reads, in the base's order",
+            ...json(ref("BaseTableList")),
+          },
+          ...refusals,
+        },
+      },
+    },
+    [`/bases/${base.id}/openapi.json`]: {
+      get: {
+        operationId: "getOpenApi",
+        summary: "This document",
+        tags,
+        responses: {
+          "200": {
+            description: "OpenAPI 3.1, written for the tables the token reads",
+            ...json({ type: "object" }),
+          },
+          ...refusals,
+        },
+      },
+    },
+  };
+}
+
+/**
+ * The API's document for one base (ADR 0205), written to be read by people
+ * and by the generators that write a program's client from it.
+ */
+export function buildOpenApi(
+  base: { id: string; name: string },
+  tables: readonly DescribedTable[],
+  serverUrl: string,
+) {
+  const names = tableIdentifiers(tables);
+  const schemas: Record<string, Schema> = { ...SCHEMAS };
+  const paths: Record<string, Schema> = basePaths(base);
+  const tags = [{ name: BASE_TAG, description: "Bases and their tables" }];
+  for (const table of tables) {
+    const naming = table.external ? CLIENT : OWN;
+    const name = names.get(table.id) ?? table.id;
+    tags.push({ name, description: table.name });
+    Object.assign(
+      schemas,
+      sharedByRecords(naming),
+      tableSchemas(table, name, naming),
+    );
+    Object.assign(paths, tablePaths(table, name, naming));
   }
   return {
     openapi: "3.1.0",
@@ -512,9 +737,14 @@ export function buildOpenApi(
     },
     servers: [{ url: `${serverUrl}/api/v1` }],
     security: [{ bearer: [] }],
+    tags,
     components: {
       securitySchemes: { bearer: { type: "http", scheme: "bearer" } },
-      parameters: queryParameters(listQuerySchema),
+      parameters: {
+        ...queryParameters(listQuerySchema),
+        reason: REASON,
+      } as Record<string, unknown>,
+      responses: RESPONSES,
       schemas,
     },
     paths,

@@ -54,7 +54,12 @@ import {
   type RowServiceDeps,
 } from "../services/rows.js";
 import { readFilter } from "./filter.js";
-import { buildOpenApi } from "./openapi.js";
+import {
+  buildOpenApi,
+  EVERY_WRITE,
+  type TableWrites,
+  takesWrites,
+} from "./openapi.js";
 import {
   type Actor,
   listQuerySchema,
@@ -387,6 +392,8 @@ async function readableBaseTables(
     .where("t.baseId", "=", baseId)
     .where(liveTable("t"))
     .where(liveBase("b"))
+    .orderBy("t.position")
+    .orderBy("t.id")
     .execute();
   return rows.filter((table) =>
     roleGrants(
@@ -459,6 +466,26 @@ export async function listBases(deps: PublicApiDeps, actor: Actor) {
   };
 }
 
+/**
+ * The writes a table takes, whoever asks: a client's takes those its
+ * administrator opened, and none without a key or from a synced copy
+ * (`sources/writes.ts`).
+ */
+function tableWrites(table: TableRow, engine: EngineCatalog): TableWrites {
+  if (table.storage !== "external") return EVERY_WRITE;
+  const open =
+    (table.externalKey ?? []).length > 0 &&
+    engine.table.external?.synced !== true;
+  return {
+    adds: open && table.externalInsert,
+    // Which fields then change is each field's own (`publicColumns`): those
+    // AnyGridDB adds beside the client's do, whatever is opened.
+    changes: open,
+    removes: open && table.externalDelete,
+    external: true,
+  };
+}
+
 export async function listTables(
   deps: PublicApiDeps,
   actor: Actor,
@@ -475,10 +502,9 @@ export async function listTables(
     throw new AppError("not_found");
   const { engineOf, rows, index } = await enginesFor(deps, actor, list);
   const out = [];
-  for (const table of list.sort(
-    (left, right) => left.position - right.position,
-  )) {
+  for (const table of list) {
     const engine = engineOf(table.id);
+    const writes = tableWrites(table, engine);
     out.push({
       id: table.id,
       name: table.name,
@@ -490,9 +516,7 @@ export async function listTables(
         primary: column.isPrimary,
         /** A new record fills it; a change never empties it. */
         required: column.required,
-        readOnly:
-          !isWritableType(column.fieldType) &&
-          !isRelationType(column.fieldType),
+        readOnly: !takesWrites(column, writes),
         config: column.config,
       })),
     });
@@ -526,6 +550,7 @@ export async function openApiDocument(
       id: table.id,
       name: table.name,
       external: table.storage === "external",
+      writes: tableWrites(table, engine),
       columns: publicColumns(engine, rows, index),
       circuit: circuits.get(table.id),
     });

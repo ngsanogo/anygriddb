@@ -98,6 +98,8 @@ describe("names, at their edges", () => {
 
   it("makes a column's name from a label: accents dropped, one underscore a run, a digit first only when it is first", () => {
     expect(deriveColumnName("Café crème", new Set())).toBe("cafe_creme");
+    expect(deriveColumnName("Main-d'œuvre", new Set())).toBe("main_d_oeuvre");
+    expect(deriveColumnName("Straße Øst", new Set())).toBe("strasse_ost");
     expect(deriveColumnName("Prix  --  TTC", new Set())).toBe("prix_ttc");
     expect(deriveColumnName("Q1 sales", new Set())).toBe("q1_sales");
     expect(deriveColumnName("1st", new Set())).toBe("f_1st");

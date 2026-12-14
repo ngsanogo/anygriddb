@@ -681,7 +681,23 @@ describe("the administration API", () => {
     );
     expect(patch?.additionalProperties).toBe(false);
     expect(
-      Object.keys(document.components.schemas.NewAccount?.properties ?? {}),
+      Object.keys(
+        document.components.schemas.AccountCreation?.properties ?? {},
+      ),
     ).toEqual(["email", "displayName"]);
+    // Many languages read no class of Unicode in a pattern: a client written
+    // from one could not send the request.
+    expect(answer.body).not.toContain("\\p{");
+    // What the lists hold is what they answer, key for key.
+    const listed = await call(
+      "GET",
+      "/accounts?limit=1",
+      await token(["accounts"]),
+    );
+    expect(
+      Object.keys(listed.json<{ users: object[] }>().users[0] ?? {}).sort(),
+    ).toEqual(
+      Object.keys(document.components.schemas.Account?.properties ?? {}).sort(),
+    );
   });
 });
