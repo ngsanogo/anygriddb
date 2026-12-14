@@ -35,7 +35,7 @@ export type SourceImpact = {
   blockedSources: number;
   /** Tables read where they live, those of a base held in a source apart. */
   liveTables: number;
-  /** Tables read from a copy (ADR 0034 / 0088). */
+  /** Tables read from a copy (ADR 0034). */
   syncedTables: number;
   /** Bases whose tables live in a source schema (ADR 0090). */
   hostedBases: number;

@@ -533,7 +533,7 @@ function NewBaseForm(props: {
           <p id="new-base-home-hint" className="text-xs text-muted-foreground">
             {home
               ? t`Tables you create, and the columns you add to them, are written in a schema of this source. Members, views, dashboards, files, and history stay in AnyGridDB.`
-              : t`Tables stay in AnyGridDB. A source without SQL is not listed: it is read from a copy and cannot hold a new base.`}
+              : t`Tables stay in AnyGridDB.`}
           </p>
         </div>
       ) : null}

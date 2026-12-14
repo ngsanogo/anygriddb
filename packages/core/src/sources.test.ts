@@ -3,9 +3,8 @@ import { namedRefusal } from "./errors.js";
 import {
   DEFAULT_SOURCE_PORTS,
   hostSchema,
-  isCopySourceEngine,
-  isDeprecatedSourceEngine,
   pemCertificateSchema,
+  SOURCE_ENGINES,
   sourceDatabaseField,
   sourceInputSchema,
   sourceUpdateSchema,
@@ -213,9 +212,8 @@ describe("a source's fields", () => {
 });
 
 describe("an engine's own words", () => {
-  it("names its database field, its port, and whether it is read from a copy", () => {
+  it("names its database field and its port", () => {
     expect(sourceDatabaseField("oracle")).toBe("service");
-    expect(sourceDatabaseField("opensearch")).toBe("indices");
     expect(sourceDatabaseField("mysql")).toBe("database");
     expect(DEFAULT_SOURCE_PORTS).toEqual({
       postgres: 5432,
@@ -223,26 +221,14 @@ describe("an engine's own words", () => {
       mariadb: 3306,
       sqlserver: 1433,
       oracle: 2484,
-      mongodb: 27017,
-      opensearch: 9200,
     });
-    expect(isCopySourceEngine("mongodb")).toBe(true);
-    expect(isCopySourceEngine("opensearch")).toBe(true);
-    expect(isCopySourceEngine("postgres")).toBe(false);
-    expect(isCopySourceEngine(undefined)).toBe(false);
-    expect(isCopySourceEngine(null)).toBe(false);
-    expect(isDeprecatedSourceEngine("mongodb")).toBe(true);
-    expect(isDeprecatedSourceEngine("opensearch")).toBe(true);
-    for (const engine of [
-      "postgres",
-      "mysql",
-      "mariadb",
-      "sqlserver",
-      "oracle",
-    ] as const) {
-      expect(isDeprecatedSourceEngine(engine)).toBe(false);
-    }
-    expect(isDeprecatedSourceEngine(undefined)).toBe(false);
-    expect(isDeprecatedSourceEngine(null)).toBe(false);
+  });
+
+  it("is one that speaks SQL", () => {
+    expect(SOURCE_ENGINES).toEqual(Object.keys(DEFAULT_SOURCE_PORTS));
+    const engine = sourceInputSchema.shape.engine;
+    expect(engine.safeParse("postgres").success).toBe(true);
+    expect(engine.safeParse("mongodb").success).toBe(false);
+    expect(engine.safeParse("opensearch").success).toBe(false);
   });
 });

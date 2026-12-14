@@ -8,7 +8,6 @@ import {
   AppError,
   columnLabelSchema,
   deriveColumnName,
-  isCopySourceEngine,
   isHomeTable,
   madeNames,
   OPTION_COLORS,
@@ -22,7 +21,7 @@ import { uniqueLabel } from "../data/relations.js";
 import { isUniqueViolation } from "../data/schema-ops.js";
 import { followedField } from "./follow-field.js";
 import { namedSourceTables, type SourceDeps } from "./sources.js";
-import { refreshCopy, startCopy } from "./sync.js";
+import { refreshCopy } from "./sync.js";
 import type { SourceTable, TableName } from "./types.js";
 
 type ExposeInput = {
@@ -346,15 +345,6 @@ export async function setTableWrites(
     throw new AppError("unknown_table");
   }
   const wanted = input.update || input.insert || input.delete;
-  const source = await deps.db
-    .selectFrom("sources")
-    .select("engine")
-    .where("id", "=", table.sourceId)
-    .executeTakeFirst();
-  // Nothing is ever written to a store read from a copy (ADR 0088).
-  if (wanted && isCopySourceEngine(source?.engine)) {
-    throw new AppError("source_copy_only");
-  }
   const [found] = await namedSourceTables(deps, table.sourceId, [
     { schema: table.externalSchema, name: table.externalName },
   ]);
@@ -540,11 +530,6 @@ export async function exposeTables(
               position: 0,
             })
             .execute();
-          // A store that speaks no SQL is read from its copy from the
-          // first moment (ADR 0088): an empty one, filled at once.
-          if (isCopySourceEngine(source.engine)) {
-            await startCopy(tx, id, actorId);
-          }
         }
         // Once every table has its own fields: a list of linking rows
         // takes a name they leave free.

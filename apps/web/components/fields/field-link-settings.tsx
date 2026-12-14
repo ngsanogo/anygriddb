@@ -9,7 +9,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { raw } from "../../lib/known-text";
-import { distinctLimits, formulaEngine, useLimitText } from "../../lib/limits";
+import { distinctLimits, useLimitText } from "../../lib/limits";
 import type { CatalogTable, Collaborator } from "../../lib/types";
 import { FilterBuilder } from "../table/filter-builder";
 import { DRAFT_SPOT_CONTROLS } from "./field-draft";
@@ -145,7 +145,7 @@ export function LookupSettings({
   );
   // What the client's engine computes differently: the field it reads,
   // and the rollup's own computation.
-  const engine = formulaEngine(table.external);
+  const engine = table.external?.engine;
   const limits = distinctLimits([
     ...(read?.limits ?? []),
     ...(rollup && engine

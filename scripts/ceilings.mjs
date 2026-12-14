@@ -77,7 +77,6 @@ const REASONS = {
     "how the instance cuts up or paces its own work, never met as a limit (a batch, a cache's few seconds, a retry, a depth that guards a loop)",
   log: "the shape of one line of a log or a page's failure report",
   screen: "a screen's own measure",
-  default: "a default an administrator changes, each source its own",
   apart:
     "the catalogue's value, written out in a process that reads nothing of the product, and held equal to it by its test",
 };
@@ -132,5 +131,4 @@ export const CEILING_EXCEPTIONS = {
   "packages/core/src/query/regex.ts:MAX_REPEAT": REASONS.format,
   "packages/core/src/query/write.ts:MAX_INSERT_PARAMS": REASONS.format,
   "packages/core/src/seen-cell.ts:MAX_EXPONENT": REASONS.format,
-  "packages/core/src/sources.ts:DEFAULT_COPY_INTERVAL_MINUTES": REASONS.default,
 };

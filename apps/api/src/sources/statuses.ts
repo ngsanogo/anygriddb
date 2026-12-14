@@ -29,8 +29,6 @@ import {
   type StatusTransition,
   type AuditRole,
   type EngineCatalog,
-  isCopySourceEngine,
-  numberToDecimal,
   type RowEvent,
   SEAL_FORMAT,
   sealDrift,
@@ -328,26 +326,6 @@ function earlierFormat(
   return format === 1 ? 1 : 2;
 }
 
-/** A value of a store's copy as it read before whole numbers were kept. */
-function roundedAsFirstRead(value: unknown): unknown {
-  if (typeof value !== "string") return value;
-  if (/^-?\d{16,}$/.test(value)) {
-    return numberToDecimal(Number(value)) ?? value;
-  }
-  if (!/^[[{]/.test(value)) return value;
-  try {
-    return JSON.stringify(
-      JSON.parse(value, (_key, item: unknown) =>
-        typeof item === "string" && /^-?\d{16,}$/.test(item)
-          ? Number(item)
-          : item,
-      ),
-    );
-  } catch {
-    return value;
-  }
-}
-
 type Reading = Map<string, Record<string, unknown>>;
 
 /**
@@ -359,14 +337,7 @@ type Reading = Map<string, Record<string, unknown>>;
 type EarlierFormat = {
   format: Exclude<SealFormat, typeof SEAL_FORMAT>;
   first: Reading;
-  drift: (
-    sealed: Readonly<Record<string, unknown>>,
-    values: Readonly<Record<string, unknown>>,
-  ) => string[];
-  renewal: (
-    rowId: string,
-    sealed: Readonly<Record<string, unknown>>,
-  ) => Record<string, unknown> | null;
+  renewal: (rowId: string) => Record<string, unknown> | null;
 };
 
 async function readEarlierFormat(
@@ -375,7 +346,7 @@ async function readEarlierFormat(
   rowIds: readonly string[],
   format: EarlierFormat["format"],
 ): Promise<EarlierFormat> {
-  const { engine: stored, rows: catalog } = await sealEngine(db, tableId);
+  const { engine: stored } = await sealEngine(db, tableId);
   const fields = sealedFields(stored.table).map((column) => column.name);
   const readAll = async (engine: EngineCatalog, format: SealFormat) => {
     const found: Reading = new Map();
@@ -393,33 +364,6 @@ async function readEarlierFormat(
     }
     return found;
   };
-  const sourceId = stored.table.external?.sourceId;
-  // A store has only its copy, which a refresh rewrites whole numbers in;
-  // from the second format the readings of a copy are one.
-  if (isCopySourceEngine(catalog.sources.get(sourceId ?? "")?.engine)) {
-    const now = await readAll(stored, SEAL_FORMAT);
-    if (format !== 1) {
-      return {
-        format,
-        first: await readAll(stored, format),
-        drift: sealDrift,
-        renewal: (rowId) => now.get(rowId) ?? null,
-      };
-    }
-    return {
-      format,
-      first: await readAll(stored, 1),
-      drift: (sealed, values) =>
-        sealDrift(sealed, values).filter(
-          (name) =>
-            JSON.stringify(
-              roundedAsFirstRead(ownValue(values, name)) ?? null,
-            ) !== JSON.stringify(ownValue(sealed, name) ?? null),
-        ),
-      renewal: (rowId, sealed) =>
-        /\d{16}/.test(sealText(sealed)) ? null : (now.get(rowId) ?? null),
-    };
-  }
   const live = stored.table.external?.synced
     ? (await sealEngine(db, tableId, { live: true })).engine
     : stored;
@@ -432,7 +376,6 @@ async function readEarlierFormat(
   return {
     format,
     first,
-    drift: sealDrift,
     renewal: (rowId) => {
       const values = before.get(rowId);
       const same = (other: Reading) => {
@@ -463,8 +406,8 @@ async function renewSeals(
   const renewed = rows.flatMap((row) => {
     const first = reading.first.get(row.rowId);
     if (!first || !row.sealed || !row.fingerprint) return [];
-    if (reading.drift(row.sealed, first).length > 0) return [];
-    const values = reading.renewal(row.rowId, row.sealed);
+    if (sealDrift(row.sealed, first).length > 0) return [];
+    const values = reading.renewal(row.rowId);
     return values ? [{ row, values, fingerprint: fingerprintOf(values) }] : [];
   });
   if (renewed.length === 0) return;
@@ -867,8 +810,7 @@ async function sealStillHolds(
     );
     const first = reading.first.get(rowId);
     holds =
-      first !== undefined &&
-      reading.drift(read.sealed ?? {}, first).length === 0;
+      first !== undefined && sealDrift(read.sealed ?? {}, first).length === 0;
     if (holds) {
       await renewSeals(db, table.id, [{ ...read, rowId }], reading);
       const renewed = await readState(db, table.id, rowId);
@@ -1072,15 +1014,7 @@ export async function checkSeals(
     }
     const moved = await recordFindings(deps, tableId, sealedNow, current);
     for (const { rows: held, reading } of earlier) {
-      moved.push(
-        ...(await recordFindings(
-          deps,
-          tableId,
-          held,
-          reading.first,
-          reading.drift,
-        )),
-      );
+      moved.push(...(await recordFindings(deps, tableId, held, reading.first)));
       await renewSeals(deps.db, tableId, held, reading);
     }
     checked += rows.length;
@@ -1131,14 +1065,13 @@ async function recordFindings(
   tableId: string,
   rows: readonly Sealed[],
   current: ReadonlyMap<string, Record<string, unknown>>,
-  driftOf: EarlierFormat["drift"] = sealDrift,
 ): Promise<string[]> {
   if (rows.length === 0) return [];
   const now = new Date();
   const moved: Array<{ row: Sealed; drift: StoredDrift | null }> = [];
   for (const row of rows) {
     const values = current.get(row.rowId);
-    const fields = values ? driftOf(row.sealed ?? {}, values) : [];
+    const fields = values ? sealDrift(row.sealed ?? {}, values) : [];
     const drift: StoredDrift | null = !values
       ? { missing: true, fields: [] }
       : fields.length > 0

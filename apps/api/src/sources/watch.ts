@@ -26,7 +26,6 @@ import {
   buildWatchPage,
   buildWatchStart,
   buildWatchWindow,
-  isCopySourceEngine,
   type EngineCatalog,
   type RowEvent,
   watchKind,
@@ -131,8 +130,6 @@ export function watchColumns(
   engine: string,
   table: SourceTable,
 ): Array<{ name: string; type: string }> {
-  // A store read from a copy tells its changes at each refresh (ADR 0088).
-  if (isCopySourceEngine(engine)) return [];
   const dialect = engine as Parameters<typeof watchKind>[0];
   return table.columns
     .filter((column) => watchKind(dialect, column.type) !== null)

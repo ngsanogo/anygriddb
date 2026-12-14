@@ -9,7 +9,6 @@ import {
   type ExternalRelation,
   type SourceEngine,
   type FieldType,
-  isCopySourceEngine,
   parseColumnConfig,
   parseServerVersion,
   SYNC_SCHEMA,
@@ -160,9 +159,9 @@ export function sourceEngine(
   rows: CatalogRows,
   sourceId: string | null,
 ): SourceEngine {
-  const engine =
-    sourceId === null ? undefined : rows.sources.get(sourceId)?.engine;
-  return isCopySourceEngine(engine) ? engine : sourceDialect(engine);
+  return sourceDialect(
+    sourceId === null ? undefined : rows.sources.get(sourceId)?.engine,
+  );
 }
 
 /** The SQL a source's engine reads; SQL Server comes with its driver. */
@@ -192,9 +191,6 @@ function toEngineTable(
     table.sourceId === null
       ? undefined
       : rows.sources.get(table.sourceId)?.engine;
-  // A store that speaks no SQL has only its copy (ADR 0088): a refresh
-  // reads the store itself, and everything else what the copy holds.
-  const copyOnly = isCopySourceEngine(engine);
   const live =
     table.storage === "external" &&
     table.sourceId &&
@@ -203,7 +199,7 @@ function toEngineTable(
     table.externalKey
       ? {
           sourceId: table.sourceId,
-          dialect: copyOnly ? ("postgres" as const) : sourceDialect(engine),
+          dialect: sourceDialect(engine),
           schema: table.externalSchema,
           name: table.externalName,
           key: table.externalKey,
@@ -223,7 +219,7 @@ function toEngineTable(
     ? new Map(copy.map((item) => [item.name, item.type]))
     : null;
   const external =
-    live && (copied || copyOnly)
+    live && copied
       ? {
           sourceId: live.sourceId,
           dialect: "postgres" as const,
@@ -285,7 +281,7 @@ function toEngineTable(
   // The server that reads the rows: the client's for a live table,
   // AnyGridDB's for its own tables and for copies.
   const serverVersion =
-    live && !copied && !copyOnly
+    live && !copied
       ? parseServerVersion(rows.sources.get(live.sourceId)?.serverVersion)
       : rows.controlVersion;
   return {

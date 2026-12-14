@@ -6,8 +6,8 @@
 [extend]
 useDefault = true
 
-# The lab asks its OpenSearch whether it answers. The password is the
-# container's own variable, read when the check runs: a name, not a value.
+# The lab asked an OpenSearch it once had whether it answered, and the history
+# keeps it. The password was the container's own variable: a name, not a value.
 [[allowlists]]
 description = "The name of a variable, in the health check of the lab's OpenSearch"
 targetRules = ["curl-auth-user"]

@@ -173,7 +173,7 @@ export function useAdminSections(): AdminSection[] {
       {
         to: "/admin/sources",
         label: t`Sources`,
-        keywords: t`client databases, PostgreSQL, MySQL, SQL Server, Oracle, MongoDB, TLS, allowed hosts`,
+        keywords: t`client databases, PostgreSQL, MySQL, SQL Server, MariaDB, Oracle, TLS, allowed hosts`,
       },
     ],
   };

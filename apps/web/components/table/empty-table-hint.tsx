@@ -47,13 +47,6 @@ export function EmptyTableHint({
       </div>
     );
   }
-  if (hint === "copy-pending") {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t`The copy has not arrived. The table stays empty until then.`}
-      </p>
-    );
-  }
   if (hint !== "start") return null;
   // The grid's own last line adds a row: the hint points to it rather
   // than offering a second button that does the same.

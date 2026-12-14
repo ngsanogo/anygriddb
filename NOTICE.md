@@ -55,7 +55,6 @@ The main ones:
 | `sharp` (its prebuilt `libvips` binaries are LGPL-3.0-or-later)                         | Apache-2.0 |
 | `mysql2`, `tedious` (client databases)                                                  | MIT        |
 | `oracledb` (Oracle client databases; thin mode; Apache-2.0 elected from dual license)   | Apache-2.0 |
-| `mongodb` (stores that speak the MongoDB wire protocol; it brings `bson`)               | Apache-2.0 |
 | `@lingui/core`, `@lingui/react`, `@codemirror/*` (formula editor)                       | MIT        |
 | `@modelcontextprotocol/server`, `@modelcontextprotocol/node` (MCP server)               | Apache-2.0 |
 | `hono`, `@hono/node-server` (used by the MCP server)                                    | MIT        |
@@ -124,11 +123,10 @@ software, as required by the MIT License.
 
 ## Trademarks
 
-PostgreSQL, MySQL, MariaDB, Microsoft SQL Server and Excel, Oracle, MongoDB,
-FerretDB, OpenSearch, Airtable, Google Sheets, and the other product and
-company names in this repository belong to their owners. They are used only
-to say what AnyGridDB connects to, imports from, or works with. AnyGridDB is
-not affiliated with, endorsed by, or sponsored by any of them. The mark
-shown beside each engine in the app
-(`apps/web/components/admin/engine-mark.tsx`) is AnyGridDB's own drawing,
-not the owner's logo.
+PostgreSQL, MySQL, MariaDB, Microsoft SQL Server and Excel, Oracle, Airtable,
+Google Sheets, and the other product and company names in this repository
+belong to their owners. They are used only to say what AnyGridDB connects to,
+imports from, or works with. AnyGridDB is not affiliated with, endorsed by, or
+sponsored by any of them. The mark shown beside each engine in the app
+(`apps/web/components/admin/engine-mark.tsx`) is AnyGridDB's own drawing, not
+the owner's logo.

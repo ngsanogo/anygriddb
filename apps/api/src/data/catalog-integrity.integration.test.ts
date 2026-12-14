@@ -1054,20 +1054,14 @@ describe("a catalog that holds a source of a store no longer read", () => {
   });
 
   it("keeps the sources it still reads, and takes no such store again", async () => {
-    const { db, pool, close, owner } = await withSources([
-      "postgres",
-      "mongodb",
-    ]);
+    const { db, pool, close, owner } = await withSources(["postgres", "mysql"]);
     try {
       const ran = await migrateDb(pool);
       expect(ran[0]).toBe("0116_fewer_copy_stores");
       const kept = await sql<{ engine: string }>`
         select engine::text as engine from sources order by engine::text
       `.execute(db);
-      expect(kept.rows.map((row) => row.engine)).toEqual([
-        "mongodb",
-        "postgres",
-      ]);
+      expect(kept.rows.map((row) => row.engine)).toEqual(["mysql", "postgres"]);
       await expect(
         sql`select 'redis'::source_engine`.execute(db),
       ).rejects.toThrow(/invalid input value for enum source_engine/);
@@ -1076,7 +1070,7 @@ describe("a catalog that holds a source of a store no longer read", () => {
       await withAudit(db, { userId: owner, source: "web" }, (tx) =>
         sql`
           update sources set host = 'other.example.org'
-          where engine = 'mongodb'
+          where engine = 'mysql'
         `.execute(tx),
       );
       const trail = await sql<{ count: string }>`
@@ -1089,6 +1083,56 @@ describe("a catalog that holds a source of a store no longer read", () => {
       await close();
     }
   });
+});
+
+// A store that speaks no SQL is no longer a source (ADR 0206).
+describe("a catalog that holds a source without SQL", () => {
+  it.each(["mongodb", "opensearch"])(
+    "refuses to upgrade with %s, changes nothing, then takes the catalog without it",
+    async (engine) => {
+      const { db, pool, close, owner } = await withSources(
+        ["postgres", engine],
+        "0190",
+      );
+      const before = await migrationsBefore("0190");
+      try {
+        const was = await appliedTo(db);
+        const refused = await migrateDb(pool).catch((error: unknown) => error);
+        expect(refused).toBeInstanceOf(UpgradeRefused);
+        expect((refused as UpgradeRefused).migration).toBe(
+          "0190_sql_sources_only",
+        );
+        expect((refused as UpgradeRefused).message).toContain(
+          "export the rows you want to keep",
+        );
+        expect(await appliedTo(db)).toEqual(was);
+        // The version before starts again, and its administrator deletes
+        // the source.
+        expect(await migrateDb(pool, before)).toEqual([]);
+        await withAudit(db, { userId: owner, source: "web" }, (tx) =>
+          sql`delete from sources where engine::text = ${engine}`.execute(tx),
+        );
+        expect((await migrateDb(pool))[0]).toBe("0190_sql_sources_only");
+        await expect(
+          sql`select ${engine}::source_engine`.execute(db),
+        ).rejects.toThrow(/invalid input value for enum source_engine/);
+        // A change of a source is still on the trail: the trigger that
+        // names the column came back.
+        await withAudit(db, { userId: owner, source: "web" }, (tx) =>
+          sql`update sources set host = 'other.example.org'`.execute(tx),
+        );
+        const trail = await sql<{ count: string }>`
+          select count(*)::text as count from audit_events
+          where catalog_table = 'sources'
+            and new_value ->> 'host' = 'other.example.org'
+        `.execute(db);
+        expect(trail.rows[0]?.count).toBe("1");
+      } finally {
+        await close();
+        await rm(before, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 // A SQLite file is no longer a source (ADR 0107): the upgrade asks

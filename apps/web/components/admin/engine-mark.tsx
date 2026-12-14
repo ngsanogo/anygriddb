@@ -17,8 +17,6 @@ export const ENGINE_MARKS: Record<
   mariadb: { label: "MariaDB", color: "#c0765a" },
   sqlserver: { label: "SQL Server", color: "#cc2927" },
   oracle: { label: "Oracle", color: "#c74634" },
-  mongodb: { label: "MongoDB wire", color: "#00684a" },
-  opensearch: { label: "OpenSearch", color: "#005eb8" },
 };
 
 /** White glyph drawn on the engine's colour. */
@@ -81,28 +79,6 @@ function Glyph({ engine }: { engine: SourceEngine }) {
       return (
         <g fill="none" stroke="#fff" strokeWidth="2.4">
           <rect x="4.2" y="7.2" width="15.6" height="9.6" rx="4.8" />
-        </g>
-      );
-    case "mongodb":
-      // Leaf: a document store, not a brand mark.
-      return (
-        <g fill="#fff">
-          <path d="M12 4.5c2.8 2.2 4.8 5.2 4.8 8.2 0 3.4-2.1 5.8-4.8 6.8-2.7-1-4.8-3.4-4.8-6.8 0-3 2-6 4.8-8.2z" />
-          <path
-            d="M12 6.2v12.2"
-            stroke={ENGINE_MARKS.mongodb.color}
-            strokeWidth="1.2"
-            strokeLinecap="round"
-          />
-        </g>
-      );
-    case "opensearch":
-      // Concentric arcs: search over an index.
-      return (
-        <g fill="none" stroke="#fff" strokeWidth="1.6">
-          <circle cx="11" cy="11" r="5.2" />
-          <circle cx="11" cy="11" r="2.4" />
-          <path d="M15.2 15.2l3.6 3.6" strokeLinecap="round" />
         </g>
       );
   }

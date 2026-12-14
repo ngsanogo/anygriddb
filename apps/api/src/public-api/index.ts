@@ -1,4 +1,3 @@
-export { buildOpenApi } from "./openapi.js";
 export {
   createRecords,
   deleteRecords,

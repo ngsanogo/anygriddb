@@ -26,12 +26,9 @@ import {
   buildWatchWindow,
   copyColumns,
   copyRow,
-  copyStoredRow,
   type CopyColumn,
-  DEFAULT_COPY_INTERVAL_MINUTES,
   type EngineCatalog,
   type EngineTable,
-  isCopySourceEngine,
   keyValues,
   MAX_READ_LIMIT,
   type RowEvent,
@@ -43,7 +40,7 @@ import {
 } from "@anygriddb/core";
 import { runStatement, type Database } from "@anygriddb/db";
 import { sql } from "kysely";
-import { withAudit, type AuditTx } from "../data/audit-context.js";
+import { withAudit } from "../data/audit-context.js";
 import { announceRows } from "../data/announce.js";
 import { loadEngine, sourceDialect } from "../data/engine.js";
 import { readTransaction } from "../data/rows.js";
@@ -150,14 +147,6 @@ export async function setTableSync(
     throw new AppError("unknown_table");
   }
   const sourceId = table.sourceId;
-  // A store that speaks no SQL has only its copy, read whole each time:
-  // it tells no change column, and cannot be read live (ADR 0088).
-  if (
-    (await copyOnlySource(db, sourceId)) &&
-    (input.intervalMinutes === null || input.syncMode === "incremental")
-  ) {
-    throw new AppError("source_copy_only");
-  }
   await withAudit(
     db,
     { userId: actorId, tableId: table.id, source: "web" },
@@ -219,51 +208,6 @@ export async function setTableSync(
     },
   );
   return { baseId: table.baseId };
-}
-
-/** True when the source is a store read from a copy only (ADR 0088). */
-async function copyOnlySource(
-  db: Pick<Database, "selectFrom">,
-  sourceId: string,
-): Promise<boolean> {
-  const source = await db
-    .selectFrom("sources")
-    .select("engine")
-    .where("id", "=", sourceId)
-    .executeTakeFirst();
-  return isCopySourceEngine(source?.engine);
-}
-
-/**
- * Gives a table of a store that speaks no SQL its copy as it is exposed
- * (ADR 0088): an empty one with every column, so the table is read from
- * the first moment, and a refresh queued at once to fill it. Runs in the
- * transaction that makes the table, once its fields are there.
- */
-export async function startCopy(
-  tx: AuditTx,
-  tableId: string,
-  actorId: string,
-): Promise<void> {
-  const { engine, declared } = await liveTable({ db: tx }, tableId);
-  const columns = copyColumns(engine.table, declared);
-  for (const statement of [
-    ...buildCopyCreate(tableId, columns),
-    ...buildCopySwap(tableId, columns),
-  ]) {
-    await runStatement(tx, statement);
-  }
-  await tx
-    .insertInto("externalSyncs")
-    .values({
-      tableId,
-      intervalMinutes: DEFAULT_COPY_INTERVAL_MINUTES,
-      syncMode: "full",
-      columns: columns.map(({ name, type }) => ({ name, type })),
-      updatedBy: actorId,
-    })
-    .execute();
-  await queueSync(tx, tableId, 0);
 }
 
 /**
@@ -368,12 +312,6 @@ async function dropNext(db: Database, tableId: string): Promise<void> {
 }
 
 /**
- * Copies the client's table into the next copy, a page at a time. Each
- * page is its own short read: a row a write moves between two pages is
- * read twice or not at all, and the next refresh sets it right.
- */
-
-/**
  * Where an incremental refresh stands: the change column's mark, and the
  * rows it copied by their value, in the window behind the mark and dated
  * past the engine's clock, as a watch's check keeps them (ADR 0031).
@@ -453,20 +391,10 @@ async function liveTable(deps: Pick<SyncDeps, "db">, tableId: string) {
       ),
     },
   };
-  const row = catalog.tables.find((item) => item.id === tableId);
-  const sourceId = engine.table.external?.sourceId;
   return {
     engine,
     plain,
     declared,
-    /** Set for a store that speaks no SQL: where its connector reads it. */
-    store:
-      sourceId !== undefined &&
-      isCopySourceEngine(catalog.sources.get(sourceId)?.engine) &&
-      row?.externalSchema &&
-      row.externalName
-        ? { sourceId, schema: row.externalSchema, name: row.externalName }
-        : null,
   };
 }
 
@@ -703,112 +631,20 @@ async function loadIncremental(
 }
 
 /**
- * Copies a table of a store that speaks no SQL into the next copy
- * (ADR 0088): its connector reads it from first row to last. A value that
- * does not fit its field's type reads empty, and is counted.
+ * Copies the client's table into the next copy, a page at a time. Each
+ * page is its own short read: a row a write moves between two pages is
+ * read twice or not at all, and the next refresh sets it right.
  */
-async function loadStored(
-  deps: SyncDeps,
-  tableId: string,
-  store: { sourceId: string; schema: string; name: string },
-  key: readonly string[],
-  columns: readonly CopyColumn[],
-): Promise<{ rows: number; leftOut: number }> {
-  let read = 0;
-  let leftOut = 0;
-  const pages = sourcePools().copyRows(store.sourceId, {
-    schema: store.schema,
-    name: store.name,
-    key,
-    fields: columns
-      .filter((column) => column.source.kind !== "id")
-      .map((column) => column.name),
-    pageSize: PAGE,
-  });
-  for await (const page of pages) {
-    read += page.length;
-    if (read > SYNC_ROW_LIMIT) throw new AppError("source_copy_too_large");
-    const rows = page.map((item) => {
-      const { row, misfits } = copyStoredRow(columns, item.id, item.values);
-      leftOut += misfits;
-      return { row, id: item.id, otherwise: item.otherwise };
-    });
-    await insertStored(deps.db, tableId, columns, rows);
-  }
-  return { rows: read, leftOut };
-}
-
-/**
- * Puts a page of a store's rows into the next copy. A row whose id a row
- * already holds, in this page or an earlier one, takes its other id when
- * its store gives one; one without was read twice, and is kept once. A row
- * whose other id is taken too stops the copy rather than leave it out.
- */
-type StoredRow = {
-  row: Record<string, unknown>;
-  id: string;
-  otherwise: string | undefined;
-};
-
-async function insertStored(
-  db: Database,
-  tableId: string,
-  columns: readonly CopyColumn[],
-  rows: readonly StoredRow[],
-): Promise<void> {
-  const insert = async (batch: ReadonlyArray<Record<string, unknown>>) =>
-    new Set(
-      (
-        await runStatement<{ ag_id: string }>(
-          db,
-          buildCopyInsert(tableId, columns, batch),
-        )
-      ).map((kept) => kept.ag_id),
-    );
-  const ids = new Set<string>();
-  const first: StoredRow[] = [];
-  const moved: Array<Record<string, unknown>> = [];
-  const move = (item: StoredRow) => {
-    if (item.otherwise !== undefined) {
-      moved.push({ ...item.row, ag_id: item.otherwise });
-    }
-  };
-  for (const item of rows) {
-    if (ids.has(item.id)) move(item);
-    else {
-      ids.add(item.id);
-      first.push(item);
-    }
-  }
-  const kept = await insert(first.map((item) => item.row));
-  for (const item of first) {
-    if (!kept.has(item.id)) move(item);
-  }
-  if (moved.length === 0) return;
-  const again = await insert(moved);
-  if (again.size < moved.length) throw new AppError("source_copy_ids_taken");
-}
-
 async function loadNext(
   deps: SyncDeps,
   tableId: string,
-): Promise<{ columns: CopyColumn[]; rows: number; leftOut: number }> {
-  const { engine, plain, declared, store } = await liveTable(deps, tableId);
+): Promise<{ columns: CopyColumn[]; rows: number }> {
+  const { engine, plain, declared } = await liveTable(deps, tableId);
   const columns = copyColumns(engine.table, declared);
   const fields = sealedFields(engine.table).map((column) => column.name);
   const keyed = (engine.table.external?.key.length ?? 0) > 0;
   for (const statement of buildCopyCreate(tableId, columns)) {
     await runStatement(deps.db, statement);
-  }
-  if (store) {
-    const loaded = await loadStored(
-      deps,
-      tableId,
-      store,
-      engine.table.external?.key ?? [],
-      columns,
-    );
-    return { columns, ...loaded };
   }
   let read = 0;
   // Each page starts after the last row read, not at a count of rows: a
@@ -842,7 +678,7 @@ async function loadNext(
     if (page.length < PAGE) break;
     after = String(page[page.length - 1]?.id);
   }
-  return { columns, rows: read, leftOut: 0 };
+  return { columns, rows: read };
 }
 
 /** What differs between the current copy and the next, on their common columns. */
@@ -1004,14 +840,13 @@ async function refresh(
       deps.log(error, "external sync mark failed");
     }
   }
-  // A first copy has nothing to compare with: none yet, or the empty one
-  // a store without SQL is given as it is exposed (ADR 0088).
-  const first = !sync.columns || sync.syncedAt === null;
-  let loaded: { columns: CopyColumn[]; rows: number; leftOut: number };
+  const first = !sync.columns;
+  let loaded: { columns: CopyColumn[]; rows: number };
   let diff: Diff | null = null;
   try {
     loaded = await loadNext(deps, tableId);
-    if (sync.columns && !first) {
+    // A first copy has nothing to compare with.
+    if (sync.columns) {
       diff = await diffCopies(deps.db, tableId, sync.columns, loaded.columns);
     }
   } catch (error) {
@@ -1034,7 +869,6 @@ async function refresh(
         columns: loaded.columns.map(({ name, type }) => ({ name, type })),
         syncedAt: new Date(),
         rowCount: String(loaded.rows),
-        leftOut: loaded.leftOut,
         durationMs: Date.now() - started,
         changes: count,
         errorCode: null,

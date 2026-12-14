@@ -4,11 +4,7 @@
  * over verified TLS by default, or without TLS when that source opts in.
  * The password is written, never shown again.
  */
-import {
-  isCopySourceEngine,
-  isDeprecatedSourceEngine,
-  ownValue,
-} from "@anygriddb/core";
+import { ownValue } from "@anygriddb/core";
 import {
   Button,
   Checkbox,
@@ -298,11 +294,6 @@ export function SourcesTab() {
                     <span className="flex items-center gap-1.5">
                       <EngineMark engine={source.engine} className="h-4 w-4" />
                       {source.name}
-                      {isDeprecatedSourceEngine(source.engine) ? (
-                        <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-micro font-normal text-foreground">
-                          {t`Leaves in 1.0`}
-                        </span>
-                      ) : null}
                       {source.allowPlaintext ? (
                         <span className="rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-micro font-normal text-foreground">
                           {t`Not encrypted`}
@@ -466,7 +457,6 @@ function useSourceReread(sourceId: string): () => Promise<unknown> {
 /** What the source's account may read, as introspection found it. */
 function SourceTables(props: { source: Source }) {
   const { t, i18n } = useLingui();
-  const copyOnly = isCopySourceEngine(props.source.engine);
   const errorText = useErrorText();
   const api = useTRPC();
   const reread = useSourceReread(props.source.id);
@@ -671,7 +661,7 @@ function SourceTables(props: { source: Source }) {
                 </summary>
                 <SourceColumns columns={table.columns} />
               </details>
-              {exposure && !copyOnly ? (
+              {exposure ? (
                 <TableWrites
                   table={table}
                   exposure={exposure}
@@ -688,7 +678,6 @@ function SourceTables(props: { source: Source }) {
                   exposure={exposure}
                   sourceId={props.source.id}
                   changeColumns={table.watchColumns}
-                  copyOnly={copyOnly}
                 />
               ) : null}
               {exposure && !exposure.sync && table.primaryKey.length > 0 ? (
@@ -848,8 +837,6 @@ function TableSync(props: {
   sourceId: string;
   /** Client columns that tell changes: the incremental mode reads them. */
   changeColumns: ReadonlyArray<{ name: string }>;
-  /** A store read from a copy only (ADR 0088): whole, never live. */
-  copyOnly: boolean;
 }) {
   const { t, i18n } = useLingui();
   const errorText = useErrorText();
@@ -906,34 +893,26 @@ function TableSync(props: {
   const id = `sync-${exposure.tableId}`;
   return (
     <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1 pr-3 pb-2 text-sm">
-      {props.copyOnly ? (
-        <span>
-          {t`Reading`} · {t`Copy in AnyGridDB`}
-        </span>
-      ) : (
-        <>
-          <Label htmlFor={id} className="text-sm">
-            {t`Reading`}
-          </Label>
-          <Select
-            id={id}
-            value={sync ? "copy" : "live"}
-            disabled={busy}
-            onChange={(event) =>
-              void save(
-                event.target.value === "copy"
-                  ? Number.isFinite(wanted)
-                    ? wanted
-                    : 15
-                  : null,
-              )
-            }
-          >
-            <option value="live">{t`Live in the client's database`}</option>
-            <option value="copy">{t`Copy in AnyGridDB`}</option>
-          </Select>
-        </>
-      )}
+      <Label htmlFor={id} className="text-sm">
+        {t`Reading`}
+      </Label>
+      <Select
+        id={id}
+        value={sync ? "copy" : "live"}
+        disabled={busy}
+        onChange={(event) =>
+          void save(
+            event.target.value === "copy"
+              ? Number.isFinite(wanted)
+                ? wanted
+                : 15
+              : null,
+          )
+        }
+      >
+        <option value="live">{t`Live in the client's database`}</option>
+        <option value="copy">{t`Copy in AnyGridDB`}</option>
+      </Select>
       {sync ? (
         <>
           <label className="flex items-center gap-1.5">
@@ -952,28 +931,26 @@ function TableSync(props: {
             />
             {t`min`}
           </label>
-          {props.copyOnly ? null : (
-            <label className="flex items-center gap-1.5">
-              {t`mode`}
-              <Select
-                aria-label={t`Refresh mode`}
-                className="h-8"
-                value={mode}
-                disabled={busy}
-                onChange={(event) => {
-                  const next = event.target.value as "full" | "incremental";
-                  setMode(next);
-                  // Incremental waits for its column: saved once it is chosen.
-                  if (next === "full" || changeColumn) {
-                    void save(wanted, { syncMode: next });
-                  }
-                }}
-              >
-                <option value="full">{t`Full copy`}</option>
-                <option value="incremental">{t`Incremental`}</option>
-              </Select>
-            </label>
-          )}
+          <label className="flex items-center gap-1.5">
+            {t`mode`}
+            <Select
+              aria-label={t`Refresh mode`}
+              className="h-8"
+              value={mode}
+              disabled={busy}
+              onChange={(event) => {
+                const next = event.target.value as "full" | "incremental";
+                setMode(next);
+                // Incremental waits for its column: saved once it is chosen.
+                if (next === "full" || changeColumn) {
+                  void save(wanted, { syncMode: next });
+                }
+              }}
+            >
+              <option value="full">{t`Full copy`}</option>
+              <option value="incremental">{t`Incremental`}</option>
+            </Select>
+          </label>
           {mode === "incremental" ? (
             <>
               <label className="flex items-center gap-1.5">
@@ -1044,26 +1021,14 @@ function TableSync(props: {
               ? errorText({ data: { reason: { code: sync.errorCode } } })
               : sync.syncedAt
                 ? `${t`Copied on ${{ date: formatInstant(sync.syncedAt, i18n.locale) }}`} · ${plural(sync.rows ?? 0, { one: `# row`, other: `# rows` })} · ${plural(sync.changes, { 0: "no change", one: `# row changed`, other: `# rows changed` })}`
-                : props.copyOnly
-                  ? t`First copy in progress: the table shows empty until then`
-                  : t`First copy in progress: the table is read live until then`}
+                : t`First copy in progress: the table is read live until then`}
           </span>
-          {sync.leftOut > 0 && !sync.errorCode ? (
-            <span role="status" className="text-xs text-warning">
-              {plural(sync.leftOut, {
-                one: `# value is not of its field's type and reads empty. Refresh fields to follow the source.`,
-                other: `# values are not of their field's type and read empty. Refresh fields to follow the source.`,
-              })}
-            </span>
-          ) : null}
           <p className="basis-full text-xs text-muted-foreground">
             {mode === "incremental" && props.changeColumns.length === 0
               ? t`No column of this table tells when a row changes (a date and time set on every change, or a rowversion): keep the full copy.`
               : mode === "incremental"
                 ? t`Incremental upserts rows that moved since the last pass; a full reconcile (deletes included) runs every ${{ count: sync.fullEvery }} refreshes.`
-                : props.copyOnly
-                  ? t`The table is read from its copy, a million rows at most; its changes arrive with each refresh, deletes included.`
-                  : t`The table is read from its copy: it can no longer be changed in AnyGridDB, and its changes arrive with each refresh, deletes included.`}
+                : t`The table is read from its copy: it can no longer be changed in AnyGridDB, and its changes arrive with each refresh, deletes included.`}
           </p>
         </>
       ) : null}

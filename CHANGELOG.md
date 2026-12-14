@@ -8,6 +8,17 @@ first.
 
 ## Unreleased
 
+**If you declared a MongoDB, FerretDB or OpenSearch source, export its tables
+before you update.** These sources, deprecated since 0.25.0, are no longer read.
+The upgrade is refused while one is declared and changes nothing: the version
+you have starts again. `docs/operations.md`, "Update AnyGridDB", gives the steps.
+
+### Removed
+
+- **Sources that do not speak SQL** (ADR 0206): MongoDB, FerretDB and
+  OpenSearch. PostgreSQL, MySQL, MariaDB, SQL Server and Oracle are read and
+  written as before, and any of their tables can still be read from a copy.
+
 ## 0.28.0 - 2026-12-14
 
 **If your `docker/.env` holds `SMTP_`, `OIDC_` or `SAML_` lines, read them

@@ -4,7 +4,7 @@
  * the list would have kept.
  */
 import { ceilingOf } from "@anygriddb/core";
-import type { SourceTable, TableName, TableScope } from "./types.js";
+import type { SourceTable, TableName } from "./types.js";
 
 /** Tables one list returns. */
 const MAX_TABLES = ceilingOf("source.tables_listed");
@@ -21,24 +21,6 @@ export function cutTables<T>(rows: readonly T[]): {
     kept: rows.slice(0, MAX_TABLES),
     truncated: rows.length > MAX_TABLES,
   };
-}
-
-/** For a store whose tables are filtered once listed. */
-export function inScope(table: TableName, scope: TableScope = {}): boolean {
-  if (
-    scope.only &&
-    !scope.only.some(
-      (item) => item.schema === table.schema && item.name === table.name,
-    )
-  ) {
-    return false;
-  }
-  return (
-    scope.search === undefined ||
-    `${table.schema}.${table.name}`
-      .toLowerCase()
-      .includes(scope.search.toLowerCase())
-  );
 }
 
 /** Only the tables named, spelled exactly: a catalog may compare without case. */

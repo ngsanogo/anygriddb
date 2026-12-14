@@ -5,7 +5,6 @@ import {
 } from "@anygriddb/core";
 import { useLingui } from "@lingui/react/macro";
 import { lazy, Suspense, useRef } from "react";
-import { formulaEngine } from "../../lib/limits";
 import type { CatalogColumn, CatalogTable } from "../../lib/types";
 import { FieldIcon } from "./field-meta";
 import type { SettingsProps } from "./field-settings";
@@ -62,7 +61,7 @@ export function formulaScope(
         id: item.id,
         columns: item.columns.map(asTypeColumn),
       })),
-      engine: formulaEngine(table.external),
+      engine: table.external?.engine,
       excludeColumn: editing,
     },
   };

@@ -8,57 +8,21 @@ import { z } from "zod";
 import { isTimeZone } from "./field-config";
 
 /** The engines whose SQL the read engine compiles to: read where they live. */
-const SQL_SOURCE_ENGINES = [
+export const SOURCE_ENGINES = [
   "postgres",
   "mysql",
   "mariadb",
   "sqlserver",
   "oracle",
 ] as const;
-
-/**
- * Stores that speak no SQL (ADR 0088). AnyGridDB lists what the account
- * may read and copies it on a schedule; every read goes to the copy, in
- * AnyGridDB's own database, and nothing is ever written to the store.
- */
-const COPY_SOURCE_ENGINES = ["mongodb", "opensearch"] as const;
-
-export const SOURCE_ENGINES = [
-  ...SQL_SOURCE_ENGINES,
-  ...COPY_SOURCE_ENGINES,
-] as const;
 export type SourceEngine = (typeof SOURCE_ENGINES)[number];
-export type SqlSourceEngine = (typeof SQL_SOURCE_ENGINES)[number];
-export type CopySourceEngine = (typeof COPY_SOURCE_ENGINES)[number];
 
 /** What the form calls the field that names the database. */
-export type SourceDatabaseField = "database" | "service" | "indices";
+export type SourceDatabaseField = "database" | "service";
 
-/**
- * The name of that field. A new store sets it here: the form does not
- * grow a case of its own for each engine.
- */
+/** The name of that field: an Oracle database is reached by its service. */
 export function sourceDatabaseField(engine: SourceEngine): SourceDatabaseField {
-  if (engine === "oracle") return "service";
-  if (engine === "opensearch") return "indices";
-  return "database";
-}
-
-/** True for a store read from a copy only. */
-export function isCopySourceEngine(
-  engine: string | null | undefined,
-): engine is CopySourceEngine {
-  return (COPY_SOURCE_ENGINES as readonly string[]).includes(engine ?? "");
-}
-
-/**
- * True for a source 1.0 will no longer connect to. It keeps working until
- * then, and a new one can still be added: what is used stays.
- */
-export function isDeprecatedSourceEngine(
-  engine: string | null | undefined,
-): engine is CopySourceEngine {
-  return isCopySourceEngine(engine);
+  return engine === "oracle" ? "service" : "database";
 }
 
 export const DEFAULT_SOURCE_PORTS: Record<SourceEngine, number> = {
@@ -69,12 +33,7 @@ export const DEFAULT_SOURCE_PORTS: Record<SourceEngine, number> = {
   // TCPS: AnyGridDB reaches Oracle over verified TLS, which a listener of
   // its own serves, by convention here (1521 is the plaintext one).
   oracle: 2484,
-  mongodb: 27017,
-  opensearch: 9200,
 };
-
-/** A copy is refreshed this often unless an administrator says otherwise. */
-export const DEFAULT_COPY_INTERVAL_MINUTES = 60;
 
 const PEM = /^-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----\s*$/;
 
