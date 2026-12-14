@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 /** A widget's place on a dashboard's grid of 12 columns. */
 export type PlacedWidget = {
   id: string;
@@ -43,20 +45,23 @@ export function packWidgets<T extends PlacedWidget>(order: readonly T[]): T[] {
 
 /**
  * Where a widget stands on the page's grid: at its place among the twelve
- * columns, or, on a screen too narrow for them, across the whole width,
- * under the widget read before it and as tall as it is. On a phone a
- * widget three columns wide was a quarter of the screen.
+ * columns, or, where the page is too narrow for them, across its whole
+ * width, under the widget read before it and as tall as it is. The page's
+ * own width decides, not the window's: beside the navigation, a window of
+ * 768 pixels leaves it 480, and a widget three columns wide had 110.
  */
+export const WIDGET_PLACE =
+  "col-span-full row-(--widget-rows) @2xl:col-(--widget-column) @2xl:row-(--widget-row)";
+
+/** What `WIDGET_PLACE` reads: this widget's place, and how tall it is. */
 export function widgetCell(
   widget: PlacedWidget,
-  stacked: boolean,
-): { gridColumn: string; gridRow: string } {
-  return stacked
-    ? { gridColumn: "1 / -1", gridRow: `span ${String(widget.h)}` }
-    : {
-        gridColumn: `${String(widget.x + 1)} / span ${String(widget.w)}`,
-        gridRow: `${String(widget.y + 1)} / span ${String(widget.h)}`,
-      };
+): CSSProperties & Record<`--widget-${"column" | "row" | "rows"}`, string> {
+  return {
+    "--widget-column": `${String(widget.x + 1)} / span ${String(widget.w)}`,
+    "--widget-row": `${String(widget.y + 1)} / span ${String(widget.h)}`,
+    "--widget-rows": `span ${String(widget.h)}`,
+  };
 }
 
 /** The widgets in reading order: by row, then by column. */

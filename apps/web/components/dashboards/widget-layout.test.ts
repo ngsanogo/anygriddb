@@ -65,17 +65,11 @@ describe("moving a dashboard's widgets", () => {
 describe("widgetCell", () => {
   const widget = { id: "a", x: 3, y: 2, w: 6, h: 4 };
 
-  it("stands at its place among the twelve columns", () => {
-    expect(widgetCell(widget, false)).toEqual({
-      gridColumn: "4 / span 6",
-      gridRow: "3 / span 4",
-    });
-  });
-
-  it("takes the whole width on a narrow screen, as tall as it is", () => {
-    expect(widgetCell(widget, true)).toEqual({
-      gridColumn: "1 / -1",
-      gridRow: "span 4",
+  it("says its place among the twelve columns, and its height without them", () => {
+    expect(widgetCell(widget)).toEqual({
+      "--widget-column": "4 / span 6",
+      "--widget-row": "3 / span 4",
+      "--widget-rows": "span 4",
     });
   });
 });

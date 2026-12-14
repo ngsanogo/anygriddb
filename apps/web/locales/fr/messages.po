@@ -13342,6 +13342,10 @@ msgstr "Envoyé à"
 msgid "Sent to people who have not joined yet. Send one again, or withdraw it."
 msgstr "Envoyées à des personnes qui n’ont pas encore rejoint. Renvoyez-en une, ou retirez-la."
 
+#: components/dashboards/chart-legend.tsx
+msgid "Series"
+msgstr "Séries"
+
 #: components/dashboards/widget-form.tsx
 msgid "Series (optional)"
 msgstr "Séries (optionnel)"

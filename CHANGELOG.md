@@ -30,6 +30,11 @@ first.
 - A picture in a narrow cell keeps its size beside the names of other files.
 - A chart names the rows without a value and the series it adds up in the
   reader's language, and puts the rows without a value last.
+- A chart's legend stands above it and no longer covers it; choosing a name
+  there takes its series off the chart, or puts it back. The names on an axis
+  are cut to the room they have: some ran out of the chart, or were not drawn.
+- A dashboard's widgets stand one under another wherever the page is too narrow
+  for its twelve columns, beside the navigation on a tablet too.
 - A public form keeps every answer it shows: one whose condition reads a field
   the form leaves out was shown, then dropped when the answer was sent.
 

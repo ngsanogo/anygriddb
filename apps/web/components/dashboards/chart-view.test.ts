@@ -1,6 +1,6 @@
 import * as echarts from "echarts/core";
 import { describe, expect, it } from "vitest";
-import { chartOption, type NamedChart } from "./chart-view";
+import { chartOption, namesOnAxis, type NamedChart } from "./chart-view";
 
 // A chart is drawn by the library from what `chartOption` asks of it. A
 // request it cannot place is not refused: it writes "NaN" where a number
@@ -23,12 +23,15 @@ const context = {
       "#0369a1",
       "#4d7c0f",
     ],
+    font: "IBM Plex Sans",
   },
   format: (value: number | null) => (value === null ? "" : String(value)),
   compact: (value: number) => String(value),
   stacked: true,
   title: "Rows by week",
   dark: false,
+  width: 350,
+  hidden: new Set<number>(),
 };
 
 const weeks = ["2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"];
@@ -107,20 +110,21 @@ describe("chartOption", () => {
     ).not.toContain("NaN");
   });
 
-  it("names each line of several in a legend that can be read", () => {
-    for (const chartType of ["line", "area"] as const) {
-      const svg = drawn(data({ chartType, series: several }));
-      for (const name of ["Idea", "Draft", "Review"]) {
-        expect(svg).toContain(`>${name}<`);
-      }
-      // Each name at a place of its own: three texts, three places.
-      const places = [
-        ...svg.matchAll(
-          /<text[^>]*transform="([^"]+)"[^>]*>(?:Idea|Draft|Review)</g,
-        ),
-      ].map((match) => match[1]);
-      expect(new Set(places).size, chartType).toBe(3);
-    }
+  it("draws what is left when a series is taken off, each in its own colour", () => {
+    const colours = (hidden: number[]) => {
+      const option = chartOption(data({ series: several }), {
+        ...context,
+        hidden: new Set(hidden),
+      });
+      return (
+        option.series as Array<{ name: string; itemStyle: { color: string } }>
+      ).map((item) => [item.name, item.itemStyle.color]);
+    };
+    const [idea, draft, review] = colours([]);
+    expect(idea?.[1]).toBe("#1f3fae");
+    expect(colours([0])).toEqual([draft, review]);
+    expect(colours([1])).toEqual([idea, review]);
+    expect(colours([0, 1, 2])).toEqual([]);
   });
 
   it("draws at once a labelled line that starts with no value", () => {
@@ -151,5 +155,51 @@ describe("chartOption", () => {
       }),
     );
     expect(svg).not.toContain(">Rows<");
+  });
+});
+
+describe("the names on a chart's axis", () => {
+  it("gives each bar its own, cut to the room between two", () => {
+    expect(namesOnAxis(460, 3, false)).toEqual({
+      width: 124,
+      overflow: "truncate",
+      interval: 0,
+    });
+  });
+
+  it("leaves some out when there is no room to read them all", () => {
+    expect(namesOnAxis(460, 12, false)).toEqual({
+      width: 96,
+      overflow: "truncate",
+    });
+    expect(namesOnAxis(0, 0, false).interval).toBeUndefined();
+  });
+
+  it("leaves horizontal bars more than half of the width", () => {
+    expect(namesOnAxis(340, 5, true).width).toBe(136);
+    expect(namesOnAxis(60, 5, true).width).toBe(48);
+  });
+
+  it("asks for a font by its name, which is what its texts are measured in", () => {
+    const option = chartOption(data({}), context);
+    expect(option.textStyle).toMatchObject({ fontFamily: "IBM Plex Sans" });
+  });
+
+  it("keeps a long name inside the drawing", () => {
+    const name = "Pont de la Bergeronnette-des-Ruisseaux";
+    for (const chartType of ["bar", "bar_horizontal"] as const) {
+      const svg = drawn(
+        data({
+          chartType,
+          categories: [name, "Source", "Lock"],
+          series: [{ name: "", values: [1, 2, 3] }],
+        }),
+      );
+      expect(svg, chartType).not.toContain(`>${name}<`);
+      expect(svg, chartType).toContain(">Pont de");
+      // The names beside it are still there.
+      expect(svg, chartType).toContain(">Source<");
+      expect(svg, chartType).toContain(">Lock<");
+    }
   });
 });

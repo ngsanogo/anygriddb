@@ -32,7 +32,6 @@ import {
 import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useNarrowScreen } from "../../lib/narrow-screen";
 import { useCatalog } from "../../lib/session";
 import { LoadFailed } from "../shell/load-failed";
 import { BlockedSourcesBanner } from "../table/source-reach";
@@ -44,6 +43,7 @@ import {
   moveWidget,
   placeWidget,
   readingOrder,
+  WIDGET_PLACE,
   widgetCell,
 } from "./widget-layout";
 import { ViewWidget } from "./view-widget";
@@ -127,8 +127,6 @@ export function DashboardBoard(props: { baseId: string; dashboardId: string }) {
 function DashboardEditor(props: { baseId: string; dashboardId: string }) {
   const { t, i18n } = useLingui();
   const api = useTRPC();
-  // A phone has no room for twelve columns: its widgets stand in one.
-  const narrow = useNarrowScreen();
   const queryClient = useQueryClient();
   const catalog = useCatalog();
   const base = catalog.data?.find((item) => item.id === props.baseId);
@@ -447,38 +445,39 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
           </div>
         </div>
       ) : null}
-      <div
-        className="grid gap-3"
-        style={{
-          gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
-          gridAutoRows: "4.5rem",
-        }}
-      >
-        {ordered.map((widget, index) => (
-          <WidgetCard
-            key={widget.id}
-            baseId={props.baseId}
-            dashboardId={props.dashboardId}
-            widget={widget}
-            stacked={narrow}
-            editing={modifying}
-            first={index === 0}
-            last={index === ordered.length - 1}
-            onMove={(by) => {
-              const layout = moveWidget(widgets, widget.id, by);
-              if (!layout) return;
-              void run(() => commitLayout(layout));
-            }}
-            onEdit={() => setForm({ mode: "edit", widget })}
-            onReverted={() => void reread(widget.id)}
-            onDelete={() => void run(() => removeWidget(widget))}
-            onDropWidget={(draggedId) => {
-              const layout = placeWidget(widgets, draggedId, index);
-              if (!layout) return;
-              void run(() => commitLayout(layout));
-            }}
-          />
-        ))}
+      <div className="@container">
+        <div
+          className="grid gap-3"
+          style={{
+            gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
+            gridAutoRows: "4.5rem",
+          }}
+        >
+          {ordered.map((widget, index) => (
+            <WidgetCard
+              key={widget.id}
+              baseId={props.baseId}
+              dashboardId={props.dashboardId}
+              widget={widget}
+              editing={modifying}
+              first={index === 0}
+              last={index === ordered.length - 1}
+              onMove={(by) => {
+                const layout = moveWidget(widgets, widget.id, by);
+                if (!layout) return;
+                void run(() => commitLayout(layout));
+              }}
+              onEdit={() => setForm({ mode: "edit", widget })}
+              onReverted={() => void reread(widget.id)}
+              onDelete={() => void run(() => removeWidget(widget))}
+              onDropWidget={(draggedId) => {
+                const layout = placeWidget(widgets, draggedId, index);
+                if (!layout) return;
+                void run(() => commitLayout(layout));
+              }}
+            />
+          ))}
+        </div>
       </div>
       {widgets.length === 0 ? (
         <p className="rounded-sm border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
@@ -592,8 +591,6 @@ function WidgetCard(props: {
   onDelete: () => void;
   onDropWidget: (draggedId: string) => void;
   widget: WidgetModel;
-  /** On a narrow screen: under the widget before it, the page's width. */
-  stacked: boolean;
 }) {
   const { t } = useLingui();
   const errorText = useErrorText();
@@ -667,6 +664,7 @@ function WidgetCard(props: {
         // reached with Tab: it takes the keyboard and says its name.
         {...(props.editing ? { "aria-label": name, tabIndex: -1 } : {})}
         className={cn(
+          WIDGET_PLACE,
           "flex min-h-0 flex-col overflow-hidden rounded-sm border bg-card focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
           props.editing
             ? "border-dashed border-strong-border"
@@ -674,7 +672,7 @@ function WidgetCard(props: {
           isDropTarget && "ring-2 ring-primary",
           isDragging && "opacity-50",
         )}
-        style={widgetCell(props.widget, props.stacked)}
+        style={widgetCell(props.widget)}
       >
         <header
           className="flex items-center gap-2 border-b border-border px-3 py-2"
