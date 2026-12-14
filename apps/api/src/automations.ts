@@ -40,9 +40,10 @@ import {
   takingOut,
   ownValue,
   fieldsHolding,
-  personIds,
+  keysIn,
 } from "@anygriddb/core";
 import { granted } from "./access/declaration.js";
+import { enrichAttachments } from "./attachments.js";
 import type { AutomationRow, Database, DB } from "@anygriddb/db";
 import type { UpdateQueryBuilder, UpdateResult } from "kysely";
 import { hashSecret, liveAccess } from "./auth/delegated.js";
@@ -964,6 +965,27 @@ async function authorExports(
 }
 
 /**
+ * The names of each row's files, by field: what a message says in place
+ * of the keys among the template values, which a step that writes a file
+ * field, a script and a webhook still need.
+ */
+async function fileNames(
+  db: Database,
+  engine: EngineCatalog,
+  rows: readonly RowRecord[],
+): Promise<Array<Record<string, string>>> {
+  const fields = fieldsHolding(engine, "files");
+  if (fields.size === 0) return rows.map(() => ({}));
+  const named = rows.map((row) => ({ ...row }));
+  await enrichAttachments(db, fields, named);
+  return named.map((row) =>
+    Object.fromEntries(
+      [...fields.keys()].map((name) => [name, cellText(ownValue(row, name))]),
+    ),
+  );
+}
+
+/**
  * Template values: every column as display text, plus the run's own keys.
  * `held` are the fields that hold people (`fieldsHolding`), written by name.
  */
@@ -971,7 +993,7 @@ export function templateValues(
   engine: EngineCatalog,
   row: RowRecord | null,
   people: ReadonlyMap<string, string>,
-  held: ReadonlySet<string>,
+  held: ReadonlyMap<string, string>,
   extra: { table: string; recordUrl: string },
 ): Record<string, string> {
   const values: Record<string, string> = {
@@ -984,7 +1006,7 @@ export function templateValues(
   for (const column of engine.table.columns) {
     const value = ownValue(row, column.name);
     values[column.name] = held.has(column.name)
-      ? personIds(value)
+      ? keysIn(value)
           .map((id) => people.get(id) ?? "")
           .join(", ")
       : cellText(value);
@@ -1124,6 +1146,8 @@ type Run = {
   /** The row it is about, as it is now: none for a deleted one. */
   row: RowRecord | null;
   values: Record<string, string>;
+  /** The names of its files, by field (`fileNames`). */
+  files: Readonly<Record<string, string>>;
   people: ReadonlyMap<string, string>;
   resolveUser: (text: string) => string | undefined;
   /** What its writes say: the automation, its name, one level deeper. */
@@ -1139,7 +1163,13 @@ type Frame = {
   scope: RowScope;
   row: RowRecord | null;
   values: Record<string, string>;
+  files: Readonly<Record<string, string>>;
 };
+
+/** A message's text, for whoever reads it: files by their names. */
+function worded(template: string, frame: Frame): string {
+  return renderTemplate(template, { ...frame.values, ...frame.files });
+}
 
 /**
  * Runs the actions of one automation in order, as its creator, and logs
@@ -1278,6 +1308,7 @@ async function openRun(
   const people = new Map(
     collaborators.map((person) => [person.id, person.displayName]),
   );
+  const [files] = await fileNames(deps.db, readEngine, row ? [row] : []);
   const values = {
     ...templateValues(
       readEngine,
@@ -1318,6 +1349,7 @@ async function openRun(
       out,
       row,
       values,
+      files: files ?? {},
       people,
       resolveUser: (text) => {
         const folded = text.trim().toLowerCase();
@@ -1339,7 +1371,12 @@ async function openRun(
 
 /** The run's actions in order: the first that fails stops it, and says why. */
 async function runActions(run: Run): Promise<string | null> {
-  const top: Frame = { scope: run.own, row: run.row, values: run.values };
+  const top: Frame = {
+    scope: run.own,
+    row: run.row,
+    values: run.values,
+    files: run.files,
+  };
   for (const [index, action] of run.actions.entries()) {
     const path = String(index + 1);
     const failed =
@@ -1432,6 +1469,7 @@ async function runForEach(
     return message;
   }
   const held = fieldsHolding(reading, "people");
+  const files = await fileNames(deps.db, reading, rows);
   for (const [place, item] of rows.entries()) {
     // Each action is about the loop's row; the trigger's own keys stay.
     const frame: Frame = {
@@ -1444,6 +1482,7 @@ async function runForEach(
           recordUrl: `${deps.webOrigin}/b/${scope.table.baseId}/t/${scope.table.id}?row=${encodeURIComponent(item.id)}`,
         }),
       },
+      files: { ...run.files, ...files[place] },
     };
     const failed = await runSteps(
       run,
@@ -1669,10 +1708,10 @@ async function sendEmailStep(
     { sender, signature: null },
     {
       to: recipients.join(", "),
-      subject: renderTemplate(action.subject, frame.values)
+      subject: worded(action.subject, frame)
         .replace(/[\r\n]+/g, " ")
         .slice(0, 200),
-      text: renderTemplate(action.body, frame.values),
+      text: worded(action.body, frame),
     },
   );
 }
@@ -1710,13 +1749,13 @@ async function sendChatStep(
   action: StepOf<"send_slack" | "send_teams">,
   frame: Frame,
 ): Promise<void> {
-  const message = renderTemplate(action.message, frame.values);
+  const message = worded(action.message, frame);
   const body =
     action.type === "send_slack"
       ? writeSlackMessage(message)
       : writeTeamsMessage(
           message,
-          action.title ? renderTemplate(action.title, frame.values) : undefined,
+          action.title ? worded(action.title, frame) : undefined,
         );
   await postFromAutomation(run.automation.id, action.url, body, true);
 }
@@ -1747,7 +1786,7 @@ async function notifyStep(
       data: {
         automationId: automation.id,
         name: automation.name,
-        message: renderTemplate(action.message, frame.values).slice(0, 300),
+        message: worded(action.message, frame).slice(0, 300),
       },
     })),
   );

@@ -173,6 +173,43 @@ describe("people, where they are shown", () => {
     expect(fill).toBe("Fill,Olive Owner,,");
   });
 
+  it("names a file wherever a field brings it, and only the table that keeps it", async () => {
+    const { owner, db, ownerId } = world;
+    const { rows } = await owner
+      .call()
+      .rows.read({ tableId: tasks, limit: 10 });
+    const dig = rows.find((row) => row.title === "Dig");
+    expect(dig?.stage_plans).toMatchObject([
+      { key: fileKey, filename: "plan.txt", size: 11 },
+    ]);
+    const table = await db
+      .selectFrom("dataTables")
+      .selectAll()
+      .where("id", "=", tasks)
+      .executeTakeFirstOrThrow();
+    const path = join(
+      await mkdtemp(join(tmpdir(), "anygriddb-plans-")),
+      "tasks.csv",
+    );
+    await exportTable(
+      { db },
+      { userId: ownerId, bindings: await loadBindings(db, ownerId) },
+      table,
+      {
+        format: "csv",
+        settings: {
+          layout: {
+            hiddenFields: ["lead", "plans", "stage", "stage_lead"],
+          },
+        },
+      },
+      { path, maxRows: 100 },
+    );
+    expect((await readFile(path, "utf8")).split(/\r?\n/)[1]).toBe(
+      "Dig,plan.txt",
+    );
+  });
+
   it("gives nobody's name, nobody's account and no file's key to whoever opens a link", async () => {
     const { owner, ownerId, viewerId, baseId } = world;
     const call = owner.call();

@@ -9,6 +9,7 @@
 import {
   AppError,
   type EngineCatalog,
+  fieldsHolding,
   type FilterGroup,
   MAX_PRINT_ROWS,
   type PageSettings,
@@ -94,9 +95,6 @@ export async function readViewPrint(
   const fields = [
     ...new Set([...names, ...groupBy.map((group) => group.column)]),
   ];
-  const files = printed
-    .filter((column) => column.fieldType === "attachment")
-    .map((column) => column.name);
   // Counted first, exactly, as it is read (a search looks in the fields
   // printed): a view too large is refused before a row of it is read. Out
   // of the snapshot: a count stopped by its time limit falls back to an
@@ -137,7 +135,7 @@ export async function readViewPrint(
             )
           ).groups
         : [];
-    await enrichAttachments(within, engine.table.id, files, rows);
+    await enrichAttachments(within, fieldsHolding(engine, "files"), rows);
     const values =
       totals.length > 0
         ? await aggregateRows(within, engine, { ...spec, fields }, totals)

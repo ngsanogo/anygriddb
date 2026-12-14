@@ -23,6 +23,7 @@ import {
   type ErrorCode,
   isImageAttachmentMime,
   isInlineAttachmentMime,
+  keysIn,
   resolveAttachmentMaxBytes,
   ownValue,
 } from "@anygriddb/core";
@@ -425,36 +426,30 @@ function hidesFiles(engine: EngineCatalog): boolean {
 }
 
 /**
- * Replaces attachment keys in rows with their metadata, for display. Only
- * a file of this table has any: another's key reads as an unknown one.
+ * Replaces the keys of files in rows with their metadata, for display.
+ * `fields` are those that hold files, each with the table that keeps them
+ * (`fieldsHolding`). Only a file of that table has any: another's key
+ * reads as an unknown one.
  */
 export async function enrichAttachments(
   db: Database,
-  tableId: string,
-  attachmentColumns: readonly string[],
+  fields: ReadonlyMap<string, string>,
   rows: Array<Record<string, unknown>>,
 ): Promise<void> {
-  if (attachmentColumns.length === 0 || rows.length === 0) {
-    return;
-  }
   const keys: string[] = [];
   for (const row of rows) {
-    for (const column of attachmentColumns) {
-      const value = ownValue(row, column);
-      if (Array.isArray(value)) {
-        keys.push(
-          ...value.filter((item): item is string => typeof item === "string"),
-        );
-      }
+    for (const column of fields.keys()) {
+      keys.push(...keysIn(ownValue(row, column)));
     }
   }
+  if (keys.length === 0) return;
   const meta = await loadAttachmentMeta(db, keys);
   for (const row of rows) {
-    for (const column of attachmentColumns) {
+    for (const [column, tableId] of fields) {
       const value = ownValue(row, column);
-      if (!Array.isArray(value)) continue;
-      row[column] = (value as unknown[]).map((key) => {
-        const stored = typeof key === "string" ? meta.get(key) : undefined;
+      if (value === null || value === undefined) continue;
+      row[column] = keysIn(value).map((key) => {
+        const stored = meta.get(key);
         const found = stored?.tableId === tableId ? stored : undefined;
         return found
           ? {
@@ -469,8 +464,8 @@ export async function enrichAttachments(
             }
           : {
               key,
-              label: String(key),
-              filename: String(key),
+              label: key,
+              filename: key,
               mime: "application/octet-stream",
               size: 0,
               width: null,

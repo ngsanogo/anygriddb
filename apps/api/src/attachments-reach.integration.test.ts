@@ -160,7 +160,7 @@ describe("which file a key opens", () => {
     const rows: Array<Record<string, unknown>> = [
       { doc: [key("mine"), key("neighbour"), key("foreign")] },
     ];
-    await enrichAttachments(db, tableId, ["doc"], rows);
+    await enrichAttachments(db, new Map([["doc", tableId]]), rows);
     const files = rows[0]?.doc as Array<{
       key: string;
       filename: string;

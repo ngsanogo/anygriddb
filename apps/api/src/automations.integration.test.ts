@@ -17,6 +17,7 @@ import type { TaskList } from "graphile-worker";
 import { runJobs } from "./queue/run-once.test-helpers.js";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { storeAttachment } from "./attachments.js";
 import { loadBindings } from "./auth/access.js";
 import {
   assertAutomation,
@@ -56,6 +57,7 @@ describe("automations run by the queue", () => {
   let owner = "";
   let tasksId = "";
   let logId = "";
+  let files: DiskStore;
 
   beforeAll(async () => {
     const created = await createTestDatabase("automations");
@@ -92,11 +94,12 @@ describe("automations run by the queue", () => {
       DATABASE_URL: created.url,
       AUTH_ENCRYPTION_KEY: key.toString("base64"),
     });
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
     const groups = taskGroups({
       db,
       bus,
       env,
-      files: new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-"))),
+      files,
       log: () => undefined,
     });
     tasks = Object.assign(
@@ -226,6 +229,67 @@ describe("automations run by the queue", () => {
     const [run] = await stepsOf(saved.id);
     expect(run?.status).toBe("failed");
     expect(JSON.stringify(run?.steps)).toContain("Value too long: note: 4000");
+    await setAutomationEnabled(db, owner, saved.id, false);
+  });
+
+  it("names a row's files in a message, and copies them by their keys", async () => {
+    const home = await findLiveTable(db, tasksId);
+    if (!home) throw new Error("no table");
+    const papersId = (
+      await insertTable(db, owner, {
+        baseId: home.baseId,
+        name: "Papers",
+        columns: [
+          { name: "name", label: "Name", fieldType: "text" },
+          { name: "files", label: "Files", fieldType: "attachment" },
+          { name: "copy", label: "Copy", fieldType: "attachment" },
+        ],
+      })
+    ).id;
+    const file = await storeAttachment(db, files, {
+      tableId: papersId,
+      userId: owner,
+      filename: "plan.txt",
+      bytes: Buffer.from("North is up"),
+    });
+    const message = "{{name}}: {{files}}";
+    const saved = await saveAutomation(db, {
+      tableId: papersId,
+      createdBy: owner,
+      name: "Filed",
+      enabled: true,
+      trigger: { type: "row_created" },
+      actions: [
+        { type: "update_record", values: { copy: "{{files}}" } },
+        { type: "notify", users: [owner], message },
+        {
+          type: "for_each",
+          tableId: papersId,
+          limit: 1,
+          actions: [{ type: "notify", users: [owner], message }],
+        },
+      ],
+    });
+    await createRows(
+      { db, bus, log: () => undefined },
+      await scope(papersId),
+      [{ values: { name: "Site", files: [file.key] } }],
+      meta,
+    );
+    await work();
+    expect((await stepsOf(saved.id))[0]).toMatchObject({ status: "success" });
+    expect(await rowsOf(papersId)).toMatchObject([
+      { name: "Site", files: [file.key], copy: [file.key] },
+    ]);
+    const told = await db
+      .selectFrom("notifications")
+      .select("data")
+      .where("userId", "=", owner)
+      .where("tableId", "=", papersId)
+      .execute();
+    expect(
+      told.map(({ data }) => (data as { message?: string }).message),
+    ).toEqual(["Site: plan.txt", "Site: plan.txt"]);
     await setAutomationEnabled(db, owner, saved.id, false);
   });
 

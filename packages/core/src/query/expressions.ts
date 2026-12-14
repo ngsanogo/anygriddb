@@ -935,7 +935,7 @@ function linkSource(
 }
 
 function linkedTable(
-  ctx: ExprContext,
+  ctx: Pick<ExprContext, "catalog">,
   column: EngineColumn,
 ): EngineTable | undefined {
   const relation = column.relation;
@@ -1266,16 +1266,16 @@ const VALUE_KEEPING = new Set<RollupFn>([
  * of the links a lookup follows, or a rollup whose function is of `keeps`.
  */
 function shownField(
-  ctx: ExprContext,
+  ctx: Pick<ExprContext, "catalog">,
   table: EngineTable,
   column: EngineColumn,
   keeps: ReadonlySet<RollupFn>,
-): EngineColumn | undefined {
+): { table: EngineTable; column: EngineColumn } | undefined {
   let at = { table, column };
   // As deep as a lookup of a lookup may go.
   for (let depth = 0; depth <= 5; depth += 1) {
     const read = FIELD_SQL[at.column.fieldType].read;
-    if (read !== "lookup" && read !== "rollup") return at.column;
+    if (read !== "lookup" && read !== "rollup") return at;
     const fn = rollupFnOf(at.column);
     if (read === "rollup" && (!fn || !keeps.has(fn))) return undefined;
     const { relation: through, target: name } = at.column.config;
@@ -1298,23 +1298,27 @@ export function computedDuration(
   table: EngineTable,
   column: EngineColumn,
 ): string | undefined {
-  const shown = shownField(ctx, table, column, UNIT_KEEPING);
+  const shown = shownField(ctx, table, column, UNIT_KEEPING)?.column;
   return shown && shown !== column && FIELD_SQL[shown.fieldType].seconds
     ? (shown.config.durationFormat ?? "h:mm")
     : undefined;
 }
 
+/** What a field's values stand for, and the table that keeps them. */
+export type Held = { keys: HeldKeys; table: string };
+
 /**
- * What a field's values stand for when they are keys, people's or files':
- * its own, or those a lookup or a rollup brings from another table.
+ * What the values of a field of the catalog's table stand for when they are
+ * keys, people's or files': its own, or those a lookup or a rollup brings
+ * from another table. Read from the settings alone: nothing is compiled.
  */
 export function heldIn(
-  ctx: ExprContext,
-  table: EngineTable,
+  catalog: EngineCatalog,
   column: EngineColumn,
-): HeldKeys | undefined {
-  const shown = shownField(ctx, table, column, VALUE_KEEPING);
-  return shown && heldBy(shown.fieldType);
+): Held | undefined {
+  const shown = shownField({ catalog }, catalog.table, column, VALUE_KEEPING);
+  const keys = shown && heldBy(shown.column.fieldType);
+  return keys && { keys, table: shown.table.id };
 }
 
 function rollupKind(fn: RollupFn, target: Typed): Typed["kind"] {

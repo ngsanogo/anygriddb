@@ -152,8 +152,6 @@ type ProjectedColumn = ColumnRef & {
   errorSql?: string;
   /** A lookup's or a rollup's values are durations, shown in this format. */
   duration?: string;
-  /** What its values stand for, when they are keys. */
-  holds?: HeldKeys;
   /**
    * The column of `q` that is 1 on the rows where the reader does not see
    * this field, which another of their attributions shows (ADR 0144).
@@ -426,7 +424,6 @@ function projectColumn(
         ? `(case when ${errorSql} is null then ${typed.sql} end)`
         : typed.sql;
     const duration = computedDuration(ctx, table, column);
-    const holds = heldIn(ctx, table, column);
     const base: ProjectedColumn = {
       name: column.name,
       kind: isComputedType(column.fieldType)
@@ -442,7 +439,6 @@ function projectColumn(
       ...(limits.size > 0 ? { limits: [...limits.values()] } : {}),
       ...(errorSql ? { errorSql } : {}),
       ...(duration ? { duration } : {}),
-      ...(holds ? { holds } : {}),
       ...(linked && linked.reads > reads ? { linked: true as const } : {}),
       ...(typed.kind === "null" ? { blank: true as const } : {}),
     };
@@ -1955,15 +1951,20 @@ export function buildAggregates(
   );
 }
 
-/** The table's fields whose values are keys of `held`, people's or files'. */
+/**
+ * The table's fields whose values are keys, people's or files', each with
+ * the table that keeps them: its own, or the one a lookup or a rollup
+ * brings them from.
+ */
 export function fieldsHolding(
   catalog: EngineCatalog,
-  held: HeldKeys,
-): ReadonlySet<string> {
-  return new Set(
-    describeColumns(catalog).flatMap((column) =>
-      column.holds === held ? [column.name] : [],
-    ),
+  keys: HeldKeys,
+): ReadonlyMap<string, string> {
+  return new Map(
+    catalog.table.columns.flatMap((column) => {
+      const held = heldIn(catalog, column);
+      return held?.keys === keys ? [[column.name, held.table] as const] : [];
+    }),
   );
 }
 
@@ -1976,8 +1977,6 @@ export function describeColumns(catalog: EngineCatalog): Array<{
   cause?: { code: ErrorCode; detail?: string };
   limits?: SourceLimit[];
   duration?: string;
-  /** What its values stand for, when they are keys. */
-  holds?: HeldKeys;
   /** Set when rows cannot be grouped by the field. */
   noGroup?: true;
   /** Set when its engine cannot sort it or compare its whole value. */
@@ -1992,7 +1991,6 @@ export function describeColumns(catalog: EngineCatalog): Array<{
     ...(ref.cause ? { cause: ref.cause } : {}),
     ...(ref.limits ? { limits: ref.limits } : {}),
     ...(ref.duration ? { duration: ref.duration } : {}),
-    ...(ref.holds ? { holds: ref.holds } : {}),
     ...(groupable(ref, prepared.d) && !ref.noCompare
       ? {}
       : { noGroup: true as const }),

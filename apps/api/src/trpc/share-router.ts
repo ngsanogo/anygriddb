@@ -67,7 +67,7 @@ function shareSort<T extends { column: string }>(
 function publicRows(
   rows: readonly RowRecord[],
   fields: readonly string[],
-  files: ReadonlySet<string>,
+  files: ReadonlyMap<string, string>,
 ) {
   return rows.map((row) =>
     Object.fromEntries(

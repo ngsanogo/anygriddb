@@ -2,7 +2,7 @@ import {
   cellText,
   isDecimalString,
   jsonCellText,
-  personIds,
+  keysIn,
 } from "@anygriddb/core";
 import type { CatalogColumn, Collaborator } from "./types";
 
@@ -305,7 +305,7 @@ export function peopleNames(
   value: unknown,
   people: ReadonlyMap<string, Pick<Collaborator, "displayName">>,
 ): string[] {
-  return personIds(value).map((id) => people.get(id)?.displayName ?? "?");
+  return keysIn(value).map((id) => people.get(id)?.displayName ?? "?");
 }
 
 /** Plain text of a cell, as shown and as copied to the clipboard. */
@@ -359,7 +359,7 @@ export function cellDisplay(
         .join(", ");
     }
   }
-  if (column.fieldType === "attachment" && Array.isArray(value)) {
+  if (column.holds === "files" && Array.isArray(value)) {
     return attachmentList(value)
       .map((item) => item.filename)
       .join(", ");

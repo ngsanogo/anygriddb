@@ -259,6 +259,18 @@ export function presentRecord(
   };
 }
 
+/**
+ * The table's attachment fields, whose files the API describes. A lookup's
+ * stay the keys its field is documented to give: a list of texts.
+ */
+function ownFiles(engine: EngineCatalog): ReadonlyMap<string, string> {
+  return new Map(
+    engine.table.columns
+      .filter((column) => column.fieldType === "attachment")
+      .map((column) => [column.name, engine.table.id]),
+  );
+}
+
 function parseSort(
   raw: string | undefined,
   fromKey: Map<string, string>,
@@ -640,14 +652,7 @@ export async function listRecords(
       budget: actor.readBudget,
     },
   );
-  await enrichAttachments(
-    deps.db,
-    engine.table.id,
-    engine.table.columns
-      .filter((column) => column.fieldType === "attachment")
-      .map((column) => column.name),
-    page.rows,
-  );
+  await enrichAttachments(deps.db, ownFiles(engine), page.rows);
   await attachExternalStatuses(deps.db, engine, page.rows);
   return {
     records: page.rows.map((row) =>
@@ -678,14 +683,7 @@ export async function getRecord(
   );
   if (!row) throw new AppError("not_found");
   await attachExternalStatuses(deps.db, engine, [row]);
-  await enrichAttachments(
-    deps.db,
-    engine.table.id,
-    engine.table.columns
-      .filter((column) => column.fieldType === "attachment")
-      .map((column) => column.name),
-    [row],
-  );
+  await enrichAttachments(deps.db, ownFiles(engine), [row]);
   return presentRecord(row, engine, fieldKey);
 }
 

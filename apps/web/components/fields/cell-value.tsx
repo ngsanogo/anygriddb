@@ -251,6 +251,8 @@ export function CellValueView({
         className={cn("flex gap-1", wrap ? "flex-wrap" : "overflow-hidden")}
       >
         {files.map((file, index) => {
+          // In a narrow cell a name is cut; a picture keeps its size.
+          const whole = file.thumb ? "shrink-0" : undefined;
           const item = file.thumb ? (
             <img
               src={`/api/attachments/${file.key}/thumb`}
@@ -273,9 +275,13 @@ export function CellValueView({
           );
           return onOpenFile ? (
             <button
-              key={file.key}
+              // A lookup brings a file once for each row that holds it.
+              key={index}
               type="button"
-              className="rounded hover:opacity-80 focus-visible:outline-2 focus-visible:outline-ring"
+              className={cn(
+                "rounded hover:opacity-80 focus-visible:outline-2 focus-visible:outline-ring",
+                whole,
+              )}
               aria-label={t`Preview: ${{ name: file.filename }}`}
               onClick={(event) => {
                 event.stopPropagation();
@@ -285,7 +291,9 @@ export function CellValueView({
               {item}
             </button>
           ) : (
-            <span key={file.key}>{item}</span>
+            <span key={index} className={whole}>
+              {item}
+            </span>
           );
         })}
       </span>

@@ -4,7 +4,7 @@ import {
   isIsoDateTime,
   listText,
   parseDelimited,
-  personIds,
+  keysIn,
   readCellValue,
 } from "@anygriddb/core";
 import { plural } from "@lingui/core/macro";
@@ -81,7 +81,7 @@ export function toTsv(
           if (column.holds === "people" && Array.isArray(value)) {
             return tsvCell(
               listText(
-                personIds(value).map((id) => people.get(id)?.displayName ?? ""),
+                keysIn(value).map((id) => people.get(id)?.displayName ?? ""),
               ),
               alone,
             );

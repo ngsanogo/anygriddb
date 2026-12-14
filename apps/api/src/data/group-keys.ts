@@ -2,7 +2,7 @@ import {
   cellText,
   type EngineCatalog,
   fieldsHolding,
-  personIds,
+  keysIn,
   selectOptionNames,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
@@ -76,7 +76,7 @@ export function readAs(
   const people = columns.find((item) => item.name === name)?.people;
   if (!people) return (key) => key;
   return (key) =>
-    personIds(key)
+    keysIn(key)
       .map((id) => people.get(id) ?? "")
       .join(", ");
 }

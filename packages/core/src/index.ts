@@ -162,7 +162,7 @@ export {
   type ValueKind,
   type WritableType,
 } from "./field-types";
-export { personIds } from "./people";
+export { keysIn } from "./held-keys";
 export {
   apiValueExample,
   apiValueNote,
@@ -869,6 +869,7 @@ export {
   type ReadSpec,
   type RowSort,
 } from "./query/read";
+export { heldIn } from "./query/expressions";
 
 export {
   buildCountDuplicates,

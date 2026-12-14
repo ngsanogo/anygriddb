@@ -282,6 +282,7 @@ describe("grid clipboard", () => {
       fieldType: "attachment",
       config: {},
       kind: "text",
+      holds: "files",
       error: null,
     };
     const text = toTsv(
