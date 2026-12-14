@@ -106,6 +106,11 @@ set in Administration. Remove the ones you no longer mean.
 - **A workbook whose archive lies about its sizes is refused at once.** Its
   reading waited for five minutes, and held one of the two places an
   instance reads files in: others were told to try again later.
+- **A busy team reads a client's MySQL, MariaDB, SQL Server or Oracle without
+  "Source timed out".** Past twice the source's connections (ten requests at
+  once, as a source is set by default), the next one was refused at once,
+  though the server answered. It now waits its turn, ten seconds at most, as on
+  PostgreSQL.
 - **A page of a MySQL table is read when it is sorted or grouped by long
   values.** With the memory MySQL gives a sort by default, grouping by a link
   that lists thousands of rows, or sorting by texts of hundreds of thousands of

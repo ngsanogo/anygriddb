@@ -94,15 +94,29 @@ describe("connectionQueue", () => {
     await vi.advanceTimersByTimeAsync(5_000);
   });
 
-  it("turns away a request once the queue is as long as the pool", async () => {
-    const { queue } = fakes();
-    const first = await queue.acquire();
-    const second = queue.acquire();
-    await expect(queue.acquire()).rejects.toMatchObject({
-      code: "source_timeout",
-    });
-    queue.release(first, false);
-    await expect(second).resolves.toBe(first);
+  it("serves everyone waiting in turn, however many they are", async () => {
+    const { queue, opened } = fakes();
+    const served: number[] = [];
+    await Promise.all(
+      Array.from({ length: 50 }, async (_, reader) => {
+        const connection = await queue.acquire();
+        served.push(reader);
+        queue.release(connection, false);
+      }),
+    );
+    expect(served).toEqual(Array.from({ length: 50 }, (_, reader) => reader));
+    expect(opened).toHaveLength(1);
+  });
+
+  it("turns away everyone past their time when no connection comes back", async () => {
+    vi.useFakeTimers();
+    const { queue } = fakes(0, 1_000);
+    await queue.acquire();
+    const refused = Array.from({ length: 50 }, () =>
+      expect(queue.acquire()).rejects.toMatchObject({ code: "source_timeout" }),
+    );
+    await vi.advanceTimersByTimeAsync(1_000);
+    await Promise.all(refused);
   });
 
   it("turns away the one waiting past its time, and keeps the connection", async () => {
