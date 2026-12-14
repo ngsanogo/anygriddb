@@ -106,4 +106,16 @@ describe("the total a page announces", () => {
     expect(estimated(5000, 100)).toBe(5000);
     expect(estimated(1000, 0)).toBe(1000);
   });
+
+  it("adds the records given before to those counted after a place", () => {
+    const after = { ...asked, after: "1024:900" };
+    const page = { total: 250, rows: rows(100) };
+    expect(announcedTotal({ ...page, totalEstimated: false }, after)).toBe(
+      1150,
+    );
+    // Statistics count the whole table, whatever the place.
+    expect(
+      announcedTotal({ ...page, total: 5000, totalEstimated: true }, after),
+    ).toBe(5000);
+  });
 });

@@ -515,7 +515,15 @@ function tableSchemas(
         description:
           "Whether `total` is an estimate: the table is read whole and holds more than a million records, or counting them took too long. Ask `exactTotal` for the count",
       },
-      offset: { type: "integer" },
+      offset: {
+        type: "integer",
+        description: "The records before this page",
+      },
+      next: {
+        type: ["string", "null"],
+        description:
+          "What to send as `after` for the next page; null once there is none. Without a sort, the list goes on after the last record given, and misses none of those the table keeps meanwhile. With one, it goes on at a count of records, as `offset` does",
+      },
     }),
     [`${name}Transition`]: request(["transition"], {
       transition: {

@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A program can read a whole table through the API and miss no record. By
+  `offset`, each record deleted meanwhile made the next page pass over one, and
+  nothing said so. A page now gives `next`, to send back as `after` for the page
+  that follows, and null after the last: without a sort, the list goes on after
+  the last record given. The assistant's `list_records` and a script's
+  `records.list` take it too. A program that sends `offset` goes on as before
+  (ADR 0208).
+
 ## 0.29.1 - 2026-12-15
 
 ### Fixed

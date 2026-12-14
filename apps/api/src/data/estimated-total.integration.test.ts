@@ -130,6 +130,7 @@ describe("the estimated total of a large table", () => {
       total: 12_000,
       totalEstimated: false,
       offset: 0,
+      next: expect.any(String) as string,
     });
     let read = 0;
     for (let total = 1; read < total;) {
