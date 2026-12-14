@@ -183,8 +183,18 @@ sudo dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker
 sudo dnf install docker-compose-plugin
 ```
 
-On Debian 13: `sudo apt install podman podman-docker docker-compose`. Then,
-as the user who will run AnyGridDB:
+On Debian 13: `sudo apt install podman podman-docker docker-compose`. On
+Ubuntu 26.04: `sudo apt install podman podman-docker docker-compose-v2`, and
+one line more. Its AppArmor profile of `pasta`, Podman's network, refuses the
+signal that ends it ([bug 2154379](https://bugs.launchpad.net/ubuntu/+source/passt/+bug/2154379)):
+without that line the last container to stop fails to, and a restore with it.
+
+```sh
+sudo sed -i '/include <abstractions\/pasta>/a\  signal (receive) set=(term) peer=podman,' /etc/apparmor.d/usr.bin.pasta
+sudo apparmor_parser -r /etc/apparmor.d/usr.bin.pasta
+```
+
+Then, as the user who will run AnyGridDB:
 
 ```sh
 systemctl --user enable --now podman.socket podman-restart.service

@@ -363,6 +363,18 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           systemctl --user enable --now podman.socket
 
+      # What docs/operations.md asks of Ubuntu, whose profile of `pasta`
+      # refuses the signal Podman ends it with (Launchpad 2154379).
+      - name: Let Podman end its network
+        run: |
+          set -euo pipefail
+          profile=/etc/apparmor.d/usr.bin.pasta
+          if ! grep -q 'peer=podman' "$profile"; then
+            sudo sed -i '/include <abstractions\/pasta>/a\  signal (receive) set=(term) peer=podman,' "$profile"
+            sudo apparmor_parser -r "$profile"
+          fi
+          grep 'peer=podman' "$profile"
+
       - name: Start it, back it up, and restore it
         run: |
           set -euo pipefail
