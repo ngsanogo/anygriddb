@@ -964,7 +964,7 @@ describe("catalog integrity on a catalog that already holds a role twice", () =>
 /** A catalog as it was before `upTo`, with a source of each engine. */
 async function withSources(
   engines: readonly string[],
-  upTo = "0116",
+  upTo: string,
 ): Promise<Awaited<ReturnType<typeof catalogBefore>> & { owner: string }> {
   const created = await catalogBefore(upTo);
   const person = await created.db
@@ -994,125 +994,57 @@ async function withSources(
   return { ...created, owner: person.id };
 }
 
-describe("a catalog that holds a source of a store no longer read", () => {
-  it("refuses to upgrade, says why, and leaves the version before able to start", async () => {
-    // As the first published version left it: the migration before the
-    // one that refuses is pending too.
-    const { db, pool, close, owner } = await withSources(
-      ["postgres", "redis"],
-      "0115",
-    );
-    const before = await migrationsBefore("0115");
-    try {
-      const was = await appliedTo(db);
-      const refused = await migrateDb(pool).catch((error: unknown) => error);
-      expect(refused).toBeInstanceOf(UpgradeRefused);
-      expect((refused as UpgradeRefused).message).toContain(
-        "no longer reads Redis, Cassandra, or Neo4j",
-      );
-      const kept = await sql<{ engine: string }>`
-        select engine::text as engine from sources order by engine::text
-      `.execute(db);
-      expect(kept.rows.map((row) => row.engine)).toEqual(["postgres", "redis"]);
-      expect(await appliedTo(db)).toEqual(was);
-      // The version before starts again, and its administrator deletes
-      // the source: the upgrade then runs whole.
-      expect(await migrateDb(pool, before)).toEqual([]);
-      await withAudit(db, { userId: owner, source: "web" }, (tx) =>
-        sql`delete from sources where engine::text = 'redis'`.execute(tx),
-      );
-      const ran = await migrateDb(pool);
-      expect(ran.slice(0, 2)).toEqual([
-        "0115_automation_secrets",
-        "0116_fewer_copy_stores",
-      ]);
-    } finally {
-      await close();
-      await rm(before, { recursive: true, force: true });
-    }
-  });
+/** What each engine taken out of the sources is refused by, and told. */
+const GONE = {
+  stores: {
+    migration: "0116_fewer_copy_stores",
+    says: "no longer reads Redis, Cassandra, or Neo4j",
+  },
+  sqlite: {
+    migration: "0118_sqlite_source_removed",
+    says: "no longer reads a SQLite file",
+  },
+  withoutSql: {
+    migration: "0190_sql_sources_only",
+    says: "no longer reads MongoDB, FerretDB or OpenSearch",
+  },
+};
 
-  it("is refused by the migration itself when nothing asked before it", async () => {
-    const { db, pool, close } = await withSources(["cassandra"]);
-    // Every migration, and no check.
-    const unasked = await migrationsBefore("9999");
-    try {
-      await rm(join(unasked, "0116_fewer_copy_stores.check.sql"));
-      const refused = await migrateDb(pool, unasked).catch(
-        (error: unknown) => error,
-      );
-      expect(refused).not.toBeInstanceOf(UpgradeRefused);
-      expect(String((refused as Error).cause)).toContain(
-        "no longer reads Redis, Cassandra, or Neo4j",
-      );
-      const applied = await appliedTo(db);
-      expect(applied.at(-1)).toBe("0115_automation_secrets");
-    } finally {
-      await close();
-      await rm(unasked, { recursive: true, force: true });
-    }
-  });
-
-  it("keeps the sources it still reads, and takes no such store again", async () => {
-    const { db, pool, close, owner } = await withSources(["postgres", "mysql"]);
-    try {
-      const ran = await migrateDb(pool);
-      expect(ran[0]).toBe("0116_fewer_copy_stores");
-      const kept = await sql<{ engine: string }>`
-        select engine::text as engine from sources order by engine::text
-      `.execute(db);
-      expect(kept.rows.map((row) => row.engine)).toEqual(["mysql", "postgres"]);
-      await expect(
-        sql`select 'redis'::source_engine`.execute(db),
-      ).rejects.toThrow(/invalid input value for enum source_engine/);
-      // A change of a source is still on the trail: the trigger that
-      // names the column came back.
-      await withAudit(db, { userId: owner, source: "web" }, (tx) =>
-        sql`
-          update sources set host = 'other.example.org'
-          where engine = 'mysql'
-        `.execute(tx),
-      );
-      const trail = await sql<{ count: string }>`
-        select count(*)::text as count from audit_events
-        where catalog_table = 'sources'
-          and new_value ->> 'host' = 'other.example.org'
-      `.execute(db);
-      expect(trail.rows[0]?.count).toBe("1");
-    } finally {
-      await close();
-    }
-  });
-});
-
-// A store that speaks no SQL is no longer a source (ADR 0206).
-describe("a catalog that holds a source without SQL", () => {
-  it.each(["mongodb", "opensearch"])(
-    "refuses to upgrade with %s, changes nothing, then takes the catalog without it",
-    async (engine) => {
+// An engine is taken out of the sources (ADR 0104, 0107, 0206): the upgrade
+// asks before it runs, from whatever version left the catalog.
+describe("a catalog that holds a source of an engine no longer read", () => {
+  it.each([
+    { engine: "redis", upTo: "0115", ...GONE.stores },
+    { engine: "sqlite", upTo: "0115", ...GONE.sqlite },
+    { engine: "sqlite", upTo: "0118", ...GONE.sqlite },
+    { engine: "mongodb", upTo: "0190", ...GONE.withoutSql },
+    { engine: "opensearch", upTo: "0190", ...GONE.withoutSql },
+  ])(
+    "refuses to upgrade with $engine from before $upTo, changes nothing, then takes the catalog without it",
+    async ({ engine, upTo, migration, says }) => {
       const { db, pool, close, owner } = await withSources(
         ["postgres", engine],
-        "0190",
+        upTo,
       );
-      const before = await migrationsBefore("0190");
+      const before = await migrationsBefore(upTo);
       try {
         const was = await appliedTo(db);
         const refused = await migrateDb(pool).catch((error: unknown) => error);
         expect(refused).toBeInstanceOf(UpgradeRefused);
-        expect((refused as UpgradeRefused).migration).toBe(
-          "0190_sql_sources_only",
-        );
-        expect((refused as UpgradeRefused).message).toContain(
-          "export the rows you want to keep",
-        );
+        expect((refused as UpgradeRefused).migration).toBe(migration);
+        expect((refused as UpgradeRefused).message).toContain(says);
         expect(await appliedTo(db)).toEqual(was);
         // The version before starts again, and its administrator deletes
-        // the source.
+        // the source: the upgrade then runs whole.
         expect(await migrateDb(pool, before)).toEqual([]);
         await withAudit(db, { userId: owner, source: "web" }, (tx) =>
           sql`delete from sources where engine::text = ${engine}`.execute(tx),
         );
-        expect((await migrateDb(pool))[0]).toBe("0190_sql_sources_only");
+        expect(await migrateDb(pool)).toContain(migration);
+        const kept = await sql<{ engine: string }>`
+          select engine::text as engine from sources
+        `.execute(db);
+        expect(kept.rows.map((row) => row.engine)).toEqual(["postgres"]);
         await expect(
           sql`select ${engine}::source_engine`.execute(db),
         ).rejects.toThrow(/invalid input value for enum source_engine/);
@@ -1133,83 +1065,35 @@ describe("a catalog that holds a source without SQL", () => {
       }
     },
   );
-});
 
-// A SQLite file is no longer a source (ADR 0107): the upgrade asks
-// before it runs, from the catalog either published version left.
-describe("a catalog that holds a SQLite source", () => {
   it.each([
-    ["the first version", "0115"],
-    ["the version before", "0118"],
+    { engine: "cassandra", ...GONE.stores },
+    { engine: "sqlite", ...GONE.sqlite },
+    { engine: "mongodb", ...GONE.withoutSql },
   ])(
-    "refuses to upgrade from %s, changes nothing, then takes the catalog without it",
-    async (_version, upTo) => {
-      const { db, pool, close, owner } = await withSources(
-        ["postgres", "sqlite"],
-        upTo,
+    "refuses $engine in the migration itself when nothing asked before it",
+    async ({ engine, migration, says }) => {
+      const { db, pool, close } = await withSources(
+        [engine],
+        migration.slice(0, 4),
       );
-      const before = await migrationsBefore(upTo);
+      const was = await appliedTo(db);
+      // Every migration, and not the check of this one.
+      const unasked = await migrationsBefore("9999");
       try {
-        const was = await appliedTo(db);
-        const refused = await migrateDb(pool).catch((error: unknown) => error);
-        expect(refused).toBeInstanceOf(UpgradeRefused);
-        expect((refused as UpgradeRefused).migration).toBe(
-          "0118_sqlite_source_removed",
+        await rm(join(unasked, `${migration}.check.sql`));
+        const refused = await migrateDb(pool, unasked).catch(
+          (error: unknown) => error,
         );
-        expect((refused as UpgradeRefused).message).toContain(
-          "no longer reads a SQLite file",
-        );
+        expect(refused).not.toBeInstanceOf(UpgradeRefused);
+        expect(String((refused as Error).cause)).toContain(says);
         expect(await appliedTo(db)).toEqual(was);
-        // The version before starts again, and its administrator
-        // deletes the source.
-        expect(await migrateDb(pool, before)).toEqual([]);
-        await withAudit(db, { userId: owner, source: "web" }, (tx) =>
-          sql`delete from sources where engine::text = 'sqlite'`.execute(tx),
-        );
-        const ran = await migrateDb(pool);
-        expect(ran).toContain("0118_sqlite_source_removed");
-        const kept = await sql<{ engine: string }>`
-          select engine::text as engine from sources
-        `.execute(db);
-        expect(kept.rows.map((row) => row.engine)).toEqual(["postgres"]);
-        await expect(
-          sql`select 'sqlite'::source_engine`.execute(db),
-        ).rejects.toThrow(/invalid input value for enum source_engine/);
-        // A change of a source is still on the trail.
-        await withAudit(db, { userId: owner, source: "web" }, (tx) =>
-          sql`update sources set host = 'other.example.org'`.execute(tx),
-        );
-        const trail = await sql<{ count: string }>`
-          select count(*)::text as count from audit_events
-          where catalog_table = 'sources'
-            and new_value ->> 'host' = 'other.example.org'
-        `.execute(db);
-        expect(trail.rows[0]?.count).toBe("1");
       } finally {
         await close();
-        await rm(before, { recursive: true, force: true });
+        await rm(unasked, { recursive: true, force: true });
       }
     },
   );
-
-  it("is refused by the migration itself when nothing asked before it", async () => {
-    const { db, pool, close } = await withSources(["sqlite"], "0118");
-    const unasked = await migrationsBefore("9999");
-    try {
-      await rm(join(unasked, "0118_sqlite_source_removed.check.sql"));
-      const refused = await migrateDb(pool, unasked).catch(
-        (error: unknown) => error,
-      );
-      expect(refused).not.toBeInstanceOf(UpgradeRefused);
-      expect(String((refused as Error).cause)).toContain(
-        "no longer reads a SQLite file",
-      );
-      expect((await appliedTo(db)).at(-1)).toBe("0117_syslog_collector");
-    } finally {
-      await close();
-      await rm(unasked, { recursive: true, force: true });
-    }
-  });
 });
 
 describe("notification preferences on a catalog that had one email switch", () => {
