@@ -991,6 +991,80 @@ describe("PostgreSQL sources", () => {
     expect(JSON.stringify(listed)).not.toContain("readerpass");
   });
 
+  it("gives a program each record of a client's table once, page after page", async () => {
+    const parcels = (
+      await exposed(
+        "parcels",
+        "create table parcels (id int primary key, town text not null)",
+        "insert into parcels select g, 'town ' || g % 3 from generate_series(1, 25) g",
+      )
+    ).table.id;
+    const towns = (
+      await exposed(
+        "parcel_towns",
+        "create view parcel_towns as select town from parcels",
+      )
+    ).table.id;
+    const api = {
+      db,
+      bus: recordingBus().bus,
+      publicUrl: "https://grid.example.org",
+      log: () => undefined,
+    };
+    const actor = {
+      user: {
+        id: admin,
+        email: "admin@example.com",
+        displayName: "Admin",
+        isAdmin: true,
+        isSupport: false,
+        isAuditor: false,
+        instanceRoles: [],
+      },
+      bindings: await loadBindings(db, admin),
+    };
+    type Page = Awaited<ReturnType<typeof listRecords>>;
+    const list = async (tableId: string, between?: () => Promise<unknown>) => {
+      const read: Page["records"] = [];
+      for (let after: string | null | undefined; after !== null;) {
+        const page: Page = await listRecords(api, actor, tableId, {
+          limit: "10",
+          after,
+        });
+        read.push(...page.records);
+        if (after === undefined) await between?.();
+        after = page.next;
+      }
+      return read;
+    };
+    const ids = (from: number) =>
+      Array.from({ length: 26 - from }, (_, index) => String(index + from));
+    // The client deletes its first row once the first page is read: every
+    // other is given, once.
+    const live = await list(parcels, () =>
+      onClient("delete from parcels where id = 1"),
+    );
+    expect(live.map((record) => record.id)).toEqual(ids(1));
+    // Rows alike of a view without a key have nothing to start after.
+    expect(await list(towns)).toHaveLength(24);
+    // A text that is no key of the table is refused as a record's id is.
+    await expect(
+      listRecords(api, actor, parcels, {
+        after: Buffer.from("10:first").toString("base64url"),
+      }),
+    ).rejects.toMatchObject({ code: "source_query_failed" });
+
+    // A copy is read by a count; a place in the live table is not one in it.
+    const { next } = await listRecords(api, actor, parcels, { limit: "10" });
+    await setTableSync(db, admin, { tableId: parcels, intervalMinutes: 15 });
+    await runSync({ db, bus: api.bus, log: () => undefined }, parcels);
+    const copied = await list(parcels);
+    expect(copied.map((record) => record.id).sort(byNumber)).toEqual(ids(2));
+    await expect(
+      listRecords(api, actor, parcels, { after: next ?? "" }),
+    ).rejects.toMatchObject({ code: "invalid_query", detail: "after" });
+  });
+
   it("holds a base's tables in a schema it owns, then drops what it made", async () => {
     const granted = await server?.exec([
       "psql",
@@ -1117,148 +1191,55 @@ describe("PostgreSQL sources", () => {
     expect(missing).toEqual([]);
   });
 
-  it("reads a client's table whole by its key, though rows go between its pages", async () => {
+  /** Runs statements on the client's database, as its owner. */
+  async function onClient(...statements: string[]) {
+    const done = await server?.exec([
+      ...["psql", "-U", "postgres", "-d", "erp", "-v", "ON_ERROR_STOP=1"],
+      ...["-c", statements.join("; ")],
+    ]);
+    expect(done?.exitCode, done?.output).toBe(0);
+  }
+
+  /** A client's table or view made for a test, and its engine. */
+  async function exposed(name: string, ...statements: string[]) {
     const deps = { db, key, settings };
     pools ??= new SourcePools({ db, key, settings, log: () => undefined });
     setSourcePools(pools);
-    await server?.exec([
-      "psql",
-      "-U",
-      "postgres",
-      "-d",
-      "erp",
-      "-c",
-      [
-        "create table receipts (id int primary key, note text not null)",
-        "insert into receipts select g, 'receipt ' || g from generate_series(1, 2500) g",
-        "grant select on receipts to anygriddb",
-      ].join("; "),
-    ]);
+    await onClient(...statements, `grant select on ${name} to anygriddb`);
     const source = await createSource(deps, admin, {
-      name: "Receipts",
+      name,
       ...connection(),
       connectionLimit: 2,
     });
-    const base = await insertBase(db, admin, { name: "Receipts" });
+    const base = await insertBase(db, admin, { name });
     const {
-      tableIds: [receiptsId = ""],
+      tableIds: [tableId = ""],
     } = await exposeTables(deps, admin, {
       sourceId: source.id,
       baseId: base.id,
-      tables: [{ schema: "public", name: "receipts" }],
+      tables: [{ schema: "public", name }],
     });
-    const { engine } = await loadEngine(db, receiptsId, () => true);
+    return (await loadEngine(db, tableId, () => true)).engine;
+  }
+
+  it("reads a client's table whole by its key, though rows go between its pages", async () => {
+    const engine = await exposed(
+      "receipts",
+      "create table receipts (id int primary key, note text not null)",
+      "insert into receipts select g, 'receipt ' || g from generate_series(1, 2500) g",
+    );
     const ids: string[] = [];
     let pages = 0;
     await readAll(db, engine, ["note"], async (page) => {
       pages += 1;
       ids.push(...page.map((row) => row.id));
       // The client deletes its first row once the first page is read.
-      if (pages === 1) {
-        await server?.exec([
-          "psql",
-          "-U",
-          "postgres",
-          "-d",
-          "erp",
-          "-c",
-          "delete from receipts where id = 1",
-        ]);
-      }
+      if (pages === 1) await onClient("delete from receipts where id = 1");
     });
     // Each row once, none skipped for the one that went.
     expect(pages).toBe(3);
     expect(ids).toEqual(
       Array.from({ length: 2500 }, (_, index) => String(index + 1)),
     );
-  });
-
-  it("gives a program each record of a client's table once, page after page", async () => {
-    const deps = { db, key, settings };
-    pools ??= new SourcePools({ db, key, settings, log: () => undefined });
-    setSourcePools(pools);
-    const psql = (command: string) =>
-      server?.exec(["psql", "-U", "postgres", "-d", "erp", "-c", command]);
-    await psql(
-      [
-        "create table parcels (id int primary key, town text not null)",
-        "insert into parcels select g, 'town ' || g % 3 from generate_series(1, 25) g",
-        "create view parcel_towns as select town from parcels",
-        "grant select on parcels, parcel_towns to anygriddb",
-      ].join("; "),
-    );
-    const source = await createSource(deps, admin, {
-      name: "Parcels",
-      ...connection(),
-      connectionLimit: 2,
-    });
-    const base = await insertBase(db, admin, { name: "Parcels" });
-    const { tableIds } = await exposeTables(deps, admin, {
-      sourceId: source.id,
-      baseId: base.id,
-      tables: [
-        { schema: "public", name: "parcels" },
-        { schema: "public", name: "parcel_towns" },
-      ],
-    });
-    const [parcels = "", towns = ""] = tableIds;
-    const api = {
-      db,
-      bus: recordingBus().bus,
-      publicUrl: "https://grid.example.org",
-      log: () => undefined,
-    };
-    const actor = {
-      user: {
-        id: admin,
-        email: "admin@example.com",
-        displayName: "Admin",
-        isAdmin: true,
-        isSupport: false,
-        isAuditor: false,
-        instanceRoles: [],
-      },
-      bindings: await loadBindings(db, admin),
-    };
-    type Page = Awaited<ReturnType<typeof listRecords>>;
-    const list = async (tableId: string, between?: () => Promise<unknown>) => {
-      const read: Page["records"] = [];
-      for (let after: string | null | undefined; after !== null;) {
-        const page: Page = await listRecords(api, actor, tableId, {
-          limit: "10",
-          after,
-        });
-        read.push(...page.records);
-        if (after === undefined) await between?.();
-        after = page.next;
-      }
-      return read;
-    };
-    const ids = (from: number) =>
-      Array.from({ length: 26 - from }, (_, index) => String(index + from));
-    // The client deletes its first row once the first page is read: every
-    // other is given, once.
-    const live = await list(parcels, async () => {
-      await psql("delete from parcels where id = 1");
-    });
-    expect(live.map((record) => record.id)).toEqual(ids(1));
-    // Rows alike of a view without a key have nothing to start after.
-    expect(await list(towns)).toHaveLength(24);
-    // A text that is no key of the table is refused as a record's id is.
-    await expect(
-      listRecords(api, actor, parcels, {
-        after: Buffer.from("10:first").toString("base64url"),
-      }),
-    ).rejects.toMatchObject({ code: "source_query_failed" });
-
-    // A copy is read by a count; a place in the live table is not one in it.
-    const { next } = await listRecords(api, actor, parcels, { limit: "10" });
-    await setTableSync(db, admin, { tableId: parcels, intervalMinutes: 15 });
-    await runSync({ db, bus: api.bus, log: () => undefined }, parcels);
-    const copied = await list(parcels);
-    expect(copied.map((record) => record.id).sort(byNumber)).toEqual(ids(2));
-    await expect(
-      listRecords(api, actor, parcels, { after: next ?? "" }),
-    ).rejects.toMatchObject({ code: "invalid_query", detail: "after" });
   });
 });
