@@ -198,14 +198,22 @@ export function TimelineView(
   const min = periodStart;
   const max = min + period.days * DAY;
   const width = period.days * perDay;
-  const ticks: Array<{ left: number; label: string }> = [];
+  const ticks: Array<{ left: number; width: number; label: string }> = [];
   for (let index = 0; index < period.days; index += 1) {
     const date = new Date(min + index * DAY);
     if (scale === "day") {
-      ticks.push({ left: index * perDay, label: String(date.getUTCDate()) });
-    } else if (date.getUTCDate() === 1) {
       ticks.push({
         left: index * perDay,
+        width: perDay,
+        label: String(date.getUTCDate()),
+      });
+    } else if (date.getUTCDate() === 1) {
+      const days = new Date(
+        Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0),
+      ).getUTCDate();
+      ticks.push({
+        left: index * perDay,
+        width: days * perDay,
         label: new Intl.DateTimeFormat(intl, {
           month: "short",
           timeZone: "UTC",
@@ -382,10 +390,13 @@ export function TimelineView(
                 {ticks.map((tick) => (
                   <span
                     key={tick.left}
-                    className="absolute top-1.5 border-l border-border pl-1 text-xs text-muted-foreground capitalize"
-                    style={{ left: tick.left }}
+                    className="absolute top-1.5 border-l border-border text-xs text-muted-foreground capitalize"
+                    style={{ left: tick.left, width: tick.width }}
                   >
-                    {tick.label}
+                    {/* A month longer than the screen keeps its name in sight. */}
+                    <span className="sticky left-0 inline-block pl-1">
+                      {tick.label}
+                    </span>
                   </span>
                 ))}
               </div>

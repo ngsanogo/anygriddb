@@ -90,7 +90,9 @@ export function PageTabs<T extends string>({
 
 /**
  * A ruled section: label and description on the left, controls on the
- * right. Used on account, base, and admin settings.
+ * right, or under them where the section itself is narrow: what it has
+ * beside the navigation, not the window's width. Used on account, base,
+ * and admin settings.
  */
 export function RuledSection({
   title,
@@ -107,20 +109,17 @@ export function RuledSection({
   className?: string;
 }) {
   return (
-    <section
-      className={cn(
-        "grid gap-x-10 gap-y-3 border-b border-rule py-7 md:grid-cols-[12rem_minmax(0,1fr)]",
-        className,
-      )}
-    >
-      <div>
-        <h2 className="text-base font-semibold">{title}</h2>
-        {description ? (
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-        ) : null}
-        {status ? <div className="mt-2">{status}</div> : null}
+    <section className={cn("@container border-b border-rule py-7", className)}>
+      <div className="grid gap-x-10 gap-y-3 @xl:grid-cols-[12rem_minmax(0,1fr)]">
+        <div>
+          <h2 className="text-base font-semibold">{title}</h2>
+          {description ? (
+            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          ) : null}
+          {status ? <div className="mt-2">{status}</div> : null}
+        </div>
+        <div className="flex min-w-0 flex-col gap-3">{children}</div>
       </div>
-      <div className="flex min-w-0 flex-col gap-3">{children}</div>
     </section>
   );
 }

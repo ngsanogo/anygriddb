@@ -352,7 +352,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                   <Link
                     to="/admin/bases/$baseId"
                     params={{ baseId: row.baseId }}
-                    className="min-w-0 flex-1 truncate hover:underline"
+                    className="min-w-32 flex-1 truncate hover:underline"
                   >
                     {row.baseName}
                   </Link>

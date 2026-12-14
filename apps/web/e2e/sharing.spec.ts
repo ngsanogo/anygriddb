@@ -221,6 +221,24 @@ test("an owner invites an address, its account accepts, and reads what its permi
     page.getByRole("button", { name: `No end for the role of Guest ${stamp}` }),
   ).toBeVisible();
 
+  // On a phone and a tablet, whose role it is stays readable, and the button
+  // that takes it back on the screen.
+  const wide = page.viewportSize() ?? { width: 1280, height: 720 };
+  const remove = page.getByRole("button", { name: `Remove Guest ${stamp}` });
+  const named = page
+    .getByRole("listitem")
+    .filter({ has: remove })
+    .getByText(`Guest ${stamp}`, { exact: true });
+  for (const width of [390, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect
+      .poll(async () => (await named.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(100);
+    const end = await remove.boundingBox();
+    expect((end?.x ?? width) + (end?.width ?? 0)).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize(wide);
+
   // Their permissions on the table. The settings are opened anew: the
   // list of members arrives after the panel, and "View as" answers at
   // once for the member it shows, who is the guest, not the owner, whom

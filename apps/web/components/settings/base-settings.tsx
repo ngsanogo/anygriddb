@@ -28,6 +28,7 @@ import { SavedHere, useSaving } from "../shell/save-state";
 import { NotebookPage, RuledSection } from "../shell/notebook-page";
 import { useInvalidateCatalog } from "../shell/sidebar";
 import { GroupRoles } from "./group-roles";
+import { HolderRow } from "./holder-row";
 import { BaseLinks } from "./base-links";
 import { RoleOptions, useRoleChoiceLabel } from "./role-options";
 import { RestorePoints } from "./restore-points";
@@ -199,20 +200,19 @@ export function BaseSettings({ baseId }: { baseId: string }) {
             ) : null}
             <ul className="divide-y divide-border">
               {(members.data ?? []).map((member) => (
-                <li
+                <HolderRow
                   key={member.userId}
-                  className="flex items-center gap-3 py-2 text-sm"
-                >
-                  <Avatar name={member.displayName} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{member.displayName}</p>
-                    <p className="truncate text-xs text-muted-foreground">
+                  mark={<Avatar name={member.displayName} />}
+                  name={member.displayName}
+                  detail={
+                    <>
                       {member.email}
                       {member.groups.length > 0
                         ? ` · ${t`through the group ${{ groups: member.groups.join(", ") }}`}`
                         : null}
-                    </p>
-                  </div>
+                    </>
+                  }
+                >
                   {member.direct ? null : (
                     <span className="w-40 text-sm text-muted-foreground">
                       {roleLabel(member.role)}
@@ -284,7 +284,7 @@ export function BaseSettings({ baseId }: { baseId: string }) {
                       <Trash2 className="h-4 w-4" aria-hidden />
                     </Button>
                   </Tooltip>
-                </li>
+                </HolderRow>
               ))}
             </ul>
             <form
@@ -664,11 +664,11 @@ function TableAccess({
       <h3 className="text-sm font-medium">{name}</h3>
       <ul className="divide-y divide-border text-sm">
         {reach.people.map((person) => (
-          <li key={person.userId} className="flex items-center gap-3 py-1.5">
-            <Avatar name={person.displayName} />
-            <span className="min-w-0 flex-1 truncate">
-              {person.displayName}
-            </span>
+          <HolderRow
+            key={person.userId}
+            mark={<Avatar name={person.displayName} />}
+            name={person.displayName}
+          >
             <Select
               aria-label={t`Role on ${{ table: name }}`}
               className="h-8 w-auto min-w-48"
@@ -701,17 +701,23 @@ function TableAccess({
             ) : (
               <span className="w-32" aria-hidden />
             )}
-          </li>
+          </HolderRow>
         ))}
         {reach.groups.map((group) => (
-          <li key={group.groupId} className="flex items-center gap-3 py-1.5">
-            <UsersRound className="h-4 w-4 text-muted-foreground" aria-hidden />
-            <div className="min-w-0 flex-1">
-              <p className="truncate">{group.displayName}</p>
-              <p className="text-xs text-muted-foreground">
-                {plural(group.members, { one: `# member`, other: `# members` })}
-              </p>
-            </div>
+          <HolderRow
+            key={group.groupId}
+            mark={
+              <UsersRound
+                className="h-4 w-4 text-muted-foreground"
+                aria-hidden
+              />
+            }
+            name={group.displayName}
+            detail={plural(group.members, {
+              one: `# member`,
+              other: `# members`,
+            })}
+          >
             <Select
               aria-label={t`Role of the group ${{ group: group.displayName }} on ${{ table: name }}`}
               className="h-8 w-48"
@@ -744,7 +750,7 @@ function TableAccess({
             >
               <Trash2 className="h-4 w-4" aria-hidden />
             </Button>
-          </li>
+          </HolderRow>
         ))}
       </ul>
       {available.length > 0 ? (

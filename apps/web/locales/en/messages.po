@@ -5164,6 +5164,7 @@ msgid "Create the link"
 msgstr "Create the link"
 
 #: components/history/earlier.tsx
+msgctxt "what someone did"
 msgid "created"
 msgstr "created"
 
@@ -6016,8 +6017,13 @@ msgstr "Edit the field {name}"
 msgid "Edit the widget"
 msgstr "Edit the widget"
 
+#: components/record/record-panel.tsx
+msgid "edited"
+msgstr "edited"
+
 #: components/history/earlier.tsx
 #: components/record/record-panel.tsx
+msgctxt "what someone did"
 msgid "edited"
 msgstr "edited"
 
@@ -12023,6 +12029,7 @@ msgid "Remove this integration?"
 msgstr "Remove this integration?"
 
 #: components/history/earlier.tsx
+msgctxt "what someone did"
 msgid "removed"
 msgstr "removed"
 
