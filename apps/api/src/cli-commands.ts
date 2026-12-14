@@ -53,7 +53,11 @@ import {
   type StackService,
 } from "./tls/authority.js";
 import { ScriptRunner } from "./automation-scripts/sandbox.js";
-import { createFileStore, type FileSettings } from "./files/index.js";
+import {
+  createFileStore,
+  storeTrouble,
+  type FileSettings,
+} from "./files/index.js";
 import { sweepOrphanFiles } from "./files/sweep.js";
 import { copyFiles, type CopyReport } from "./files/transfer.js";
 import { recoverTrashedLinks } from "./data/trash-links.js";
@@ -170,7 +174,10 @@ function driverOf(value: string | undefined, flag: string) {
 }
 
 function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  const said = error instanceof Error ? error.message : String(error);
+  // The operator's own terminal: why the store did not serve.
+  const trouble = storeTrouble(error);
+  return trouble ? `${said} (${trouble.code})` : said;
 }
 
 function size(bytes: number): string {

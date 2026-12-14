@@ -24,6 +24,8 @@ set in Administration. Remove the ones you no longer mean.
   left on. `docs/operations.md`, "With Podman", says what to install and the few
   things that differ. A start, a backup and its restore are played with it
   every night.
+- **An object store whose certificate your own authority signed**: name its PEM
+  file in `S3_CA_FILE` beside `S3_ENDPOINT`. Such a store could not be used.
 
 ### Changed
 
@@ -73,6 +75,14 @@ set in Administration. Remove the ones you no longer mean.
 - **A new field keeps its letters that count for two.** "Main-d'œuvre" is
   named `main_d_oeuvre` in the API, where it was `main_d_uvre`. Fields that
   exist keep their name.
+- **Health says why the file storage does not serve**, and what to look at: an
+  address that does not answer, a certificate not trusted, keys or a region
+  refused, a bucket that is not there. It said "Error". Whoever sends or opens
+  a file is then told the file storage is unavailable, where they read
+  "Internal error".
+- **A notification channel behind a private authority can be reached**:
+  `compose.ca.yml` passes `NODE_EXTRA_CA_CERTS`, which the guide named and
+  nothing handed to the instance.
 - **`anygriddb trail verify` reads what a collector keeps as JSON**, where the
   message is a field of its own. Every batch was reported missing.
 - **A refused single sign-on says why.** A wrong client secret, a person who

@@ -451,7 +451,14 @@ docker compose up -d
 docker compose exec app anygriddb storage migrate --from disk --to s3
 ```
 
-To one of your own, set `S3_*` and leave `STORAGE_DRIVER=disk`, then:
+One of your own answers over HTTPS; when a private authority signed its
+certificate, name it in `S3_CA_FILE`
+([Authorities of your own](#authorities-of-your-own)). Its key needs to
+list, read, write and delete in the bucket, and to create it unless you
+did. `S3_REGION` is the one the store is set to (`us-east-1` when left
+empty; Garage names its own). The bucket belongs to this instance alone.
+
+Set `S3_*`, leave `STORAGE_DRIVER=disk`, then:
 
 ```bash
 docker compose up -d
@@ -467,14 +474,16 @@ over a slow link, or copied by `storage migrate`, streams to its end. What
 is bounded is how long the store keeps it waiting: 60 s for its answer,
 and 60 s for its next bytes either way (`timeout.object_store_ms`).
 
-A store that cannot serve (down, unreachable, silent past that minute, or
-answering that it failed) loses nothing, and rows are still written. An
+A store that does not serve (down, unreachable, silent past that minute,
+answering that it failed, or refusing the instance for its certificate, its
+keys, its region or its bucket) loses nothing, and rows are still written. An
 upload or a file's read answers `503 storage_unavailable` with
 `Retry-After`, never as a file that is gone, and
 `anygriddb_storage_unavailable_total` counts such calls. Health's storage
-check waits 10 s for the store (`timeout.object_store_connect_ms`) and
-then says `s3: storage_unavailable`. Once the store is back, everything
-it held is read again.
+check waits 10 s for the store (`timeout.object_store_connect_ms`), then
+says what it or the network answered (`s3: ENOTFOUND`, `s3: AccessDenied`)
+and what to look at. Once the store is back, everything it held is read
+again.
 
 ### When the key does not open the certificates
 
@@ -526,21 +535,25 @@ docker inspect -f '{{range .State.Health.Log}}{{.Output}}{{end}}' \
 
 ### Authorities of your own
 
-For a mail relay, an identity provider or a syslog collector whose
-certificate a private authority signed. In Administration → Connections,
-paste that authority beside the server. When `.env` names the server, mount
-the authority's file:
+For a mail relay, an identity provider, a syslog collector or an object
+store whose certificate a private authority signed. In Administration →
+Connections, paste that authority beside the server. When `.env` names the
+server, as it always does the object store, mount the authority's file:
 
 ```sh
 mkdir -p own-ca && cp company-ca.pem own-ca/company.pem   # in anygriddb/docker
 chmod 644 own-ca/company.pem
 # .env
 COMPOSE_FILE=compose.yml:compose.ca.yml
-SMTP_CA_FILE=/own-ca/company.pem     # or OIDC_CA_FILE, SYSLOG_CA_FILE
+SMTP_CA_FILE=/own-ca/company.pem     # or OIDC_CA_FILE, SYSLOG_CA_FILE, S3_CA_FILE
 ```
 
 Each is trusted for its server alone, beside the system's. A file that
 cannot be read, or one named without its server, stops the start and says so.
+
+A notification channel or a heartbeat has no such setting:
+`NODE_EXTRA_CA_CERTS=/own-ca/company.pem` trusts the authority for every call
+the instance makes.
 
 ### Address people open (`PUBLIC_URL`)
 

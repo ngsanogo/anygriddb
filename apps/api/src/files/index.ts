@@ -4,6 +4,7 @@ import type { FileStore } from "./store.js";
 
 export { DiskStore } from "./disk.js";
 export * from "./store.js";
+export { storeTrouble, type StoreTrouble } from "./trouble.js";
 
 export type FileSettings = {
   STORAGE_DRIVER: "disk" | "s3";
@@ -15,6 +16,8 @@ export type FileSettings = {
   S3_BUCKET?: string;
   S3_SERVER_SIDE_ENCRYPTION?: "AES256" | "aws:kms";
   S3_KMS_KEY_ID?: string;
+  /** PEM CA of the store (from `S3_CA_FILE`). */
+  S3_TLS_CA?: string;
 };
 
 export function createFileStore(
@@ -42,6 +45,7 @@ export function createFileStore(
     bucket: settings.S3_BUCKET,
     serverSideEncryption: settings.S3_SERVER_SIDE_ENCRYPTION,
     kmsKeyId: settings.S3_KMS_KEY_ID,
+    tlsCa: settings.S3_TLS_CA,
     onUnavailable: hooks.onUnavailable,
   });
 }
