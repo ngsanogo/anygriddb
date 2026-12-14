@@ -23,6 +23,22 @@ function appVariables(text) {
   return names.sort();
 }
 
+/** The settings an example file names, set or left commented. */
+function settingsOf(text) {
+  return [...text.matchAll(/^(?:# )?([A-Z][A-Z0-9_]+)=/gm)].map(
+    (match) => match[1],
+  );
+}
+
+/** What a checkout sets and Compose does not pass on, each for a reason. */
+const OUTSIDE_COMPOSE = new Set([
+  // The image's own folders, which are volumes there.
+  "STORAGE_PATH",
+  "TLS_DIR",
+  // Development alone: the product asks an administrator instead (ADR 0140).
+  "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT",
+]);
+
 /** A service's own lines in a Compose file, without its name or comments. */
 function serviceLines(text, name) {
   const lines = text.split("\n");
@@ -67,6 +83,23 @@ describe("the two ways to run AnyGridDB under Compose", () => {
       ),
     );
     assert.deepEqual(appVariables(managed), appVariables(bundled));
+  });
+
+  it("pass it every setting the example of a checkout names", async () => {
+    const [example, bundled] = await Promise.all(
+      [".env.example", "docker/compose.yml"].map((file) =>
+        readFile(join(root, file), "utf8"),
+      ),
+    );
+    const passed = new Set(appVariables(bundled));
+    assert.deepEqual(
+      settingsOf(example).filter(
+        (name) => !passed.has(name) && !OUTSIDE_COMPOSE.has(name),
+      ),
+      [],
+    );
+    // What is named here and passed all the same is named for nothing.
+    for (const name of OUTSIDE_COMPOSE) assert.ok(!passed.has(name), name);
   });
 
   it("keep the credentials of the tables' owner out of the application", async () => {
@@ -129,6 +162,11 @@ describe("the two ways to run AnyGridDB under Compose", () => {
     assert.match(prepare, /DATABASE_PASSWORD: \$\{POSTGRES_PASSWORD\}/);
     // From files, the address made by the installer carries it, encoded.
     assert.equal(secrets.match(/^ {6}DATABASE_PASSWORD: ""$/gm)?.length, 2);
+  });
+
+  it("would see a setting the example names and the file forgets", () => {
+    const example = "# Optional. MAIL=x is no setting.\nPORT=\n# HOST=a\n";
+    assert.deepEqual(settingsOf(example), ["PORT", "HOST"]);
   });
 
   it("would see one added to a single file", () => {

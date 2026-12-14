@@ -75,7 +75,13 @@ describe("the sign-in trail at its collectors", () => {
   let close: (() => Promise<void>) | undefined;
   const sink = collectors();
   const run = () =>
-    feedSignIns({ db, key, syslog: undefined, send: sink.send, runMs: 5_000 });
+    feedSignIns({
+      db,
+      key,
+      env: { PUBLIC_URL: "https://grid.example.org" },
+      send: sink.send,
+      runMs: 5_000,
+    });
 
   /** The ids of the events written with these details, in their order. */
   async function written(...details: string[]): Promise<string[]> {
@@ -182,7 +188,7 @@ describe("the sign-in trail at its collectors", () => {
       feedSignIns({
         db,
         key,
-        syslog: undefined,
+        env: { PUBLIC_URL: "https://grid.example.org" },
         send: { syslog: sink.send.syslog },
         runMs: 5_000,
       });
@@ -285,7 +291,7 @@ describe("the sign-in trail's collectors after the upgrade", () => {
         feedSignIns({
           db,
           key,
-          syslog: undefined,
+          env: { PUBLIC_URL: "https://grid.example.org" },
           send: sink.send,
           runMs: 5_000,
         });

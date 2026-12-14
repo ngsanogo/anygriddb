@@ -19,6 +19,9 @@ import {
 } from "./trail-shipping.js";
 import { linesOf, verifyTrail } from "./trail-verify.js";
 
+/** An instance whose environment names no collector. */
+const ENV = { PUBLIC_URL: "https://grid.example.org" };
+
 describe("the change trail's copy at the collectors", () => {
   const ring = keyRing(randomBytes(32), "test");
   const sent: TrailBatch[] = [];
@@ -59,7 +62,7 @@ describe("the change trail's copy at the collectors", () => {
     shipTrail({
       db,
       key: ring,
-      syslog: undefined,
+      env: ENV,
       send: async (batch) => {
         sent.push(batch);
       },
@@ -113,7 +116,13 @@ describe("the change trail's copy at the collectors", () => {
   it("sends the whole trail: the events from before the write order by date, then the others in order", async () => {
     const before = await write(alice);
     // Turned on with no collector named yet: it begins from the start all the same.
-    expect(await shipTrail({ db, key: ring, syslog: undefined })).toBe(0);
+    expect(
+      await shipTrail({
+        db,
+        key: ring,
+        env: ENV,
+      }),
+    ).toBe(0);
     const after = await write(bob);
     await shipUntil([...early, before, after]);
     expect(sentIds().slice(0, early.length)).toEqual(early);
@@ -260,7 +269,7 @@ describe("the change trail's copy at the collectors", () => {
   });
 
   it("says how far it went, and what waits", async () => {
-    expect(await trailShippingStatus(db, undefined)).toMatchObject({
+    expect(await trailShippingStatus(db, ENV)).toMatchObject({
       on: true,
       collector: false,
       indexed: true,
@@ -269,7 +278,7 @@ describe("the change trail's copy at the collectors", () => {
       waitingMore: false,
     });
     await write(alice);
-    expect((await trailShippingStatus(db, undefined)).waiting).toBe(1);
+    expect((await trailShippingStatus(db, ENV)).waiting).toBe(1);
   });
 
   it("counts what waits up to a bound, and says there is more", async () => {
@@ -278,7 +287,7 @@ describe("the change trail's copy at the collectors", () => {
        select $1, 'update' from generate_series(1, $2::int)`,
       [alice, WAITING_COUNTED],
     );
-    expect(await trailShippingStatus(db, undefined)).toMatchObject({
+    expect(await trailShippingStatus(db, ENV)).toMatchObject({
       waiting: WAITING_COUNTED,
       waitingMore: true,
     });
@@ -301,7 +310,7 @@ describe("the other trails' copy at the collectors", () => {
     shipTrail({
       db,
       key: ring,
-      syslog: undefined,
+      env: ENV,
       send: async (batch) => {
         sent.push(batch);
       },

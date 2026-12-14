@@ -500,7 +500,7 @@ describe("collectors and identity providers, in Administration", () => {
       shipTrail({
         db,
         key: bench.env.AUTH_ENCRYPTION_KEY,
-        syslog: bench.env.SYSLOG,
+        env: bench.env,
       });
 
     it("says it is off with nowhere to go, then how far it went once a collector is named and it is on", async () => {

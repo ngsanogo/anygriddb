@@ -401,9 +401,28 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
       OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-}
+      # Mail and single sign-on, when they are set here and not in
+      # Administration: what is set here wins there (ADR 0083). A server
+      # whose certificate a private authority signed: compose.ca.yml.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_CA_FILE: ${SMTP_CA_FILE:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_REDIRECT_URL: ${OIDC_REDIRECT_URL:-}
+      OIDC_TRUST_ADDRESSES: ${OIDC_TRUST_ADDRESSES:-}
+      OIDC_CA_FILE: ${OIDC_CA_FILE:-}
+      SAML_ENTRY_POINT: ${SAML_ENTRY_POINT:-}
+      SAML_ISSUER: ${SAML_ISSUER:-}
+      SAML_CERT: ${SAML_CERT:-}
+      SAML_CALLBACK_URL: ${SAML_CALLBACK_URL:-}
+      SAML_TRUST_ADDRESSES: ${SAML_TRUST_ADDRESSES:-}
       # Sign-in events to a syslog collector over TLS, off unless a host
-      # is named (ADR 0084). A certificate authority of your own is a
-      # file you mount, named by SYSLOG_CA_FILE.
+      # is named (ADR 0084).
       SYSLOG_HOST: ${SYSLOG_HOST:-}
       SYSLOG_PORT: ${SYSLOG_PORT:-}
       SYSLOG_CA_FILE: ${SYSLOG_CA_FILE:-}

@@ -127,6 +127,7 @@ COMPOSE_FILE=compose.yml:compose.proxy.yml
 | --------------------- | -------------------------------------------------------------------------------- |
 | `compose.proxy.yml`   | The port on this machine alone, for a [reverse proxy](#behind-a-reverse-proxy)   |
 | `compose.tls.yml`     | [Your own certificate](#your-own-certificate)                                    |
+| `compose.ca.yml`      | [Authorities of your own](#authorities-of-your-own), for servers it calls        |
 | `compose.s3.yml`      | An object store for the [files](#where-files-are-kept)                           |
 | `compose.secrets.yml` | The [secrets in files](#secrets-from-files), through `scripts/compose.sh`        |
 | `compose.managed.yml` | In place of `compose.yml`: [a PostgreSQL of your own](#a-postgresql-of-your-own) |
@@ -205,6 +206,9 @@ is refused at start. Trailing newline ignored. App user is 1000.
 needs none: it may hold any character, where the address would need `/`,
 `?`, `#` and `%` percent-encoded.
 
+A file of your own names it and mounts the file, as `compose.secrets.yml` does
+for the two below.
+
 Bundled DB secrets out of `.env`:
 
 ```sh
@@ -221,13 +225,13 @@ words after it: it gives Compose the secrets. `backup.sh`, `restore.sh` and
 ### Email and single sign-on: Administration, or the environment
 
 SMTP / OIDC / SAML: Administration → Connections after the first account, or
-env vars (`SMTP_*`, `OIDC_*`, `OIDC_TRUST_ADDRESSES`, `SAML_*`, `SAML_TRUST_ADDRESSES`,
-`ATTACHMENT_MAX_BYTES`). Environment wins; Administration shows it without
-secrets and cannot change it (ADR 0083). Half a config is none. A relay
-whose certificate a private authority signs: paste that authority in
-Administration, or name its PEM file in `SMTP_CA_FILE` beside `SMTP_HOST`;
-the certificate is still verified. The same for an identity provider of your
-own: its authority in Administration, or `OIDC_CA_FILE` beside `OIDC_ISSUER`.
+`.env` (`SMTP_*`, `OIDC_*`, `OIDC_TRUST_ADDRESSES`, `SAML_*`, `SAML_TRUST_ADDRESSES`;
+`.env.example` names each). Environment wins; Administration shows it without
+secrets and cannot change it (ADR 0083). Half a config is none: every line
+of a server is needed, but `SMTP_PORT` (587), and `SMTP_USER` with
+`SMTP_PASSWORD` for a relay that asks for no account. A certificate signed by
+a private authority: [Authorities of your own](#authorities-of-your-own).
+The largest attachment, `ATTACHMENT_MAX_BYTES`, follows the same rule.
 
 #### Single sign-on, step by step
 
@@ -447,6 +451,24 @@ another name than `PUBLIC_URL`'s):
 docker inspect -f '{{range .State.Health.Log}}{{.Output}}{{end}}' \
   "$(docker compose ps -q app)"
 ```
+
+### Authorities of your own
+
+For a mail relay, an identity provider or a syslog collector whose
+certificate a private authority signed. In Administration → Connections,
+paste that authority beside the server. When `.env` names the server, mount
+the authority's file:
+
+```sh
+mkdir -p own-ca && cp company-ca.pem own-ca/company.pem   # in anygriddb/docker
+chmod 644 own-ca/company.pem
+# .env
+COMPOSE_FILE=compose.yml:compose.ca.yml
+SMTP_CA_FILE=/own-ca/company.pem     # or OIDC_CA_FILE, SYSLOG_CA_FILE
+```
+
+Each is trusted for its server alone, beside the system's. A file that
+cannot be read, or one named without its server, stops the start and says so.
 
 ### Address people open (`PUBLIC_URL`)
 
@@ -683,7 +705,7 @@ docker compose up -d
 ```
 
 It replaces the release's own files and nothing else: `.env`, `secrets/`,
-`own-tls/`, `managed-ca/`, `data/` and the files you added stay. A line you
+`own-tls/`, `own-ca/`, `managed-ca/`, `data/` and the files you added stay. A line you
 changed in one of the release's files is lost: keep it in a file of your
 own, named in `COMPOSE_FILE`. With a PostgreSQL of your own, run the owner's
 `prepare` first when the application has a role of its own.
@@ -1152,10 +1174,13 @@ does not own tables.
 ```sh
 SYSLOG_HOST=logs.internal
 SYSLOG_PORT=6514
-SYSLOG_CA_FILE=/run/secrets/syslog_ca
+SYSLOG_CA_FILE=/own-ca/logs.pem   # compose.ca.yml mounts it
 ```
 
-Facility `local0`, app `anygriddb`, msgid `auth`. No cleartext.
+Facility `local0`, app `anygriddb`, msgid `auth`, the host name of
+`PUBLIC_URL` as the sender: how a collector tells several instances apart
+(syslog-ng keeps it with `keep-hostname(yes)`).
+One message a connection, framed by its length (RFC 6587). No cleartext.
 
 ## The change trail to a collector
 
@@ -1169,6 +1194,10 @@ tables. Admin shows last batch / waiting count (caps at 100k).
 ```sh
 docker compose exec -T app anygriddb trail verify < trail.jsonl
 ```
+
+`trail.jsonl` is what the collector kept, one message a line: the syslog line
+as it came, its message alone, or the JSON object a collector writes with the
+message in one of its fields. Other lines are passed over.
 
 Exit 0 = intact; 1 = tampered/missing/duplicate contents. The report names
 the batches this instance sent that the file does not hold, before its

@@ -26,6 +26,9 @@ function row(order: number, content = `["event",${String(order)}]`): TrailRow {
   };
 }
 
+/** What rsyslog takes of a message unless told otherwise: the rest is cut. */
+const LONGEST_LINE = 8_096;
+
 describe("buildBatch", () => {
   it("sends what each event is and a fingerprint, never its content", () => {
     const batch = buildBatch([row(1, '["secret value"]')], KEY, 1, null);
@@ -78,7 +81,7 @@ describe("buildBatch", () => {
       "2026-11-24T10:00:00.000Z",
       "h".repeat(255),
     );
-    expect(Buffer.byteLength(line)).toBeLessThan(8_192);
+    expect(Buffer.byteLength(line)).toBeLessThanOrEqual(LONGEST_LINE);
   });
 
   it("stays under 8 KiB full of signatures, their trail and signer's name", () => {
@@ -99,7 +102,7 @@ describe("buildBatch", () => {
       "2026-11-24T10:00:00.000Z",
       "h".repeat(255),
     );
-    expect(Buffer.byteLength(line)).toBeLessThan(8_192);
+    expect(Buffer.byteLength(line)).toBeLessThanOrEqual(LONGEST_LINE);
   });
 });
 

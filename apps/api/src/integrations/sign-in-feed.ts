@@ -9,7 +9,6 @@
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import type { KeyRing } from "../auth/key-ring.js";
-import type { SyslogCollector } from "../env.js";
 import {
   COLLECTED_ACTIONS,
   type CollectorPayload,
@@ -17,7 +16,7 @@ import {
   postToSiem,
   siemBody,
 } from "./siem.js";
-import { sendSignInToSyslog, syslogNamed } from "./syslog.js";
+import { sendSignInToSyslog, type SyslogEnv, syslogNamed } from "./syslog.js";
 import { indexesValid, nextHorizon, snapshotOf } from "./trail-shipping.js";
 
 const FEED_COLLECTORS = ["siem", "syslog"] as const;
@@ -49,7 +48,7 @@ type Send = (payload: CollectorPayload) => Promise<void>;
 export type FeedDeps = {
   db: Database;
   key: KeyRing;
-  syslog: SyslogCollector | undefined;
+  env: SyslogEnv;
   /** Where each collector's events go; by default where the instance says. */
   send?: Partial<Record<FeedCollector, Send>>;
   runMs?: number;
@@ -103,9 +102,9 @@ async function senderOf(
       await postToSiem(deps.db, deps.key, siemBody(payload));
     };
   }
-  if (!(await syslogNamed(deps.db, deps.syslog))) return null;
+  if (!(await syslogNamed(deps.db, deps.env))) return null;
   return async (payload) => {
-    await sendSignInToSyslog(deps.db, deps.syslog, payload);
+    await sendSignInToSyslog(deps.db, deps.env, payload);
   };
 }
 

@@ -11,12 +11,11 @@
  * allowed private networks.
  */
 import { isIP, type LookupFunction } from "node:net";
-import { hostname } from "node:os";
 import { AppError, ceilingOf } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { z } from "zod";
 import { recordAuthEvent } from "../auth/auth-events.js";
-import type { SyslogCollector } from "../env.js";
+import type { Env, SyslogCollector } from "../env.js";
 import {
   assertOutboundTarget,
   outboundLookup,
@@ -29,10 +28,22 @@ import { relaxationAllows } from "../relaxations.js";
 /** Connecting, the handshake and the write, together. */
 const SEND_TIMEOUT_MS = ceilingOf("timeout.syslog_ms");
 
+/** What the environment says of the collector, and of the instance. */
+export type SyslogEnv = Pick<Env, "PUBLIC_URL" | "SYSLOG">;
+
+/**
+ * The name a line's header gives its sender: the instance's, as people open
+ * it. The machine's own is a container's identifier, another one after each
+ * update, which tells a collector of several instances nothing.
+ */
+export function senderOf(env: Pick<Env, "PUBLIC_URL">): string {
+  return new URL(env.PUBLIC_URL).hostname.replace(/^\[|\]$/g, "");
+}
+
 /** One RFC 5424 line: facility local0, severity notice, a JSON message. */
 export function formatSyslogLine(
   payload: CollectorPayload,
-  host: string = hostname(),
+  host: string,
 ): string {
   const body = JSON.stringify({ source: "anygriddb", ...payload });
   return syslogLine("auth", payload.occurredAt, body, host);
@@ -43,7 +54,7 @@ function syslogLine(
   messageId: "auth" | "trail",
   at: string,
   body: string,
-  host: string = hostname(),
+  host: string,
 ): string {
   // A header field holds no space: a host name never should, but is given.
   const name = host.replace(/[^\x21-\x7e]/g, "_").slice(0, 255) || "-";
@@ -54,7 +65,7 @@ function syslogLine(
 export function formatTrailLine(
   body: string,
   at: string,
-  host: string = hostname(),
+  host: string,
 ): string {
   return syslogLine("trail", at, body, host);
 }
@@ -137,10 +148,10 @@ async function loadSyslogRow(db: Database): Promise<SyslogCollector | null> {
  */
 async function resolveSyslog(
   db: Database,
-  fromEnvironment: SyslogCollector | undefined,
+  env: SyslogEnv,
 ): Promise<NamedCollector | null> {
-  if (fromEnvironment) {
-    return { collector: fromEnvironment, source: "environment" };
+  if (env.SYSLOG) {
+    return { collector: env.SYSLOG, source: "environment" };
   }
   const saved = await loadSyslogRow(db);
   return saved ? { collector: saved, source: "administration" } : null;
@@ -149,10 +160,10 @@ async function resolveSyslog(
 /** What Administration shows of the collector: never a certificate. */
 export async function publicSyslog(
   db: Database,
-  fromEnvironment: SyslogCollector | undefined,
+  env: SyslogEnv,
 ): Promise<PublicSyslog> {
   const saved = (await loadSyslogRow(db)) !== null;
-  const named = await resolveSyslog(db, fromEnvironment);
+  const named = await resolveSyslog(db, env);
   if (!named) return { configured: false, saved };
   return {
     configured: true,
@@ -222,17 +233,20 @@ async function sendToCollector(
   );
 }
 
-function testLine(actorId: string): string {
-  return formatSyslogLine({
-    id: null,
-    action: "settings_changed",
-    userId: null,
-    actorId,
-    method: "admin",
-    detail: "syslog",
-    ip: null,
-    occurredAt: new Date().toISOString(),
-  });
+function testLine(env: SyslogEnv, actorId: string): string {
+  return formatSyslogLine(
+    {
+      id: null,
+      action: "settings_changed",
+      userId: null,
+      actorId,
+      method: "admin",
+      detail: "syslog",
+      ip: null,
+      occurredAt: new Date().toISOString(),
+    },
+    senderOf(env),
+  );
 }
 
 /**
@@ -242,12 +256,12 @@ function testLine(actorId: string): string {
  */
 export async function saveSyslog(
   db: Database,
-  fromEnvironment: SyslogCollector | undefined,
+  env: SyslogEnv,
   userId: string,
   input: SyslogUpdate,
   options: { ip?: string; reach?: SyslogReach } = {},
 ): Promise<PublicSyslog> {
-  if (fromEnvironment) throw new AppError("set_by_environment");
+  if (env.SYSLOG) throw new AppError("set_by_environment");
   const ca = input.ca === undefined ? (await loadSyslogRow(db))?.ca : input.ca;
   const collector: SyslogCollector = {
     host: input.host,
@@ -258,7 +272,7 @@ export async function saveSyslog(
     await sendToCollector(
       db,
       { collector, source: "administration" },
-      testLine(userId),
+      testLine(env, userId),
       options.reach,
     );
   } catch (error) {
@@ -293,7 +307,7 @@ export async function saveSyslog(
     detail: "syslog",
     ip: options.ip,
   });
-  return publicSyslog(db, fromEnvironment);
+  return publicSyslog(db, env);
 }
 
 /** Forgets the collector saved in Administration, in force or not. */
@@ -319,14 +333,19 @@ export async function clearSyslog(
  */
 export async function sendSignInToSyslog(
   db: Database,
-  fromEnvironment: SyslogCollector | undefined,
+  env: SyslogEnv,
   payload: CollectorPayload,
   reach?: SyslogReach,
 ): Promise<boolean> {
-  const named = await resolveSyslog(db, fromEnvironment);
+  const named = await resolveSyslog(db, env);
   if (!named) return false;
   try {
-    await sendToCollector(db, named, formatSyslogLine(payload), reach);
+    await sendToCollector(
+      db,
+      named,
+      formatSyslogLine(payload, senderOf(env)),
+      reach,
+    );
   } catch (error) {
     throw new AppError("invalid_delivery", "syslog", { cause: error });
   }
@@ -339,13 +358,13 @@ export async function sendSignInToSyslog(
  */
 export async function sendTrailToSyslog(
   db: Database,
-  fromEnvironment: SyslogCollector | undefined,
+  env: SyslogEnv,
   body: string,
   reach?: SyslogReach,
 ): Promise<boolean> {
-  const named = await resolveSyslog(db, fromEnvironment);
+  const named = await resolveSyslog(db, env);
   if (!named) return false;
-  const line = formatTrailLine(body, new Date().toISOString());
+  const line = formatTrailLine(body, new Date().toISOString(), senderOf(env));
   try {
     await sendToCollector(db, named, line, reach);
   } catch (error) {
@@ -357,22 +376,22 @@ export async function sendTrailToSyslog(
 /** Whether a syslog collector is named, by the environment or here. */
 export async function syslogNamed(
   db: Database,
-  fromEnvironment: SyslogCollector | undefined,
+  env: SyslogEnv,
 ): Promise<boolean> {
-  return (await resolveSyslog(db, fromEnvironment)) !== null;
+  return (await resolveSyslog(db, env)) !== null;
 }
 
 /** One event sent now, for Administration's test: refused when it fails. */
 export async function sendSyslogTest(
   db: Database,
-  fromEnvironment: SyslogCollector | undefined,
+  env: SyslogEnv,
   actorId: string,
   reach?: SyslogReach,
 ): Promise<void> {
-  const named = await resolveSyslog(db, fromEnvironment);
+  const named = await resolveSyslog(db, env);
   if (!named) throw new AppError("not_found");
   try {
-    await sendToCollector(db, named, testLine(actorId), reach);
+    await sendToCollector(db, named, testLine(env, actorId), reach);
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw new AppError("syslog_unreachable", { cause: error });
