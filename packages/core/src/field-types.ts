@@ -333,6 +333,19 @@ export function isRelationType(
   return role === "relation_fk" || role === "relation_virtual";
 }
 
+/**
+ * What a value stands for when it is the key of something else, which its
+ * reader is shown by name: an account's id, a stored file's key.
+ */
+export type HeldKeys = "people" | "files";
+
+/** What the values of a type stand for, when they are keys. */
+export function heldBy(fieldType: FieldType): HeldKeys | undefined {
+  const kind = definitionOf(fieldType)?.storedValueKind;
+  if (kind === "users" || kind === "user") return "people";
+  return fieldType === "attachment" ? "files" : undefined;
+}
+
 /** True when the column owns a physical column of its own name. */
 export function hasPhysicalColumn(fieldType: FieldType): boolean {
   const role = definitionOf(fieldType)?.physical.role;

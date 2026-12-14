@@ -178,8 +178,8 @@ describe("a histogram on a dashboard", () => {
     expect(read).toMatchObject({
       chartType: "bar",
       bounds: null,
-      categories: ["(vide)", "7"],
-      series: [{ name: "", values: [1, 10] }],
+      categories: ["7", null],
+      series: [{ name: "", values: [10, 1] }],
     });
     expect(await errorCode(chart({ chartType: "bar" }))).toBe("BAD_REQUEST");
     expect(

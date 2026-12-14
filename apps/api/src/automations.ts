@@ -39,6 +39,8 @@ import {
   ceilingOf,
   takingOut,
   ownValue,
+  fieldsHolding,
+  personIds,
 } from "@anygriddb/core";
 import { granted } from "./access/declaration.js";
 import type { AutomationRow, Database, DB } from "@anygriddb/db";
@@ -961,11 +963,15 @@ async function authorExports(
   );
 }
 
-/** Template values: every column as display text, plus the run's own keys. */
+/**
+ * Template values: every column as display text, plus the run's own keys.
+ * `held` are the fields that hold people (`fieldsHolding`), written by name.
+ */
 export function templateValues(
   engine: EngineCatalog,
   row: RowRecord | null,
   people: ReadonlyMap<string, string>,
+  held: ReadonlySet<string>,
   extra: { table: string; recordUrl: string },
 ): Record<string, string> {
   const values: Record<string, string> = {
@@ -977,18 +983,11 @@ export function templateValues(
   if (!row) return values;
   for (const column of engine.table.columns) {
     const value = ownValue(row, column.name);
-    if (
-      column.fieldType === "user" ||
-      column.fieldType === "created_by" ||
-      column.fieldType === "last_modified_by"
-    ) {
-      const ids = Array.isArray(value) ? value : value ? [value] : [];
-      values[column.name] = ids
-        .map((id) => people.get(String(id)) ?? "")
-        .join(", ");
-    } else {
-      values[column.name] = cellText(value);
-    }
+    values[column.name] = held.has(column.name)
+      ? personIds(value)
+          .map((id) => people.get(id) ?? "")
+          .join(", ")
+      : cellText(value);
   }
   return values;
 }
@@ -1280,10 +1279,16 @@ async function openRun(
     collaborators.map((person) => [person.id, person.displayName]),
   );
   const values = {
-    ...templateValues(readEngine, row, people, {
-      table: own.table.name,
-      recordUrl: `${deps.webOrigin}/b/${own.table.baseId}/t/${own.table.id}?row=${request.rowId ?? ""}`,
-    }),
+    ...templateValues(
+      readEngine,
+      row,
+      people,
+      fieldsHolding(readEngine, "people"),
+      {
+        table: own.table.name,
+        recordUrl: `${deps.webOrigin}/b/${own.table.baseId}/t/${own.table.id}?row=${request.rowId ?? ""}`,
+      },
+    ),
     ...(request.deleted
       ? {
           record_id: request.rowId ?? "",
@@ -1426,6 +1431,7 @@ async function runForEach(
     run.steps.push({ type: `${path}.for_each`, ok: false, error: message });
     return message;
   }
+  const held = fieldsHolding(reading, "people");
   for (const [place, item] of rows.entries()) {
     // Each action is about the loop's row; the trigger's own keys stay.
     const frame: Frame = {
@@ -1433,7 +1439,7 @@ async function runForEach(
       row: item,
       values: {
         ...run.values,
-        ...templateValues(reading, item, run.people, {
+        ...templateValues(reading, item, run.people, held, {
           table: scope.table.name,
           recordUrl: `${deps.webOrigin}/b/${scope.table.baseId}/t/${scope.table.id}?row=${encodeURIComponent(item.id)}`,
         }),

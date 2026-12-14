@@ -320,9 +320,15 @@ describe("the text of a cell", () => {
   });
 
   it("writes people by their names, and one it does not know as such", () => {
-    expect(text(["u1", "u2"], { fieldType: "user" })).toBe("Ada, Grace");
-    expect(text("u2", { fieldType: "created_by" })).toBe("Grace");
-    expect(text("u9", { fieldType: "last_modified_by" })).toBe("?");
+    const holds = "people" as const;
+    expect(text(["u1", "u2"], { fieldType: "user", holds })).toBe("Ada, Grace");
+    expect(text("u2", { fieldType: "created_by", holds })).toBe("Grace");
+    expect(text("u9", { fieldType: "last_modified_by", holds })).toBe("?");
+    // Those a lookup brings, each row's joined, and a rollup's, in one text.
+    expect(text(["u1, u2", "u2"], { fieldType: "lookup", holds })).toBe(
+      "Ada, Grace, Grace",
+    );
+    expect(text("u2, u1", { fieldType: "rollup", holds })).toBe("Grace, Ada");
     // The same ids in a text field are text.
     expect(text("u1")).toBe("u1");
   });

@@ -12,7 +12,7 @@ import { formatAggregate } from "../../lib/format";
 import { raw } from "../../lib/known-text";
 import { useLocale } from "../../lib/i18n";
 import { sortRows, type SortValue } from "../../lib/sort-rows";
-import type { CatalogColumn } from "../../lib/types";
+import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { SortHeader, useColumnSort } from "../sort-header";
 import { useKeyLabel } from "./key-label";
 import type { DateSpan } from "./span-label";
@@ -51,10 +51,12 @@ export function PivotView(props: {
   /** The names of the fields of its lines and its columns. */
   rowsLabel: string;
   columnsLabel: string;
+  /** The base's people, who name the lines of a field that holds some. */
+  people: ReadonlyMap<string, Collaborator>;
 }) {
   const { t } = useLingui();
   const { locale } = useLocale();
-  const keyLabel = useKeyLabel();
+  const keyLabel = useKeyLabel(props.people);
   const { data } = props;
   const format = (value: unknown) =>
     formatAggregate(value, data.fn, props.measured, locale, 2);

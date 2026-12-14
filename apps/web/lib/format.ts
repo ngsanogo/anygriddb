@@ -1,4 +1,9 @@
-import { cellText, isDecimalString, jsonCellText } from "@anygriddb/core";
+import {
+  cellText,
+  isDecimalString,
+  jsonCellText,
+  personIds,
+} from "@anygriddb/core";
 import type { CatalogColumn, Collaborator } from "./types";
 
 type Locale = "fr" | "en";
@@ -295,6 +300,14 @@ export function isLinkArray(value: unknown): value is LinkValue[] {
   );
 }
 
+/** The names of the people a value holds, "?" for one who is not known. */
+export function peopleNames(
+  value: unknown,
+  people: ReadonlyMap<string, Pick<Collaborator, "displayName">>,
+): string[] {
+  return personIds(value).map((id) => people.get(id)?.displayName ?? "?");
+}
+
 /** Plain text of a cell, as shown and as copied to the clipboard. */
 export function cellDisplay(
   value: unknown,
@@ -314,15 +327,8 @@ export function cellDisplay(
   if (isLinkArray(value)) {
     return value.map((item) => item.label).join(", ");
   }
-  if (
-    column.fieldType === "user" ||
-    column.fieldType === "created_by" ||
-    column.fieldType === "last_modified_by"
-  ) {
-    const ids = Array.isArray(value) ? value : [value];
-    return ids
-      .map((id) => people.get(String(id))?.displayName ?? "?")
-      .join(", ");
+  if (column.holds === "people") {
+    return peopleNames(value, people).join(", ");
   }
   if (column.fieldType === "duration" && typeof value === "number") {
     return formatDuration(value, locale, config.durationFormat);

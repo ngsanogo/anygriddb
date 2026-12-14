@@ -5798,12 +5798,12 @@ describe("conformance of formulas across engines", () => {
     const reference = traces.get("postgres");
     // The reference, written out: n sums by checkbox, then by checkbox and t.
     expect(reference?.[0]).toEqual({
-      categories: ["(vide)", "false", "true"],
-      series: [{ name: "", values: [1000000.1, null, 7.25] }],
+      categories: ["false", "true", null],
+      series: [{ name: "", values: [null, 7.25, 1000000.1] }],
       omitted: { categories: 0, series: 0 },
     });
     expect(reference?.[1]).toMatchObject({
-      categories: ["(vide)", "false", "true"],
+      categories: ["false", "true", null],
     });
     // m holds -2.5, 0 and 3: four bins of 1.375, the greatest in the last,
     // and a bin no row fell in. The row without a value is in none.
@@ -5825,21 +5825,22 @@ describe("conformance of formulas across engines", () => {
         ?.values,
     ).toEqual([1, ...Array.from({ length: 38 }, () => 0), 1]);
     // The dates are 2026-02-28, a Saturday, and 2024-02-29, a Thursday;
-    // one row has none, and its group is named first.
+    // one row has none, and its group comes last.
     const dated = (at: number) =>
-      (reference?.[at] as { categories: string[] } | undefined)?.categories;
-    expect(dated(8)).toEqual(["(vide)", "2024-02-26", "2026-02-23"]);
-    expect(dated(9)).toEqual(["(vide)", "2024-02-01", "2026-02-01"]);
-    expect(dated(10)).toEqual(["(vide)", "2024-01-01", "2026-01-01"]);
+      (reference?.[at] as { categories: Array<string | null> } | undefined)
+        ?.categories;
+    expect(dated(8)).toEqual(["2024-02-26", "2026-02-23", null]);
+    expect(dated(9)).toEqual(["2024-02-01", "2026-02-01", null]);
+    expect(dated(10)).toEqual(["2024-01-01", "2026-01-01", null]);
     expect(reference?.[11]).toEqual({
-      categories: ["(vide)", "2024-01-01", "2026-01-01"],
-      series: [{ name: "", values: [null, 1000000.1, 7.25] }],
+      categories: ["2024-01-01", "2026-01-01", null],
+      series: [{ name: "", values: [1000000.1, 7.25, null] }],
       omitted: { categories: 0, series: 0 },
     });
     // The instants are 2026-01-10 09:30 and 2024-12-31 23:59:59, in UTC.
-    expect(dated(12)).toEqual(["(vide)", "2024-10-01", "2026-01-01"]);
-    expect(dated(13)).toEqual(["(vide)", "2025-01-01", "2026-01-01"]);
-    expect(dated(14)).toEqual(["(vide)", "2025-01-01", "2026-01-01"]);
+    expect(dated(12)).toEqual(["2024-10-01", "2026-01-01", null]);
+    expect(dated(13)).toEqual(["2025-01-01", "2026-01-01", null]);
+    expect(dated(14)).toEqual(["2025-01-01", "2026-01-01", null]);
     for (const engine of ["mysql", "mariadb", "sqlserver", "oracle"] as const) {
       expect(asRead(engine, traces.get(engine)), engine).toEqual(
         asRead(engine, reference),

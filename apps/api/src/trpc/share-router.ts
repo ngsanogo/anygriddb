@@ -7,6 +7,7 @@ import {
   coerceCellValue,
   columnNameSchema,
   describeColumns,
+  fieldsHolding,
   formWindow,
   ROW_ERRORS,
   ROW_HIDDEN,
@@ -61,23 +62,18 @@ function shareSort<T extends { column: string }>(
 /**
  * A page of rows as a link shows them: the fields it shows, the row's id
  * and number, and their formula errors. Public links have no file route:
- * an attachment's keys stay behind.
+ * the keys of `files`, the fields that hold some, stay behind.
  */
 function publicRows(
   rows: readonly RowRecord[],
   fields: readonly string[],
-  columns: ReadonlyArray<{ name: string; fieldType: string }>,
+  files: ReadonlySet<string>,
 ) {
-  const attachmentFields = new Set(
-    columns
-      .filter((column) => column.fieldType === "attachment")
-      .map((column) => column.name),
-  );
   return rows.map((row) =>
     Object.fromEntries(
       Object.entries(row).flatMap(([key, value]) => {
         if (key === "id" || key === "ag_seq" || fields.includes(key)) {
-          if (attachmentFields.has(key)) return [[key, []]];
+          if (files.has(key)) return [[key, []]];
           return [[key, value]];
         }
         // Formula errors (ADR 0036), and the fields a row hides from its
@@ -194,7 +190,7 @@ export const shareRouter = t.router({
           { total: true, budget: ctx.readBudget },
         );
         return {
-          rows: publicRows(page.rows, fields, engine.table.columns),
+          rows: publicRows(page.rows, fields, fieldsHolding(engine, "files")),
           total: page.total ?? 0,
         };
       }),
@@ -310,7 +306,7 @@ export const shareRouter = t.router({
           rows: publicRows(
             page.rows,
             opened.fields,
-            opened.engine.table.columns,
+            fieldsHolding(opened.engine, "files"),
           ),
           total: page.total ?? 0,
         };
@@ -364,11 +360,12 @@ export const shareRouter = t.router({
           : opened.fields.map((column) => ({ column }));
         const shown = new Set(
           visibleFormFields(rules, input.values, {
+            // Those the link gives, as the browser knows them: a condition
+            // on any other is left out there, and the field shown.
             kinds: new Map(
-              describeColumns(opened.engine).map((column) => [
-                column.name,
-                column.kind,
-              ]),
+              describeColumns(opened.engine)
+                .filter((column) => opened.fields.includes(column.name))
+                .map((column) => [column.name, column.kind]),
             ),
             timeZone: safeTimeZone(input.timeZone),
           }),

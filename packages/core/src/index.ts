@@ -150,6 +150,7 @@ export {
   WRITABLE_TYPES,
   hasPhysicalColumn,
   isComputedType,
+  type HeldKeys,
   isPrimaryType,
   isRelationType,
   isSystemType,
@@ -161,6 +162,7 @@ export {
   type ValueKind,
   type WritableType,
 } from "./field-types";
+export { personIds } from "./people";
 export {
   apiValueExample,
   apiValueNote,
@@ -858,6 +860,7 @@ export {
   rowError,
   rowHidden,
   describeColumns,
+  fieldsHolding,
   firstOrderTerm,
   sortIndexOf,
   type SortIndex,

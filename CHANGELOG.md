@@ -17,6 +17,16 @@ first.
 - A list no longer cuts the choice it shows while there is room for it.
 - A timeline by quarter or by year keeps the month's name in sight while it
   is scrolled.
+- People are named wherever a field brings them: in a chart's or a pivot
+  table's groups, put in the order of their names, and in a lookup or a rollup
+  of a field of people, in its cells, its exports and the messages automations
+  write. An account's identifier stood there.
+- A public link no longer gives the fields that hold people, which showed "?"
+  and carried the accounts' identifiers, nor the key of a file a lookup brings.
+- A chart names the rows without a value and the series it adds up in the
+  reader's language, and puts the rows without a value last.
+- A public form keeps every answer it shows: one whose condition reads a field
+  the form leaves out was shown, then dropped when the answer was sent.
 
 ### Security
 

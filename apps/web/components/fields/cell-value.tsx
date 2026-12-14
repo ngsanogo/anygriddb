@@ -11,7 +11,12 @@ import { Avatar, cn, OptionBadge } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Check, MapPin, Paperclip } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
-import { attachmentList, cellDisplay, isLinkArray } from "../../lib/format";
+import {
+  attachmentList,
+  cellDisplay,
+  isLinkArray,
+  peopleNames,
+} from "../../lib/format";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { CodeImage } from "./code-image";
 import {
@@ -218,19 +223,16 @@ export function CellValueView({
     return <RatingControl column={column} value={value} />;
   }
   if (drawing === "people") {
-    const ids = Array.isArray(value)
-      ? value.map((entry) => cellText(entry))
-      : [cellText(value)];
     return (
       <span
         className={cn("flex gap-1.5", wrap ? "flex-wrap" : "overflow-hidden")}
       >
         {spaced(
-          ids.map((id) => {
-            const name = people.get(id)?.displayName ?? "?";
+          peopleNames(value, people).map((name, index) => {
             return (
               <span
-                key={id}
+                // A lookup brings a person once for each row that names them.
+                key={index}
                 className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pr-2 pl-0.5 text-xs"
               >
                 <Avatar name={name} className="h-5 w-5" />

@@ -11,7 +11,6 @@ import {
   type AggregateFn,
   buildAggregates,
   buildGroupAggregates,
-  cellText,
   type ChartPeriod,
   isDecimalString,
   type EngineCatalog,
@@ -20,7 +19,12 @@ import {
   type ReadSpec,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
-import { type GroupedColumn, optionRank } from "./group-keys.js";
+import {
+  type GroupedColumn,
+  keyText,
+  optionRank,
+  readAs,
+} from "./group-keys.js";
 import { guardingLongJoins, inOneSnapshot, readTransaction } from "./rows.js";
 
 /** What a pivot table reads: its fields, their periods, its measure. */
@@ -75,11 +79,6 @@ function identity(key: unknown): string {
   return JSON.stringify(key ?? null);
 }
 
-/** A key as its reader reads it: `null` for what holds nothing. */
-function keyLabel(key: unknown): string | null {
-  return key === null || key === undefined || key === "" ? null : cellText(key);
-}
-
 /** A key of the totals' read: its order there, and its figure. */
 type Key = {
   id: string;
@@ -107,7 +106,7 @@ function looseIdentity(key: unknown): string {
  * them, digits inside a text by their value. Each engine's own order of
  * texts is its collation's, and differs from the next one's.
  */
-function natural(left: Key, right: Key): number {
+function natural(left: Key, right: Key, read: (key: string) => string): number {
   const a = left.raw;
   const b = right.raw;
   if (typeof a === "boolean" && typeof b === "boolean") {
@@ -118,7 +117,7 @@ function natural(left: Key, right: Key): number {
   const x = numberOf(a);
   const y = numberOf(b);
   if (x !== null && y !== null && x !== y) return x - y;
-  return (left.label ?? "").localeCompare(right.label ?? "", "en", {
+  return read(left.label ?? "").localeCompare(read(right.label ?? ""), "en", {
     numeric: true,
   });
 }
@@ -142,20 +141,21 @@ function ordered(
     keys.push({
       id,
       loose: looseIdentity(group.key),
-      label: keyLabel(group.key),
+      label: keyText(group.key),
       raw: group.key,
       place,
       value: group.value,
     });
   }
   const rank = optionRank(columns, field);
+  const read = readAs(columns, field);
   return keys.sort((left, right) => {
     if (left.label === null || right.label === null) {
       return left.label === right.label ? 0 : left.label === null ? 1 : -1;
     }
     return (
       (rank?.(left.label) ?? 0) - (rank?.(right.label) ?? 0) ||
-      natural(left, right)
+      natural(left, right, read)
     );
   });
 }
@@ -255,15 +255,16 @@ export function pivotTable(
  * written meanwhile counts in all or none; a client's database is read
  * one statement after another. With more columns than a table shows, the
  * cells are read column by column: the read is spent on the columns
- * shown, and every line is.
+ * shown, and every line is. `columns` are the table's, as `groupedColumns`
+ * gives them.
  */
 export async function readPivot(
   db: Database,
   engine: EngineCatalog,
   scoped: ReadSpec | null,
   config: PivotConfig,
+  columns: readonly GroupedColumn[] = engine.table.columns,
 ): Promise<PivotTable> {
-  const columns = engine.table.columns;
   if (scoped === null) {
     return pivotTable(columns, config, {
       rowTotals: [],

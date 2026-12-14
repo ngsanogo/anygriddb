@@ -30,7 +30,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useNarrowScreen } from "../../lib/narrow-screen";
 import { useCatalog } from "../../lib/session";
@@ -54,6 +54,7 @@ import {
   type WidgetDraft,
 } from "./widget-form-model";
 import { lastValueText, measuredColumn, settingLabel } from "./widget-view";
+import { groupsPeople } from "./key-label";
 import { PivotView } from "./pivot-view";
 import { DashboardHistory, type WidgetBody } from "./dashboard-history";
 import { useWidgetDrag, useWidgetDrop } from "./widget-drag";
@@ -609,6 +610,19 @@ function WidgetCard(props: {
       widgetId: props.widget.id,
     }),
   );
+  // Groups of people come as their accounts: the base's people name them.
+  const named = groupsPeople(data.data);
+  const collaborators = useQuery({
+    ...api.catalog.collaborators.queryOptions({ baseId: props.baseId }),
+    enabled: named,
+  });
+  const people = useMemo(
+    () =>
+      new Map(
+        (collaborators.data?.users ?? []).map((person) => [person.id, person]),
+      ),
+    [collaborators.data],
+  );
   // A figure and a chart follow their table: once its rows change, they
   // are read again. A view's widget reads its own rows, and follows them.
   useTableChanges(
@@ -718,7 +732,7 @@ function WidgetCard(props: {
           ) : null}
         </header>
         <div className="min-h-0 flex-1 p-3">
-          {data.isLoading ? (
+          {data.isLoading || (named && collaborators.isLoading) ? (
             <Loading className="h-full">
               <Skeleton className="h-full" />
             </Loading>
@@ -740,6 +754,7 @@ function WidgetCard(props: {
                 data={shown}
                 title={name}
                 numberFormat={numberFormatOf(measured)}
+                people={people}
               />
             </Suspense>
           ) : shown?.kind === "pivot" ? (
@@ -753,6 +768,7 @@ function WidgetCard(props: {
               columnsLabel={
                 settingLabel(tables, props.widget.config, "columnsBy") ?? "—"
               }
+              people={people}
             />
           ) : shown?.kind === "view_embed" ? (
             <ViewWidget

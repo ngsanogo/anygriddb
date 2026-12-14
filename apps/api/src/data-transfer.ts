@@ -21,6 +21,8 @@ import {
   exportJobInputSchema,
   MAX_SNAPSHOT_ARCHIVE_BYTES,
   pageSettingsSchema,
+  fieldsHolding,
+  personIds,
   roleFor,
   snapshotSummary,
   toCsv,
@@ -97,7 +99,6 @@ const LINK_REFUSALS: Partial<Record<ErrorCode, 400 | 413>> = {
 
 type Actor = NonNullable<Awaited<ReturnType<typeof requestActor>>>;
 
-const PEOPLE_TYPES = new Set(["user", "created_by", "last_modified_by"]);
 const DATE_TYPES = new Set(["date"]);
 const DATETIME_TYPES = new Set([
   "datetime",
@@ -189,20 +190,22 @@ async function loadTable(
 /* Export                                                              */
 /* ------------------------------------------------------------------ */
 
+/** A field as an export writes it, `people` when that is who it holds. */
+type ExportedColumn = EngineColumn & { people?: boolean };
+
 /**
  * A cell as exported: people by name, links and attachments by label,
  * other arrays as lists. JSON keeps lists; CSV and XLSX write them as one
  * text (`listText`), which an import reads back item by item.
  */
 export function exportValue(
-  column: EngineColumn,
+  column: ExportedColumn,
   value: unknown,
   people: ReadonlyMap<string, string>,
 ): string | number | boolean | string[] | null {
   if (value === null || value === undefined) return null;
-  if (PEOPLE_TYPES.has(column.fieldType)) {
-    const ids = Array.isArray(value) ? value : [value];
-    return ids.map((id) => people.get(String(id)) ?? String(id));
+  if (column.people) {
+    return personIds(value).map((id) => people.get(id) ?? id);
   }
   if (Array.isArray(value)) {
     return value.map((item) => cellText([item]));
@@ -300,7 +303,7 @@ export function exportWriter(
   format: ExportFormat,
   path: string,
   tableName: string,
-  columns: readonly EngineColumn[],
+  columns: readonly ExportedColumn[],
   people: ReadonlyMap<string, string>,
 ): ExportWriter {
   const valuesOf = (row: RowRecord) =>
@@ -506,11 +509,12 @@ export async function exportTable(
   const files = columns
     .filter((column) => column.fieldType === "attachment")
     .map((column) => column.name);
+  const held = fieldsHolding(engine, "people");
   const writer = exportWriter(
     query.format,
     options.path,
     table.name,
-    columns,
+    columns.map((column) => ({ ...column, people: held.has(column.name) })),
     people,
   );
   let rows = 0;

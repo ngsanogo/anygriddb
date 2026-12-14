@@ -3,6 +3,8 @@ import { rollupFitsTarget, type RollupFn } from "../field-config";
 import {
   SYSTEM_COLUMN,
   isComputedType,
+  type HeldKeys,
+  heldBy,
   isRelationType,
   isSystemType,
   storedValueKind,
@@ -1251,6 +1253,41 @@ const UNIT_KEEPING = new Set<RollupFn>([
   "std_dev_pop",
 ]);
 
+/** Rollups whose result is one or more of the values themselves. */
+const VALUE_KEEPING = new Set<RollupFn>([
+  "min",
+  "max",
+  "concatenate",
+  "array_unique",
+]);
+
+/**
+ * The field whose values this one shows: itself, or the field at the end
+ * of the links a lookup follows, or a rollup whose function is of `keeps`.
+ */
+function shownField(
+  ctx: ExprContext,
+  table: EngineTable,
+  column: EngineColumn,
+  keeps: ReadonlySet<RollupFn>,
+): EngineColumn | undefined {
+  let at = { table, column };
+  // As deep as a lookup of a lookup may go.
+  for (let depth = 0; depth <= 5; depth += 1) {
+    const read = FIELD_SQL[at.column.fieldType].read;
+    if (read !== "lookup" && read !== "rollup") return at.column;
+    const fn = rollupFnOf(at.column);
+    if (read === "rollup" && (!fn || !keeps.has(fn))) return undefined;
+    const { relation: through, target: name } = at.column.config;
+    const relation = through ? findColumn(at.table, through) : undefined;
+    const target = relation ? linkedTable(ctx, relation) : undefined;
+    const next = target && name ? findColumn(target, name) : undefined;
+    if (!target || !next) return undefined;
+    at = { table: target, column: next };
+  }
+  return undefined;
+}
+
 /**
  * The duration format a lookup or a rollup shows its values in: its
  * target's, when the target is a duration and the function keeps the
@@ -1260,29 +1297,24 @@ export function computedDuration(
   ctx: ExprContext,
   table: EngineTable,
   column: EngineColumn,
-  depth = 0,
 ): string | undefined {
-  const read = FIELD_SQL[column.fieldType].read;
-  if (read !== "lookup" && read !== "rollup") return undefined;
-  const fn = rollupFnOf(column);
-  if (read === "rollup" && (!fn || !UNIT_KEEPING.has(fn))) {
-    return undefined;
-  }
-  const relation = column.config.relation
-    ? findColumn(table, column.config.relation)
+  const shown = shownField(ctx, table, column, UNIT_KEEPING);
+  return shown && shown !== column && FIELD_SQL[shown.fieldType].seconds
+    ? (shown.config.durationFormat ?? "h:mm")
     : undefined;
-  const target = relation ? linkedTable(ctx, relation) : undefined;
-  const targetColumn =
-    target && column.config.target
-      ? findColumn(target, column.config.target)
-      : undefined;
-  if (!target || !targetColumn) return undefined;
-  if (FIELD_SQL[targetColumn.fieldType].seconds) {
-    return targetColumn.config.durationFormat ?? "h:mm";
-  }
-  return depth < 4
-    ? computedDuration(ctx, target, targetColumn, depth + 1)
-    : undefined;
+}
+
+/**
+ * What a field's values stand for when they are keys, people's or files':
+ * its own, or those a lookup or a rollup brings from another table.
+ */
+export function heldIn(
+  ctx: ExprContext,
+  table: EngineTable,
+  column: EngineColumn,
+): HeldKeys | undefined {
+  const shown = shownField(ctx, table, column, VALUE_KEEPING);
+  return shown && heldBy(shown.fieldType);
 }
 
 function rollupKind(fn: RollupFn, target: Typed): Typed["kind"] {

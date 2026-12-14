@@ -73,10 +73,17 @@ describe("CellValueView", () => {
         column({ fieldType: "link", kind: "links" }),
       ),
     ).toBe("Bolt Nut");
-    // A person's chip holds their initials, then their name.
+    // The initials a person's chip draws are no text of the cell.
     expect(
       textOf(["u1", "u2"], column({ fieldType: "user", kind: "users" })),
-    ).toBe("ALAda Lovelace BKBob Kahn");
+    ).toBe("Ada Lovelace Bob Kahn");
+    // A lookup's, the same person once for each row that names them.
+    expect(
+      textOf(
+        ["u2", "u1, u2"],
+        column({ fieldType: "lookup", kind: "array", holds: "people" }),
+      ),
+    ).toBe("Bob Kahn Ada Lovelace Bob Kahn");
   });
 
   it("adds nothing to a cell that holds one thing, or none", () => {

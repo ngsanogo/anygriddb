@@ -1,17 +1,54 @@
-import { cellText, selectOptionNames } from "@anygriddb/core";
+import {
+  cellText,
+  type EngineCatalog,
+  fieldsHolding,
+  personIds,
+  selectOptionNames,
+} from "@anygriddb/core";
+import type { Database } from "@anygriddb/db";
+import { listCollaborators } from "./rows.js";
 
 /** A field of the table a chart or a pivot table groups by. */
 export type GroupedColumn = {
   name: string;
   fieldType: string;
   config: Parameters<typeof selectOptionNames>[0];
+  /** When its values are people: their names, by account. */
+  people?: ReadonlyMap<string, string>;
 };
 
-/** A group's key as text: empty groups read "(vide)". */
-export function keyText(value: unknown): string {
+/**
+ * The table's fields as a chart or a pivot table groups by `names`: with
+ * the names of the base's people where one of them holds people, so that
+ * its groups are put in the order their reader reads.
+ */
+export async function groupedColumns(
+  db: Database,
+  engine: EngineCatalog,
+  baseId: string,
+  names: ReadonlyArray<string | undefined>,
+): Promise<readonly GroupedColumn[]> {
+  const held = fieldsHolding(engine, "people");
+  const asked = (name: string) => held.has(name) && names.includes(name);
+  if (!engine.table.columns.some((column) => asked(column.name))) {
+    return engine.table.columns;
+  }
+  const people = new Map(
+    (await listCollaborators(db, baseId)).map((person) => [
+      person.id,
+      person.displayName,
+    ]),
+  );
+  return engine.table.columns.map((column) =>
+    asked(column.name) ? { ...column, people } : column,
+  );
+}
+
+/** A group's key as text, `null` for the rows that hold nothing. */
+export function keyText(value: unknown): string | null {
   return value === null || value === undefined || value === ""
-    ? "(vide)"
-    : cellText(value);
+    ? null
+    : cellText(value) || null;
 }
 
 /**
@@ -31,13 +68,37 @@ export function optionRank(
   };
 }
 
-/** Keys in the field's own order: a select's options, else naturally. */
+/** What a key is put in order by: people by their names, not their ids. */
+export function readAs(
+  columns: readonly GroupedColumn[],
+  name: string | undefined,
+): (key: string) => string {
+  const people = columns.find((item) => item.name === name)?.people;
+  if (!people) return (key) => key;
+  return (key) =>
+    personIds(key)
+      .map((id) => people.get(id) ?? "")
+      .join(", ");
+}
+
+/**
+ * Keys in the field's own order: a select's options, else naturally. The
+ * rows that hold nothing come last.
+ */
 export function keyOrder(
   columns: readonly GroupedColumn[],
   name: string | undefined,
 ) {
   const rank = optionRank(columns, name) ?? (() => 0);
-  return (left: string, right: string) =>
-    rank(left) - rank(right) ||
-    left.localeCompare(right, undefined, { numeric: true });
+  const read = readAs(columns, name);
+  return (left: string | null, right: string | null) => {
+    if (left === null || right === null) {
+      return left === right ? 0 : left === null ? 1 : -1;
+    }
+    return (
+      rank(left) - rank(right) ||
+      read(left).localeCompare(read(right), undefined, { numeric: true }) ||
+      left.localeCompare(right)
+    );
+  };
 }

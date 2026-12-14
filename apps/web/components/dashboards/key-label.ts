@@ -1,14 +1,18 @@
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
-import { intlLocale } from "../../lib/format";
+import { intlLocale, peopleNames } from "../../lib/format";
+import type { Collaborator } from "../../lib/types";
 import { groupsDates, spanLabel, type DateSpan } from "./span-label";
 
 /**
  * A group's key as its reader reads it, in their language: a checkbox's
  * yes or no, a date written out, the first day of a period named as the
- * period, and the group of rows that hold nothing (`null`) named so.
+ * period, people by their names, and the group of rows that hold nothing
+ * (`null`) named so.
  */
-export function useKeyLabel(): (
+export function useKeyLabel(
+  people: ReadonlyMap<string, Collaborator>,
+): (
   key: string | null,
   fieldType: string | null,
   span?: DateSpan | null,
@@ -20,6 +24,7 @@ export function useKeyLabel(): (
     });
     return (key, fieldType, span) => {
       if (key === null) return t`No value`;
+      if (fieldType === "user") return peopleNames(key, people).join(", ");
       if (fieldType === "boolean") {
         return key === "true" ? t`Yes` : key === "false" ? t`No` : key;
       }
@@ -34,5 +39,14 @@ export function useKeyLabel(): (
       }
       return key;
     };
-  }, [i18n.locale, t]);
+  }, [i18n.locale, people, t]);
+}
+
+/** Whether a widget's groups are people, whom their names must be read for. */
+export function groupsPeople(
+  data:
+    | { kind: string; keyTypes?: Readonly<Record<string, string | null>> }
+    | undefined,
+): boolean {
+  return Object.values(data?.keyTypes ?? {}).includes("user");
 }

@@ -7,6 +7,7 @@ import {
   buildHistogram,
   buildReadRows,
   describeColumns,
+  fieldsHolding,
   firstOrderTerm,
   MAX_COMPUTED_TEXT,
   MAX_GROUPS,
@@ -2273,5 +2274,66 @@ describe("sortIndexOf", () => {
     ).toEqual(asc("city"));
     expect(firstOrderTerm({ sort: [asc("name")] })).toEqual(asc("name"));
     expect(firstOrderTerm({ groupBy: [], sort: [] })).toBeUndefined();
+  });
+
+  it("says which fields hold people or files, through lookups and rollups too", () => {
+    const base = catalogFor();
+    const added = (
+      name: string,
+      fieldType: "user" | "created_by" | "attachment",
+    ) => ({
+      id: name,
+      name,
+      label: name,
+      fieldType,
+      config: {},
+    });
+    const through = (
+      name: string,
+      target: string,
+      fn?: "array_unique" | "counta",
+    ) => ({
+      id: name,
+      name,
+      label: name,
+      fieldType: fn ? ("rollup" as const) : ("lookup" as const),
+      config: { relation: "client", target, ...(fn ? { fn } : {}) },
+    });
+    const catalog = {
+      ...base,
+      table: {
+        ...base.table,
+        columns: [
+          ...base.table.columns,
+          added("owner", "user"),
+          added("maker", "created_by"),
+          through("client_owner", "owner"),
+          through("client_owners", "owner", "array_unique"),
+          through("client_owned", "owner", "counta"),
+          through("client_papers", "papers"),
+        ],
+      },
+      tables: new Map([
+        ...base.tables,
+        [
+          CLIENTS_ID,
+          {
+            ...clients,
+            columns: [
+              ...clients.columns,
+              added("owner", "user"),
+              added("papers", "attachment"),
+            ],
+          },
+        ],
+      ]),
+    };
+    expect([...fieldsHolding(catalog, "people")]).toEqual([
+      "owner",
+      "maker",
+      "client_owner",
+      "client_owners",
+    ]);
+    expect([...fieldsHolding(catalog, "files")]).toEqual(["client_papers"]);
   });
 });

@@ -38,6 +38,7 @@ import {
   type NumberFormat,
 } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
+import type { Collaborator } from "../../lib/types";
 
 echarts.use([
   BarChart,
@@ -54,8 +55,14 @@ export type ChartData = {
   fn: string;
   /** The grouped fields' types: their keys read in the reader's language. */
   keyTypes: { category: string | null; series: string | null };
-  categories: string[];
-  series: Array<{ name: string; values: Array<number | null> }>;
+  /** The groups' keys, `null` for the rows that hold nothing. */
+  categories: Array<string | null>;
+  series: Array<{
+    name: string | null;
+    /** Those past the first ones, added up in one. */
+    others?: true;
+    values: Array<number | null>;
+  }>;
   omitted: { categories: number; series: number };
   /** A histogram's least and greatest value: its bins lie between them. */
   bounds?: { lo: number; hi: number } | null;
@@ -63,6 +70,12 @@ export type ChartData = {
   sideBySide?: boolean;
   /** What a category of dates covers past a day: named by its first day. */
   period?: DateSpan | null;
+};
+
+/** The same, its groups named in the reader's language. */
+export type NamedChart = Omit<ChartData, "categories" | "series"> & {
+  categories: string[];
+  series: Array<{ name: string; values: Array<number | null> }>;
 };
 
 const PERCENT = new Set([
@@ -112,7 +125,7 @@ function escape(text: string): string {
 }
 
 /** Each category's share of the total, largest first: the "pie" chart. */
-function shares(data: ChartData): ChartData {
+function shares(data: NamedChart): NamedChart {
   const totals = data.categories.map((_, index) =>
     data.series.reduce((sum, item) => sum + (item.values[index] ?? 0), 0),
   );
@@ -139,6 +152,8 @@ export function ChartView(props: {
   title: string;
   /** The format of the field the chart measures, if it sets one. */
   numberFormat?: NumberFormat;
+  /** The base's people, who name the groups of a field that holds some. */
+  people: ReadonlyMap<string, Collaborator>;
 }) {
   const { t, i18n } = useLingui();
   const { locale } = useLocale();
@@ -147,16 +162,9 @@ export function ChartView(props: {
   // The same values as a table, in the chart's place: never squeezed.
   const [asTable, setAsTable] = useState(false);
   const pie = props.data.chartType === "pie";
-  // A group's key as the reader reads it; the server names the group of
-  // rows that hold nothing "(vide)".
-  const labelOf = useKeyLabel();
-  const keyLabel = useMemo(
-    () => (key: string, fieldType: string | null, span?: DateSpan | null) =>
-      labelOf(key === "(vide)" ? null : key, fieldType, span),
-    [labelOf],
-  );
+  const keyLabel = useKeyLabel(props.people);
   const data = useMemo(() => {
-    const named: ChartData = {
+    const named: NamedChart = {
       ...props.data,
       // A histogram's bins are named here, by their bounds, in the
       // reader's language: the server gives their places and the bounds.
@@ -171,12 +179,14 @@ export function ChartView(props: {
               keyLabel(key, props.data.keyTypes.category, props.data.period),
             ),
       series: props.data.series.map((item) => ({
-        ...item,
-        name: keyLabel(item.name, props.data.keyTypes.series),
+        values: item.values,
+        name: item.others
+          ? t`Others`
+          : keyLabel(item.name, props.data.keyTypes.series),
       })),
     };
     return pie ? shares(named) : named;
-  }, [pie, props.data, keyLabel, i18n.locale]);
+  }, [pie, props.data, keyLabel, i18n.locale, t]);
   const percent = pie || PERCENT.has(props.data.fn);
   // A sum or a mean of a field is written as the field is, euros as
   // euros; a count or a share of rows is a number of its own.
@@ -239,9 +249,7 @@ export function ChartView(props: {
     tableSort.sort,
     (row, key) => {
       if (key === "category") return row.category;
-      return (
-        data.series.find((item) => item.name === key)?.values[row.index] ?? null
-      );
+      return data.series[Number(key)]?.values[row.index] ?? null;
     },
     (row) => row.id,
   );
@@ -261,18 +269,19 @@ export function ChartView(props: {
                     : t`Category`,
                   "py-1 pr-2 font-medium",
                 )}
-                {data.series.map((item) => (
+                {/* By their place: two people may share a name. */}
+                {data.series.map((item, index) => (
                   <SortHeader
-                    key={item.name}
+                    key={index}
                     label={single ? props.title : item.name}
-                    active={tableSort.sort?.key === item.name}
+                    active={tableSort.sort?.key === String(index)}
                     descending={
-                      tableSort.sort?.key === item.name &&
+                      tableSort.sort?.key === String(index) &&
                       tableSort.sort.dir === "desc"
                     }
                     align="right"
                     className="py-1 pr-2 text-right font-medium"
-                    onSort={() => tableSort.toggle(item.name)}
+                    onSort={() => tableSort.toggle(String(index))}
                   />
                 ))}
               </tr>
@@ -283,8 +292,8 @@ export function ChartView(props: {
                   <th scope="row" className="py-1 pr-2 font-normal">
                     {row.category}
                   </th>
-                  {data.series.map((item) => (
-                    <td key={item.name} className="py-1 pr-2 text-right">
+                  {data.series.map((item, index) => (
+                    <td key={index} className="py-1 pr-2 text-right">
                       {format(item.values[row.index] ?? null)}
                     </td>
                   ))}
@@ -326,7 +335,7 @@ export function ChartView(props: {
 
 /** What the charting library is asked to draw for these values. */
 export function chartOption(
-  data: ChartData,
+  data: NamedChart,
   context: {
     colors: ReturnType<typeof tokens>;
     format: (value: number | null) => string;

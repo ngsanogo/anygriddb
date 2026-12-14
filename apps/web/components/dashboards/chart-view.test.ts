@@ -1,6 +1,6 @@
 import * as echarts from "echarts/core";
 import { describe, expect, it } from "vitest";
-import { chartOption, type ChartData } from "./chart-view";
+import { chartOption, type NamedChart } from "./chart-view";
 
 // A chart is drawn by the library from what `chartOption` asks of it. A
 // request it cannot place is not refused: it writes "NaN" where a number
@@ -39,7 +39,7 @@ const several = [
   { name: "Review", values: [2, 1, 1, null] },
 ];
 
-function data(patch: Partial<ChartData>): ChartData {
+function data(patch: Partial<NamedChart>): NamedChart {
   return {
     chartType: "bar",
     fn: "count_all",
@@ -52,7 +52,7 @@ function data(patch: Partial<ChartData>): ChartData {
 }
 
 /** The drawing, as the SVG the page would hold. */
-function drawn(chart: ChartData, stacked = true): string {
+function drawn(chart: NamedChart, stacked = true): string {
   const instance = echarts.init(null, null, {
     renderer: "svg",
     ssr: true,
@@ -70,7 +70,7 @@ function drawn(chart: ChartData, stacked = true): string {
 
 describe("chartOption", () => {
   it("places everything it draws, whatever the kind of chart", () => {
-    const kinds: ChartData["chartType"][] = [
+    const kinds: NamedChart["chartType"][] = [
       "bar",
       "bar_horizontal",
       "line",

@@ -142,6 +142,8 @@ export function publicColumns(
       limits: described?.limits ?? [],
       /** A lookup's or a rollup's durations: the format to show them in. */
       duration: described?.duration ?? null,
+      /** What its values stand for, when they are keys: whose, the page names. */
+      holds: described?.holds ?? null,
       noGroup: described?.noGroup === true,
       noCompare: described?.noCompare === true,
       formulaSource: config.expr ? formatFormula(config.expr, refs) : null,
