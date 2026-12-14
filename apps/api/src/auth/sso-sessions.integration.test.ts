@@ -1150,7 +1150,7 @@ describe("single sign-on, end to end", () => {
           rightCode(person.secret) === "000000" ? "000001" : "000000";
         expect(
           await errorCode(tab.call().auth.totp.verify({ code: wrong })),
-        ).toBe("UNAUTHORIZED");
+        ).toBe("invalid_code");
         expect(await bindingsOf(person.id)).toEqual([]);
         await tab.call().auth.totp.verify({ code: rightCode(person.secret) });
         const token = tab.jar[SESSION_COOKIE] ?? "";

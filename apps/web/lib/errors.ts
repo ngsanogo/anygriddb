@@ -14,9 +14,9 @@ import { Unreached } from "./reach";
 
 const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   invalid_credentials: msg`Invalid email or password`,
-  invalid_code: msg`Invalid code`,
+  invalid_code: msg`This code is wrong, has expired or was already used`,
   webauthn_rejected: msg`The passkey was not accepted`,
-  challenge_expired: msg`Time is up: start again`,
+  challenge_expired: msg`Too much time, or too many tries: start again`,
   sso_refused: msg`Your organization's sign-in was not accepted here. Ask an administrator to look at the sign-in trail.`,
   sso_unavailable: msg`Your organization's sign-in does not answer. Try again in a moment, and tell an administrator if it lasts.`,
   sso_cancelled: msg`The sign-in stopped at your organization: it was cancelled there, or you are not given access to this application.`,

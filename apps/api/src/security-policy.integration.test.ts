@@ -332,7 +332,7 @@ describe("the security policy", () => {
       expect((await signIn(target.email, PASSWORD, page)).result).toBe("ok");
       for (const wrong of ["000000", "111111", "222222"]) {
         expect(await code(page.call().auth.totp.verify({ code: wrong }))).toBe(
-          "UNAUTHORIZED",
+          "invalid_code",
         );
       }
       expect(await code(page.call().auth.totp.verify({ code: "123456" }))).toBe(
@@ -353,7 +353,7 @@ describe("the security policy", () => {
       const second = browser();
       expect((await signIn(target.email, PASSWORD, second)).result).toBe("ok");
       expect(await code(second.call().auth.totp.verify({ code: once }))).toBe(
-        "UNAUTHORIZED",
+        "invalid_code",
       );
     });
 
@@ -1674,6 +1674,15 @@ describe("the security policy", () => {
           }),
         ),
       ).toBe("invalid_credentials");
+      expect(
+        await code(
+          person.page.call().auth.totp.confirm({
+            secret: begun.secret,
+            code: fresh === "000000" ? "111111" : "000000",
+            password: PASSWORD,
+          }),
+        ),
+      ).toBe("invalid_code");
       expect(
         await code(
           person.page.call().auth.totp.confirm({

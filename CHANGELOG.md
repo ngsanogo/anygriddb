@@ -54,6 +54,10 @@ you have starts again. `docs/operations.md`, "Update AnyGridDB", gives the steps
 
 - **"Find a setting", in Administration, was squeezed to 20 pixels** on a screen
   lower than its menu, a laptop's for one. It keeps its height.
+- **A wrong code is said wrong.** At sign-in and when an authenticator app is set
+  up, a mistyped, late or already used code was answered "Sign in to continue". A
+  sign-in left at its second step too long, or after too many tries, goes back to
+  the password and says why; the page stayed on a code it would never take.
 - In French, an account or a webhook is « actif », the filters of the accounts
   agree with what they list, and a webhook's events are all named alike.
 

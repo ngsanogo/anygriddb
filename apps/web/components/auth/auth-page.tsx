@@ -8,7 +8,7 @@ import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { signInWithPasskey } from "../../lib/webauthn";
 import { useLingui } from "@lingui/react/macro";
-import { useErrorText } from "../../lib/errors";
+import { refusedAs, useErrorText } from "../../lib/errors";
 import { looksLikeAddress, useNeeds } from "../../lib/form-needs";
 import { AuthFrame } from "./auth-frame";
 
@@ -188,10 +188,26 @@ export function AuthPage({
     try {
       await action();
     } catch (cause) {
-      setError(errorText(cause));
+      // The server forgets a sign-in left at its second step too long, or
+      // after too many wrong codes: none is taken any more, so the page
+      // goes back to the first step and says why.
+      const over = methods.length > 0 && refusedAs(cause, "unauthenticated");
+      if (over) leaveSecondStep();
+      setError(
+        errorText(over ? { reason: { code: "challenge_expired" } } : cause),
+      );
     } finally {
       setBusy(false);
     }
+  }
+
+  function leaveSecondStep() {
+    setMethods([]);
+    setUseBackup(false);
+    setCode("");
+    setBackup("");
+    setEmailSent(false);
+    setMailCode("");
   }
 
   /** The address first: an empty field said by the page, not the browser. */
