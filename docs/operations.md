@@ -59,6 +59,9 @@ a rule hides a field from. Run again, it says the same.
   `docker compose -p anygriddb-demo exec app anygriddb admin recover --email demo@example.org`
   prints a link that sets a new password for that account, then an administrator.
 - To remove all of it: `docker compose -p anygriddb-demo down --volumes`.
+- To check the file before you run it, from 0.29.0 on, download it, then
+  `gh attestation verify anygriddb-demo.yml --repo ngsanogo/anygriddb`, as for
+  [the archive](#install).
 
 It is not an installation: nothing is backed up, and its secrets lie beside
 what they protect. Install for anything you mean to keep.
