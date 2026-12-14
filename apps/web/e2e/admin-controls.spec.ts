@@ -726,6 +726,9 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(
       people.getByRole("link", { name: "Sessions" }),
     ).toHaveAttribute("aria-current", "page");
+    // The rail is longer than this screen: its field keeps its height.
+    const finder = await rail.getByLabel("Find a setting").boundingBox();
+    expect(finder?.height).toBe(32);
     await rail.getByLabel("Find a setting").fill("TLS");
     await expect(
       rail
