@@ -34,8 +34,6 @@ import {
 } from "./public-api/index.js";
 import { logFault } from "./http.js";
 
-export { buildOpenApi } from "./public-api/index.js";
-
 type Deps = { db: Database; bus: Bus; publicUrl: string };
 
 function failure(error: unknown): { status: number; body: PublicError } {

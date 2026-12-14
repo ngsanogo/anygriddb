@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useCopy } from "../../lib/clipboard";
 import { useCatalog } from "../../lib/session";
-import type { CatalogColumn } from "../../lib/types";
+import type { CatalogColumn, CatalogTable } from "../../lib/types";
 import { FIELD_LABELS, FieldIcon } from "../fields/field-meta";
 import { useLingui } from "@lingui/react/macro";
 import { raw } from "../../lib/known-text";
@@ -29,6 +29,20 @@ function example(column: CatalogColumn, text: string): unknown {
     },
     text,
   );
+}
+
+/** What the reader's own calls do with a field: not all they see is theirs to change. */
+function writing(
+  table: CatalogTable,
+  column: CatalogColumn,
+): "yes" | "no" | "computed" {
+  const { fieldType, relation } = column;
+  if (!takesApiWrites({ fieldType })) return "computed";
+  const external = table.external !== null;
+  return column.access === "write" &&
+    takesApiWrites({ fieldType, relation, external })
+    ? "yes"
+    : "no";
 }
 
 function Code({ text }: { text: string }) {
@@ -76,6 +90,8 @@ export function ApiDocs({ baseId }: { baseId: string }) {
   ];
   const table =
     base.tables.find((item) => item.id === tableId) ?? base.tables[0];
+  const writable = (column: CatalogColumn) =>
+    table !== undefined && writing(table, column) === "yes";
   const fields = sortRows(
     table?.columns ?? [],
     fieldSort.sort,
@@ -83,7 +99,7 @@ export function ApiDocs({ baseId }: { baseId: string }) {
       if (key === "key") return column.name;
       if (key === "label") return column.label;
       if (key === "type") return column.fieldType;
-      if (key === "write") return takesApiWrites(column.fieldType) ? 1 : 0;
+      if (key === "write") return writable(column) ? 1 : 0;
       const sample = example(column, text);
       if (
         sample === null ||
@@ -98,10 +114,10 @@ export function ApiDocs({ baseId }: { baseId: string }) {
     },
     (column) => column.name,
   );
-  const writable =
-    table?.columns.filter((column) => takesApiWrites(column.fieldType)) ?? [];
   const sample = Object.fromEntries(
-    writable.slice(0, 4).map((column) => [column.name, example(column, text)]),
+    (table?.columns.filter(writable) ?? [])
+      .slice(0, 4)
+      .map((column) => [column.name, example(column, text)]),
   );
   return (
     <NotebookPage
@@ -189,12 +205,14 @@ export function ApiDocs({ baseId }: { baseId: string }) {
                         </span>
                       </td>
                       <td className="whitespace-nowrap">
-                        {takesApiWrites(column.fieldType)
+                        {writable(column)
                           ? t`Yes`
-                          : t`Computed`}
+                          : writing(table, column) === "computed"
+                            ? t`Computed`
+                            : t`Read only`}
                       </td>
                       <td className="font-mono text-xs whitespace-nowrap">
-                        {takesApiWrites(column.fieldType)
+                        {writable(column)
                           ? JSON.stringify(example(column, text))
                           : "—"}
                       </td>

@@ -11586,6 +11586,7 @@ msgstr "read only"
 #: components/admin/accesses-tab.tsx
 #: components/oauth/consent-page.tsx
 #: components/settings/account-settings.tsx
+#: components/settings/api-docs.tsx
 #: components/settings/table-rules-panel.tsx
 msgid "Read only"
 msgstr "Read only"

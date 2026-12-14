@@ -44,24 +44,6 @@ curl --fail --silent --show-error --cacert "$VERIFY_CA" \
   "$VERIFY_URL/api/v1/bases/$VERIFY_BASE_ID/openapi.json" >"$out/public.json"
 curl --fail --silent --show-error --cacert "$VERIFY_CA" \
   "$VERIFY_URL/api/v1/admin/openapi.json" >"$out/admin.json"
-# Schemathesis cannot build values for a pattern of Unicode classes
-# (\p{L}): such a pattern is left out of the copy it reads, and the server
-# still holds to it.
-node --input-type=module -e '
-  import { readFileSync, writeFileSync } from "node:fs";
-  const strip = (value) => {
-    if (Array.isArray(value)) return value.map(strip);
-    if (value === null || typeof value !== "object") return value;
-    return Object.fromEntries(
-      Object.entries(value)
-        .filter(([key, inner]) => !(key === "pattern" && String(inner).includes("\\p{")))
-        .map(([key, inner]) => [key, strip(inner)]),
-    );
-  };
-  for (const file of process.argv.slice(1)) {
-    writeFileSync(file, JSON.stringify(strip(JSON.parse(readFileSync(file, "utf8")))));
-  }
-' "$out/public.json" "$out/admin.json"
 chmod 644 "$out/public.json" "$out/admin.json" "$out/authority.crt"
 
 fuzz() { # name, the API's address, its token, seconds

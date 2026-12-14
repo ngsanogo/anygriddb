@@ -15,13 +15,22 @@ export type ApiField = {
   kind: FilterKind;
   /** The names of its options, for a list. */
   options?: readonly string[];
+  /** Whether its table is a client's, whose records are named by their key. */
+  external?: boolean;
 };
 
 type JsonSchema = Record<string, unknown>;
 
 type ApiValue = {
-  /** Its JSON schema in OpenAPI terms, before its description. */
-  schema: (field: ApiField) => JsonSchema;
+  /**
+   * What a read gives, in OpenAPI terms, before its description. It says no
+   * more than what stays true when the field's settings change: a program
+   * written from the document holds every answer to it, and would refuse the
+   * records of a list that gained an option since.
+   */
+  reads: (field: ApiField) => JsonSchema;
+  /** What a write takes, where it is another thing or held closer. */
+  writes?: (field: ApiField) => JsonSchema;
   /** What a client must know to write it, beyond its schema. */
   note?: string;
   /**
@@ -45,11 +54,15 @@ const EXACT_NUMBER: JsonSchema = {
 const STRING: JsonSchema = { type: "string" };
 const NUMBER: JsonSchema = { type: "number" };
 const BOOLEAN: JsonSchema = { type: "boolean" };
-/** RFC 3339, held to a zone the database keeps (`INSTANT_ZONE`). */
-const INSTANT: JsonSchema = {
-  type: "string",
-  format: "date-time",
-  pattern: INSTANT_ZONE,
+const INSTANT: JsonSchema = { type: "string", format: "date-time" };
+/**
+ * RFC 3339, held to a zone the database keeps (`INSTANT_ZONE`). The pattern
+ * reads the text from its start: JSON Schema looks for a match anywhere, and
+ * the clients some generators write look for one at the start alone.
+ */
+const ZONED_INSTANT: JsonSchema = {
+  ...INSTANT,
+  pattern: `^.+${INSTANT_ZONE}`,
 };
 const ACCOUNT: JsonSchema = { type: "string", format: "uuid" };
 
@@ -57,7 +70,7 @@ const ACCOUNT: JsonSchema = { type: "string", format: "uuid" };
 function byKind({ kind }: ApiField): JsonSchema {
   if (kind === "number") return EXACT_NUMBER;
   if (kind === "boolean") return BOOLEAN;
-  if (kind === "array") return { type: "array", items: {} };
+  if (kind === "array") return list({});
   return STRING;
 }
 
@@ -71,107 +84,125 @@ function constant(value: unknown): ApiValue["example"] {
   return () => value;
 }
 
+function list(items: JsonSchema): JsonSchema {
+  return { type: "array", items };
+}
+
 const LINKS: ApiValue = {
-  schema: () => ({
-    type: "array",
-    items: {
-      oneOf: [
-        { type: "string", format: "uuid" },
-        { $ref: "#/components/schemas/Link" },
-      ],
-    },
-  }),
+  reads: ({ external }) =>
+    list({ $ref: `#/components/schemas/${external ? "ClientLink" : "Link"}` }),
+  writes: ({ external }) =>
+    list(external ? STRING : { type: "string", format: "uuid" }),
+  note: "The ids of the records it links, in place of those it linked",
   example: constant(["<record id>"]),
 };
 
 const API_VALUES = {
-  text: { schema: byKind, example: asText },
-  long_text: { schema: byKind, example: asText },
+  text: { reads: byKind, example: asText },
+  long_text: { reads: byKind, example: asText },
   number: {
-    schema: () => EXACT_NUMBER,
+    reads: () => EXACT_NUMBER,
     note: "Send an exact number as a string: a JSON integer past 2^53 is refused",
     example: constant("42.5"),
   },
-  boolean: { schema: () => BOOLEAN, example: constant(true) },
+  boolean: { reads: () => BOOLEAN, example: constant(true) },
   date: {
-    schema: () => ({ type: "string", format: "date" }),
+    reads: () => ({ type: "string", format: "date" }),
     example: constant("2026-11-07"),
   },
   datetime: {
-    schema: () => INSTANT,
+    reads: () => INSTANT,
+    writes: () => ZONED_INSTANT,
     note: "Write its zone: Z, or an offset of at most 15:59 either way",
     example: constant("2026-11-07T09:30:00Z"),
   },
   single_select: {
-    schema: option,
+    reads: () => STRING,
+    writes: option,
     example: ({ options }) => options?.[0] ?? "Option",
   },
   multi_select: {
-    schema: (field) => ({ type: "array", items: option(field) }),
+    reads: () => list(STRING),
+    writes: (field) => list(option(field)),
     example: ({ options }) => (options ?? []).slice(0, 2),
   },
   email: {
-    schema: () => ({ type: "string", format: "email" }),
+    reads: () => STRING,
+    writes: () => ({ type: "string", format: "email" }),
     example: constant("ada@example.org"),
   },
   url: {
-    schema: () => ({ type: "string", format: "uri" }),
+    reads: () => STRING,
+    writes: () => ({ type: "string", format: "uri" }),
     example: constant("https://example.org"),
   },
-  phone: { schema: byKind, example: constant("+33 1 23 45 67 89") },
-  color: { schema: byKind, example: constant("#1f3fae") },
-  place: { schema: byKind, example: constant("48.8566,2.3522") },
-  json: { schema: byKind, example: constant('{"key": "value"}') },
-  rating: { schema: () => NUMBER, example: constant(4) },
-  duration: { schema: () => NUMBER, example: constant(5400) },
+  phone: { reads: byKind, example: constant("+33 1 23 45 67 89") },
+  color: { reads: byKind, example: constant("#1f3fae") },
+  place: { reads: byKind, example: constant("48.8566,2.3522") },
+  json: { reads: byKind, example: constant('{"key": "value"}') },
+  rating: { reads: () => NUMBER, example: constant(4) },
+  duration: { reads: () => NUMBER, example: constant(5400) },
   user: {
-    schema: () => ({ type: "array", items: ACCOUNT }),
+    reads: () => list(ACCOUNT),
     example: constant(["<user id>"]),
   },
   attachment: {
-    schema: () => ({
-      type: "array",
-      items: {
-        oneOf: [
-          { type: "string", description: "Attachment key (write)" },
-          { $ref: "#/components/schemas/Attachment" },
-        ],
-      },
-    }),
+    reads: () => list({ $ref: "#/components/schemas/Attachment" }),
+    writes: () => list(STRING),
+    note: "The keys of its files, in place of those it held",
     example: constant(["<attachment key>"]),
   },
   relation_one_to_many: LINKS,
   relation_many_to_many: LINKS,
-  formula: { schema: byKind },
-  lookup: { schema: byKind },
-  rollup: { schema: byKind },
-  created_time: { schema: () => INSTANT },
-  last_modified_time: { schema: () => INSTANT },
-  created_by: { schema: () => ACCOUNT },
-  last_modified_by: { schema: () => ACCOUNT },
-  autonumber: { schema: () => NUMBER },
+  formula: { reads: byKind },
+  lookup: { reads: byKind },
+  rollup: { reads: byKind },
+  created_time: { reads: () => INSTANT },
+  last_modified_time: { reads: () => INSTANT },
+  created_by: { reads: () => ACCOUNT },
+  last_modified_by: { reads: () => ACCOUNT },
+  autonumber: { reads: () => NUMBER },
   // AnyGridDB's uuid, or a client table's key as text.
-  row_id: { schema: () => STRING },
+  row_id: { reads: () => STRING },
   // The key of the row's state in its table's circuit, read only.
-  row_state: { schema: () => STRING },
-  button: { schema: byKind },
+  row_state: { reads: () => STRING },
+  button: { reads: byKind },
 } satisfies Record<FieldType, ApiValue>;
 
-/** Whether a client writes the field: a value of its own, or links. */
-export function takesApiWrites(fieldType: FieldType): boolean {
-  return isWritableType(fieldType) || isRelationType(fieldType);
+/**
+ * Whether a program writes the field: a value of its own, or links. In a
+ * client's table a link is the key of the row that holds it: the rows on its
+ * other side only list it, and it is written where it is held.
+ */
+export function takesApiWrites(field: {
+  fieldType: FieldType;
+  external?: boolean;
+  relation?: { kind: string; direction: string } | null;
+}): boolean {
+  if (!isRelationType(field.fieldType)) return isWritableType(field.fieldType);
+  return (
+    field.external !== true ||
+    (field.relation?.kind === "one_to_many" &&
+      field.relation.direction === "forward")
+  );
 }
 
 /** A type no definition names is described by what it reads as. */
 function valueOf(fieldType: FieldType): ApiValue {
   return Object.hasOwn(API_VALUES, fieldType)
     ? API_VALUES[fieldType]
-    : { schema: byKind };
+    : { reads: byKind };
 }
 
-/** The field's value in OpenAPI terms, before its description. */
-export function apiValueSchema(field: ApiField): JsonSchema {
-  return valueOf(field.fieldType).schema(field);
+/** What a read gives of the field, in OpenAPI terms. */
+export function apiReadSchema(field: ApiField): JsonSchema {
+  return valueOf(field.fieldType).reads(field);
+}
+
+/** What a write takes for the field, in OpenAPI terms. */
+export function apiWriteSchema(field: ApiField): JsonSchema {
+  const value = valueOf(field.fieldType);
+  return (value.writes ?? value.reads)(field);
 }
 
 /** What a client must know to write the field, beyond its schema. */

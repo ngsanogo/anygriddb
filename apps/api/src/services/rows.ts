@@ -643,7 +643,7 @@ function withLinks(
       !holdsOneKey(relationColumn(scope, link.column)) ||
       named.length > 1
     ) {
-      throw new AppError("invalid_relation");
+      throw new AppError("invalid_relation", link.column);
     }
     values[link.column] = named[0] ?? null;
   }

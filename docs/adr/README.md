@@ -244,6 +244,7 @@ record, whose number and file never change.
 | #                                                      | Decision                                                   | Status                    |
 | ------------------------------------------------------ | ---------------------------------------------------------- | ------------------------- |
 | [0040](0040-mcp-server.md)                             | MCP server over HTTP and an interactive API reference      | Accepted                  |
+| [0205](0205-the-apis-document-writes-programs.md)      | OpenAPI documents written for client generators            | Accepted                  |
 | [0079](0079-api-token-allow-delete.md)                 | API tokens with write access but no delete                 | Accepted                  |
 | [0094](0094-oauth-for-applications.md)                 | OAuth 2.0 applications: authorization code with PKCE       | Accepted; amended by 0098 |
 | [0098](0098-oauth-discovery-and-client-proof.md)       | OAuth metadata discovery and client authentication methods | Accepted (amends 0094)    |

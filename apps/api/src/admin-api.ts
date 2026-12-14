@@ -32,7 +32,7 @@ import {
 } from "./auth/admin-tokens.js";
 import type { Env } from "./env.js";
 import { saveInstanceSettings } from "./instance-settings.js";
-import { TOO_LONG } from "./public-api/openapi.js";
+import { API_ERROR, TOO_LONG } from "./public-api/openapi.js";
 import { readSettings } from "./settings.js";
 import { logFault } from "./http.js";
 
@@ -65,7 +65,12 @@ const accountsQuerySchema = z
  * whoever gives the proof.
  */
 const newAccountSchema = z
-  .object({ email: z.email().max(254), displayName: labelSchema })
+  .object({
+    email: z.email().max(254),
+    displayName: labelSchema.describe(
+      "One line of text that holds a letter or a digit",
+    ),
+  })
   .strict();
 
 function errorBody(body: PublicError) {
@@ -211,34 +216,106 @@ export function registerAdminApi(app: FastifyInstance, deps: Deps): void {
   );
 }
 
-/** A schema as OpenAPI 3.1 takes it: JSON Schema, without its own header. */
+/**
+ * A schema as OpenAPI 3.1 takes it: JSON Schema, without its own header.
+ * A pattern written with Unicode's classes (`\p{L}`) is left out, which
+ * many languages cannot read: a Python client could make no account. What it
+ * asks is said in words, and the server holds to it.
+ */
 function jsonSchema(schema: z.ZodType): Record<string, unknown> {
   const { $schema: _dialect, ...rest } = z.toJSONSchema(schema, {
     io: "input",
+    override: ({ jsonSchema: described }) => {
+      if (described.pattern?.includes("\\p{")) delete described.pattern;
+    },
   }) as Record<string, unknown>;
   return rest;
 }
 
-const ERROR_SCHEMA = {
-  type: "object",
-  required: ["error", "code"],
-  properties: {
-    error: { type: "string" },
-    code: { type: "string" },
-    detail: { type: "string" },
-  },
-};
+const json = (schema: unknown) => ({
+  content: { "application/json": { schema } },
+});
+
+/** A refusal, which every route answers alike. */
+const refused = (description: string) => ({
+  description,
+  ...json({ $ref: "#/components/schemas/ApiError" }),
+});
 
 const REFUSALS = {
-  "400": { description: "What was sent is not what the request takes." },
-  "401": {
-    description:
-      "No token, a token of another kind, one that expired or was revoked, or one whose maker is no longer an active administrator.",
-  },
-  "403": { description: "The token does not have the scope the request asks." },
-  "429": { description: "Too many requests from this address this minute." },
+  "400": refused("What was sent is not what the request takes."),
+  "401": refused(
+    "No token, a token of another kind, one that expired or was revoked, or one whose maker is no longer an active administrator.",
+  ),
+  "403": refused("The token does not have the scope the request asks."),
+  "429": refused("Too many requests from this address this minute."),
   ...TOO_LONG,
 };
+
+const TEXT = { type: "string" };
+const FLAG = { type: "boolean" };
+const INSTANT = { type: "string", format: "date-time" };
+const PERHAPS = { type: ["string", "null"], format: "date-time" };
+
+/**
+ * What the lists hold. Keys of a closed set (a role, an origin) are told in
+ * words: a program written from an `enum` would refuse one added later.
+ */
+const ACCOUNT = {
+  id: { type: "string", format: "uuid" },
+  email: TEXT,
+  displayName: TEXT,
+  isAdmin: FLAG,
+  isSupport: FLAG,
+  isAuditor: FLAG,
+  instanceRoles: { type: "array", items: TEXT },
+  disabledAt: PERHAPS,
+  disabledReason: {
+    type: ["string", "null"],
+    description: "Why it is disabled, when the instance did it",
+  },
+  createdAt: INSTANT,
+  hasPassword: FLAG,
+  signOn: { ...FLAG, description: "Bound to an identity provider's account" },
+  mfa: { ...FLAG, description: "Has a second factor" },
+  lastSeen: { ...PERHAPS, description: "Its last sign-in" },
+  bases: {
+    type: "integer",
+    description: "How many bases its roles and its groups' reach",
+  },
+  lock: {
+    type: ["object", "null"],
+    required: ["until"],
+    properties: {
+      until: {
+        ...PERHAPS,
+        description: "null: until an administrator unlocks it",
+      },
+    },
+    description: "Set while failed sign-ins keep it locked",
+  },
+  provisioned: { ...FLAG, description: "Managed by SCIM" },
+  deprovisioned: { ...FLAG, description: "Removed by SCIM" },
+  origin: { ...TEXT, description: "local, sso or scim" },
+};
+
+const INVITATION = {
+  id: { type: "string", format: "uuid" },
+  baseId: { type: "string", format: "uuid" },
+  baseName: TEXT,
+  email: TEXT,
+  role: { type: ["string", "null"] },
+  invitedByName: { type: ["string", "null"] },
+  createdAt: INSTANT,
+  expiresAt: INSTANT,
+};
+
+/** An answer whose every part is always there. */
+const answer = (properties: Record<string, unknown>) => ({
+  type: "object",
+  required: Object.keys(properties),
+  properties,
+});
 
 /**
  * The API's own description (OpenAPI 3.1): each request, the scope it
@@ -253,9 +330,6 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
   const asks = (scope: AdminScope) => ({
     security: [{ token: [] }],
     "x-scope": scope,
-  });
-  const json = (schema: unknown) => ({
-    content: { "application/json": { schema } },
   });
   return {
     openapi: "3.1.0",
@@ -272,14 +346,17 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
     components: {
       securitySchemes: { token: { type: "http", scheme: "bearer" } },
       schemas: {
-        Error: ERROR_SCHEMA,
-        NewAccount: jsonSchema(newAccountSchema),
+        ApiError: API_ERROR,
+        Account: answer(ACCOUNT),
+        Invitation: answer(INVITATION),
+        AccountCreation: jsonSchema(newAccountSchema),
         SettingsPatch: jsonSchema(apiSettingsPatchSchema),
       },
     },
     paths: {
       "/accounts": {
         get: {
+          operationId: "listAccounts",
           summary: "List the accounts, a page at a time",
           ...asks("accounts"),
           parameters: Object.entries(filters).map(([name, schema]) => ({
@@ -292,26 +369,28 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
             "200": {
               description:
                 "A page of accounts and how many match. Never a secret.",
-              ...json({
-                type: "object",
-                required: ["users", "total"],
-                properties: {
-                  users: { type: "array", items: { type: "object" } },
+              ...json(
+                answer({
+                  users: {
+                    type: "array",
+                    items: { $ref: "#/components/schemas/Account" },
+                  },
                   total: { type: "integer" },
-                },
-              }),
+                }),
+              ),
             },
             ...REFUSALS,
           },
         },
         post: {
+          operationId: "createAccount",
           summary: "Make an account, which sets its own password",
           description:
             "The account is no administrator and has no role on a base. Where mail is set up, a link that sets its first password is mailed to its address (`sent: true`); where it is not, or where the mail does not go, the link comes back in the answer, once (`sent: false`, with `reason` when the mail failed).",
           ...asks("accounts"),
           requestBody: {
             required: true,
-            ...json({ $ref: "#/components/schemas/NewAccount" }),
+            ...json({ $ref: "#/components/schemas/AccountCreation" }),
           },
           responses: {
             "200": {
@@ -338,24 +417,26 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
               }),
             },
             ...REFUSALS,
-            "409": { description: "An account has this address already." },
+            "409": refused("An account has this address already."),
           },
         },
       },
       "/invitations": {
         get: {
+          operationId: "listInvitations",
           summary: "List the invitations that wait for an answer",
           ...asks("invitations"),
           responses: {
             "200": {
               description: "The two hundred most recent, with their base.",
-              ...json({
-                type: "object",
-                required: ["invitations"],
-                properties: {
-                  invitations: { type: "array", items: { type: "object" } },
-                },
-              }),
+              ...json(
+                answer({
+                  invitations: {
+                    type: "array",
+                    items: { $ref: "#/components/schemas/Invitation" },
+                  },
+                }),
+              ),
             },
             ...REFUSALS,
           },
@@ -363,6 +444,7 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
       },
       "/settings": {
         get: {
+          operationId: "getSettings",
           summary: "Read the instance's settings",
           ...asks("settings"),
           responses: {
@@ -374,6 +456,7 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
           },
         },
         patch: {
+          operationId: "updateSettings",
           summary: "Change the settings an operator's script has cause to",
           description: `Only these: ${API_SETTING_KEYS.map((key) => `\`${key}\``).join(", ")}. Any other key is refused. A setting the instance's environment holds is refused too (409).`,
           ...asks("settings"),
@@ -387,9 +470,7 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
               ...json({ type: "object" }),
             },
             ...REFUSALS,
-            "409": {
-              description: "The instance's environment holds this setting.",
-            },
+            "409": refused("The instance's environment holds this setting."),
           },
         },
       },

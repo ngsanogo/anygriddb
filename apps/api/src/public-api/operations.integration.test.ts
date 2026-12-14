@@ -362,34 +362,21 @@ describe("a base's tables, as the public API describes them", () => {
         ],
       },
     });
-    const document = (await openApiDocument(
-      deps,
-      await actor(owner),
-      baseId,
-    )) as {
-      paths: Record<string, Record<string, Record<string, unknown>>>;
+    const { schemas } = (
+      await openApiDocument(deps, await actor(owner), baseId)
+    ).components;
+    type Told = {
+      properties: Record<string, { description?: string; enum?: string[] }>;
     };
-    type Enum = { properties: Record<string, { enum: string[] }> };
-    const states = (tableId: string) =>
-      (
-        document.paths[`/tables/${tableId}/records/{recordId}`]?.get as {
-          responses: Record<
-            string,
-            { content: Record<string, { schema: Enum }> }
-          >;
-        }
-      ).responses["200"]?.content["application/json"]?.schema.properties.status
-        ?.enum;
-    const steps = (tableId: string) =>
-      (
-        document.paths[`/tables/${tableId}/records/{recordId}/transition`]
-          ?.post as {
-          requestBody: { content: Record<string, { schema: Enum }> };
-        }
-      ).requestBody.content["application/json"]?.schema.properties.transition
-        ?.enum;
-    expect(states(countries)).toEqual(["open", "closed", "watched"]);
-    expect(steps(countries)).toEqual(["close", "watch"]);
+    const told = (name: string, property: string) =>
+      (schemas[name] as Told | undefined)?.properties[property];
+    expect(told("CountriesRecord", "status")?.description).toMatch(
+      /: open, closed, watched$/,
+    );
+    expect(told("CountriesTransition", "transition")?.enum).toEqual([
+      "close",
+      "watch",
+    ]);
     const compliance = await db
       .selectFrom("statusCircuits as c")
       .innerJoin("statusStates as s", "s.circuitId", "c.id")
@@ -399,8 +386,10 @@ describe("a base's tables, as the public API describes them", () => {
       .orderBy("s.position")
       .orderBy("s.key")
       .execute();
-    expect(states(tables.Cities ?? "")).toEqual(
-      compliance.map((row) => row.key),
+    const keys = compliance.map((row) => row.key);
+    expect(keys).toContain("draft");
+    expect(told("CitiesRecord", "status")?.description).toMatch(
+      new RegExp(`: ${keys.join(", ")}$`),
     );
   });
 });
