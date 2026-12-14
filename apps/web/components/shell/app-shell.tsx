@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Menu } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { JobsProvider } from "../../lib/jobs";
-import { navigationMode, useNarrowScreen } from "../../lib/narrow-screen";
+import { navigationMode, useFoldedNavigation } from "../../lib/narrow-screen";
 import { RealtimeProvider } from "../../lib/realtime";
 import { mayRead, useSession } from "../../lib/session";
 import { onSignIn, safeNext } from "../auth/auth-page";
@@ -22,11 +22,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useLingui();
   const session = useSession();
   const navigate = useNavigate();
-  // On a narrow screen the navigation folds away and opens over the page.
-  const narrow = useNarrowScreen();
+  // Short of a wide screen the navigation folds away and opens over the page.
+  const folded = useFoldedNavigation();
   const page = useLocation({ select: (location) => location.pathname });
   const [openedOn, setOpenedOn] = useState<string | null>(null);
-  const navigation = navigationMode(narrow, openedOn, page);
+  const navigation = navigationMode(folded, openedOn, page);
   const menuButton = useRef<HTMLButtonElement>(null);
   const pageMain = useRef<HTMLElement>(null);
   const wasOpen = useRef(false);
@@ -101,7 +101,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="flex min-w-0 flex-1 flex-col overflow-hidden"
               inert={navigation === "open"}
             >
-              {narrow ? (
+              {folded ? (
                 <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-2">
                   <button
                     ref={menuButton}

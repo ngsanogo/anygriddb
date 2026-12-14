@@ -34,7 +34,14 @@ first.
   there takes its series off the chart, or puts it back. The names on an axis
   are cut to the room they have: some ran out of the chart, or were not drawn.
 - A dashboard's widgets stand one under another wherever the page is too narrow
-  for its twelve columns, beside the navigation on a tablet too.
+  for its twelve columns.
+- On a tablet held upright the navigation folds away, as on a phone, under the
+  button at the top left: beside it, the days of a calendar, a form's editor, a
+  dashboard and the home page had no room for a name.
+- Names are no longer cut on a phone in the lists of groups, attributes,
+  accounts, dashboards and automations, nor in a form's fields at any width. The
+  page of Automations no longer runs past the screen's right edge.
+- The home page names the base of each table to pick up, on a phone too.
 - A public form keeps every answer it shows: one whose condition reads a field
   the form leaves out was shown, then dropped when the answer was sent.
 

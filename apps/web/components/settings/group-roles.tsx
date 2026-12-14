@@ -121,7 +121,8 @@ export function GroupRoles(props: { baseId: string }) {
             if (target) void set(target, role).then(() => setGroupId(""));
           }}
         >
-          <div className="flex min-w-60 flex-1 flex-col gap-1">
+          {/* Room for a long name, its role beside it or under it. */}
+          <div className="flex min-w-[min(100%,24rem)] flex-1 flex-col gap-1">
             <Label htmlFor="group-role-group">{t`Give a group a role`}</Label>
             <Select
               id="group-role-group"

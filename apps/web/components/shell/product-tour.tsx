@@ -1,7 +1,7 @@
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useLayoutEffect, useState, type CSSProperties } from "react";
-import { useNarrowScreen } from "../../lib/narrow-screen";
+import { useFoldedNavigation } from "../../lib/narrow-screen";
 import { finishProductTour, productTourDone } from "../../lib/product-tour";
 
 type StepId = "sidebar" | "views" | "filter" | "rows" | "command";
@@ -13,8 +13,8 @@ const STEP_COUNT = STEPS.length;
  * Prefer the named anchor when it is on screen; otherwise the navigation
  * menu button (a phone keeps bases and search behind it).
  */
-function resolveAnchor(id: StepId, narrow: boolean): string {
-  if (!narrow) return id;
+function resolveAnchor(id: StepId, folded: boolean): string {
+  if (!folded) return id;
   if (id === "sidebar" || id === "command") {
     const preferred = document.querySelector(`[data-tour-anchor="${id}"]`);
     if (preferred && isOnScreen(preferred)) return id;
@@ -71,13 +71,13 @@ function sameBox(a: Box | null, b: Box | null): boolean {
  */
 export function ProductTour({ onFinished }: { onFinished: () => void }) {
   const { t } = useLingui();
-  const narrow = useNarrowScreen();
+  const folded = useFoldedNavigation();
   const [active, setActive] = useState(() => !productTourDone());
   const [step, setStep] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
 
   const stepId = STEPS[step] ?? "sidebar";
-  const anchorId = active ? resolveAnchor(stepId, narrow) : null;
+  const anchorId = active ? resolveAnchor(stepId, folded) : null;
   const viaMenu = anchorId === "nav-menu";
 
   function finish() {
@@ -121,7 +121,7 @@ export function ProductTour({ onFinished }: { onFinished: () => void }) {
     body = t`Narrow what the view shows with a filter, or search for a value.`;
   } else if (stepId === "rows") {
     title = t`Open a row`;
-    body = narrow
+    body = folded
       ? t`Tap a card to open the row, with its fields, comments, and history.`
       : t`Press Space, or open a row, for its fields, comments, and history.`;
   } else if (stepId === "command") {

@@ -346,6 +346,16 @@ test.describe("a narrow screen", () => {
     await navigation.getByRole("link", { name: "AnyGridDB" }).click();
     await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
     await expect(navigation).not.toBeInViewport();
+
+    // A tablet held upright keeps its width for the page too; turned on
+    // its side, it has room for both.
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(open).toBeVisible();
+    await expect(navigation).not.toBeInViewport();
+    expect((await page.locator("main").boundingBox())?.width).toBe(768);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(open).toHaveCount(0);
+    await expect(navigation).toBeInViewport();
   });
 });
 

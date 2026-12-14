@@ -133,7 +133,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
       {back}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-title font-semibold">
+          <h2 className="text-title font-semibold break-words">
             {group.displayName}
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -352,7 +352,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                   <Link
                     to="/admin/bases/$baseId"
                     params={{ baseId: row.baseId }}
-                    className="min-w-32 flex-1 truncate hover:underline"
+                    className="min-w-32 flex-1 break-words hover:underline max-md:basis-full"
                   >
                     {row.baseName}
                   </Link>
@@ -503,11 +503,11 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                 <Link
                   to="/admin/bases/$baseId"
                   params={{ baseId: row.baseId }}
-                  className="min-w-0 flex-1 truncate hover:underline"
+                  className="min-w-0 flex-1 break-words hover:underline max-md:basis-full"
                 >
                   {row.baseName} › {row.tableName}
                 </Link>
-                <span className="flex flex-col items-end text-muted-foreground">
+                <span className="flex flex-col items-end text-muted-foreground max-md:items-start">
                   {row.ruled
                     ? t`${{ role: roleLabel(row.role) }}, narrowed by its rules`
                     : roleLabel(row.role)}

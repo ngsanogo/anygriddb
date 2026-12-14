@@ -146,15 +146,16 @@ function PickUp({ recent }: { recent: readonly Recent[] }) {
   };
   return (
     <Section title={t`Pick up where you left off`}>
-      <ul>
+      <ul className="@container">
         {shown.map((item) => {
           const entry = byTable.get(item.table.id);
+          const change = changeText(item, entry);
           return (
             <li key={item.table.id} className="border-b border-rule">
               <Link
                 to="/b/$baseId/t/$tableId/{-$viewId}"
                 params={{ baseId: item.base.id, tableId: item.table.id }}
-                className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2 text-sm hover:bg-muted md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.8fr)_8rem_minmax(0,1.5fr)]"
+                className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2 text-sm hover:bg-muted @4xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.8fr)_8rem_minmax(0,1.5fr)]"
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <Table2
@@ -165,14 +166,19 @@ function PickUp({ recent }: { recent: readonly Recent[] }) {
                     {item.table.name}
                   </span>
                 </span>
-                <span className="hidden truncate text-muted-foreground md:block">
+                <span className="hidden truncate text-muted-foreground @4xl:block">
                   {item.base.name}
                 </span>
                 <span className="text-right text-xs text-muted-foreground">
                   {rowsText(entry)}
                 </span>
-                <span className="col-span-2 truncate pl-6 text-xs text-muted-foreground md:col-span-1 md:pl-0">
-                  {changeText(item, entry)}
+                <span className="col-span-2 truncate pl-6 text-xs text-muted-foreground @4xl:col-span-1 @4xl:pl-0">
+                  {/* Without a column of its own, the base is named here. */}
+                  <span className="@4xl:hidden">
+                    {item.base.name}
+                    {change ? " · " : null}
+                  </span>
+                  {change}
                 </span>
               </Link>
             </li>

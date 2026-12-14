@@ -126,10 +126,11 @@ export function AttributesTab() {
             {listed.data.attributes.map((attribute) => (
               <li
                 key={attribute.key}
-                className="flex flex-wrap items-center gap-3 px-3 py-2"
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
               >
-                <div className="min-w-0 flex-1 basis-32">
-                  <p className="truncate font-medium">{attribute.label}</p>
+                {/* On a phone the name keeps its line, over what it is set by. */}
+                <div className="min-w-0 flex-1 basis-32 max-md:basis-full">
+                  <p className="font-medium break-words">{attribute.label}</p>
                   <p className="text-xs text-muted-foreground">
                     <code>{attribute.key}</code>
                     {" · "}
@@ -141,7 +142,7 @@ export function AttributesTab() {
                 </div>
                 <Select
                   aria-label={t`Sent by the identity provider as`}
-                  className="h-8 w-48"
+                  className="h-8 w-48 max-md:min-w-0 max-md:flex-1"
                   value={attribute.scimField ?? ""}
                   onChange={(event) => void bind(attribute, event.target.value)}
                 >

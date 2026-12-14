@@ -149,15 +149,15 @@ export function DashboardList({ baseId }: { baseId: string }) {
         <ul>
           {dashboards.map((dashboard, index) => (
             <li key={dashboard.id} className="border-b border-rule">
-              <div className="flex min-h-12 items-center gap-3 text-sm">
+              <div className="flex min-h-12 flex-wrap items-center gap-x-3 text-sm max-md:py-1">
                 <Link
                   to="/b/$baseId/dashboards/$dashboardId"
                   params={{ baseId: baseId, dashboardId: dashboard.id }}
-                  className="min-w-0 flex-1 font-medium hover:underline"
+                  className="min-w-0 flex-1 font-medium break-words hover:underline max-md:basis-full max-md:pt-1"
                 >
                   {dashboard.name}
                 </Link>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-muted-foreground max-md:mr-auto">
                   {when.instant(dashboard.updatedAt)}
                 </span>
                 {manage ? (
