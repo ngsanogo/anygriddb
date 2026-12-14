@@ -2543,12 +2543,21 @@ msgstr "Actions d’une automatisation"
 msgid "Actions inside a condition or a loop"
 msgstr "Actions dans une condition ou une boucle"
 
+#: components/history/earlier.tsx
+msgctxt "a setting of a webhook, an automation"
+msgid "Active"
+msgstr "En service"
+
 #: components/admin/account-page.tsx
 #: components/admin/accounts-tab.tsx
-#: components/history/earlier.tsx
-#: components/settings/webhooks-panel.tsx
+msgctxt "account"
 msgid "Active"
-msgstr "Active"
+msgstr "Actif"
+
+#: components/settings/webhooks-panel.tsx
+msgctxt "webhook"
+msgid "Active"
+msgstr "Actif"
 
 #: components/table/view-tools.tsx
 msgid "Active filters"
@@ -2963,13 +2972,17 @@ msgstr "Alerte : stockage presque plein"
 msgid "Alerts"
 msgstr "Alertes"
 
-#: components/admin/accounts-tab.tsx
 #: components/admin/sign-in-trail.tsx
 #: components/admin/support-tab.tsx
 #: components/admin/trails.tsx
 #: components/reviews/review-lines.tsx
 msgid "All"
 msgstr "Toutes"
+
+#: components/admin/accounts-tab.tsx
+msgctxt "accounts"
+msgid "All"
+msgstr "Tous"
 
 #: components/admin/support-tab.tsx
 msgid "All active accounts"
@@ -4176,6 +4189,11 @@ msgstr "Certificat vérifié auprès de"
 #: components/admin/account-handoff.tsx
 msgid "Change"
 msgstr "Changer"
+
+#: components/settings/webhooks-panel.tsx
+msgctxt "webhook event"
+msgid "Change"
+msgstr "Modification"
 
 #: components/admin/sources-tab.tsx
 msgid "change column"
@@ -5621,6 +5639,11 @@ msgid "Deleting rows is not allowed on this table: an administrator can enable i
 msgstr "La suppression de lignes n’est pas autorisée sur cette table : un administrateur peut l’activer dans sa source"
 
 #: components/settings/webhooks-panel.tsx
+msgctxt "webhook event"
+msgid "Deletion"
+msgstr "Suppression"
+
+#: components/settings/webhooks-panel.tsx
 msgid "Deliveries are kept for 30 days. A failed delivery is retried three times."
 msgstr "Les envois sont conservés 30 jours. Un envoi en échec est retenté trois fois."
 
@@ -5946,7 +5969,6 @@ msgstr "Plus ancienne date"
 #: components/admin/sources-tab.tsx
 #: components/dashboards/dashboard-board.tsx
 #: components/record/record-panel.tsx
-#: components/settings/webhooks-panel.tsx
 #: components/table/use-row-writes.ts
 msgid "Edit"
 msgstr "Modifier"
@@ -8900,12 +8922,16 @@ msgstr "Verrouiller, signer et déverrouiller les lignes, et franchir les étape
 msgid "locked"
 msgstr "a verrouillé"
 
-#: components/admin/accounts-tab.tsx
 #: components/record/circuit-labels.ts
 #: components/record/row-status.tsx
 #: lib/known-text.ts
 msgid "Locked"
 msgstr "Verrouillée"
+
+#: components/admin/accounts-tab.tsx
+msgctxt "account"
+msgid "Locked"
+msgstr "Verrouillé"
 
 #: components/shell/notification-items.ts
 msgid "Locked row {row} of {table} changed outside AnyGridDB"

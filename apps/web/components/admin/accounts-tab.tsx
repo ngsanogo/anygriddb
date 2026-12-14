@@ -298,10 +298,16 @@ export function AccountsTab({
               })
             }
           >
-            <option value="">{t`All`}</option>
-            <option value="active">{t`Active`}</option>
+            <option value="">
+              {t({ message: "All", context: "accounts" })}
+            </option>
+            <option value="active">
+              {t({ message: "Active", context: "account" })}
+            </option>
             <option value="disabled">{t`Disabled`}</option>
-            <option value="locked">{t`Locked`}</option>
+            <option value="locked">
+              {t({ message: "Locked", context: "account" })}
+            </option>
           </Select>
         </div>
         <div className="flex flex-col gap-1">
@@ -317,7 +323,9 @@ export function AccountsTab({
               })
             }
           >
-            <option value="">{t`All`}</option>
+            <option value="">
+              {t({ message: "All", context: "accounts" })}
+            </option>
             <option value="yes">{t`Administrators`}</option>
             <option value="no">{t`Not administrators`}</option>
           </Select>
@@ -335,7 +343,9 @@ export function AccountsTab({
               })
             }
           >
-            <option value="">{t`All`}</option>
+            <option value="">
+              {t({ message: "All", context: "accounts" })}
+            </option>
             <option value="yes">{t`With`}</option>
             <option value="no">{t`Without`}</option>
           </Select>
@@ -353,7 +363,9 @@ export function AccountsTab({
               })
             }
           >
-            <option value="">{t`All`}</option>
+            <option value="">
+              {t({ message: "All", context: "accounts" })}
+            </option>
             <option value="local">{t`Made here`}</option>
             <option value="sso">{t`Single sign-on`}</option>
             <option value="scim">{t`Identity provider (SCIM)`}</option>
@@ -561,7 +573,7 @@ function StatusText({
             : t`Disabled on ${{ date: date(user.disabledAt) }}`}
         </span>
       ) : (
-        <span>{t`Active`}</span>
+        <span>{t({ message: "Active", context: "account" })}</span>
       )}
       {user.lock ? (
         <span className="flex items-start gap-1 text-warning">

@@ -41,9 +41,9 @@ function useEventLabel() {
     event === "insert"
       ? t`Creation`
       : event === "update"
-        ? t`Edit`
+        ? t({ message: "Change", context: "webhook event" })
         : event === "delete"
-          ? t`Delete`
+          ? t({ message: "Deletion", context: "webhook event" })
           : event === "status"
             ? t`Status change`
             : event === "import"
@@ -466,7 +466,7 @@ export function WebhooksPanel(props: {
                     )
                   }
                 />
-                {t`Active`}
+                {t({ message: "Active", context: "webhook" })}
               </label>
               <Tooltip content={t`Send a test`}>
                 <Button

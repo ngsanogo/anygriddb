@@ -184,7 +184,7 @@ export function AccountAdminPage({ userId }: { userId: string }) {
                 : t`Disabled on ${{ date: date(account.disabledAt) }}`}
             </span>
           ) : (
-            t`Active`
+            t({ message: "Active", context: "account" })
           )}
           {account.lock ? (
             <span className="mt-0.5 flex items-start gap-1 text-warning">

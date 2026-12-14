@@ -55,6 +55,8 @@ you have starts again. `docs/operations.md`, "Update AnyGridDB", gives the steps
   up, a mistyped, late or already used code was answered "Sign in to continue". A
   sign-in left at its second step too long, or after too many tries, goes back to
   the password and says why; the page stayed on a code it would never take.
+- In French, an account or a webhook is « actif », the filters of the accounts
+  agree with what they list, and a webhook's events are all named alike.
 
 ## 0.28.0 - 2026-12-14
 
