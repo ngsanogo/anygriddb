@@ -820,7 +820,7 @@ const webhookEventSchema = z.enum(WEBHOOK_EVENTS);
 
 /** Headers a webhook may not set: transport, framing, and our signature. */
 const RESERVED_HEADERS =
-  /^(host|content-length|content-type|connection|transfer-encoding|te|upgrade|expect|proxy-.*|x-anygrid-.*)$/i;
+  /^(host|content-length|content-type|connection|transfer-encoding|te|upgrade|expect|proxy-.*|webhook-(id|timestamp|signature)|x-anygrid(db)?-.*)$/i;
 
 function isAllowedWebhookHeader(name: string): boolean {
   return /^[A-Za-z0-9-]{1,64}$/.test(name) && !RESERVED_HEADERS.test(name);

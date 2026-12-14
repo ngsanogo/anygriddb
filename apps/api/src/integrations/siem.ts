@@ -2,6 +2,7 @@
  * Optional SIEM webhook (ADR 0056): posts selected auth_events to an
  * operator HTTPS URL. Secrets stay sealed; payloads never hold emails.
  */
+import { randomUUID } from "node:crypto";
 import type { KeyRing } from "../auth/key-ring.js";
 import { AppError } from "@anygriddb/core";
 import type { AuthAction, Database } from "@anygriddb/db";
@@ -10,11 +11,12 @@ import { decryptSecret, encryptSecret } from "../auth/crypto.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
 import {
   assertOutboundTarget,
+  formerSignature,
   type OutboundReach,
   postOutbound,
+  signedHeaders,
 } from "../outbound/index.js";
 import { relaxationAllows } from "../relaxations.js";
-import { signBody } from "../webhooks.js";
 
 /**
  * How a test reaches the collector it names: the instance asks DNS, and
@@ -202,19 +204,30 @@ export type CollectorPayload = {
   occurredAt: string;
 };
 
-/** The body an HTTPS collector is sent for one event. */
-export function siemBody(payload: CollectorPayload): string {
-  return JSON.stringify({ source: "anygriddb", ...payload });
+/**
+ * What an HTTPS collector is sent for one event, under that event's id: one
+ * sent again after a failure is the same call. A test is no event, and has
+ * an id of its own.
+ */
+export function siemEvent(payload: CollectorPayload): {
+  id: string;
+  body: string;
+} {
+  return {
+    id: payload.id ?? randomUUID(),
+    body: JSON.stringify({ source: "anygriddb", ...payload }),
+  };
 }
 
 /**
  * Posts a JSON body to the collector saved in Administration, signed with
- * its secret. Answers false when none is saved; a refusal is thrown.
+ * its secret under the id of what it holds. Answers false when none is
+ * saved; a refusal is thrown.
  */
 export async function postToSiem(
   db: Database,
   key: KeyRing,
-  body: string,
+  sent: { id: string; body: string },
   reach: SiemReach = {},
 ): Promise<boolean> {
   const row = await loadSiemRow(db);
@@ -227,10 +240,12 @@ export async function postToSiem(
   );
   const status = await postOutbound(
     row.url,
-    body,
+    sent.body,
     {
       "content-type": "application/json",
-      "x-anygriddb-signature": signBody(secret, body),
+      ...signedHeaders({ secret, ...sent }),
+      // Deprecated in 0.29.0, gone in 1.0.0 (ADR 0207).
+      "x-anygriddb-signature": formerSignature(secret, sent.body),
     },
     await siemReach(db, reach),
   );
@@ -251,7 +266,7 @@ export async function sendSiemTest(
   await postToSiem(
     db,
     key,
-    siemBody({
+    siemEvent({
       id: null,
       action: "settings_changed",
       userId: null,

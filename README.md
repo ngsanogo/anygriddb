@@ -99,14 +99,14 @@ owns is the table of [`CONTRIBUTING.md`](CONTRIBUTING.md#where-to-change-what).
 
 ### Operator
 
-| Doc                                        | What                                                                 |
-| ------------------------------------------ | -------------------------------------------------------------------- |
-| [`docs/operations.md`](docs/operations.md) | Install, offline, upgrade, backup, managed DB                        |
-| [`docs/integrations/`](docs/integrations/) | Notifications, heartbeats, metrics, errors and traces, health, OAuth |
-| [`docs/sources.md`](docs/sources.md)       | Connecting a client database: accounts and TLS                       |
-| [`docs/mcp.md`](docs/mcp.md)               | Connecting the AI you run through the MCP server                     |
-| [`SECURITY.md`](SECURITY.md)               | How to report a vulnerability, and what protects an instance         |
-| [`CHANGELOG.md`](CHANGELOG.md)             | What changes for those who run or use an instance                    |
+| Doc                                        | What                                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------ |
+| [`docs/operations.md`](docs/operations.md) | Install, offline, upgrade, backup, managed DB                                  |
+| [`docs/integrations/`](docs/integrations/) | Webhooks, notifications, heartbeats, metrics, errors and traces, health, OAuth |
+| [`docs/sources.md`](docs/sources.md)       | Connecting a client database: accounts and TLS                                 |
+| [`docs/mcp.md`](docs/mcp.md)               | Connecting the AI you run through the MCP server                               |
+| [`SECURITY.md`](SECURITY.md)               | How to report a vulnerability, and what protects an instance                   |
+| [`CHANGELOG.md`](CHANGELOG.md)             | What changes for those who run or use an instance                              |
 
 ### Contributor
 

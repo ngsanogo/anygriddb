@@ -116,7 +116,7 @@ export function useProviderHelp() {
   const { t } = useLingui();
   return (id: string): string => {
     if (id === "webhook") {
-      return t`AnyGridDB POSTs the event as JSON and signs those bytes with HMAC-SHA256. The signature is the x-anygrid-signature header.`;
+      return t`AnyGridDB POSTs the event as JSON and signs the call as Standard Webhooks asks: its webhook-signature header says it comes from here.`;
     }
     if (id === "ntfy") {
       return t`Publishes the message to a topic. The topic is a secret. An optional token is sent as a bearer.`;

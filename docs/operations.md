@@ -29,6 +29,7 @@ collector of your own are known.
 | Ship logs / metrics                      | [Shipping logs](#shipping-logs-to-a-collector), [Metrics and traces](#metrics-and-traces) |
 | Send sign-in events to a collector       | [Sign-in events to a collector](#sign-in-events-to-a-collector)                           |
 | Notify when something fails              | [Notifications](integrations/notifications.md)                                            |
+| Tell a program what changes in a table   | [Webhooks](integrations/webhooks.md)                                                      |
 | Ping a monitor when a job runs           | [Heartbeats](integrations/heartbeats.md)                                                  |
 | Post into a room or Alertmanager         | [Rooms and alerts](integrations/rooms.md)                                                 |
 | Scrape Prometheus                        | [Metrics](integrations/metrics.md)                                                        |
@@ -168,7 +169,7 @@ TLS keys — lose it and they stay closed. Leave disk room beside the volumes
 for the largest upload/import/export/snapshot, written there whole on its way.
 
 A modified build that publishes its own source: set `SOURCE_URL` before
-build (shown in About).
+build (shown in About, and where a screen names a guide).
 
 ### With Podman
 
@@ -1262,7 +1263,8 @@ does not own tables.
 
 - **HTTPS webhook** (ADR 0056): Administration → Connections. Private nets
   need Notifications allow-list, as for syslog; loopback/cloud metadata
-  never accepted (ADR 0140).
+  never accepted (ADR 0140). Signed as every call is:
+  [Check who calls](integrations/webhooks.md#check-who-calls).
 - **Syslog over TLS** RFC 5425 (ADR 0084): host/port (default 6514), optional
   CA PEM. Private nets need Notifications allow-list; loopback/cloud
   metadata never accepted (ADR 0105). Or pin in env (wins, ADR 0083):

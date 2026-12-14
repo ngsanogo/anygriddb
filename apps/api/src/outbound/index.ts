@@ -12,6 +12,7 @@ export {
 } from "./request.js";
 export { outboundFetch } from "./fetch.js";
 export { downloadOutbound } from "./download.js";
+export { formerSignature, newSigningSecret, signedHeaders } from "./signed.js";
 export {
   isUnknownHost,
   isUnverified,

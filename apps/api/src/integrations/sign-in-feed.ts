@@ -14,7 +14,7 @@ import {
   type CollectorPayload,
   loadSiemRow,
   postToSiem,
-  siemBody,
+  siemEvent,
 } from "./siem.js";
 import { sendSignInToSyslog, type SyslogEnv, syslogNamed } from "./syslog.js";
 import { indexesValid, nextHorizon, snapshotOf } from "./trail-shipping.js";
@@ -99,7 +99,7 @@ async function senderOf(
   if (collector === "siem") {
     if (!(await loadSiemRow(deps.db))) return null;
     return async (payload) => {
-      await postToSiem(deps.db, deps.key, siemBody(payload));
+      await postToSiem(deps.db, deps.key, siemEvent(payload));
     };
   }
   if (!(await syslogNamed(deps.db, deps.env))) return null;

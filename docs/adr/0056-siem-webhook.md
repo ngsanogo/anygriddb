@@ -1,6 +1,6 @@
 # 0056 — SIEM webhook for auth events
 
-- Status: Accepted; amended by 0175
+- Status: Accepted; amended by 0175, 0207
 - Date: 2026-11-11
 
 ## Context

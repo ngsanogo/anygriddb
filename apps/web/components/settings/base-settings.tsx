@@ -424,7 +424,7 @@ export function BaseSettings({ baseId }: { baseId: string }) {
       {may("webhooks.manage") && may("data.export") ? (
         <RuledSection
           title={t`Webhooks`}
-          description={t`Signed HTTPS POST (HMAC-SHA256) or email, on every write.`}
+          description={t`A signed HTTPS call (Standard Webhooks) or an email, on every write.`}
         >
           {base.tables.map((table) => (
             <div key={table.id} className="flex flex-col gap-2">

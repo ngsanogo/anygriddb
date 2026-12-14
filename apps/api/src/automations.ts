@@ -1075,6 +1075,8 @@ async function postFromAutomation(
   const status = await postOutbound(url, body, {
     "content-type": json ? "application/json" : "text/plain; charset=utf-8",
     "user-agent": "AnyGridDB-Automation/1",
+    "x-anygriddb-automation": automationId,
+    // Deprecated in 0.29.0, gone in 1.0.0 (ADR 0207).
     "x-anygrid-automation": automationId,
   });
   if (status < 200 || status >= 300) throw new Error(`HTTP ${status}`);

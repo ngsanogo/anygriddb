@@ -1,15 +1,9 @@
 import { AppError } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
-import {
-  assertPublicHttps,
-  failureText,
-  payloadRow,
-  signBody,
-} from "./webhooks.js";
+import { assertPublicHttps, failureText, payloadRow } from "./webhooks.js";
 
 describe("webhooks", () => {
-  it("signs the body and rejects a private target", async () => {
-    expect(signBody("secret", '{"ok":true}')).toMatch(/^[a-f0-9]{64}$/);
+  it("rejects a private target", async () => {
     await expect(assertPublicHttps("http://example.com/hook")).rejects.toThrow(
       /Invalid webhook/,
     );

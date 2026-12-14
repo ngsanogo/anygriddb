@@ -13,6 +13,24 @@ before you update.** These sources, deprecated since 0.25.0, are no longer read.
 The upgrade is refused while one is declared and changes nothing: the version
 you have starts again. `docs/operations.md`, "Update AnyGridDB", gives the steps.
 
+### Added
+
+- **What an instance sends is signed as Standard Webhooks asks** (ADR 0207): a
+  table's webhooks, notification channels and the collector of sign-in events
+  carry `webhook-id`, `webhook-timestamp` and `webhook-signature`, which
+  libraries for most languages verify. A call kept and sent again later is told
+  from a new one. The new guide `docs/integrations/webhooks.md` says what a
+  webhook sends and how to check it.
+
+### Deprecated
+
+- **The headers `x-anygrid-signature`, `x-anygrid-event`, `x-anygrid-delivery`,
+  `x-anygrid-automation` and, on a collector's calls,
+  `x-anygriddb-signature`.** Still sent, they leave in 1.0.0. Verify
+  `webhook-signature` instead, with the secret you have: the guide gives the one
+  step it may need. The event and the delivery are in the body, and an
+  automation's calls now name it in `x-anygriddb-automation`.
+
 ### Removed
 
 - **Sources that do not speak SQL** (ADR 0206): MongoDB, FerretDB and

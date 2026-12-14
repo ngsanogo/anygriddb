@@ -1,0 +1,107 @@
+# Webhooks
+
+A webhook tells another program what changes in a table. Whoever manages a
+base adds one under the base's settings, Webhooks: an HTTPS address, the events
+it hears, and, if only some rows matter, a filter. Its secret is shown once,
+when it is made.
+
+It sends what its maker may read and export, and stops when they no longer may.
+
+## What is sent
+
+A POST, its body in JSON:
+
+```json
+{
+  "id": "0f8a4c52-6d1e-4b7a-9c3f-2b1d5e6f7a80",
+  "event": "update",
+  "occurredAt": "2026-12-14T09:30:00.000Z",
+  "table": { "id": "01a2…", "name": "Orders" },
+  "rowId": "01a2…",
+  "changed": ["f_status"],
+  "source": "web",
+  "row": {
+    "id": "01a2…",
+    "status": "draft",
+    "fields": { "f_ref": "ORD-12", "f_status": "paid" }
+  }
+}
+```
+
+| Key          | Holds                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `id`         | This delivery, the same at each attempt                                                                       |
+| `event`      | `insert`, `update`, `delete`, `status` (a step of the circuit), `import`, or `test`                           |
+| `occurredAt` | When the change was made, in UTC                                                                              |
+| `table`      | The table's id and name                                                                                       |
+| `rowId`      | The record's id, or a client table's key; null for an import                                                  |
+| `changed`    | The fields that changed, by name; null when not told                                                          |
+| `source`     | What made the change: `web`, `api`, `import`, `automation:<id>`…                                              |
+| `row`        | The record as it is when the event is prepared, if the webhook sends values; null otherwise, and for a delete |
+| `count`      | For an import: how many records it brought                                                                    |
+| `step`       | For a step: the states it went `from` and `to`, and its `transition`, null when no step leads there           |
+
+`fields` holds the values the API gives under the same names
+(`/api/v1/bases/<base>/openapi.json` describes each). A later version may add
+keys: pass over those you do not know.
+
+## Check who calls
+
+Every call carries the three headers of
+[Standard Webhooks](https://www.standardwebhooks.com/), an open convention with
+libraries for most languages:
+
+| Header              | Holds                                                                  |
+| ------------------- | ---------------------------------------------------------------------- |
+| `webhook-id`        | The delivery's id, the same at each attempt                            |
+| `webhook-timestamp` | When this attempt left, in seconds since 1970                          |
+| `webhook-signature` | `v1,` and the signature in base64; several, apart by a space, may come |
+
+In Python, with `pip install standardwebhooks`:
+
+```python
+from standardwebhooks import Webhook
+
+event = Webhook(secret).verify(request_body, request_headers)  # raises when it is not ours
+```
+
+In JavaScript, with `npm install standardwebhooks`:
+
+```js
+import { Webhook } from "standardwebhooks";
+
+const event = new Webhook(secret).verify(rawBody, headers); // throws when it is not ours
+```
+
+Give them the body as it came, before any parsing. They refuse a call that left
+more than five minutes ago, which somebody may have kept to send it again.
+
+Without a library: the signature is the HMAC-SHA256 of
+`<webhook-id>.<webhook-timestamp>.<body>`, in base64. The key is what follows
+`whsec_` in the secret, decoded from base64.
+
+**A secret that does not start with `whsec_`** (typed by an administrator for a
+channel or a collector, or made before 0.29.0) signs with its own characters.
+Give a library their base64: `printf %s "$SECRET" | base64`.
+
+The same headers sign a [notification channel](notifications.md)'s calls, and
+those of the collector of
+[sign-in events](../operations.md#sign-in-events-to-a-collector).
+
+### From before 0.29.0
+
+`x-anygrid-signature` (on a collector's calls `x-anygriddb-signature`),
+`x-anygrid-event` and `x-anygrid-delivery` are still sent, and **leave in
+1.0.0**. The event and the delivery are in the body, as `event` and `id`. An
+automation's calls name it in `x-anygriddb-automation`, beside
+`x-anygrid-automation` until then.
+
+## When the other end does not answer
+
+An answer other than a 2xx, or none in time, is a failure. The call is made
+again after 1, 5 and 30 minutes, then given up; the webhook's list of deliveries
+keeps it, and sends it again when asked. Answer fast and work afterwards. The
+same event may come twice: `webhook-id` says so.
+
+After ten deliveries given up in a row, the webhook switches itself off and
+tells its maker. Turning it on again starts the count over.

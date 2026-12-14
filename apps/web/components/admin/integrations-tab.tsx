@@ -1113,7 +1113,7 @@ function SiemSection() {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="siem-secret">{t`HMAC secret`}</Label>
+          <Label htmlFor="siem-secret">{t`Signing secret`}</Label>
           <Input
             id="siem-secret"
             type="password"

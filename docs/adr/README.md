@@ -236,6 +236,7 @@ record, whose number and file never change.
 | [0030](0030-every-connection-encrypted.md)                  | Verified TLS on every outbound connection              | Accepted; amended by 0139                                 |
 | [0125](0125-one-outbound-service.md)                        | Central outbound request service                       | Accepted (amends 0092); amended by 0135, 0140, 0175, 0188 |
 | [0135](0135-the-last-calls-through-the-outbound-service.md) | Remaining outbound calls moved to the outbound service | Accepted (amends 0125)                                    |
+| [0207](0207-one-signature-for-what-leaves.md)               | Outbound calls signed as Standard Webhooks             | Accepted (amends 0056)                                    |
 | [0139](0139-plaintext-source-opt-in.md)                     | Opt-in plaintext connections per source                | Accepted (amends 0026, 0030); amended by 0140             |
 | [0196](0196-the-instances-port-speaks-http2.md)             | HTTP/2 support                                         | Accepted (amends 0029)                                    |
 | [0199](0199-a-declared-proxy-may-forward-in-clear.md)       | Opt-in plain HTTP from a trusted reverse proxy         | Accepted (amends 0029)                                    |
@@ -316,7 +317,7 @@ record, whose number and file never change.
 | #                                                      | Decision                                                    | Status                                                                                  |
 | ------------------------------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | [0018](0018-observability.md)                          | Logging, Prometheus metrics, OpenTelemetry off by default   | Accepted; amended by 0092; amended by 0097                                              |
-| [0056](0056-siem-webhook.md)                           | SIEM webhook for authentication events                      | Accepted; amended by 0175                                                               |
+| [0056](0056-siem-webhook.md)                           | SIEM webhook for authentication events                      | Accepted; amended by 0175, 0207                                                         |
 | [0084](0084-syslog-over-tls.md)                        | Syslog export of sign-in events over TLS                    | Accepted (extends 0056); amended by 0105, 0175                                          |
 | [0092](0092-notifications-from-administration.md)      | Notification channels configured by administrators          | Accepted (amends 0018 and 0050); amended by 0125                                        |
 | [0105](0105-syslog-collector-set-in-administration.md) | Syslog collector configured in the UI                       | Accepted (amends 0084)                                                                  |

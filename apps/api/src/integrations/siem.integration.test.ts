@@ -82,7 +82,7 @@ describe("the SIEM webhook's address", () => {
       request.on("end", () => {
         received.push({
           body: Buffer.concat(chunks).toString("utf8"),
-          signed: typeof request.headers["x-anygriddb-signature"] === "string",
+          signed: typeof request.headers["webhook-signature"] === "string",
         });
         response.writeHead(204);
         response.end();
@@ -92,6 +92,7 @@ describe("the SIEM webhook's address", () => {
   }
 
   const input = (url: string) => ({ url, secret: "s".repeat(16) });
+  const EVENT = { id: "e1", body: '{"action":"login_failure"}' };
 
   it("is refused on a private network until an administrator allows those, then gets its events there", async () => {
     const siem = await collector();
@@ -103,18 +104,14 @@ describe("the SIEM webhook's address", () => {
 
     await allowPrivate(true);
     await saveSiem(db, key, admin, input(siem.url), { reach: onPrivate });
-    expect(
-      await postToSiem(db, key, '{"action":"login_failure"}', onPrivate),
-    ).toBe(true);
-    expect(siem.received).toEqual([
-      { body: '{"action":"login_failure"}', signed: true },
-    ]);
+    expect(await postToSiem(db, key, EVENT, onPrivate)).toBe(true);
+    expect(siem.received).toEqual([{ body: EVENT.body, signed: true }]);
 
     // Taken back: what was saved is no longer sent to.
     await allowPrivate(false);
-    await expect(
-      postToSiem(db, key, '{"action":"login_failure"}', onPrivate),
-    ).rejects.toMatchObject({ code: "invalid_outbound_target" });
+    await expect(postToSiem(db, key, EVENT, onPrivate)).rejects.toMatchObject({
+      code: "invalid_outbound_target",
+    });
     expect(siem.received).toHaveLength(1);
   });
 
@@ -122,7 +119,7 @@ describe("the SIEM webhook's address", () => {
     const siem = await collector();
     const onPublic = reach("203.0.113.10", siem.port, siem.ca);
     await saveSiem(db, key, admin, input(siem.url), { reach: onPublic });
-    expect(await postToSiem(db, key, "{}", onPublic)).toBe(true);
+    expect(await postToSiem(db, key, EVENT, onPublic)).toBe(true);
     expect(siem.received).toHaveLength(1);
   });
 

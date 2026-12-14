@@ -2,13 +2,7 @@ import { Dialog, DialogContent, Tooltip } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { ExternalLink, Info } from "lucide-react";
 import { useEffect, useState } from "react";
-
-/**
- * Where the source of this software is published. Whoever runs a changed
- * version and publishes its source names it here: the notice then leads
- * to the code that runs.
- */
-const SOURCE_URL = "https://github.com/ngsanogo/anygriddb";
+import { SOURCE_URL } from "../../lib/source-address";
 
 /** Opens the notice from anywhere, e.g. a menu item. */
 export function openAbout(): void {
