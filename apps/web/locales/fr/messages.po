@@ -15042,15 +15042,15 @@ msgstr "Le fichier de cet import n’est plus conservé. Déposez-le à nouveau,
 
 #: components/admin/health-tab.tsx
 msgid "The file storage answers that it failed. Files cannot be sent or opened until it recovers; its own log says why."
-msgstr "Le stockage des fichiers répond qu’il a échoué. Aucun fichier ne peut être envoyé ni ouvert tant qu’il n’est pas rétabli ; son propre journal dit pourquoi."
+msgstr "Le stockage des fichiers répond qu’il a échoué. Aucun fichier ne peut être envoyé ni ouvert tant qu’il n’est pas rétabli ; son propre journal dit pourquoi."
 
 #: components/admin/health-tab.tsx
 msgid "The file storage does not answer. Files cannot be sent or opened; rows are still written. Check S3_ENDPOINT and the network between them."
-msgstr "Le stockage des fichiers ne répond pas. Aucun fichier ne peut être envoyé ni ouvert ; les lignes s’enregistrent toujours. Vérifiez S3_ENDPOINT et le réseau qui y mène."
+msgstr "Le stockage des fichiers ne répond pas. Aucun fichier ne peut être envoyé ni ouvert ; les lignes s’enregistrent toujours. Vérifiez S3_ENDPOINT et le réseau qui y mène."
 
 #: components/admin/health-tab.tsx
 msgid "The file storage refuses this instance. Check S3_ACCESS_KEY, S3_SECRET_KEY, S3_REGION and what the key may do: list, read, write and delete in its bucket."
-msgstr "Le stockage des fichiers refuse cette instance. Vérifiez S3_ACCESS_KEY, S3_SECRET_KEY, S3_REGION et les droits de la clé : lister, lire, écrire et supprimer dans son bucket."
+msgstr "Le stockage des fichiers refuse cette instance. Vérifiez S3_ACCESS_KEY, S3_SECRET_KEY, S3_REGION et les droits de la clé : lister, lire, écrire et supprimer dans son bucket."
 
 #: components/admin/health-tab.tsx
 msgid "The file storage shows a certificate this instance does not trust. When an authority of your own signed it, name that authority in S3_CA_FILE."
