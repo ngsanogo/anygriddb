@@ -38,7 +38,7 @@ describe("templateValues", () => {
         tags: ["a", "b"],
       },
       new Map([["u1", "Ada"]]),
-      new Set(["resp"]),
+      new Map([["resp", "t1"]]),
       { table: "Clients", recordUrl: "https://app.example/b/x/t/y?row=r1" },
     );
     expect(values).toMatchObject({
@@ -54,7 +54,7 @@ describe("templateValues", () => {
   });
 
   it("leaves row keys empty without a row", () => {
-    const values = templateValues(engine, null, new Map(), new Set(), {
+    const values = templateValues(engine, null, new Map(), new Map(), {
       table: "T",
       recordUrl: "u",
     });

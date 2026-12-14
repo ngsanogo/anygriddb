@@ -2328,12 +2328,15 @@ describe("sortIndexOf", () => {
         ],
       ]),
     };
-    expect([...fieldsHolding(catalog, "people")]).toEqual([
+    expect([...fieldsHolding(catalog, "people").keys()]).toEqual([
       "owner",
       "maker",
       "client_owner",
       "client_owners",
     ]);
-    expect([...fieldsHolding(catalog, "files")]).toEqual(["client_papers"]);
+    // A file belongs to the table that keeps it, and is named from there.
+    expect([...fieldsHolding(catalog, "files")]).toEqual([
+      ["client_papers", CLIENTS_ID],
+    ]);
   });
 });

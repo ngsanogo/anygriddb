@@ -23,6 +23,11 @@ first.
   write. An account's identifier stood there.
 - A public link no longer gives the fields that hold people, which showed "?"
   and carried the accounts' identifiers, nor the key of a file a lookup brings.
+- A file a lookup or a rollup brings is shown as the file it is, in a cell, a
+  print and an export, and by its name in a message an automation sends, as an
+  attachment field's own now are: its key stood there. Steps that write a field,
+  scripts, webhooks and the API still get the key.
+- A picture in a narrow cell keeps its size beside the names of other files.
 - A chart names the rows without a value and the series it adds up in the
   reader's language, and puts the rows without a value last.
 - A public form keeps every answer it shows: one whose condition reads a field

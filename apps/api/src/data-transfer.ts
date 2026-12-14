@@ -22,7 +22,7 @@ import {
   MAX_SNAPSHOT_ARCHIVE_BYTES,
   pageSettingsSchema,
   fieldsHolding,
-  personIds,
+  keysIn,
   roleFor,
   snapshotSummary,
   toCsv,
@@ -205,7 +205,7 @@ export function exportValue(
 ): string | number | boolean | string[] | null {
   if (value === null || value === undefined) return null;
   if (column.people) {
-    return personIds(value).map((id) => people.get(id) ?? id);
+    return keysIn(value).map((id) => people.get(id) ?? id);
   }
   if (Array.isArray(value)) {
     return value.map((item) => cellText([item]));
@@ -506,9 +506,7 @@ export async function exportTable(
       person.displayName,
     ]),
   );
-  const files = columns
-    .filter((column) => column.fieldType === "attachment")
-    .map((column) => column.name);
+  const files = fieldsHolding(engine, "files");
   const held = fieldsHolding(engine, "people");
   const writer = exportWriter(
     query.format,
@@ -524,7 +522,7 @@ export async function exportTable(
       engine,
       columns.map((column) => column.name),
       async (page) => {
-        await enrichAttachments(deps.db, engine.table.id, files, page);
+        await enrichAttachments(deps.db, files, page);
         await writer.add(page);
         rows += page.length;
         await options.onProgress?.(rows, total);

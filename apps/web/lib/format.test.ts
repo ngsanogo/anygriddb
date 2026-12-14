@@ -358,11 +358,11 @@ describe("the text of a cell", () => {
     expect(text({ a: 1 }, { fieldType: "json" })).toBe('{"a": 1}');
     expect(text("48.85,2.35", { fieldType: "place" })).toBe("48.85, 2.35");
     expect(text("48.85,2.35")).toBe("48.85,2.35");
-    expect(
-      text([{ key: "k1", filename: "plan.pdf" }, "k2", { name: "no key" }], {
-        fieldType: "attachment",
-      }),
-    ).toBe("plan.pdf, k2");
+    const files = [{ key: "k1", filename: "plan.pdf" }, "k2", { name: "no" }];
+    // Its own, or those a lookup brings.
+    for (const fieldType of ["attachment", "lookup"]) {
+      expect(text(files, { fieldType, holds: "files" })).toBe("plan.pdf, k2");
+    }
   });
 
   it("writes the items of a list each as its kind, without empty ones", () => {

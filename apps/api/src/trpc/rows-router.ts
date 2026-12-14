@@ -35,6 +35,7 @@ import {
   viewFilter,
   takingOut,
   ownValue,
+  fieldsHolding,
 } from "@anygriddb/core";
 import {
   type FilterFault,
@@ -273,12 +274,6 @@ async function readSpec(
   };
 }
 
-function attachmentColumns(engine: EngineCatalog): string[] {
-  return engine.table.columns
-    .filter((column) => column.fieldType === "attachment")
-    .map((column) => column.name);
-}
-
 /**
  * Statuses, signatures, and attachment metadata, added after the SQL read.
  * A client's row gets its status from AnyGridDB's database, and `ag_drift`
@@ -291,12 +286,7 @@ async function withSignatures(
   engine: EngineCatalog,
   rows: RowRecord[],
 ) {
-  await enrichAttachments(
-    ctx.db,
-    engine.table.id,
-    attachmentColumns(engine),
-    rows,
-  );
+  await enrichAttachments(ctx.db, fieldsHolding(engine, "files"), rows);
   const drifts = await attachExternalStatuses(ctx.db, engine, rows);
   const signed = await attachSignatures(
     ctx.db,

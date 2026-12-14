@@ -137,7 +137,7 @@ function FieldRow({
           search: { row: link.id },
         })
     : undefined;
-  const files = column.fieldType === "attachment" ? attachmentList(value) : [];
+  const files = column.holds === "files" ? attachmentList(value) : [];
   // A field the reader sees on other rows and not on this one (ADR 0144).
   const hiddenHere = rowHidden(row, column.name);
   const canEditField =

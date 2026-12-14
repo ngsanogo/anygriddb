@@ -33,7 +33,7 @@ describe("how a cell is drawn", () => {
       "links",
     );
     // People stay people through a lookup or a rollup; a count does not.
-    const through = { kind: "array", holds: "people" };
+    const through = { kind: "array", holds: "people" as const };
     expect(drawingOf({ fieldType: "lookup", ...through }, ["u1"])).toBe(
       "people",
     );
