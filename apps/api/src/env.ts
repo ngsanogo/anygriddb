@@ -52,6 +52,8 @@ export type Env = {
   S3_BUCKET?: string;
   S3_SERVER_SIDE_ENCRYPTION?: "AES256" | "aws:kms";
   S3_KMS_KEY_ID?: string;
+  /** PEM CA of the object store (from `S3_CA_FILE`). */
+  S3_TLS_CA?: string;
   ATTACHMENT_MAX_BYTES?: number;
   OIDC_ISSUER?: string;
   OIDC_CLIENT_ID?: string;
@@ -218,13 +220,13 @@ export function readSyslogCollector(
 
 /**
  * The optional CA of a server the environment names (`SMTP_CA_FILE`,
- * `OIDC_CA_FILE`). Without that server it is refused: the file alone would
+ * `OIDC_CA_FILE`, `S3_CA_FILE`). Without that server it is refused: the file alone would
  * do nothing.
  */
 function authorityFor(
   source: NodeJS.ProcessEnv,
-  name: "SMTP_CA_FILE" | "OIDC_CA_FILE",
-  server: "SMTP_HOST" | "OIDC_ISSUER",
+  name: "SMTP_CA_FILE" | "OIDC_CA_FILE" | "S3_CA_FILE",
+  server: "SMTP_HOST" | "OIDC_ISSUER" | "S3_ENDPOINT",
 ): string | undefined {
   const path = source[name];
   if (!path) return undefined;
@@ -601,6 +603,7 @@ export function readFileSettings(
     S3_BUCKET: source.S3_BUCKET || undefined,
     S3_SERVER_SIDE_ENCRYPTION: encryption,
     S3_KMS_KEY_ID: source.S3_KMS_KEY_ID || undefined,
+    S3_TLS_CA: authorityFor(source, "S3_CA_FILE", "S3_ENDPOINT"),
   };
 }
 

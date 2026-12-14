@@ -14853,6 +14853,10 @@ msgstr "Les bases choisies"
 msgid "The browser refused to copy: select the text and copy it."
 msgstr "Le navigateur a refusé la copie : sélectionnez le texte et copiez-le."
 
+#: components/admin/health-tab.tsx
+msgid "The bucket S3_BUCKET names does not exist, and this key may not create it."
+msgstr "Le bucket que nomme S3_BUCKET n’existe pas, et cette clé n’a pas le droit de le créer."
+
 #: components/admin/support-tab.tsx
 msgid "The bundle holds the version, health checks, counts, and which features are set up: no data, no address, no secret. Who has access is exported from Security."
 msgstr "Le paquet contient la version, les contrôles de santé, des comptages et les fonctions configurées : aucune donnée, aucune adresse, aucun secret. Qui a accès s’exporte depuis Sécurité."
@@ -15035,6 +15039,22 @@ msgstr "Le fichier à cette adresse est trop volumineux pour être importé (256
 #: lib/errors.ts
 msgid "The file of this import is no longer kept. Drop it again, without the lines this import had already added, if any"
 msgstr "Le fichier de cet import n’est plus conservé. Déposez-le à nouveau, sans les lignes que cet import avait déjà ajoutées, s’il y en a"
+
+#: components/admin/health-tab.tsx
+msgid "The file storage answers that it failed. Files cannot be sent or opened until it recovers; its own log says why."
+msgstr "Le stockage des fichiers répond qu’il a échoué. Aucun fichier ne peut être envoyé ni ouvert tant qu’il n’est pas rétabli ; son propre journal dit pourquoi."
+
+#: components/admin/health-tab.tsx
+msgid "The file storage does not answer. Files cannot be sent or opened; rows are still written. Check S3_ENDPOINT and the network between them."
+msgstr "Le stockage des fichiers ne répond pas. Aucun fichier ne peut être envoyé ni ouvert ; les lignes s’enregistrent toujours. Vérifiez S3_ENDPOINT et le réseau qui y mène."
+
+#: components/admin/health-tab.tsx
+msgid "The file storage refuses this instance. Check S3_ACCESS_KEY, S3_SECRET_KEY, S3_REGION and what the key may do: list, read, write and delete in its bucket."
+msgstr "Le stockage des fichiers refuse cette instance. Vérifiez S3_ACCESS_KEY, S3_SECRET_KEY, S3_REGION et les droits de la clé : lister, lire, écrire et supprimer dans son bucket."
+
+#: components/admin/health-tab.tsx
+msgid "The file storage shows a certificate this instance does not trust. When an authority of your own signed it, name that authority in S3_CA_FILE."
+msgstr "Le stockage des fichiers présente un certificat auquel cette instance ne fait pas confiance. S’il est signé par votre propre autorité, nommez-la dans S3_CA_FILE."
 
 #: components/table/import-page.tsx
 msgid "The file's first rows, each value as the file holds it, under the field it goes to."

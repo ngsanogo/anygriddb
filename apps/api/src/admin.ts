@@ -51,7 +51,11 @@ import {
 import { diskSpace } from "./alerts.js";
 import { BUILD } from "./build-info.js";
 import { isUniqueViolation } from "./data/schema-ops.js";
-import type { FileStore } from "./files/index.js";
+import {
+  storeTrouble,
+  type FileStore,
+  type StoreTrouble,
+} from "./files/index.js";
 import { readSettings } from "./settings.js";
 import { changedKeys } from "./data/audit-keys.js";
 
@@ -926,25 +930,40 @@ async function assertAccount(
 /* Health                                                              */
 /* ------------------------------------------------------------------ */
 
-type Check = { ok: boolean; ms: number; detail?: string };
+type Check = {
+  ok: boolean;
+  ms: number;
+  detail?: string;
+  /** Why the object store does not serve, in a kind the page has words for. */
+  trouble?: StoreTrouble["kind"];
+};
 
-async function timed(run: () => Promise<unknown>): Promise<Check> {
+/** A failed check's reason, by its code or its name: never its message. */
+function reasonOf(error: unknown): Pick<Check, "detail" | "trouble"> {
+  if (error instanceof AppError) return { detail: error.code };
+  return { detail: error instanceof Error ? error.name : "Error" };
+}
+
+async function timed(
+  run: () => Promise<unknown>,
+  told: typeof reasonOf = reasonOf,
+): Promise<Check> {
   const started = performance.now();
+  const ms = () => Math.round(performance.now() - started);
   try {
     await run();
-    return { ok: true, ms: Math.round(performance.now() - started) };
+    return { ok: true, ms: ms() };
   } catch (error) {
-    return {
-      ok: false,
-      ms: Math.round(performance.now() - started),
-      detail:
-        error instanceof AppError
-          ? error.code
-          : error instanceof Error
-            ? error.name
-            : "Error",
-    };
+    return { ok: false, ms: ms(), ...told(error) };
   }
+}
+
+/** Why the files' store does not serve, by what it or the network answered. */
+function storageReason(error: unknown): ReturnType<typeof reasonOf> {
+  const trouble = storeTrouble(error);
+  return trouble
+    ? { detail: trouble.code, trouble: trouble.kind }
+    : reasonOf(error);
 }
 
 /**
@@ -996,7 +1015,7 @@ export async function instanceHealth(deps: {
   const realtime = deps.bus.listening()
     ? { ok: true, ms: 0, detail: "listening" }
     : { ok: false, ms: 0, detail: "reconnecting" };
-  const checked = await timed(() => deps.files.check());
+  const checked = await timed(() => deps.files.check(), storageReason);
   const storage = {
     ...checked,
     detail: checked.ok

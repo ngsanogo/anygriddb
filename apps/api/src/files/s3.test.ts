@@ -1,15 +1,19 @@
+import { createPrivateKey, X509Certificate } from "node:crypto";
 import {
   createServer,
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
+import { createServer as createTlsServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { AppError } from "@anygriddb/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { S3Store, storeUnavailable, type S3Config } from "./s3.js";
+import { issueAuthority, issueServer } from "../tls/certificate.js";
+import { S3Store, type S3Config } from "./s3.js";
+import { storeTrouble } from "./trouble.js";
 
 /** The store's deadlines in these tests, for `timeout.object_store_ms` and `_connect_ms`. */
 const { SILENCE, REACH } = vi.hoisted(() => ({ SILENCE: 1000, REACH: 300 }));
@@ -335,7 +339,7 @@ describe("S3Store, a store that cannot serve", () => {
     }
   });
 
-  it("leaves a refusal of the call as the store said it, and a missing file missing", async () => {
+  it("says so for a store that refuses the call, and leaves a missing file missing", async () => {
     const service = await serviceAt((request, response) => {
       if (request.method === "GET") refuse(response, 404, "NoSuchKey");
       else refuse(response, 403, "AccessDenied");
@@ -346,10 +350,15 @@ describe("S3Store, a store that cannot serve", () => {
         .put(KEY, Buffer.from("x"), "text/plain")
         .then(
           () => "stored",
-          (error: unknown) => codeOf(error),
+          (error: unknown) => error,
         );
-      expect(refused).not.toBe("stored");
-      expect(refused).not.toBe("storage_unavailable");
+      // A person is told the store does not serve; its reason is the cause.
+      expect(refused).toMatchObject({ code: "storage_unavailable" });
+      expect((refused as AppError).detail).toBeUndefined();
+      expect(storeTrouble(refused)).toEqual({
+        kind: "refused",
+        code: "AccessDenied",
+      });
     } finally {
       await service.close();
     }
@@ -372,6 +381,47 @@ describe("S3Store, a store that cannot serve", () => {
     }
   });
 
+  it("asks again for the reason of a refusal that comes without one", async () => {
+    const answers = [
+      [403, "SignatureDoesNotMatch", "refused"],
+      [400, "AuthorizationHeaderMalformed", "refused"],
+      [404, "NoSuchBucket", "no_bucket"],
+    ] as const;
+    for (const [status, code, kind] of answers) {
+      const asked: string[] = [];
+      const service = await serviceAt((request, response) => {
+        asked.push(request.method ?? "");
+        // An answer to HEAD has no body, and so no reason.
+        if (request.method === "HEAD") response.writeHead(403).end();
+        else if (request.method === "GET") refuse(response, status, code);
+        else refuse(response, 403, "AccessDenied");
+      });
+      try {
+        const failure = await service.store.check().catch((e: unknown) => e);
+        expect(storeTrouble(failure)).toEqual({ kind, code });
+        // A bucket is made only where the store says there is none.
+        expect(asked.includes("PUT")).toBe(kind === "no_bucket");
+      } finally {
+        await service.close();
+      }
+    }
+  });
+
+  it("takes a key that may read its bucket and not ask for it", async () => {
+    const service = await serviceAt((request, response) => {
+      if (request.method === "HEAD") response.writeHead(403).end();
+      else {
+        response.writeHead(200, { "content-type": "application/xml" });
+        response.end("<ListBucketResult></ListBucketResult>");
+      }
+    });
+    try {
+      await expect(service.store.check()).resolves.toBeUndefined();
+    } finally {
+      await service.close();
+    }
+  });
+
   it("creates the bucket a store says it does not hold", async () => {
     const asked: string[] = [];
     const service = await serviceAt((request, response) => {
@@ -388,30 +438,87 @@ describe("S3Store, a store that cannot serve", () => {
   });
 });
 
-describe("storeUnavailable", () => {
-  it("tells a call that got no answer, or a failure of the store's own", () => {
+describe("S3Store, over TLS", () => {
+  it("trusts a private authority when it is named, and says so when it is not", async () => {
+    const commonName = "Company CA";
+    const authority = issueAuthority({ commonName, names: ["localhost"] });
+    const leaf = issueServer({
+      names: ["localhost"],
+      authority: {
+        cert: authority.cert,
+        key: createPrivateKey(authority.key),
+        publicKey: new X509Certificate(authority.cert).publicKey,
+        commonName,
+      },
+    });
+    const server = createTlsServer(
+      { key: leaf.key, cert: leaf.cert },
+      (_request, response) => {
+        response.writeHead(200).end();
+      },
+    );
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const { port } = server.address() as AddressInfo;
+    const at = { ...config, endpoint: `https://localhost:${String(port)}` };
+    try {
+      const trusting = new S3Store({ ...at, tlsCa: authority.cert });
+      await expect(trusting.check()).resolves.toBeUndefined();
+      const refused = await new S3Store(at).check().catch((e: unknown) => e);
+      expect(storeTrouble(refused)?.kind).toBe("untrusted");
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+});
+
+describe("storeTrouble", () => {
+  const coded = (code: string) => Object.assign(new Error(), { code });
+
+  it("tells a call that got no answer from a failure of the store's own", () => {
+    expect(storeTrouble(coded("ENOTFOUND"))).toEqual({
+      kind: "unreachable",
+      code: "ENOTFOUND",
+    });
+    // An address that speaks no TLS.
+    expect(storeTrouble(coded("ERR_SSL_WRONG_VERSION_NUMBER"))?.kind).toBe(
+      "unreachable",
+    );
     expect(
-      storeUnavailable(Object.assign(new Error(), { code: "ENOTFOUND" })),
-    ).toBe(true);
-    expect(
-      storeUnavailable(
+      storeTrouble(
         new Error("aborted", {
           cause: new DOMException("late", "TimeoutError"),
         }),
       ),
-    ).toBe(true);
-    expect(storeUnavailable({ $fault: "server" })).toBe(true);
+    ).toEqual({ kind: "unreachable", code: "ETIMEDOUT" });
+    expect(
+      storeTrouble({ $fault: "server", name: "ServiceUnavailable" }),
+    ).toEqual({ kind: "failed", code: "ServiceUnavailable" });
   });
 
-  it("leaves the store's refusal, and what an upload read from, as they are", () => {
-    expect(storeUnavailable({ $fault: "client", name: "AccessDenied" })).toBe(
-      false,
-    );
-    expect(storeUnavailable(new AppError("invalid_file"))).toBe(false);
+  it("tells a certificate not trusted, a refusal, and a bucket that is not there", () => {
+    for (const code of [
+      "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+      "ERR_TLS_CERT_ALTNAME_INVALID",
+    ]) {
+      expect(storeTrouble(coded(code))).toEqual({ kind: "untrusted", code });
+    }
     expect(
-      storeUnavailable(
-        new Error("aborted", { cause: new Error("short body") }),
-      ),
-    ).toBe(false);
+      storeTrouble({ $fault: "client", name: "SignatureDoesNotMatch" }),
+    ).toEqual({ kind: "refused", code: "SignatureDoesNotMatch" });
+    expect(storeTrouble({ $fault: "client", name: "NoSuchBucket" })).toEqual({
+      kind: "no_bucket",
+      code: "NoSuchBucket",
+    });
+  });
+
+  it("leaves what an upload read from as it is", () => {
+    expect(storeTrouble(new AppError("invalid_file"))).toBeUndefined();
+    expect(
+      storeTrouble(new Error("aborted", { cause: new Error("short body") })),
+    ).toBeUndefined();
+    expect(storeTrouble("nothing")).toBeUndefined();
   });
 });

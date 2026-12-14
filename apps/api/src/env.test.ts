@@ -714,6 +714,7 @@ describe("a secret's file that cannot be read", () => {
   it.each([
     ["OIDC_CA_FILE", "OIDC_ISSUER", "https://idp.example.org"],
     ["SMTP_CA_FILE", "SMTP_HOST", "mail.example.org"],
+    ["S3_CA_FILE", "S3_ENDPOINT", "https://objects.example.org"],
   ])("does the same for %s, and refuses it without %s", (name, server, at) => {
     const refused = (source: NodeJS.ProcessEnv) => {
       try {

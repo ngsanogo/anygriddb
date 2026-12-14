@@ -147,11 +147,11 @@ export function databaseFullCounted(): void {
 
 const storageUnavailable = new Counter({
   name: "anygriddb_storage_unavailable_total",
-  help: "Calls to the object store it could not serve: it did not answer, kept the call waiting past its deadline, or failed itself. Each answered storage_unavailable.",
+  help: "Calls the object store did not serve: it did not answer, kept the call waiting past its deadline, failed itself, or refused the call for its certificate, its keys or its bucket. Each answered storage_unavailable.",
   registers: [registry],
 });
 
-/** One call the object store could not serve (`storeUnavailable`). */
+/** One call the object store did not serve (`storeTrouble`). */
 export function storageUnavailableCounted(): void {
   storageUnavailable.inc();
 }

@@ -60,8 +60,10 @@ network, for example `https://10.1.2.3/hook`, and confirm what it opens.
 The connection is still HTTPS. It is listed under Administration ›
 Security › Relaxed requirements, with whoever turned it on, and can be
 turned off there. A notifier that only speaks clear text has to present a
-certificate first. A private certificate can be trusted by the process
-the same way the stack's own services are (`NODE_EXTRA_CA_CERTS`).
+certificate first. When a private authority signed it, mount that authority
+with `compose.ca.yml` and name it in `.env`,
+`NODE_EXTRA_CA_CERTS=/own-ca/company.pem`
+([Authorities of your own](../operations.md#authorities-of-your-own)).
 
 ## What the page keeps
 

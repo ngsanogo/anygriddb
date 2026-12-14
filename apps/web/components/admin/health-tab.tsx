@@ -10,15 +10,21 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, RefreshCw, XCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { trpc, useTRPC } from "../../lib/trpc";
+import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { AlertsSection } from "./alerts-section";
 import { useFormatBytes } from "../../lib/format-bytes";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { known } from "../../lib/known-text";
 import { intlLocale } from "../../lib/format";
+
+type StoreTroubleKind = NonNullable<
+  RouterOutputs["admin"]["health"]["checks"]["storage"]["trouble"]
+>;
 
 type ReleaseStatusView = {
   current: string;
@@ -27,6 +33,15 @@ type ReleaseStatusView = {
   url: string;
   checkedAt: string;
   dismissedVersion: string | null;
+};
+
+/** Why the files' store does not serve, by its kind: the code stands beside its name. */
+const STORE_TROUBLE: Record<StoreTroubleKind, MessageDescriptor> = {
+  unreachable: msg`The file storage does not answer. Files cannot be sent or opened; rows are still written. Check S3_ENDPOINT and the network between them.`,
+  untrusted: msg`The file storage shows a certificate this instance does not trust. When an authority of your own signed it, name that authority in S3_CA_FILE.`,
+  refused: msg`The file storage refuses this instance. Check S3_ACCESS_KEY, S3_SECRET_KEY, S3_REGION and what the key may do: list, read, write and delete in its bucket.`,
+  no_bucket: msg`The bucket S3_BUCKET names does not exist, and this key may not create it.`,
+  failed: msg`The file storage answers that it failed. Files cannot be sent or opened until it recovers; its own log says why.`,
 };
 
 export function HealthTab() {
@@ -124,15 +139,19 @@ export function HealthTab() {
         {checks.map(([name, check]) => (
           <li
             key={name}
-            className="flex items-center gap-2 rounded-sm border border-border p-3 text-sm"
+            className="flex flex-wrap items-center gap-x-2 rounded-sm border border-border p-3 text-sm"
           >
             {check.ok ? (
-              <CheckCircle2 className="h-4 w-4 text-primary" aria-hidden />
+              <CheckCircle2
+                className="h-4 w-4 shrink-0 text-primary"
+                aria-hidden
+              />
             ) : (
-              <XCircle className="h-4 w-4 text-danger" aria-hidden />
+              <XCircle className="h-4 w-4 shrink-0 text-danger" aria-hidden />
             )}
             <span className="flex-1">{name}</span>
-            <span className="text-xs text-muted-foreground">
+            {/* A code is one long word: on a line of its own when it must. */}
+            <span className="text-xs wrap-anywhere text-muted-foreground">
               {check.ok
                 ? `${check.ms} ms`
                 : check.detail
@@ -142,6 +161,11 @@ export function HealthTab() {
           </li>
         ))}
       </ul>
+      {data?.checks.storage.trouble ? (
+        <p role="status" className="text-sm text-danger">
+          {t(STORE_TROUBLE[data.checks.storage.trouble])}
+        </p>
+      ) : null}
       {data?.databaseSuperuser ? (
         <p role="status" className="text-sm text-danger">
           {t`AnyGridDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server. The operations guide says how to move to a limited role.`}

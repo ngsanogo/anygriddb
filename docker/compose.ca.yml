@@ -1,17 +1,21 @@
 # The certificate authorities of your own network, for the servers whose
 # certificate one of them signed: a mail relay, an identity provider, a
-# syslog collector. Put each one's certificate (PEM) in the folder own-ca
-# beside this file, readable by the user 1000. Then, in .env, this file
-# after the others, and the variable of each server:
+# syslog collector, an object store. Put each one's certificate (PEM) in
+# the folder own-ca beside this file, readable by the user 1000. Then, in
+# .env, this file after the others, and the variable of each server:
 #
 #   COMPOSE_FILE=compose.yml:compose.ca.yml
 #   SMTP_CA_FILE=/own-ca/company.pem
 #
 # Each is trusted for that server alone, beside the system's authorities.
 # What is set in Administration takes the certificate pasted there, and
-# needs no file.
+# needs no file. A notification channel or a heartbeat has no such setting:
+# NODE_EXTRA_CA_CERTS=/own-ca/company.pem trusts the authority for every
+# call the instance makes.
 
 services:
   app:
+    environment:
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
     volumes:
       - ./own-ca:/own-ca:ro,z

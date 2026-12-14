@@ -8,10 +8,12 @@ import {
   ListObjectsV2Command,
   NoSuchBucket,
   NoSuchKey,
+  NotFound,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { NodeHttpHandler } from "@smithy/node-http-handler";
+import { authoritiesWith } from "../outbound/fetch.js";
 import {
   assertFileKey,
   exactBytes,
@@ -21,6 +23,7 @@ import {
   type StoredFile,
 } from "./store.js";
 import { Silence, touching, untilSilent } from "./silence.js";
+import { storeTrouble } from "./trouble.js";
 
 export type S3Config = {
   endpoint: string;
@@ -29,6 +32,11 @@ export type S3Config = {
   secretKey: string;
   bucket: string;
   /**
+   * A private authority, as PEM, that signed the store's certificate:
+   * trusted for the store alone, beside the system's.
+   */
+  tlsCa?: string;
+  /**
    * Asks the service to encrypt each object it stores: with its own keys
    * (`AES256`), or with a key of its key service (`aws:kms`, the key
    * named or the bucket's default). Off unless the operator asks: not
@@ -36,7 +44,7 @@ export type S3Config = {
    */
   serverSideEncryption?: "AES256" | "aws:kms";
   kmsKeyId?: string;
-  /** Told of each call the store could not serve (`storeUnavailable`). */
+  /** Told of each call the store did not serve (`storeTrouble`). */
   onUnavailable?: () => void;
 };
 
@@ -46,44 +54,6 @@ export type S3Config = {
  * takes (`silence.ts`).
  */
 const SILENCE_MS = ceilingOf("timeout.object_store_ms");
-/** What a call that got no answer at all fails with: the store is down, unreachable, or cut it. */
-const NO_ANSWER = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "ETIMEDOUT",
-  "EPIPE",
-]);
-
-/**
- * Whether a call failed because the store could not serve it: no answer
- * came (the store is down, unreachable, or kept the call waiting past its
- * deadline), or it answered that it failed itself (a 5xx). The store's
- * refusal of the call (a key it does not hold, keys it does not take) is
- * not this, nor is a failure of what an upload reads from.
- */
-export function storeUnavailable(error: unknown): boolean {
-  const seen = new Set<unknown>();
-  let current: unknown = error;
-  while (current && typeof current === "object" && !seen.has(current)) {
-    seen.add(current);
-    if ("name" in current && current.name === "TimeoutError") return true;
-    if (
-      "code" in current &&
-      typeof current.code === "string" &&
-      NO_ANSWER.has(current.code)
-    ) {
-      return true;
-    }
-    if ("$fault" in current && current.$fault === "server") return true;
-    current = "cause" in current ? current.cause : undefined;
-  }
-  return false;
-}
-
 /** The pieces a buffer is sent in, each one a sign that the store keeps up. */
 const SLICE_BYTES = 65_536;
 /** Time to open a TCP/TLS socket to the endpoint. */
@@ -111,6 +81,11 @@ export class S3Store implements FileStore {
       requestHandler: new NodeHttpHandler({
         connectionTimeout: CONNECT_TIMEOUT_MS,
         requestTimeout: SILENCE_MS,
+        ...(config.tlsCa
+          ? {
+              httpsAgent: { ca: authoritiesWith(config.tlsCa) },
+            }
+          : {}),
       }),
       credentials: {
         accessKeyId: config.accessKey,
@@ -121,11 +96,12 @@ export class S3Store implements FileStore {
 
   /**
    * A failure of a call to the store, as a person is told it: a store
-   * that could not serve it is `storage_unavailable`, the store's own
-   * error kept as its cause for the log. Anything else stays what it was.
+   * that did not serve it is `storage_unavailable`, the store's own error
+   * kept as its cause, for the log and for Health. Anything else stays
+   * what it was.
    */
   private failure(error: unknown): unknown {
-    if (!storeUnavailable(error)) return error;
+    if (!storeTrouble(error)) return error;
     this.config.onUnavailable?.();
     return new AppError("storage_unavailable", { cause: error });
   }
@@ -277,21 +253,51 @@ export class S3Store implements FileStore {
    * bucket asked for.
    */
   async check(): Promise<void> {
+    const held = await this.holdsBucket().catch((error: unknown) => {
+      throw this.failure(error);
+    });
+    if (held) return;
     try {
       await this.client.send(
-        new HeadBucketCommand({ Bucket: this.config.bucket }),
-        { abortSignal: AbortSignal.timeout(CONNECT_TIMEOUT_MS) },
+        new CreateBucketCommand({ Bucket: this.config.bucket }),
+        { abortSignal: AbortSignal.timeout(SILENCE_MS) },
       );
     } catch (error) {
-      if (storeUnavailable(error)) throw this.failure(error);
-      try {
-        await this.client.send(
-          new CreateBucketCommand({ Bucket: this.config.bucket }),
-          { abortSignal: AbortSignal.timeout(SILENCE_MS) },
-        );
-      } catch (created) {
-        throw this.failure(created);
-      }
+      if (storeTrouble(error)?.kind !== "refused") throw this.failure(error);
+      // Keys that may not make a bucket: the one named is not there.
+      const missing = new NoSuchBucket({
+        message: "The bucket is missing, and was not created",
+        $metadata: {},
+      });
+      throw this.failure(Object.assign(missing, { cause: error }));
+    }
+  }
+
+  /**
+   * Whether the store holds the bucket. A refusal of the first question
+   * comes with no reason, its answer having no body: the second, which a
+   * key of one bucket may ask, says it.
+   */
+  private async holdsBucket(): Promise<boolean> {
+    const { bucket: Bucket } = this.config;
+    const signal = AbortSignal.timeout(CONNECT_TIMEOUT_MS);
+    try {
+      await this.client.send(new HeadBucketCommand({ Bucket }), {
+        abortSignal: signal,
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof NotFound) return false;
+      if (storeTrouble(error)?.kind !== "refused") throw error;
+    }
+    try {
+      await this.client.send(new ListObjectsV2Command({ Bucket, MaxKeys: 1 }), {
+        abortSignal: signal,
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof NoSuchBucket) return false;
+      throw error;
     }
   }
 }

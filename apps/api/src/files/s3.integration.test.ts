@@ -40,7 +40,7 @@ describe("S3 file store", () => {
   };
 
   beforeAll(async () => {
-    container = await new GenericContainer("rustfs/rustfs:1.0.4")
+    container = await new GenericContainer("rustfs/rustfs:1.0.7")
       .withEnvironment({
         RUSTFS_ACCESS_KEY: "anygriddbtest",
         RUSTFS_SECRET_KEY: "anygriddbtestsecret",

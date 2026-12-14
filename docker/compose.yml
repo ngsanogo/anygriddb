@@ -437,6 +437,7 @@ services:
       S3_BUCKET: ${S3_BUCKET:-}
       S3_SERVER_SIDE_ENCRYPTION: ${S3_SERVER_SIDE_ENCRYPTION:-}
       S3_KMS_KEY_ID: ${S3_KMS_KEY_ID:-}
+      S3_CA_FILE: ${S3_CA_FILE:-}
     volumes:
       - files_data:/data/files
       - tls_data:/data/tls
