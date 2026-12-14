@@ -296,33 +296,39 @@ describe("isolated import reading", () => {
 });
 
 describe("the process a file is read in", () => {
-  it("ends alone when the file takes more than its memory", async () => {
-    // One array that grows past a heap ends the whole process that holds
-    // it, whatever the thread it grows in.
-    const entry = await readerThat(`
-      const items = [];
-      for (;;) items.push(items.length + 0.5);`);
-    await onDisk("Name\nInitech\n", async (path) => {
-      const read = scanImportFileIsolated("csv", path, 100, "Field", {
-        ...BUNDLED,
-        heapMb: 64,
-        entry,
+  it(
+    "ends alone when the file takes more than its memory",
+    // A fifth of a second on one machine, five on a hosted runner: a reader
+    // that does not end still fails here, its own time being longer.
+    { timeout: 30_000 },
+    async () => {
+      // One array that grows past a heap ends the whole process that holds
+      // it, whatever the thread it grows in.
+      const entry = await readerThat(`
+        const items = [];
+        for (;;) items.push(items.length + 0.5);`);
+      await onDisk("Name\nInitech\n", async (path) => {
+        const read = scanImportFileIsolated("csv", path, 100, "Field", {
+          ...BUNDLED,
+          heapMb: 64,
+          entry,
+        });
+        await expect(read).rejects.toMatchObject({
+          code: "invalid_import",
+          cause: { message: "The reader ended: SIGABRT" },
+        });
+        // The place it held is free, and the next file is read.
+        const next = await scanImportFileIsolated(
+          "csv",
+          path,
+          100,
+          "Field",
+          BUNDLED,
+        );
+        expect(next.shape.total).toBe(1);
       });
-      await expect(read).rejects.toMatchObject({
-        code: "invalid_import",
-        cause: { message: "The reader ended: SIGABRT" },
-      });
-      // The place it held is free, and the next file is read.
-      const next = await scanImportFileIsolated(
-        "csv",
-        path,
-        100,
-        "Field",
-        BUNDLED,
-      );
-      expect(next.shape.total).toBe(1);
-    });
-  });
+    },
+  );
 
   it("opens its file, its code and its folder, and nothing else", async () => {
     const folder = await mkdtemp(join(tmpdir(), "reader-folder-"));
