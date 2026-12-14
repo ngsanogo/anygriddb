@@ -833,6 +833,7 @@ command anygriddb storage sweep [--dry-run]
 command anygriddb health
 command anygriddb version
 command anygriddb version [--json]
+command anygriddb settings check
 command anygriddb database prepare
 command anygriddb database prepare [--role <name>]
 command anygriddb database indexes

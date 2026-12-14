@@ -40,6 +40,7 @@ import {
   databasePasswordHint,
   publicUrl,
   readEncryptionKey,
+  readEnv,
   readFileSettings,
   secretFromEnv,
   strictInteger,
@@ -48,6 +49,7 @@ import {
   issueApplicationPassword,
   issueBackupPassword,
   issueServiceCertificates,
+  loadTls,
   resetTlsFolder,
   shareWithBackups,
   type StackService,
@@ -86,6 +88,10 @@ export const USAGE = `Usage:
       Exits 0 when the API on this machine answers (container health checks).
   anygriddb version [--json]
       The version, commit, and build time of this AnyGridDB.
+  anygriddb settings check
+      Reads the settings as a start of this version does, and exits 1 with
+      the one it refuses. It reaches nothing and changes nothing: an
+      update's first step, before the migrations.
   anygriddb database prepare [--role <name>]
       With the address of the role that owns the tables: runs the
       migrations, and gives <name> (anygriddb_app) what the application
@@ -260,6 +266,23 @@ async function trashRecoverLinks(args: string[]) {
   } finally {
     await close();
   }
+  return 0;
+}
+
+/**
+ * What a start reads before it reaches anything. A setting refused there
+ * stops the application once the migrations have run, when the version
+ * before no longer opens the database: asked first, nothing is lost.
+ */
+async function settingsCheck(args: string[]): Promise<number> {
+  parseArgs({ args, options: {}, strict: true });
+  const env = readEnv();
+  // The operator's own certificate is opened. The instance's authority is
+  // left alone: a start may issue or renew it.
+  if (env.TLS_CERT_FILE) {
+    await loadTls(env, (warning) => process.stderr.write(`${warning}\n`));
+  }
+  process.stdout.write("This version takes these settings.\n");
   return 0;
 }
 
@@ -807,6 +830,9 @@ export async function main(argv: string[]): Promise<number> {
     }
     if (group === "version" || group === "--version") {
       return version(command === undefined ? rest : [command, ...rest]);
+    }
+    if (group === "settings" && command === "check") {
+      return await settingsCheck(rest);
     }
     if (group === "database" && command === "prepare") {
       return await databasePrepare(rest);

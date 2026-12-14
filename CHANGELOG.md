@@ -24,6 +24,9 @@ you have starts again. `docs/operations.md`, "Update AnyGridDB", gives the steps
 - **The demonstration's file is attested**, as the archive is:
   `gh attestation verify anygriddb-demo.yml --repo ngsanogo/anygriddb` says which
   run of which workflow wrote it.
+- **`anygriddb settings check`** reads the settings as a start does and names
+  the one it refuses, before an update changes the database. The steps of
+  "Update AnyGridDB" begin with it.
 
 ### Changed
 
