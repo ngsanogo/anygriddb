@@ -458,14 +458,14 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
       await shipTrail({
         db: deps.db,
         key: deps.env.AUTH_ENCRYPTION_KEY,
-        syslog: deps.env.SYSLOG,
+        env: deps.env,
       });
     },
     [TASKS.signInFeed]: async () => {
       await feedSignIns({
         db: deps.db,
         key: deps.env.AUTH_ENCRYPTION_KEY,
-        syslog: deps.env.SYSLOG,
+        env: deps.env,
       });
     },
     [TASKS.auditPurge]: () =>

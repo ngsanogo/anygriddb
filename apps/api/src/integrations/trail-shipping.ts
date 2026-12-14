@@ -15,10 +15,9 @@ import { createHash, createHmac } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { currentKey, type KeyRing } from "../auth/key-ring.js";
-import type { SyslogCollector } from "../env.js";
 import { readSettings } from "../settings.js";
 import { loadSiemRow, postToSiem } from "./siem.js";
-import { sendTrailToSyslog, syslogNamed } from "./syslog.js";
+import { sendTrailToSyslog, type SyslogEnv, syslogNamed } from "./syslog.js";
 import { exactInstant } from "../trail-cursor.js";
 
 /** Events in one batch: its syslog line stays under 8 KiB. */
@@ -350,7 +349,7 @@ function trailOrderIndexed(db: Database): Promise<boolean> {
 export type ShipDeps = {
   db: Database;
   key: KeyRing;
-  syslog: SyslogCollector | undefined;
+  env: SyslogEnv;
   /** Where a batch goes; by default every collector the instance names. */
   send?: (batch: TrailBatch) => Promise<void>;
   runMs?: number;
@@ -361,14 +360,14 @@ async function collectors(
   deps: ShipDeps,
 ): Promise<((batch: TrailBatch) => Promise<void>) | null> {
   const https = (await loadSiemRow(deps.db)) !== null;
-  const syslog = await syslogNamed(deps.db, deps.syslog);
+  const syslog = await syslogNamed(deps.db, deps.env);
   if (!https && !syslog) return null;
   // A collector that took a batch may get it again when the other failed:
   // the same number, the same content.
   return async (batch) => {
     const body = JSON.stringify(batch);
     if (https) await postToSiem(deps.db, deps.key, body);
-    if (syslog) await sendTrailToSyslog(deps.db, deps.syslog, body);
+    if (syslog) await sendTrailToSyslog(deps.db, deps.env, body);
   };
 }
 
@@ -510,12 +509,12 @@ export const WAITING_COUNTED = 100_000;
 /** What Administration shows of the copy. */
 export async function trailShippingStatus(
   db: Database,
-  syslog: SyslogCollector | undefined,
+  env: SyslogEnv,
 ): Promise<TrailShippingStatus> {
   const [settings, siem, named, indexed, state] = await Promise.all([
     readSettings(db),
     loadSiemRow(db),
-    syslogNamed(db, syslog),
+    syslogNamed(db, env),
     trailOrderIndexed(db),
     db
       .selectFrom("trailShipping")

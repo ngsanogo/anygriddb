@@ -32,6 +32,12 @@ docker/lab/certs/
 # Secret files written by scripts/install.sh. The Compose files stay.
 /docker/secrets/
 
+# What an operator puts beside the Compose files: a certificate and its key,
+# the authorities of their network.
+/docker/own-tls/
+/docker/own-ca/
+/docker/managed-ca/
+
 # Written by the web build (scripts/third-party-licenses.mjs): the license
 # and the libraries' licenses, as the app serves them.
 /apps/web/public/license.txt

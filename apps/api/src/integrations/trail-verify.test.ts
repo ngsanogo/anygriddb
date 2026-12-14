@@ -117,6 +117,30 @@ describe("batchOf", () => {
     expect(batchOf(line)).toEqual(first?.batch);
   });
 
+  it("reads it in the JSON a collector writes about a message", () => {
+    const [first] = chain(2);
+    const text = JSON.stringify(first?.batch);
+    const line = formatTrailLine(text, "2026-11-24T10:01:00.000Z", "box");
+    for (const kept of [
+      { host: "box", appname: "anygriddb", message: text },
+      { priority: "133", log: line },
+      { "@timestamp": "2026-11-24T10:01:00Z", event: { original: line } },
+      // A collector that reads the message as JSON itself.
+      { tags: ["syslog"], parsed: first?.batch },
+    ]) {
+      expect(batchOf(JSON.stringify(kept))).toEqual(first?.batch);
+    }
+  });
+
+  it("reads none in what only speaks of one, however deep it is", () => {
+    expect(batchOf(JSON.stringify({ message: "trail_batch {" }))).toBeNull();
+    expect(batchOf(JSON.stringify({ action: "trail_batch" }))).toBeNull();
+    const [first] = chain(1);
+    let deep: unknown = first?.batch;
+    for (let level = 0; level < 6; level += 1) deep = { message: deep };
+    expect(batchOf(JSON.stringify(deep))).toBeNull();
+  });
+
   it("reads no batch in a line that holds none", () => {
     const sign = JSON.stringify({
       source: "anygriddb",

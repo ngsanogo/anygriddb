@@ -6,7 +6,8 @@
  * nothing sent in clear.
  */
 import { isIP, type LookupFunction } from "node:net";
-import { connect, rootCertificates } from "node:tls";
+import { connect } from "node:tls";
+import { authoritiesWith } from "./fetch.js";
 
 export type TlsCollector = { host: string; port: number; ca?: string };
 
@@ -24,7 +25,7 @@ export function sendTlsFrame(
       ...(lookup ? { lookup } : {}),
       // An address has no name to send; its certificate must list it.
       servername: isIP(collector.host) === 0 ? collector.host : undefined,
-      ca: collector.ca ? [...rootCertificates, collector.ca] : undefined,
+      ca: collector.ca ? authoritiesWith(collector.ca) : undefined,
       rejectUnauthorized: true,
       minVersion: "TLSv1.2",
     });

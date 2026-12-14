@@ -12,6 +12,7 @@ import { COLLECTED_ACTIONS, type CollectorPayload } from "./siem.js";
 import {
   assertCollectorAllowed,
   formatSyslogLine,
+  senderOf,
   sendSignInToSyslog,
   sendSyslogLine,
   sendSyslogTest,
@@ -147,6 +148,15 @@ describe("a syslog line", () => {
     expect(formatSyslogLine(PAYLOAD, "").split(" ")[2]).toBe("-");
   });
 
+  it("names its sender as people open the instance, whatever the port", () => {
+    expect(senderOf({ PUBLIC_URL: "https://grid.example.org:8443" })).toBe(
+      "grid.example.org",
+    );
+    expect(senderOf({ PUBLIC_URL: "https://[2001:db8::1]:3000" })).toBe(
+      "2001:db8::1",
+    );
+  });
+
   it("is sent for the events a collector gets, and no other", () => {
     expect(COLLECTED_ACTIONS).toContain("login_failure");
     expect(COLLECTED_ACTIONS).toContain("trail_purged");
@@ -156,7 +166,9 @@ describe("a syslog line", () => {
 
   it("carries the event's id, so that one sent twice is known as such", () => {
     expect(
-      JSON.parse(formatSyslogLine(PAYLOAD).split(" - auth - ")[1] ?? ""),
+      JSON.parse(
+        formatSyslogLine(PAYLOAD, "grid-1").split(" - auth - ")[1] ?? "",
+      ),
     ).toMatchObject({
       source: "anygriddb",
       id: PAYLOAD.id,
@@ -230,16 +242,16 @@ describe("sending to the collector", () => {
     );
     const { port } = closed.address() as AddressInfo;
     await new Promise<void>((resolve) => closed.close(() => resolve()));
+    const env = {
+      PUBLIC_URL: "https://grid.example.org",
+      SYSLOG: { host: "127.0.0.1", port },
+    };
     await expect(
-      sendSignInToSyslog(unasked, { host: "127.0.0.1", port }, PAYLOAD),
+      sendSignInToSyslog(unasked, env, PAYLOAD),
     ).rejects.toMatchObject({ code: "invalid_delivery", detail: "syslog" });
     // The test from Administration, on a collector that is away.
     await expect(
-      sendSyslogTest(
-        unasked,
-        { host: "127.0.0.1", port },
-        "00000000-0000-4000-8000-000000000002",
-      ),
+      sendSyslogTest(unasked, env, "00000000-0000-4000-8000-000000000002"),
     ).rejects.toMatchObject({ code: "syslog_unreachable" });
   });
 });

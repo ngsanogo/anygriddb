@@ -304,7 +304,7 @@ export const syslogRouter = t.router({
   get: asking({ asks: ["settings.manage"] }).query(({ ctx }) =>
     handle(ctx, async () => {
       await requireInstance(ctx);
-      return publicSyslog(ctx.db, ctx.env.SYSLOG);
+      return publicSyslog(ctx.db, ctx.env);
     }),
   ),
   update: asking({ asks: ["settings.manage"] })
@@ -312,7 +312,7 @@ export const syslogRouter = t.router({
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const admin = await requireInstance(ctx);
-        return saveSyslog(ctx.db, ctx.env.SYSLOG, admin.id, input, {
+        return saveSyslog(ctx.db, ctx.env, admin.id, input, {
           ip: ctx.req.ip,
         });
       }),
@@ -327,7 +327,7 @@ export const syslogRouter = t.router({
   test: asking({ asks: ["settings.manage"] }).mutation(({ ctx }) =>
     handle(ctx, async () => {
       const admin = await requireInstance(ctx);
-      await sendSyslogTest(ctx.db, ctx.env.SYSLOG, admin.id);
+      await sendSyslogTest(ctx.db, ctx.env, admin.id);
       return { ok: true as const };
     }),
   ),
@@ -375,7 +375,7 @@ export const trailShippingRouter = t.router({
   status: asking({ asks: ["settings.manage"] }).query(({ ctx }) =>
     handle(ctx, async () => {
       await requireInstance(ctx);
-      return trailShippingStatus(ctx.db, ctx.env.SYSLOG);
+      return trailShippingStatus(ctx.db, ctx.env);
     }),
   ),
 });

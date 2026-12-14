@@ -8,6 +8,10 @@ first.
 
 ## Unreleased
 
+**If your `docker/.env` holds `SMTP_`, `OIDC_` or `SAML_` lines, read them
+before you update.** They had no effect; they now apply, and win over what is
+set in Administration. Remove the ones you no longer mean.
+
 ### Added
 
 - **An identity provider whose certificate your own authority signed** (ADR
@@ -24,6 +28,10 @@ first.
   copies it. `docs/operations.md` has the steps, for OpenID Connect and for
   SAML. With one provider set up, its button on the sign-in page reads "Sign
   in with your organization".
+- **A syslog collector is told which instance speaks.** Each line names its
+  sender by the host of `PUBLIC_URL`. It was the container's identifier, which
+  changes with every update: a rule of your collector's that expects one is to
+  be written again.
 - **A file is read for an import in a process of its own** (ADR 0203). It
   was read in a thread, whose memory ceiling did not always hold: a file
   that took more could end the API process, and every page with it. The
@@ -33,6 +41,12 @@ first.
 
 ### Fixed
 
+- **Mail and single sign-on set in `docker/.env` reach the instance.** The guide
+  said they could be set there, and the Compose files did not pass them on:
+  nothing happened, and nothing said so. `compose.ca.yml` mounts the private
+  authorities that `SMTP_CA_FILE`, `OIDC_CA_FILE` and `SYSLOG_CA_FILE` name.
+- **`anygriddb trail verify` reads what a collector keeps as JSON**, where the
+  message is a field of its own. Every batch was reported missing.
 - **A refused single sign-on says why.** A wrong client secret, a person who
   cancelled, an identity provider that was down, an answer that could not be
   verified and an account linked to another identity were all told as an

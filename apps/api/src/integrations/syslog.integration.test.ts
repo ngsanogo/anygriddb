@@ -60,8 +60,7 @@ describe("sign-in events to a syslog collector", () => {
         JSON.parse(frame.slice(frame.indexOf("{"))) as Record<string, unknown>,
     );
   /** The collectors' run, as the minute's schedule starts it. */
-  const feed = () =>
-    feedSignIns({ db, key: env.AUTH_ENCRYPTION_KEY, syslog: env.SYSLOG });
+  const feed = () => feedSignIns({ db, key: env.AUTH_ENCRYPTION_KEY, env });
   /**
    * Runs it until `done`: the horizon is the cluster's, which the other
    * tests' transactions hold back too.
@@ -268,11 +267,11 @@ describe("sign-in events to a syslog collector", () => {
 
     it("is refused while the environment names one, and saves nothing", async () => {
       await expect(
-        saveSyslog(db, collector, admin, named, {
+        saveSyslog(db, { ...env, SYSLOG: collector }, admin, named, {
           reach: reach("203.0.113.10"),
         }),
       ).rejects.toMatchObject({ code: "set_by_environment" });
-      expect(await publicSyslog(db, undefined)).toEqual({
+      expect(await publicSyslog(db, env)).toEqual({
         configured: false,
         saved: false,
       });
@@ -291,14 +290,14 @@ describe("sign-in events to a syslog collector", () => {
 
     it("is refused on a private address until an administrator allows those", async () => {
       await expect(
-        saveSyslog(db, undefined, admin, named, { reach: reach("10.1.2.3") }),
+        saveSyslog(db, env, admin, named, { reach: reach("10.1.2.3") }),
       ).rejects.toMatchObject({ code: "invalid_syslog_target" });
-      expect(await publicSyslog(db, undefined)).toMatchObject({
+      expect(await publicSyslog(db, env)).toMatchObject({
         configured: false,
       });
       await allowPrivate(true);
       try {
-        const saved = await saveSyslog(db, undefined, admin, named, {
+        const saved = await saveSyslog(db, env, admin, named, {
           reach: reach("10.1.2.3"),
         });
         expect(saved).toMatchObject({
@@ -315,7 +314,7 @@ describe("sign-in events to a syslog collector", () => {
 
     it("is not saved when the collector does not take the event", async () => {
       await expect(
-        saveSyslog(db, undefined, admin, named, {
+        saveSyslog(db, env, admin, named, {
           reach: {
             resolve: () =>
               Promise.resolve([{ address: "203.0.113.10", family: 4 }]),
@@ -323,14 +322,14 @@ describe("sign-in events to a syslog collector", () => {
           },
         }),
       ).rejects.toMatchObject({ code: "syslog_unreachable" });
-      expect(await publicSyslog(db, undefined)).toMatchObject({
+      expect(await publicSyslog(db, env)).toMatchObject({
         configured: false,
       });
     });
 
     it("is saved once it took an event, then gets the trail's events", async () => {
       received.length = 0;
-      const saved = await saveSyslog(db, undefined, admin, named, {
+      const saved = await saveSyslog(db, env, admin, named, {
         ip: "192.0.2.20",
         reach: reach("203.0.113.10"),
       });
@@ -345,10 +344,12 @@ describe("sign-in events to a syslog collector", () => {
       // The event sent to try it, before anything was saved.
       expect(received).toHaveLength(1);
       expect(received[0]).toContain('"detail":"syslog"');
+      // Under the instance's name, not its container's.
+      expect(received[0]).toContain("Z grid.example.org anygriddb - auth - ");
       // The trail's events go to the collector saved.
       await sendSignInToSyslog(
         db,
-        undefined,
+        env,
         {
           id: null,
           action: "account_locked",
@@ -362,30 +363,32 @@ describe("sign-in events to a syslog collector", () => {
         reach("203.0.113.10"),
       );
       expect(received).toHaveLength(2);
-      await sendSyslogTest(db, undefined, admin, reach("203.0.113.10"));
+      await sendSyslogTest(db, env, admin, reach("203.0.113.10"));
       expect(received).toHaveLength(3);
       // Private networks closed again: a collector that now resolves to
       // one is no longer sent to.
       await expect(
-        sendSyslogTest(db, undefined, admin, reach("10.1.2.3")),
+        sendSyslogTest(db, env, admin, reach("10.1.2.3")),
       ).rejects.toMatchObject({ code: "invalid_syslog_target" });
     });
 
     it("gives way to the environment's, and is forgotten when cleared", async () => {
-      expect(await publicSyslog(db, collector)).toMatchObject({
+      expect(
+        await publicSyslog(db, { ...env, SYSLOG: collector }),
+      ).toMatchObject({
         configured: true,
         source: "environment",
         host: collector.host,
         saved: true,
       });
       await clearSyslog(db, admin, "192.0.2.20");
-      expect(await publicSyslog(db, undefined)).toEqual({
+      expect(await publicSyslog(db, env)).toEqual({
         configured: false,
         saved: false,
       });
       // Nothing named: the trail's events go nowhere.
       expect(
-        await sendSignInToSyslog(db, undefined, {
+        await sendSignInToSyslog(db, env, {
           id: null,
           action: "account_locked",
           userId: null,
@@ -396,7 +399,7 @@ describe("sign-in events to a syslog collector", () => {
           occurredAt: new Date().toISOString(),
         }),
       ).toBe(false);
-      await expect(sendSyslogTest(db, undefined, admin)).rejects.toMatchObject({
+      await expect(sendSyslogTest(db, env, admin)).rejects.toMatchObject({
         code: "not_found",
       });
     });
@@ -417,7 +420,11 @@ describe("sign-in events to a syslog collector", () => {
       [author],
     );
     const ship = () =>
-      shipTrail({ db, key: env.AUTH_ENCRYPTION_KEY, syslog: collector });
+      shipTrail({
+        db,
+        key: env.AUTH_ENCRYPTION_KEY,
+        env: { ...env, SYSLOG: collector },
+      });
     const { rows } = await pool.query<{ id: string }>(
       "insert into audit_events (user_id, action) values ($1, 'update') returning id::text as id",
       [author],

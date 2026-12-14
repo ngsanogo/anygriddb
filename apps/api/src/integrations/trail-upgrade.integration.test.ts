@@ -45,7 +45,7 @@ describe("the copy of an instance upgraded to every trail", () => {
         await shipTrail({
           db,
           key: ring,
-          syslog: undefined,
+          env: { PUBLIC_URL: "https://grid.example.org" },
           send,
           runMs: 5_000,
         });

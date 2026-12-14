@@ -164,19 +164,36 @@ function isBatch(value: unknown): value is TrailBatch {
   );
 }
 
+/** How deep in a collector's own JSON the message it took is looked for. */
+const WRAPPED = 4;
+
 /**
- * The batch a line of a collector's file holds: a JSON object, or a syslog
- * line whose message is one. Null when it holds none.
+ * The batch a line of a collector's file holds: the message alone, a syslog
+ * line that ends with it, or the JSON a collector writes about a message,
+ * which holds it in a field under a name of its own. Null when it holds none.
  */
 export function batchOf(line: string): TrailBatch | null {
-  const start = line.indexOf("{");
-  if (start < 0) return null;
-  try {
-    const value: unknown = JSON.parse(line.slice(start));
-    return isBatch(value) ? value : null;
-  } catch {
-    return null;
+  // Every form keeps the word: what lacks it is not read any further.
+  return line.includes("trail_batch") ? batchIn(line, WRAPPED) : null;
+}
+
+function batchIn(value: unknown, depth: number): TrailBatch | null {
+  if (typeof value === "string") {
+    const start = value.indexOf("{");
+    if (start < 0) return null;
+    try {
+      return batchIn(JSON.parse(value.slice(start)), depth);
+    } catch {
+      return null;
+    }
   }
+  if (isBatch(value)) return value;
+  if (depth === 0 || !value || typeof value !== "object") return null;
+  for (const held of Object.values(value)) {
+    const batch = batchIn(held, depth - 1);
+    if (batch) return batch;
+  }
+  return null;
 }
 
 /**

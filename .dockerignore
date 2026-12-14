@@ -12,6 +12,10 @@
 # an instance's data and backups first.
 data
 apps/*/data
+docker/secrets
+docker/own-tls
+docker/own-ca
+docker/managed-ca
 docker/lab/certs
 docker/lab/seeds
 **/coverage

@@ -711,7 +711,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     SAML_TRUST_ADDRESSES: flag(source, "SAML_TRUST_ADDRESSES"),
     SMTP_HOST: source.SMTP_HOST,
     SMTP_PORT: smtpPort,
-    SMTP_USER: source.SMTP_USER,
+    SMTP_USER: source.SMTP_USER || undefined,
     SMTP_PASSWORD: secretFromEnv(source, "SMTP_PASSWORD"),
     SMTP_FROM: source.SMTP_FROM,
     SMTP_TLS_CA: authorityFor(source, "SMTP_CA_FILE", "SMTP_HOST"),
