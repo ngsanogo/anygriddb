@@ -14,6 +14,9 @@ const FORBIDDEN_HEADERS = new Set([
   "trailer",
   "transfer-encoding",
   "upgrade",
+  "webhook-id",
+  "webhook-signature",
+  "webhook-timestamp",
   "x-anygrid-signature",
 ]);
 
@@ -46,13 +49,12 @@ export const webhookSecretsSchema = z
 export type WebhookConfig = z.infer<typeof webhookConfigSchema>;
 export type WebhookSecrets = z.infer<typeof webhookSecretsSchema>;
 
-/** A JSON POST whose body is signed with HMAC-SHA256. */
+/** A JSON POST, signed as Standard Webhooks asks (ADR 0207). */
 export const webhookProvider: NotifyProvider = {
   id: "webhook",
   family: "channel",
   label: "Webhook",
-  docsUrl:
-    "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods/POST",
+  docsUrl: "https://www.standardwebhooks.com/",
   subscribes: true,
   singleton: false,
   fields: [

@@ -441,14 +441,15 @@ describe("notification channels", () => {
     expect(queued).toHaveLength(1);
     const queuedDelivery = queued[0];
     if (!queuedDelivery) throw new Error("missing delivery");
-    const seen: { signature?: string; body?: string } = {};
+    const seen: { id?: string; signature?: string; body?: string } = {};
     await runIntegrationDelivery(
       {
         db,
         key: env.AUTH_ENCRYPTION_KEY,
         log: () => undefined,
         send: (request) => {
-          seen.signature = request.headers?.["x-anygrid-signature"];
+          seen.id = request.headers?.["webhook-id"];
+          seen.signature = request.headers?.["webhook-signature"];
           seen.body = request.body;
           expect(request.headers?.["X-Token"]).toBe("abcdefghij");
           return Promise.resolve({ status: 204, body: "" });
@@ -457,7 +458,8 @@ describe("notification channels", () => {
       queuedDelivery.id,
     );
     expect(seen.body).toContain("job.failed");
-    expect(seen.signature).toMatch(/^sha256=[0-9a-f]{64}$/);
+    expect(seen.signature).toMatch(/^v1,[A-Za-z0-9+/]{43}=$/);
+    expect(JSON.parse(seen.body ?? "{}")).toMatchObject({ id: seen.id });
     const done = await db
       .selectFrom("deliveries")
       .select("status")

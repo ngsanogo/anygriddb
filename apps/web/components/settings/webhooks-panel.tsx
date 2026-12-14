@@ -29,6 +29,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
 import { useWhen } from "../../lib/i18n";
+import { WEBHOOKS_GUIDE_URL } from "../../lib/source-address";
 import { deliveryOutcome } from "./webhook-deliveries";
 
 const EVENTS = ["insert", "update", "delete", "status", "import"] as const;
@@ -592,7 +593,15 @@ export function WebhooksPanel(props: {
       )}
       {secret ? (
         <p className="text-xs">
-          {t`Signing secret, shown once:`} <code>{secret}</code>
+          {t`Signing secret, shown once:`} <code>{secret}</code>{" "}
+          <a
+            className="text-primary underline"
+            href={WEBHOOKS_GUIDE_URL}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            {t`How to check a call`}
+          </a>
         </p>
       ) : null}
       {journal ? (

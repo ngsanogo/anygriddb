@@ -1,5 +1,5 @@
-import { createHmac } from "node:crypto";
 import { webhookConfigSchema, webhookSecretsSchema } from "@anygriddb/core";
+import { formerSignature, signedHeaders } from "../../outbound/index.js";
 import type { Outbound, OutboundResponse } from "../outbound.js";
 
 export type NotifyPayload = {
@@ -25,10 +25,6 @@ export function webhookBody(event: NotifyPayload): string {
   });
 }
 
-function signWebhook(secret: string, body: string): string {
-  return createHmac("sha256", secret).update(body).digest("hex");
-}
-
 export async function sendWebhook(input: {
   config: unknown;
   secrets: unknown;
@@ -48,7 +44,9 @@ export async function sendWebhook(input: {
       headers: {
         ...(secrets.headers ?? {}),
         "content-type": "application/json",
-        "x-anygrid-signature": `sha256=${signWebhook(secrets.secret, body)}`,
+        ...signedHeaders({ secret: secrets.secret, id: input.event.id, body }),
+        // Deprecated in 0.29.0, gone in 1.0.0 (ADR 0207).
+        "x-anygrid-signature": `sha256=${formerSignature(secrets.secret, body)}`,
       },
     },
     input.allowPrivate,

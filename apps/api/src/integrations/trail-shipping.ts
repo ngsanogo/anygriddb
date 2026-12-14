@@ -366,7 +366,10 @@ async function collectors(
   // the same number, the same content.
   return async (batch) => {
     const body = JSON.stringify(batch);
-    if (https) await postToSiem(deps.db, deps.key, body);
+    if (https) {
+      const id = `trail-batch-${String(batch.batch)}`;
+      await postToSiem(deps.db, deps.key, { id, body });
+    }
     if (syslog) await sendTrailToSyslog(deps.db, deps.env, body);
   };
 }

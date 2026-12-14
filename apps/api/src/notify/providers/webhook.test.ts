@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
+import { expectSigned } from "../../outbound/signed.test-helpers.js";
 import { sendWebhook, webhookBody } from "./webhook";
 
 describe("webhook delivery", () => {
@@ -13,7 +14,7 @@ describe("webhook delivery", () => {
   const secret = "a-long-enough-secret";
 
   it("posts the event as JSON and signs those bytes", async () => {
-    let seen: { url?: string; body?: string; signature?: string } = {};
+    let seen: { url?: string; body?: string; former?: string } = {};
     const response = await sendWebhook({
       config: { url: "https://hooks.example.com/in" },
       secrets: { secret, headers: { "X-Token": "abcdefghi" } },
@@ -23,8 +24,14 @@ describe("webhook delivery", () => {
         seen = {
           url: request.url,
           body: request.body,
-          signature: request.headers?.["x-anygrid-signature"],
+          former: request.headers?.["x-anygrid-signature"],
         };
+        expectSigned(
+          { headers: request.headers ?? {}, body: request.body ?? "" },
+          secret,
+        );
+        // The event's own id, so that an attempt again is the same call.
+        expect(request.headers?.["webhook-id"]).toBe(event.id);
         expect(request.headers?.["content-type"]).toBe("application/json");
         expect(request.headers?.["X-Token"]).toBe("abcdefghi");
         return Promise.resolve({ status: 204, body: "" });
@@ -32,7 +39,8 @@ describe("webhook delivery", () => {
     });
     const body = webhookBody(event);
     expect(seen.body).toBe(body);
-    expect(seen.signature).toBe(
+    // What receivers read before 0.29.0, sent until 1.0.0.
+    expect(seen.former).toBe(
       `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`,
     );
     expect(seen.url).toBe("https://hooks.example.com/in");

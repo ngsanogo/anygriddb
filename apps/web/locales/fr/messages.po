@@ -2146,6 +2146,10 @@ msgstr "Lien d’une inscription"
 msgid "A signature is its signer's own: the person signs it themselves"
 msgstr "Une signature appartient à qui signe : la personne signe elle-même"
 
+#: components/settings/base-settings.tsx
+msgid "A signed HTTPS call (Standard Webhooks) or an email, on every write."
+msgstr "Un appel HTTPS signé (Standard Webhooks) ou un email, à chaque écriture."
+
 #: components/shell/new-table-dialog.tsx
 msgid "A single Name field."
 msgstr "Un seul champ Nom."
@@ -3363,8 +3367,8 @@ msgid "AnyGridDB is free software: you may use it, study it, share it, and chang
 msgstr "AnyGridDB est un logiciel libre : vous pouvez l’utiliser, l’étudier, le partager et le modifier selon la licence MIT."
 
 #: components/admin/notify-common.tsx
-msgid "AnyGridDB POSTs the event as JSON and signs those bytes with HMAC-SHA256. The signature is the x-anygrid-signature header."
-msgstr "AnyGridDB envoie l’événement en JSON et signe ces octets en HMAC-SHA256. La signature est l’en-tête x-anygrid-signature."
+msgid "AnyGridDB POSTs the event as JSON and signs the call as Standard Webhooks asks: its webhook-signature header says it comes from here."
+msgstr "AnyGridDB envoie l’événement en JSON et signe l’appel comme le demande Standard Webhooks : son en-tête webhook-signature dit qu’il vient d’ici."
 
 #: components/record/row-status.tsx
 msgid "AnyGridDB refuses any change to this row. The client's database can still be changed by its other applications: AnyGridDB compares the row with its sealed values and warns if it changes."
@@ -7568,10 +7572,6 @@ msgstr "Histogramme"
 msgid "History"
 msgstr "Historique"
 
-#: components/admin/integrations-tab.tsx
-msgid "HMAC secret"
-msgstr "Secret HMAC"
-
 #: components/admin/account-actions.tsx
 msgid "Holds a role of Administration: administrators only"
 msgstr "A un rôle dans l’Administration : les administrateurs seulement"
@@ -7637,6 +7637,10 @@ msgstr "Combien de valeurs sont des nombres."
 #: components/fields/formula-docs.ts
 msgid "How many values in all, blanks included."
 msgstr "Combien de valeurs en tout, vides comprises."
+
+#: components/settings/webhooks-panel.tsx
+msgid "How to check a call"
+msgstr "Comment vérifier un appel"
 
 #: components/settings/webhooks-panel.tsx
 msgid "HTTP header"
@@ -13774,10 +13778,6 @@ msgstr "Signée"
 msgid "Signed by {name} on {date}: “{meaning}”"
 msgstr "Signée par {name} le {date} : « {meaning} »"
 
-#: components/settings/base-settings.tsx
-msgid "Signed HTTPS POST (HMAC-SHA256) or email, on every write."
-msgstr "POST HTTPS signé (HMAC-SHA256) ou email, à chaque écriture."
-
 #: components/admin/auth-labels.ts
 #: components/admin/sessions-tab.tsx
 msgid "Signed in"
@@ -13815,6 +13815,7 @@ msgstr "Certificat de signature"
 msgid "Signing in, codes and links"
 msgstr "Connexion, codes et liens"
 
+#: components/admin/integrations-tab.tsx
 #: components/admin/notify-common.tsx
 msgid "Signing secret"
 msgstr "Secret de signature"

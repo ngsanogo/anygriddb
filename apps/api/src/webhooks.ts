@@ -1,5 +1,5 @@
 import type { KeyRing } from "./auth/key-ring.js";
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   AppError,
   effectiveTableRole,
@@ -33,8 +33,11 @@ import {
 import { sendMail, smtpReady, type SmtpConfig } from "./mail.js";
 import {
   assertOutboundTarget,
+  formerSignature,
+  newSigningSecret,
   outboundFailureText,
   postOutbound,
+  signedHeaders,
 } from "./outbound/index.js";
 import {
   addDeliveries,
@@ -68,10 +71,6 @@ export async function assertPublicHttps(target: string): Promise<URL> {
   } catch (error) {
     throw new AppError("invalid_webhook", { cause: error });
   }
-}
-
-export function signBody(secret: string, body: string): string {
-  return createHmac("sha256", secret).update(body).digest("hex");
 }
 
 /**
@@ -133,7 +132,7 @@ export async function createWebhook(
   if (input.kind === "http") {
     await assertPublicHttps(input.target);
   }
-  const secret = randomBytes(32).toString("base64url");
+  const secret = newSigningSecret();
   const sealed = encryptSecret(secret, key, "webhook");
   const inserted = await withAudit(
     db,
@@ -547,8 +546,8 @@ async function send(
   payload: unknown,
 ): Promise<number> {
   const body = JSON.stringify(payload);
+  const { id, event } = payload as Pick<WebhookPayload, "id" | "event">;
   if (hook.kind === "smtp") {
-    const event = (payload as { event?: unknown }).event;
     // A payload for a program to read: under the instance's name, and
     // nothing after it, so no signature.
     const voice = await readMailVoice(deps.db);
@@ -557,7 +556,7 @@ async function send(
       { sender: voice.sender, signature: null },
       {
         to: hook.target,
-        subject: `${voice.name} ${String(event)}${hook.name ? ` · ${hook.name}` : ""}`,
+        subject: `${voice.name} ${event}${hook.name ? ` · ${hook.name}` : ""}`,
         text: JSON.stringify(payload, null, 2),
       },
     );
@@ -569,14 +568,15 @@ async function send(
     deps.key,
     "webhook",
   );
-  const deliveryId = (payload as { id?: unknown }).id;
   const status = await postOutbound(hook.target, body, {
     ...openHeaders(hook, deps.key),
     "content-type": "application/json",
     "user-agent": "AnyGridDB-Webhook/2",
-    "x-anygrid-event": String((payload as { event?: unknown }).event),
-    "x-anygrid-delivery": typeof deliveryId === "string" ? deliveryId : "",
-    "x-anygrid-signature": `sha256=${signBody(secret, body)}`,
+    ...signedHeaders({ secret, id, body }),
+    // Deprecated in 0.29.0, gone in 1.0.0 (ADR 0207).
+    "x-anygrid-event": event,
+    "x-anygrid-delivery": id,
+    "x-anygrid-signature": `sha256=${formerSignature(secret, body)}`,
   });
   if (status < 200 || status >= 300) {
     throw new Error(`HTTP ${status}`);

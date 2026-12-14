@@ -21,7 +21,7 @@ import {
   pinAgent,
 } from "../outbound/local-https.test-helpers.js";
 import { issueAuthority, issueServer } from "../tls/certificate.js";
-import { signBody } from "../webhooks.js";
+import { expectSigned } from "../outbound/signed.test-helpers.js";
 import { adminBench } from "./admin-bench.test-helpers.js";
 import {
   enrollTotp,
@@ -162,7 +162,11 @@ describe("collectors and identity providers, in Administration", () => {
   /** The collector the environment names. */
   let operator: Awaited<ReturnType<typeof syslogCollector>>;
   let away = 0;
-  const posts: Array<{ path: string; signature: string; body: string }> = [];
+  const posts: Array<{
+    path: string;
+    headers: IncomingMessage["headers"];
+    body: string;
+  }> = [];
   let siemAnswer = 204;
   /** Discovery documents by path: the provider's own, and two it refuses. */
   const discovery = new Map<string, object>([
@@ -209,7 +213,7 @@ describe("collectors and identity providers, in Administration", () => {
       if (request.method === "POST" && path.startsWith("/siem")) {
         posts.push({
           path,
-          signature: String(request.headers["x-anygriddb-signature"] ?? ""),
+          headers: request.headers,
           body: Buffer.concat(chunks).toString("utf8"),
         });
         response.writeHead(siemAnswer).end();
@@ -459,12 +463,14 @@ describe("collectors and identity providers, in Administration", () => {
         ip: null,
         occurredAt: expect.any(String),
       });
-      expect(first?.signature).toBe(signBody(SIEM_SECRET, first?.body ?? ""));
+      if (!first) throw new Error("nothing was sent");
+      expectSigned(first, SIEM_SECRET);
       await admin.call().admin.siem.update({ url: `${SIEM_URL}/events` });
       await admin.call().admin.siem.test();
       const [moved] = posts.splice(0);
       expect(moved?.path).toBe("/siem/events");
-      expect(moved?.signature).toBe(signBody(SIEM_SECRET, moved?.body ?? ""));
+      if (!moved) throw new Error("nothing was sent");
+      expectSigned(moved, SIEM_SECRET);
     });
 
     it("says when the collector refuses the test event", async () => {

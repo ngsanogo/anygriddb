@@ -16,13 +16,13 @@ its identifier: no name of yours leaves the instance.
 ## A signed webhook
 
 The channel is an HTTPS address. AnyGridDB POSTs the event as JSON and
-signs those exact bytes with HMAC-SHA256. The header is
-`x-anygrid-signature: sha256=` and the hex digest. The signing secret
-is at least 16 characters. It is stored encrypted and is not shown
-again; leave the field blank when you change something else.
+signs the call as it signs a table's webhooks:
+[Check who calls](webhooks.md#check-who-calls) says how to verify it. The
+signing secret is at least 16 characters. It is stored encrypted and is
+not shown again; leave the field blank when you change something else.
 
 Optional headers are one per line, `Name: value`. They are stored the
-same way. `Content-Type` and `x-anygrid-signature` are set by
+same way. `Content-Type` and the headers of the signature are set by
 AnyGridDB.
 
 ```json
@@ -38,8 +38,7 @@ AnyGridDB.
 `subject` and `fields` are identifiers and codes. They are not a row,
 an address, or a secret. The address of the page is not in this JSON.
 
-Check the signature over the raw body with the secret, and reject a
-body whose digest does not match. A delivery waits at most ten
+A delivery waits at most ten
 seconds. It is tried again after one minute, five minutes, and thirty
 minutes. The same subject is not sent twice inside five minutes, and a
 channel starts at most twenty deliveries an hour. After five exhausted
