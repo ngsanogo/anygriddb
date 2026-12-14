@@ -21,6 +21,9 @@ you have starts again. `docs/operations.md`, "Update AnyGridDB", gives the steps
   libraries for most languages verify. A call kept and sent again later is told
   from a new one. The new guide `docs/integrations/webhooks.md` says what a
   webhook sends and how to check it.
+- **The demonstration's file is attested**, as the archive is:
+  `gh attestation verify anygriddb-demo.yml --repo ngsanogo/anygriddb` says which
+  run of which workflow wrote it.
 
 ### Deprecated
 

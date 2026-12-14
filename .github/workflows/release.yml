@@ -417,12 +417,14 @@ jobs:
           subject-digest: ${{ steps.pin.outputs.digest }}
           push-to-registry: true
 
-      # The archive names that image by its digest: checked before it is
-      # unpacked, it answers for both.
-      - name: Attest the archive's provenance
+      # The archive and the demonstration's file name that image by its
+      # digest: checked before they are used, they answer for it too.
+      - name: Attest the provenance of what is downloaded
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/anygriddb.tar.gz
+          subject-path: |
+            ${{ runner.temp }}/anygriddb.tar.gz
+            ${{ runner.temp }}/anygriddb-demo.yml
 
       - name: Release notes from annotated tag
         env:
