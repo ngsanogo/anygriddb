@@ -164,5 +164,20 @@ describe("disk file store", () => {
   it("checks that its folder can be written", async () => {
     const files = await store();
     await expect(files.check()).resolves.toBeUndefined();
+    const closed = new DiskStore(join(files.root, "file", "below"));
+    await writeFile(join(files.root, "file"), "x");
+    await expect(closed.check()).rejects.toThrow();
+  });
+
+  it("never leaves its folder empty, and counts what keeps it so for nothing", async () => {
+    const files = await store();
+    await files.check();
+    await files.check();
+    expect(await readdir(files.root)).toEqual([".keep"]);
+    const listed = [];
+    for await (const entry of files.list()) listed.push(entry);
+    expect(listed).toEqual([]);
+    expect(await files.tidy(new Date(Date.now() + 86_400_000))).toBe(0);
+    expect(await readdir(files.root)).toEqual([".keep"]);
   });
 });

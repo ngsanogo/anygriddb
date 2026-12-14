@@ -24,6 +24,14 @@ import { AppError } from "@anygriddb/core";
 const TYPE_SUFFIX = ".type";
 const TEMP_MARK = ".tmp-";
 
+/**
+ * Keeps the folder from ever being empty. Podman gives an empty volume to
+ * the user of whichever container mounts it next: one made by a backup or
+ * a restore, which run as root, would leave AnyGridDB a folder it cannot
+ * write to.
+ */
+const KEPT = ".keep";
+
 /** The volume has no room left, or the quota of its owner is spent. */
 function outOfRoom(error: unknown): boolean {
   return (
@@ -215,5 +223,7 @@ export class DiskStore implements FileStore {
     );
     await this.writeAtomic(probe, (handle) => handle.writeFile("ok"));
     await rm(probe, { force: true });
+    // Opened to append: made when it is missing, left as it is otherwise.
+    await (await open(join(this.root, KEPT), "a", 0o640)).close();
   }
 }

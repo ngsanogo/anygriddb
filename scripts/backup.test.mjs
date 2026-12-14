@@ -53,7 +53,7 @@ case " $* " in
   *" pg_dump -U anygriddb_backup "*) echo dump; exit 0 ;;
   *" pg_dump "*) echo "not the backup's role" >&2; exit 1 ;;
   *" run "*)
-    while [ "$1" != "postgres:18" ]; do shift; done
+    while [ "$1" != "docker.io/library/postgres:18" ]; do shift; done
     shift
     exec "$@" ;;
 esac

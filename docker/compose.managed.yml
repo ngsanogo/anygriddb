@@ -45,7 +45,7 @@ services:
     security_opt:
       - no-new-privileges:true
     # Nothing is written to the image: what the instance keeps is on its
-    # volumes, and /tmp is one too (below).
+    # volumes, and what it works on is in one too (TMPDIR, below).
     read_only: true
     cap_drop:
       - ALL
@@ -59,6 +59,7 @@ services:
       AUTH_ENCRYPTION_KEY: ${AUTH_ENCRYPTION_KEY:?set AUTH_ENCRYPTION_KEY in docker/.env}
       AUTH_ENCRYPTION_PREVIOUS_KEYS: ${AUTH_ENCRYPTION_PREVIOUS_KEYS:-}
       PORT: "4000"
+      TMPDIR: /scratch
       PUBLIC_URL: ${PUBLIC_URL:-https://localhost:3000}
       TLS_NAMES: ${TLS_NAMES:-}
       TLS_CERT_FILE: ${TLS_CERT_FILE:-}
@@ -109,11 +110,12 @@ services:
     volumes:
       - files_data:/data/files
       - tls_data:/data/tls
-      - ./managed-ca:/managed-ca:ro
+      - ./managed-ca:/managed-ca:ro,z
       # What comes in or goes out (an upload, an import, an export, a
-      # snapshot) is written whole to /tmp on its way: on disk, never in
-      # memory, in a volume that goes with the container.
-      - /tmp
+      # snapshot) is written whole here on its way (TMPDIR): on disk, never
+      # in memory, in a volume that goes with the container. Not /tmp, over
+      # which Podman mounts memory when a container is read-only.
+      - /scratch
     ports:
       - "3000:4000"
     healthcheck:

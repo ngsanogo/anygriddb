@@ -107,7 +107,7 @@ services:
   # scripts/upgrade-postgres.sh, which alone lets it through. It also stops
   # a new cluster asked to make AnyGridDB's role under the superuser's name.
   postgres-upgrade-check:
-    image: postgres:18
+    image: docker.io/library/postgres:18
     restart: "no"
     network_mode: none
     security_opt:
@@ -145,7 +145,7 @@ services:
       - postgres_18:/new:ro
 
   db:
-    image: postgres:18
+    image: docker.io/library/postgres:18
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -356,7 +356,7 @@ services:
     security_opt:
       - no-new-privileges:true
     # Nothing is written to the image: what the instance keeps is on its
-    # volumes, and /tmp is one too (below).
+    # volumes, and what it works on is in one too (TMPDIR, below).
     read_only: true
     cap_drop:
       - ALL
@@ -371,6 +371,7 @@ services:
       AUTH_ENCRYPTION_KEY: ${AUTH_ENCRYPTION_KEY:?set AUTH_ENCRYPTION_KEY in docker/.env, or run scripts/compose.sh}
       AUTH_ENCRYPTION_PREVIOUS_KEYS: ${AUTH_ENCRYPTION_PREVIOUS_KEYS:-}
       PORT: "4000"
+      TMPDIR: /scratch
       # Canonical HTTPS origin people open: links, cookies, passkeys (RP ID),
       # and the certificate's primary name. Use a hostname for passkeys; an
       # IP alone keeps HTTPS and TOTP (ADR 0029).
@@ -441,9 +442,10 @@ services:
       - tls_data:/data/tls
       - service_certs:/certs:ro
       # What comes in or goes out (an upload, an import, an export, a
-      # snapshot) is written whole to /tmp on its way: on disk, never in
-      # memory, in a volume that goes with the container.
-      - /tmp
+      # snapshot) is written whole here on its way (TMPDIR): on disk, never
+      # in memory, in a volume that goes with the container. Not /tmp, over
+      # which Podman mounts memory when a container is read-only.
+      - /scratch
     ports:
       - "3000:4000"
     depends_on:
@@ -466,7 +468,9 @@ services:
   # from the application, which can then neither read them nor remove them:
   # it listens to nothing, and only reads the files and the database. A
   # backup is as safe as its disk: BACKUP_SERVICE_DIR names a folder of
-  # another one, writable by the user 1000, in place of the volume.
+  # another one, writable by the user 1000, in place of the volume. A
+  # folder is relabelled for the container (`z`), as SELinux asks; a
+  # volume is already, and Compose warns of one that says so.
   backup:
     <<: *anygriddb-image
     restart: unless-stopped
@@ -510,7 +514,7 @@ services:
       - tls_data:/source/tls_data:ro
       - service_certs:/certs:ro
       - backup_secret:/backup-secret:ro
-      - ${BACKUP_SERVICE_DIR:-backups_data}:/backups
+      - ${BACKUP_SERVICE_DIR:-backups_data}:/backups${BACKUP_SERVICE_DIR:+:z}
     depends_on:
       certs:
         condition: service_completed_successfully
