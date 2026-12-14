@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FOLDED_TOOLS, navigationMode, watched } from "./narrow-screen";
+import {
+  FOLDED_NAVIGATION,
+  FOLDED_TOOLS,
+  navigationMode,
+  watched,
+} from "./narrow-screen";
 
 describe("navigationMode", () => {
   it("opens the navigation on the page it was opened on", () => {
@@ -33,6 +38,18 @@ describe("watched", () => {
     });
     return listeners;
   }
+
+  it("folds the navigation on a tablet held upright, not on a laptop", () => {
+    for (const [width, folded] of [
+      [390, true],
+      [768, true],
+      [1023, true],
+      [1024, false],
+    ] as const) {
+      windowOf(width);
+      expect(watched(FOLDED_NAVIGATION).matches(), String(width)).toBe(folded);
+    }
+  });
 
   it("folds a table's tools beside the navigation of a laptop", () => {
     windowOf(1024);

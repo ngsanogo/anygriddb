@@ -151,14 +151,16 @@ export function GroupsTab() {
                 <Link
                   to="/admin/people/groups/$groupId"
                   params={{ groupId: group.id }}
-                  className="flex items-center gap-3 px-3 py-2 hover:bg-muted/50"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 hover:bg-muted/50"
                 >
                   <UsersRound
                     className="h-5 w-5 shrink-0 text-muted-foreground"
                     aria-hidden
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{group.displayName}</p>
+                    <p className="font-medium break-words">
+                      {group.displayName}
+                    </p>
                     <p className="truncate text-xs text-muted-foreground">
                       {group.provider === null
                         ? t`Local`
@@ -166,17 +168,20 @@ export function GroupsTab() {
                       {group.description ? ` · ${group.description}` : null}
                     </p>
                   </div>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {plural(group.members, {
-                      one: `# member`,
-                      other: `# members`,
-                    })}
-                  </span>
-                  <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
-                    {plural(group.bases, {
-                      one: `# base`,
-                      other: `# bases`,
-                    })}
+                  {/* On a phone, under the name, which keeps its line. */}
+                  <span className="flex shrink-0 gap-3 text-xs text-muted-foreground max-md:basis-full max-md:pl-8">
+                    <span>
+                      {plural(group.members, {
+                        one: `# member`,
+                        other: `# members`,
+                      })}
+                    </span>
+                    <span className="md:w-20 md:text-right">
+                      {plural(group.bases, {
+                        one: `# base`,
+                        other: `# bases`,
+                      })}
+                    </span>
                   </span>
                 </Link>
               </li>

@@ -694,7 +694,7 @@ export function FormView(props: ViewProps) {
                   key={column.name}
                   className="flex flex-col gap-1 rounded-md border border-transparent px-0.5 py-0.5 text-sm hover:border-border"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <Checkbox
                       checked={included}
                       disabled={byTable}
@@ -703,7 +703,7 @@ export function FormView(props: ViewProps) {
                         update({ hidden: !event.target.checked })
                       }
                     />
-                    <span className="min-w-0 flex-1 truncate">
+                    <span className="min-w-0 flex-1 break-words">
                       {column.label}
                     </span>
                     {place >= 0 ? (
@@ -730,62 +730,63 @@ export function FormView(props: ViewProps) {
                         </Button>
                       </span>
                     ) : null}
-                    <label className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <Checkbox
-                        checked={field?.required === true}
-                        disabled={!included || byTable}
-                        onChange={(event) =>
-                          update({ required: event.target.checked })
-                        }
-                      />
-                      {t`Required`}
-                    </label>
-                    {included &&
-                    !byTable &&
-                    (earlier.length > 0 || held.has(column.name)) ? (
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            size="icon"
-                            variant={conditions > 0 ? "outline" : "ghost"}
-                            className="h-6 w-6"
-                            aria-label={
-                              conditions > 0
-                                ? t`Display condition of ${{ field: column.label }}: ${{ count: conditions }}`
-                                : t`Show ${{ field: column.label }} on a condition`
-                            }
-                          >
-                            <Filter className="h-3.5 w-3.5" aria-hidden />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-[36rem] max-w-[95vw]">
-                          <p className="mb-2 text-xs text-muted-foreground">
-                            {t`Show “${{ field: column.label }}” only when earlier answers match:`}
-                          </p>
-                          <FilterBuilder
-                            group={
-                              field?.showIf ?? {
-                                conjunction: "and",
-                                conditions: [],
-                              }
-                            }
-                            columns={earlier}
-                            people={table.people}
-                            onChange={(group) =>
-                              update({
-                                showIf:
-                                  group.conditions.length > 0
-                                    ? group
-                                    : undefined,
-                              })
-                            }
-                          />
-                        </PopoverContent>
-                      </Popover>
-                    ) : null}
                   </div>
                   {included ? (
                     <div className="ml-6 flex flex-col gap-1">
+                      <div className="flex min-h-6 items-center justify-between gap-2">
+                        <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Checkbox
+                            checked={field?.required === true}
+                            disabled={byTable}
+                            onChange={(event) =>
+                              update({ required: event.target.checked })
+                            }
+                          />
+                          {t`Required`}
+                        </label>
+                        {!byTable &&
+                        (earlier.length > 0 || held.has(column.name)) ? (
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                size="icon"
+                                variant={conditions > 0 ? "outline" : "ghost"}
+                                className="h-6 w-6"
+                                aria-label={
+                                  conditions > 0
+                                    ? t`Display condition of ${{ field: column.label }}: ${{ count: conditions }}`
+                                    : t`Show ${{ field: column.label }} on a condition`
+                                }
+                              >
+                                <Filter className="h-3.5 w-3.5" aria-hidden />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[36rem] max-w-[95vw]">
+                              <p className="mb-2 text-xs text-muted-foreground">
+                                {t`Show “${{ field: column.label }}” only when earlier answers match:`}
+                              </p>
+                              <FilterBuilder
+                                group={
+                                  field?.showIf ?? {
+                                    conjunction: "and",
+                                    conditions: [],
+                                  }
+                                }
+                                columns={earlier}
+                                people={table.people}
+                                onChange={(group) =>
+                                  update({
+                                    showIf:
+                                      group.conditions.length > 0
+                                        ? group
+                                        : undefined,
+                                  })
+                                }
+                              />
+                            </PopoverContent>
+                          </Popover>
+                        ) : null}
+                      </div>
                       <Input
                         aria-label={t`Label for ${{ field: column.label }}`}
                         className="h-7 text-xs"

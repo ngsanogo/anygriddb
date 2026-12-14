@@ -46,7 +46,7 @@ export function useAccountChoices(typed: string, enabled: boolean) {
 export function AccountName({ name, email }: { name: string; email: string }) {
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="truncate text-sm">{name}</span>
+      <span className="text-sm break-words md:truncate">{name}</span>
       <span className="truncate text-xs text-muted-foreground">{email}</span>
     </span>
   );

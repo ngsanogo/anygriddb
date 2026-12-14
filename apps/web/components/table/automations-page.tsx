@@ -1874,7 +1874,7 @@ export function AutomationsPage(props: {
       />
     ) : null;
   return (
-    <div className="grid gap-6 md:grid-cols-[18rem_minmax(0,1fr)] md:items-start">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[18rem_minmax(0,1fr)] md:items-start">
       <section
         aria-label={t`Automations of ${{ table: table.table.name }}`}
         className={cn(
@@ -1927,7 +1927,7 @@ export function AutomationsPage(props: {
                     aria-current={
                       automation.id === props.automationId ? "page" : undefined
                     }
-                    className="block truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    className="block rounded-sm font-medium break-words hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {automation.name}
                   </Link>

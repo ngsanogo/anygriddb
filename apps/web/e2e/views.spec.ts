@@ -824,11 +824,10 @@ test.describe("a dashboard", () => {
     await expect(
       pivot.getByRole("row", { name: /^Total/ }).getByRole("cell"),
     ).toHaveText(["€34.20", "€1,200.50", "€100.00", "€1,334.70"]);
-    // On a tablet, beside the navigation, and on a phone, the widgets
-    // stand one under another, each as wide as the page: twelve columns
-    // have no room there.
+    // In a narrow window and on a phone, the widgets stand one under
+    // another, each as wide as the page: twelve columns have no room there.
     for (const [width, room] of [
-      [768, 480],
+      [700, 652],
       [390, 342],
     ] as const) {
       await page.setViewportSize({ width, height: 844 });

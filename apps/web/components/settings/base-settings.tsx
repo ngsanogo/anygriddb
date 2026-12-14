@@ -765,7 +765,7 @@ function TableAccess({
             });
           }}
         >
-          <div className="flex min-w-60 flex-1 flex-col gap-1">
+          <div className="flex min-w-[min(100%,24rem)] flex-1 flex-col gap-1">
             <Label htmlFor={`table-group-${tableId}`}>
               {t`Give a group a role on ${{ table: name }}`}
             </Label>

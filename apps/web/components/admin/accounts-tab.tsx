@@ -433,20 +433,27 @@ export function AccountsTab({
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-2">
                       <Avatar name={user.displayName} />
-                      <div className="min-w-0">
+                      {/* On a phone a long name takes two lines: the column
+                        of the actions, which stays, covered its end. */}
+                      <div className="flex min-w-0 items-center gap-2 max-md:w-44 max-md:flex-wrap max-md:gap-y-0.5">
                         <Link
                           to="/admin/people/accounts/$userId"
                           params={{ userId: user.id }}
-                          className="block truncate font-medium hover:underline"
+                          className="block min-w-0 font-medium break-words hover:underline md:truncate"
                         >
                           {user.displayName}
                         </Link>
+                        {user.isAdmin ? (
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
+                            {t`Administrator`}
+                          </span>
+                        ) : null}
+                        {self ? (
+                          <span className="text-xs text-muted-foreground md:hidden">
+                            {t`You`}
+                          </span>
+                        ) : null}
                       </div>
-                      {user.isAdmin ? (
-                        <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
-                          {t`Administrator`}
-                        </span>
-                      ) : null}
                     </div>
                   </td>
                   <td className="px-3 py-2 text-xs">{user.email}</td>
@@ -464,7 +471,7 @@ export function AccountsTab({
                   <ActionsCell>
                     <div className="flex items-center justify-end gap-1">
                       {self ? (
-                        <span className="px-2 text-xs text-muted-foreground">
+                        <span className="px-2 text-xs text-muted-foreground max-md:hidden">
                           {t`You`}
                         </span>
                       ) : (
