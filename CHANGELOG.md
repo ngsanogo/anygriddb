@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.29.1 - 2026-12-15
+
 ### Fixed
 
 - On a phone or a tablet, the members and groups in a base's settings show
