@@ -2543,10 +2543,19 @@ msgstr "Actions in an automation"
 msgid "Actions inside a condition or a loop"
 msgstr "Actions inside a condition or a loop"
 
+#: components/history/earlier.tsx
+msgctxt "a setting of a webhook, an automation"
+msgid "Active"
+msgstr "Active"
+
 #: components/admin/account-page.tsx
 #: components/admin/accounts-tab.tsx
-#: components/history/earlier.tsx
+msgctxt "account"
+msgid "Active"
+msgstr "Active"
+
 #: components/settings/webhooks-panel.tsx
+msgctxt "webhook"
 msgid "Active"
 msgstr "Active"
 
@@ -2963,11 +2972,15 @@ msgstr "Alert: storage nearly full"
 msgid "Alerts"
 msgstr "Alerts"
 
-#: components/admin/accounts-tab.tsx
 #: components/admin/sign-in-trail.tsx
 #: components/admin/support-tab.tsx
 #: components/admin/trails.tsx
 #: components/reviews/review-lines.tsx
+msgid "All"
+msgstr "All"
+
+#: components/admin/accounts-tab.tsx
+msgctxt "accounts"
 msgid "All"
 msgstr "All"
 
@@ -4174,6 +4187,11 @@ msgid "Certificate verified against"
 msgstr "Certificate verified against"
 
 #: components/admin/account-handoff.tsx
+msgid "Change"
+msgstr "Change"
+
+#: components/settings/webhooks-panel.tsx
+msgctxt "webhook event"
 msgid "Change"
 msgstr "Change"
 
@@ -5621,6 +5639,11 @@ msgid "Deleting rows is not allowed on this table: an administrator can enable i
 msgstr "Deleting rows is not allowed on this table: an administrator can enable it in its source"
 
 #: components/settings/webhooks-panel.tsx
+msgctxt "webhook event"
+msgid "Deletion"
+msgstr "Deletion"
+
+#: components/settings/webhooks-panel.tsx
 msgid "Deliveries are kept for 30 days. A failed delivery is retried three times."
 msgstr "Deliveries are kept for 30 days. A failed delivery is retried three times."
 
@@ -5946,7 +5969,6 @@ msgstr "Earliest date"
 #: components/admin/sources-tab.tsx
 #: components/dashboards/dashboard-board.tsx
 #: components/record/record-panel.tsx
-#: components/settings/webhooks-panel.tsx
 #: components/table/use-row-writes.ts
 msgid "Edit"
 msgstr "Edit"
@@ -8904,10 +8926,14 @@ msgstr "Lock, sign and unlock rows, and take the steps a status circuit gives ow
 msgid "locked"
 msgstr "locked"
 
-#: components/admin/accounts-tab.tsx
 #: components/record/circuit-labels.ts
 #: components/record/row-status.tsx
 #: lib/known-text.ts
+msgid "Locked"
+msgstr "Locked"
+
+#: components/admin/accounts-tab.tsx
+msgctxt "account"
 msgid "Locked"
 msgstr "Locked"
 
