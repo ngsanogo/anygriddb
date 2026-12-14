@@ -4,6 +4,7 @@ import {
   isIsoDateTime,
   listText,
   parseDelimited,
+  personIds,
   readCellValue,
 } from "@anygriddb/core";
 import { plural } from "@lingui/core/macro";
@@ -77,10 +78,10 @@ export function toTsv(
           const value = row[column.name as keyof RowItem];
           // A list as an export writes it, which a paste reads back item
           // by item: an option or a name holding a comma stays whole.
-          if (column.fieldType === "user" && Array.isArray(value)) {
+          if (column.holds === "people" && Array.isArray(value)) {
             return tsvCell(
               listText(
-                value.map((id) => people.get(String(id))?.displayName ?? ""),
+                personIds(value).map((id) => people.get(id)?.displayName ?? ""),
               ),
               alone,
             );

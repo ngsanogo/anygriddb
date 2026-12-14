@@ -59,6 +59,11 @@ export function Spinner({ className }: { className?: string }) {
   );
 }
 
+/**
+ * A person's initials, beside their name or on a button that says it: they
+ * are drawn, and no text of the page, or the name would be read out, found
+ * and copied with them.
+ */
 export function Avatar({
   name,
   className,
@@ -86,13 +91,13 @@ export function Avatar({
   ];
   return (
     <span
+      aria-hidden
       title={name}
+      data-initials={initials || "?"}
       className={cn(
-        `opt-${tones[hash % tones.length]} inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-micro font-semibold`,
+        `opt-${tones[hash % tones.length]} inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-micro font-semibold before:content-[attr(data-initials)]`,
         className,
       )}
-    >
-      {initials || "?"}
-    </span>
+    />
   );
 }

@@ -10904,6 +10904,10 @@ msgstr "Organisation"
 msgid "Origin"
 msgstr "Origine"
 
+#: components/dashboards/chart-view.tsx
+msgid "Others"
+msgstr "Autres"
+
 #: components/settings/profile-form.tsx
 msgid "Others see this name in comments, history, and signatures."
 msgstr "Les autres voient ce nom dans les commentaires, l’historique et les signatures."

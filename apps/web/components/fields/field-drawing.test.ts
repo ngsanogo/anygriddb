@@ -32,6 +32,15 @@ describe("how a cell is drawn", () => {
     expect(drawingOf({ fieldType: "lookup", kind: "links" }, link)).toBe(
       "links",
     );
+    // People stay people through a lookup or a rollup; a count does not.
+    const through = { kind: "array", holds: "people" };
+    expect(drawingOf({ fieldType: "lookup", ...through }, ["u1"])).toBe(
+      "people",
+    );
+    expect(drawingOf({ fieldType: "rollup", ...through }, "u1, u2")).toBe(
+      "people",
+    );
+    expect(drawingOf({ fieldType: "rollup", kind: "number" }, 2)).toBe("text");
     // A rating that holds no number, an address that is no text: as text.
     expect(drawingOf({ fieldType: "rating" }, "3")).toBe("text");
     expect(drawingOf({ fieldType: "url" }, 42)).toBe("text");

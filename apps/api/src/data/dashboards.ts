@@ -42,7 +42,12 @@ import {
 } from "./rows.js";
 import { applyControlPlaneReadSpec } from "../sources/control-plane-read-filter.js";
 import { loadView } from "./views.js";
-import { type GroupedColumn, keyOrder, keyText } from "./group-keys.js";
+import {
+  type GroupedColumn,
+  groupedColumns,
+  keyOrder,
+  keyText,
+} from "./group-keys.js";
 import { type PivotTable, readPivot } from "./pivot.js";
 import { placesMoved } from "./whole-order.js";
 export async function listDashboards(db: Database, baseId: string) {
@@ -585,10 +590,11 @@ export async function widgetData(
   }
 
   // Widgets read as the viewer: their roles, field rules, and row rules.
-  const { engine } = await readerEngine(deps.db, parsed.config.tableId, {
-    userId: input.userId,
-    bindings: input.bindings,
-  });
+  const { engine, rows: catalog } = await readerEngine(
+    deps.db,
+    parsed.config.tableId,
+    { userId: input.userId, bindings: input.bindings },
+  );
   const timeZone = safeTimeZone(input.timeZone);
   const hiddenField = (name: string | undefined) =>
     name !== undefined &&
@@ -622,30 +628,46 @@ export async function widgetData(
     userId: input.userId,
     timeZone,
   });
-  // The client formats keys in the reader's language: a checkbox, a date.
-  const typeOf = (name: string | undefined) =>
-    hiddenField(name)
-      ? null
-      : (engine.table.columns.find((column) => column.name === name)
-          ?.fieldType ?? null);
+  const grouped = (...names: Array<string | undefined>) =>
+    groupedColumns(
+      deps.db,
+      engine,
+      catalog.tables.find((table) => table.id === parsed.config.tableId)
+        ?.baseId ?? "",
+      names,
+    );
+  // The client formats keys in the reader's language: a checkbox, a date,
+  // a person, whichever way the field came by them.
+  const typeOf = (
+    columns: readonly GroupedColumn[],
+    name: string | undefined,
+  ) => {
+    if (hiddenField(name)) return null;
+    const column = columns.find((item) => item.name === name);
+    return column?.people ? "user" : (column?.fieldType ?? null);
+  };
 
   if (parsed.kind === "pivot") {
     const pivot = parsed.config;
+    const columns = await grouped(pivot.rowsBy, pivot.columnsBy);
     const past = (period: ChartPeriod | undefined) =>
       period === undefined || period === "day" ? null : period;
     return {
       kind: "pivot",
       fn: pivot.fn,
       keyTypes: {
-        row: typeOf(pivot.rowsBy),
-        column: pivot.columnsBy === undefined ? null : typeOf(pivot.columnsBy),
+        row: typeOf(columns, pivot.rowsBy),
+        column:
+          pivot.columnsBy === undefined
+            ? null
+            : typeOf(columns, pivot.columnsBy),
       },
       periods: {
         row: past(pivot.rowsPeriod),
         column:
           pivot.columnsBy === undefined ? null : past(pivot.columnsPeriod),
       },
-      ...(await readPivot(deps.db, engine, scoped, pivot)),
+      ...(await readPivot(deps.db, engine, scoped, pivot, columns)),
     };
   }
 
@@ -693,7 +715,10 @@ export async function widgetData(
       kind: "chart",
       chartType: "histogram",
       fn: "count_all",
-      keyTypes: { category: typeOf(column), series: null },
+      keyTypes: {
+        category: typeOf(engine.table.columns, column),
+        series: null,
+      },
       bounds: found ? { lo: found.lo, hi: found.hi } : null,
       sideBySide: false,
       period: null,
@@ -719,6 +744,7 @@ export async function widgetData(
       ? [config.seriesBy]
       : []),
   ];
+  const columns = await grouped(...groups);
   // Computed by the engine the rows live in (ADR 0005): one aggregate per
   // group, not the rows themselves.
   const rows =
@@ -741,14 +767,14 @@ export async function widgetData(
     chartType: config.chartType,
     fn: config.fn,
     keyTypes: {
-      category: typeOf(groupBy),
-      series: groups.length > 1 ? typeOf(config.seriesBy) : null,
+      category: typeOf(columns, groupBy),
+      series: groups.length > 1 ? typeOf(columns, config.seriesBy) : null,
     },
     bounds: null,
     period: span ?? null,
     sideBySide: config.sideBySide === true,
     ...chartSeries(
-      engine.table.columns,
+      columns,
       {
         groupBy,
         seriesBy: config.seriesBy,
@@ -804,7 +830,7 @@ const ADDITIVE = new Set<AggregateFn>([
 /**
  * The chart's categories and series from one aggregate per group: values
  * as numbers (only drawing turns an exact decimal into one), a missing
- * pair as null. Past eight series, the smallest fold into "Others" when
+ * pair as null. Past eight series, the smallest fold into one when
  * the aggregate adds up, and are left out otherwise.
  */
 export function chartSeries(
@@ -820,19 +846,25 @@ export function chartSeries(
   },
   rows: ReadonlyArray<{ key: unknown; series: unknown; value: unknown }>,
 ): {
-  categories: string[];
-  series: Array<{ name: string; values: Array<number | null> }>;
+  /** Each group's key, `null` for the rows that hold nothing. */
+  categories: Array<string | null>;
+  series: Array<{
+    name: string | null;
+    /** The series past the ones drawn, added up. */
+    others?: true;
+    values: Array<number | null>;
+  }>;
   omitted: { categories: number; series: number };
 } {
   // A group whose values are all empty has no value: it draws nothing,
   // rather than a bar at zero.
-  const byKey = new Map<string, Map<string, number | null>>();
-  const seriesTotal = new Map<string, number>();
+  const byKey = new Map<string | null, Map<string | null, number | null>>();
+  const seriesTotal = new Map<string | null, number>();
   for (const row of rows) {
     const key = keyText(row.key);
     const name = row.series === undefined ? "" : keyText(row.series);
     const value = decimalToNumber(row.value) ?? null;
-    const cell = byKey.get(key) ?? new Map<string, number | null>();
+    const cell = byKey.get(key) ?? new Map<string | null, number | null>();
     const before = cell.get(name) ?? null;
     cell.set(name, value === null ? before : (before ?? 0) + value);
     byKey.set(key, cell);
@@ -841,7 +873,7 @@ export function chartSeries(
   const ownOrder = keyOrder(columns, config.groupBy);
   // A category's value across its series: their total when the measure
   // adds up, the greatest of them otherwise. One without a value is last.
-  const worth = new Map<string, number>();
+  const worth = new Map<string | null, number>();
   for (const [key, cell] of byKey) {
     const values = [...cell.values()].filter(
       (value): value is number => value !== null,
@@ -854,7 +886,7 @@ export function chartSeries(
         : Math.max(...values),
     );
   }
-  const byValue = (left: string, right: string) => {
+  const byValue = (left: string | null, right: string | null) => {
     const a = worth.get(left);
     const b = worth.get(right);
     if (a === undefined || b === undefined) {
@@ -876,14 +908,17 @@ export function chartSeries(
   const fold = ranked.length > MAX_SERIES;
   const kept = new Set(ranked.slice(0, fold ? MAX_SERIES - 1 : MAX_SERIES));
   const names = [...kept].sort(keyOrder(columns, config.seriesBy));
-  const series = names.map((name) => ({
-    name,
-    values: categories.map((key) => byKey.get(key)?.get(name) ?? null),
-  }));
+  const series: ReturnType<typeof chartSeries>["series"] = names.map(
+    (name) => ({
+      name,
+      values: categories.map((key) => byKey.get(key)?.get(name) ?? null),
+    }),
+  );
   const rest = ranked.filter((name) => !kept.has(name));
   if (fold && ADDITIVE.has(config.fn)) {
     series.push({
-      name: "(autres)",
+      name: null,
+      others: true,
       values: categories.map((key) => {
         const cell = byKey.get(key);
         const values = rest

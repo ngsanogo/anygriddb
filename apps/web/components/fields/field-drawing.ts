@@ -67,9 +67,11 @@ const FIELD_DRAWING = {
  * ticked, rows linked) or as its text.
  */
 export function drawingOf(
-  column: { fieldType: string; kind?: string },
+  column: { fieldType: string; kind?: string; holds?: string | null },
   value: unknown,
 ): Drawing {
+  // A lookup's or a rollup's people, as the field they come from has them.
+  if (column.holds === "people") return "people";
   const drawn: Drawing = Object.hasOwn(FIELD_DRAWING, column.fieldType)
     ? FIELD_DRAWING[column.fieldType as FieldType]
     : "text";

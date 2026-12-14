@@ -26,7 +26,7 @@ function column(name: string, label: string, fieldType: string): EngineColumn {
 
 const name = column("nom", "Nom", "text");
 const when = column("quand", "Quand", "date");
-const owner = column("resp", "Responsable", "user");
+const owner = { ...column("resp", "Responsable", "user"), people: true };
 const client = column("client", "Client", "relation_one_to_many");
 
 describe("the direct download's query", () => {
@@ -58,6 +58,12 @@ describe("exportValue", () => {
 
   it("shows people by name and links by label", () => {
     expect(exportValue(owner, ["u1", "u2"], people)).toEqual([
+      "Inès Martin",
+      "u2",
+    ]);
+    // What a lookup or a rollup brings of them, each way it holds it.
+    const brought = { ...column("chef", "Chef", "lookup"), people: true };
+    expect(exportValue(brought, "u1, u2", people)).toEqual([
       "Inès Martin",
       "u2",
     ]);

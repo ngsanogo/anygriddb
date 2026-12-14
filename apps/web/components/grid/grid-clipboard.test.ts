@@ -214,6 +214,7 @@ describe("grid clipboard", () => {
         fieldType: "user",
         config: {},
         kind: "user",
+        holds: "people",
         error: null,
       },
       {

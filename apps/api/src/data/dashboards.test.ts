@@ -23,7 +23,7 @@ describe("chart series", () => {
       { key: null, series: undefined, value: 2 },
       { key: "Lead", series: undefined, value: "3" },
     ]);
-    expect(result.categories).toEqual(["Lead", "Lost", "(vide)"]);
+    expect(result.categories).toEqual(["Lead", "Lost", null]);
     expect(result.series).toEqual([{ name: "", values: [3, 1, 2] }]);
   });
 
@@ -95,6 +95,25 @@ describe("chart series", () => {
     expect(result.omitted.categories).toBe(20);
   });
 
+  it("orders people by their names, and by nobody's id", () => {
+    const people = new Map([
+      ["id-1", "Zoe"],
+      ["id-2", "Ana"],
+      ["id-3", "Max"],
+    ]);
+    const held = [
+      { name: "who", fieldType: "user", config: {}, people },
+    ] as unknown as Parameters<typeof chartSeries>[0];
+    const result = chartSeries(held, { groupBy: "who", fn: "count_all" }, [
+      { key: ["id-1"], series: undefined, value: 1 },
+      { key: null, series: undefined, value: 2 },
+      { key: ["id-3", "id-1"], series: undefined, value: 3 },
+      { key: ["id-2"], series: undefined, value: 4 },
+    ]);
+    expect(result.categories).toEqual(["id-2", "id-3, id-1", "id-1", null]);
+    expect(result.series).toEqual([{ name: "", values: [4, 3, 1, 2] }]);
+  });
+
   it("folds the smallest series into one when the measure adds up", () => {
     const result = chartSeries(
       columns,
@@ -110,8 +129,11 @@ describe("chart series", () => {
       "o8",
       "o9",
       "o10",
-      "(autres)",
+      null,
     ]);
+    // Told apart from the rows that hold nothing: their reader's page
+    // names both, in its language.
+    expect(result.series.at(-1)?.others).toBe(true);
     // o1, o2, and o3 add up to 6 in each stage.
     expect(result.series.at(-1)?.values).toEqual([6, 6]);
     expect(result.omitted).toEqual({ categories: 0, series: 0 });

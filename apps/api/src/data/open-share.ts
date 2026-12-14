@@ -7,9 +7,11 @@ import type { KeyRing } from "../auth/key-ring.js";
 import {
   AppError,
   effectiveTableRole,
+  type EngineCatalog,
   formWindow,
   LINK_PERMISSIONS,
   normalizeViewConfig,
+  fieldsHolding,
   roleGrants,
   roleFor,
   type ViewConfig,
@@ -42,6 +44,22 @@ function visibleFields(
   return names.filter((name) => !hidden.has(name));
 }
 
+/**
+ * The fields a link may give of a table its creator reads: those they see,
+ * but for the fields that hold people. Whoever opens a link is a stranger,
+ * told neither who works here nor an account's id.
+ */
+function givenFields(engine: EngineCatalog): string[] {
+  const people = fieldsHolding(engine, "people");
+  return engine.table.columns
+    .filter(
+      (column) =>
+        !people.has(column.name) &&
+        !engine.access?.hidden(engine.table.id, column.name),
+    )
+    .map((column) => column.name);
+}
+
 export async function openShare(
   deps: { db: Database; encryptionKey: KeyRing },
   input: { token: string; password?: string; access?: string },
@@ -71,9 +89,7 @@ export async function openShare(
     bindings: kind === "form" ? bindings : takingOut(bindings),
   });
   const engine = loaded.engine;
-  const names = engine.table.columns
-    .filter((column) => !engine.access?.hidden(engine.table.id, column.name))
-    .map((column) => column.name);
+  const names = givenFields(engine);
   const normalized = normalizeViewConfig(
     resolved.view.config,
     resolved.view.viewType,
@@ -180,10 +196,7 @@ export async function openBaseShare(
     }
     const loaded = await readerEngine(deps.db, tableId, reader);
     const engine = loaded.engine;
-    const fields = engine.table.columns
-      .filter((column) => !engine.access?.hidden(tableId, column.name))
-      .map((column) => column.name);
-    return { engine, rows: loaded.rows, fields };
+    return { engine, rows: loaded.rows, fields: givenFields(engine) };
   };
   return { ...resolved, tables, read };
 }
