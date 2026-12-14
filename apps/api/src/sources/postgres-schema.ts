@@ -5,7 +5,7 @@
  */
 import { checkChoices, mapPostgresType, withChoices } from "@anygriddb/core";
 import type pg from "pg";
-import { connectPostgres, postgresSourceError } from "./postgres.js";
+import { readPostgres } from "./postgres.js";
 import { cutTables, TABLES_READ } from "./table-scope.js";
 import type {
   SourceConnection,
@@ -52,19 +52,12 @@ type KeyRow = {
   target_columns: string[] | null;
 };
 
-export async function introspectPostgres(
+export function introspectPostgres(
   source: SourceConnection,
   options: { allowPlaintext: boolean },
   scope: TableScope = {},
 ): Promise<SourceListing> {
-  const { client } = await connectPostgres(source, options);
-  try {
-    return await readSchema(client, scope);
-  } catch (error) {
-    throw postgresSourceError(error);
-  } finally {
-    await client.end().catch(() => undefined);
-  }
+  return readPostgres(source, options, (client) => readSchema(client, scope));
 }
 
 async function readSchema(

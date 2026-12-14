@@ -83,6 +83,11 @@ Each transaction sets its own session, whatever the role or the database
 sets (`ALTER ROLE … SET`): UTC, ISO dates and intervals, hex bytes,
 `standard_conforming_strings = on`, read committed, `jit = off`.
 
+A pooler such as PgBouncer may stand before the server, in session or in
+transaction mode: nothing is kept from one transaction to the next. TLS is then
+the pooler's (`client_tls_sslmode`), with a certificate that names its host.
+Give the source no more connections than the pooler lends this account.
+
 ## MySQL (8.0.16 or later) and MariaDB (10.6 or later)
 
 Choose the engine the server really is: it is checked, and the two differ.

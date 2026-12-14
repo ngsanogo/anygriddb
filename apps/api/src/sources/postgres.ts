@@ -4,15 +4,20 @@ import { addressRefused, connectionError } from "./connection-error.js";
 import type { SourceCheck, SourceConnection } from "./types.js";
 
 /**
- * Signs in to a PostgreSQL source the way every read does: verified TLS
- * (with the pasted certificate when there is one), the application name
- * AnyGridDB, and the source's time limit. A superuser is refused. The
- * caller ends the client.
+ * Signs in to a PostgreSQL source the way every read does, and reads in one
+ * read-only transaction: verified TLS (with the pasted certificate when
+ * there is one), the application name AnyGridDB, and the source's time
+ * limit. A superuser is refused.
+ *
+ * The limit is the transaction's, never asked as the connection opens: a
+ * pooler before the server refuses a setting it does not know, and lends
+ * the server to others after each transaction.
  */
-export async function connectPostgres(
+export async function readPostgres<T>(
   source: SourceConnection,
   options: { allowPlaintext: boolean },
-): Promise<{ client: pg.Client; serverVersion: string }> {
+  read: (client: pg.Client, serverVersion: string) => Promise<T>,
+): Promise<T> {
   const client = new pg.Client({
     host: source.host,
     port: source.port,
@@ -21,7 +26,6 @@ export async function connectPostgres(
     password: source.password,
     application_name: "AnyGridDB",
     connectionTimeoutMillis: 10_000,
-    statement_timeout: source.queryTimeoutMs,
     query_timeout: source.queryTimeoutMs,
     // No switch turns verification off (ADR 0026): only the operator's
     // development flag connects without TLS at all.
@@ -33,6 +37,9 @@ export async function connectPostgres(
   client.on("error", () => undefined);
   try {
     await client.connect();
+    await client.query(
+      `begin read only; set local statement_timeout = ${String(source.queryTimeoutMs)}`,
+    );
     const { rows } = await client.query<{
       version: string;
       versionNumber: number;
@@ -50,20 +57,23 @@ export async function connectPostgres(
     if (row.versionNumber < 130_000) {
       throw new AppError("source_version_unsupported", row.version);
     }
-    return { client, serverVersion: row.version };
+    const result = await read(client, row.version);
+    await client.query("commit");
+    return result;
   } catch (error) {
-    await client.end().catch(() => undefined);
     throw postgresSourceError(error);
+  } finally {
+    await client.end().catch(() => undefined);
   }
 }
 
-export async function checkPostgres(
+export function checkPostgres(
   source: SourceConnection,
   options: { allowPlaintext: boolean },
 ): Promise<SourceCheck> {
-  const { client, serverVersion } = await connectPostgres(source, options);
-  await client.end().catch(() => undefined);
-  return { serverVersion };
+  return readPostgres(source, options, (_client, serverVersion) =>
+    Promise.resolve({ serverVersion }),
+  );
 }
 
 /** What went wrong, as an administrator can fix it; never the raw text. */

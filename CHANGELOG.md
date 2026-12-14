@@ -67,6 +67,11 @@ set in Administration. Remove the ones you no longer mean.
   said they could be set there, and the Compose files did not pass them on:
   nothing happened, and nothing said so. `compose.ca.yml` mounts the private
   authorities that `SMTP_CA_FILE`, `OIDC_CA_FILE` and `SYSLOG_CA_FILE` name.
+- **A client's PostgreSQL behind PgBouncer can be added.** It was refused as
+  "Source timed out", at once: AnyGridDB asked for its time limit as the
+  connection opened, which a pooler refuses. The limit is now each
+  transaction's, as it already was for reads and writes, and transaction mode
+  works. AnyGridDB's own database still needs its sessions (ADR 0172).
 - **A client generated from the OpenAPI document works.** In Python, it read no
   record that held a date and time, and could make no account with the
   administration API. In any language, it did not learn the id of a record it
