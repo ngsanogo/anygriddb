@@ -778,6 +778,13 @@ On the sign-in trail as CLI. Re-run replaces the link only.
 
 ## Update AnyGridDB
 
+**From 0.28 or before, with a MongoDB, FerretDB or OpenSearch source**: these
+are no longer read, and the upgrade is refused while one is declared, before
+anything changes. With the version you have, export the rows you want to keep
+from each of its tables (a grid's menu, CSV or Excel), delete those tables, then
+delete them from their base's trash, then the source under Administration →
+Sources. An exported file is imported as a table of AnyGridDB's own.
+
 Back up first, and keep the image the stack runs until the new version
 has started: it is what a refused upgrade goes back to, and an image of a
 version before 0.24.0 cannot be pulled again ([Install](#install)).
@@ -827,7 +834,11 @@ secrets nor a way out to them. A `prepare` stopped mid-way (killed, the
 host restarted) keeps nothing of the migration it was running, and the
 next start runs it again; if it was waiting on a lock, PostgreSQL keeps
 its session until the lock comes, and the next start waits behind it
-(`pg_stat_activity` shows both). A release that needs a pre-step refuses
+(`pg_stat_activity` shows both). A setting the new version refuses (an
+address it will not call, a file that is not there) stops the application after
+`prepare` has run: `docker compose logs app` names the line. Correct it and
+start again with the new version, since the version before no longer opens the
+database. A release that needs a pre-step refuses
 with "Upgrade refused" and changes nothing (ADR 0106): start the previous
 version (from the image the machine still holds, when it is older than
 0.24.0), do the step, upgrade again. When the refusal says what the upgrade

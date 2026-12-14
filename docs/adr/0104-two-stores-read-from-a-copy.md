@@ -1,6 +1,6 @@
 # 0104 — Two stores are read from a copy, not five
 
-- Status: Accepted
+- Status: Superseded by 0206
 - Date: 2026-11-17
 - Amends: 0088; ends the note ADR 0102 made on 0009
 

@@ -46,12 +46,6 @@ Microsoft's image (Developer edition) and Oracle Database Free from
 or recommended as a default. Starting them accepts Microsoft's and Oracle's
 license terms for them: [`CONTRIBUTING.md`](CONTRIBUTING.md#third-party-terms-the-tests-accept).
 
-A store that speaks the MongoDB wire protocol (ADR 0088) is read with the
-`mongodb` client, under Apache-2.0. MongoDB's own server is under the SSPL,
-which the OSI does not approve: it is neither shipped nor run by the
-tests, which read FerretDB (Apache-2.0) over a PostgreSQL with the
-DocumentDB extension (MIT).
-
 ## Official default stack (OSI)
 
 | Piece      | Choice                                                                        | License                 |

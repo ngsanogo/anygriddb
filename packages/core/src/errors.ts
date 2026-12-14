@@ -449,8 +449,6 @@ export const ERRORS = {
   source_address_refused: [BAD, "Source refuses this address"],
   source_unknown_database: [BAD, "Source database not found"],
   source_admin_account: [BAD, "Source account is an administrator"],
-  /** The account signs in, and is refused an act it needs: `detail` names it. */
-  source_permission_missing: [BAD, "Source account lacks a permission"],
   source_in_use: [409, "Source in use"],
   source_password_required: [BAD, "Source password required at its address"],
   source_schema_changed: [BAD, "Source table changed"],
@@ -478,9 +476,6 @@ export const ERRORS = {
     "External table is a synced copy: change it in its source",
   ],
   source_sync_too_large: [BAD, "Table too large to copy: read it live"],
-  source_copy_too_large: [BAD, "Table too large to copy"],
-  source_copy_ids_taken: [BAD, "Two rows of the store take the same id"],
-  source_copy_only: [BAD, "This source is read from a copy only"],
   source_conflict: [409, "Row changed in the source since it was read"],
   row_conflict: [409, "Value changed since it was read"],
   revert_stale: [409, "Changed since it was shown"],

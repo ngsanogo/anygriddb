@@ -18,7 +18,6 @@ instance, and whoever administers the database, called the DBA here.
 - [A base held in a source](#a-base-held-in-a-source)
 - [Statuses and signatures](#statuses-and-signatures)
 - [How AnyGridDB uses the database](#how-anygriddb-uses-the-database)
-- [Stores that speak no SQL](#stores-that-speak-no-sql)
 
 ## Connect a database, step by step
 
@@ -469,57 +468,6 @@ changed.
   bases held there are refused until it is allowed again, their fields and
   views kept; copied tables go on showing their last copy, and their
   refreshes fail. The sources' page says how many tables that touches.
-
-## Stores that speak no SQL
-
-**Deprecated since 0.25.0**: they work as before, and 1.0 is to leave them
-out. If you rely on one, say so in an issue: what is used is kept.
-
-They are read from a copy only (ADR 0088): each table whole, 1,000 rows at a
-time, every hour unless set otherwise, up to 1,000,000 rows. Nothing is ever
-written to them, and they have neither a schema for AnyGridDB nor a replica.
-A field's type is worked out from the rows; a value that does not fit it reads
-empty and is counted; **Refresh fields** works the types out again. A list
-shows 1,000 tables.
-
-### The MongoDB wire protocol
-
-Tested on FerretDB 2, which speaks MongoDB's protocol; MongoDB's own server
-is not in the test suite. Port 27017. AnyGridDB connects to the host named
-and to no other (no replica discovery).
-
-```js
-db.getSiblingDB("erp").createUser({
-  user: "anygriddb",
-  pwd: passwordPrompt(),
-  roles: [{ role: "read", db: "erp" }],
-});
-```
-
-An account with a role of administration is refused when the server says so.
-A collection is a table, `_id` the row, a top-level field a column whose type
-comes from the 200 newest documents; a nested value or a list shows as JSON.
-Left out: names past 63 bytes or with control characters, fields past 300,
-collections past 1,000. Two `_id`s that read alike (`1` and `"1"`, an ObjectId
-and a text of its digits) stay two rows: the first in MongoDB's order of types
-keeps the text, the other a digest of its type and text, the same at every
-copy.
-
-### OpenSearch
-
-Tested on OpenSearch 2. Port 9200. **Indices** takes a pattern (`orders-*`);
-empty, every open index but the hidden ones (`.`). The account reads only:
-`all_access` and `security_manager` are refused when the server says so. Its
-role needs, on the cluster, `cluster_composite_ops_ro` and
-`cluster:monitor/main` (the check reads the cluster's version), and on the
-indices `indices:data/read/*`, `indices:admin/mappings/get` and
-`indices:admin/get`; a permission missing is refused
-(`source_permission_missing`), and named. Redirects are not followed.
-
-An index is a table, its mapping gives the types; an object or several values
-show as JSON, an object's fields written with dotted keys (`"ship.city"`)
-gathered into it as the index maps them. The same names, fields and
-collections are left out as above.
 
 ## Sample databases
 

@@ -1,4 +1,3 @@
-import { isCopySourceEngine } from "@anygriddb/core";
 import { Button, Loading, Skeleton, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -273,10 +272,6 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
       (!config.filtersDisabled && (config.filter?.conditions.length ?? 0) > 0),
     canAdd,
     canImport: rights.import,
-    copyPending:
-      external?.synced != null &&
-      external.synced.at === null &&
-      isCopySourceEngine(external.engine),
   });
 
   // The dialogs the page opens.

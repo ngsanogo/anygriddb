@@ -59,39 +59,22 @@ test("an administrator shows a client's tables in a base, read where they live",
     await expect(page).toHaveURL(/\/admin\/sources\/new$/);
     const connection = page.getByRole("main");
     const dialog = page.getByRole("dialog");
-    // A store that speaks no SQL is read from a copy (ADR 0088): its form
-    // says so, and asks for nothing a copy has no use for.
+    // The engine chosen sets the port, and an Oracle database is reached by
+    // its service.
     const engine = connection.getByRole("group", { name: "Engine" });
-    await engine.getByText("MongoDB", { exact: true }).click();
-    await expect(engine.getByRole("radio", { name: "MongoDB" })).toBeChecked();
+    await engine.getByText("Oracle", { exact: true }).click();
+    await expect(engine.getByRole("radio", { name: "Oracle" })).toBeChecked();
     await expect(connection.getByLabel("Port", { exact: true })).toHaveValue(
-      "27017",
+      "2484",
     );
     await expect(
-      connection.getByText(/AnyGridDB reads this source from a copy/),
+      connection.getByLabel("Service name", { exact: true }),
     ).toBeVisible();
-    await expect(
-      connection.getByText(/will no longer connect to it/),
-    ).toBeVisible();
-    await expect(
-      connection.getByLabel("Time zone", { exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      connection.getByLabel(/Schema kept for AnyGridDB/),
-    ).toHaveCount(0);
-    await expect(connection.getByLabel("Replica host")).toHaveCount(0);
     expect(await accessibilityViolations(page)).toEqual([]);
-    // A SQL engine's form has them back.
     await engine.getByText("PostgreSQL", { exact: true }).click();
     await expect(
       engine.getByRole("radio", { name: "PostgreSQL" }),
     ).toBeChecked();
-    await expect(
-      connection.getByText(/will no longer connect to it/),
-    ).toHaveCount(0);
-    await expect(
-      connection.getByLabel(/Schema kept for AnyGridDB/),
-    ).toBeVisible();
     await expect(connection.getByLabel("Port", { exact: true })).toHaveValue(
       "5432",
     );

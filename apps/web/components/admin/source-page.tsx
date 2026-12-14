@@ -7,8 +7,6 @@
 import {
   DEFAULT_SOURCE_PORTS,
   SOURCE_ENGINES,
-  isCopySourceEngine,
-  isDeprecatedSourceEngine,
   sourceDatabaseField,
   type SourceEngine,
   type SourceInput,
@@ -161,9 +159,6 @@ function SourceForm(props: {
   const [replicaPassword, setReplicaPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // A store read from a copy (ADR 0088): no field of AnyGridDB's is kept
-  // there, no replica is read, and its dates carry their zone.
-  const copyOnly = isCopySourceEngine(engine);
   // A saved password goes only where it went: a new address, engine, or
   // a connection in clear takes it typed again.
   const retype =
@@ -175,7 +170,6 @@ function SourceForm(props: {
   // So does a replica's: its own, or the primary's typed beside it.
   const retypeReplica =
     existing !== undefined &&
-    !copyOnly &&
     replicaHost.trim() !== "" &&
     (engine !== existing.engine ||
       (allowPlaintext && !existing.allowPlaintext) ||
@@ -185,7 +179,7 @@ function SourceForm(props: {
 
   function input(): SourceInput {
     const primaryPort = Number(port);
-    const replica = copyOnly ? "" : replicaHost.trim();
+    const replica = replicaHost.trim();
     return {
       name: name.trim(),
       engine,
@@ -198,8 +192,8 @@ function SourceForm(props: {
       allowPlaintext,
       connectionLimit: Number(limit),
       queryTimeoutMs: Math.round(Number(timeout) * 1000),
-      timeZone: copyOnly ? "UTC" : timeZone.trim() || "UTC",
-      sideSchema: copyOnly ? null : sideSchema.trim() || null,
+      timeZone: timeZone.trim() || "UTC",
+      sideSchema: sideSchema.trim() || null,
       replicaHost: replica || null,
       replicaPort: replica
         ? replicaPort.trim()
@@ -288,7 +282,7 @@ function SourceForm(props: {
         />
       </div>
       <fieldset className="col-span-2 flex flex-col gap-1">
-        <legend className="text-xs font-medium text-muted-foreground">
+        <legend className="mb-1 text-xs font-medium text-muted-foreground">
           {t`Engine`}
         </legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -324,21 +318,9 @@ function SourceForm(props: {
           })}
         </div>
       </fieldset>
-      {isDeprecatedSourceEngine(engine) ? (
-        <p
-          role="status"
-          className="col-span-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-sm"
-        >
-          {t`This source does not speak SQL. It keeps working until version 1.0, which will no longer connect to it. If you rely on it, say so in an issue: a source that is used stays.`}
-        </p>
-      ) : null}
       <div className="flex flex-col gap-1">
         <Label htmlFor="source-database">
-          {databaseField === "service"
-            ? t`Service name`
-            : databaseField === "indices"
-              ? t`Indices`
-              : t`Database`}
+          {databaseField === "service" ? t`Service name` : t`Database`}
         </Label>
         <Input
           id="source-database"
@@ -470,130 +452,119 @@ function SourceForm(props: {
           onChange={(event) => setLimit(event.target.value)}
         />
       </div>
-      {copyOnly ? (
-        <p className="col-span-2 text-xs text-muted-foreground">
-          {t`AnyGridDB reads this source from a copy: each table you expose is read whole, once per interval, and people read the copy. Nothing is ever written to the source. Give the account the right to read its database, and nothing more.`}
+      <div className="col-span-2 flex flex-col gap-1">
+        <Label htmlFor="source-time-zone">{t`Time zone`}</Label>
+        <Input
+          id="source-time-zone"
+          list="source-time-zones"
+          aria-describedby="source-time-zone-help"
+          value={timeZone}
+          onChange={(event) => setTimeZone(event.target.value)}
+        />
+        <datalist id="source-time-zones">
+          {TIME_ZONES.map((zone) => (
+            <option key={zone} value={zone} />
+          ))}
+        </datalist>
+        <p id="source-time-zone-help" className="text-xs text-muted-foreground">
+          {t`The zone of the dates and times the database stores without one.`}
         </p>
-      ) : (
-        <>
-          <div className="col-span-2 flex flex-col gap-1">
-            <Label htmlFor="source-time-zone">{t`Time zone`}</Label>
-            <Input
-              id="source-time-zone"
-              list="source-time-zones"
-              aria-describedby="source-time-zone-help"
-              value={timeZone}
-              onChange={(event) => setTimeZone(event.target.value)}
-            />
-            <datalist id="source-time-zones">
-              {TIME_ZONES.map((zone) => (
-                <option key={zone} value={zone} />
-              ))}
-            </datalist>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="source-side-schema">{t`Schema kept for AnyGridDB (optional)`}</Label>
+        <Input
+          id="source-side-schema"
+          value={sideSchema}
+          placeholder="anygriddb"
+          aria-describedby="source-side-schema-help"
+          onChange={(event) => setSideSchema(event.target.value)}
+        />
+        <p
+          id="source-side-schema-help"
+          className="text-xs text-muted-foreground"
+        >
+          {t`Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed.`}
+        </p>
+      </div>
+      <fieldset
+        className="col-span-2 grid grid-cols-2 gap-3"
+        aria-describedby="source-replica-help"
+      >
+        <legend className="mb-1 text-sm font-medium">
+          {t`Read replica (optional)`}
+        </legend>
+        <p
+          id="source-replica-help"
+          className="col-span-2 text-xs text-muted-foreground"
+        >
+          {t`Grid and API reads use the replica when set; writes stay on the primary. If the replica is unreachable, reads fall back to the primary.`}
+        </p>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="source-replica-host">{t`Replica host`}</Label>
+          <Input
+            id="source-replica-host"
+            value={replicaHost}
+            onChange={(event) => setReplicaHost(event.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="source-replica-port">{t`Replica port`}</Label>
+          <Input
+            id="source-replica-port"
+            inputMode="numeric"
+            value={replicaPort}
+            placeholder={port}
+            onChange={(event) => setReplicaPort(event.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="source-replica-database">{t`Replica database`}</Label>
+          <Input
+            id="source-replica-database"
+            value={replicaDatabase}
+            placeholder={database}
+            onChange={(event) => setReplicaDatabase(event.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="source-replica-account">{t`Replica account`}</Label>
+          <Input
+            id="source-replica-account"
+            autoComplete="off"
+            value={replicaUsername}
+            placeholder={username}
+            onChange={(event) => setReplicaUsername(event.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="source-replica-password">{t`Replica password`}</Label>
+          <Input
+            id="source-replica-password"
+            type="password"
+            autoComplete="new-password"
+            value={replicaPassword}
+            placeholder={
+              retypeReplica
+                ? undefined
+                : existing?.replicaHost
+                  ? t`Unchanged`
+                  : t`Same as primary when empty`
+            }
+            aria-describedby={
+              retypeReplica ? "source-replica-password-help" : undefined
+            }
+            onChange={(event) => setReplicaPassword(event.target.value)}
+          />
+          {retypeReplica ? (
             <p
-              id="source-time-zone-help"
+              id="source-replica-password-help"
               className="text-xs text-muted-foreground"
             >
-              {t`The zone of the dates and times the database stores without one.`}
+              {t`Type it, even when it is the primary's: a saved password goes only to the address, the engine and the encryption it was given for.`}
             </p>
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="source-side-schema">{t`Schema kept for AnyGridDB (optional)`}</Label>
-            <Input
-              id="source-side-schema"
-              value={sideSchema}
-              placeholder="anygriddb"
-              aria-describedby="source-side-schema-help"
-              onChange={(event) => setSideSchema(event.target.value)}
-            />
-            <p
-              id="source-side-schema-help"
-              className="text-xs text-muted-foreground"
-            >
-              {t`Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed.`}
-            </p>
-          </div>
-          <fieldset
-            className="col-span-2 grid grid-cols-2 gap-3"
-            aria-describedby="source-replica-help"
-          >
-            <legend className="mb-1 text-sm font-medium">
-              {t`Read replica (optional)`}
-            </legend>
-            <p
-              id="source-replica-help"
-              className="col-span-2 text-xs text-muted-foreground"
-            >
-              {t`Grid and API reads use the replica when set; writes stay on the primary. If the replica is unreachable, reads fall back to the primary.`}
-            </p>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="source-replica-host">{t`Replica host`}</Label>
-              <Input
-                id="source-replica-host"
-                value={replicaHost}
-                onChange={(event) => setReplicaHost(event.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="source-replica-port">{t`Replica port`}</Label>
-              <Input
-                id="source-replica-port"
-                inputMode="numeric"
-                value={replicaPort}
-                placeholder={port}
-                onChange={(event) => setReplicaPort(event.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="source-replica-database">{t`Replica database`}</Label>
-              <Input
-                id="source-replica-database"
-                value={replicaDatabase}
-                placeholder={database}
-                onChange={(event) => setReplicaDatabase(event.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="source-replica-account">{t`Replica account`}</Label>
-              <Input
-                id="source-replica-account"
-                autoComplete="off"
-                value={replicaUsername}
-                placeholder={username}
-                onChange={(event) => setReplicaUsername(event.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="source-replica-password">{t`Replica password`}</Label>
-              <Input
-                id="source-replica-password"
-                type="password"
-                autoComplete="new-password"
-                value={replicaPassword}
-                placeholder={
-                  retypeReplica
-                    ? undefined
-                    : existing?.replicaHost
-                      ? t`Unchanged`
-                      : t`Same as primary when empty`
-                }
-                aria-describedby={
-                  retypeReplica ? "source-replica-password-help" : undefined
-                }
-                onChange={(event) => setReplicaPassword(event.target.value)}
-              />
-              {retypeReplica ? (
-                <p
-                  id="source-replica-password-help"
-                  className="text-xs text-muted-foreground"
-                >
-                  {t`Type it, even when it is the primary's: a saved password goes only to the address, the engine and the encryption it was given for.`}
-                </p>
-              ) : null}
-            </div>
-          </fieldset>
-        </>
-      )}
+          ) : null}
+        </div>
+      </fieldset>
       <Refusal text={refusal.text} className="col-span-2" />
       <div className="col-span-2 flex flex-wrap items-center justify-end gap-2">
         <Button

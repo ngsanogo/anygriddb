@@ -55,7 +55,6 @@
     "graphile-worker": "0.18.1",
     "jose": "6.2.19",
     "kysely": "0.29.9",
-    "mongodb": "7.10.0",
     "mysql2": "3.25.0",
     "nodemailer": "10.6.3",
     "openid-client": "6.9.1",

@@ -601,11 +601,6 @@ msgstr "{0, plural, one {# value can be read in two ways, such as 1,234.} other 
 msgid "{0, plural, one {# value converted, {lost} left empty.} other {# values converted, {lost} left empty.}}"
 msgstr "{0, plural, one {# value converted, {lost} left empty.} other {# values converted, {lost} left empty.}}"
 
-#. placeholder {0}: sync.leftOut
-#: components/admin/sources-tab.tsx
-msgid "{0, plural, one {# value is not of its field's type and reads empty. Refresh fields to follow the source.} other {# values are not of their field's type and read empty. Refresh fields to follow the source.}}"
-msgstr "{0, plural, one {# value is not of its field's type and reads empty. Refresh fields to follow the source.} other {# values are not of their field's type and read empty. Refresh fields to follow the source.}}"
-
 #. placeholder {0}: result.webhooks.moved
 #: components/admin/account-handoff.tsx
 msgid "{0, plural, one {# webhook} other {# webhooks}}"
@@ -3371,10 +3366,6 @@ msgstr "AnyGridDB is free software: you may use it, study it, share it, and chan
 msgid "AnyGridDB POSTs the event as JSON and signs those bytes with HMAC-SHA256. The signature is the x-anygrid-signature header."
 msgstr "AnyGridDB POSTs the event as JSON and signs those bytes with HMAC-SHA256. The signature is the x-anygrid-signature header."
 
-#: components/admin/source-page.tsx
-msgid "AnyGridDB reads this source from a copy: each table you expose is read whole, once per interval, and people read the copy. Nothing is ever written to the source. Give the account the right to read its database, and nothing more."
-msgstr "AnyGridDB reads this source from a copy: each table you expose is read whole, once per interval, and people read the copy. Nothing is ever written to the source. Give the account the right to read its database, and nothing more."
-
 #: components/record/row-status.tsx
 msgid "AnyGridDB refuses any change to this row. The client's database can still be changed by its other applications: AnyGridDB compares the row with its sealed values and warns if it changes."
 msgstr "AnyGridDB refuses any change to this row. The client's database can still be changed by its other applications: AnyGridDB compares the row with its sealed values and warns if it changes."
@@ -4509,8 +4500,8 @@ msgid "Clear: {name}"
 msgstr "Clear: {name}"
 
 #: components/admin/admin-sections.ts
-msgid "client databases, PostgreSQL, MySQL, SQL Server, Oracle, MongoDB, TLS, allowed hosts"
-msgstr "client databases, PostgreSQL, MySQL, SQL Server, Oracle, MongoDB, TLS, allowed hosts"
+msgid "client databases, PostgreSQL, MySQL, SQL Server, MariaDB, Oracle, TLS, allowed hosts"
+msgstr "client databases, PostgreSQL, MySQL, SQL Server, MariaDB, Oracle, TLS, allowed hosts"
 
 #: components/admin/oauth-clients-tab.tsx
 msgid "Client id"
@@ -6952,10 +6943,6 @@ msgstr "First check under way"
 msgid "First copy in progress: the table is read live until then"
 msgstr "First copy in progress: the table is read live until then"
 
-#: components/admin/sources-tab.tsx
-msgid "First copy in progress: the table shows empty until then"
-msgstr "First copy in progress: the table shows empty until then"
-
 #: components/views/gallery-view.tsx
 msgid "Fit"
 msgstr "Fit"
@@ -7868,10 +7855,6 @@ msgstr "Indexes of a table's sorted views"
 msgid "Indexes waiting for the tables' owner"
 msgstr "Indexes waiting for the tables' owner"
 
-#: components/admin/source-page.tsx
-msgid "Indices"
-msgstr "Indices"
-
 #: components/admin/limits-tab.tsx
 msgid "Indices listed"
 msgstr "Indices listed"
@@ -8651,10 +8634,6 @@ msgstr "Leave blank to keep the current value"
 #: components/shell/leave-guard.tsx
 msgid "Leave without saving?"
 msgstr "Leave without saving?"
-
-#: components/admin/sources-tab.tsx
-msgid "Leaves in 1.0"
-msgstr "Leaves in 1.0"
 
 #: components/admin/logs-tab.tsx
 msgid "Level"
@@ -14550,8 +14529,8 @@ msgid "Tables of this source are in a base, or in its trash: delete them first"
 msgstr "Tables of this source are in a base, or in its trash: delete them first"
 
 #: components/shell/new-base-page.tsx
-msgid "Tables stay in AnyGridDB. A source without SQL is not listed: it is read from a copy and cannot hold a new base."
-msgstr "Tables stay in AnyGridDB. A source without SQL is not listed: it is read from a copy and cannot hold a new base."
+msgid "Tables stay in AnyGridDB."
+msgstr "Tables stay in AnyGridDB."
 
 #: components/shell/new-base-page.tsx
 msgid "Tables you create, and the columns you add to them, are written in a schema of this source. Members, views, dashboards, files, and history stay in AnyGridDB."
@@ -14953,11 +14932,6 @@ msgstr "The condition on {field} has no value yet: give it one, or remove it."
 #: lib/errors.ts
 msgid "The connection to the mail relay cannot be encrypted and verified: 465 for TLS from the start, or 587 with STARTTLS, and a certificate this instance trusts (paste its authority under Connections if it is private)"
 msgstr "The connection to the mail relay cannot be encrypted and verified: 465 for TLS from the start, or 587 with STARTTLS, and a certificate this instance trusts (paste its authority under Connections if it is private)"
-
-#: components/table/empty-table-hint.tsx
-#: components/table/source-reach.tsx
-msgid "The copy has not arrived. The table stays empty until then."
-msgstr "The copy has not arrived. The table stays empty until then."
 
 #: components/shell/trash-dialog.tsx
 #: components/shell/trashed-bases.tsx
@@ -15690,10 +15664,6 @@ msgid "The source's account may not make this change: its administrator can gran
 msgstr "The source's account may not make this change: its administrator can grant it"
 
 #: lib/errors.ts
-msgid "The source's account signs in, but lacks a permission this needs. Give its role the one named here (the sources guide lists them)"
-msgstr "The source's account signs in, but lacks a permission this needs. Give its role the one named here (the sources guide lists them)"
-
-#: lib/errors.ts
 msgid "The source's certificate is not trusted, or does not name this host: paste its certificate authority or its certificate, and use a host it names"
 msgstr "The source's certificate is not trusted, or does not name this host: paste its certificate authority or its certificate, and use a host it names"
 
@@ -15716,10 +15686,6 @@ msgstr "The system's authorities"
 #: components/admin/integrations-tab.tsx
 msgid "The system's authorities, and one given with the instance"
 msgstr "The system's authorities, and one given with the instance"
-
-#: components/admin/sources-tab.tsx
-msgid "The table is read from its copy, a million rows at most; its changes arrive with each refresh, deletes included."
-msgstr "The table is read from its copy, a million rows at most; its changes arrive with each refresh, deletes included."
 
 #: components/admin/sources-tab.tsx
 msgid "The table is read from its copy: it can no longer be changed in AnyGridDB, and its changes arrive with each refresh, deletes included."
@@ -16501,17 +16467,9 @@ msgstr "This setting is changed in Administration, not with a token"
 msgid "This share is password protected."
 msgstr "This share is password protected."
 
-#: components/admin/source-page.tsx
-msgid "This source does not speak SQL. It keeps working until version 1.0, which will no longer connect to it. If you rely on it, say so in an issue: a source that is used stays."
-msgstr "This source does not speak SQL. It keeps working until version 1.0, which will no longer connect to it. If you rely on it, say so in an issue: a source that is used stays."
-
 #: components/fields/field-editor.tsx
 msgid "This source has no side schema: the field is kept in AnyGridDB. A view filters on it by value or emptiness; it cannot sort or group, and formulas, automations, and rules do not read it. Fields added once an administrator names a side schema sort and group."
 msgstr "This source has no side schema: the field is kept in AnyGridDB. A view filters on it by value or emptiness; it cannot sort or group, and formulas, automations, and rules do not read it. Fields added once an administrator names a side schema sort and group."
-
-#: lib/errors.ts
-msgid "This source is read from a copy only: it takes no write, no field of AnyGridDB's and no read replica"
-msgstr "This source is read from a copy only: it takes no write, no field of AnyGridDB's and no read replica"
 
 #: components/admin/source-page.tsx
 msgid "This source no longer exists."
@@ -16520,10 +16478,6 @@ msgstr "This source no longer exists."
 #: components/admin/source-page.tsx
 msgid "This source will not use TLS. Anyone who can listen on the path between AnyGridDB and the database can read the password and every row. Continue only if you accept that risk for this source."
 msgstr "This source will not use TLS. Anyone who can listen on the path between AnyGridDB and the database can read the password and every row. Continue only if you accept that risk for this source."
-
-#: components/table/source-reach.tsx
-msgid "This source's host is not allowed: its first copy cannot arrive until the operator allows the host."
-msgstr "This source's host is not allowed: its first copy cannot arrive until the operator allows the host."
 
 #: components/table/source-reach.tsx
 msgid "This source's host is not allowed: reading the copy from {date}. Refresh is paused until the operator allows the host."
@@ -16565,10 +16519,6 @@ msgstr "This table has no primary key: its rows cannot be changed"
 #: components/fields/field-editor.tsx
 msgid "This table has no primary key: only formulas, lookups, rollups, and buttons can be added. Storage fields need a key so rows can be matched."
 msgstr "This table has no primary key: only formulas, lookups, rollups, and buttons can be added. Storage fields need a key so rows can be matched."
-
-#: lib/errors.ts
-msgid "This table has over a million rows: AnyGridDB copies a million at most"
-msgstr "This table has over a million rows: AnyGridDB copies a million at most"
 
 #: lib/errors.ts
 msgid "This table has over a million rows: read it live rather than from a copy"
@@ -17107,10 +17057,6 @@ msgstr "Turn public links off?"
 #: components/settings/webhooks-panel.tsx
 msgid "Turned off after {count} failures in a row."
 msgstr "Turned off after {count} failures in a row."
-
-#: lib/errors.ts
-msgid "Two rows of this table read as the same id, even with their key's type: rename one in the client's store"
-msgstr "Two rows of this table read as the same id, even with their key's type: rename one in the client's store"
 
 #: components/dashboards/widget-form.tsx
 #: components/fields/field-editor.tsx

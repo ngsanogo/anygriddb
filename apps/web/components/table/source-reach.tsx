@@ -3,7 +3,6 @@
  * on tables, bases, and dashboards. Objects stay visible; they are marked
  * unavailable or as reading a frozen copy.
  */
-import { isCopySourceEngine } from "@anygriddb/core";
 import { cn } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -76,9 +75,7 @@ export function CopyNote({
           aria-hidden
         />
         <span>
-          {synced && isCopySourceEngine(external.engine)
-            ? t`This source's host is not allowed: its first copy cannot arrive until the operator allows the host.`
-            : t`This source's host is not allowed: the operator must allow it. Rows cannot be read or written in the client's database.`}
+          {t`This source's host is not allowed: the operator must allow it. Rows cannot be read or written in the client's database.`}
           {isAdmin ? <SourcesLink /> : null}
         </span>
       </p>
@@ -95,9 +92,7 @@ export function CopyNote({
         ? t`Copy of the client's database from ${{
             date: formatInstant(synced.at, locale),
           }}, refreshed every ${{ minutes: synced.intervalMinutes }} min: read-only`
-        : isCopySourceEngine(external.engine)
-          ? t`The copy has not arrived. The table stays empty until then.`
-          : t`Copy in preparation: the table is read live until then`}
+        : t`Copy in preparation: the table is read live until then`}
     </p>
   );
 }

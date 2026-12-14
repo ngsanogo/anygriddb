@@ -26,10 +26,6 @@ Read those terms before `--mssql`, `--oracle` or `--all`; the default
 profile starts neither. `pnpm test:samples` without `ANYGRIDDB_LAB_HOST`
 starts both too ([below](#automated-tests)).
 
-Profile `stores` adds the stores that speak no SQL, which AnyGridDB reads
-from a copy (ADR 0088): FerretDB (the MongoDB wire protocol) and
-OpenSearch.
-
 ## Quick start
 
 ```bash
@@ -41,8 +37,6 @@ docker compose --profile mssql --profile oracle up -d   # optional engines
 ../../scripts/lab/seed.sh --lab              # and DVD Rental, World, Employees
 ../../scripts/lab/seed.sh --adventureworks   # SQL Server only, ~210 MB download
 ../../scripts/lab/seed.sh --wideworldimporters   # SQL Server only, ~120 MB
-docker compose --profile stores up -d        # FerretDB, OpenSearch
-../../scripts/lab/seed.sh --stores           # made-up orders, products, events
 ```
 
 Restore one SQL Server backup at a time (`--adventureworks`,
@@ -70,8 +64,6 @@ Or from the repo root:
 | SQL Server 2022 | `aglab-mssql`        | `127.0.0.1:51433`        |
 | Oracle Free 23  | `aglab-oracle` (TCP) | `127.0.0.1:51521`        |
 |                 | `aglab-oracle-tls`   | `127.0.0.1:52484` (TCPS) |
-| FerretDB 2.7    | `aglab-ferretdb`     | `127.0.0.1:57017` (TLS)  |
-| OpenSearch 2.19 | `aglab-opensearch`   | `127.0.0.1:59243` (TLS)  |
 
 Password: `LAB_PASSWORD` from `.env` (default in `.env.example`).
 
@@ -87,8 +79,6 @@ plus side schema `anygriddb_side` (Postgres/SQL Server), database `ag_side`
 | MySQL / MariaDB | `Chinook`, `northwind`, `sakila`; `world` and `employees` with `--lab`                                                                                                        |
 | SQL Server      | `Chinook`, `northwind`; `AdventureWorks2022` with `--adventureworks`; `WideWorldImporters` with `--wideworldimporters`; `WideWorldImportersDW` with `--wideworldimporters-dw` |
 | Oracle          | service `FREEPDB1`, schema `CHINOOK`                                                                                                                                          |
-| FerretDB        | `shop` with `--stores`: `orders` (50,000 unless `LAB_STORE_ROWS` says otherwise), `products`, `events`; account `anygriddb`                                                   |
-| OpenSearch      | `orders` with `--stores` (20,000 at most); account `anygriddb`, which reads that index alone                                                                                  |
 
 ## TLS
 

@@ -226,11 +226,11 @@ describe("a new base made", () => {
           tx
             .insertInto("sources")
             .values(
-              (["postgres", "mongodb"] as const).map((engine) => ({
+              (["postgres", "oracle"] as const).map((engine) => ({
                 name: engine === "postgres" ? "Warehouse" : "Logs",
                 engine,
                 host: "198.51.100.20",
-                port: engine === "postgres" ? 5432 : 27017,
+                port: engine === "postgres" ? 5432 : 2484,
                 database: "ledger",
                 username: "reader",
                 passwordCiphertext: Buffer.from("sealed"),

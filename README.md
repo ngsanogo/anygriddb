@@ -42,7 +42,7 @@ Teams that share data they must answer for, and outgrew a spreadsheet: a laborat
 
 In short; [`ROADMAP.md`](ROADMAP.md#done) says what works, area by area.
 
-- **Your databases**: PostgreSQL, MySQL, MariaDB, SQL Server, and Oracle tables, read and edited where they live, one query per page in the engine that holds the rows. Tables of AnyGridDB's own are made in a client's database only where an administrator asks for them and its account was granted the rights ([`docs/sources.md`](docs/sources.md)). A refreshed copy when live queries are not welcome, which is also how an OpenSearch cluster and a database that speaks the MongoDB wire protocol are read (tested against FerretDB; MongoDB's own server is not in the test suite), two sources deprecated since 0.25 and removed in 1.0 unless someone needs them.
+- **Your databases**: PostgreSQL, MySQL, MariaDB, SQL Server, and Oracle tables, read and edited where they live, one query per page in the engine that holds the rows. Tables of AnyGridDB's own are made in a client's database only where an administrator asks for them and its account was granted the rights ([`docs/sources.md`](docs/sources.md)). A refreshed copy when live queries are not welcome.
 - **Grid**: virtualized rows and columns, keyboard navigation, copy and paste with spreadsheets, fill down, undo and redo, grouping, footers, and frozen columns.
 - **Fields**: 31 types, with links, lookups, rollups, and formulas (94 functions) computed by the database that holds the rows. They mean the same on every engine, which a conformance suite checks; where an engine computes differently, the field says so.
 - **Views**: grid, form, kanban, gallery, list, calendar, timeline, and map; personal and locked views; nested filters.
@@ -133,4 +133,4 @@ owns is the table of [`CONTRIBUTING.md`](CONTRIBUTING.md#where-to-change-what).
 
 ## Trademarks
 
-PostgreSQL, MySQL, MariaDB, Microsoft SQL Server and Excel, Oracle, MongoDB, FerretDB, OpenSearch, Airtable, Google Sheets, and the other product and company names in this repository belong to their owners. They are used only to say what AnyGridDB connects to, imports from, or works with. AnyGridDB is not affiliated with, endorsed by, or sponsored by any of them. The engine marks shown in the app are AnyGridDB's own drawings ([`NOTICE.md`](NOTICE.md#trademarks)).
+PostgreSQL, MySQL, MariaDB, Microsoft SQL Server and Excel, Oracle, Airtable, Google Sheets, and the other product and company names in this repository belong to their owners. They are used only to say what AnyGridDB connects to, imports from, or works with. AnyGridDB is not affiliated with, endorsed by, or sponsored by any of them. The engine marks shown in the app are AnyGridDB's own drawings ([`NOTICE.md`](NOTICE.md#trademarks)).

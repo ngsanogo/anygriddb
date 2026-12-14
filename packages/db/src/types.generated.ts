@@ -165,13 +165,7 @@ export type Role =
 export type Scope = "base" | "column" | "instance" | "row" | "table";
 
 export type SourceEngine =
-  | "mariadb"
-  | "mongodb"
-  | "mysql"
-  | "opensearch"
-  | "oracle"
-  | "postgres"
-  | "sqlserver";
+  "mariadb" | "mysql" | "oracle" | "postgres" | "sqlserver";
 
 export type TableStorage = "external" | "native";
 
@@ -630,7 +624,6 @@ export interface ExternalSyncs {
   fullEvery: Generated<number>;
   intervalMinutes: Generated<number>;
   lastFullAt: Timestamp | null;
-  leftOut: Generated<number>;
   refreshCount: Generated<number>;
   rowCount: Int8 | null;
   syncedAt: Timestamp | null;

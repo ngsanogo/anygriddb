@@ -271,7 +271,6 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
 
   invalid_webhook: msg`Invalid webhook: a public HTTPS address or an email is required`,
   invalid_integration: msg`This integration is not valid. Check the address, the secret, and the events.`,
-  source_permission_missing: msg`The source's account signs in, but lacks a permission this needs. Give its role the one named here (the sources guide lists them)`,
   unknown_integration: msg`This integration no longer exists`,
   integration_untestable: msg`This integration sends nothing as a test: what it receives shows that it works.`,
   integration_limit: msg`This instance already has as many integrations as it can`,
@@ -329,9 +328,6 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   external_action_unavailable: msg`This action is not available on a client's table yet`,
   external_table_synced: msg`This table is a copy refreshed on a schedule: change it in the client's database`,
   source_sync_too_large: msg`This table has over a million rows: read it live rather than from a copy`,
-  source_copy_too_large: msg`This table has over a million rows: AnyGridDB copies a million at most`,
-  source_copy_ids_taken: msg`Two rows of this table read as the same id, even with their key's type: rename one in the client's store`,
-  source_copy_only: msg`This source is read from a copy only: it takes no write, no field of AnyGridDB's and no read replica`,
   source_conflict: msg`This value changed in the client's database since you read it: the current value now shows, make your change again if needed`,
   row_conflict: msg`Someone changed this value while you were changing it: the current value now shows, make your change again if needed`,
   revert_stale: msg`This changed since you opened it. The history has been read again.`,

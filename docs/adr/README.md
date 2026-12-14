@@ -107,12 +107,13 @@ record, whose number and file never change.
 | [0034](0034-synced-tables.md)                           | Synced tables: refreshed copies of source tables                  | Accepted                                                              |
 | [0046](0046-control-plane-enrichment.md)                | Enrichment fields in the control plane when no side schema exists | Accepted (amends 0032); amended by 0182                               |
 | [0047](0047-oracle-dialect-spike.md)                    | Oracle dialect: thin driver, five-engine conformance suite        | Accepted                                                              |
-| [0088](0088-stores-read-from-a-copy.md)                 | Non-SQL sources read from a copy                                  | Accepted (extends 0034); amended by 0102, 0104                        |
+| [0088](0088-stores-read-from-a-copy.md)                 | Non-SQL sources read from a copy                                  | Superseded by 0206; amended by 0102, 0104                             |
 | [0090](0090-a-base-held-in-a-source.md)                 | Bases hosted in a schema of a client database                     | Accepted (extends 0006)                                               |
-| [0104](0104-two-stores-read-from-a-copy.md)             | Non-SQL sources limited to two stores                             | Accepted (amends 0088)                                                |
+| [0104](0104-two-stores-read-from-a-copy.md)             | Non-SQL sources limited to two stores                             | Superseded by 0206                                                    |
 | [0107](0107-sqlite-is-no-longer-a-source.md)            | SQLite sources removed                                            | Accepted (amends 0102)                                                |
 | [0182](0182-a-client-write-holds-no-connection-here.md) | No control-plane connection held during client table writes       | Accepted (amends 0046)                                                |
 | [0187](0187-a-date-and-time-of-any-year.md)             | MySQL and MariaDB time zone handling for dates of any year        | Accepted (amends 0005, 0184)                                          |
+| [0206](0206-a-source-speaks-sql.md)                     | Sources without SQL removed                                       | Accepted (supersedes 0088, 0104)                                      |
 
 ## Audit trail
 
