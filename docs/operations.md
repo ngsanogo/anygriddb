@@ -797,10 +797,15 @@ In the folder that holds `anygriddb/`:
 ```sh
 curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz | tar -xz
 cd anygriddb/docker
-docker compose up -d
+docker compose run --rm --no-deps app anygriddb settings check &&
+  docker compose up -d
 ```
 
-It replaces the release's own files and nothing else: `.env`, `secrets/`,
+The check reads your `.env` with the new version and names the line it
+refuses, while the version you have still runs and nothing has changed:
+correct that line, then run the last command again.
+
+The archive replaces the release's own files and nothing else: `.env`, `secrets/`,
 `own-tls/`, `own-ca/`, `managed-ca/`, `data/` and the files you added stay. A line you
 changed in one of the release's files is lost: keep it in a file of your
 own, named in `COMPOSE_FILE`. With a PostgreSQL of your own, run the owner's
@@ -818,7 +823,8 @@ chmod 600 anygriddb/docker/.env   # it holds the password and the key
 rm compose.yml compose.release.yml image-pin.env
 cd anygriddb/docker
 # In .env, COMPOSE_FILE= with the files you gave with -f, but compose.release.yml
-docker compose up -d
+docker compose run --rm --no-deps app anygriddb settings check &&
+  docker compose up -d
 ```
 
 From the sources: `git checkout v$version`, `scripts/build-image.sh`, then
@@ -838,11 +844,10 @@ secrets nor a way out to them. A `prepare` stopped mid-way (killed, the
 host restarted) keeps nothing of the migration it was running, and the
 next start runs it again; if it was waiting on a lock, PostgreSQL keeps
 its session until the lock comes, and the next start waits behind it
-(`pg_stat_activity` shows both). A setting the new version refuses (an
-address it will not call, a file that is not there) stops the application after
-`prepare` has run: `docker compose logs app` names the line. Correct it and
-start again with the new version, since the version before no longer opens the
-database. A release that needs a pre-step refuses
+(`pg_stat_activity` shows both). Started without the check above, a version
+that refuses a setting stops after `prepare` has run: `docker compose logs app`
+names the line. Correct it and start again with the new version, since the
+version before no longer opens the database. A release that needs a pre-step refuses
 with "Upgrade refused" and changes nothing (ADR 0106): start the previous
 version (from the image the machine still holds, when it is older than
 0.24.0), do the step, upgrade again. When the refusal says what the upgrade
