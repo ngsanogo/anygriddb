@@ -2,6 +2,7 @@
  * Every service that stays up says whether it is well. Some versions of
  * Compose fail `up --wait` on one that has no check, however well it runs:
  * an upgrade by scripts/upgrade-postgres.sh then ends as if it had failed.
+ * And none leaves a copy of its memory on the host when it crashes.
  */
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -38,6 +39,20 @@ function unchecked(text) {
     .map(([name]) => name);
 }
 
+/** The services a file starts that may leave a core file. */
+function dumping(text) {
+  return [...services(text)]
+    .filter(([, lines]) => lines.some((line) => /^ {4}restart:/.test(line)))
+    .filter(([, lines]) => {
+      const at = lines.findIndex((line) => line.startsWith("    ulimits:"));
+      return (
+        lines[at] !== "    ulimits: *no-core-file" &&
+        lines[at + 1] !== "      core: 0"
+      );
+    })
+    .map(([name]) => name);
+}
+
 describe("the stack's services", () => {
   it("tells a service with a check from one without, or with it off", () => {
     const service = (name, check) =>
@@ -57,6 +72,44 @@ describe("the stack's services", () => {
       const text = await readFile(join(root, "docker", name), "utf8");
       assert.notEqual(services(text).size, 0, name);
       assert.deepEqual(unchecked(text), [], name);
+    }
+  });
+
+  it("tells a service that may leave a core file", () => {
+    const text = `services:
+  shared:
+    restart: "no"
+    ulimits: *no-core-file
+  own:
+    restart: unless-stopped
+    ulimits:
+      core: 0
+  other:
+    restart: unless-stopped
+    ulimits:
+      nofile: 1024
+  none:
+    restart: unless-stopped
+  added-to:
+    environment:
+      A: b
+`;
+    assert.deepEqual(dumping(text), ["other", "none"]);
+  });
+
+  it("leave no copy of their memory when they crash", async () => {
+    for (const name of [
+      "compose.yml",
+      "compose.s3.yml",
+      "compose.managed.yml",
+      "compose.demo.yml",
+    ]) {
+      const text = await readFile(join(root, "docker", name), "utf8");
+      assert.notEqual(services(text).size, 0, name);
+      if (text.includes("*no-core-file")) {
+        assert.match(text, /^x-ulimits: &no-core-file\n {2}core: 0$/m, name);
+      }
+      assert.deepEqual(dumping(text), [], name);
     }
   });
 });
