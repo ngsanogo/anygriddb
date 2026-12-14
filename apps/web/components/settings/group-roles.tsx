@@ -7,6 +7,7 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
+import { HolderRow } from "./holder-row";
 import { givenValue } from "./role-label";
 import { RoleOptions } from "./role-options";
 import { endWhereGiven, RoleEnd } from "./role-end";
@@ -64,17 +65,20 @@ export function GroupRoles(props: { baseId: string }) {
     <div className="flex flex-col gap-2">
       <ul className="divide-y divide-border">
         {data.data.roles.map((item) => (
-          <li
+          <HolderRow
             key={item.groupId}
-            className="flex items-center gap-3 py-2 text-sm"
+            mark={
+              <UsersRound
+                className="h-4 w-4 text-muted-foreground"
+                aria-hidden
+              />
+            }
+            name={item.displayName}
+            detail={plural(item.members, {
+              one: `# member`,
+              other: `# members`,
+            })}
           >
-            <UsersRound className="h-4 w-4 text-muted-foreground" aria-hidden />
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{item.displayName}</p>
-              <p className="text-xs text-muted-foreground">
-                {plural(item.members, { one: `# member`, other: `# members` })}
-              </p>
-            </div>
             <Select
               aria-label={t`Role of the group ${{ name: item.displayName }}`}
               className="w-40"
@@ -105,7 +109,7 @@ export function GroupRoles(props: { baseId: string }) {
             >
               <Trash2 className="h-4 w-4" aria-hidden />
             </Button>
-          </li>
+          </HolderRow>
         ))}
       </ul>
       {available.length > 0 ? (

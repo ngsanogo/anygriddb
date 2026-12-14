@@ -49,7 +49,8 @@ export function Select({
   const off = useReadOnly(reads);
   return (
     <select
-      className={cn(field, "h-9 pr-8", className)}
+      // A browser keeps the arrow's room by itself.
+      className={cn(field, "h-9", className)}
       {...props}
       disabled={disabled || off}
     />

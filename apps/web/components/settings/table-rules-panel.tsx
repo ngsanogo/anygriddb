@@ -214,7 +214,7 @@ export function TableRulesPanel(props: {
         <span className="text-sm font-medium">{t`Permissions of`}</span>
         <Select
           aria-label={t`Whose permissions are set`}
-          className="w-56"
+          className="w-72 max-w-full"
           value={key}
           onChange={(event) => {
             setChosen(event.target.value);

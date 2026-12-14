@@ -63,10 +63,10 @@ function EarlierList(props: {
                 : (event.displayName ?? "AnyGridDB")}
             </span>{" "}
             {event.verb === "created"
-              ? t`created`
+              ? t({ message: "created", context: "what someone did" })
               : event.verb === "removed"
-                ? t`removed`
-                : t`edited`}{" "}
+                ? t({ message: "removed", context: "what someone did" })
+                : t({ message: "edited", context: "what someone did" })}{" "}
             <span className="text-muted-foreground">
               {formatInstant(event.occurredAt, locale)}
               {event.source === "revert" ? ` · ${t`put back`}` : ""}

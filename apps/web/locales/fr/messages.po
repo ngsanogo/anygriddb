@@ -5164,8 +5164,9 @@ msgid "Create the link"
 msgstr "Créer le lien"
 
 #: components/history/earlier.tsx
+msgctxt "what someone did"
 msgid "created"
-msgstr "créé"
+msgstr "a créé"
 
 #: components/admin/accesses-tab.tsx
 #: components/admin/account-page.tsx
@@ -6016,10 +6017,15 @@ msgstr "Modifier le champ {name}"
 msgid "Edit the widget"
 msgstr "Modifier le widget"
 
-#: components/history/earlier.tsx
 #: components/record/record-panel.tsx
 msgid "edited"
 msgstr "modifié"
+
+#: components/history/earlier.tsx
+#: components/record/record-panel.tsx
+msgctxt "what someone did"
+msgid "edited"
+msgstr "a modifié"
 
 #: components/dashboards/dashboard-board.tsx
 msgid "Editing"
@@ -12023,8 +12029,9 @@ msgid "Remove this integration?"
 msgstr "Retirer cette intégration ?"
 
 #: components/history/earlier.tsx
+msgctxt "what someone did"
 msgid "removed"
-msgstr "retiré"
+msgstr "a retiré"
 
 #: components/reviews/review-lines.tsx
 msgid "Removed by {by} on {day}"

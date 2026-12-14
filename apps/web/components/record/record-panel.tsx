@@ -566,7 +566,7 @@ function Comments({ rowId }: { rowId: string }) {
 
 const ACTION_LABELS: Record<string, MessageDescriptor> = {
   insert: msg`created the row`,
-  update: msg`edited`,
+  update: msg({ message: "edited", context: "what someone did" }),
   delete: msg`deleted the row`,
   submit: msg`submitted`,
   lock: msg`locked`,

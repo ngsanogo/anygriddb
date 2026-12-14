@@ -122,19 +122,18 @@ export function SkeletonSections(props: {
   return (
     <div className={cn("flex flex-col", props.className)}>
       {Array.from({ length: props.sections ?? 3 }, (_, section) => (
-        <div
-          key={section}
-          className="grid gap-x-10 gap-y-3 border-b border-rule py-7 md:grid-cols-[12rem_minmax(0,1fr)]"
-        >
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-5 w-32" />
-            <Skeleton className="h-3 w-40" />
-          </div>
-          <div className="flex flex-col gap-3">
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-9 max-w-md" />
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-9 max-w-md" />
+        <div key={section} className="@container border-b border-rule py-7">
+          <div className="grid gap-x-10 gap-y-3 @xl:grid-cols-[12rem_minmax(0,1fr)]">
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-5 w-32" />
+              <Skeleton className="h-3 w-40" />
+            </div>
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-9 max-w-md" />
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-9 max-w-md" />
+            </div>
           </div>
         </div>
       ))}

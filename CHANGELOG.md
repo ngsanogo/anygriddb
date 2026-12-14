@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- On a phone or a tablet, the members and groups in a base's settings show
+  their names again: the role beside them took the whole line, and the button
+  that removes a member could lie outside the screen. The same on a group's
+  page, and in the lists of groups and attributes of Administration.
+- A list no longer cuts the choice it shows while there is room for it.
+- A timeline by quarter or by year keeps the month's name in sight while it
+  is scrolled.
+
 ## 0.29.0 - 2026-12-14
 
 **If you declared a MongoDB, FerretDB or OpenSearch source, export its tables
