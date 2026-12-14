@@ -367,12 +367,12 @@ describe("the administration API", () => {
     const page = (
       await call("GET", "/accounts?admin=true&limit=1&sort=name", both)
     ).json<{
-      users: Array<Record<string, unknown>>;
+      accounts: Array<Record<string, unknown>>;
       total: number;
     }>();
-    expect(page.users).toHaveLength(1);
+    expect(page.accounts).toHaveLength(1);
     expect(page.total).toBeGreaterThanOrEqual(1);
-    expect(page.users[0]).toMatchObject({ isAdmin: true });
+    expect(page.accounts[0]).toMatchObject({ isAdmin: true });
     // Never a secret: no hash, no token, nothing sealed.
     expect(JSON.stringify(page)).not.toMatch(
       /hash|secret|ciphertext|nonce|aga_|ag_/i,
@@ -393,8 +393,8 @@ describe("the administration API", () => {
         ]);
         if (sort !== "lastSeen") continue;
         const seen = sorted
-          .json<{ users: Array<{ lastSeen: string | null }> }>()
-          .users.map((user) => user.lastSeen);
+          .json<{ accounts: Array<{ lastSeen: string | null }> }>()
+          .accounts.map((account) => account.lastSeen);
         expect(seen.indexOf(null)).toBe(seen.includes(null) ? 0 : -1);
         expect(seen.slice(seen.lastIndexOf(null) + 1)).not.toContain(null);
       }
@@ -417,7 +417,7 @@ describe("the administration API", () => {
       displayName: "Nell New",
     });
     expect(made.statusCode, made.body).toBe(200);
-    const answer = made.json<{ userId: string; sent: boolean; to?: string }>();
+    const answer = made.json<{ id: string; sent: boolean; to?: string }>();
     expect(answer).toMatchObject({ sent: true, to: address("new") });
     // The link goes to the address, never back to the caller.
     expect(made.body).not.toContain("/reset/");
@@ -435,7 +435,7 @@ describe("the administration API", () => {
         isSupportOf("users.id").as("isSupport"),
         isAuditorOf("users.id").as("isAuditor"),
       ])
-      .where("id", "=", answer.userId)
+      .where("id", "=", answer.id)
       .executeTakeFirstOrThrow();
     expect(account).toEqual({
       isAdmin: false,
@@ -446,13 +446,13 @@ describe("the administration API", () => {
       await db
         .selectFrom("attributions")
         .select("role")
-        .where("userId", "=", answer.userId)
+        .where("userId", "=", answer.id)
         .execute(),
     ).toEqual([]);
     // On the sign-in trail, under the maker's name, as done with a token.
     expect(await trail("account_created")).toEqual([
       {
-        userId: answer.userId,
+        userId: answer.id,
         actorId: adminId,
         method: "admin_token",
         detail: null,
@@ -685,6 +685,22 @@ describe("the administration API", () => {
         document.components.schemas.AccountCreation?.properties ?? {},
       ),
     ).toEqual(["email", "displayName"]);
+    // What it promises of the settings it answers is what it may change.
+    expect(
+      Object.keys(document.components.schemas.Settings?.properties ?? {}),
+    ).toEqual([...API_SETTING_KEYS]);
+    // By what they read as alone: a bound that a later version widens would
+    // break the programs written from it.
+    expect(document.components.schemas.Settings?.properties).toMatchObject({
+      maintenance: { type: "boolean" },
+      banner: { type: ["string", "null"] },
+      defaultLocale: { type: "string" },
+      attachmentMaxBytes: { type: ["integer", "null"] },
+      alertFailures: { type: "integer" },
+    });
+    expect(JSON.stringify(document.components.schemas.Settings)).not.toMatch(
+      /"(enum|minimum|maximum|maxLength|default)"/,
+    );
     // Many languages read no class of Unicode in a pattern: a client written
     // from one could not send the request.
     expect(answer.body).not.toContain("\\p{");
@@ -695,7 +711,9 @@ describe("the administration API", () => {
       await token(["accounts"]),
     );
     expect(
-      Object.keys(listed.json<{ users: object[] }>().users[0] ?? {}).sort(),
+      Object.keys(
+        listed.json<{ accounts: object[] }>().accounts[0] ?? {},
+      ).sort(),
     ).toEqual(
       Object.keys(document.components.schemas.Account?.properties ?? {}).sort(),
     );

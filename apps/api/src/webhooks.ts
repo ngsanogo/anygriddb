@@ -381,7 +381,8 @@ export async function listDeliveries(
 /* Delivery                                                            */
 /* ------------------------------------------------------------------ */
 
-type WebhookPayload = {
+/** What a webhook sends: a public interface (ADR 0200). */
+export type WebhookPayload = {
   id: string;
   event: string;
   occurredAt: string;

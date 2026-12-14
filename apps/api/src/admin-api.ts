@@ -13,6 +13,7 @@ import {
   apiSettingsPatchSchema,
   AppError,
   instanceSettingsPatchSchema,
+  instanceSettingsSchema,
   labelSchema,
   publicError,
   type PublicError,
@@ -133,9 +134,11 @@ export function registerAdminApi(app: FastifyInstance, deps: Deps): void {
     "/api/v1/admin/accounts",
     declaredRoute({ exception: "administrationApi" }),
     (request, reply) =>
-      run(request, reply, deps, "accounts", () =>
-        listUsers(deps.db, read(accountsQuerySchema, request.query)),
-      ),
+      run(request, reply, deps, "accounts", async () => {
+        const query = read(accountsQuerySchema, request.query);
+        const { users, total } = await listUsers(deps.db, query);
+        return { accounts: users, total };
+      }),
   );
 
   app.post(
@@ -161,7 +164,7 @@ export function registerAdminApi(app: FastifyInstance, deps: Deps): void {
           created.id,
           actor.maker,
         );
-        return { userId: created.id, ...welcome };
+        return { id: created.id, ...welcome };
       }),
   );
 
@@ -317,6 +320,43 @@ const answer = (properties: Record<string, unknown>) => ({
   properties,
 });
 
+type Described = { type?: string; const?: unknown; anyOf?: Described[] };
+
+/**
+ * What a value reads as, without the bounds and the lists a write is held
+ * to: a program written from them would refuse what a later version widens.
+ */
+function readAs(schema: Described): { type: string | string[] } {
+  const kinds = (schema.anyOf ?? [schema]).map((one) =>
+    Number.isInteger(one.const) ? "integer" : (one.type ?? "string"),
+  );
+  const [type = "string", ...more] = new Set(
+    kinds.filter((kind) => kind !== "null"),
+  );
+  if (kinds.includes("null")) more.push("null");
+  return { type: more.length === 0 ? type : [type, ...more] };
+}
+
+/**
+ * The settings as they are answered: those this API changes, which are the
+ * ones it promises (ADR 0200). The others come beside them, as
+ * Administration holds them, and may change with it.
+ */
+function settingsAnswer(): Record<string, unknown> {
+  const { properties } = jsonSchema(instanceSettingsSchema) as {
+    properties: Record<string, Described>;
+  };
+  const promised = API_SETTING_KEYS.map((key) => [
+    key,
+    readAs(properties[key] ?? {}),
+  ]);
+  return {
+    ...answer(Object.fromEntries(promised) as Record<string, unknown>),
+    description:
+      "The settings a token may change are described. The others are there to be read, under the names Administration keeps them by, which a minor version may change.",
+  };
+}
+
 /**
  * The API's own description (OpenAPI 3.1): each request, the scope it
  * asks, and what it takes, written from the schemas the requests are read
@@ -350,6 +390,7 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
         Account: answer(ACCOUNT),
         Invitation: answer(INVITATION),
         AccountCreation: jsonSchema(newAccountSchema),
+        Settings: settingsAnswer(),
         SettingsPatch: jsonSchema(apiSettingsPatchSchema),
       },
     },
@@ -371,7 +412,7 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
                 "A page of accounts and how many match. Never a secret.",
               ...json(
                 answer({
-                  users: {
+                  accounts: {
                     type: "array",
                     items: { $ref: "#/components/schemas/Account" },
                   },
@@ -397,9 +438,9 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
               description: "The account's id, and where its first link went.",
               ...json({
                 type: "object",
-                required: ["userId", "sent"],
+                required: ["id", "sent"],
                 properties: {
-                  userId: { type: "string", format: "uuid" },
+                  id: { type: "string", format: "uuid" },
                   sent: { type: "boolean" },
                   to: { type: "string" },
                   link: { type: "string" },
@@ -450,7 +491,7 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
           responses: {
             "200": {
               description: "Every setting. Never a secret.",
-              ...json({ type: "object" }),
+              ...json({ $ref: "#/components/schemas/Settings" }),
             },
             ...REFUSALS,
           },
@@ -467,7 +508,7 @@ function adminOpenApi(publicUrl: string): Record<string, unknown> {
           responses: {
             "200": {
               description: "Every setting, as it is now.",
-              ...json({ type: "object" }),
+              ...json({ $ref: "#/components/schemas/Settings" }),
             },
             ...REFUSALS,
             "409": refused("The instance's environment holds this setting."),

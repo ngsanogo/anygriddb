@@ -25,6 +25,13 @@ you have starts again. `docs/operations.md`, "Update AnyGridDB", gives the steps
   `gh attestation verify anygriddb-demo.yml --repo ngsanogo/anygriddb` says which
   run of which workflow wrote it.
 
+### Changed
+
+- **The administration API speaks of accounts.** `GET /api/v1/admin/accounts`
+  answers `accounts` in place of `users`, and `POST` answers the new account's
+  `id` in place of `userId`: change the scripts that read them. Its document now
+  describes the settings it answers.
+
 ### Deprecated
 
 - **The headers `x-anygrid-signature`, `x-anygrid-event`, `x-anygrid-delivery`,
