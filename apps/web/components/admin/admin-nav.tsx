@@ -69,7 +69,7 @@ export function AdminNav(props: {
               void navigate({ to: first.to });
             }
           }}
-          className="h-8"
+          className="h-8 shrink-0"
         />
         {found.length === 0 ? (
           <p role="status" className="px-2 text-xs text-muted-foreground">

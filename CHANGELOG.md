@@ -37,6 +37,11 @@ you have starts again. `docs/operations.md`, "Update AnyGridDB", gives the steps
   OpenSearch. PostgreSQL, MySQL, MariaDB, SQL Server and Oracle are read and
   written as before, and any of their tables can still be read from a copy.
 
+### Fixed
+
+- **"Find a setting", in Administration, was squeezed to 20 pixels** on a screen
+  lower than its menu, a laptop's for one. It keeps its height.
+
 ## 0.28.0 - 2026-12-14
 
 **If your `docker/.env` holds `SMTP_`, `OIDC_` or `SAML_` lines, read them
