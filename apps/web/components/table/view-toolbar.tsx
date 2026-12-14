@@ -23,7 +23,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useState } from "react";
-import { useFoldedTools, useNarrowScreen } from "../../lib/narrow-screen";
+import { useFoldedTools } from "../../lib/narrow-screen";
 import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
 import { ColorRulesEditor } from "./color-rules-editor";
 import { canGroupBy, canSortBy } from "./field-roles";
@@ -99,7 +99,6 @@ export function ViewToolbar(props: {
   const [draft, setDraft] = useFilterDraft(config.filter);
   const [searchText, setSearchText] = useState(props.search);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const narrow = useNarrowScreen();
   const folded = useFoldedTools();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsId = useId();
@@ -361,12 +360,9 @@ export function ViewToolbar(props: {
 
   return (
     <div className="border-b border-border bg-card">
-      <div
-        className={cn(
-          "flex min-h-9 items-center gap-0.5 px-2 py-0.5",
-          narrow ? "flex-nowrap" : "flex-wrap",
-        )}
-      >
+      {/* The tools on the right take what the line has left, and a line of
+          their own only where they no longer fit in it: none lies outside. */}
+      <div className="flex min-h-9 flex-wrap items-center gap-0.5 px-2 py-0.5">
         {props.onNewRow ? (
           <>
             {/* Same verb as the grid's last row; this one opens the new row. */}
@@ -380,7 +376,10 @@ export function ViewToolbar(props: {
                 <span className="max-md:hidden">{t`Add a row`}</span>
               </ToolButton>
             </Tooltip>
-            <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
+            <span
+              aria-hidden
+              className="mx-1 h-4 w-px shrink-0 bg-border max-md:mx-0"
+            />
           </>
         ) : null}
         {!drawsRows ? null : folded ? (
@@ -431,7 +430,7 @@ export function ViewToolbar(props: {
           }
         />
 
-        <div className="ml-auto flex min-w-0 items-center gap-1">
+        <div className="flex min-w-min flex-1 basis-0 items-center justify-end gap-1">
           {props.localSettings ? (
             <LocalSettings locked={props.localSettings.locked} />
           ) : null}
@@ -455,7 +454,7 @@ export function ViewToolbar(props: {
             <Redo2 className="h-3.5 w-3.5" aria-hidden />
           </ToolButton>
           {drawsRows ? (
-            <div className="relative min-w-20 flex-1 md:flex-none">
+            <div className="relative min-w-16 flex-1 md:flex-none">
               <Search
                 className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 opacity-50"
                 aria-hidden

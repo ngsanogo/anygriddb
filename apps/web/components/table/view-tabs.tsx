@@ -39,7 +39,7 @@ import {
 } from "lucide-react";
 import { LINK_PERMISSIONS } from "@anygriddb/core";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Earlier } from "../history/earlier";
 import { toast } from "sonner";
 import { trpc } from "../../lib/trpc";
@@ -113,6 +113,12 @@ export function ViewTabs(props: {
     personal: boolean;
   } | null>(null);
   const [newOpen, setNewOpen] = useState(false);
+  // The open view's tab comes into the bar, which scrolls: a view opened by
+  // a link, or one past the bar's end, left the bar with none marked.
+  const openTab = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    openTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [props.activeId]);
   const collaborative = grants(props.role, "views.manage");
   // A link is offered to whom the server lets make it: a view's shows its
   // rows, an export; a form's takes answers in.
@@ -187,6 +193,7 @@ export function ViewTabs(props: {
         return (
           <div
             key={view.id}
+            ref={active ? openTab : undefined}
             className={cn(
               "group flex shrink-0 items-center gap-1 border-b-2 px-0.5 text-sm",
               active

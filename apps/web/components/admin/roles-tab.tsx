@@ -243,9 +243,12 @@ export function RolesTab() {
         ) : (
           <ul className="divide-y divide-border rounded-sm border border-border">
             {roles.data.made.map((role) => (
-              <li key={role.id} className="flex items-center gap-3 px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{role.name}</p>
+              <li
+                key={role.id}
+                className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 px-3 py-2"
+              >
+                <div className="min-w-[min(100%,14rem)] flex-1">
+                  <p className="font-medium wrap-anywhere">{role.name}</p>
                   <p className="text-xs text-muted-foreground">
                     {listOf(role.permissions).join(" · ")}
                   </p>

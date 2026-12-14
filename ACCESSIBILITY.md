@@ -22,6 +22,8 @@ Priorities:
   the grid follows the ARIA grid pattern.
 - **Meaning without colour alone** — status and errors are named in text or
   semantics, not only by colour.
+- **Zoom** — a page read at 400 % (a window of 320 by 256) keeps every tool
+  within its edges and its rows within reach (WCAG 1.4.10).
 - **Contrast themes** — under the system's forced colours, what is chosen,
   where the keyboard is, and what a fill draws (a bar, a switch) stay seen:
   the fills of `packages/ui/src/styles.css` (`contrast-fill` and its
@@ -50,7 +52,7 @@ the product's UI accessibility conventions.
 Intended for:
 
 - **Web (desktop):** current Chrome, Edge, Firefox, and Safari.
-- **Web (narrow):** usable at about 390 px width (navigation folds away).
+- **Web (narrow):** usable from 320 px width (navigation folds away).
 - **Assistive technology:** meant to work with VoiceOver on macOS and NVDA on
   Windows, through the patterns above. No screen reader runs in the automated
   journeys: tell us where one stumbles.

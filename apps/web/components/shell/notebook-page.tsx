@@ -37,8 +37,10 @@ export function NotebookPage({
       )}
     >
       {back ? <div className="mb-4">{back}</div> : null}
-      <header className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
+      {/* A title keeps the room of a few words: what is done from the page
+          goes under it rather than leave it one word a line. */}
+      <header className="flex flex-wrap items-end gap-4">
+        <div className="min-w-[min(100%,16rem)] flex-1">
           <h1 className="text-display leading-tight font-semibold">{title}</h1>
           {description ? (
             <p className="mt-2 text-sm text-muted-foreground">{description}</p>

@@ -13,11 +13,16 @@ import { markOf, type SaveMark } from "./save-state-model";
 export function SaveState(props: {
   status: "idle" | "saving" | "saved" | "error" | undefined;
   savedAt: Date | null | undefined;
-  /** A bar short of room says when only to a screen reader on a phone. */
+  /**
+   * A bar short of room writes a routine save only for a screen reader on a
+   * phone, where its mark says it: written, it pushed the bar's tools on to
+   * another line for as long as each save took.
+   */
   compact?: boolean;
 }) {
   const { t } = useLingui();
   const { locale } = useLocale();
+  const words = props.compact ? "max-md:sr-only" : undefined;
   if (props.status === "saving") {
     return (
       <span
@@ -25,7 +30,7 @@ export function SaveState(props: {
         className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground"
       >
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-        {t`Saving…`}
+        <span className={words}>{t`Saving…`}</span>
       </span>
     );
   }
@@ -48,7 +53,7 @@ export function SaveState(props: {
       className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground"
     >
       <Check className="h-3.5 w-3.5" aria-hidden />
-      <span className={props.compact ? "max-md:sr-only" : undefined}>
+      <span className={words}>
         {t`Saved at ${{ time: formatClock(props.savedAt, locale) }}`}
       </span>
     </span>

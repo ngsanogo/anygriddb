@@ -28,6 +28,7 @@ import {
   ColumnPicker,
   useRowTitle,
   ViewSetupPrompt,
+  VIEW_BODY,
   type ViewProps,
 } from "./view-common";
 import { useLingui } from "@lingui/react/macro";
@@ -513,7 +514,7 @@ export function KanbanView(props: ViewProps) {
           </button>
         ) : null}
       </div>
-      <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
+      <div className={cn(VIEW_BODY, "flex gap-3 overflow-x-auto p-4")}>
         {visible.map((item) => (
           <Stack
             key={item.id || "__empty"}

@@ -3,6 +3,9 @@
 @import "@fontsource/ibm-plex-mono/500.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* A window with few lines to give: a page read at 400 % is 256 px high. */
+@custom-variant low (@media (max-height: 479px));
+@custom-variant tall (@media (min-height: 480px));
 
 /*
  * The notebook: the chrome is the desk, the sheet is a ruled page laid on
