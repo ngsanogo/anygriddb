@@ -1837,7 +1837,7 @@ export function AutomationsPage(props: {
                 "-mb-px border-b-2 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring",
                 props.runs === tab.runs
                   ? "border-primary font-medium text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
+                  : "border-unseen text-muted-foreground hover:text-foreground",
               )}
             >
               {tab.label}

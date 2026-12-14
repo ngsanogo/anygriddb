@@ -54,7 +54,7 @@ function Code({ text }: { text: string }) {
       {/* Focusable: a line wider than the column scrolls by keyboard too. */}
       <pre
         tabIndex={0} // NOSONAR: scrollable sample takes the keyboard
-        className="min-w-0 flex-1 overflow-x-auto rounded-sm px-3 py-1 text-xs text-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="min-w-0 flex-1 overflow-x-auto rounded-sm px-3 py-1 text-xs text-background focus-visible:outline-2 focus-visible:outline-ring"
       >
         {text}
       </pre>

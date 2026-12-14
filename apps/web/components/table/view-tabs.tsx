@@ -191,7 +191,7 @@ export function ViewTabs(props: {
               "group flex shrink-0 items-center gap-1 border-b-2 px-0.5 text-sm",
               active
                 ? "border-primary font-medium text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
+                : "border-unseen text-muted-foreground hover:text-foreground",
             )}
           >
             <Link

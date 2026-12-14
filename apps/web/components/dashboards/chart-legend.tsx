@@ -39,7 +39,7 @@ export function ChartLegend(props: {
                 <span
                   aria-hidden
                   className={cn(
-                    "w-3 shrink-0 rounded-[1px]",
+                    "w-3 shrink-0 rounded-[1px] contrast-own",
                     props.line ? "h-0.5" : "h-2",
                     !shown && "opacity-30",
                   )}

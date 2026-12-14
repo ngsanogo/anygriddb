@@ -431,7 +431,7 @@ export function TimelineView(
               ) : null}
               {today >= min && today < max ? (
                 <div
-                  className="absolute top-8 bottom-0 w-px bg-primary/60"
+                  className="absolute top-8 bottom-0 w-px bg-primary opacity-60"
                   style={{ left: ((today - min) / DAY) * perDay }}
                   aria-hidden
                 />
@@ -666,7 +666,7 @@ function Bar(props: {
           cutBefore && "rounded-l-none",
           cutAfter && "rounded-r-none",
           props.tint && `row-tint-${props.tint}`,
-          props.early.length > 0 && "ring-2 ring-danger ring-offset-1",
+          props.early.length > 0 && "outline-2 outline-offset-1 outline-danger",
         )}
         style={{ width }}
       >

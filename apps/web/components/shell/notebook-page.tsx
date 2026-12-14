@@ -77,7 +77,7 @@ export function PageTabs<T extends string>({
             "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm",
             value === id
               ? "border-primary font-medium"
-              : "border-transparent text-muted-foreground hover:text-foreground",
+              : "border-unseen text-muted-foreground hover:text-foreground",
           )}
         >
           {Icon ? <Icon className="h-4 w-4" aria-hidden /> : null}

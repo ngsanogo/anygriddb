@@ -45,6 +45,13 @@ A colour rule marks a row with a band at its edge, `--ag-tint-<colour>`,
 each at 3:1 on the sheet in both themes; a toast that says something
 went through takes `--ag-success` on `--ag-success-surface`.
 
+Under a contrast theme of the system, the colours are its reader's. A fill
+that says something by itself (`bg-primary`, `bg-accent`, `bg-danger`,
+`bg-selection`, and `bg-marked` for the entry a list is on) takes the pair
+such a theme keeps for what is chosen; what its fill alone sets apart gets an
+edge (`contrast-edge`); a colour that is the data keeps itself
+(`contrast-own`).
+
 Type is IBM Plex Sans, with IBM Plex Mono kept for what comes from the
 database as is: identifiers, table names, SQL. Figures are tabular
 everywhere. Radius says what a thing is: sheets and panels 2 px, controls

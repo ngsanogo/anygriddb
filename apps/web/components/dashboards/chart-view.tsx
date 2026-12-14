@@ -16,6 +16,7 @@ import { SVGRenderer } from "echarts/renderers";
 import type { EChartsCoreOption } from "echarts/core";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { watched } from "../../lib/narrow-screen";
 import { sortRows } from "../../lib/sort-rows";
 import { SortHeader, useColumnSort } from "../sort-header";
 import { axisFormat } from "./axis-format";
@@ -86,7 +87,13 @@ const PERCENT = new Set([
   "percent_unchecked",
 ]);
 
-/** The theme, as the root element says it: charts read their colours again. */
+/** A contrast theme of the system, which draws the page in its colours. */
+const contrastTheme = watched("(forced-colors: active)");
+
+/**
+ * The theme, as the root element says it, or the system's contrast theme
+ * over it: charts read their colours again.
+ */
 function useThemeName(): string {
   return useSyncExternalStore(
     (notify) => {
@@ -95,24 +102,37 @@ function useThemeName(): string {
         attributes: true,
         attributeFilter: ["data-theme"],
       });
-      return () => observer.disconnect();
+      const leave = contrastTheme.subscribe(notify);
+      return () => {
+        observer.disconnect();
+        leave();
+      };
     },
-    () => document.documentElement.dataset.theme ?? "light",
+    () =>
+      contrastTheme.matches()
+        ? "contrast"
+        : (document.documentElement.dataset.theme ?? "light"),
   );
 }
 
 function tokens() {
   const style = getComputedStyle(document.documentElement);
   const read = (name: string) => style.getPropertyValue(name).trim();
+  // A contrast theme leaves a drawing the colours it was given: its ink is
+  // the page's, as the browser draws it, or names stood dark on black.
+  const page = getComputedStyle(document.body);
+  const inked = contrastTheme.matches() ? page.color : null;
   return {
-    surface: read("--ag-card"),
-    text: read("--ag-foreground"),
-    muted: read("--ag-muted-foreground"),
-    grid: read("--ag-border"),
+    surface: inked ? page.backgroundColor : read("--ag-card"),
+    text: inked ?? read("--ag-foreground"),
+    muted: inked ?? read("--ag-muted-foreground"),
+    // Drawn behind the values: in full ink its lines struck them through.
+    grid:
+      inked?.replace(/^rgb\((.*)\)$/, "rgba($1, 0.35)") ?? read("--ag-border"),
     series: SERIES_COLOURS.map((colour) => read(colour.slice(4, -1))),
     // By its name: the library measures each text on a canvas, which does
     // not know "inherit" and would measure another font than the one drawn.
-    font: getComputedStyle(document.body).fontFamily,
+    font: page.fontFamily,
   };
 }
 

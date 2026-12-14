@@ -115,7 +115,7 @@ export function TableHeader({
             <button
               type="button"
               aria-label={peer.name}
-              className="rounded-full ring-2 ring-card outline-none focus-visible:ring-ring"
+              className="rounded-full ring-2 ring-card focus-visible:outline-2 focus-visible:outline-ring"
             >
               <Avatar name={peer.name} />
             </button>

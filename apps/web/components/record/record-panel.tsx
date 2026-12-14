@@ -179,7 +179,7 @@ function FieldRow({
       <div // NOSONAR: keyboard edit is the button inside; click here is mouse-only
         {...(asTitle ? { role: "heading", "aria-level": 2 } : {})}
         className={cn(
-          "relative -mx-2 min-h-8 rounded-md border border-transparent px-2 py-1",
+          "relative -mx-2 min-h-8 rounded-md border border-unseen px-2 py-1",
           asTitle
             ? "text-title leading-tight font-semibold break-words"
             : "text-sm",
@@ -1085,7 +1085,7 @@ export function RecordPanel({
                 "-mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring",
                 tab === "comments"
                   ? "border-primary font-medium text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
+                  : "border-unseen text-muted-foreground hover:text-foreground",
               )}
               onClick={() => setTab("comments")}
               onKeyDown={onSideTabKey}
@@ -1104,7 +1104,7 @@ export function RecordPanel({
                 "-mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring",
                 tab === "history"
                   ? "border-primary font-medium text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
+                  : "border-unseen text-muted-foreground hover:text-foreground",
               )}
               onClick={() => setTab("history")}
               onKeyDown={onSideTabKey}

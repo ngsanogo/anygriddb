@@ -22,6 +22,10 @@ Priorities:
   the grid follows the ARIA grid pattern.
 - **Meaning without colour alone** — status and errors are named in text or
   semantics, not only by colour.
+- **Contrast themes** — under the system's forced colours, what is chosen,
+  where the keyboard is, and what a fill draws (a bar, a switch) stay seen:
+  the fills of `packages/ui/src/styles.css` (`contrast-fill` and its
+  neighbours) say it in the theme's own pair.
 - **Motion** — the journeys run with reduced motion; new animation must respect
   the user's preference.
 

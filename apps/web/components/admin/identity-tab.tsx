@@ -247,7 +247,7 @@ function LogoSetting(props: {
           )}
         </span>
         <label
-          className={`inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm font-medium focus-within:ring-2 focus-within:ring-ring ${
+          className={`inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm font-medium focus-within:outline-2 focus-within:outline-ring ${
             off
               ? "cursor-not-allowed opacity-60"
               : "cursor-pointer hover:bg-muted"
