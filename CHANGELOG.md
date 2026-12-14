@@ -8,9 +8,13 @@ first.
 
 ## Unreleased
 
+## 0.28.0 - 2026-12-14
+
 **If your `docker/.env` holds `SMTP_`, `OIDC_` or `SAML_` lines, read them
 before you update.** They had no effect; they now apply, and win over what is
-set in Administration. Remove the ones you no longer mean.
+set in Administration. Remove the ones you no longer mean. An address in
+`http://` or a file that is not there stops the start: `docker compose logs app`
+names the line.
 
 ### Added
 
