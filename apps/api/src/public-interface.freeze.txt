@@ -1,0 +1,963 @@
+rest GET /bases answers 200
+rest GET /bases gives: object
+rest GET /bases gives.bases: array
+rest GET /bases gives.bases[]: object
+rest GET /bases gives.bases[].id: string uuid
+rest GET /bases gives.bases[].name: string
+rest GET /bases gives.bases[].role: string|null
+rest GET /bases gives.bases[].permissions: array
+rest GET /bases gives.bases[].permissions[]: string
+rest GET /bases answers 401
+rest GET /bases answers 429
+rest GET /bases answers 431
+rest GET /bases/{base}/tables answers 200
+rest GET /bases/{base}/tables gives: object
+rest GET /bases/{base}/tables gives.tables: array
+rest GET /bases/{base}/tables gives.tables[]: object
+rest GET /bases/{base}/tables gives.tables[].id: string uuid
+rest GET /bases/{base}/tables gives.tables[].name: string
+rest GET /bases/{base}/tables gives.tables[].fields: array
+rest GET /bases/{base}/tables gives.tables[].fields[]: object
+rest GET /bases/{base}/tables gives.tables[].fields[].name: string
+rest GET /bases/{base}/tables gives.tables[].fields[].label: string
+rest GET /bases/{base}/tables gives.tables[].fields[].type: string
+rest GET /bases/{base}/tables gives.tables[].fields[].kind: string
+rest GET /bases/{base}/tables gives.tables[].fields[].primary: boolean
+rest GET /bases/{base}/tables gives.tables[].fields[].required: boolean
+rest GET /bases/{base}/tables gives.tables[].fields[].readOnly: boolean
+rest GET /bases/{base}/tables gives.tables[].fields[].config: object
+rest GET /bases/{base}/tables answers 401
+rest GET /bases/{base}/tables answers 404
+rest GET /bases/{base}/tables answers 429
+rest GET /bases/{base}/tables answers 431
+rest GET /bases/{base}/openapi.json answers 200
+rest GET /bases/{base}/openapi.json gives: object
+rest GET /bases/{base}/openapi.json answers 401
+rest GET /bases/{base}/openapi.json answers 404
+rest GET /bases/{base}/openapi.json answers 429
+rest GET /bases/{base}/openapi.json answers 431
+rest GET /tables/{table}/records query limit?: integer
+rest GET /tables/{table}/records query offset?: integer
+rest GET /tables/{table}/records query exactTotal?: boolean
+rest GET /tables/{table}/records query view?: string uuid
+rest GET /tables/{table}/records query sort?: string
+rest GET /tables/{table}/records query filter?: string
+rest GET /tables/{table}/records query search?: string
+rest GET /tables/{table}/records query fields?: string
+rest GET /tables/{table}/records query fieldKey?: string
+rest GET /tables/{table}/records query fieldKey? = name
+rest GET /tables/{table}/records query fieldKey? = label
+rest GET /tables/{table}/records query timeZone?: string
+rest GET /tables/{table}/records answers 200
+rest GET /tables/{table}/records gives: object
+rest GET /tables/{table}/records gives.records: array
+rest GET /tables/{table}/records gives.records[]: object
+rest GET /tables/{table}/records gives.records[].id: string uuid
+rest GET /tables/{table}/records gives.records[].createdTime: string date-time
+rest GET /tables/{table}/records gives.records[].lastModifiedTime: string date-time
+rest GET /tables/{table}/records gives.records[].status: string
+rest GET /tables/{table}/records gives.records[].fields: object
+rest GET /tables/{table}/records gives.records[].fields.f_title?: string
+rest GET /tables/{table}/records gives.total: integer
+rest GET /tables/{table}/records gives.totalEstimated: boolean
+rest GET /tables/{table}/records gives.offset: integer
+rest GET /tables/{table}/records answers 400
+rest GET /tables/{table}/records answers 401
+rest GET /tables/{table}/records answers 403
+rest GET /tables/{table}/records answers 404
+rest GET /tables/{table}/records answers 409
+rest GET /tables/{table}/records answers 429
+rest GET /tables/{table}/records answers 431
+rest POST /tables/{table}/records header X-Reason?: string
+rest POST /tables/{table}/records takes: object
+rest POST /tables/{table}/records takes.records: array
+rest POST /tables/{table}/records takes.records[]: object
+rest POST /tables/{table}/records takes.records[].fields: object
+rest POST /tables/{table}/records takes.records[].fields.f_title?: string|null
+rest POST /tables/{table}/records takes.typecast?: boolean
+rest POST /tables/{table}/records takes.fieldKey?: string
+rest POST /tables/{table}/records takes.fieldKey? = name
+rest POST /tables/{table}/records takes.fieldKey? = label
+rest POST /tables/{table}/records answers 200
+rest POST /tables/{table}/records gives: object
+rest POST /tables/{table}/records gives.records: array
+rest POST /tables/{table}/records gives.records[]: object
+rest POST /tables/{table}/records gives.records[].id: string uuid
+rest POST /tables/{table}/records answers 400
+rest POST /tables/{table}/records answers 401
+rest POST /tables/{table}/records answers 403
+rest POST /tables/{table}/records answers 404
+rest POST /tables/{table}/records answers 409
+rest POST /tables/{table}/records answers 429
+rest POST /tables/{table}/records answers 431
+rest PATCH /tables/{table}/records header X-Reason?: string
+rest PATCH /tables/{table}/records takes: object
+rest PATCH /tables/{table}/records takes.records: array
+rest PATCH /tables/{table}/records takes.records[]: object
+rest PATCH /tables/{table}/records takes.records[].id: string uuid
+rest PATCH /tables/{table}/records takes.records[].fields: object
+rest PATCH /tables/{table}/records takes.records[].fields.f_title?: string|null
+rest PATCH /tables/{table}/records takes.records[].expected?: object
+rest PATCH /tables/{table}/records takes.records[].expected?.f_title?: string|null
+rest PATCH /tables/{table}/records takes.typecast?: boolean
+rest PATCH /tables/{table}/records takes.fieldKey?: string
+rest PATCH /tables/{table}/records takes.fieldKey? = name
+rest PATCH /tables/{table}/records takes.fieldKey? = label
+rest PATCH /tables/{table}/records answers 200
+rest PATCH /tables/{table}/records gives: object
+rest PATCH /tables/{table}/records gives.records: array
+rest PATCH /tables/{table}/records gives.records[]: object
+rest PATCH /tables/{table}/records gives.records[].id: string uuid
+rest PATCH /tables/{table}/records answers 400
+rest PATCH /tables/{table}/records answers 401
+rest PATCH /tables/{table}/records answers 403
+rest PATCH /tables/{table}/records answers 404
+rest PATCH /tables/{table}/records answers 409
+rest PATCH /tables/{table}/records answers 429
+rest PATCH /tables/{table}/records answers 431
+rest DELETE /tables/{table}/records query records: string
+rest DELETE /tables/{table}/records header X-Reason?: string
+rest DELETE /tables/{table}/records answers 200
+rest DELETE /tables/{table}/records gives: object
+rest DELETE /tables/{table}/records gives.records: array
+rest DELETE /tables/{table}/records gives.records[]: object
+rest DELETE /tables/{table}/records gives.records[].id: string uuid
+rest DELETE /tables/{table}/records gives.records[].deleted: boolean
+rest DELETE /tables/{table}/records answers 400
+rest DELETE /tables/{table}/records answers 401
+rest DELETE /tables/{table}/records answers 403
+rest DELETE /tables/{table}/records answers 404
+rest DELETE /tables/{table}/records answers 409
+rest DELETE /tables/{table}/records answers 429
+rest DELETE /tables/{table}/records answers 431
+rest GET /tables/{table}/records/{recordId} path recordId: string uuid
+rest GET /tables/{table}/records/{recordId} query fieldKey?: string
+rest GET /tables/{table}/records/{recordId} query fieldKey? = name
+rest GET /tables/{table}/records/{recordId} query fieldKey? = label
+rest GET /tables/{table}/records/{recordId} answers 200
+rest GET /tables/{table}/records/{recordId} gives: object
+rest GET /tables/{table}/records/{recordId} gives.id: string uuid
+rest GET /tables/{table}/records/{recordId} gives.createdTime: string date-time
+rest GET /tables/{table}/records/{recordId} gives.lastModifiedTime: string date-time
+rest GET /tables/{table}/records/{recordId} gives.status: string
+rest GET /tables/{table}/records/{recordId} gives.fields: object
+rest GET /tables/{table}/records/{recordId} gives.fields.f_title?: string
+rest GET /tables/{table}/records/{recordId} answers 400
+rest GET /tables/{table}/records/{recordId} answers 401
+rest GET /tables/{table}/records/{recordId} answers 403
+rest GET /tables/{table}/records/{recordId} answers 404
+rest GET /tables/{table}/records/{recordId} answers 409
+rest GET /tables/{table}/records/{recordId} answers 429
+rest GET /tables/{table}/records/{recordId} answers 431
+rest POST /tables/{table}/records/{recordId}/transition path recordId: string uuid
+rest POST /tables/{table}/records/{recordId}/transition takes: object
+rest POST /tables/{table}/records/{recordId}/transition takes.transition: string
+rest POST /tables/{table}/records/{recordId}/transition takes.transition = submit
+rest POST /tables/{table}/records/{recordId}/transition takes.transition = lock
+rest POST /tables/{table}/records/{recordId}/transition takes.transition = sign
+rest POST /tables/{table}/records/{recordId}/transition takes.transition = unlock
+rest POST /tables/{table}/records/{recordId}/transition takes.reason?: string
+rest POST /tables/{table}/records/{recordId}/transition answers 200
+rest POST /tables/{table}/records/{recordId}/transition gives: object
+rest POST /tables/{table}/records/{recordId}/transition gives.id: string uuid
+rest POST /tables/{table}/records/{recordId}/transition gives.from: string
+rest POST /tables/{table}/records/{recordId}/transition gives.to: string
+rest POST /tables/{table}/records/{recordId}/transition gives.transition: string
+rest POST /tables/{table}/records/{recordId}/transition answers 400
+rest POST /tables/{table}/records/{recordId}/transition answers 401
+rest POST /tables/{table}/records/{recordId}/transition answers 403
+rest POST /tables/{table}/records/{recordId}/transition answers 404
+rest POST /tables/{table}/records/{recordId}/transition answers 409
+rest POST /tables/{table}/records/{recordId}/transition answers 429
+rest POST /tables/{table}/records/{recordId}/transition answers 431
+administration GET /accounts query search?: string
+administration GET /accounts query status?: string
+administration GET /accounts query status? = active
+administration GET /accounts query status? = disabled
+administration GET /accounts query status? = locked
+administration GET /accounts query admin?: string
+administration GET /accounts query admin? = true
+administration GET /accounts query admin? = false
+administration GET /accounts query mfa?: string
+administration GET /accounts query mfa? = true
+administration GET /accounts query mfa? = false
+administration GET /accounts query origin?: string
+administration GET /accounts query origin? = local
+administration GET /accounts query origin? = sso
+administration GET /accounts query origin? = scim
+administration GET /accounts query sort?: string
+administration GET /accounts query sort? = name
+administration GET /accounts query sort? = email
+administration GET /accounts query sort? = created
+administration GET /accounts query sort? = lastSeen
+administration GET /accounts query direction?: string
+administration GET /accounts query direction? = asc
+administration GET /accounts query direction? = desc
+administration GET /accounts query offset?: integer
+administration GET /accounts query limit?: integer
+administration GET /accounts answers 200
+administration GET /accounts gives: object
+administration GET /accounts gives.accounts: array
+administration GET /accounts gives.accounts[]: object
+administration GET /accounts gives.accounts[].id: string uuid
+administration GET /accounts gives.accounts[].email: string
+administration GET /accounts gives.accounts[].displayName: string
+administration GET /accounts gives.accounts[].isAdmin: boolean
+administration GET /accounts gives.accounts[].isSupport: boolean
+administration GET /accounts gives.accounts[].isAuditor: boolean
+administration GET /accounts gives.accounts[].instanceRoles: array
+administration GET /accounts gives.accounts[].instanceRoles[]: string
+administration GET /accounts gives.accounts[].disabledAt: string|null date-time
+administration GET /accounts gives.accounts[].disabledReason: string|null
+administration GET /accounts gives.accounts[].createdAt: string date-time
+administration GET /accounts gives.accounts[].hasPassword: boolean
+administration GET /accounts gives.accounts[].signOn: boolean
+administration GET /accounts gives.accounts[].mfa: boolean
+administration GET /accounts gives.accounts[].lastSeen: string|null date-time
+administration GET /accounts gives.accounts[].bases: integer
+administration GET /accounts gives.accounts[].lock: object|null
+administration GET /accounts gives.accounts[].lock.until: string|null date-time
+administration GET /accounts gives.accounts[].provisioned: boolean
+administration GET /accounts gives.accounts[].deprovisioned: boolean
+administration GET /accounts gives.accounts[].origin: string
+administration GET /accounts gives.total: integer
+administration GET /accounts answers 400
+administration GET /accounts answers 401
+administration GET /accounts answers 403
+administration GET /accounts answers 429
+administration GET /accounts answers 431
+administration POST /accounts takes: object
+administration POST /accounts takes.email: string email
+administration POST /accounts takes.displayName: string
+administration POST /accounts answers 200
+administration POST /accounts gives: object
+administration POST /accounts gives.id: string uuid
+administration POST /accounts gives.sent: boolean
+administration POST /accounts gives.to?: string
+administration POST /accounts gives.link?: string
+administration POST /accounts gives.expiresAt?: string date-time
+administration POST /accounts gives.reason?: string
+administration POST /accounts gives.reason? = smtp_unreachable
+administration POST /accounts gives.reason? = smtp_tls
+administration POST /accounts gives.reason? = smtp_account
+administration POST /accounts gives.reason? = invalid_smtp
+administration POST /accounts answers 400
+administration POST /accounts answers 401
+administration POST /accounts answers 403
+administration POST /accounts answers 409
+administration POST /accounts answers 429
+administration POST /accounts answers 431
+administration GET /invitations answers 200
+administration GET /invitations gives: object
+administration GET /invitations gives.invitations: array
+administration GET /invitations gives.invitations[]: object
+administration GET /invitations gives.invitations[].id: string uuid
+administration GET /invitations gives.invitations[].baseId: string uuid
+administration GET /invitations gives.invitations[].baseName: string
+administration GET /invitations gives.invitations[].email: string
+administration GET /invitations gives.invitations[].role: string|null
+administration GET /invitations gives.invitations[].invitedByName: string|null
+administration GET /invitations gives.invitations[].createdAt: string date-time
+administration GET /invitations gives.invitations[].expiresAt: string date-time
+administration GET /invitations answers 400
+administration GET /invitations answers 401
+administration GET /invitations answers 403
+administration GET /invitations answers 429
+administration GET /invitations answers 431
+administration GET /settings answers 200
+administration GET /settings gives: object
+administration GET /settings gives.maintenance: boolean
+administration GET /settings gives.banner: string|null
+administration GET /settings gives.defaultLocale: string
+administration GET /settings gives.attachmentMaxBytes: integer|null
+administration GET /settings gives.releaseCheck: boolean
+administration GET /settings gives.alertBackupHours: integer
+administration GET /settings gives.alertStoragePercent: integer
+administration GET /settings gives.alertCertificateDays: integer
+administration GET /settings gives.alertSources: boolean
+administration GET /settings gives.alertFailures: integer
+administration GET /settings answers 400
+administration GET /settings answers 401
+administration GET /settings answers 403
+administration GET /settings answers 429
+administration GET /settings answers 431
+administration PATCH /settings takes: object
+administration PATCH /settings takes.maintenance?: boolean
+administration PATCH /settings takes.banner?: string|null
+administration PATCH /settings takes.defaultLocale?: string
+administration PATCH /settings takes.defaultLocale? = fr
+administration PATCH /settings takes.defaultLocale? = en
+administration PATCH /settings takes.attachmentMaxBytes?: null|integer
+administration PATCH /settings takes.releaseCheck?: boolean
+administration PATCH /settings takes.alertBackupHours?: number|integer
+administration PATCH /settings takes.alertStoragePercent?: number|integer
+administration PATCH /settings takes.alertCertificateDays?: number|integer
+administration PATCH /settings takes.alertSources?: boolean
+administration PATCH /settings takes.alertFailures?: number|integer
+administration PATCH /settings answers 200
+administration PATCH /settings gives: object
+administration PATCH /settings gives.maintenance: boolean
+administration PATCH /settings gives.banner: string|null
+administration PATCH /settings gives.defaultLocale: string
+administration PATCH /settings gives.attachmentMaxBytes: integer|null
+administration PATCH /settings gives.releaseCheck: boolean
+administration PATCH /settings gives.alertBackupHours: integer
+administration PATCH /settings gives.alertStoragePercent: integer
+administration PATCH /settings gives.alertCertificateDays: integer
+administration PATCH /settings gives.alertSources: boolean
+administration PATCH /settings gives.alertFailures: integer
+administration PATCH /settings answers 400
+administration PATCH /settings answers 401
+administration PATCH /settings answers 403
+administration PATCH /settings answers 409
+administration PATCH /settings answers 429
+administration PATCH /settings answers 431
+value text reads: string
+value text writes: string
+value long_text reads: string
+value long_text writes: string
+value number reads: string decimal
+value number writes: string decimal
+value boolean reads: boolean
+value boolean writes: boolean
+value date reads: string date
+value date writes: string date
+value datetime reads: string date-time
+value datetime writes: string date-time
+value single_select reads: string
+value single_select writes: string
+value multi_select reads: array
+value multi_select reads[]: string
+value multi_select writes: array
+value multi_select writes[]: string
+value email reads: string
+value email writes: string email
+value url reads: string
+value url writes: string uri
+value phone reads: string
+value phone writes: string
+value color reads: string
+value color writes: string
+value place reads: string
+value place writes: string
+value json reads: string
+value json writes: string
+value rating reads: number
+value rating writes: number
+value duration reads: number
+value duration writes: number
+value user reads: array
+value user reads[]: string uuid
+value user writes: array
+value user writes[]: string uuid
+value attachment reads: array
+value attachment reads[]: object
+value attachment reads[].key: string
+value attachment reads[].label: string
+value attachment reads[].filename: string
+value attachment reads[].mime: string
+value attachment reads[].size: integer
+value attachment reads[].width: integer|null
+value attachment reads[].height: integer|null
+value attachment reads[].thumb: boolean
+value attachment writes: array
+value attachment writes[]: string
+value relation_one_to_many reads: array
+value relation_one_to_many reads[]: object
+value relation_one_to_many reads[].id: string uuid
+value relation_one_to_many reads[].label: string
+value relation_one_to_many writes: array
+value relation_one_to_many writes[]: string uuid
+value relation_many_to_many reads: array
+value relation_many_to_many reads[]: object
+value relation_many_to_many reads[].id: string uuid
+value relation_many_to_many reads[].label: string
+value relation_many_to_many writes: array
+value relation_many_to_many writes[]: string uuid
+value formula reads: string
+value lookup reads: string
+value rollup reads: string
+value created_time reads: string date-time
+value last_modified_time reads: string date-time
+value created_by reads: string uuid
+value last_modified_by reads: string uuid
+value autonumber reads: number
+value row_id reads: string
+value row_state reads: string
+value button reads: string
+tool list_bases: object
+tool list_tables: object
+tool list_tables.baseId: string uuid
+tool get_openapi: object
+tool get_openapi.baseId: string uuid
+tool list_records: object
+tool list_records.tableId: string uuid
+tool list_records.limit?: integer
+tool list_records.offset?: integer
+tool list_records.exactTotal?: boolean
+tool list_records.view?: string uuid
+tool list_records.sort?: string
+tool list_records.filter?: string
+tool list_records.search?: string
+tool list_records.fields?: string
+tool list_records.fieldKey?: string
+tool list_records.fieldKey? = name
+tool list_records.fieldKey? = label
+tool list_records.timeZone?: string
+tool get_record: object
+tool get_record.tableId: string uuid
+tool get_record.recordId: string
+tool get_record.fieldKey?: string
+tool get_record.fieldKey? = name
+tool get_record.fieldKey? = label
+tool create_records: object
+tool create_records.tableId: string uuid
+tool create_records.records: array
+tool create_records.records[]: object
+tool create_records.records[].fields: object
+tool create_records.typecast?: boolean
+tool create_records.fieldKey?: string
+tool create_records.fieldKey? = name
+tool create_records.fieldKey? = label
+tool create_records.reason?: string
+tool update_records: object
+tool update_records.tableId: string uuid
+tool update_records.records: array
+tool update_records.records[]: object
+tool update_records.records[].id: string
+tool update_records.records[].fields: object
+tool update_records.records[].expected?: object
+tool update_records.typecast?: boolean
+tool update_records.fieldKey?: string
+tool update_records.fieldKey? = name
+tool update_records.fieldKey? = label
+tool update_records.reason?: string
+tool transition_record: object
+tool transition_record.tableId: string uuid
+tool transition_record.recordId: string
+tool transition_record.transition: string
+tool transition_record.reason?: string
+tool delete_records: object
+tool delete_records.tableId: string uuid
+tool delete_records.recordIds: array
+tool delete_records.recordIds[]: string
+tool delete_records.reason?: string
+refusal: object
+refusal.error: string
+refusal.code: string
+refusal.detail?: string
+refusal invalid_credentials 401
+refusal invalid_code 401
+refusal webauthn_rejected 401
+refusal challenge_expired 401
+refusal sso_refused 403
+refusal sso_unavailable 503
+refusal sso_cancelled 403
+refusal sso_client_refused 403
+refusal sso_answer_invalid 403
+refusal sso_address_unproved 403
+refusal sso_account_linked 403
+refusal access_denied 403
+refusal view_linked 403
+refusal acting_as 403
+refusal acting_no_job 403
+refusal acting_signs_nothing 403
+refusal acting_gives_no_role 403
+refusal cannot_act_as 403
+refusal already_acting 409
+refusal mfa_enrollment_required 403
+refusal account_disabled 403
+refusal account_locked 403
+refusal too_many_attempts 429
+refusal rate_limited 429
+refusal fresh_sign_in_required 403
+refusal step_up_required 403
+refusal signup_closed 403
+refusal signup_domain_not_allowed 403
+refusal signup_needs_mail 403
+refusal invalid_signup_link 400
+refusal password_too_short 400
+refusal password_too_common 400
+refusal invalid_reset_link 400
+refusal password_reset_disabled 403
+refusal sso_account 400
+refusal token_lifetime_too_long 400
+refusal api_tokens_restricted 403
+refusal install_token_required 400
+refusal install_token_invalid 400
+refusal token_cannot_delete 403
+refusal base_creation_restricted 403
+refusal invitation_domain_not_allowed 403
+refusal instance_maintenance 503
+refusal database_unreachable 503
+refusal database_full 507
+refusal instance_storage_full 507
+refusal storage_unavailable 503
+refusal sealed_unreadable 500
+refusal uploads_busy 503
+refusal reads_busy 503
+refusal imports_busy 503
+refusal request_closed 499
+refusal read_timeout 503
+refusal page_too_large 400
+refusal unknown_account 404
+refusal account_already_exists 409
+refusal invalid_account 400
+refusal account_out_of_reach 403
+refusal administrator_address 403
+refusal invalid_invitation 400
+refusal invalid_origin 400
+refusal invalid_totp_secret 400
+refusal email_otp_invalid 401
+refusal email_otp_rate_limited 429
+refusal email_otp_not_sent 503
+refusal email_factor_administrator 403
+refusal unknown_base 400
+refusal unknown_table 400
+refusal unknown_folder 400
+refusal unknown_view 400
+refusal unknown_column 400
+refusal unknown_dashboard 400
+refusal unknown_group 400
+refusal unknown_widget 400
+refusal unknown_share 400
+refusal form_closed 403
+refusal share_locked 429
+refusal public_links_disabled 403
+refusal share_password_required 400
+refusal invalid_embed_origin 400
+refusal unknown_template 400
+refusal table_already_exists 409
+refusal folder_already_exists 409
+refusal group_already_exists 409
+refusal group_provisioned 403
+refusal folder_wrong_base 400
+refusal column_already_exists 409
+refusal column_in_use 400
+refusal column_is_read_only 400
+refusal duplicate_column 400
+refusal duplicate_values 400
+refusal value_duplicate 409
+refusal no_columns 400
+refusal no_tables 400
+refusal invalid_column 400
+refusal invalid_column_name 400
+refusal invalid_table_name 400
+refusal invalid_identifier 400
+refusal invalid_column_count 400
+refusal invalid_conversion 400
+refusal invalid_time_zone 400
+refusal conversion_needs_time_zone 400
+refusal conversion_too_large 409
+refusal table_converting 409
+refusal field_changed 409
+refusal primary_field_needed 400
+refusal invalid_default 400
+refusal invalid_option 400
+refusal invalid_order 400
+refusal invalid_owner 400
+refusal unknown_role 404
+refusal role_name_taken 409
+refusal role_in_use 409
+refusal invalid_permissions 400
+refusal role_beyond_reach 403
+refusal owner_never_ends 400
+refusal administrator_never_ends 400
+refusal end_in_past 400
+refusal role_not_given 404
+refusal review_empty 400
+refusal review_too_large 400
+refusal review_closed 409
+refusal review_own_role 403
+refusal review_line_changed 409
+refusal rule_needs_table_role 400
+refusal rule_binds_no_manager 400
+refusal no_base_role 400
+refusal invalid_relation 400
+refusal invalid_link_selection 400
+refusal airtable_unauthorized 400
+refusal airtable_base_not_found 400
+refusal airtable_failed 400
+refusal link_outside_selection 400
+refusal invalid_restore 400
+refusal invalid_view 400
+refusal invalid_unit 400
+refusal invalid_formula 400
+refusal formula_column_is_computed 400
+refusal formula_too_large 400
+refusal circular_formula 400
+refusal unknown_field 400
+refusal unknown_function 400
+refusal invalid_arguments 400
+refusal unexpected_character 400
+refusal unexpected_end_of_formula 400
+refusal missing_closing_parenthesis 400
+refusal unterminated_field_reference 400
+refusal unterminated_string 400
+refusal unknown_row 400
+refusal no_row 400
+refusal row_locked 409
+refusal state_holds_rows 409
+refusal row_outside_rule 403
+refusal four_eyes 409
+refusal circuit_changed 409
+refusal four_eyes_copied 409
+refusal meaning_required 400
+refusal signature_in_app 403
+refusal copy_under_rules 403
+refusal invalid_place 400
+refusal reason_required 400
+refusal already_member 409
+refusal not_a_member 404
+refusal value_required 400
+refusal unknown_attribute 400
+refusal attribute_exists 409
+refusal attribute_provisioned 409
+refusal invalid_reason 400
+refusal invalid_cell 400
+refusal invalid_value 400
+refusal value_too_long 400
+refusal ambiguous_number 400
+refusal ambiguous_point 400
+refusal ambiguous_date 400
+refusal invalid_number 400
+refusal value_out_of_range 400
+refusal value_mismatch 400
+refusal invalid_link 400
+refusal invalid_link_count 400
+refusal invalid_attachment 400
+refusal attachment_type_refused 400
+refusal base_storage_full 413
+refusal account_storage_full 413
+refusal snapshot_storage_full 413
+refusal invalid_comment 400
+refusal invalid_status 400
+refusal invalid_row_id 400
+refusal invalid_record_id 400
+refusal invalid_query 400
+refusal invalid_filter 400
+refusal invalid_group 400
+refusal invalid_aggregate 400
+refusal invalid_limit 400
+refusal invalid_certificate 400
+refusal invalid_offset 400
+refusal invalid_body 400
+refusal invalid_csv 400
+refusal people_file_columns 400
+refusal people_file_too_long 400
+refusal invalid_import 400
+refusal invalid_mapping 400
+refusal unknown_import 400
+refusal import_file_gone 400
+refusal invalid_snapshot 400
+refusal unknown_snapshot 400
+refusal too_large_snapshot 400
+refusal snapshot_too_many_tables 400
+refusal too_many_rows 400
+refusal snapshot_too_many_rows 400
+refusal restore_points_full 400
+refusal unknown_restore_point 400
+refusal export_too_large 400
+refusal export_xlsx_rows 400
+refusal print_too_large 400
+refusal export_no_columns 400
+refusal import_too_large 400
+refusal download_unreadable 400
+refusal download_too_large 413
+refusal download_address_refused 400
+refusal download_is_a_page 400
+refusal too_many_jobs 400
+refusal unknown_job 400
+refusal invalid_job 400
+refusal job_not_retryable 400
+refusal job_cancelled 409
+refusal interrupted 409
+refusal invalid_file 400
+refusal invalid_logo 400
+refusal file_too_large 413
+refusal smtp_not_configured 412
+refusal backup_service_away 412
+refusal invalid_smtp 400
+refusal smtp_unreachable 400
+refusal smtp_tls 400
+refusal smtp_account 400
+refusal no_recipients 400
+refusal too_many_recipients 400
+refusal operator_mail_limited 429
+refusal invalid_oidc 400
+refusal oidc_unreachable 400
+refusal oidc_tls 400
+refusal oidc_no_discovery 400
+refusal oidc_other_issuer 400
+refusal invalid_saml 400
+refusal password_sign_in_disabled 403
+refusal sso_required 400
+refusal sso_last_provider 409
+refusal sso_last_password_admin 409
+refusal sso_password_admin_required 409
+refusal set_by_environment 409
+refusal admin_token_scope 403
+refusal admin_token_setting 403
+refusal sign_in_address_left_out 400
+refusal sign_in_address_denied 403
+refusal invalid_webhook 400
+refusal invalid_integration 400
+refusal unknown_integration 404
+refusal integration_untestable 400
+refusal integration_limit 400
+refusal invalid_notify_target 400
+refusal notify_unknown_host 400
+refusal invalid_outbound_target 400
+refusal notify_secret_again 400
+refusal notify_needs_mail 400
+refusal invalid_delivery 400
+refusal syslog_unreachable 400
+refusal invalid_syslog_target 400
+refusal invalid_automation 400
+refusal scripts_disabled 403
+refusal unknown_secret 400
+refusal secret_for_another_host 400
+refusal secret_value_required 400
+refusal invalid_script_request 400
+refusal script_requests_exhausted 429
+refusal script_request_failed 503
+refusal invalid_lock_ttl 400
+refusal unknown_source 400
+refusal source_already_exists 409
+refusal source_host_not_allowed 403
+refusal source_engine_unsupported 400
+refusal source_version_unsupported 400
+refusal source_engine_mismatch 400
+refusal function_unavailable 400
+refusal source_time_zones_missing 400
+refusal source_unreachable 400
+refusal source_timeout 400
+refusal source_tls_unavailable 400
+refusal source_tls_failed 400
+refusal source_auth_failed 400
+refusal source_address_refused 400
+refusal source_unknown_database 400
+refusal source_admin_account 400
+refusal source_in_use 409
+refusal source_password_required 400
+refusal source_schema_changed 400
+refusal source_query_failed 400
+refusal source_query_too_complex 400
+refusal external_table_read_only 400
+refusal source_home_template 400
+refusal source_home_not_duplicated 400
+refusal source_home_field_type 400
+refusal external_insert_off 400
+refusal external_delete_off 400
+refusal external_table_no_key 400
+refusal external_action_unavailable 400
+refusal external_table_synced 400
+refusal source_sync_too_large 400
+refusal source_conflict 409
+refusal row_conflict 409
+refusal revert_stale 409
+refusal revert_unavailable 400
+refusal revert_file_gone 400
+refusal revert_not_exact 400
+refusal row_changed_elsewhere 409
+refusal source_row_missing 409
+refusal source_row_busy 409
+refusal source_row_key_unknown 400
+refusal source_write_ignored 409
+refusal source_value_required 400
+refusal source_value_duplicate 409
+refusal source_value_reference 400
+refusal source_value_check 400
+refusal source_value_too_long 400
+refusal source_value_unrepresentable 400
+refusal number_too_long 400
+refusal source_flag_holds_code 409
+refusal source_value_invalid 400
+refusal source_write_denied 403
+refusal source_write_refused 400
+refusal external_table_schema 400
+refusal source_watch_column 400
+refusal source_watch_unavailable 400
+refusal source_side_missing 400
+refusal source_side_denied 403
+refusal source_number_overflow 400
+refusal source_text_too_long 400
+refusal not_comparable 400
+refusal control_plane_sort 400
+refusal control_plane_filter 400
+refusal control_plane_formula 400
+refusal control_plane_filter_broad 400
+refusal source_side_in_use 409
+refusal source_changes_expired 400
+refusal source_watch_future 400
+refusal release_check_disabled 403
+refusal release_check_failed 400
+refusal invalid_input 400
+refusal unauthenticated 401
+refusal request_rejected 400
+refusal not_found 404
+refusal internal_error 500
+webhook event insert
+webhook event update
+webhook event delete
+webhook event status
+webhook event import
+webhook header webhook-id
+webhook header webhook-timestamp
+webhook header webhook-signature
+webhook body.id
+webhook body.event
+webhook body.occurredAt
+webhook body.table
+webhook body.table.id
+webhook body.table.name
+webhook body.rowId
+webhook body.changed
+webhook body.source
+webhook body.count
+webhook body.step
+webhook body.step.from
+webhook body.step.to
+webhook body.step.transition
+webhook body.row
+webhook body.row.id
+webhook body.row.status
+webhook body.row.fields
+command anygriddb storage migrate
+command anygriddb storage migrate --from <disk|s3>
+command anygriddb storage migrate --to <disk|s3>
+command anygriddb storage migrate [--dry-run]
+command anygriddb storage migrate [--concurrency <n>]
+command anygriddb storage sweep
+command anygriddb storage sweep [--dry-run]
+command anygriddb health
+command anygriddb version
+command anygriddb version [--json]
+command anygriddb database prepare
+command anygriddb database prepare [--role <name>]
+command anygriddb database indexes
+command anygriddb trail verify
+command anygriddb tls services
+command anygriddb tls services --out <dir>
+command anygriddb tls services [--postgres <name[:uid:gid]>]
+command anygriddb tls services [--service <name[:uid:gid]>]
+command anygriddb tls services [--application <name:uid:gid>]
+command anygriddb tls reset
+command anygriddb tls reset --yes
+command anygriddb keys new
+command anygriddb keys new [--id <id>]
+command anygriddb keys status
+command anygriddb keys rotate
+command anygriddb install-token
+command anygriddb admin recover
+command anygriddb admin recover --email <address>
+command anygriddb admin recover [--create <name>]
+command anygriddb admin recover [--clear-factors]
+command anygriddb admin recover [--any-address]
+command anygriddb trash recover-links
+command anygriddb trash recover-links [--dry-run]
+command anygriddb backups record
+command anygriddb backups record --name <name>
+command anygriddb backups record --started <time>
+command anygriddb backups record [--failed]
+command anygriddb backups record [--bytes <n>]
+command anygriddb backups record [--encrypted]
+command anygriddb backups serve
+command anygriddb scripts check
+command anygriddb demo
+variable POSTGRES_USER
+variable POSTGRES_PASSWORD
+variable POSTGRES_DB
+variable AUTH_ENCRYPTION_KEY
+variable AUTH_ENCRYPTION_PREVIOUS_KEYS
+variable RUSTFS_ACCESS_KEY
+variable RUSTFS_SECRET_KEY
+variable S3_BUCKET
+variable S3_SERVER_SIDE_ENCRYPTION
+variable S3_KMS_KEY_ID
+variable STORAGE_DRIVER
+variable S3_ENDPOINT
+variable S3_REGION
+variable S3_ACCESS_KEY
+variable S3_SECRET_KEY
+variable ANYGRIDDB_SOURCES_ALLOWED_HOSTS
+variable ANYGRIDDB_TRUSTED_PROXIES
+variable ANYGRIDDB_PROXY_ALLOW_PLAINTEXT
+variable ADMIN_EMAILS
+variable PUBLIC_URL
+variable TLS_NAMES
+variable TLS_CERT_FILE
+variable TLS_KEY_FILE
+variable ATTACHMENT_MAX_BYTES
+variable DATABASE_POOL_MAX
+variable UPLOAD_CONCURRENCY
+variable JOB_CONCURRENCY
+variable WORKER_CONCURRENCY
+variable EXPORT_MAX_ROWS
+variable IMPORT_MAX_ROWS
+variable METRICS_TOKEN
+variable OTEL_EXPORTER_OTLP_ENDPOINT
+variable OTEL_EXPORTER_OTLP_HEADERS
+variable OTEL_SERVICE_NAME
+variable SMTP_HOST
+variable SMTP_PORT
+variable SMTP_USER
+variable SMTP_PASSWORD
+variable SMTP_FROM
+variable OIDC_ISSUER
+variable OIDC_CLIENT_ID
+variable OIDC_CLIENT_SECRET
+variable OIDC_REDIRECT_URL
+variable SAML_ENTRY_POINT
+variable SAML_ISSUER
+variable SAML_CERT
+variable SAML_CALLBACK_URL
+variable OIDC_TRUST_ADDRESSES
+variable SAML_TRUST_ADDRESSES
+variable SYSLOG_HOST
+variable SYSLOG_PORT
+variable SMTP_CA_FILE
+variable OIDC_CA_FILE
+variable SYSLOG_CA_FILE
+variable S3_CA_FILE
+variable BACKUP_AGE_RECIPIENT
+variable BACKUP_KEEP_DAYS
+variable BACKUP_SERVICE_DIR
+variable ANYGRIDDB_ACCEPT_UPGRADE
+variable COMPOSE_FILE
+variable ANYGRIDDB_PG_UPGRADE
+variable COMPOSE_PROJECT_NAME
+variable DATABASE_URL
+variable DATABASE_PASSWORD
+variable DATABASE_PASSWORD_FILE
+variable NODE_EXTRA_CA_CERTS
+compose.yml services certs
+compose.yml services postgres-upgrade-check
+compose.yml services db
+compose.yml services prepare
+compose.yml services indexes
+compose.yml services app
+compose.yml services backup
+compose.yml volumes postgres_data
+compose.yml volumes postgres_18
+compose.yml volumes files_data
+compose.yml volumes tls_data
+compose.yml volumes service_certs
+compose.yml volumes backup_secret
+compose.yml volumes backups_data
+compose.managed.yml services app
+compose.managed.yml volumes files_data
+compose.managed.yml volumes tls_data
+compose.ca.yml services app
+compose.proxy.yml services app
+compose.s3.yml services certs
+compose.s3.yml services rustfs
+compose.s3.yml services app
+compose.s3.yml services backup
+compose.s3.yml volumes rustfs_data
+compose.secrets.yml services certs
+compose.secrets.yml services db
+compose.secrets.yml services prepare
+compose.secrets.yml services indexes
+compose.secrets.yml services app
+compose.tls.yml services app

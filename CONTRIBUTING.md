@@ -355,6 +355,8 @@ Until 1.0, a release that breaks something raises the second number
 (`0.2.0` → `0.3.0`), anything else the third. From 1.0 on, what may break,
 when, and after what notice is in
 [ADR 0200](docs/adr/0200-compatibility-and-deprecation-from-1-0.md).
+`apps/api/src/public-interface.freeze.txt` lists what it covers, one fact a
+line, and a test holds the code to it: a line that leaves the file is a break.
 
 1. Start from an up-to-date `main`, with `CI` green on its last commit (it
    runs the three suites). On the image built from it, and as

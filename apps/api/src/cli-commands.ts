@@ -77,7 +77,7 @@ import {
 } from "./database-start.js";
 import { notifyMigrationFailure } from "./notify/migrate.js";
 
-const USAGE = `Usage:
+export const USAGE = `Usage:
   anygriddb storage migrate --from <disk|s3> --to <disk|s3> [--dry-run] [--concurrency <n>]
       Copies every file the target lacks. Nothing is deleted.
   anygriddb storage sweep [--dry-run]
