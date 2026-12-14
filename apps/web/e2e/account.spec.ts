@@ -107,6 +107,52 @@ test("a member chooses a code by email, and signs in with one", async ({
   expect(blocked).toEqual([]);
 });
 
+// A mistyped code is everyone's, at set-up as at sign-in: it is said
+// wrong, and the right one works after it. A sign-in left at its second
+// step for longer than the server keeps it starts again from the password.
+test("a wrong code of the authenticator is said wrong, and a sign-in left too long starts again", async ({
+  page,
+}) => {
+  const blocked = watchPolicy(page);
+  const stamp = uniqueStamp();
+  const email = `e2e-mistyped-${stamp}@example.com`;
+  const password = "correct-horse-battery";
+  const wrong = "This code is wrong, has expired or was already used";
+  await signUp(page, { email, name: `Mistyped ${stamp}`, password });
+
+  await page.goto("/settings");
+  await page
+    .getByRole("button", { name: "Set up an authenticator app" })
+    .click();
+  await page.getByLabel("Code shown by the app").fill("000000");
+  await page.getByRole("button", { name: "Confirm the code" }).click();
+  await expect(page.getByText(wrong)).toBeVisible();
+  await page.reload();
+  const secret = await enableTotp(page);
+
+  await page.context().clearCookies();
+  await signIn(page, email, password);
+  const code = page.getByLabel("Authenticator code");
+  await code.fill("000000");
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText(wrong);
+  expect(await accessibilityViolations(page)).toEqual([]);
+
+  // The browser drops the second step's cookie when its time is up.
+  await page.context().clearCookies({ name: "__Host-ag_mfa" });
+  await code.fill(nextTotp(secret));
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Too much time, or too many tries: start again",
+  );
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await signIn(page, email, password);
+  await code.fill(nextTotp(secret));
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  expect(blocked).toEqual([]);
+});
+
 // A token of one's own: made, shown once, listed with the day it ends,
 // and revoked once that is confirmed. Whatever uses it stops then, and a
 // token is not made again: one click did it.

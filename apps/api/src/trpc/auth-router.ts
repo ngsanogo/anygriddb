@@ -782,7 +782,7 @@ export const authRouter = t.router({
         const step = acceptedTotpStep(input.secret, input.code);
         if (step === null) {
           ctx.req.log.warn("authentication failed");
-          throw new TRPCError({ code: "UNAUTHORIZED" });
+          throw new AppError("invalid_code");
         }
         await saveTotpSecret(
           ctx.db,
@@ -820,7 +820,7 @@ export const authRouter = t.router({
           await failLoginChallenge(ctx.db, challenge.id);
           await signInFailed(ctx, "totp", challenge.userId, "mfa_failed");
           await failedAttempt(ctx, challenge.userId);
-          throw new TRPCError({ code: "UNAUTHORIZED" });
+          throw new AppError("invalid_code");
         }
         await deleteLoginChallenge(ctx.db, challenge.id);
         await issueSession(ctx, challenge.userId, "totp", challenge.signOn);
@@ -842,7 +842,7 @@ export const authRouter = t.router({
           await failLoginChallenge(ctx.db, challenge.id);
           await signInFailed(ctx, "backup", challenge.userId, "mfa_failed");
           await failedAttempt(ctx, challenge.userId);
-          throw new TRPCError({ code: "UNAUTHORIZED" });
+          throw new AppError("invalid_code");
         }
         await deleteLoginChallenge(ctx.db, challenge.id);
         await issueSession(ctx, challenge.userId, "backup", challenge.signOn);
@@ -950,7 +950,7 @@ export const authRouter = t.router({
           await failLoginChallenge(ctx.db, challenge.id);
           await signInFailed(ctx, "email", challenge.userId, "mfa_failed");
           await failedAttempt(ctx, challenge.userId);
-          throw new TRPCError({ code: "UNAUTHORIZED" });
+          throw new AppError("email_otp_invalid");
         }
         await deleteLoginChallenge(ctx.db, challenge.id);
         await issueSession(ctx, challenge.userId, "email", challenge.signOn);

@@ -7940,10 +7940,6 @@ msgid "Invalid automation"
 msgstr "Automatisation invalide"
 
 #: lib/errors.ts
-msgid "Invalid code"
-msgstr "Code invalide"
-
-#: lib/errors.ts
 msgid "Invalid column mapping"
 msgstr "Correspondance des colonnes invalide"
 
@@ -16094,6 +16090,10 @@ msgid "This checkbox holds another value in the client's database, so it cannot 
 msgstr "Cette case contient une autre valeur dans la base du client : elle ne peut pas être modifiée ici"
 
 #: lib/errors.ts
+msgid "This code is wrong, has expired or was already used"
+msgstr "Ce code est faux, a expiré ou a déjà servi"
+
+#: lib/errors.ts
 msgid "This code is wrong, or works no longer"
 msgstr "Ce code est faux, ou ne sert plus"
 
@@ -16676,10 +16676,6 @@ msgstr "Tickets avec gravité, responsable et formulaire de signalement."
 msgid "Time"
 msgstr "Heure"
 
-#: lib/errors.ts
-msgid "Time is up: start again"
-msgstr "Délai dépassé : recommencez"
-
 #: components/admin/source-page.tsx
 msgid "Time limit per query (seconds)"
 msgstr "Délai par requête (secondes)"
@@ -16874,6 +16870,10 @@ msgstr "Trop de lignes (100 000 au plus)"
 #: lib/errors.ts
 msgid "Too much is being read right now. Try again in a moment."
 msgstr "Trop de données sont en cours de lecture. Réessayez dans un instant."
+
+#: lib/errors.ts
+msgid "Too much time, or too many tries: start again"
+msgstr "Trop de temps ou trop d’essais : recommencez"
 
 #: components/settings/api-docs.tsx
 msgid "Tools: {tools}."

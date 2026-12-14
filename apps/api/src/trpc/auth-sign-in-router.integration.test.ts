@@ -154,12 +154,23 @@ describe("signing in, and an account's passkeys", () => {
     await atSecondStep(page, "dora");
     const right = Number(nextTotp(secret));
     const wrong = String((right + 1) % 1_000_000).padStart(6, "0");
-    for (let attempt = 0; attempt < MFA_ATTEMPT_LIMIT; attempt += 1) {
+    // A wrong backup code counts as a wrong code of the app does.
+    expect(
+      await errorCode(
+        page.call().auth.backup.verify({ code: "AAAA-BBBB-CCCC" }),
+      ),
+    ).toBe("invalid_code");
+    for (let attempt = 1; attempt < MFA_ATTEMPT_LIMIT; attempt += 1) {
       expect(
         await errorCode(page.call().auth.totp.verify({ code: wrong })),
-      ).toBe("UNAUTHORIZED");
+      ).toBe("invalid_code");
     }
     expect(await page.call().auth.challenge()).toBeNull();
+    // No code is looked at any more: the page is told apart from a wrong
+    // one, and goes back to the first step.
+    expect(
+      await errorCode(page.call().auth.totp.verify({ code: nextTotp(secret) })),
+    ).toBe("UNAUTHORIZED");
   });
 
   it("begins a passkey's sign-in with the account's own passkeys and a challenge it keeps", async () => {

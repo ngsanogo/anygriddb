@@ -319,7 +319,7 @@ describe("a code by email as a second factor", () => {
           code: loginCode === "000000" ? "111111" : "000000",
         }),
       ),
-    ).toBe("UNAUTHORIZED");
+    ).toBe("email_otp_invalid");
     expect(
       await person.page.call().auth.email.verify({ code: loginCode }),
     ).toEqual({ status: "session" });
