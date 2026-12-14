@@ -283,13 +283,15 @@
  */
 @utility contrast-fill {
   @media (forced-colors: active) {
-    --ag-foreground: HighlightText;
-    --ag-muted-foreground: HighlightText;
-    --ag-primary: HighlightText;
-    --ag-ring: CanvasText;
-    background-color: Highlight !important;
-    color: HighlightText !important;
-    forced-color-adjust: none;
+    & {
+      --ag-foreground: HighlightText;
+      --ag-muted-foreground: HighlightText;
+      --ag-primary: HighlightText;
+      --ag-ring: CanvasText;
+      background-color: Highlight !important;
+      color: HighlightText !important;
+      forced-color-adjust: none;
+    }
   }
 }
 /* The fills that say something by themselves, beside Tailwind's own rule. */
@@ -314,27 +316,33 @@
 @utility contrast-own {
   forced-color-adjust: none;
   @media (forced-colors: active) {
-    --ag-background: Canvas;
-    --ag-card: Canvas;
-    --ag-foreground: CanvasText;
-    --ag-border: CanvasText;
-    --ag-strong-border: CanvasText;
-    --ag-rule: CanvasText;
-    --ag-ring: CanvasText;
+    & {
+      --ag-background: Canvas;
+      --ag-card: Canvas;
+      --ag-foreground: CanvasText;
+      --ag-border: CanvasText;
+      --ag-strong-border: CanvasText;
+      --ag-rule: CanvasText;
+      --ag-ring: CanvasText;
+    }
   }
 }
 /* The edge of what its fill alone sets apart: a chip, a track, a tooltip. */
 @utility contrast-edge {
   @media (forced-colors: active) {
-    outline: 1px solid;
-    outline-offset: -1px;
+    & {
+      outline: 1px solid;
+      outline-offset: -1px;
+    }
   }
 }
 /* Room kept for a border that comes with a state: seen in no theme. */
 @utility border-unseen {
   border-color: transparent;
   @media (forced-colors: active) {
-    border-color: Canvas;
+    & {
+      border-color: Canvas;
+    }
   }
 }
 

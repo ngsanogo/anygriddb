@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { ROOT, sources } from "./source-files.test-helpers";
 
 // A class that names a colour the theme does not have draws nothing:
 // Tailwind writes no rule for it and says nothing. The theme's colours are
@@ -10,7 +10,6 @@ import { describe, expect, it } from "vitest";
 // habit (`text-destructive` stood on three failure screens, in the
 // text's own colour, where `text-danger` was meant).
 
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FOLDERS = ["apps/web/app", "apps/web/components", "packages/ui/src"];
 const THEME = new Set(
   [
@@ -22,17 +21,6 @@ const THEME = new Set(
 const BORROWED = ["destructive", "secondary", "popover", "success", "info"];
 const COLOURED =
   /(?:text|bg|border|outline|ring|fill|stroke|divide|decoration)-([a-z]+(?:-[a-z]+)*)/g;
-
-function sources(folder: string, found: string[] = []): string[] {
-  for (const name of readdirSync(folder)) {
-    const path = join(folder, name);
-    if (statSync(path).isDirectory()) sources(path, found);
-    else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) {
-      found.push(path);
-    }
-  }
-  return found;
-}
 
 /** The colours a source names that the theme does not have. */
 function unknownColours(source: string): string[] {

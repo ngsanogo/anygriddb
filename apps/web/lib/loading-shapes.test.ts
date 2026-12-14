@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { ROOT, sources } from "./source-files.test-helpers";
 
 // A page, a list or a panel that waits draws the shape of what is coming,
 // after 150 ms (`Loading` and the `Skeleton` shapes of packages/ui): a
@@ -11,7 +11,6 @@ import { describe, expect, it } from "vitest";
 // before anything of it is known: the shell before the session, a public
 // page before its link is read.
 
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FOLDERS = ["apps/web/app", "apps/web/components"];
 const FIRST_LOAD = new Set([
   "apps/web/components/shell/app-shell.tsx",
@@ -20,17 +19,6 @@ const FIRST_LOAD = new Set([
   // The gallery shows the control itself.
   "apps/web/components/dev/ui-gallery.tsx",
 ]);
-
-function sources(folder: string, found: string[] = []): string[] {
-  for (const name of readdirSync(folder)) {
-    const path = join(folder, name);
-    if (statSync(path).isDirectory()) sources(path, found);
-    else if (/\.tsx$/.test(name) && !/\.test\.tsx$/.test(name)) {
-      found.push(path);
-    }
-  }
-  return found;
-}
 
 /**
  * The spinners of a source that no state of work guards: what opens the

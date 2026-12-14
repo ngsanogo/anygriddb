@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { sources } from "./source-files.test-helpers";
 
 // An instant is written the same way on every screen: in the tag
 // `intlLocale` gives for the app's language (`lib/format.ts`). A call
@@ -13,17 +14,6 @@ const WEB = fileURLToPath(new URL("..", import.meta.url));
 const FOLDERS = ["app", "components", "lib"];
 /** Where the tag is decided, and a cell's own format (ISO, US) chosen. */
 const SPARED = new Set(["lib/format.ts"]);
-
-function sources(folder: string, found: string[] = []): string[] {
-  for (const name of readdirSync(folder)) {
-    const path = join(folder, name);
-    if (statSync(path).isDirectory()) sources(path, found);
-    else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) {
-      found.push(path);
-    }
-  }
-  return found;
-}
 
 /** The calls of a source that leave a date's format to someone else. */
 function leftToTheBrowser(source: string): string[] {
