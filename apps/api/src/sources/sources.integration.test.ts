@@ -1065,7 +1065,8 @@ describe("PostgreSQL sources", () => {
       .spyOn(sourcePools, "read")
       .mockImplementation((sourceId, body) =>
         read(sourceId, body).then(async (result) => {
-          if (!deleted && Array.isArray(result) && result.length === 1000) {
+          const page = (result as { rows?: unknown[] }).rows;
+          if (!deleted && page?.length === 1000) {
             deleted = true;
             await psql("delete from postings where id = 1");
           }
@@ -1232,5 +1233,32 @@ describe("PostgreSQL sources", () => {
     await expect(read({}, 2702)).rejects.toMatchObject({
       code: "too_many_rows",
     });
+
+    // A copy holds them all too, each under a name of its own that the next
+    // copy gives again: a refresh finds nothing changed, then the line more.
+    const tableId = engine.table.id;
+    await setTableSync(db, admin, { tableId, intervalMinutes: 15 });
+    const syncDeps = { db, bus: recordingBus().bus, log: () => undefined };
+    const copied = async () => {
+      await runSync(syncDeps, tableId);
+      const copy = (await loadEngine(db, tableId, () => true)).engine;
+      expect(copy.table.external?.synced).toBe(true);
+      const { total } = await readPage(
+        db,
+        copy,
+        { limit: 1, timeZone: "UTC" },
+        { total: true, countUpTo: Infinity },
+      );
+      const { changes } = await db
+        .selectFrom("externalSyncs")
+        .select("changes")
+        .where("tableId", "=", tableId)
+        .executeTakeFirstOrThrow();
+      return { total, changes };
+    };
+    expect(await copied()).toEqual({ total: 2703, changes: 0 });
+    expect(await copied()).toEqual({ total: 2703, changes: 0 });
+    await onClient("insert into movement_lines values ('bolt', 1)");
+    expect(await copied()).toEqual({ total: 2704, changes: 1 });
   });
 });

@@ -13,6 +13,10 @@ first.
 - An export or a print of a client's view without a key holds every row. Past
   1,000 rows, those alike were left out where a page ended, and nothing said
   so: an export of such a view made before is worth making again.
+- The copy kept of a client's view without a key holds every row too: it kept
+  one of those alike, and counts, sums and charts read from it were short.
+  Its next refresh adds the others, and tells webhooks and automations as it
+  tells any row added in the client's database.
 - An export or a print of a client's live table in a sort's order holds each
   row once, though its application adds, removes or changes rows meanwhile.
   Past 1,000 rows, some could be missing or written twice. One that moves
