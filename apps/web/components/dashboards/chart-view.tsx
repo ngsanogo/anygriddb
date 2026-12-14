@@ -9,7 +9,6 @@ import { BarChart, LineChart } from "echarts/charts";
 import {
   AriaComponent,
   GridComponent,
-  LegendComponent,
   TooltipComponent,
 } from "echarts/components";
 import * as echarts from "echarts/core";
@@ -22,6 +21,8 @@ import { SortHeader, useColumnSort } from "../sort-header";
 import { axisFormat } from "./axis-format";
 import { measureAddsUp } from "./widget-view";
 import type { DateSpan } from "./span-label";
+import { ChartLegend } from "./chart-legend";
+import { SERIES_COLOURS } from "./series-colours";
 import { useKeyLabel } from "./key-label";
 import { binLabels } from "./histogram-bins";
 import {
@@ -45,7 +46,6 @@ echarts.use([
   LineChart,
   GridComponent,
   TooltipComponent,
-  LegendComponent,
   AriaComponent,
   SVGRenderer,
 ]);
@@ -109,9 +109,10 @@ function tokens() {
     text: read("--ag-foreground"),
     muted: read("--ag-muted-foreground"),
     grid: read("--ag-border"),
-    series: Array.from({ length: 8 }, (_, index) =>
-      read(`--ag-series-${String(index + 1)}`),
-    ),
+    series: SERIES_COLOURS.map((colour) => read(colour.slice(4, -1))),
+    // By its name: the library measures each text on a canvas, which does
+    // not know "inherit" and would measure another font than the one drawn.
+    font: getComputedStyle(document.body).fontFamily,
   };
 }
 
@@ -161,6 +162,11 @@ export function ChartView(props: {
   const theme = useThemeName();
   // The same values as a table, in the chart's place: never squeezed.
   const [asTable, setAsTable] = useState(false);
+  // The series taken off the chart, by their keys: read again with one
+  // more before them, the same ones stay off.
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  // The chart's own width: how much of a name its axis has room for.
+  const [width, setWidth] = useState(0);
   const pie = props.data.chartType === "pie";
   const keyLabel = useKeyLabel(props.people);
   const data = useMemo(() => {
@@ -210,7 +216,11 @@ export function ChartView(props: {
     const node = ref.current;
     if (!node) return;
     const chart = echarts.init(node, null, { renderer: "svg" });
-    const resize = new ResizeObserver(() => chart.resize());
+    const resize = new ResizeObserver(() => {
+      chart.resize();
+      // None while the table stands in its place: it comes back as it was.
+      if (node.clientWidth > 0) setWidth(node.clientWidth);
+    });
     resize.observe(node);
     return () => {
       resize.disconnect();
@@ -218,11 +228,24 @@ export function ChartView(props: {
     };
   }, []);
 
+  const keys = useMemo(
+    () =>
+      props.data.series.map((item) =>
+        item.others ? "others" : JSON.stringify(item.name),
+      ),
+    [props.data.series],
+  );
+  const hidden = useMemo(
+    () => new Set(keys.flatMap((key, place) => (off.has(key) ? [place] : []))),
+    [off, keys],
+  );
+
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
     const chart = echarts.getInstanceByDom(node);
-    if (!chart) return;
+    // Drawn once its width is known, not a first time without it.
+    if (!chart || width === 0) return;
     chart.setOption(
       chartOption(data, {
         colors: tokens(),
@@ -232,12 +255,14 @@ export function ChartView(props: {
         // side by side: money in and money out are compared, not summed.
         stacked: measureAddsUp(data.fn) && !pie && !data.sideBySide,
         title: props.title,
+        width,
+        hidden,
         // A change of theme sets the option again: colours are read anew.
         dark: theme === "dark",
       }),
       true,
     );
-  }, [data, format, compact, pie, props.title, theme]);
+  }, [data, format, compact, pie, props.title, theme, width, hidden]);
 
   const tableSort = useColumnSort<string>();
   const tableRows = sortRows(
@@ -256,6 +281,19 @@ export function ChartView(props: {
   const single = data.series.length === 1;
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
+      {single || asTable ? null : (
+        <ChartLegend
+          names={data.series.map((item) => item.name)}
+          hidden={hidden}
+          line={data.chartType === "line" || data.chartType === "area"}
+          onToggle={(place) => {
+            const key = keys[place] ?? "";
+            const next = new Set(off);
+            if (!next.delete(key)) next.add(key);
+            setOff(next);
+          }}
+        />
+      )}
       <div ref={ref} className={asTable ? "hidden" : "min-h-0 flex-1"} />
       {asTable ? (
         <div className="min-h-0 flex-1 overflow-auto text-xs">
@@ -333,6 +371,34 @@ export function ChartView(props: {
   );
 }
 
+/** A name on an axis is never cut below this, in pixels. */
+const SHORTEST_NAME = 48;
+
+/**
+ * How an axis writes its categories in a chart this wide. Each name under
+ * its own bar, cut to the room between two, while there is enough of it
+ * to read something; else only some of them, none of them long. Beside
+ * horizontal bars, names take two fifths of the width at most: the bars
+ * are what the chart is for.
+ */
+export function namesOnAxis(
+  width: number,
+  categories: number,
+  horizontal: boolean,
+): { width: number; overflow: "truncate"; interval?: 0 } {
+  if (horizontal) {
+    return {
+      width: Math.max(SHORTEST_NAME, Math.round(width * 0.4)),
+      overflow: "truncate",
+    };
+  }
+  // What the value axis and the margins leave.
+  const room = Math.floor((width - 64) / Math.max(1, categories)) - 8;
+  return room >= SHORTEST_NAME
+    ? { width: room, overflow: "truncate", interval: 0 }
+    : { width: 2 * SHORTEST_NAME, overflow: "truncate" };
+}
+
 /** What the charting library is asked to draw for these values. */
 export function chartOption(
   data: NamedChart,
@@ -343,9 +409,13 @@ export function chartOption(
     stacked: boolean;
     title: string;
     dark: boolean;
+    /** The chart's width, in pixels: what its names have room for. */
+    width: number;
+    /** The places of the series its reader took off it. */
+    hidden: ReadonlySet<number>;
   },
 ): EChartsCoreOption {
-  const { colors, format, compact, stacked } = context;
+  const { colors, format, compact, stacked, hidden } = context;
   const horizontal =
     data.chartType === "bar_horizontal" || data.chartType === "pie";
   const line = data.chartType === "line" || data.chartType === "area";
@@ -361,47 +431,48 @@ export function chartOption(
       ...text,
       hideOverlap: true,
       // A bin's name is two numbers: past a few bins they lean to fit.
-      ...(histogram && data.categories.length > 8 ? { rotate: 35 } : {}),
+      ...(histogram
+        ? data.categories.length > 8
+          ? { rotate: 35 }
+          : {}
+        : namesOnAxis(context.width, data.categories.length, horizontal)),
     },
     ...(horizontal ? { inverse: true } : {}),
   };
+  const figures = Math.min(
+    5,
+    Math.max(2, Math.floor((context.width * 0.6 - 64) / 50)),
+  );
   const valueAxis = {
     type: "value" as const,
-    ...(data.chartType === "pie" ? { max: 100 } : {}),
+    // Beside names that take two fifths of the width, a figure for each 50
+    // pixels left to the bars. Shares go to 100 by even steps.
+    ...(horizontal ? { splitNumber: figures } : {}),
+    ...(data.chartType === "pie"
+      ? { max: 100, interval: figures >= 4 ? 25 : 50 }
+      : {}),
     splitLine: { lineStyle: { color: colors.grid, width: 1, type: "solid" } },
     axisLabel: { ...text, formatter: compact },
   };
-  const last = data.series.length - 1;
+  const drawn = data.series.flatMap((item, place) =>
+    hidden.has(place) ? [] : [{ ...item, place }],
+  );
+  const last = drawn.length - 1;
   return {
     color: colors.series,
     darkMode: context.dark,
     backgroundColor: "transparent",
-    textStyle: { fontFamily: "inherit", color: colors.text },
+    textStyle: { fontFamily: colors.font, color: colors.text },
     aria: { enabled: true, label: { description: context.title } },
     animationDuration: 300,
     grid: {
       left: 8,
       // Room for the value at a horizontal bar's end.
       right: horizontal && !many ? 56 : 16,
-      top: many ? 32 : 12,
+      top: 12,
       bottom: 8,
       containLabel: true,
     },
-    legend: many
-      ? {
-          top: 0,
-          left: 0,
-          // A line's mark is a flat rectangle, as thick as the line. A path
-          // with no height has nothing to be scaled by: the library then
-          // writes no place for the mark nor for its name, and every
-          // name of the legend lands on the same corner.
-          icon: "rect",
-          itemWidth: 12,
-          itemHeight: line ? 2 : 8,
-          textStyle: { color: colors.text, fontSize: 11 },
-          lineStyle: { width: 2 },
-        }
-      : { show: false },
     tooltip: {
       trigger: line ? "axis" : "item",
       ...(line
@@ -428,12 +499,15 @@ export function chartOption(
     },
     xAxis: horizontal ? valueAxis : categoryAxis,
     yAxis: horizontal ? categoryAxis : valueAxis,
-    series: data.series.map((item, index) => {
+    series: drawn.map((item, index) => {
+      // Its own colour, whichever others are drawn.
+      const color = colors.series[item.place % colors.series.length];
       const radius = horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0];
       if (line) {
         const labelled = data.series.length <= 4;
         return {
           type: "line",
+          id: String(item.place),
           name: item.name,
           data: item.values,
           connectNulls: false,
@@ -444,12 +518,14 @@ export function chartOption(
             ? { animation: false }
             : {}),
           ...(stacked && many ? { stack: "total" } : {}),
-          lineStyle: { width: 2, cap: "round", join: "round" },
+          lineStyle: { width: 2, cap: "round", join: "round", color },
           symbol: "circle",
           symbolSize: 8,
           showSymbol: data.categories.length <= 24,
-          itemStyle: { borderColor: colors.surface, borderWidth: 2 },
-          ...(data.chartType === "area" ? { areaStyle: { opacity: 0.1 } } : {}),
+          itemStyle: { color, borderColor: colors.surface, borderWidth: 2 },
+          ...(data.chartType === "area"
+            ? { areaStyle: { color, opacity: 0.1 } }
+            : {}),
           // A value at the end of each line, while lines stay few.
           endLabel: {
             show: labelled,
@@ -462,6 +538,7 @@ export function chartOption(
       }
       return {
         type: "bar",
+        id: String(item.place),
         name: item.name,
         data: item.values,
         // A histogram's bins touch, since each ends where the next
@@ -470,6 +547,7 @@ export function chartOption(
         ...(stacked && many ? { stack: "total" } : {}),
         // The 2 px surface gap between touching marks; the data end rounds.
         itemStyle: {
+          color,
           borderColor: colors.surface,
           borderWidth: 1,
           borderRadius: !stacked || !many || index === last ? radius : 0,

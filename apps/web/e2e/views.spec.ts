@@ -728,26 +728,27 @@ test.describe("a dashboard", () => {
       .selectOption({ label: "Status" });
     await lines.getByRole("button", { name: "Add", exact: true }).click();
     await expect(lines).toBeHidden();
-    // Both names are read in one look, and again until it holds: a chart
-    // is drawn anew when its box is measured, and a name read between
-    // two drawings has no place.
-    await expect
-      .poll(() =>
-        widget("Due by status")
-          .locator("svg text")
-          .evaluateAll((texts) => {
-            const at = (name: string) =>
-              texts
-                .find((text) => text.textContent === name)
-                ?.getBoundingClientRect().x;
-            const first = at("To do");
-            const second = at("Done");
-            return (
-              first !== undefined && second !== undefined && second > first + 20
-            );
-          }),
-      )
-      .toBe(true);
+    const legend = widget("Due by status").getByRole("list", {
+      name: "Series",
+    });
+    await expect(legend.getByRole("button")).toHaveText(["To do", "Done"]);
+    const places = await legend
+      .getByRole("button")
+      .evaluateAll((names) =>
+        names.map((name) => name.getBoundingClientRect()),
+      );
+    expect(places[1]?.x).toBeGreaterThan((places[0]?.right ?? 0) - 1);
+    // Each name takes its line off the chart, and puts it back.
+    const strokes = widget("Due by status").locator("svg path[stroke-linecap]");
+    const drawnLines = await strokes.count();
+    await legend.getByRole("button", { name: "Done" }).click();
+    await expect(
+      legend.getByRole("button", { name: "Done", pressed: false }),
+    ).toBeVisible();
+    await expect(strokes).toHaveCount(drawnLines - 1);
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await legend.getByRole("button", { name: "Done" }).click();
+    await expect(strokes).toHaveCount(drawnLines);
     // One of these lines starts on a month where it has no value: past the
     // time it takes to appear, nothing of it was left without a place.
     await page.waitForTimeout(600);
@@ -823,17 +824,23 @@ test.describe("a dashboard", () => {
     await expect(
       pivot.getByRole("row", { name: /^Total/ }).getByRole("cell"),
     ).toHaveText(["€34.20", "€1,200.50", "€100.00", "€1,334.70"]);
-    // On a phone the widgets stand one under another, each as wide as
-    // the page: twelve columns have no room there.
-    await page.setViewportSize({ width: 390, height: 844 });
-    for (const title of ["First", "Every sample"]) {
-      await expect
-        .poll(async () => (await widget(title).boundingBox())?.width ?? 0)
-        .toBeGreaterThan(300);
+    // On a tablet, beside the navigation, and on a phone, the widgets
+    // stand one under another, each as wide as the page: twelve columns
+    // have no room there.
+    for (const [width, room] of [
+      [768, 480],
+      [390, 342],
+    ] as const) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const title of ["First", "Every sample"]) {
+        await expect
+          .poll(async () => (await widget(title).boundingBox())?.width ?? 0)
+          .toBeGreaterThan(room - 40);
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
     }
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(390);
     expect(await accessibilityViolations(page)).toEqual([]);
     await page.setViewportSize({ width: 1280, height: 720 });
     // A figure that could not be read says so, keeps the icon of its kind,
