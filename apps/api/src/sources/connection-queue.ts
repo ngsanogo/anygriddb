@@ -27,8 +27,9 @@ const QUEUE_WAIT_MS = 10_000;
 /**
  * At most `limit` connections to one source, kept idle between uses, for
  * drivers without a pool of their own. Callers past the limit wait in
- * turn, at most `waitMs`: a source whose connections are all held does
- * not pile up requests that wait for ever. A place freed by a broken
+ * turn, at most `waitMs`, however many they are: the time is the bound, as
+ * on PostgreSQL. A count would turn a busy team away from a server that
+ * answers in milliseconds. A place freed by a broken
  * connection, or by one that failed to open, goes to the next one waiting
  * on a connection of its own: no one waits for a connection that will
  * never come back.
@@ -73,9 +74,6 @@ export function connectionQueue<C>(
         void discard(ready);
       }
       if (open >= limit) {
-        if (waiting.length >= limit) {
-          return Promise.reject(new AppError("source_timeout"));
-        }
         return new Promise((resolve, reject) => {
           const waiter = {
             resolve: (connection: C) => {
