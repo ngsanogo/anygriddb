@@ -8,10 +8,15 @@ first.
 
 ## Unreleased
 
+## 0.29.0 - 2026-12-14
+
 **If you declared a MongoDB, FerretDB or OpenSearch source, export its tables
 before you update.** These sources, deprecated since 0.25.0, are no longer read.
 The upgrade is refused while one is declared and changes nothing: the version
 you have starts again. `docs/operations.md`, "Update AnyGridDB", gives the steps.
+
+**If a script reads accounts from the administration API**, change it: they come
+under `accounts`, and a new one's identifier is `id`.
 
 ### Added
 
@@ -32,8 +37,7 @@ you have starts again. `docs/operations.md`, "Update AnyGridDB", gives the steps
 
 - **The administration API speaks of accounts.** `GET /api/v1/admin/accounts`
   answers `accounts` in place of `users`, and `POST` answers the new account's
-  `id` in place of `userId`: change the scripts that read them. Its document now
-  describes the settings it answers.
+  `id` in place of `userId`. Its document now describes the settings it answers.
 
 ### Deprecated
 
