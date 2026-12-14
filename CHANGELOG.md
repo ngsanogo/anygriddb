@@ -18,6 +18,15 @@ first.
 - A timeline by quarter or by year keeps the month's name in sight while it
   is scrolled.
 
+### Security
+
+- A process of the stack that crashes no longer leaves a core file, a copy of
+  its memory, on a volume or the host: it held the instance's keys, or the file
+  being imported. Take the new `compose.yml` with the update, as the guide says.
+  If you start the image yourself, give it `--ulimit core=0`. What the host's
+  own crash handler may still note, and how to keep the keys out of it:
+  `docs/operations.md`, Secrets from files.
+
 ## 0.29.0 - 2026-12-14
 
 **If you declared a MongoDB, FerretDB or OpenSearch source, export its tables

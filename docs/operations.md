@@ -298,6 +298,11 @@ scripts/compose.sh up -d
 words after it: it gives Compose the secrets. `backup.sh`, `restore.sh` and
 `upgrade-postgres.sh` read them by themselves.
 
+When a process of the stack crashes, it leaves no core file: the Compose files
+set that limit to 0. A host that hands crashes to a program of its own may still
+note the process's environment (`systemd-coredump` does, in the journal), where
+a key given by `.env` is and one given by a file is not.
+
 ### Email and single sign-on: Administration, or the environment
 
 SMTP / OIDC / SAML: Administration → Connections after the first account, or

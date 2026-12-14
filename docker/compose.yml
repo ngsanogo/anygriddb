@@ -40,6 +40,11 @@ x-anygriddb-image: &anygriddb-image
       ANYGRIDDB_CREATED: ${ANYGRIDDB_CREATED:-}
   image: anygriddb:local
 
+# A process that crashes leaves no copy of its memory on the host, where the
+# system may keep one: it holds the instance's keys and what it was reading.
+x-ulimits: &no-core-file
+  core: 0
+
 # A container's log is kept to three files of 10 MB, so that a process
 # that says much cannot fill the host's disk.
 x-logging: &default-logging
@@ -60,6 +65,7 @@ services:
     network_mode: none
     security_opt:
       - no-new-privileges:true
+    ulimits: *no-core-file
     # Root, with what it takes to give each key to its service and to read
     # the authority, which is the application's own (mode 0700), and
     # nothing more.
@@ -112,6 +118,7 @@ services:
     network_mode: none
     security_opt:
       - no-new-privileges:true
+    ulimits: *no-core-file
     cap_drop:
       - ALL
     # A cluster's folder opens to its own account alone: to read the two
@@ -149,6 +156,7 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    ulimits: *no-core-file
     cap_drop:
       - ALL
     cap_add:
@@ -316,6 +324,7 @@ services:
     restart: "no"
     security_opt:
       - no-new-privileges:true
+    ulimits: *no-core-file
     read_only: true
     cap_drop:
       - ALL
@@ -355,6 +364,7 @@ services:
     stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
+    ulimits: *no-core-file
     # Nothing is written to the image: what the instance keeps is on its
     # volumes, and what it works on is in one too (TMPDIR, below).
     read_only: true
@@ -478,6 +488,7 @@ services:
     stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
+    ulimits: *no-core-file
     read_only: true
     cap_drop:
       - ALL
