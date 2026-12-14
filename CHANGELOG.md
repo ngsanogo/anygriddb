@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- Limits and usage, in Administration, no longer lists six limits that held
+  nothing: five were of the MongoDB and OpenSearch sources that 0.29.0
+  removed, and one of a CSV export that a job has replaced.
+
 ## 0.29.1 - 2026-12-15
 
 ### Fixed
