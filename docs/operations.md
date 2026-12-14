@@ -11,6 +11,7 @@ collector of your own are known.
 | Choose the machine                       | [What machine](#what-machine)                                                             |
 | Change the encryption key                | [Changing the encryption key](#changing-the-encryption-key)                               |
 | Keep files in an S3 store, or move them  | [Where files are kept](#where-files-are-kept)                                             |
+| Sign people in with your provider        | [Single sign-on, step by step](#single-sign-on-step-by-step)                              |
 | Set `PUBLIC_URL` / TLS                   | [Address people open](#address-people-open-public_url)                                    |
 | Run behind a reverse proxy               | [Behind a reverse proxy](#behind-a-reverse-proxy)                                         |
 | Get back in as an administrator          | [When no administrator can sign in](#when-no-administrator-can-sign-in)                   |
@@ -225,7 +226,54 @@ env vars (`SMTP_*`, `OIDC_*`, `OIDC_TRUST_ADDRESSES`, `SAML_*`, `SAML_TRUST_ADDR
 secrets and cannot change it (ADR 0083). Half a config is none. A relay
 whose certificate a private authority signs: paste that authority in
 Administration, or name its PEM file in `SMTP_CA_FILE` beside `SMTP_HOST`;
-the certificate is still verified.
+the certificate is still verified. The same for an identity provider of your
+own: its authority in Administration, or `OIDC_CA_FILE` beside `OIDC_ISSUER`.
+
+#### Single sign-on, step by step
+
+Administration → Connections shows what the provider asks for before
+anything is saved.
+
+**OpenID Connect**
+
+1. At the provider, register a web application (a confidential client, with
+   the authorization code flow) and give it the **Redirect URL**. Give it the
+   **Back-channel logout URL** if it has a field for one: sessions then end
+   here when they end there.
+2. Copy its **issuer** exactly as the provider writes it, its last slash
+   included, then the client ID and the secret.
+3. If your own authority signed the provider's certificate, paste that
+   authority under **Certificate**.
+4. **Test issuer** says what is wrong: nobody answers, the certificate is not
+   verified, no OpenID discovery at that address, or the other name the
+   provider goes by.
+5. Save, then sign in from a private window. Keep your own session open until
+   it has worked.
+
+Keycloak: the issuer is `https://<host>/realms/<realm>`. authentik: it is
+`https://<host>/application/o/<slug>/`, and its own `email` mapping says that
+no address is verified, so that every first sign-in is refused: give the
+provider a mapping that returns `"email_verified": True` if addresses are
+verified there.
+
+**SAML**
+
+1. Give the provider the **ACS URL** and the **Entity ID of this instance**
+   (its audience). Have it sign the response, the assertion or both, and take
+   requests that are not signed.
+2. Copy its sign-in address (SSO URL, with the redirect binding) and its
+   signing certificate, as PEM or as its metadata writes it.
+3. Have it send a persistent NameID: an account is then found by it whatever
+   its address becomes.
+4. SAML cannot say that an address is verified: read the next paragraph.
+
+**From the provider's own page of applications**, the **Sign-in address**
+opens a sign-in here. A SAML provider that posts its answer by itself works
+too: the sign-in is asked for again from here, without a step more for the
+person.
+
+A refused sign-in says why on the sign-in page, and in the sign-in trail
+(Administration → Logs).
 
 **Addresses a provider does not prove** (ADR 0164). A first sign-in makes an
 account, or reaches the one with the same address, only with a proved

@@ -144,6 +144,7 @@ function useLimitNames(): Record<LimitId, string> {
     "protocol.logout_token_chars": t`A provider's logout token`,
     "protocol.logout_token_seconds": t`A provider's logout token, its age`,
     "protocol.sign_on_again_seconds": t`Single sign-on asked again`,
+    "protocol.sign_on_unasked_seconds": t`Sign-in begun at the identity provider`,
     "protocol.acting_as_ms": t`An administrator acting as someone`,
     "protocol.base_opening_minutes": t`A base an administrator opens`,
     "protocol.invitation_ms": t`An invitation`,

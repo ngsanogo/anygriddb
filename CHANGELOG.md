@@ -8,8 +8,22 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **An identity provider whose certificate your own authority signed** (ADR
+  0204). Paste that authority under Administration → Connections, or name its
+  PEM file in `OIDC_CA_FILE` beside `OIDC_ISSUER`. Verification stays on. If
+  you added it to the container's own authorities before, that still works.
+- **A sign-in begun on a SAML provider's own page of applications works.** It
+  was refused as a sign-in that had taken too long.
+
 ### Changed
 
+- **Single sign-on is set up in the order a provider asks for it**: the
+  addresses to give it come first, saved or not, each with a button that
+  copies it. `docs/operations.md` has the steps, for OpenID Connect and for
+  SAML. With one provider set up, its button on the sign-in page reads "Sign
+  in with your organization".
 - **A file is read for an import in a process of its own** (ADR 0203). It
   was read in a thread, whose memory ceiling did not always hold: a file
   that took more could end the API process, and every page with it. The
@@ -26,6 +40,15 @@ first.
   sentence on the sign-in page, and its own line in the sign-in trail, which
   said "Wrong email or password" for most. A provider that does not answer now
   brings people back to the sign-in page: they were shown a JSON error.
+- **Testing an OpenID Connect issuer says what is wrong**: nobody answers, the
+  certificate is not verified, no OpenID discovery at that address, or the
+  issuer the provider names instead, such as one with a last slash. One
+  sentence was said for all of them.
+- **A SAML certificate pasted as the provider's metadata writes it is taken**,
+  without its PEM lines. It was refused as invalid.
+- **An account made by a SAML sign-in has the person's name**, when the
+  provider sends one: it was named by its address. An address sent under its
+  usual claim name is read too, where no account was made before.
 - **A workbook whose archive lies about its sizes is refused at once.** Its
   reading waited for five minutes, and held one of the two places an
   instance reads files in: others were told to try again later.

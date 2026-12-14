@@ -460,6 +460,19 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(
       page.getByRole("button", { name: "Send me a test email" }),
     ).toBeEnabled();
+    // What an identity provider asks for is there before anything is
+    // saved, and a test says what is wrong with the issuer.
+    await expect(
+      page.getByRole("textbox", { name: "Redirect URL" }),
+    ).toHaveValue(/^https:\/\/.+\/auth\/oidc\/callback$/);
+    await expect(page.getByRole("textbox", { name: "ACS URL" })).toHaveValue(
+      /\/auth\/saml\/acs$/,
+    );
+    await page.getByLabel("Issuer URL").fill("https://idp.invalid/realms/x");
+    await page.getByRole("button", { name: "Test issuer" }).click();
+    await expect(
+      page.getByText(/^No identity provider answers at this address/),
+    ).toBeVisible();
     // No syslog collector is named where this instance is installed: it
     // is set here. The machine itself is never one, and nothing is saved.
     await page.getByLabel("Host", { exact: true }).fill("127.0.0.1");

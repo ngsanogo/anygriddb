@@ -9,10 +9,9 @@ import {
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
-import { Copy, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useCopy } from "../../lib/clipboard";
 import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -20,6 +19,7 @@ import { useWhen } from "../../lib/i18n";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
+import { CopyField } from "./copy-field";
 
 /**
  * Applications that ask a person for access (ADR 0094): an administrator
@@ -28,7 +28,6 @@ import { RuledSection } from "../shell/notebook-page";
 export function OauthClientsTab() {
   const { t } = useLingui();
   const date = useWhen().instant;
-  const copy = useCopy();
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
@@ -74,44 +73,20 @@ export function OauthClientsTab() {
             <p className="font-medium">
               {t`Copy the client id and secret now. The secret is shown once.`}
             </p>
-            <Label htmlFor="oauth-fresh-id">{t`Client id`}</Label>
-            <div className="flex gap-2">
-              <Input
-                id="oauth-fresh-id"
-                readOnly
-                value={fresh.clientId}
-                onFocus={(event) => event.target.select()}
-              />
-              <Button
-                reads
-                size="icon"
-                variant="outline"
-                aria-label={t`Copy the client id`}
-                onClick={() => copy(fresh.clientId, t`Client id copied`)}
-              >
-                <Copy className="h-4 w-4" aria-hidden />
-              </Button>
-            </div>
-            <Label htmlFor="oauth-fresh-secret">{t`Client secret`}</Label>
-            <div className="flex gap-2">
-              <Input
-                id="oauth-fresh-secret"
-                readOnly
-                value={fresh.clientSecret}
-                onFocus={(event) => event.target.select()}
-              />
-              <Button
-                reads
-                size="icon"
-                variant="outline"
-                aria-label={t`Copy the client secret`}
-                onClick={() =>
-                  copy(fresh.clientSecret, t`Client secret copied`)
-                }
-              >
-                <Copy className="h-4 w-4" aria-hidden />
-              </Button>
-            </div>
+            <CopyField
+              id="oauth-fresh-id"
+              label={t`Client id`}
+              value={fresh.clientId}
+              copyLabel={t`Copy the client id`}
+              copied={t`Client id copied`}
+            />
+            <CopyField
+              id="oauth-fresh-secret"
+              label={t`Client secret`}
+              value={fresh.clientSecret}
+              copyLabel={t`Copy the client secret`}
+              copied={t`Client secret copied`}
+            />
             <Button
               reads
               size="sm"

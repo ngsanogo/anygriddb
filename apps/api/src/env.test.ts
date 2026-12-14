@@ -711,6 +711,24 @@ describe("a secret's file that cannot be read", () => {
     expect(thrown?.cause).toBeUndefined();
   });
 
+  it.each([
+    ["OIDC_CA_FILE", "OIDC_ISSUER", "https://idp.example.org"],
+    ["SMTP_CA_FILE", "SMTP_HOST", "mail.example.org"],
+  ])("does the same for %s, and refuses it without %s", (name, server, at) => {
+    const refused = (source: NodeJS.ProcessEnv) => {
+      try {
+        readEnv({ ...base, ...source });
+        return "";
+      } catch (error) {
+        return (error as Error).message;
+      }
+    };
+    const said = refused({ [server]: at, [name]: missing });
+    expect(said).toContain(`${name} could not be read (ENOENT)`);
+    expect(said).not.toContain(missing);
+    expect(refused({ [name]: missing })).toContain(`${name} needs ${server}`);
+  });
+
   it("does the same for SYSLOG_CA_FILE", () => {
     let thrown: Error | undefined;
     try {

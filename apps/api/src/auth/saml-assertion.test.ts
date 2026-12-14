@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   oidcAnnouncesOneFactor,
+  samlAddress,
   samlAnnouncesOneFactor,
+  samlDisplayName,
   samlRecipientHolds,
   samlSessionEnd,
 } from "./saml-assertion.js";
@@ -304,5 +306,56 @@ describe("what a provider says of the factors it asked", () => {
       ),
     ).toBe(false);
     expect(samlAnnouncesOneFactor({ Assertion: {} })).toBe(false);
+  });
+});
+
+describe("who a SAML provider says the person is", () => {
+  const CLAIMS = "http://schemas.xmlsoap.org/ws/2005/05/identity/claims";
+
+  it("reads the address from the usual attributes, then the NameID, then the claims", () => {
+    const claim = { [`${CLAIMS}/emailaddress`]: "claim@example.org" };
+    const nameID = "name-id@example.org";
+    expect(samlAddress({ email: "a@example.org", nameID, ...claim })).toBe(
+      "a@example.org",
+    );
+    expect(samlAddress({ nameID, ...claim })).toBe(nameID);
+    expect(samlAddress({ nameID: "G-7f3c2", ...claim })).toBe(
+      "claim@example.org",
+    );
+    expect(samlAddress({ nameID: "x", emailAddress: "b@example.org" })).toBe(
+      "b@example.org",
+    );
+  });
+
+  it("finds no address where there is none", () => {
+    expect(samlAddress({ nameID: "G-7f3c2" })).toBeNull();
+    expect(
+      samlAddress({ email: ["a@example.org", "b@example.org"] }),
+    ).toBeNull();
+    const inherited = Object.create({ email: "up@example.org" }) as Record<
+      string,
+      unknown
+    >;
+    expect(samlAddress(inherited)).toBeNull();
+  });
+
+  it("reads a whole name, else its two parts, else a loose one", () => {
+    const parts = {
+      [`${CLAIMS}/givenname`]: " Ada ",
+      [`${CLAIMS}/surname`]: "Example",
+    };
+    expect(samlDisplayName({ displayName: "Ada E.", ...parts })).toBe("Ada E.");
+    expect(samlDisplayName({ ...parts, name: "ada" })).toBe("Ada Example");
+    expect(samlDisplayName({ [`${CLAIMS}/name`]: "Ada Example" })).toBe(
+      "Ada Example",
+    );
+  });
+
+  it("takes no address and no half for a name", () => {
+    expect(
+      samlDisplayName({ [`${CLAIMS}/name`]: "ada@example.org" }),
+    ).toBeNull();
+    expect(samlDisplayName({ givenName: "Ada", displayName: " " })).toBeNull();
+    expect(samlDisplayName({})).toBeNull();
   });
 });

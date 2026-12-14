@@ -25,7 +25,11 @@ import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
 import { browserFactory, errorCode } from "../trpc/caller.test-helpers.js";
 import { assertEnrolled, loadBindings } from "./access.js";
-import { registerEnterpriseAuth, SSO_BROWSER_COOKIES } from "./enterprise.js";
+import {
+  registerEnterpriseAuth,
+  SAML_UNASKED_COOKIE,
+  SSO_BROWSER_COOKIES,
+} from "./enterprise.js";
 import { keyRing } from "./key-ring.js";
 import { hashSessionToken, SESSION_COOKIE } from "./session.js";
 import {
@@ -918,6 +922,102 @@ describe("single sign-on, end to end", () => {
       });
       expect(back.headers.location).toBe("/login?refused=sso_answer_invalid");
       expect(opened(back)).toBeNull();
+    });
+  });
+
+  describe("a SAML sign-in begun on the provider's own page", () => {
+    beforeEach(() => {
+      env.SAML_TRUST_ADDRESSES = true;
+      clearSamlCache(db);
+    });
+    /** What a provider posts unasked: no request, and a state of its own. */
+    const unasked = (relayState?: string, jar: Record<string, string> = {}) =>
+      app.inject({
+        method: "POST",
+        url: "/auth/saml/acs",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        cookies: jar,
+        payload: new URLSearchParams({
+          SAMLResponse: samlResponse({
+            identity: current,
+            issuer: SAML_ISSUER,
+            audience: SP,
+            acs: ACS,
+            inResponseTo: "",
+            nameId: `unasked-${suffix}`,
+            email: address("unasked"),
+          }),
+          ...(relayState === undefined ? {} : { RelayState: relayState }),
+        }).toString(),
+      });
+
+    it("asks the provider from here, and reads nothing of what came", async () => {
+      for (const relayState of [undefined, "", "https://app.example.org/"]) {
+        const back = await unasked(relayState);
+        expect(back.statusCode).toBe(303);
+        expect(back.headers.location).toBe("/auth/saml/start");
+        expect(opened(back)).toBeNull();
+        expect(cookies(back)[SAML_UNASKED_COOKIE]).toBe("1");
+      }
+    });
+
+    it("stops there when the provider's answer still names no request", async () => {
+      const back = await unasked(undefined, { [SAML_UNASKED_COOKIE]: "1" });
+      expect(back.headers.location).toBe("/login?refused=challenge_expired");
+      expect(opened(back)).toBeNull();
+      expect(cookies(back)[SAML_UNASKED_COOKIE]).toBeFalsy();
+    });
+
+    it("signs in with the answer to what was asked, and can begin again", async () => {
+      const { back } = await samlSignIn(
+        { nameId: `asked-${suffix}`, email: address("asked") },
+        { [SAML_UNASKED_COOKIE]: "1" },
+      );
+      expect(opened(back)).not.toBeNull();
+      const set = back.cookies.find(
+        (item) => item.name === SAML_UNASKED_COOKIE,
+      );
+      expect(set?.maxAge).toBe(0);
+    });
+  });
+
+  describe("what a SAML provider calls a person", () => {
+    beforeEach(() => {
+      env.SAML_TRUST_ADDRESSES = true;
+      clearSamlCache(db);
+    });
+    const CLAIMS = "http://schemas.xmlsoap.org/ws/2005/05/identity/claims";
+
+    it("takes the address and the name from the claims named by a URI", async () => {
+      const email = address("claims");
+      const { back } = await samlSignIn({
+        nameId: `claims-${suffix}`,
+        attributes: {
+          [`${CLAIMS}/emailaddress`]: email,
+          [`${CLAIMS}/givenname`]: "Ada",
+          [`${CLAIMS}/surname`]: "Example",
+          [`${CLAIMS}/name`]: email,
+        },
+      });
+      expect(opened(back)).not.toBeNull();
+      const made = await db
+        .selectFrom("users")
+        .select("displayName")
+        .where("email", "=", email)
+        .executeTakeFirst();
+      expect(made?.displayName).toBe("Ada Example");
+    });
+
+    it("finds an account by its NameID's address before a claim's", async () => {
+      const person = await account("by-nameid");
+      const other = address("by-claim");
+      const { back } = await samlSignIn({
+        nameId: person.email,
+        nameIdFormat: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+        attributes: { [`${CLAIMS}/emailaddress`]: other },
+      });
+      expect((await sessionRow(opened(back) ?? ""))?.userId).toBe(person.id);
+      expect(await idOf(other)).toBeUndefined();
     });
   });
 

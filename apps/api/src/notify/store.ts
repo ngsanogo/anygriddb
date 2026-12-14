@@ -11,7 +11,7 @@ import type { Database, Json } from "@anygriddb/db";
 import type { KeyRing } from "../auth/key-ring.js";
 import { decryptSecret, encryptSecret } from "../auth/crypto.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
-import { assertOutboundTarget } from "../outbound/index.js";
+import { assertOutboundTarget, isUnknownHost } from "../outbound/index.js";
 import { appriseTargets } from "./providers/apprise.js";
 import { gotifyTargets } from "./providers/gotify.js";
 import { ntfyTargets } from "./providers/ntfy.js";
@@ -296,21 +296,11 @@ async function targetsOf(
       await assertOutboundTarget(url, { allowPrivate });
     } catch (error) {
       throw new AppError(
-        unknownHost(error) ? "notify_unknown_host" : "invalid_notify_target",
+        isUnknownHost(error) ? "notify_unknown_host" : "invalid_notify_target",
         { cause: error },
       );
     }
   }
-}
-
-/**
- * Whether an address was refused for its name alone, which no DNS answers
- * for: whoever mistyped it is not told to allow private networks.
- */
-function unknownHost(refusal: unknown): boolean {
-  const cause = refusal instanceof Error ? refusal.cause : undefined;
-  const code = cause instanceof Error && "code" in cause ? cause.code : "";
-  return code === "ENOTFOUND" || code === "EAI_AGAIN";
 }
 
 function originOf(url: string): string {

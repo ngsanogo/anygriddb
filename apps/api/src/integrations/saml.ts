@@ -16,6 +16,16 @@ const PEM_BEGIN = "-----BEGIN CERTIFICATE-----";
 const PEM_END = "-----END CERTIFICATE-----";
 
 /**
+ * A certificate as a provider's metadata gives it, base64 and nothing
+ * around it, written as PEM. Any other text is left as it is.
+ */
+export function samlCertificateText(text: string): string {
+  const bare = text.replace(/\s+/g, "");
+  if (!/^[A-Za-z0-9+/]{64,}={0,2}$/.test(bare)) return text.trim();
+  return [PEM_BEGIN, ...(bare.match(/.{1,64}/g) ?? []), PEM_END].join("\n");
+}
+
+/**
  * The certificates a field holds, one per PEM block: during a rotation it
  * holds the old one and the new one, and either signature is good. A value
  * without a block (an environment may give bare base64) is kept for the
@@ -76,12 +86,21 @@ type SamlRow = {
   updatedBy: string | null;
 };
 
-type PublicSaml = {
+/** What the provider asks of this application, shown before any save. */
+type SamlAddresses = {
+  callbackUrl: string;
+  /** Where a sign-in begun on the provider's own page comes. */
+  startUrl: string;
+  /** A name for this application, to keep unless the provider has one. */
+  suggestedIssuer: string;
+};
+
+type PublicSaml = SamlAddresses & {
   configured: boolean;
   entryPoint: string | null;
+  /** This application's own name at the provider, its entity ID. */
   issuer: string | null;
   hasIdpCert: boolean;
-  callbackUrl: string | null;
   /** Whether a first sign-in may reach an existing account by its address. */
   trustsAddresses: boolean;
   updatedAt: string | null;
@@ -135,26 +154,24 @@ export function samlCallbackUrl(publicUrl: string): string {
   return `${trimEndRun(publicUrl, "/")}/auth/saml/acs`;
 }
 
-export function publicSaml(row: SamlRow | null, publicUrl: string): PublicSaml {
-  if (!row) {
-    return {
-      configured: false,
-      entryPoint: null,
-      issuer: null,
-      hasIdpCert: false,
-      callbackUrl: null,
-      trustsAddresses: false,
-      updatedAt: null,
-    };
-  }
+function samlAddresses(publicUrl: string): SamlAddresses {
+  const base = trimEndRun(publicUrl, "/");
   return {
-    configured: true,
-    entryPoint: row.entryPoint,
-    issuer: row.issuer,
-    hasIdpCert: true,
     callbackUrl: samlCallbackUrl(publicUrl),
-    trustsAddresses: row.trustsAddresses,
-    updatedAt: row.updatedAt.toISOString(),
+    startUrl: `${base}/auth/saml/start`,
+    suggestedIssuer: base,
+  };
+}
+
+export function publicSaml(row: SamlRow | null, publicUrl: string): PublicSaml {
+  return {
+    configured: row !== null,
+    entryPoint: row?.entryPoint ?? null,
+    issuer: row?.issuer ?? null,
+    hasIdpCert: row !== null,
+    ...samlAddresses(publicUrl),
+    trustsAddresses: row?.trustsAddresses ?? false,
+    updatedAt: row?.updatedAt.toISOString() ?? null,
   };
 }
 
@@ -226,6 +243,7 @@ export function environmentSaml(
     entryPoint: config.SAML_ENTRY_POINT,
     issuer: config.SAML_ISSUER,
     hasIdpCert: true,
+    ...samlAddresses(new URL(config.SAML_CALLBACK_URL).origin),
     callbackUrl: config.SAML_CALLBACK_URL,
     trustsAddresses: config.SAML_TRUST_ADDRESSES,
     updatedAt: null,
@@ -248,7 +266,9 @@ export async function saveSaml(
     .selectAll()
     .where("id", "=", true)
     .executeTakeFirst();
-  const idpCert = input.idpCert ?? existing?.idpCert;
+  const idpCert = input.idpCert
+    ? samlCertificateText(input.idpCert)
+    : existing?.idpCert;
   if (!idpCert) throw new AppError("invalid_saml");
   proveSamlCertificate(idpCert);
 

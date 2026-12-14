@@ -77,6 +77,75 @@ export function samlRecipientHolds(
   );
 }
 
+const CLAIMS = "http://schemas.xmlsoap.org/ws/2005/05/identity/claims"; // NOSONAR: a name the specification gives, never fetched
+
+/** What providers call an address, past what the library already reads. */
+const ADDRESS_NAMES = ["email", "mail", "nameID"] as const;
+const ADDRESS_CLAIMS = [`${CLAIMS}/emailaddress`, "emailAddress"] as const;
+
+/** What providers call a whole name, the surest first. */
+const NAME_CLAIMS = [
+  "displayName",
+  "http://schemas.microsoft.com/identity/claims/displayname", // NOSONAR: a name, as above
+  "urn:oid:2.16.840.1.113730.3.1.241",
+  "cn",
+  "urn:oid:2.5.4.3",
+] as const;
+
+/** The same in two parts: a given name, then a family name. */
+const NAME_PARTS = [
+  ["givenName", "sn"],
+  ["firstName", "lastName"],
+  [`${CLAIMS}/givenname`, `${CLAIMS}/surname`],
+  ["urn:oid:2.5.4.42", "urn:oid:2.5.4.4"],
+] as const;
+
+/** Names some providers fill with the account's login or its address. */
+const LOOSE_NAMES = ["name", `${CLAIMS}/name`] as const;
+
+/** A person as the library read them: the NameID, and each attribute. */
+type SamlPerson = Readonly<Record<string, unknown>>;
+
+function said(person: SamlPerson, name: string): string | null {
+  const value = Object.hasOwn(person, name) ? person[name] : undefined;
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
+
+/**
+ * The address of a person. The NameID comes before the claims named by a
+ * URI: accounts were found by it before those were read, and the two may
+ * hold two addresses of one person.
+ */
+export function samlAddress(person: SamlPerson): string | null {
+  const first = ADDRESS_NAMES.map((name) => said(person, name)).find(Boolean);
+  if (first?.includes("@")) return first;
+  return (
+    ADDRESS_CLAIMS.map((name) => said(person, name)).find((value) =>
+      value?.includes("@"),
+    ) ?? null
+  );
+}
+
+/**
+ * The name a new account takes, if the provider sends one: a whole name,
+ * its two parts, or a loose one that is no address. Null for none.
+ */
+export function samlDisplayName(person: SamlPerson): string | null {
+  for (const name of NAME_CLAIMS) {
+    const whole = said(person, name);
+    if (whole) return whole;
+  }
+  for (const [given, family] of NAME_PARTS) {
+    const parts = [said(person, given), said(person, family)];
+    if (parts[0] && parts[1]) return parts.join(" ");
+  }
+  return (
+    LOOSE_NAMES.map((name) => said(person, name)).find(
+      (value) => value && !value.includes("@"),
+    ) ?? null
+  );
+}
+
 /** The earliest end the provider sets on its session, if it sets one. */
 export function samlSessionEnd(parsed: unknown): Date | null {
   let end: number | null = null;

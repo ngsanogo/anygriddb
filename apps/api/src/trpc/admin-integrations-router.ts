@@ -8,6 +8,7 @@ import {
   clearOidc,
   environmentOidc,
   loadOidcRow,
+  oidcTestSchema,
   oidcUpdateSchema,
   proveOidcIssuer,
   publicOidc,
@@ -21,6 +22,7 @@ import {
   proveSamlCertificate,
   publicSaml,
   resolveSaml,
+  samlCertificateText,
   samlUpdateSchema,
   saveSaml,
 } from "../integrations/saml.js";
@@ -58,6 +60,7 @@ import {
   revokeScimTokenInputSchema,
 } from "../scim/tokens.js";
 import { trailShippingStatus } from "../integrations/trail-shipping.js";
+import { assertCertificates } from "../tls/certificate.js";
 import { handle } from "./guard.js";
 import { t } from "./init.js";
 import {
@@ -225,11 +228,12 @@ export const oidcRouter = t.router({
     ),
   /** Proves discovery without saving (ADR 0053). */
   test: asking({ asks: ["settings.manage"] })
-    .input(z.object({ issuer: z.url().max(2048) }))
+    .input(oidcTestSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         await requireInstance(ctx);
-        await proveOidcIssuer(input.issuer);
+        if (input.tlsCa) assertCertificates(input.tlsCa);
+        await proveOidcIssuer(input.issuer, { ca: input.tlsCa });
         return { ok: true as const };
       }),
     ),
@@ -278,7 +282,7 @@ export const samlRouter = t.router({
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         await requireInstance(ctx);
-        proveSamlCertificate(input.idpCert);
+        proveSamlCertificate(samlCertificateText(input.idpCert));
         return { ok: true as const };
       }),
     ),

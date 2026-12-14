@@ -25,6 +25,38 @@ export function redactSecrets(
   return out.slice(0, BODY_SHOWN);
 }
 
+/** What TLS says of a certificate this instance cannot verify. */
+const UNVERIFIED: ReadonlySet<unknown> = new Set([
+  "CERT_HAS_EXPIRED",
+  "CERT_NOT_YET_VALID",
+  "CERT_SIGNATURE_FAILURE",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "UNABLE_TO_GET_ISSUER_CERT",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+]);
+
+/** Whether a call failed because the certificate it met is not verified. */
+export function isUnverified(error: unknown): boolean {
+  const code =
+    error instanceof Error ? (error as { code?: unknown }).code : undefined;
+  return (
+    UNVERIFIED.has(code) ||
+    (typeof code === "string" && code.startsWith("ERR_TLS"))
+  );
+}
+
+/**
+ * Whether an address was refused for its name alone, which no DNS answers
+ * for: whoever mistyped it is not told to allow private networks.
+ */
+export function isUnknownHost(refusal: unknown): boolean {
+  const cause = refusal instanceof Error ? refusal.cause : undefined;
+  const code = cause instanceof Error && "code" in cause ? cause.code : "";
+  return code === "ENOTFOUND" || code === "EAI_AGAIN";
+}
+
 /**
  * A failure an administrator can read. The message of an unknown error
  * is not used: it often quotes the address, and some addresses are secrets.
@@ -45,13 +77,6 @@ export function outboundFailureText(error: unknown): string {
   if (code === "EBLOCKED") return said.blocked;
   if (code === "ENOTFOUND" || code === "EAI_AGAIN") return said.unknownHost;
   if (code === "ECONNREFUSED") return said.refused;
-  if (
-    code === "CERT_HAS_EXPIRED" ||
-    code === "DEPTH_ZERO_SELF_SIGNED_CERT" ||
-    code === "UNABLE_TO_VERIFY_LEAF_SIGNATURE" ||
-    (typeof code === "string" && code.startsWith("ERR_TLS"))
-  ) {
-    return said.tls;
-  }
+  if (isUnverified(error)) return said.tls;
   return said.network;
 }

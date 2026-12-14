@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
+import { issueAuthority } from "../tls/certificate.js";
 import { createTestDatabase } from "../test-database.js";
 import { clearOidcCache, resolveOidc, saveOidc } from "./oidc.js";
 
@@ -19,19 +20,17 @@ describe("an OIDC provider's addresses", () => {
   let admin = "";
   const key = keyRing(randomBytes(32));
   const discovery = () =>
-    Promise.resolve({
-      ok: true,
-      status: 200,
-      json: () =>
-        Promise.resolve({
-          issuer: ISSUER,
-          authorization_endpoint: `${ISSUER}/authorize`,
-          token_endpoint: `${ISSUER}/token`,
-        }),
-    });
+    Promise.resolve(
+      Response.json({
+        issuer: ISSUER,
+        authorization_endpoint: `${ISSUER}/authorize`,
+        token_endpoint: `${ISSUER}/token`,
+      }),
+    );
   const save = async (change: {
     clientSecret?: string;
     trustsAddresses?: boolean;
+    tlsCa?: string | null;
   }) => {
     const saved = await saveOidc(
       db,
@@ -73,6 +72,30 @@ describe("an OIDC provider's addresses", () => {
     expect(await trusted()).toBe(true);
     expect(await save({ trustsAddresses: false })).toBe(false);
     expect(await trusted()).toBe(false);
+  });
+
+  it("keeps the authority saved, forgets it when told, and takes no other text", async () => {
+    const { cert } = issueAuthority({
+      commonName: "Made-up authority",
+      names: ["idp.example.org"],
+    });
+    const known = async () =>
+      (await resolveOidc(db, { AUTH_ENCRYPTION_KEY: key, PUBLIC_URL })).config
+        ?.OIDC_TLS_CA;
+    await save({ clientSecret: "secret", tlsCa: cert });
+    const saved = await known();
+    expect(saved?.trim()).toBe(cert.trim());
+    await save({});
+    expect(await known()).toBe(saved);
+    await expect(
+      save({
+        tlsCa:
+          "-----BEGIN CERTIFICATE-----\nbm90IG9uZQ==\n-----END CERTIFICATE-----",
+      }),
+    ).rejects.toMatchObject({ code: "invalid_certificate" });
+    expect(await known()).toBe(saved);
+    await save({ tlsCa: null });
+    expect(await known()).toBeUndefined();
   });
 
   it("is the environment's when it names the provider, off unless it says so", async () => {

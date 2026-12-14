@@ -3,6 +3,7 @@
  * OpenID client, a key set): every call it makes is one `requestOutbound`,
  * with its address checked, its answer capped and its time bounded.
  */
+import { getCACertificates } from "node:tls";
 import {
   type OutboundCall,
   requestOutbound,
@@ -27,12 +28,23 @@ export type OutboundFetchOptions = {
   /** The most of an answer that is read. */
   maxBytes: number;
   timeoutMs?: number;
+  /**
+   * A private authority, as PEM, that may have signed the target's
+   * certificate: trusted beside the system's, never in their place.
+   */
+  authority?: string | null;
   /** How a test reaches its own listener as a public host. */
   through?: Pick<OutboundCall, "ca" | "resolve" | "lookup" | "agent">;
 };
 
+/** The authorities a certificate is verified by when one is added. */
+export function authoritiesWith(authority: string): string[] {
+  return [...getCACertificates("default"), authority];
+}
+
 /** A `fetch` whose every call goes through the outbound service. */
 export function outboundFetch(options: OutboundFetchOptions): typeof fetch {
+  const ca = options.authority ? authoritiesWith(options.authority) : undefined;
   return async (input, init) => {
     const request = new Request(input, init);
     if (!METHODS.has(request.method)) {
@@ -46,6 +58,7 @@ export function outboundFetch(options: OutboundFetchOptions): typeof fetch {
       ...(body === undefined ? {} : { body }),
       maxBytes: options.maxBytes,
       allowPrivate: options.allowPrivate,
+      ...(ca ? { ca } : {}),
       ...options.through,
       ...(options.timeoutMs === undefined
         ? {}

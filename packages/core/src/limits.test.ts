@@ -101,6 +101,7 @@ describe("the catalogue of limits", () => {
       "protocol.logout_token_chars": 8192,
       "protocol.logout_token_seconds": 300,
       "protocol.sign_on_again_seconds": 2_592_000,
+      "protocol.sign_on_unasked_seconds": 60,
       "protocol.acting_as_ms": 1_800_000,
       "protocol.base_opening_minutes": 60,
       "protocol.invitation_ms": 1_209_600_000,

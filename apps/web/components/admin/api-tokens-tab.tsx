@@ -21,6 +21,7 @@ import { useColumnSort } from "../sort-header";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
+import { CopyField } from "./copy-field";
 
 const SCOPES = ["accounts", "invitations", "settings"] as const;
 type Scope = (typeof SCOPES)[number];
@@ -99,24 +100,13 @@ export function ApiTokensTab() {
         title={t`Administration API`}
         description={t`What a script of yours asks of Administration: list and make accounts, list invitations, read the settings and change those of the instance's running. A token gives no proof that it is you, so it does nothing that asks for one here.`}
       >
-        <Label htmlFor="admin-api-url">{t`Address of the API`}</Label>
-        <div className="flex gap-2">
-          <Input
-            id="admin-api-url"
-            readOnly
-            value={url}
-            onFocus={(event) => event.target.select()}
-          />
-          <Button
-            reads
-            size="icon"
-            variant="outline"
-            aria-label={t`Copy the address of the API`}
-            onClick={() => copy(url, t`Address copied`)}
-          >
-            <Copy className="h-4 w-4" aria-hidden />
-          </Button>
-        </div>
+        <CopyField
+          id="admin-api-url"
+          label={t`Address of the API`}
+          value={url}
+          copyLabel={t`Copy the address of the API`}
+          copied={t`Address copied`}
+        />
         <p className="text-muted-foreground">
           {t`Its requests are described, in OpenAPI 3.1, at:`}{" "}
           <a

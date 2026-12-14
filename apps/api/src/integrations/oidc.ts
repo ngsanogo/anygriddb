@@ -2,13 +2,23 @@
  * Operator OIDC stored in the database (ADR 0050). The client secret is
  * sealed; the redirect URL is derived from PUBLIC_URL.
  */
-import { outboundFetch } from "../outbound/index.js";
+import {
+  isUnknownHost,
+  isUnverified,
+  outboundFetch,
+} from "../outbound/index.js";
 import type { KeyRing } from "../auth/key-ring.js";
-import { AppError, trimEndRun, ceilingOf } from "@anygriddb/core";
+import {
+  AppError,
+  ceilingOf,
+  pemCertificateSchema,
+  trimEndRun,
+} from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { z } from "zod";
 import { decryptSecret, encryptSecret } from "../auth/crypto.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
+import { assertCertificates } from "../tls/certificate.js";
 import {
   assertProviderRemains,
   type ProviderEnvironment,
@@ -27,20 +37,32 @@ type OidcRow = {
   clientSecretCiphertext: Buffer;
   clientSecretNonce: Buffer;
   trustsAddresses: boolean;
+  tlsCa: string | null;
   updatedAt: Date;
   updatedBy: string | null;
 };
 
-type PublicOidc = {
+/**
+ * What the provider asks of this application: shown before anything is
+ * saved, since it is what the provider wants before it gives a client.
+ */
+type OidcAddresses = {
+  redirectUrl: string;
+  /** Where the provider posts a sign-out. */
+  logoutUrl: string;
+  /** Where a sign-in begun on the provider's own page comes. */
+  startUrl: string;
+};
+
+type PublicOidc = OidcAddresses & {
   configured: boolean;
   issuer: string | null;
   clientId: string | null;
   hasClientSecret: boolean;
-  redirectUrl: string | null;
-  /** Where the provider posts a sign-out. */
-  logoutUrl: string | null;
   /** Whether an address it says nothing of is taken as verified. */
   trustsAddresses: boolean;
+  /** The provider's private authority, a public certificate. */
+  tlsCa: string | null;
   updatedAt: string | null;
 };
 
@@ -51,6 +73,8 @@ export type OidcConfig = {
   OIDC_REDIRECT_URL: string;
   /** Whether an address the provider says nothing of is verified. */
   OIDC_TRUST_ADDRESSES: boolean;
+  /** The authority that signed the provider's certificate, if private. */
+  OIDC_TLS_CA?: string;
 };
 
 type OidcSource = "database" | "env" | "none";
@@ -63,8 +87,18 @@ export const oidcUpdateSchema = z
     clientSecret: z.string().min(1).max(2048).optional(),
     /** Omitted keeps the choice, off for a new provider. */
     trustsAddresses: z.boolean().optional(),
+    /**
+     * The private authority that signed the provider's certificate. Omitted
+     * keeps the one saved; null forgets it. Verification stays on.
+     */
+    tlsCa: pemCertificateSchema.nullable().optional(),
   })
   .strict();
+
+export const oidcTestSchema = oidcUpdateSchema.pick({
+  issuer: true,
+  tlsCa: true,
+});
 
 type OidcUpdate = z.infer<typeof oidcUpdateSchema>;
 
@@ -93,33 +127,25 @@ export function oidcRedirectUrl(publicUrl: string): string {
   return `${trimEndRun(publicUrl, "/")}/auth/oidc/callback`;
 }
 
-/** Where the provider posts a sign-out (OIDC Back-Channel Logout). */
-function oidcLogoutUrl(publicUrl: string): string {
-  return `${trimEndRun(publicUrl, "/")}/auth/oidc/backchannel-logout`;
+function oidcAddresses(publicUrl: string): OidcAddresses {
+  const base = trimEndRun(publicUrl, "/");
+  return {
+    redirectUrl: oidcRedirectUrl(publicUrl),
+    logoutUrl: `${base}/auth/oidc/backchannel-logout`,
+    startUrl: `${base}/auth/oidc/start`,
+  };
 }
 
 export function publicOidc(row: OidcRow | null, publicUrl: string): PublicOidc {
-  if (!row) {
-    return {
-      configured: false,
-      issuer: null,
-      clientId: null,
-      hasClientSecret: false,
-      redirectUrl: null,
-      logoutUrl: null,
-      trustsAddresses: false,
-      updatedAt: null,
-    };
-  }
   return {
-    configured: true,
-    issuer: row.issuer,
-    clientId: row.clientId,
-    hasClientSecret: true,
-    redirectUrl: oidcRedirectUrl(publicUrl),
-    logoutUrl: oidcLogoutUrl(publicUrl),
-    trustsAddresses: row.trustsAddresses,
-    updatedAt: row.updatedAt.toISOString(),
+    configured: row !== null,
+    issuer: row?.issuer ?? null,
+    clientId: row?.clientId ?? null,
+    hasClientSecret: row !== null,
+    ...oidcAddresses(publicUrl),
+    trustsAddresses: row?.trustsAddresses ?? false,
+    tlsCa: row?.tlsCa ?? null,
+    updatedAt: row?.updatedAt.toISOString() ?? null,
   };
 }
 
@@ -129,6 +155,7 @@ function envOidc(env: {
   OIDC_CLIENT_SECRET?: string;
   OIDC_REDIRECT_URL?: string;
   OIDC_TRUST_ADDRESSES?: boolean;
+  OIDC_TLS_CA?: string;
 }): OidcConfig | null {
   if (
     !env.OIDC_ISSUER ||
@@ -144,6 +171,7 @@ function envOidc(env: {
     OIDC_CLIENT_SECRET: env.OIDC_CLIENT_SECRET,
     OIDC_REDIRECT_URL: env.OIDC_REDIRECT_URL,
     OIDC_TRUST_ADDRESSES: env.OIDC_TRUST_ADDRESSES === true,
+    OIDC_TLS_CA: env.OIDC_TLS_CA,
   };
 }
 
@@ -157,6 +185,7 @@ export async function resolveOidc(
     OIDC_CLIENT_SECRET?: string;
     OIDC_REDIRECT_URL?: string;
     OIDC_TRUST_ADDRESSES?: boolean;
+    OIDC_TLS_CA?: string;
   },
 ): Promise<{ config: OidcConfig | null; source: OidcSource }> {
   // The environment first: its operator set it (ADR 0083).
@@ -176,6 +205,7 @@ export async function resolveOidc(
         ),
         OIDC_REDIRECT_URL: oidcRedirectUrl(env.PUBLIC_URL),
         OIDC_TRUST_ADDRESSES: row.trustsAddresses,
+        OIDC_TLS_CA: row.tlsCa ?? undefined,
       },
       source: "database",
     };
@@ -197,9 +227,10 @@ export function environmentOidc(
     issuer: config.OIDC_ISSUER,
     clientId: config.OIDC_CLIENT_ID,
     hasClientSecret: true,
+    ...oidcAddresses(new URL(config.OIDC_REDIRECT_URL).origin),
     redirectUrl: config.OIDC_REDIRECT_URL,
-    logoutUrl: oidcLogoutUrl(new URL(config.OIDC_REDIRECT_URL).origin),
     trustsAddresses: config.OIDC_TRUST_ADDRESSES,
+    tlsCa: config.OIDC_TLS_CA ?? null,
     updatedAt: null,
   };
 }
@@ -210,88 +241,69 @@ const DISCOVERY_TIMEOUT_MS = ceilingOf("timeout.provider_ms");
  * How the identity provider is reached: through the outbound service, its
  * answers capped and its addresses checked again at the socket. The
  * administrator named it, so a private address is allowed; a reserved one
- * (the cloud's metadata) never is.
+ * (the cloud's metadata) never is. Its certificate is verified, by the
+ * system's authorities and by the private one given for it (ADR 0204).
  */
-export const oidcFetch = outboundFetch({
-  allowPrivate: true,
-  maxBytes: 1024 * 1024,
-  timeoutMs: DISCOVERY_TIMEOUT_MS,
-});
+export function oidcFetch(authority: string | null | undefined): typeof fetch {
+  return outboundFetch({
+    allowPrivate: true,
+    maxBytes: 1024 * 1024,
+    timeoutMs: DISCOVERY_TIMEOUT_MS,
+    authority,
+  });
+}
+
+/** What kept a provider's discovery from being read, as a code to act on. */
+function discoveryFailure(error: unknown): AppError {
+  if (error instanceof AppError && !isUnknownHost(error)) return error;
+  return new AppError(isUnverified(error) ? "oidc_tls" : "oidc_unreachable", {
+    cause: error,
+  });
+}
 
 /**
  * Fetches the issuer's OpenID discovery document over HTTPS and checks it
  * names authorization and token endpoints, and itself by the address
  * asked (ADR 0053): a sign-in refuses a document that names another
  * issuer, as a provider's shared address does, and the save says so
- * first. Inject `fetch` in tests; production uses the runtime's.
+ * first, with the name the provider gives. Inject `fetch` in tests;
+ * production uses the outbound service's.
  */
 export async function proveOidcIssuer(
   issuer: string,
-  options: {
-    fetch?: (
-      input: string,
-      init?: { signal?: AbortSignal },
-    ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
-    signal?: AbortSignal;
-  } = {},
+  options: { fetch?: typeof fetch; ca?: string | null } = {},
 ): Promise<void> {
-  if (!issuer.startsWith("https://")) {
-    throw new AppError("invalid_oidc");
-  }
-  let base: URL;
-  try {
-    base = new URL(issuer);
-  } catch (error) {
-    throw new AppError("invalid_oidc", { cause: error });
-  }
-  if (base.protocol !== "https:" || base.username || base.password) {
+  const base = URL.canParse(issuer) ? new URL(issuer) : null;
+  if (base?.protocol !== "https:" || base.username || base.password) {
     throw new AppError("invalid_oidc");
   }
   const discovery = new URL(
     ".well-known/openid-configuration",
     base.href.endsWith("/") ? base.href : `${base.href}/`,
   ).href;
-  const fetchFn = options.fetch ?? oidcFetch;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), DISCOVERY_TIMEOUT_MS);
-  if (options.signal) {
-    if (options.signal.aborted) controller.abort();
-    else
-      options.signal.addEventListener("abort", () => controller.abort(), {
-        once: true,
-      });
-  }
-  let body: unknown;
-  try {
-    const response = await fetchFn(discovery, { signal: controller.signal });
-    if (!response.ok) throw new AppError("invalid_oidc");
-    body = await response.json();
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw new AppError("invalid_oidc", { cause: error });
-  } finally {
-    clearTimeout(timer);
-  }
+  const reach = options.fetch ?? oidcFetch(options.ca);
+  const response = await reach(discovery, {
+    signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
+  }).catch((error: unknown) => {
+    throw discoveryFailure(error);
+  });
+  if (response.status >= 500) throw new AppError("oidc_unreachable");
+  const body: unknown = response.ok
+    ? await response.json().catch(() => null)
+    : null;
   if (
     !body ||
     typeof body !== "object" ||
+    typeof (body as { issuer?: unknown }).issuer !== "string" ||
     typeof (body as { authorization_endpoint?: unknown })
       .authorization_endpoint !== "string" ||
-    typeof (body as { token_endpoint?: unknown }).token_endpoint !== "string" ||
-    !namesIssuer(body, base)
+    typeof (body as { token_endpoint?: unknown }).token_endpoint !== "string"
   ) {
-    throw new AppError("invalid_oidc");
+    throw new AppError("oidc_no_discovery");
   }
-}
-
-/** Whether a discovery document names `issuer` as its own, as sign-in checks. */
-function namesIssuer(document: object, issuer: URL): boolean {
-  const named = (document as { issuer?: unknown }).issuer;
-  if (typeof named !== "string") return false;
-  try {
-    return new URL(named).href === issuer.href;
-  } catch {
-    return false;
+  const { issuer: named } = body as { issuer: string };
+  if (!URL.canParse(named) || new URL(named).href !== base.href) {
+    throw new AppError("oidc_other_issuer", named.slice(0, 2_048));
   }
 }
 
@@ -304,10 +316,7 @@ export async function saveOidc(
   options: {
     ip?: string;
     /** Test seam for OpenID discovery (ADR 0053). */
-    fetch?: (
-      input: string,
-      init?: { signal?: AbortSignal },
-    ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+    fetch?: typeof fetch;
   } = {},
 ): Promise<PublicOidc> {
   const existing = await db
@@ -320,7 +329,10 @@ export async function saveOidc(
   if (!input.issuer.startsWith("https://")) {
     throw new AppError("invalid_oidc");
   }
-  await proveOidcIssuer(input.issuer, { fetch: options.fetch });
+  if (input.tlsCa) assertCertificates(input.tlsCa);
+  const tlsCa =
+    input.tlsCa === undefined ? (existing?.tlsCa ?? null) : input.tlsCa;
+  await proveOidcIssuer(input.issuer, { fetch: options.fetch, ca: tlsCa });
 
   let ciphertext = existing?.clientSecretCiphertext;
   let nonce = existing?.clientSecretNonce;
@@ -341,6 +353,7 @@ export async function saveOidc(
     clientSecretNonce: nonce,
     trustsAddresses:
       input.trustsAddresses ?? existing?.trustsAddresses ?? false,
+    tlsCa,
     updatedBy: userId,
     updatedAt: new Date(),
   };
@@ -355,6 +368,7 @@ export async function saveOidc(
         clientSecretCiphertext: row.clientSecretCiphertext,
         clientSecretNonce: row.clientSecretNonce,
         trustsAddresses: row.trustsAddresses,
+        tlsCa: row.tlsCa,
         updatedBy: row.updatedBy,
         updatedAt: row.updatedAt,
       }),

@@ -12,4 +12,10 @@ export {
 } from "./request.js";
 export { outboundFetch } from "./fetch.js";
 export { downloadOutbound } from "./download.js";
-export { outboundFailureText, redactSecrets, secretStrings } from "./redact.js";
+export {
+  isUnknownHost,
+  isUnverified,
+  outboundFailureText,
+  redactSecrets,
+  secretStrings,
+} from "./redact.js";
