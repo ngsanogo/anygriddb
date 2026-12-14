@@ -200,7 +200,7 @@ for volume in "${volumes[@]}"; do
   # The next backup keeps it whole; any other failure stops the run.
   # shellcheck disable=SC2016 # run in the container, where it expands
   docker run --rm --network none -v "${project}_${volume}:/volume:ro" \
-    postgres:18 sh -c 'tar "$@"; code=$?; [ "$code" -le 1 ] || exit "$code"' tar \
+    docker.io/library/postgres:18 sh -c 'tar "$@"; code=$?; [ "$code" -le 1 ] || exit "$code"' tar \
     -C /volume --exclude='./.ag-restore-*' --warning=no-file-changed -czf - . |
     keep "$out/${volume}.tar.gz"
   archives+=("${volume}.tar.gz$suffix")

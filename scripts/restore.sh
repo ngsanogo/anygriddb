@@ -219,7 +219,7 @@ DROP DATABASE IF EXISTS :"name" WITH (FORCE);
 SQL
 }
 in_volume() {
-  docker run --rm -i --network none -v "${project}_$1:/volume" postgres:18 sh -c "$2"
+  docker run --rm -i --network none -v "${project}_$1:/volume" docker.io/library/postgres:18 sh -c "$2"
 }
 
 # Back as they were, from what the volume holds: an interrupted run comes
@@ -411,7 +411,7 @@ pg_restore -f - | wc -c'
 archive_sizes=()
 for volume in "${volumes[@]}"; do
   if ! listed="$(read_back "$backup/${volume}.tar.gz" |
-    docker run --rm -i --network none postgres:18 bash -c "$ARCHIVE_SIZE" 2>/dev/null)"; then
+    docker run --rm -i --network none docker.io/library/postgres:18 bash -c "$ARCHIVE_SIZE" 2>/dev/null)"; then
     refuse "${volume}.tar.gz cannot be read to its end: this backup is damaged."
   fi
   archive_sizes+=("$listed")
@@ -419,7 +419,7 @@ done
 # The whole dump, every table's data included: its table of contents alone
 # is at its start, and a dump cut further on would pass.
 if ! dump_bytes="$(read_back "$backup/database.dump" |
-  docker run --rm -i --network none postgres:18 bash -c "$DUMP_SIZE" 2>/dev/null)"; then
+  docker run --rm -i --network none docker.io/library/postgres:18 bash -c "$DUMP_SIZE" 2>/dev/null)"; then
   refuse "database.dump cannot be read to its end: this backup is damaged."
 fi
 dump_bytes="${dump_bytes//[!0-9]/}"
@@ -483,7 +483,7 @@ prove_key() {
   local database="$1" said address
   docker volume create "$proof_volume" >/dev/null
   read_back "$backup/tls_data.tar.gz" | docker run --rm -i --network none \
-    -v "$proof_volume:/tls" postgres:18 sh -c 'tar -C /tls -xzf - && chown -R 1000:1000 /tls'
+    -v "$proof_volume:/tls" docker.io/library/postgres:18 sh -c 'tar -C /tls -xzf - && chown -R 1000:1000 /tls'
   address="postgres://$(url_encode "$POSTGRES_USER"):$(url_encode "${POSTGRES_PASSWORD:-}")@db:5432/$(url_encode "$database")"
   address="$address?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt"
   # By name, from this process: an address on the command line would show

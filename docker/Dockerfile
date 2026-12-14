@@ -94,10 +94,11 @@ COPY --from=build /app/apps/web/dist /app/apps/web/dist
 COPY LICENSE /app/LICENSE
 # Files (attachments, exports, staged imports) go to a volume mounted here.
 # The directory belongs to the runtime user, so a fresh named volume does too.
-# So does the one the backup service writes to, and nobody else reads it.
-RUN mkdir -p /data/files /data/tls /backups \
-    && chown 1000:1000 /data/files /data/tls /backups \
-    && chmod 700 /data/tls /backups
+# So do the one the backup service writes to and the one the Compose files
+# name in TMPDIR, and nobody else reads them.
+RUN mkdir -p /data/files /data/tls /backups /scratch \
+    && chown 1000:1000 /data/files /data/tls /backups /scratch \
+    && chmod 700 /data/tls /backups /scratch
 ENV STORAGE_PATH=/data/files
 # HTTPS only (ADR 0029): the instance's own authority and certificate live
 # here when the operator brings none.

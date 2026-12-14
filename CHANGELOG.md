@@ -20,9 +20,17 @@ set in Administration. Remove the ones you no longer mean.
   you added it to the container's own authorities before, that still works.
 - **A sign-in begun on a SAML provider's own page of applications works.** It
   was refused as a sign-in that had taken too long.
+- **An instance runs with Podman, without Docker and without root**, SELinux
+  left on. `docs/operations.md`, "With Podman", says what to install and the few
+  things that differ. A start, a backup and its restore are played with it
+  every night.
 
 ### Changed
 
+- **What comes in or goes out is worked on in `/scratch`**, no longer in `/tmp`,
+  which Podman keeps in memory. This release's Compose files say so: there is
+  nothing to do. An image run another way still works in `/tmp`, unless
+  `TMPDIR` names another folder.
 - **Single sign-on is set up in the order a provider asks for it**: the
   addresses to give it come first, saved or not, each with a button that
   copies it. `docs/operations.md` has the steps, for OpenID Connect and for
@@ -63,6 +71,8 @@ set in Administration. Remove the ones you no longer mean.
 - **An account made by a SAML sign-in has the person's name**, when the
   provider sends one: it was named by its address. An address sent under its
   usual claim name is read too, where no account was made before.
+- **A restore that cannot ask its database about the extensions' rows fails.**
+  It went on without them, and said it had succeeded.
 - **A workbook whose archive lies about its sizes is refused at once.** Its
   reading waited for five minutes, and held one of the two places an
   instance reads files in: others were told to try again later.

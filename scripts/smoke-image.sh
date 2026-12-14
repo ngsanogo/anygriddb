@@ -95,20 +95,25 @@ if [[ "$role" != "false anygriddb" ]]; then
   exit 1
 fi
 # Nothing is written to the image, and what comes in or goes out (an
-# import, an export, a snapshot) is written whole to /tmp on its way: it
-# must take a large file, on disk rather than in memory.
+# import, an export, a snapshot) is written whole to TMPDIR on its way: it
+# must take a large file, on disk rather than in memory. Read in the last
+# mount there, the one in use.
+# shellcheck disable=SC2016 # run in the container, where it expands
 "${compose[@]}" exec -T app sh -c '
   set -e
   if touch /written 2>/dev/null; then
     echo "The image can be written to." >&2
     exit 1
   fi
-  if grep -q " /tmp tmpfs " /proc/mounts; then
-    echo "/tmp is kept in memory." >&2
-    exit 1
-  fi
-  dd if=/dev/zero of=/tmp/large bs=1M count=128 2>/dev/null
-  rm /tmp/large
+  kept="$(grep " $TMPDIR " /proc/mounts | tail -n 1)"
+  case "$kept" in
+    "" | *" $TMPDIR tmpfs "*)
+      echo "What is on its way is kept in memory, or nowhere: $TMPDIR, $kept" >&2
+      exit 1
+      ;;
+  esac
+  dd if=/dev/zero of="$TMPDIR/large" bs=1M count=128 2>/dev/null
+  rm "$TMPDIR/large"
 '
 # Production dependencies only: the TypeScript compiler, which two
 # libraries name as a peer, is not among them, and the workers started
@@ -169,7 +174,7 @@ told() {
 # What the stack keeps of files, reached as the scripts reach it.
 in_files() {
   docker run --rm --network none --volume "${project}_files_data:/files" \
-    postgres:18 sh -c "$1"
+    docker.io/library/postgres:18 sh -c "$1"
 }
 ask "create table smoke_kept (word text); insert into smoke_kept values ('kept')" >/dev/null
 in_files 'echo kept > /files/smoke-kept'
@@ -279,7 +284,7 @@ fi
 docker volume create --label "com.docker.compose.project=$project" \
   --label com.docker.compose.volume=postgres_data "${project}_postgres_data" >/dev/null
 docker run --rm --network none --volume "${project}_postgres_data:/old" \
-  --entrypoint sh postgres:18 -c \
+  --entrypoint sh docker.io/library/postgres:18 -c \
   'echo 17 > /old/PG_VERSION && chown -R postgres:postgres /old && chmod 700 /old'
 if said="$("${compose[@]}" run --rm --no-deps postgres-upgrade-check 2>&1)"; then
   echo "The stack would start on an empty database in front of PostgreSQL 17 data." >&2

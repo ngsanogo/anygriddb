@@ -14,4 +14,4 @@
 services:
   app:
     volumes:
-      - ./own-ca:/own-ca:ro
+      - ./own-ca:/own-ca:ro,z

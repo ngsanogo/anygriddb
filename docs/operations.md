@@ -8,6 +8,7 @@ collector of your own are known.
 | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Try AnyGridDB on your own machine        | [Try it first](#try-it-first)                                                             |
 | Install a release                        | [Install](#install)                                                                       |
+| Run it without Docker                    | [With Podman](#with-podman)                                                               |
 | Choose the machine                       | [What machine](#what-machine)                                                             |
 | Change the encryption key                | [Changing the encryption key](#changing-the-encryption-key)                               |
 | Keep files in an S3 store, or move them  | [Where files are kept](#where-files-are-kept)                                             |
@@ -63,10 +64,11 @@ what they protect. Install for anything you mean to keep.
 
 ## Install
 
-Needs Docker Engine with its Compose plugin (2.26+), `curl`, `openssl`, and
-the port 3000 free. Each release, from 0.26.0 on, carries what an install
-is made of, `anygriddb.tar.gz`: the Compose files, which run that release's
-image by its digest, and the scripts (ADR 0201).
+Needs Docker Engine with its Compose plugin (2.26+), or
+[Podman](#with-podman), `curl`, `openssl`, and the port 3000 free. Each
+release, from 0.26.0 on, carries what an install is made of,
+`anygriddb.tar.gz`: the Compose files, which run that release's image by its
+digest, and the scripts (ADR 0201).
 
 ```sh
 curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz | tar -xz
@@ -162,11 +164,71 @@ ECDHE exchange only, never CBC, for browsers and a proxy in front alike.
 HSTS comes with your certificate only: with the instance's authority, it
 would leave a browser that does not trust it yet no way past its warning.
 `AUTH_ENCRYPTION_KEY` seals source passwords, second factors, and
-TLS keys — lose it and they stay closed. Leave disk room under `/tmp` for
-the largest upload/import/export/snapshot.
+TLS keys — lose it and they stay closed. Leave disk room beside the volumes
+for the largest upload/import/export/snapshot, written there whole on its way.
 
 A modified build that publishes its own source: set `SOURCE_URL` before
 build (shown in About).
+
+### With Podman
+
+On a machine without Docker, such as RHEL and what is built from it: Podman
+5.4 or later, run by an ordinary user, SELinux left on. `docker` is then
+Podman under that name, which hands `docker compose` to Docker's Compose.
+On RHEL and its like:
+
+```sh
+sudo dnf install podman podman-docker dnf-plugins-core
+sudo dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo
+sudo dnf install docker-compose-plugin
+```
+
+On Debian 13: `sudo apt install podman podman-docker docker-compose`. Then,
+as the user who will run AnyGridDB:
+
+```sh
+systemctl --user enable --now podman.socket podman-restart.service
+sudo loginctl enable-linger "$USER"   # it runs with nobody signed in
+sudo touch /etc/containers/nodocker   # no reminder at each command
+docker compose version                # must say Docker Compose, 2.26 or later
+```
+
+`podman-compose` is another program, which reads these files otherwise: the
+instance did not start with it (1.3.0).
+
+The rest of this guide holds, its commands and scripts as they are written,
+but for this:
+
+- **Clients' addresses.** Podman forwards the port itself, so every visitor
+  has one address, the container's, in the sign-in events and in the rate
+  limits they then share. Put a [reverse proxy](#behind-a-reverse-proxy) on
+  the same machine, with `compose.proxy.yml`, and declare the network's range
+  (`docker network inspect anygriddb_internal`). Never declare it while the
+  port is open to others: they come from that range too, and could claim any
+  address. Or, from Podman 6.0 on, with no container running, an option
+  it calls experimental: `rootless_port_forwarder = "pasta"`, under
+  `[network]` in `~/.config/containers/containers.conf`.
+- **After a restart of the machine**, before Podman 5.8.2, its service starts
+  none of these containers. Once:
+
+  ```sh
+  mkdir -p ~/.config/systemd/user/podman-restart.service.d
+  cat > ~/.config/systemd/user/podman-restart.service.d/override.conf <<'EOF'
+  [Service]
+  ExecStart=
+  ExecStart=/usr/bin/podman start --all --filter restart-policy=always --filter restart-policy=unless-stopped
+  EOF
+  systemctl --user daemon-reload
+  ```
+
+- **A file or a folder for the user 1000** (`own-tls`, `BACKUP_SERVICE_DIR`) is
+  given with `podman unshare chown -R 1000:1000 <folder>`, not `sudo chown`.
+  The Compose files label what they mount for SELinux: give them folders that
+  serve nothing else.
+- **A port under 1024** (`compose.port.yml`) first asks for
+  `net.ipv4.ip_unprivileged_port_start=443` in `/etc/sysctl.d/`.
+- **`docker save`** ([Offline](#offline)) takes `--multi-image-archive`. Without
+  it, the second image is saved as another name of the first.
 
 ### What machine
 

@@ -13,4 +13,4 @@ services:
       TLS_CERT_FILE: /own-tls/cert.pem
       TLS_KEY_FILE: /own-tls/key.pem
     volumes:
-      - ./own-tls:/own-tls:ro
+      - ./own-tls:/own-tls:ro,z

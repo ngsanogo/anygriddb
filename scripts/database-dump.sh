@@ -93,11 +93,15 @@ sort_dump() {
 
 # The whole dump is read for them, so only when there are any.
 restore_extension_rows() {
-  local admin="$1" database="$2"
+  local admin="$1" database="$2" held
   shift 2
-  if ! "${compose[@]}" exec -T db test -s "$dump_lists/extension-rows" </dev/null; then
-    return 0
-  fi
+  # An answer in words: a container that could not be asked is a failure,
+  # never a dump that holds no such rows.
+  # shellcheck disable=SC2016 # run in the container, where it expands
+  held="$("${compose[@]}" exec -T db sh -c \
+    'if [ -s "$1" ]; then echo yes; else echo no; fi' \
+    sh "$dump_lists/extension-rows" </dev/null)" || return 1
+  if [[ "$held" = no ]]; then return 0; fi
   read_dump | "${compose[@]}" exec -T db pg_restore -U "$admin" -d "$database" \
     -L "$dump_lists/extension-rows" --no-owner --exit-on-error "$@"
 }

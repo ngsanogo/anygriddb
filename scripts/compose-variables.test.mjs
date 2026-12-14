@@ -137,7 +137,7 @@ describe("the two ways to run AnyGridDB under Compose", () => {
         readFile(join(root, "docker", file), "utf8"),
       ),
     );
-    const served = /image: postgres:(\d+)$/m.exec(
+    const served = /image: docker\.io\/library\/postgres:(\d+)$/m.exec(
       serviceLines(bundled, "db"),
     )?.[1];
     assert.ok(served, "the version of compose.yml's db");
