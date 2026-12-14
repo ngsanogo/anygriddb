@@ -1112,59 +1112,125 @@ describe("PostgreSQL sources", () => {
     expect(missing).toEqual([]);
   });
 
-  it("reads a client's table whole by its key, though rows go between its pages", async () => {
+  /** Runs statements on the client's database, as its owner. */
+  async function onClient(...statements: string[]) {
+    const done = await server?.exec([
+      ...["psql", "-U", "postgres", "-d", "erp", "-v", "ON_ERROR_STOP=1"],
+      ...["-c", statements.join("; ")],
+    ]);
+    expect(done?.exitCode, done?.output).toBe(0);
+  }
+
+  /** A client's table or view made for a test, and its engine. */
+  async function exposed(name: string, ...statements: string[]) {
     const deps = { db, key, settings };
     pools ??= new SourcePools({ db, key, settings, log: () => undefined });
     setSourcePools(pools);
-    await server?.exec([
-      "psql",
-      "-U",
-      "postgres",
-      "-d",
-      "erp",
-      "-c",
-      [
-        "create table receipts (id int primary key, note text not null)",
-        "insert into receipts select g, 'receipt ' || g from generate_series(1, 2500) g",
-        "grant select on receipts to anygriddb",
-      ].join("; "),
-    ]);
+    await onClient(...statements, `grant select on ${name} to anygriddb`);
     const source = await createSource(deps, admin, {
-      name: "Receipts",
+      name,
       ...connection(),
       connectionLimit: 2,
     });
-    const base = await insertBase(db, admin, { name: "Receipts" });
+    const base = await insertBase(db, admin, { name });
     const {
-      tableIds: [receiptsId = ""],
+      tableIds: [tableId = ""],
     } = await exposeTables(deps, admin, {
       sourceId: source.id,
       baseId: base.id,
-      tables: [{ schema: "public", name: "receipts" }],
+      tables: [{ schema: "public", name }],
     });
-    const { engine } = await loadEngine(db, receiptsId, () => true);
+    return (await loadEngine(db, tableId, () => true)).engine;
+  }
+
+  it("reads a client's table whole by its key, though rows go between its pages", async () => {
+    const engine = await exposed(
+      "receipts",
+      "create table receipts (id int primary key, note text not null)",
+      "insert into receipts select g, 'receipt ' || g from generate_series(1, 2500) g",
+    );
     const ids: string[] = [];
     let pages = 0;
     await readAll(db, engine, ["note"], async (page) => {
       pages += 1;
       ids.push(...page.map((row) => row.id));
       // The client deletes its first row once the first page is read.
-      if (pages === 1) {
-        await server?.exec([
-          "psql",
-          "-U",
-          "postgres",
-          "-d",
-          "erp",
-          "-c",
-          "delete from receipts where id = 1",
-        ]);
-      }
+      if (pages === 1) await onClient("delete from receipts where id = 1");
     });
     // Each row once, none skipped for the one that went.
     expect(pages).toBe(3);
     expect(ids).toEqual(
       Array.from({ length: 2500 }, (_, index) => String(index + 1)),
     );
+  });
+
+  it("reads a client's table whole in a sort's order, though rows go and move between its pages", async () => {
+    const engine = await exposed(
+      "ranked",
+      "create table ranked (id int primary key, rank int not null)",
+      "insert into ranked select g, g from generate_series(1, 2500) g",
+    );
+    const ids: string[] = [];
+    let pages = 0;
+    await readAll(
+      db,
+      engine,
+      ["rank"],
+      async (page) => {
+        pages += 1;
+        ids.push(...page.map((row) => row.id));
+        if (pages !== 1) return;
+        // Ten rows already read go, and one not read yet comes first.
+        await onClient(
+          "delete from ranked where id <= 10",
+          "update ranked set rank = 0 where id = 2400",
+        );
+      },
+      { sort: [{ column: "rank", direction: "asc" }] },
+    );
+    // Each row once: in the order asked, the one that moved at the end.
+    const inOrder = Array.from({ length: 2500 }, (_, index) => index + 1);
+    expect(ids).toEqual(
+      [...inOrder.filter((id) => id !== 2400), 2400].map(String),
+    );
+  });
+
+  it("reads every row of a client's view without a key, those alike included", async () => {
+    // 1,500 lines alike lie across a page's end, then 1,200 told apart.
+    const engine = await exposed(
+      "movements",
+      "create table movement_lines (product text not null, quantity int not null)",
+      "insert into movement_lines select 'bolt', 1 from generate_series(1, 1500)",
+      "insert into movement_lines select 'nut ' || g, g from generate_series(1, 1200) g",
+      "insert into movement_lines select 'nut 7', 7 from generate_series(1, 3)",
+      "create view movements as select product, quantity from movement_lines",
+    );
+    const read = async (spec: Parameters<typeof readAll>[4], max?: number) => {
+      const products: unknown[] = [];
+      await readAll(
+        db,
+        engine,
+        ["product"],
+        (page) => {
+          products.push(...page.map((row) => row.product));
+        },
+        spec,
+        max,
+      );
+      return products;
+    };
+    const all = await read({});
+    expect(all).toHaveLength(2703);
+    expect(all.filter((product) => product === "bolt")).toHaveLength(1500);
+    expect(all.filter((product) => product === "nut 7")).toHaveLength(4);
+    expect(new Set(all).size).toBe(1201);
+    expect(
+      await read({ sort: [{ column: "quantity", direction: "desc" }] }),
+    ).toHaveLength(2703);
+    // Those alike count against what a whole read may hold.
+    await expect(read({}, 2703)).resolves.toHaveLength(2703);
+    await expect(read({}, 2702)).rejects.toMatchObject({
+      code: "too_many_rows",
+    });
   });
 });

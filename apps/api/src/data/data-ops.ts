@@ -296,10 +296,11 @@ type ReadAllSpec = Omit<ReadSpec, "limit" | "offset" | "fields" | "after">;
  * pages counted by an offset alone would skip a row for each one deleted
  * before it. Rows kept in AnyGridDB's database (its tables, a client's
  * copy) are read in one snapshot; a client's live rows, in their key's
- * order, page after page by their key. Without sorts, each page starts
- * after the last row of the one before, by its key or its place, and is
- * found by the index: an offset walks every row before it, and a
- * table's last pages took longest. Rows grouped come in their groups'
+ * order, page after page by their key, or in a sort's as `readMoving`
+ * does; those of a view without a key as `readAlike` does. Without sorts,
+ * each page starts after the last row of the one before, by its key or its
+ * place, and is found by the index: an offset walks every row before it,
+ * and a table's last pages took longest. Rows grouped come in their groups'
  * order, as a grouped grid shows them. A table past `max` rows
  * (`MAX_COPY_ROWS`) is refused with `over`, never cut there: a file or a
  * copy short of its last rows would read as whole. What a request holds
@@ -333,11 +334,42 @@ async function readPages(
   }: { max: number; over: ErrorCode; budget: ReadBudget | undefined },
 ): Promise<void> {
   const external = engine.table.external;
-  const byKey =
-    !external?.synced &&
+  const inKeyOrder =
     (base.sort?.length ?? 0) === 0 &&
     (base.groupBy?.length ?? 0) === 0 &&
     !base.newestFirst;
+  if (external && !external.synced) {
+    const keyed = external.key.length > 0;
+    // A view without a key has nothing to tell a row read again from one
+    // like it: in a sort's order, its pages go by their count alone.
+    const reader = inKeyOrder
+      ? keyed
+        ? null
+        : readAlike
+      : keyed
+        ? readMoving
+        : null;
+    if (reader) {
+      let given = 0;
+      await reader(
+        (spec, counted = false) =>
+          readPage(db, engine, spec, {
+            total: counted,
+            countUpTo: Infinity,
+            groups: "none",
+            ...(budget ? { budget } : {}),
+          }),
+        async (rows) => {
+          given += rows.length;
+          if (given > max) throw new AppError(over);
+          await onPage(rows);
+        },
+        { ...base, fields },
+      );
+      return;
+    }
+  }
+  const byKey = !external?.synced && inKeyOrder;
   let after: string | undefined;
   for (let offset = 0; offset < max; offset += PAGE) {
     const limit = Math.min(PAGE, max - offset);
@@ -370,6 +402,102 @@ async function readPages(
     groups: "none",
   });
   if (beyond.rows.length > 0) throw new AppError(over);
+}
+
+type PageReader = (
+  spec: ReadSpec,
+  counted?: boolean,
+) => Promise<{ rows: RowRecord[]; total: number | null }>;
+
+type PageTaker = (rows: RowRecord[]) => Promise<void>;
+
+type WholeSpec = Omit<ReadSpec, "limit" | "offset" | "after">;
+
+/** Rows each page reads again of the one before: as many may go between. */
+const OVERLAP = 100;
+
+/**
+ * A client's live rows in a sort's order, each once. Rows come, go and move
+ * between two pages, and an offset then skips as many or gives them twice:
+ * each page starts a little before the end of the last, what was given is
+ * not given again, and once the order is read to its end the keys are read
+ * in theirs, which nothing moves. The rows still missing come last.
+ */
+async function readMoving(
+  read: PageReader,
+  give: PageTaker,
+  base: WholeSpec,
+): Promise<void> {
+  const given = new Set<string>();
+  const giveNew = (rows: RowRecord[]) => {
+    const fresh = rows.filter((row) => !given.has(row.id));
+    for (const row of fresh) given.add(row.id);
+    return give(fresh);
+  };
+  for (let offset = 0; ; offset += PAGE - OVERLAP) {
+    const { rows } = await read({ ...base, limit: PAGE, offset });
+    await giveNew(rows);
+    if (rows.length === PAGE) continue;
+    // One statement read them all: nothing moved under it.
+    if (offset === 0) return;
+    break;
+  }
+  const { sort: _sort, groupBy: _groupBy, newestFirst: _, ...kept } = base;
+  // A search looks in the fields read: without one, the keys are enough.
+  const keys: WholeSpec = base.search ? kept : { ...kept, fields: [] };
+  let after: string | undefined;
+  for (;;) {
+    const { rows } = await read({
+      ...keys,
+      limit: PAGE,
+      ...(after === undefined ? {} : { after }),
+    });
+    const missing = rows.map((row) => row.id).filter((id) => !given.has(id));
+    if (missing.length > 0) {
+      const spec = { ...base, rowIds: missing, limit: missing.length };
+      await giveNew((await read(spec)).rows);
+    }
+    if (rows.length < PAGE) return;
+    after = rows.at(-1)?.id;
+  }
+}
+
+/**
+ * The rows of a client's view without a key, named by their content and
+ * read in its order. Rows alike share a name, and a page that started after
+ * it left out those past the page's end: the last name of a full page is
+ * read whole with the next one, and one that fills a page by itself is
+ * counted, its rows being the same.
+ */
+async function readAlike(
+  read: PageReader,
+  give: PageTaker,
+  base: WholeSpec,
+): Promise<void> {
+  let after: string | undefined;
+  for (;;) {
+    const { rows } = await read({
+      ...base,
+      limit: PAGE,
+      ...(after === undefined ? {} : { after }),
+    });
+    const last = rows.at(-1);
+    if (!last || rows.length < PAGE) return give(rows);
+    const whole = rows.filter((row) => row.id !== last.id);
+    if (whole.length > 0) {
+      await give(whole);
+      after = whole.at(-1)?.id;
+      continue;
+    }
+    const one = { ...base, rowIds: [last.id], limit: 1 };
+    let left = (await read(one, true)).total ?? rows.length;
+    for (; left > 0; left -= PAGE) {
+      await give(
+        Array.from({ length: Math.min(left, PAGE) }, () => ({ ...last })),
+      );
+    }
+    after = last.id;
+  }
 }
 
 /**

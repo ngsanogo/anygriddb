@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- An export or a print of a client's view without a key holds every row. Past
+  1,000 rows, those alike were left out where a page ended, and nothing said
+  so: an export of such a view made before is worth making again.
+- An export or a print of a client's live table in a sort's order holds each
+  row once, though its application adds, removes or changes rows meanwhile.
+  Past 1,000 rows, some could be missing or written twice. One that moves
+  while it is read may come last.
+
 ## 0.29.1 - 2026-12-15
 
 ### Fixed
