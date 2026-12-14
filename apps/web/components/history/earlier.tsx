@@ -148,7 +148,10 @@ function useFieldLabel(): (field: string) => string {
         return t`Kind`;
       case "enabled":
       case "active":
-        return t`Active`;
+        return t({
+          message: "Active",
+          context: "a setting of a webhook, an automation",
+        });
       case "trigger":
         return t`Trigger`;
       case "actions":

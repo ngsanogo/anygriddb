@@ -51,6 +51,8 @@ you have starts again. `docs/operations.md`, "Update AnyGridDB", gives the steps
 
 - **"Find a setting", in Administration, was squeezed to 20 pixels** on a screen
   lower than its menu, a laptop's for one. It keeps its height.
+- In French, an account or a webhook is « actif », the filters of the accounts
+  agree with what they list, and a webhook's events are all named alike.
 
 ## 0.28.0 - 2026-12-14
 
