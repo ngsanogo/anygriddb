@@ -48,6 +48,7 @@ import { readByIds, type RowRecord } from "../data/rows.js";
 import { rowsWithin, type ReadBudget } from "../read-budget.js";
 import { HISTORY_PAGE } from "../trail-cursor.js";
 import { addJob, TASKS, type SqlExecutor } from "../queue/jobs.js";
+import { sealFingerprintShown } from "./seal-fingerprint.js";
 import type { NotificationInput } from "../notifications.js";
 
 /** A client row's status: a state of its table's circuit (ADR 0124). */
@@ -1262,7 +1263,12 @@ export async function readStatusEvents(
       reason: event.reason,
       source: event.source,
       state: null,
-      fingerprint: event.fingerprint,
+      // It covers every field sealed: none may be hidden from this reader.
+      fingerprint: sealFingerprintShown(
+        event.fingerprint,
+        Object.keys(before),
+        hidden,
+      ),
       missing: changed ? detail.missing === true : false,
     };
   });

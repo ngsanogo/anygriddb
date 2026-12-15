@@ -27,6 +27,11 @@ first.
 
 ### Fixed
 
+- A step of a client row's statuses shows the fingerprint of what it sealed
+  only to a reader who may see every field it sealed, and not when those
+  fields are older than the history read. The fingerprint, a digest of the
+  sealed values, was shown to anyone who could read the row's history, a field
+  hidden from them included.
 - A table of a client's database whose host the instance no longer allows is
   refused, `source_host_not_allowed`, without naming the host: whoever reads
   it, in the app, through the API or by a shared link, was told the address of
