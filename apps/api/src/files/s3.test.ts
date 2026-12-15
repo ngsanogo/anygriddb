@@ -439,7 +439,10 @@ describe("S3Store, a store that cannot serve", () => {
 });
 
 describe("S3Store, over TLS", () => {
-  it("trusts a private authority when it is named, and says so when it is not", async () => {
+  /** A store whose certificate an authority of its own signed. */
+  async function privateStore(
+    answer: (request: IncomingMessage, response: ServerResponse) => void,
+  ) {
     const commonName = "Company CA";
     const authority = issueAuthority({ commonName, names: ["localhost"] });
     const leaf = issueServer({
@@ -451,25 +454,60 @@ describe("S3Store, over TLS", () => {
         commonName,
       },
     });
-    const server = createTlsServer(
-      { key: leaf.key, cert: leaf.cert },
-      (_request, response) => {
-        response.writeHead(200).end();
-      },
-    );
+    const server = createTlsServer({ key: leaf.key, cert: leaf.cert }, answer);
     await new Promise<void>((resolve) => {
       server.listen(0, "127.0.0.1", resolve);
     });
     const { port } = server.address() as AddressInfo;
-    const at = { ...config, endpoint: `https://localhost:${String(port)}` };
+    return {
+      at: { ...config, endpoint: `https://localhost:${String(port)}` },
+      authority: authority.cert,
+      close: () => {
+        server.closeAllConnections();
+        server.close();
+      },
+    };
+  }
+
+  it("trusts a private authority when it is named, and says so when it is not", async () => {
+    const store = await privateStore((_request, response) => {
+      response.writeHead(200).end();
+    });
     try {
-      const trusting = new S3Store({ ...at, tlsCa: authority.cert });
+      const trusting = new S3Store({ ...store.at, tlsCa: store.authority });
       await expect(trusting.check()).resolves.toBeUndefined();
-      const refused = await new S3Store(at).check().catch((e: unknown) => e);
+      const refused = await new S3Store(store.at)
+        .check()
+        .catch((e: unknown) => e);
       expect(storeTrouble(refused)?.kind).toBe("untrusted");
     } finally {
-      server.closeAllConnections();
-      server.close();
+      store.close();
+    }
+  });
+
+  it("sends it a file of 2 MiB, for which the store is asked to continue first", async () => {
+    const size = 2 * 1024 * 1024;
+    const received: { expect?: string; bytes: number }[] = [];
+    const store = await privateStore((request, response) => {
+      let bytes = 0;
+      request.on("data", (chunk: Buffer) => {
+        bytes += chunk.length;
+      });
+      request.on("end", () => {
+        received.push({ expect: request.headers.expect, bytes });
+        response.writeHead(200).end();
+      });
+    });
+    try {
+      const trusting = new S3Store({ ...store.at, tlsCa: store.authority });
+      await trusting.put(
+        `att${"b".repeat(32)}`,
+        Buffer.alloc(size, 7),
+        "application/octet-stream",
+      );
+      expect(received).toEqual([{ expect: "100-continue", bytes: size }]);
+    } finally {
+      store.close();
     }
   });
 });

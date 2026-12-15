@@ -8,15 +8,24 @@ first.
 
 ## Unreleased
 
-### Fixed
+### Added
 
 - A program can read a whole table through the API and miss no record. By
   `offset`, each record deleted meanwhile made the next page pass over one, and
   nothing said so. A page now gives `next`, to send back as `after` for the page
   that follows, and null after the last: without a sort, the list goes on after
-  the last record given. The assistant's `list_records` and a script's
+  the last record given. The MCP tool `list_records` and a script's
   `records.list` take it too. A program that sends `offset` goes on as before
   (ADR 0208).
+
+### Fixed
+
+- A file of 2 MiB or more is sent again to an object store whose certificate
+  a private authority signed, the stack's own included (`compose.s3.yml`).
+  Since 0.28.0 the instance asked the store for such a file without the
+  authority named by `S3_CA_FILE`, and told the person who sent it that the
+  file storage could not be reached. If you set `NODE_EXTRA_CA_CERTS` for it,
+  as 0.29.1's notes said, you may take it out.
 
 ## 0.29.1 - 2026-12-15
 
