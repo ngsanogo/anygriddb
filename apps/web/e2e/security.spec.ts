@@ -12,6 +12,7 @@ import {
   mailedMessage,
   MAKE_ADMINISTRATOR,
   nextTotp,
+  openAccountSettings,
   openAdmin,
   proveItIsYou,
   savedHere,
@@ -228,7 +229,7 @@ test("an administrator sets the lock, unlocks an account, and sends a reset link
 
     await signIn(member, memberEmail, "a-new-long-passphrase");
     await member.waitForURL((url) => !url.pathname.startsWith("/login"));
-    await member.goto("/settings");
+    await openAccountSettings(member);
     // One of the passwords people choose most is refused, and the page
     // says so before and after.
     await expect(

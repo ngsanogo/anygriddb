@@ -5,6 +5,7 @@ import {
   failReads,
   mailedCode,
   nextTotp,
+  openAccountSettings,
   openBaseSettings,
   signIn,
   signUp,
@@ -24,7 +25,7 @@ test("a person deletes their own account with their password and a code", async 
   const password = "correct-horse-battery";
   await signUp(page, { email, name: `Leaving ${stamp}`, password });
 
-  await page.goto("/settings");
+  await openAccountSettings(page);
   const secret = await enableTotp(page);
 
   // The password alone is no longer enough.
@@ -62,7 +63,7 @@ test("a member chooses a code by email, and signs in with one", async ({
   const password = "correct-horse-battery";
   await signUp(page, { email, name: `Mailcode ${stamp}`, password });
 
-  await page.goto("/settings");
+  await openAccountSettings(page);
   await page.getByRole("button", { name: "Set up a code by email" }).click();
   await expect(
     page.getByText("A code was sent to your address. It works once"),
@@ -102,7 +103,7 @@ test("a member chooses a code by email, and signs in with one", async ({
   await page.getByRole("button", { name: "Verify", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
   // In: the account's own page opens.
-  await page.goto("/settings");
+  await openAccountSettings(page);
   await expect(page.getByText("A code by email is set up.")).toBeVisible();
   expect(blocked).toEqual([]);
 });
@@ -120,14 +121,14 @@ test("a wrong code of the authenticator is said wrong, and a sign-in left too lo
   const wrong = "This code is wrong, has expired or was already used";
   await signUp(page, { email, name: `Mistyped ${stamp}`, password });
 
-  await page.goto("/settings");
+  await openAccountSettings(page);
   await page
     .getByRole("button", { name: "Set up an authenticator app" })
     .click();
   await page.getByLabel("Code shown by the app").fill("000000");
   await page.getByRole("button", { name: "Confirm the code" }).click();
   await expect(page.getByText(wrong)).toBeVisible();
-  await page.reload();
+  await openAccountSettings(page);
   const secret = await enableTotp(page);
 
   await page.context().clearCookies();
@@ -161,7 +162,7 @@ test("an API token is made, listed with the day it ends, and revoked once confir
 }) => {
   const blocked = watchPolicy(page);
   await signUpWithTable(page, "Token Maker");
-  await page.goto("/settings");
+  await openAccountSettings(page);
   // With no base checked, it reaches them all, and the form says so.
   const form = page.locator("form").filter({ hasText: "Reachable bases:" });
   await expect(form.getByText("All bases", { exact: true })).toBeVisible();
@@ -200,7 +201,7 @@ test("a person chooses where each notice goes, and mutes a base", async ({
   await signUpWithTable(page, "Notice Chooser");
   const baseId = /\/b\/([^/]+)/.exec(page.url())?.[1] ?? "";
 
-  await page.goto("/settings");
+  await openAccountSettings(page);
   const digest = page.getByLabel("Mention in a comment — Daily digest");
   await expect(digest).not.toBeChecked();
   // Shown once the server has kept it.
@@ -220,7 +221,7 @@ test("a person chooses where each notice goes, and mutes a base", async ({
   await expect(
     page.getByRole("button", { name: "Unmute this base" }),
   ).toBeVisible();
-  await page.goto("/settings");
+  await openAccountSettings(page);
   const muted = page.getByRole("listitem").filter({
     has: page.getByRole("button", { name: "Remove" }),
   });

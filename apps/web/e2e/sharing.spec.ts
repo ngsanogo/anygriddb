@@ -5,6 +5,7 @@ import {
   clusterUrl,
   enableTotp,
   mailedMessage,
+  openAccountSettings,
   openBaseSettings,
   savedHere,
   signUp,
@@ -381,7 +382,7 @@ test("an owner invites an address, its account accepts, and reads what its permi
       .getByRole("listitem")
       .filter({ hasText: guestEmail })
       .getByRole("combobox", { name: "Role" });
-  await guest.goto("/settings");
+  await openAccountSettings(guest);
   await enableTotp(guest);
   await roleOf(page).selectOption({ label: "Owner" });
   await expect(roleOf(page)).toHaveValue("owner");
