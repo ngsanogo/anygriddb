@@ -37,6 +37,8 @@ const listSchema = z
     query: z
       .object({
         limit: z.int().min(1).max(1000).optional(),
+        /** The `next` of the page before. */
+        after: z.string().min(1).max(6_000).optional(),
         offset: z.int().min(0).max(10_000_000).optional(),
         exactTotal: z.boolean().optional(),
         view: z.uuid().optional(),

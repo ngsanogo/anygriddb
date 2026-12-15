@@ -330,7 +330,7 @@ export function JobsMenu() {
               className={cn(
                 "h-7 shrink-0 px-2 text-xs",
                 hideFinished
-                  ? "bg-muted text-foreground"
+                  ? "bg-marked text-foreground"
                   : "text-muted-foreground",
               )}
               aria-pressed={hideFinished}
@@ -378,7 +378,7 @@ export function JobsMenu() {
                   </div>
                   {job.status === "running" ? (
                     <div
-                      className="mt-1 h-1 overflow-hidden rounded bg-muted"
+                      className="mt-1 h-1 contrast-edge overflow-hidden rounded bg-muted"
                       role="progressbar"
                       aria-valuemin={0}
                       aria-valuemax={100}

@@ -91,7 +91,7 @@ export function AdminNav(props: {
                     aria-current={shown}
                     className={cn(
                       LINK,
-                      shown ? "bg-muted font-medium" : "text-muted-foreground",
+                      shown ? "bg-marked font-medium" : "text-muted-foreground",
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden />
@@ -123,7 +123,7 @@ export function AdminNav(props: {
                             className={cn(
                               LINK,
                               shown
-                                ? "bg-muted font-medium"
+                                ? "bg-marked font-medium"
                                 : "text-muted-foreground",
                             )}
                           >

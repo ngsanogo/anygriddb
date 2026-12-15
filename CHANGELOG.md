@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+### Added
+
+- A program can read a whole table through the API and miss no record. By
+  `offset`, each record deleted meanwhile made the next page pass over one, and
+  nothing said so. A page now gives `next`, to send back as `after` for the page
+  that follows, and null after the last: without a sort, the list goes on after
+  the last record given. The MCP tool `list_records` and a script's
+  `records.list` take it too. A program that sends `offset` goes on as before
+  (ADR 0208).
+
 ### Removed
 
 - Limits and usage, in Administration, no longer lists six limits that held
@@ -16,12 +26,30 @@ first.
 
 ### Fixed
 
+- An export or a print of a client's view without a key holds every row. Past
+  1,000 rows, those alike were left out where a page ended, and nothing said
+  so: an export of such a view made before is worth making again.
+- The copy kept of a client's view without a key holds every row too: it kept
+  one of those alike, and counts, sums and charts read from it were short.
+  Its next refresh adds the others, and tells webhooks and automations as it
+  tells any row added in the client's database.
+- An export or a print of a client's live table in a sort's order holds each
+  row once, though its application adds, removes or changes rows meanwhile.
+  Past 1,000 rows, some could be missing or written twice. One that moves
+  while it is read may come last.
 - A file of 2 MiB or more is sent again to an object store whose certificate
   a private authority signed, the stack's own included (`compose.s3.yml`).
   Since 0.28.0 the instance asked the store for such a file without the
   authority named by `S3_CA_FILE`, and told the person who sent it that the
   file storage could not be reached. If you set `NODE_EXTRA_CA_CERTS` for it,
   as 0.29.1's notes said, you may take it out.
+- Under a contrast theme of the system (Windows' forced colours), what is
+  chosen is seen again: the entry a menu is on, the open table and the open
+  view, the cells selected, a switch, the main buttons. A timeline drew no bar
+  there, a chart's legend no colour, and a chart's names could be dark on
+  black. Choices keep an edge, and colour rules their band.
+- Where the keyboard is shows under a contrast theme in every field and
+  control: some drew it as a shadow, which such a theme leaves out.
 
 ## 0.29.1 - 2026-12-15
 

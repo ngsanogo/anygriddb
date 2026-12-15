@@ -211,7 +211,7 @@ function Stack({
         className={cn(
           "flex w-10 shrink-0 flex-col items-center rounded-sm bg-muted/70 py-2",
           DROP_FOCUS,
-          isDropTarget && "ring-2 ring-primary",
+          isDropTarget && "outline-2 outline-primary",
         )}
       >
         {/* Named by what it shows, its count and its name: a label of its
@@ -243,7 +243,7 @@ function Stack({
       className={cn(
         "flex w-72 shrink-0 flex-col rounded-sm bg-muted/70 p-2",
         DROP_FOCUS,
-        isDropTarget && "ring-2 ring-primary",
+        isDropTarget && "outline-2 outline-primary",
       )}
     >
       <header className="mb-2 flex items-center gap-2 px-1">

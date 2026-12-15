@@ -50,7 +50,7 @@ export function OptionColorSwatches(props: {
           key={color}
           className={cn(
             `opt-${color}`,
-            "relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-transparent has-[:checked]:border-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+            "relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-unseen contrast-own has-[:checked]:border-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
           )}
         >
           <input
@@ -92,7 +92,7 @@ export function OptionColorButton(props: {
           aria-label={t`${{ label: props.label }}: ${{ color: name }}`}
           className={cn(
             `opt-${held}`,
-            "h-6 w-6 shrink-0 rounded-full border border-strong-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            "contrast-own h-6 w-6 shrink-0 rounded-full border border-strong-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           )}
         />
       </PopoverTrigger>

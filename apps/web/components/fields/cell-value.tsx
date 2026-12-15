@@ -156,14 +156,16 @@ export function CellValueView({
           role="img"
           aria-label={on ? t`checked` : t`unchecked`}
           className={cn(
-            "inline-flex h-4 w-7 shrink-0 items-center rounded-full px-0.5 transition-colors",
+            "contrast-edge inline-flex h-4 w-7 shrink-0 items-center rounded-full px-0.5 transition-colors",
             on ? "bg-primary" : "bg-muted",
           )}
         >
           <span
             className={cn(
               "h-3 w-3 rounded-full bg-card shadow-sm transition-transform",
-              on ? "translate-x-3" : "translate-x-0",
+              on
+                ? "translate-x-3"
+                : "translate-x-0 forced-colors:bg-[CanvasText]",
             )}
             aria-hidden
           />
@@ -233,7 +235,7 @@ export function CellValueView({
               <span
                 // A lookup brings a person once for each row that names them.
                 key={index}
-                className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pr-2 pl-0.5 text-xs"
+                className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted contrast-edge py-0.5 pr-2 pl-0.5 text-xs"
               >
                 <Avatar name={name} className="h-5 w-5" />
                 <span className="truncate">{name}</span>
@@ -386,7 +388,7 @@ export function CellValueView({
       <span className="flex min-w-0 items-center gap-1.5">
         <span
           aria-hidden
-          className="h-3.5 w-3.5 shrink-0 rounded-sm border border-border"
+          className="h-3.5 w-3.5 shrink-0 rounded-sm border border-border contrast-own"
           style={{ backgroundColor: value }}
         />
         <span className="truncate font-mono text-xs">

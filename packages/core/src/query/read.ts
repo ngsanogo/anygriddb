@@ -490,7 +490,7 @@ export function rowAfter(row: Record<string, unknown>): string {
 }
 
 /** A place and a number as `rowAfter` writes them, or none. */
-const ROW_AFTER = /^(-?\d+(?:\.\d+)?):(\d+)$/;
+const ROW_AFTER = /^(-?\d+(?:\.\d+)?):(\d{1,18})$/;
 
 /** Where a page that starts after a row starts (`ReadSpec.after`). */
 function afterClause(

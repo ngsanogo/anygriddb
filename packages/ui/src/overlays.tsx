@@ -49,7 +49,7 @@ const surface =
   "z-menu rounded-sm border border-border bg-card text-foreground shadow-lg outline-none";
 
 const menuItem =
-  "flex cursor-default select-none items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-[disabled]:opacity-50 data-[focused]:bg-muted";
+  "flex cursor-default select-none items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-[disabled]:opacity-50 data-[focused]:bg-marked";
 
 type Align = "start" | "center" | "end";
 
@@ -616,7 +616,7 @@ export function Tooltip({
       <AriaTooltip
         placement={side}
         offset={6}
-        className="z-menu max-w-xs rounded bg-foreground px-2 py-1 text-xs text-background"
+        className="z-menu contrast-edge max-w-xs rounded bg-foreground px-2 py-1 text-xs text-background"
       >
         {content}
       </AriaTooltip>

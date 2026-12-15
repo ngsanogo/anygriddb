@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { ROOT, sources } from "./source-files.test-helpers";
 
 // A toast tells what the reader cannot see from where they look: what can
 // be undone, what ends out of sight (a job, a mail, the clipboard), what
@@ -10,19 +10,7 @@ import { describe, expect, it } from "vitest";
 // shows needs no word. A toast that says only "Saved" or "Done" says
 // neither, so the sources are read for it.
 
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FOLDERS = ["apps/web/app", "apps/web/components", "apps/web/lib"];
-
-function sources(folder: string, found: string[] = []): string[] {
-  for (const name of readdirSync(folder)) {
-    const path = join(folder, name);
-    if (statSync(path).isDirectory()) sources(path, found);
-    else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) {
-      found.push(path);
-    }
-  }
-  return found;
-}
 
 /** The messages a source's success toasts give that tell nothing. */
 function emptyToasts(source: string): string[] {

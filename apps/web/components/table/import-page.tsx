@@ -503,7 +503,7 @@ export function ImportPage(props: {
                 : t`Import queued…`}
           </p>
           <div
-            className="h-2 overflow-hidden rounded bg-muted"
+            className="h-2 contrast-edge overflow-hidden rounded bg-muted"
             role="progressbar"
             aria-label={t`Import progress`}
             aria-valuemin={0}
@@ -633,7 +633,7 @@ export function ImportPage(props: {
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
-            className={`flex cursor-pointer flex-col items-center gap-2 rounded-sm border-2 border-dashed px-6 py-10 text-center text-sm focus-within:ring-2 focus-within:ring-ring ${
+            className={`flex cursor-pointer flex-col items-center gap-2 rounded-sm border-2 border-dashed px-6 py-10 text-center text-sm focus-within:outline-2 focus-within:outline-ring ${
               dragging ? "border-primary bg-accent" : "border-border"
             }`}
           >
@@ -704,7 +704,7 @@ export function ImportPage(props: {
             <textarea
               id="import-paste"
               rows={4}
-              className="w-full resize-y rounded-md border border-border bg-card px-3 py-2 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full resize-y rounded-md border border-border bg-card px-3 py-2 font-mono text-xs focus-visible:outline-2 focus-visible:outline-ring"
               placeholder={t`The first line names the columns.`}
               value={pasted}
               onChange={(event) => setPasted(event.target.value)}

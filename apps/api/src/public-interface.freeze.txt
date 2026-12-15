@@ -37,6 +37,7 @@ rest GET /bases/{base}/openapi.json answers 404
 rest GET /bases/{base}/openapi.json answers 429
 rest GET /bases/{base}/openapi.json answers 431
 rest GET /tables/{table}/records query limit?: integer
+rest GET /tables/{table}/records query after?: string
 rest GET /tables/{table}/records query offset?: integer
 rest GET /tables/{table}/records query exactTotal?: boolean
 rest GET /tables/{table}/records query view?: string uuid
@@ -61,6 +62,7 @@ rest GET /tables/{table}/records gives.records[].fields.f_title?: string
 rest GET /tables/{table}/records gives.total: integer
 rest GET /tables/{table}/records gives.totalEstimated: boolean
 rest GET /tables/{table}/records gives.offset: integer
+rest GET /tables/{table}/records gives.next: string|null
 rest GET /tables/{table}/records answers 400
 rest GET /tables/{table}/records answers 401
 rest GET /tables/{table}/records answers 403
@@ -393,6 +395,7 @@ tool get_openapi.baseId: string uuid
 tool list_records: object
 tool list_records.tableId: string uuid
 tool list_records.limit?: integer
+tool list_records.after?: string
 tool list_records.offset?: integer
 tool list_records.exactTotal?: boolean
 tool list_records.view?: string uuid

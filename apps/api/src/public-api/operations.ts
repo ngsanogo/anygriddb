@@ -23,6 +23,7 @@ import {
   takesTransition,
   takingOut,
   ownValue,
+  rowAfter,
 } from "@anygriddb/core";
 import { type Declaration, demand } from "../access/declaration.js";
 import { z } from "zod";
@@ -54,6 +55,7 @@ import {
   type RowServiceDeps,
 } from "../services/rows.js";
 import { readFilter } from "./filter.js";
+import { readNextPage, writeNextPage, type NextPage } from "./next-page.js";
 import {
   buildOpenApi,
   EVERY_WRITE,
@@ -580,13 +582,19 @@ const COUNTED_UP_TO = 1_000_000;
 /**
  * The total a page announces. Statistics may say fewer records than there
  * are: after a full page an estimate leaves room for one more, so that
- * whoever reads until the total never stops before the last record.
+ * whoever reads until the total never stops before the last record. A page
+ * read after a record counted those from there: the ones given before are
+ * added.
  */
 export function announcedTotal(
   page: { total: number | null; totalEstimated: boolean; rows: unknown[] },
-  asked: { offset: number; limit: number },
+  asked: { offset: number; limit: number; after?: string },
 ): number {
-  const total = page.total ?? 0;
+  const counted = page.total ?? 0;
+  const total =
+    asked.after === undefined || page.totalEstimated
+      ? counted
+      : asked.offset + counted;
   return page.totalEstimated && page.rows.length === asked.limit
     ? Math.max(total, asked.offset + page.rows.length + 1)
     : total;
@@ -630,6 +638,18 @@ export async function listRecords(
     query.data.filter,
     rulesOwner(actor.user.id),
   );
+  const sort = parseSort(query.data.sort, fromKey) ?? viewConfig.sort;
+  const { limit } = query.data;
+  const from = startOf(query.data);
+  // In the table's own order a page starts after the last record given. A
+  // sort's order, a client's copy and its view without a key go by a count.
+  const external = engine.table.external;
+  const inTableOrder =
+    (sort?.length ?? 0) === 0 &&
+    (!external || (!external.synced && external.key.length > 0));
+  if (from.after !== undefined && !inTableOrder) {
+    throw new AppError("invalid_query", "after");
+  }
   const page = await readPage(
     deps.db,
     engine,
@@ -638,11 +658,14 @@ export async function listRecords(
         appliedViewFilter(engine, viewConfig, rulesOwner(actor.user.id)),
         asked,
       ),
-      sort: parseSort(query.data.sort, fromKey) ?? viewConfig.sort,
+      sort,
       search: query.data.search,
       fields,
-      offset: query.data.offset,
-      limit: query.data.limit,
+      ...(from.after === undefined
+        ? { offset: from.given }
+        : { after: from.after }),
+      place: inTableOrder && !external,
+      limit,
       timeZone: safeTimeZone(query.data.timeZone),
       me: rulesOwner(actor.user.id),
     },
@@ -651,17 +674,50 @@ export async function listRecords(
       countUpTo: query.data.exactTotal ? Infinity : COUNTED_UP_TO,
       budget: actor.readBudget,
     },
-  );
+  ).catch((error: unknown) => {
+    // A place that is not one of this table's, as its order refuses it.
+    throw from.after !== undefined &&
+      error instanceof AppError &&
+      (error.code === "invalid_offset" || error.code === "invalid_row_id")
+      ? new AppError("invalid_query", "after")
+      : error;
+  });
   await enrichAttachments(deps.db, ownFiles(engine), page.rows);
   await attachExternalStatuses(deps.db, engine, page.rows);
+  const total = announcedTotal(page, {
+    offset: from.given,
+    limit,
+    after: from.after,
+  });
+  const given = from.given + page.rows.length;
+  const last = page.rows.at(-1);
+  const more =
+    last !== undefined &&
+    page.rows.length === limit &&
+    (page.totalEstimated || given < total);
   return {
     records: page.rows.map((row) =>
       presentRecord(row, engine, query.data.fieldKey, fields),
     ),
-    total: announcedTotal(page, query.data),
+    total,
     totalEstimated: page.totalEstimated,
-    offset: query.data.offset,
+    offset: from.given,
+    next: more
+      ? writeNextPage({
+          given,
+          ...(inTableOrder
+            ? { after: external ? last.id : rowAfter(last) }
+            : {}),
+        })
+      : null,
   };
+}
+
+/** Where the page asked starts: after the page before, or at a count. */
+function startOf(query: { after?: string; offset: number }): NextPage {
+  if (query.after === undefined) return { given: query.offset };
+  if (query.offset > 0) throw new AppError("invalid_query", "offset");
+  return readNextPage(query.after);
 }
 
 export async function getRecord(

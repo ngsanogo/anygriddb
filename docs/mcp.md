@@ -96,6 +96,10 @@ in the last file above, or put the authority in the system's own store.
 | `transition_record` | One step of a row's status circuit                      | `POST …/records/:id/transition`          |
 | `delete_records`    | Up to 100 rows by id                                    | `DELETE …/records`                       |
 
+A page of `list_records` says in `next` what to send as `after` for the one
+that follows, and null after the last. Read without a sort, a table loses no
+row between two pages when others are deleted meanwhile.
+
 A read-only token is offered the first five. One that may not delete is
 offered all but the last.
 

@@ -54,6 +54,7 @@ import {
 import { moveTableToFolder } from "./folders.js";
 import { liveView, trashedColumnNames } from "./live.js";
 import { addRelation, setLinks } from "./relations.js";
+import { readAlike, readMoving } from "./live-reads.js";
 import {
   inOneSnapshot,
   readPage,
@@ -296,10 +297,11 @@ type ReadAllSpec = Omit<ReadSpec, "limit" | "offset" | "fields" | "after">;
  * pages counted by an offset alone would skip a row for each one deleted
  * before it. Rows kept in AnyGridDB's database (its tables, a client's
  * copy) are read in one snapshot; a client's live rows, in their key's
- * order, page after page by their key. Without sorts, each page starts
- * after the last row of the one before, by its key or its place, and is
- * found by the index: an offset walks every row before it, and a
- * table's last pages took longest. Rows grouped come in their groups'
+ * order, page after page by their key, or in a sort's as `readMoving`
+ * does; those of a view without a key as `readAlike` does. Without sorts,
+ * each page starts after the last row of the one before, by its key or its
+ * place, and is found by the index: an offset walks every row before it,
+ * and a table's last pages took longest. Rows grouped come in their groups'
  * order, as a grouped grid shows them. A table past `max` rows
  * (`MAX_COPY_ROWS`) is refused with `over`, never cut there: a file or a
  * copy short of its last rows would read as whole. What a request holds
@@ -333,11 +335,42 @@ async function readPages(
   }: { max: number; over: ErrorCode; budget: ReadBudget | undefined },
 ): Promise<void> {
   const external = engine.table.external;
-  const byKey =
-    !external?.synced &&
+  const inKeyOrder =
     (base.sort?.length ?? 0) === 0 &&
     (base.groupBy?.length ?? 0) === 0 &&
     !base.newestFirst;
+  if (external && !external.synced) {
+    const keyed = external.key.length > 0;
+    // A view without a key has nothing to tell a row read again from one
+    // like it: in a sort's order, its pages go by their count alone.
+    const reader = inKeyOrder
+      ? keyed
+        ? null
+        : readAlike
+      : keyed
+        ? readMoving
+        : null;
+    if (reader) {
+      let given = 0;
+      await reader(
+        (spec, counted = false) =>
+          readPage(db, engine, spec, {
+            total: counted,
+            countUpTo: Infinity,
+            groups: "none",
+            ...(budget ? { budget } : {}),
+          }),
+        async (rows) => {
+          given += rows.length;
+          if (given > max) throw new AppError(over);
+          await onPage(rows);
+        },
+        { ...base, fields },
+      );
+      return;
+    }
+  }
+  const byKey = !external?.synced && inKeyOrder;
   let after: string | undefined;
   for (let offset = 0; offset < max; offset += PAGE) {
     const limit = Math.min(PAGE, max - offset);

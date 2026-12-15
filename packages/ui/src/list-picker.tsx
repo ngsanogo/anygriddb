@@ -103,7 +103,7 @@ export function ListPicker(props: ListPickerProps) {
             <ListBoxItem
               id={option.id}
               textValue={option.textValue}
-              className="flex cursor-default items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-[focused]:bg-muted data-[hovered]:bg-muted"
+              className="flex cursor-default items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-[focused]:bg-marked data-[hovered]:bg-marked"
             >
               {({ isSelected }) => (
                 <>

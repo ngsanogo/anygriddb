@@ -54,7 +54,7 @@ function Code({ text }: { text: string }) {
       {/* Focusable: a line wider than the column scrolls by keyboard too. */}
       <pre
         tabIndex={0} // NOSONAR: scrollable sample takes the keyboard
-        className="min-w-0 flex-1 overflow-x-auto rounded-sm px-3 py-1 text-xs text-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="min-w-0 flex-1 overflow-x-auto rounded-sm px-3 py-1 text-xs text-background focus-visible:outline-2 focus-visible:outline-ring"
       >
         {text}
       </pre>
@@ -224,7 +224,7 @@ export function ApiDocs({ baseId }: { baseId: string }) {
           </RuledSection>
           <RuledSection
             title={t`Read rows`}
-            description={t`Parameters: limit (1000 at most), offset, view, sort (list, - for descending), fields, search, fieldKey=label, filter (JSON tree).`}
+            description={t`Parameters: limit (1000 at most), after, offset, view, sort (list, - for descending), fields, search, fieldKey=label, filter (JSON tree). To read every row, send back the next of each page as after, until it is null: without a sort, none is missed when others are deleted meanwhile.`}
           >
             <Code
               text={`curl -H "Authorization: Bearer $AG_TOKEN" \\\n  "${origin}/api/v1/tables/${table.id}/records?limit=50&sort=-${table.columns[0]?.name ?? "id"}"`}

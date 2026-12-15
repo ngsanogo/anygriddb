@@ -144,7 +144,7 @@ function PromptForm(props: PromptProps) {
           rows={4}
           maxLength={1_000}
           aria-invalid={needs.invalid("prompt-value")}
-          className="w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
           value={value}
           onChange={(event) => setValue(event.target.value)}
         />

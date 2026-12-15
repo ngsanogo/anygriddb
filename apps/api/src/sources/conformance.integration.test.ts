@@ -39,6 +39,7 @@ import {
 import { keyRing } from "../auth/key-ring.js";
 import { chartSeries, histogramSeries, lastValue } from "../data/dashboards.js";
 import { type PivotConfig, type PivotTable, readPivot } from "../data/pivot.js";
+import { readAll } from "../data/data-ops.js";
 import { importIntoTable, rowsSource } from "../data/import-commit.js";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -4500,6 +4501,63 @@ describe("conformance of formulas across engines", () => {
           ["transition", "actor", false, "Checked again", "approved"],
         ],
       ]);
+    },
+    120_000,
+  );
+
+  it.each([
+    ["postgres", "int", "conformance_reader"],
+    ["mysql", "int", "'reader'@'%'"],
+    ["mariadb", "int", "'reader'@'%'"],
+    ["sqlserver", "int", "reader"],
+    ["oracle", "number(10)", "reader"],
+  ] as const)(
+    "reads more than a page whole on %s: in a sort's order, and rows alike of a view without a key",
+    async (engine, whole, reader) => {
+      const q = (name: string) => (engine === "oracle" ? `"${name}"` : name);
+      const on = engine === "mysql" || engine === "mariadb" ? "erp." : "";
+      const grant = (name: string) =>
+        `grant select on ${on}${q(name)} to ${reader}`;
+      // Doubled from one row to 2,048, numbered from 1.
+      const lined = await exposedTable(engine, "whole_lines", [
+        `create table ${q("whole_lines")} (${q("id")} ${whole} primary key)`,
+        `insert into ${q("whole_lines")} values (1)`,
+        ...Array.from(
+          { length: 11 },
+          (_, power) =>
+            `insert into ${q("whole_lines")} select ${q("id")} + ${String(2 ** power)} from ${q("whole_lines")}`,
+        ),
+        grant("whole_lines"),
+      ]);
+      const ids: string[] = [];
+      await readAll(
+        db,
+        lined.catalog,
+        [],
+        (page) => {
+          ids.push(...page.map((row) => row.id));
+        },
+        { sort: [{ column: lined.field("id"), direction: "desc" }] },
+      );
+      expect(ids).toEqual(
+        Array.from({ length: 2048 }, (_, index) => String(2048 - index)),
+      );
+
+      // The first 1,100 all alike, more than a page of them.
+      const alike = await exposedTable(engine, "whole_alike", [
+        `create view ${q("whole_alike")} as select case when ${q("id")} <= 1100 then 0 else ${q("id")} end as ${q("amount")} from ${q("whole_lines")}`,
+        grant("whole_alike"),
+      ]);
+      const amount = alike.field("amount");
+      const amounts: number[] = [];
+      await readAll(db, alike.catalog, [amount], (page) => {
+        amounts.push(...page.map((row) => Number(row[amount])));
+      });
+      expect(amounts.sort((a, b) => a - b)).toEqual(
+        Array.from({ length: 2048 }, (_, index) =>
+          index < 1100 ? 0 : index + 1,
+        ),
+      );
     },
     120_000,
   );
