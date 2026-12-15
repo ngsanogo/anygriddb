@@ -96,6 +96,31 @@ describe("a person's notices", () => {
     );
   });
 
+  it("keeps for the digest a notice of a client's row, named by its key", async () => {
+    await savePreference(db, userId, "reply", ["in_app", "email_daily"]);
+    await deliverPersonNotices(deps, [
+      {
+        userId,
+        event: "reply",
+        bellKind: "reply",
+        rowId: "42",
+        data: { table: "Orders" },
+        link: `${env.PUBLIC_URL}/t/x?row=42`,
+      },
+    ]);
+    const kept = await db
+      .selectFrom("notificationDigestItems")
+      .select("rowId")
+      .where("userId", "=", userId)
+      .where("event", "=", "reply")
+      .execute();
+    expect(kept).toEqual([{ rowId: "42" }]);
+    expect(await sendDigests({ db, env, log: () => undefined }, "daily")).toBe(
+      1,
+    );
+    expect(mailText(await smtp.next(address))).toContain("Orders");
+  });
+
   it("leaves out of a digest a notice of a table the person no longer reads", async () => {
     const ownerId = await signUpProved(browser(), db, {
       email: `owner-${suffix}@example.org`,

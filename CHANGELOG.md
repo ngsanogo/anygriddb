@@ -14,6 +14,10 @@ first.
   to a state, leaves its key out of the request log, the traces and the
   failure reports: `/api/v1/tables/…/records/…`. The key of a client's table
   may be an address or a number someone is known by.
+- A notice about a row of a client's table (a mention, a reply, a change)
+  reaches the daily or weekly digest of whoever chose one. It was refused,
+  the row being named by its key, and with it every notice delivered at the
+  same moment: their mails went out to no one, though the bell showed them.
 
 ## 0.29.3 - 2026-12-15
 
