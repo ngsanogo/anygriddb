@@ -18,6 +18,7 @@ import {
   buildCopyInsert,
   buildCopyUpsert,
   buildCopySwap,
+  buildCountRows,
   buildReadRows,
   buildWatchClock,
   buildWatchFuture,
@@ -31,6 +32,7 @@ import {
   type EngineTable,
   keyValues,
   MAX_READ_LIMIT,
+  type ReadSpec,
   type RowEvent,
   sealedFields,
   SYNC_SCHEMA,
@@ -43,6 +45,7 @@ import { sql } from "kysely";
 import { withAudit } from "../data/audit-context.js";
 import { announceRows } from "../data/announce.js";
 import { loadEngine, sourceDialect } from "../data/engine.js";
+import { readAlike } from "../data/live-reads.js";
 import { readTransaction } from "../data/rows.js";
 import { addJob, TASKS, type SqlExecutor } from "../queue/jobs.js";
 import type { Bus } from "../realtime/bus.js";
@@ -647,17 +650,16 @@ async function loadNext(
     await runStatement(deps.db, statement);
   }
   let read = 0;
-  // Each page starts after the last row read, not at a count of rows: a
-  // row the client deletes meanwhile moves no other out of the copy.
-  let after: string | undefined;
-  for (;;) {
-    const spec = { fields, limit: PAGE, timeZone: "UTC" };
-    const page = await readTransaction(deps.db, plain, (run) =>
-      run(
-        buildReadRows(plain, after === undefined ? spec : { ...spec, after }),
-      ),
-    );
-    if (page.length === 0) break;
+  const readRows = (spec: ReadSpec, counted = false) =>
+    readTransaction(deps.db, plain, async (run) => {
+      const rows = (await run(buildReadRows(plain, spec))) as Array<
+        Record<string, unknown> & { id: string }
+      >;
+      const [count] = counted ? await run(buildCountRows(plain, spec)) : [];
+      return { rows, total: count ? Number(count.total) : null };
+    });
+  const write = async (page: Awaited<ReturnType<typeof readRows>>["rows"]) => {
+    if (page.length === 0) return;
     read += page.length;
     if (read > SYNC_ROW_LIMIT) throw new AppError("source_sync_too_large");
     await runStatement(
@@ -665,18 +667,45 @@ async function loadNext(
       buildCopyInsert(
         tableId,
         columns,
-        page.map((row) => {
-          const id = String(row.id);
-          return copyRow(
-            columns,
-            row,
-            keyed ? keyValues(engine.table, id) : [],
-          );
-        }),
+        page.map((row) =>
+          copyRow(columns, row, keyed ? keyValues(engine.table, row.id) : []),
+        ),
       ),
     );
-    if (page.length < PAGE) break;
-    after = String(page[page.length - 1]?.id);
+  };
+  const spec = { fields, timeZone: "UTC" };
+  if (!keyed) {
+    // Rows alike share the name their content gives, and follow each other:
+    // in the copy each has its own, numbered from the second, the same from
+    // one copy to the next.
+    let last = "";
+    let nth = 0;
+    await readAlike(
+      readRows,
+      (page) =>
+        write(
+          page.map((row) => {
+            nth = row.id === last ? nth + 1 : 1;
+            last = row.id;
+            return nth === 1 ? row : { ...row, id: `${row.id}:${String(nth)}` };
+          }),
+        ),
+      spec,
+    );
+    return { columns, rows: read };
+  }
+  // Each page starts after the last row read, not at a count of rows: a
+  // row the client deletes meanwhile moves no other out of the copy.
+  let after: string | undefined;
+  for (;;) {
+    const { rows } = await readRows({
+      ...spec,
+      limit: PAGE,
+      ...(after === undefined ? {} : { after }),
+    });
+    await write(rows);
+    if (rows.length < PAGE) break;
+    after = rows.at(-1)?.id;
   }
   return { columns, rows: read };
 }
