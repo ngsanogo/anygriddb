@@ -922,6 +922,7 @@ export interface Notifications {
 }
 
 export interface OauthAuthorizationCodes {
+  accessId: string | null;
   allowDelete: Generated<boolean>;
   baseIds: string[];
   clientId: string;
