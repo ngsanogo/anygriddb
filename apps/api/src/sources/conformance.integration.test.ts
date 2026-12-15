@@ -74,7 +74,7 @@ import {
 } from "../services/rows.js";
 import { exposeTables, setTableWrites } from "./expose.js";
 import { loadTableCircuit, saveTableCircuit } from "../data/status-circuits.js";
-import { setSourcePools, SourcePools } from "./pools.js";
+import { setSourcePools, sourcePools, SourcePools } from "./pools.js";
 import {
   mysqlSkewedDefaults,
   oracleSkewedDefaults,
@@ -4558,6 +4558,72 @@ describe("conformance of formulas across engines", () => {
           index < 1100 ? 0 : index + 1,
         ),
       );
+    },
+    120_000,
+  );
+
+  it.each([
+    ["postgres", "int", "conformance_reader"],
+    ["mysql", "int", "'reader'@'%'"],
+    ["mariadb", "int", "'reader'@'%'"],
+    ["sqlserver", "int", "reader"],
+    ["oracle", "number(10)", "reader"],
+  ] as const)(
+    "names a row of a view without a key on %s by the id its upgrade moved the old one to",
+    async (engine, whole, reader) => {
+      const q = (name: string) => (engine === "oracle" ? `"${name}"` : name);
+      const on = engine === "mysql" || engine === "mariadb" ? "erp." : "";
+      const view = await exposedTable(engine, "keyless_ids", [
+        `create table ${q("keyless_source")} (${q("id")} ${whole} primary key, ${q("label")} varchar(40))`,
+        ...["1, 'plain'", "2, null", "3, 'it''s'", "4, 'plain'"].map(
+          (values) => `insert into ${q("keyless_source")} values (${values})`,
+        ),
+        `create view ${q("keyless_ids")} as select ${q("id")} as ${q("n")}, ${q("label")} from ${q("keyless_source")}`,
+        `grant select on ${on}${q("keyless_ids")} to ${reader}`,
+      ]);
+      const table = view.catalog.table;
+      const secret = table.external?.contentSecret ?? "";
+      expect(secret).toMatch(/^[0-9a-f]{32}$/);
+      // The id each engine gave such a row through 0.29.3, which the
+      // migration keyed in SQL: md5(secret || old id).
+      const list = table.columns
+        .flatMap((column) =>
+          column.physical ? [`r."${column.physical.name}"`] : [],
+        )
+        .join(", ");
+      const before: Record<Engine, string> = {
+        postgres: "md5(row_to_json(r)::text)",
+        mysql: `md5(json_array(${list}))`,
+        mariadb: `md5(json_array(${list}))`,
+        sqlserver: `lower(convert(char(32), hashbytes('MD5', (select ${list} for json path, without_array_wrapper)), 2))`,
+        oracle: `lower(rawtohex(standard_hash(json_serialize(json_array(${list})), 'MD5')))`,
+      };
+      const source = declared.get(engine);
+      if (!source) throw new Error(`no ${engine} source`);
+      const old = await sourcePools().read(
+        source.sourceId,
+        (run) =>
+          run({
+            text: `select ${before[engine]} as "old_id" from "${source.schema}"."keyless_ids" r`,
+            values: [],
+          }),
+        { primary: true },
+      );
+      const moved = old.map((row) => {
+        const id = Object.entries(row).find(
+          ([name]) => name.toLowerCase() === "old_id",
+        )?.[1];
+        expect(id, engine).toMatch(/^[0-9a-f]{32}$/);
+        return createHash("md5")
+          .update(`${secret}${String(id)}`)
+          .digest("hex");
+      });
+      const ids: string[] = [];
+      await readAll(db, view.catalog, [], (page) => {
+        ids.push(...page.map((row) => row.id));
+      });
+      expect(ids, engine).toHaveLength(4);
+      expect([...ids].sort(), engine).toEqual([...moved].sort());
     },
     120_000,
   );

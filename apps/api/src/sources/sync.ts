@@ -980,18 +980,30 @@ export async function dropUnusedCopy(
 
 /**
  * Every synced table has a refresh queued, after a restart or a failure;
- * copies whose table left AnyGridDB are dropped.
+ * copies whose table left AnyGridDB are dropped. A table with no copy yet
+ * is read live, which a copy is there to spare its database: it is made at
+ * once.
  */
 export async function ensureSyncs(db: Database): Promise<void> {
   const synced = await db
     .selectFrom("externalSyncs as s")
     .innerJoin("dataTables as t", "t.id", "s.tableId")
     .innerJoin("bases as b", "b.id", "t.baseId")
-    .select(["s.tableId", "t.deletedAt", "b.deletedAt as baseDeletedAt"])
+    .select([
+      "s.tableId",
+      "s.columns",
+      "t.deletedAt",
+      "b.deletedAt as baseDeletedAt",
+    ])
     .execute();
-  for (const { tableId, deletedAt, baseDeletedAt } of synced) {
+  for (const { tableId, columns, deletedAt, baseDeletedAt } of synced) {
     if (deletedAt === null && baseDeletedAt === null) {
-      await queueSync(db, tableId, 0, "preserve_run_at");
+      await queueSync(
+        db,
+        tableId,
+        0,
+        columns === null ? "replace" : "preserve_run_at",
+      );
     }
   }
   // A table purged from the trash takes its synced settings with it: its

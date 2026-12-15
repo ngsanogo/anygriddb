@@ -308,7 +308,14 @@ describe("reading a client's table", () => {
       expect(pair.values.slice(0, 2)).toEqual(["eu", "7"]);
       // Without a key, rows are in their content's order.
       const keyless = read(
-        { ...lines, external: { ...held, key: [] } },
+        {
+          ...lines,
+          external: {
+            ...held,
+            key: [],
+            contentSecret: "ab".repeat(16),
+          },
+        },
         { after: "0cc175b9c0f1b6a831c399e269772661" },
       );
       expect(keyless.text).toContain(`q."ag_order_0" > $1`);

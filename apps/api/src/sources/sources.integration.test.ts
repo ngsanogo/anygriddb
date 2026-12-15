@@ -7,7 +7,7 @@ import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { keyRing } from "../auth/key-ring.js";
 import { removeTable } from "../data/tables.js";
 import { addComment, countComments } from "../data/comments.js";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { AppError, buildReadRows, homePhysicalName } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
@@ -39,7 +39,7 @@ import { exerciseHostedBase } from "./host-table.test-helpers.js";
 import { readExternalAudit } from "./writes.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { setSourcePools, SourcePools } from "./pools.js";
-import { runSync, setTableSync } from "./sync.js";
+import { ensureSyncs, queueSync, runSync, setTableSync } from "./sync.js";
 import {
   checkConnection,
   createSource,
@@ -1339,5 +1339,122 @@ describe("PostgreSQL sources", () => {
     expect(await copied()).toEqual({ total: 2703, changes: 0 });
     await onClient("insert into movement_lines values ('bolt', 1)");
     expect(await copied()).toEqual({ total: 2704, changes: 1 });
+  });
+
+  it("names a row of a view without a key by its content keyed by its source's secret", async () => {
+    const engine = await exposed(
+      "readings",
+      "create table reading_lines (site text not null, level int not null)",
+      "insert into reading_lines values ('north', 3), ('south', 9)",
+      "create view readings as select site, level from reading_lines",
+    );
+    const tableId = engine.table.id;
+    const sourceId = engine.table.external?.sourceId ?? "";
+    const ids = async (read = engine) =>
+      (
+        await readPage(
+          db,
+          read,
+          { limit: 10, timeZone: "UTC" },
+          { total: false },
+        )
+      ).rows
+        .map((row) => row.id)
+        .sort();
+    // The digest of the content alone is never a row's id.
+    const done = await server?.exec([
+      ...["psql", "-U", "postgres", "-d", "erp", "-At", "-c"],
+      "select md5(row_to_json(r)::text) from readings r",
+    ]);
+    const bare = (done?.output ?? "").trim().split("\n").sort();
+    expect(bare).toHaveLength(2);
+    const { contentSecret } = await db
+      .selectFrom("sources")
+      .select("contentSecret")
+      .where("id", "=", sourceId)
+      .executeTakeFirstOrThrow();
+    expect(contentSecret).toMatch(/^[0-9a-f]{32}$/);
+    const live = await ids();
+    expect(live).toEqual(
+      bare
+        .map((digest) =>
+          createHash("md5").update(`${contentSecret}${digest}`).digest("hex"),
+        )
+        .sort(),
+    );
+    expect(live.filter((id) => bare.includes(id))).toEqual([]);
+
+    // Each source has its own, which neither the change trail nor what
+    // administrators are shown holds, before or after a change.
+    const renamed = await updateSource({ db, key, settings }, admin, {
+      id: sourceId,
+      name: "readings again",
+    });
+    expect(Object.keys(renamed)).not.toContain("contentSecret");
+    const elsewhere = await createSource({ db, key, settings }, admin, {
+      name: "readings elsewhere",
+      ...connection(),
+      connectionLimit: 1,
+    });
+    const { contentSecret: other } = await db
+      .selectFrom("sources")
+      .select("contentSecret")
+      .where("id", "=", elsewhere.id)
+      .executeTakeFirstOrThrow();
+    expect(other).toMatch(/^[0-9a-f]{32}$/);
+    expect(other).not.toBe(contentSecret);
+    const { rows: trail } = await sql<{ count: string }>`
+      select count(*) as "count" from audit_events
+       where catalog_table = 'sources'
+         and (old_value ? 'content_secret' or new_value ? 'content_secret')
+    `.execute(db);
+    expect(Number(trail[0]?.count)).toBe(0);
+    const { rows: changes } = await sql<{ count: string }>`
+      select count(*) as "count" from audit_events
+       where catalog_table = 'sources' and old_value ->> 'id' = ${sourceId}
+    `.execute(db);
+    expect(Number(changes[0]?.count)).toBe(1);
+
+    // A copy gives the same ids, and so does the copy made again.
+    await setTableSync(db, admin, { tableId, intervalMinutes: 15 });
+    const syncDeps = { db, bus: recordingBus().bus, log: () => undefined };
+    for (let pass = 0; pass < 2; pass += 1) {
+      await runSync(syncDeps, tableId);
+      const copy = (await loadEngine(db, tableId, () => true)).engine;
+      expect(copy.table.external?.synced).toBe(true);
+      expect(await ids(copy)).toEqual(live);
+    }
+
+    // A copy that 0193 left without its columns is read live, under the
+    // same ids, and a start makes it again at once; one in place waits for
+    // its turn.
+    const due = async () => {
+      const { rows } = await sql<{ runAt: Date }>`
+        select run_at as "runAt" from graphile_worker.jobs
+         where key = ${`external_sync:${tableId}`}
+      `.execute(db);
+      return rows[0]?.runAt.getTime() ?? Number.NaN;
+    };
+    await queueSync(db, tableId, 3600);
+    await ensureSyncs(db);
+    expect(await due()).toBeGreaterThan(Date.now() + 3_000_000);
+    await db
+      .updateTable("externalSyncs")
+      .set({ columns: null })
+      .where("tableId", "=", tableId)
+      .execute();
+    const reread = (await loadEngine(db, tableId, () => true)).engine;
+    expect(reread.table.external?.synced).toBeUndefined();
+    expect(await ids(reread)).toEqual(live);
+    await ensureSyncs(db);
+    expect(await due()).toBeLessThanOrEqual(Date.now());
+
+    // Without its secret, a view without a key is not read at all.
+    const external = engine.table.external;
+    if (!external) throw new Error("a client's view");
+    const { contentSecret: _left, ...bareExternal } = external;
+    await expect(
+      ids({ ...engine, table: { ...engine.table, external: bareExternal } }),
+    ).rejects.toMatchObject({ code: "internal_error" });
   });
 });

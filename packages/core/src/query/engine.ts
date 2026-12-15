@@ -74,6 +74,11 @@ export type ExternalRelation = {
   name: string;
   /** The primary key's columns, as stored; empty for a view without one. */
   key: readonly string[];
+  /**
+   * Its source's secret, 32 hexadecimal digits, which keys the digest that
+   * names a row without a key: never shown.
+   */
+  contentSecret?: string;
   /** The side table of the fields AnyGridDB added, keyed like this one. */
   side?: { schema: string; name: string };
   /**
