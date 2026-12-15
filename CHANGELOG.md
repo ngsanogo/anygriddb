@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.29.2 - 2026-12-15
+
 ### Added
 
 - A program can read a whole table through the API and miss no record. By
