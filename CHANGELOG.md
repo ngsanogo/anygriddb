@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A request of the API that names a record in its path, to read it or move it
+  to a state, leaves its key out of the request log, the traces and the
+  failure reports: `/api/v1/tables/…/records/…`. The key of a client's table
+  may be an address or a number someone is known by.
+
 ## 0.29.3 - 2026-12-15
 
 ### Fixed
