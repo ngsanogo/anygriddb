@@ -18,6 +18,10 @@ first.
   reaches the daily or weekly digest of whoever chose one. It was refused,
   the row being named by its key, and with it every notice delivered at the
   same moment: their mails went out to no one, though the bell showed them.
+- A connection the instance keeps open after a call into a private network,
+  where an administrator allows one (a sign-in provider, a notification
+  channel, a log collector), serves no later call where private networks are
+  refused: each kind of call keeps its own.
 
 ## 0.29.3 - 2026-12-15
 
