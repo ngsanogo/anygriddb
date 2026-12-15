@@ -76,33 +76,36 @@ export function BaseHome({ baseId }: { baseId: string }) {
         <Link
           to="/b/$baseId/dashboards"
           params={{ baseId }}
-          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
+          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 py-1.5 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
         >
-          <LayoutDashboard className="h-3.5 w-3.5 text-primary" aria-hidden />
+          <LayoutDashboard
+            className="h-3.5 w-3.5 shrink-0 text-primary"
+            aria-hidden
+          />
           {t`Dashboards`}
         </Link>
         <Link
           to="/b/$baseId/activity"
           params={{ baseId }}
-          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
+          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 py-1.5 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
         >
-          <History className="h-3.5 w-3.5 text-primary" aria-hidden />
+          <History className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
           {t`Activity`}
         </Link>
         <Link
           to="/b/$baseId/api"
           params={{ baseId }}
-          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
+          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 py-1.5 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
         >
-          <Code2 className="h-3.5 w-3.5 text-primary" aria-hidden />
+          <Code2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
           {t`API`}
         </Link>
         <Link
           to="/b/$baseId/settings"
           params={{ baseId }}
-          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
+          className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 py-1.5 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
         >
-          <Settings className="h-3.5 w-3.5 text-primary" aria-hidden />
+          <Settings className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
           {t`Settings and sharing`}
         </Link>
       </nav>

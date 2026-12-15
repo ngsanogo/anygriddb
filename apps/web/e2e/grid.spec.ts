@@ -1176,7 +1176,7 @@ test.describe("a gallery, a timeline, a kanban, and a map past their first page"
     await newView("Gallery");
     await expect(card("c0001")).toBeVisible();
     const gallery = card("c0001").locator(
-      "xpath=ancestor::div[contains(@class, 'overflow-y-auto')]",
+      "xpath=ancestor::div[contains(@class, 'overflow-y-auto')][1]",
     );
     await expect(async () => {
       await gallery.evaluate((element) => {

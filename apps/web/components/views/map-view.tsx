@@ -343,7 +343,7 @@ export function MapView(props: ViewProps) {
         <div
           ref={sheetRef}
           className={cn(
-            "relative m-4 flex-1 cursor-grab touch-none overflow-hidden rounded-sm border border-border select-none max-md:m-2 max-md:h-64 max-md:flex-none",
+            "relative m-4 flex-1 cursor-grab touch-none overflow-hidden rounded-sm border border-border select-none max-md:m-2 max-md:h-64 max-md:flex-none max-md:low:h-40",
             tileUrl
               ? "bg-muted"
               : "bg-[linear-gradient(transparent_49.5%,var(--ag-border)_50%,transparent_50.5%),linear-gradient(90deg,transparent_49.5%,var(--ag-border)_50%,transparent_50.5%)] bg-[size:12.5%_16.66%]",

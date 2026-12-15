@@ -27,6 +27,7 @@ import {
   cardColumns,
   ColumnPicker,
   useRowTitle,
+  VIEW_BODY,
   type ViewProps,
 } from "./view-common";
 
@@ -192,7 +193,7 @@ export function ListView(props: ViewProps) {
           </span>
         ) : null}
       </div>
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} className={cn(VIEW_BODY, "overflow-y-auto")}>
         <div
           role="tree"
           aria-label={t`Rows`}

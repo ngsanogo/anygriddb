@@ -410,7 +410,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
 
   return (
     <TableContext.Provider value={contextValue}>
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col max-md:low:overflow-y-auto">
         <TableHeader
           baseId={baseId}
           table={table}
@@ -526,7 +526,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           <GridTips canEdit={writable} />
         ) : null}
         <div
-          className="flex min-h-0 flex-1 overflow-hidden"
+          className="flex min-h-0 flex-1 overflow-hidden max-md:low:flex-none"
           data-tour-anchor="rows"
         >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">

@@ -18,6 +18,7 @@ import {
   CardOpener,
   cardColumns,
   useRowTitle,
+  VIEW_BODY,
   type ViewProps,
 } from "./view-common";
 
@@ -124,7 +125,7 @@ export function RowCards(
   return (
     <div
       ref={scrollRef}
-      className="min-h-0 flex-1 overflow-y-auto"
+      className={cn(VIEW_BODY, "overflow-y-auto")}
       role="list"
       aria-label={t`Rows`}
     >

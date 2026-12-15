@@ -111,6 +111,73 @@ test("menus, submenus, a context menu, and a popover work from the keyboard", as
   expect(blocked).toEqual([]);
 });
 
+// A page read at 400 % is a window of 320 by 256 (WCAG 1.4.10): nothing a
+// person uses lies past its edge, and the rows have more than what is left
+// under the bars.
+test("a page read at 400 % keeps its tools and its rows", async ({ page }) => {
+  await signUpWithTable(page, "Zoom User");
+  const added = await page.request.post("/trpc/rows.insertMany", {
+    data: {
+      tableId: /\/t\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "",
+      rows: [
+        { name: "First", status: "To do" },
+        { name: "Second", status: "To do" },
+      ],
+    },
+  });
+  expect(added.ok(), await added.text()).toBe(true);
+  for (const type of ["Gallery", "List", "Kanban"]) {
+    await page.getByRole("button", { name: "New view" }).click();
+    await page.getByRole("menuitem", { name: type }).click();
+    const naming = page.getByRole("dialog", { name: "New view" });
+    await naming.getByRole("button", { name: "Create" }).click();
+    await expect(naming).toBeHidden();
+  }
+  await page.setViewportSize({ width: 320, height: 256 });
+  const views = page.getByRole("navigation", { name: "Views" });
+  const outside = () =>
+    page.evaluate(() => {
+      // What scrolls sideways shows its ends by itself.
+      const scrolled = (element: Element) =>
+        element.closest("nav, [class*=overflow-x-auto]") !== null;
+      return [...document.querySelectorAll("button, a, input, select")]
+        .filter((element) => {
+          const { left, right, width } = element.getBoundingClientRect();
+          return (
+            width > 1 &&
+            (left < 0 || right > innerWidth) &&
+            element.checkVisibility({ visibilityProperty: true }) &&
+            !element.closest("[inert]") &&
+            !scrolled(element)
+          );
+        })
+        .map(
+          (element) => element.getAttribute("aria-label") ?? element.outerHTML,
+        );
+    });
+
+  for (const type of ["Gallery", "List", "Kanban"]) {
+    await views.getByRole("link", { name: type }).click();
+    // The open view is marked where it is seen, wherever the bar began.
+    const open = views.getByRole("link", { name: type });
+    await expect(open).toHaveAttribute("aria-current", "page");
+    await expect(open).toBeInViewport();
+    await expect.poll(outside).toEqual([]);
+    // The last row comes into the window whole; a list's is a branch of a tree.
+    const last = page
+      .getByRole(type === "List" ? "treeitem" : "button", { name: /^Second/ })
+      .first();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "Rules" }).scrollIntoViewIfNeeded();
+  }
+  // A menu opened from the bar's end leaves the page where it was.
+  await page.getByRole("button", { name: "Rules" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  expect(await outside()).toEqual([]);
+  expect(await accessibilityViolations(page)).toEqual([]);
+});
+
 // Windows' contrast themes put one background everywhere, draw the borders
 // meant to be transparent, and no shadow: what is chosen is still seen.
 test("a contrast theme shows what is chosen", async ({ page }) => {

@@ -44,6 +44,16 @@ first.
   black. Choices keep an edge, and colour rules their band.
 - Where the keyboard is shows under a contrast theme in every field and
   control: some drew it as a shadow, which such a theme leaves out.
+- A page read at 400 %, or on a very narrow phone, keeps its tools: a table's
+  last buttons lay past the edge, and opening their menu shifted the whole
+  page with no way back. In so low a window the page now scrolls, and the
+  view takes the window's height: its rows had next to nothing left.
+- On a phone a table's views have a line of their own, under its name: beside
+  it they were left the width of one icon.
+- The open view's tab comes into sight in the bar, at every width. A view
+  opened by a link, or far in the bar, left none marked.
+- A page's title keeps the room of a few words, what is done from the page
+  under it, and a role's name is read whole in a narrow page.
 
 ## 0.29.1 - 2026-12-15
 

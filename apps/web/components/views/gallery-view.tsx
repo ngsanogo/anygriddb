@@ -15,6 +15,7 @@ import {
   cardColumns,
   ColumnPicker,
   useRowTitle,
+  VIEW_BODY,
   type ViewProps,
 } from "./view-common";
 import { useLingui } from "@lingui/react/macro";
@@ -223,7 +224,7 @@ export function GalleryView(props: ViewProps) {
           onChange={(next) => props.onPatch({ cardFields: next })}
         />
       </div>
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div ref={scrollRef} className={cn(VIEW_BODY, "overflow-y-auto p-4")}>
         <div
           className="relative w-full"
           style={{ height: virtualizer.getTotalSize() }}

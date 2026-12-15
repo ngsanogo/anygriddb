@@ -32,6 +32,7 @@ import {
   ColumnPicker,
   useRowTitle,
   ViewSetupPrompt,
+  VIEW_BODY,
   type ViewProps,
 } from "./view-common";
 import { useLingui } from "@lingui/react/macro";
@@ -328,7 +329,7 @@ export function TimelineView(
           {t`No rows in this period.`}
         </p>
       ) : (
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className={cn(VIEW_BODY, "flex overflow-hidden")}>
           <div
             ref={namesScrollRef}
             className="shrink-0 overflow-x-hidden overflow-y-auto border-r border-border bg-card [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

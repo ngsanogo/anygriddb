@@ -22,6 +22,14 @@ import type { ViewPatch } from "../table/view-toolbar";
 import type { Groups, RowsQuery } from "../grid/use-rows";
 import { useLingui } from "@lingui/react/macro";
 
+/**
+ * What holds a view's rows: the room its bars leave. In a window both narrow
+ * and low (a page read at 400 % is 320 by 256) they leave next to none, so it
+ * takes the window's height, under the app's bar, and the page scrolls to it.
+ */
+export const VIEW_BODY =
+  "min-h-0 flex-1 max-md:low:h-[calc(100dvh-2.75rem)] max-md:low:flex-none";
+
 export type ViewProps = {
   /** The rows read so far, in the view's order. */
   rows: readonly RowItem[];

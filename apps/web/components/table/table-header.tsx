@@ -40,15 +40,18 @@ export function TableHeader({
   const queryClient = useQueryClient();
   const tableId = table.id;
   return (
-    <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border bg-card pr-2 pl-4">
-      <div className="flex min-w-0 shrink-0 items-center gap-2">
-        <div className="flex min-w-0 max-w-80 items-center gap-1 text-base">
+    // On a phone the views have a line of their own, under the table's name:
+    // beside it they were left the width of one icon, and none on a page
+    // read at 400 %. A window too low for two lines keeps one, shared.
+    <header className="flex shrink-0 items-center gap-x-3 border-b border-border bg-card pr-2 pl-4 max-md:tall:flex-wrap md:h-11">
+      <div className="flex min-w-0 items-center gap-2 max-md:h-11 max-md:low:max-w-1/2 md:shrink-0">
+        <div className="flex min-w-0 items-center gap-1 text-base md:max-w-80">
           {baseName ? (
             // The way back to the table's base; the table's name is the
             // page's heading, not a step of the way.
             <nav
               aria-label={t`Breadcrumb`}
-              className="flex min-w-0 items-center gap-1"
+              className="flex min-w-0 items-center gap-1 max-md:low:hidden"
             >
               <Link
                 to="/b/$baseId"
@@ -103,7 +106,7 @@ export function TableHeader({
             params: { baseId: baseId, tableId: tableId, viewId: view.id },
           })
         }
-        className="flex-1 self-stretch"
+        className="flex-1 self-stretch max-md:tall:order-last max-md:tall:h-9 max-md:tall:basis-full"
       />
       <div
         role="group"

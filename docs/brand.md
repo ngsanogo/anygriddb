@@ -133,7 +133,10 @@ pointer does.
 
 A bar keeps one line, so that the rows keep theirs: what does not fit folds
 behind one button that unfolds it in a second band (a table's view settings
-under 1280 px, `useFoldedTools`). One thing has one name in every view: the
+under 1280 px, `useFoldedTools`). On a phone the views take a line of their
+own, under the table's name. In a window both narrow and low (a page read at
+400 % is 320 by 256: `low`, `tall`) the page scrolls and a view's rows take
+its height (`VIEW_BODY`). One thing has one name in every view: the
 rows with nothing in a grouped field are "No value". A line that says when
 something expires is never cut short.
 
