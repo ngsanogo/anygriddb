@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A failure's log keeps the frames of its stack, each with its file and
+  its line. A line of the message that begins like a frame is left out:
+  a message quotes what failed.
+
 ## 0.29.4 - 2026-12-15
 
 ### Removed
