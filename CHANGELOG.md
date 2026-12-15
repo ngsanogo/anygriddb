@@ -10,6 +10,12 @@ first.
 
 ### Fixed
 
+- A file of 2 MiB or more is sent again to an object store whose certificate
+  a private authority signed, the stack's own included (`compose.s3.yml`).
+  Since 0.28.0 the instance asked the store for such a file without the
+  authority named by `S3_CA_FILE`, and told the person who sent it that the
+  file storage could not be reached. If you set `NODE_EXTRA_CA_CERTS` for it,
+  as 0.29.1's notes said, you may take it out.
 - Under a contrast theme of the system (Windows' forced colours), what is
   chosen is seen again: the entry a menu is on, the open table and the open
   view, the cells selected, a switch, the main buttons. A timeline drew no bar

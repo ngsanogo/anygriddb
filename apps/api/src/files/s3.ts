@@ -13,7 +13,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { NodeHttpHandler } from "@smithy/node-http-handler";
-import { authoritiesWith } from "../outbound/fetch.js";
+import { agentTrusting } from "../outbound/fetch.js";
 import {
   assertFileKey,
   exactBytes,
@@ -81,11 +81,7 @@ export class S3Store implements FileStore {
       requestHandler: new NodeHttpHandler({
         connectionTimeout: CONNECT_TIMEOUT_MS,
         requestTimeout: SILENCE_MS,
-        ...(config.tlsCa
-          ? {
-              httpsAgent: { ca: authoritiesWith(config.tlsCa) },
-            }
-          : {}),
+        ...(config.tlsCa ? { httpsAgent: agentTrusting(config.tlsCa) } : {}),
       }),
       credentials: {
         accessKeyId: config.accessKey,

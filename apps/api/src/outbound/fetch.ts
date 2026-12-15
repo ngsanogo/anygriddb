@@ -3,6 +3,7 @@
  * OpenID client, a key set): every call it makes is one `requestOutbound`,
  * with its address checked, its answer capped and its time bounded.
  */
+import { Agent } from "node:https";
 import { getCACertificates } from "node:tls";
 import {
   type OutboundCall,
@@ -40,6 +41,21 @@ export type OutboundFetchOptions = {
 /** The authorities a certificate is verified by when one is added. */
 export function authoritiesWith(authority: string): string[] {
   return [...getCACertificates("default"), authority];
+}
+
+/**
+ * An agent that verifies by those authorities every connection it opens,
+ * for a library that opens its own (the object store's client). An agent,
+ * never the options of one: the store's client sends a body of 2 MiB or
+ * more, for which it asks the store to continue first, through an agent of
+ * its own making, which would know only the system's authorities.
+ */
+export function agentTrusting(authority: string): Agent {
+  return new Agent({
+    keepAlive: true,
+    maxSockets: 50,
+    ca: authoritiesWith(authority),
+  });
 }
 
 /** A `fetch` whose every call goes through the outbound service. */

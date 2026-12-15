@@ -67,9 +67,11 @@ updates:
       default-days: 7
     # PostgreSQL's major version is a planned upgrade with its own notes, never a weekly bump: a
     # new major cannot open the data directory of the previous one, so an installation that pulled
-    # it would not start.
+    # it would not start. The image is named both ways, as written and as the registry knows it.
     ignore:
       - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+      - dependency-name: library/postgres
         update-types: ["version-update:semver-major"]
     labels:
       - dependencies
@@ -88,9 +90,11 @@ updates:
       default-days: 7
     # PostgreSQL's major version is a planned upgrade with its own notes, never a weekly bump: a
     # new major cannot open the data directory of the previous one, so an installation that pulled
-    # it would not start.
+    # it would not start. The image is named both ways, as written and as the registry knows it.
     ignore:
       - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+      - dependency-name: library/postgres
         update-types: ["version-update:semver-major"]
     labels:
       - dependencies
