@@ -121,12 +121,17 @@ describe("the ids of a client's view without a key", () => {
 
       await migrateDb(pool, MIGRATIONS);
 
-      const { rows: sources } = await sql<{ secret: string }>`
-        select content_secret as secret from sources
+      // The secret made for the source, and the id the old one moves to,
+      // both read in PostgreSQL: the test never holds the secret.
+      const { rows: sources } = await sql<{ made: boolean; after: string }>`
+        select content_secret ~ '^[0-9a-f]{32}$' as made,
+               md5(content_secret || ${before}) as after
+          from sources
       `.execute(db);
-      const secret = sources[0]?.secret ?? "";
-      expect(secret).toMatch(/^[0-9a-f]{32}$/);
-      const after = md5(secret + before);
+      expect(sources[0]?.made).toBe(true);
+      const after = sources[0]?.after ?? "";
+      expect(after).toMatch(/^[0-9a-f]{32}$/);
+      expect(after).not.toBe(before);
       const rowsOf = async (from: string, table: string) =>
         (
           await sql<{ row: string }>`

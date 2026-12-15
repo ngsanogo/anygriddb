@@ -4582,8 +4582,6 @@ describe("conformance of formulas across engines", () => {
         `grant select on ${on}${q("keyless_ids")} to ${reader}`,
       ]);
       const table = view.catalog.table;
-      const secret = table.external?.contentSecret ?? "";
-      expect(secret).toMatch(/^[0-9a-f]{32}$/);
       // The id each engine gave such a row through 0.29.3, which the
       // migration keyed in SQL: md5(secret || old id).
       const list = table.columns
@@ -4609,15 +4607,21 @@ describe("conformance of formulas across engines", () => {
           }),
         { primary: true },
       );
-      const moved = old.map((row) => {
+      const olds = old.map((row) => {
         const id = Object.entries(row).find(
           ([name]) => name.toLowerCase() === "old_id",
         )?.[1];
         expect(id, engine).toMatch(/^[0-9a-f]{32}$/);
-        return createHash("md5")
-          .update(`${secret}${String(id)}`)
-          .digest("hex");
+        return String(id);
       });
+      // Where the migration moved them, computed as it does, in PostgreSQL.
+      const { rows: targets } = await sql<{ moved: string }>`
+        select md5(s.content_secret || old.id) as moved
+          from sources s,
+               unnest(array[${sql.join(olds.map((id) => sql`${id}`))}]::text[]) as old(id)
+         where s.id = ${source.sourceId}
+      `.execute(db);
+      const moved = targets.map(({ moved: id }) => id);
       const ids: string[] = [];
       await readAll(db, view.catalog, [], (page) => {
         ids.push(...page.map((row) => row.id));

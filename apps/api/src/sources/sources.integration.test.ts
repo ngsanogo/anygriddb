@@ -7,7 +7,7 @@ import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { keyRing } from "../auth/key-ring.js";
 import { removeTable } from "../data/tables.js";
 import { addComment, countComments } from "../data/comments.js";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { AppError, buildReadRows, homePhysicalName } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
@@ -1374,14 +1374,15 @@ describe("PostgreSQL sources", () => {
       .where("id", "=", sourceId)
       .executeTakeFirstOrThrow();
     expect(contentSecret).toMatch(/^[0-9a-f]{32}$/);
+    // The digest of the secret and of the bare one, as the migration makes it.
+    const { rows: keyedIds } = await sql<{ id: string }>`
+      select md5(s.content_secret || bare.id) as id
+        from sources s,
+             unnest(array[${sql.join(bare.map((digest) => sql`${digest}`))}]::text[]) as bare(id)
+       where s.id = ${sourceId}
+    `.execute(db);
     const live = await ids();
-    expect(live).toEqual(
-      bare
-        .map((digest) =>
-          createHash("md5").update(`${contentSecret}${digest}`).digest("hex"),
-        )
-        .sort(),
-    );
+    expect(live).toEqual(keyedIds.map(({ id }) => id).sort());
     expect(live.filter((id) => bare.includes(id))).toEqual([]);
 
     // Each source has its own, which neither the change trail nor what
