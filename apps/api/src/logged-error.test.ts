@@ -41,6 +41,13 @@ describe("loggedError", () => {
     });
   });
 
+  it("keeps a frame and drops a message line that only starts like one", () => {
+    const error = new Error("ada@example.org\n    at ada@example.org");
+    const logged = loggedError(error);
+    expect(logged.stack).toMatch(/:\d+:\d+/);
+    expect(logged.stack ?? "").not.toContain("ada@");
+  });
+
   it("keeps no message and no other property, whatever was thrown", () => {
     expect(JSON.stringify(loggedError(refused()))).not.toContain("ada@");
     // A code is a short token: a value in its place is dropped.
