@@ -16,4 +16,7 @@ export function expectSigned(
   expect(call.headers).toMatchObject(
     signedHeaders({ secret, id, body: call.body, at }),
   );
+  // The signatures of before 0.29.0 left in 1.0.0.
+  expect(Object.keys(call.headers)).not.toContain("x-anygrid-signature");
+  expect(Object.keys(call.headers)).not.toContain("x-anygriddb-signature");
 }

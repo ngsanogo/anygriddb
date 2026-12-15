@@ -8,6 +8,20 @@ first.
 
 ## Unreleased
 
+**If something checks `x-anygrid-signature` or `x-anygriddb-signature` on the
+calls of a webhook, a notification channel or the collector of sign-in events,
+change it before you update:** those headers, deprecated in 0.29.0, are no
+longer sent, and it would refuse every call. Verify `webhook-signature` with
+the secret you have (`docs/integrations/webhooks.md`).
+
+### Removed
+
+- The headers `x-anygrid-signature`, `x-anygrid-event`, `x-anygrid-delivery`,
+  `x-anygrid-automation` and, on a collector's calls, `x-anygriddb-signature`,
+  deprecated in 0.29.0 (ADR 0207). A call is signed in `webhook-signature`, its
+  event and its delivery are in its body, and an automation's calls name it in
+  `x-anygriddb-automation`.
+
 ### Fixed
 
 - A public link locked after too many wrong passwords says so, as does one

@@ -91,10 +91,11 @@ those of the collector of
 ### From before 0.29.0
 
 `x-anygrid-signature` (on a collector's calls `x-anygriddb-signature`),
-`x-anygrid-event` and `x-anygrid-delivery` are still sent, and **leave in
-1.0.0**. The event and the delivery are in the body, as `event` and `id`. An
-automation's calls name it in `x-anygriddb-automation`, beside
-`x-anygrid-automation` until then.
+`x-anygrid-event`, `x-anygrid-delivery` and `x-anygrid-automation` are no
+longer sent since 1.0.0. The event and the delivery are in the body, as `event`
+and `id`; an automation's calls name it in `x-anygriddb-automation`. A receiver
+that still checks `x-anygrid-signature` refuses every call: verify
+`webhook-signature` as above.
 
 ## When the other end does not answer
 

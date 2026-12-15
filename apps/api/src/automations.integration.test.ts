@@ -16,7 +16,7 @@ import type { Database } from "@anygriddb/db";
 import type { TaskList } from "graphile-worker";
 import { runJobs } from "./queue/run-once.test-helpers.js";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { storeAttachment } from "./attachments.js";
 import { loadBindings } from "./auth/access.js";
 import {
@@ -43,6 +43,35 @@ import {
   updateRows,
 } from "./services/rows.js";
 import { applicationPool, createTestDatabase } from "./test-database.js";
+
+// What an automation sends out reaches no network: its address stands
+// for a public one, and its call is noted here.
+const posted = vi.hoisted(
+  () => [] as { url: string; headers: Record<string, string> }[],
+);
+vi.mock("./outbound/index.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./outbound/index.js")>();
+  return {
+    ...actual,
+    assertOutboundTarget: (
+      target: string,
+      options: Parameters<typeof actual.assertOutboundTarget>[1],
+    ) =>
+      actual.assertOutboundTarget(target, {
+        ...options,
+        resolve: () =>
+          Promise.resolve([{ address: "203.0.113.10", family: 4 }]),
+      }),
+    postOutbound: (
+      url: string,
+      _body: string,
+      headers: Record<string, string>,
+    ) => {
+      posted.push({ url, headers });
+      return Promise.resolve(204);
+    },
+  };
+});
 
 const suffix = randomBytes(6).toString("hex");
 const key = randomBytes(32);
@@ -204,6 +233,39 @@ describe("automations run by the queue", () => {
       ]),
     );
     await setAutomationEnabled(db, owner, saved.id, false);
+  });
+
+  it("names itself on the call it makes, by the header of 1.0 alone", async () => {
+    const saved = await automation("Caller", { type: "row_created" }, [
+      { type: "call_webhook", url: "https://hooks.example.com/in" },
+    ]);
+    posted.splice(0);
+    const called = await createRows(
+      { db, bus, log: () => undefined },
+      await scope(tasksId),
+      [{ values: { name: "Called" } }],
+      meta,
+    );
+    await work();
+    const [call] = posted.splice(0);
+    // The tests after it count the table's rows.
+    await setAutomationEnabled(db, owner, saved.id, false);
+    await deleteRows(
+      { db, bus, log: () => undefined },
+      await scope(tasksId),
+      called,
+      meta,
+    );
+    await work();
+    expect(call?.url).toBe("https://hooks.example.com/in");
+    expect(call?.headers).toMatchObject({
+      "content-type": "application/json",
+      "x-anygriddb-automation": saved.id,
+    });
+    // The header of before 0.29.0 left in 1.0.0.
+    expect(Object.keys(call?.headers ?? {})).not.toContain(
+      "x-anygrid-automation",
+    );
   });
 
   it("fails a step past a field's limit, naming the field and the limit", async () => {

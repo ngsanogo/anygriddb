@@ -1,5 +1,5 @@
 import { webhookConfigSchema, webhookSecretsSchema } from "@anygriddb/core";
-import { formerSignature, signedHeaders } from "../../outbound/index.js";
+import { signedHeaders } from "../../outbound/index.js";
 import type { Outbound, OutboundResponse } from "../outbound.js";
 
 export type NotifyPayload = {
@@ -45,8 +45,6 @@ export async function sendWebhook(input: {
         ...(secrets.headers ?? {}),
         "content-type": "application/json",
         ...signedHeaders({ secret: secrets.secret, id: input.event.id, body }),
-        // Deprecated in 0.29.0, gone in 1.0.0 (ADR 0207).
-        "x-anygrid-signature": `sha256=${formerSignature(secrets.secret, body)}`,
       },
     },
     input.allowPrivate,

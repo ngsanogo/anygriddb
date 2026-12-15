@@ -33,7 +33,6 @@ import {
 import { sendMail, smtpReady, type SmtpConfig } from "./mail.js";
 import {
   assertOutboundTarget,
-  formerSignature,
   newSigningSecret,
   outboundFailureText,
   postOutbound,
@@ -574,10 +573,6 @@ async function send(
     "content-type": "application/json",
     "user-agent": "AnyGridDB-Webhook/2",
     ...signedHeaders({ secret, id, body }),
-    // Deprecated in 0.29.0, gone in 1.0.0 (ADR 0207).
-    "x-anygrid-event": event,
-    "x-anygrid-delivery": id,
-    "x-anygrid-signature": `sha256=${formerSignature(secret, body)}`,
   });
   if (status < 200 || status >= 300) {
     throw new Error(`HTTP ${status}`);

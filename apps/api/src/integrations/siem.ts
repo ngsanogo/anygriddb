@@ -11,7 +11,6 @@ import { decryptSecret, encryptSecret } from "../auth/crypto.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
 import {
   assertOutboundTarget,
-  formerSignature,
   type OutboundReach,
   postOutbound,
   signedHeaders,
@@ -244,8 +243,6 @@ export async function postToSiem(
     {
       "content-type": "application/json",
       ...signedHeaders({ secret, ...sent }),
-      // Deprecated in 0.29.0, gone in 1.0.0 (ADR 0207).
-      "x-anygriddb-signature": formerSignature(secret, sent.body),
     },
     await siemReach(db, reach),
   );
