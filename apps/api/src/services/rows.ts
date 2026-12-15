@@ -455,6 +455,14 @@ async function prepare<Row extends RowInput>(
   existing: readonly string[],
   stagedShareId?: string,
 ): Promise<{ rows: Row[]; checked: Map<string, EngineColumn> }> {
+  for (const row of given) {
+    for (const name of Object.keys(row.values)) {
+      const column = scope.engine.table.columns.find(
+        (item) => item.name === name,
+      );
+      if (column?.relation) throw new AppError("invalid_relation");
+    }
+  }
   assertFieldsWritable(scope.engine, touchedColumns(given));
   assertRequiredValues(
     scope.catalog.columns.filter((column) => column.tableId === scope.table.id),

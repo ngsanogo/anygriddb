@@ -832,6 +832,22 @@ export const transitionBodySchema = z
  * is taken in the application: a token proves nothing of its holder.
  */
 /**
+ * Whether the row's status is hidden from this reader. A refused step then
+ * says nothing of which state the row is in.
+ */
+export function statusHidden(engine: EngineCatalog): boolean {
+  const hidden = engine.access?.hidden;
+  if (!hidden) return false;
+  const names = [
+    "ag_status",
+    ...engine.table.columns
+      .filter((column) => column.fieldType === "row_state")
+      .map((column) => column.name),
+  ];
+  return names.some((name) => hidden(engine.table.id, name));
+}
+
+/**
  * Why a record does not take the step a caller named: its state, and the
  * steps this caller may take from there. None names itself otherwise, and
  * the keys of a circuit are its administrator's.
@@ -844,6 +860,7 @@ async function stepsOpen(
 ): Promise<string | undefined> {
   const [row] = await readByIds(deps.db, scope.engine, [recordId], "UTC", []);
   if (!row) return undefined;
+  if (statusHidden(scope.engine)) return undefined;
   await attachExternalStatuses(deps.db, scope.engine, [row]);
   const circuit = await loadTableCircuit(deps.db, scope.table.id);
   const steps = circuit.transitions

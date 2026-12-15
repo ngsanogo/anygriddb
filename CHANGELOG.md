@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A filter the API refuses on a field a rule hides says the filter is
+  wrong, and not what kind of value that field holds.
+- A step the API refuses on a row whose status a rule hides does not say
+  which state the row is in.
+- A relation given as a plain value of a row is refused. A link is written
+  as a link.
+- A read that asks for an exact total records how long that count took.
+
 ## 0.29.4 - 2026-12-15
 
 ### Removed

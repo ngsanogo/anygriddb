@@ -64,6 +64,18 @@ function fromZero(
 
 const SECONDS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30];
 
+const exactTotalDuration = new Histogram({
+  name: "anygriddb_exact_total_duration_seconds",
+  help: "Time to count every row of a read that asks for an exact total.",
+  buckets: SECONDS,
+  registers: [registry],
+});
+
+/** Records how long an exact total took. A capped count is not one. */
+export function noteExactTotal(seconds: number): void {
+  exactTotalDuration.observe(seconds);
+}
+
 const httpRequests = new Counter({
   name: "anygriddb_http_requests_total",
   help: "HTTP requests answered, by route pattern and status class.",
