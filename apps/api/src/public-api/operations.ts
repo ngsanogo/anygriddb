@@ -55,7 +55,7 @@ import {
   type RowServiceDeps,
 } from "../services/rows.js";
 import { readFilter } from "./filter.js";
-import { readNextPage, writeNextPage, type NextPage } from "./next-page.js";
+import { openNextPage, sealNextPage, type NextPage } from "./next-page.js";
 import {
   buildOpenApi,
   EVERY_WRITE,
@@ -640,7 +640,7 @@ export async function listRecords(
   );
   const sort = parseSort(query.data.sort, fromKey) ?? viewConfig.sort;
   const { limit } = query.data;
-  const from = startOf(query.data);
+  const from = startOf(query.data, deps.keys);
   // In the table's own order a page starts after the last record given. A
   // sort's order, a client's copy and its view without a key go by a count.
   const external = engine.table.external;
@@ -704,7 +704,7 @@ export async function listRecords(
     totalEstimated: page.totalEstimated,
     offset: from.given,
     next: more
-      ? writeNextPage({
+      ? sealNextPage(deps.keys, {
           given,
           ...(inTableOrder
             ? { after: external ? last.id : rowAfter(last) }
@@ -715,10 +715,13 @@ export async function listRecords(
 }
 
 /** Where the page asked starts: after the page before, or at a count. */
-function startOf(query: { after?: string; offset: number }): NextPage {
+function startOf(
+  query: { after?: string; offset: number },
+  keys: PublicApiDeps["keys"],
+): NextPage {
   if (query.after === undefined) return { given: query.offset };
   if (query.offset > 0) throw new AppError("invalid_query", "offset");
-  return readNextPage(query.after);
+  return openNextPage(keys, query.after);
 }
 
 export async function getRecord(

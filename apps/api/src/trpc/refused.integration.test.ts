@@ -636,6 +636,7 @@ describe("every way in refuses whom its declared permission is missing", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
     };
     registerRestApi(app, deps);
     registerMcp(app, deps);

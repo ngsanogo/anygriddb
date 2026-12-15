@@ -8,6 +8,7 @@
  * someone who holds roles on some of its tables only.
  */
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import cookie from "@fastify/cookie";
 import type { Permission } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
@@ -225,6 +226,7 @@ describe("the bases a caller is listed", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
     };
     registerRestApi(app, deps);
     registerMcp(app, deps);
@@ -294,6 +296,7 @@ describe("the bases a caller is listed", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
       log: () => undefined,
     };
     const entrusted = (permissions: Permission[]): Actor => ({

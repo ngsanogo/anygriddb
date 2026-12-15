@@ -1,4 +1,5 @@
 import { AppError } from "@anygriddb/core";
+import { sign, verify, type KeyRing } from "../auth/key-ring.js";
 
 /**
  * Where a list of records goes on from (ADR 0208): how many were given
@@ -23,4 +24,33 @@ export function readNextPage(text: string): NextPage {
     throw new AppError("invalid_query", "after");
   }
   return { given: Number(given), ...(after === undefined ? {} : { after }) };
+}
+
+const CURSOR = "list-cursor" as const;
+
+/**
+ * The text a page gives back: what `writeNextPage` holds, and a signature
+ * only this instance can make. A count or a place written by anyone else
+ * is not a page's (ADR 0208).
+ */
+export function sealNextPage(keys: KeyRing, page: NextPage): string {
+  const payload = writeNextPage(page);
+  return `${payload}.${sign(keys, CURSOR, payload).toString("base64url")}`;
+}
+
+/** The place a page's own text names, refused for any other text. */
+export function openNextPage(keys: KeyRing, text: string): NextPage {
+  const split = text.lastIndexOf(".");
+  const payload = split > 0 ? text.slice(0, split) : "";
+  const macText = split > 0 ? text.slice(split + 1) : "";
+  const mac = Buffer.from(macText, "base64url");
+  if (
+    payload === "" ||
+    macText === "" ||
+    mac.toString("base64url") !== macText ||
+    !verify(keys, CURSOR, payload, mac)
+  ) {
+    throw new AppError("invalid_query", "after");
+  }
+  return readNextPage(payload);
 }

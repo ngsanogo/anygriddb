@@ -1009,6 +1009,7 @@ describe("PostgreSQL sources", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
       log: () => undefined,
     };
     const actor = {
