@@ -372,6 +372,7 @@ const runImport =
         ...(input.stripTextGuard ? { stripTextGuard: true } : {}),
         eventKey: `job:${job.id}`,
         rowScope: engine,
+        bindings,
       });
       await dropStagedImport(deps.db, deps.files, input.importId);
       if (input.created || result.createdColumns > 0) {

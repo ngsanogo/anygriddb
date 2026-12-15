@@ -38,6 +38,15 @@ first.
   channel, a log collector), serves no later call where private networks are
   refused: each kind of call keeps its own.
 
+### Security
+
+- An import into a client's table writes a link, its foreign key, as a link
+  written in a cell is: to a table its importer reads, and to a row of it they
+  may read. A file that maps such a key for someone who cannot read the table
+  it leads to is refused whole; a line whose key names a row outside what
+  they may read is refused on its number, `access_denied`, whether that row
+  exists or not. Both were written before.
+
 ## 0.29.3 - 2026-12-15
 
 ### Fixed
