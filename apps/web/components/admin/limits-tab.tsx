@@ -248,7 +248,6 @@ function useLimitNames(): Record<LimitId, string> {
     "retention.queued_import_seconds": t`An import waiting for its job`,
     "retention.staged_workbook_seconds": t`A workbook sent, not yet imported`,
     "retention.queued_workbook_seconds": t`A workbook waiting for its job`,
-    "retention.parse_folder_ms": t`An import's working folder`,
     "automation.script_answer_bytes": t`An answer a script's call reads`,
     "browser.keepalive_bytes": t`What the browser keeps of a change once the page is left`,
     "import.call_answer_bytes": t`An answer of an import from another product`,

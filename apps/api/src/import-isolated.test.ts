@@ -1,12 +1,5 @@
 import { execFile, fork } from "node:child_process";
-import {
-  mkdir,
-  mkdtemp,
-  readdir,
-  rm,
-  utimes,
-  writeFile,
-} from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,7 +20,6 @@ import type { SheetRow } from "./import-file.js";
 import { onDisk } from "./import-file.test-helpers.js";
 import {
   PARSE_LIMITS,
-  purgeParseLeftovers,
   READ_PLACES,
   ReadPlaces,
   readerArgs,
@@ -153,22 +145,6 @@ describe("a parser's temporary files", () => {
       );
     },
   );
-
-  it("purges what a dead process left, and not a recent folder", async () => {
-    const old = join(root, "anygriddb-parse-old");
-    const recent = join(root, "anygriddb-parse-recent");
-    const other = join(root, "someone-else");
-    for (const path of [old, recent, other]) await mkdir(path);
-    await writeFile(join(old, "sheet"), "x");
-    const longAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-    await utimes(old, longAgo, longAgo);
-    await utimes(other, longAgo, longAgo);
-    expect(await purgeParseLeftovers()).toBe(1);
-    expect((await readdir(root)).sort()).toEqual([
-      "anygriddb-parse-recent",
-      "someone-else",
-    ]);
-  });
 });
 
 describe("isolated import reading", () => {

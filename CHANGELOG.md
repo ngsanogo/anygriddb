@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+### Removed
+
+- Limits and usage, in Administration, no longer lists "An import's working
+  folder": a folder is now known by the process that made it, not by its age.
+
 ### Fixed
 
 - A table of a client's database whose host the instance no longer allows is
@@ -18,6 +23,12 @@ first.
   to a state, leaves its key out of the request log, the traces and the
   failure reports: `/api/v1/tables/…/records/…`. The key of a client's table
   may be an address or a number someone is known by.
+- The instance removes, as it starts, the working folders a process that
+  stopped part way left in its temporary space (an upload, an import, an
+  export, a snapshot), whatever their age. Only an import's parser's were
+  removed, and only past an hour: the others stayed through restarts and
+  upgrades, which keep the volume, and took more of it at each crash. A folder
+  in use, by this process or by another that runs beside it, stays.
 - A notice about a row of a client's table (a mention, a reply, a change)
   reaches the daily or weekly digest of whoever chose one. It was refused,
   the row being named by its key, and with it every notice delivered at the

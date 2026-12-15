@@ -206,7 +206,6 @@ describe("the catalogue of limits", () => {
       "retention.queued_import_seconds": 7200,
       "retention.staged_workbook_seconds": 1800,
       "retention.queued_workbook_seconds": 7200,
-      "retention.parse_folder_ms": 3_600_000,
       "automation.script_answer_bytes": 1_048_576,
       "attachment.max_bytes": 20_971_520,
       "automation.max_actions": 20,

@@ -1,4 +1,3 @@
-import { purgeParseLeftovers } from "./import-isolated.js";
 import {
   createDb,
   DatabaseNewer,
@@ -30,6 +29,7 @@ import {
   SettingRefused,
 } from "./env.js";
 import { createFileStore } from "./files/index.js";
+import { removeLeftFolders } from "./files/local-folder.js";
 import { loggedError, loggedFields } from "./logged-error.js";
 import { processLog } from "./process-log.js";
 import { metricsBearer } from "./notify/metrics-token.js";
@@ -205,9 +205,9 @@ registerDatabaseReachableGauge(db);
 await metricsBearer(db, env);
 watchQueries(pool);
 const app = await createApp({ env, db, files, bus, tls });
-// A parser of a process that died cleaned nothing up.
-await purgeParseLeftovers().catch((error: unknown) => {
-  app.log.warn({ err: error }, "could not purge old parser files");
+// A process that died part way removed none of its working folders.
+await removeLeftFolders().catch((error: unknown) => {
+  app.log.warn({ err: error }, "could not remove left working folders");
 });
 if (tls.authority) {
   app.log.info(

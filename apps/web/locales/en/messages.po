@@ -3270,10 +3270,6 @@ msgstr "An import failed"
 msgid "An import waiting for its job"
 msgstr "An import waiting for its job"
 
-#: components/admin/limits-tab.tsx
-msgid "An import's working folder"
-msgstr "An import's working folder"
-
 #: components/admin/notify-common.tsx
 msgid "An integration is failing"
 msgstr "An integration is failing"

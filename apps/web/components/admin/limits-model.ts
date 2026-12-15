@@ -228,7 +228,6 @@ export const FAMILY_OF = {
   "retention.queued_import_seconds": "kept",
   "retention.staged_workbook_seconds": "kept",
   "retention.queued_workbook_seconds": "kept",
-  "retention.parse_folder_ms": "kept",
   "automation.script_answer_bytes": "automations",
   "browser.keepalive_bytes": "outside",
   "import.call_answer_bytes": "outside",
