@@ -106,7 +106,7 @@ export function PublicBase({ token }: { token: string }) {
                 "shrink-0 border-b-2 px-0.5 py-2 text-sm",
                 item.id === table?.id
                   ? "border-primary font-medium text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
+                  : "border-unseen text-muted-foreground hover:text-foreground",
               )}
             >
               {item.name}

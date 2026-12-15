@@ -16,6 +16,13 @@ first.
   authority named by `S3_CA_FILE`, and told the person who sent it that the
   file storage could not be reached. If you set `NODE_EXTRA_CA_CERTS` for it,
   as 0.29.1's notes said, you may take it out.
+- Under a contrast theme of the system (Windows' forced colours), what is
+  chosen is seen again: the entry a menu is on, the open table and the open
+  view, the cells selected, a switch, the main buttons. A timeline drew no bar
+  there, a chart's legend no colour, and a chart's names could be dark on
+  black. Choices keep an edge, and colour rules their band.
+- Where the keyboard is shows under a contrast theme in every field and
+  control: some drew it as a shadow, which such a theme leaves out.
 
 ## 0.29.1 - 2026-12-15
 

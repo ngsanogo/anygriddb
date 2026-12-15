@@ -273,6 +273,59 @@
   transition-duration: var(--ag-motion-panel);
 }
 
+/*
+ * A contrast theme of the system (Windows' forced colours) puts its
+ * reader's colours in place of the page's: every background becomes the
+ * page's own, a transparent border is drawn, a shadow is not. What a fill
+ * alone said (the entry the keyboard is on, the table that is open, the
+ * cells selected, a timeline's bar) is said with the pair the theme keeps
+ * for what is chosen, on the element and on all it holds.
+ */
+@utility contrast-fill {
+  @apply forced-colors:forced-color-adjust-none;
+  @apply forced-colors:bg-[Highlight]! forced-colors:text-[HighlightText]!;
+  @apply forced-colors:[--ag-foreground:HighlightText];
+  @apply forced-colors:[--ag-muted-foreground:HighlightText];
+  @apply forced-colors:[--ag-primary:HighlightText];
+  @apply forced-colors:[--ag-ring:CanvasText];
+}
+/* The fills that say something by themselves, beside Tailwind's own rule. */
+@utility bg-primary {
+  @apply contrast-fill;
+}
+@utility bg-accent {
+  @apply contrast-fill;
+}
+@utility bg-danger {
+  @apply contrast-fill;
+}
+@utility bg-selection {
+  @apply contrast-fill;
+}
+/* The entry of a list the keyboard or the pointer is on, or the one open. */
+@utility bg-marked {
+  background-color: var(--ag-muted);
+  @apply contrast-fill;
+}
+/* A colour that is the data (a swatch, a rule's band): kept in every theme. */
+@utility contrast-own {
+  forced-color-adjust: none;
+  @apply forced-colors:[--ag-background:Canvas] forced-colors:[--ag-card:Canvas];
+  @apply forced-colors:[--ag-foreground:CanvasText];
+  @apply forced-colors:[--ag-border:CanvasText];
+  @apply forced-colors:[--ag-strong-border:CanvasText];
+  @apply forced-colors:[--ag-rule:CanvasText] forced-colors:[--ag-ring:CanvasText];
+}
+/* The edge of what its fill alone sets apart: a chip, a track, a tooltip. */
+@utility contrast-edge {
+  @apply forced-colors:outline-1 forced-colors:-outline-offset-1;
+}
+/* Room kept for a border that comes with a state: seen in no theme. */
+@utility border-unseen {
+  border-color: transparent;
+  @apply forced-colors:border-[Canvas];
+}
+
 /* Select option colours: one background/foreground pair per palette entry. */
 .opt-gray {
   background: #e5e7eb;
@@ -385,6 +438,32 @@
 }
 .row-tint-brown {
   box-shadow: inset 3px 0 0 var(--ag-tint-brown);
+}
+
+/*
+ * The band alone is the rule's colour: what the row holds is the contrast
+ * theme's, unless the row is a fill, whose pair covers all of it.
+ */
+@layer base {
+  /* A drawing keeps its own colours: an icon takes its text's ink. */
+  @media (forced-colors: active) {
+    svg {
+      --ag-foreground: currentColor;
+      --ag-muted-foreground: currentColor;
+      --ag-primary: currentColor;
+      --ag-danger: currentColor;
+      --ag-warning: currentColor;
+      --ag-success: currentColor;
+      --ag-border: currentColor;
+      --ag-strong-border: currentColor;
+    }
+  }
+  [class*="row-tint-"] {
+    @apply contrast-own;
+  }
+  [class*="row-tint-"]:not(.bg-primary, .bg-accent) > * {
+    forced-color-adjust: auto;
+  }
 }
 
 /*

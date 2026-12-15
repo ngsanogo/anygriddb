@@ -1,8 +1,9 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { transformAsync } from "@babel/core";
 import type { LoggerEvent } from "babel-plugin-react-compiler";
+import { sources } from "./source-files.test-helpers";
 
 // The React Compiler keeps what a component computes from one render to
 // the next. A component or a hook it cannot follow is left as written, and
@@ -30,17 +31,6 @@ const LIST = fileURLToPath(
 );
 
 /** The app's own sources, tests aside. */
-function sources(folder: string, found: string[] = []): string[] {
-  for (const name of readdirSync(folder)) {
-    const path = join(folder, name);
-    if (statSync(path).isDirectory()) sources(path, found);
-    else if (/\.tsx?$/.test(name) && !/\.(test|d)\.tsx?$/.test(name)) {
-      found.push(path);
-    }
-  }
-  return found;
-}
-
 /** The components and hooks of a file the compiler leaves out, and why. */
 async function leftOut(file: string): Promise<Map<string, string>> {
   const events: LoggerEvent[] = [];

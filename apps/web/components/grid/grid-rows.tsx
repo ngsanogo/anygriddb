@@ -82,7 +82,9 @@ export function GridGroupRow(props: {
             <ChevronDown className="h-4 w-4" aria-hidden />
           )}
           {item.color ? (
-            <span className={`opt-${item.color} rounded-full px-2 text-xs`}>
+            <span
+              className={`opt-${item.color} contrast-edge rounded-full px-2 text-xs`}
+            >
               {item.label || t`No value`}
             </span>
           ) : (

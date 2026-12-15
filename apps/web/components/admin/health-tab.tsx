@@ -461,7 +461,7 @@ function Sparkline({
             title={`${point.day}: ${String(point.value)}`}
           >
             <span
-              className="w-full rounded-sm bg-primary/70"
+              className="w-full rounded-sm bg-primary opacity-70"
               style={{
                 height: `${Math.max(4, Math.round((point.value / max) * 100))}%`,
               }}

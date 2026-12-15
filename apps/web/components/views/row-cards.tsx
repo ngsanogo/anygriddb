@@ -162,7 +162,7 @@ export function RowCards(
                     className={cn(
                       "min-w-0 truncate",
                       item.color &&
-                        `opt-${item.color} rounded-full px-2 text-xs`,
+                        `opt-${item.color} contrast-edge rounded-full px-2 text-xs`,
                     )}
                   >
                     {item.label || t`No value`}

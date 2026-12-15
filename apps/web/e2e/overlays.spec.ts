@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { expect, test } from "./journey";
 import {
   accessibilityViolations,
@@ -108,6 +109,61 @@ test("menus, submenus, a context menu, and a popover work from the keyboard", as
   ).toBeVisible();
 
   expect(blocked).toEqual([]);
+});
+
+// Windows' contrast themes put one background everywhere, draw the borders
+// meant to be transparent, and no shadow: what is chosen is still seen.
+test("a contrast theme shows what is chosen", async ({ page }) => {
+  await signUpWithTable(page, "Contrast User");
+  await page.emulateMedia({ forcedColors: "active" });
+  test.skip(
+    !(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)),
+    "This browser does not imitate a contrast theme.",
+  );
+  const styles = (of: Locator, property: string) =>
+    of.evaluateAll(
+      (elements, name) =>
+        elements.map((element) =>
+          getComputedStyle(element).getPropertyValue(name),
+        ),
+      property,
+    );
+
+  await page.getByRole("button", { name: "New view" }).click();
+  const types = page.getByRole("menu").getByRole("menuitem");
+  await expect(types.first()).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  const at = types.and(page.locator(":focus"));
+  await expect(at).toHaveCount(1);
+  // The entry the keyboard is on has a fill of its own, and text to match.
+  const [marked] = await styles(at, "background-color");
+  const fills = await styles(types, "background-color");
+  expect(fills.filter((fill) => fill === marked)).toHaveLength(1);
+  expect(await styles(at, "color")).not.toEqual([marked]);
+  await page.getByRole("menuitem", { name: "Kanban" }).click();
+  const naming = page.getByRole("dialog", { name: "New view" });
+  await naming.getByRole("button", { name: "Create" }).click();
+  await expect(naming).toBeHidden();
+
+  // Two views: the open one alone is underlined.
+  const views = page.getByRole("navigation", { name: "Views" });
+  await expect(views.getByRole("link")).toHaveCount(2);
+  await expect(views.getByRole("link", { name: "Kanban" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const lines = await styles(
+    views.locator("div").filter({ has: page.getByRole("link") }),
+    "border-bottom-color",
+  );
+  expect(new Set(lines).size).toBe(2);
+
+  // The navigation fills the table one is in, as the menu its entry.
+  const entries = page
+    .getByRole("navigation", { name: "Bases" })
+    .locator("div:has(> a)");
+  const filled = await styles(entries, "background-color");
+  expect(filled.filter((fill) => fill === marked)).toHaveLength(1);
 });
 
 // A phone, or a narrow window: the navigation folds away, opens over the

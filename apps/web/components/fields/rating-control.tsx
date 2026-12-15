@@ -85,7 +85,7 @@ export function RatingControl({
   const className = cn(
     "inline-flex bg-transparent",
     interactive
-      ? "gap-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      ? "gap-0.5 focus-visible:outline-2 focus-visible:outline-ring"
       : "",
     color ? `opt-${color}` : "text-warning",
   );

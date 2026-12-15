@@ -294,7 +294,7 @@ function SourceForm(props: {
                 className={cn(
                   "flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring",
                   selected
-                    ? "border-primary ring-1 ring-primary"
+                    ? "border-primary outline-1 outline-primary"
                     : "border-border",
                 )}
               >

@@ -740,6 +740,8 @@ test.describe("a dashboard", () => {
     expect(places[1]?.x).toBeGreaterThan((places[0]?.right ?? 0) - 1);
     // Each name takes its line off the chart, and puts it back.
     const strokes = widget("Due by status").locator("svg path[stroke-linecap]");
+    // The names are there before the chart is drawn: counted then, none was.
+    await expect(strokes.first()).toBeAttached();
     const drawnLines = await strokes.count();
     await legend.getByRole("button", { name: "Done" }).click();
     await expect(

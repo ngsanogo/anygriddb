@@ -185,7 +185,7 @@ export function ApiConsole(props: {
           <pre
             data-testid="api-answer"
             tabIndex={0} // NOSONAR: scrollable answer takes the keyboard
-            className="max-h-96 overflow-auto rounded-sm bg-foreground/95 p-3 text-xs text-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="max-h-96 overflow-auto rounded-sm bg-foreground/95 p-3 text-xs text-background focus-visible:outline-2 focus-visible:outline-ring"
           >
             {answer.text}
           </pre>

@@ -21,7 +21,7 @@ export function ResizeHandle(props: {
       className={cn(
         "absolute top-0 -right-1 z-mark h-full w-2 cursor-col-resize touch-none hover:bg-primary/40",
         props.keyboard &&
-          "outline-none focus-visible:bg-primary/60 focus-visible:ring-2 focus-visible:ring-ring",
+          "focus-visible:bg-primary/60 focus-visible:outline-2 focus-visible:outline-ring",
       )}
     />
   );

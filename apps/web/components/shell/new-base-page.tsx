@@ -566,7 +566,7 @@ function NewBaseForm(props: {
                     className={cn(
                       "flex flex-col gap-1 rounded-sm border p-3 text-left text-sm hover:bg-muted",
                       template === choice.id
-                        ? "border-primary ring-1 ring-primary"
+                        ? "border-primary outline-1 outline-primary"
                         : "border-border",
                     )}
                   >

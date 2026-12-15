@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { ROOT, sources } from "./source-files.test-helpers";
 
 // A control's hint is the shared `Tooltip`, which the keyboard opens as
 // the pointer does; a native `title` shows to the pointer alone, late, and
@@ -9,7 +9,6 @@ import { describe, expect, it } from "vitest";
 // frame (which it names), and on a control drawn once per cell, where a
 // tooltip each would weigh on the grid.
 
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FOLDERS = ["apps/web/app", "apps/web/components"];
 const FOCUSABLE = new Set([
   "a",
@@ -26,17 +25,6 @@ const FOCUSABLE = new Set([
 ]);
 /** A value's control, drawn once per cell. */
 const PER_CELL = new Set(["apps/web/components/fields/cell-value.tsx"]);
-
-function sources(folder: string, found: string[] = []): string[] {
-  for (const name of readdirSync(folder)) {
-    const path = join(folder, name);
-    if (statSync(path).isDirectory()) sources(path, found);
-    else if (/\.tsx$/.test(name) && !/\.test\.tsx$/.test(name)) {
-      found.push(path);
-    }
-  }
-  return found;
-}
 
 /**
  * The elements of a source that carry a native `title` and take the

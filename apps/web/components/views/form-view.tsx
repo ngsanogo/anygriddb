@@ -200,7 +200,7 @@ export function FieldInput({
             aria-describedby={aria["aria-describedby"]}
             aria-required={required || undefined}
             className={cn(
-              "inline-flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition-colors",
+              "contrast-edge inline-flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition-colors",
               on ? "bg-primary" : "bg-muted",
             )}
             onClick={() => onChange(!on)}
@@ -208,7 +208,9 @@ export function FieldInput({
             <span
               className={cn(
                 "h-5 w-5 rounded-full bg-card shadow-sm transition-transform",
-                on ? "translate-x-5" : "translate-x-0",
+                on
+                  ? "translate-x-5"
+                  : "translate-x-0 forced-colors:bg-[CanvasText]",
               )}
               aria-hidden
             />
@@ -692,7 +694,7 @@ export function FormView(props: ViewProps) {
               return (
                 <li
                   key={column.name}
-                  className="flex flex-col gap-1 rounded-md border border-transparent px-0.5 py-0.5 text-sm hover:border-border"
+                  className="flex flex-col gap-1 rounded-md border border-unseen px-0.5 py-0.5 text-sm hover:border-border"
                 >
                   <div className="flex items-center gap-2">
                     <Checkbox

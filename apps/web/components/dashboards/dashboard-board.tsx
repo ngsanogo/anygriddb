@@ -669,7 +669,7 @@ function WidgetCard(props: {
           props.editing
             ? "border-dashed border-strong-border"
             : "border-border",
-          isDropTarget && "ring-2 ring-primary",
+          isDropTarget && "outline-2 outline-primary",
           isDragging && "opacity-50",
         )}
         style={widgetCell(props.widget)}
