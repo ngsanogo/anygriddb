@@ -4,6 +4,7 @@ import { MARIADB, MYSQL, POSTGRES, type SqlDialect } from "./dialect";
 import { ORACLE } from "./dialect-oracle";
 import { SQLSERVER } from "./dialect-sqlserver";
 import type { EngineColumn, EngineTable, PhysicalColumn } from "./engine";
+import { SqlParams } from "./params";
 import {
   columnSql,
   idSql,
@@ -169,15 +170,20 @@ describe("how a row is named and ordered", () => {
       column("b"),
       column("c", {}),
     ]);
-    expect(idSql(view, "r")).toBe(
-      MYSQL.contentId("r", [`r."a"`, `r."c"`], SECRET),
+    const params = new SqlParams();
+    expect(idSql(view, "r", params)).toBe(
+      MYSQL.contentId("r", [`r."a"`, `r."c"`], MYSQL.textParam("$1")),
     );
+    expect(params.values).toEqual([SECRET]);
+    expect(idSql(view, "r", params)).toContain("$1");
+    expect(params.values).toEqual([SECRET]);
   });
 
   it("keys the id of a row without a key with its source's secret, or reads none", () => {
     const columns = [column("a", {}), column("b", {})];
-    const keyed = (contentSecret?: string) =>
-      idSql(
+    const keyed = (contentSecret?: string) => {
+      const params = new SqlParams();
+      const sql = idSql(
         client(
           {
             key: [],
@@ -186,15 +192,32 @@ describe("how a row is named and ordered", () => {
           columns,
         ),
         "r",
+        params,
       );
-    expect(keyed(SECRET)).toBe(`md5('${SECRET}' || md5(row_to_json(r)::text))`);
-    expect(keyed(SECRET.replace("a", "c"))).not.toBe(keyed(SECRET));
-    // Each engine keys the digest with it.
+      return { sql, params };
+    };
+    const held = keyed(SECRET);
+    expect(held.sql).toBe(`md5($1::text || md5(row_to_json(r)::text))`);
+    expect(held.sql).not.toContain(SECRET);
+    expect(held.params.values).toEqual([SECRET]);
+    expect(keyed(SECRET.replace("a", "c")).params.values).not.toEqual(
+      held.params.values,
+    );
+    // Each engine keys the digest with the parameter, never the secret.
     for (const dialect of [POSTGRES, MYSQL, MARIADB, SQLSERVER, ORACLE]) {
-      expect(dialect.contentId("r", [`r."a"`], SECRET)).toContain(
-        `'${SECRET}'`,
-      );
+      const sql = dialect.contentId("r", [`r."a"`], dialect.textParam("$1"));
+      expect(sql).toContain("$1");
+      expect(sql).not.toContain(SECRET);
     }
+    expect(SQLSERVER.contentId("r", [`r."a"`], "$1")).toContain(
+      "convert(varchar(32), $1)",
+    );
+    expect(ORACLE.contentId("r", [`r."a"`], "$1")).toContain(
+      "cast($1 as varchar2(32))",
+    );
+    expect(() =>
+      idSql(client({ key: [], contentSecret: SECRET }, columns), "r"),
+    ).toThrow(expect.objectContaining({ code: "internal_error" }));
     for (const secret of [
       undefined,
       "",
@@ -215,7 +238,11 @@ describe("how a row is named and ordered", () => {
       `r."b"`,
     ]);
     const view = client({ key: [], contentSecret: SECRET }, [column("a", {})]);
-    expect(stableOrderSql(view, "r")).toEqual([idSql(view, "r")]);
+    const params = new SqlParams();
+    expect(stableOrderSql(view, "r", params)).toEqual([
+      idSql(view, "r", params),
+    ]);
+    expect(params.values).toEqual([SECRET]);
   });
 
   it("reads no system column on a client's table, typed on PostgreSQL", () => {

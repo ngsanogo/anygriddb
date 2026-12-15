@@ -120,10 +120,25 @@ export function withoutUnreadValues<Statement extends ParameterizedSql>(
 /** Collects bound values and hands out `$n` placeholders in order. */
 export class SqlParams {
   readonly values: unknown[] = [];
+  /** A text bound again in the same statement keeps the placeholder it has. */
+  private readonly repeated = new Map<string, string>();
 
   bind(value: unknown): string {
     this.values.push(value);
     return `$${this.values.length}`;
+  }
+
+  /**
+   * The placeholder of `value`, the one already given when this statement
+   * bound the same text. A source's secret names a row in several places
+   * of one read and stays one parameter, never a literal.
+   */
+  bindRepeated(value: string): string {
+    const held = this.repeated.get(value);
+    if (held !== undefined) return held;
+    const placeholder = this.bind(value);
+    this.repeated.set(value, placeholder);
+    return placeholder;
   }
 
   /** Binds a JS array as a JSON document and expands it to a Postgres array. */

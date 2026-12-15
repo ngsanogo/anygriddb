@@ -23,6 +23,12 @@ first.
   `after` is refused (`invalid_query`, detail `after`). A list that was
   in progress on the version before starts again from its first page.
 
+### Security
+
+- The statement that reads a row of a client's view without a key binds the
+  source's secret instead of writing it in the statement. The row's id is
+  unchanged.
+
 ## 0.29.4 - 2026-12-15
 
 ### Removed
