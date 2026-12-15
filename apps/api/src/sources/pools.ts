@@ -831,8 +831,11 @@ export class SourcePools {
       .where("id", "=", sourceId)
       .executeTakeFirst();
     if (!row) throw new AppError("unknown_source");
+    // Whoever reads or writes a table may be anyone the instance serves, a
+    // shared link's visitor included: the refusal does not name the host,
+    // which Administration's test of the source does.
     if (!this.deps.settings.allows(row.host)) {
-      throw new AppError("source_host_not_allowed", row.host);
+      throw new AppError("source_host_not_allowed");
     }
     // A source's clear connection is its relaxation, which may change apart.
     const stamp = `${String(row.updatedAt.getTime())}:${String(row.passwordChangedAt.getTime())}:${String(row.allowPlaintext)}`;
@@ -883,7 +886,7 @@ export class SourcePools {
     let replica: Replica | null = null;
     if (row.replicaHost && row.replicaPort) {
       if (!this.deps.settings.allows(row.replicaHost)) {
-        throw new AppError("source_host_not_allowed", row.replicaHost);
+        throw new AppError("source_host_not_allowed");
       }
       const replicaPassword =
         row.replicaPasswordCiphertext && row.replicaPasswordNonce

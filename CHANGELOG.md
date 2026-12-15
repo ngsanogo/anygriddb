@@ -10,6 +10,10 @@ first.
 
 ### Fixed
 
+- A table of a client's database whose host the instance no longer allows is
+  refused, `source_host_not_allowed`, without naming the host: whoever reads
+  it, in the app, through the API or by a shared link, was told the address of
+  the client's server. Administration's test of the source still names it.
 - A request of the API that names a record in its path, to read it or move it
   to a state, leaves its key out of the request log, the traces and the
   failure reports: `/api/v1/tables/…/records/…`. The key of a client's table
