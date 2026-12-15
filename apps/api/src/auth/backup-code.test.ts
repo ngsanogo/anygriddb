@@ -31,7 +31,7 @@ describe("backup codes", () => {
     expect(hashBackupCode(code, keyRing(Buffer.alloc(32, 8)))).not.toBe(hash);
   });
 
-  it("still matches a code stored before a key change, or before this release", () => {
+  it("still matches a code stored before a key change, and not a bare digest", () => {
     const code = generateBackupCode();
     const changed = parseKeyRing(
       `next:${Buffer.alloc(32, 9).toString("base64")}`,
@@ -45,8 +45,10 @@ describe("backup codes", () => {
     expect(accepted).toContain(
       createHmac("sha256", master).update(code).digest("hex"),
     );
-    // And as the first releases did: a bare SHA-256.
-    expect(accepted).toContain(createHash("sha256").update(code).digest("hex"));
+    // A bare SHA-256, which a copy of the database can be tested against.
+    expect(accepted).not.toContain(
+      createHash("sha256").update(code).digest("hex"),
+    );
     // A key the instance no longer holds matches nothing.
     expect(
       backupCodeHashes(code, keyRing(Buffer.alloc(32, 9), "next")),

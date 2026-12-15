@@ -7,7 +7,7 @@
  * Left as they are, on purpose: a sign-in in flight and a queued job's
  * token, which live minutes, and backup codes, which are hashes: they
  * match while the key that hashed them is kept, and are made anew by
- * their owner.
+ * their owner. A code stored as a bare SHA-256 matches nothing.
  */
 import { readdir } from "node:fs/promises";
 import type { Database } from "@anygriddb/db";
