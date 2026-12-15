@@ -1,5 +1,6 @@
 import {
   AppError,
+  type Binding,
   cellText,
   type CellValue,
   type ColumnDefinition,
@@ -35,6 +36,7 @@ import { readPage, writeColumns, type WriteContext } from "./rows.js";
 import {
   fileCellsOf,
   insertNativeBatch,
+  keysOutOfReach,
   updateNativeBatch,
 } from "../services/rows.js";
 import { addColumn, updateColumn } from "./schema-ops.js";
@@ -537,6 +539,11 @@ export async function importIntoTable(
      * that would write or reach a row outside it is refused on its number.
      */
     rowScope?: EngineCatalog;
+    /**
+     * The importer's roles: a client's foreign key leads to another table,
+     * which they must read (`keysOutOfReach`).
+     */
+    bindings?: readonly Binding[];
   },
 ): Promise<ImportResult> {
   const { source, table } = input;
@@ -662,6 +669,22 @@ export async function importIntoTable(
     ? { ...engine, access: input.rowScope.access }
     : engine;
   const columns = importable();
+  // A client's foreign key is a link: each one mapped asks what a link
+  // written in a cell asks, of its table now and of each line's key later.
+  const mapped = new Set(targets.values());
+  const linked = external
+    ? engine.table.columns.filter(
+        (column) =>
+          mapped.has(column.name) &&
+          foreignKeys(engine).some((key) => key.name === column.name),
+      )
+    : [];
+  if (linked.length > 0 && !input.bindings) {
+    throw new AppError("access_denied");
+  }
+  for (const column of linked) {
+    await keysOutOfReach(db, writer, input.bindings ?? [], column, []);
+  }
   const own = catalog.columns.filter((column) => column.tableId === table.id);
   const reason = resolveChangeReason(own, [...targets.values()], input.reason);
   const required = own.filter((column) => column.required);
@@ -1030,6 +1053,56 @@ export async function importIntoTable(
           value: "",
           message: "Refused",
           code: "invalid_attachment",
+        });
+        return false;
+      };
+      inserts = inserts.filter(reached);
+      updates = updates.filter(reached);
+    }
+
+    // A key that names a row its importer may not read is refused on its
+    // line, whether that row is there or not.
+    const outOfReach = new Map<number, { field: string; key: string }>();
+    for (const column of linked) {
+      const keyOf = (item: { values: Record<string, CellValue> }) => {
+        const value = ownValue(item.values, column.name);
+        return typeof value === "string" && value !== "" ? value : undefined;
+      };
+      const lines = [...inserts, ...updates];
+      const outside = await keysOutOfReach(
+        db,
+        writer,
+        input.bindings ?? [],
+        column,
+        lines.flatMap((item) => keyOf(item) ?? []),
+      );
+      for (const item of lines) {
+        const key = keyOf(item);
+        if (
+          key !== undefined &&
+          outside.has(key) &&
+          !outOfReach.has(item.line)
+        ) {
+          outOfReach.set(item.line, {
+            field:
+              own.find((field) => field.name === column.name)?.label ??
+              column.name,
+            key,
+          });
+        }
+      }
+    }
+    if (outOfReach.size > 0) {
+      const reached = (item: { line: number }) => {
+        const refusal = outOfReach.get(item.line);
+        if (refusal === undefined) return true;
+        failed += 1;
+        note({
+          line: item.line,
+          column: refusal.field,
+          value: refusal.key.slice(0, 80),
+          message: "Refused",
+          code: "access_denied",
         });
         return false;
       };

@@ -6055,7 +6055,7 @@ describe("conformance of formulas across engines", () => {
     for (const [engine, { sourceId, schema }] of declared) {
       const base = await insertBase(db, actorId, { name: `Import ${engine}` });
       const {
-        tableIds: [ledgerId = ""],
+        tableIds: [ledgerId = "", teamsId = ""],
       } = await exposeTables(deps, actorId, {
         sourceId,
         baseId: base.id,
@@ -6081,6 +6081,7 @@ describe("conformance of formulas across engines", () => {
       const mapping = ["label", "amount", "qty", "team"].map(
         (physical, source) => ({ source, column: field(physical) }),
       );
+      const own = await loadBindings(db, actorId);
       const run = (rows: string[][], upsertSource?: number) =>
         importIntoTable(db, {
           userId: actorId,
@@ -6091,6 +6092,7 @@ describe("conformance of formulas across engines", () => {
           addOptions: false,
           canManage: true,
           eventKey: `import:${engine}`,
+          bindings: own,
         });
       const first = await run([
         [`${stamp}-A`, "1.50", "1", "1"],
@@ -6119,6 +6121,48 @@ describe("conformance of formulas across engines", () => {
           .executeTakeFirstOrThrow()
       ).id;
       await giveOnTableOnly(db, actorId, ledgerId, ruledUser, "editor");
+      // A team is a link: a person who cannot read the teams imports none.
+      const blind = await readerEngine(db, ledgerId, {
+        userId: ruledUser,
+        bindings: await loadBindings(db, ruledUser),
+      });
+      await expect(
+        importIntoTable(db, {
+          userId: ruledUser,
+          table,
+          source: rowsSource(
+            ["label", "amount", "qty", "team"],
+            [[`${stamp}-IN0`, "1", "1", "1"]],
+          ),
+          mapping,
+          addOptions: false,
+          canManage: false,
+          eventKey: `import-blind:${engine}`,
+          rowScope: blind.engine,
+          bindings: await loadBindings(db, ruledUser),
+        }),
+      ).rejects.toMatchObject({ code: "access_denied" });
+      const { engine: teamsCatalog } = await loadEngine(
+        db,
+        teamsId,
+        () => true,
+      );
+      await giveOnTableOnly(db, actorId, teamsId, ruledUser, "viewer");
+      await narrowOn(db, actorId, {
+        tableId: teamsId,
+        userId: ruledUser,
+        rowFilter: {
+          conjunction: "and",
+          conditions: [
+            {
+              column: columnOf(teamsCatalog, "name"),
+              op: "is_not",
+              value: "Beta",
+            },
+          ],
+        },
+        columns: [],
+      });
       await narrowOn(db, actorId, {
         tableId: ledgerId,
         userId: ruledUser,
@@ -6146,6 +6190,7 @@ describe("conformance of formulas across engines", () => {
         canManage: false,
         eventKey: `import-rule:${engine}`,
         rowScope: ruled,
+        bindings: await loadBindings(db, ruledUser),
       });
       expect(outside).toMatchObject({ inserted: 0, updated: 0, failed: 1 });
       expect(outside.errors[0]).toMatchObject({
@@ -6188,6 +6233,70 @@ describe("conformance of formulas across engines", () => {
           row[field("qty")],
           (row[field("team")] as Array<{ id: string }>)[0]?.id ?? null,
         ]),
+      ]);
+      // A team they may not read is refused on its line, as one that is
+      // not there: the line says nothing of which it is. The others are
+      // written, without a team or with one they read.
+      const reached = await importIntoTable(db, {
+        userId: ruledUser,
+        table,
+        source: rowsSource(
+          ["label", "amount", "qty", "team"],
+          [
+            [`${stamp}-IN1`, "1", "1", "2"],
+            [`${stamp}-IN2`, "1", "1", "9"],
+            [`${stamp}-IN3`, "1", "1", "3"],
+            [`${stamp}-IN4`, "1", "1", ""],
+          ],
+        ),
+        mapping,
+        addOptions: false,
+        canManage: false,
+        eventKey: `import-teams:${engine}`,
+        rowScope: ruled,
+        bindings: await loadBindings(db, ruledUser),
+      });
+      expect(reached, engine).toMatchObject({
+        inserted: 2,
+        updated: 0,
+        failed: 2,
+      });
+      expect(
+        reached.errors.map((error) => [error.line, error.code, error.value]),
+        engine,
+      ).toEqual([
+        [2, "access_denied", "2"],
+        [3, "access_denied", "9"],
+      ]);
+      const written = await readPage(
+        db,
+        catalog,
+        {
+          filter: {
+            conjunction: "and",
+            conditions: [
+              {
+                column: field("label"),
+                op: "starts_with",
+                value: `${stamp}-IN`,
+              },
+            ],
+          },
+          sort: [{ column: field("label"), direction: "asc" }],
+          limit: 20,
+          timeZone: "UTC",
+        },
+        { total: false },
+      );
+      expect(
+        written.rows.map((row) => [
+          row[field("label")],
+          (row[field("team")] as Array<{ id: string }>)[0]?.id ?? null,
+        ]),
+        engine,
+      ).toEqual([
+        [`${stamp}-IN3`, "3"],
+        [`${stamp}-IN4`, null],
       ]);
     }
     const reference = traces.get("postgres");

@@ -50,6 +50,7 @@ import {
   restoreRows as restoreRowRecords,
   readByIds,
   REFUSED_SOURCE,
+  rowsInScope,
   setRowStatus,
   signRow,
   updateRows as updateRowRecords,
@@ -367,6 +368,46 @@ async function assertLinkAllowed(
     }
   }
   return column;
+}
+
+/**
+ * What `assertLinkAllowed` asks of a link, asked of a client's foreign key
+ * that an import writes as the key it holds: the table it leads to is one
+ * its writer reads, or nothing is written; and the keys that name no row of
+ * it they may read are answered, for the import to refuse their lines. A
+ * key that names no row at all is answered alike when a rule narrows them.
+ */
+export async function keysOutOfReach(
+  db: Database,
+  writer: EngineCatalog,
+  bindings: readonly Binding[],
+  column: EngineColumn,
+  keys: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const relation = column.relation;
+  if (!relation) throw new AppError("invalid_relation");
+  const targetTable = await findLiveTable(db, relation.targetTableId);
+  demand(
+    targetTable
+      ? effectiveTableRole([...bindings], targetTable.id, targetTable.baseId)
+      : undefined,
+    "rows.read",
+  );
+  const target = writer.tables.get(relation.targetTableId);
+  if (!target || keys.length === 0) return new Set();
+  const reached = new Set<string>();
+  const unique = [...new Set(keys)];
+  for (let start = 0; start < unique.length; start += MAX_READ_LIMIT) {
+    for (const id of await rowsInScope(
+      db,
+      { ...writer, table: target },
+      unique.slice(start, start + MAX_READ_LIMIT),
+      "rows.read",
+    )) {
+      reached.add(id);
+    }
+  }
+  return new Set(unique.filter((key) => !reached.has(key)));
 }
 
 async function writeLinks(
