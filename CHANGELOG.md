@@ -14,8 +14,9 @@ first.
   wrong, and not what kind of value that field holds.
 - A step the API refuses on a row whose status a rule hides does not say
   which state the row is in.
-- A relation given as a plain value of a row is refused. A link is written
-  as a link.
+- A link of a table kept here, given as a plain value, is refused: a link
+  is written as a link. A foreign key of a client's table, given as that
+  column's value, is held to the same check a link is.
 - A read that asks for an exact total records how long that count took.
 
 ## 0.29.4 - 2026-12-15

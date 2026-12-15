@@ -66,6 +66,7 @@ import {
   restoreExternalRows,
   deleteExternalRows,
   insertExternalRows,
+  oneLink,
   updateExternalRows,
   type ExternalWriteContext,
 } from "../sources/writes.js";
@@ -455,12 +456,28 @@ async function prepare<Row extends RowInput>(
   existing: readonly string[],
   stagedShareId?: string,
 ): Promise<{ rows: Row[]; checked: Map<string, EngineColumn> }> {
+  // A relation is a link. A client's own foreign key is that column's
+  // value, and it may still name only a row its writer can see.
   for (const row of given) {
-    for (const name of Object.keys(row.values)) {
+    for (const [name, value] of Object.entries(row.values)) {
       const column = scope.engine.table.columns.find(
         (item) => item.name === name,
       );
-      if (column?.relation) throw new AppError("invalid_relation");
+      if (!column?.relation) continue;
+      if (isExternal(scope) && holdsOneKey(column)) {
+        const key = oneLink(value);
+        if (key !== null) {
+          if (typeof key !== "string" && typeof key !== "number") {
+            throw new AppError("invalid_relation");
+          }
+          await assertLinkAllowed(deps, scope, {
+            column: name,
+            targetIds: [String(key)],
+          });
+        }
+        continue;
+      }
+      throw new AppError("invalid_relation");
     }
   }
   assertFieldsWritable(scope.engine, touchedColumns(given));
