@@ -28,6 +28,7 @@ import {
   refreshAccessToken,
   revokeGrantToken,
 } from "./flow.js";
+import { sha256Hex } from "./hash.js";
 import { codeChallengeS256 } from "./pkce.js";
 import { tokenReach } from "./reach.js";
 
@@ -102,16 +103,6 @@ describe("oauth authorization code", () => {
     expect(found?.scope.baseIds).toEqual([baseId]);
     expect(found?.scope.readOnly).toBe(true);
 
-    await expect(
-      exchangeAuthorizationCode(db, {
-        clientId,
-        clientSecret,
-        code,
-        redirectUri,
-        codeVerifier: verifier,
-      }),
-    ).rejects.toThrow();
-
     const second = await refreshAccessToken(db, {
       clientId,
       clientSecret,
@@ -170,6 +161,37 @@ describe("oauth authorization code", () => {
       codeVerifier: verifier,
       ...change,
     });
+  }
+
+  function renewGrant(
+    tokens: { refresh_token: string },
+    client: { clientId: string; clientSecret: string } = {
+      clientId,
+      clientSecret,
+    },
+  ) {
+    return refreshAccessToken(db, {
+      clientId: client.clientId,
+      clientSecret: client.clientSecret,
+      refreshToken: tokens.refresh_token,
+    });
+  }
+
+  /** Whether an access token still opens anything. */
+  async function works(tokens: { access_token: string }) {
+    return (await findApiToken(db, `Bearer ${tokens.access_token}`)) !== null;
+  }
+
+  /** Grants of the person the sign-in trail says ended for a replay. */
+  async function replaysOnTrail(): Promise<number> {
+    const row = await db
+      .selectFrom("authEvents")
+      .select((eb) => eb.fn.countAll<string>().as("n"))
+      .where("action", "=", "tokens_revoked")
+      .where("detail", "=", "oauth_replay")
+      .where("userId", "=", person)
+      .executeTakeFirstOrThrow();
+    return Number(row.n);
   }
 
   it("ends a grant from its access token too, for this client alone", async () => {
@@ -358,35 +380,126 @@ describe("oauth authorization code", () => {
     }
   });
 
-  it("gives one pair of tokens when a code is exchanged twice at once", async () => {
+  it("ends the grant a code gave when the code is given again, its renewals included, and says so once on the trail", async () => {
+    const { code } = await consent();
+    const renewed = await renewGrant(await exchange(code));
+    const before = await replaysOnTrail();
+
+    expect(await refusal(exchange(code))).toBe("invalid_input");
+    expect(await works(renewed)).toBe(false);
+    expect(await refusal(renewGrant(renewed))).toBe("invalid_input");
+    expect(await replaysOnTrail()).toBe(before + 1);
+    // With a wrong verifier too, a code used is a code given twice; the
+    // grant has ended already, and the trail says it once.
+    expect(
+      await refusal(exchange(code, { codeVerifier: `v_${"c".repeat(43)}` })),
+    ).toBe("invalid_input");
+    expect(await replaysOnTrail()).toBe(before + 1);
+  });
+
+  it("ends what a code gave when it is exchanged twice at once", async () => {
     const { code } = await consent();
     const answers = await Promise.allSettled([exchange(code), exchange(code)]);
     expect(answers.map((answer) => answer.status).sort()).toEqual([
       "fulfilled",
       "rejected",
     ]);
+    const given = answers.find((answer) => answer.status === "fulfilled");
+    expect(given?.value.access_token.startsWith("ag_")).toBe(true);
+    expect(await works(given?.value ?? { access_token: "" })).toBe(false);
   });
 
-  it("gives one pair of tokens when a refresh token is used twice at once, and none for the one it replaced", async () => {
+  it("ends the grant when a refresh token is given again after its renewal, whoever renewed first", async () => {
     const first = await exchange((await consent()).code);
-    const renew = () =>
-      refreshAccessToken(db, {
-        clientId,
-        clientSecret,
-        refreshToken: first.refresh_token,
-      });
-    const answers = await Promise.allSettled([renew(), renew()]);
+    const second = await renewGrant(first);
+    const before = await replaysOnTrail();
+
+    expect(await refusal(renewGrant(first))).toBe("invalid_input");
+    expect(await works(second)).toBe(false);
+    expect(await refusal(renewGrant(second))).toBe("invalid_input");
+    expect(await replaysOnTrail()).toBe(before + 1);
+  });
+
+  it("ends the grant when a refresh token is used twice at once", async () => {
+    const first = await exchange((await consent()).code);
+    const answers = await Promise.allSettled([
+      renewGrant(first),
+      renewGrant(first),
+    ]);
     expect(answers.map((answer) => answer.status).sort()).toEqual([
       "fulfilled",
       "rejected",
     ]);
-    expect(await findApiToken(db, `Bearer ${first.access_token}`)).toBeNull();
-    expect(await refusal(renew())).toBe("invalid_input");
+    expect(await works(first)).toBe(false);
     const kept = answers.find((answer) => answer.status === "fulfilled");
+    expect(kept?.value.refresh_token.startsWith("agr_")).toBe(true);
+    expect(await works(kept?.value ?? { access_token: "" })).toBe(false);
     expect(
-      (await findApiToken(db, `Bearer ${kept?.value.access_token ?? ""}`))?.user
-        .id,
-    ).toBe(person);
+      await refusal(renewGrant(kept?.value ?? { refresh_token: "" })),
+    ).toBe("invalid_input");
+  });
+
+  it("ends nothing for a code or a refresh token it does not know, nor for another client's", async () => {
+    const { code } = await consent();
+    const first = await exchange(code);
+    const second = await renewGrant(first);
+    const registered = await registerOauthClient(db, admin, {
+      name: "Neighbour bridge",
+      redirectUris: [redirectUri],
+    });
+    const other = {
+      clientId: registered.clientId,
+      clientSecret: registered.clientSecret,
+    };
+    const before = await replaysOnTrail();
+
+    expect(await refusal(renewGrant(first, other))).toBe("invalid_input");
+    expect(
+      await refusal(
+        exchangeAuthorizationCode(db, {
+          clientId: other.clientId,
+          clientSecret: other.clientSecret,
+          code,
+          redirectUri,
+          codeVerifier: verifier,
+        }),
+      ),
+    ).toBe("invalid_input");
+    expect(
+      await refusal(renewGrant({ refresh_token: `agr_${"x".repeat(43)}` })),
+    ).toBe("invalid_input");
+    expect(await refusal(exchange(`ago_${"x".repeat(43)}`))).toBe(
+      "invalid_input",
+    );
+    expect(await works(second)).toBe(true);
+    expect(await replaysOnTrail()).toBe(before);
+  });
+
+  it("keeps a code used and a refresh token replaced through the hourly purge while their grant lives, and forgets them once it ends", async () => {
+    const { code } = await consent();
+    const fromCode = await exchange(code);
+    const first = await exchange((await consent()).code);
+    const second = await renewGrant(first);
+    await purgeOauthGrants(db);
+
+    expect(await refusal(exchange(code))).toBe("invalid_input");
+    expect(await works(fromCode)).toBe(false);
+    expect(await refusal(renewGrant(first))).toBe("invalid_input");
+    expect(await works(second)).toBe(false);
+
+    await purgeOauthGrants(db);
+    const left = await db
+      .selectFrom("oauthRefreshTokens")
+      .select((eb) => eb.fn.countAll<string>().as("n"))
+      .where(
+        "tokenHash",
+        "in",
+        [first, second, fromCode].map((tokens) =>
+          sha256Hex(tokens.refresh_token),
+        ),
+      )
+      .executeTakeFirstOrThrow();
+    expect(left.n).toBe("0");
   });
 
   it("refuses a refresh token past its time, and deletes what ran out", async () => {
@@ -399,7 +512,6 @@ describe("oauth authorization code", () => {
     await db
       .updateTable("oauthAuthorizationCodes")
       .set({ expiresAt: new Date(Date.now() - 1_000) })
-      .where("usedAt", "is", null)
       .execute();
     expect(
       await refusal(

@@ -15,6 +15,16 @@ first.
   through the API, MCP's `list_records` and a script's `records.list`. It
   answered `invalid_offset`, though the request named no offset.
 
+### Security
+
+- A code or a refresh token of an application, given a second time, ends the
+  grant it gave, renewals included, and the person's sign-in trail says so
+  ("An application's code or renewal used twice"). Both were refused before,
+  and the grant went on: whoever held a copy could keep it alive alongside the
+  application. **An application that renews one grant from two places at once,
+  or retries a renewal whose answer it lost, now loses the grant** and asks the
+  person again: renew from one place, one request at a time.
+
 ## 0.29.2 - 2026-12-15
 
 ### Added

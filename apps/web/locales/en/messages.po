@@ -3178,6 +3178,10 @@ msgstr "An application asks a person for access to bases they choose, then calls
 msgid "An application's code"
 msgstr "An application's code"
 
+#: components/admin/sign-in-trail.tsx
+msgid "An application's code or renewal used twice"
+msgstr "An application's code or renewal used twice"
+
 #: components/admin/limits-tab.tsx
 msgid "An application's renewal"
 msgstr "An application's renewal"
