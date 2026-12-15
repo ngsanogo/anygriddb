@@ -208,6 +208,9 @@ describe("a table read page after page", () => {
       { after: coded("4:1:2:3") },
       { after: coded("4:1:99999999999999999999") },
       { after: next ?? "", sort: "n" },
+      // A count past what an offset may skip, in either order.
+      { after: coded("999999999999") },
+      { after: coded("999999999999"), sort: "n" },
     ]) {
       await expect(
         listRecords(deps, actor, tableId, query),
