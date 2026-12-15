@@ -18,6 +18,7 @@ import {
   ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
+import { keyColumnNames } from "./acl.js";
 import { sql } from "kysely";
 import { readerAccess, readerEngine } from "./acl.js";
 import { changedKeys } from "./audit-keys.js";
@@ -179,7 +180,11 @@ export async function baseActivity(
       "rows.read",
     ),
   );
-  const access = readerAccess(reader, readable);
+  const access = readerAccess(
+    reader,
+    readable,
+    keyColumnNames(readable, catalog.columns),
+  );
   const tables = readable.filter((table) => !access?.rowFilter(table.id));
   if (tables.length === 0) return { events: [], next: null };
 

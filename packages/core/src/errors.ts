@@ -179,6 +179,11 @@ export const ERRORS = {
   rule_needs_table_role: [BAD, "A rule needs a role on its table"],
   /** Whoever manages a table sets its rules: none narrows them. */
   rule_binds_no_manager: [BAD, "A rule does not narrow who manages the table"],
+  /**
+   * A column of a client table's key is the row's id, so a field rule
+   * cannot hide it or show it on some rows only.
+   */
+  key_column_shown: [BAD, "A key column stays visible"],
   /** Someone holds no role of their own on the base to give table by table. */
   no_base_role: [BAD, "No role of their own on the base"],
   invalid_relation: [BAD, "Invalid relation"],

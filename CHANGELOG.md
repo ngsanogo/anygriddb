@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A field rule on a client's table cannot hide a column of the table's key,
+  nor show it on some rows only: that column is the row's id, so it stays
+  visible. A rule saved earlier that hid one no longer does.
+
 ## 0.29.4 - 2026-12-15
 
 ### Removed
