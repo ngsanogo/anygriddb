@@ -37,6 +37,8 @@ export type CatalogRows = {
       timeZone: string;
       sideSchema: string | null;
       serverVersion?: string | null;
+      /** What the id of a row without a key is keyed with: never shown. */
+      contentSecret: string;
     }
   >;
   /** The version of AnyGridDB's own PostgreSQL, which reads its tables. */
@@ -203,6 +205,13 @@ function toEngineTable(
           schema: table.externalSchema,
           name: table.externalName,
           key: table.externalKey,
+          // A row without a key is named by its content, keyed by this.
+          ...(table.externalKey.length === 0
+            ? {
+                contentSecret:
+                  rows.sources.get(table.sourceId)?.contentSecret ?? "",
+              }
+            : {}),
           // The fields AnyGridDB added live in the source's side schema.
           ...(table.externalSide && rows.sources.get(table.sourceId)?.sideSchema
             ? {
@@ -567,6 +576,7 @@ export async function loadCatalogRows(
             "timeZone",
             "sideSchema",
             "serverVersion",
+            "contentSecret",
           ])
           .where("id", "in", sourceIds)
           .execute();

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { FieldType } from "../field-types";
-import { MYSQL, POSTGRES, type SqlDialect } from "./dialect";
+import { MARIADB, MYSQL, POSTGRES, type SqlDialect } from "./dialect";
+import { ORACLE } from "./dialect-oracle";
+import { SQLSERVER } from "./dialect-sqlserver";
 import type { EngineColumn, EngineTable, PhysicalColumn } from "./engine";
 import {
   columnSql,
@@ -27,6 +29,9 @@ const column = (
     ? { physical: { name, type: "text", zone: "UTC", ...physical } }
     : {}),
 });
+
+/** A source's secret, as migration 0193 makes one. */
+const SECRET = "ab".repeat(16);
 
 const native: EngineTable = {
   id: "tbl1",
@@ -159,12 +164,48 @@ describe("how a row is named and ordered", () => {
     expect(idSql(client(), "r")).toBe(
       POSTGRES.keyId([{ sql: `r."code"`, type: "varchar(10)" }]),
     );
-    const view = client({ dialect: "mysql", key: [] }, [
+    const view = client({ dialect: "mysql", key: [], contentSecret: SECRET }, [
       column("a", {}),
       column("b"),
       column("c", {}),
     ]);
-    expect(idSql(view, "r")).toBe(MYSQL.contentId("r", [`r."a"`, `r."c"`]));
+    expect(idSql(view, "r")).toBe(
+      MYSQL.contentId("r", [`r."a"`, `r."c"`], SECRET),
+    );
+  });
+
+  it("keys the id of a row without a key with its source's secret, or reads none", () => {
+    const columns = [column("a", {}), column("b", {})];
+    const keyed = (contentSecret?: string) =>
+      idSql(
+        client(
+          {
+            key: [],
+            ...(contentSecret === undefined ? {} : { contentSecret }),
+          },
+          columns,
+        ),
+        "r",
+      );
+    expect(keyed(SECRET)).toBe(`md5('${SECRET}' || md5(row_to_json(r)::text))`);
+    expect(keyed(SECRET.replace("a", "c"))).not.toBe(keyed(SECRET));
+    // Each engine keys the digest with it.
+    for (const dialect of [POSTGRES, MYSQL, MARIADB, SQLSERVER, ORACLE]) {
+      expect(dialect.contentId("r", [`r."a"`], SECRET)).toContain(
+        `'${SECRET}'`,
+      );
+    }
+    for (const secret of [
+      undefined,
+      "",
+      SECRET.toUpperCase(),
+      `${SECRET}0`,
+      `${SECRET.slice(1)}'`,
+    ]) {
+      expect(() => keyed(secret)).toThrow(
+        expect.objectContaining({ code: "internal_error" }),
+      );
+    }
   });
 
   it("orders rows by AnyGridDB's sequence, the key, or the row's id", () => {
@@ -173,7 +214,7 @@ describe("how a row is named and ordered", () => {
       `r."a"`,
       `r."b"`,
     ]);
-    const view = client({ key: [] }, [column("a", {})]);
+    const view = client({ key: [], contentSecret: SECRET }, [column("a", {})]);
     expect(stableOrderSql(view, "r")).toEqual([idSql(view, "r")]);
   });
 

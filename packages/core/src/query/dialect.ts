@@ -232,8 +232,12 @@ export interface SqlDialect {
    * value back whole, so that the id names its row and no other.
    */
   keyId(columns: readonly KeyColumn[]): string;
-  /** A row's id for a table or view without a key: its content. */
-  contentId(alias: string, columns: readonly string[]): string;
+  /**
+   * A row's id for a table or view without a key: the digest of its
+   * source's secret and of the digest of its content, lowercase
+   * hexadecimal. `secret` is 32 hexadecimal digits, checked by the caller.
+   */
+  contentId(alias: string, columns: readonly string[], secret: string): string;
   /** A key, or a key column of the declared `type`, as text. */
   keyText(sql: string, type?: string): string;
   /** ` LIMIT … OFFSET …`, two whole numbers the engine checked. */
@@ -739,7 +743,8 @@ export const POSTGRES: SqlDialect = {
     columns.length === 1
       ? `(${columns[0]?.sql ?? ""})::text`
       : `jsonb_build_array(${columns.map((column) => column.sql).join(", ")})::text`,
-  contentId: (alias) => `md5(row_to_json(${alias})::text)`,
+  contentId: (alias, _columns, secret) =>
+    `md5('${secret}' || md5(row_to_json(${alias})::text))`,
   keyText: (sql) => `${sql}::text`,
   limitOffset: (limit, offset, bind) =>
     ` limit ${bind(limit)} offset ${bind(offset)}`,
@@ -1569,10 +1574,10 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
       columns.length === 1
         ? `cast(${columns[0]?.sql ?? ""} as char)`
         : `cast(json_array(${columns.map((column) => column.sql).join(", ")}) as char)`,
-    contentId: (_alias, columns) =>
+    contentId: (_alias, columns, secret) =>
       columns.length === 0
         ? unavailable("contentId")
-        : `md5(json_array(${columns.join(", ")}))`,
+        : `md5(concat('${secret}', md5(json_array(${columns.join(", ")}))))`,
     keyText: (sql) => `cast(${sql} as char)`,
     textCollation: (physical) => {
       const type = typeName(physical.type);

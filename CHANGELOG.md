@@ -8,6 +8,18 @@ first.
 
 ## Unreleased
 
+### Security
+
+- A row of a client's view without a key is named by a digest of its content
+  keyed by a secret of its source's, made for each source as the instance
+  upgrades and never shown. An id made of the content alone said something of
+  values that a field rule hid, or that a shared link did not give. **Such rows
+  take new ids once.** Their comments and notifications, what an automation
+  watches or did, and what a webhook sent follow them; a link or a program that
+  kept an id will not find its row again.
+  A copy of such a view is read live from the upgrade until it is made again,
+  which the instance does as it starts.
+
 ### Removed
 
 - Limits and usage, in Administration, no longer lists "An import's working

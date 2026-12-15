@@ -1131,6 +1131,7 @@ export interface SourceLoadMinute {
 export interface Sources {
   checkedAt: Timestamp | null;
   connectionLimit: Generated<number>;
+  contentSecret: Generated<string>;
   createdAt: Generated<Timestamp>;
   createdBy: string | null;
   database: string;

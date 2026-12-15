@@ -152,10 +152,15 @@ export function keyColumns(table: EngineTable, alias: string): KeyColumn[] {
   }));
 }
 
+/** A source's secret as `contentId` takes it: nothing else is written in SQL. */
+const CONTENT_SECRET = /^[0-9a-f]{32}$/;
+
 /**
  * The id a client sees for a row: AnyGridDB's uuid, or a client table's key
  * as text (several key columns as a JSON array). A view without a key
- * names a row by its content.
+ * names a row by its content, keyed by its source's secret, so that an id
+ * says nothing of a value its reader may not see: a field a rule hides, or
+ * one a link does not give.
  */
 export function idSql(table: EngineTable, alias: string): string {
   if (!table.external) return `${alias}."id"`;
@@ -164,6 +169,10 @@ export function idSql(table: EngineTable, alias: string): string {
   const dialect = dialectOf(table);
   const key = table.external.key;
   if (key.length > 0) return dialect.keyId(keyColumns(table, alias));
+  const secret = table.external.contentSecret;
+  if (secret === undefined || !CONTENT_SECRET.test(secret)) {
+    throw new AppError("internal_error", "content secret");
+  }
   return dialect.contentId(
     alias,
     table.columns.flatMap((column) =>
@@ -171,6 +180,7 @@ export function idSql(table: EngineTable, alias: string): string {
         ? [`${alias}.${quoteExternalIdent(column.physical.name)}`]
         : [],
     ),
+    secret,
   );
 }
 

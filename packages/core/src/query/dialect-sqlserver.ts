@@ -530,10 +530,10 @@ export const SQLSERVER: SqlDialect = {
     columns.length === 1
       ? keyText(columns[0]?.sql ?? "", columns[0]?.type)
       : `(select ${columns.map((column, index) => `${column.sql} as "k${String(index)}"`).join(", ")} for json path, without_array_wrapper, include_null_values)`,
-  contentId: (_alias, columns) =>
+  contentId: (_alias, columns, secret) =>
     columns.length === 0
       ? unavailable("contentId")
-      : `lower(convert(char(32), hashbytes('MD5', (select ${columns.join(", ")} for json path, without_array_wrapper)), 2))`,
+      : `lower(convert(char(32), hashbytes('MD5', '${secret}' + lower(convert(char(32), hashbytes('MD5', (select ${columns.join(", ")} for json path, without_array_wrapper)), 2))), 2))`,
   keyText,
   // Whole numbers the engine checked, written out.
   limitOffset: (limit, offset) => {
