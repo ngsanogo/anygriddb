@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.29.3 - 2026-12-15
+
 ### Fixed
 
 - A list's `after` that holds a count no page gave, past what `offset` may skip,
