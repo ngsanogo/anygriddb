@@ -675,8 +675,9 @@ export async function listRecords(
       budget: actor.readBudget,
     },
   ).catch((error: unknown) => {
-    // A place that is not one of this table's, as its order refuses it.
-    throw from.after !== undefined &&
+    // A place that is not one of this table's, as its order refuses it,
+    // or a count no page gave: the cursor is refused, not an offset.
+    throw query.data.after !== undefined &&
       error instanceof AppError &&
       (error.code === "invalid_offset" || error.code === "invalid_row_id")
       ? new AppError("invalid_query", "after")

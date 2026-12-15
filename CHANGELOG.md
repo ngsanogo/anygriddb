@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A list's `after` that holds a count no page gave, past what `offset` may skip,
+  is refused as every such `after` is, `invalid_query` with the detail `after`,
+  through the API, MCP's `list_records` and a script's `records.list`. It
+  answered `invalid_offset`, though the request named no offset.
+
 ### Security
 
 - A code or a refresh token of an application, given a second time, ends the
