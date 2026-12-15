@@ -18,6 +18,15 @@ updates:
       default-days: 7
     versioning-strategy: increase
     open-pull-requests-limit: 10
+    # A package patched under patches/ (patchedDependencies in
+    # pnpm-workspace.yaml) holds its patch to the exact version it was made
+    # for: the updater cannot move it, and failed each week on mysql2. It is
+    # moved by hand, its patch made again or dropped once the package does
+    # what the patch adds. Its alerts still come.
+    ignore:
+      - dependency-name: exceljs
+      - dependency-name: mysql2
+      - dependency-name: unzipper
     labels:
       - dependencies
     commit-message:
