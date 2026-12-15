@@ -21,6 +21,7 @@ import {
   revertRowInputSchema,
   roleGrants,
   rowsAggregateInputSchema,
+  rowsFindInputSchema,
   rowsGetInputSchema,
   rowsPrintInputSchema,
   rowsReadInputSchema,
@@ -53,6 +54,7 @@ import {
 } from "../data/comments.js";
 import { assertJobCapacity, enqueueJob } from "../jobs.js";
 import { readerEngine } from "../data/acl.js";
+import { findInBase } from "../data/base-find.js";
 import { splitRowFields } from "../data/split-row-fields.js";
 import { listExternalTrash } from "../sources/writes.js";
 import { readClientHistory } from "../sources/row-history.js";
@@ -337,6 +339,31 @@ export const rowsRouter = t.router({
           offset: spec.offset ?? 0,
           viewFilterBroken: undefined as FilterFault | undefined,
         };
+      }),
+    ),
+  /**
+   * Rows of one base that hold the text, in the tables this person may
+   * read. A role on one table is enough to search that table.
+   */
+  find: asking({ asks: ["rows.read"] })
+    .input(rowsFindInputSchema)
+    .query(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const access = await guardBase(
+          ctx,
+          input.baseId,
+          "rows.read",
+          false,
+          "tables",
+        );
+        return findInBase(
+          ctx.db,
+          { userId: access.user.id, bindings: access.bindings },
+          input.baseId,
+          input.search,
+          input.limit,
+          ctx.readBudget,
+        );
       }),
     ),
   get: asking({ asks: ["rows.read"], also: ["data.export"] })

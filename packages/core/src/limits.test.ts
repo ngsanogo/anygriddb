@@ -148,6 +148,7 @@ describe("the catalogue of limits", () => {
       "cell.files": 20,
       "link.embed_origins": 20,
       "filter.depth": 5,
+      "find.hits": 20,
       "filter.conditions": 100,
       "formula.nodes": 500,
       "formula.depth": 40,

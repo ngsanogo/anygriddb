@@ -13,6 +13,9 @@ first.
 - A date or an instant takes an earliest and a latest, both included, set
   on the field. A value already stored stays until it is changed. One
   outside is refused as `value_out_of_range`, as a number is.
+- The command palette finds rows of the open base by a word in their fields.
+  It reads the tables that person may read, a few rows of each, and says when
+  more remain. Open the table to search it in full.
 
 ### Fixed
 
