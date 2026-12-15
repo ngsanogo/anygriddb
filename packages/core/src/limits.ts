@@ -501,7 +501,6 @@ export const LIMITS = {
   "retention.queued_import_seconds": fixed("seconds", 7200, "request"),
   "retention.staged_workbook_seconds": fixed("seconds", 1800, "request"),
   "retention.queued_workbook_seconds": fixed("seconds", 7200, "request"),
-  "retention.parse_folder_ms": fixed("milliseconds", 3_600_000, "instance"),
   // More of an automation's shape.
   "automation.script_log_lines": fixed("items", 50, "automation"),
   "automation.script_log_chars": fixed("characters", 500, "automation"),

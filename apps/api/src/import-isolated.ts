@@ -1,11 +1,10 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { mkdtempSync } from "node:fs";
-import { readdir, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { AppError, type ImportFormat, ceilingOf } from "@anygriddb/core";
 import { confinedArgs } from "./confined-process.js";
+import { folderPrefix } from "./files/local-folder.js";
 import type {
   ImportPreview,
   Inflation,
@@ -189,32 +188,6 @@ export function readerArgs(input: {
       });
 }
 
-/** The folders parsers write their temporary files in. */
-const PARSE_FOLDER = "anygriddb-parse-";
-
-/** Past this age, a parser's folder was left by a process that died. */
-const PARSE_FOLDER_MAX_AGE_MS = ceilingOf("retention.parse_folder_ms");
-
-/**
- * Removes what parsers of a process that died left behind. The folders of
- * a parser still running, which another process may hold, are recent.
- */
-export async function purgeParseLeftovers(
-  now: number = Date.now(),
-): Promise<number> {
-  const root = tmpdir();
-  let removed = 0;
-  for (const name of await readdir(root)) {
-    if (!name.startsWith(PARSE_FOLDER)) continue;
-    const path = join(root, name);
-    const { mtimeMs } = await stat(path);
-    if (now - mtimeMs < PARSE_FOLDER_MAX_AGE_MS) continue;
-    await rm(path, { recursive: true, force: true });
-    removed += 1;
-  }
-  return removed;
-}
-
 /**
  * A process for one task, with a capped heap, and its replies in the order
  * they come. A reply waited for longer than `timeMs`, a crash, or an exit
@@ -233,7 +206,7 @@ class FileReader {
 
   constructor(task: ReaderTask, { heapMb, entry }: ParseLimits) {
     const code = entry ?? readerEntry();
-    this.folder = mkdtempSync(join(tmpdir(), PARSE_FOLDER));
+    this.folder = mkdtempSync(folderPrefix("parse"));
     const child = fork(code, [], {
       execArgv: readerArgs({
         entry: code,
