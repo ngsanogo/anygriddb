@@ -8,11 +8,20 @@ first.
 
 ## Unreleased
 
-### Fixed
+### Removed
 
 - Limits and usage, in Administration, no longer lists six limits that held
   nothing: five were of the MongoDB and OpenSearch sources that 0.29.0
   removed, and one of a CSV export that a job has replaced.
+
+### Fixed
+
+- A file of 2 MiB or more is sent again to an object store whose certificate
+  a private authority signed, the stack's own included (`compose.s3.yml`).
+  Since 0.28.0 the instance asked the store for such a file without the
+  authority named by `S3_CA_FILE`, and told the person who sent it that the
+  file storage could not be reached. If you set `NODE_EXTRA_CA_CERTS` for it,
+  as 0.29.1's notes said, you may take it out.
 
 ## 0.29.1 - 2026-12-15
 
