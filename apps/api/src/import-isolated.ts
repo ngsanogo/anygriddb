@@ -2,7 +2,12 @@ import { type ChildProcess, fork } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { AppError, type ImportFormat, ceilingOf } from "@anygriddb/core";
+import {
+  AppError,
+  IMPORT_FORMATS,
+  type ImportFormat,
+  ceilingOf,
+} from "@anygriddb/core";
 import { confinedArgs } from "./confined-process.js";
 import { folderPrefix } from "./files/local-folder.js";
 import type {
@@ -148,6 +153,106 @@ export type ReaderTask =
       inflated: Inflation;
     };
 
+const FORMATS = new Set<string>(IMPORT_FORMATS);
+
+/** A value the reader may send: JSON, and `undefined`, which its rows hold. */
+function plainReply(value: unknown, depth: number): boolean {
+  if (depth > 12) return false;
+  if (value === undefined || value === null || typeof value === "boolean") {
+    return true;
+  }
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value === "string") return value.length <= 2_000_000;
+  if (Array.isArray(value)) {
+    return (
+      value.length <= 100_000 &&
+      value.every((item) => plainReply(item, depth + 1))
+    );
+  }
+  if (typeof value !== "object") return false;
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  const entries = Object.entries(value);
+  return (
+    entries.length <= 200 &&
+    entries.every(([, item]) => plainReply(item, depth + 1))
+  );
+}
+
+function sheetShape(value: unknown): value is SheetShape {
+  if (!plainReply(value, 0) || value === null || typeof value !== "object") {
+    return false;
+  }
+  const shape = value as SheetShape;
+  return (
+    FORMATS.has(shape.format) &&
+    Array.isArray(shape.headers) &&
+    shape.headers.every((header) => typeof header === "string") &&
+    Number.isInteger(shape.headerLine) &&
+    Number.isInteger(shape.total)
+  );
+}
+
+function sheetRow(value: unknown): value is SheetRow {
+  if (!plainReply(value, 0) || value === null || typeof value !== "object") {
+    return false;
+  }
+  const row = value as SheetRow;
+  return (
+    Number.isInteger(row.line) &&
+    Array.isArray(row.cells) &&
+    row.cells.every((cell) => typeof cell === "string")
+  );
+}
+
+/**
+ * A reply from the reader, or none when it is not one: the process is
+ * confined, and what it sends is read as data before anything is kept.
+ */
+export function readerReply(raw: unknown): ReaderReply | undefined {
+  if (!plainReply(raw, 0) || raw === null || typeof raw !== "object") {
+    return undefined;
+  }
+  const kind = (raw as { kind?: unknown }).kind;
+  if (kind === "ready" || kind === "done") return { kind };
+  if (kind === "error") {
+    const code = (raw as { code?: unknown }).code;
+    return code === "invalid_import" || code === "import_too_large"
+      ? { kind, code }
+      : undefined;
+  }
+  if (kind === "scan") {
+    const reply = raw as { shape?: unknown; preview?: unknown };
+    return sheetShape(reply.shape) && plainReply(reply.preview, 0)
+      ? {
+          kind,
+          shape: reply.shape,
+          preview: reply.preview as ImportPreview,
+        }
+      : undefined;
+  }
+  if (kind === "workbook") {
+    const sheets = (raw as { sheets?: unknown }).sheets;
+    return Array.isArray(sheets) &&
+      sheets.every(
+        (sheet) =>
+          plainReply(sheet, 0) &&
+          sheet !== null &&
+          typeof sheet === "object" &&
+          sheetShape((sheet as WorkbookSheet).shape),
+      )
+      ? { kind, sheets: sheets as WorkbookSheet[] }
+      : undefined;
+  }
+  if (kind === "batch") {
+    const rows = (raw as { rows?: unknown }).rows;
+    return Array.isArray(rows) && rows.every((row) => sheetRow(row))
+      ? { kind, rows }
+      : undefined;
+  }
+  return undefined;
+}
+
 /** What it answers. Only the refusals a person can act on cross over. */
 export type ReaderReply =
   | { kind: "ready" }
@@ -222,7 +327,11 @@ class FileReader {
     });
     this.child = child;
     child.on("message", (raw) => {
-      const reply = raw as ReaderReply;
+      const reply = readerReply(raw);
+      if (!reply) {
+        this.fail(new AppError("invalid_import"));
+        return;
+      }
       if (reply.kind === "ready") {
         this.tell(task);
         return;

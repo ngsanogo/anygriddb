@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A reply from the process that reads an import file is kept only when it
+  is one of the replies that process sends. Anything else ends the read.
+
 ## 0.29.4 - 2026-12-15
 
 ### Removed

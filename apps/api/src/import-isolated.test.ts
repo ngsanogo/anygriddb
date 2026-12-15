@@ -24,6 +24,7 @@ import {
   ReadPlaces,
   readerArgs,
   readImportFileIsolated,
+  readerReply,
   scanImportFileIsolated,
 } from "./import-isolated.js";
 import {
@@ -362,7 +363,11 @@ describe("the process a file is read in", () => {
     const entry = await readerThat(`
       process.once("message", () => {
         const headers = Object.keys(process.env).sort();
-        process.send({ kind: "scan", shape: { headers }, preview: {} });
+        process.send({
+          kind: "scan",
+          shape: { format: "csv", headers, headerLine: 1, total: 0 },
+          preview: { headers, sample: [], total: 0 },
+        });
       });
       process.send({ kind: "ready" });`);
     vi.stubEnv("READER_PROBE_SECRET", "secret");
@@ -388,6 +393,48 @@ describe("the process a file is read in", () => {
     await new Promise((resolve) => child.once("message", resolve));
     child.disconnect();
     expect(await ended).toBe(0);
+  });
+});
+
+describe("a reply from the reader", () => {
+  const shape = {
+    format: "csv" as const,
+    headers: ["Name"],
+    headerLine: 1,
+    total: 1,
+  };
+
+  it("keeps a scan, a batch and a refusal it knows", () => {
+    expect(readerReply({ kind: "ready" })).toEqual({ kind: "ready" });
+    expect(
+      readerReply({
+        kind: "scan",
+        shape,
+        preview: { headers: ["Name"], sample: [["Initech"]], total: 1 },
+      })?.kind,
+    ).toBe("scan");
+    expect(
+      readerReply({ kind: "batch", rows: [{ line: 2, cells: ["Initech"] }] })
+        ?.kind,
+    ).toBe("batch");
+    expect(readerReply({ kind: "error", code: "import_too_large" })).toEqual({
+      kind: "error",
+      code: "import_too_large",
+    });
+  });
+
+  it("drops a reply that is not data, or not a reply", () => {
+    expect(readerReply({ kind: "scan" })).toBeUndefined();
+    expect(
+      readerReply({ kind: "batch", rows: [{ line: 2, cells: [1] }] }),
+    ).toBeUndefined();
+    expect(
+      readerReply({ kind: "error", code: "access_denied" }),
+    ).toBeUndefined();
+    expect(readerReply("ready")).toBeUndefined();
+    expect(
+      readerReply({ kind: "ready", run: () => undefined }),
+    ).toBeUndefined();
   });
 });
 
