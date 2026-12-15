@@ -515,16 +515,29 @@ export async function openAdmin(
 }
 
 /**
- * Opens a base's settings once the page has read and drawn its parts.
- * Each part grows as its read answers, and what lies below it moves: a
- * button pressed as it moves is released off it, and nothing is asked.
+ * Opens a page once it has read and drawn its parts. Each part grows as
+ * its read answers, and what lies below it moves: a button pressed as it
+ * moves is released off it, and nothing is asked.
  */
+async function openOnceRead(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await page.waitForLoadState("networkidle");
+}
+
+/** Opens a base's settings once they are drawn. */
 export async function openBaseSettings(
   page: Page,
   base: string,
 ): Promise<void> {
-  await page.goto(`${base}/settings`);
-  await page.waitForLoadState("networkidle");
+  await openOnceRead(page, `${base}/settings`);
+}
+
+/**
+ * Opens the account's page once it is drawn: the notifications' table
+ * grows there above the password and the second factor.
+ */
+export async function openAccountSettings(page: Page): Promise<void> {
+  await openOnceRead(page, "/settings");
 }
 
 /**
