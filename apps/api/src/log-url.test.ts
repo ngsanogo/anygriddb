@@ -21,6 +21,22 @@ describe("logUrl", () => {
     expect(logUrl("/signup?next=%2F")).toBe("/signup?…");
   });
 
+  it("masks the key of a record named in its path", () => {
+    expect(logUrl("/api/v1/tables/t1/records/ada%40example.org")).toBe(
+      "/api/v1/tables/t1/records/…",
+    );
+    expect(logUrl("/api/v1/tables/t1/records/42/transition?x=1")).toBe(
+      "/api/v1/tables/t1/records/…/transition?…",
+    );
+    // A list of records names none.
+    expect(logUrl("/api/v1/tables/t1/records")).toBe(
+      "/api/v1/tables/t1/records",
+    );
+    expect(logUrl("/api/v1/tables/t1/records/")).toBe(
+      "/api/v1/tables/t1/records/",
+    );
+  });
+
   it("keeps other paths, without their query string", () => {
     expect(logUrl("/trpc/share.view?input=%7B%22token%22%3A%22x%22%7D")).toBe(
       "/trpc/share.view?…",
