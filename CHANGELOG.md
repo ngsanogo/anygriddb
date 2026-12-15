@@ -8,17 +8,7 @@ first.
 
 ## Unreleased
 
-### Security
-
-- A row of a client's view without a key is named by a digest of its content
-  keyed by a secret of its source's, made for each source as the instance
-  upgrades and never shown. An id made of the content alone said something of
-  values that a field rule hid, or that a shared link did not give. **Such rows
-  take new ids once.** Their comments and notifications, what an automation
-  watches or did, and what a webhook sent follow them; a link or a program that
-  kept an id will not find its row again.
-  A copy of such a view is read live from the upgrade until it is made again,
-  which the instance does as it starts.
+## 0.29.4 - 2026-12-15
 
 ### Removed
 
@@ -27,11 +17,6 @@ first.
 
 ### Fixed
 
-- A step of a client row's statuses shows the fingerprint of what it sealed
-  only to a reader who may see every field it sealed, and not when those
-  fields are older than the history read. The fingerprint, a digest of the
-  sealed values, was shown to anyone who could read the row's history, a field
-  hidden from them included.
 - A table of a client's database whose host the instance no longer allows is
   refused, `source_host_not_allowed`, without naming the host: whoever reads
   it, in the app, through the API or by a shared link, was told the address of
@@ -57,12 +42,26 @@ first.
 
 ### Security
 
+- A row of a client's view without a key is named by a digest of its content
+  keyed by a secret of its source's, made for each source as the instance
+  upgrades and never shown. An id made of the content alone said something of
+  values that a field rule hid, or that a shared link did not give. **Such rows
+  take new ids once.** Their comments and notifications, what an automation
+  watches or did, and what a webhook sent follow them; a link or a program that
+  kept an id will not find its row again.
+  A copy of such a view is read live from the upgrade until it is made again,
+  which the instance does as it starts.
 - An import into a client's table writes a link, its foreign key, as a link
   written in a cell is: to a table its importer reads, and to a row of it they
   may read. A file that maps such a key for someone who cannot read the table
   it leads to is refused whole; a line whose key names a row outside what
   they may read is refused on its number, `access_denied`, whether that row
   exists or not. Both were written before.
+- A step of a client row's statuses shows the fingerprint of what it sealed
+  only to a reader who may see every field it sealed, and not when those
+  fields are older than the history read. The fingerprint, a digest of the
+  sealed values, was shown to anyone who could read the row's history, a field
+  hidden from them included.
 
 ## 0.29.3 - 2026-12-15
 
