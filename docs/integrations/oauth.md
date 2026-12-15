@@ -73,6 +73,11 @@ ag_…` on `/api/v1` and `/mcp`, limited to the bases the person chose.
 It lives as long as the instance lets a token live, thirty days unless
 the policy is shorter.
 
+A code given a second time is refused, and ends the grant it gave, its
+renewals included: someone else holds it too, and nothing tells which of
+the two is the application. The person's grant is then on the sign-in
+trail as revoked, and the application asks the person again.
+
 ## Renew, and give back
 
 ```sh
@@ -81,10 +86,15 @@ curl https://grid.example.org/oauth/token -u 'agc_…:ags_…' \
 ```
 
 answers a new pair; the earlier access token and refresh token stop
-working. A refresh token lives ninety days and works once. A grant lives,
-renewals included, the longest the instance lets a token live, counted
-from the person's consent: a renewal ends there at the latest, and
-`expires_in` says when; past it, the application asks the person again.
+working. A refresh token lives ninety days and works once: given again,
+it ends the grant, as a code given twice does, the new pair with it. An
+application renews one grant from one place, one request at a time; one
+that retries a renewal whose answer it lost asks the person again.
+
+A grant lives, renewals included, the longest the instance lets a token
+live, counted from the person's consent: a renewal ends there at the
+latest, and `expires_in` says when; past it, the application asks the
+person again.
 
 ```sh
 curl https://grid.example.org/oauth/revoke -u 'agc_…:ags_…' -d token=agr_…

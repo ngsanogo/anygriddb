@@ -79,6 +79,11 @@ export type AuthDetail =
   | "self_service"
   /** One API token created or revoked by its owner. */
   | "self_service_token"
+  /**
+   * An application's grant ended because its code or one of its refresh
+   * tokens was given a second time (`tokens_revoked`).
+   */
+  | "oauth_replay"
   /** Sessions or tokens ended because the identity provider changed the account. */
   | "scim"
   /** Sessions the identity provider said had ended there. */
