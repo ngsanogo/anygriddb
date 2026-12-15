@@ -12,6 +12,7 @@ import {
 import { readClientHistory } from "./row-history.js";
 
 const START = Date.UTC(2026, 0, 1);
+const DIGEST = "cd".repeat(32);
 
 describe("a client row's long history", () => {
   let source: ClientSource;
@@ -125,6 +126,72 @@ describe("a client row's long history", () => {
     expect(read.cut).toBe(true);
     expect(read.events).toHaveLength(HISTORY_PAGE);
     expect(second(read.events.at(-1))).toBe(1);
+  });
+
+  /** A step that seals `values`, then `after` steps between sealed states. */
+  const sealed = async (rowId: string, after: number) => {
+    await source.db
+      .insertInto("externalStatusEvents")
+      .values([
+        {
+          userId: source.actor,
+          tableId: source.tableId,
+          rowId,
+          action: "lock",
+          at: new Date(START),
+          fingerprint: DIGEST,
+          detail: JSON.stringify({
+            from: "draft",
+            to: "locked",
+            step: "lock",
+            values: { label: "Four" },
+          }),
+        },
+        ...Array.from({ length: after }, (_, index) => ({
+          userId: source.actor,
+          tableId: source.tableId,
+          rowId,
+          action: "sign",
+          at: new Date(START + (index + 1) * 1000),
+          fingerprint: DIGEST,
+          detail: JSON.stringify({
+            from: "locked",
+            to: "locked",
+            step: "sign",
+          }),
+        })),
+      ])
+      .execute();
+  };
+  const fingerprints = (read: Awaited<ReturnType<typeof history>>) =>
+    read.events.map((event) => event.fingerprint);
+
+  it("shows a seal's fingerprint to whom may see every field it sealed", async () => {
+    await sealed("6", 1);
+    const read = await history("6");
+    expect(fingerprints(read)).toEqual([DIGEST, DIGEST]);
+    const hiding = await readClientHistory(
+      source.db,
+      source.tableId,
+      "6",
+      (name) => name === "label",
+    );
+    expect(fingerprints(hiding)).toEqual([null, null]);
+    // Another field hidden hides nothing of this seal.
+    const other = await readClientHistory(
+      source.db,
+      source.tableId,
+      "6",
+      (name) => name === "id",
+    );
+    expect(fingerprints(other)).toEqual([DIGEST, DIGEST]);
+  });
+
+  it("withholds a fingerprint whose seal is older than the history read", async () => {
+    await sealed("7", HISTORY_PAGE + 1);
+    const read = await history("7");
+    expect(read.cut).toBe(true);
+    expect(fingerprints(read).every((shown) => shown === null)).toBe(true);
   });
 
   it("counts a row's steps with its writes", async () => {
