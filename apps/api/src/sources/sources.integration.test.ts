@@ -2,6 +2,7 @@
  * Declaring a PostgreSQL source over verified TLS, against a server with a
  * self-signed certificate that the test pastes as an administrator would.
  */
+import { loadBindings } from "../auth/access.js";
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { keyRing } from "../auth/key-ring.js";
 import { removeTable } from "../data/tables.js";
@@ -27,6 +28,7 @@ import {
   errorCode,
   signUpProved,
 } from "../trpc/caller.test-helpers.js";
+import { listRecords } from "../public-api/operations.js";
 import { readPage } from "../data/rows.js";
 import { addColumn, insertBase } from "../data/schema-ops.js";
 import { loadRowScope, updateRows } from "../services/rows.js";
@@ -54,6 +56,9 @@ const settings: SourceSettings = {
   allowedHosts: ["localhost", "127.0.0.1"],
   allowPlaintext: false,
 };
+
+/** Keys written as text, in their numbers' order. */
+const byNumber = (a: string, b: string) => Number(a) - Number(b);
 
 describe("PostgreSQL sources", () => {
   let server: StartedTestContainer | undefined;
@@ -984,6 +989,80 @@ describe("PostgreSQL sources", () => {
     expect(external).not.toHaveProperty("host");
     expect(external).not.toHaveProperty("username");
     expect(JSON.stringify(listed)).not.toContain("readerpass");
+  });
+
+  it("gives a program each record of a client's table once, page after page", async () => {
+    const parcels = (
+      await exposed(
+        "parcels",
+        "create table parcels (id int primary key, town text not null)",
+        "insert into parcels select g, 'town ' || g % 3 from generate_series(1, 25) g",
+      )
+    ).table.id;
+    const towns = (
+      await exposed(
+        "parcel_towns",
+        "create view parcel_towns as select town from parcels",
+      )
+    ).table.id;
+    const api = {
+      db,
+      bus: recordingBus().bus,
+      publicUrl: "https://grid.example.org",
+      log: () => undefined,
+    };
+    const actor = {
+      user: {
+        id: admin,
+        email: "admin@example.com",
+        displayName: "Admin",
+        isAdmin: true,
+        isSupport: false,
+        isAuditor: false,
+        instanceRoles: [],
+      },
+      bindings: await loadBindings(db, admin),
+    };
+    type Page = Awaited<ReturnType<typeof listRecords>>;
+    const list = async (tableId: string, between?: () => Promise<unknown>) => {
+      const read: Page["records"] = [];
+      for (let after: string | null | undefined; after !== null;) {
+        const page: Page = await listRecords(api, actor, tableId, {
+          limit: "10",
+          after,
+        });
+        read.push(...page.records);
+        if (after === undefined) await between?.();
+        after = page.next;
+      }
+      return read;
+    };
+    const ids = (from: number) =>
+      Array.from({ length: 26 - from }, (_, index) => String(index + from));
+    // The client deletes its first row once the first page is read: every
+    // other is given, once.
+    const live = await list(parcels, () =>
+      onClient("delete from parcels where id = 1"),
+    );
+    expect(live.map((record) => record.id)).toEqual(ids(1));
+    // Rows alike of a view without a key have nothing to start after.
+    expect(await list(towns)).toHaveLength(24);
+    // A text that is no key of the table is refused as a record's id is.
+    await expect(
+      listRecords(api, actor, parcels, {
+        after: Buffer.from("10:first").toString("base64url"),
+      }),
+    ).rejects.toMatchObject({ code: "source_query_failed" });
+
+    // A copy is read by a count; a place in the live table is not one in it.
+    const { next } = await listRecords(api, actor, parcels, { limit: "10" });
+    await setTableSync(db, admin, { tableId: parcels, intervalMinutes: 15 });
+    await runSync({ db, bus: api.bus, log: () => undefined }, parcels);
+    const copied = await list(parcels);
+    expect(copied.map((record) => record.id).sort(byNumber)).toEqual(ids(2));
+    await expect(
+      listRecords(api, actor, parcels, { after: next ?? "" }),
+    ).rejects.toMatchObject({ code: "invalid_query", detail: "after" });
   });
 
   it("holds a base's tables in a schema it owns, then drops what it made", async () => {

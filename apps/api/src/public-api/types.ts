@@ -37,8 +37,16 @@ export const listQuerySchema = z.object({
   limit: wholeNumber({ min: 1, max: 1000, fallback: 100 }).describe(
     "Records a page",
   ),
+  after: z
+    .string()
+    .min(1)
+    .max(6_000)
+    .optional()
+    .describe(
+      "The `next` of the page before: the list goes on from there. Send the rest of the query as it was, and no `offset`",
+    ),
   offset: wholeNumber({ min: 0, max: 10_000_000, fallback: 0 }).describe(
-    "Records to skip",
+    "Records to skip. To read every page, send `after` instead: an offset misses a record for each one deleted before it meanwhile",
   ),
   exactTotal: yesOrNo.describe(
     "Count the records of a table read whole, however many it holds. `total` is otherwise estimated past a million, and `totalEstimated` says so",

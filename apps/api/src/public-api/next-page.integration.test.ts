@@ -1,0 +1,218 @@
+/**
+ * A table read by a program page after page, each from the `next` of the
+ * one before (ADR 0208), against a real database, while others write.
+ */
+import { randomBytes } from "node:crypto";
+import type { Database } from "@anygriddb/db";
+import { sql } from "kysely";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadBindings } from "../auth/access.js";
+import { withAudit } from "../data/audit-context.js";
+import { loadEngine } from "../data/engine.js";
+import { insertBase, insertTable } from "../data/schema-ops.js";
+import { createView } from "../data/views.js";
+import { createTestDatabase } from "../test-database.js";
+import { listRecords } from "./operations.js";
+import type { Actor, PublicApiDeps } from "./types.js";
+
+const suffix = randomBytes(6).toString("hex");
+
+describe("a table read page after page", () => {
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  let deps: PublicApiDeps;
+  let actor: Actor;
+  let owner = "";
+  let baseId = "";
+
+  /** A table of `count` rows, `n` from 1, and a statement on it. */
+  async function numbered(name: string, count: number) {
+    const tableId = (
+      await insertTable(db, owner, {
+        baseId,
+        name,
+        columns: [{ name: "n", label: "N", fieldType: "number" }],
+      })
+    ).id;
+    const { physicalName } = await db
+      .selectFrom("dataTables")
+      .select("physicalName")
+      .where("id", "=", tableId)
+      .executeTakeFirstOrThrow();
+    const write = (statement: (table: string) => string) =>
+      withAudit(db, { userId: owner, tableId, source: "web" }, (tx) =>
+        sql.raw(statement(`"${physicalName}"`)).execute(tx),
+      );
+    await write(
+      (table) =>
+        `insert into ${table} ("n") select generate_series(1, ${String(count)})`,
+    );
+    return { tableId, write };
+  }
+
+  type Page = Awaited<ReturnType<typeof listRecords>>;
+
+  /** Every page, as a program reads them; `between` runs after each. */
+  async function pages(
+    tableId: string,
+    query: Record<string, string>,
+    between: (page: Page) => Promise<unknown> = () => Promise.resolve(),
+  ) {
+    const read: Page[] = [];
+    let after: string | null = null;
+    do {
+      const page: Page = await listRecords(deps, actor, tableId, {
+        ...query,
+        ...(after === null ? {} : { after }),
+      });
+      read.push(page);
+      after = page.next;
+      await between(page);
+    } while (after !== null);
+    return read;
+  }
+
+  const numbers = (read: readonly Page[]) =>
+    read.flatMap((page) =>
+      page.records.map((record) => Number(record.fields.n)),
+    );
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("next_page");
+    db = created.db;
+    close = created.close;
+    deps = {
+      db,
+      bus: { publish: () => Promise.resolve() } as never,
+      publicUrl: "https://grid.example.org",
+      log: () => undefined,
+    };
+    const email = `owner-${suffix}@example.org`;
+    owner = (
+      await db
+        .insertInto("users")
+        .values({ email, displayName: "Olive" })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    baseId = (await insertBase(db, owner, { name: "Stock" })).id;
+    actor = {
+      user: {
+        id: owner,
+        email,
+        displayName: "Olive",
+        isAdmin: false,
+        isSupport: false,
+        isAuditor: false,
+        instanceRoles: [],
+      },
+      bindings: await loadBindings(db, owner),
+    };
+  }, 120_000);
+
+  afterAll(async () => {
+    await close?.();
+  });
+
+  it("gives every record it keeps, though some go between two pages", async () => {
+    const { tableId, write } = await numbered("Kept", 25);
+    const gone = ["2, 17", "5"];
+    const read = await pages(tableId, { limit: "10" }, async () => {
+      const some = gone.shift();
+      if (some) {
+        await write((table) => `delete from ${table} where "n" in (${some})`);
+      }
+    });
+    // 2 and 5 were read, then went; 17 went before its page. By a count of
+    // records, 11 and 22 would have been passed over.
+    expect(numbers(read)).toEqual(
+      Array.from({ length: 25 }, (_, index) => index + 1).filter(
+        (n) => n !== 17,
+      ),
+    );
+  });
+
+  it("says how far it is, and stops at the last record", async () => {
+    const { tableId } = await numbered("Counted", 20);
+    const said = (await pages(tableId, { limit: "10" })).map(
+      ({ records, next, ...rest }) => ({
+        read: records.length,
+        more: next !== null,
+        ...rest,
+      }),
+    );
+    expect(said).toEqual([
+      { read: 10, more: true, total: 20, totalEstimated: false, offset: 0 },
+      { read: 10, more: false, total: 20, totalEstimated: false, offset: 10 },
+    ]);
+    // A page asked by its offset goes on the same way.
+    const from = await pages(tableId, { limit: "6", offset: "7" }).catch(
+      (error: unknown) => error,
+    );
+    expect(from).toMatchObject({ code: "invalid_query", detail: "offset" });
+    const { next } = await listRecords(deps, actor, tableId, {
+      limit: "6",
+      offset: "7",
+    });
+    const rest = await listRecords(deps, actor, tableId, {
+      limit: "100",
+      after: next,
+    });
+    expect(numbers([rest])).toEqual([14, 15, 16, 17, 18, 19, 20]);
+    expect(rest).toMatchObject({ total: 20, offset: 13, next: null });
+    // Nothing to read, nothing to go on to.
+    const empty = await numbered("Empty", 0);
+    expect(await listRecords(deps, actor, empty.tableId, {})).toMatchObject({
+      records: [],
+      total: 0,
+      next: null,
+    });
+  });
+
+  it("goes on through a filter, and in a sort's order by a count", async () => {
+    const { tableId } = await numbered("Sorted", 23);
+    const filter = JSON.stringify({
+      conjunction: "and",
+      conditions: [{ column: "n", op: "gt", value: 4 }],
+    });
+    const filtered = await pages(tableId, { limit: "5", filter });
+    expect(numbers(filtered)).toEqual(
+      Array.from({ length: 19 }, (_, index) => index + 5),
+    );
+    expect(filtered.map((page) => page.total)).toEqual([19, 19, 19, 19]);
+    const down = Array.from({ length: 23 }, (_, index) => 23 - index);
+    expect(numbers(await pages(tableId, { limit: "5", sort: "-n" }))).toEqual(
+      down,
+    );
+    // A view's own sort counts as one asked.
+    const { engine } = await loadEngine(db, tableId, () => true);
+    const view = await createView(db, engine, owner, {
+      tableId,
+      name: "Down",
+      viewType: "grid",
+      ownerId: null,
+      config: { sort: [{ column: "n", direction: "desc" }] },
+    });
+    expect(
+      numbers(await pages(tableId, { limit: "5", view: view.id })),
+    ).toEqual(down);
+  });
+
+  it("refuses a place no page gave, or one of another order", async () => {
+    const { tableId } = await numbered("Refused", 9);
+    const { next } = await listRecords(deps, actor, tableId, { limit: "4" });
+    const coded = (text: string) => Buffer.from(text).toString("base64url");
+    for (const query of [
+      { after: "4" },
+      { after: coded("4:7") },
+      { after: coded("4:1:2:3") },
+      { after: coded("4:1:99999999999999999999") },
+      { after: next ?? "", sort: "n" },
+    ]) {
+      await expect(
+        listRecords(deps, actor, tableId, query),
+        JSON.stringify(query),
+      ).rejects.toMatchObject({ code: "invalid_query", detail: "after" });
+    }
+  });
+});
