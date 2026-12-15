@@ -10,6 +10,7 @@ import { AppError } from "@anygriddb/core";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
+import { withAudit } from "../data/audit-context.js";
 import { createTestDatabase } from "../test-database.js";
 import { SourcePools } from "./pools.js";
 import { settledWithin, startRelay } from "./relay.test-helpers.js";
@@ -76,6 +77,54 @@ describe("source pools", () => {
     await close?.();
     await admin.query(`drop database if exists ${name} with (force)`);
     await admin.end();
+  });
+
+  it("refuses a host the instance no longer allows, without naming it", async () => {
+    const url = new URL(inject("adminUrl"));
+    const refusal = (allows: (host: string) => boolean) => {
+      const closed = new SourcePools({
+        db,
+        key,
+        settings: { ...settings, allows },
+        log: () => undefined,
+      });
+      return closed
+        .read(sourceId, (run) => run({ text: "select 1", values: [] }))
+        .then(
+          () => "read",
+          (error: unknown) =>
+            error instanceof AppError
+              ? { code: error.code, detail: error.detail }
+              : String(error),
+        )
+        .finally(() => closed.close());
+    };
+    expect(await refusal(() => false)).toEqual({
+      code: "source_host_not_allowed",
+      detail: undefined,
+    });
+    await withAudit(db, { userId: actor }, (tx) =>
+      tx
+        .updateTable("sources")
+        .set({ replicaHost: "replica.example.test", replicaPort: 5432 })
+        .where("id", "=", sourceId)
+        .execute(),
+    );
+    try {
+      expect(await refusal((host) => host === url.hostname)).toEqual({
+        code: "source_host_not_allowed",
+        detail: undefined,
+      });
+    } finally {
+      await withAudit(db, { userId: actor }, (tx) =>
+        tx
+          .updateTable("sources")
+          .set({ replicaHost: null, replicaPort: null })
+          .where("id", "=", sourceId)
+          .execute(),
+      );
+    }
+    expect(await refusal((host) => host === url.hostname)).toBe("read");
   });
 
   it("compiles no read to machine code, whatever the role asks", async () => {
