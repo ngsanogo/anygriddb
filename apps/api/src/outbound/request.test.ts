@@ -7,6 +7,7 @@ import {
   HOST,
   localHttps,
   pinAgent,
+  privateAddress,
   publicLookup,
   resolvePublic,
 } from "./local-https.test-helpers.js";
@@ -92,6 +93,33 @@ describe("requestOutbound security", () => {
         lookup: lookupAddresses([{ address: "10.0.0.1", family: 4 }], false),
       }),
     ).rejects.toMatchObject({ code: "EBLOCKED" });
+  });
+
+  it("hands a socket a call opened into a private network to no call that refuses one", async () => {
+    const address = privateAddress();
+    const { port, ca } = await localHttps(
+      (_request, response) => {
+        response.writeHead(200);
+        response.end("ok");
+      },
+      [HOST],
+      address,
+    );
+    const call = (allowPrivate: boolean) =>
+      requestOutbound({
+        url: `https://${HOST}:${String(port)}/ok`,
+        method: "GET",
+        maxBytes: 1_024,
+        ca,
+        allowPrivate,
+        resolve: resolvePublic,
+        // Asked only when a socket is made.
+        lookup: lookupAddresses([{ address, family: 4 }], allowPrivate),
+      });
+    // Kept open for the next call that allows it.
+    await expect(call(true)).resolves.toMatchObject({ status: 200 });
+    await expect(call(true)).resolves.toMatchObject({ status: 200 });
+    await expect(call(false)).rejects.toMatchObject({ code: "EBLOCKED" });
   });
 
   it("blocks DNS rebinding to IPv6 loopback at connect time", async () => {

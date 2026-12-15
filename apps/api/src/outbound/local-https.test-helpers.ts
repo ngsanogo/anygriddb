@@ -6,7 +6,9 @@
 import { createPrivateKey, X509Certificate } from "node:crypto";
 import { Agent, createServer, type Server } from "node:https";
 import type { AddressInfo, LookupFunction } from "node:net";
+import { networkInterfaces } from "node:os";
 import { connect as tlsConnect } from "node:tls";
+import { isPrivateAddress } from "../special-addresses.js";
 import { issueAuthority, issueServer } from "../tls/certificate.js";
 
 export const HOST = "hooks.example.org";
@@ -47,6 +49,8 @@ export async function localHttps(
     response: import("node:http").ServerResponse,
   ) => void,
   names: readonly string[] = [HOST],
+  /** Where it listens: this machine's loopback, or another of its addresses. */
+  address = "127.0.0.1",
 ): Promise<{ port: number; ca: string }> {
   const { authority, leaf } = certificates(names);
   const server = createServer(
@@ -54,7 +58,7 @@ export async function localHttps(
     handler,
   );
   servers.push(server);
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => server.listen(0, address, resolve));
   return {
     port: (server.address() as AddressInfo).port,
     ca: authority.cert,
@@ -104,6 +108,25 @@ export function pinAgent(port: number, ca: string): Agent {
   };
   agent.createConnection = dial;
   return agent;
+}
+
+/**
+ * An address of this machine in a private network, as a runner and a
+ * container have: what a call that allows private networks may reach.
+ */
+export function privateAddress(): string {
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      if (
+        !entry.internal &&
+        entry.family === "IPv4" &&
+        isPrivateAddress(entry.address, 4)
+      ) {
+        return entry.address;
+      }
+    }
+  }
+  throw new Error("this machine has no address in a private network");
 }
 
 export const resolvePublic = () =>

@@ -1,7 +1,7 @@
 import { lookup as dnsLookup } from "node:dns";
 import {
+  Agent as HttpsAgent,
   request as httpsRequest,
-  type Agent as HttpsAgent,
   type RequestOptions,
 } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
@@ -178,6 +178,25 @@ function collectHeaders(
 
 type OnceResult = OutboundAnswer & { location: string | undefined };
 
+/**
+ * The sockets kept open between calls, as Node's own agent keeps them, in
+ * one pool for each address policy: a socket's address is checked when it
+ * is made, and one made where private networks are allowed would otherwise
+ * serve, by its name and port alone, a call that refuses them.
+ */
+const SOCKETS = {
+  private: new HttpsAgent({
+    keepAlive: true,
+    scheduling: "lifo",
+    timeout: 5_000,
+  }),
+  public: new HttpsAgent({
+    keepAlive: true,
+    scheduling: "lifo",
+    timeout: 5_000,
+  }),
+};
+
 function requestOnce(
   url: URL,
   call: OutboundCall,
@@ -192,7 +211,12 @@ function requestOnce(
       {
         method: call.method,
         lookup: call.lookup ?? outboundLookup(allowPrivate),
-        ...(call.agent !== undefined ? { agent: call.agent } : {}),
+        agent:
+          call.agent !== undefined
+            ? call.agent
+            : allowPrivate
+              ? SOCKETS.private
+              : SOCKETS.public,
         ...(call.createConnection
           ? { agent: false as const, createConnection: call.createConnection }
           : {}),
