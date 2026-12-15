@@ -171,7 +171,8 @@ describe("oauth authorization code", () => {
     },
   ) {
     return refreshAccessToken(db, {
-      ...client,
+      clientId: client.clientId,
+      clientSecret: client.clientSecret,
       refreshToken: tokens.refresh_token,
     });
   }
@@ -442,14 +443,28 @@ describe("oauth authorization code", () => {
     const { code } = await consent();
     const first = await exchange(code);
     const second = await renewGrant(first);
-    const other = await registerOauthClient(db, admin, {
+    const registered = await registerOauthClient(db, admin, {
       name: "Neighbour bridge",
       redirectUris: [redirectUri],
     });
+    const other = {
+      clientId: registered.clientId,
+      clientSecret: registered.clientSecret,
+    };
     const before = await replaysOnTrail();
 
     expect(await refusal(renewGrant(first, other))).toBe("invalid_input");
-    expect(await refusal(exchange(code, other))).toBe("invalid_input");
+    expect(
+      await refusal(
+        exchangeAuthorizationCode(db, {
+          clientId: other.clientId,
+          clientSecret: other.clientSecret,
+          code,
+          redirectUri,
+          codeVerifier: verifier,
+        }),
+      ),
+    ).toBe("invalid_input");
     expect(
       await refusal(renewGrant({ refresh_token: `agr_${"x".repeat(43)}` })),
     ).toBe("invalid_input");
