@@ -20,7 +20,8 @@
  *   `roleGrants` itself (`hand-refusals.mjs`): what each way in asks is
  *   declared and noted;
  * - a ceiling is declared in the catalogue of limits, never as a constant
- *   of its own (`ceilings.mjs`), but the few named there with why;
+ *   of its own (`ceilings.mjs`), but the few named there with why; and
+ *   a limit of the catalogue is read somewhere, not only shown;
  * - the queries read a type's entry, never test a type by its name
  *   (`type-tests.mjs`);
  * - a decision record and the ones it changes name each other, in their
@@ -34,7 +35,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { adrProblems } from "./adr-links.mjs";
 import { conflictMarkers } from "./conflict-markers.mjs";
-import { CEILING_EXCEPTIONS, ceilingsIn } from "./ceilings.mjs";
+import {
+  CEILING_EXCEPTIONS,
+  ceilingsIn,
+  HELD_APART,
+  LIMIT_LISTS,
+  unheldIn,
+} from "./ceilings.mjs";
 import { handRefusals } from "./hand-refusals.mjs";
 import { imagePnpmProblems } from "./image-pnpm.mjs";
 import { invisibleCharacters } from "./invisible-characters.mjs";
@@ -148,6 +155,7 @@ const NOT_SHIPPED =
   /\.(?:test|test-helpers|integration\.test|spec)\.tsx?$|\/e2e\//;
 const CATALOGUE = "packages/core/src/limits.ts";
 const excepted = new Set(Object.keys(CEILING_EXCEPTIONS));
+const readers = [];
 for (const path of tracked.filter(
   (file) =>
     SOURCE.test(file) &&
@@ -155,7 +163,9 @@ for (const path of tracked.filter(
     file !== CATALOGUE &&
     existsSync(file),
 )) {
-  for (const { name, line } of ceilingsIn(readFileSync(path, "utf8"))) {
+  const text = readFileSync(path, "utf8");
+  if (!LIMIT_LISTS.has(path)) readers.push(text);
+  for (const { name, line } of ceilingsIn(text)) {
     if (excepted.delete(`${path}:${name}`)) continue;
     problems.push(
       `${path}:${line}: ${name} is a ceiling outside the catalogue of limits (packages/core/src/limits.ts)`,
@@ -166,6 +176,10 @@ for (const stale of excepted) {
   problems.push(
     `scripts/ceilings.mjs: ${stale} is excepted, and is no longer there`,
   );
+}
+for (const id of unheldIn(readFileSync(CATALOGUE, "utf8"), readers)) {
+  if (HELD_APART.has(id)) continue;
+  problems.push(`${CATALOGUE}: nothing reads the limit "${id}": remove it`);
 }
 
 for (const path of tracked.filter(

@@ -18,6 +18,12 @@ first.
   `records.list` take it too. A program that sends `offset` goes on as before
   (ADR 0208).
 
+### Removed
+
+- Limits and usage, in Administration, no longer lists six limits that held
+  nothing: five were of the MongoDB and OpenSearch sources that 0.29.0
+  removed, and one of a CSV export that a job has replaced.
+
 ### Fixed
 
 - An export or a print of a client's view without a key holds every row. Past

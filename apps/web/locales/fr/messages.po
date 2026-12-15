@@ -1611,10 +1611,6 @@ msgid "A connection's first bytes"
 msgstr "Premiers octets d’une connexion"
 
 #: components/admin/limits-tab.tsx
-msgid "A CSV file downloaded"
-msgstr "Fichier CSV téléchargé"
-
-#: components/admin/limits-tab.tsx
 msgid "A CSV or text file imported"
 msgstr "Un fichier CSV ou texte importé"
 
@@ -1908,10 +1904,6 @@ msgstr "Une adresse HTTPS publique qui télécharge le fichier. Un lien de parta
 #: lib/errors.ts
 msgid "A reason is required"
 msgstr "Un motif est requis"
-
-#: components/admin/limits-tab.tsx
-msgid "A record's key in a store read by copy"
-msgstr "Clé d’un enregistrement d’un magasin copié"
 
 #: components/admin/limits-tab.tsx
 msgid "A request"
@@ -3169,10 +3161,6 @@ msgstr "Alerte terminée"
 #: components/admin/limits-tab.tsx
 msgid "An answer a script's call reads"
 msgstr "Réponse que lit l’appel d’un script"
-
-#: components/admin/limits-tab.tsx
-msgid "An answer of a store read through its API"
-msgstr "Réponse d’un magasin lu par son API"
 
 #: components/admin/limits-tab.tsx
 msgid "An answer of an import from another product"
@@ -4640,10 +4628,6 @@ msgstr "Replier toutes les bases"
 #: components/views/kanban-view.tsx
 msgid "Collapse column {name}"
 msgstr "Replier la colonne {name}"
-
-#: components/admin/limits-tab.tsx
-msgid "Collections or indices listed"
-msgstr "Collections ou index listés"
 
 #: components/admin/notify-common.tsx
 msgid "Collector address"
@@ -6776,10 +6760,6 @@ msgstr "Champs d’une table"
 msgid "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
 msgstr "Les champs ajoutés aux tables de cette source y sont conservés, une table latérale par table exposée (une base de données sur MySQL et MariaDB, le schéma du compte lui-même sur Oracle). Laissé vide, AnyGridDB les conserve dans sa propre base : ils filtrent une vue, mais ne peuvent ni la trier ni la regrouper. Les tables du client ne sont jamais modifiées."
 
-#: components/admin/limits-tab.tsx
-msgid "Fields read of a collection or an index"
-msgstr "Champs lus d’une collection ou d’un index"
-
 #: components/dashboards/dashboard-board.tsx
 msgid "Figures follow the copy of {date}"
 msgstr "Les chiffres suivent la copie du {date}"
@@ -7886,10 +7866,6 @@ msgstr "Index des vues triées d’une table"
 #: components/admin/alerts-section.tsx
 msgid "Indexes waiting for the tables' owner"
 msgstr "Index en attente du propriétaire des tables"
-
-#: components/admin/limits-tab.tsx
-msgid "Indices listed"
-msgstr "Index listés"
 
 #: components/admin/logs-tab.tsx
 msgid "Info"

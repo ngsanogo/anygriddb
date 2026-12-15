@@ -69,6 +69,35 @@ export function ceilingsIn(text) {
   return found;
 }
 
+/** A limit of the catalogue, at the start of its line: `"family.name": `. */
+const ENTRY = /^[ \t]+"([a-z_]+\.[a-z0-9_]+)":/gm;
+
+/**
+ * The limits `catalogue` declares and none of `sources` names: what reads
+ * them has gone, and Administration shows a ceiling nothing holds.
+ */
+export function unheldIn(catalogue, sources) {
+  return [...catalogue.matchAll(ENTRY)]
+    .map((match) => match[1])
+    .filter((id) => !sources.some((text) => text.includes(`"${id}"`)));
+}
+
+/** Where a limit is listed and not held: the page that shows them. */
+export const LIMIT_LISTS = new Set([
+  "apps/web/components/admin/limits-model.ts",
+  "apps/web/components/admin/limits-tab.tsx",
+]);
+
+/**
+ * The limits a process that reads nothing of the product writes out: its
+ * test holds them equal to the catalogue's (`runner-limits.test.ts`).
+ */
+export const HELD_APART = new Set([
+  "automation.script_log_lines",
+  "automation.script_log_chars",
+  "automation.script_error_chars",
+]);
+
 /** Why a constant that looks like a ceiling is not the catalogue's. */
 const REASONS = {
   format:
