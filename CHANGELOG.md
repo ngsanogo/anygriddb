@@ -10,6 +10,9 @@ first.
 
 ### Fixed
 
+- A failure's log keeps the frames of its stack, each with its file and
+  its line. A line of the message that begins like a frame is left out:
+  a message quotes what failed.
 - A reply from the process that reads an import file is kept only when it
   is one of the replies that process sends. Anything else ends the read.
 
