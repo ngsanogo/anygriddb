@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { trpc } from "../../lib/trpc";
-import { useErrorText } from "../../lib/errors";
+import { refusedAs, useErrorText } from "../../lib/errors";
 import { AuthFrame } from "../auth/auth-frame";
 
 /**
@@ -36,7 +36,13 @@ export function UnsubscribePage({ token }: { token: string }) {
       }
       setState({ status: "invalid" });
     } catch (cause) {
-      setState({ status: "error", message: errorText(cause) });
+      // An address that holds no token at all (one cut short when it was
+      // copied) is a link that is not valid, not a failure to try again.
+      setState(
+        refusedAs(cause, "invalid_input")
+          ? { status: "invalid" }
+          : { status: "error", message: errorText(cause) },
+      );
     }
     setBusy(false);
   }

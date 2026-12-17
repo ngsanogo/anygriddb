@@ -10,6 +10,7 @@ import {
   Loading,
   SkeletonText,
 } from "@anygriddb/ui";
+import { NAME_CHARS } from "@anygriddb/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { Earlier } from "../history/earlier";
 import {
@@ -325,9 +326,9 @@ export function Sidebar({
   const { pinned } = resolveShortcuts(bases, shortcuts.data);
 
   /**
-   * Does something to the catalog and reads it again. A refusal is said
-   * here, and the answer is whether it was done: a dialog that asked
-   * stays open on `false`, and nothing is thrown for a menu to drop.
+   * Does something to the catalog from a menu or a move and reads it again.
+   * A refusal is said here, in a toast, and the answer is whether it was
+   * done: nothing is thrown for a menu to drop.
    */
   async function act(action: () => Promise<unknown>): Promise<boolean> {
     try {
@@ -338,6 +339,16 @@ export function Sidebar({
       toast.error(errorText(cause));
       return false;
     }
+  }
+
+  /**
+   * Does something to the catalog from one of the dialogs below, then reads
+   * it again. A refusal is thrown to the dialog, which says it beside what
+   * was typed and stays open (`useAction`), as a view's dialogs do.
+   */
+  async function change(action: () => Promise<unknown>): Promise<void> {
+    await action();
+    await invalidate();
   }
 
   async function duplicateBase(base: CatalogBase) {
@@ -682,9 +693,10 @@ export function Sidebar({
           onOpenChange={(open) => !open && setDialog(null)}
           title={t`Rename base`}
           label={t`Base name`}
+          maxLength={NAME_CHARS}
           initial={dialog.base.name}
           onSubmit={(name) =>
-            act(() =>
+            change(() =>
               trpc.catalog.updateBase.mutate({ baseId: dialog.base.id, name }),
             )
           }
@@ -714,10 +726,9 @@ export function Sidebar({
           confirmLabel={t`Delete`}
           onConfirm={async () => {
             const base = dialog.base;
-            const done = await act(() =>
+            await change(() =>
               trpc.catalog.deleteBase.mutate({ baseId: base.id }),
             );
-            if (!done) return false;
             trashed(t`Base moved to the trash`, "base", base.id);
             if (params.baseId === base.id) void navigate({ to: "/" });
           }}
@@ -729,9 +740,10 @@ export function Sidebar({
           onOpenChange={(open) => !open && setDialog(null)}
           title={t`New folder in ${{ name: dialog.base.name }}`}
           label={t`Folder name`}
+          maxLength={NAME_CHARS}
           initial=""
           onSubmit={(name) =>
-            act(() =>
+            change(() =>
               trpc.catalog.createFolder.mutate({
                 baseId: dialog.base.id,
                 name,
@@ -746,9 +758,10 @@ export function Sidebar({
           onOpenChange={(open) => !open && setDialog(null)}
           title={t`Rename folder`}
           label={t`Folder name`}
+          maxLength={NAME_CHARS}
           initial={dialog.folder.name}
           onSubmit={(name) =>
-            act(() =>
+            change(() =>
               trpc.catalog.updateFolder.mutate({
                 folderId: dialog.folder.id,
                 name,
@@ -773,7 +786,7 @@ export function Sidebar({
           description={t`Its tables stay in the base, back at the root. The folder itself is removed.`}
           confirmLabel={t`Delete`}
           onConfirm={() =>
-            act(() =>
+            change(() =>
               trpc.catalog.deleteFolder.mutate({
                 folderId: dialog.folder.id,
               }),
@@ -787,20 +800,16 @@ export function Sidebar({
           onOpenChange={(open) => !open && setDialog(null)}
           title={t`New table in ${{ name: dialog.base.name }}`}
           onCreate={async ({ name, columns }) => {
-            let created: { id: string } | undefined;
-            const done = await act(async () => {
-              created = await trpc.catalog.createTable.mutate({
-                baseId: dialog.base.id,
-                name,
-                columns,
-              });
+            const created = await trpc.catalog.createTable.mutate({
+              baseId: dialog.base.id,
+              name,
+              columns,
             });
-            if (!done) return false;
-            if (created)
-              void navigate({
-                to: "/b/$baseId/t/$tableId/{-$viewId}",
-                params: { baseId: dialog.base.id, tableId: created.id },
-              });
+            await invalidate();
+            void navigate({
+              to: "/b/$baseId/t/$tableId/{-$viewId}",
+              params: { baseId: dialog.base.id, tableId: created.id },
+            });
           }}
         />
       ) : null}
@@ -810,9 +819,10 @@ export function Sidebar({
           onOpenChange={(open) => !open && setDialog(null)}
           title={t`Rename table`}
           label={t`Table name`}
+          maxLength={NAME_CHARS}
           initial={dialog.table.name}
           onSubmit={(name) =>
-            act(() =>
+            change(() =>
               trpc.catalog.updateTable.mutate({
                 tableId: dialog.table.id,
                 name,
@@ -876,10 +886,9 @@ export function Sidebar({
           confirmLabel={t`Delete`}
           onConfirm={async () => {
             const table = dialog.table;
-            const done = await act(() =>
+            await change(() =>
               trpc.catalog.deleteTable.mutate({ tableId: table.id }),
             );
-            if (!done) return false;
             trashed(t`Table moved to the trash`, "table", table.id);
             if (params.tableId === table.id)
               void navigate({

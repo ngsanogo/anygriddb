@@ -616,6 +616,19 @@ test("an owner shares a whole base read-only, and anyone with the link reads it"
   await expect(
     reader.getByText("This link does not exist, has expired, or was revoked."),
   ).toBeVisible();
+  // A link cut short when it was copied holds no link at all: it is said
+  // not to exist, with nothing to try again, a view's link as a base's.
+  for (const cut of [link.slice(0, -20), `/s/${token.slice(0, 10)}`]) {
+    await reader.goto(cut);
+    await expect(
+      reader.getByText(
+        "This link does not exist, has expired, or was revoked.",
+      ),
+    ).toBeVisible();
+    await expect(reader.getByRole("button", { name: "Try again" })).toHaveCount(
+      0,
+    );
+  }
   await someone.close();
   expect(blocked).toEqual([]);
 });

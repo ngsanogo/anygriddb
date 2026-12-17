@@ -65,6 +65,17 @@ test.describe("the field dialog", () => {
       .getByRole("navigation", { name: "Bases" })
       .getByRole("button", { name: "Add a table" })
       .click();
+    // A name taken is said in the dialog, which keeps what was typed; a
+    // name is held to the length the server keeps.
+    await dialog.getByLabel("Table name").fill("Samples");
+    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "A table already has this name",
+    );
+    await expect(dialog.getByLabel("Table name")).toHaveValue("Samples");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await dialog.getByLabel("Table name").fill("x".repeat(100));
+    await expect(dialog.getByLabel("Table name")).toHaveValue("x".repeat(80));
     await dialog.getByLabel("Table name").fill("Projects");
     await dialog.getByRole("button", { name: "Create", exact: true }).click();
     await expect(

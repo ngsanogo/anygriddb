@@ -4195,7 +4195,7 @@ msgstr "change column"
 msgid "Change column"
 msgstr "Change column"
 
-#: components/settings/account-settings.tsx
+#: components/settings/password-form.tsx
 msgid "Change the password"
 msgstr "Change the password"
 
@@ -4378,6 +4378,9 @@ msgid "Choose a new password"
 msgstr "Choose a new password"
 
 #: components/auth/auth-page.tsx
+#: components/auth/confirm-signup-page.tsx
+#: components/auth/reset-page.tsx
+#: components/settings/password-form.tsx
 msgid "Choose a password of at least {minLength} characters."
 msgstr "Choose a password of at least {minLength} characters."
 
@@ -5225,7 +5228,7 @@ msgstr "Currency"
 msgid "Current authenticator code"
 msgstr "Current authenticator code"
 
-#: components/settings/account-settings.tsx
+#: components/settings/password-form.tsx
 msgid "Current password"
 msgstr "Current password"
 
@@ -6242,6 +6245,7 @@ msgid "Enter the install token."
 msgstr "Enter the install token."
 
 #: components/auth/auth-page.tsx
+#: components/auth/confirm-signup-page.tsx
 msgid "Enter the name others will see."
 msgstr "Enter the name others will see."
 
@@ -6253,11 +6257,16 @@ msgstr "Enter the password given when signing up instead"
 msgid "Enter your address: we send a link to choose a new password. Your second factor stays as it is."
 msgstr "Enter your address: we send a link to choose a new password. Your second factor stays as it is."
 
+#: components/settings/password-form.tsx
+msgid "Enter your current password."
+msgstr "Enter your current password."
+
 #: components/auth/auth-page.tsx
 msgid "Enter your email address."
 msgstr "Enter your email address."
 
 #: components/auth/auth-page.tsx
+#: components/auth/confirm-signup-page.tsx
 msgid "Enter your password."
 msgstr "Enter your password."
 
@@ -9594,13 +9603,13 @@ msgstr "New owner's email"
 
 #: components/auth/confirm-signup-page.tsx
 #: components/auth/reset-page.tsx
-#: components/settings/account-settings.tsx
+#: components/settings/password-form.tsx
 msgid "New password"
 msgstr "New password"
 
 #: components/auth/confirm-signup-page.tsx
 #: components/auth/reset-page.tsx
-#: components/settings/account-settings.tsx
+#: components/settings/password-form.tsx
 msgid "New password, again"
 msgstr "New password, again"
 
@@ -11019,7 +11028,7 @@ msgstr "Password asked"
 msgid "Password changed"
 msgstr "Password changed"
 
-#: components/settings/account-settings.tsx
+#: components/settings/password-form.tsx
 msgid "Password changed. Your other sessions ended."
 msgstr "Password changed. Your other sessions ended."
 
@@ -15383,6 +15392,10 @@ msgstr "The name before the sender's address. Empty: the instance's name, and wi
 msgid "The name is missing, or holds a sign a name cannot"
 msgstr "The name is missing, or holds a sign a name cannot"
 
+#: components/admin/limits-tab.tsx
+msgid "The name of a base, a table, a view, or a person"
+msgstr "The name of a base, a table, a view, or a person"
+
 #: components/admin/account-actions.tsx
 msgid "The name others see and the address they sign in with. A new address ends the reset links sent to the old one."
 msgstr "The name others see and the address they sign in with. A new address ends the reset links sent to the old one."
@@ -15776,14 +15789,14 @@ msgstr "The trash is empty."
 msgid "The true value."
 msgstr "The true value."
 
-#: components/settings/account-settings.tsx
-msgid "The two new passwords differ"
-msgstr "The two new passwords differ"
+#: components/settings/password-form.tsx
+msgid "The two new passwords differ."
+msgstr "The two new passwords differ."
 
 #: components/auth/confirm-signup-page.tsx
 #: components/auth/reset-page.tsx
-msgid "The two passwords differ"
-msgstr "The two passwords differ"
+msgid "The two passwords differ."
+msgstr "The two passwords differ."
 
 #: components/fields/formula-docs.ts
 msgid "The value when it is text, otherwise empty text."
@@ -16319,6 +16332,10 @@ msgstr "This invitation does not exist or has expired."
 #: components/admin/backups-section.tsx
 msgid "This is not a whole age public key: one starts with age1 and is 62 characters long."
 msgstr "This is not a whole age public key: one starts with age1 and is 62 characters long."
+
+#: components/settings/password-form.tsx
+msgid "This is not your current password."
+msgstr "This is not your current password."
 
 #: components/admin/sessions-tab.tsx
 msgid "This is who is signed in on the instance. Who has a table open is shown as “People here” on that table, not here."

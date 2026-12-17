@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useErrorText } from "../../lib/errors";
+import { newPasswordNeeds, useNeeds } from "../../lib/form-needs";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { AuthFrame } from "./auth-frame";
 import { LoadFailed } from "../shell/load-failed";
@@ -25,7 +26,9 @@ export function ResetPasswordPage({ token }: { token: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const needs = useNeeds();
   const minLength = link.data?.passwordMinLength ?? 12;
+  const shownError = needs.said ?? error;
   return (
     <AuthFrame>
       <h1 className="mb-6 text-display font-semibold">
@@ -58,18 +61,33 @@ export function ResetPasswordPage({ token }: { token: string }) {
       ) : link.data ? (
         <form
           className="flex flex-col gap-3"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (password !== again) {
-              setError(t`The two passwords differ`);
-              return;
-            }
-            setBusy(true);
             setError("");
+            const ready = needs.met(
+              newPasswordNeeds({
+                password,
+                again,
+                minLength,
+                fields: { password: "reset-password", again: "reset-again" },
+                say: {
+                  short: t`Choose a password of at least ${{ minLength }} characters.`,
+                  differ: t`The two passwords differ.`,
+                },
+              }),
+            );
+            if (!ready) return;
+            setBusy(true);
             trpc.auth.resetPassword
               .mutate({ token, password })
               .then(() => setDone(true))
-              .catch((cause: unknown) => setError(errorText(cause)))
+              .catch((cause: unknown) => {
+                setError(errorText(cause));
+                // The button was off while it was sent: the keyboard goes
+                // back to the password to choose again.
+                document.getElementById("reset-password")?.focus();
+              })
               .finally(() => setBusy(false));
           }}
         >
@@ -78,8 +96,8 @@ export function ResetPasswordPage({ token }: { token: string }) {
             id="reset-password"
             type="password"
             autoComplete="new-password"
-            required
-            minLength={minLength}
+            aria-invalid={needs.invalid("reset-password")}
+            aria-describedby="reset-rule"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
@@ -88,12 +106,11 @@ export function ResetPasswordPage({ token }: { token: string }) {
             id="reset-again"
             type="password"
             autoComplete="new-password"
-            required
-            minLength={minLength}
+            aria-invalid={needs.invalid("reset-again")}
             value={again}
             onChange={(event) => setAgain(event.target.value)}
           />
-          <p className="text-xs text-muted-foreground">
+          <p id="reset-rule" className="text-xs text-muted-foreground">
             {t`At least ${{ minLength }} characters, and not a common password.`}
           </p>
           <Button type="submit" disabled={busy}>
@@ -101,9 +118,9 @@ export function ResetPasswordPage({ token }: { token: string }) {
           </Button>
         </form>
       ) : null}
-      {error ? (
+      {shownError ? (
         <p role="alert" className="mt-4 text-sm text-danger">
-          {error}
+          {shownError}
         </p>
       ) : null}
     </AuthFrame>
