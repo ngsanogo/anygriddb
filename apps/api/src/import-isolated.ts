@@ -8,6 +8,7 @@ import {
   type ImportFormat,
   type InferredField,
   ceilingOf,
+  isFieldType,
   isWritableType,
 } from "@anygriddb/core";
 import { confinedArgs } from "./confined-process.js";
@@ -291,13 +292,15 @@ function previewOf(value: unknown): ImportPreview | undefined {
         return undefined;
       }
       const field = item as { fieldType?: unknown };
+      const named = field.fieldType;
       if (
-        typeof field.fieldType !== "string" ||
-        !isWritableType(field.fieldType)
+        typeof named !== "string" ||
+        !isFieldType(named) ||
+        !isWritableType(named)
       ) {
         return undefined;
       }
-      inferred.push({ fieldType: field.fieldType });
+      inferred.push({ fieldType: named });
     }
   }
   const encoding =

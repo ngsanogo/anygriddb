@@ -421,6 +421,20 @@ describe("a reply from the reader", () => {
       kind: "error",
       code: "import_too_large",
     });
+    const kept = readerReply({
+      kind: "scan",
+      shape,
+      preview: {
+        headers: ["Name"],
+        sample: [["Initech"]],
+        total: 1,
+        inferred: [{ fieldType: "text" }],
+      },
+    });
+    expect(kept?.kind).toBe("scan");
+    if (kept?.kind === "scan") {
+      expect(kept.preview.inferred).toEqual([{ fieldType: "text" }]);
+    }
   });
 
   it("drops a reply that is not data, or not a reply", () => {
@@ -465,6 +479,30 @@ describe("a reply from the reader", () => {
     ).toBeUndefined();
     expect(
       readerReply({ kind: "error", code: "access_denied" }),
+    ).toBeUndefined();
+    expect(
+      readerReply({
+        kind: "scan",
+        shape,
+        preview: {
+          headers: ["Name"],
+          sample: [["Initech"]],
+          total: 1,
+          inferred: [{ fieldType: "formula" }],
+        },
+      }),
+    ).toBeUndefined();
+    expect(
+      readerReply({
+        kind: "scan",
+        shape,
+        preview: {
+          headers: ["Name"],
+          sample: [["Initech"]],
+          total: 1,
+          inferred: [{ fieldType: "constructor" }],
+        },
+      }),
     ).toBeUndefined();
     expect(readerReply("ready")).toBeUndefined();
     expect(
