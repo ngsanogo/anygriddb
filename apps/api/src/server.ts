@@ -541,11 +541,13 @@ export async function createApp(deps: {
     db: deps.db,
     bus: deps.bus,
     publicUrl: deps.env.PUBLIC_URL,
+    keys: deps.env.AUTH_ENCRYPTION_KEY,
   });
   registerMcp(app, {
     db: deps.db,
     bus: deps.bus,
     publicUrl: deps.env.PUBLIC_URL,
+    keys: deps.env.AUTH_ENCRYPTION_KEY,
   });
   registerScim(app, {
     db: deps.db,

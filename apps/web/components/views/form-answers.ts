@@ -53,22 +53,50 @@ export function readFormAnswers(
       out[column.name] = [raw as string];
       continue;
     }
-    const reading =
-      column.fieldType === "datetime" && typeof raw === "string"
-        ? { value: formInstant(raw, editZone(dateFormatOf(column))) }
-        : readCellValue(
-            { fieldType: column.fieldType, config: column.config },
-            raw,
-            raw === ownValue(options.given, column.name)
-              ? readingGiven()
-              : options.reading,
-          );
-    if ("refused" in reading || reading.value === undefined) {
+    if (column.fieldType === "datetime" && typeof raw === "string") {
+      const instant = formInstant(raw, editZone(dateFormatOf(column)));
+      const held =
+        instant === undefined
+          ? { value: undefined }
+          : readCellValue(
+              { fieldType: column.fieldType, config: column.config },
+              instant,
+              readingGiven(),
+            );
+      if ("refused" in held && held.refused.code === "value_out_of_range") {
+        problems.push({
+          column: column.name,
+          label,
+          kind: "refused",
+          refused: held.refused,
+        });
+        continue;
+      }
+      if (instant === undefined) {
+        problems.push({
+          column: column.name,
+          label,
+          kind: "refused",
+          refused: undefined,
+        });
+        continue;
+      }
+      out[column.name] = instant;
+      continue;
+    }
+    const reading = readCellValue(
+      { fieldType: column.fieldType, config: column.config },
+      raw,
+      raw === ownValue(options.given, column.name)
+        ? readingGiven()
+        : options.reading,
+    );
+    if ("refused" in reading) {
       problems.push({
         column: column.name,
         label,
         kind: "refused",
-        refused: "refused" in reading ? reading.refused : undefined,
+        refused: reading.refused,
       });
       continue;
     }

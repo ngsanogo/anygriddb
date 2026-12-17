@@ -7,6 +7,7 @@ import {
   isTimeZone,
   selectOptionNames,
   withinBounds,
+  withinSpan,
   type ColumnConfig,
 } from "./field-config";
 import {
@@ -19,7 +20,12 @@ import {
 } from "./field-types";
 import { listItems } from "./csv";
 import { AppError } from "./errors";
-import { isIsoDate, isIsoDateTime } from "./iso-date";
+import {
+  compareInstants,
+  compareIsoDates,
+  isIsoDate,
+  isIsoDateTime,
+} from "./iso-date";
 import { isJsonDocument, JSON_MAX_DEPTH, parseJsonDocument } from "./json-text";
 import { holdsUnwritableText } from "./plain-text";
 import {
@@ -605,14 +611,30 @@ const CELL_RULES = {
     },
   },
   date: {
-    keeps: (value) => typeof value === "string" && isIsoDate(value),
+    keeps: (value, column) => {
+      if (typeof value !== "string" || !isIsoDate(value)) return false;
+      if (!withinSpan(value, column.config, compareIsoDates)) {
+        throw new AppError("value_out_of_range", boundsText(column.config));
+      }
+      return true;
+    },
     read: ({ trimmed }, { config }, context) =>
       readDayText(trimmed, dayOrderOf(config, context)),
     refusal: ambiguousDay,
   },
   datetime: {
-    keeps: (value, column) =>
-      typeof value === "string" && isIsoDateTime(value, column.instantDigits),
+    keeps: (value, column) => {
+      if (
+        typeof value !== "string" ||
+        !isIsoDateTime(value, column.instantDigits)
+      ) {
+        return false;
+      }
+      if (!withinSpan(value, column.config, compareInstants)) {
+        throw new AppError("value_out_of_range", boundsText(column.config));
+      }
+      return true;
+    },
     read: ({ trimmed }, column, context) =>
       readInstantText(trimmed, {
         order: dayOrderOf(column.config, context),

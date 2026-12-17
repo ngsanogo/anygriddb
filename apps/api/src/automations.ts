@@ -1571,6 +1571,12 @@ type StepOf<Type extends AutomationStep["type"]> = Extract<
   { type: Type }
 >;
 
+/** The ring a script's list is sealed with. Production always has one. */
+function scriptKeys(key: KeyRing | undefined): KeyRing {
+  if (!key) throw new AppError("internal_error");
+  return key;
+}
+
 /** Its author's JavaScript, apart from the instance (ADR 0099). */
 async function runScriptStep(
   run: Run,
@@ -1594,7 +1600,13 @@ async function runScriptStep(
       values: frame.values,
     },
     scriptHost(
-      { db: deps.db, bus: deps.bus, publicUrl: deps.webOrigin, log: deps.log },
+      {
+        db: deps.db,
+        bus: deps.bus,
+        publicUrl: deps.webOrigin,
+        keys: scriptKeys(deps.key),
+        log: deps.log,
+      },
       {
         author: await authorActor(deps.db, run.creatorId),
         baseId: run.own.table.baseId,

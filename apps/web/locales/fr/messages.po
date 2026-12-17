@@ -5981,6 +5981,7 @@ msgstr "Plus tôt"
 msgid "Earlier changes are kept, but not shown here."
 msgstr "Des modifications antérieures sont conservées, mais ne sont pas affichées ici."
 
+#: components/fields/field-settings.tsx
 #: lib/aggregate-labels.ts
 msgid "Earliest"
 msgstr "Plus ancienne"
@@ -8649,6 +8650,7 @@ msgstr "la semaine dernière"
 msgid "last year"
 msgstr "l’année dernière"
 
+#: components/fields/field-settings.tsx
 #: lib/aggregate-labels.ts
 msgid "Latest"
 msgstr "Plus récente"
@@ -15371,6 +15373,10 @@ msgstr "La dernière ligne est celle où ce champ est le plus grand et, à égal
 msgid "The last send failed, {failed}. It is tried again every minute."
 msgstr "Le dernier envoi a échoué le {failed}. Il est retenté chaque minute."
 
+#: components/fields/field-settings.tsx
+msgid "The latest is before the earliest."
+msgstr "La plus récente est avant la plus ancienne."
+
 #: components/shell/about-dialog.tsx
 msgid "The license"
 msgstr "La licence"
@@ -18118,8 +18124,16 @@ msgid "Write a comment… (@ to mention)"
 msgstr "Écrire un commentaire… (@ pour mentionner)"
 
 #: components/fields/field-settings.tsx
+msgid "Write a day as YYYY-MM-DD, or leave it empty."
+msgstr "Écrivez un jour sous la forme YYYY-MM-DD, ou laissez vide."
+
+#: components/fields/field-settings.tsx
 msgid "Write a number, or leave it empty."
 msgstr "Écrivez un nombre, ou laissez vide."
+
+#: components/fields/field-settings.tsx
+msgid "Write an instant with its zone, as 2026-01-01T00:00:00Z, or leave it empty."
+msgstr "Écrivez un instant avec son fuseau, comme 2026-01-01T00:00:00Z, ou laissez vide."
 
 #: components/table/automations-page.tsx
 msgid "Write the message."

@@ -5,6 +5,7 @@
  * below the rows read up to the end of the page.
  */
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import { runStatement, type Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import pg from "pg";
@@ -103,6 +104,7 @@ describe("the estimated total of a large table", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
       log: () => undefined,
     };
     const person = {

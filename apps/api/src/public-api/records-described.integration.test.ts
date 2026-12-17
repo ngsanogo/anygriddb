@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 /**
  * What the API answers of a record is what its OpenAPI document says: a
  * program generated from the document reads every record, a client
@@ -78,6 +80,7 @@ describe("a record of the API", () => {
       db: source.db,
       bus: { publish: () => Promise.resolve() } as never,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
       log: () => undefined,
     };
     actor = {
