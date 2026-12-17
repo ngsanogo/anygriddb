@@ -1598,6 +1598,10 @@ msgstr "A code was sent to your address. It works once, for ten minutes."
 msgid "A colour, shown with its swatch"
 msgstr "A colour, shown with its swatch"
 
+#: lib/errors.ts
+msgid "A column of the key stays visible, because a row's id is that key. Show it, to read or to write, on every row"
+msgstr "A column of the key stays visible, because a row's id is that key. Show it, to read or to write, on every row"
+
 #: components/table/import-page.tsx
 msgid "A comma: 1,234 is one point two three four"
 msgstr "A comma: 1,234 is one point two three four"

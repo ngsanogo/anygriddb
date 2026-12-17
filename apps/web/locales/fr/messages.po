@@ -1598,6 +1598,10 @@ msgstr "Un code a été envoyé à votre adresse. Il sert une fois, pendant dix 
 msgid "A colour, shown with its swatch"
 msgstr "Une couleur, affichée avec sa pastille"
 
+#: lib/errors.ts
+msgid "A column of the key stays visible, because a row's id is that key. Show it, to read or to write, on every row"
+msgstr "Une colonne de la clé reste visible, parce que l’identifiant de la ligne est cette clé. Affichez-la en lecture ou en écriture, sur chaque ligne."
+
 #: components/table/import-page.tsx
 msgid "A comma: 1,234 is one point two three four"
 msgstr "Une virgule : 1,234 vaut un virgule deux cent trente-quatre"
