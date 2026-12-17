@@ -3,9 +3,13 @@ import {
   canBeRequired,
   type ColumnConfig,
   compareDecimals,
+  compareInstants,
+  compareIsoDates,
   type FieldType,
   type FilterGroup,
   isFieldType,
+  isIsoDate,
+  isIsoDateTime,
   isMask,
   isPrimaryType,
   isTimeZone,
@@ -64,6 +68,9 @@ export type FieldDraft = {
   /** A number's smallest and largest value, as typed; empty for none (ADR 0141). */
   numberMin: string;
   numberMax: string;
+  /** A date's or an instant's earliest and latest, as typed; empty for none. */
+  dateMin: string;
+  dateMax: string;
   /** A short text's longest length, as typed; empty for none. */
   textMaxLength: string;
   /** A short text's mask (`#` a digit, `A` a letter, `*` either). */
@@ -181,8 +188,24 @@ export function draftOf(
     precision: number.precision === undefined ? "" : String(number.precision),
     numberStyle: number.style ?? "decimal",
     currency: number.currency ?? "EUR",
-    numberMin: typeof config.min === "string" ? config.min : "",
-    numberMax: typeof config.max === "string" ? config.max : "",
+    numberMin:
+      editing?.fieldType === "number" && typeof config.min === "string"
+        ? config.min
+        : "",
+    numberMax:
+      editing?.fieldType === "number" && typeof config.max === "string"
+        ? config.max
+        : "",
+    dateMin:
+      (editing?.fieldType === "date" || editing?.fieldType === "datetime") &&
+      typeof config.min === "string"
+        ? config.min
+        : "",
+    dateMax:
+      (editing?.fieldType === "date" || editing?.fieldType === "datetime") &&
+      typeof config.max === "string"
+        ? config.max
+        : "",
     textMaxLength:
       typeof config.maxLength === "number" ? String(config.maxLength) : "",
     textMask: typeof config.mask === "string" ? config.mask : "",
@@ -305,7 +328,37 @@ const drawn: Settings = (draft) => {
   return drawnAs ? { appearance: drawnAs } : {};
 };
 
-const dated: Settings = (draft) => ({ date: { format: draft.dateFormat } });
+/**
+ * A bound as typed: a day `YYYY-MM-DD`, or an instant with its zone.
+ * `null` when the box is empty, undefined when it holds neither.
+ */
+export function typedWhen(
+  text: string,
+  kind: "date" | "datetime",
+): string | null | undefined {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  if (kind === "date") return isIsoDate(trimmed) ? trimmed : undefined;
+  return isIsoDateTime(trimmed, 7) ? trimmed : undefined;
+}
+
+function whenBound(
+  key: "min" | "max",
+  text: string,
+  kind: "date" | "datetime",
+): Record<string, string> {
+  const bound = typedWhen(text, kind);
+  return typeof bound === "string" ? { [key]: bound } : {};
+}
+
+const dated: Settings = (draft) => {
+  const kind = draft.fieldType === "datetime" ? "datetime" : "date";
+  return {
+    date: { format: draft.dateFormat },
+    ...whenBound("min", draft.dateMin, kind),
+    ...whenBound("max", draft.dateMax, kind),
+  };
+};
 
 /**
  * A bound as typed, as the exact decimal the server keeps: a comma may
@@ -719,6 +772,8 @@ export type DraftSpot =
   | "buttonUrl"
   | "numberMin"
   | "numberMax"
+  | "dateMin"
+  | "dateMax"
   | "textMaxLength"
   | "textMask";
 
@@ -731,6 +786,8 @@ export const DRAFT_SPOT_CONTROLS: Record<DraftSpot, string> = {
   buttonUrl: "button-url",
   numberMin: "number-min",
   numberMax: "number-max",
+  dateMin: "date-min",
+  dateMax: "date-max",
   textMaxLength: "text-max-length",
   textMask: "text-mask",
 };
@@ -788,6 +845,23 @@ const boundsWrong: Problems = (draft) => {
   ];
 };
 
+/** A date's bounds: each a day or an instant, the latest not before the earliest. */
+const dateBoundsWrong: Problems = (draft) => {
+  const kind = draft.fieldType === "datetime" ? "datetime" : "date";
+  const min = typedWhen(draft.dateMin, kind);
+  const max = typedWhen(draft.dateMax, kind);
+  const compare = kind === "datetime" ? compareInstants : compareIsoDates;
+  return [
+    ...(min === undefined ? (["dateMin"] as const) : []),
+    ...(max === undefined ||
+    (typeof min === "string" &&
+      typeof max === "string" &&
+      compare(min, max) > 0)
+      ? (["dateMax"] as const)
+      : []),
+  ];
+};
+
 /** A short text's length is a whole number the field may hold, its mask one it reads. */
 const textRulesWrong: Problems = (draft) => {
   const length = draft.textMaxLength.trim();
@@ -808,8 +882,8 @@ const PROBLEMS: Record<FieldType, Problems> = {
   long_text: NONE,
   number: boundsWrong,
   boolean: NONE,
-  date: NONE,
-  datetime: NONE,
+  date: dateBoundsWrong,
+  datetime: dateBoundsWrong,
   single_select: optionsWrong,
   multi_select: optionsWrong,
   email: NONE,
