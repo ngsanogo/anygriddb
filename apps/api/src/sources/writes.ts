@@ -235,7 +235,7 @@ function externalValues(
  * The target a client's foreign key holds: one id, as a link cell or a
  * list of ids gives it (a new row, a duplicate, a paste), or none.
  */
-function oneLink(value: CellValue): CellValue {
+export function oneLink(value: CellValue): CellValue {
   if (!Array.isArray(value)) return value;
   if (value.length > 1) throw new AppError("invalid_relation");
   const [first] = value as unknown[];

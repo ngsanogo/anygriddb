@@ -218,6 +218,24 @@ describe("row writes through the REST API", () => {
     expect(refused.statusCode).toBe(403);
   });
 
+  it("refuses a relation given as a plain value", async () => {
+    const table = await findLiveTable(database, clientsId);
+    if (!table) throw new Error("no table");
+    const scope = await loadRowScope(
+      database,
+      { userId: ownerId, bindings: await loadBindings(database, ownerId) },
+      table,
+    );
+    await expect(
+      createRows(
+        { db: database, bus: recorder.bus, log: () => undefined },
+        scope,
+        [{ values: { orders: "x" } }],
+        { source: "web" },
+      ),
+    ).rejects.toMatchObject({ code: "invalid_relation" });
+  });
+
   it("writes many rows in few statements, and names each one's id in order", async () => {
     const table = await findLiveTable(database, clientsId);
     if (!table) throw new Error("no table");

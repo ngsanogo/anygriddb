@@ -30,6 +30,14 @@ first.
   in progress on the version before starts again from its first page.
 - A reply from the process that reads an import file is kept only when it
   is one of the replies that process sends. Anything else ends the read.
+- A filter the API refuses on a field a rule hides says the filter is
+  wrong, and not what kind of value that field holds.
+- A step the API refuses on a row whose status a rule hides does not say
+  which state the row is in.
+- A link of a table kept here, given as a plain value, is refused: a link
+  is written as a link. A foreign key of a client's table, given as that
+  column's value, is held to the same check a link is.
+- A read that asks for an exact total records how long that count took.
 
 ## 0.29.4 - 2026-12-15
 
