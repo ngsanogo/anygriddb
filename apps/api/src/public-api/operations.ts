@@ -830,11 +830,6 @@ export const transitionBodySchema = z
   .strict();
 
 /**
- * Takes a step of the table's circuit for one record (ADR 0130), with the
- * caller's roles, as the row's panel does. A step that asks a signature
- * is taken in the application: a token proves nothing of its holder.
- */
-/**
  * Whether the row's status is hidden from this reader. A refused step then
  * says nothing of which state the row is in.
  */
@@ -857,9 +852,9 @@ async function stepsOpen(
   role: Grant,
   recordId: string,
 ): Promise<string | undefined> {
+  if (statusHidden(scope.engine)) return undefined;
   const [row] = await readByIds(deps.db, scope.engine, [recordId], "UTC", []);
   if (!row) return undefined;
-  if (statusHidden(scope.engine)) return undefined;
   await attachExternalStatuses(deps.db, scope.engine, [row]);
   const circuit = await loadTableCircuit(deps.db, scope.table.id);
   const steps = circuit.transitions
@@ -871,6 +866,11 @@ async function stepsOpen(
   return `from ${String(row.ag_status)}, ${steps.length === 0 ? "no step is open to you" : `the steps open to you are ${steps.join(", ")}`}`;
 }
 
+/**
+ * Takes a step of the table's circuit for one record (ADR 0130), with the
+ * caller's roles, as the row's panel does. A step that asks a signature
+ * is taken in the application: a token proves nothing of its holder.
+ */
 export async function transitionRecord(
   deps: PublicApiDeps,
   actor: Actor,
