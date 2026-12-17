@@ -14,11 +14,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { budgetFor } from "../read-budget.js";
 import { requestActor } from "../auth/access.js";
 import type { Actor, PublicApiDeps } from "../public-api/index.js";
+import type { KeyRing } from "../auth/key-ring.js";
 import type { Bus } from "../realtime/bus.js";
 import { createAnyGridMcpServer } from "./server.js";
 import { logFault } from "../http.js";
 
-type Deps = { db: Database; bus: Bus; publicUrl: string };
+type Deps = { db: Database; bus: Bus; publicUrl: string; keys: KeyRing };
 
 /** A call that has not answered by then is told so, and its socket closed. */
 const MCP_REQUEST_MS = ceilingOf("timeout.mcp_call_ms");
@@ -56,6 +57,7 @@ export function registerMcp(app: FastifyInstance, deps: Deps): void {
     db: deps.db,
     bus: deps.bus,
     publicUrl: deps.publicUrl,
+    keys: deps.keys,
     log: (error, message) => {
       app.log.error({ err: error }, message);
     },

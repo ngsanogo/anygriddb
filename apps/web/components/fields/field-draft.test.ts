@@ -374,6 +374,30 @@ describe("configOf", () => {
       configOf(fresh({ fieldType: "date", dateFormat: "iso" }), {}),
     ).toEqual({ date: { format: "iso" } });
     expect(
+      configOf(
+        fresh({
+          fieldType: "date",
+          dateFormat: "iso",
+          dateMin: "2020-01-01",
+          dateMax: "2026-12-31",
+        }),
+        {},
+      ),
+    ).toEqual({
+      date: { format: "iso" },
+      min: "2020-01-01",
+      max: "2026-12-31",
+    });
+    expect(
+      configOf(
+        fresh({
+          fieldType: "datetime",
+          dateMin: "2026-01-01T00:00:00Z",
+        }),
+        {},
+      ),
+    ).toMatchObject({ min: "2026-01-01T00:00:00Z" });
+    expect(
       configOf(fresh({ fieldType: "duration", durationFormat: "h:mm:ss" }), {}),
     ).toEqual({ durationFormat: "h:mm:ss" });
   });
@@ -1032,6 +1056,22 @@ describe("draftProblems", () => {
     expect(number("ten", "")).toEqual(["numberMin"]);
     expect(number("", "1.2.3")).toEqual(["numberMax"]);
     expect(number("10", "9.99")).toEqual(["numberMax"]);
+    const dated = (
+      fieldType: "date" | "datetime",
+      dateMin: string,
+      dateMax: string,
+    ) => draftProblems(fresh({ fieldType, dateMin, dateMax }), true);
+    expect(dated("date", "", "")).toEqual([]);
+    expect(dated("date", "2020-01-01", "2026-12-31")).toEqual([]);
+    expect(dated("date", "tomorrow", "")).toEqual(["dateMin"]);
+    expect(dated("date", "2026-12-31", "2020-01-01")).toEqual(["dateMax"]);
+    expect(
+      dated("datetime", "2026-01-01T00:00:00Z", "2026-06-01T00:00:00+02:00"),
+    ).toEqual([]);
+    expect(dated("datetime", "2026-06-01", "")).toEqual(["dateMin"]);
+    expect(
+      dated("datetime", "2026-06-01T00:00:00Z", "2026-01-01T00:00:00Z"),
+    ).toEqual(["dateMax"]);
   });
 
   it("asks a short text's length and mask to be ones the field takes", () => {

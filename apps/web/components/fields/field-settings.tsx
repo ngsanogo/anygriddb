@@ -19,6 +19,7 @@ import {
   misnamedOptions,
   moveOption,
   typedBound,
+  typedWhen,
 } from "./field-draft";
 import { OPTION_COLOR_NAMES, OptionColorButton } from "./option-color";
 
@@ -475,23 +476,76 @@ export function TextRulesSettings({ draft, set, problems }: SettingsProps) {
   );
 }
 
-/** How a day is written. */
-export function DateSettings({ draft, set }: SettingsProps) {
+/** How a day is written, and the earliest and latest it takes. */
+export function DateSettings({ draft, set, problems }: SettingsProps) {
   const { t } = useLingui();
+  const instant = draft.fieldType === "datetime";
+  const empty = instant
+    ? t`Write an instant with its zone, as 2026-01-01T00:00:00Z, or leave it empty.`
+    : t`Write a day as YYYY-MM-DD, or leave it empty.`;
   return (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor="date-format">{t`Date format`}</Label>
-      <Select
-        id="date-format"
-        value={draft.dateFormat}
-        onChange={(event) => set({ dateFormat: event.target.value })}
-      >
-        <option value="eu">{t`European (31/12/2026)`}</option>
-        <option value="us">{t`US (12/31/2026)`}</option>
-        <option value="iso">ISO (2026-12-31)</option>
-        <option value="long">{t`Long (December 31, 2026)`}</option>
-        <option value="relative">{t`Relative (in 3 days)`}</option>
-      </Select>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="date-format">{t`Date format`}</Label>
+        <Select
+          id="date-format"
+          value={draft.dateFormat}
+          onChange={(event) => set({ dateFormat: event.target.value })}
+        >
+          <option value="eu">{t`European (31/12/2026)`}</option>
+          <option value="us">{t`US (12/31/2026)`}</option>
+          <option value="iso">ISO (2026-12-31)</option>
+          <option value="long">{t`Long (December 31, 2026)`}</option>
+          <option value="relative">{t`Relative (in 3 days)`}</option>
+        </Select>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={DRAFT_SPOT_CONTROLS.dateMin}>{t`Earliest`}</Label>
+          <Input
+            id={DRAFT_SPOT_CONTROLS.dateMin}
+            type={instant ? "text" : "date"}
+            placeholder={instant ? "2026-01-01T00:00:00Z" : undefined}
+            value={draft.dateMin}
+            onChange={(event) => set({ dateMin: event.target.value })}
+            {...missingProps(
+              DRAFT_SPOT_CONTROLS.dateMin,
+              problems?.has("dateMin") === true,
+            )}
+          />
+          {problems?.has("dateMin") ? (
+            <Missing control={DRAFT_SPOT_CONTROLS.dateMin} text={empty} />
+          ) : null}
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={DRAFT_SPOT_CONTROLS.dateMax}>{t`Latest`}</Label>
+          <Input
+            id={DRAFT_SPOT_CONTROLS.dateMax}
+            type={instant ? "text" : "date"}
+            placeholder={instant ? "2026-12-31T23:59:59Z" : undefined}
+            value={draft.dateMax}
+            onChange={(event) => set({ dateMax: event.target.value })}
+            {...missingProps(
+              DRAFT_SPOT_CONTROLS.dateMax,
+              problems?.has("dateMax") === true,
+            )}
+          />
+          {problems?.has("dateMax") ? (
+            <Missing
+              control={DRAFT_SPOT_CONTROLS.dateMax}
+              text={
+                typedWhen(draft.dateMax, instant ? "datetime" : "date") ===
+                undefined
+                  ? empty
+                  : t`The latest is before the earliest.`
+              }
+            />
+          ) : null}
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {t`Both included. Checked on every change, wherever it comes from; values already in the table stay until they are changed.`}
+      </p>
     </div>
   );
 }

@@ -1,5 +1,12 @@
+import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { readNextPage, writeNextPage } from "./next-page.js";
+import { keyRing } from "../auth/key-ring.js";
+import {
+  openNextPage,
+  readNextPage,
+  sealNextPage,
+  writeNextPage,
+} from "./next-page.js";
 
 describe("where a list goes on from", () => {
   it("is read as it was written", () => {
@@ -32,5 +39,27 @@ describe("where a list goes on from", () => {
         expect.objectContaining({ code: "invalid_query", detail: "after" }),
       );
     }
+  });
+
+  it("opens only the text this instance gave", () => {
+    const keys = keyRing(randomBytes(32));
+    const page = { given: 12, after: "1024.5:87" };
+    const text = sealNextPage(keys, page);
+    expect(openNextPage(keys, text)).toEqual(page);
+    const mac = text.slice(text.lastIndexOf(".") + 1);
+    const changed = `${writeNextPage({ given: 999_999_999_999, after: page.after })}.${mac}`;
+    const refused = {
+      code: "invalid_query",
+      detail: "after",
+    };
+    expect(() => openNextPage(keys, changed)).toThrow(
+      expect.objectContaining(refused),
+    );
+    expect(() => openNextPage(keys, writeNextPage(page))).toThrow(
+      expect.objectContaining(refused),
+    );
+    expect(() => openNextPage(keyRing(randomBytes(32)), text)).toThrow(
+      expect.objectContaining(refused),
+    );
   });
 });

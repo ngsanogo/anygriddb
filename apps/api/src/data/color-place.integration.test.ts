@@ -6,6 +6,7 @@
  * would have given them, and a place is found by the filter a map uses.
  */
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import cookie from "@fastify/cookie";
 import { formatPlace, parseColor, parsePlace } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
@@ -77,6 +78,7 @@ describe("a colour and a place", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "http://localhost",
+      keys: keyRing(randomBytes(32)),
     });
     await app.ready();
   }, 120_000);

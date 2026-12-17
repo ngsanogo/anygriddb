@@ -5939,6 +5939,7 @@ msgstr "Earlier"
 msgid "Earlier changes are kept, but not shown here."
 msgstr "Earlier changes are kept, but not shown here."
 
+#: components/fields/field-settings.tsx
 #: lib/aggregate-labels.ts
 msgid "Earliest"
 msgstr "Earliest"
@@ -8603,6 +8604,7 @@ msgstr "last week"
 msgid "last year"
 msgstr "last year"
 
+#: components/fields/field-settings.tsx
 #: lib/aggregate-labels.ts
 msgid "Latest"
 msgstr "Latest"
@@ -15281,6 +15283,10 @@ msgstr "The last row is the one where this field is greatest and, of several, th
 msgid "The last send failed, {failed}. It is tried again every minute."
 msgstr "The last send failed, {failed}. It is tried again every minute."
 
+#: components/fields/field-settings.tsx
+msgid "The latest is before the earliest."
+msgstr "The latest is before the earliest."
+
 #: components/shell/about-dialog.tsx
 msgid "The license"
 msgstr "The license"
@@ -18020,8 +18026,16 @@ msgid "Write a comment… (@ to mention)"
 msgstr "Write a comment… (@ to mention)"
 
 #: components/fields/field-settings.tsx
+msgid "Write a day as YYYY-MM-DD, or leave it empty."
+msgstr "Write a day as YYYY-MM-DD, or leave it empty."
+
+#: components/fields/field-settings.tsx
 msgid "Write a number, or leave it empty."
 msgstr "Write a number, or leave it empty."
+
+#: components/fields/field-settings.tsx
+msgid "Write an instant with its zone, as 2026-01-01T00:00:00Z, or leave it empty."
+msgstr "Write an instant with its zone, as 2026-01-01T00:00:00Z, or leave it empty."
 
 #: components/table/automations-page.tsx
 msgid "Write the message."

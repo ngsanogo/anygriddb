@@ -6,6 +6,7 @@
  * the base has.
  */
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import type { Database } from "@anygriddb/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -115,6 +116,7 @@ describe("a base's tables, as the public API describes them", () => {
       db,
       bus: { publish: () => Promise.resolve() } as never,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
       log: () => undefined,
     };
     const people = await db
