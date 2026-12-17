@@ -201,7 +201,7 @@ function InlineEditor({
       readingIn(locale),
     );
     if ("refused" in reading) {
-      toast.error(refusedText(column.label, reading.refused));
+      toast.error(refusedText(column.label, reading.refused, column.fieldType));
       committed.current = false;
       return;
     }
@@ -419,7 +419,9 @@ function DateEditor({
         "refused" in reading &&
         reading.refused.code === "value_out_of_range"
       ) {
-        toast.error(refusedText(column.label, reading.refused));
+        toast.error(
+          refusedText(column.label, reading.refused, column.fieldType),
+        );
         return false;
       }
     }

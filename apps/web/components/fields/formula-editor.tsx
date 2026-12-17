@@ -168,6 +168,10 @@ export default function FormulaEditor(props: {
   refs: readonly FormulaRef[];
   label: string;
   describedBy?: string;
+  /** The id of the part that takes the keyboard, for a dialog to move it there. */
+  id?: string;
+  /** What the dialog still asks of an empty formula, said where its faults are. */
+  missing?: string | undefined;
   handle?: Ref<FormulaEditorHandle>;
   /** The engine of a client's table: what it computes differently shows. */
   engine?: DialectName | undefined;
@@ -333,6 +337,7 @@ export default function FormulaEditor(props: {
           }),
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({
+            ...(props.id ? { id: props.id } : {}),
             "aria-label": props.label,
             "aria-describedby": [props.describedBy, statusId, limitsId]
               .filter(Boolean)
@@ -368,7 +373,7 @@ export default function FormulaEditor(props: {
     <div className="flex flex-col gap-1">
       <div ref={host} data-testid="formula-editor" />
       <p id={statusId} role="status" className="min-h-4 text-xs text-danger">
-        {problem}
+        {problem || props.missing}
       </p>
       <LimitNotice id={limitsId} texts={limits} />
     </div>
