@@ -13,12 +13,13 @@ import {
 } from "@anygriddb/core";
 import { confinedArgs } from "./confined-process.js";
 import { folderPrefix } from "./files/local-folder.js";
-import type {
-  ImportPreview,
-  Inflation,
-  SheetRow,
-  SheetShape,
-  WorkbookSheet,
+import {
+  IMPORT_LIMITS,
+  type ImportPreview,
+  type Inflation,
+  type SheetRow,
+  type SheetShape,
+  type WorkbookSheet,
 } from "./import-file.js";
 import { assertZipFileWithinLimits, type ZipLimits } from "./zip-limits.js";
 
@@ -157,6 +158,8 @@ export type ReaderTask =
     };
 
 const FORMATS = new Set<string>(IMPORT_FORMATS);
+/** A cell arrives held to one character past the most a field keeps. */
+const MAX_CELL = IMPORT_LIMITS.maxCell + 1;
 
 /** A value the reader may send: JSON, and `undefined`, which its rows hold. */
 function plainReply(value: unknown, depth: number): boolean {
@@ -191,11 +194,15 @@ function whole(value: unknown, max: number): number | undefined {
     : undefined;
 }
 
-function texts(value: unknown, max: number): string[] | undefined {
+function texts(
+  value: unknown,
+  max: number,
+  longest = MAX_CELL,
+): string[] | undefined {
   if (!Array.isArray(value) || value.length > max) return undefined;
   const out: string[] = [];
   for (const item of value) {
-    if (typeof item !== "string" || item.length > 10_000) return undefined;
+    if (typeof item !== "string" || item.length > longest) return undefined;
     out.push(item);
   }
   return out;
@@ -348,7 +355,9 @@ function listsOf(value: unknown): Record<number, string[]> | undefined {
   const out: Record<number, string[]> = {};
   for (const [key, item] of Object.entries(value)) {
     const index = whole(Number(key), 500);
-    const cells = texts(item, 100);
+    // A list's items are not clipped as a cell is: the bounds `plainReply`
+    // already held the whole row to are theirs.
+    const cells = texts(item, Infinity, Infinity);
     if (index === undefined || !cells || String(index) !== key)
       return undefined;
     out[index] = cells;

@@ -16,7 +16,7 @@ import {
   it,
   vi,
 } from "vitest";
-import type { SheetRow } from "./import-file.js";
+import { IMPORT_LIMITS, type SheetRow } from "./import-file.js";
 import { onDisk } from "./import-file.test-helpers.js";
 import {
   PARSE_LIMITS,
@@ -435,6 +435,33 @@ describe("a reply from the reader", () => {
     if (kept?.kind === "scan") {
       expect(kept.preview.inferred).toEqual([{ fieldType: "text" }]);
     }
+  });
+
+  it("keeps a cell as long as the reader holds one, and a long list", () => {
+    const cell = "x".repeat(IMPORT_LIMITS.maxCell + 1);
+    const items = Array.from({ length: 250 }, (_, index) => `item ${index}`);
+    expect(
+      readerReply({
+        kind: "batch",
+        rows: [{ line: 2, cells: [cell, "a"], lists: { 1: items } }],
+      }),
+    ).toEqual({
+      kind: "batch",
+      rows: [{ line: 2, cells: [cell, "a"], lists: { 1: items } }],
+    });
+    expect(
+      readerReply({
+        kind: "scan",
+        shape,
+        preview: { headers: ["Name"], sample: [[cell]], total: 1 },
+      })?.kind,
+    ).toBe("scan");
+    expect(
+      readerReply({
+        kind: "batch",
+        rows: [{ line: 2, cells: [`${cell}x`] }],
+      }),
+    ).toBeUndefined();
   });
 
   it("drops a reply that is not data, or not a reply", () => {
