@@ -5,9 +5,9 @@
  * A publisher wraps this definition with the Zapier platform tooling, which
  * this repository does not install and does not run. Copy `authentication`,
  * `creates`, `searches`, and `triggers` into the app that tooling generates.
- * Set its OAuth2 config so PKCE (S256) is sent: AnyGridDB requires the
- * challenge and the verifier. If that tooling adds `code_challenge` itself
- * when PKCE is on, keep a single copy of those parameters.
+ * Set its OAuth2 config with `enablePkce: true`. AnyGridDB requires the
+ * S256 challenge and the verifier. The platform adds `code_challenge` and
+ * `code_verifier` when PKCE is on, so this definition does not also write them.
  *
  * The person types the instance origin, such as https://grid.example.org,
  * with no path. Register the redirect URI the platform shows on the OAuth
@@ -76,8 +76,6 @@ const authentication = {
         redirect_uri: "{{bundle.inputData.redirect_uri}}",
         response_type: "code",
         state: "{{bundle.inputData.state}}",
-        code_challenge: "{{bundle.inputData.code_challenge}}",
-        code_challenge_method: "S256",
       },
     },
     getAccessToken: {
@@ -92,7 +90,6 @@ const authentication = {
         redirect_uri: "{{bundle.inputData.redirect_uri}}",
         client_id: "{{process.env.CLIENT_ID}}",
         client_secret: "{{process.env.CLIENT_SECRET}}",
-        code_verifier: "{{bundle.inputData.code_verifier}}",
       },
     },
     refreshAccessToken: {
@@ -171,17 +168,30 @@ const findRecords = {
         helpText: "Records on the page, from 1 to 1000. 100 when omitted.",
       },
     ],
-    perform: {
-      method: "GET",
-      url: "{{bundle.authData.instance}}/api/v1/tables/{{bundle.inputData.table_id}}/records",
-      params: {
-        limit: "{{bundle.inputData.limit}}",
-        search: "{{bundle.inputData.search}}",
-      },
-      headers: {
-        Authorization: "Bearer {{bundle.authData.access_token}}",
-      },
-      outputKey: "records",
+    perform: async (z, bundle) => {
+      const params = {};
+      const limit = bundle.inputData.limit;
+      const search = bundle.inputData.search;
+      if (
+        limit !== undefined &&
+        limit !== null &&
+        String(limit).trim() !== ""
+      ) {
+        params.limit = limit;
+      }
+      if (typeof search === "string" && search.trim() !== "") {
+        params.search = search.trim();
+      }
+      const response = await z.request({
+        method: "GET",
+        url: `${bundle.authData.instance}/api/v1/tables/${encodeURIComponent(bundle.inputData.table_id)}/records`,
+        params,
+        headers: {
+          Authorization: `Bearer ${bundle.authData.access_token}`,
+        },
+      });
+      const body = response.data ?? response.json;
+      return Array.isArray(body?.records) ? body.records : [];
     },
     sample: {
       id: "018f1a2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b",

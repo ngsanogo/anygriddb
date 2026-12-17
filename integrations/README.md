@@ -7,7 +7,8 @@ installed with the instance, and they are not part of its image.
 
 An administrator registers the OAuth client in Administration, under
 Connections, Applications. Choose the connector, replace `{host}` in the
-redirect hint with the connector address, and paste that address. The
+redirect hint with the connector address, and `{app}` with the identifier
+that connector shows, then paste that address. The
 page shows this instance's authorize, token, and revoke URLs. The client
 id and the secret are shown once. Nothing is registered on n8n, Zapier,
 or Make by installing AnyGridDB.

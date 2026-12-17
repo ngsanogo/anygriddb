@@ -235,7 +235,9 @@ export function OauthClientsTab() {
               <div className="flex w-full flex-col gap-2 rounded border border-rule bg-muted/30 p-3">
                 <p id="oauth-preset-summary">{summary}</p>
                 <p className="text-xs text-muted-foreground">
-                  {t`Replace ${{ host: "{host}" }} with the address of that connector, then paste the address below. The application is registered only with the addresses you type.`}
+                  {preset.redirectHint.includes("{app}")
+                    ? t`Replace ${{ host: "{host}" }} with the address of that connector and ${{ app: "{app}" }} with the identifier it shows, then paste the address below. The application is registered only with the addresses you type.`
+                    : t`Replace ${{ host: "{host}" }} with the address of that connector, then paste the address below. The application is registered only with the addresses you type.`}
                 </p>
                 <CopyField
                   id="oauth-redirect-hint"
