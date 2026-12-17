@@ -159,7 +159,7 @@ describe("the role the application signs in as", () => {
     await expect(
       inTransaction(
         "select set_config('anygrid.migrate', 'on', true)",
-        "insert into bases (name) values ('Hidden')",
+        "insert into workspaces (name) values ('Hidden')",
       ),
     ).rejects.toThrow(/Audit context required/);
   });
@@ -205,9 +205,14 @@ describe("the role the application signs in as", () => {
 
     beforeAll(async () => {
       await withAudit(db, { userId }, async (tx) => {
+        const space = await tx
+          .insertInto("workspaces")
+          .values({ name: "Circuits", createdBy: userId })
+          .returning("id")
+          .executeTakeFirstOrThrow();
         const base = await tx
           .insertInto("bases")
-          .values({ name: "Circuits" })
+          .values({ name: "Circuits", workspaceId: space.id })
           .returning("id")
           .executeTakeFirstOrThrow();
         await tx
@@ -360,7 +365,7 @@ describe("the role the application signs in as", () => {
                     set_config('anygrid.user_id', '', true)`,
           );
           await client.query(
-            "insert into public.bases (name) values ('Hidden')",
+            "insert into public.workspaces (name) values ('Hidden')",
           );
         }),
       ).rejects.toThrow(/Audit context required/);
@@ -386,8 +391,13 @@ describe("the role the application signs in as", () => {
           `create trigger ran before insert on pg_temp.audit_events
              for each row execute function pg_temp.ran()`,
         );
+        const space = await client.query<{ id: string }>(
+          "insert into public.workspaces (name, created_by) values ('Cascade', $1) returning id",
+          [userId],
+        );
         const base = await client.query<{ id: string }>(
-          "insert into public.bases (name) values ('Cascade') returning id",
+          "insert into public.bases (name, workspace_id) values ('Cascade', $1) returning id",
+          [space.rows[0]?.id],
         );
         await client.query(
           `insert into public.data_tables (base_id, name, physical_name)
@@ -447,9 +457,14 @@ describe("the role the application signs in as", () => {
         await pool.query(statement.text, [...statement.values]);
       }
       await withAudit(db, { userId, tableId: looseId }, async (tx) => {
+        const space = await tx
+          .insertInto("workspaces")
+          .values({ name: "Loose", createdBy: userId })
+          .returning("id")
+          .executeTakeFirstOrThrow();
         const base = await tx
           .insertInto("bases")
-          .values({ name: "Loose" })
+          .values({ name: "Loose", workspaceId: space.id })
           .returning("id")
           .executeTakeFirstOrThrow();
         await tx

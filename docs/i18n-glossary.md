@@ -5,7 +5,9 @@ French translations live in `apps/web/locales/fr/messages.po`.
 
 | Concept           | English                                                  | Notes                                                                                                                            |
 | ----------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Base              | Base                                                     | A workspace of tables                                                                                                            |
+| Base              | Base                                                     | A set of tables                                                                                                                  |
+| Workspace         | Workspace                                                | The level above bases: members and teams. French: espace                                                                         |
+| Team              | Team                                                     | A group of one workspace. French: équipe                                                                                         |
 | Table             | Table                                                    |                                                                                                                                  |
 | Field / column    | Field                                                    | Prefer “field” in chrome; “column” only for SQL/source talk                                                                      |
 | Row / record      | Row                                                      | Prefer “row” in the grid                                                                                                         |

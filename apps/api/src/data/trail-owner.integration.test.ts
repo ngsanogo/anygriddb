@@ -134,7 +134,7 @@ describe("a session that does not own the trail", () => {
     await expect(
       inTransaction([
         ["select set_config('anygrid.migrate', 'on', true)"],
-        ["insert into bases (name) values ('Hidden')"],
+        ["insert into workspaces (name) values ('Hidden')"],
       ]),
     ).rejects.toThrow(/Audit context required/);
   });

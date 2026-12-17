@@ -1,0 +1,446 @@
+/**
+ * Workspaces above bases (ADR 0209). Membership here does not grant a role
+ * on a base: a base is still reached only by an attribution. A team is a
+ * group of one workspace, given a role on a base the same way as any group.
+ */
+import { AppError } from "@anygriddb/core";
+import type { Database } from "@anygriddb/db";
+import { sql } from "kysely";
+import { type AuditTx, withAudit } from "./audit-context.js";
+import { ERASED_USER_ID } from "./erasure.js";
+import { postgresCode } from "./pg-error.js";
+
+export async function workspaceForNewBase(
+  tx: AuditTx,
+  userId: string,
+  workspaceId: string | undefined,
+  baseName: string,
+): Promise<string> {
+  if (workspaceId !== undefined) {
+    const member = await tx
+      .selectFrom("workspaceMembers as m")
+      .innerJoin("workspaces as w", "w.id", "m.workspaceId")
+      .select("m.role")
+      .where("m.workspaceId", "=", workspaceId)
+      .where("m.userId", "=", userId)
+      .where("w.deletedAt", "is", null)
+      .executeTakeFirst();
+    if (!member) throw new AppError("unknown_workspace");
+    return workspaceId;
+  }
+  const owned = await tx
+    .selectFrom("workspaceMembers as m")
+    .innerJoin("workspaces as w", "w.id", "m.workspaceId")
+    .select("m.workspaceId")
+    .where("m.userId", "=", userId)
+    .where("m.role", "=", "owner")
+    .where("w.deletedAt", "is", null)
+    .orderBy("w.createdAt")
+    .execute();
+  if (owned.length > 1) throw new AppError("workspace_required");
+  const only = owned[0]?.workspaceId;
+  if (only !== undefined) return only;
+  const created = await tx
+    .insertInto("workspaces")
+    .values({ name: baseName, createdBy: userId })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await tx
+    .insertInto("workspaceMembers")
+    .values({ workspaceId: created.id, userId, role: "owner" })
+    .execute();
+  return created.id;
+}
+
+/** A base role joins its workspace, without changing an owner into a member. */
+export async function ensureWorkspaceMember(
+  tx: AuditTx,
+  baseId: string,
+  userId: string,
+): Promise<void> {
+  if (userId === ERASED_USER_ID) return;
+  const base = await tx
+    .selectFrom("bases")
+    .select("workspaceId")
+    .where("id", "=", baseId)
+    .executeTakeFirst();
+  if (!base) return;
+  await tx
+    .insertInto("workspaceMembers")
+    .values({ workspaceId: base.workspaceId, userId, role: "member" })
+    .onConflict((oc) => oc.columns(["workspaceId", "userId"]).doNothing())
+    .execute();
+}
+
+async function ownedWorkspace(
+  tx: AuditTx | Database,
+  workspaceId: string,
+  userId: string,
+): Promise<void> {
+  const row = await tx
+    .selectFrom("workspaceMembers as m")
+    .innerJoin("workspaces as w", "w.id", "m.workspaceId")
+    .select("m.role")
+    .where("m.workspaceId", "=", workspaceId)
+    .where("m.userId", "=", userId)
+    .where("m.role", "=", "owner")
+    .where("w.deletedAt", "is", null)
+    .executeTakeFirst();
+  if (!row) throw new AppError("unknown_workspace");
+}
+
+async function ownerCount(tx: AuditTx, workspaceId: string): Promise<number> {
+  const row = await tx
+    .selectFrom("workspaceMembers")
+    .select(sql<string>`count(*)`.as("n"))
+    .where("workspaceId", "=", workspaceId)
+    .where("role", "=", "owner")
+    .executeTakeFirstOrThrow();
+  return Number(row.n);
+}
+
+export async function listWorkspaces(db: Database, userId: string) {
+  const rows = await db
+    .selectFrom("workspaceMembers as m")
+    .innerJoin("workspaces as w", "w.id", "m.workspaceId")
+    .select([
+      "w.id",
+      "w.name",
+      "w.description",
+      "m.role",
+      sql<string>`(select count(*) from bases b where b.workspace_id = w.id and b.deleted_at is null)`.as(
+        "bases",
+      ),
+    ])
+    .where("m.userId", "=", userId)
+    .where("w.deletedAt", "is", null)
+    .orderBy("w.createdAt")
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    role: row.role,
+    bases: Number(row.bases),
+  }));
+}
+
+export async function createWorkspace(
+  db: Database,
+  userId: string,
+  input: { name: string; description?: string },
+): Promise<{ id: string }> {
+  return withAudit(db, { userId, source: "web" }, async (tx) => {
+    const created = await tx
+      .insertInto("workspaces")
+      .values({
+        name: input.name,
+        description: input.description ?? null,
+        createdBy: userId,
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await tx
+      .insertInto("workspaceMembers")
+      .values({ workspaceId: created.id, userId, role: "owner" })
+      .execute();
+    return { id: created.id };
+  });
+}
+
+export async function readWorkspace(
+  db: Database,
+  userId: string,
+  workspaceId: string,
+) {
+  const member = await db
+    .selectFrom("workspaceMembers as m")
+    .innerJoin("workspaces as w", "w.id", "m.workspaceId")
+    .select(["w.id", "w.name", "w.description", "m.role"])
+    .where("m.workspaceId", "=", workspaceId)
+    .where("m.userId", "=", userId)
+    .where("w.deletedAt", "is", null)
+    .executeTakeFirst();
+  if (!member) throw new AppError("unknown_workspace");
+  const members = await db
+    .selectFrom("workspaceMembers as m")
+    .innerJoin("users as u", "u.id", "m.userId")
+    .select(["u.id", "u.displayName", "u.email", "m.role"])
+    .where("m.workspaceId", "=", workspaceId)
+    .where("u.id", "<>", ERASED_USER_ID)
+    .orderBy(sql`lower(u.display_name)`)
+    .execute();
+  const teams = await db
+    .selectFrom("groups as g")
+    .select(["g.id", "g.displayName", "g.description"])
+    .where("g.workspaceId", "=", workspaceId)
+    .orderBy(sql`lower(g.display_name)`)
+    .execute();
+  const teamMembers = await db
+    .selectFrom("groupMembers as gm")
+    .innerJoin("groups as g", "g.id", "gm.groupId")
+    .select(["gm.groupId", "gm.userId"])
+    .where("g.workspaceId", "=", workspaceId)
+    .execute();
+  const bases = await db
+    .selectFrom("bases")
+    .select(["id", "name"])
+    .where("workspaceId", "=", workspaceId)
+    .where("deletedAt", "is", null)
+    .orderBy("name")
+    .execute();
+  return {
+    id: member.id,
+    name: member.name,
+    description: member.description,
+    role: member.role,
+    members: members.map((row) => ({
+      id: row.id,
+      displayName: row.displayName,
+      email: row.email,
+      role: row.role,
+    })),
+    teams: teams.map((row) => ({
+      id: row.id,
+      name: row.displayName,
+      description: row.description,
+      members: teamMembers
+        .filter((seat) => seat.groupId === row.id)
+        .map((member) => member.userId),
+    })),
+    bases,
+  };
+}
+
+export async function updateWorkspace(
+  db: Database,
+  userId: string,
+  input: {
+    workspaceId: string;
+    name?: string;
+    description?: string | null;
+  },
+): Promise<void> {
+  await withAudit(db, { userId, source: "web" }, async (tx) => {
+    await ownedWorkspace(tx, input.workspaceId, userId);
+    const changes = {
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.description !== undefined
+        ? { description: input.description }
+        : {}),
+    };
+    if (Object.keys(changes).length === 0) return;
+    await tx
+      .updateTable("workspaces")
+      .set(changes)
+      .where("id", "=", input.workspaceId)
+      .execute();
+  });
+}
+
+export async function deleteWorkspace(
+  db: Database,
+  userId: string,
+  workspaceId: string,
+): Promise<void> {
+  await withAudit(db, { userId, source: "web" }, async (tx) => {
+    await ownedWorkspace(tx, workspaceId, userId);
+    const bases = await tx
+      .selectFrom("bases")
+      .select(sql<string>`count(*)`.as("n"))
+      .where("workspaceId", "=", workspaceId)
+      .executeTakeFirstOrThrow();
+    if (Number(bases.n) > 0) throw new AppError("workspace_has_bases");
+    await tx
+      .updateTable("workspaces")
+      .set({ deletedAt: sql`now()`, deletedBy: userId })
+      .where("id", "=", workspaceId)
+      .execute();
+  });
+}
+
+export async function setWorkspaceMember(
+  db: Database,
+  actorId: string,
+  input: { workspaceId: string; userId: string; role: "owner" | "member" },
+): Promise<void> {
+  if (input.userId === ERASED_USER_ID) throw new AppError("unknown_account");
+  await withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
+    await ownedWorkspace(tx, input.workspaceId, actorId);
+    const member = await tx
+      .selectFrom("workspaceMembers")
+      .select("role")
+      .where("workspaceId", "=", input.workspaceId)
+      .where("userId", "=", input.userId)
+      .executeTakeFirst();
+    if (!member) throw new AppError("unknown_account");
+    if (
+      member.role === "owner" &&
+      input.role !== "owner" &&
+      (await ownerCount(tx, input.workspaceId)) < 2
+    ) {
+      throw new AppError("workspace_keeps_owner");
+    }
+    await tx
+      .updateTable("workspaceMembers")
+      .set({ role: input.role })
+      .where("workspaceId", "=", input.workspaceId)
+      .where("userId", "=", input.userId)
+      .execute();
+  });
+}
+
+export async function removeWorkspaceMember(
+  db: Database,
+  actorId: string,
+  input: { workspaceId: string; userId: string },
+): Promise<void> {
+  await withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
+    await ownedWorkspace(tx, input.workspaceId, actorId);
+    const member = await tx
+      .selectFrom("workspaceMembers")
+      .select("role")
+      .where("workspaceId", "=", input.workspaceId)
+      .where("userId", "=", input.userId)
+      .executeTakeFirst();
+    if (!member) return;
+    if (
+      member.role === "owner" &&
+      (await ownerCount(tx, input.workspaceId)) < 2
+    ) {
+      throw new AppError("workspace_keeps_owner");
+    }
+    await tx
+      .deleteFrom("groupMembers")
+      .where("userId", "=", input.userId)
+      .where("groupId", "in", (eb) =>
+        eb
+          .selectFrom("groups")
+          .select("id")
+          .where("workspaceId", "=", input.workspaceId),
+      )
+      .execute();
+    await tx
+      .deleteFrom("workspaceMembers")
+      .where("workspaceId", "=", input.workspaceId)
+      .where("userId", "=", input.userId)
+      .execute();
+  });
+}
+
+export async function createTeam(
+  db: Database,
+  userId: string,
+  input: { workspaceId: string; name: string; description?: string },
+): Promise<{ id: string }> {
+  try {
+    return await withAudit(db, { userId, source: "web" }, async (tx) => {
+      await ownedWorkspace(tx, input.workspaceId, userId);
+      const created = await tx
+        .insertInto("groups")
+        .values({
+          displayName: input.name,
+          description: input.description ?? null,
+          provider: null,
+          externalId: null,
+          workspaceId: input.workspaceId,
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      return { id: created.id };
+    });
+  } catch (error) {
+    if (postgresCode(error) === "23505") {
+      throw new AppError("group_already_exists");
+    }
+    throw error;
+  }
+}
+
+async function teamOf(
+  tx: AuditTx,
+  workspaceId: string,
+  teamId: string,
+): Promise<void> {
+  const team = await tx
+    .selectFrom("groups")
+    .select("id")
+    .where("id", "=", teamId)
+    .where("workspaceId", "=", workspaceId)
+    .executeTakeFirst();
+  if (!team) throw new AppError("unknown_group");
+}
+
+export async function addTeamMember(
+  db: Database,
+  actorId: string,
+  input: { workspaceId: string; teamId: string; userId: string },
+): Promise<void> {
+  await withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
+    await ownedWorkspace(tx, input.workspaceId, actorId);
+    await teamOf(tx, input.workspaceId, input.teamId);
+    const member = await tx
+      .selectFrom("workspaceMembers")
+      .select("userId")
+      .where("workspaceId", "=", input.workspaceId)
+      .where("userId", "=", input.userId)
+      .where("userId", "<>", ERASED_USER_ID)
+      .executeTakeFirst();
+    if (!member) throw new AppError("unknown_account");
+    await tx
+      .insertInto("groupMembers")
+      .values({ groupId: input.teamId, userId: input.userId })
+      .onConflict((oc) => oc.columns(["groupId", "userId"]).doNothing())
+      .execute();
+  });
+}
+
+export async function removeTeamMember(
+  db: Database,
+  actorId: string,
+  input: { workspaceId: string; teamId: string; userId: string },
+): Promise<void> {
+  await withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
+    await ownedWorkspace(tx, input.workspaceId, actorId);
+    await teamOf(tx, input.workspaceId, input.teamId);
+    await tx
+      .deleteFrom("groupMembers")
+      .where("groupId", "=", input.teamId)
+      .where("userId", "=", input.userId)
+      .execute();
+  });
+}
+
+export async function moveBaseToWorkspace(
+  db: Database,
+  userId: string,
+  input: { baseId: string; workspaceId: string },
+): Promise<void> {
+  await withAudit(db, { userId, source: "web" }, async (tx) => {
+    const base = await tx
+      .selectFrom("bases")
+      .select(["id", "workspaceId"])
+      .where("id", "=", input.baseId)
+      .where("deletedAt", "is", null)
+      .executeTakeFirst();
+    const owner = await tx
+      .selectFrom("attributions")
+      .select("id")
+      .where("scope", "=", "base")
+      .where("scopeId", "=", input.baseId)
+      .where("userId", "=", userId)
+      .where("role", "=", "owner")
+      .where((eb) =>
+        eb.or([eb("endsAt", "is", null), eb("endsAt", ">", sql<Date>`now()`)]),
+      )
+      .executeTakeFirst();
+    if (!base || !owner) throw new AppError("unknown_base");
+    await ownedWorkspace(tx, input.workspaceId, userId);
+    if (base.workspaceId === input.workspaceId) return;
+    await tx
+      .updateTable("bases")
+      .set({ workspaceId: input.workspaceId })
+      .where("id", "=", input.baseId)
+      .execute();
+  });
+}

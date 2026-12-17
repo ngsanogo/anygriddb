@@ -64,6 +64,7 @@ import {
 
 export { PRIMARY_TYPES };
 import { runStatement, type Database, type Tx } from "@anygriddb/db";
+import { workspaceForNewBase } from "./workspaces.js";
 import { sql as sqlTag } from "kysely";
 import { runRows, withAudit, type AuditTx } from "./audit-context.js";
 import { lockColumnPositions } from "./column-lock.js";
@@ -272,14 +273,24 @@ function defaultLiteral(
 export async function insertBase(
   db: Database,
   userId: string,
-  input: { name: string; description?: string },
+  input: { name: string; description?: string; workspaceId?: string },
   /** In the transaction that makes it: a job notes what it is making. */
   onCreated?: (tx: AuditTx, id: string) => Promise<void>,
 ): Promise<{ id: string }> {
   return withAudit(db, { userId, source: "web" }, async (tx) => {
+    const workspaceId = await workspaceForNewBase(
+      tx,
+      userId,
+      input.workspaceId,
+      input.name,
+    );
     const inserted = await tx
       .insertInto("bases")
-      .values({ name: input.name, description: input.description ?? null })
+      .values({
+        name: input.name,
+        description: input.description ?? null,
+        workspaceId,
+      })
       .returning("id")
       .executeTakeFirst();
     const id = inserted?.id;

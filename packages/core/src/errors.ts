@@ -106,6 +106,10 @@ export const ERRORS = {
   unknown_column: [BAD, "Unknown column"],
   unknown_dashboard: [BAD, "Unknown dashboard"],
   unknown_group: [BAD, "Unknown group"],
+  unknown_workspace: [BAD, "Unknown workspace"],
+  workspace_required: [BAD, "Workspace required"],
+  workspace_has_bases: [409, "Workspace has bases"],
+  workspace_keeps_owner: [BAD, "Workspace keeps an owner"],
   unknown_widget: [BAD, "Unknown widget"],
   unknown_share: [BAD, "Unknown share"],
   /** A form's public link, before or after the time it takes answers. */

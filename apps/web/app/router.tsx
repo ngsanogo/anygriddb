@@ -225,6 +225,16 @@ const NewBasePage = page(() =>
     (module) => module.NewBasePage,
   ),
 );
+const NewWorkspacePage = page(() =>
+  import("../components/shell/new-workspace-page").then(
+    (module) => module.NewWorkspacePage,
+  ),
+);
+const WorkspacePage = page(() =>
+  import("../components/shell/workspace-page").then(
+    (module) => module.WorkspacePage,
+  ),
+);
 const TableAutomations = page(() =>
   import("../components/table/table-pages").then(
     (module) => module.TableAutomations,
@@ -842,10 +852,28 @@ const newBaseRoute = createRoute({
       .enum(["start", "backup", "spreadsheet", "airtable"])
       .optional()
       .catch(undefined),
+    workspace: z.uuid().optional().catch(undefined),
   }),
   component: drawing([NewBasePage], function NewBase() {
-    const { step, from } = newBaseRoute.useSearch();
-    return <NewBasePage step={step} from={from} />;
+    const { step, from, workspace } = newBaseRoute.useSearch();
+    return <NewBasePage step={step} from={from} workspaceId={workspace} />;
+  }),
+});
+
+const newWorkspaceRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/workspaces/new",
+  component: drawing([NewWorkspacePage], function NewWorkspace() {
+    return <NewWorkspacePage />;
+  }),
+});
+
+const workspaceRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/w/$workspaceId",
+  component: drawing([WorkspacePage], function Workspace() {
+    const { workspaceId } = workspaceRoute.useParams();
+    return <WorkspacePage workspaceId={workspaceId} />;
   }),
 });
 
@@ -968,6 +996,8 @@ const routeTree = rootRoute.addChildren([
     dashboardsRoute,
     dashboardRoute,
     newBaseRoute,
+    newWorkspaceRoute,
+    workspaceRoute,
     baseImportRoute,
     tableImportRoute,
     tableCircuitRoute,

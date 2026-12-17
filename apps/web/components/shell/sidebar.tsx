@@ -38,6 +38,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { workspaceGroups } from "../../lib/workspace-groups";
 import {
   type Dispatch,
   type SetStateAction,
@@ -624,20 +625,33 @@ export function Sidebar({
           </div>
         ) : null}
         <ul className="flex flex-col gap-0.5">
-          {bases.map((base) => (
-            <SidebarBase
-              key={base.id}
-              base={base}
-              collapsed={collapsed}
-              setCollapsed={setCollapsed}
-              shortcuts={shortcuts}
-              setDialog={setDialog}
-              duplicateBase={duplicateBase}
-              duplicate={duplicate}
-              moveTable={moveTable}
-              moveFolder={moveFolder}
-              act={act}
-            />
+          {workspaceGroups(bases).map((group) => (
+            <li key={group.id}>
+              <Link
+                to="/w/$workspaceId"
+                params={{ workspaceId: group.id }}
+                className="mt-2 block truncate px-1 text-xs font-medium text-muted-foreground hover:underline"
+              >
+                {group.name}
+              </Link>
+              <ul className="flex flex-col gap-0.5">
+                {group.bases.map((base) => (
+                  <SidebarBase
+                    key={base.id}
+                    base={base}
+                    collapsed={collapsed}
+                    setCollapsed={setCollapsed}
+                    shortcuts={shortcuts}
+                    setDialog={setDialog}
+                    duplicateBase={duplicateBase}
+                    duplicate={duplicate}
+                    moveTable={moveTable}
+                    moveFolder={moveFolder}
+                    act={act}
+                  />
+                ))}
+              </ul>
+            </li>
           ))}
         </ul>
         <SidebarSources bases={bases} />
