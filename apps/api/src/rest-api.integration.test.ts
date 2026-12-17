@@ -4,6 +4,7 @@
  * which, and never a fault of the server.
  */
 import { randomBytes, randomUUID } from "node:crypto";
+import { keyRing } from "./auth/key-ring.js";
 import cookie from "@fastify/cookie";
 import type { Database } from "@anygriddb/db";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -112,6 +113,7 @@ describe("a request its caller got wrong", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "http://localhost",
+      keys: keyRing(randomBytes(32)),
     });
     await app.ready();
   }, 120_000);

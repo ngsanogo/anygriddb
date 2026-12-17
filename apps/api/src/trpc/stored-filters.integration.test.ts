@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 /**
  * What a view, a link, a feed, a link field or a webhook lets out never
  * grows because something its filter depends on changed or went: a field
@@ -975,6 +977,7 @@ describe("a stored filter whose field changed or went", () => {
         db,
         bus: recordingBus().bus,
         publicUrl: "https://grid.example.org",
+        keys: keyRing(randomBytes(32)),
         log: () => undefined,
       } as never;
       expect(

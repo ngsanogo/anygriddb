@@ -19,6 +19,9 @@ first.
 - A failure's log keeps the frames of its stack, each with its file and
   its line. A line of the message that begins like a frame is left out:
   a message quotes what failed.
+- A list's `next` is the text that page gave. Any other text sent as
+  `after` is refused (`invalid_query`, detail `after`). A list that was
+  in progress on the version before starts again from its first page.
 
 ## 0.29.4 - 2026-12-15
 
