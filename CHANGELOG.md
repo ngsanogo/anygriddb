@@ -22,6 +22,8 @@ first.
 - A list's `next` is the text that page gave. Any other text sent as
   `after` is refused (`invalid_query`, detail `after`). A list that was
   in progress on the version before starts again from its first page.
+- A reply from the process that reads an import file is kept only when it
+  is one of the replies that process sends. Anything else ends the read.
 - A filter the API refuses on a field a rule hides says the filter is
   wrong, and not what kind of value that field holds.
 - A step the API refuses on a row whose status a rule hides does not say
