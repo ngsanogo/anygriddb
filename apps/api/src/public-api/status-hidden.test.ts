@@ -20,12 +20,14 @@ function engine(hidden?: (name: string) => boolean): EngineCatalog {
 }
 
 describe("a refused step and a hidden status", () => {
-  it("says nothing when the status is hidden", () => {
-    expect(statusHidden(engine((name) => name === "ag_status"))).toBe(true);
+  it("says nothing when the status field is hidden", () => {
     expect(statusHidden(engine((name) => name === "state"))).toBe(true);
   });
 
   it("keeps the state when the reader sees it", () => {
+    // A field rule hides every name it does not list. The stored column
+    // ag_status is not the field, whose name is the row_state column.
+    expect(statusHidden(engine((name) => name === "ag_status"))).toBe(false);
     expect(statusHidden(engine((name) => name === "title"))).toBe(false);
     expect(statusHidden(engine())).toBe(false);
   });

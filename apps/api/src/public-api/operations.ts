@@ -838,13 +838,9 @@ export const transitionBodySchema = z
 export function statusHidden(engine: EngineCatalog): boolean {
   const hidden = engine.access?.hidden;
   if (!hidden) return false;
-  const names = [
-    "ag_status",
-    ...engine.table.columns
-      .filter((column) => column.fieldType === "row_state")
-      .map((column) => column.name),
-  ];
-  return names.some((name) => hidden(engine.table.id, name));
+  return engine.table.columns
+    .filter((column) => column.fieldType === "row_state")
+    .some((column) => hidden(engine.table.id, column.name));
 }
 
 /**
