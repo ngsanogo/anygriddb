@@ -10,6 +10,9 @@ first.
 
 ### Fixed
 
+- A failure's log keeps the frames of its stack, each with its file and
+  its line. A line of the message that begins like a frame is left out:
+  a message quotes what failed.
 - A filter the API refuses on a field a rule hides says the filter is
   wrong, and not what kind of value that field holds.
 - A step the API refuses on a row whose status a rule hides does not say
