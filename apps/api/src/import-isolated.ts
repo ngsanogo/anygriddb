@@ -6,7 +6,9 @@ import {
   AppError,
   IMPORT_FORMATS,
   type ImportFormat,
+  type InferredField,
   ceilingOf,
+  isWritableType,
 } from "@anygriddb/core";
 import { confinedArgs } from "./confined-process.js";
 import { folderPrefix } from "./files/local-folder.js";
@@ -179,30 +181,236 @@ function plainReply(value: unknown, depth: number): boolean {
   );
 }
 
-function sheetShape(value: unknown): value is SheetShape {
-  if (!plainReply(value, 0) || value === null || typeof value !== "object") {
-    return false;
-  }
-  const shape = value as SheetShape;
-  return (
-    FORMATS.has(shape.format) &&
-    Array.isArray(shape.headers) &&
-    shape.headers.every((header) => typeof header === "string") &&
-    Number.isInteger(shape.headerLine) &&
-    Number.isInteger(shape.total)
-  );
+function whole(value: unknown, max: number): number | undefined {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= max
+    ? value
+    : undefined;
 }
 
-function sheetRow(value: unknown): value is SheetRow {
-  if (!plainReply(value, 0) || value === null || typeof value !== "object") {
-    return false;
+function texts(value: unknown, max: number): string[] | undefined {
+  if (!Array.isArray(value) || value.length > max) return undefined;
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string" || item.length > 10_000) return undefined;
+    out.push(item);
   }
-  const row = value as SheetRow;
-  return (
-    Number.isInteger(row.line) &&
-    Array.isArray(row.cells) &&
-    row.cells.every((cell) => typeof cell === "string")
-  );
+  return out;
+}
+
+/** The shape, rebuilt from the fields it keeps. Anything else is dropped. */
+function cleanShape(value: unknown): SheetShape | undefined {
+  if (!plainReply(value, 0) || value === null || typeof value !== "object") {
+    return undefined;
+  }
+  const shape = value as Record<string, unknown>;
+  const headers = texts(shape.headers, 500);
+  const headerLine = whole(shape.headerLine, 1_000_000);
+  const total = whole(shape.total, 1_000_000_000);
+  if (
+    typeof shape.format !== "string" ||
+    !FORMATS.has(shape.format) ||
+    !headers ||
+    headerLine === undefined ||
+    total === undefined
+  ) {
+    return undefined;
+  }
+  const built: SheetShape = {
+    format: shape.format as ImportFormat,
+    headers,
+    headerLine,
+    total,
+  };
+  if (shape.delimiter !== undefined) {
+    if (
+      shape.delimiter !== "," &&
+      shape.delimiter !== ";" &&
+      shape.delimiter !== "\t"
+    ) {
+      return undefined;
+    }
+    built.delimiter = shape.delimiter;
+  }
+  if (shape.sheet !== undefined) {
+    const sheet = whole(shape.sheet, 10_000);
+    if (sheet === undefined) return undefined;
+    built.sheet = sheet;
+  }
+  if (shape.encoding !== undefined) {
+    if (shape.encoding !== "windows-1252") return undefined;
+    built.encoding = "windows-1252";
+  }
+  return built;
+}
+
+function counts(value: unknown): number[] | undefined {
+  const list = Array.isArray(value) ? value : undefined;
+  if (!list || list.length > 500) return undefined;
+  const out: number[] = [];
+  for (const item of list) {
+    const count = whole(item, 1_000_000_000);
+    if (count === undefined) return undefined;
+    out.push(count);
+  }
+  return out;
+}
+
+/** The sample, rebuilt. A text, a number, or a key the answer does not have is none. */
+function previewOf(value: unknown): ImportPreview | undefined {
+  if (
+    !plainReply(value, 0) ||
+    value === null ||
+    typeof value !== "object" ||
+    Array.isArray(value)
+  ) {
+    return undefined;
+  }
+  const raw = value as Record<string, unknown>;
+  const headers = texts(raw.headers, 500);
+  const total = whole(raw.total, 1_000_000_000);
+  const sampleRaw = Array.isArray(raw.sample) ? raw.sample : undefined;
+  const sample: string[][] = [];
+  if (!headers || total === undefined || !sampleRaw || sampleRaw.length > 50) {
+    return undefined;
+  }
+  for (const row of sampleRaw) {
+    const cells = texts(row, 500);
+    if (!cells) return undefined;
+    sample.push(cells);
+  }
+  const inferred: InferredField[] = [];
+  if (raw.inferred !== undefined) {
+    if (!Array.isArray(raw.inferred) || raw.inferred.length > 500) {
+      return undefined;
+    }
+    for (const item of raw.inferred) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return undefined;
+      }
+      const field = item as { fieldType?: unknown };
+      if (
+        typeof field.fieldType !== "string" ||
+        !isWritableType(field.fieldType)
+      ) {
+        return undefined;
+      }
+      inferred.push({ fieldType: field.fieldType });
+    }
+  }
+  const encoding =
+    raw.encoding === undefined
+      ? "utf-8"
+      : raw.encoding === "utf-8" || raw.encoding === "windows-1252"
+        ? raw.encoding
+        : undefined;
+  const ambiguousNumbers = whole(raw.ambiguousNumbers ?? 0, 1_000_000_000);
+  const ambiguousPoints = whole(raw.ambiguousPoints ?? 0, 1_000_000_000);
+  const ambiguousDates = whole(raw.ambiguousDates ?? 0, 1_000_000_000);
+  const emptyFormulas = whole(raw.emptyFormulas ?? 0, 1_000_000_000);
+  const longest = counts(raw.longest ?? []);
+  const guarded = counts(raw.guarded ?? []);
+  if (
+    encoding === undefined ||
+    ambiguousNumbers === undefined ||
+    ambiguousPoints === undefined ||
+    ambiguousDates === undefined ||
+    emptyFormulas === undefined ||
+    !longest ||
+    !guarded
+  ) {
+    return undefined;
+  }
+  return {
+    headers,
+    sample,
+    total,
+    inferred,
+    ambiguousNumbers,
+    ambiguousPoints,
+    ambiguousDates,
+    longest,
+    encoding,
+    guarded,
+    emptyFormulas,
+  };
+}
+
+function listsOf(value: unknown): Record<number, string[]> | undefined {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const out: Record<number, string[]> = {};
+  for (const [key, item] of Object.entries(value)) {
+    const index = whole(Number(key), 500);
+    const cells = texts(item, 100);
+    if (index === undefined || !cells || String(index) !== key)
+      return undefined;
+    out[index] = cells;
+  }
+  return out;
+}
+
+function sheetRow(value: unknown): SheetRow | undefined {
+  if (!plainReply(value, 0) || value === null || typeof value !== "object") {
+    return undefined;
+  }
+  const row = value as Record<string, unknown>;
+  const line = whole(row.line, 1_000_000_000);
+  const cells = texts(row.cells, 500);
+  if (line === undefined || !cells) return undefined;
+  const built: SheetRow = { line, cells };
+  if (row.emptyFormulas !== undefined) {
+    const count = whole(row.emptyFormulas, 1_000_000_000);
+    if (count === undefined) return undefined;
+    built.emptyFormulas = count;
+  }
+  if (row.unreadable !== undefined) {
+    const columns = counts(row.unreadable);
+    if (!columns) return undefined;
+    built.unreadable = columns;
+  }
+  if (row.lists !== undefined) {
+    const lists = listsOf(row.lists);
+    if (!lists) return undefined;
+    built.lists = lists;
+  }
+  return built;
+}
+
+function workbookSheet(value: unknown): WorkbookSheet | undefined {
+  if (!plainReply(value, 0) || value === null || typeof value !== "object") {
+    return undefined;
+  }
+  const sheet = value as Record<string, unknown>;
+  const index = whole(sheet.sheet, 10_000);
+  const formulas = whole(sheet.formulas, 1_000_000_000);
+  const emptyFormulas = whole(sheet.emptyFormulas, 1_000_000_000);
+  const shape = cleanShape(sheet.shape);
+  const preview = previewOf(sheet.preview);
+  if (
+    index === undefined ||
+    typeof sheet.name !== "string" ||
+    sheet.name.length > 200 ||
+    typeof sheet.hidden !== "boolean" ||
+    formulas === undefined ||
+    emptyFormulas === undefined ||
+    !shape ||
+    !preview
+  ) {
+    return undefined;
+  }
+  return {
+    sheet: index,
+    name: sheet.name,
+    hidden: sheet.hidden,
+    formulas,
+    emptyFormulas,
+    shape,
+    preview,
+  };
 }
 
 /**
@@ -223,32 +431,31 @@ export function readerReply(raw: unknown): ReaderReply | undefined {
   }
   if (kind === "scan") {
     const reply = raw as { shape?: unknown; preview?: unknown };
-    return sheetShape(reply.shape) && plainReply(reply.preview, 0)
-      ? {
-          kind,
-          shape: reply.shape,
-          preview: reply.preview as ImportPreview,
-        }
-      : undefined;
+    const shape = cleanShape(reply.shape);
+    const preview = previewOf(reply.preview);
+    return shape && preview ? { kind, shape, preview } : undefined;
   }
   if (kind === "workbook") {
     const sheets = (raw as { sheets?: unknown }).sheets;
-    return Array.isArray(sheets) &&
-      sheets.every(
-        (sheet) =>
-          plainReply(sheet, 0) &&
-          sheet !== null &&
-          typeof sheet === "object" &&
-          sheetShape((sheet as WorkbookSheet).shape),
-      )
-      ? { kind, sheets: sheets as WorkbookSheet[] }
-      : undefined;
+    if (!Array.isArray(sheets)) return undefined;
+    const built: WorkbookSheet[] = [];
+    for (const sheet of sheets) {
+      const one = workbookSheet(sheet);
+      if (!one) return undefined;
+      built.push(one);
+    }
+    return { kind, sheets: built };
   }
   if (kind === "batch") {
     const rows = (raw as { rows?: unknown }).rows;
-    return Array.isArray(rows) && rows.every((row) => sheetRow(row))
-      ? { kind, rows }
-      : undefined;
+    if (!Array.isArray(rows)) return undefined;
+    const built: SheetRow[] = [];
+    for (const row of rows) {
+      const one = sheetRow(row);
+      if (!one) return undefined;
+      built.push(one);
+    }
+    return { kind, rows: built };
   }
   return undefined;
 }
@@ -327,6 +534,7 @@ class FileReader {
     });
     this.child = child;
     child.on("message", (raw) => {
+      if (this.failure !== undefined) return;
       const reply = readerReply(raw);
       if (!reply) {
         this.fail(new AppError("invalid_import"));
@@ -390,7 +598,9 @@ class FileReader {
   }
 
   private fail(error: unknown): void {
-    this.failure ??= error;
+    if (this.failure !== undefined) return;
+    this.failure = error;
+    this.replies.length = 0;
     this.wake();
   }
 

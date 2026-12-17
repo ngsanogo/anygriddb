@@ -424,7 +424,42 @@ describe("a reply from the reader", () => {
   });
 
   it("drops a reply that is not data, or not a reply", () => {
+    const scanned = readerReply({
+      kind: "scan",
+      shape: { ...shape, importId: "stolen" },
+      preview: {
+        headers: ["Name"],
+        sample: [["Initech"]],
+        total: 1,
+        importId: "stolen",
+      },
+    });
+    expect(scanned?.kind).toBe("scan");
+    if (scanned?.kind === "scan") {
+      expect(scanned.preview).not.toHaveProperty("importId");
+      expect(scanned.shape).not.toHaveProperty("importId");
+      expect(scanned.preview.headers).toEqual(["Name"]);
+    }
+    expect(
+      readerReply({
+        kind: "batch",
+        rows: [{ line: 2, cells: ["A"], lists: { 0: ["x"] }, extra: true }],
+      }),
+    ).toEqual({
+      kind: "batch",
+      rows: [{ line: 2, cells: ["A"], lists: { 0: ["x"] } }],
+    });
     expect(readerReply({ kind: "scan" })).toBeUndefined();
+    expect(readerReply({ kind: "scan", shape, preview: null })).toBeUndefined();
+    expect(
+      readerReply({ kind: "scan", shape, preview: "Name" }),
+    ).toBeUndefined();
+    expect(
+      readerReply({
+        kind: "batch",
+        rows: [{ line: 2, cells: ["A"], lists: { 0: [1] } }],
+      }),
+    ).toBeUndefined();
     expect(
       readerReply({ kind: "batch", rows: [{ line: 2, cells: [1] }] }),
     ).toBeUndefined();
@@ -436,6 +471,34 @@ describe("a reply from the reader", () => {
       readerReply({ kind: "ready", run: () => undefined }),
     ).toBeUndefined();
   });
+});
+
+describe("a reader that answers twice", () => {
+  it(
+    "stops at the reply it refuses and drops the one after",
+    { timeout: 30_000 },
+    async () => {
+      const entry = await readerThat(`
+        process.send({ kind: "ready" });
+        process.once("message", () => {
+          process.send({ kind: "not-a-reply" });
+          process.send({
+            kind: "scan",
+            shape: { format: "csv", headers: ["Name"], headerLine: 1, total: 1 },
+            preview: { headers: ["Name"], sample: [["Initech"]], total: 1 },
+          });
+        });
+      `);
+      await onDisk("Name\nInitech\n", async (path) => {
+        await expect(
+          scanImportFileIsolated("csv", path, 100, "Field", {
+            ...BUNDLED,
+            entry,
+          }),
+        ).rejects.toMatchObject({ code: "invalid_import" });
+      });
+    },
+  );
 });
 
 describe("files read at once", () => {
