@@ -152,6 +152,16 @@ test("an owner invites an address, its account accepts, and reads what its permi
   ).toBeVisible();
   expect(refused).toEqual([]);
   guest.off("response", note);
+  // An address the app has no page for says whose instance it is in, and
+  // leads home.
+  await guest.goto("/nowhere-at-all");
+  await expect(
+    guest.getByRole("heading", { name: "Page not found" }),
+  ).toBeVisible();
+  await expect(guest.getByText("No page has this address.")).toBeVisible();
+  expect(await accessibilityViolations(guest)).toEqual([]);
+  await guest.getByRole("link", { name: "Back to home" }).click();
+  await expect(guest).toHaveURL(/\/$/);
   // In a base of one's own, a table or a dashboard that is not there is
   // said so too, the table without a word to the server.
   page.on("response", note);

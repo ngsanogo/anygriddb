@@ -23,6 +23,9 @@ first.
 - A base or a table that does not exist, or is not shared, offers a way
   out: its base when it is a table of a base still there, the home page
   otherwise. On a phone the navigation is folded away.
+- An address the app has no page for is drawn in the frame of the sign-in
+  page, with the instance's name, and says that it may have been
+  mistyped.
 - A slow server shows the shape of the app while the session is read,
   instead of a small spinner on an empty screen.
 - The page that stops a notice's emails keeps its button after a failure

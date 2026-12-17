@@ -10061,6 +10061,10 @@ msgstr "Aucune personne trouvée"
 msgid "No options"
 msgstr "Aucune option"
 
+#: components/shell/not-found.tsx
+msgid "No page has this address. It may have been mistyped, or the page may have moved."
+msgstr "Aucune page n’a cette adresse. Elle a peut-être été mal saisie, ou la page a été déplacée."
+
 #: components/admin/accesses-tab.tsx
 msgid "No password"
 msgstr "Sans mot de passe"
