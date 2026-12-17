@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A change of a cell the server never answered, the connection lost on
+  the way, is no longer lost with its notice: the notice stays, says what
+  was typed, and offers to send it again. One the server refused gives
+  back what was typed, with a button to copy it.
+
 ## 0.29.5 - 2026-12-17
 
 ### Added

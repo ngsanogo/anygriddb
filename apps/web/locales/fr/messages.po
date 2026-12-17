@@ -4924,6 +4924,7 @@ msgstr "Copiée le {date}"
 #: components/settings/base-settings.tsx
 #: components/settings/second-factor.tsx
 #: components/table/share-dialog.tsx
+#: components/table/use-row-writes.ts
 msgid "Copy"
 msgstr "Copier"
 
@@ -17025,6 +17026,7 @@ msgstr "Proxys de confiance"
 #: components/dashboards/view-widget.tsx
 #: components/grid/rows-error.tsx
 #: components/shell/load-failed.tsx
+#: components/table/use-row-writes.ts
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -17775,6 +17777,7 @@ msgid "What you saved is kept. Reload the page to carry on."
 msgstr "Ce que vous avez enregistré est conservé. Rechargez la page pour continuer."
 
 #: components/grid/use-held-edit.ts
+#: components/table/use-row-writes.ts
 msgid "What you typed: {text}"
 msgstr "Ce que vous avez saisi : {text}"
 
