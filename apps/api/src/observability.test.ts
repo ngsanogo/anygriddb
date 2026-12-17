@@ -16,6 +16,7 @@ import {
   measureJob,
   measureSource,
   metricsAllowed,
+  noteExactTotal,
   registerDatabaseReachableGauge,
   registerDatabaseSizeGauge,
   registerPoolGauge,
@@ -360,6 +361,17 @@ describe("metrics", () => {
     );
     expect(text).toContain("anygriddb_db_query_duration_seconds");
     expect(text).not.toContain("secret_value");
+  });
+
+  it("records how long an exact total took", async () => {
+    noteExactTotal(0.25);
+    const text = await registry.getSingleMetricAsString(
+      "anygriddb_exact_total_duration_seconds",
+    );
+    expect(text).toContain("anygriddb_exact_total_duration_seconds_count");
+    expect(text).not.toContain(
+      "anygriddb_exact_total_duration_seconds_count 0",
+    );
   });
 
   it("counts open browser sockets", async () => {

@@ -4,6 +4,7 @@ import {
   quoteExternalIdent,
   quoteIdent,
   rewritePlaceholders,
+  SqlParams,
   withoutUnreadValues,
 } from "./params";
 
@@ -43,6 +44,16 @@ describe("withoutUnreadValues", () => {
     expect(() =>
       withoutUnreadValues({ text: "select $2", values: ["only one"] }),
     ).toThrow("placeholder");
+  });
+});
+
+describe("SqlParams", () => {
+  it("binds one text once, however many places name it", () => {
+    const params = new SqlParams();
+    expect(params.bindRepeated("secret")).toBe("$1");
+    expect(params.bindRepeated("secret")).toBe("$1");
+    expect(params.bindRepeated("other")).toBe("$2");
+    expect(params.values).toEqual(["secret", "other"]);
   });
 });
 

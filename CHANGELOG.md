@@ -8,6 +8,33 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A link to shared rows or to a base cut short when it was copied says
+  that it does not exist, has expired, or was revoked, instead of
+  "Invalid input: token" with a "Try again" that could not help. An
+  unsubscribe link cut short says that it is not valid.
+- The navigation's dialogs (a new table or folder; renaming or deleting a
+  base, a folder or a table) say a refusal, such as a name already
+  taken, inside the dialog, which keeps what was typed. A dashboard's rename
+  refused no longer closes its dialog.
+- A field that types a name (a table, a view, a base, a dashboard, a
+  folder) holds 80 characters, what the server keeps, instead of letting
+  more through and then answering "Invalid input: name". The length is
+  the limit `name.chars`, listed with the others.
+- The account's password form says what is missing, two new passwords
+  that differ, and a current password that is wrong, under the form and
+  in the app's language, and puts the keyboard in the field to correct.
+  The pages that reset a password and confirm an account do the same.
+  After a refused sign-in or code, the keyboard goes back to the field
+  to correct.
+- A change of a cell the server never answered, the connection lost on
+  the way, is no longer lost with its notice: the notice stays, says what
+  was typed, and offers to send it again. One the server refused gives
+  back what was typed, with a button to copy it.
+
+## 0.29.5 - 2026-12-17
+
 ### Added
 
 - A date or an instant takes an earliest and a latest, both included, set
@@ -19,9 +46,38 @@ first.
 
 ### Fixed
 
+- The queue's connections give up after thirty seconds when the database
+  accepts one and never finishes signing in. The start waits for them,
+  and waited for as long as the server said nothing.
 - A failure's log keeps the frames of its stack, each with its file and
   its line. A line of the message that begins like a frame is left out:
   a message quotes what failed.
+- A field rule on a client's table cannot hide a column of the table's key,
+  nor show it on some rows only: that column is the row's id, so it stays
+  visible. A rule saved earlier that hid one no longer does.
+- A list's `next` is the text that page gave. Any other text sent as
+  `after` is refused (`invalid_query`, detail `after`). A list that was
+  in progress on the version before starts again from its first page.
+- A reply from the process that reads an import file is kept only when it
+  is one of the replies that process sends. Anything else ends the read.
+- A filter the API refuses on a field a rule hides says the filter is
+  wrong, and not what kind of value that field holds.
+- A step the API refuses on a row whose status a rule hides does not say
+  which state the row is in.
+- A link of a table kept here, given as a plain value, is refused: a link
+  is written as a link. A foreign key of a client's table, given as that
+  column's value, is held to the same check a link is.
+- A read that asks for an exact total records how long that count took.
+
+### Security
+
+- The statement that reads a row of a client's view without a key binds the
+  source's secret instead of writing it in the statement. The row's id is
+  unchanged.
+- The image no longer carries semver 7.8.5, which the server's framework,
+  its job queue and the SQL Server client pulled in (GHSA-rfgr-cjwv-66j6):
+  it takes 7.8.6. Each of them reads only version ranges written in its own
+  code, never a value someone sends; image scanners named it.
 
 ## 0.29.4 - 2026-12-15
 

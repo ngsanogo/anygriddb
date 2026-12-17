@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import { readFile } from "node:fs/promises";
 import cookie from "@fastify/cookie";
 import { indexName } from "@anygriddb/core";
@@ -128,6 +129,7 @@ describe("row writes through the REST API", () => {
       db: database,
       bus: recorder.bus,
       publicUrl: "http://localhost",
+      keys: keyRing(randomBytes(32)),
     });
     await app.ready();
   });
@@ -214,6 +216,24 @@ describe("row writes through the REST API", () => {
       records: [{ id: clientId, fields: { orders: [] } }],
     });
     expect(refused.statusCode).toBe(403);
+  });
+
+  it("refuses a relation given as a plain value", async () => {
+    const table = await findLiveTable(database, clientsId);
+    if (!table) throw new Error("no table");
+    const scope = await loadRowScope(
+      database,
+      { userId: ownerId, bindings: await loadBindings(database, ownerId) },
+      table,
+    );
+    await expect(
+      createRows(
+        { db: database, bus: recorder.bus, log: () => undefined },
+        scope,
+        [{ values: { orders: "x" } }],
+        { source: "web" },
+      ),
+    ).rejects.toMatchObject({ code: "invalid_relation" });
   });
 
   it("writes many rows in few statements, and names each one's id in order", async () => {

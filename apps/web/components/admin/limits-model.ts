@@ -242,6 +242,7 @@ export const FAMILY_OF = {
   "usage.trend_days": "reads",
   "auth.acting_reason_chars": "access",
   "import.field_name_chars": "files",
+  "name.chars": "content",
   "request.link_calls": "reads",
   "automation.script_time_ms": "automations",
   "automation.script_run_ms": "automations",

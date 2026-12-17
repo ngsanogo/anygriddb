@@ -54,6 +54,7 @@ import {
   type Database,
   type StatementStream,
 } from "@anygriddb/db";
+import { noteExactTotal } from "../observability.js";
 import { rowsBytes, rowsWithin, type ReadBudget } from "../read-budget.js";
 import { applyControlPlaneReadSpec } from "../sources/control-plane-read-filter.js";
 import { loadEnrichmentValues } from "../sources/enrichment-values.js";
@@ -202,6 +203,17 @@ function isTextTooLong(error: unknown): boolean {
 
 /** Rows taken from the server at a time, each lot counted before the next. */
 const BUDGET_CHUNK_ROWS = 16;
+
+/** Times a count only when the caller asked for every row, not a cap. */
+async function counted<T>(exact: boolean, run: () => Promise<T>): Promise<T> {
+  if (!exact) return run();
+  const started = performance.now();
+  try {
+    return await run();
+  } finally {
+    noteExactTotal((performance.now() - started) / 1000);
+  }
+}
 
 /** A row at a time where a formula's text can make one row long. */
 function chunkFor(page: Parameters<typeof readsComputedText>[0]): number {
@@ -443,7 +455,9 @@ export async function readPage(
     }
     if (shared) await run({ text: "savepoint page_total", values: [] });
     try {
-      const [row] = await run(buildCountRows(engine, spec));
+      const [row] = await counted(countUpTo === Infinity, () =>
+        run(buildCountRows(engine, spec)),
+      );
       return {
         rows,
         total: Number(row?.total ?? 0),
@@ -647,8 +661,9 @@ async function readExternalPage(
     };
   }
   try {
+    const exact = (options.countUpTo ?? COUNTED_UP_TO) === Infinity;
     const [row] = await readTransaction(db, engine, (run) =>
-      run(buildCountRows(engine, clientSpec)),
+      counted(exact, () => run(buildCountRows(engine, clientSpec))),
     );
     return {
       rows: merged,

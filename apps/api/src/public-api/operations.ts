@@ -55,7 +55,7 @@ import {
   type RowServiceDeps,
 } from "../services/rows.js";
 import { readFilter } from "./filter.js";
-import { readNextPage, writeNextPage, type NextPage } from "./next-page.js";
+import { openNextPage, sealNextPage, type NextPage } from "./next-page.js";
 import {
   buildOpenApi,
   EVERY_WRITE,
@@ -640,7 +640,7 @@ export async function listRecords(
   );
   const sort = parseSort(query.data.sort, fromKey) ?? viewConfig.sort;
   const { limit } = query.data;
-  const from = startOf(query.data);
+  const from = startOf(query.data, deps.keys);
   // In the table's own order a page starts after the last record given. A
   // sort's order, a client's copy and its view without a key go by a count.
   const external = engine.table.external;
@@ -704,7 +704,7 @@ export async function listRecords(
     totalEstimated: page.totalEstimated,
     offset: from.given,
     next: more
-      ? writeNextPage({
+      ? sealNextPage(deps.keys, {
           given,
           ...(inTableOrder
             ? { after: external ? last.id : rowAfter(last) }
@@ -715,10 +715,13 @@ export async function listRecords(
 }
 
 /** Where the page asked starts: after the page before, or at a count. */
-function startOf(query: { after?: string; offset: number }): NextPage {
+function startOf(
+  query: { after?: string; offset: number },
+  keys: PublicApiDeps["keys"],
+): NextPage {
   if (query.after === undefined) return { given: query.offset };
   if (query.offset > 0) throw new AppError("invalid_query", "offset");
-  return readNextPage(query.after);
+  return openNextPage(keys, query.after);
 }
 
 export async function getRecord(
@@ -827,10 +830,17 @@ export const transitionBodySchema = z
   .strict();
 
 /**
- * Takes a step of the table's circuit for one record (ADR 0130), with the
- * caller's roles, as the row's panel does. A step that asks a signature
- * is taken in the application: a token proves nothing of its holder.
+ * Whether the row's status is hidden from this reader. A refused step then
+ * says nothing of which state the row is in.
  */
+export function statusHidden(engine: EngineCatalog): boolean {
+  const hidden = engine.access?.hidden;
+  if (!hidden) return false;
+  return engine.table.columns
+    .filter((column) => column.fieldType === "row_state")
+    .some((column) => hidden(engine.table.id, column.name));
+}
+
 /**
  * Why a record does not take the step a caller named: its state, and the
  * steps this caller may take from there. None names itself otherwise, and
@@ -842,6 +852,7 @@ async function stepsOpen(
   role: Grant,
   recordId: string,
 ): Promise<string | undefined> {
+  if (statusHidden(scope.engine)) return undefined;
   const [row] = await readByIds(deps.db, scope.engine, [recordId], "UTC", []);
   if (!row) return undefined;
   await attachExternalStatuses(deps.db, scope.engine, [row]);
@@ -855,6 +866,11 @@ async function stepsOpen(
   return `from ${String(row.ag_status)}, ${steps.length === 0 ? "no step is open to you" : `the steps open to you are ${steps.join(", ")}`}`;
 }
 
+/**
+ * Takes a step of the table's circuit for one record (ADR 0130), with the
+ * caller's roles, as the row's panel does. A step that asks a signature
+ * is taken in the application: a token proves nothing of its holder.
+ */
 export async function transitionRecord(
   deps: PublicApiDeps,
   actor: Actor,

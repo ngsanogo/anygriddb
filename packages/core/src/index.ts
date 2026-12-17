@@ -406,6 +406,7 @@ export {
   pascalName,
   isReservedColumnName,
   labelSchema,
+  NAME_CHARS,
 } from "./names";
 
 export {

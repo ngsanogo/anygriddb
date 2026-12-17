@@ -36,6 +36,7 @@ describe("the catalogue of limits", () => {
       "usage.trend_days": 90,
       "auth.acting_reason_chars": 200,
       "import.field_name_chars": 100,
+      "name.chars": 80,
       "request.link_calls": 10,
       "automation.script_time_ms": 10_000,
       "automation.script_run_ms": 60_000,

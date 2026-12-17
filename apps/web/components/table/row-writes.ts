@@ -40,6 +40,21 @@ export function touchedFields(updates: readonly CellUpdate[]): string[] {
 }
 
 /**
+ * What the person typed in the one cell a refused change was writing, to
+ * give back: a text or a number. Nothing for a change of several cells,
+ * nor for a value nobody types (a list's options, a file, a person).
+ */
+export function typedText(lost: readonly CellUpdate[]): string | undefined {
+  const [only, ...more] = lost;
+  if (!only || more.length > 0) return;
+  const values = Object.values(only.values);
+  if (values.length !== 1) return;
+  const [value] = values;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+
+/**
  * What the rows hold in the fields an update changes: what undoing it
  * writes back, and what the server is asked to find still there.
  */

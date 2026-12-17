@@ -262,6 +262,7 @@ function useLimitNames(): Record<LimitId, string> {
     "usage.trend_days": t`Days of usage Health shows`,
     "auth.acting_reason_chars": t`The reason for acting as someone`,
     "import.field_name_chars": t`A field's name an import makes`,
+    "name.chars": t`The name of a base, a table, a view, or a person`,
     "request.link_calls": t`Calls of public links in one request`,
     "automation.script_time_ms": t`A script's time`,
     "automation.script_run_ms": t`The scripts of one run together`,

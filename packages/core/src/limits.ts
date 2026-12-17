@@ -527,6 +527,9 @@ export const LIMITS = {
   "usage.trend_days": fixed("days", 90, "view", "code", "display"),
   "auth.acting_reason_chars": fixed("characters", 200, "session"),
   "import.field_name_chars": fixed("characters", 100, "file"),
+  // A name of a base, a table, a view, a folder, a dashboard, a widget, a
+  // group, or a person (`labelSchema`), which the screens keep to as typed.
+  "name.chars": fixed("characters", 80, "request"),
   "request.link_calls": fixed("items", 10, "request"),
   "automation.script_time_ms": fixed("milliseconds", 10_000, "automation"),
   "automation.script_run_ms": fixed("milliseconds", 60_000, "automation"),

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import cookie from "@fastify/cookie";
 import { filterNote, MCP_TOOLS } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
@@ -99,6 +100,7 @@ describe("the MCP server", () => {
       db: database,
       bus: recordingBus().bus,
       publicUrl: PUBLIC_URL,
+      keys: keyRing(randomBytes(32)),
     });
     url = `${await app.listen({ host: "127.0.0.1", port: 0 })}/mcp`;
   });

@@ -3,6 +3,7 @@
  * one before (ADR 0208), against a real database, while others write.
  */
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -12,6 +13,7 @@ import { loadEngine } from "../data/engine.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
 import { createView } from "../data/views.js";
 import { createTestDatabase } from "../test-database.js";
+import { openNextPage, writeNextPage } from "./next-page.js";
 import { listRecords } from "./operations.js";
 import type { Actor, PublicApiDeps } from "./types.js";
 
@@ -85,6 +87,7 @@ describe("a table read page after page", () => {
       db,
       bus: { publish: () => Promise.resolve() } as never,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
       log: () => undefined,
     };
     const email = `owner-${suffix}@example.org`;
@@ -217,5 +220,27 @@ describe("a table read page after page", () => {
         JSON.stringify(query),
       ).rejects.toMatchObject({ code: "invalid_query", detail: "after" });
     }
+  });
+
+  it("refuses a count changed in a page's own text", async () => {
+    const { tableId } = await numbered("Sealed", 6);
+    const first = await listRecords(deps, actor, tableId, { limit: "2" });
+    const next = first.next;
+    if (next === null) throw new Error("the first page named no next");
+    const place = openNextPage(deps.keys, next);
+    const mac = next.slice(next.lastIndexOf(".") + 1);
+    const forged = `${writeNextPage({
+      given: 999_999_999_999,
+      ...(place.after === undefined ? {} : { after: place.after }),
+    })}.${mac}`;
+    await expect(
+      listRecords(deps, actor, tableId, { after: forged, limit: "2" }),
+    ).rejects.toMatchObject({ code: "invalid_query", detail: "after" });
+    const rest = await listRecords(deps, actor, tableId, {
+      after: next,
+      limit: "2",
+    });
+    expect(rest.offset).toBe(2);
+    expect(rest.records).toHaveLength(2);
   });
 });

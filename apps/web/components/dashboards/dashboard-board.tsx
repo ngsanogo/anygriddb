@@ -1,4 +1,4 @@
-import { WIDGET_SIZES, firstFreeSpot } from "@anygriddb/core";
+import { NAME_CHARS, WIDGET_SIZES, firstFreeSpot } from "@anygriddb/core";
 import {
   Button,
   cn,
@@ -524,15 +524,13 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
         onOpenChange={setRenaming}
         title={t`Rename the dashboard`}
         label={t`Name`}
+        maxLength={NAME_CHARS}
         initial={dashboard.name}
         submitLabel={t`Rename`}
-        onSubmit={async (name) => {
-          try {
-            await history.rename(dashboard.name, name.trim(), t`Rename`);
-          } catch (cause) {
-            fail(cause);
-          }
-        }}
+        // A refusal is the dialog's to say, which stays open on the name.
+        onSubmit={(name) =>
+          history.rename(dashboard.name, name.trim(), t`Rename`)
+        }
       >
         <Earlier
           kind="dashboard"

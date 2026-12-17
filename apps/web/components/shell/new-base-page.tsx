@@ -9,6 +9,7 @@ import {
   Spinner,
   Steps,
 } from "@anygriddb/ui";
+import { NAME_CHARS } from "@anygriddb/core";
 import { useQuery } from "@tanstack/react-query";
 import { FileUp } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -496,7 +497,7 @@ function NewBaseForm(props: {
             id="new-base-name"
             autoFocus
             value={name}
-            maxLength={100}
+            maxLength={NAME_CHARS}
             onChange={(event) => setName(event.target.value)}
           />
         </div>

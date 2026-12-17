@@ -504,6 +504,7 @@ describe("SQL Server sources", () => {
       userId: ruled,
       rowFilter: null,
       columns: [
+        { column: "f_id", access: "read" },
         { column: "holder", access: "read" },
         { column: "pay", access: "read", rows: mine },
         { column: "bonus", access: "read", rows: mine },
