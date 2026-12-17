@@ -1,0 +1,143 @@
+{
+  "name": "anygriddb",
+  "label": "AnyGridDB",
+  "description": "List records, create a record, and start when a row is created. The base URL https://{host} is the instance origin. Register the OAuth client in AnyGridDB Administration. Nothing in an install registers an application on Make.",
+  "license": "MIT",
+  "version": "1.0.0",
+  "baseUrl": "https://{host}",
+  "auth": {
+    "type": "oauth2",
+    "pkce": true,
+    "codeChallengeMethod": "S256",
+    "tokenEndpointAuthMethod": "client_secret_basic",
+    "authorize": {
+      "url": "https://{host}/oauth/authorize",
+      "query": {
+        "response_type": "code",
+        "client_id": "{{clientId}}",
+        "redirect_uri": "{{redirectUri}}",
+        "state": "{{state}}",
+        "code_challenge": "{{codeChallenge}}",
+        "code_challenge_method": "S256"
+      }
+    },
+    "token": {
+      "url": "https://{host}/oauth/token",
+      "method": "POST",
+      "headers": {
+        "content-type": "application/x-www-form-urlencoded"
+      },
+      "body": {
+        "grant_type": "authorization_code",
+        "code": "{{code}}",
+        "redirect_uri": "{{redirectUri}}",
+        "code_verifier": "{{codeVerifier}}"
+      },
+      "response": {
+        "accessToken": "{{body.access_token}}",
+        "refreshToken": "{{body.refresh_token}}",
+        "expiresIn": "{{body.expires_in}}"
+      }
+    },
+    "refresh": {
+      "url": "https://{host}/oauth/token",
+      "method": "POST",
+      "headers": {
+        "content-type": "application/x-www-form-urlencoded"
+      },
+      "body": {
+        "grant_type": "refresh_token",
+        "refresh_token": "{{refreshToken}}"
+      },
+      "response": {
+        "accessToken": "{{body.access_token}}",
+        "refreshToken": "{{body.refresh_token}}",
+        "expiresIn": "{{body.expires_in}}"
+      }
+    }
+  },
+  "modules": [
+    {
+      "name": "listRecords",
+      "label": "List records",
+      "description": "Reads one page of records from a table.",
+      "type": "action",
+      "parameters": [
+        {
+          "name": "tableId",
+          "type": "text",
+          "label": "Table id",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "label": "Limit",
+          "default": 100,
+          "help": "Records on the page, from 1 to 1000."
+        }
+      ],
+      "communication": {
+        "url": "/api/v1/tables/{{parameters.tableId}}/records",
+        "method": "GET",
+        "qs": {
+          "limit": "{{parameters.limit}}"
+        },
+        "headers": {
+          "authorization": "Bearer {{connection.accessToken}}"
+        },
+        "response": {
+          "output": "{{body.records}}"
+        }
+      }
+    },
+    {
+      "name": "createRecord",
+      "label": "Create a record",
+      "description": "Creates one record. The body is { records: [{ fields }] }. The answer is { records: [{ id }] }.",
+      "type": "action",
+      "parameters": [
+        {
+          "name": "tableId",
+          "type": "text",
+          "label": "Table id",
+          "required": true
+        },
+        {
+          "name": "fields",
+          "type": "collection",
+          "label": "Fields",
+          "required": true,
+          "help": "Field names and values."
+        }
+      ],
+      "communication": {
+        "url": "/api/v1/tables/{{parameters.tableId}}/records",
+        "method": "POST",
+        "headers": {
+          "authorization": "Bearer {{connection.accessToken}}",
+          "content-type": "application/json"
+        },
+        "body": {
+          "records": [{ "fields": "{{parameters.fields}}" }]
+        },
+        "response": {
+          "output": "{{body.records}}"
+        }
+      }
+    },
+    {
+      "name": "rowCreated",
+      "label": "Watch a row created",
+      "description": "AnyGridDB posts its webhook to the URL this module shows. Register that URL in the base, under Webhooks, for the insert event. There is no API that registers the webhook. Keep a delivery whose event is insert.",
+      "type": "trigger",
+      "webhook": true,
+      "event": "insert",
+      "communication": {
+        "response": {
+          "output": "{{body}}"
+        }
+      }
+    }
+  ]
+}

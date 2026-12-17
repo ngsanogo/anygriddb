@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Added
+
+- An administrator can start an OAuth client for n8n, Zapier, or Make from
+  Administration. The connector definitions ship in the repository and talk
+  to the instance's existing API. Nothing is registered on those services by
+  the install.
+
 ### Fixed
 
 - A failure's log keeps the frames of its stack, each with its file and

@@ -1,0 +1,26 @@
+{
+  "name": "n8n-nodes-anygriddb",
+  "version": "0.1.0",
+  "private": true,
+  "description": "n8n community nodes for AnyGridDB: list records, create a record, and start when a row is created. Not installed with AnyGridDB.",
+  "license": "MIT",
+  "keywords": [
+    "n8n-community-node-package"
+  ],
+  "files": [
+    "AnyGridDb.node.js",
+    "AnyGridDb.credentials.js"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "AnyGridDb.credentials.js"
+    ],
+    "nodes": [
+      "AnyGridDb.node.js"
+    ]
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}
