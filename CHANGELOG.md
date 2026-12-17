@@ -46,6 +46,10 @@ first.
 - The statement that reads a row of a client's view without a key binds the
   source's secret instead of writing it in the statement. The row's id is
   unchanged.
+- The image no longer carries semver 7.8.5, which the server's framework,
+  its job queue and the SQL Server client pulled in (GHSA-rfgr-cjwv-66j6):
+  it takes 7.8.6. Each of them reads only version ranges written in its own
+  code, never a value someone sends; image scanners named it.
 
 ## 0.29.4 - 2026-12-15
 
