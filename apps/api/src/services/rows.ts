@@ -1275,16 +1275,12 @@ export async function replaceLinks(
   const column = scope.catalog.columns.find(
     (item) => item.tableId === scope.table.id && item.name === link.column,
   );
+  const requiredLink =
+    column !== undefined && column.required && isRelationType(column.fieldType);
   // A removal is the whole list only once it is applied. A required link
   // cannot end empty, whichever way the change was asked.
   const refuseEmpty = (resolved: LinkList): void => {
-    if (
-      column === undefined ||
-      !column.required ||
-      !isRelationType(column.fieldType)
-    ) {
-      return;
-    }
+    if (!requiredLink) return;
     assertRequiredRelations(
       [column],
       [{ values: {}, links: [resolved] }],
