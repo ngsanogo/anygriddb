@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.29.5 - 2026-12-17
+
 ### Added
 
 - A date or an instant takes an earliest and a latest, both included, set
