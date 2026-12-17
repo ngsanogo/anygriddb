@@ -1009,6 +1009,7 @@ describe("PostgreSQL sources", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
       log: () => undefined,
     };
     const actor = {
@@ -1047,12 +1048,12 @@ describe("PostgreSQL sources", () => {
     expect(live.map((record) => record.id)).toEqual(ids(1));
     // Rows alike of a view without a key have nothing to start after.
     expect(await list(towns)).toHaveLength(24);
-    // A text that is no key of the table is refused as a record's id is.
+    // A text the page did not give is refused, and never sent to the client.
     await expect(
       listRecords(api, actor, parcels, {
         after: Buffer.from("10:first").toString("base64url"),
       }),
-    ).rejects.toMatchObject({ code: "source_query_failed" });
+    ).rejects.toMatchObject({ code: "invalid_query", detail: "after" });
 
     // A copy is read by a count; a place in the live table is not one in it.
     const { next } = await listRecords(api, actor, parcels, { limit: "10" });

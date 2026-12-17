@@ -3,6 +3,7 @@
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings, scopeBindings } from "../auth/access.js";
@@ -274,6 +275,7 @@ describe("oauth authorization code", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
       log: () => undefined,
     };
     const reached = async (token: string) => {

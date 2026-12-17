@@ -809,7 +809,13 @@ export {
   type CopyColumn,
 } from "./query/sync";
 
-export { isIsoDateTime, zonedInstantSchema } from "./iso-date";
+export {
+  compareInstants,
+  compareIsoDates,
+  isIsoDate,
+  isIsoDateTime,
+  zonedInstantSchema,
+} from "./iso-date";
 export {
   SEAL_FORMAT,
   sealDrift,

@@ -80,6 +80,12 @@ describe("buildOpenApi", () => {
             kind: "number",
             config: { min: "0", max: "130" },
           }),
+          column({
+            name: "born",
+            label: "Born",
+            fieldType: "date",
+            config: { min: "1900-01-01", max: "2026-12-31" },
+          }),
           column({ name: "note", label: "Note", fieldType: "text" }),
         ],
       },
@@ -92,6 +98,13 @@ describe("buildOpenApi", () => {
       pattern: "^[A-Za-z][A-Za-z]-[0-9][0-9][0-9][0-9]$",
     });
     expect(written.age?.description).toMatch(/^Age\. .*Takes 0 – 130$/);
+    expect(written.born?.description).toBe(
+      "Born. Takes 1900-01-01 – 2026-12-31",
+    );
+    expect(written.born).toMatchObject({
+      type: ["string", "null"],
+      format: "date",
+    });
     // Null empties a field, save one a record must fill.
     expect(written.note).toEqual({
       description: "Note",

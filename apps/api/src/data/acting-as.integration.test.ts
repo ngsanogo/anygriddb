@@ -271,6 +271,7 @@ describe("acting as another person", () => {
         db,
         bus: recordingBus().bus,
         publicUrl: "https://grid.example.org",
+        keys: keyRing(randomBytes(32)),
       });
       await app.ready();
       try {
