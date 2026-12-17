@@ -88,6 +88,26 @@ export function hidesKeyColumn(
   return false;
 }
 
+/** `keyColumnNames` of these tables, read from the catalog. */
+export async function loadKeyColumnNames(
+  db: Database,
+  tableIds: readonly string[],
+): Promise<Map<string, ReadonlySet<string>>> {
+  if (tableIds.length === 0) return new Map();
+  const tables = await db
+    .selectFrom("dataTables")
+    .select(["id", "externalKey"])
+    .where("id", "in", tableIds)
+    .execute();
+  const columns = await db
+    .selectFrom("dataColumns")
+    .select(["tableId", "name", "physicalName"])
+    .where("tableId", "in", tableIds)
+    .where(liveColumn())
+    .execute();
+  return keyColumnNames(tables, columns);
+}
+
 /** Where a subject's attribution is kept: its column, and the id there. */
 function subjectColumn(
   subject: AclSubject,
@@ -372,18 +392,11 @@ export async function hiddenColumnNames(
   reader: Reader,
   table: { id: string; baseId: string },
 ): Promise<ReadonlySet<string>> {
-  const tables = await db
-    .selectFrom("dataTables")
-    .select(["id", "externalKey"])
-    .where("id", "=", table.id)
-    .execute();
-  const columns = await db
-    .selectFrom("dataColumns")
-    .select(["tableId", "name", "physicalName"])
-    .where("tableId", "=", table.id)
-    .where(liveColumn())
-    .execute();
-  const access = readerAccess(reader, [table], keyColumnNames(tables, columns));
+  const access = readerAccess(
+    reader,
+    [table],
+    await loadKeyColumnNames(db, [table.id]),
+  );
   if (!access) return new Set();
   const names = await liveColumnNames(db, table.id);
   return new Set([...names].filter((name) => access.hidden(table.id, name)));

@@ -18,9 +18,8 @@ import {
   ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
-import { keyColumnNames } from "./acl.js";
 import { sql } from "kysely";
-import { readerAccess, readerEngine } from "./acl.js";
+import { keyColumnNames, readerAccess, readerEngine } from "./acl.js";
 import { changedKeys } from "./audit-keys.js";
 import { loadCatalogRows, type CatalogRows } from "./engine.js";
 import { liveTable } from "./live.js";
