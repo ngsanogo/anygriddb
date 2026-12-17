@@ -721,6 +721,52 @@ export function assertRequiredValues(
   }
 }
 
+/** A link write as a required field sees it: the whole list, or what is added. */
+export type RequiredLinkWrite = {
+  column: string;
+  targetIds?: readonly string[];
+  add?: readonly string[];
+};
+
+/**
+ * A required link on a new row is filled by a value or by a link write that
+ * names a row. A change cannot replace the list with none, or clear the value.
+ * A removal that is not the whole list is left to the write: the list the
+ * screen sends is the whole one.
+ */
+export function assertRequiredRelations(
+  columns: readonly { name: string; label: string; required: boolean }[],
+  rows: ReadonlyArray<{
+    values: Readonly<Record<string, unknown>>;
+    links?: readonly RequiredLinkWrite[];
+  }>,
+  mode: "insert" | "update",
+): void {
+  const required = columns.filter((column) => column.required);
+  if (required.length === 0) return;
+  for (const row of rows) {
+    for (const column of required) {
+      const link = row.links?.find((item) => item.column === column.name);
+      const whole =
+        link?.targetIds === undefined ? undefined : link.targetIds.length > 0;
+      const added = (link?.add?.length ?? 0) > 0;
+      const inValues = !isBlankCell(ownValue(row.values, column.name));
+      if (mode === "insert") {
+        if (!inValues && whole !== true && !added) {
+          throw new AppError("value_required", column.label);
+        }
+        continue;
+      }
+      if (
+        whole === false ||
+        (Object.hasOwn(row.values, column.name) && !inValues)
+      ) {
+        throw new AppError("value_required", column.label);
+      }
+    }
+  }
+}
+
 export const listViewsInputSchema = z.object({ tableId: z.uuid() });
 
 export const createViewInputSchema = z.object({

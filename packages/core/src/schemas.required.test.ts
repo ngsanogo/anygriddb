@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { AppError } from "./errors";
 import { canBeRequired } from "./field-types";
-import { assertRequiredValues, isBlankCell } from "./schemas";
+import {
+  assertRequiredRelations,
+  assertRequiredValues,
+  isBlankCell,
+} from "./schemas";
 
 const columns = [
   { name: "title", label: "Title", required: true },
@@ -84,14 +88,76 @@ describe("isBlankCell", () => {
   });
 });
 
+const link = [{ name: "customer", label: "Customer", required: true }];
+
+describe("assertRequiredRelations", () => {
+  it("accepts a new row whose link names a row, as a value or a write", () => {
+    expect(() =>
+      assertRequiredRelations(
+        link,
+        [{ values: {}, links: [{ column: "customer", targetIds: ["a"] }] }],
+        "insert",
+      ),
+    ).not.toThrow();
+    expect(() =>
+      assertRequiredRelations(
+        link,
+        [{ values: { customer: "a" }, links: [] }],
+        "insert",
+      ),
+    ).not.toThrow();
+    expect(() =>
+      assertRequiredRelations(
+        link,
+        [{ values: {}, links: [{ column: "customer", add: ["a"] }] }],
+        "insert",
+      ),
+    ).not.toThrow();
+  });
+
+  it("refuses a new row with no link, and a change that clears the list", () => {
+    expect(
+      refusal(() => assertRequiredRelations(link, [{ values: {} }], "insert"))
+        ?.code,
+    ).toBe("value_required");
+    expect(
+      refusal(() =>
+        assertRequiredRelations(
+          link,
+          [{ values: {}, links: [{ column: "customer", targetIds: [] }] }],
+          "insert",
+        ),
+      )?.detail,
+    ).toBe("Customer");
+    expect(
+      refusal(() =>
+        assertRequiredRelations(
+          link,
+          [{ values: {}, links: [{ column: "customer", targetIds: [] }] }],
+          "update",
+        ),
+      )?.code,
+    ).toBe("value_required");
+    expect(() =>
+      assertRequiredRelations(
+        link,
+        [{ values: {}, links: [{ column: "customer", add: ["b"] }] }],
+        "update",
+      ),
+    ).not.toThrow();
+  });
+});
+
 describe("canBeRequired", () => {
   it("offers it to typed and chosen values only", () => {
     expect(canBeRequired("text")).toBe(true);
     expect(canBeRequired("single_select")).toBe(true);
     expect(canBeRequired("date")).toBe(true);
     expect(canBeRequired("boolean")).toBe(false);
-    expect(canBeRequired("attachment")).toBe(false);
+    expect(canBeRequired("attachment")).toBe(true);
+    expect(canBeRequired("user")).toBe(true);
     expect(canBeRequired("formula")).toBe(false);
-    expect(canBeRequired("relation_one_to_many")).toBe(false);
+    expect(canBeRequired("relation_one_to_many")).toBe(true);
+    expect(canBeRequired("relation_many_to_many")).toBe(true);
   });
 });

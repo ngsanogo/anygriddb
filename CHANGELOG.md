@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Added
+
+- A person, a file, or a link can be required on a table AnyGridDB keeps. A
+  new row fills it, and a change cannot leave it empty. A checkbox stays as
+  it is: it always holds true or false. A client's database still says
+  itself what it requires.
+
 ### Fixed
 
 - A failure's log keeps the frames of its stack, each with its file and

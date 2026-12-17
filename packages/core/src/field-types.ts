@@ -187,20 +187,20 @@ export const FIELD_DEFINITIONS = {
   json: writable("jsonb", "text", "document"),
   rating: writable("numeric", "number", "value"),
   duration: writable("numeric", "number", "value"),
-  user: writable("uuid[]", "users", "value", { requiredAllowed: false }),
-  attachment: writable("text[]", "files", "files", { requiredAllowed: false }),
+  user: writable("uuid[]", "users", "value"),
+  attachment: writable("text[]", "files", "files"),
   relation_one_to_many: {
     physical: { role: "relation_fk", sqlType: "uuid" },
     storedValueKind: "links",
     primaryEligible: false,
-    requiredAllowed: false,
+    requiredAllowed: true,
     comparedAs: "value",
   },
   relation_many_to_many: {
     physical: { role: "relation_virtual" },
     storedValueKind: "links",
     primaryEligible: false,
-    requiredAllowed: false,
+    requiredAllowed: true,
     comparedAs: "value",
   },
   formula: {
@@ -309,8 +309,8 @@ export function isWritableType(
 
 /**
  * Types a field may require a value in: a value typed or chosen when the
- * row is written. A checkbox is never empty; people and files are added to
- * a row once it exists.
+ * row is written, a person, a file, or a link. A checkbox is never empty:
+ * it holds true or false.
  */
 export function canBeRequired(fieldType: FieldType): boolean {
   return definitionOf(fieldType)?.requiredAllowed === true;

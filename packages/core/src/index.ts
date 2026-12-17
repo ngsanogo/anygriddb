@@ -516,6 +516,7 @@ export {
   reorderViewsInputSchema,
   resolveChangeReason,
   assertRequiredValues,
+  assertRequiredRelations,
   isBlankCell,
   resolveCommentInputSchema,
   restoreRowsInputSchema,

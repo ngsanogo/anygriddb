@@ -9,7 +9,9 @@
 import {
   AppError,
   canonicalScientific,
+  assertRequiredRelations,
   assertRequiredValues,
+  isRelationType,
   type AuditRole,
   type Binding,
   type CellValue,
@@ -456,10 +458,20 @@ async function prepare<Row extends RowInput>(
   stagedShareId?: string,
 ): Promise<{ rows: Row[]; checked: Map<string, EngineColumn> }> {
   assertFieldsWritable(scope.engine, touchedColumns(given));
+  const here = scope.catalog.columns.filter(
+    (column) => column.tableId === scope.table.id,
+  );
+  const mode = existing.length > 0 ? "update" : "insert";
+  // A link is filled by its write, which is not a cell value yet.
   assertRequiredValues(
-    scope.catalog.columns.filter((column) => column.tableId === scope.table.id),
+    here.filter((column) => !isRelationType(column.fieldType)),
     given.map((row) => row.values),
-    existing.length > 0 ? "update" : "insert",
+    mode,
+  );
+  assertRequiredRelations(
+    here.filter((column) => isRelationType(column.fieldType)),
+    given,
+    mode,
   );
   if (existing.length > 0) {
     await assertRowsInScope(deps.db, scope.engine, existing, "rows.write");
