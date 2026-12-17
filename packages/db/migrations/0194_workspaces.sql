@@ -148,6 +148,25 @@ WHERE w.created_by IS NOT NULL
     WHERE m.workspace_id = w.id AND m.user_id = w.created_by
   );
 
+-- A base whose only owner is a group has no account of its own. The
+-- group's members own the workspace, or it would keep its bases and
+-- never take an owner afterwards.
+INSERT INTO "workspace_members" ("workspace_id", "user_id", "role")
+SELECT DISTINCT b.workspace_id, gm.user_id, 'owner'
+FROM attributions a
+JOIN bases b ON a.scope = 'base' AND a.scope_id = b.id
+JOIN group_members gm ON gm.group_id = a.group_id
+WHERE a.group_id IS NOT NULL
+  AND a.role = 'owner'
+  AND (a.ends_at IS NULL OR a.ends_at > now())
+  AND gm.user_id <> '00000000-0000-0000-0000-000000000000'
+  AND NOT EXISTS (
+    SELECT 1 FROM workspace_members m
+    WHERE m.workspace_id = b.workspace_id AND m.role = 'owner'
+  )
+ON CONFLICT ("workspace_id", "user_id") DO UPDATE
+SET "role" = 'owner';
+
 ALTER TABLE "workspaces" DROP COLUMN "anchor_user";
 ALTER TABLE "workspaces" DROP COLUMN "anchor_base";
 

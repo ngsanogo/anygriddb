@@ -269,6 +269,26 @@ export async function setTableRole(
     db,
     { userId: actorId, tableId: table.id, source: "web" },
     async (tx) => {
+      if (!("userId" in subject)) {
+        const base = await tx
+          .selectFrom("bases")
+          .select("workspaceId")
+          .where("id", "=", table.baseId)
+          .forUpdate()
+          .executeTakeFirst();
+        const group = await tx
+          .selectFrom("groups")
+          .select("workspaceId")
+          .where("id", "=", subject.groupId)
+          .executeTakeFirst();
+        if (
+          !base ||
+          !group ||
+          (group.workspaceId !== null && group.workspaceId !== base.workspaceId)
+        ) {
+          throw new AppError("unknown_group");
+        }
+      }
       if (role) {
         await tx
           .insertInto("attributions")

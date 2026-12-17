@@ -6,6 +6,9 @@
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withAudit } from "../data/audit-context.js";
+import { bindRole } from "../data/members.js";
+import { keepWorkspaceOwner } from "../data/workspaces.js";
 import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
 import {
   errorCode,
@@ -126,6 +129,25 @@ describe("workspaces", () => {
       groupId: shelf.id,
       role: "viewer",
     });
+    const notes = await world.owner.call().catalog.createTable({
+      baseId: world.baseId,
+      name: "Notes",
+      columns: [{ name: "title", label: "Title", fieldType: "text" }],
+    });
+    expect(
+      await errorCode(
+        world.owner.call().catalog.setTableRole({
+          tableId: notes.id,
+          groupId: team.id,
+          role: "viewer",
+        }),
+      ),
+    ).toBe("unknown_group");
+    await world.owner.call().catalog.setTableRole({
+      tableId: notes.id,
+      groupId: shelf.id,
+      role: "viewer",
+    });
     await world.owner.call().catalog.moveBase({
       baseId: world.baseId,
       workspaceId: made.id,
@@ -138,6 +160,14 @@ describe("workspaces", () => {
       .where("scopeId", "=", world.baseId)
       .execute();
     expect(kept).toHaveLength(0);
+    const onTable = await db
+      .selectFrom("attributions")
+      .select("id")
+      .where("groupId", "=", shelf.id)
+      .where("scope", "=", "table")
+      .where("scopeId", "=", notes.id)
+      .execute();
+    expect(onTable).toHaveLength(0);
     expect(
       await errorCode(
         stranger.call().catalog.addTeamMember({
@@ -154,5 +184,29 @@ describe("workspaces", () => {
     const asStranger = await stranger.call().catalog.list();
     expect(asStranger.some((base) => base.id === empty.id)).toBe(false);
     expect(library).not.toBe("");
+  });
+
+  it("leaves an owner when the only one goes", async () => {
+    const studio =
+      (await world.owner.call().catalog.workspaces()).find(
+        (workspace) => workspace.name === "Studio",
+      )?.id ?? "";
+    const quiet = await world.owner.call().catalog.createBase({
+      name: "Quiet",
+      workspaceId: studio,
+    });
+    await withAudit(db, { userId: world.ownerId, source: "web" }, (tx) =>
+      bindRole(tx, world.viewerId, "viewer", quiet.id),
+    );
+    await withAudit(db, { userId: world.ownerId, source: "web" }, (tx) =>
+      keepWorkspaceOwner(tx, world.ownerId, undefined),
+    );
+    const seat = await db
+      .selectFrom("workspaceMembers")
+      .select("role")
+      .where("workspaceId", "=", studio)
+      .where("userId", "=", world.viewerId)
+      .executeTakeFirst();
+    expect(seat?.role).toBe("owner");
   });
 });

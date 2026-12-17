@@ -72,6 +72,18 @@ export async function ensureWorkspaceMember(
     .execute();
 }
 
+/** Holds the workspace until the transaction ends, so two owner changes wait. */
+async function lockWorkspace(tx: AuditTx, workspaceId: string): Promise<void> {
+  const row = await tx
+    .selectFrom("workspaces")
+    .select("id")
+    .where("id", "=", workspaceId)
+    .where("deletedAt", "is", null)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!row) throw new AppError("unknown_workspace");
+}
+
 async function ownedWorkspace(
   tx: AuditTx | Database,
   workspaceId: string,
@@ -265,6 +277,7 @@ export async function setWorkspaceMember(
 ): Promise<void> {
   if (input.userId === ERASED_USER_ID) throw new AppError("unknown_account");
   await withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
+    await lockWorkspace(tx, input.workspaceId);
     await ownedWorkspace(tx, input.workspaceId, actorId);
     const member = await tx
       .selectFrom("workspaceMembers")
@@ -295,6 +308,7 @@ export async function removeWorkspaceMember(
   input: { workspaceId: string; userId: string },
 ): Promise<void> {
   await withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
+    await lockWorkspace(tx, input.workspaceId);
     await ownedWorkspace(tx, input.workspaceId, actorId);
     const member = await tx
       .selectFrom("workspaceMembers")
@@ -410,6 +424,67 @@ export async function removeTeamMember(
   });
 }
 
+/**
+ * The account is about to go. A workspace it alone owns keeps an owner:
+ * the named successor, or the earliest other member. Nobody else means
+ * the erasure stops, as a base's last owner does.
+ */
+export async function keepWorkspaceOwner(
+  tx: AuditTx,
+  userId: string,
+  successorId: string | undefined,
+): Promise<void> {
+  const owned = await tx
+    .selectFrom("workspaceMembers as m")
+    .innerJoin("workspaces as w", "w.id", "m.workspaceId")
+    .select("m.workspaceId")
+    .where("m.userId", "=", userId)
+    .where("m.role", "=", "owner")
+    .where("w.deletedAt", "is", null)
+    .execute();
+  for (const space of owned) {
+    await lockWorkspace(tx, space.workspaceId);
+    const others = await tx
+      .selectFrom("workspaceMembers")
+      .select("userId")
+      .where("workspaceId", "=", space.workspaceId)
+      .where("role", "=", "owner")
+      .where("userId", "<>", userId)
+      .execute();
+    if (others.length > 0) continue;
+    const named =
+      successorId !== undefined && successorId !== userId
+        ? successorId
+        : undefined;
+    const earliest =
+      named ??
+      (
+        await tx
+          .selectFrom("workspaceMembers")
+          .select("userId")
+          .where("workspaceId", "=", space.workspaceId)
+          .where("userId", "<>", userId)
+          .where("userId", "<>", ERASED_USER_ID)
+          .orderBy("createdAt")
+          .executeTakeFirst()
+      )?.userId;
+    if (earliest === undefined) throw new AppError("workspace_keeps_owner");
+    await tx
+      .insertInto("workspaceMembers")
+      .values({
+        workspaceId: space.workspaceId,
+        userId: earliest,
+        role: "owner",
+      })
+      .onConflict((conflict) =>
+        conflict
+          .columns(["workspaceId", "userId"])
+          .doUpdateSet({ role: "owner" }),
+      )
+      .execute();
+  }
+}
+
 export async function moveBaseToWorkspace(
   db: Database,
   userId: string,
@@ -421,6 +496,7 @@ export async function moveBaseToWorkspace(
       .select(["id", "workspaceId"])
       .where("id", "=", input.baseId)
       .where("deletedAt", "is", null)
+      .forUpdate()
       .executeTakeFirst();
     const owner = await tx
       .selectFrom("attributions")
@@ -436,20 +512,34 @@ export async function moveBaseToWorkspace(
     if (!base || !owner) throw new AppError("unknown_base");
     await ownedWorkspace(tx, input.workspaceId, userId);
     if (base.workspaceId === input.workspaceId) return;
-    // A team of the workspace the base leaves no longer reaches it.
-    // An instance group has no workspace and keeps its role.
-    await tx
-      .deleteFrom("attributions")
-      .where("scope", "=", "base")
-      .where("scopeId", "=", input.baseId)
-      .where("groupId", "in", (eb) =>
-        eb
-          .selectFrom("groups")
-          .select("id")
-          .where("workspaceId", "is not", null)
-          .where("workspaceId", "<>", input.workspaceId),
-      )
+    const leaving = await tx
+      .selectFrom("groups")
+      .select("id")
+      .where("workspaceId", "is not", null)
+      .where("workspaceId", "<>", input.workspaceId)
       .execute();
+    const teamIds = leaving.map((group) => group.id);
+    if (teamIds.length > 0) {
+      // A team of the workspace the base leaves no longer reaches it, on
+      // the base or on one of its tables. An instance group keeps its role.
+      await tx
+        .deleteFrom("attributions")
+        .where("scope", "=", "base")
+        .where("scopeId", "=", input.baseId)
+        .where("groupId", "in", teamIds)
+        .execute();
+      await tx
+        .deleteFrom("attributions")
+        .where("scope", "=", "table")
+        .where("scopeId", "in", (eb) =>
+          eb
+            .selectFrom("dataTables")
+            .select("id")
+            .where("baseId", "=", input.baseId),
+        )
+        .where("groupId", "in", teamIds)
+        .execute();
+    }
     await tx
       .updateTable("bases")
       .set({ workspaceId: input.workspaceId })

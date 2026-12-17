@@ -319,25 +319,28 @@ export async function setGroupRole(
   actorId: string,
   input: { baseId: string; groupId: string; role: Given | null },
 ): Promise<{ previous: Given | null }> {
-  const base = await db
-    .selectFrom("bases")
-    .select(["id", "workspaceId"])
-    .where("id", "=", input.baseId)
-    .where(liveBase())
-    .executeTakeFirst();
-  const group = await db
-    .selectFrom("groups")
-    .select(["id", "workspaceId"])
-    .where("id", "=", input.groupId)
-    .executeTakeFirst();
-  if (!base || !group) {
-    throw new AppError(base ? "unknown_group" : "unknown_base");
-  }
-  // A team reaches only the bases of its own workspace.
-  if (group.workspaceId !== null && group.workspaceId !== base.workspaceId) {
-    throw new AppError("unknown_group");
-  }
   return withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
+    // The base stays locked, so a move into another workspace cannot land
+    // between the check and the role.
+    const base = await tx
+      .selectFrom("bases")
+      .select(["id", "workspaceId"])
+      .where("id", "=", input.baseId)
+      .where(liveBase())
+      .forUpdate()
+      .executeTakeFirst();
+    const group = await tx
+      .selectFrom("groups")
+      .select(["id", "workspaceId"])
+      .where("id", "=", input.groupId)
+      .executeTakeFirst();
+    if (!base || !group) {
+      throw new AppError(base ? "unknown_group" : "unknown_base");
+    }
+    // A team reaches only the bases of its own workspace.
+    if (group.workspaceId !== null && group.workspaceId !== base.workspaceId) {
+      throw new AppError("unknown_group");
+    }
     const owned = await ownedThroughGroup(tx, input.groupId);
     const before = await tx
       .selectFrom("attributions as r")
