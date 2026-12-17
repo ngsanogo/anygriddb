@@ -1,10 +1,9 @@
 import {
-  AppError,
   exportJobInputSchema,
   jobIdInputSchema,
   listJobsInputSchema,
 } from "@anygriddb/core";
-import { loadView } from "../data/views.js";
+import { resolveViewGate } from "../data/view-gate.js";
 import {
   cancelJob,
   enqueueJob,
@@ -104,21 +103,19 @@ export const jobsRouter = t.router({
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const access = await guardTable(ctx, input.tableId, "data.export");
-        if (input.viewId) {
-          const view = await loadView(ctx.db, input.viewId);
-          if (
-            view.tableId !== access.table.id ||
-            (view.ownerId && view.ownerId !== access.user.id)
-          ) {
-            throw new AppError("invalid_view");
-          }
-        }
+        const gate = await resolveViewGate(
+          ctx.db,
+          access.bindings,
+          access.table,
+          access.user.id,
+          input.viewId,
+        );
         const job = await enqueueJob(queueDeps(ctx), {
           kind: "export",
           userId: access.user.id,
           baseId: access.table.baseId,
           tableId: access.table.id,
-          input,
+          input: { ...input, ...(gate.viewId ? { viewId: gate.viewId } : {}) },
         });
         return { jobId: job.id };
       }),

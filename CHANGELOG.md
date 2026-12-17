@@ -13,6 +13,11 @@ first.
 - A date or an instant takes an earliest and a latest, both included, set
   on the field. A value already stored stays until it is changed. One
   outside is refused as `value_out_of_range`, as a number is.
+- A member can be limited to some shared views of a table. A read, an
+  export, a print and a write then follow one of those views: its filter
+  and the fields it hides. With no view named, the first of them applies.
+  A role on the base still opens every view. A restore point does not keep
+  this list.
 
 ### Fixed
 

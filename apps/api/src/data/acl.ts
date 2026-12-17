@@ -16,6 +16,8 @@ import {
   type TableRules,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
+import { sql } from "kysely";
+import { sqlArray } from "../auth/delegated.js";
 import { holderOf, liveAttribution } from "./attributions.js";
 import { withAudit, type AuditTx } from "./audit-context.js";
 import {
@@ -25,7 +27,7 @@ import {
   rowsOf,
   storedFieldAccess,
 } from "./made-roles.js";
-import { liveColumnNames } from "./live.js";
+import { liveColumnNames, liveView } from "./live.js";
 import {
   assembleEngine,
   indexCatalog,
@@ -56,13 +58,14 @@ export async function listTableAcls(
 ): Promise<TableAcl[]> {
   const rows = await db
     .selectFrom("attributions")
-    .select(["userId", "groupId", "rowFilter", "fieldAccess"])
+    .select(["userId", "groupId", "rowFilter", "fieldAccess", "viewIds"])
     .where("scope", "=", "table")
     .where("scopeId", "=", tableId)
     .where((eb) =>
       eb.or([
         eb("rowFilter", "is not", null),
         eb("fieldAccess", "is not", null),
+        eb("viewIds", "is not", null),
       ]),
     )
     .execute();
@@ -79,6 +82,7 @@ export async function listTableAcls(
         ...subject,
         rowFilter: rowsOf(row.rowFilter),
         columns: aclColumnsOf(row.fieldAccess) ?? [],
+        viewIds: row.viewIds,
       },
     ];
   });
@@ -137,6 +141,7 @@ export async function setTableAcl(
     tableId: string;
     rowFilter: FilterGroup | null;
     columns: readonly ColumnAclEntry[];
+    viewIds?: readonly string[] | null;
   },
 ): Promise<void> {
   const subject = aclSubjectOf(input);
@@ -150,12 +155,35 @@ export async function setTableAcl(
         .where("id", "=", input.tableId)
         .executeTakeFirstOrThrow();
       await assertRuleNarrows(tx, table, subject);
+      const viewIds = input.viewIds ?? null;
+      if (viewIds && viewIds.length > 0) {
+        const found = await tx
+          .selectFrom("views")
+          .select(["id", "ownerId"])
+          .where("tableId", "=", table.id)
+          .where("id", "in", [...viewIds])
+          .where(liveView())
+          .execute();
+        const ids = new Set(viewIds);
+        if (
+          found.length !== ids.size ||
+          found.some((view) => view.ownerId !== null)
+        ) {
+          throw new AppError("invalid_view");
+        }
+      }
       const [column, id] = subjectColumn(subject);
       await tx
         .updateTable("attributions")
         .set({
           rowFilter: input.rowFilter,
           fieldAccess: storedFieldAccess(input.columns),
+          viewIds:
+            viewIds === null
+              ? null
+              : viewIds.length === 0
+                ? sql<string[]>`ARRAY[]::uuid[]`
+                : sqlArray([...new Set(viewIds)], "uuid"),
         })
         .where(column, "=", id)
         .where("scope", "=", "table")
@@ -179,7 +207,7 @@ export async function clearTableAcl(
     async (tx) => {
       await tx
         .updateTable("attributions")
-        .set({ rowFilter: null, fieldAccess: null })
+        .set({ rowFilter: null, fieldAccess: null, viewIds: null })
         .where(column, "=", id)
         .where("scope", "=", "table")
         .where("scopeId", "=", tableId)

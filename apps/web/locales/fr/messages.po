@@ -6403,6 +6403,10 @@ msgstr "Toutes les lignes de {table}"
 msgid "Every session of this account ends now. The person can sign in again."
 msgstr "Toutes les sessions de ce compte prennent fin maintenant. La personne peut se reconnecter."
 
+#: components/settings/table-rules-panel.tsx
+msgid "Every shared view"
+msgstr "Toutes les vues partagées"
+
 #: components/fields/field-editor.tsx
 msgid "Every table needs a primary field. Choose another field to change it."
 msgstr "Chaque table a besoin d’un champ principal. Choisissez un autre champ pour le changer."
@@ -10642,6 +10646,10 @@ msgstr "Seulement les lignes qui correspondent"
 #: components/oauth/consent-page.tsx
 msgid "Only these tables: {tables}"
 msgstr "Seulement ces tables : {tables}"
+
+#: components/settings/table-rules-panel.tsx
+msgid "Only these views"
+msgstr "Seulement ces vues"
 
 #: components/admin/backups-section.tsx
 msgid "Only when asked"
@@ -17491,6 +17499,7 @@ msgstr "Réglages de la vue"
 msgid "Viewer"
 msgstr "Lecteur"
 
+#: components/settings/table-rules-panel.tsx
 #: components/shell/product-tour.tsx
 #: components/table/view-tabs.tsx
 msgid "Views"
@@ -17503,6 +17512,10 @@ msgstr "Les vues que voit quiconque a un rôle, et leur ordre."
 #: components/admin/limits-tab.tsx
 msgid "Views of a table in a snapshot"
 msgstr "Vues d’une table dans un instantané"
+
+#: components/settings/table-rules-panel.tsx
+msgid "Views this member may open"
+msgstr "Vues que ce membre peut ouvrir"
 
 #: components/admin/security-tab.tsx
 msgid "Waiting for the trail's index, which a long trail gets after the start: run anygriddb database indexes as the tables' owner."

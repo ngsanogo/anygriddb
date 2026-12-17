@@ -989,6 +989,12 @@ export {
 } from "./snapshot";
 
 export {
+  viewAllowance,
+  widestViewFilter,
+  hiddenByEveryView,
+} from "./view-allowance";
+
+export {
   aclSubjectOf,
   clearTableAclInputSchema,
   getTableAclInputSchema,

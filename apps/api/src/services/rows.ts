@@ -7,6 +7,7 @@
  * live here only.
  */
 import {
+  andFilters,
   AppError,
   canonicalScientific,
   assertRequiredValues,
@@ -16,6 +17,7 @@ import {
   effectiveTableRole,
   type EngineCatalog,
   type EngineColumn,
+  type Permission,
   indexName,
   MAX_READ_LIMIT,
   placeTarget,
@@ -70,6 +72,7 @@ import {
   type ExternalWriteContext,
 } from "../sources/writes.js";
 import { assertLinksInSelection } from "../data/link-selection.js";
+import { viewWriteLimit } from "../data/view-gate.js";
 
 export type RowServiceDeps = AnnounceDeps & {
   db: Database;
@@ -448,6 +451,35 @@ async function writeLinks(
  * answers the rows with each link as the change it makes
  * (`linksAsChanges`).
  */
+async function holdView(
+  deps: RowServiceDeps,
+  scope: RowScope,
+  rowIds: readonly string[],
+  fields: readonly string[],
+  act: "rows.write" | "rows.delete",
+): Promise<void> {
+  const limit = await viewWriteLimit(deps.db, scope.bindings, scope.table);
+  if (!limit) return;
+  for (const field of fields) {
+    if (limit.hidden.has(field)) throw new AppError("access_denied");
+  }
+  if (!limit.filter || rowIds.length === 0) return;
+  const access = scope.engine.access;
+  const engine = {
+    ...scope.engine,
+    access: {
+      hidden: access?.hidden ?? (() => false),
+      readOnly: access?.readOnly ?? (() => false),
+      rowFilter: (tableId: string, asked?: Permission) =>
+        andFilters(access?.rowFilter(tableId, asked), limit.filter),
+      shownOn: access?.shownOn,
+      writableOn: access?.writableOn,
+      me: access?.me,
+    },
+  };
+  await assertRowsInScope(deps.db, engine, rowIds, act);
+}
+
 async function prepare<Row extends RowInput>(
   deps: RowServiceDeps,
   scope: RowScope,
@@ -455,6 +487,13 @@ async function prepare<Row extends RowInput>(
   existing: readonly string[],
   stagedShareId?: string,
 ): Promise<{ rows: Row[]; checked: Map<string, EngineColumn> }> {
+  await holdView(
+    deps,
+    scope,
+    existing,
+    given.flatMap((row) => Object.keys(row.values)),
+    "rows.write",
+  );
   assertFieldsWritable(scope.engine, touchedColumns(given));
   assertRequiredValues(
     scope.catalog.columns.filter((column) => column.tableId === scope.table.id),
@@ -1160,6 +1199,7 @@ export async function deleteRows(
     effectiveTableRole([...scope.bindings], scope.table.id, scope.table.baseId),
     "rows.delete",
   );
+  await holdView(deps, scope, rowIds, [], "rows.delete");
   await assertRowsInScope(deps.db, scope.engine, rowIds, "rows.delete");
   const reason = resolveReason(scope, "all", meta);
   if (isExternal(scope)) {

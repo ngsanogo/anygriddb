@@ -148,6 +148,7 @@ export function bindingsFrom(
       scopeId: string | null;
       rowFilter?: unknown;
       fieldAccess?: Readonly<Record<string, StoredFieldAccess>> | null;
+      viewIds?: readonly string[] | null;
     }
   >,
 ): Binding[] {
@@ -168,6 +169,7 @@ export function bindingsFrom(
       ...(rows ? { rows } : {}),
       ...(fields ? { fields } : {}),
       ...(fieldRows ? { fieldRows } : {}),
+      ...(row.viewIds != null ? { views: row.viewIds } : {}),
     });
   }
   return bindings;

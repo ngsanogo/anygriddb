@@ -89,6 +89,8 @@ export async function listViews(
   tableId: string,
   userId: string,
   hidden: ReadonlySet<string> = NO_FIELDS,
+  /** Shared views this reader may open. Null: every one. */
+  allowed: readonly string[] | null = null,
 ) {
   const rows = await db
     .selectFrom("views")
@@ -102,7 +104,11 @@ export async function listViews(
     .orderBy("createdAt", "asc")
     .execute();
   const known = await liveColumnNames(db, tableId);
-  return rows.map((row) => publicView(row, known, hidden));
+  const open =
+    allowed === null
+      ? rows
+      : rows.filter((row) => row.ownerId !== null || allowed.includes(row.id));
+  return open.map((row) => publicView(row, known, hidden));
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   reorderViewsInputSchema,
   roleGrants,
   updateViewInputSchema,
+  viewAllowance,
 } from "@anygriddb/core";
 import { granted } from "../access/declaration.js";
 import { loadEngine } from "../data/engine.js";
@@ -61,7 +62,13 @@ export const catalogViewProcedures = {
           table,
         );
         return {
-          views: await listViews(ctx.db, input.tableId, user.id, hidden),
+          views: await listViews(
+            ctx.db,
+            input.tableId,
+            user.id,
+            hidden,
+            viewAllowance(bindings, table.id, table.baseId),
+          ),
           /** Whether a view's earlier versions are theirs to see. */
           seesEveryField: hidden.size === 0,
         };

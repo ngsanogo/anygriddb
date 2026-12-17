@@ -6,8 +6,10 @@
 import {
   andFilters,
   AppError,
+  type Binding,
   type EngineCatalog,
   type EngineColumn,
+  type FilterGroup,
   normalizeViewConfig,
   type PageSettings,
   type ReadSpec,
@@ -19,6 +21,7 @@ import type { Database } from "@anygriddb/db";
 import { rulesOwner } from "./acting-context.js";
 import { safeTimeZone } from "./rows.js";
 import { appliedViewFilter } from "./stored-filter.js";
+import { resolveViewGate } from "./view-gate.js";
 import { loadView } from "./views.js";
 
 /** Visible columns of a view, in its order; every column without a view. */
@@ -53,15 +56,33 @@ export async function viewReading(
     search?: string | undefined;
     timeZone?: string | undefined;
     settings?: PageSettings | undefined;
+    /** When set, a view list on this reader chooses the view. */
+    bindings?: readonly Binding[] | undefined;
+    baseId?: string | undefined;
   },
 ): Promise<{
   spec: Omit<ReadSpec, "limit">;
   config: ViewConfig | null;
   columns: EngineColumn[];
 }> {
+  let viewId = query.viewId;
+  let floor: FilterGroup | undefined;
+  let forcedHidden: ReadonlySet<string> | undefined;
+  if (query.bindings && query.baseId) {
+    const gate = await resolveViewGate(
+      db,
+      query.bindings,
+      { id: engine.table.id, baseId: query.baseId },
+      userId,
+      query.viewId,
+    );
+    viewId = gate.viewId;
+    floor = gate.floor;
+    forcedHidden = gate.hidden;
+  }
   let stored: ViewConfig | null = null;
-  if (query.viewId) {
-    const view = await loadView(db, query.viewId);
+  if (viewId) {
+    const view = await loadView(db, viewId);
     if (
       view.tableId !== engine.table.id ||
       (view.ownerId && view.ownerId !== userId)
@@ -84,7 +105,7 @@ export async function viewReading(
     me,
     ...(config
       ? {
-          filter: andFilters(appliedViewFilter(engine, config, me)),
+          filter: andFilters(appliedViewFilter(engine, config, me), floor),
           sort: config.sort,
         }
       : {}),
@@ -95,7 +116,9 @@ export async function viewReading(
     config?.unreadable?.hiddenFields !== undefined
       ? []
       : viewColumns(engine, config).filter(
-          (column) => !engine.access?.hidden(engine.table.id, column.name),
+          (column) =>
+            !engine.access?.hidden(engine.table.id, column.name) &&
+            !forcedHidden?.has(column.name),
         );
   if (columns.length === 0) throw new AppError("export_no_columns");
   return { spec, config, columns };

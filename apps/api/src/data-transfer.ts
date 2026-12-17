@@ -481,12 +481,11 @@ export async function exportTable(
     userId: actor.userId,
     bindings: takingOut(actor.bindings),
   });
-  const { spec, columns } = await viewReading(
-    deps.db,
-    engine,
-    actor.userId,
-    query,
-  );
+  const { spec, columns } = await viewReading(deps.db, engine, actor.userId, {
+    ...query,
+    bindings: actor.bindings,
+    baseId: table.baseId,
+  });
   // Counted as it is read: a search looks in the fields the file holds.
   // Exactly, since the statistics of a table grown since its last analysis
   // say fewer rows than it holds; the read refuses past the ceiling still.

@@ -1,6 +1,7 @@
 import { rulesOwner } from "./acting-context.js";
 import {
   type AggregateFn,
+  andFilters,
   AppError,
   type Binding,
   effectiveTableRole,
@@ -33,6 +34,7 @@ import { readerAccess, readerEngine } from "./acl.js";
 import { withAudit } from "./audit-context.js";
 import { liveColumnNames, liveTable, liveView } from "./live.js";
 import { appliedStoredFilter } from "./stored-filter.js";
+import { resolveViewGate } from "./view-gate.js";
 import {
   aggregateRows,
   guardingLongJoins,
@@ -432,6 +434,8 @@ async function widgetScope(
     viewId: string | undefined;
     userId: string;
     timeZone: string;
+    bindings: readonly Binding[];
+    baseId: string;
   },
 ): Promise<ReadSpec | null> {
   const spec = await viewFilterSpec(
@@ -441,6 +445,7 @@ async function widgetScope(
     input.viewId,
     input.userId,
     input.timeZone,
+    { bindings: input.bindings, baseId: input.baseId },
   );
   const viewed: ReadSpec = {
     filter: spec.filter,
@@ -461,12 +466,20 @@ async function viewFilterSpec(
   viewId: string | undefined,
   userId: string,
   timeZone: string,
+  reader: { bindings: readonly Binding[]; baseId: string },
   extra?: Partial<ReadSpec>,
 ): Promise<Omit<ReadSpec, "limit"> & { limit: number }> {
+  const gate = await resolveViewGate(
+    db,
+    reader.bindings,
+    { id: tableId, baseId: reader.baseId },
+    userId,
+    viewId,
+  );
   let filter: ReadSpec["filter"];
   let search: string | undefined;
-  if (viewId) {
-    const view = await loadView(db, viewId);
+  if (gate.viewId) {
+    const view = await loadView(db, gate.viewId);
     if (view.tableId !== tableId || (view.ownerId && view.ownerId !== userId)) {
       throw new AppError("invalid_view");
     }
@@ -476,7 +489,10 @@ async function viewFilterSpec(
     );
     // A widget counts the rows its view keeps: never more, when the
     // view's filter does not read as written.
-    filter = appliedStoredFilter(engine, config, rulesOwner(userId));
+    filter = andFilters(
+      appliedStoredFilter(engine, config, rulesOwner(userId)),
+      gate.floor,
+    );
     search = config.search;
   }
   return {
@@ -603,6 +619,9 @@ export async function widgetData(
   if (parsed.kind === "metric") {
     const { column, fn, orderBy } = parsed.config;
     const shownColumn = hiddenField(column) ? "" : column;
+    const baseId =
+      catalog.tables.find((table) => table.id === parsed.config.tableId)
+        ?.baseId ?? "";
     const spec = await viewFilterSpec(
       deps.db,
       engine,
@@ -610,6 +629,7 @@ export async function widgetData(
       parsed.config.viewId,
       input.userId,
       timeZone,
+      { bindings: input.bindings, baseId },
     );
     if (fn !== "last") {
       const [value] = await aggregateRows(deps.db, engine, spec, [
@@ -627,6 +647,10 @@ export async function widgetData(
     viewId: parsed.config.viewId,
     userId: input.userId,
     timeZone,
+    bindings: input.bindings,
+    baseId:
+      catalog.tables.find((table) => table.id === parsed.config.tableId)
+        ?.baseId ?? "",
   });
   const grouped = (...names: Array<string | undefined>) =>
     groupedColumns(

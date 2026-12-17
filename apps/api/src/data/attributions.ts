@@ -24,6 +24,7 @@ const ATTRIBUTION_COLUMNS = [
   "a.scopeId",
   "a.rowFilter",
   "a.fieldAccess",
+  "a.viewIds",
 ] as const;
 
 /** An attribution that gives something now: none past its end. */
