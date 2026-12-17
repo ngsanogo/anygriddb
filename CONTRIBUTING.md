@@ -71,9 +71,11 @@ pnpm install && pnpm dev             # http://localhost:3000
 ```
 
 The first account you create administers the instance, and takes a
-token: `pnpm --filter @anygriddb/api cli install-token` prints it. Full
-stack in Docker:
-`cd docker && docker compose up -d --build` (see [`README.md`](README.md)).
+token: `pnpm --filter @anygriddb/api cli install-token` prints it. To run
+the whole stack in its image, as an instance runs it:
+`cd docker && docker compose up -d --build`, then https://localhost:3000.
+Installing a release for other people is
+[`docs/operations.md`](docs/operations.md#install).
 
 | Command                                       | What                                                                                                                    |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
