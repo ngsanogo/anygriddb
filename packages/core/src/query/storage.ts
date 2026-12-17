@@ -14,7 +14,7 @@ import {
 } from "./dialect";
 import { holdsOf, readSqlType } from "./field-sql";
 import type { EngineColumn, EngineTable } from "./engine";
-import { quoteExternalIdent, quoteIdent } from "./params";
+import { quoteExternalIdent, quoteIdent, type SqlParams } from "./params";
 
 /**
  * The database a table's rows are read in: a client's, for a table read
@@ -152,7 +152,7 @@ export function keyColumns(table: EngineTable, alias: string): KeyColumn[] {
   }));
 }
 
-/** A source's secret as `contentId` takes it: nothing else is written in SQL. */
+/** A source's secret as `contentId` takes it: a placeholder, never the secret. */
 const CONTENT_SECRET = /^[0-9a-f]{32}$/;
 
 /**
@@ -160,9 +160,14 @@ const CONTENT_SECRET = /^[0-9a-f]{32}$/;
  * as text (several key columns as a JSON array). A view without a key
  * names a row by its content, keyed by its source's secret, so that an id
  * says nothing of a value its reader may not see: a field a rule hides, or
- * one a link does not give.
+ * one a link does not give. The secret is one bound parameter of the
+ * statement (`params`), read wherever the id is, and never written in it.
  */
-export function idSql(table: EngineTable, alias: string): string {
+export function idSql(
+  table: EngineTable,
+  alias: string,
+  params?: SqlParams,
+): string {
   if (!table.external) return `${alias}."id"`;
   // A copy keeps the id the client's table gave each row (ADR 0034).
   if (table.external.synced) return `${alias}."ag_id"`;
@@ -170,7 +175,11 @@ export function idSql(table: EngineTable, alias: string): string {
   const key = table.external.key;
   if (key.length > 0) return dialect.keyId(keyColumns(table, alias));
   const secret = table.external.contentSecret;
-  if (secret === undefined || !CONTENT_SECRET.test(secret)) {
+  if (
+    params === undefined ||
+    secret === undefined ||
+    !CONTENT_SECRET.test(secret)
+  ) {
     throw new AppError("internal_error", "content secret");
   }
   return dialect.contentId(
@@ -180,17 +189,21 @@ export function idSql(table: EngineTable, alias: string): string {
         ? [`${alias}.${quoteExternalIdent(column.physical.name)}`]
         : [],
     ),
-    secret,
+    dialect.textParam(params.bindRepeated(secret)),
   );
 }
 
 /** Expressions that put rows in the same order every time. */
-export function stableOrderSql(table: EngineTable, alias: string): string[] {
+export function stableOrderSql(
+  table: EngineTable,
+  alias: string,
+  params?: SqlParams,
+): string[] {
   if (!table.external) return [`${alias}."ag_seq"`];
   const key = table.external.key;
   return key.length > 0
     ? key.map((name) => `${alias}.${quoteExternalIdent(name)}`)
-    : [idSql(table, alias)];
+    : [idSql(table, alias, params)];
 }
 
 type SystemField =

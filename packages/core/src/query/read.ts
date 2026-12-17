@@ -625,12 +625,12 @@ function rulePredicate(
       return NO_ROW_SQL;
     }
     const select = [
-      aliased(idSql(table, "r"), "id"),
+      aliased(idSql(table, "r", params), "id"),
       ...[...columns.values()].map(
         (projected) => `${projected.sql} as ${quoteIdent(projected.name)}`,
       ),
     ];
-    return `${idSql(table, alias)} in (select q."id" from (select ${select.join(", ")} from ${readTableSql(table)} r) q where ${where})`;
+    return `${idSql(table, alias, params)} in (select q."id" from (select ${select.join(", ")} from ${readTableSql(table)} r) q where ${where})`;
   };
   // A dry run on throwaway parameters: a rule that fails must not leave
   // half its bound values (or the time zone) in the statement.
@@ -710,10 +710,10 @@ function prepare(
   // A client's rows keep their order by their key; AnyGridDB's, by the
   // place people gave them, then by when they came (`row-order.ts`).
   const stable = table.external
-    ? stableOrderSql(table, "r")
+    ? stableOrderSql(table, "r", params)
     : [`r."ag_position"`];
   const items: Array<readonly [string, string]> = [
-    ['"id"', idSql(table, "r")],
+    ['"id"', idSql(table, "r", params)],
     ['"ag_status"', systemSql(table, "r", "ag_status")],
     ...SYSTEM_FIELDS.map(
       (field) => [`"${field}"`, systemSql(table, "r", field)] as const,

@@ -39,6 +39,12 @@ first.
   column's value, is held to the same check a link is.
 - A read that asks for an exact total records how long that count took.
 
+### Security
+
+- The statement that reads a row of a client's view without a key binds the
+  source's secret instead of writing it in the statement. The row's id is
+  unchanged.
+
 ## 0.29.4 - 2026-12-15
 
 ### Removed
