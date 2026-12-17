@@ -9313,6 +9313,10 @@ msgstr "Mois"
 msgid "More actions"
 msgstr "Plus d’actions"
 
+#: components/shell/palette-rows.tsx
+msgid "More rows match. Open a table and search there."
+msgstr "D’autres lignes correspondent. Ouvrez une table pour y chercher."
+
 #: components/admin/people-file-dialog.tsx
 msgid "More than 20 bases for one person"
 msgstr "Plus de 20 bases pour une personne"
@@ -10090,7 +10094,7 @@ msgstr "Aucun quota"
 msgid "No restore point yet."
 msgstr "Aucun point de restauration pour l’instant."
 
-#: components/shell/command-palette.tsx
+#: components/shell/palette-rows.tsx
 msgid "No results"
 msgstr "Aucun résultat"
 
@@ -12660,6 +12664,7 @@ msgstr "lignes"
 #: components/admin/permission-labels.ts
 #: components/public/public-view.tsx
 #: components/settings/table-rules-panel.tsx
+#: components/shell/palette-rows.tsx
 #: components/views/list-view.tsx
 #: components/views/row-cards.tsx
 msgid "Rows"
@@ -12713,9 +12718,17 @@ msgstr "Lignes modifiables"
 msgid "Rows copied at once"
 msgstr "Lignes copiées en une fois"
 
+#: components/shell/palette-rows.tsx
+msgid "Rows could not be searched."
+msgstr "Les lignes n’ont pas pu être cherchées."
+
 #: components/admin/limits-tab.tsx
 msgid "Rows exported at once"
 msgstr "Lignes exportées en une fois"
+
+#: components/admin/limits-tab.tsx
+msgid "Rows found in a base"
+msgstr "Lignes trouvées dans une base"
 
 #: components/admin/limits-tab.tsx
 msgid "Rows imported at once"
@@ -13096,6 +13109,14 @@ msgstr "Rechercher dans la vue"
 #: components/table/view-print.tsx
 msgid "Search: {search}"
 msgstr "Recherche : {search}"
+
+#: components/shell/palette-rows.tsx
+msgid "Searched {searched} of the base's {tables} tables. Open a table to search the others."
+msgstr "Recherche faite dans {searched} des {tables} tables de la base. Ouvrez une table pour chercher dans les autres."
+
+#: components/shell/palette-rows.tsx
+msgid "Searching rows…"
+msgstr "Recherche des lignes…"
 
 #: components/record/circuit-labels.ts
 msgid "Second approval"
@@ -14573,6 +14594,10 @@ msgstr "Table parcourue"
 #: components/shell/command-palette.tsx
 msgid "Table, base, or action"
 msgstr "Table, base ou action"
+
+#: components/shell/command-palette.tsx
+msgid "Table, base, row, or action"
+msgstr "Table, base, ligne ou action"
 
 #: components/admin/base-admin-page.tsx
 #: components/admin/bases-tab.tsx
@@ -17098,7 +17123,11 @@ msgstr "Proxys de confiance"
 msgid "Try again"
 msgstr "Réessayer"
 
-#: components/shell/command-palette.tsx
+#: components/shell/palette-rows.tsx
+msgid "Try another name, or a word from a row of this base."
+msgstr "Essayez un autre nom, ou un mot d’une ligne de cette base."
+
+#: components/shell/palette-rows.tsx
 msgid "Try another table or base name, or open a recent one from home."
 msgstr "Essayez un autre nom de table ou de base, ou ouvrez-en une récente depuis l’accueil."
 

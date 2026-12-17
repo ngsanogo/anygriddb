@@ -56,6 +56,7 @@ export const FAMILY_OF = {
   "import.json_bytes": "files",
   "attachment.max_bytes": "files",
   "read.rows_per_page": "reads",
+  "find.hits": "reads",
   "read.groups": "reads",
   "view.groups": "reads",
   "view.sort_indexes": "reads",

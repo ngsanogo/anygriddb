@@ -224,6 +224,23 @@ describe("what takes rows out of a base", () => {
             .rows.read({ tableId: ids.samples, limit: 10 })
         ).rows,
       ).toHaveLength(1);
+      // A search of the base is a read of rows too: by the token, no table
+      // is searched; in the session, and by an exporting token, the row is.
+      const find = { baseId: ids.base, search: "Samples 1" };
+      expect(await member.call(token).rows.find(find)).toEqual({
+        hits: [],
+        more: false,
+        searched: 0,
+        tables: 0,
+      });
+      const labels = (found: { hits: Array<{ label: string }> }) =>
+        found.hits.map((hit) => hit.label);
+      expect(labels(await member.call().rows.find(find))).toEqual([
+        "Samples 1",
+      ]);
+      expect(
+        labels(await exporter.call(await bearer(ids.exporter)).rows.find(find)),
+      ).toEqual(["Samples 1"]);
     } finally {
       await give("member", ids.keeps);
     }

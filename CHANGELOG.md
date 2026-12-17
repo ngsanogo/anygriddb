@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Added
+
+- The command palette finds rows of the open base by a word in their
+  stored fields, after the tables, bases and actions its text names.
+  It reads the tables that person may read (through a token, those its
+  role also exports), a few rows of each and a few tables at once, and
+  says when more rows match or how many tables it searched. Choosing a
+  row opens it; the table's own search reads it in full.
+
 ### Fixed
 
 - The field dialog's "Create field" no longer stays greyed without a

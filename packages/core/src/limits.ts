@@ -217,6 +217,9 @@ export const LIMITS = {
   "attachment.max_bytes": enforce("bytes", 20 * MIB, "instance", "settings"),
   // Reads, and what a screen keeps to.
   "read.rows_per_page": enforce("rows", 1_000, "request"),
+  // Rows the command palette finds in one base, and how many tables that
+  // one request reads. Each table is asked for a few rows.
+  "find.hits": enforce("rows", 20, "request"),
   "read.groups": enforce("groups", 2_000, "request"),
   "view.groups": enforce("groups", 5, "view"),
   // What a table made here holds, and so what a rule on its fields names, a

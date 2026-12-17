@@ -76,6 +76,7 @@ function useLimitNames(): Record<LimitId, string> {
     "import.json_bytes": t`A JSON file imported`,
     "attachment.max_bytes": t`A file in a cell`,
     "read.rows_per_page": t`Rows a page reads`,
+    "find.hits": t`Rows found in a base`,
     "read.groups": t`Groups a page reads`,
     "view.groups": t`Levels of grouping`,
     "view.sort_indexes": t`Indexes of a table's sorted views`,
