@@ -1,9 +1,10 @@
 import type { FilterGroup } from "@anygriddb/core";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useErrorText } from "../../lib/errors";
+import { useCopy } from "../../lib/clipboard";
+import { unreached, useErrorText } from "../../lib/errors";
 import type { RowPlace } from "../../lib/row-place";
 import { trpc } from "../../lib/trpc";
 import { whileUnsent } from "../../lib/unsent-changes";
@@ -17,6 +18,7 @@ import {
   linkedIds,
   rowCopies,
   touchedFields,
+  typedText,
   valuesBefore,
   valuesSeen,
   writeInParts,
@@ -65,7 +67,12 @@ export function useRowWrites(input: {
   const { ask, askForStep, everyField } = input.reason;
   const { t } = useLingui();
   const errorText = useErrorText();
+  const copy = useCopy();
   const { push, undo, redo, canUndo, canRedo } = useUndo();
+  // Sends again a change the server never answered, from its notice.
+  const resend = useRef<
+    (lost: CellUpdate[], reason: string | undefined) => Promise<boolean>
+  >(() => Promise.resolve(false));
   // The saves of cells in flight: what a failed one puts back.
   const [cellSaves] = useState(() => new CellSaves());
   // When the last write reached the database: the toolbar says so.
@@ -80,7 +87,10 @@ export function useRowWrites(input: {
    * many of `updates` were saved, from the first: a change of more rows
    * than one request takes goes request by request, and one refused after
    * the first keeps what the ones before it wrote. `seen` is what the
-   * person saw in the fields they change.
+   * person saw in the fields they change. What was not saved is not lost
+   * with the notice: it gives back the text typed in a cell and, when the
+   * server could not be reached, sends the change again if `resendable`,
+   * and stays until the person acts or closes it.
    */
   const saveCells = useCallback(
     async (
@@ -88,6 +98,7 @@ export function useRowWrites(input: {
       previous: CellUpdate[],
       reason: string | undefined,
       seen: ReadonlyArray<Record<string, CellValue>>,
+      resendable = false,
     ): Promise<number> => {
       const rowIds = updates.map((update) => update.rowId);
       const settle = cellSaves.begin(updates, previous);
@@ -129,20 +140,34 @@ export function useRowWrites(input: {
       // What the rows hold now, which may not be what was shown.
       void rows.refetchIds(rowIds);
       setSaveStatus("error");
-      toast.error(
-        errorText(cause),
-        written > 0
+      const lost = updates.slice(written);
+      const text = typedText(lost);
+      const action =
+        resendable && unreached(cause)
           ? {
-              description: plural(written, {
+              label: t`Try again`,
+              onClick: () => void resend.current(lost, reason),
+            }
+          : text === undefined
+            ? undefined
+            : { label: t`Copy`, onClick: () => copy(text) };
+      toast.error(errorText(cause), {
+        // Something to act on stays until the person does, or closes it.
+        duration: action ? Number.POSITIVE_INFINITY : undefined,
+        description:
+          written > 0
+            ? plural(written, {
                 one: "The first row was saved, the others were not.",
                 other: "The first # rows were saved, the others were not.",
-              }),
-            }
-          : undefined,
-      );
+              })
+            : text === undefined
+              ? undefined
+              : t`What you typed: ${text}`,
+        action,
+      });
       return written;
     },
-    [rows, tableId, errorText, stacked, cellSaves],
+    [rows, tableId, errorText, stacked, cellSaves, t, copy],
   );
 
   /**
@@ -166,16 +191,15 @@ export function useRowWrites(input: {
   );
 
   /**
-   * A change of cells, kept as one step to undo, however many requests it
-   * takes. Says whether every cell was saved: not when the person did not
-   * give the reason asked, nor when the server refused.
+   * A change of cells written, with the reason given for it, kept as one
+   * step to undo. `given` holds what the person saw, where an editor says.
    */
-  const updateCells = useCallback(
-    async (given: CellUpdate[]): Promise<boolean> => {
-      if (given.length === 0) return true;
-      const updates = writeValues(given, columns);
-      const reason = await ask(touchedFields(updates));
-      if (reason === false) return false;
+  const keepCells = useCallback(
+    async (
+      updates: CellUpdate[],
+      given: readonly CellUpdate[],
+      reason: string | undefined,
+    ): Promise<boolean> => {
       const previous = valuesBefore(updates, rowsById);
       // Kept as soon as it is sent: an undo right away waits for the save,
       // and takes back what it saved, all of it or the rows before a
@@ -201,11 +225,34 @@ export function useRowWrites(input: {
         previous,
         reason,
         valuesSeen(given, previous, columns),
+        true,
       );
       saved.resolve(kept.rows > 0);
       return kept.rows === updates.length;
     },
-    [ask, columns, rowsById, t, push, saveCells, replayCells],
+    [columns, rowsById, t, push, saveCells, replayCells],
+  );
+
+  // Sent again, the change is a step of its own, over what the cells show
+  // now, with the reason given the first time.
+  useEffect(() => {
+    resend.current = (lost, reason) => keepCells(lost, lost, reason);
+  }, [keepCells]);
+
+  /**
+   * A change of cells, kept as one step to undo, however many requests it
+   * takes. Says whether every cell was saved: not when the person did not
+   * give the reason asked, nor when the server refused.
+   */
+  const updateCells = useCallback(
+    async (given: CellUpdate[]): Promise<boolean> => {
+      if (given.length === 0) return true;
+      const updates = writeValues(given, columns);
+      const reason = await ask(touchedFields(updates));
+      if (reason === false) return false;
+      return keepCells(updates, given, reason);
+    },
+    [ask, columns, keepCells],
   );
 
   /** Sets a link cell's rows; says whether the server took them. */
