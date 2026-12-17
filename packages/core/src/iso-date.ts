@@ -78,3 +78,19 @@ export function isIsoDateTime(
   const year = new Date(time).getUTCFullYear();
   return year >= 1 && year <= 9_999;
 }
+
+/**
+ * Calendar days in `YYYY-MM-DD` order. Zero-padded, so the text order is
+ * the calendar order.
+ */
+export function compareIsoDates(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/**
+ * Instants by the moment they name. Offsets do not sort as text:
+ * `12:00-05:00` is later than `12:00Z`.
+ */
+export function compareInstants(left: string, right: string): number {
+  return Date.parse(left) - Date.parse(right);
+}

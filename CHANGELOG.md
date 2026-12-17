@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Added
+
+- A date or an instant takes an earliest and a latest, both included, set
+  on the field. A value already stored stays until it is changed. One
+  outside is refused as `value_out_of_range`, as a number is.
+
 ### Fixed
 
 - A failure's log keeps the frames of its stack, each with its file and

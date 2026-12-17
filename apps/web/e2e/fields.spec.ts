@@ -120,6 +120,8 @@ test.describe("the field dialog", () => {
     // A day, written as the standard writes it.
     await newField("Due", "Date");
     await dialog.getByLabel("Date format").selectOption("iso");
+    await dialog.getByLabel("Earliest").fill("2020-01-01");
+    await dialog.getByLabel("Latest").fill("2030-12-31");
     await create();
 
     // A score out of three hearts.
@@ -278,6 +280,8 @@ test.describe("the field dialog", () => {
     await cancel();
     await edit("Due");
     await expect(dialog.getByLabel("Date format")).toHaveValue("iso");
+    await expect(dialog.getByLabel("Earliest")).toHaveValue("2020-01-01");
+    await expect(dialog.getByLabel("Latest")).toHaveValue("2030-12-31");
     await cancel();
     await edit("Score");
     await expect(dialog.getByLabel("Maximum rating")).toHaveValue("3");

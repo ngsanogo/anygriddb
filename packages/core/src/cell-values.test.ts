@@ -169,6 +169,56 @@ describe("a number field's bounds (ADR 0141)", () => {
   });
 });
 
+describe("a date's and an instant's bounds (ADR 0210)", () => {
+  const born = {
+    fieldType: "date" as const,
+    config: { min: "1900-01-01", max: "2026-12-31" },
+  };
+  const seen = {
+    fieldType: "datetime" as const,
+    config: { min: "2026-01-01T00:00:00Z" },
+  };
+  const open = { fieldType: "date" as const, config: {} };
+
+  it("takes a day and an instant inside, the bounds themselves included", () => {
+    for (const value of ["1900-01-01", "2026-06-15", "2026-12-31", null]) {
+      expect(() => assertCellValue(born, value)).not.toThrow();
+    }
+    expect(() => assertCellValue(open, "1800-01-01")).not.toThrow();
+    // The same moment as the earliest, written with an offset.
+    expect(() =>
+      assertCellValue(seen, "2026-01-01T01:00:00+01:00"),
+    ).not.toThrow();
+    expect(() => assertCellValue(seen, "2026-06-01T00:00:00Z")).not.toThrow();
+  });
+
+  it("refuses a day or an instant outside, saying the bounds", () => {
+    expect(() => assertCellValue(born, "1899-12-31")).toThrow(
+      expect.objectContaining({
+        code: "value_out_of_range",
+        detail: "1900-01-01 – 2026-12-31",
+      }),
+    );
+    expect(() => assertCellValue(born, "2027-01-01")).toThrow(
+      expect.objectContaining({ detail: "1900-01-01 – 2026-12-31" }),
+    );
+    // 00:30 at +01:00 is the day before, in UTC.
+    expect(() => assertCellValue(seen, "2026-01-01T00:30:00+01:00")).toThrow(
+      expect.objectContaining({
+        code: "value_out_of_range",
+        detail: "≥ 2026-01-01T00:00:00Z",
+      }),
+    );
+    expect(coerceCellValue(born, "1800-01-01")).toBeUndefined();
+    expect(readCellValue(born, "1899-12-31")).toEqual({
+      refused: {
+        code: "value_out_of_range",
+        bounds: "1900-01-01 – 2026-12-31",
+      },
+    });
+  });
+});
+
 describe("a short text field's length and mask (ADR 0141)", () => {
   const code = {
     fieldType: "text" as const,

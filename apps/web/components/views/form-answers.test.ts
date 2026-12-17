@@ -97,6 +97,54 @@ describe("readFormAnswers", () => {
     expect(given.values).toEqual({ count: "1.234" });
   });
 
+  it("refuses a day and an instant outside the field's bounds", () => {
+    const dated = [
+      {
+        column: column("seen_on", "date", {
+          min: "2026-01-01",
+          max: "2026-12-31",
+        }),
+        label: "Seen on",
+        required: false,
+      },
+      {
+        column: column("seen_at", "datetime", { min: "2026-06-01T00:00:00Z" }),
+        label: "Seen at",
+        required: false,
+      },
+    ];
+    const early = readFormAnswers(
+      dated,
+      { seen_on: "2025-12-31", seen_at: "2026-08-01T12:00" },
+      { reading },
+    );
+    expect(early.problems.map((problem) => problem.column)).toEqual([
+      "seen_on",
+    ]);
+    expect(early.problems[0]).toMatchObject({
+      kind: "refused",
+      refused: {
+        code: "value_out_of_range",
+        bounds: "2026-01-01 – 2026-12-31",
+      },
+    });
+    const late = readFormAnswers(
+      dated.slice(1),
+      { seen_at: "2026-01-15T12:00" },
+      { reading },
+    );
+    expect(late.problems[0]).toMatchObject({
+      refused: { code: "value_out_of_range" },
+    });
+    expect(
+      readFormAnswers(
+        dated,
+        { seen_on: "2026-06-01", seen_at: "2026-08-01T12:00" },
+        { reading },
+      ).problems,
+    ).toEqual([]);
+  });
+
   it("sends a link to one row as the row's id", () => {
     const link = column("patient", "relation_one_to_many");
     expect(
