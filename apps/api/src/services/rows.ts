@@ -1272,8 +1272,24 @@ export async function replaceLinks(
   link: LinkWrite,
   meta: WriteMeta,
 ): Promise<void> {
+  const column = scope.catalog.columns.find(
+    (item) => item.tableId === scope.table.id && item.name === link.column,
+  );
+  const requiredLink =
+    column?.required === true && isRelationType(column.fieldType);
+  // A removal is the whole list only once it is applied. A required link
+  // cannot end empty, whichever way the change was asked.
+  const refuseEmpty = (resolved: LinkList): void => {
+    if (!requiredLink || !column) return;
+    assertRequiredRelations(
+      [column],
+      [{ values: {}, links: [resolved] }],
+      "update",
+    );
+  };
   if (isExternal(scope)) {
     const whole = await wholeList(deps, scope, rowId, link);
+    refuseEmpty(whole);
     const relation = relationColumn(scope, whole.column).relation;
     if (relation?.direction === "inverse" && relation.kind === "one_to_many") {
       await writeInverseLinks(deps, scope, rowId, whole, meta);
@@ -1287,6 +1303,7 @@ export async function replaceLinks(
     );
     return;
   }
+  if (requiredLink) refuseEmpty(await wholeList(deps, scope, rowId, link));
   const { rows, checked } = await prepare(
     deps,
     scope,
