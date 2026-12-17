@@ -16,6 +16,9 @@ first.
 
 ### Fixed
 
+- The queue's connections give up after thirty seconds when the database
+  accepts one and never finishes signing in. The start waits for them,
+  and waited for as long as the server said nothing.
 - A failure's log keeps the frames of its stack, each with its file and
   its line. A line of the message that begins like a frame is left out:
   a message quotes what failed.
