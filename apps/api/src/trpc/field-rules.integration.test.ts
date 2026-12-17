@@ -253,4 +253,76 @@ describe("a field's rules on its values", () => {
     expect(await update(["Done"], "Opened")).toBe("ok");
     expect(await written()).toBeNull();
   });
+
+  it("keeps a date and an instant inside their bounds, and a day already stored", async () => {
+    const born = `b_${randomBytes(3).toString("hex")}`;
+    const seen = `s_${randomBytes(3).toString("hex")}`;
+    await as().catalog.addColumn({
+      tableId,
+      name: born,
+      label: "Born",
+      fieldType: "date",
+    });
+    const { ids } = await insert({ [born]: "1990-05-05" });
+    const rowId = ids[0];
+    if (rowId === undefined) throw new Error("no row");
+    expect(
+      await refusal(
+        as().catalog.updateColumn({
+          tableId,
+          name: born,
+          config: { min: "2000-01-01", max: "2026-12-31" },
+        }),
+      ),
+    ).toBe("ok");
+    const kept = await as().rows.get({ tableId, rowIds: [rowId] });
+    const [row] = kept.rows as Array<Record<string, unknown>>;
+    expect(row?.[born]).toBe("1990-05-05");
+    expect(
+      await refusal(
+        as().rows.updateMany({
+          tableId,
+          updates: [{ rowId: rowId, values: { [born]: "1999-12-31" } }],
+        }),
+      ),
+    ).toEqual({
+      code: "value_out_of_range",
+      detail: "2000-01-01 – 2026-12-31",
+    });
+    expect(
+      await refusal(
+        as().rows.updateMany({
+          tableId,
+          updates: [{ rowId: rowId, values: { [born]: "2000-01-01" } }],
+        }),
+      ),
+    ).toBe("ok");
+    await as().catalog.addColumn({
+      tableId,
+      name: seen,
+      label: "Seen",
+      fieldType: "datetime",
+      config: { min: "2026-01-01T00:00:00Z" },
+    });
+    expect(await refusal(insert({ [seen]: "2026-01-01T01:00:00+01:00" }))).toBe(
+      "ok",
+    );
+    expect(
+      await refusal(insert({ [seen]: "2026-01-01T00:30:00+01:00" })),
+    ).toEqual({
+      code: "value_out_of_range",
+      detail: "≥ 2026-01-01T00:00:00Z",
+    });
+    expect(
+      await refusal(
+        as().catalog.addColumn({
+          tableId,
+          name: `x_${randomBytes(3).toString("hex")}`,
+          label: "Late",
+          fieldType: "date",
+          config: { min: "2026-12-31", max: "2026-01-01" },
+        }),
+      ),
+    ).toMatchObject({ code: "invalid_column" });
+  });
 });

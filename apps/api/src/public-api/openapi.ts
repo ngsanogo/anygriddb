@@ -404,7 +404,9 @@ function writtenField(column: Column, table: DescribedTable): Schema {
     "min" | "max" | "maxLength" | "mask"
   >;
   const bounded =
-    column.fieldType === "number" &&
+    (column.fieldType === "number" ||
+      column.fieldType === "date" ||
+      column.fieldType === "datetime") &&
     (rules.min !== undefined || rules.max !== undefined);
   const value = {
     ...apiWriteSchema(apiField(column, table.external === true)),
@@ -419,7 +421,9 @@ function writtenField(column: Column, table: DescribedTable): Schema {
     description: said(
       column.description ?? column.label,
       apiValueNote(column.fieldType),
-      // A decimal travels as text: its bounds are said, not typed (ADR 0141).
+      // Bounds are said, not typed: a decimal travels as text, and a
+      // day's or an instant's bounds are the same spelling as its value
+      // (ADR 0141, 0210).
       bounded ? `Takes ${boundsText(rules)}` : undefined,
       column.required ? "Required" : undefined,
       takesChanges(column, table.writes ?? EVERY_WRITE)

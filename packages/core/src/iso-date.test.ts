@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { INSTANT_ZONE, isIsoDateTime, zonedInstantSchema } from "./iso-date";
+import {
+  INSTANT_ZONE,
+  compareInstants,
+  compareIsoDates,
+  isIsoDateTime,
+  zonedInstantSchema,
+} from "./iso-date";
 
 /** Zones the database keeps, the widest in use (+14:00) included. */
 const KEPT = ["Z", "+00:00", "+05:45", "-12:00", "+14:00", "+15:59", "-15:59"];
@@ -31,6 +37,22 @@ describe("an instant's zone", () => {
     expect(zonedInstantSchema.safeParse("2026-12-06T00:00:00").success).toBe(
       false,
     );
+  });
+});
+
+describe("order", () => {
+  it("orders calendar days as their text, and instants by the moment", () => {
+    expect(compareIsoDates("2026-01-09", "2026-01-10")).toBeLessThan(0);
+    expect(compareIsoDates("2026-12-31", "2026-01-01")).toBeGreaterThan(0);
+    expect(compareIsoDates("2026-06-01", "2026-06-01")).toBe(0);
+    // Noon in a zone behind UTC is later than noon UTC. The text sorts
+    // the other way: "-" comes before "Z".
+    expect(
+      compareInstants("2026-01-01T12:00:00-05:00", "2026-01-01T12:00:00Z"),
+    ).toBeGreaterThan(0);
+    expect(
+      compareInstants("2026-01-01T01:00:00+01:00", "2026-01-01T00:00:00Z"),
+    ).toBe(0);
   });
 });
 

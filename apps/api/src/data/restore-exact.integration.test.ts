@@ -4,6 +4,7 @@
  * it, and nothing of it goes through a JavaScript number on the way.
  */
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import cookie from "@fastify/cookie";
 import type { Database } from "@anygriddb/db";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -90,6 +91,7 @@ describe("a deleted row brought back", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "http://localhost",
+      keys: keyRing(randomBytes(32)),
     });
     await app.ready();
   }, 120_000);
