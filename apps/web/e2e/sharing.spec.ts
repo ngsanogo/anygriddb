@@ -146,6 +146,10 @@ test("an owner invites an address, its account accepts, and reads what its permi
       guest.getByText("This base does not exist or is not shared with you."),
     ).toBeVisible();
   }
+  // It offers the way home, which a phone's folded navigation hides.
+  await expect(
+    guest.getByRole("main").getByRole("link", { name: "Back to home" }),
+  ).toBeVisible();
   expect(refused).toEqual([]);
   guest.off("response", note);
   // In a base of one's own, a table or a dashboard that is not there is
@@ -157,6 +161,12 @@ test("an owner invites an address, its account accepts, and reads what its permi
   ).toBeVisible();
   expect(refused).toEqual([]);
   page.off("response", note);
+  // The way out is the base, which is still there.
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Open the base" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`${base}$`));
   await page.goto(`${base}/dashboards/${nobody}`);
   await expect(page.getByText("This dashboard does not exist.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);

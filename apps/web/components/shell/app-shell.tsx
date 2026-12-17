@@ -1,4 +1,4 @@
-import { buttonVariants, Spinner } from "@anygriddb/ui";
+import { buttonVariants, Loading, Skeleton, SkeletonText } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Menu } from "lucide-react";
@@ -61,11 +61,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (session.isError) {
       return <LoadFailed fullScreen error={session.error} />;
     }
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <Spinner />
-      </div>
-    );
+    return <ShellWaiting />;
   }
   return (
     <RealtimeProvider enabled={!mustEnroll}>
@@ -141,5 +137,27 @@ export function AppShell({ children }: { children: ReactNode }) {
         </ScreenActionsProvider>
       </JobsProvider>
     </RealtimeProvider>
+  );
+}
+
+/**
+ * The shell's shape while the session is read: the navigation's column,
+ * folded away on a narrow screen as the shell folds it, and a page. A slow
+ * server shows where things will be, not an empty screen; a quick one
+ * shows nothing (`Loading`'s first moments).
+ */
+function ShellWaiting() {
+  return (
+    <Loading className="flex h-screen overflow-hidden">
+      <div className="hidden w-60 shrink-0 flex-col gap-3 border-r border-border px-3 py-3 md:flex">
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="h-7 w-full" />
+        <SkeletonText lines={5} className="mt-3" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-6 p-6 md:p-10">
+        <Skeleton className="h-6 w-48" />
+        <SkeletonText lines={4} className="max-w-xl" />
+      </div>
+    </Loading>
   );
 }

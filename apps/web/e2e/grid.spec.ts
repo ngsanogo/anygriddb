@@ -1053,6 +1053,22 @@ test.describe("a workbook", () => {
     ).toBeChecked();
     await expect(dialog.getByLabel("Base name")).toHaveValue("Samples");
     expect(await accessibilityViolations(page)).toEqual([]);
+    // Sent without a name, or with no sheet kept, the page says which is
+    // missing and puts the keyboard there.
+    const sheet = dialog.getByRole("checkbox", { name: /Samples/ });
+    const name = dialog.getByLabel("Base name");
+    await name.fill("");
+    await dialog.getByRole("button", { name: "Import" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Name the base.");
+    await expect(name).toBeFocused();
+    await name.fill("Samples");
+    await sheet.uncheck();
+    await dialog.getByRole("button", { name: "Import" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "Keep at least one sheet.",
+    );
+    await expect(sheet).toBeFocused();
+    await sheet.check();
     await dialog.getByRole("button", { name: "Import" }).click();
 
     await expect(
