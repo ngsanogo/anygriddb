@@ -400,7 +400,7 @@ export type Binding = {
    */
   fieldRows?: Readonly<Record<string, FilterGroup>> | null;
   /**
-   * Shared views this attribution lets its reader open (ADR 0210). Absent
+   * Shared views this attribution lets its reader open (ADR 0211). Absent
    * or null: every shared view. A role on the base has none.
    */
   views?: readonly string[] | null;

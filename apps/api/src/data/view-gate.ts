@@ -1,5 +1,5 @@
 /**
- * A reader limited to some shared views (ADR 0210). A read with no view
+ * A reader limited to some shared views (ADR 0211). A read with no view
  * uses the first of them. A personal view stays, and cannot show a row
  * or a field none of those views show. A write with no view uses the first.
  */

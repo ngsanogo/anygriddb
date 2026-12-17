@@ -157,7 +157,7 @@ record, whose number and file never change.
 | [0127](0127-permissions-of-a-base.md)                              | Permission-based base roles                                            | Accepted; superseded in part by 0131; amended by 0129                                   |
 | [0128](0128-made-roles.md)                                         | Custom base roles                                                      | Accepted; superseded in part by 0131; amended by 0129                                   |
 | [0129](0129-rows-leave-by-export.md)                               | Separate export permission for roles and API tokens                    | Accepted (amends 0127, 0128); superseded in part by 0131; amended by 0179               |
-| [0131](0131-attributions.md)                                       | Unified role assignments; delegated access                             | Accepted (supersedes 0126, 0127, 0128, 0129 in part); amended by 0144, 0155, 0179, 0210 |
+| [0131](0131-attributions.md)                                       | Unified role assignments; delegated access                             | Accepted (supersedes 0126, 0127, 0128, 0129 in part); amended by 0144, 0155, 0179, 0211 |
 | [0134](0134-every-way-in-declares-what-it-asks.md)                 | Declared authorization on every entry point                            | Accepted (amends 0071, 0126)                                                            |
 | [0142](0142-a-persons-attributes-in-a-rule.md)                     | User attributes in row rules (ABAC)                                    | Accepted; amended by 0143, 0145                                                         |
 | [0143](0143-a-change-of-someones-attributes-is-told.md)            | Notification and reason on user attribute changes                      | Accepted                                                                                |
@@ -249,7 +249,7 @@ record, whose number and file never change.
 | [0040](0040-mcp-server.md)                             | MCP server over HTTP and an interactive API reference      | Accepted                  |
 | [0205](0205-the-apis-document-writes-programs.md)      | OpenAPI documents written for client generators            | Accepted                  |
 | [0208](0208-a-list-goes-on-from-its-last-record.md)    | Records listed page after page without missing any         | Accepted                  |
-| [0210](0210-a-member-may-open-some-views.md)           | A table role may open only some shared views               | Accepted (amends 0131)    |
+| [0211](0211-a-member-may-open-some-views.md)           | A table role may open only some shared views               | Accepted (amends 0131)    |
 | [0079](0079-api-token-allow-delete.md)                 | API tokens with write access but no delete                 | Accepted                  |
 | [0094](0094-oauth-for-applications.md)                 | OAuth 2.0 applications: authorization code with PKCE       | Accepted; amended by 0098 |
 | [0098](0098-oauth-discovery-and-client-proof.md)       | OAuth metadata discovery and client authentication methods | Accepted (amends 0094)    |
