@@ -3,7 +3,7 @@ import {
   defaultFilter,
   useCommandState,
 } from "cmdk";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn";
 
 /** Marks an option found elsewhere than in its own text (`found`). */
@@ -43,11 +43,6 @@ export function useCommandSearch(): string {
   return useCommandState((state) => state.search);
 }
 
-/** How many options what is typed leaves. */
-export function useCommandMatches(): number {
-  return useCommandState((state) => state.filtered.count);
-}
-
 export function CommandInput({
   className,
   ...props
@@ -79,18 +74,24 @@ export function CommandList({
 }
 
 /**
- * What a search that found nothing says. It goes beside `CommandList`, not
- * in it, and its region is there before the message so that it is announced.
+ * What the command says beside its list: `empty` when what is typed leaves
+ * no option, `note` otherwise (a search still going, what it left out). One
+ * region, beside `CommandList` and not in it, there before what it says so
+ * that it is announced.
  */
-export function CommandEmpty(
-  props: ComponentProps<typeof CommandPrimitive.Empty>,
-) {
+export function CommandStatus(props: { empty: ReactNode; note?: ReactNode }) {
+  const none = useCommandState((state) => state.filtered.count === 0);
   return (
     <div role="status">
-      <CommandPrimitive.Empty
-        className="px-3 py-6 text-center text-sm text-muted-foreground"
-        {...props}
-      />
+      {none ? (
+        <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+          {props.empty}
+        </div>
+      ) : props.note ? (
+        <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+          {props.note}
+        </p>
+      ) : null}
     </div>
   );
 }

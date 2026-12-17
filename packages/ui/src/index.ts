@@ -3,12 +3,11 @@ export { cn } from "./cn";
 export { Avatar, Kbd, OptionBadge, Spinner } from "./badge";
 export {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
-  useCommandMatches,
+  CommandStatus,
   useCommandSearch,
 } from "./command";
 export { Checkbox, Input, Label, Select, Textarea } from "./input";

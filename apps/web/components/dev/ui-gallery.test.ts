@@ -21,7 +21,6 @@ const NOT_DRAWN = new Set([
   "parseDateTime",
   "toCalendarDate",
   "toZoned",
-  "useCommandMatches",
   "useCommandSearch",
   "useDrag",
   "useDrop",

@@ -1,9 +1,8 @@
 import {
-  CommandEmpty,
   CommandGroup,
   CommandItem,
   CommandList,
-  useCommandMatches,
+  CommandStatus,
   useCommandSearch,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
@@ -78,7 +77,6 @@ export function PaletteResults(props: {
   const { t } = useLingui();
   const navigate = useNavigate();
   const typed = useCommandSearch().trim();
-  const matches = useCommandMatches();
   const rows = useRowSearch(props.baseId, typed);
   const hits = rows.state === "done" ? rows.hits : [];
   // What the search of rows says besides its rows, if anything.
@@ -95,25 +93,6 @@ export function PaletteResults(props: {
   const { baseId } = props;
   return (
     <>
-      <CommandEmpty>
-        <span className="block px-2 py-4 text-sm">
-          {rows.state === "searching" ? (
-            <span className="text-muted-foreground">{t`Searching rows…`}</span>
-          ) : (
-            <>
-              <span className="font-medium text-foreground">
-                {t`No results`}
-              </span>
-              <span className="mt-1 block text-muted-foreground">
-                {note ??
-                  (baseId
-                    ? t`Try another name, or a word from a row of this base.`
-                    : t`Try another table or base name, or open a recent one from home.`)}
-              </span>
-            </>
-          )}
-        </span>
-      </CommandEmpty>
       <CommandList>
         {props.children}
         {baseId && hits.length > 0 ? (
@@ -143,20 +122,26 @@ export function PaletteResults(props: {
           </CommandGroup>
         ) : null}
       </CommandList>
-      {/* There before what it says, so that it is announced. With no option
-          left, the empty list says it instead. */}
-      {baseId ? (
-        <p
-          role="status"
-          className="border-t border-border px-3 py-2 text-xs text-muted-foreground empty:border-0 empty:py-0"
-        >
-          {matches > 0
-            ? rows.state === "searching"
-              ? t`Searching rows…`
-              : note
-            : null}
-        </p>
-      ) : null}
+      <CommandStatus
+        empty={
+          rows.state === "searching" ? (
+            t`Searching rows…`
+          ) : (
+            <span className="block px-2 py-4">
+              <span className="font-medium text-foreground">
+                {t`No results`}
+              </span>
+              <span className="mt-1 block">
+                {note ??
+                  (baseId
+                    ? t`Try another name, or a word from a row of this base.`
+                    : t`Try another table or base name, or open a recent one from home.`)}
+              </span>
+            </span>
+          )
+        }
+        note={rows.state === "searching" ? t`Searching rows…` : note}
+      />
     </>
   );
 }
