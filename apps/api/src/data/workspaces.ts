@@ -165,7 +165,7 @@ export async function readWorkspace(
   const members = await db
     .selectFrom("workspaceMembers as m")
     .innerJoin("users as u", "u.id", "m.userId")
-    .select(["u.id", "u.displayName", "u.email", "m.role"])
+    .select(["u.id", "u.displayName", "m.role"])
     .where("m.workspaceId", "=", workspaceId)
     .where("u.id", "<>", ERASED_USER_ID)
     .orderBy(sql`lower(u.display_name)`)
@@ -197,7 +197,6 @@ export async function readWorkspace(
     members: members.map((row) => ({
       id: row.id,
       displayName: row.displayName,
-      email: row.email,
       role: row.role,
     })),
     teams: teams.map((row) => ({
@@ -437,6 +436,20 @@ export async function moveBaseToWorkspace(
     if (!base || !owner) throw new AppError("unknown_base");
     await ownedWorkspace(tx, input.workspaceId, userId);
     if (base.workspaceId === input.workspaceId) return;
+    // A team of the workspace the base leaves no longer reaches it.
+    // An instance group has no workspace and keeps its role.
+    await tx
+      .deleteFrom("attributions")
+      .where("scope", "=", "base")
+      .where("scopeId", "=", input.baseId)
+      .where("groupId", "in", (eb) =>
+        eb
+          .selectFrom("groups")
+          .select("id")
+          .where("workspaceId", "is not", null)
+          .where("workspaceId", "<>", input.workspaceId),
+      )
+      .execute();
     await tx
       .updateTable("bases")
       .set({ workspaceId: input.workspaceId })

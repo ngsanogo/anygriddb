@@ -306,7 +306,7 @@ export function HomePage() {
               <Link
                 to="/w/$workspaceId"
                 params={{ workspaceId: group.id }}
-                className="mt-2 inline-block text-sm text-primary underline"
+                className="mt-2 inline-flex min-h-6 items-center text-sm text-primary underline"
               >
                 {t`Open the workspace`}
               </Link>

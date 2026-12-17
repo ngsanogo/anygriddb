@@ -117,10 +117,27 @@ describe("workspaces", () => {
         }),
       ),
     ).toBe("unknown_group");
+    const shelf = await world.owner.call().catalog.createTeam({
+      workspaceId: library,
+      name: "Shelf",
+    });
+    await world.owner.call().catalog.setGroupRole({
+      baseId: world.baseId,
+      groupId: shelf.id,
+      role: "viewer",
+    });
     await world.owner.call().catalog.moveBase({
       baseId: world.baseId,
       workspaceId: made.id,
     });
+    const kept = await db
+      .selectFrom("attributions")
+      .select("id")
+      .where("groupId", "=", shelf.id)
+      .where("scope", "=", "base")
+      .where("scopeId", "=", world.baseId)
+      .execute();
+    expect(kept).toHaveLength(0);
     expect(
       await errorCode(
         stranger.call().catalog.addTeamMember({

@@ -199,7 +199,10 @@ test("an administrator shows a client's tables in a base, read where they live",
     expect(await accessibilityViolations(page)).toEqual([]);
 
     // The base lists them; their rows come from the client's database.
-    await page.getByRole("link", { name: "Lab" }).first().click();
+    await page
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "Lab", exact: true })
+      .click();
     await page.getByRole("link", { name: "invoices", exact: true }).click();
     const grid = page.getByRole("grid");
     await expect(grid.getByRole("gridcell", { name: /^amount: / })).toHaveCount(
@@ -258,7 +261,10 @@ test("an administrator shows a client's tables in a base, read where they live",
     await page.keyboard.press("Escape");
 
     await page.goto("/");
-    await page.getByRole("link", { name: "Lab" }).first().click();
+    await page
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "Lab", exact: true })
+      .click();
     await page.getByRole("link", { name: "invoices", exact: true }).click();
     const amount = grid.getByRole("gridcell", { name: /^amount: 7[,.]25$/ });
     await amount.click();

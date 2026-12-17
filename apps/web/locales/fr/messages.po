@@ -18101,6 +18101,10 @@ msgstr "sans valeurs"
 msgid "Work in the background and live connections"
 msgstr "Travail en arrière-plan et connexions en direct"
 
+#: components/shell/sidebar.tsx
+msgid "Workspace {name}"
+msgstr "Espace {name}"
+
 #: lib/errors.ts
 msgid "Workspace not found"
 msgstr "Espace introuvable"

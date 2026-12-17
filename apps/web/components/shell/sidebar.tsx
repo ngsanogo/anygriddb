@@ -630,7 +630,8 @@ export function Sidebar({
               <Link
                 to="/w/$workspaceId"
                 params={{ workspaceId: group.id }}
-                className="mt-2 block truncate px-1 text-xs font-medium text-muted-foreground hover:underline"
+                aria-label={t`Workspace ${{ name: group.name }}`}
+                className="mt-2 flex min-h-6 items-center truncate px-1 text-xs font-medium text-muted-foreground hover:underline"
               >
                 {group.name}
               </Link>
@@ -989,7 +990,7 @@ function SidebarBase({
         <Link
           to="/b/$baseId"
           params={{ baseId: base.id }}
-          className="min-w-0 flex-1 truncate"
+          className="flex min-h-6 min-w-0 flex-1 items-center truncate"
         >
           {base.name}
         </Link>
