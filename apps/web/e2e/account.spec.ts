@@ -121,6 +121,33 @@ test("a wrong code of the authenticator is said wrong, and a sign-in left too lo
   const wrong = "This code is wrong, has expired or was already used";
   await signUp(page, { email, name: `Mistyped ${stamp}`, password });
 
+  // The password's form says what it needs under it, and what the server
+  // refused, with the field to correct holding the keyboard.
+  await openAccountSettings(page);
+  const changePassword = page.getByRole("button", {
+    name: "Change the password",
+  });
+  const passwordSaid = page
+    .locator("form")
+    .filter({ has: changePassword })
+    .getByRole("alert");
+  await changePassword.click();
+  await expect(passwordSaid).toHaveText("Enter your current password.");
+  await expect(page.getByLabel("Current password")).toBeFocused();
+  await page.getByLabel("Current password").fill("not-the-password-at-all");
+  await page
+    .getByLabel("New password", { exact: true })
+    .fill("a-new-long-passphrase");
+  await page.getByLabel("New password, again").fill("a-new-long-passphrase!");
+  await changePassword.click();
+  await expect(passwordSaid).toHaveText("The two new passwords differ.");
+  await expect(page.getByLabel("New password, again")).toBeFocused();
+  await page.getByLabel("New password, again").fill("a-new-long-passphrase");
+  await changePassword.click();
+  await expect(passwordSaid).toHaveText("This is not your current password.");
+  await expect(page.getByLabel("Current password")).toBeFocused();
+  expect(await accessibilityViolations(page)).toEqual([]);
+
   await openAccountSettings(page);
   await page
     .getByRole("button", { name: "Set up an authenticator app" })
@@ -132,6 +159,10 @@ test("a wrong code of the authenticator is said wrong, and a sign-in left too lo
   const secret = await enableTotp(page);
 
   await page.context().clearCookies();
+  // A wrong password is said, and the keyboard is back on the password.
+  await signIn(page, email, "not-the-password-at-all");
+  await expect(page.getByRole("alert")).toHaveText("Invalid email or password");
+  await expect(page.getByLabel("Password")).toBeFocused();
   await signIn(page, email, password);
   const code = page.getByLabel("Authenticator code");
   await code.fill("000000");

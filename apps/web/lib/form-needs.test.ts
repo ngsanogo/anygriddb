@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { looksLikeAddress, unmetNeed } from "./form-needs";
+import { looksLikeAddress, newPasswordNeeds, unmetNeed } from "./form-needs";
 
 describe("unmetNeed", () => {
   it("lets a form go when nothing is wanting", () => {
@@ -39,5 +39,38 @@ describe("looksLikeAddress", () => {
     ]) {
       expect(looksLikeAddress(text)).toBe(false);
     }
+  });
+});
+
+describe("newPasswordNeeds", () => {
+  const ask = (password: string, again: string) =>
+    unmetNeed(
+      newPasswordNeeds({
+        password,
+        again,
+        minLength: 12,
+        fields: { password: "new", again: "again" },
+        say: { short: "Too short.", differ: "They differ." },
+      }),
+    );
+
+  it("lets a long enough password typed twice the same go", () => {
+    expect(ask("a-long-passphrase", "a-long-passphrase")).toBeNull();
+  });
+
+  it("asks for the length first, on the first field", () => {
+    expect(ask("short", "other")).toEqual({
+      missing: true,
+      say: "Too short.",
+      field: "new",
+    });
+  });
+
+  it("asks for the same text twice, on the second field", () => {
+    expect(ask("a-long-passphrase", "a-long-passphrase!")).toEqual({
+      missing: true,
+      say: "They differ.",
+      field: "again",
+    });
   });
 });

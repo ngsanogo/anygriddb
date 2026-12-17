@@ -1,9 +1,11 @@
+import { NAME_CHARS } from "@anygriddb/core";
 import { Button, Input, Label, Loading, SkeletonText } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useErrorText } from "../../lib/errors";
+import { newPasswordNeeds, useNeeds } from "../../lib/form-needs";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { LoadFailed } from "../shell/load-failed";
 import { AuthFrame } from "./auth-frame";
@@ -32,6 +34,8 @@ export function ConfirmSignupPage({ token }: { token: string }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const needs = useNeeds();
+  const shownError = needs.said ?? error;
   const email = link.data?.valid ? link.data.email : "";
   const minLength = link.data?.valid ? link.data.passwordMinLength : 12;
   return (
@@ -70,14 +74,42 @@ export function ConfirmSignupPage({ token }: { token: string }) {
       ) : link.data?.valid ? (
         <form
           className="flex flex-col gap-3"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (choosing && password !== again) {
-              setError(t`The two passwords differ`);
-              return;
-            }
-            setBusy(true);
             setError("");
+            const ready = needs.met(
+              choosing
+                ? [
+                    {
+                      missing: !name.trim(),
+                      say: t`Enter the name others will see.`,
+                      field: "confirm-name",
+                    },
+                    ...newPasswordNeeds({
+                      password,
+                      again,
+                      minLength,
+                      fields: {
+                        password: "confirm-new-password",
+                        again: "confirm-again",
+                      },
+                      say: {
+                        short: t`Choose a password of at least ${{ minLength }} characters.`,
+                        differ: t`The two passwords differ.`,
+                      },
+                    }),
+                  ]
+                : [
+                    {
+                      missing: !password,
+                      say: t`Enter your password.`,
+                      field: "confirm-password",
+                    },
+                  ],
+            );
+            if (!ready) return;
+            setBusy(true);
             trpc.auth.confirmSignup
               .mutate(
                 choosing
@@ -88,7 +120,16 @@ export function ConfirmSignupPage({ token }: { token: string }) {
                 await queryClient.invalidateQueries();
                 await navigate({ to: "/welcome", replace: true });
               })
-              .catch((cause: unknown) => setError(errorText(cause)))
+              .catch((cause: unknown) => {
+                setError(errorText(cause));
+                // The button was off while it was sent: the keyboard goes
+                // back to the password.
+                document
+                  .getElementById(
+                    choosing ? "confirm-new-password" : "confirm-password",
+                  )
+                  ?.focus();
+              })
               .finally(() => setBusy(false));
           }}
         >
@@ -101,8 +142,8 @@ export function ConfirmSignupPage({ token }: { token: string }) {
               <Input
                 id="confirm-name"
                 autoComplete="name"
-                required
-                maxLength={80}
+                aria-invalid={needs.invalid("confirm-name")}
+                maxLength={NAME_CHARS}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
@@ -111,8 +152,7 @@ export function ConfirmSignupPage({ token }: { token: string }) {
                 id="confirm-new-password"
                 type="password"
                 autoComplete="new-password"
-                required
-                minLength={minLength}
+                aria-invalid={needs.invalid("confirm-new-password")}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
@@ -121,8 +161,7 @@ export function ConfirmSignupPage({ token }: { token: string }) {
                 id="confirm-again"
                 type="password"
                 autoComplete="new-password"
-                required
-                minLength={minLength}
+                aria-invalid={needs.invalid("confirm-again")}
                 value={again}
                 onChange={(event) => setAgain(event.target.value)}
               />
@@ -140,7 +179,7 @@ export function ConfirmSignupPage({ token }: { token: string }) {
                 id="confirm-password"
                 type="password"
                 autoComplete="current-password"
-                required
+                aria-invalid={needs.invalid("confirm-password")}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
@@ -157,6 +196,7 @@ export function ConfirmSignupPage({ token }: { token: string }) {
               setPassword("");
               setAgain("");
               setError("");
+              needs.clear();
             }}
           >
             {choosing
@@ -165,9 +205,9 @@ export function ConfirmSignupPage({ token }: { token: string }) {
           </button>
         </form>
       ) : null}
-      {error ? (
+      {shownError ? (
         <p role="alert" className="mt-4 text-sm text-danger">
-          {error}
+          {shownError}
         </p>
       ) : null}
     </AuthFrame>
