@@ -19,6 +19,27 @@ first.
 
 ### Fixed
 
+- The field dialog's "Create field" no longer stays greyed without a
+  reason: sent without a name or a formula, it says which is missing
+  under it and puts the keyboard there. A formula that does not work
+  takes the keyboard back to where it says why.
+- A value refused in a cell says what its field takes, with a value that
+  would do (a number, a date, a date and a time, a duration, an email or
+  web address, a colour), instead of "Invalid value".
+- A new base's "Create" and "Import" no longer stay greyed without a
+  reason: sent without a name, or a workbook with no sheet kept, the page
+  says which and puts the keyboard there.
+- A base or a table that does not exist, or is not shared, offers a way
+  out: its base when it is a table of a base still there, the home page
+  otherwise. On a phone the navigation is folded away.
+- An address the app has no page for is drawn in the frame of the sign-in
+  page, with the instance's name, and says that it may have been
+  mistyped.
+- A slow server shows the shape of the app while the session is read,
+  instead of a small spinner on an empty screen.
+- The page that stops a notice's emails keeps its button after a failure
+  other than a link that is not valid: it can be sent again without
+  reloading the page.
 - A link to shared rows or to a base cut short when it was copied says
   that it does not exist, has expired, or was revoked, instead of
   "Invalid input: token" with a "Try again" that could not help. An

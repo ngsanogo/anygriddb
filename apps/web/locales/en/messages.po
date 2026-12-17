@@ -40,6 +40,34 @@ msgid "“{field}” takes {bounds}"
 msgstr "“{field}” takes {bounds}"
 
 #: lib/cell-reading.ts
+msgid "“{field}” takes a colour, such as {example}"
+msgstr "“{field}” takes a colour, such as {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes a date and a time, such as {example}"
+msgstr "“{field}” takes a date and a time, such as {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes a date, such as {example}"
+msgstr "“{field}” takes a date, such as {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes a duration in hours and minutes, such as {example}"
+msgstr "“{field}” takes a duration in hours and minutes, such as {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes a number, such as {example}"
+msgstr "“{field}” takes a number, such as {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes a web address, such as {example}"
+msgstr "“{field}” takes a web address, such as {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes an email address, such as {example}"
+msgstr "“{field}” takes an email address, such as {example}"
+
+#: lib/cell-reading.ts
 msgid "“{field}” takes the form {mask}"
 msgstr "“{field}” takes the form {mask}"
 
@@ -3697,6 +3725,7 @@ msgid "Back"
 msgstr "Back"
 
 #: components/shell/not-found.tsx
+#: components/shell/not-shared.tsx
 #: components/shell/page-crashed.tsx
 msgid "Back to home"
 msgstr "Back to home"
@@ -8436,6 +8465,10 @@ msgstr "Kanban"
 msgid "Keep"
 msgstr "Keep"
 
+#: components/shell/new-base-page.tsx
+msgid "Keep at least one sheet."
+msgstr "Keep at least one sheet."
+
 #: components/admin/security-tab.tsx
 msgid "Keep changes for"
 msgstr "Keep changes for"
@@ -9505,6 +9538,14 @@ msgstr "Name of the instance"
 msgid "Name or email"
 msgstr "Name or email"
 
+#: components/shell/new-base-page.tsx
+msgid "Name the base."
+msgstr "Name the base."
+
+#: components/fields/field-editor.tsx
+msgid "Name the field."
+msgstr "Name the field."
+
 #: components/admin/reviews-tab.tsx
 msgid "Name the review."
 msgstr "Name the review."
@@ -10024,6 +10065,10 @@ msgstr "No one found"
 #: components/fields/cell-editor.tsx
 msgid "No options"
 msgstr "No options"
+
+#: components/shell/not-found.tsx
+msgid "No page has this address. It may have been mistyped, or the page may have moved."
+msgstr "No page has this address. It may have been mistyped, or the page may have moved."
 
 #: components/admin/accesses-tab.tsx
 msgid "No password"
@@ -10732,6 +10777,10 @@ msgstr "Open since {when}"
 #: components/table/source-reach.tsx
 msgid "Open Sources in Administration"
 msgstr "Open Sources in Administration"
+
+#: components/shell/not-shared.tsx
+msgid "Open the base"
+msgstr "Open the base"
 
 #: components/shell/app-shell.tsx
 msgid "Open the navigation"
@@ -16091,7 +16140,7 @@ msgstr "This automation is not there any more."
 msgid "This automation keeps no secret of that name"
 msgstr "This automation keeps no secret of that name"
 
-#: components/shell/in-base.tsx
+#: components/shell/not-shared.tsx
 msgid "This base does not exist or is not shared with you."
 msgstr "This base does not exist or is not shared with you."
 
@@ -16114,6 +16163,10 @@ msgstr "This base has tables whose source host is not allowed."
 #: components/shell/base-home.tsx
 msgid "This base is empty."
 msgstr "This base is empty."
+
+#: components/shell/not-shared.tsx
+msgid "This base is not available."
+msgstr "This base is not available."
 
 #: lib/errors.ts
 msgid "This base keeps as many restore points as it may: delete one to make another"
@@ -16558,8 +16611,7 @@ msgstr "This source's host is not allowed: reading the copy from {date}. Refresh
 msgid "This source's host is not allowed: the operator must allow it. Rows cannot be read or written in the client's database."
 msgstr "This source's host is not allowed: the operator must allow it. Rows cannot be read or written in the client's database."
 
-#: components/table/table-page.tsx
-#: components/table/table-workspace.tsx
+#: components/shell/not-shared.tsx
 msgid "This table does not exist or is not shared with you."
 msgstr "This table does not exist or is not shared with you."
 
@@ -16607,8 +16659,7 @@ msgstr "This table is a synced copy: only formulas, lookups, rollups, and button
 msgid "This table is large: it is converted in the background, and stays read-only until that ends."
 msgstr "This table is large: it is converted in the background, and stays read-only until that ends."
 
-#: components/table/table-page.tsx
-#: components/table/table-workspace.tsx
+#: components/shell/not-shared.tsx
 msgid "This table is not available."
 msgstr "This table is not available."
 
@@ -18089,6 +18140,10 @@ msgstr "Write a number, or leave it empty."
 #: components/fields/field-settings.tsx
 msgid "Write an instant with its zone, as 2026-01-01T00:00:00Z, or leave it empty."
 msgstr "Write an instant with its zone, as 2026-01-01T00:00:00Z, or leave it empty."
+
+#: components/fields/field-formula-settings.tsx
+msgid "Write the formula."
+msgstr "Write the formula."
 
 #: components/table/automations-page.tsx
 msgid "Write the message."

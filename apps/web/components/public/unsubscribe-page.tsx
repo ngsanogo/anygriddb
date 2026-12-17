@@ -52,11 +52,17 @@ export function UnsubscribePage({ token }: { token: string }) {
     <AuthFrame>
       <h1 className="mb-6 text-display font-semibold">{t`Email notices`}</h1>
       <div className="flex flex-col gap-4">
-        {state.status === "idle" ? (
+        {/* A call that failed is tried again from here: nothing was done. */}
+        {state.status === "idle" || state.status === "error" ? (
           <>
             <p className="text-sm text-muted-foreground">
               {t`Stop these notices by email. Every other choice stays as it is, and you can change them all again from your account.`}
             </p>
+            {state.status === "error" ? (
+              <p role="alert" className="text-sm text-danger">
+                {state.message}
+              </p>
+            ) : null}
             <Button disabled={busy} onClick={() => void apply()}>
               {t`Stop these emails`}
             </Button>
@@ -75,11 +81,6 @@ export function UnsubscribePage({ token }: { token: string }) {
         {state.status === "invalid" ? (
           <p role="alert" className="text-sm text-danger">
             {t`This link is not valid.`}
-          </p>
-        ) : null}
-        {state.status === "error" ? (
-          <p role="alert" className="text-sm text-danger">
-            {state.message}
           </p>
         ) : null}
         <Link to="/login" className="text-sm text-primary hover:underline">

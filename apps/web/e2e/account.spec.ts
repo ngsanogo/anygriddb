@@ -1,4 +1,4 @@
-import { expect, test } from "./journey";
+import { expect, test, type Route } from "./journey";
 import {
   accessibilityViolations,
   enableTotp,
@@ -309,7 +309,16 @@ test("a person chooses where each notice goes, and mutes a base", async ({
   await page.keyboard.press("Escape");
 
   await page.goto(`/notify/unsubscribe/${"a".repeat(30)}~${"b".repeat(43)}`);
-  await page.getByRole("button", { name: "Stop these emails" }).click();
+  // Lost on the way, it is sent again from the page, as it stands.
+  const stop = page.getByRole("button", { name: "Stop these emails" });
+  const lose = (route: Route) => route.abort("internetdisconnected");
+  await page.route("**/trpc/notifications.unsubscribe*", lose);
+  await stop.click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "The server could not be reached. Check your connection, then try again.",
+  );
+  await page.unroute("**/trpc/notifications.unsubscribe*", lose);
+  await stop.click();
   await expect(page.getByRole("alert")).toHaveText("This link is not valid.");
   expect(blocked).toEqual([]);
 });

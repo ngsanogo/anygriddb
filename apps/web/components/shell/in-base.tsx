@@ -1,8 +1,8 @@
 import { Loading, Skeleton, SkeletonRows } from "@anygriddb/ui";
-import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useCatalog } from "../../lib/session";
 import { LoadFailed } from "./load-failed";
+import { NotShared } from "./not-shared";
 
 /**
  * A page of a base, drawn once the reader's catalog holds that base. One
@@ -17,7 +17,6 @@ export function InBase({
   baseId: string;
   children: ReactNode;
 }) {
-  const { t } = useLingui();
   const catalog = useCatalog();
   if (!catalog.data) {
     if (catalog.isError) {
@@ -31,11 +30,7 @@ export function InBase({
     );
   }
   if (!catalog.data.some((base) => base.id === baseId)) {
-    return (
-      <p className="p-6 text-sm text-muted-foreground">
-        {t`This base does not exist or is not shared with you.`}
-      </p>
-    );
+    return <NotShared />;
   }
   return children;
 }

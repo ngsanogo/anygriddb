@@ -13,6 +13,7 @@ import type {
   Grant,
 } from "../../lib/types";
 import { EmptyState, NotebookPage } from "../shell/notebook-page";
+import { NotShared } from "../shell/not-shared";
 import { tableRights } from "./table-rights";
 
 /** What a page of a table that is not one of its views reads of it. */
@@ -63,14 +64,7 @@ export function TablePage(props: {
   const base = catalog.data?.find((item) => item.id === props.baseId);
   const table = base?.tables.find((item) => item.id === props.tableId);
   if (!base || !table) {
-    return (
-      <div className="flex-1 overflow-y-auto p-6">
-        <EmptyState
-          title={t`This table is not available.`}
-          description={t`This table does not exist or is not shared with you.`}
-        />
-      </div>
-    );
+    return <NotShared table baseId={base ? props.baseId : undefined} />;
   }
   const role = table.role ?? base.role ?? null;
   const rights = tableRights({
