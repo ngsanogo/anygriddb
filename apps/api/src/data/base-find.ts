@@ -4,6 +4,7 @@ import {
   type EngineCatalog,
   type FieldType,
   ownValue,
+  type Permission,
   roleGrants,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
@@ -45,6 +46,18 @@ const LABEL: ReadonlySet<FieldType> = new Set([
 /** Rows asked of one table, plus one to know whether it held more. */
 const PER_TABLE = 3;
 
+/** Tables read at once: a base of many tables is not read one by one. */
+const AT_ONCE = 4;
+
+/**
+ * Past this, no other table is started: the palette waits on this answer,
+ * and what was not read is said not to have been.
+ */
+const START_WITHIN_MS = 3_000;
+
+/** Failures of the request itself, not of one table: they end the search. */
+const ENDS_SEARCH = new Set(["request_closed", "reads_busy"]);
+
 const LABEL_CHARS = 160;
 
 export type FindHit = {
@@ -56,24 +69,41 @@ export type FindHit = {
 
 export type FindPage = {
   hits: FindHit[];
-  /** The base was not read to the end, or a table held more rows. */
+  /** A table read held more rows than it gave. */
   more: boolean;
+  /** Tables read to the end of their search. */
+  searched: number;
+  /** Tables this reader may search. */
+  tables: number;
+};
+
+type TableHits = {
+  rows: RowRecord[];
+  label: string | undefined;
+  names: readonly string[];
 };
 
 /**
  * Rows of one base whose stored fields hold `search`, among the tables
- * this reader may read. Each table is the grid's own read, so a field or
- * a row they cannot see stays out. At most `limit` hits, from the first
- * tables in the base's order, a few rows each.
+ * this reader may read with every permission of `asks` (an export too,
+ * for a token). Each table is the grid's own read, so a field or a row
+ * they cannot see stays out. At most `limit` hits, a few rows a table,
+ * from the first tables in the base's order: `limit` tables at most,
+ * a few at once, none started once the search has taken its time.
  */
 export async function findInBase(
   db: Database,
   reader: Reader,
   baseId: string,
   search: string,
-  limit: number,
-  budget?: ReadBudget,
+  options: {
+    limit: number;
+    asks: readonly Permission[];
+    budget?: ReadBudget;
+    now?: () => number;
+  },
 ): Promise<FindPage> {
+  const { limit, asks, budget, now = Date.now } = options;
   const tables = await db
     .selectFrom("dataTables as t")
     .innerJoin("bases as b", "b.id", "t.baseId")
@@ -85,71 +115,99 @@ export async function findInBase(
     .orderBy("t.name")
     .orderBy("t.id")
     .execute();
-  const readable = tables.filter((table) =>
-    roleGrants(
-      effectiveTableRole(reader.bindings, table.id, baseId),
-      "rows.read",
-    ),
-  );
+  const readable = tables.filter((table) => {
+    const role = effectiveTableRole(reader.bindings, table.id, baseId);
+    return asks.every((permission) => roleGrants(role, permission));
+  });
+  const page: FindPage = {
+    hits: [],
+    more: false,
+    searched: 0,
+    tables: readable.length,
+  };
   const scanned = readable.slice(0, limit);
-  if (scanned.length === 0) return { hits: [], more: false };
+  if (scanned.length === 0) return page;
   const { engineOf } = await readerEngines(
     db,
     scanned.map((table) => table.id),
     reader,
   );
-  const hits: FindHit[] = [];
-  let more = scanned.length < readable.length;
-  let index = 0;
-  for (; index < scanned.length && hits.length < limit; index += 1) {
-    const table = scanned[index];
-    if (!table) continue;
-    const engine = engineOf(table.id);
-    const names =
-      visibleFields(
-        engine,
-        engine.table.columns
-          .filter((column) => SEARCHED.has(column.fieldType))
-          .map((column) => column.name),
-      ) ?? [];
-    if (names.length === 0) continue;
-    const take = Math.min(PER_TABLE, limit - hits.length);
-    let rows: RowRecord[];
-    try {
-      const page = await readPage(
-        db,
-        engine,
-        {
-          search,
-          fields: names,
-          limit: take + 1,
-          offset: 0,
-          timeZone: "UTC",
-          me: rulesOwner(reader.userId),
-        },
-        { total: false, groups: "none", ...(budget ? { budget } : {}) },
-      );
-      rows = page.rows;
-    } catch (error) {
-      // One table that cannot be read (a source that does not answer)
-      // leaves the others. Anything else is a fault of this request.
-      if (!(error instanceof AppError)) throw error;
-      more = true;
-      continue;
-    }
-    if (rows.length > take) more = true;
-    const label = labelColumn(engine, names);
-    for (const row of rows.slice(0, take)) {
-      hits.push({
-        tableId: table.id,
-        tableName: table.name,
-        rowId: row.id,
-        label: clip(rowLabel(row, label, names)),
-      });
-    }
+  const started = now();
+  for (let from = 0; from < scanned.length; from += AT_ONCE) {
+    if (page.hits.length >= limit) break;
+    if (from > 0 && now() - started > START_WITHIN_MS) break;
+    const wave = scanned.slice(from, from + AT_ONCE);
+    const take = Math.min(PER_TABLE, limit - page.hits.length);
+    const found = await Promise.all(
+      wave.map((table) =>
+        searchTable(db, engineOf(table.id), reader, search, take, budget),
+      ),
+    );
+    wave.forEach((table, index) => {
+      const result = found[index];
+      if (result === undefined) return;
+      page.searched += 1;
+      if (result === null) return;
+      if (result.rows.length > take) page.more = true;
+      for (const row of result.rows.slice(0, take)) {
+        if (page.hits.length >= limit) {
+          page.more = true;
+          return;
+        }
+        page.hits.push({
+          tableId: table.id,
+          tableName: table.name,
+          rowId: row.id,
+          label: clip(rowLabel(row, result.label, result.names)),
+        });
+      }
+    });
   }
-  if (index < scanned.length) more = true;
-  return { hits, more };
+  return page;
+}
+
+/**
+ * One table's rows that hold `search`, `take` and one more; `null` when it
+ * holds no field to search, `undefined` when it could not be read (a
+ * source that does not answer), which leaves the other tables.
+ */
+async function searchTable(
+  db: Database,
+  engine: EngineCatalog,
+  reader: Reader,
+  search: string,
+  take: number,
+  budget: ReadBudget | undefined,
+): Promise<TableHits | null | undefined> {
+  const names =
+    visibleFields(
+      engine,
+      engine.table.columns
+        .filter((column) => SEARCHED.has(column.fieldType))
+        .map((column) => column.name),
+    ) ?? [];
+  if (names.length === 0) return null;
+  try {
+    const page = await readPage(
+      db,
+      engine,
+      {
+        search,
+        fields: names,
+        limit: take + 1,
+        offset: 0,
+        timeZone: "UTC",
+        me: rulesOwner(reader.userId),
+      },
+      { total: false, groups: "none", ...(budget ? { budget } : {}) },
+    );
+    return { rows: page.rows, label: labelColumn(engine, names), names };
+  } catch (error) {
+    if (!(error instanceof AppError) || ENDS_SEARCH.has(error.code)) {
+      throw error;
+    }
+    return undefined;
+  }
 }
 
 function labelColumn(

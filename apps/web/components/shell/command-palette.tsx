@@ -1,10 +1,8 @@
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
-  CommandList,
   Dialog,
   DialogContent,
   Kbd,
@@ -15,19 +13,17 @@ import {
   LayoutDashboard,
   Monitor,
   Moon,
-  Search,
   Settings,
   Sun,
   Table2,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useCatalog } from "../../lib/session";
 import { useTheme } from "../../lib/theme";
-import { useTRPC } from "../../lib/trpc";
 import { useLingui } from "@lingui/react/macro";
 import { useAdminSections } from "../admin/admin-sections";
+import { PaletteResults } from "./palette-rows";
 import { useReadScreenActions } from "./screen-actions";
 import {
   shortcutKeys,
@@ -52,7 +48,6 @@ export function CommandPalette() {
   const base = (catalog.data ?? []).find((item) => item.id === baseId);
   const { setTheme } = useTheme();
   const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState("");
   const shortcuts = useShortcutList();
   // What the screen on view offers, read as the palette opens.
   const readScreen = useReadScreenActions();
@@ -104,24 +99,8 @@ export function CommandPalette() {
               base ? t`Table, base, row, or action` : t`Table, base, or action`
             }
             autoFocus
-            onValueChange={setTyped}
           />
-          <CommandEmpty>
-            <span className="block px-2 py-4 text-sm">
-              <span className="font-medium text-foreground">
-                {t`No results`}
-              </span>
-              <span className="mt-1 block text-muted-foreground">
-                {base
-                  ? t`Try another name, or a word from a row of this base.`
-                  : t`Try another table or base name, or open a recent one from home.`}
-              </span>
-            </span>
-          </CommandEmpty>
-          <CommandList>
-            {base ? (
-              <RowMatches baseId={base.id} open={open} typed={typed} go={go} />
-            ) : null}
+          <PaletteResults baseId={base?.id} go={go}>
             {screen.length > 0 ? (
               <CommandGroup heading={t`On this screen`}>
                 {screen.map((action) => (
@@ -281,93 +260,9 @@ export function CommandPalette() {
                 )}
               </CommandGroup>
             ) : null}
-          </CommandList>
+          </PaletteResults>
         </Command>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/**
- * Rows of the open base whose fields hold what was typed. The palette
- * already lists tables and bases from the catalog; rows are asked of the
- * server, a moment after typing stops.
- */
-function RowMatches(props: {
-  baseId: string;
-  open: boolean;
-  typed: string;
-  go: (navigation: () => Promise<void>) => void;
-}) {
-  const { t } = useLingui();
-  const navigate = useNavigate();
-  const api = useTRPC();
-  const { typed } = props;
-  const [search, setSearch] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(typed.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [typed]);
-  const ready = props.open && search.length >= 2;
-  const found = useQuery({
-    ...api.rows.find.queryOptions({
-      baseId: props.baseId,
-      search: ready ? search : "aa",
-    }),
-    enabled: ready,
-  });
-  if (!props.open || typed.trim().length < 2) return null;
-  const hits = found.data?.hits ?? [];
-  if (found.isError) {
-    return (
-      <CommandGroup heading={t`Rows`}>
-        <CommandItem value={`${typed} rows failed`} onSelect={() => undefined}>
-          {t`Rows could not be searched.`}
-        </CommandItem>
-      </CommandGroup>
-    );
-  }
-  if (found.isFetching && hits.length === 0) {
-    return (
-      <CommandGroup heading={t`Rows`}>
-        <CommandItem
-          value={`${typed} rows searching`}
-          onSelect={() => undefined}
-        >
-          {t`Searching rows…`}
-        </CommandItem>
-      </CommandGroup>
-    );
-  }
-  if (hits.length === 0) return null;
-  return (
-    <CommandGroup heading={t`Rows`}>
-      {hits.map((hit) => (
-        <CommandItem
-          key={`${hit.tableId}:${hit.rowId}`}
-          value={`${typed} ${hit.label} ${hit.tableName} ${hit.rowId}`}
-          onSelect={() =>
-            props.go(() =>
-              navigate({
-                to: "/b/$baseId/t/$tableId/{-$viewId}",
-                params: { baseId: props.baseId, tableId: hit.tableId },
-                search: { row: hit.rowId },
-              }),
-            )
-          }
-        >
-          <Search className="h-4 w-4 opacity-70" aria-hidden />
-          <span className="truncate">{hit.label}</span>
-          <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-            {hit.tableName}
-          </span>
-        </CommandItem>
-      ))}
-      {found.data?.more ? (
-        <CommandItem value={`${typed} rows more`} onSelect={() => undefined}>
-          {t`More rows match. Open a table and search there.`}
-        </CommandItem>
-      ) : null}
-    </CommandGroup>
   );
 }

@@ -55,6 +55,7 @@ import {
 import { assertJobCapacity, enqueueJob } from "../jobs.js";
 import { readerEngine } from "../data/acl.js";
 import { findInBase } from "../data/base-find.js";
+import { readingBindings } from "../auth/access.js";
 import { splitRowFields } from "../data/split-row-fields.js";
 import { listExternalTrash } from "../sources/writes.js";
 import { readClientHistory } from "../sources/row-history.js";
@@ -343,9 +344,11 @@ export const rowsRouter = t.router({
     ),
   /**
    * Rows of one base that hold the text, in the tables this person may
-   * read. A role on one table is enough to search that table.
+   * read. A role on one table is enough to search that table. Rows read
+   * through a token are an extraction, as every read of rows is: a token
+   * searches only the tables its role also exports.
    */
-  find: asking({ asks: ["rows.read"] })
+  find: asking({ asks: ["rows.read"], also: ["data.export"] })
     .input(rowsFindInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
@@ -358,11 +361,17 @@ export const rowsRouter = t.router({
         );
         return findInBase(
           ctx.db,
-          { userId: access.user.id, bindings: access.bindings },
+          {
+            userId: access.user.id,
+            bindings: readingBindings(ctx.tokenScope, access.bindings),
+          },
           input.baseId,
           input.search,
-          input.limit,
-          ctx.readBudget,
+          {
+            limit: input.limit,
+            asks: ctx.tokenScope ? ["rows.read", "data.export"] : ["rows.read"],
+            ...(ctx.readBudget ? { budget: ctx.readBudget } : {}),
+          },
         );
       }),
     ),

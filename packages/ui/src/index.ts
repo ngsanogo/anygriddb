@@ -8,6 +8,8 @@ export {
   CommandInput,
   CommandItem,
   CommandList,
+  useCommandMatches,
+  useCommandSearch,
 } from "./command";
 export { Checkbox, Input, Label, Select, Textarea } from "./input";
 export { ReadOnly, useReadOnly } from "./read-only";

@@ -1,6 +1,29 @@
-import { Command as CommandPrimitive, useCommandState } from "cmdk";
+import {
+  Command as CommandPrimitive,
+  defaultFilter,
+  useCommandState,
+} from "cmdk";
 import type { ComponentProps } from "react";
 import { cn } from "./cn";
+
+/** Marks an option found elsewhere than in its own text (`found`). */
+const FOUND = "ag:found";
+
+/**
+ * An option is kept when its text holds what was typed, best match first.
+ * One found elsewhere (a row the server found by any of its fields) is
+ * kept whatever its text, and comes after every option the text matched:
+ * Enter takes what the person named.
+ */
+export function commandScore(
+  value: string,
+  search: string,
+  keywords?: string[],
+): number {
+  return keywords?.includes(FOUND)
+    ? Number.MIN_VALUE
+    : defaultFilter(value, search, keywords);
+}
 
 export function Command({
   className,
@@ -9,9 +32,20 @@ export function Command({
   return (
     <CommandPrimitive
       className={cn("flex flex-col overflow-hidden", className)}
+      filter={commandScore}
       {...props}
     />
   );
+}
+
+/** What is typed in the command's input. */
+export function useCommandSearch(): string {
+  return useCommandState((state) => state.search);
+}
+
+/** How many options what is typed leaves. */
+export function useCommandMatches(): number {
+  return useCommandState((state) => state.filtered.count);
 }
 
 export function CommandInput({
@@ -78,10 +112,16 @@ export function CommandGroup({
 
 export function CommandItem({
   className,
+  found = false,
+  keywords,
   ...props
-}: ComponentProps<typeof CommandPrimitive.Item>) {
+}: ComponentProps<typeof CommandPrimitive.Item> & {
+  /** Found elsewhere than in its text: kept, and after the others. */
+  found?: boolean;
+}) {
   return (
     <CommandPrimitive.Item
+      keywords={found ? [...(keywords ?? []), FOUND] : keywords}
       className={cn(
         "flex cursor-default select-none items-center gap-2 rounded px-2 py-1.5 text-sm data-[selected=true]:bg-marked",
         className,
