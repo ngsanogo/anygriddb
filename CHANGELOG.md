@@ -38,6 +38,24 @@ first.
   is written as a link. A foreign key of a client's table, given as that
   column's value, is held to the same check a link is.
 - A read that asks for an exact total records how long that count took.
+- A link to shared rows or to a base cut short when it was copied says
+  that it does not exist, has expired, or was revoked, instead of
+  "Invalid input: token" with a "Try again" that could not help. An
+  unsubscribe link cut short says that it is not valid.
+- The navigation's dialogs (a new table or folder; renaming or deleting a
+  base, a folder or a table) say a refusal, such as a name already
+  taken, inside the dialog, which keeps what was typed. A dashboard's rename
+  refused no longer closes its dialog.
+- A field that types a name (a table, a view, a base, a dashboard, a
+  folder) holds 80 characters, what the server keeps, instead of letting
+  more through and then answering "Invalid input: name". The length is
+  the limit `name.chars`, listed with the others.
+- The account's password form says what is missing, two new passwords
+  that differ, and a current password that is wrong, under the form and
+  in the app's language, and puts the keyboard in the field to correct.
+  The pages that reset a password and confirm an account do the same.
+  After a refused sign-in or code, the keyboard goes back to the field
+  to correct.
 
 ### Security
 
