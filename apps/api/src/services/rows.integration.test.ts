@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import { readFile } from "node:fs/promises";
 import cookie from "@fastify/cookie";
 import { indexName } from "@anygriddb/core";
@@ -128,6 +129,7 @@ describe("row writes through the REST API", () => {
       db: database,
       bus: recorder.bus,
       publicUrl: "http://localhost",
+      keys: keyRing(randomBytes(32)),
     });
     await app.ready();
   });

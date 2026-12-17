@@ -8,11 +8,20 @@ first.
 
 ## Unreleased
 
+### Added
+
+- A date or an instant takes an earliest and a latest, both included, set
+  on the field. A value already stored stays until it is changed. One
+  outside is refused as `value_out_of_range`, as a number is.
+
 ### Fixed
 
 - A failure's log keeps the frames of its stack, each with its file and
   its line. A line of the message that begins like a frame is left out:
   a message quotes what failed.
+- A list's `next` is the text that page gave. Any other text sent as
+  `after` is refused (`invalid_query`, detail `after`). A list that was
+  in progress on the version before starts again from its first page.
 - A filter the API refuses on a field a rule hides says the filter is
   wrong, and not what kind of value that field holds.
 - A step the API refuses on a row whose status a rule hides does not say

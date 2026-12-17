@@ -42,7 +42,11 @@ import {
   startingPoint,
   toDateValue,
 } from "../../lib/dates";
-import { readingIn, useRefusedText } from "../../lib/cell-reading";
+import {
+  readingGiven,
+  readingIn,
+  useRefusedText,
+} from "../../lib/cell-reading";
 import { attachmentList, isLinkArray } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useFormatBytes } from "../../lib/format-bytes";
@@ -315,6 +319,7 @@ function DateEditor({
   onDone,
 }: EditorProps & { withTime: boolean }) {
   const { t } = useLingui();
+  const refusedText = useRefusedText();
   const { updateCells, locale } = useTable();
   const seen = useSeenAtOpen(row, column);
   const format = dateFormatOf(column);
@@ -390,13 +395,13 @@ function DateEditor({
       );
       return false;
     }
-    committed.current = true;
     // A letter that opened the editor wrote nothing: the date stays.
     if (
       typed?.state === "empty" &&
       initialText !== undefined &&
       !/^\d$/.test(initialText)
     ) {
+      committed.current = true;
       onDone(move);
       return true;
     }
@@ -408,6 +413,17 @@ function DateEditor({
           : latest.current,
       withTime,
     );
+    if (typeof next === "string") {
+      const reading = readCellValue(toCellColumn(column), next, readingGiven());
+      if (
+        "refused" in reading &&
+        reading.refused.code === "value_out_of_range"
+      ) {
+        toast.error(refusedText(column.label, reading.refused));
+        return false;
+      }
+    }
+    committed.current = true;
     onDone(move);
     if (!sameDate(current, next, withTime)) {
       void updateCells([

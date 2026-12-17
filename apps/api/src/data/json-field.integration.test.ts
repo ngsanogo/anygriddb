@@ -7,6 +7,7 @@
  * brought back holds its document as it was.
  */
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import cookie from "@fastify/cookie";
 import type { Database } from "@anygriddb/db";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -94,6 +95,7 @@ describe("a JSON field", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "http://localhost",
+      keys: keyRing(randomBytes(32)),
     });
     await app.ready();
   }, 120_000);

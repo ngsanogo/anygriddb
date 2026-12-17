@@ -261,6 +261,7 @@ describe("what leaves a base through several roles", () => {
       db,
       bus,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
       log: () => undefined,
     } as never;
     only(JSON.stringify(await listRecords(api, actor, ids.table, {})));
@@ -441,6 +442,7 @@ describe("what leaves a base through several roles", () => {
         db,
         bus,
         publicUrl: "https://grid.example.org",
+        keys: keyRing(randomBytes(32)),
         log: () => undefined,
       },
       {

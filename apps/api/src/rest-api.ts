@@ -9,6 +9,7 @@ import {
   rowIdSchema,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
+import type { KeyRing } from "./auth/key-ring.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requestActor } from "./auth/access.js";
@@ -34,7 +35,7 @@ import {
 } from "./public-api/index.js";
 import { logFault } from "./http.js";
 
-type Deps = { db: Database; bus: Bus; publicUrl: string };
+type Deps = { db: Database; bus: Bus; publicUrl: string; keys: KeyRing };
 
 function failure(error: unknown): { status: number; body: PublicError } {
   if (error instanceof HttpError) {
@@ -83,6 +84,7 @@ function apiDeps(deps: Deps, log: PublicApiDeps["log"]): PublicApiDeps {
     db: deps.db,
     bus: deps.bus,
     publicUrl: deps.publicUrl,
+    keys: deps.keys,
     log,
   };
 }
