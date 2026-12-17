@@ -5,6 +5,12 @@ import {
   type FormulaExpr,
 } from "./formula";
 import { compareDecimals, isDecimalString, numberToDecimal } from "./decimal";
+import {
+  compareInstants,
+  compareIsoDates,
+  isIsoDate,
+  isIsoDateTime,
+} from "./iso-date";
 import { type FieldType } from "./field-types";
 import { AppError } from "./errors";
 import { fitsMask, isMask } from "./text-mask";
@@ -210,8 +216,9 @@ export type ColumnConfig = {
     | TextAppearance;
   number?: NumberFormat;
   /**
-   * A number field's smallest and largest value, bounds included, as exact
-   * decimals (ADR 0141), held on every write.
+   * Bounds included, held on every write (ADR 0141, 0210): a number's
+   * smallest and largest value, as exact decimals, or a date's or an
+   * instant's earliest and latest.
    */
   min?: string;
   max?: string;
@@ -267,14 +274,47 @@ export type ButtonConfig = z.infer<typeof buttonConfigSchema>;
 /** A bound of a number field: an exact decimal (ADR 0023). */
 const boundSchema = z.string().refine(isDecimalString).optional();
 
+/** A date's bound: a calendar day, `YYYY-MM-DD`. */
+const dayBound = z.string().refine(isIsoDate).optional();
+
+/** An instant's bound, with a zone, to the precision a column may keep. */
+const instantBound = z
+  .string()
+  .refine((value) => isIsoDateTime(value, 7))
+  .optional();
+
+/**
+ * Whether a value lies within a field's bounds, both included. `compare`
+ * is negative when the first argument is before the second.
+ */
+export function withinSpan(
+  value: string,
+  bounds: Pick<ColumnConfig, "min" | "max">,
+  compare: (left: string, right: string) => number,
+): boolean {
+  return (
+    (bounds.min === undefined || compare(value, bounds.min) >= 0) &&
+    (bounds.max === undefined || compare(value, bounds.max) <= 0)
+  );
+}
+
 /** Whether a number lies within a field's bounds, both included. */
 export function withinBounds(
   value: string,
   bounds: Pick<ColumnConfig, "min" | "max">,
 ): boolean {
+  return withinSpan(value, bounds, compareDecimals);
+}
+
+/** The earliest is not after the latest. */
+function spanInOrder(
+  bounds: { min?: string; max?: string },
+  compare: (left: string, right: string) => number,
+): boolean {
   return (
-    (bounds.min === undefined || compareDecimals(value, bounds.min) >= 0) &&
-    (bounds.max === undefined || compareDecimals(value, bounds.max) <= 0)
+    bounds.min === undefined ||
+    bounds.max === undefined ||
+    compare(bounds.min, bounds.max) <= 0
   );
 }
 
@@ -391,8 +431,28 @@ const CONFIG_SCHEMAS: Record<FieldType, z.ZodType<ColumnConfig>> = {
       appearance: z.enum(BOOLEAN_APPEARANCES).optional(),
     })
     .strict(),
-  date: z.object({ date: dateFormatSchema.optional() }).strict(),
-  datetime: z.object({ date: dateFormatSchema.optional() }).strict(),
+  date: z
+    .object({
+      date: dateFormatSchema.optional(),
+      min: dayBound,
+      max: dayBound,
+    })
+    .strict()
+    .refine((config) => spanInOrder(config, compareIsoDates), {
+      error: "Earliest after latest",
+      path: ["max"],
+    }),
+  datetime: z
+    .object({
+      date: dateFormatSchema.optional(),
+      min: instantBound,
+      max: instantBound,
+    })
+    .strict()
+    .refine((config) => spanInOrder(config, compareInstants), {
+      error: "Earliest after latest",
+      path: ["max"],
+    }),
   single_select: z
     .object({
       options: selectOptionsSchema,

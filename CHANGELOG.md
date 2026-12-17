@@ -8,11 +8,20 @@ first.
 
 ## Unreleased
 
+### Added
+
+- A date or an instant takes an earliest and a latest, both included, set
+  on the field. A value already stored stays until it is changed. One
+  outside is refused as `value_out_of_range`, as a number is.
+
 ### Fixed
 
 - A failure's log keeps the frames of its stack, each with its file and
   its line. A line of the message that begins like a frame is left out:
   a message quotes what failed.
+- A list's `next` is the text that page gave. Any other text sent as
+  `after` is refused (`invalid_query`, detail `after`). A list that was
+  in progress on the version before starts again from its first page.
 - A field rule on a client's table cannot hide a column of the table's key,
   nor show it on some rows only: that column is the row's id, so it stays
   visible. A rule saved earlier that hid one no longer does.

@@ -63,6 +63,30 @@ describe("parseColumnConfig", () => {
     expect(() =>
       parseColumnConfig("number", { min: "0", defaultValue: -1 }),
     ).toThrow("Invalid default");
+    expect(
+      parseColumnConfig("date", { min: "2020-01-01", max: "2026-12-31" }),
+    ).toMatchObject({ min: "2020-01-01", max: "2026-12-31" });
+    expect(
+      parseColumnConfig("datetime", {
+        min: "2026-01-01T00:00:00Z",
+        max: "2026-01-01T01:00:00+01:00",
+      }),
+    ).toMatchObject({ max: "2026-01-01T01:00:00+01:00" });
+    for (const [fieldType, config] of [
+      ["date", { min: "2026-02-01", max: "2026-01-01" }],
+      ["date", { min: "01/01/2026" }],
+      ["date", { min: "2026-02-31" }],
+      ["datetime", { min: "2026-01-01" }],
+      [
+        "datetime",
+        { min: "2026-06-01T00:00:00Z", max: "2026-01-01T00:00:00Z" },
+      ],
+      ["datetime", { max: "2026-01-01T00:00:00" }],
+    ] as const) {
+      expect(() => parseColumnConfig(fieldType, config)).toThrow(
+        "Invalid column",
+      );
+    }
     for (const config of [
       { min: "2", max: "1" },
       { min: "1e3" },
