@@ -23,10 +23,17 @@ function token(source: object, name: string): string | undefined {
   return typeof value === "string" && TOKEN.test(value) ? value : undefined;
 }
 
+/**
+ * A frame of a stack: indented, and a place `file:line:column`. A message
+ * can begin with `at` or hold a line that does, and a message quotes what
+ * failed.
+ */
+const FRAME = /^\s+at .+:\d+:\d+/;
+
 /** The frames of a stack, without the message that heads it. */
 function frames(stack: unknown): string | undefined {
   if (typeof stack !== "string") return undefined;
-  const lines = stack.split("\n").filter((line) => /^\s+at /.test(line));
+  const lines = stack.split("\n").filter((line) => FRAME.test(line));
   return lines.length > 0 ? lines.join("\n") : undefined;
 }
 
