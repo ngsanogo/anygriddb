@@ -120,6 +120,20 @@ const snapshotMemberSchema = z
   .strict();
 
 /**
+ * The shared views an access may open (ADR 0211), by their place in the
+ * table's `views`. Absent: every one.
+ */
+const snapshotViewPlacesSchema = z
+  .array(
+    z
+      .int()
+      .min(0)
+      .max(MAX_SNAPSHOT_VIEWS - 1),
+  )
+  .max(MAX_SNAPSHOT_VIEWS)
+  .optional();
+
+/**
  * A person's own access to one table: the role that replaces the base's
  * there, and the rows and fields their rules leave them. Given back with
  * the members, so that nobody sees more of the new base than of the old.
@@ -131,6 +145,7 @@ const snapshotTableAccessSchema = z
     until: untilSchema,
     rowFilter: filterGroupSchema.optional(),
     columns: z.array(columnAclEntrySchema).max(MAX_TABLE_FIELDS).optional(),
+    views: snapshotViewPlacesSchema,
   })
   .strict();
 
@@ -146,6 +161,7 @@ const snapshotGroupAccessSchema = snapshotGroupRoleSchema
   .extend({
     rowFilter: filterGroupSchema.optional(),
     columns: z.array(columnAclEntrySchema).max(MAX_TABLE_FIELDS).optional(),
+    views: snapshotViewPlacesSchema,
   })
   .strict();
 

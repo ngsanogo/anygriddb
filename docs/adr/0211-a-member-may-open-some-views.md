@@ -31,8 +31,10 @@ still ask the table for the rest.
 
 - The column is `view_ids` on `attributions`, null today, so an upgrade
   changes no one's reach.
-- A restore point does not keep the list. After a restore the member opens
-  every shared view until the list is set again.
+- A restore point and a base's backup keep the list, by each view's place
+  among the table's shared views. A restore gives the role back opening no
+  view, then names the views it makes again: a member never opens more of
+  the new base than they did of the old.
 - A write that names no view is held to the first listed view. A row that
   view does not show cannot be changed or deleted through it.
 

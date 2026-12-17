@@ -16,8 +16,9 @@ first.
 - A member can be limited to some shared views of a table. A read, an
   export, a print and a write then follow one of those views: its filter
   and the fields it hides. With no view named, the first of them applies.
-  A role on the base still opens every view. A restore point does not keep
-  this list.
+  A role on the base still opens every view. A restore point and a base's
+  backup keep this list, and a restore gives it back on the views it makes
+  again.
 
 ### Fixed
 
