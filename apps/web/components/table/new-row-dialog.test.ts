@@ -14,6 +14,8 @@ function column(name: string, more: Record<string, unknown>): CatalogColumn {
 }
 
 const must = column("must", {});
+const person = column("who", { fieldType: "user" });
+const file = column("doc", { fieldType: "attachment" });
 const link = column("lnk", {
   fieldType: "relation_one_to_many",
   relation: { kind: "one_to_many", direction: "forward" },
@@ -25,15 +27,11 @@ const back = column("back", {
 const total = column("total", { fieldType: "formula" });
 
 describe("newRowFields", () => {
-  it("offers a client's table the key its new row holds", () => {
+  it("offers a person, a file, and a link, and not a formula", () => {
     expect(
-      newRowFields([must, link, back, total], true).map((item) => item.name),
-    ).toEqual(["must", "lnk"]);
-  });
-
-  it("offers a table of AnyGridDB's own no link: one is set on a row that exists", () => {
-    expect(
-      newRowFields([must, link, back, total], false).map((item) => item.name),
-    ).toEqual(["must"]);
+      newRowFields([must, person, file, link, back, total], false).map(
+        (item) => item.name,
+      ),
+    ).toEqual(["must", "who", "doc", "lnk", "back"]);
   });
 });

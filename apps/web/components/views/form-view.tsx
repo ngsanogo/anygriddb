@@ -45,6 +45,8 @@ import {
 } from "./form-field";
 import { FormDate } from "./form-date";
 import { FormFiles } from "./form-files";
+import { LinkInput } from "./link-input";
+import { isLinkField } from "../fields/field-meta";
 import { sendFile, tableFileUrl, type SentFile } from "../../lib/send-file";
 import {
   dateFieldLocale,
@@ -441,6 +443,15 @@ export function FormView(props: ViewProps) {
       const column = candidates.find((item) => item.name === field.column);
       return column ? [{ field, column }] : [];
     });
+  // A required link is not one of the typed answers. The form still asks
+  // for one row, or the server refuses the new row.
+  const requiredLinks = props.allColumns.filter(
+    (column) =>
+      column.required &&
+      !column.error &&
+      isLinkField(column.fieldType) &&
+      !shown.some((item) => item.column.name === column.name),
+  );
   const misplaced = misplacedConditionFields(fields);
   const held = heldConditionFields(fields);
   // The files each attachment field sent, shown by name; the answer names
@@ -465,13 +476,24 @@ export function FormView(props: ViewProps) {
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     const read = readFormAnswers(
-      shown.map(({ field, column }) => ({
-        column,
-        label: field.label || column.label,
-        required: field.required === true,
-      })),
+      [
+        ...shown.map(({ field, column }) => ({
+          column,
+          label: field.label || column.label,
+          required: field.required === true,
+        })),
+        ...requiredLinks.map((column) => ({
+          column,
+          label: column.label,
+          required: true,
+        })),
+      ],
       values,
-      { reading: readingIn(table.locale), given: prefill.values },
+      {
+        reading: readingIn(table.locale),
+        given: prefill.values,
+        oneRow: (column) => isLinkField(column.fieldType),
+      },
     );
     // A field the link fills and hides is not drawn: it is said apart.
     const drawn = read.problems.filter(
@@ -623,6 +645,21 @@ export function FormView(props: ViewProps) {
                     )}
                   </FormField>
                 ))}
+              {requiredLinks.map((column) => (
+                <FormField
+                  key={column.name}
+                  name={column.name}
+                  label={column.label}
+                  required
+                  error={ownValue(problems, column.name)}
+                >
+                  <LinkInput
+                    column={column}
+                    value={String(ownValue(values, column.name) ?? "")}
+                    onChange={(id) => answer(column.name, id)}
+                  />
+                </FormField>
+              ))}
               <FormProblems count={Object.keys(problems).length} />
               <Button
                 type="submit"

@@ -15,12 +15,19 @@ import {
 const columns = [
   { name: "name", fieldType: "text", kind: "text", access: "write" },
   { name: "tags", fieldType: "multi_select", kind: "text", access: "write" },
+  { name: "customer", fieldType: "relation_one_to_many", access: "write" },
   { name: "total", fieldType: "formula", kind: "number", access: "write" },
 ] as unknown as CatalogColumn[];
 
 const rows = [
-  { id: "r1", name: "Alpha", tags: ["a"], total: 3 },
-  { id: "r2", name: "Bravo", tags: [], total: 5 },
+  {
+    id: "r1",
+    name: "Alpha",
+    tags: ["a"],
+    customer: [{ id: "c1", label: "Ada" }],
+    total: 3,
+  },
+  { id: "r2", name: "Bravo", tags: [], customer: [], total: 5 },
 ] as unknown as RowItem[];
 const rowsById = new Map(rows.map((row) => [row.id, row]));
 
@@ -125,7 +132,7 @@ describe("rowCopies", () => {
   it("copies the fields a person fills, and leaves computed ones", () => {
     expect(rowCopies(["r2", "r1"], rowsById, columns)).toEqual([
       { name: "Bravo", tags: [] },
-      { name: "Alpha", tags: ["a"] },
+      { name: "Alpha", tags: ["a"], customer: ["c1"] },
     ]);
   });
 
