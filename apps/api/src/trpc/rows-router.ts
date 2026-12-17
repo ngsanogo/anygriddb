@@ -346,7 +346,7 @@ export const rowsRouter = t.router({
    * Rows of one base that hold the text, in the tables this person may
    * read. A role on one table is enough to search that table. Rows read
    * through a token are an extraction, as every read of rows is: a token
-   * searches only the tables its role also exports.
+   * reads with the roles that export, and so searches only their tables.
    */
   find: asking({ asks: ["rows.read"], also: ["data.export"] })
     .input(rowsFindInputSchema)
@@ -369,7 +369,6 @@ export const rowsRouter = t.router({
           input.search,
           {
             limit: input.limit,
-            asks: ctx.tokenScope ? ["rows.read", "data.export"] : ["rows.read"],
             ...(ctx.readBudget ? { budget: ctx.readBudget } : {}),
           },
         );

@@ -4,7 +4,6 @@ import {
   type EngineCatalog,
   type FieldType,
   ownValue,
-  type Permission,
   roleGrants,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
@@ -85,9 +84,9 @@ type TableHits = {
 
 /**
  * Rows of one base whose stored fields hold `search`, among the tables
- * this reader may read with every permission of `asks` (an export too,
- * for a token). Each table is the grid's own read, so a field or a row
- * they cannot see stays out. At most `limit` hits, a few rows a table,
+ * this reader may read: through a token, the bindings it reads with
+ * (`readingBindings`), so only the roles that export. Each table is the
+ * grid's own read, so a field or a row they cannot see stays out. At most `limit` hits, a few rows a table,
  * from the first tables in the base's order: `limit` tables at most,
  * a few at once, none started once the search has taken its time.
  */
@@ -98,12 +97,11 @@ export async function findInBase(
   search: string,
   options: {
     limit: number;
-    asks: readonly Permission[];
     budget?: ReadBudget;
     now?: () => number;
   },
 ): Promise<FindPage> {
-  const { limit, asks, budget, now = Date.now } = options;
+  const { limit, budget, now = Date.now } = options;
   const tables = await db
     .selectFrom("dataTables as t")
     .innerJoin("bases as b", "b.id", "t.baseId")
@@ -115,10 +113,12 @@ export async function findInBase(
     .orderBy("t.name")
     .orderBy("t.id")
     .execute();
-  const readable = tables.filter((table) => {
-    const role = effectiveTableRole(reader.bindings, table.id, baseId);
-    return asks.every((permission) => roleGrants(role, permission));
-  });
+  const readable = tables.filter((table) =>
+    roleGrants(
+      effectiveTableRole(reader.bindings, table.id, baseId),
+      "rows.read",
+    ),
+  );
   const page: FindPage = {
     hits: [],
     more: false,

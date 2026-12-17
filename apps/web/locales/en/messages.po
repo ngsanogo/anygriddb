@@ -9280,7 +9280,7 @@ msgstr "Month"
 msgid "More actions"
 msgstr "More actions"
 
-#: components/shell/command-palette.tsx
+#: components/shell/palette-rows.tsx
 msgid "More rows match. Open a table and search there."
 msgstr "More rows match. Open a table and search there."
 
@@ -10049,7 +10049,7 @@ msgstr "No quota"
 msgid "No restore point yet."
 msgstr "No restore point yet."
 
-#: components/shell/command-palette.tsx
+#: components/shell/palette-rows.tsx
 msgid "No results"
 msgstr "No results"
 
@@ -12615,7 +12615,7 @@ msgstr "rows"
 #: components/admin/permission-labels.ts
 #: components/public/public-view.tsx
 #: components/settings/table-rules-panel.tsx
-#: components/shell/command-palette.tsx
+#: components/shell/palette-rows.tsx
 #: components/views/list-view.tsx
 #: components/views/row-cards.tsx
 msgid "Rows"
@@ -12669,7 +12669,7 @@ msgstr "Rows change"
 msgid "Rows copied at once"
 msgstr "Rows copied at once"
 
-#: components/shell/command-palette.tsx
+#: components/shell/palette-rows.tsx
 msgid "Rows could not be searched."
 msgstr "Rows could not be searched."
 
@@ -13061,7 +13061,11 @@ msgstr "Search this view"
 msgid "Search: {search}"
 msgstr "Search: {search}"
 
-#: components/shell/command-palette.tsx
+#: components/shell/palette-rows.tsx
+msgid "Searched {searched} of the base's {tables} tables. Open a table to search the others."
+msgstr "Searched {searched} of the base's {tables} tables. Open a table to search the others."
+
+#: components/shell/palette-rows.tsx
 msgid "Searching rows…"
 msgstr "Searching rows…"
 
@@ -17068,11 +17072,11 @@ msgstr "Trusted proxies"
 msgid "Try again"
 msgstr "Try again"
 
-#: components/shell/command-palette.tsx
+#: components/shell/palette-rows.tsx
 msgid "Try another name, or a word from a row of this base."
 msgstr "Try another name, or a word from a row of this base."
 
-#: components/shell/command-palette.tsx
+#: components/shell/palette-rows.tsx
 msgid "Try another table or base name, or open a recent one from home."
 msgstr "Try another table or base name, or open a recent one from home."
 

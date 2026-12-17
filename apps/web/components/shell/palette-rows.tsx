@@ -88,7 +88,7 @@ export function PaletteResults(props: {
     note =
       rows.searched === 0
         ? t`Rows could not be searched.`
-        : t`Searched ${rows.searched} of the base's ${rows.tables} tables. Open a table to search the others.`;
+        : t`Searched ${{ searched: rows.searched }} of the base's ${{ tables: rows.tables }} tables. Open a table to search the others.`;
   } else if (rows.state === "done" && rows.more) {
     note = t`More rows match. Open a table and search there.`;
   }

@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Added
+
+- The command palette finds rows of the open base by a word in their
+  stored fields, after the tables, bases and actions its text names.
+  It reads the tables that person may read (through a token, those its
+  role also exports), a few rows of each and a few tables at once, and
+  says when more rows match or how many tables it searched. Choosing a
+  row opens it; the table's own search reads it in full.
+
 ### Fixed
 
 - A link to shared rows or to a base cut short when it was copied says
@@ -40,9 +49,6 @@ first.
 - A date or an instant takes an earliest and a latest, both included, set
   on the field. A value already stored stays until it is changed. One
   outside is refused as `value_out_of_range`, as a number is.
-- The command palette finds rows of the open base by a word in their fields.
-  It reads the tables that person may read, a few rows of each, and says when
-  more remain. Choosing a row opens it. Open the table to search it in full.
 
 ### Fixed
 

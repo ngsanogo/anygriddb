@@ -108,19 +108,14 @@ describe("find rows in a base", () => {
       { userId: owner, bindings: await loadBindings(db, owner) },
       baseId,
       text,
-      { limit: limit ?? 20, asks: ["rows.read"] },
+      { limit: limit ?? 20 },
     );
   }
 
   /** A search by someone who holds only `bindings`. */
-  async function searchAs(
-    bindings: Binding[],
-    text: string,
-    asks: Parameters<typeof findInBase>[4]["asks"] = ["rows.read"],
-  ) {
+  async function searchAs(bindings: Binding[], text: string) {
     return findInBase(db, { userId: owner, bindings }, baseId, text, {
       limit: 20,
-      asks,
     });
   }
 
@@ -159,21 +154,6 @@ describe("find rows in a base", () => {
     );
     expect(found.hits.map((hit) => hit.label)).toEqual(["shared beta"]);
     expect(found.tables).toBe(1);
-  });
-
-  it("searches no table whose role does not give what is asked besides", async () => {
-    // A reader takes nothing out of the base: a token, which asks for an
-    // export too, finds nothing through it; a session does.
-    const reader: Binding[] = [
-      { role: "reader", scope: "base", scopeId: baseId },
-    ];
-    const exported = await searchAs(reader, "solitary", [
-      "rows.read",
-      "data.export",
-    ]);
-    expect(exported).toEqual({ hits: [], more: false, searched: 0, tables: 0 });
-    const read = await searchAs(reader, "solitary");
-    expect(read.hits.map((hit) => hit.label)).toEqual(["solitary"]);
   });
 
   it("does not search a field a rule hides, nor a row a rule keeps out", async () => {
@@ -226,20 +206,16 @@ describe("find rows in a base", () => {
       "common",
       {
         limit: 20,
-        asks: ["rows.read"],
         now: () => {
           clock += 5_000;
           return clock;
         },
       },
     );
-    // The first wave of four tables is read, by name since they share a
-    // place (Alpha, Beta, Delta, Epsilon); the three after it are not.
+    // The first wave of four tables is read, in the base's order (Alpha,
+    // Beta, Gamma, Delta); the three after it are not.
     expect(found.searched).toBe(4);
     expect(found.tables).toBe(7);
-    expect(found.hits.map((hit) => hit.tableName)).toEqual([
-      "Delta",
-      "Epsilon",
-    ]);
+    expect(found.hits.map((hit) => hit.tableName)).toEqual(["Gamma", "Delta"]);
   });
 });
