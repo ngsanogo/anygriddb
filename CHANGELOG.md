@@ -25,6 +25,9 @@ first.
   otherwise. On a phone the navigation is folded away.
 - A slow server shows the shape of the app while the session is read,
   instead of a small spinner on an empty screen.
+- The page that stops a notice's emails keeps its button after a failure
+  other than a link that is not valid: it can be sent again without
+  reloading the page.
 - A link to shared rows or to a base cut short when it was copied says
   that it does not exist, has expired, or was revoked, instead of
   "Invalid input: token" with a "Try again" that could not help. An
