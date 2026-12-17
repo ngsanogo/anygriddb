@@ -351,6 +351,7 @@ function RowMatches(props: {
               navigate({
                 to: "/b/$baseId/t/$tableId/{-$viewId}",
                 params: { baseId: props.baseId, tableId: hit.tableId },
+                search: { row: hit.rowId },
               }),
             )
           }

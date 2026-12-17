@@ -15,7 +15,7 @@ first.
   outside is refused as `value_out_of_range`, as a number is.
 - The command palette finds rows of the open base by a word in their fields.
   It reads the tables that person may read, a few rows of each, and says when
-  more remain. Open the table to search it in full.
+  more remain. Choosing a row opens it. Open the table to search it in full.
 
 ### Fixed
 
