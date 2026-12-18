@@ -10,6 +10,12 @@ first.
 
 ### Added
 
+- An n8n package, in the repository's `integrations/n8n`: a credential
+  that signs in with OAuth (PKCE), a node that creates, reads, lists,
+  updates and deletes the records of a table, and a trigger that starts a
+  workflow from a table's webhook, which refuses a delivery not signed with
+  the webhook's secret. It is installed in n8n, not in the instance, and
+  asks nothing new of it (ADR 0212).
 - A member can be limited to some shared views of a table, in the table's
   rules. They then reach the rows those views show and the fields they
   show, on every way in: a read with any view or none, a row asked by its

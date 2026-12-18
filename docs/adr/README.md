@@ -170,6 +170,7 @@ record, whose number and file never change.
 | [0151](0151-access-is-a-persons-decision.md)                       | Base access granted by people only, never by tokens                    | Accepted; amended by 0178                                                               |
 | [0179](0179-what-leaves-goes-through-the-roles-that-let-it-out.md) | Every export path restricted to roles with the export permission       | Accepted (amends 0099, 0129, 0131)                                                      |
 | [0198](0198-changing-a-shared-view-or-webhook.md)                  | Changing a linked view or a webhook requires the rights it exposes     | Accepted                                                                                |
+| [0211](0211-a-member-may-open-some-views.md)                       | A table role may open only some shared views                           | Accepted (amends 0131)                                                                  |
 
 ## Authentication and accounts
 
@@ -244,16 +245,16 @@ record, whose number and file never change.
 
 ## API, tokens, and MCP
 
-| #                                                      | Decision                                                   | Status                    |
-| ------------------------------------------------------ | ---------------------------------------------------------- | ------------------------- |
-| [0040](0040-mcp-server.md)                             | MCP server over HTTP and an interactive API reference      | Accepted                  |
-| [0205](0205-the-apis-document-writes-programs.md)      | OpenAPI documents written for client generators            | Accepted                  |
-| [0208](0208-a-list-goes-on-from-its-last-record.md)    | Records listed page after page without missing any         | Accepted                  |
-| [0211](0211-a-member-may-open-some-views.md)           | A table role may open only some shared views               | Accepted (amends 0131)    |
-| [0079](0079-api-token-allow-delete.md)                 | API tokens with write access but no delete                 | Accepted                  |
-| [0094](0094-oauth-for-applications.md)                 | OAuth 2.0 applications: authorization code with PKCE       | Accepted; amended by 0098 |
-| [0098](0098-oauth-discovery-and-client-proof.md)       | OAuth metadata discovery and client authentication methods | Accepted (amends 0094)    |
-| [0178](0178-a-token-makes-nothing-that-outlives-it.md) | Tokens cannot manage automations or webhooks               | Accepted (amends 0151)    |
+| #                                                      | Decision                                                   | Status                          |
+| ------------------------------------------------------ | ---------------------------------------------------------- | ------------------------------- |
+| [0040](0040-mcp-server.md)                             | MCP server over HTTP and an interactive API reference      | Accepted                        |
+| [0205](0205-the-apis-document-writes-programs.md)      | OpenAPI documents written for client generators            | Accepted                        |
+| [0208](0208-a-list-goes-on-from-its-last-record.md)    | Records listed page after page without missing any         | Accepted                        |
+| [0079](0079-api-token-allow-delete.md)                 | API tokens with write access but no delete                 | Accepted                        |
+| [0094](0094-oauth-for-applications.md)                 | OAuth 2.0 applications: authorization code with PKCE       | Accepted; amended by 0098, 0212 |
+| [0098](0098-oauth-discovery-and-client-proof.md)       | OAuth metadata discovery and client authentication methods | Accepted (amends 0094)          |
+| [0178](0178-a-token-makes-nothing-that-outlives-it.md) | Tokens cannot manage automations or webhooks               | Accepted (amends 0151)          |
+| [0212](0212-connectors-live-beside-the-product.md)     | Connectors for automation services kept in the repository  | Accepted (amends 0094)          |
 
 ## Automations, jobs, and realtime
 

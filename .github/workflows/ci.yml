@@ -54,8 +54,8 @@ jobs:
             turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-unit-
             turbo-${{ runner.os }}-
 
-      - name: Formatting, conventions, licenses, and the scripts' own tests
-        run: pnpm format:check && pnpm check:conventions && pnpm check:licenses && pnpm test:scripts
+      - name: Formatting, conventions, licenses, the scripts' and the connectors' own tests
+        run: pnpm format:check && pnpm check:conventions && pnpm check:licenses && pnpm test:scripts && pnpm test:integrations
 
       # The unit tests run measured: what they ran of each package's
       # sources is in the job's summary and its artifact. No threshold yet.
