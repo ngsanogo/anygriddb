@@ -185,16 +185,19 @@ describe("a member limited to some views", () => {
       headers,
     });
     expect(ada?.statusCode).toBe(200);
-    expect(
-      Object.keys(ada?.json().fields).map((key) => key.toLowerCase()),
-    ).not.toContain("diagnosis");
+    const shown = ada?.json<{ fields: Record<string, unknown> }>().fields ?? {};
+    expect(Object.keys(shown).map((key) => key.toLowerCase())).not.toContain(
+      "diagnosis",
+    );
     const list = await rest?.inject({
       method: "GET",
       url: `/api/v1/tables/${tableId}/records`,
       headers,
     });
     expect(
-      list?.json().records.map((record: { id: string }) => record.id),
+      list
+        ?.json<{ records: { id: string }[] }>()
+        .records.map((record) => record.id),
     ).toEqual([adaId]);
   });
 
