@@ -32,6 +32,10 @@ first.
 - A value refused in a cell says what its field takes, with a value that
   would do (a number, a date, a date and a time, a duration, an email or
   web address, a colour), instead of "Invalid value".
+- That refusal is said under the field it was typed in, or over it at the
+  foot of what can be seen, and the field gives it as its description to
+  a screen reader. It was a notice at the foot of the screen, which a
+  phone's keyboard covers.
 - A new base's "Create" and "Import" no longer stay greyed without a
   reason: sent without a name, or a workbook with no sheet kept, the page
   says which and puts the keyboard there.
