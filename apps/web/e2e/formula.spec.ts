@@ -76,6 +76,29 @@ test("a formula field written with completion computes in the grid", async ({
   await expect(editor).toBeFocused();
   await expect(status).toHaveText(/LENN/);
 
+  // Typed fast on a busy page, every key stays: the page drew a text the
+  // editor had sent a moment before, and wrote it back over what was
+  // typed since (Firefox lost a key in one formula of five so).
+  for (let busy = 2; busy < 10; busy += 1) {
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Backspace");
+    await page.evaluate((hold) => {
+      const held = window as unknown as { busy?: number };
+      held.busy = window.setInterval(() => {
+        const end = performance.now() + hold;
+        while (performance.now() < end) {
+          // Hold the thread, as a slow machine does.
+        }
+      }, 3);
+    }, busy);
+    const fast = `1+22+333+4444+55555+666666+abcd+${String(busy)}`;
+    await page.keyboard.type(fast);
+    await page.evaluate(() => {
+      window.clearInterval((window as unknown as { busy?: number }).busy);
+    });
+    await expect(editor).toHaveText(fast);
+  }
+
   // Start again with completion: a function, then a field.
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Backspace");

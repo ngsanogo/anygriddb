@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A formula or a script typed fast keeps every key: in Firefox, on a busy
+  page, the editor could write back a text it had held a moment before,
+  and a key typed since was lost.
+
 ## 0.29.7 - 2026-12-18
 
 ### Added

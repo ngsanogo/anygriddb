@@ -19,6 +19,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { useEffect, useEffectEvent, useRef } from "react";
+import { sendText, useTextFromPage } from "../../lib/editor-text";
 
 // The colours of the formula editor, for the same kinds of words.
 const colours = HighlightStyle.define([
@@ -87,6 +88,8 @@ export default function ScriptCodeEditor(props: {
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  // A value set from outside (another action chosen) replaces the text.
+  const echoes = useTextFromPage(view, props.value);
   const changed = useEffectEvent((value: string) => props.onChange(value));
 
   // One editor for the life of the component; the latest props are read
@@ -127,9 +130,7 @@ export default function ScriptCodeEditor(props: {
             autocapitalize: "off",
             autocorrect: "off",
           }),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) changed(update.state.doc.toString());
-          }),
+          sendText(echoes, (text) => changed(text)),
           theme,
         ],
       }),
@@ -142,15 +143,6 @@ export default function ScriptCodeEditor(props: {
     // The editor is created once; later props arrive through effect events.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // A value set from outside (another action chosen) replaces the text.
-  useEffect(() => {
-    const editor = view.current;
-    if (!editor || editor.state.doc.toString() === props.value) return;
-    editor.dispatch({
-      changes: { from: 0, to: editor.state.doc.length, insert: props.value },
-    });
-  }, [props.value]);
 
   return <div ref={host} data-testid="script-editor" />;
 }
