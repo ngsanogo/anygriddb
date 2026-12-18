@@ -1,10 +1,8 @@
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
-  CommandList,
   Dialog,
   DialogContent,
   Kbd,
@@ -25,6 +23,7 @@ import { useCatalog } from "../../lib/session";
 import { useTheme } from "../../lib/theme";
 import { useLingui } from "@lingui/react/macro";
 import { useAdminSections } from "../admin/admin-sections";
+import { PaletteResults } from "./palette-rows";
 import { useReadScreenActions } from "./screen-actions";
 import {
   shortcutKeys,
@@ -95,18 +94,13 @@ export function CommandPalette() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent title={t`Go to…`} className="[&>div:last-child]:p-0">
         <Command loop>
-          <CommandInput placeholder={t`Table, base, or action`} autoFocus />
-          <CommandEmpty>
-            <span className="block px-2 py-4 text-sm">
-              <span className="font-medium text-foreground">
-                {t`No results`}
-              </span>
-              <span className="mt-1 block text-muted-foreground">
-                {t`Try another table or base name, or open a recent one from home.`}
-              </span>
-            </span>
-          </CommandEmpty>
-          <CommandList>
+          <CommandInput
+            placeholder={
+              base ? t`Table, base, row, or action` : t`Table, base, or action`
+            }
+            autoFocus
+          />
+          <PaletteResults baseId={base?.id} go={go}>
             {screen.length > 0 ? (
               <CommandGroup heading={t`On this screen`}>
                 {screen.map((action) => (
@@ -266,7 +260,7 @@ export function CommandPalette() {
                 )}
               </CommandGroup>
             ) : null}
-          </CommandList>
+          </PaletteResults>
         </Command>
       </DialogContent>
     </Dialog>

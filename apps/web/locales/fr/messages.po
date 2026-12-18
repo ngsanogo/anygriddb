@@ -40,6 +40,34 @@ msgid "“{field}” takes {bounds}"
 msgstr "« {field} » prend {bounds}"
 
 #: lib/cell-reading.ts
+msgid "“{field}” takes a colour, such as {example}"
+msgstr "« {field} » prend une couleur, par exemple {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes a date and a time, such as {example}"
+msgstr "« {field} » prend une date et une heure, par exemple {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes a date, such as {example}"
+msgstr "« {field} » prend une date, par exemple {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes a duration in hours and minutes, such as {example}"
+msgstr "« {field} » prend une durée en heures et minutes, par exemple {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes a number, such as {example}"
+msgstr "« {field} » prend un nombre, par exemple {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes a web address, such as {example}"
+msgstr "« {field} » prend une adresse web, par exemple {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes an email address, such as {example}"
+msgstr "« {field} » prend une adresse email, par exemple {example}"
+
+#: lib/cell-reading.ts
 msgid "“{field}” takes the form {mask}"
 msgstr "« {field} » prend la forme {mask}"
 
@@ -1597,6 +1625,10 @@ msgstr "Un code a été envoyé à votre adresse. Il sert une fois, pendant dix 
 #: components/fields/field-meta.tsx
 msgid "A colour, shown with its swatch"
 msgstr "Une couleur, affichée avec sa pastille"
+
+#: lib/errors.ts
+msgid "A column of the key stays visible, because a row's id is that key. Show it, to read or to write, on every row"
+msgstr "Une colonne de la clé reste visible, parce que l’identifiant de la ligne est cette clé. Affichez-la en lecture ou en écriture, sur chaque ligne."
 
 #: components/table/import-page.tsx
 msgid "A comma: 1,234 is one point two three four"
@@ -3705,6 +3737,7 @@ msgid "Back"
 msgstr "Retour"
 
 #: components/shell/not-found.tsx
+#: components/shell/not-shared.tsx
 #: components/shell/page-crashed.tsx
 msgid "Back to home"
 msgstr "Retour à l’accueil"
@@ -4207,7 +4240,7 @@ msgstr "colonne de modification"
 msgid "Change column"
 msgstr "Colonne de modification"
 
-#: components/settings/account-settings.tsx
+#: components/settings/password-form.tsx
 msgid "Change the password"
 msgstr "Changer le mot de passe"
 
@@ -4390,6 +4423,9 @@ msgid "Choose a new password"
 msgstr "Choisir un nouveau mot de passe"
 
 #: components/auth/auth-page.tsx
+#: components/auth/confirm-signup-page.tsx
+#: components/auth/reset-page.tsx
+#: components/settings/password-form.tsx
 msgid "Choose a password of at least {minLength} characters."
 msgstr "Choisissez un mot de passe d’au moins {minLength} caractères."
 
@@ -4940,6 +4976,7 @@ msgstr "Copiée le {date}"
 #: components/settings/base-settings.tsx
 #: components/settings/second-factor.tsx
 #: components/table/share-dialog.tsx
+#: components/table/use-row-writes.ts
 msgid "Copy"
 msgstr "Copier"
 
@@ -5257,7 +5294,7 @@ msgstr "Devise"
 msgid "Current authenticator code"
 msgstr "Code actuel de l’application d’authentification"
 
-#: components/settings/account-settings.tsx
+#: components/settings/password-form.tsx
 msgid "Current password"
 msgstr "Mot de passe actuel"
 
@@ -6274,6 +6311,7 @@ msgid "Enter the install token."
 msgstr "Saisissez le jeton d’installation."
 
 #: components/auth/auth-page.tsx
+#: components/auth/confirm-signup-page.tsx
 msgid "Enter the name others will see."
 msgstr "Saisissez le nom que les autres verront."
 
@@ -6285,11 +6323,16 @@ msgstr "Saisir plutôt le mot de passe donné à l’inscription"
 msgid "Enter your address: we send a link to choose a new password. Your second factor stays as it is."
 msgstr "Saisissez votre adresse : nous envoyons un lien pour choisir un nouveau mot de passe. Votre second facteur reste en place."
 
+#: components/settings/password-form.tsx
+msgid "Enter your current password."
+msgstr "Saisissez votre mot de passe actuel."
+
 #: components/auth/auth-page.tsx
 msgid "Enter your email address."
 msgstr "Saisissez votre adresse email."
 
 #: components/auth/auth-page.tsx
+#: components/auth/confirm-signup-page.tsx
 msgid "Enter your password."
 msgstr "Saisissez votre mot de passe."
 
@@ -8458,6 +8501,10 @@ msgstr "Kanban"
 msgid "Keep"
 msgstr "Garder"
 
+#: components/shell/new-base-page.tsx
+msgid "Keep at least one sheet."
+msgstr "Gardez au moins une feuille."
+
 #: components/admin/security-tab.tsx
 msgid "Keep changes for"
 msgstr "Conserver les modifications"
@@ -9302,6 +9349,10 @@ msgstr "Mois"
 msgid "More actions"
 msgstr "Plus d’actions"
 
+#: components/shell/palette-rows.tsx
+msgid "More rows match. Open a table and search there."
+msgstr "D’autres lignes correspondent. Ouvrez une table pour y chercher."
+
 #: components/admin/people-file-dialog.tsx
 msgid "More than 20 bases for one person"
 msgstr "Plus de 20 bases pour une personne"
@@ -9523,6 +9574,14 @@ msgstr "Nom de l’instance"
 msgid "Name or email"
 msgstr "Nom ou email"
 
+#: components/shell/new-base-page.tsx
+msgid "Name the base."
+msgstr "Nommez la base."
+
+#: components/fields/field-editor.tsx
+msgid "Name the field."
+msgstr "Nommez le champ."
+
 #: components/admin/reviews-tab.tsx
 msgid "Name the review."
 msgstr "Nommez la revue."
@@ -9626,13 +9685,13 @@ msgstr "E-mail du nouveau propriétaire"
 
 #: components/auth/confirm-signup-page.tsx
 #: components/auth/reset-page.tsx
-#: components/settings/account-settings.tsx
+#: components/settings/password-form.tsx
 msgid "New password"
 msgstr "Nouveau mot de passe"
 
 #: components/auth/confirm-signup-page.tsx
 #: components/auth/reset-page.tsx
-#: components/settings/account-settings.tsx
+#: components/settings/password-form.tsx
 msgid "New password, again"
 msgstr "Nouveau mot de passe, à nouveau"
 
@@ -10043,6 +10102,10 @@ msgstr "Aucune personne trouvée"
 msgid "No options"
 msgstr "Aucune option"
 
+#: components/shell/not-found.tsx
+msgid "No page has this address. It may have been mistyped, or the page may have moved."
+msgstr "Aucune page n’a cette adresse. Elle a peut-être été mal saisie, ou la page a été déplacée."
+
 #: components/admin/accesses-tab.tsx
 msgid "No password"
 msgstr "Sans mot de passe"
@@ -10067,7 +10130,7 @@ msgstr "Aucun quota"
 msgid "No restore point yet."
 msgstr "Aucun point de restauration pour l’instant."
 
-#: components/shell/command-palette.tsx
+#: components/shell/palette-rows.tsx
 msgid "No results"
 msgstr "Aucun résultat"
 
@@ -10751,6 +10814,10 @@ msgstr "Ouverte depuis le {when}"
 msgid "Open Sources in Administration"
 msgstr "Ouvrir Sources dans Administration"
 
+#: components/shell/not-shared.tsx
+msgid "Open the base"
+msgstr "Ouvrir la base"
+
 #: components/shell/app-shell.tsx
 msgid "Open the navigation"
 msgstr "Ouvrir la navigation"
@@ -11051,7 +11118,7 @@ msgstr "Mot de passe demandé"
 msgid "Password changed"
 msgstr "Mot de passe changé"
 
-#: components/settings/account-settings.tsx
+#: components/settings/password-form.tsx
 msgid "Password changed. Your other sessions ended."
 msgstr "Mot de passe changé. Vos autres sessions ont pris fin."
 
@@ -12657,6 +12724,7 @@ msgstr "lignes"
 #: components/admin/permission-labels.ts
 #: components/public/public-view.tsx
 #: components/settings/table-rules-panel.tsx
+#: components/shell/palette-rows.tsx
 #: components/views/list-view.tsx
 #: components/views/row-cards.tsx
 msgid "Rows"
@@ -12710,9 +12778,17 @@ msgstr "Lignes modifiables"
 msgid "Rows copied at once"
 msgstr "Lignes copiées en une fois"
 
+#: components/shell/palette-rows.tsx
+msgid "Rows could not be searched."
+msgstr "Les lignes n’ont pas pu être cherchées."
+
 #: components/admin/limits-tab.tsx
 msgid "Rows exported at once"
 msgstr "Lignes exportées en une fois"
+
+#: components/admin/limits-tab.tsx
+msgid "Rows found in a base"
+msgstr "Lignes trouvées dans une base"
 
 #: components/admin/limits-tab.tsx
 msgid "Rows imported at once"
@@ -13097,6 +13173,14 @@ msgstr "Rechercher dans la vue"
 #: components/table/view-print.tsx
 msgid "Search: {search}"
 msgstr "Recherche : {search}"
+
+#: components/shell/palette-rows.tsx
+msgid "Searched {searched} of the base's {tables} tables. Open a table to search the others."
+msgstr "Recherche faite dans {searched} des {tables} tables de la base. Ouvrez une table pour chercher dans les autres."
+
+#: components/shell/palette-rows.tsx
+msgid "Searching rows…"
+msgstr "Recherche des lignes…"
 
 #: components/record/circuit-labels.ts
 msgid "Second approval"
@@ -14575,6 +14659,10 @@ msgstr "Table parcourue"
 msgid "Table, base, or action"
 msgstr "Table, base ou action"
 
+#: components/shell/command-palette.tsx
+msgid "Table, base, row, or action"
+msgstr "Table, base, ligne ou action"
+
 #: components/admin/base-admin-page.tsx
 #: components/admin/bases-tab.tsx
 #: components/admin/sources-tab.tsx
@@ -15443,6 +15531,10 @@ msgstr "Le nom placé avant l’adresse de l’expéditeur. Vide : le nom de l�
 msgid "The name is missing, or holds a sign a name cannot"
 msgstr "Le nom manque, ou contient un signe qu’un nom ne peut pas porter"
 
+#: components/admin/limits-tab.tsx
+msgid "The name of a base, a table, a view, or a person"
+msgstr "Nom d’une base, d’une table, d’une vue ou d’une personne"
+
 #: components/admin/account-actions.tsx
 msgid "The name others see and the address they sign in with. A new address ends the reset links sent to the old one."
 msgstr "Le nom que les autres voient et l’adresse de connexion. Une nouvelle adresse annule les liens de réinitialisation envoyés à l’ancienne."
@@ -15836,14 +15928,14 @@ msgstr "La corbeille est vide."
 msgid "The true value."
 msgstr "La valeur vraie."
 
-#: components/settings/account-settings.tsx
-msgid "The two new passwords differ"
-msgstr "Les deux nouveaux mots de passe diffèrent"
+#: components/settings/password-form.tsx
+msgid "The two new passwords differ."
+msgstr "Les deux nouveaux mots de passe diffèrent."
 
 #: components/auth/confirm-signup-page.tsx
 #: components/auth/reset-page.tsx
-msgid "The two passwords differ"
-msgstr "Les deux mots de passe diffèrent"
+msgid "The two passwords differ."
+msgstr "Les deux mots de passe diffèrent."
 
 #: components/fields/formula-docs.ts
 msgid "The value when it is text, otherwise empty text."
@@ -16112,7 +16204,7 @@ msgstr "Cette automatisation n’existe plus."
 msgid "This automation keeps no secret of that name"
 msgstr "Cette automatisation ne conserve aucun secret de ce nom"
 
-#: components/shell/in-base.tsx
+#: components/shell/not-shared.tsx
 msgid "This base does not exist or is not shared with you."
 msgstr "Cette base n’existe pas ou ne vous est pas partagée."
 
@@ -16135,6 +16227,10 @@ msgstr "Cette base a des tables dont l’hôte de source n’est pas autorisé."
 #: components/shell/base-home.tsx
 msgid "This base is empty."
 msgstr "Cette base est vide."
+
+#: components/shell/not-shared.tsx
+msgid "This base is not available."
+msgstr "Cette base n’est pas disponible."
 
 #: lib/errors.ts
 msgid "This base keeps as many restore points as it may: delete one to make another"
@@ -16380,6 +16476,10 @@ msgstr "Cette invitation n’existe pas ou a expiré."
 msgid "This is not a whole age public key: one starts with age1 and is 62 characters long."
 msgstr "Ce n’est pas une clé publique age complète : elle commence par age1 et compte 62 caractères."
 
+#: components/settings/password-form.tsx
+msgid "This is not your current password."
+msgstr "Ce n’est pas votre mot de passe actuel."
+
 #: components/admin/sessions-tab.tsx
 msgid "This is who is signed in on the instance. Who has a table open is shown as “People here” on that table, not here."
 msgstr "Ce sont les personnes connectées à l’instance. Qui a une table ouverte apparaît comme « Personnes présentes » sur cette table, pas ici."
@@ -16575,8 +16675,7 @@ msgstr "L’hôte de cette source n’est pas autorisé : lecture de la copie d
 msgid "This source's host is not allowed: the operator must allow it. Rows cannot be read or written in the client's database."
 msgstr "L’hôte de cette source n’est pas autorisé : l’opérateur doit l’autoriser. Les lignes ne peuvent être lues ni écrites dans la base du client."
 
-#: components/table/table-page.tsx
-#: components/table/table-workspace.tsx
+#: components/shell/not-shared.tsx
 msgid "This table does not exist or is not shared with you."
 msgstr "Cette table n’existe pas ou ne vous est pas partagée."
 
@@ -16624,8 +16723,7 @@ msgstr "Cette table est une copie synchronisée : seules les formules, recherch
 msgid "This table is large: it is converted in the background, and stays read-only until that ends."
 msgstr "Cette table est volumineuse : elle est convertie en arrière-plan et reste en lecture seule jusqu’à la fin."
 
-#: components/table/table-page.tsx
-#: components/table/table-workspace.tsx
+#: components/shell/not-shared.tsx
 msgid "This table is not available."
 msgstr "Cette table n’est pas disponible."
 
@@ -17093,10 +17191,15 @@ msgstr "Proxys de confiance"
 #: components/dashboards/view-widget.tsx
 #: components/grid/rows-error.tsx
 #: components/shell/load-failed.tsx
+#: components/table/use-row-writes.ts
 msgid "Try again"
 msgstr "Réessayer"
 
-#: components/shell/command-palette.tsx
+#: components/shell/palette-rows.tsx
+msgid "Try another name, or a word from a row of this base."
+msgstr "Essayez un autre nom, ou un mot d’une ligne de cette base."
+
+#: components/shell/palette-rows.tsx
 msgid "Try another table or base name, or open a recent one from home."
 msgstr "Essayez un autre nom de table ou de base, ou ouvrez-en une récente depuis l’accueil."
 
@@ -17843,6 +17946,7 @@ msgid "What you saved is kept. Reload the page to carry on."
 msgstr "Ce que vous avez enregistré est conservé. Rechargez la page pour continuer."
 
 #: components/grid/use-held-edit.ts
+#: components/table/use-row-writes.ts
 msgid "What you typed: {text}"
 msgstr "Ce que vous avez saisi : {text}"
 
@@ -18108,6 +18212,10 @@ msgstr "Écrivez un nombre, ou laissez vide."
 #: components/fields/field-settings.tsx
 msgid "Write an instant with its zone, as 2026-01-01T00:00:00Z, or leave it empty."
 msgstr "Écrivez un instant avec son fuseau, comme 2026-01-01T00:00:00Z, ou laissez vide."
+
+#: components/fields/field-formula-settings.tsx
+msgid "Write the formula."
+msgstr "Écrivez la formule."
 
 #: components/table/automations-page.tsx
 msgid "Write the message."

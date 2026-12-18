@@ -14,6 +14,8 @@ function column(name: string, more: Record<string, unknown>): CatalogColumn {
 }
 
 const must = column("must", {});
+const person = column("who", { fieldType: "user" });
+const file = column("doc", { fieldType: "attachment" });
 const link = column("lnk", {
   fieldType: "relation_one_to_many",
   relation: { kind: "one_to_many", direction: "forward" },
@@ -35,5 +37,11 @@ describe("newRowFields", () => {
     expect(
       newRowFields([must, link, back, total], false).map((item) => item.name),
     ).toEqual(["must"]);
+  });
+
+  it("offers a person and a file, which a field may require", () => {
+    expect(
+      newRowFields([must, person, file, total], false).map((item) => item.name),
+    ).toEqual(["must", "who", "doc"]);
   });
 });

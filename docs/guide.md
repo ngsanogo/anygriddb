@@ -1,0 +1,92 @@
+# Using AnyGridDB
+
+For someone who already has an account. To install an instance, follow
+[`operations.md`](operations.md). To connect a database you already run,
+follow [`sources.md`](sources.md). To change the software, start at
+[`CONTRIBUTING.md`](../CONTRIBUTING.md).
+
+The interface is in English and in French. Pick either, and a light or a
+dark theme, from your account.
+
+## Edit rows
+
+A base holds tables. Open a table and it is a grid: add a row, type in a
+cell, filter, sort, and group. Copy and paste with a spreadsheet, fill a
+value down a selection, and undo.
+
+What you see is one query, run in the database that holds the rows.
+Formulas, lookups, and rollups are computed there, so a filter or a sort
+on them is the database's own.
+
+## See who changed a value
+
+Open a row and its history. Each entry says who changed what, when, and
+through what: a person, the API, an import, or an automation, with the
+reason they gave.
+
+Putting an earlier value back writes a new change. It does not rewrite
+the history.
+
+## Review, lock, and sign
+
+Each table has a circuit: the states a row goes through, who may take
+each step, which fields that step needs filled, whether someone else must
+take it, and whether it asks for a signature.
+
+AnyGridDB refuses a change to a sealed row. The signature stays on the
+row, with who signed it, when, and the meaning they gave.
+
+![A signed row: its state, who signed it, when, and what the signature means, above its fields and its history.](images/signed-row.png)
+
+The circuit itself is edited with the table: the states, what each allows,
+and the steps between them.
+
+![The circuit of a table: four states, Draft, Submitted, Locked and Signed, with what each allows, and the first of the steps between them.](images/status-circuit.png)
+
+## Choose a view
+
+The same rows can be a grid, a form, a kanban, a gallery, a list, a
+calendar, a timeline, or a map. A view can be personal, or locked so
+others keep the filter and the fields you set.
+
+Save a view to open that arrangement of the table again.
+
+## Decide who sees what
+
+Roles are given on a base, or on one table, to a person or to a group:
+owner, editor, commenter, viewer, or a role an administrator makes from
+the same permissions.
+
+A rule can hide a field, keep it read-only, or limit which rows a person
+reaches. It holds everywhere that person reads: the grid, an export, and
+the API.
+
+A view, a form, or a whole base can also be opened by a link, with a
+password and a date it stops working. A shared form accepts new rows. A
+shared view and a shared base are read-only.
+
+## Import and export
+
+Bring rows in from a CSV, a TSV, a JSON file, or an Excel workbook, and
+send a view back out as CSV, JSON, or Excel. A workbook can also be made
+a base, one table for each sheet.
+
+## A database you already run
+
+AnyGridDB can show the tables of a PostgreSQL, MySQL, MariaDB, SQL Server,
+or Oracle database, and read and write their rows where they live. It
+does not change the definition of a table it finds there.
+
+Connecting one is an administrator's task, with the person who runs that
+database: [`sources.md`](sources.md).
+
+## From a program
+
+A base has a REST API, and an OpenAPI document of its own, tried from the
+base's **API and documentation** page. The same page gives the address of
+the MCP server, for an assistant you run: [`mcp.md`](mcp.md).
+
+A webhook tells another program when rows change:
+[`integrations/webhooks.md`](integrations/webhooks.md). The other ways out
+of an instance (mail, metrics, health, applications) are listed in
+[`integrations/`](integrations/).

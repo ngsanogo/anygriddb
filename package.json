@@ -1,6 +1,6 @@
 {
   "name": "anygriddb-root",
-  "version": "0.29.4",
+  "version": "0.29.6",
   "description": "AnyGridDB — open-source spreadsheet databases (MIT, no paid feature locks)",
   "private": true,
   "type": "module",

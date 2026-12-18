@@ -37,7 +37,7 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
-import { LINK_PERMISSIONS } from "@anygriddb/core";
+import { LINK_PERMISSIONS, NAME_CHARS } from "@anygriddb/core";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Earlier } from "../history/earlier";
@@ -383,6 +383,7 @@ export function ViewTabs(props: {
           onOpenChange={(open) => !open && setCreating(null)}
           title={creating.personal ? t`New personal view` : t`New view`}
           label={t`View name`}
+          maxLength={NAME_CHARS}
           initial={t(VIEW_LABELS[creating.type] ?? raw(creating.type))}
           submitLabel={t`Create`}
           onSubmit={(name) =>
@@ -422,6 +423,7 @@ export function ViewTabs(props: {
           onOpenChange={(open) => !open && setRenaming(null)}
           title={t`Rename view`}
           label={t`View name`}
+          maxLength={NAME_CHARS}
           initial={renaming.name}
           onSubmit={(name) =>
             inDialog(() =>

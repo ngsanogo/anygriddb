@@ -7,6 +7,7 @@ import {
   Spinner,
   Tooltip,
 } from "@anygriddb/ui";
+import { NAME_CHARS } from "@anygriddb/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -118,7 +119,7 @@ export function DashboardList({ baseId }: { baseId: string }) {
               id="dashboard-name"
               aria-invalid={needs.invalid("dashboard-name")}
               value={name}
-              maxLength={100}
+              maxLength={NAME_CHARS}
               onChange={(event) => setName(event.target.value)}
             />
           </div>

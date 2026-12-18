@@ -13,11 +13,11 @@ import {
   Button,
   Checkbox,
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
+  CommandStatus,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
@@ -392,7 +392,7 @@ function Pickers() {
           <CommandList>
             <CommandItem>Add a row</CommandItem>
           </CommandList>
-          <CommandEmpty>No table, base, or action matches.</CommandEmpty>
+          <CommandStatus empty="No table, base, or action matches." />
         </Command>
       </div>
     </div>

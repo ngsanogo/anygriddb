@@ -47,6 +47,8 @@ import {
   CodeSettings,
   DateSettings,
   DurationSettings,
+  Missing,
+  missingProps,
   NumberSettings,
   TextRulesSettings,
   OptionsSettings,
@@ -242,6 +244,12 @@ export function FieldEditor({
       document.getElementById(DRAFT_SPOT_CONTROLS[missing])?.focus();
       return;
     }
+    // A formula that does not parse or type says why under it, as it is
+    // typed: the keyboard goes back there.
+    if (formulaBlocked) {
+      document.getElementById(DRAFT_SPOT_CONTROLS.formula)?.focus();
+      return;
+    }
     setBusy(true);
     void send().finally(() => setBusy(false));
   }
@@ -292,13 +300,25 @@ export function FieldEditor({
           >
             <div className="flex min-w-0 flex-col gap-3">
               <div className="flex flex-col gap-1">
-                <Label htmlFor="field-label">{t`Field name`}</Label>
+                <Label
+                  htmlFor={DRAFT_SPOT_CONTROLS.label}
+                >{t`Field name`}</Label>
                 <Input
-                  id="field-label"
+                  id={DRAFT_SPOT_CONTROLS.label}
                   autoFocus
                   value={draft.label}
                   onChange={(event) => set({ label: event.target.value })}
+                  {...missingProps(
+                    DRAFT_SPOT_CONTROLS.label,
+                    problems.has("label"),
+                  )}
                 />
+                {problems.has("label") ? (
+                  <Missing
+                    control={DRAFT_SPOT_CONTROLS.label}
+                    text={t`Name the field.`}
+                  />
+                ) : null}
               </div>
               <div className="flex flex-col gap-1">
                 <Label htmlFor="field-type">{t`Type`}</Label>
@@ -514,17 +534,7 @@ export function FieldEditor({
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               {t`Cancel`}
             </Button>
-            <Button
-              disabled={
-                busy ||
-                formulaBlocked ||
-                (!draft.label.trim() &&
-                  fieldType !== "link" &&
-                  fieldType !== "lookup" &&
-                  fieldType !== "rollup")
-              }
-              onClick={save}
-            >
+            <Button disabled={busy} onClick={save}>
               {preview ? t`Convert` : isNew ? t`Create field` : t`Save`}
             </Button>
           </DialogFooter>

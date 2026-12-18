@@ -21,6 +21,7 @@ import {
   revertRowInputSchema,
   roleGrants,
   rowsAggregateInputSchema,
+  rowsFindInputSchema,
   rowsGetInputSchema,
   rowsPrintInputSchema,
   rowsReadInputSchema,
@@ -53,6 +54,8 @@ import {
 } from "../data/comments.js";
 import { assertJobCapacity, enqueueJob } from "../jobs.js";
 import { readerEngine } from "../data/acl.js";
+import { findInBase } from "../data/base-find.js";
+import { readingBindings } from "../auth/access.js";
 import { splitRowFields } from "../data/split-row-fields.js";
 import { listExternalTrash } from "../sources/writes.js";
 import { readClientHistory } from "../sources/row-history.js";
@@ -337,6 +340,38 @@ export const rowsRouter = t.router({
           offset: spec.offset ?? 0,
           viewFilterBroken: undefined as FilterFault | undefined,
         };
+      }),
+    ),
+  /**
+   * Rows of one base that hold the text, in the tables this person may
+   * read. A role on one table is enough to search that table. Rows read
+   * through a token are an extraction, as every read of rows is: a token
+   * reads with the roles that export, and so searches only their tables.
+   */
+  find: asking({ asks: ["rows.read"], also: ["data.export"] })
+    .input(rowsFindInputSchema)
+    .query(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const access = await guardBase(
+          ctx,
+          input.baseId,
+          "rows.read",
+          false,
+          "tables",
+        );
+        return findInBase(
+          ctx.db,
+          {
+            userId: access.user.id,
+            bindings: readingBindings(ctx.tokenScope, access.bindings),
+          },
+          input.baseId,
+          input.search,
+          {
+            limit: input.limit,
+            ...(ctx.readBudget ? { budget: ctx.readBudget } : {}),
+          },
+        );
       }),
     ),
   get: asking({ asks: ["rows.read"], also: ["data.export"] })

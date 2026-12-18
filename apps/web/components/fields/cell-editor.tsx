@@ -25,12 +25,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Paperclip, Plus, X } from "lucide-react";
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { toast } from "sonner";
 import {
@@ -71,7 +74,13 @@ import { RatingControl } from "./rating-control";
 import { editableText, editingOf, type Typing } from "./field-editing";
 import { AttachmentPreview } from "./attachment-preview";
 import { linkedRowDraft } from "./link-actions";
-import { panelPlacement, visibleBox, type Placement } from "./panel-placement";
+import {
+  NOTE_GAP,
+  notePlacement,
+  panelPlacement,
+  visibleBox,
+  type Placement,
+} from "./panel-placement";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { LIST_PANEL_ATTRIBUTE } from "../../lib/keyboard-undo";
@@ -133,6 +142,57 @@ function endingKey(
   end(move, event.key !== "Escape");
 }
 
+/**
+ * Why what was typed in a field is refused, said beside the field, where
+ * the person is looking: a notice at the foot of the screen goes under a
+ * phone's keyboard. It goes under the field, or over it where there is no
+ * room under; `field` is the editor it speaks of, in the same box. Each
+ * refusal draws it anew, so that it is read out again.
+ */
+function RefusalNote({
+  id,
+  field,
+  text,
+}: {
+  id: string;
+  field: RefObject<HTMLElement | null>;
+  text: string;
+}) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [place, setPlace] = useState<CSSProperties>({});
+  useLayoutEffect(() => {
+    const note = ref.current;
+    const anchor = field.current;
+    if (!note || !anchor) return;
+    const placement = notePlacement(
+      anchor.getBoundingClientRect(),
+      { width: note.offsetWidth, height: note.offsetHeight },
+      visibleBox(note),
+    );
+    setPlace({
+      top:
+        placement.y === "above"
+          ? anchor.offsetTop - note.offsetHeight - NOTE_GAP
+          : anchor.offsetTop + anchor.offsetHeight + NOTE_GAP,
+      left:
+        placement.x === "end"
+          ? anchor.offsetLeft + anchor.offsetWidth - note.offsetWidth
+          : anchor.offsetLeft,
+    });
+  }, [field, text]);
+  return (
+    <p
+      ref={ref}
+      id={id}
+      role="alert"
+      style={place}
+      className="pointer-events-none absolute top-full left-0 z-menu w-max max-w-72 rounded-sm border border-danger bg-card px-2 py-1 text-xs font-normal text-danger shadow-lg"
+    >
+      {text}
+    </p>
+  );
+}
+
 const INLINE_EDITOR_CLASS =
   "absolute inset-0 z-handle w-full min-w-full rounded-none border-2 border-primary bg-card px-2 text-sm text-foreground shadow-lg outline-none";
 
@@ -156,6 +216,10 @@ function InlineEditor({
     initialText ?? editableText(current, column.fieldType, locale),
   );
   const committed = useRef(false);
+  // How many times what was typed was refused: from the first, the field
+  // says why beside it, for as long as what it holds is refused.
+  const [refusals, setRefusals] = useState(0);
+  const noteId = useId();
   // A value typed and not yet sent is lost with the page (a tab closed
   // ends no edit): leaving it asks first, until the value goes or the
   // edit is cancelled.
@@ -166,6 +230,14 @@ function InlineEditor({
     text.trim() !== "" &&
     coerceCellValue(toCellColumn(column), text, readingIn(locale)) ===
       undefined;
+  const reading =
+    refusals > 0
+      ? readCellValue(toCellColumn(column), text, readingIn(locale))
+      : undefined;
+  const refusal =
+    reading && "refused" in reading
+      ? refusedText(column.label, reading.refused, column.fieldType)
+      : undefined;
   useEffect(() => {
     const element = ref.current;
     if (element) onDraft?.(() => element.value);
@@ -201,7 +273,7 @@ function InlineEditor({
       readingIn(locale),
     );
     if ("refused" in reading) {
-      toast.error(refusedText(column.label, reading.refused));
+      setRefusals((count) => count + 1);
       committed.current = false;
       return;
     }
@@ -237,6 +309,7 @@ function InlineEditor({
     value: text,
     "aria-label": column.label,
     "aria-invalid": invalid || undefined,
+    "aria-describedby": refusal === undefined ? undefined : noteId,
     onChange: (event: { target: { value: string } }) =>
       setText(event.target.value),
     onKeyDown,
@@ -245,18 +318,25 @@ function InlineEditor({
     onPointerDown: (event: { stopPropagation: () => void }) =>
       event.stopPropagation(),
   };
+  const note =
+    refusal === undefined ? null : (
+      <RefusalNote key={refusals} id={noteId} field={ref} text={refusal} />
+    );
   if (multiline) {
     return (
-      <textarea
-        ref={ref}
-        {...shared}
-        className={cn(
-          INLINE_EDITOR_CLASS,
-          "bottom-auto h-40 py-1.5",
-          typing.code && "font-mono text-xs",
-        )}
-        spellCheck={typing.code ? false : undefined}
-      />
+      <>
+        <textarea
+          ref={ref}
+          {...shared}
+          className={cn(
+            INLINE_EDITOR_CLASS,
+            "bottom-auto h-40 py-1.5",
+            typing.code && "font-mono text-xs",
+          )}
+          spellCheck={typing.code ? false : undefined}
+        />
+        {note}
+      </>
     );
   }
   if (typing.swatch) {
@@ -291,17 +371,21 @@ function InlineEditor({
           }}
           onPointerDown={(event) => event.stopPropagation()}
         />
+        {note}
       </>
     );
   }
   return (
-    <input
-      ref={ref}
-      {...shared}
-      className={cn(INLINE_EDITOR_CLASS, invalid && "border-danger")}
-      type={typing.input}
-      inputMode={typing.digits ? "decimal" : undefined}
-    />
+    <>
+      <input
+        ref={ref}
+        {...shared}
+        className={cn(INLINE_EDITOR_CLASS, invalid && "border-danger")}
+        type={typing.input}
+        inputMode={typing.digits ? "decimal" : undefined}
+      />
+      {note}
+    </>
   );
 }
 
@@ -334,6 +418,15 @@ function DateEditor({
   const picked = useRef(false);
   const committed = useRef(false);
   const box = useRef<HTMLDivElement>(null);
+  // Why the last end of the edit was refused, until the date changes, and
+  // how many refusals so far (`RefusalNote`).
+  const [refusal, setRefusal] = useState<{
+    text: string;
+    count: number;
+  } | null>(null);
+  const noteId = useId();
+  const refuse = (text: string) =>
+    setRefusal((before) => ({ text, count: (before?.count ?? 0) + 1 }));
 
   // A field wider than its cell grows to the right; at the grid's right
   // edge, it moves left over the cells before it instead of being cut.
@@ -386,11 +479,11 @@ function DateEditor({
             held: latest.current,
           });
     if (typed?.state === "partial") {
-      toast.error(t`Invalid value for ${{ field: column.label }}`);
+      refuse(t`Invalid value for ${{ field: column.label }}`);
       return false;
     }
     if (typed?.state === "impossible") {
-      toast.error(
+      refuse(
         t`${{ field: column.label }}: “${{ date: typed.text }}” does not exist. Nothing was saved.`,
       );
       return false;
@@ -419,7 +512,7 @@ function DateEditor({
         "refused" in reading &&
         reading.refused.code === "value_out_of_range"
       ) {
-        toast.error(refusedText(column.label, reading.refused));
+        refuse(refusedText(column.label, reading.refused, column.fieldType));
         return false;
       }
     }
@@ -434,61 +527,74 @@ function DateEditor({
   }
 
   return (
-    <div
-      ref={box}
-      className="absolute top-0 left-0 z-handle h-full min-w-full"
-      onPointerDown={(event) => event.stopPropagation()}
-      onKeyDownCapture={(event) => {
-        // The calendar takes its own keys while it is open.
-        if (open.current) return;
-        endingKey(event, (move, keep) => {
-          if (keep) {
-            commit(move);
-            return;
-          }
-          committed.current = true;
-          onDone();
-        });
-      }}
-      onBlurCapture={(event) => {
-        // Focus leaving the calendar (it closes, or a day was picked) is
-        // not the editor's end: only focus leaving the field itself is.
-        if (open.current || !box.current?.contains(event.target)) return;
-        const next = event.relatedTarget;
-        if (next instanceof Node && box.current.contains(next)) return;
-        // Refused: the field must not go on to correct what was typed.
-        if (!commit()) event.stopPropagation();
-      }}
-    >
-      <DatePicker
-        variant="cell"
-        aria-label={column.label}
-        value={draft}
-        onChange={(value) => {
-          latest.current = value;
-          setDraft(value);
-          if (open.current) picked.current = true;
+    <>
+      <div
+        ref={box}
+        className="absolute top-0 left-0 z-handle h-full min-w-full"
+        onPointerDown={(event) => event.stopPropagation()}
+        onKeyDownCapture={(event) => {
+          // The calendar takes its own keys while it is open.
+          if (open.current) return;
+          endingKey(event, (move, keep) => {
+            if (keep) {
+              commit(move);
+              return;
+            }
+            committed.current = true;
+            onDone();
+          });
         }}
-        granularity={withTime ? "minute" : "day"}
-        hourCycle={
-          format.hour12 === undefined ? undefined : format.hour12 ? 12 : 24
-        }
-        hideTimeZone={!format.timeZone}
-        placeholderValue={withTime ? startingPoint(zone) : undefined}
-        locale={dateFieldLocale(locale, format.format)}
-        isOpen={isOpen}
-        onOpenChange={(value) => {
-          open.current = value;
-          setIsOpen(value);
-          // A day picked in the calendar is the answer.
-          if (!value && picked.current) {
-            picked.current = false;
-            commit(undefined, true);
-          }
+        onBlurCapture={(event) => {
+          // Focus leaving the calendar (it closes, or a day was picked) is
+          // not the editor's end: only focus leaving the field itself is.
+          if (open.current || !box.current?.contains(event.target)) return;
+          const next = event.relatedTarget;
+          if (next instanceof Node && box.current.contains(next)) return;
+          // Refused: the field must not go on to correct what was typed.
+          if (!commit()) event.stopPropagation();
         }}
-        autoFocus
-      />
-    </div>
+      >
+        <DatePicker
+          variant="cell"
+          aria-label={column.label}
+          aria-describedby={refusal ? noteId : undefined}
+          isInvalid={refusal !== null}
+          value={draft}
+          onChange={(value) => {
+            latest.current = value;
+            setDraft(value);
+            setRefusal(null);
+            if (open.current) picked.current = true;
+          }}
+          granularity={withTime ? "minute" : "day"}
+          hourCycle={
+            format.hour12 === undefined ? undefined : format.hour12 ? 12 : 24
+          }
+          hideTimeZone={!format.timeZone}
+          placeholderValue={withTime ? startingPoint(zone) : undefined}
+          locale={dateFieldLocale(locale, format.format)}
+          isOpen={isOpen}
+          onOpenChange={(value) => {
+            open.current = value;
+            setIsOpen(value);
+            // A day picked in the calendar is the answer.
+            if (!value && picked.current) {
+              picked.current = false;
+              commit(undefined, true);
+            }
+          }}
+          autoFocus
+        />
+      </div>
+      {refusal ? (
+        <RefusalNote
+          key={refusal.count}
+          id={noteId}
+          field={box}
+          text={refusal.text}
+        />
+      ) : null}
+    </>
   );
 }
 

@@ -13,7 +13,7 @@ import {
   type TaskList,
   type WorkerEvents,
 } from "graphile-worker";
-import { KEEP_ALIVE, SESSION_OPTIONS } from "@anygriddb/db";
+import { KEEP_ALIVE, POOL_WAIT_MS, SESSION_OPTIONS } from "@anygriddb/db";
 import pg from "pg";
 
 export type QueueLog = {
@@ -67,6 +67,25 @@ export function queueLogger(log: QueueLog): Logger {
 }
 
 /**
+ * The pool the queue signs in with. A server that accepts the connection
+ * and never finishes signing in is given up, after the same wait as a
+ * request: the start waits for this pool, and would otherwise wait for as
+ * long as the server said nothing. The wait is set after the caller's
+ * fields, so one of them cannot turn it off.
+ */
+export function openQueuePool(
+  connectionString: string,
+  fields: pg.PoolConfig,
+  waitMs = POOL_WAIT_MS,
+): pg.Pool {
+  return new pg.Pool({
+    ...fields,
+    connectionString,
+    connectionTimeoutMillis: waitMs,
+  });
+}
+
+/**
  * The first table of graphile-worker's schema, as the library makes it in
  * a new database: its own three statements, each of which changes nothing
  * where it has run. One transaction, behind a lock of its own: two
@@ -96,8 +115,7 @@ export async function migrateQueue(
   connectionString: string,
   log: QueueLog,
 ): Promise<void> {
-  const pool = new pg.Pool({
-    connectionString,
+  const pool = openQueuePool(connectionString, {
     max: 1,
     options: SESSION_OPTIONS,
   });
@@ -158,8 +176,7 @@ export async function startQueue(options: {
   );
   // One connection per job, plus one to listen per runner. The same
   // statement and lock ceilings as the request pool (packages/db client).
-  const pool = new pg.Pool({
-    connectionString: options.connectionString,
+  const pool = openQueuePool(options.connectionString, {
     max: total + options.groups.length + 2,
     application_name: "anygriddb-worker",
     options: `${SESSION_OPTIONS} -c idle_in_transaction_session_timeout=60s`,

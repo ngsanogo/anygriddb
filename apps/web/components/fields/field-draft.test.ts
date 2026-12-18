@@ -1012,22 +1012,27 @@ describe("fieldRequest", () => {
 });
 
 describe("draftProblems", () => {
+  // A field named, as the dialog asks first.
+  const labelled = (change: Partial<FieldDraft> = {}) =>
+    fresh({ label: "Field", ...change });
   const option = { name: "Open", color: "blue" };
 
   it("asks nothing of a type that needs nothing more", () => {
-    expect(draftProblems(fresh({ fieldType: "text" }), true)).toEqual([]);
-    expect(draftProblems(fresh({ fieldType: "long_text" }), true)).toEqual([]);
+    expect(draftProblems(labelled({ fieldType: "text" }), true)).toEqual([]);
+    expect(draftProblems(labelled({ fieldType: "long_text" }), true)).toEqual(
+      [],
+    );
     // A link to make is no type of its own: its dialog asks for a table.
-    expect(draftProblems(fresh({ fieldType: "link" }), true)).toEqual([]);
+    expect(draftProblems(labelled({ fieldType: "link" }), true)).toEqual([]);
     expect(
       draftProblems(
-        fresh({ fieldType: "single_select", options: [option] }),
+        labelled({ fieldType: "single_select", options: [option] }),
         true,
       ),
     ).toEqual([]);
     expect(
       draftProblems(
-        fresh({
+        labelled({
           fieldType: "rollup",
           relation: "client",
           targetColumn: "amount",
@@ -1037,7 +1042,7 @@ describe("draftProblems", () => {
     ).toEqual([]);
     expect(
       draftProblems(
-        fresh({
+        labelled({
           fieldType: "button",
           buttonAction: "run_automation",
           buttonUrl: "",
@@ -1049,7 +1054,10 @@ describe("draftProblems", () => {
 
   it("asks a number's bounds to be numbers, the largest not below the smallest", () => {
     const number = (numberMin: string, numberMax: string) =>
-      draftProblems(fresh({ fieldType: "number", numberMin, numberMax }), true);
+      draftProblems(
+        labelled({ fieldType: "number", numberMin, numberMax }),
+        true,
+      );
     expect(number("", "")).toEqual([]);
     expect(number("0", "10,5")).toEqual([]);
     expect(number("5", "5")).toEqual([]);
@@ -1060,7 +1068,7 @@ describe("draftProblems", () => {
       fieldType: "date" | "datetime",
       dateMin: string,
       dateMax: string,
-    ) => draftProblems(fresh({ fieldType, dateMin, dateMax }), true);
+    ) => draftProblems(labelled({ fieldType, dateMin, dateMax }), true);
     expect(dated("date", "", "")).toEqual([]);
     expect(dated("date", "2020-01-01", "2026-12-31")).toEqual([]);
     expect(dated("date", "tomorrow", "")).toEqual(["dateMin"]);
@@ -1077,7 +1085,7 @@ describe("draftProblems", () => {
   it("asks a short text's length and mask to be ones the field takes", () => {
     const text = (textMaxLength: string, textMask: string) =>
       draftProblems(
-        fresh({ fieldType: "text", textMaxLength, textMask }),
+        labelled({ fieldType: "text", textMaxLength, textMask }),
         true,
       );
     expect(text("40", "AA-####")).toEqual([]);
@@ -1089,25 +1097,25 @@ describe("draftProblems", () => {
 
   it("names each part still missing, in the dialog's order", () => {
     for (const fieldType of ["single_select", "multi_select"]) {
-      expect(draftProblems(fresh({ fieldType, options: [] }), false)).toEqual([
-        "options",
-      ]);
+      expect(
+        draftProblems(labelled({ fieldType, options: [] }), false),
+      ).toEqual(["options"]);
     }
     expect(
       draftProblems(
-        fresh({ fieldType: "lookup", relation: "", targetColumn: "" }),
+        labelled({ fieldType: "lookup", relation: "", targetColumn: "" }),
         true,
       ),
     ).toEqual(["relation", "target"]);
     expect(
       draftProblems(
-        fresh({ fieldType: "rollup", relation: "client", targetColumn: "" }),
+        labelled({ fieldType: "rollup", relation: "client", targetColumn: "" }),
         true,
       ),
     ).toEqual(["target"]);
     expect(
       draftProblems(
-        fresh({
+        labelled({
           fieldType: "button",
           buttonAction: "open_url",
           buttonUrl: "  ",
@@ -1120,19 +1128,22 @@ describe("draftProblems", () => {
   it("leaves a lookup's link alone once the lookup is made", () => {
     expect(
       draftProblems(
-        fresh({ fieldType: "lookup", relation: "", targetColumn: "" }),
+        labelled({ fieldType: "lookup", relation: "", targetColumn: "" }),
         false,
       ),
     ).toEqual([]);
   });
   it("takes one bound alone, and a length or its ends as typed", () => {
     const number = (numberMin: string, numberMax: string) =>
-      draftProblems(fresh({ fieldType: "number", numberMin, numberMax }), true);
+      draftProblems(
+        labelled({ fieldType: "number", numberMin, numberMax }),
+        true,
+      );
     expect(number("5", "")).toEqual([]);
     expect(number("", "3")).toEqual([]);
     expect(number("  ", "")).toEqual([]);
     const text = (textMaxLength: string) =>
-      draftProblems(fresh({ fieldType: "text", textMaxLength }), true);
+      draftProblems(labelled({ fieldType: "text", textMaxLength }), true);
     expect(text(" 40 ")).toEqual([]);
     expect(text("1")).toEqual([]);
     expect(text("4000")).toEqual([]);
@@ -1151,11 +1162,41 @@ describe("draftProblems", () => {
     expect(misnamedOptions(named("", " "))).toEqual(new Set([0, 1]));
     for (const fieldType of ["single_select", "multi_select"]) {
       expect(
-        draftProblems(fresh({ fieldType, options: named("Open", "") }), false),
+        draftProblems(
+          labelled({ fieldType, options: named("Open", "") }),
+          false,
+        ),
       ).toEqual(["optionNames"]);
       expect(
-        draftProblems(fresh({ fieldType, options: named("A", "A") }), true),
+        draftProblems(labelled({ fieldType, options: named("A", "A") }), true),
       ).toEqual(["optionNames"]);
     }
+  });
+  it("asks for a name first, but of a lookup, a rollup, or a link to make", () => {
+    expect(draftProblems(fresh({ fieldType: "text" }), true)).toEqual([
+      "label",
+    ]);
+    expect(
+      draftProblems(fresh({ fieldType: "number", label: "  " }), false),
+    ).toEqual(["label"]);
+    expect(
+      draftProblems(fresh({ fieldType: "single_select", options: [] }), true),
+    ).toEqual(["label", "options"]);
+    expect(draftProblems(fresh({ fieldType: "link" }), true)).toEqual([]);
+    expect(
+      draftProblems(
+        fresh({ fieldType: "lookup", relation: "client", targetColumn: "x" }),
+        true,
+      ),
+    ).toEqual([]);
+  });
+
+  it("asks a formula to be written", () => {
+    expect(
+      draftProblems(labelled({ fieldType: "formula", formula: " " }), true),
+    ).toEqual(["formula"]);
+    expect(
+      draftProblems(labelled({ fieldType: "formula", formula: "1 + 1" }), true),
+    ).toEqual([]);
   });
 });
