@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Added
+
+- Bases belong to a workspace. An upgrade puts the bases of one owner into
+  one workspace, named after their oldest base, and nobody loses a role.
+  A team is a group of that workspace: a base's owner can give it a role
+  on a base of the same workspace, and on no other. Being a member of a
+  workspace does not open a base.
+
 ### Fixed
 
 - On a touch screen, what is typed in a field is drawn at 16 pixels at
@@ -92,11 +100,6 @@ first.
 - A date or an instant takes an earliest and a latest, both included, set
   on the field. A value already stored stays until it is changed. One
   outside is refused as `value_out_of_range`, as a number is.
-- Bases belong to a workspace. An upgrade puts the bases of one owner into
-  one workspace, named after their oldest base, and nobody loses a role.
-  A team is a group of that workspace: a base's owner can give it a role
-  on a base of the same workspace, and on no other. Being a member of a
-  workspace does not open a base.
 
 ### Fixed
 
