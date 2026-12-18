@@ -444,6 +444,37 @@
 }
 
 /*
+ * On a touch screen, what is typed is at least 16 px: an iPhone zooms the
+ * page into a field whose text is smaller as it takes the keyboard, and
+ * leaves it zoomed. A field's small sizes become 1rem there, through the
+ * variables its size class reads, so that a larger one keeps its own; a
+ * field with no size of its own, a date's segments, takes at least 1rem.
+ */
+@layer base {
+  @media (pointer: coarse) {
+    :is(
+      input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="color"],
+        [type="file"]
+      ),
+      textarea,
+      select,
+      [contenteditable="true"]
+    ) {
+      --text-micro: 1rem;
+      --text-micro--line-height: 1.5;
+      --text-xs: 1rem;
+      --text-xs--line-height: 1.5;
+      --text-sm: 1rem;
+      font-size: max(1rem, 1em);
+    }
+  }
+}
+
+/*
  * The band alone is the rule's colour: what the row holds is the contrast
  * theme's, unless the row is a fill, whose pair covers all of it.
  */
