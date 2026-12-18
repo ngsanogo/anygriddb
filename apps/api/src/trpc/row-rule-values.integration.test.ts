@@ -5,6 +5,7 @@
  * API with such a value is refused, where it used to be left out.
  */
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import type { FilterGroup } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -178,6 +179,7 @@ describe("a row rule whose condition holds no value its field takes", () => {
       db,
       bus: { publish: () => Promise.resolve() } as never,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
       log: () => undefined,
     };
     const actor: Actor = {

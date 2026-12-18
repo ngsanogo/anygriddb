@@ -8,6 +8,7 @@ import cookie from "@fastify/cookie";
 import type { Database } from "@anygriddb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { keyRing } from "../auth/key-ring.js";
 import { createApiToken } from "../auth/tokens.js";
 import { withAudit } from "../data/audit-context.js";
 import { setTableAcl } from "../data/acl.js";
@@ -126,6 +127,7 @@ describe("a member limited to some views", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "https://grid.example.org",
+      keys: keyRing(randomBytes(32)),
     });
     await rest.ready();
   });

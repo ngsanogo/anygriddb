@@ -27,7 +27,7 @@ import {
   rowsOf,
   storedFieldAccess,
 } from "./made-roles.js";
-import { liveColumnNames, liveView } from "./live.js";
+import { liveColumn, liveColumnNames, liveView } from "./live.js";
 import {
   assembleEngine,
   indexCatalog,
@@ -35,8 +35,80 @@ import {
   loadEngine,
   type CatalogIndex,
   type CatalogRows,
+  type ColumnRow,
   type TableRow,
 } from "./engine.js";
+
+/**
+ * The columns of a client's key, by the names its fields go by. The row's
+ * id is those columns, so a field rule must not hide them.
+ */
+export function keyColumnNames(
+  tables: readonly Pick<TableRow, "id" | "externalKey">[],
+  columns: readonly Pick<ColumnRow, "tableId" | "name" | "physicalName">[],
+): Map<string, ReadonlySet<string>> {
+  const byTable = new Map<string, typeof columns>();
+  for (const column of columns) {
+    const list = byTable.get(column.tableId) ?? [];
+    byTable.set(column.tableId, [...list, column]);
+  }
+  const keys = new Map<string, ReadonlySet<string>>();
+  for (const table of tables) {
+    const physical = new Set(table.externalKey ?? []);
+    if (physical.size === 0) continue;
+    const names = new Set(
+      (byTable.get(table.id) ?? [])
+        .filter((column) => physical.has(column.physicalName))
+        .map((column) => column.name),
+    );
+    if (names.size > 0) keys.set(table.id, names);
+  }
+  return keys;
+}
+
+/**
+ * Whether a field rule would hide a key column: by saying so, by showing
+ * it on some rows only, or by naming other fields and leaving it out,
+ * which hides every field not named.
+ */
+export function hidesKeyColumn(
+  entries: readonly { column: string; access: string; rows?: unknown }[],
+  keys: ReadonlySet<string>,
+): boolean {
+  if (keys.size === 0 || entries.length === 0) return false;
+  const named = new Map(entries.map((entry) => [entry.column, entry]));
+  for (const key of keys) {
+    const entry = named.get(key);
+    if (
+      entry === undefined ||
+      entry.access === "hide" ||
+      entry.rows !== undefined
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** `keyColumnNames` of these tables, read from the catalog. */
+export async function loadKeyColumnNames(
+  db: Database,
+  tableIds: readonly string[],
+): Promise<Map<string, ReadonlySet<string>>> {
+  if (tableIds.length === 0) return new Map();
+  const tables = await db
+    .selectFrom("dataTables")
+    .select(["id", "externalKey"])
+    .where("id", "in", tableIds)
+    .execute();
+  const columns = await db
+    .selectFrom("dataColumns")
+    .select(["tableId", "name", "physicalName"])
+    .where("tableId", "in", tableIds)
+    .where(liveColumn())
+    .execute();
+  return keyColumnNames(tables, columns);
+}
 
 /** Where a subject's attribution is kept: its column, and the id there. */
 function subjectColumn(
@@ -151,10 +223,24 @@ export async function setTableAcl(
     async (tx) => {
       const table = await tx
         .selectFrom("dataTables")
-        .select(["id", "baseId"])
+        .select(["id", "baseId", "externalKey"])
         .where("id", "=", input.tableId)
         .executeTakeFirstOrThrow();
       await assertRuleNarrows(tx, table, subject);
+      const columns = await tx
+        .selectFrom("dataColumns")
+        .select(["tableId", "name", "physicalName"])
+        .where("tableId", "=", table.id)
+        .where(liveColumn())
+        .execute();
+      if (
+        hidesKeyColumn(
+          input.columns,
+          keyColumnNames([table], columns).get(table.id) ?? new Set(),
+        )
+      ) {
+        throw new AppError("key_column_shown");
+      }
       const viewIds = input.viewIds ?? null;
       if (viewIds && viewIds.length > 0) {
         const found = await tx
@@ -240,6 +326,8 @@ export function readableTables(
 export function readerAccess(
   reader: Reader,
   tables: ReadonlyArray<{ id: string; baseId: string }>,
+  /** Columns of a client's key, which stay visible: the row's id is them. */
+  keys: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): EngineAccess | undefined {
   const rules = new Map<string, TableRules>();
   for (const table of tables) {
@@ -247,12 +335,18 @@ export function readerAccess(
     if (held) rules.set(table.id, held);
   }
   if (rules.size === 0) return undefined;
+  const isKey = (tableId: string, column: string) =>
+    keys.get(tableId)?.has(column) === true;
   return {
-    hidden: (tableId, column) => rules.get(tableId)?.access(column) === "hide",
+    hidden: (tableId, column) =>
+      !isKey(tableId, column) && rules.get(tableId)?.access(column) === "hide",
     readOnly: (tableId, column) =>
+      (isKey(tableId, column) &&
+        rules.get(tableId)?.access(column) === "hide") ||
       rules.get(tableId)?.access(column) === "read",
     rowFilter: (tableId, act = "rows.read") => rules.get(tableId)?.rows(act),
-    shownOn: (tableId, column) => rules.get(tableId)?.shownOn(column),
+    shownOn: (tableId, column) =>
+      isKey(tableId, column) ? undefined : rules.get(tableId)?.shownOn(column),
     writableOn: (tableId, column) => rules.get(tableId)?.writableOn(column),
     me: rulesOwner(reader.userId),
   };
@@ -276,7 +370,7 @@ export async function readerRulesPrint(
       ? live
       : await db
           .selectFrom("dataTables")
-          .select(["id", "baseId"])
+          .select(["id", "baseId", "externalKey"])
           .where("id", "=", tableId)
           .execute();
   const held = tables
@@ -289,18 +383,22 @@ export async function readerRulesPrint(
       const names = columns
         .filter((column) => column.tableId === table.id)
         .map((column) => column.name);
+      const keys = keyColumnNames([table], columns).get(table.id);
       return {
         table: table.id,
         readable,
         rows: rules?.rows("rows.read") ?? null,
         // Each field the reader sees, with the rows it is shown on when
-        // not every row (ADR 0144).
+        // not every row (ADR 0144). A key column stays visible.
         fields:
           rules?.narrows === true
             ? names
-                .filter((name) => rules.access(name) !== "hide")
+                .filter(
+                  (name) => rules.access(name) !== "hide" || keys?.has(name),
+                )
                 .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
                 .map((name) => {
+                  if (keys?.has(name)) return name;
                   const shown = rules.shownOn(name);
                   return shown ? [name, shown] : name;
                 })
@@ -322,7 +420,11 @@ export async function hiddenColumnNames(
   reader: Reader,
   table: { id: string; baseId: string },
 ): Promise<ReadonlySet<string>> {
-  const access = readerAccess(reader, [table]);
+  const access = readerAccess(
+    reader,
+    [table],
+    await loadKeyColumnNames(db, [table.id]),
+  );
   if (!access) return new Set();
   const names = await liveColumnNames(db, table.id);
   return new Set([...names].filter((name) => access.hidden(table.id, name)));
@@ -346,7 +448,11 @@ export async function readerEngine(
   const baseOf = new Map(
     loaded.rows.tables.map((table) => [table.id, table.baseId]),
   );
-  const access = readerAccess(reader, loaded.rows.tables);
+  const access = readerAccess(
+    reader,
+    loaded.rows.tables,
+    keyColumnNames(loaded.rows.tables, loaded.rows.columns),
+  );
   return {
     engine: {
       ...loaded.engine,
@@ -375,7 +481,11 @@ export async function readerEngines(
   const rows = await loadCatalogRows(db, tableIds);
   const index = indexCatalog(rows);
   const baseOf = new Map(rows.tables.map((table) => [table.id, table.baseId]));
-  const access = readerAccess(reader, rows.tables);
+  const access = readerAccess(
+    reader,
+    rows.tables,
+    keyColumnNames(rows.tables, rows.columns),
+  );
   const readable = readableTables(reader.bindings, baseOf);
   return {
     engineOf: (tableId) => ({

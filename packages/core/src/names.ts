@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { RESERVED_COLUMN_NAMES } from "./field-types";
 import { AppError } from "./errors";
+import { ceilingOf } from "./limits";
 import { trimRuns } from "./plain-text";
 
 export const COLUMN_NAME = /^[a-z_][a-z0-9_]*$/;
@@ -20,11 +21,14 @@ const NOT_IN_A_NAME = "\\p{Cc}\\p{Zl}\\p{Zp}\\u202A-\\u202E\\u2066-\\u2069";
  * that there is something to read, to sort, and to search. A sign of
  * money, a comma, a percent sign, a dash, a picture: all are text.
  */
+/** The characters such a name holds, which a field typing one keeps to. */
+export const NAME_CHARS = ceilingOf("name.chars");
+
 export const labelSchema = z
   .string()
   .trim()
   .min(1)
-  .max(80)
+  .max(NAME_CHARS)
   .regex(new RegExp(`^(?=.*[\\p{L}\\p{N}])[^${NOT_IN_A_NAME}]+$`, "u"));
 
 /**
@@ -38,7 +42,7 @@ export function tidyLabel(text: string): string {
     .replace(new RegExp(`[${NOT_IN_A_NAME}]`, "gu"), " ")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 80)
+    .slice(0, NAME_CHARS)
     .trim();
 }
 

@@ -89,6 +89,7 @@ describe("an API token that writes without deleting", () => {
       db,
       bus: recordingBus().bus,
       publicUrl: "http://localhost",
+      keys: keyRing(randomBytes(32)),
     });
     await app.ready();
   }, 120_000);

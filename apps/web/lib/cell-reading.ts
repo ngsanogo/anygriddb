@@ -41,14 +41,47 @@ export function editableNumber(text: string, locale: Locale): string {
   return locale === "fr" ? text.replace(".", ",") : text;
 }
 
-/** What a person is told about a value refused for a field. */
+/**
+ * A value a field of this type reads, in the reader's language, to show
+ * with a refusal: what to write instead. None for a type whose values are
+ * chosen rather than typed, or written in too many ways to show one.
+ */
+export function typedExample(
+  fieldType: string,
+  locale: Locale,
+): string | undefined {
+  switch (fieldType) {
+    case "number":
+      return editableNumber("1234.5", locale);
+    case "date":
+      return "2026-12-31";
+    case "datetime":
+      return "2026-12-31 14:30";
+    case "duration":
+      return "1:30";
+    case "email":
+      return "name@example.com";
+    case "url":
+      return "https://example.com";
+    case "color":
+      return "#1f3fae";
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * What a person is told about a value refused for a field: why, and, when
+ * the field's type says it, a value it takes (`typedExample`).
+ */
 export function useRefusedText(): (
   label: string,
   refused?: CellRefusal,
+  fieldType?: string,
 ) => string {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   return useCallback(
-    (label: string, refused?: CellRefusal) => {
+    (label: string, refused?: CellRefusal, fieldType?: string) => {
       switch (refused?.code) {
         case "value_too_long":
           return t`“${{ field: label }}” holds at most ${{ limit: refused.limit }} characters`;
@@ -63,9 +96,33 @@ export function useRefusedText(): (
         case "ambiguous_date":
           return t`“${{ field: label }}”: this date reads two ways. Write it YYYY-MM-DD, or set the field's date format`;
         default:
-          return t`Invalid value for ${{ field: label }}`;
+          break;
       }
+      const example = fieldType
+        ? typedExample(fieldType, i18n.locale === "fr" ? "fr" : "en")
+        : undefined;
+      if (example !== undefined) {
+        switch (fieldType) {
+          case "number":
+            return t`“${{ field: label }}” takes a number, such as ${{ example }}`;
+          case "date":
+            return t`“${{ field: label }}” takes a date, such as ${{ example }}`;
+          case "datetime":
+            return t`“${{ field: label }}” takes a date and a time, such as ${{ example }}`;
+          case "duration":
+            return t`“${{ field: label }}” takes a duration in hours and minutes, such as ${{ example }}`;
+          case "email":
+            return t`“${{ field: label }}” takes an email address, such as ${{ example }}`;
+          case "url":
+            return t`“${{ field: label }}” takes a web address, such as ${{ example }}`;
+          case "color":
+            return t`“${{ field: label }}” takes a colour, such as ${{ example }}`;
+          default:
+            break;
+        }
+      }
+      return t`Invalid value for ${{ field: label }}`;
     },
-    [t],
+    [t, i18n],
   );
 }

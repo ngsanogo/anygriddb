@@ -25,14 +25,23 @@ test("a formula field written with completion computes in the grid", async ({
 
   await page.getByRole("button", { name: "Add a field" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Field name").fill("Longueur");
-  await pickFieldType(page, dialog, "Formula");
   const create = dialog.getByRole("button", { name: "Create field" });
+  // A field without a name is not sent: the dialog says so under it, and
+  // the keyboard goes there.
+  await create.click();
+  await expect(dialog.getByText("Name the field.")).toBeVisible();
+  await expect(dialog.getByLabel("Field name")).toBeFocused();
+  await dialog.getByLabel("Field name").fill("Longueur");
+  await expect(dialog.getByText("Name the field.")).toBeHidden();
+  await pickFieldType(page, dialog, "Formula");
   const editor = dialog.getByRole("textbox", { name: "Formula" });
-  // An empty formula is not sent.
-  await expect(create).toBeDisabled();
   // CodeMirror loads with the first formula.
   await expect(editor).toBeVisible();
+  // An empty formula is not sent either.
+  const status = dialog.getByRole("status");
+  await create.click();
+  await expect(status).toHaveText("Write the formula.");
+  await expect(editor).toBeFocused();
 
   // The palette says what a function does, found by what it does, and
   // writes it with the cursor between its parentheses.
@@ -61,10 +70,11 @@ test("a formula field written with completion computes in the grid", async ({
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Backspace");
   await page.keyboard.type("LENN(");
-  const status = dialog.getByRole("status");
   await expect(status).toHaveText(/LENN/);
   await expect(dialog.locator(".cm-lintRange-error")).toHaveCount(1);
-  await expect(create).toBeDisabled();
+  await create.click();
+  await expect(editor).toBeFocused();
+  await expect(status).toHaveText(/LENN/);
 
   // Start again with completion: a function, then a field.
   await page.keyboard.press("ControlOrMeta+a");

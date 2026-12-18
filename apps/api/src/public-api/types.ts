@@ -1,6 +1,7 @@
 import { ceilingOf, filterNote } from "@anygriddb/core";
 import type { Binding } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
+import type { KeyRing } from "../auth/key-ring.js";
 import type { Bus } from "../realtime/bus.js";
 import type { SessionUser } from "../auth/session.js";
 import type { TokenScope } from "../auth/tokens.js";
@@ -99,6 +100,8 @@ export type PublicApiDeps = {
   db: Database;
   bus: Bus;
   publicUrl: string;
+  /** Seals the text a list gives for its next page. */
+  keys: KeyRing;
   log: (error: unknown, message: string) => void;
 };
 

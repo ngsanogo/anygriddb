@@ -33,7 +33,9 @@ export type KeyUse =
   /** The change trail's fingerprints, sent to the collectors (ADR 0120). */
   | "trail"
   /** An address with no account, under which its failed sign-ins are counted (ADR 0158). */
-  | "sign-in-address";
+  | "sign-in-address"
+  /** The text a list gives for its next page (ADR 0208). */
+  | "list-cursor";
 
 export type KeyRing = {
   /** The identifier written on what is sealed from now on. */

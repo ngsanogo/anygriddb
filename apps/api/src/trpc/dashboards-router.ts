@@ -14,6 +14,7 @@ import {
   upsertWidgetInputSchema,
   widgetDataInputSchema,
 } from "@anygriddb/core";
+import { loadKeyColumnNames } from "../data/acl.js";
 import {
   createDashboard,
   deleteDashboard,
@@ -105,12 +106,21 @@ export const dashboardsRouter = t.router({
         const dashboard = await loadDashboard(ctx.db, input.dashboardId);
         await dashboardAccess(ctx, actor, dashboard);
         const board = await getDashboard(ctx.db, input.dashboardId);
+        const tableIds = [
+          ...new Set(
+            board.widgets.flatMap((widget) => {
+              const id = widget.config.tableId;
+              return typeof id === "string" ? [id] : [];
+            }),
+          ),
+        ];
         return {
           dashboard: board.dashboard,
           widgets: widgetsForReader(
             { userId: actor.user.id, bindings: actor.bindings },
             dashboard.baseId,
             board.widgets,
+            await loadKeyColumnNames(ctx.db, tableIds),
           ),
         };
       }),

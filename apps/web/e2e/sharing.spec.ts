@@ -146,8 +146,22 @@ test("an owner invites an address, its account accepts, and reads what its permi
       guest.getByText("This base does not exist or is not shared with you."),
     ).toBeVisible();
   }
+  // It offers the way home, which a phone's folded navigation hides.
+  await expect(
+    guest.getByRole("main").getByRole("link", { name: "Back to home" }),
+  ).toBeVisible();
   expect(refused).toEqual([]);
   guest.off("response", note);
+  // An address the app has no page for says whose instance it is in, and
+  // leads home.
+  await guest.goto("/nowhere-at-all");
+  await expect(
+    guest.getByRole("heading", { name: "Page not found" }),
+  ).toBeVisible();
+  await expect(guest.getByText("No page has this address.")).toBeVisible();
+  expect(await accessibilityViolations(guest)).toEqual([]);
+  await guest.getByRole("link", { name: "Back to home" }).click();
+  await expect(guest).toHaveURL(/\/$/);
   // In a base of one's own, a table or a dashboard that is not there is
   // said so too, the table without a word to the server.
   page.on("response", note);
@@ -157,6 +171,12 @@ test("an owner invites an address, its account accepts, and reads what its permi
   ).toBeVisible();
   expect(refused).toEqual([]);
   page.off("response", note);
+  // The way out is the base, which is still there.
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Open the base" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`${base}$`));
   await page.goto(`${base}/dashboards/${nobody}`);
   await expect(page.getByText("This dashboard does not exist.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
@@ -616,6 +636,19 @@ test("an owner shares a whole base read-only, and anyone with the link reads it"
   await expect(
     reader.getByText("This link does not exist, has expired, or was revoked."),
   ).toBeVisible();
+  // A link cut short when it was copied holds no link at all: it is said
+  // not to exist, with nothing to try again, a view's link as a base's.
+  for (const cut of [link.slice(0, -20), `/s/${token.slice(0, 10)}`]) {
+    await reader.goto(cut);
+    await expect(
+      reader.getByText(
+        "This link does not exist, has expired, or was revoked.",
+      ),
+    ).toBeVisible();
+    await expect(reader.getByRole("button", { name: "Try again" })).toHaveCount(
+      0,
+    );
+  }
   await someone.close();
   expect(blocked).toEqual([]);
 });

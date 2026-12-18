@@ -235,9 +235,10 @@ export interface SqlDialect {
   /**
    * A row's id for a table or view without a key: the digest of its
    * source's secret and of the digest of its content, lowercase
-   * hexadecimal. `secret` is 32 hexadecimal digits, checked by the caller.
+   * hexadecimal. `bound` is a placeholder for that secret (32 hexadecimal
+   * digits, checked by the caller): the statement's text never holds it.
    */
-  contentId(alias: string, columns: readonly string[], secret: string): string;
+  contentId(alias: string, columns: readonly string[], bound: string): string;
   /** A key, or a key column of the declared `type`, as text. */
   keyText(sql: string, type?: string): string;
   /** ` LIMIT … OFFSET …`, two whole numbers the engine checked. */
@@ -743,8 +744,8 @@ export const POSTGRES: SqlDialect = {
     columns.length === 1
       ? `(${columns[0]?.sql ?? ""})::text`
       : `jsonb_build_array(${columns.map((column) => column.sql).join(", ")})::text`,
-  contentId: (alias, _columns, secret) =>
-    `md5('${secret}' || md5(row_to_json(${alias})::text))`,
+  contentId: (alias, _columns, bound) =>
+    `md5(${bound} || md5(row_to_json(${alias})::text))`,
   keyText: (sql) => `${sql}::text`,
   limitOffset: (limit, offset, bind) =>
     ` limit ${bind(limit)} offset ${bind(offset)}`,
@@ -1574,10 +1575,10 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
       columns.length === 1
         ? `cast(${columns[0]?.sql ?? ""} as char)`
         : `cast(json_array(${columns.map((column) => column.sql).join(", ")}) as char)`,
-    contentId: (_alias, columns, secret) =>
+    contentId: (_alias, columns, bound) =>
       columns.length === 0
         ? unavailable("contentId")
-        : `md5(concat('${secret}', md5(json_array(${columns.join(", ")}))))`,
+        : `md5(concat(${bound}, md5(json_array(${columns.join(", ")}))))`,
     keyText: (sql) => `cast(${sql} as char)`,
     textCollation: (physical) => {
       const type = typeName(physical.type);

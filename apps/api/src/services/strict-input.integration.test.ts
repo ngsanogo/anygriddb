@@ -5,6 +5,7 @@
  * group's key and an aggregate read as exact, canonical text.
  */
 import { randomBytes } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import cookie from "@fastify/cookie";
 import { AppError } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
@@ -211,6 +212,7 @@ describe("a value is read exactly, or refused", () => {
       db,
       bus: recorder.bus,
       publicUrl: "http://localhost",
+      keys: keyRing(randomBytes(32)),
     });
     await app.ready();
   }, 120_000);

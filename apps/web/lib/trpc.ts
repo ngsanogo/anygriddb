@@ -39,6 +39,7 @@ const headers = () => (i18n.locale ? { "accept-language": i18n.locale } : {});
 const SLOW_READS: ReadonlySet<string> = new Set([
   "dashboards.widgetData",
   "rows.aggregate",
+  "rows.find",
 ]);
 
 /**

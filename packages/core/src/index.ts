@@ -406,6 +406,7 @@ export {
   pascalName,
   isReservedColumnName,
   labelSchema,
+  NAME_CHARS,
 } from "./names";
 
 export {
@@ -525,6 +526,8 @@ export {
   rowsPrintInputSchema,
   MAX_PRINT_ROWS,
   rowsGetInputSchema,
+  FIND_HITS,
+  rowsFindInputSchema,
   rowsReadInputSchema,
   MAX_LINKS_WRITTEN,
   setLinksInputSchema,

@@ -4,6 +4,7 @@
  * brings back.
  */
 import { randomBytes, randomUUID } from "node:crypto";
+import { keyRing } from "../auth/key-ring.js";
 import { AppError, setLinksInputSchema } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -714,6 +715,7 @@ describe("a row's links through the trash", () => {
         db,
         bus: recorder.bus,
         publicUrl: "https://grid.example.org",
+        keys: keyRing(randomBytes(32)),
         log: () => undefined,
       });
       const caller = async (): Promise<Actor> => ({
