@@ -803,6 +803,21 @@ test.describe("the grid", () => {
     await panel.getByRole("button", { name: "Close" }).click();
     await expect(panel).toHaveCount(0);
 
+    // From the cell's menu too. Closed, the panel gives the keyboard back
+    // to the cell the menu was opened on: the entry went with its menu.
+    await names.first().click();
+    await page.keyboard.press("Shift+F10");
+    await page.keyboard.type("Expand");
+    await expect(
+      page.getByRole("menuitem", { name: "Expand row" }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(panel).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(grid).toBeFocused();
+    await expect(selected).toHaveText("One");
+
     // A range, extended with Shift: its cells are counted and added up.
     await amounts.first().click();
     await page.keyboard.press("Shift+ArrowDown");

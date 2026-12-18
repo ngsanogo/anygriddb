@@ -68,6 +68,9 @@ first.
   the way, is no longer lost with its notice: the notice stays, says what
   was typed, and offers to send it again. One the server refused gives
   back what was typed, with a button to copy it.
+- A row opened from a cell's menu ("Expand row") gives the keyboard back
+  to that cell when its panel closes, as one opened with Space does. It
+  was left nowhere, and the grid had to be clicked again.
 
 ## 0.29.5 - 2026-12-17
 
