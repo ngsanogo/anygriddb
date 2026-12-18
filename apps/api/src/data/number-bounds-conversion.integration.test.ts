@@ -6,8 +6,11 @@
 import { migrateDb } from "@anygriddb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
-import { catalogBefore } from "./catalog-before.test-helpers.js";
-import { insertBase, insertTable } from "./schema-ops.js";
+import {
+  baseBeforeWorkspaces,
+  catalogBefore,
+} from "./catalog-before.test-helpers.js";
+import { insertTable } from "./schema-ops.js";
 
 describe("a number's bounds from the setting before them", () => {
   it("turns a refusal of negatives into a smallest value of 0, and drops the key", async () => {
@@ -24,7 +27,7 @@ describe("a number's bounds from the setting before them", () => {
         signed: { nonNegative: false, number: { style: "decimal" } },
         plain: { number: { precision: 0 } },
       };
-      const base = await insertBase(db, ada, { name: "Stock" });
+      const base = await baseBeforeWorkspaces(db, ada, "Stock");
       const table = await insertTable(db, ada, {
         baseId: base.id,
         name: "Items",

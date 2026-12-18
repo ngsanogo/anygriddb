@@ -12,6 +12,7 @@ import { z } from "zod";
 import { liveAttribution } from "./attributions.js";
 import { withAudit, type AuditTx } from "./audit-context.js";
 import { liveBase } from "./live.js";
+import { ensureWorkspaceMember } from "./workspaces.js";
 import {
   bindingsFrom,
   givenColumns,
@@ -171,6 +172,7 @@ export async function bindRole(
       endsAt: role === "owner" ? null : (before?.endsAt ?? null),
     })
     .execute();
+  await ensureWorkspaceMember(tx, baseId, userId);
 }
 
 /**

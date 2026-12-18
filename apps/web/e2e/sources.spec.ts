@@ -199,7 +199,10 @@ test("an administrator shows a client's tables in a base, read where they live",
     expect(await accessibilityViolations(page)).toEqual([]);
 
     // The base lists them; their rows come from the client's database.
-    await page.getByRole("link", { name: "Lab" }).first().click();
+    await page
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "Lab", exact: true })
+      .click();
     await page.getByRole("link", { name: "invoices", exact: true }).click();
     const grid = page.getByRole("grid");
     await expect(grid.getByRole("gridcell", { name: /^amount: / })).toHaveCount(
@@ -258,7 +261,10 @@ test("an administrator shows a client's tables in a base, read where they live",
     await page.keyboard.press("Escape");
 
     await page.goto("/");
-    await page.getByRole("link", { name: "Lab" }).first().click();
+    await page
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "Lab", exact: true })
+      .click();
     await page.getByRole("link", { name: "invoices", exact: true }).click();
     const amount = grid.getByRole("gridcell", { name: /^amount: 7[,.]25$/ });
     await amount.click();
@@ -447,11 +453,13 @@ test("an administrator keeps a new base's tables in a client's database", async 
     await expect(
       page.getByRole("heading", { name: "Held", level: 1 }),
     ).toBeVisible();
-    await page
-      .getByRole("listitem")
-      .filter({ has: page.getByRole("link", { name: "Held", exact: true }) })
-      .getByRole("button", { name: "Add a table" })
-      .click();
+    // The workspace's item holds every base in it. The row is the link's
+    // nearest list item, so a sibling base's menu is not this one's.
+    const heldRow = page
+      .getByRole("navigation", { name: "Bases" })
+      .getByRole("link", { name: "Held", exact: true })
+      .locator("xpath=ancestor::li[1]");
+    await heldRow.getByRole("button", { name: "Add a table" }).click();
     await dialog.getByLabel("Table name").fill("Lines");
     await dialog.getByRole("button", { name: "Create", exact: true }).click();
     const grid = page.getByRole("grid");
@@ -500,11 +508,7 @@ test("an administrator keeps a new base's tables in a client's database", async 
 
     // Deleted, the base leaves its schema; deleted for good with the
     // schema's name typed, the schema goes too.
-    await page
-      .getByRole("listitem")
-      .filter({ has: page.getByRole("link", { name: "Held", exact: true }) })
-      .getByRole("button", { name: "Base actions" })
-      .click();
+    await heldRow.getByRole("button", { name: "Base actions" }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
     const confirm = page.getByRole("alertdialog").or(page.getByRole("dialog"));
     await expect(confirm).toContainText(schema);

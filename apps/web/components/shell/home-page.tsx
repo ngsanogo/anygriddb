@@ -6,6 +6,7 @@ import { type ReactNode } from "react";
 import { formatAgo, formatDate } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useCatalog, useSession } from "../../lib/session";
+import { workspaceGroups } from "../../lib/workspace-groups";
 import { resolveShortcuts } from "../../lib/shortcut-list";
 import { useShortcuts } from "../../lib/shortcuts";
 import { useTRPC, type RouterOutputs } from "../../lib/trpc";
@@ -233,10 +234,18 @@ export function HomePage() {
           session.data?.canCreateBases === false ||
           bases.length === 0 ||
           needsMfaForBases ? null : (
-            <Button onClick={() => void navigate({ to: "/bases/new" })}>
-              <Plus className="h-4 w-4" aria-hidden />
-              {t`New base`}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void navigate({ to: "/bases/new" })}>
+                <Plus className="h-4 w-4" aria-hidden />
+                {t`New base`}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => void navigate({ to: "/workspaces/new" })}
+              >
+                {t`New workspace`}
+              </Button>
+            </div>
           )
         }
       >
@@ -291,10 +300,19 @@ export function HomePage() {
             }
           />
         ) : null}
-        {bases.length > 0 ? (
-          <Section title={t`Bases`}>
+        {workspaceGroups(bases).map((group) => (
+          <Section key={group.id} title={group.name ?? t`Workspace`}>
+            {group.bases[0]?.workspaceRole ? (
+              <Link
+                to="/w/$workspaceId"
+                params={{ workspaceId: group.id }}
+                className="mt-2 inline-flex min-h-6 items-center text-sm text-primary underline"
+              >
+                {t`Open the workspace`}
+              </Link>
+            ) : null}
             <ul>
-              {bases.map((base) => (
+              {group.bases.map((base) => (
                 <li key={base.id} className="border-b border-rule">
                   <Link
                     to="/b/$baseId"
@@ -327,7 +345,7 @@ export function HomePage() {
               ))}
             </ul>
           </Section>
-        ) : null}
+        ))}
         <TrashedBases />
       </NotebookPage>
     </div>

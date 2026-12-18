@@ -170,6 +170,7 @@ record, whose number and file never change.
 | [0151](0151-access-is-a-persons-decision.md)                       | Base access granted by people only, never by tokens                    | Accepted; amended by 0178                                                               |
 | [0179](0179-what-leaves-goes-through-the-roles-that-let-it-out.md) | Every export path restricted to roles with the export permission       | Accepted (amends 0099, 0129, 0131)                                                      |
 | [0198](0198-changing-a-shared-view-or-webhook.md)                  | Changing a linked view or a webhook requires the rights it exposes     | Accepted                                                                                |
+| [0209](0209-workspaces-above-bases.md)                             | Workspaces above bases, teams as their groups                          | Accepted                                                                                |
 | [0211](0211-a-member-may-open-some-views.md)                       | A table role may open only some shared views                           | Accepted (amends 0131)                                                                  |
 
 ## Authentication and accounts

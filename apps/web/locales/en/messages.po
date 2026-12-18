@@ -494,6 +494,11 @@ msgstr "{0, plural, one {# more series is not shown.} other {# more series are n
 msgid "{0, plural, one {# number reads two ways with a comma for decimals: write it 1234 or 1,234} other {# numbers read two ways with a comma for decimals: write them 1234 or 1,234}}"
 msgstr "{0, plural, one {# number reads two ways with a comma for decimals: write it 1234 or 1,234} other {# numbers read two ways with a comma for decimals: write them 1234 or 1,234}}"
 
+#. placeholder {0}: workspace.otherBases
+#: components/shell/workspace-page.tsx
+msgid "{0, plural, one {# other base here is not open to you.} other {# other bases here are not open to you.}}"
+msgstr "{0, plural, one {# other base here is not open to you.} other {# other bases here are not open to you.}}"
+
 #. placeholder {0}: plan.unplaced
 #: components/grid/grid-clipboard.ts
 msgid "{0, plural, one {# pasted value has no place in this view and was not added} other {# pasted values have no place in this view and were not added}}"
@@ -1529,6 +1534,10 @@ msgstr "A base, a first table, three fields. Kept in PostgreSQL from the first r
 msgid "A base's manager keeps the whole base on the instance before a risky change, and restores it as a new base if it goes wrong. Each one takes room in the files' store."
 msgstr "A base's manager keeps the whole base on the instance before a risky change, and restores it as a new base if it goes wrong. Each one takes room in the files' store."
 
+#: components/shell/workspace-page.tsx
+msgid "A base’s owner gives a team a role from the base’s settings, as for any group. A team reaches only the bases of this workspace."
+msgstr "A base’s owner gives a team a role from the base’s settings, as for any group. A team reaches only the bases of this workspace."
+
 #: components/admin/invitations-panel.tsx
 msgid "A base's owners invite people. You can withdraw an invitation sent by mistake, or send the link again."
 msgstr "A base's owners invite people. You can withdraw an invitation sent by mistake, or send the link again."
@@ -2319,6 +2328,14 @@ msgstr "A workbook sent, not yet imported"
 msgid "A workbook waiting for its job"
 msgstr "A workbook waiting for its job"
 
+#: components/shell/new-workspace-page.tsx
+msgid "A workspace holds bases and teams. It does not by itself let anyone open a base."
+msgstr "A workspace holds bases and teams. It does not by itself let anyone open a base."
+
+#: lib/errors.ts
+msgid "A workspace keeps at least one owner"
+msgstr "A workspace keeps at least one owner"
+
 #: components/admin/backups-section.tsx
 msgid "A year"
 msgstr "A year"
@@ -2599,6 +2616,7 @@ msgstr "Activity"
 #: components/admin/accounts-tab.tsx
 #: components/dashboards/dashboard-board.tsx
 #: components/dashboards/widget-form.tsx
+#: components/shell/workspace-page.tsx
 msgid "Add"
 msgstr "Add"
 
@@ -2679,8 +2697,13 @@ msgid "Add a link to another table first."
 msgstr "Add a link to another table first."
 
 #: components/admin/group-page.tsx
+#: components/shell/workspace-page.tsx
 msgid "Add a member"
 msgstr "Add a member"
+
+#: components/shell/workspace-page.tsx
+msgid "Add a member to {name}"
+msgstr "Add a member to {name}"
 
 #: components/dashboards/dashboard-board.tsx
 msgid "Add a metric, a chart, or a view."
@@ -3907,8 +3930,8 @@ msgstr "bases"
 #: components/admin/people-file-dialog.tsx
 #: components/admin/reviews-tab.tsx
 #: components/shell/command-palette.tsx
-#: components/shell/home-page.tsx
 #: components/shell/sidebar.tsx
+#: components/shell/workspace-page.tsx
 msgid "Bases"
 msgstr "Bases"
 
@@ -3935,6 +3958,10 @@ msgstr "Bases and roles"
 #: components/admin/people-file-dialog.tsx
 msgid "Bases are written \"Base name:role\", with a role among owner, editor, commenter, viewer, each base once"
 msgstr "Bases are written \"Base name:role\", with a role among owner, editor, commenter, viewer, each base once"
+
+#: components/shell/workspace-page.tsx
+msgid "Bases live here. A role on a base is what lets someone open it."
+msgstr "Bases live here. A role on a base is what lets someone open it."
 
 #: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
@@ -5184,6 +5211,14 @@ msgstr "Create the address"
 msgid "Create the link"
 msgstr "Create the link"
 
+#: components/shell/workspace-page.tsx
+msgid "Create the team"
+msgstr "Create the team"
+
+#: components/shell/new-workspace-page.tsx
+msgid "Create the workspace"
+msgstr "Create the workspace"
+
 #: components/history/earlier.tsx
 msgctxt "what someone did"
 msgid "created"
@@ -5508,6 +5543,10 @@ msgstr "Delete field"
 msgid "Delete folder"
 msgstr "Delete folder"
 
+#: components/shell/workspace-page.tsx
+msgid "Delete it, and its teams"
+msgstr "Delete it, and its teams"
+
 #: components/shell/trash-dialog.tsx
 #: components/shell/trashed-bases.tsx
 msgid "Delete permanently"
@@ -5587,6 +5626,10 @@ msgstr "Delete the view “{name}”?"
 #: components/settings/webhooks-panel.tsx
 msgid "Delete the webhook “{name}”?"
 msgstr "Delete the webhook “{name}”?"
+
+#: components/shell/workspace-page.tsx
+msgid "Delete the workspace"
+msgstr "Delete the workspace"
 
 #: components/admin/base-admin-page.tsx
 msgid "Delete this base"
@@ -8188,6 +8231,10 @@ msgstr "Invite"
 msgid "Invite by email"
 msgstr "Invite by email"
 
+#: components/shell/workspace-page.tsx
+msgid "Invite someone to a base to add them here. Removing them leaves the roles they already have on those bases, and takes them out of the teams."
+msgstr "Invite someone to a base to add them here. Removing them leaves the roles they already have on those bases, and takes them out of the teams."
+
 #: components/admin/invitations-panel.tsx
 msgid "Invited by"
 msgstr "Invited by"
@@ -8895,6 +8942,7 @@ msgid "Load by source"
 msgstr "Load by source"
 
 #: app/providers.tsx
+#: components/shell/workspace-page.tsx
 msgid "Loading"
 msgstr "Loading"
 
@@ -9081,6 +9129,10 @@ msgstr "maintenance, sign-up, announcement, language, files, extensions, maps"
 msgid "Make {name} an administrator?"
 msgstr "Make {name} an administrator?"
 
+#: components/shell/workspace-page.tsx
+msgid "Make a member"
+msgstr "Make a member"
+
 #: components/settings/base-links.tsx
 msgid "Make a read-only link"
 msgstr "Make a read-only link"
@@ -9096,6 +9148,10 @@ msgstr "Make a token"
 #: components/admin/account-actions.tsx
 msgid "Make administrator"
 msgstr "Make administrator"
+
+#: components/shell/workspace-page.tsx
+msgid "Make an owner"
+msgstr "Make an owner"
 
 #: components/admin/permission-labels.ts
 msgid "Make and change dashboards and their widgets."
@@ -9203,6 +9259,10 @@ msgstr "Measured field"
 msgid "Median"
 msgstr "Median"
 
+#: components/shell/workspace-page.tsx
+msgid "Member"
+msgstr "Member"
+
 #: components/admin/trails.tsx
 msgid "Member of a group"
 msgstr "Member of a group"
@@ -9212,6 +9272,7 @@ msgstr "Member of a group"
 #: components/admin/group-page.tsx
 #: components/admin/permission-labels.ts
 #: components/settings/base-settings.tsx
+#: components/shell/workspace-page.tsx
 msgid "Members"
 msgstr "Members"
 
@@ -9407,6 +9468,10 @@ msgstr "Move left"
 msgid "Move north"
 msgstr "Move north"
 
+#: lib/errors.ts
+msgid "Move or delete the bases of this workspace first"
+msgstr "Move or delete the bases of this workspace first"
+
 #: components/shell/sidebar.tsx
 msgid "Move out of folder"
 msgstr "Move out of folder"
@@ -9512,6 +9577,7 @@ msgstr "N days ago"
 #: components/history/earlier.tsx
 #: components/settings/webhooks-panel.tsx
 #: components/shell/new-table-dialog.tsx
+#: components/shell/new-workspace-page.tsx
 #: components/table/automations-page.tsx
 #: components/table/circuit-editor.tsx
 msgid "Name"
@@ -9536,6 +9602,10 @@ msgstr "Name of step {n}"
 #: components/admin/sign-in-trail.tsx
 msgid "Name of the instance"
 msgstr "Name of the instance"
+
+#: components/shell/workspace-page.tsx
+msgid "Name of the workspace"
+msgstr "Name of the workspace"
 
 #: components/admin/accounts-tab.tsx
 #: components/admin/support-tab.tsx
@@ -9623,8 +9693,13 @@ msgstr "New automation"
 #: components/shell/new-base-page.tsx
 #: components/shell/sidebar.tsx
 #: components/shell/welcome-page.tsx
+#: components/shell/workspace-page.tsx
 msgid "New base"
 msgstr "New base"
+
+#: components/shell/workspace-page.tsx
+msgid "New base in this workspace"
+msgstr "New base in this workspace"
 
 #: components/dashboards/dashboard-list.tsx
 msgid "New dashboard"
@@ -9688,6 +9763,10 @@ msgstr "New step"
 msgid "New table in {name}"
 msgstr "New table in {name}"
 
+#: components/shell/workspace-page.tsx
+msgid "New team"
+msgstr "New team"
+
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/scim-tab.tsx
 msgid "New token"
@@ -9700,6 +9779,11 @@ msgstr "New view"
 #: components/settings/webhooks-panel.tsx
 msgid "New webhook"
 msgstr "New webhook"
+
+#: components/shell/home-page.tsx
+#: components/shell/new-workspace-page.tsx
+msgid "New workspace"
+msgstr "New workspace"
 
 #: components/admin/sign-in-trail.tsx
 #: components/admin/trails.tsx
@@ -9890,6 +9974,7 @@ msgid "No base yet. Give them a role on one below."
 msgstr "No base yet. Give them a role on one below."
 
 #: components/shell/sidebar.tsx
+#: components/shell/workspace-page.tsx
 msgid "No bases yet."
 msgstr "No bases yet."
 
@@ -10815,6 +10900,10 @@ msgstr "Open the row, with its comments and history. A right-click shows a cell'
 msgid "Open the table"
 msgstr "Open the table"
 
+#: components/shell/home-page.tsx
+msgid "Open the workspace"
+msgstr "Open the workspace"
+
 #: components/admin/open-base.tsx
 msgid "Open this base to read it?"
 msgstr "Open this base to read it?"
@@ -10987,6 +11076,7 @@ msgstr "Owned by {owners}"
 
 #: components/admin/webhooks-tab.tsx
 #: components/settings/role-label.ts
+#: components/shell/workspace-page.tsx
 msgid "Owner"
 msgstr "Owner"
 
@@ -11929,6 +12019,7 @@ msgstr "Reload the page"
 #: components/reviews/review-lines.tsx
 #: components/settings/base-settings.tsx
 #: components/settings/notification-preferences.tsx
+#: components/shell/workspace-page.tsx
 #: components/table/automations-page.tsx
 #: components/table/view-tools.tsx
 msgid "Remove"
@@ -12104,6 +12195,7 @@ msgstr "Removes your sign-in and attributes your audit history and comments to a
 
 #: components/dashboards/dashboard-board.tsx
 #: components/shell/sidebar.tsx
+#: components/shell/workspace-page.tsx
 #: components/table/view-tabs.tsx
 msgid "Rename"
 msgstr "Rename"
@@ -14688,6 +14780,10 @@ msgstr "Tasks"
 #: components/fields/option-color.tsx
 msgid "Teal"
 msgstr "Teal"
+
+#: components/shell/workspace-page.tsx
+msgid "Teams"
+msgstr "Teams"
 
 #: components/admin/admin-sections.ts
 msgid "teams, members"
@@ -18133,6 +18229,20 @@ msgstr "without values"
 #: components/admin/limits-tab.tsx
 msgid "Work in the background and live connections"
 msgstr "Work in the background and live connections"
+
+#: components/shell/home-page.tsx
+#: components/shell/sidebar.tsx
+#: components/shell/workspace-page.tsx
+msgid "Workspace"
+msgstr "Workspace"
+
+#: components/shell/sidebar.tsx
+msgid "Workspace {name}"
+msgstr "Workspace {name}"
+
+#: lib/errors.ts
+msgid "Workspace not found"
+msgstr "Workspace not found"
 
 #: components/settings/api-docs.tsx
 msgid "Write"

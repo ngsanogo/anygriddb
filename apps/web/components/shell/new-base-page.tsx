@@ -87,7 +87,11 @@ const ACCEPT: Partial<Record<Source, string>> = {
  * a table. A user without a second factor is sent to the settings first,
  * as the API would refuse.
  */
-export function NewBasePage(props: { step?: NewBaseStep; from?: Source }) {
+export function NewBasePage(props: {
+  step?: NewBaseStep;
+  from?: Source;
+  workspaceId?: string;
+}) {
   const { t } = useLingui();
   const session = useSession();
   const user = session.data;
@@ -100,6 +104,7 @@ export function NewBasePage(props: { step?: NewBaseStep; from?: Source }) {
             step={props.step}
             from={props.from ?? "start"}
             mfaEnrolled={user.mfaEnrolled || !user.mfaForBases}
+            workspaceId={props.workspaceId}
           />
         ) : (
           <EmptyState
@@ -116,6 +121,7 @@ function NewBaseForm(props: {
   step: NewBaseStep | undefined;
   from: Source;
   mfaEnrolled: boolean;
+  workspaceId?: string;
 }) {
   const { t } = useLingui();
   const errorText = useErrorText();
@@ -416,6 +422,7 @@ function NewBaseForm(props: {
         name: name.trim(),
         template: template || undefined,
         sourceId: home || undefined,
+        ...(props.workspaceId ? { workspaceId: props.workspaceId } : {}),
       });
       await invalidate();
       leave.release();

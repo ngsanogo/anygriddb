@@ -7,8 +7,11 @@
 import { migrateDb } from "@anygriddb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
-import { catalogBefore } from "../data/catalog-before.test-helpers.js";
-import { insertBase, insertTable } from "../data/schema-ops.js";
+import {
+  baseBeforeWorkspaces,
+  catalogBefore,
+} from "../data/catalog-before.test-helpers.js";
+import { insertTable } from "../data/schema-ops.js";
 
 const hash = (n: number) => n.toString(16).padStart(64, "0");
 
@@ -22,7 +25,7 @@ describe("feeds, links and inbound secrets from the tables before them", () => {
         returning id
       `.execute(db);
       const [ada = "", bea = ""] = people.map((row) => row.id);
-      const base = await insertBase(db, ada, { name: "Lab" });
+      const base = await baseBeforeWorkspaces(db, ada, "Lab");
       const table = await insertTable(db, ada, {
         baseId: base.id,
         name: "Things",

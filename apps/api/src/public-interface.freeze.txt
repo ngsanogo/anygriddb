@@ -522,6 +522,9 @@ refusal unknown_view 400
 refusal unknown_column 400
 refusal unknown_dashboard 400
 refusal unknown_group 400
+refusal unknown_workspace 400
+refusal workspace_has_bases 409
+refusal workspace_keeps_owner 400
 refusal unknown_widget 400
 refusal unknown_share 400
 refusal form_closed 403

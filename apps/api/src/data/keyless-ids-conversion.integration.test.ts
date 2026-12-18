@@ -8,8 +8,11 @@ import { migrateDb } from "@anygriddb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { withAudit } from "./audit-context.js";
-import { catalogBefore, MIGRATIONS } from "./catalog-before.test-helpers.js";
-import { insertBase } from "./schema-ops.js";
+import {
+  MIGRATIONS,
+  baseBeforeWorkspaces,
+  catalogBefore,
+} from "./catalog-before.test-helpers.js";
 
 const md5 = (text: string) => createHash("md5").update(text).digest("hex");
 const asUuid = (hex: string) =>
@@ -24,7 +27,7 @@ describe("the ids of a client's view without a key", () => {
         values ('ada@example.org', 'Ada') returning id
       `.execute(db);
       const ada = people[0]?.id ?? "";
-      const base = await insertBase(db, ada, { name: "Plant" });
+      const base = await baseBeforeWorkspaces(db, ada, "Plant");
       const { keyless, keyed } = await withAudit(
         db,
         { userId: ada },

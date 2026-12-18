@@ -7,6 +7,7 @@ import { recordAuthEvent } from "../auth/auth-events.js";
 import { assertKeepsPasswordAdmin } from "../auth/sso-only.js";
 import { dropFailedTasksOf } from "../queue/jobs.js";
 import { bindRole, soleOwnerBases } from "./members.js";
+import { keepWorkspaceOwner } from "./workspaces.js";
 import { withTransactionRetry } from "./retry.js";
 
 /**
@@ -149,10 +150,9 @@ export async function eraseAccount(
         account.disabledAt = new Date();
       }
       const owned = await soleOwnerBases(tx, userId);
+      let successorId: string | undefined;
       if (owned.length > 0) {
-        const successorId = admin
-          ? await successorOf(tx, userId, admin)
-          : undefined;
+        successorId = admin ? await successorOf(tx, userId, admin) : undefined;
         if (!admin || successorId === undefined) {
           throw new AppError(
             "invalid_owner",
@@ -180,6 +180,7 @@ export async function eraseAccount(
       await sql`select set_config('anygrid.reason', 'Account erasure', true)`.execute(
         tx,
       );
+      await keepWorkspaceOwner(tx, userId, successorId);
       // Comments are the table's conversation, as cell values are its data:
       // the bodies stay under the tombstone; a manager deletes one if the
       // text itself must leave.

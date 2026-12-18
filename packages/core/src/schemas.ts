@@ -112,6 +112,8 @@ export const createBaseInputSchema = z.object({
    * be chosen.
    */
   sourceId: z.uuid().optional(),
+  /** Where the base is created. Absent: the caller's only workspace, or a new one. */
+  workspaceId: z.uuid().optional(),
 });
 
 export const updateBaseInputSchema = z.object({
@@ -119,6 +121,63 @@ export const updateBaseInputSchema = z.object({
   name: labelSchema.optional(),
   description: descriptionSchema.nullable().optional(),
 });
+
+export const createWorkspaceInputSchema = z
+  .object({
+    name: labelSchema,
+    description: descriptionSchema.optional(),
+  })
+  .strict();
+
+export const updateWorkspaceInputSchema = z
+  .object({
+    workspaceId: z.uuid(),
+    name: labelSchema.optional(),
+    description: descriptionSchema.nullable().optional(),
+  })
+  .strict();
+
+export const workspaceIdInputSchema = z
+  .object({ workspaceId: z.uuid() })
+  .strict();
+
+export const workspaceMemberInputSchema = z
+  .object({
+    workspaceId: z.uuid(),
+    userId: z.uuid(),
+    role: z.enum(["owner", "member"]),
+  })
+  .strict();
+
+export const workspaceUserInputSchema = z
+  .object({
+    workspaceId: z.uuid(),
+    userId: z.uuid(),
+  })
+  .strict();
+
+export const createTeamInputSchema = z
+  .object({
+    workspaceId: z.uuid(),
+    name: labelSchema,
+    description: descriptionSchema.optional(),
+  })
+  .strict();
+
+export const teamMemberInputSchema = z
+  .object({
+    workspaceId: z.uuid(),
+    teamId: z.uuid(),
+    userId: z.uuid(),
+  })
+  .strict();
+
+export const moveBaseInputSchema = z
+  .object({
+    baseId: z.uuid(),
+    workspaceId: z.uuid(),
+  })
+  .strict();
 
 export const deleteBaseInputSchema = z.object({ baseId: z.uuid() });
 

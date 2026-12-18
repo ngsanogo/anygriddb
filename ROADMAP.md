@@ -4,6 +4,8 @@ What works today, what is known not to, and what comes next.
 
 ## Done
 
+Workspaces sit above bases. A team is a group of one workspace, and can be given a role only on that workspace's bases (ADR 0209). Belonging to a workspace does not open a base.
+
 | Area           | What works                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Read engine    | One SQL query per page; formulas, lookups, rollups, and link labels compiled to SQL; offset paging with a total; `rows.get` by ids                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -108,8 +110,7 @@ work below decides. Why each piece is as it is: the
 A row moves up only when it unblocks another.
 
 1. Administration: 43 on request.
-2. Views and organisation: 8, later.
-3. Applications and languages: 105 once its languages are chosen; 106
+2. Applications and languages: 105 once its languages are chosen; 106
    once decided.
 
 ### Applications and languages
@@ -129,12 +130,6 @@ no command line and no access to the database.
 | #   | What                                               | Effort | Notes                                                                                                                                                                    |
 | --- | -------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 43  | The backup of any base started by an administrator | M      | A base's own backup is its owner's to make (ADR 0039). An administrator opens a base to read it, and its owner is told (ADR 0189): the file would leave by the same door |
-
-### Views and organisation
-
-| #   | What                               | Effort | Notes                                                                                                                                                                               |
-| --- | ---------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 8   | Workspaces (and teams) above bases | L      | Bases stay the top level of membership until someone needs more: a new level in the model is to be decided first (ADR 0017 notes the cost of cross-base links inside one workspace) |
 
 ## Non-goals
 

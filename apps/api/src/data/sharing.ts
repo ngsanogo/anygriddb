@@ -26,6 +26,7 @@ import {
   MADE_COLUMNS,
 } from "./made-roles.js";
 import { readGateSettings } from "../settings.js";
+import { ensureWorkspaceMember } from "./workspaces.js";
 
 const INVITATION_TTL_MS = ceilingOf("protocol.invitation_ms");
 const SHARE_ACCESS_TTL_MS = ceilingOf("protocol.link_unlocked_ms");
@@ -268,6 +269,26 @@ export async function setTableRole(
     db,
     { userId: actorId, tableId: table.id, source: "web" },
     async (tx) => {
+      if (!("userId" in subject)) {
+        const base = await tx
+          .selectFrom("bases")
+          .select("workspaceId")
+          .where("id", "=", table.baseId)
+          .forUpdate()
+          .executeTakeFirst();
+        const group = await tx
+          .selectFrom("groups")
+          .select("workspaceId")
+          .where("id", "=", subject.groupId)
+          .executeTakeFirst();
+        if (
+          !base ||
+          !group ||
+          (group.workspaceId !== null && group.workspaceId !== base.workspaceId)
+        ) {
+          throw new AppError("unknown_group");
+        }
+      }
       if (role) {
         await tx
           .insertInto("attributions")
@@ -471,6 +492,7 @@ async function joinBase(
             givenBy: invitation.invitedBy,
           })
           .execute();
+        await ensureWorkspaceMember(tx, invitation.baseId, user.id);
       }
     },
   );

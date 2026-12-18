@@ -205,7 +205,7 @@ test("an owner invites an address, its account accepts, and reads what its permi
   await expect(
     guest
       .getByRole("navigation", { name: "Bases" })
-      .getByRole("link", { name: "Lab" }),
+      .getByRole("link", { name: "Lab", exact: true }),
   ).toBeVisible();
 
   // A role given until a day (ADR 0146): asked the day, it says it misses

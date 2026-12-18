@@ -189,6 +189,29 @@ export const catalogBaseProcedures = {
       const foldersOf = groupBy(folders, (folder) => folder.baseId);
       // Built once: per table, it would cost the catalog's size squared.
       const index = indexCatalog(rows);
+      const workspaceIds = [
+        ...new Set(baseRows.map((base) => base.workspaceId)),
+      ];
+      const [spaces, membership] =
+        workspaceIds.length === 0
+          ? [[], []]
+          : await Promise.all([
+              ctx.db
+                .selectFrom("workspaces")
+                .select(["id", "name"])
+                .where("id", "in", workspaceIds)
+                .execute(),
+              ctx.db
+                .selectFrom("workspaceMembers")
+                .select(["workspaceId", "role"])
+                .where("userId", "=", user.id)
+                .where("workspaceId", "in", workspaceIds)
+                .execute(),
+            ]);
+      const spaceName = new Map(spaces.map((space) => [space.id, space.name]));
+      const spaceRole = new Map(
+        membership.map((row) => [row.workspaceId, row.role]),
+      );
       return baseRows
         .sort(
           (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
@@ -197,6 +220,9 @@ export const catalogBaseProcedures = {
           id: base.id,
           name: base.name,
           description: base.description,
+          workspaceId: base.workspaceId,
+          workspaceName: spaceName.get(base.workspaceId) ?? null,
+          workspaceRole: spaceRole.get(base.workspaceId) ?? null,
           homeSchema: base.homeSchema,
           role: roleFor(bindings, "base", base.id),
           folders: (foldersOf.get(base.id) ?? [])

@@ -138,8 +138,8 @@ async function assertOwnersLeft(
 }
 
 /** The instance's groups, for administrators and for sharing a base. */
-export async function listGroups(db: Database) {
-  const rows = await db
+export async function listGroups(db: Database, workspaceId?: string) {
+  const query = db
     .selectFrom("groups as g")
     .select([
       "g.id",
@@ -153,10 +153,20 @@ export async function listGroups(db: Database) {
       // The bases it reaches now, by a role on each or on some of its tables.
       basesReached(sql<boolean>`r.group_id = g.id`).as("bases"),
     ])
+    .$if(workspaceId === undefined, (qb) =>
+      qb.where("g.workspaceId", "is", null),
+    )
+    .$if(workspaceId !== undefined, (qb) =>
+      qb.where((eb) =>
+        eb.or([
+          eb("g.workspaceId", "is", null),
+          eb("g.workspaceId", "=", workspaceId ?? ""),
+        ]),
+      ),
+    )
     .orderBy(sql`lower(g.display_name)`)
-    .limit(1_000)
-    .execute();
-  return rows;
+    .limit(1_000);
+  return query.execute();
 }
 
 /**
@@ -176,6 +186,7 @@ export async function getGroup(db: Database, groupId: string) {
       "updatedAt",
     ])
     .where("id", "=", groupId)
+    .where("workspaceId", "is", null)
     .executeTakeFirst();
   if (!group) throw new AppError("unknown_group");
   const [members, roles, tables] = await Promise.all([
@@ -308,20 +319,28 @@ export async function setGroupRole(
   actorId: string,
   input: { baseId: string; groupId: string; role: Given | null },
 ): Promise<{ previous: Given | null }> {
-  const base = await db
-    .selectFrom("bases")
-    .select("id")
-    .where("id", "=", input.baseId)
-    .where(liveBase())
-    .executeTakeFirst();
-  const group = await db
-    .selectFrom("groups")
-    .select("id")
-    .where("id", "=", input.groupId)
-    .executeTakeFirst();
-  if (!base || !group)
-    throw new AppError(base ? "unknown_group" : "unknown_base");
   return withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
+    // The base stays locked, so a move into another workspace cannot land
+    // between the check and the role.
+    const base = await tx
+      .selectFrom("bases")
+      .select(["id", "workspaceId"])
+      .where("id", "=", input.baseId)
+      .where(liveBase())
+      .forUpdate()
+      .executeTakeFirst();
+    const group = await tx
+      .selectFrom("groups")
+      .select(["id", "workspaceId"])
+      .where("id", "=", input.groupId)
+      .executeTakeFirst();
+    if (!base || !group) {
+      throw new AppError(base ? "unknown_group" : "unknown_base");
+    }
+    // A team reaches only the bases of its own workspace.
+    if (group.workspaceId !== null && group.workspaceId !== base.workspaceId) {
+      throw new AppError("unknown_group");
+    }
     const owned = await ownedThroughGroup(tx, input.groupId);
     const before = await tx
       .selectFrom("attributions as r")
@@ -375,10 +394,10 @@ async function requireLocalGroup(
 ): Promise<{ id: string }> {
   const group = await tx
     .selectFrom("groups")
-    .select(["id", "provider"])
+    .select(["id", "provider", "workspaceId"])
     .where("id", "=", groupId)
     .executeTakeFirst();
-  if (!group) throw new AppError("unknown_group");
+  if (!group || group.workspaceId !== null) throw new AppError("unknown_group");
   if (!isLocalGroup(group.provider)) throw new AppError("group_provisioned");
   return { id: group.id };
 }

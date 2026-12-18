@@ -1,4 +1,5 @@
 import { catalogAccessProcedures } from "./catalog-access-router.js";
+import { catalogWorkspaceProcedures } from "./catalog-workspaces-router.js";
 import { catalogBaseProcedures } from "./catalog-bases-router.js";
 import { catalogFieldProcedures } from "./catalog-fields-router.js";
 import { catalogSharingProcedures } from "./catalog-sharing-router.js";
@@ -14,6 +15,7 @@ import { t } from "./init.js";
  */
 export const catalogRouter = t.router({
   ...catalogBaseProcedures,
+  ...catalogWorkspaceProcedures,
   ...catalogTableProcedures,
   ...catalogFieldProcedures,
   ...catalogViewProcedures,

@@ -44,6 +44,8 @@ export const EXCEPTIONS = {
     "The account about itself: its profile, factors, sessions, tokens, notifications and shortcuts",
   ownBases:
     "What a signed-in person reads of the bases they reach, each one by what it gives them",
+  workspaces:
+    "A workspace's members and teams: membership is checked on the workspace, and it grants no role on a base",
   proof:
     "The proof every change of Administration asks for, by whoever may change something there",
   instance: "Work the instance does for itself, in no one's name",

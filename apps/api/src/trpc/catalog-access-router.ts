@@ -230,13 +230,20 @@ export const catalogAccessProcedures = {
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
         await guardBase(ctx, input.baseId, "members.manage");
+        const base = await ctx.db
+          .selectFrom("bases")
+          .select("workspaceId")
+          .where("id", "=", input.baseId)
+          .executeTakeFirst();
         return {
           roles: await listGroupRoles(ctx.db, input.baseId),
-          groups: (await listGroups(ctx.db)).map((group) => ({
-            id: group.id,
-            displayName: group.displayName,
-            members: group.members,
-          })),
+          groups: (await listGroups(ctx.db, base?.workspaceId)).map(
+            (group) => ({
+              id: group.id,
+              displayName: group.displayName,
+              members: group.members,
+            }),
+          ),
         };
       }),
     ),

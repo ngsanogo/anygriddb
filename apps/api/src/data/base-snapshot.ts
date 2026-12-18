@@ -1555,14 +1555,25 @@ async function restoreGroups(
     }),
   ];
   if (named.length === 0) return;
+  const baseSpace = await db
+    .selectFrom("bases")
+    .select("workspaceId")
+    .where("id", "=", baseId)
+    .executeTakeFirst();
   const here = new Set(
     (
       await db
         .selectFrom("groups")
-        .select("id")
+        .select(["id", "workspaceId"])
         .where("id", "in", [...new Set(named.map((item) => item.group))])
         .execute()
-    ).map((group) => group.id),
+    )
+      .filter(
+        (group) =>
+          group.workspaceId === null ||
+          group.workspaceId === baseSpace?.workspaceId,
+      )
+      .map((group) => group.id),
   );
   const given = named.flatMap((item) => {
     const role = givenBack(item.role, restoring.made);

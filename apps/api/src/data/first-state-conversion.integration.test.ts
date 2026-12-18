@@ -7,8 +7,11 @@ import { migrateDb } from "@anygriddb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { withAudit } from "./audit-context.js";
-import { catalogBefore } from "./catalog-before.test-helpers.js";
-import { insertBase, insertTable } from "./schema-ops.js";
+import {
+  baseBeforeWorkspaces,
+  catalogBefore,
+} from "./catalog-before.test-helpers.js";
+import { insertTable } from "./schema-ops.js";
 
 describe("tables whose circuit began with another state", () => {
   it("take new rows again, in that state", async () => {
@@ -19,7 +22,7 @@ describe("tables whose circuit began with another state", () => {
         values ('ada@example.org', 'Ada') returning id
       `.execute(db);
       const ada = rows[0]?.id ?? "";
-      const base = await insertBase(db, ada, { name: "Work" });
+      const base = await baseBeforeWorkspaces(db, ada, "Work");
       const table = async (name: string) => {
         const { id } = await insertTable(db, ada, {
           baseId: base.id,

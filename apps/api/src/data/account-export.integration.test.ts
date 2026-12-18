@@ -137,7 +137,10 @@ describe("an account's data export", () => {
     expect(text).not.toMatch(/tokenHash|ciphertext|passwordHash/i);
     const parsed = JSON.parse(text) as {
       excludes: string[];
-      memberships: { bases: Array<{ id: string; role: string }> };
+      memberships: {
+        bases: Array<{ id: string; role: string }>;
+        workspaces: Array<{ role: string }>;
+      };
       accesses: Array<Record<string, unknown>>;
       comments: Array<Record<string, unknown>>;
       writes: Array<{
@@ -153,6 +156,10 @@ describe("an account's data export", () => {
     expect(parsed.memberships.bases).toContainEqual(
       expect.objectContaining({ id: baseId, role: "owner" }),
     );
+    // The workspace their base went into, which they own.
+    expect(parsed.memberships.workspaces).toEqual([
+      expect.objectContaining({ role: "owner" }),
+    ]);
     expect(parsed.accesses).toEqual([
       expect.objectContaining({ kind: "api_token", name: "Leaving token" }),
     ]);

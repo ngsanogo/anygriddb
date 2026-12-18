@@ -394,6 +394,7 @@ export interface Bases {
   id: Generated<string>;
   name: string;
   purgeStartedAt: Timestamp | null;
+  workspaceId: string;
 }
 
 export interface BindingsBeforeUnion {
@@ -692,6 +693,7 @@ export interface Groups {
   id: Generated<string>;
   provider: string | null;
   updatedAt: Generated<Timestamp>;
+  workspaceId: string | null;
 }
 
 export interface InstallationTokens {
@@ -1339,6 +1341,23 @@ export interface Webhooks {
   watchColumns: string[] | null;
 }
 
+export interface WorkspaceMembers {
+  createdAt: Generated<Timestamp>;
+  role: string;
+  userId: string;
+  workspaceId: string;
+}
+
+export interface Workspaces {
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  deletedAt: Timestamp | null;
+  deletedBy: string | null;
+  description: string | null;
+  id: Generated<string>;
+  name: string | null;
+}
+
 export interface DB {
   accessReviewLines: AccessReviewLines;
   accessReviews: AccessReviews;
@@ -1435,4 +1454,6 @@ export interface DB {
   webauthnChallenges: WebauthnChallenges;
   webauthnCredentials: WebauthnCredentials;
   webhooks: Webhooks;
+  workspaceMembers: WorkspaceMembers;
+  workspaces: Workspaces;
 }
