@@ -484,7 +484,7 @@ export function linkedRowsSql(ctx: ExprContext, linked: LinkedRows): string[] {
     const ids = `select ${keySql(set.target, far)} from ${readTableSql(linked.table)} ${own}, ${source.from} where ${source.where} and ${own}."id" in (select "id" from ${quoteIdent(linked.page)})`;
     const columns = [
       keySql(set.target, rows),
-      ...stableOrderSql(set.target, rows),
+      ...stableOrderSql(set.target, rows, ctx.params),
       ...[...set.values.values(), ...set.keeps.values()].map(
         (value) => `${value.typed.sql} as ${quoteIdent(value.name)}`,
       ),
@@ -969,7 +969,7 @@ function labelSql(
     isRelationType(primary.fieldType) ||
     stack.length >= MAX_STACK
   ) {
-    return ctx.d.keyText(idSql(table, alias));
+    return ctx.d.keyText(idSql(table, alias, ctx.params));
   }
   const typed = compileColumn(ctx, table, alias, primary, stack);
   return `coalesce(${asText(ctx, typed)}, '')`;
@@ -994,11 +994,11 @@ export function linksJsonSql(
     `${table.id}:${column.name}`,
   ]);
   const links = ctx.d.linksAgg({
-    id: idSql(target, inner),
+    id: idSql(target, inner, ctx.params),
     label,
     from: source.from,
     where: `${source.where}${scopeAnd(ctx, target, inner)}`,
-    order: stableOrderSql(target, inner),
+    order: stableOrderSql(target, inner, ctx.params),
   });
   const shown = ctx.shown?.(table, column, alias);
   return shown
@@ -1184,8 +1184,8 @@ function compileVisibleColumn(
       // A client table's id is text already.
       return {
         sql: table.external
-          ? idSql(table, alias)
-          : ctx.d.keyText(idSql(table, alias)),
+          ? idSql(table, alias, ctx.params)
+          : ctx.d.keyText(idSql(table, alias, ctx.params)),
         kind: "text",
       };
     case "links": {
@@ -1200,7 +1200,7 @@ function compileVisibleColumn(
         element: label,
         from: source.from,
         where: `${source.where}${scopeAnd(ctx, target, inner)}`,
-        order: stableOrderSql(target, inner),
+        order: stableOrderSql(target, inner, ctx.params),
       };
       return {
         sql: ctx.d.listAgg({ ...rows, kind: "text" }),
@@ -1403,10 +1403,10 @@ function compileComputed(
     return computedWithoutArrays(ctx, fn, value, {
       from: source.from,
       where: `${source.where}${kept}`,
-      order: stableOrderSql(target, inner),
+      order: stableOrderSql(target, inner, ctx.params),
     });
   }
-  const order = `order by ${stableOrderSql(rows, inner).join(", ")}`;
+  const order = `order by ${stableOrderSql(rows, inner, ctx.params).join(", ")}`;
   const where = `where ${source.where}${kept}`;
   const scope = `from ${source.from} ${where}`;
   // Each linked row's values, one row each: written whole, never by a
@@ -4169,7 +4169,7 @@ function compileCall(
       );
     }
     case "record_id":
-      return textResult(d.keyText(idSql(table, alias)));
+      return textResult(d.keyText(idSql(table, alias, ctx.params)));
     case "autonumber":
       return number(
         d.name === "postgres"

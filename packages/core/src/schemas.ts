@@ -228,6 +228,19 @@ export const previewConversionInputSchema = z.object({
   timeZone: timeZoneInputSchema.optional(),
 });
 
+/** How many rows one search of a base may return. */
+export const FIND_HITS = ceilingOf("find.hits");
+
+/**
+ * A search of the rows of one base. Two characters at least: one character
+ * matches too much of every table to be worth the reads.
+ */
+export const rowsFindInputSchema = z.object({
+  baseId: z.uuid(),
+  search: z.string().trim().min(2).max(200),
+  limit: z.int().min(1).max(FIND_HITS).default(FIND_HITS),
+});
+
 export const rowsReadInputSchema = z.object({
   tableId: z.uuid(),
   viewId: z.uuid().optional(),

@@ -1,8 +1,8 @@
-import { Button, Input, Label } from "@anygriddb/ui";
+import { Button, Input } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, Trash2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
-import { useState, type SubmitEvent } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { useCopy } from "../../lib/clipboard";
 import { mayRead, useCatalog, useSession } from "../../lib/session";
@@ -11,6 +11,7 @@ import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { NotebookPage, RuledSection } from "../shell/notebook-page";
 import { NotificationPreferences } from "./notification-preferences";
+import { PasswordForm } from "./password-form";
 import { ProfileForm } from "./profile-form";
 import { SecondFactorSetup } from "./second-factor";
 import { useLingui } from "@lingui/react/macro";
@@ -43,9 +44,6 @@ export function AccountSettings() {
   const instance = useQuery(api.auth.instance.queryOptions());
   const tokenMaxDays = instance.data?.tokenMaxDays ?? 365;
   const minLength = instance.data?.passwordMinLength ?? 12;
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [again, setAgain] = useState("");
   const [erasePassword, setErasePassword] = useState("");
   const [eraseCode, setEraseCode] = useState("");
   const [confirmErase, setConfirmErase] = useState(false);
@@ -106,59 +104,7 @@ export function AccountSettings() {
           title={t`Password`}
           description={t`At least ${{ minLength }} characters, and not a common password. Changing it signs you out everywhere else.`}
         >
-          <form
-            className="flex max-w-sm flex-col gap-2"
-            onSubmit={(event: SubmitEvent) => {
-              event.preventDefault();
-              void run(async () => {
-                if (next !== again) {
-                  toast.error(t`The two new passwords differ`);
-                  return;
-                }
-                await trpc.auth.changePassword.mutate({
-                  current,
-                  password: next,
-                });
-                setCurrent("");
-                setNext("");
-                setAgain("");
-                toast.success(t`Password changed. Your other sessions ended.`);
-              });
-            }}
-          >
-            <Label htmlFor="password-current">{t`Current password`}</Label>
-            <Input
-              id="password-current"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={current}
-              onChange={(event) => setCurrent(event.target.value)}
-            />
-            <Label htmlFor="password-new">{t`New password`}</Label>
-            <Input
-              id="password-new"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={minLength}
-              value={next}
-              onChange={(event) => setNext(event.target.value)}
-            />
-            <Label htmlFor="password-again">{t`New password, again`}</Label>
-            <Input
-              id="password-again"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={minLength}
-              value={again}
-              onChange={(event) => setAgain(event.target.value)}
-            />
-            <Button type="submit" className="self-start">
-              {t`Change the password`}
-            </Button>
-          </form>
+          <PasswordForm minLength={minLength} />
         </RuledSection>
       ) : null}
       <RuledSection

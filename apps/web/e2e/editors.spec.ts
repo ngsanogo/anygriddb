@@ -503,11 +503,14 @@ test.describe("a colour and a place", () => {
     await page.keyboard.press("Enter");
     expect(await saved).toContain('"tint":"#aabbcc"');
     await expect(cell(page, "tint")).toContainText("#aabbcc");
-    // What is no colour is refused, and the cell keeps what it had.
+    // What is no colour is refused, said with one that would do, and the
+    // cell keeps what it had.
     await cell(page, "tint").click();
     await page.keyboard.type("blue");
     await page.keyboard.press("Enter");
-    await expect(page.getByText("Invalid value for Tint")).toBeVisible();
+    await expect(
+      page.getByText("“Tint” takes a colour, such as #1f3fae"),
+    ).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(cell(page, "tint")).toContainText("#aabbcc");
     // The picker writes the same cell, and going to it does not end the edit.

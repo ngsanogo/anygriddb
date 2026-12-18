@@ -1,6 +1,8 @@
+import { POOL_WAIT_MS } from "@anygriddb/db";
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { describe, expect, it } from "vitest";
 import { quietError } from "../logged-error.js";
-import { queueLogger } from "./worker.js";
+import { openQueuePool, queueLogger } from "./worker.js";
 
 /** The lines the queue's logger writes, as `[level, fields, message]`. */
 function recorded() {
@@ -17,6 +19,44 @@ function recorded() {
   });
   return { lines, logger };
 }
+
+describe("the queue's pool", () => {
+  it("waits for a connection at most as long as a request does", async () => {
+    const pool = openQueuePool("postgres://ag:ag@127.0.0.1:1/ag", {
+      max: 1,
+      connectionTimeoutMillis: 0,
+    });
+    expect(pool.options.connectionTimeoutMillis).toBe(POOL_WAIT_MS);
+    await pool.end();
+  });
+
+  it("gives up on a database that accepts the connection and never signs in", async () => {
+    const sockets: Socket[] = [];
+    const server = createServer((socket) => {
+      sockets.push(socket);
+    });
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const { port } = server.address() as AddressInfo;
+    const pool = openQueuePool(
+      `postgres://ag:ag@127.0.0.1:${String(port)}/ag`,
+      { max: 1 },
+      200,
+    );
+    pool.on("error", () => undefined);
+    const started = Date.now();
+    await expect(pool.query("select 1")).rejects.toThrow(/timeout/i);
+    expect(Date.now() - started).toBeLessThan(5_000);
+    await pool.end();
+    for (const socket of sockets) socket.destroy();
+    await new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve();
+      });
+    });
+  });
+});
 
 describe("a line of the queue", () => {
   it("does not quote the failure it speaks of", () => {

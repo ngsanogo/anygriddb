@@ -16,7 +16,7 @@ import { GridTips } from "../grid/grid-tips";
 import { GridView } from "../grid/grid-view";
 import { RecordPanel } from "../record/record-panel";
 import { LoadFailed } from "../shell/load-failed";
-import { EmptyState } from "../shell/notebook-page";
+import { NotShared } from "../shell/not-shared";
 import { ProductTour } from "../shell/product-tour";
 import { RowCards } from "../views/row-cards";
 import type { ViewProps } from "../views/view-common";
@@ -62,20 +62,11 @@ const NO_COLUMNS: readonly CatalogColumn[] = [];
  * page offered to try again what it would refuse again.
  */
 export function TableWorkspace(props: TableWorkspaceProps) {
-  const { t } = useLingui();
   const catalog = useCatalog();
-  const theirs = catalog.data
-    ?.find((base) => base.id === props.baseId)
-    ?.tables.some((table) => table.id === props.tableId);
+  const base = catalog.data?.find((item) => item.id === props.baseId);
+  const theirs = base?.tables.some((table) => table.id === props.tableId);
   if (catalog.data && !theirs) {
-    return (
-      <div className="flex-1 overflow-y-auto p-6">
-        <EmptyState
-          title={t`This table is not available.`}
-          description={t`This table does not exist or is not shared with you.`}
-        />
-      </div>
-    );
+    return <NotShared table baseId={base ? props.baseId : undefined} />;
   }
   return <OpenTable {...props} />;
 }
@@ -353,11 +344,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     );
   }
   if (!base || !table) {
-    return (
-      <p className="p-6 text-sm text-muted-foreground">
-        {t`This table does not exist or is not shared with you.`}
-      </p>
-    );
+    return <NotShared table baseId={base ? baseId : undefined} />;
   }
 
   const contextValue: TableContextValue = {

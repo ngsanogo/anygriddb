@@ -7,6 +7,7 @@ import { useLingui } from "@lingui/react/macro";
 import { lazy, Suspense, useRef } from "react";
 import type { CatalogColumn, CatalogTable } from "../../lib/types";
 import { FieldIcon } from "./field-meta";
+import { DRAFT_SPOT_CONTROLS } from "./field-draft";
 import type { SettingsProps } from "./field-settings";
 import type { FormulaEditorHandle } from "./formula-editor";
 import { FormulaHelpPanel } from "./formula-help-panel";
@@ -71,6 +72,7 @@ export function formulaScope(
 export function FormulaSettings({
   draft,
   set,
+  problems,
   table,
   editing,
   scope,
@@ -103,6 +105,10 @@ export function FormulaSettings({
             refs={scope.refs}
             label={t`Formula`}
             describedBy="formula-help"
+            id={DRAFT_SPOT_CONTROLS.formula}
+            missing={
+              problems?.has("formula") ? t`Write the formula.` : undefined
+            }
             engine={scope.typeContext.engine}
             typeContext={scope.typeContext}
             saved={

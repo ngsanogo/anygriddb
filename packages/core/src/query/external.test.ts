@@ -318,7 +318,12 @@ describe("reading a client's table", () => {
         },
         { after: "0cc175b9c0f1b6a831c399e269772661" },
       );
-      expect(keyless.text).toContain(`q."ag_order_0" > $1`);
+      const secret = "ab".repeat(16);
+      expect(keyless.text).not.toContain(secret);
+      expect(keyless.text).toContain("convert(varchar(32), $1)");
+      expect(keyless.text).toContain(`q."ag_order_0" > $2`);
+      expect(keyless.values[0]).toBe(secret);
+      expect(keyless.values[1]).toBe("0cc175b9c0f1b6a831c399e269772661");
     });
 
     it("refuses to start after a row of its own table, or in another order", () => {

@@ -2,15 +2,24 @@ import { type ChildProcess, fork } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { AppError, type ImportFormat, ceilingOf } from "@anygriddb/core";
+import {
+  AppError,
+  IMPORT_FORMATS,
+  type ImportFormat,
+  type InferredField,
+  ceilingOf,
+  isFieldType,
+  isWritableType,
+} from "@anygriddb/core";
 import { confinedArgs } from "./confined-process.js";
 import { folderPrefix } from "./files/local-folder.js";
-import type {
-  ImportPreview,
-  Inflation,
-  SheetRow,
-  SheetShape,
-  WorkbookSheet,
+import {
+  IMPORT_LIMITS,
+  type ImportPreview,
+  type Inflation,
+  type SheetRow,
+  type SheetShape,
+  type WorkbookSheet,
 } from "./import-file.js";
 import { assertZipFileWithinLimits, type ZipLimits } from "./zip-limits.js";
 
@@ -148,6 +157,321 @@ export type ReaderTask =
       inflated: Inflation;
     };
 
+const FORMATS = new Set<string>(IMPORT_FORMATS);
+/** A cell arrives held to one character past the most a field keeps. */
+const MAX_CELL = IMPORT_LIMITS.maxCell + 1;
+
+/** A value the reader may send: JSON, and `undefined`, which its rows hold. */
+function plainReply(value: unknown, depth: number): boolean {
+  if (depth > 12) return false;
+  if (value === undefined || value === null || typeof value === "boolean") {
+    return true;
+  }
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value === "string") return value.length <= 2_000_000;
+  if (Array.isArray(value)) {
+    return (
+      value.length <= 100_000 &&
+      value.every((item) => plainReply(item, depth + 1))
+    );
+  }
+  if (typeof value !== "object") return false;
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  const entries = Object.entries(value);
+  return (
+    entries.length <= 200 &&
+    entries.every(([, item]) => plainReply(item, depth + 1))
+  );
+}
+
+function whole(value: unknown, max: number): number | undefined {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= max
+    ? value
+    : undefined;
+}
+
+function texts(
+  value: unknown,
+  max: number,
+  longest = MAX_CELL,
+): string[] | undefined {
+  if (!Array.isArray(value) || value.length > max) return undefined;
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string" || item.length > longest) return undefined;
+    out.push(item);
+  }
+  return out;
+}
+
+/** The shape, rebuilt from the fields it keeps. Anything else is dropped. */
+function cleanShape(value: unknown): SheetShape | undefined {
+  if (!plainReply(value, 0) || value === null || typeof value !== "object") {
+    return undefined;
+  }
+  const shape = value as Record<string, unknown>;
+  const headers = texts(shape.headers, 500);
+  const headerLine = whole(shape.headerLine, 1_000_000);
+  const total = whole(shape.total, 1_000_000_000);
+  if (
+    typeof shape.format !== "string" ||
+    !FORMATS.has(shape.format) ||
+    !headers ||
+    headerLine === undefined ||
+    total === undefined
+  ) {
+    return undefined;
+  }
+  const built: SheetShape = {
+    format: shape.format as ImportFormat,
+    headers,
+    headerLine,
+    total,
+  };
+  if (shape.delimiter !== undefined) {
+    if (
+      shape.delimiter !== "," &&
+      shape.delimiter !== ";" &&
+      shape.delimiter !== "\t"
+    ) {
+      return undefined;
+    }
+    built.delimiter = shape.delimiter;
+  }
+  if (shape.sheet !== undefined) {
+    const sheet = whole(shape.sheet, 10_000);
+    if (sheet === undefined) return undefined;
+    built.sheet = sheet;
+  }
+  if (shape.encoding !== undefined) {
+    if (shape.encoding !== "windows-1252") return undefined;
+    built.encoding = "windows-1252";
+  }
+  return built;
+}
+
+function counts(value: unknown): number[] | undefined {
+  const list = Array.isArray(value) ? value : undefined;
+  if (!list || list.length > 500) return undefined;
+  const out: number[] = [];
+  for (const item of list) {
+    const count = whole(item, 1_000_000_000);
+    if (count === undefined) return undefined;
+    out.push(count);
+  }
+  return out;
+}
+
+/** The sample, rebuilt. A text, a number, or a key the answer does not have is none. */
+function previewOf(value: unknown): ImportPreview | undefined {
+  if (
+    !plainReply(value, 0) ||
+    value === null ||
+    typeof value !== "object" ||
+    Array.isArray(value)
+  ) {
+    return undefined;
+  }
+  const raw = value as Record<string, unknown>;
+  const headers = texts(raw.headers, 500);
+  const total = whole(raw.total, 1_000_000_000);
+  const sampleRaw = Array.isArray(raw.sample) ? raw.sample : undefined;
+  const sample: string[][] = [];
+  if (!headers || total === undefined || !sampleRaw || sampleRaw.length > 50) {
+    return undefined;
+  }
+  for (const row of sampleRaw) {
+    const cells = texts(row, 500);
+    if (!cells) return undefined;
+    sample.push(cells);
+  }
+  const inferred: InferredField[] = [];
+  if (raw.inferred !== undefined) {
+    if (!Array.isArray(raw.inferred) || raw.inferred.length > 500) {
+      return undefined;
+    }
+    for (const item of raw.inferred) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return undefined;
+      }
+      const field = item as { fieldType?: unknown };
+      const named = field.fieldType;
+      if (
+        typeof named !== "string" ||
+        !isFieldType(named) ||
+        !isWritableType(named)
+      ) {
+        return undefined;
+      }
+      inferred.push({ fieldType: named });
+    }
+  }
+  const encoding =
+    raw.encoding === undefined
+      ? "utf-8"
+      : raw.encoding === "utf-8" || raw.encoding === "windows-1252"
+        ? raw.encoding
+        : undefined;
+  const ambiguousNumbers = whole(raw.ambiguousNumbers ?? 0, 1_000_000_000);
+  const ambiguousPoints = whole(raw.ambiguousPoints ?? 0, 1_000_000_000);
+  const ambiguousDates = whole(raw.ambiguousDates ?? 0, 1_000_000_000);
+  const emptyFormulas = whole(raw.emptyFormulas ?? 0, 1_000_000_000);
+  const longest = counts(raw.longest ?? []);
+  const guarded = counts(raw.guarded ?? []);
+  if (
+    encoding === undefined ||
+    ambiguousNumbers === undefined ||
+    ambiguousPoints === undefined ||
+    ambiguousDates === undefined ||
+    emptyFormulas === undefined ||
+    !longest ||
+    !guarded
+  ) {
+    return undefined;
+  }
+  return {
+    headers,
+    sample,
+    total,
+    inferred,
+    ambiguousNumbers,
+    ambiguousPoints,
+    ambiguousDates,
+    longest,
+    encoding,
+    guarded,
+    emptyFormulas,
+  };
+}
+
+function listsOf(value: unknown): Record<number, string[]> | undefined {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const out: Record<number, string[]> = {};
+  for (const [key, item] of Object.entries(value)) {
+    const index = whole(Number(key), 500);
+    // A list's items are not clipped as a cell is: the bounds `plainReply`
+    // already held the whole row to are theirs.
+    const cells = texts(item, Infinity, Infinity);
+    if (index === undefined || !cells || String(index) !== key)
+      return undefined;
+    out[index] = cells;
+  }
+  return out;
+}
+
+function sheetRow(value: unknown): SheetRow | undefined {
+  if (!plainReply(value, 0) || value === null || typeof value !== "object") {
+    return undefined;
+  }
+  const row = value as Record<string, unknown>;
+  const line = whole(row.line, 1_000_000_000);
+  const cells = texts(row.cells, 500);
+  if (line === undefined || !cells) return undefined;
+  const built: SheetRow = { line, cells };
+  if (row.emptyFormulas !== undefined) {
+    const count = whole(row.emptyFormulas, 1_000_000_000);
+    if (count === undefined) return undefined;
+    built.emptyFormulas = count;
+  }
+  if (row.unreadable !== undefined) {
+    const columns = counts(row.unreadable);
+    if (!columns) return undefined;
+    built.unreadable = columns;
+  }
+  if (row.lists !== undefined) {
+    const lists = listsOf(row.lists);
+    if (!lists) return undefined;
+    built.lists = lists;
+  }
+  return built;
+}
+
+function workbookSheet(value: unknown): WorkbookSheet | undefined {
+  if (!plainReply(value, 0) || value === null || typeof value !== "object") {
+    return undefined;
+  }
+  const sheet = value as Record<string, unknown>;
+  const index = whole(sheet.sheet, 10_000);
+  const formulas = whole(sheet.formulas, 1_000_000_000);
+  const emptyFormulas = whole(sheet.emptyFormulas, 1_000_000_000);
+  const shape = cleanShape(sheet.shape);
+  const preview = previewOf(sheet.preview);
+  if (
+    index === undefined ||
+    typeof sheet.name !== "string" ||
+    sheet.name.length > 200 ||
+    typeof sheet.hidden !== "boolean" ||
+    formulas === undefined ||
+    emptyFormulas === undefined ||
+    !shape ||
+    !preview
+  ) {
+    return undefined;
+  }
+  return {
+    sheet: index,
+    name: sheet.name,
+    hidden: sheet.hidden,
+    formulas,
+    emptyFormulas,
+    shape,
+    preview,
+  };
+}
+
+/**
+ * A reply from the reader, or none when it is not one: the process is
+ * confined, and what it sends is read as data before anything is kept.
+ */
+export function readerReply(raw: unknown): ReaderReply | undefined {
+  if (!plainReply(raw, 0) || raw === null || typeof raw !== "object") {
+    return undefined;
+  }
+  const kind = (raw as { kind?: unknown }).kind;
+  if (kind === "ready" || kind === "done") return { kind };
+  if (kind === "error") {
+    const code = (raw as { code?: unknown }).code;
+    return code === "invalid_import" || code === "import_too_large"
+      ? { kind, code }
+      : undefined;
+  }
+  if (kind === "scan") {
+    const reply = raw as { shape?: unknown; preview?: unknown };
+    const shape = cleanShape(reply.shape);
+    const preview = previewOf(reply.preview);
+    return shape && preview ? { kind, shape, preview } : undefined;
+  }
+  if (kind === "workbook") {
+    const sheets = (raw as { sheets?: unknown }).sheets;
+    if (!Array.isArray(sheets)) return undefined;
+    const built: WorkbookSheet[] = [];
+    for (const sheet of sheets) {
+      const one = workbookSheet(sheet);
+      if (!one) return undefined;
+      built.push(one);
+    }
+    return { kind, sheets: built };
+  }
+  if (kind === "batch") {
+    const rows = (raw as { rows?: unknown }).rows;
+    if (!Array.isArray(rows)) return undefined;
+    const built: SheetRow[] = [];
+    for (const row of rows) {
+      const one = sheetRow(row);
+      if (!one) return undefined;
+      built.push(one);
+    }
+    return { kind, rows: built };
+  }
+  return undefined;
+}
+
 /** What it answers. Only the refusals a person can act on cross over. */
 export type ReaderReply =
   | { kind: "ready" }
@@ -222,7 +546,12 @@ class FileReader {
     });
     this.child = child;
     child.on("message", (raw) => {
-      const reply = raw as ReaderReply;
+      if (this.failure !== undefined) return;
+      const reply = readerReply(raw);
+      if (!reply) {
+        this.fail(new AppError("invalid_import"));
+        return;
+      }
       if (reply.kind === "ready") {
         this.tell(task);
         return;
@@ -281,7 +610,9 @@ class FileReader {
   }
 
   private fail(error: unknown): void {
-    this.failure ??= error;
+    if (this.failure !== undefined) return;
+    this.failure = error;
+    this.replies.length = 0;
     this.wake();
   }
 
