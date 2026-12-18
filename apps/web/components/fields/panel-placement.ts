@@ -33,14 +33,70 @@ export function panelPlacement(
   };
 }
 
+/** How far a note keeps from what it speaks of, in pixels. */
+export const NOTE_GAP = 4;
+
+/**
+ * Where a note about a field goes so that it stays on screen: under the
+ * field, as it always does, unless it would leave what can be seen there
+ * and fits over it; from the field's left edge, or its right one at the
+ * right of what can be seen.
+ */
+export function notePlacement(
+  field: Box,
+  size: { width: number; height: number },
+  visible: Box,
+): Placement {
+  // The note starts past the field's edge on either side: what it needs is
+  // the room between that edge and what can be seen.
+  return panelPlacement(
+    {
+      top: field.bottom + NOTE_GAP,
+      bottom: field.top - NOTE_GAP,
+      left: field.left,
+      right: field.right,
+    },
+    size,
+    visible,
+  );
+}
+
+/** The window's box in a page's coordinates, with its scroll bars. */
+type Viewport = {
+  innerWidth: number;
+  innerHeight: number;
+  visualViewport?: Pick<
+    VisualViewport,
+    "offsetTop" | "offsetLeft" | "width" | "height"
+  > | null;
+};
+
+/**
+ * What of the page can be seen. A phone's keyboard, or a page zoomed in,
+ * leaves less than the window: the visual viewport says what is left,
+ * where it says anything.
+ */
+export function viewportBox(view: Viewport): Box {
+  const seen = view.visualViewport;
+  if (!seen) {
+    return {
+      top: 0,
+      left: 0,
+      right: view.innerWidth,
+      bottom: view.innerHeight,
+    };
+  }
+  return {
+    top: seen.offsetTop,
+    left: seen.offsetLeft,
+    right: seen.offsetLeft + seen.width,
+    bottom: seen.offsetTop + seen.height,
+  };
+}
+
 /** What of an element can be seen: the window, cut by every scrolling box. */
 export function visibleBox(element: Element): Box {
-  const box: Box = {
-    top: 0,
-    left: 0,
-    right: window.innerWidth,
-    bottom: window.innerHeight,
-  };
+  const box = viewportBox(window);
   for (
     let parent = element.parentElement;
     parent;

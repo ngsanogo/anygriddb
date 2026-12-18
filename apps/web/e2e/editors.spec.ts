@@ -1,6 +1,6 @@
 import { MAKE_ADMINISTRATOR } from "./setup";
 import { journeysDatabaseUrl } from "./database-url";
-import { expect, test, type Page } from "./journey";
+import { expect, test, type Locator, type Page } from "./journey";
 import pg from "pg";
 import {
   accessibilityViolations,
@@ -35,6 +35,22 @@ function savedValues(page: Page) {
 
 const cell = (page: Page, column: string) =>
   page.locator(`[role="gridcell"][data-column="${column}"]`).first();
+
+/**
+ * The pixels between a refusal and the field it speaks of, under it or over
+ * it, read in one evaluation: a notice at the foot of the screen is far.
+ */
+async function noteGap(note: Locator, field: Locator): Promise<number> {
+  const target = await field.elementHandle();
+  return note.evaluate((element, other) => {
+    const said = element.getBoundingClientRect();
+    const typed = (other as Element).getBoundingClientRect();
+    return Math.min(
+      Math.abs(said.top - typed.bottom),
+      Math.abs(typed.top - said.bottom),
+    );
+  }, target);
+}
 
 // Cell editors: dates in segments and a calendar, lists filtered by
 // typing and walked with the arrows, a rating as a slider of icons;
@@ -313,8 +329,24 @@ test("the grid, the record panel, and a form pass axe and work by keyboard", asy
   await page.keyboard.press("Enter");
   await expect(panel.getByRole("spinbutton", { name: /day/i })).toBeFocused();
   expect(await accessibilityViolations(page)).toEqual([]);
+  // Half a date is refused under the field, which the refusal describes;
+  // the rest typed after it is taken.
+  await page.keyboard.type("14");
+  await page.keyboard.press("Enter");
+  const halfDate = panel
+    .getByRole("alert")
+    .filter({ hasText: "Invalid value for Due" });
+  await expect(halfDate).toBeVisible();
+  await expect(
+    panel.getByRole("spinbutton", { name: /month/i }),
+  ).toHaveAccessibleDescription(/Invalid value for Due/);
+  await expect
+    .poll(() => noteGap(halfDate, panel.getByRole("group", { name: "Due" })))
+    .toBeLessThanOrEqual(8);
+  expect(await accessibilityViolations(page)).toEqual([]);
   let saved = savedValues(page);
-  await page.keyboard.type("14032026");
+  await page.keyboard.type("032026");
+  await expect(halfDate).toBeHidden();
   await page.keyboard.press("Enter");
   expect(await saved).toContain('"due":"2026-03-14"');
   await expect(editDue).toBeFocused();
@@ -531,11 +563,18 @@ test.describe("a colour and a place", () => {
     await page.keyboard.press("Enter");
     expect(await saved).toContain('"spot":"48.8566,2.3522"');
     await expect(cell(page, "spot")).toContainText("48.8566, 2.3522");
-    // A place off the globe is none.
+    // A place off the globe is none, said under the cell, whose field the
+    // refusal describes.
     await cell(page, "spot").click();
     await page.keyboard.type("95, 2");
     await page.keyboard.press("Enter");
-    await expect(page.getByText("Invalid value for Spot")).toBeVisible();
+    const offGlobe = page
+      .getByRole("alert")
+      .filter({ hasText: "Invalid value for Spot" });
+    const spot = page.getByRole("textbox", { name: "Spot", exact: true });
+    await expect(offGlobe).toBeVisible();
+    await expect(spot).toHaveAccessibleDescription("Invalid value for Spot");
+    await expect.poll(() => noteGap(offGlobe, spot)).toBeLessThanOrEqual(8);
     await page.keyboard.press("Escape");
     expect(await accessibilityViolations(page)).toEqual([]);
 
@@ -646,7 +685,14 @@ test.describe("a JSON field", () => {
     await cell(page, "meta").click();
     await page.keyboard.type("12");
     await page.keyboard.press("Control+Enter");
-    await expect(page.getByText("Invalid value for Meta")).toBeVisible();
+    const noDocument = page
+      .getByRole("alert")
+      .filter({ hasText: "Invalid value for Meta" });
+    const meta = page.getByRole("textbox", { name: "Meta" });
+    await expect(noDocument).toBeVisible();
+    await expect(meta).toHaveAccessibleDescription("Invalid value for Meta");
+    // Under what is typed, which is taller than its cell.
+    await expect.poll(() => noteGap(noDocument, meta)).toBeLessThanOrEqual(8);
     await page.keyboard.press("Escape");
     await expect(cell(page, "meta")).toContainText('"city": "Paris"');
     expect(await accessibilityViolations(page)).toEqual([]);
