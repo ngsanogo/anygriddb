@@ -3,6 +3,7 @@
  */
 import {
   AppError,
+  type Binding,
   createViewInputSchema,
   deleteViewInputSchema,
   duplicateViewInputSchema,
@@ -31,6 +32,19 @@ import { logPublish } from "./catalog-shared.js";
 import type { Context } from "./context.js";
 import { authorize, guardTable, handle, tableAccess } from "./guard.js";
 import { asking, requestNames } from "./init.js";
+
+/**
+ * Whoever a list of views binds on a table changes none of its shared
+ * views (ADR 0211): a view's filter and hidden fields are their rule.
+ */
+function assertSharedViewsOpen(
+  bindings: readonly Binding[],
+  table: { id: string; baseId: string },
+): void {
+  if (viewAllowance(bindings, table.id, table.baseId) !== null) {
+    throw new AppError("access_denied");
+  }
+}
 
 /**
  * Tells the open screens of a base that the views of a table changed, for
@@ -84,6 +98,7 @@ export const catalogViewProcedures = {
           input.tableId,
           personal ? "rows.read" : "views.manage",
         );
+        if (!personal) assertSharedViewsOpen(bindings, table);
         const { engine } = await loadEngine(
           ctx.db,
           input.tableId,
@@ -123,7 +138,10 @@ export const catalogViewProcedures = {
           "unknown_view",
         );
         if (
-          !canEditView(view, user.id, role) ||
+          !canEditView(view, user.id, role, {
+            bindings: actor.bindings,
+            table,
+          }) ||
           (input.locked !== undefined && !granted(role, "schema.manage"))
         ) {
           throw new AppError("access_denied");
@@ -159,7 +177,9 @@ export const catalogViewProcedures = {
           "rows.read",
           "unknown_view",
         );
-        const personal = !roleGrants(role, "views.manage");
+        const personal =
+          !roleGrants(role, "views.manage") ||
+          viewAllowance(actor.bindings, table.id, table.baseId) !== null;
         if (view.ownerId && view.ownerId !== user.id) {
           throw new AppError("access_denied");
         }
@@ -184,11 +204,12 @@ export const catalogViewProcedures = {
     .input(reorderViewsInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { user, table } = await guardTable(
+        const { user, bindings, table } = await guardTable(
           ctx,
           input.tableId,
           "views.manage",
         );
+        assertSharedViewsOpen(bindings, table);
         await reorderViews(ctx.db, user.id, input.tableId, input.order);
         await tellViews(ctx, table, true);
         return { ok: true as const };
@@ -207,7 +228,9 @@ export const catalogViewProcedures = {
           "rows.read",
           "unknown_view",
         );
-        if (!canEditView(view, user.id, role)) {
+        if (
+          !canEditView(view, user.id, role, { bindings: actor.bindings, table })
+        ) {
           throw new AppError("access_denied");
         }
         await trashView(ctx.db, user.id, view);

@@ -116,12 +116,12 @@ export const catalogTrashProcedures = {
           }
           case "view": {
             const view = await loadTrashedView(ctx.db, input.id);
-            const { user, role, table } = await guardTable(
+            const { user, role, bindings, table } = await guardTable(
               ctx,
               view.tableId,
               "rows.read",
             );
-            if (!canEditView(view, user.id, role)) {
+            if (!canEditView(view, user.id, role, { bindings, table })) {
               throw new AppError("access_denied");
             }
             await restoreView(ctx.db, user.id, view);

@@ -10,12 +10,10 @@ import {
   type Role,
   roleFor,
   storedEmbedOrigins,
-  viewAllowance,
   ceilingOf,
 } from "@anygriddb/core";
 import type { Database, TableRow, ViewRow } from "@anygriddb/db";
 import { sql } from "kysely";
-import { loadBindings } from "../auth/access.js";
 import { hashPassword, verifyPassword } from "../auth/argon2.js";
 import { accessEnd } from "../auth/delegated.js";
 import { endOfChanged, liveAttribution } from "./attributions.js";
@@ -729,20 +727,6 @@ export async function createShare(
     .where("id", "=", input.viewId)
     .executeTakeFirst();
   if (!view) throw new AppError("invalid_view");
-  const table = await db
-    .selectFrom("dataTables")
-    .select(["id", "baseId"])
-    .where("id", "=", view.tableId)
-    .executeTakeFirst();
-  if (!table) throw new AppError("invalid_view");
-  const allowed = viewAllowance(
-    await loadBindings(db, input.createdBy),
-    table.id,
-    table.baseId,
-  );
-  if (allowed !== null && !allowed.includes(input.viewId)) {
-    throw new AppError("invalid_view");
-  }
   const row = await withAudit(
     db,
     { userId: input.createdBy, tableId: view.tableId, source: "web" },
@@ -1032,23 +1016,6 @@ async function findShare(
  * Finds a live share by token. A password-protected share needs either the
  * password (checked with Argon2id) or a valid access proof.
  */
-/** A link whose author may no longer open its view. */
-async function viewClosed(
-  db: Database,
-  authorId: string,
-  tableId: string,
-  baseId: string,
-  viewId: string | null,
-): Promise<boolean> {
-  if (!viewId) return false;
-  const allowed = viewAllowance(
-    await loadBindings(db, authorId),
-    tableId,
-    baseId,
-  );
-  return allowed !== null && !allowed.includes(viewId);
-}
-
 export async function resolveShare(
   db: Database,
   key: KeyRing,
@@ -1065,13 +1032,6 @@ export async function resolveShare(
     row.share.revokedAt ||
     (row.share.expiresAt && row.share.expiresAt < new Date()) ||
     row.view.ownerId ||
-    (await viewClosed(
-      db,
-      row.share.createdBy,
-      row.table.id,
-      row.table.baseId,
-      row.share.viewId,
-    )) ||
     publicLinks === "off" ||
     (publicLinks === "password" && !row.share.passwordHash)
   ) {

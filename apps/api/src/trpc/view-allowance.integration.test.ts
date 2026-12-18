@@ -1,16 +1,20 @@
 /**
- * A member limited to some shared views: a read with no view follows the
- * first of them, another view is refused, and a row it does not show
- * cannot be changed.
+ * A member limited to some shared views (ADR 0211): every way in reads and
+ * writes only what those views show, and the views themselves are not
+ * theirs to change.
  */
 import { randomBytes } from "node:crypto";
+import cookie from "@fastify/cookie";
 import type { Database } from "@anygriddb/db";
+import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiToken } from "../auth/tokens.js";
 import { withAudit } from "../data/audit-context.js";
 import { setTableAcl } from "../data/acl.js";
 import { splitBaseRole, grantMember } from "../data/members.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
+import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
+import { registerRestApi } from "../rest-api.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
 import { errorCode, plainBrowsers } from "./caller.test-helpers.js";
@@ -20,6 +24,7 @@ const suffix = randomBytes(6).toString("hex");
 describe("a member limited to some views", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
+  let rest: FastifyInstance | undefined;
   const browsers = plainBrowsers(() => db);
   const page = browsers();
   let owner = "";
@@ -29,8 +34,12 @@ describe("a member limited to some views", () => {
   let baseId = "";
   let tableId = "";
   let northId = "";
+  let adaId = "";
+  let bobId = "";
 
   const as = (token: string) => page.call({ authorization: `Bearer ${token}` });
+  const names = (rows: ReadonlyArray<Record<string, unknown>>) =>
+    rows.map((row) => row.name).sort();
 
   beforeAll(async () => {
     const created = await createTestDatabase("view_allowance");
@@ -39,10 +48,7 @@ describe("a member limited to some views", () => {
     owner = (
       await db
         .insertInto("users")
-        .values({
-          email: `owner-${suffix}@example.org`,
-          displayName: "Owner",
-        })
+        .values({ email: `owner-${suffix}@example.org`, displayName: "Owner" })
         .returning("id")
         .executeTakeFirstOrThrow()
     ).id;
@@ -64,6 +70,7 @@ describe("a member limited to some views", () => {
         columns: [
           { name: "name", label: "Name", fieldType: "text" },
           { name: "team", label: "Team", fieldType: "text" },
+          { name: "diagnosis", label: "Diagnosis", fieldType: "text" },
         ],
       })
     ).id;
@@ -76,26 +83,27 @@ describe("a member limited to some views", () => {
     northId = await withAudit(
       db,
       { userId: owner, tableId, source: "web" },
-      async (tx) => {
-        const view = await tx
-          .insertInto("views")
-          .values({
-            tableId,
-            name: "North",
-            viewType: "grid",
-            position: 1,
-            ownerId: null,
-            config: {
-              filter: {
-                conjunction: "and",
-                conditions: [{ column: "team", op: "is", value: "North" }],
+      async (tx) =>
+        (
+          await tx
+            .insertInto("views")
+            .values({
+              tableId,
+              name: "North",
+              viewType: "grid",
+              position: 1,
+              ownerId: null,
+              config: {
+                filter: {
+                  conjunction: "and",
+                  conditions: [{ column: "team", op: "is", value: "North" }],
+                },
+                hiddenFields: ["diagnosis"],
               },
-            },
-          })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        return view.id;
-      },
+            })
+            .returning("id")
+            .executeTakeFirstOrThrow()
+        ).id,
     );
     await setTableAcl(db, owner, {
       tableId,
@@ -104,61 +112,165 @@ describe("a member limited to some views", () => {
       columns: [],
       viewIds: [northId],
     });
-    await as(ownerToken).rows.insertMany({
+    const made = await as(ownerToken).rows.insertMany({
       tableId,
       rows: [
-        { name: "Ada", team: "North" },
-        { name: "Bob", team: "South" },
+        { name: "Ada", team: "North", diagnosis: "a" },
+        { name: "Bob", team: "South", diagnosis: "b" },
       ],
     });
+    [adaId = "", bobId = ""] = made.ids;
+    rest = Fastify();
+    await rest.register(cookie);
+    registerRestApi(rest, {
+      db,
+      bus: recordingBus().bus,
+      publicUrl: "https://grid.example.org",
+    });
+    await rest.ready();
   });
 
   afterAll(async () => {
+    await rest?.close();
     await close?.();
   });
 
-  it("reads the allowed view when none is named, and refuses another", async () => {
+  it("reads what the view shows, whichever view or none is named", async () => {
+    const all = await as(ownerToken).rows.read({ tableId, limit: 100 });
+    expect(names(all.rows)).toEqual(["Ada", "Bob"]);
+    expect(all.rows[0]).toHaveProperty("diagnosis");
+
     const open = await as(ninaToken).rows.read({ tableId, limit: 100 });
-    expect(open.rows.map((row) => row.name)).toEqual(["Ada"]);
-    const views = await as(ninaToken).catalog.views({ tableId });
-    expect(views.views.map((view) => view.name).sort()).toEqual(["North"]);
+    expect(names(open.rows)).toEqual(["Ada"]);
+    expect(open.rows[0]).not.toHaveProperty("diagnosis");
+
     const grid = await as(ownerToken).catalog.views({ tableId });
     const other = grid.views.find((view) => view.name !== "North");
     expect(other).toBeDefined();
-    expect(
-      await errorCode(
-        as(ninaToken).rows.read({ tableId, viewId: other?.id, limit: 100 }),
-      ),
-    ).toBe("invalid_view");
-    expect(
-      await errorCode(
-        as(ninaToken).rows.read({
-          tableId,
-          viewId: northId,
-          ignoreViewFilter: true,
-          limit: 100,
-        }),
-      ),
-    ).toBe("invalid_view");
+    const listed = await as(ninaToken).catalog.views({ tableId });
+    expect(listed.views.map((view) => view.name)).toEqual(["North"]);
+    for (const asked of [
+      { viewId: other?.id },
+      { viewId: northId, ignoreViewFilter: true },
+    ]) {
+      const read = await as(ninaToken).rows.read({
+        tableId,
+        limit: 100,
+        ...asked,
+      });
+      expect(names(read.rows)).toEqual(["Ada"]);
+    }
   });
 
-  it("refuses a change to a row the view does not show", async () => {
-    const all = await as(ownerToken).rows.read({ tableId, limit: 100 });
-    const bob = all.rows.find((row) => row.name === "Bob");
-    const ada = all.rows.find((row) => row.name === "Ada");
+  it("finds no other row by its id, in the app or by the API", async () => {
+    const got = await as(ninaToken).rows.get({
+      tableId,
+      rowIds: [adaId, bobId],
+    });
+    expect(names(got.rows)).toEqual(["Ada"]);
+    expect(got.rows[0]).not.toHaveProperty("diagnosis");
+
+    const headers = { authorization: `Bearer ${ninaToken}` };
+    const bob = await rest?.inject({
+      method: "GET",
+      url: `/api/v1/tables/${tableId}/records/${bobId}`,
+      headers,
+    });
+    expect(bob?.statusCode).toBe(404);
+    const ada = await rest?.inject({
+      method: "GET",
+      url: `/api/v1/tables/${tableId}/records/${adaId}`,
+      headers,
+    });
+    expect(ada?.statusCode).toBe(200);
+    expect(
+      Object.keys(ada?.json().fields).map((key) => key.toLowerCase()),
+    ).not.toContain("diagnosis");
+    const list = await rest?.inject({
+      method: "GET",
+      url: `/api/v1/tables/${tableId}/records`,
+      headers,
+    });
+    expect(
+      list?.json().records.map((record: { id: string }) => record.id),
+    ).toEqual([adaId]);
+  });
+
+  it("writes only rows the view shows, and keeps them there", async () => {
     expect(
       await errorCode(
         as(ninaToken).rows.updateMany({
           tableId,
-          updates: [{ rowId: String(bob?.id), values: { name: "Robert" } }],
+          updates: [{ rowId: bobId, values: { name: "Robert" } }],
         }),
       ),
     ).toBe("access_denied");
-    await as(ninaToken).rows.updateMany({
+    expect(
+      await errorCode(
+        as(ninaToken).rows.updateMany({
+          tableId,
+          updates: [{ rowId: adaId, values: { team: "South" } }],
+        }),
+      ),
+    ).toBe("row_outside_rule");
+    expect(
+      await errorCode(
+        as(ninaToken).rows.updateMany({
+          tableId,
+          updates: [{ rowId: adaId, values: { diagnosis: "c" } }],
+        }),
+      ),
+    ).toBe("access_denied");
+    expect(
+      await errorCode(
+        as(ninaToken).rows.deleteMany({ tableId, rowIds: [bobId] }),
+      ),
+    ).toBe("access_denied");
+    expect(
+      await errorCode(
+        as(ninaToken).rows.updateMany({
+          tableId,
+          updates: [{ rowId: adaId, values: { name: "Ada North" } }],
+        }),
+      ),
+    ).toBe("ok");
+  });
+
+  it("leaves the shared views to others, and her own to her", async () => {
+    expect(
+      await errorCode(
+        as(ninaToken).catalog.updateView({
+          viewId: northId,
+          config: { filter: { conjunction: "and", conditions: [] } },
+        }),
+      ),
+    ).toBe("access_denied");
+    expect(
+      await errorCode(as(ninaToken).catalog.deleteView({ viewId: northId })),
+    ).toBe("access_denied");
+    expect(
+      await errorCode(
+        as(ninaToken).catalog.createView({
+          tableId,
+          name: "Everyone",
+          viewType: "grid",
+        }),
+      ),
+    ).toBe("access_denied");
+    const mine = await as(ninaToken).catalog.createView({
       tableId,
-      updates: [{ rowId: String(ada?.id), values: { name: "Ada North" } }],
+      name: "Mine",
+      viewType: "grid",
+      personal: true,
     });
-    const after = await as(ninaToken).rows.read({ tableId, limit: 100 });
-    expect(after.rows.map((row) => row.name)).toEqual(["Ada North"]);
+    const read = await as(ninaToken).rows.read({
+      tableId,
+      viewId: mine.id,
+      limit: 100,
+    });
+    expect(names(read.rows)).toEqual(["Ada North"]);
+    const copy = await as(ninaToken).catalog.duplicateView({ viewId: northId });
+    const views = await as(ownerToken).catalog.views({ tableId });
+    expect(views.views.some((view) => view.id === copy.id)).toBe(false);
   });
 });

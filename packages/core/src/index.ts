@@ -988,11 +988,7 @@ export {
   type SnapshotTable,
 } from "./snapshot";
 
-export {
-  viewAllowance,
-  widestViewFilter,
-  hiddenByEveryView,
-} from "./view-allowance";
+export { throughViews, viewAllowance, type ViewReach } from "./view-allowance";
 
 export {
   aclSubjectOf,

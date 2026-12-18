@@ -83,7 +83,6 @@ import {
   type RowRecord,
 } from "../data/rows.js";
 import { revertRow } from "../services/revert-row.js";
-import { resolveViewGate } from "../data/view-gate.js";
 import { loadView } from "../data/views.js";
 import { proveSigner } from "../auth/proofs.js";
 import { recordExport } from "../data/export-audit.js";
@@ -231,18 +230,9 @@ async function readSpec(
   },
   engine: EngineCatalog,
 ): Promise<ReadSpec> {
-  const gate = await resolveViewGate(
-    ctx.db,
-    access.bindings,
-    access.table,
-    access.user.id,
-    input.viewId,
-    input.ignoreViewFilter === true,
-  );
-  const viewId = gate.viewId;
   let config = normalizeViewConfig({});
-  if (viewId) {
-    const view = await loadView(ctx.db, viewId);
+  if (input.viewId) {
+    const view = await loadView(ctx.db, input.viewId);
     if (
       view.tableId !== access.table.id ||
       (view.ownerId && view.ownerId !== access.user.id)
@@ -264,22 +254,17 @@ async function readSpec(
   const groupBy =
     typeof input.groupBy === "string"
       ? [{ column: input.groupBy, direction: "asc" as const }]
-      : (input.groupBy ?? (viewId ? config.groupBy : undefined));
-  const fields = visibleFields(engine, input.fields)?.filter(
-    (name) =>
-      !gate.hidden?.has(name) &&
-      !(gate.limited && config.hiddenFields?.includes(name)),
-  );
+      : (input.groupBy ?? (input.viewId ? config.groupBy : undefined));
+  const fields = visibleFields(engine, input.fields);
   return {
     filter: andFilters(
       input.ignoreViewFilter ? undefined : viewFilter(config),
-      gate.floor,
       input.filter,
     ),
-    search: input.search ?? (viewId ? config.search : undefined),
+    search: input.search ?? (input.viewId ? config.search : undefined),
     sort:
       input.sort ??
-      (viewId && !input.ignoreViewFilter ? config.sort : undefined),
+      (input.viewId && !input.ignoreViewFilter ? config.sort : undefined),
     groupBy,
     fields,
     offset: input.offset ?? 0,
@@ -408,11 +393,7 @@ export const rowsRouter = t.router({
           ctx.db,
           engine,
           access.user.id,
-          {
-            ...input,
-            bindings: access.bindings,
-            baseId: access.table.baseId,
-          },
+          input,
           ctx.readBudget,
         );
         await recordExport(ctx.db, {

@@ -401,9 +401,16 @@ export type Binding = {
   fieldRows?: Readonly<Record<string, FilterGroup>> | null;
   /**
    * Shared views this attribution lets its reader open (ADR 0211). Absent
-   * or null: every shared view. A role on the base has none.
+   * or null: every shared view. A role on the base has none. Before a rule
+   * is read, an attribution with a list becomes one per view
+   * (`throughViews`), each narrowed to what its view shows.
    */
   views?: readonly string[] | null;
+  /**
+   * Fields kept from the reader whatever `fields` says: those its view
+   * hides (ADR 0211).
+   */
+  hides?: readonly string[] | null;
   /**
    * What a delegated access acting through it was entrusted (ADR 0131,
    * §5): the role gives no more than these. Absent, all the role gives.
@@ -612,7 +619,9 @@ const ACCESS_RANK: Record<ColumnAccess, number> = {
 /** Whether an attribution's rules hold: who manages the table is never narrowed. */
 function narrowing(binding: Binding): boolean {
   return (
-    (binding.rows != null || binding.fields != null) &&
+    (binding.rows != null ||
+      binding.fields != null ||
+      (binding.hides?.length ?? 0) > 0) &&
     !bindingGrants(binding, "members.manage")
   );
 }
@@ -625,6 +634,7 @@ function rowsThrough(binding: Binding): FilterGroup | null {
 /** A field's access through one attribution, never above its role. */
 function fieldThrough(binding: Binding, column: string): ColumnAccess {
   if (!bindingGrants(binding, "rows.read")) return "hide";
+  if (narrowing(binding) && binding.hides?.includes(column)) return "hide";
   const fields = narrowing(binding) ? binding.fields : null;
   const said = fields ? (ownValue(fields, column) ?? "hide") : "write";
   if (said === "write" && !bindingGrants(binding, "rows.write")) {
@@ -734,7 +744,9 @@ export function tableRules(
   const named = new Set([
     "",
     ...readers.flatMap((binding) =>
-      narrowing(binding) && binding.fields ? Object.keys(binding.fields) : [],
+      narrowing(binding)
+        ? [...Object.keys(binding.fields ?? {}), ...(binding.hides ?? [])]
+        : [],
     ),
   ]);
   const narrowed = {

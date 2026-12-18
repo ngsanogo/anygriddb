@@ -39,7 +39,6 @@ import {
   type RowRecord,
 } from "../data/rows.js";
 import { appliedViewFilter } from "../data/stored-filter.js";
-import { resolveViewGate } from "../data/view-gate.js";
 import { loadView } from "../data/views.js";
 import { circuitKeysOf, loadTableCircuit } from "../data/status-circuits.js";
 import { liveBase, liveTable } from "../data/live.js";
@@ -611,17 +610,10 @@ export async function listRecords(
   if (!query.success) throw invalidInputFromZod(query.error, "invalid_query");
   const table = await tableFor(deps, actor, tableId, "rows.read");
   const { engine } = await engineFor(deps, actor, table);
-  const gate = await resolveViewGate(
-    deps.db,
-    actor.bindings,
-    table,
-    actor.user.id,
-    query.data.view,
-  );
   const { fromKey } = keyMap(engine, query.data.fieldKey);
   let viewConfig = normalizeViewConfig({});
-  if (gate.viewId) {
-    const view = await loadView(deps.db, gate.viewId);
+  if (query.data.view) {
+    const view = await loadView(deps.db, query.data.view);
     if (
       view.tableId !== table.id ||
       (view.ownerId && view.ownerId !== actor.user.id)
@@ -632,7 +624,7 @@ export async function listRecords(
       new Set(engine.table.columns.map((column) => column.name)),
     );
   }
-  const askedFields = query.data.fields
+  const fields = query.data.fields
     ?.split(",")
     .map((key) => key.trim())
     .filter(Boolean)
@@ -641,16 +633,6 @@ export async function listRecords(
       if (!name) throw new AppError("unknown_column", key);
       return name;
     });
-  const covered = new Set([
-    ...(gate.limited ? (viewConfig.hiddenFields ?? []) : []),
-    ...(gate.hidden ?? []),
-  ]);
-  const fields = (
-    askedFields ??
-    (covered.size > 0
-      ? engine.table.columns.map((column) => column.name)
-      : undefined)
-  )?.filter((name) => !covered.has(name));
   const asked = readFilter(
     engine,
     query.data.filter,
@@ -674,7 +656,6 @@ export async function listRecords(
     {
       filter: andFilters(
         appliedViewFilter(engine, viewConfig, rulesOwner(actor.user.id)),
-        gate.floor,
         asked,
       ),
       sort,

@@ -8,7 +8,6 @@
  */
 import {
   AppError,
-  type Binding,
   type EngineCatalog,
   fieldsHolding,
   type FilterGroup,
@@ -57,8 +56,6 @@ export async function readViewPrint(
     search?: string | undefined;
     timeZone?: string | undefined;
     settings?: PageSettings | undefined;
-    bindings?: readonly Binding[] | undefined;
-    baseId?: string | undefined;
   },
   /** What the request may hold of the rows it reads (ADR 0110). */
   budget?: ReadBudget,
