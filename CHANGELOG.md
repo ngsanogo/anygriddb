@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Added
+
+- An n8n package, in the repository's `integrations/n8n`: a credential
+  that signs in with OAuth (PKCE), a node that creates, reads, lists,
+  updates and deletes the records of a table, and a trigger that starts a
+  workflow from a table's webhook, which refuses a delivery not signed with
+  the webhook's secret. It is installed in n8n, not in the instance, and
+  asks nothing new of it (ADR 0212).
+
 ### Fixed
 
 - On a touch screen, what is typed in a field is drawn at 16 pixels at

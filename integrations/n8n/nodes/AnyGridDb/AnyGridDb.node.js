@@ -1,0 +1,390 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Issa Sanogo
+"use strict";
+
+const { instanceOrigin } = require("../../lib/instance.js");
+
+const CREDENTIAL = "anyGridDbOAuth2Api";
+
+/** Records a page asks for when every record is wanted: the API's most. */
+const PAGE = 1000;
+
+const RECORD_ID = {
+  displayName: "Record ID",
+  name: "recordId",
+  type: "string",
+  default: "",
+  required: true,
+  displayOptions: { show: { operation: ["get", "update", "delete"] } },
+};
+
+/**
+ * Reads and writes the records of a table through AnyGridDB's REST API
+ * (`/api/v1`), with the token the OAuth2 credential holds.
+ */
+class AnyGridDb {
+  constructor() {
+    this.description = {
+      displayName: "AnyGridDB",
+      name: "anyGridDb",
+      icon: "file:anygriddb.svg",
+      group: ["transform"],
+      version: 1,
+      subtitle: '={{$parameter["operation"]}}',
+      description: "Read and write the records of an AnyGridDB table",
+      defaults: { name: "AnyGridDB" },
+      usableAsTool: true,
+      inputs: ["main"],
+      outputs: ["main"],
+      credentials: [{ name: CREDENTIAL, required: true }],
+      properties: [
+        {
+          displayName: "Operation",
+          name: "operation",
+          type: "options",
+          noDataExpression: true,
+          options: [
+            {
+              name: "Create",
+              value: "create",
+              description: "Create a record",
+              action: "Create a record",
+            },
+            {
+              name: "Delete",
+              value: "delete",
+              description: "Delete a record",
+              action: "Delete a record",
+            },
+            {
+              name: "Get",
+              value: "get",
+              description: "Get a record by its ID",
+              action: "Get a record",
+            },
+            {
+              name: "Get Many",
+              value: "getAll",
+              description: "List the records of a table",
+              action: "Get many records",
+            },
+            {
+              name: "Update",
+              value: "update",
+              description: "Change some fields of a record",
+              action: "Update a record",
+            },
+          ],
+          default: "getAll",
+        },
+        {
+          displayName: "Base Name or ID",
+          name: "base",
+          type: "options",
+          typeOptions: { loadOptionsMethod: "getBases" },
+          default: "",
+          required: true,
+          description:
+            'The base that holds the table. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+        },
+        {
+          displayName: "Table Name or ID",
+          name: "table",
+          type: "options",
+          typeOptions: {
+            loadOptionsMethod: "getTables",
+            loadOptionsDependsOn: ["base"],
+          },
+          default: "",
+          required: true,
+          description:
+            'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+        },
+        RECORD_ID,
+        {
+          displayName: "Fields",
+          name: "fields",
+          type: "json",
+          default: "{}",
+          required: true,
+          displayOptions: { show: { operation: ["create", "update"] } },
+          description:
+            'Field names and their values, such as {"title": "Call back", "amount": 12}. An update changes these fields only.',
+        },
+        {
+          displayName: "Return All",
+          name: "returnAll",
+          type: "boolean",
+          default: false,
+          displayOptions: { show: { operation: ["getAll"] } },
+          description:
+            "Whether to return all results or only up to a given limit",
+        },
+        {
+          displayName: "Limit",
+          name: "limit",
+          type: "number",
+          typeOptions: { minValue: 1, maxValue: PAGE },
+          default: 50,
+          displayOptions: {
+            show: { operation: ["getAll"], returnAll: [false] },
+          },
+          description: "Max number of results to return",
+        },
+        {
+          displayName: "Options",
+          name: "listOptions",
+          type: "collection",
+          placeholder: "Add option",
+          default: {},
+          displayOptions: { show: { operation: ["getAll"] } },
+          options: [
+            {
+              displayName: "Fields",
+              name: "fields",
+              type: "string",
+              default: "",
+              description: "Fields to return, by name, separated by commas",
+            },
+            {
+              displayName: "Filter",
+              name: "filter",
+              type: "string",
+              default: "",
+              description:
+                "A filter in the API's language, as the base's API page describes it",
+            },
+            {
+              displayName: "Search",
+              name: "search",
+              type: "string",
+              default: "",
+              description: "Words to find in the fields that hold text",
+            },
+            {
+              displayName: "Sort",
+              name: "sort",
+              type: "string",
+              default: "",
+              placeholder: "-due,title",
+              description:
+                "Fields to sort by, separated by commas, a minus before one for descending",
+            },
+            {
+              displayName: "View ID",
+              name: "view",
+              type: "string",
+              default: "",
+              description:
+                "A view of the table: its filter, sort and fields apply",
+            },
+          ],
+        },
+        {
+          displayName: "Options",
+          name: "writeOptions",
+          type: "collection",
+          placeholder: "Add option",
+          default: {},
+          displayOptions: { show: { operation: ["create", "update"] } },
+          options: [
+            {
+              displayName: "Typecast",
+              name: "typecast",
+              type: "boolean",
+              default: false,
+              description:
+                "Whether to read a text as the field's type: a date, a number, a choice, a person by name",
+            },
+          ],
+        },
+      ],
+    };
+
+    this.methods = {
+      loadOptions: {
+        async getBases() {
+          const answer = await call(this, "GET", "/api/v1/bases");
+          return listOf(answer, "bases").map((base) => ({
+            name: base.name,
+            value: base.id,
+          }));
+        },
+        async getTables() {
+          const baseId = this.getCurrentNodeParameter("base");
+          if (typeof baseId !== "string" || baseId === "") return [];
+          const answer = await call(
+            this,
+            "GET",
+            `/api/v1/bases/${encodeURIComponent(baseId)}/tables`,
+          );
+          return listOf(answer, "tables").map((table) => ({
+            name: table.name,
+            value: table.id,
+          }));
+        },
+      },
+    };
+  }
+
+  async execute() {
+    const items = this.getInputData();
+    const out = [];
+    for (let index = 0; index < items.length; index += 1) {
+      try {
+        for (const record of await runOne(this, index)) {
+          out.push({ json: record, pairedItem: { item: index } });
+        }
+      } catch (error) {
+        if (!this.continueOnFail()) throw error;
+        out.push({
+          json: { error: messageOf(error) },
+          pairedItem: { item: index },
+        });
+      }
+    }
+    return [out];
+  }
+}
+
+async function runOne(node, index) {
+  const operation = node.getNodeParameter("operation", index);
+  const table = idParameter(node, "table", index);
+  const records = `/api/v1/tables/${encodeURIComponent(table)}/records`;
+  if (operation === "getAll") {
+    return await listRecords(node, index, records);
+  }
+  if (operation === "get") {
+    const id = idParameter(node, "recordId", index);
+    return [await call(node, "GET", `${records}/${encodeURIComponent(id)}`)];
+  }
+  if (operation === "delete") {
+    const id = idParameter(node, "recordId", index);
+    const answer = await call(node, "DELETE", records, { qs: { records: id } });
+    return listOf(answer, "records");
+  }
+  const fields = fieldsOf(node.getNodeParameter("fields", index));
+  const typecast = node.getNodeParameter("writeOptions", index, {}).typecast;
+  const write = typecast === true ? { typecast: true } : {};
+  if (operation === "create") {
+    const answer = await call(node, "POST", records, {
+      body: { records: [{ fields }], ...write },
+    });
+    return await readBack(node, records, listOf(answer, "records"));
+  }
+  if (operation === "update") {
+    const id = idParameter(node, "recordId", index);
+    const answer = await call(node, "PATCH", records, {
+      body: { records: [{ id, fields }], ...write },
+    });
+    return await readBack(node, records, listOf(answer, "records"));
+  }
+  throw new Error(`Unknown operation: ${operation}`);
+}
+
+/** One page, or every page through `next` when every record is wanted. */
+async function listRecords(node, index, path) {
+  const returnAll = node.getNodeParameter("returnAll", index) === true;
+  const options = node.getNodeParameter("listOptions", index, {});
+  const query = {};
+  for (const key of ["fields", "filter", "search", "sort", "view"]) {
+    const value = options[key];
+    if (typeof value === "string" && value.trim() !== "") {
+      query[key] = value.trim();
+    }
+  }
+  query.limit = returnAll
+    ? PAGE
+    : wholeNumber(node.getNodeParameter("limit", index));
+  const found = [];
+  let after;
+  do {
+    const page = await call(node, "GET", path, {
+      qs: after === undefined ? query : { ...query, after },
+    });
+    found.push(...listOf(page, "records"));
+    after = returnAll && typeof page.next === "string" ? page.next : undefined;
+  } while (after !== undefined);
+  return found;
+}
+
+/** The records as stored, after a write that answers their ids. */
+async function readBack(node, path, written) {
+  const records = [];
+  for (const { id } of written) {
+    records.push(await call(node, "GET", `${path}/${encodeURIComponent(id)}`));
+  }
+  return records;
+}
+
+async function call(node, method, path, extra = {}) {
+  const credentials = await node.getCredentials(CREDENTIAL);
+  const origin = instanceOrigin(credentials.instanceUrl);
+  return await node.helpers.httpRequestWithAuthentication.call(
+    node,
+    CREDENTIAL,
+    {
+      method,
+      url: `${origin}${path}`,
+      json: true,
+      headers: { accept: "application/json" },
+      ...extra,
+    },
+  );
+}
+
+function idParameter(node, name, index) {
+  const value = node.getNodeParameter(name, index);
+  const text = typeof value === "string" ? value.trim() : "";
+  if (text === "")
+    throw new Error(`Give the ${name === "recordId" ? "record ID" : name}.`);
+  return text;
+}
+
+function wholeNumber(value) {
+  const number = typeof value === "number" ? value : Number(value);
+  if (!Number.isInteger(number) || number < 1 || number > PAGE) {
+    throw new Error(`Limit is a whole number from 1 to ${PAGE}.`);
+  }
+  return number;
+}
+
+function fieldsOf(value) {
+  let parsed = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      throw new Error("Fields is a JSON object of field names and values.");
+    }
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Fields is a JSON object of field names and values.");
+  }
+  return parsed;
+}
+
+function listOf(answer, key) {
+  const list = answer && typeof answer === "object" ? answer[key] : undefined;
+  if (!Array.isArray(list)) {
+    throw new Error(`The instance answered no ${key}.`);
+  }
+  return list;
+}
+
+/** What AnyGridDB said of a refusal, or the error's own message. */
+function messageOf(error) {
+  const body = error?.cause?.response?.data ?? error?.response?.body;
+  const refusal = body && typeof body === "object" ? body.error : undefined;
+  if (
+    refusal &&
+    typeof refusal === "object" &&
+    typeof refusal.code === "string"
+  ) {
+    return refusal.code;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+module.exports = { AnyGridDb, fieldsOf, wholeNumber };
