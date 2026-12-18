@@ -16,6 +16,13 @@ first.
   workflow from a table's webhook, which refuses a delivery not signed with
   the webhook's secret. It is installed in n8n, not in the instance, and
   asks nothing new of it (ADR 0212).
+- A member can be limited to some shared views of a table, in the table's
+  rules. They then reach the rows those views show and the fields they
+  show, on every way in: a read with any view or none, a row asked by its
+  id, the API, an export, a print, a link, and every write. They change
+  none of the table's shared views. A role on the base still opens every
+  view. A restore point and a base's backup keep this list, and a restore
+  gives it back on the views it makes again.
 
 ### Fixed
 

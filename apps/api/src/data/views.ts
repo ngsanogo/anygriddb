@@ -1,6 +1,7 @@
 import {
   AppError,
   applyViewConfigPatch,
+  type Binding,
   buildReadRows,
   type EngineCatalog,
   keepUnreadable,
@@ -18,6 +19,7 @@ import {
   type ViewConfigPatch,
   viewConfigShown,
   type ViewType,
+  viewAllowance,
 } from "@anygriddb/core";
 import { granted } from "../access/declaration.js";
 import type { Database, ViewRow } from "@anygriddb/db";
@@ -89,6 +91,8 @@ export async function listViews(
   tableId: string,
   userId: string,
   hidden: ReadonlySet<string> = NO_FIELDS,
+  /** Shared views this reader may open. Null: every one. */
+  allowed: readonly string[] | null = null,
 ) {
   const rows = await db
     .selectFrom("views")
@@ -102,7 +106,11 @@ export async function listViews(
     .orderBy("createdAt", "asc")
     .execute();
   const known = await liveColumnNames(db, tableId);
-  return rows.map((row) => publicView(row, known, hidden));
+  const open =
+    allowed === null
+      ? rows
+      : rows.filter((row) => row.ownerId !== null || allowed.includes(row.id));
+  return open.map((row) => publicView(row, known, hidden));
 }
 
 /**
@@ -140,13 +148,26 @@ function assertViewConfig(
   }
 }
 
+/**
+ * Whether someone may change a view: their own, or a shared one their role
+ * lets them manage. Whoever a list of views binds on its table changes no
+ * shared view there, whose filter and hidden fields are their rule (ADR
+ * 0211).
+ */
 export function canEditView(
   view: ViewRow,
   userId: string,
   role: Grant,
+  reach: {
+    bindings: readonly Binding[];
+    table: { id: string; baseId: string };
+  },
 ): boolean {
   if (view.ownerId) {
     return view.ownerId === userId;
+  }
+  if (viewAllowance(reach.bindings, reach.table.id, reach.table.baseId)) {
+    return false;
   }
   return granted(role, view.locked ? "schema.manage" : "views.manage");
 }

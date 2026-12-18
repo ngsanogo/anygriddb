@@ -181,6 +181,7 @@ describe("a group's role and rules on a table", () => {
         columns: expect.arrayContaining([
           { column: "salary", access: "hide" },
         ]) as unknown,
+        viewIds: null,
       },
     ]);
     const shown = await getGroup(db, groupId);

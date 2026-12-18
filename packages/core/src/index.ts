@@ -991,6 +991,8 @@ export {
   type SnapshotTable,
 } from "./snapshot";
 
+export { throughViews, viewAllowance, type ViewReach } from "./view-allowance";
+
 export {
   aclSubjectOf,
   clearTableAclInputSchema,
