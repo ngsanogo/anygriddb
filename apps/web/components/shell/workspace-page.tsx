@@ -10,6 +10,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useScreenActions } from "./screen-actions";
 import { LoadFailed } from "./load-failed";
 import { NotebookPage } from "./notebook-page";
+import { useInvalidateCatalog } from "./sidebar";
 
 /**
  * One workspace: the bases its reader opens, and its teams. An owner sees
@@ -21,6 +22,7 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
   const api = useTRPC();
   const query = useQuery(api.catalog.workspace.queryOptions({ workspaceId }));
   const queryClient = useQueryClient();
+  const invalidateCatalog = useInvalidateCatalog();
   const navigate = useNavigate();
   const errorText = useErrorText();
   const [error, setError] = useState("");
@@ -30,10 +32,15 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
   const workspace = query.data;
   const owner = workspace?.role === "owner";
 
+  // The navigation and the home group bases by workspace and show its
+  // name: a change here is read there too.
   const refresh = () =>
-    queryClient.invalidateQueries({
-      queryKey: api.catalog.workspace.queryKey({ workspaceId }),
-    });
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: api.catalog.workspace.queryKey({ workspaceId }),
+      }),
+      invalidateCatalog(),
+    ]);
 
   const run = (action: () => Promise<unknown>) => {
     setError("");
