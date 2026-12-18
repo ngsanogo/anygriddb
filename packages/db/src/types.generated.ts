@@ -1342,7 +1342,7 @@ export interface Webhooks {
 
 export interface WorkspaceMembers {
   createdAt: Generated<Timestamp>;
-  role: "member" | "owner";
+  role: string;
   userId: string;
   workspaceId: string;
 }
@@ -1354,7 +1354,7 @@ export interface Workspaces {
   deletedBy: string | null;
   description: string | null;
   id: Generated<string>;
-  name: string;
+  name: string | null;
 }
 
 export interface DB {

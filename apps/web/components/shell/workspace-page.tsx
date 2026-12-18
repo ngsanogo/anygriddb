@@ -5,14 +5,16 @@ import { Users } from "lucide-react";
 import { useState } from "react";
 import { useErrorText } from "../../lib/errors";
 import { useTRPC, trpc } from "../../lib/trpc";
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useScreenActions } from "./screen-actions";
 import { LoadFailed } from "./load-failed";
 import { NotebookPage } from "./notebook-page";
 
 /**
- * One workspace: its bases, its members, and its teams. A member sees it.
- * An owner renames it, moves a base they own into it, and keeps its teams.
+ * One workspace: the bases its reader opens, and its teams. An owner sees
+ * who is in it, renames it, moves a base they own into it, and keeps its
+ * teams; a member sees the teams they are in.
  */
 export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
   const { t } = useLingui();
@@ -23,6 +25,7 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
   const errorText = useErrorText();
   const [error, setError] = useState("");
   const [teamName, setTeamName] = useState("");
+  const [rename, setRename] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const workspace = query.data;
   const owner = workspace?.role === "owner";
@@ -71,7 +74,7 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
 
   return (
     <NotebookPage
-      title={workspace.name}
+      title={workspace.name ?? t`Workspace`}
       description={
         workspace.description ??
         t`Bases live here. A role on a base is what lets someone open it.`
@@ -91,6 +94,40 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
           {error}
         </p>
       ) : null}
+      {owner ? (
+        <form
+          className="mt-6 flex flex-wrap gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const name = (rename ?? "").trim();
+            if (!name) return;
+            run(() =>
+              trpc.catalog.updateWorkspace
+                .mutate({ workspaceId, name })
+                .then(() => setRename(null)),
+            );
+          }}
+        >
+          <label className="sr-only" htmlFor="workspace-name">
+            {t`Name of the workspace`}
+          </label>
+          <input
+            id="workspace-name"
+            value={rename ?? workspace.name ?? ""}
+            maxLength={80}
+            onChange={(event) => setRename(event.target.value)}
+            placeholder={t`Name of the workspace`}
+            className="h-9 min-w-0 flex-1 rounded-md border border-border bg-card px-2"
+          />
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={rename === null || rename.trim() === ""}
+          >
+            {t`Rename`}
+          </Button>
+        </form>
+      ) : null}
       <section className="mt-8" aria-label={t`Bases`}>
         <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
           {t`Bases`}
@@ -108,68 +145,78 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
             </li>
           ))}
         </ul>
-        {workspace.bases.length === 0 ? (
+        {workspace.bases.length === 0 && workspace.otherBases === 0 ? (
           <p className="py-3 text-sm text-muted-foreground">{t`No bases yet.`}</p>
         ) : null}
+        {workspace.otherBases > 0 ? (
+          <p className="py-3 text-sm text-muted-foreground">
+            {plural(workspace.otherBases, {
+              one: "# other base here is not open to you.",
+              other: "# other bases here are not open to you.",
+            })}
+          </p>
+        ) : null}
       </section>
-      <section className="mt-8" aria-label={t`Members`}>
-        <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
-          {t`Members`}
-        </h2>
-        <ul>
-          {workspace.members.map((member) => (
-            <li
-              key={member.id}
-              className="flex min-h-10 flex-wrap items-center gap-2 border-b border-rule py-2 text-sm"
-            >
-              <span className="min-w-0 flex-1 truncate">
-                {member.displayName}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {member.role === "owner" ? t`Owner` : t`Member`}
-              </span>
-              {owner ? (
-                <>
-                  <Button
-                    variant="outline"
-                    className="h-6"
-                    onClick={() =>
-                      run(() =>
-                        trpc.catalog.setWorkspaceMember.mutate({
-                          workspaceId,
-                          userId: member.id,
-                          role: member.role === "owner" ? "member" : "owner",
-                        }),
-                      )
-                    }
-                  >
-                    {member.role === "owner"
-                      ? t`Make a member`
-                      : t`Make an owner`}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="h-6"
-                    onClick={() =>
-                      run(() =>
-                        trpc.catalog.removeWorkspaceMember.mutate({
-                          workspaceId,
-                          userId: member.id,
-                        }),
-                      )
-                    }
-                  >
-                    {t`Remove`}
-                  </Button>
-                </>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {t`Invite someone to a base to add them here. Removing them leaves the roles they already have on those bases, and takes them out of the teams.`}
-        </p>
-      </section>
+      {owner ? (
+        <section className="mt-8" aria-label={t`Members`}>
+          <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
+            {t`Members`}
+          </h2>
+          <ul>
+            {workspace.members.map((member) => (
+              <li
+                key={member.id}
+                className="flex min-h-10 flex-wrap items-center gap-2 border-b border-rule py-2 text-sm"
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  {member.displayName}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {member.role === "owner" ? t`Owner` : t`Member`}
+                </span>
+                {owner ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      className="h-6"
+                      onClick={() =>
+                        run(() =>
+                          trpc.catalog.setWorkspaceMember.mutate({
+                            workspaceId,
+                            userId: member.id,
+                            role: member.role === "owner" ? "member" : "owner",
+                          }),
+                        )
+                      }
+                    >
+                      {member.role === "owner"
+                        ? t`Make a member`
+                        : t`Make an owner`}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-6"
+                      onClick={() =>
+                        run(() =>
+                          trpc.catalog.removeWorkspaceMember.mutate({
+                            workspaceId,
+                            userId: member.id,
+                          }),
+                        )
+                      }
+                    >
+                      {t`Remove`}
+                    </Button>
+                  </>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t`Invite someone to a base to add them here. Removing them leaves the roles they already have on those bases, and takes them out of the teams.`}
+          </p>
+        </section>
+      ) : null}
       <section className="mt-8" aria-label={t`Teams`}>
         <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
           {t`Teams`}

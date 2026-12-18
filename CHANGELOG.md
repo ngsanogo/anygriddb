@@ -11,10 +11,11 @@ first.
 ### Added
 
 - Bases belong to a workspace. An upgrade puts the bases of one owner into
-  one workspace, named after their oldest base, and nobody loses a role.
-  A team is a group of that workspace: a base's owner can give it a role
-  on a base of the same workspace, and on no other. Being a member of a
-  workspace does not open a base.
+  one workspace, which its owners name, and nobody loses a role. A team is
+  a group of that workspace: a base's owner can give it a role on a base
+  of the same workspace, and on no other. Being a member of a workspace
+  does not open a base, nor show who else is in it. A base created through
+  the API with no workspace named goes into the oldest its maker owns.
 
 ### Fixed
 

@@ -523,7 +523,6 @@ refusal unknown_column 400
 refusal unknown_dashboard 400
 refusal unknown_group 400
 refusal unknown_workspace 400
-refusal workspace_required 400
 refusal workspace_has_bases 409
 refusal workspace_keeps_owner 400
 refusal unknown_widget 400

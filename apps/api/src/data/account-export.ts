@@ -287,6 +287,9 @@ export const ACCOUNT_COLUMNS: Readonly<
   "webauthn_challenges.user_id": { out: SECRET },
   "webauthn_credentials.user_id": { out: SECRET },
   "webhooks.created_by": { out: ON_WRITES },
+  "workspace_members.user_id": { in: "memberships" },
+  "workspaces.created_by": { out: ON_WRITES },
+  "workspaces.deleted_by": { out: ON_WRITES },
 };
 
 /** The long lists of the file, in the order it writes them. */
@@ -859,62 +862,70 @@ export async function writeAccountDataFile(
     .where("id", "=", userId)
     .executeTakeFirstOrThrow();
 
-  const [bases, tables, groups, sessions, about] = await Promise.all([
-    db
-      .selectFrom("attributions as b")
-      .innerJoin("bases as base", "base.id", "b.scopeId")
-      .leftJoin("groups as g", "g.id", "b.groupId")
-      .leftJoin("madeRoles as m", "m.id", "b.madeRoleId")
-      .select([
-        "base.id",
-        "base.name",
-        "b.role",
-        "m.name as madeName",
-        "g.displayName as viaGroup",
-      ])
-      .where(heldBy(userId))
-      .where("b.scope", "=", "base")
-      .where(liveBase("base"))
-      .orderBy("base.name", "asc")
-      .execute(),
-    db
-      .selectFrom("attributions as b")
-      .innerJoin("dataTables as t", "t.id", "b.scopeId")
-      .innerJoin("bases as base", "base.id", "t.baseId")
-      .leftJoin("groups as g", "g.id", "b.groupId")
-      .leftJoin("madeRoles as m", "m.id", "b.madeRoleId")
-      .select([
-        "t.id",
-        "t.name",
-        "base.name as baseName",
-        "b.role",
-        "m.name as madeName",
-        "g.displayName as viaGroup",
-      ])
-      .where(heldBy(userId))
-      .where("b.scope", "=", "table")
-      .where(liveTable("t"))
-      .where(liveBase("base"))
-      .orderBy("base.name", "asc")
-      .orderBy("t.name", "asc")
-      .execute(),
-    db
-      .selectFrom("groupMembers as m")
-      .innerJoin("groups as g", "g.id", "m.groupId")
-      .select(["g.id", "g.displayName"])
-      .where("m.userId", "=", userId)
-      .orderBy("g.displayName", "asc")
-      .execute(),
-    db
-      .selectFrom("sessions")
-      .select(["id", "createdAt", "expiresAt"])
-      .where("userId", "=", userId)
-      .where("expiresAt", ">", new Date())
-      .orderBy("createdAt", "desc")
-      .limit(200)
-      .execute(),
-    readAboutAccount(db, userId, resolved.list),
-  ]);
+  const [bases, tables, groups, workspaces, sessions, about] =
+    await Promise.all([
+      db
+        .selectFrom("attributions as b")
+        .innerJoin("bases as base", "base.id", "b.scopeId")
+        .leftJoin("groups as g", "g.id", "b.groupId")
+        .leftJoin("madeRoles as m", "m.id", "b.madeRoleId")
+        .select([
+          "base.id",
+          "base.name",
+          "b.role",
+          "m.name as madeName",
+          "g.displayName as viaGroup",
+        ])
+        .where(heldBy(userId))
+        .where("b.scope", "=", "base")
+        .where(liveBase("base"))
+        .orderBy("base.name", "asc")
+        .execute(),
+      db
+        .selectFrom("attributions as b")
+        .innerJoin("dataTables as t", "t.id", "b.scopeId")
+        .innerJoin("bases as base", "base.id", "t.baseId")
+        .leftJoin("groups as g", "g.id", "b.groupId")
+        .leftJoin("madeRoles as m", "m.id", "b.madeRoleId")
+        .select([
+          "t.id",
+          "t.name",
+          "base.name as baseName",
+          "b.role",
+          "m.name as madeName",
+          "g.displayName as viaGroup",
+        ])
+        .where(heldBy(userId))
+        .where("b.scope", "=", "table")
+        .where(liveTable("t"))
+        .where(liveBase("base"))
+        .orderBy("base.name", "asc")
+        .orderBy("t.name", "asc")
+        .execute(),
+      db
+        .selectFrom("groupMembers as m")
+        .innerJoin("groups as g", "g.id", "m.groupId")
+        .select(["g.id", "g.displayName"])
+        .where("m.userId", "=", userId)
+        .orderBy("g.displayName", "asc")
+        .execute(),
+      db
+        .selectFrom("workspaceMembers as m")
+        .innerJoin("workspaces as w", "w.id", "m.workspaceId")
+        .select(["w.id", "w.name", "m.role"])
+        .where("m.userId", "=", userId)
+        .orderBy("w.createdAt", "asc")
+        .execute(),
+      db
+        .selectFrom("sessions")
+        .select(["id", "createdAt", "expiresAt"])
+        .where("userId", "=", userId)
+        .where("expiresAt", ">", new Date())
+        .orderBy("createdAt", "desc")
+        .limit(200)
+        .execute(),
+      readAboutAccount(db, userId, resolved.list),
+    ]);
 
   const total = LISTS.length + 1;
   await onProgress?.(0, total);
@@ -986,6 +997,11 @@ export async function writeAccountDataFile(
         groups: groups.map((row) => ({
           id: row.id,
           displayName: row.displayName,
+        })),
+        workspaces: workspaces.map((row) => ({
+          id: row.id,
+          name: row.name,
+          role: row.role,
         })),
       },
       attributes: about.attributes,

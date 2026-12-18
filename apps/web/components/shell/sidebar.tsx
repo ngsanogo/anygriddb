@@ -641,10 +641,14 @@ export function Sidebar({
               <Link
                 to="/w/$workspaceId"
                 params={{ workspaceId: group.id }}
-                aria-label={t`Workspace ${{ name: group.name }}`}
+                aria-label={
+                  group.name
+                    ? t`Workspace ${{ name: group.name }}`
+                    : t`Workspace`
+                }
                 className="mt-2 flex min-h-6 items-center truncate px-1 text-xs font-medium text-muted-foreground hover:underline"
               >
-                {group.name}
+                {group.name ?? t`Workspace`}
               </Link>
               <ul className="flex flex-col gap-0.5">
                 {group.bases.map((base) => (

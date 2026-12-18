@@ -10,11 +10,13 @@ import { type AuditTx, withAudit } from "./audit-context.js";
 import { ERASED_USER_ID } from "./erasure.js";
 import { postgresCode } from "./pg-error.js";
 
+/** An id no team has: a list that must match nothing. */
+const NO_TEAM = "00000000-0000-0000-0000-000000000000";
+
 export async function workspaceForNewBase(
   tx: AuditTx,
   userId: string,
   workspaceId: string | undefined,
-  baseName: string,
 ): Promise<string> {
   if (workspaceId !== undefined) {
     const member = await tx
@@ -28,6 +30,8 @@ export async function workspaceForNewBase(
     if (!member) throw new AppError("unknown_workspace");
     return workspaceId;
   }
+  // The oldest they own: a caller that names none, as every one did
+  // before workspaces, keeps making bases where it made them.
   const owned = await tx
     .selectFrom("workspaceMembers as m")
     .innerJoin("workspaces as w", "w.id", "m.workspaceId")
@@ -36,13 +40,14 @@ export async function workspaceForNewBase(
     .where("m.role", "=", "owner")
     .where("w.deletedAt", "is", null)
     .orderBy("w.createdAt")
-    .execute();
-  if (owned.length > 1) throw new AppError("workspace_required");
-  const only = owned[0]?.workspaceId;
-  if (only !== undefined) return only;
+    .orderBy("w.id")
+    .executeTakeFirst();
+  if (owned) return owned.workspaceId;
+  // No name of its own: one taken from the base would tell whoever joins
+  // the workspace later of a base they may not open.
   const created = await tx
     .insertInto("workspaces")
-    .values({ name: baseName, createdBy: userId })
+    .values({ name: null, createdBy: userId })
     .returning("id")
     .executeTakeFirstOrThrow();
   await tx
@@ -160,6 +165,13 @@ export async function createWorkspace(
   });
 }
 
+/**
+ * A workspace as one of its people reads it. Its owners see who is in it
+ * and every team, to manage them. A member sees themselves and the teams
+ * they are in: a role on one base does not tell them who else works in
+ * the workspace. Either sees only the bases they reach, and owners how
+ * many others it holds, which keep it from being deleted.
+ */
 export async function readWorkspace(
   db: Database,
   userId: string,
@@ -174,33 +186,60 @@ export async function readWorkspace(
     .where("w.deletedAt", "is", null)
     .executeTakeFirst();
   if (!member) throw new AppError("unknown_workspace");
+  const owner = member.role === "owner";
   const members = await db
     .selectFrom("workspaceMembers as m")
     .innerJoin("users as u", "u.id", "m.userId")
     .select(["u.id", "u.displayName", "m.role"])
     .where("m.workspaceId", "=", workspaceId)
     .where("u.id", "<>", ERASED_USER_ID)
+    .$if(!owner, (query) => query.where("u.id", "=", userId))
     .orderBy(sql`lower(u.display_name)`)
-    .execute();
-  const teams = await db
-    .selectFrom("groups as g")
-    .select(["g.id", "g.displayName", "g.description"])
-    .where("g.workspaceId", "=", workspaceId)
-    .orderBy(sql`lower(g.display_name)`)
     .execute();
   const teamMembers = await db
     .selectFrom("groupMembers as gm")
     .innerJoin("groups as g", "g.id", "gm.groupId")
     .select(["gm.groupId", "gm.userId"])
     .where("g.workspaceId", "=", workspaceId)
+    .$if(!owner, (query) => query.where("gm.userId", "=", userId))
     .execute();
-  const bases = await db
+  const teams = await db
+    .selectFrom("groups as g")
+    .select(["g.id", "g.displayName", "g.description"])
+    .where("g.workspaceId", "=", workspaceId)
+    .$if(!owner, (query) =>
+      query.where(
+        "g.id",
+        "in",
+        teamMembers.length === 0
+          ? [NO_TEAM]
+          : teamMembers.map((seat) => seat.groupId),
+      ),
+    )
+    .orderBy(sql`lower(g.display_name)`)
+    .execute();
+  const held = await db
     .selectFrom("bases")
-    .select(["id", "name"])
+    .select([
+      "id",
+      "name",
+      sql<boolean>`exists (
+        select 1 from attributions a
+        where (a.user_id = ${userId}
+          or a.group_id in (select group_id from group_members where user_id = ${userId}))
+          and (a.ends_at is null or a.ends_at > now())
+          and ((a.scope = 'base' and a.scope_id = bases.id)
+            or (a.scope = 'table' and a.scope_id in
+              (select t.id from data_tables t where t.base_id = bases.id)))
+      )`.as("reached"),
+    ])
     .where("workspaceId", "=", workspaceId)
     .where("deletedAt", "is", null)
     .orderBy("name")
     .execute();
+  const bases = held
+    .filter((base) => base.reached)
+    .map((base) => ({ id: base.id, name: base.name }));
   return {
     id: member.id,
     name: member.name,
@@ -217,9 +256,11 @@ export async function readWorkspace(
       description: row.description,
       members: teamMembers
         .filter((seat) => seat.groupId === row.id)
-        .map((member) => member.userId),
+        .map((seat) => seat.userId),
     })),
     bases,
+    /** Bases of the workspace the reader does not reach: owners only. */
+    otherBases: owner ? held.length - bases.length : 0,
   };
 }
 

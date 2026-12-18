@@ -18,16 +18,23 @@ missed check leaks one base into another.
   Neither role, by itself, opens a base: a base is still reached only by
   an attribution.
 - **An upgrade keeps every base and every role.** Bases that share an
-  earliest owner go into one workspace, named after that owner's oldest
-  base. A base with no account on it gets a workspace of its own. People
-  with a role on a base become members; live owners of such a base own the
-  workspace.
+  earliest owner go into one workspace, which has no name until its
+  owners give it one: the screens call it "Workspace". A name taken from a
+  base would tell its members of a base they may not open. A base with no
+  account on it gets a workspace of its own. People with a role on a base
+  become members; live owners of such a base own the workspace.
 - **A team is a group of one workspace.** It can be given a role only on a
   base of that workspace. Instance groups stay without a workspace, and
   keep a unique name among themselves.
-- **A new base** goes into the workspace its maker names, or into the only
-  workspace they own, or into a new one named after the base when they own
-  none. Owning more than one and naming none is refused.
+- **A new base** goes into the workspace its maker names, or into the
+  oldest one they own, or into a new one with no name when they own none.
+  A caller that names none, as every caller did before workspaces, keeps
+  making bases where it made them.
+- **A workspace shows each person what is theirs to see.** Its owners see
+  who is in it and every team, to manage them. A member sees themselves
+  and the teams they are in: a role on one base does not tell them who
+  else works there. Everyone sees only the bases of it they reach, and
+  owners how many others it holds.
 - **Cross-base links are not built.** A workspace does not make a row in
   one base readable from another.
 

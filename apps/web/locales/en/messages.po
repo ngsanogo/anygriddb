@@ -494,6 +494,11 @@ msgstr "{0, plural, one {# more series is not shown.} other {# more series are n
 msgid "{0, plural, one {# number reads two ways with a comma for decimals: write it 1234 or 1,234} other {# numbers read two ways with a comma for decimals: write them 1234 or 1,234}}"
 msgstr "{0, plural, one {# number reads two ways with a comma for decimals: write it 1234 or 1,234} other {# numbers read two ways with a comma for decimals: write them 1234 or 1,234}}"
 
+#. placeholder {0}: workspace.otherBases
+#: components/shell/workspace-page.tsx
+msgid "{0, plural, one {# other base here is not open to you.} other {# other bases here are not open to you.}}"
+msgstr "{0, plural, one {# other base here is not open to you.} other {# other bases here are not open to you.}}"
+
 #. placeholder {0}: plan.unplaced
 #: components/grid/grid-clipboard.ts
 msgid "{0, plural, one {# pasted value has no place in this view and was not added} other {# pasted values have no place in this view and were not added}}"
@@ -4434,10 +4439,6 @@ msgstr "Choose a new password"
 #: components/settings/password-form.tsx
 msgid "Choose a password of at least {minLength} characters."
 msgstr "Choose a password of at least {minLength} characters."
-
-#: lib/errors.ts
-msgid "Choose a workspace. This account owns more than one."
-msgstr "Choose a workspace. This account owns more than one."
 
 #: components/table/automations-page.tsx
 msgid "Choose an automation to read or change it."
@@ -9598,6 +9599,10 @@ msgstr "Name of step {n}"
 msgid "Name of the instance"
 msgstr "Name of the instance"
 
+#: components/shell/workspace-page.tsx
+msgid "Name of the workspace"
+msgstr "Name of the workspace"
+
 #: components/admin/accounts-tab.tsx
 #: components/admin/support-tab.tsx
 msgid "Name or email"
@@ -12182,6 +12187,7 @@ msgstr "Removes your sign-in and attributes your audit history and comments to a
 
 #: components/dashboards/dashboard-board.tsx
 #: components/shell/sidebar.tsx
+#: components/shell/workspace-page.tsx
 #: components/table/view-tabs.tsx
 msgid "Rename"
 msgstr "Rename"
@@ -18210,6 +18216,12 @@ msgstr "without values"
 #: components/admin/limits-tab.tsx
 msgid "Work in the background and live connections"
 msgstr "Work in the background and live connections"
+
+#: components/shell/home-page.tsx
+#: components/shell/sidebar.tsx
+#: components/shell/workspace-page.tsx
+msgid "Workspace"
+msgstr "Workspace"
 
 #: components/shell/sidebar.tsx
 msgid "Workspace {name}"

@@ -282,7 +282,6 @@ export async function insertBase(
       tx,
       userId,
       input.workspaceId,
-      input.name,
     );
     const inserted = await tx
       .insertInto("bases")

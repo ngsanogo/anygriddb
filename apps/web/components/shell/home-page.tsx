@@ -301,7 +301,7 @@ export function HomePage() {
           />
         ) : null}
         {workspaceGroups(bases).map((group) => (
-          <Section key={group.id} title={group.name}>
+          <Section key={group.id} title={group.name ?? t`Workspace`}>
             {group.bases[0]?.workspaceRole ? (
               <Link
                 to="/w/$workspaceId"

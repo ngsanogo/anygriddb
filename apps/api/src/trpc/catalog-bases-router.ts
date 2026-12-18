@@ -221,7 +221,7 @@ export const catalogBaseProcedures = {
           name: base.name,
           description: base.description,
           workspaceId: base.workspaceId,
-          workspaceName: spaceName.get(base.workspaceId) ?? "",
+          workspaceName: spaceName.get(base.workspaceId) ?? null,
           workspaceRole: spaceRole.get(base.workspaceId) ?? null,
           homeSchema: base.homeSchema,
           role: roleFor(bindings, "base", base.id),

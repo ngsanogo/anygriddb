@@ -91,3 +91,30 @@ export async function olderBase(
     return { id };
   });
 }
+
+/**
+ * A base made as a version with attributions (ADR 0131) and before
+ * workspaces (ADR 0209) made one: the base, and its owner's attribution.
+ * Today's `insertBase` reads a workspace that catalog does not have.
+ */
+export async function baseBeforeWorkspaces(
+  db: Database,
+  userId: string,
+  name: string,
+): Promise<{ id: string }> {
+  return db.transaction().execute(async (tx) => {
+    await sql`
+      select set_config('anygrid.user_id', ${userId}, true),
+        set_config('anygrid.source', 'test', true)
+    `.execute(tx);
+    const { rows } = await sql<{ id: string }>`
+      insert into bases (name) values (${name}) returning id
+    `.execute(tx);
+    const id = rows[0]?.id ?? "";
+    await sql`
+      insert into attributions (user_id, role, scope, scope_id, given_by)
+      values (${userId}, 'owner', 'base', ${id}, ${userId})
+    `.execute(tx);
+    return { id };
+  });
+}
