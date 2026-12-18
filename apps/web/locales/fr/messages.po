@@ -4474,7 +4474,7 @@ msgstr "Choisissez, pour chaque type d’avis, où vous voulez l’entendre. Cer
 msgid "Chosen accounts"
 msgstr "Comptes choisis"
 
-#: components/views/link-input.tsx
+#: components/table/new-row-dialog.tsx
 msgid "Chosen: {label}"
 msgstr "Choisie : {label}"
 
@@ -13065,7 +13065,7 @@ msgid "Search"
 msgstr "Rechercher"
 
 #: components/fields/cell-editor.tsx
-#: components/views/link-input.tsx
+#: components/table/new-row-dialog.tsx
 msgid "Search a linked row"
 msgstr "Rechercher une ligne liée"
 
@@ -14423,7 +14423,7 @@ msgstr "Réussie"
 msgid "Success address"
 msgstr "Adresse de succès"
 
-#: components/views/link-input.tsx
+#: components/table/new-row-dialog.tsx
 msgid "Suggested rows for {field}"
 msgstr "Lignes proposées pour {field}"
 

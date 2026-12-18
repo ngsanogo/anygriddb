@@ -1,7 +1,6 @@
 import { cellValueSchema, MAX_LINKS_WRITTEN } from "@anygriddb/core";
 import { toWriteValue } from "../../lib/format";
 import type { CatalogColumn, RowItem } from "../../lib/types";
-import { isLinkField } from "../fields/field-meta";
 import { isEditableColumn } from "../grid/grid-clipboard";
 import type { CellValue } from "./table-context";
 
@@ -149,23 +148,17 @@ export function rowCopies(
   columns: readonly CatalogColumn[],
 ): Array<Record<string, CellValue>> {
   const editable = columns.filter((column) => isEditableColumn(column));
-  const links = columns.filter(
-    (column) => isLinkField(column.fieldType) && column.access !== "read",
-  );
   return rowIds.flatMap((id) => {
     const row = rowsById.get(id);
     if (!row) return [];
-    const values: Record<string, CellValue> = Object.fromEntries(
-      editable.map((column) => [
-        column.name,
-        (row[column.name as keyof RowItem] ?? null) as CellValue,
-      ]),
-    );
-    for (const column of links) {
-      const ids = linkedIds(row[column.name as keyof RowItem]);
-      if (ids.length > 0) values[column.name] = ids;
-    }
-    return [values];
+    return [
+      Object.fromEntries(
+        editable.map((column) => [
+          column.name,
+          (row[column.name as keyof RowItem] ?? null) as CellValue,
+        ]),
+      ),
+    ];
   });
 }
 

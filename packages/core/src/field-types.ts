@@ -193,14 +193,14 @@ export const FIELD_DEFINITIONS = {
     physical: { role: "relation_fk", sqlType: "uuid" },
     storedValueKind: "links",
     primaryEligible: false,
-    requiredAllowed: true,
+    requiredAllowed: false,
     comparedAs: "value",
   },
   relation_many_to_many: {
     physical: { role: "relation_virtual" },
     storedValueKind: "links",
     primaryEligible: false,
-    requiredAllowed: true,
+    requiredAllowed: false,
     comparedAs: "value",
   },
   formula: {
@@ -308,9 +308,10 @@ export function isWritableType(
 }
 
 /**
- * Types a field may require a value in: a value typed or chosen when the
- * row is written, a person, a file, or a link. A checkbox is never empty:
- * it holds true or false.
+ * Types a field may require a value in: a value typed or chosen, a person,
+ * or a file, all kept in the row itself. A checkbox is never empty: it
+ * holds true or false. A link is not: its list also changes from the rows
+ * it names (a removal there, a row trashed), which the row cannot refuse.
  */
 export function canBeRequired(fieldType: FieldType): boolean {
   return definitionOf(fieldType)?.requiredAllowed === true;

@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AppError } from "./errors";
 import { canBeRequired } from "./field-types";
-import {
-  assertRequiredRelations,
-  assertRequiredValues,
-  isBlankCell,
-} from "./schemas";
+import { assertRequiredValues, isBlankCell } from "./schemas";
 
 const columns = [
   { name: "title", label: "Title", required: true },
@@ -52,6 +48,17 @@ describe("assertRequiredValues", () => {
     ).toBe("value_required");
   });
 
+  it("refuses a change that takes the last person or file away", () => {
+    const people = [{ name: "owner", label: "Owner", required: true }];
+    expect(
+      refusal(() => assertRequiredValues(people, [{ owner: [] }], "update"))
+        ?.detail,
+    ).toBe("Owner");
+    expect(() =>
+      assertRequiredValues(people, [{ owner: ["a"] }], "update"),
+    ).not.toThrow();
+  });
+
   it("asks the values for a field, whatever its name", () => {
     const maker = [
       { name: "constructor", label: "Constructor", required: true },
@@ -88,68 +95,8 @@ describe("isBlankCell", () => {
   });
 });
 
-const link = [{ name: "customer", label: "Customer", required: true }];
-
-describe("assertRequiredRelations", () => {
-  it("accepts a new row whose link names a row, as a value or a write", () => {
-    expect(() =>
-      assertRequiredRelations(
-        link,
-        [{ values: {}, links: [{ column: "customer", targetIds: ["a"] }] }],
-        "insert",
-      ),
-    ).not.toThrow();
-    expect(() =>
-      assertRequiredRelations(
-        link,
-        [{ values: { customer: "a" }, links: [] }],
-        "insert",
-      ),
-    ).not.toThrow();
-    expect(() =>
-      assertRequiredRelations(
-        link,
-        [{ values: {}, links: [{ column: "customer", add: ["a"] }] }],
-        "insert",
-      ),
-    ).not.toThrow();
-  });
-
-  it("refuses a new row with no link, and a change that clears the list", () => {
-    expect(
-      refusal(() => assertRequiredRelations(link, [{ values: {} }], "insert"))
-        ?.code,
-    ).toBe("value_required");
-    expect(
-      refusal(() =>
-        assertRequiredRelations(
-          link,
-          [{ values: {}, links: [{ column: "customer", targetIds: [] }] }],
-          "insert",
-        ),
-      )?.detail,
-    ).toBe("Customer");
-    expect(
-      refusal(() =>
-        assertRequiredRelations(
-          link,
-          [{ values: {}, links: [{ column: "customer", targetIds: [] }] }],
-          "update",
-        ),
-      )?.code,
-    ).toBe("value_required");
-    expect(() =>
-      assertRequiredRelations(
-        link,
-        [{ values: {}, links: [{ column: "customer", add: ["b"] }] }],
-        "update",
-      ),
-    ).not.toThrow();
-  });
-});
-
 describe("canBeRequired", () => {
-  it("offers it to typed and chosen values only", () => {
+  it("offers it to what the row keeps itself, not a checkbox or a link", () => {
     expect(canBeRequired("text")).toBe(true);
     expect(canBeRequired("single_select")).toBe(true);
     expect(canBeRequired("date")).toBe(true);
@@ -157,7 +104,7 @@ describe("canBeRequired", () => {
     expect(canBeRequired("attachment")).toBe(true);
     expect(canBeRequired("user")).toBe(true);
     expect(canBeRequired("formula")).toBe(false);
-    expect(canBeRequired("relation_one_to_many")).toBe(true);
-    expect(canBeRequired("relation_many_to_many")).toBe(true);
+    expect(canBeRequired("relation_one_to_many")).toBe(false);
+    expect(canBeRequired("relation_many_to_many")).toBe(false);
   });
 });

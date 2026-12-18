@@ -538,6 +538,63 @@ describe("row writes through the REST API", () => {
     ]);
   });
 
+  it("asks a required person for one, and refuses taking the last away", async () => {
+    const tasks = await findLiveTable(database, tasksId);
+    if (!tasks) throw new Error("no table");
+    const crewId = (
+      await insertTable(database, ownerId, {
+        baseId: tasks.baseId,
+        name: "Crew",
+        columns: [
+          { name: "job", label: "Job", fieldType: "text" },
+          { name: "lead", label: "Lead", fieldType: "user", required: true },
+        ],
+      })
+    ).id;
+    const editor = await database
+      .selectFrom("users")
+      .select("id")
+      .where("email", "=", `editor-${suffix}@example.com`)
+      .executeTakeFirstOrThrow();
+    await withAudit(database, { userId: ownerId, source: "web" }, (tx) =>
+      tx
+        .insertInto("attributions")
+        .values({
+          userId: editor.id,
+          role: "editor",
+          scope: "table",
+          scopeId: crewId,
+        })
+        .execute(),
+    );
+
+    for (const fields of [{ job: "Paint" }, { job: "Paint", lead: [] }]) {
+      const missing = await call("POST", crewId, { records: [{ fields }] });
+      expect(missing.statusCode).toBe(400);
+      expect(missing.json<{ code: string; detail: string }>()).toMatchObject({
+        code: "value_required",
+        detail: "Lead",
+      });
+    }
+    const led = await call("POST", crewId, {
+      records: [{ fields: { job: "Paint", lead: [ownerId] } }],
+    });
+    expect(led.statusCode).toBe(200);
+    const id = led.json<{ records: Array<{ id: string }> }>().records[0]?.id;
+
+    const emptied = await call("PATCH", crewId, {
+      records: [{ id, fields: { lead: [] } }],
+    });
+    expect(emptied.statusCode).toBe(400);
+    expect(emptied.json<{ code: string }>().code).toBe("value_required");
+    for (const fields of [{ lead: [editor.id] }, { job: "Sand" }]) {
+      const changed = await call("PATCH", crewId, {
+        records: [{ id, fields }],
+      });
+      expect(changed.statusCode).toBe(200);
+    }
+  });
+
   it("indexes a link's foreign key, and gives one to a link made before", async () => {
     const orders = await database
       .selectFrom("dataTables")

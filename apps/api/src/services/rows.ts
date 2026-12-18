@@ -9,9 +9,7 @@
 import {
   AppError,
   canonicalScientific,
-  assertRequiredRelations,
   assertRequiredValues,
-  isRelationType,
   type AuditRole,
   type Binding,
   type CellValue,
@@ -485,20 +483,10 @@ async function prepare<Row extends RowInput>(
     await assertLinkAllowed(deps, scope, { column, targetIds: [...keys] });
   }
   assertFieldsWritable(scope.engine, touchedColumns(given));
-  const here = scope.catalog.columns.filter(
-    (column) => column.tableId === scope.table.id,
-  );
-  const mode = existing.length > 0 ? "update" : "insert";
-  // A link is filled by its write, which is not a cell value yet.
   assertRequiredValues(
-    here.filter((column) => !isRelationType(column.fieldType)),
+    scope.catalog.columns.filter((column) => column.tableId === scope.table.id),
     given.map((row) => row.values),
-    mode,
-  );
-  assertRequiredRelations(
-    here.filter((column) => isRelationType(column.fieldType)),
-    given,
-    mode,
+    existing.length > 0 ? "update" : "insert",
   );
   if (existing.length > 0) {
     await assertRowsInScope(deps.db, scope.engine, existing, "rows.write");
@@ -1299,24 +1287,8 @@ export async function replaceLinks(
   link: LinkWrite,
   meta: WriteMeta,
 ): Promise<void> {
-  const column = scope.catalog.columns.find(
-    (item) => item.tableId === scope.table.id && item.name === link.column,
-  );
-  const requiredLink =
-    column !== undefined && column.required && isRelationType(column.fieldType);
-  // A removal is the whole list only once it is applied. A required link
-  // cannot end empty, whichever way the change was asked.
-  const refuseEmpty = (resolved: LinkList): void => {
-    if (!requiredLink) return;
-    assertRequiredRelations(
-      [column],
-      [{ values: {}, links: [resolved] }],
-      "update",
-    );
-  };
   if (isExternal(scope)) {
     const whole = await wholeList(deps, scope, rowId, link);
-    refuseEmpty(whole);
     const relation = relationColumn(scope, whole.column).relation;
     if (relation?.direction === "inverse" && relation.kind === "one_to_many") {
       await writeInverseLinks(deps, scope, rowId, whole, meta);
@@ -1330,7 +1302,6 @@ export async function replaceLinks(
     );
     return;
   }
-  if (requiredLink) refuseEmpty(await wholeList(deps, scope, rowId, link));
   const { rows, checked } = await prepare(
     deps,
     scope,

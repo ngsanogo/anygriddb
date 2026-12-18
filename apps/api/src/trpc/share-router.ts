@@ -9,7 +9,6 @@ import {
   describeColumns,
   fieldsHolding,
   formWindow,
-  isRelationType,
   ROW_ERRORS,
   ROW_HIDDEN,
   visibleFormFields,
@@ -374,11 +373,9 @@ export const shareRouter = t.router({
         const values: Record<string, CellValue> = {};
         for (const column of columns.filter((item) => shown.has(item.name))) {
           const raw = ownValue(input.values, column.name);
-          // A stranger is not shown the base's people, and a link is not
-          // collected here. Neither is required of this answer.
-          if (column.fieldType === "user" || isRelationType(column.fieldType)) {
-            continue;
-          }
+          // A stranger is not shown the base's people: a person is never
+          // asked of this answer, even one the form or the table requires.
+          if (column.fieldType === "user") continue;
           if (
             raw === undefined ||
             raw === null ||
@@ -415,7 +412,7 @@ export const shareRouter = t.router({
             catalog: {
               ...opened.rows,
               columns: opened.rows.columns.map((column) =>
-                column.fieldType === "user" || isRelationType(column.fieldType)
+                column.fieldType === "user"
                   ? { ...column, required: false }
                   : column,
               ),

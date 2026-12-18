@@ -4474,7 +4474,7 @@ msgstr "Choose, for each kind of notice, where you want to hear it. Some securit
 msgid "Chosen accounts"
 msgstr "Chosen accounts"
 
-#: components/views/link-input.tsx
+#: components/table/new-row-dialog.tsx
 msgid "Chosen: {label}"
 msgstr "Chosen: {label}"
 
@@ -13065,7 +13065,7 @@ msgid "Search"
 msgstr "Search"
 
 #: components/fields/cell-editor.tsx
-#: components/views/link-input.tsx
+#: components/table/new-row-dialog.tsx
 msgid "Search a linked row"
 msgstr "Search a linked row"
 
@@ -14423,7 +14423,7 @@ msgstr "Succeeded"
 msgid "Success address"
 msgstr "Success address"
 
-#: components/views/link-input.tsx
+#: components/table/new-row-dialog.tsx
 msgid "Suggested rows for {field}"
 msgstr "Suggested rows for {field}"
 

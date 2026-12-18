@@ -27,11 +27,21 @@ const back = column("back", {
 const total = column("total", { fieldType: "formula" });
 
 describe("newRowFields", () => {
-  it("offers a person, a file, and a link, and not a formula", () => {
+  it("offers a client's table the key its new row holds", () => {
     expect(
-      newRowFields([must, person, file, link, back, total], false).map(
-        (item) => item.name,
-      ),
-    ).toEqual(["must", "who", "doc", "lnk", "back"]);
+      newRowFields([must, link, back, total], true).map((item) => item.name),
+    ).toEqual(["must", "lnk"]);
+  });
+
+  it("offers a table of AnyGridDB's own no link: one is set on a row that exists", () => {
+    expect(
+      newRowFields([must, link, back, total], false).map((item) => item.name),
+    ).toEqual(["must"]);
+  });
+
+  it("offers a person and a file, which a field may require", () => {
+    expect(
+      newRowFields([must, person, file, total], false).map((item) => item.name),
+    ).toEqual(["must", "who", "doc"]);
   });
 });

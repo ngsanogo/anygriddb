@@ -1,15 +1,20 @@
 import { ownValue } from "@anygriddb/core";
 import { readingIn } from "../../lib/cell-reading";
-import { tableFileUrl, sendFile, type SentFile } from "../../lib/send-file";
+import { sendFile, tableFileUrl, type SentFile } from "../../lib/send-file";
 import {
   Button,
   Dialog,
   DialogContent,
   DialogFooter,
+  Loading,
+  SkeletonText,
   Spinner,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
-import { useState, type SubmitEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Check } from "lucide-react";
+import { useEffect, useState, type SubmitEvent } from "react";
+import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn } from "../../lib/types";
 import { isComputedField, isLinkField } from "../fields/field-meta";
 import { blankAnswer, editingOf, type Editing } from "../fields/field-editing";
@@ -18,19 +23,19 @@ import {
   FormField,
   FormProblems,
   focusFormField,
+  describedBy,
   formFieldIds,
   useAnswerProblemText,
 } from "../views/form-field";
 import { FormFiles } from "../views/form-files";
-import { LinkInput } from "../views/link-input";
 import { FieldInput } from "../views/form-view";
 import { useTable } from "./table-context";
 
 type Draft = string | string[] | boolean;
 
 /**
- * What the dialog asks before the row exists: what is typed or picked, a
- * person, a file, or a link. The server splits a link out of the values.
+ * What the dialog asks: what is typed, picked on a calendar, among stars
+ * or options, or ticked, a person, or a file, which a field may require.
  */
 const INPUTS: ReadonlySet<Editing["by"]> = new Set([
   "typing",
@@ -42,13 +47,25 @@ const INPUTS: ReadonlySet<Editing["by"]> = new Set([
   "files",
 ]);
 
+/** A link the new row holds itself: a client's own foreign key. */
+function isForwardLink(column: CatalogColumn): boolean {
+  return (
+    isLinkField(column.fieldType) &&
+    column.relation?.kind === "one_to_many" &&
+    column.relation.direction === "forward"
+  );
+}
+
 /**
- * The fields a new row may fill, in grid order. A link is one of them:
- * its id is sent with the row, and the server writes it as a link.
+ * The fields a new row may fill, in grid order. A link is one of them in a
+ * client's table only, where it is a key the row itself holds. In a table
+ * of AnyGridDB's own a link is set on a row that exists: offered here, it
+ * was sent as a value, and the row was refused for a field it does not
+ * have.
  */
 export function newRowFields(
   columns: readonly CatalogColumn[],
-  _external: boolean,
+  external: boolean,
 ) {
   return columns.filter(
     (column) =>
@@ -56,7 +73,79 @@ export function newRowFields(
       !column.error &&
       !isComputedField(column.fieldType) &&
       (INPUTS.has(editingOf(column.fieldType).by) ||
-        isLinkField(column.fieldType)),
+        (external && isForwardLink(column))),
+  );
+}
+
+/** One linked row, looked up by its label. */
+function LinkInput(props: {
+  column: CatalogColumn;
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const { t } = useLingui();
+  const api = useTRPC();
+  const { table } = useTable();
+  const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [label, setLabel] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(query), 200);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const candidates = useQuery(
+    api.rows.linkCandidates.queryOptions({
+      tableId: table.id,
+      column: props.column.name,
+      search: debounced || undefined,
+      limit: 8,
+    }),
+  );
+  return (
+    <div className="flex flex-col gap-1">
+      <input
+        id={`form-${props.column.name}`}
+        className="h-9 rounded-md border border-border bg-card px-3 text-sm"
+        placeholder={t`Search a linked row`}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      {props.value ? (
+        <p className="text-xs text-muted-foreground">
+          {t`Chosen: ${{ label: label || props.value }}`}
+        </p>
+      ) : null}
+      <ul
+        className="flex max-h-32 flex-col overflow-y-auto rounded-md border border-border"
+        aria-label={t`Suggested rows for ${{ field: props.column.label }}`}
+      >
+        {candidates.isLoading ? (
+          <li className="p-2">
+            <Loading>
+              <SkeletonText lines={2} />
+            </Loading>
+          </li>
+        ) : null}
+        {(candidates.data?.rows ?? []).map((item) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              aria-pressed={item.id === props.value}
+              className="flex w-full items-center gap-2 px-2 py-1 text-left text-sm hover:bg-muted"
+              onClick={() => {
+                setLabel(item.label);
+                props.onChange(item.id === props.value ? "" : item.id);
+              }}
+            >
+              <span className="truncate">{item.label || "—"}</span>
+              {item.id === props.value ? (
+                <Check className="ml-auto h-4 w-4 text-primary" aria-hidden />
+              ) : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -98,6 +187,7 @@ export function NewRowDialog(props: {
   const [values, setValues] = useState<Record<string, Draft>>(() =>
     draftsOf(props.initial ?? {}),
   );
+  // The files each file field sent, shown by name; the row names their keys.
   const [files, setFiles] = useState<Record<string, SentFile[]>>({});
   const [busy, setBusy] = useState(false);
 
@@ -122,7 +212,7 @@ export function NewRowDialog(props: {
         reading: readingIn(locale),
         // What the page gave the row is not in the reader's language.
         given: props.initial ?? {},
-        oneRow: (column) => isLinkField(column.fieldType),
+        oneRow: isForwardLink,
       },
     );
     setProblems(
@@ -142,6 +232,7 @@ export function NewRowDialog(props: {
       if (id) {
         // The row appears in the grid: that is the confirmation.
         setValues({});
+        setFiles({});
         props.onClose();
       }
     } finally {
@@ -174,7 +265,7 @@ export function NewRowDialog(props: {
               required={column.required}
               error={ownValue(problems, column.name)}
             >
-              {isLinkField(column.fieldType) ? (
+              {isForwardLink(column) ? (
                 <LinkInput
                   column={column}
                   value={String(ownValue(values, column.name) ?? "")}
@@ -184,16 +275,21 @@ export function NewRowDialog(props: {
                 <FormFiles
                   id={formFieldIds(column.name).id}
                   labelId={formFieldIds(column.name).label}
+                  descriptionId={describedBy(
+                    column.name,
+                    false,
+                    Boolean(ownValue(problems, column.name)),
+                  )}
                   required={column.required}
-                  files={files[column.name] ?? []}
-                  onChange={(next) => {
+                  files={ownValue(files, column.name) ?? []}
+                  onChange={(sent) => {
                     setFiles((current) => ({
                       ...current,
-                      [column.name]: next,
+                      [column.name]: sent,
                     }));
                     answer(
                       column.name,
-                      next.map((file) => file.key),
+                      sent.map((file) => file.key),
                     );
                   }}
                   send={(file) => sendFile(tableFileUrl(table.id), file)}

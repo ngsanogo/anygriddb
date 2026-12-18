@@ -11,7 +11,6 @@ import {
   IMPORT_FORMATS,
   type ImportCommitInput,
   isBlankCell,
-  isRelationType,
   isFormulaGuarded,
   listItems,
   MAX_READ_LIMIT,
@@ -759,18 +758,13 @@ export async function importIntoTable(
       }
     });
   }
-  /**
-   * A required field: a new row fills it, a change never empties it.
-   * A link is not a column of the file, so it is filled on the row
-   * afterwards and does not refuse the line.
-   */
+  /** A required field: a new row fills it, a change never empties it. */
   const missing = (
     values: Readonly<Record<string, CellValue>>,
     mode: "insert" | "update",
   ) =>
     required.find(
       (column) =>
-        !isRelationType(column.fieldType) &&
         (mode === "insert" || Object.hasOwn(values, column.name)) &&
         isBlankCell(ownValue(values, column.name)),
     );
