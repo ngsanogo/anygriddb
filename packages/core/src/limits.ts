@@ -217,6 +217,9 @@ export const LIMITS = {
   "attachment.max_bytes": enforce("bytes", 20 * MIB, "instance", "settings"),
   // Reads, and what a screen keeps to.
   "read.rows_per_page": enforce("rows", 1_000, "request"),
+  // Rows the command palette finds in one base, and how many tables that
+  // one request reads. Each table is asked for a few rows.
+  "find.hits": enforce("rows", 20, "request"),
   "read.groups": enforce("groups", 2_000, "request"),
   "view.groups": enforce("groups", 5, "view"),
   // What a table made here holds, and so what a rule on its fields names, a
@@ -524,6 +527,9 @@ export const LIMITS = {
   "usage.trend_days": fixed("days", 90, "view", "code", "display"),
   "auth.acting_reason_chars": fixed("characters", 200, "session"),
   "import.field_name_chars": fixed("characters", 100, "file"),
+  // A name of a base, a table, a view, a folder, a dashboard, a widget, a
+  // group, or a person (`labelSchema`), which the screens keep to as typed.
+  "name.chars": fixed("characters", 80, "request"),
   "request.link_calls": fixed("items", 10, "request"),
   "automation.script_time_ms": fixed("milliseconds", 10_000, "automation"),
   "automation.script_run_ms": fixed("milliseconds", 60_000, "automation"),

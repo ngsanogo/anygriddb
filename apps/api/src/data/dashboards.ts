@@ -107,6 +107,7 @@ export function widgetsForReader(
   reader: { userId: string; bindings: readonly Binding[] },
   baseId: string,
   widgets: readonly WidgetRow[],
+  keys: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): WidgetRow[] {
   const tableOf = (widget: WidgetRow): string | undefined => {
     const id = widget.config.tableId;
@@ -116,6 +117,7 @@ export function widgetsForReader(
   const access = readerAccess(
     reader,
     tables.map((id) => ({ id, baseId })),
+    keys,
   );
   if (!access) return [...widgets];
   return widgets.map((widget) => {

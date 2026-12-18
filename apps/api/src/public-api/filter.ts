@@ -39,7 +39,9 @@ export function readFilter(
     const column = describeColumns(engine).find(
       (item) => item.name === error.detail,
     );
-    if (!column) throw error;
+    if (!column || engine.access?.hidden(engine.table.id, column.name)) {
+      throw error;
+    }
     throw new AppError(
       "invalid_filter",
       `${column.name}: ${filterKindNote(column.kind)}`,

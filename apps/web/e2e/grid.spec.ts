@@ -1053,6 +1053,22 @@ test.describe("a workbook", () => {
     ).toBeChecked();
     await expect(dialog.getByLabel("Base name")).toHaveValue("Samples");
     expect(await accessibilityViolations(page)).toEqual([]);
+    // Sent without a name, or with no sheet kept, the page says which is
+    // missing and puts the keyboard there.
+    const sheet = dialog.getByRole("checkbox", { name: /Samples/ });
+    const name = dialog.getByLabel("Base name");
+    await name.fill("");
+    await dialog.getByRole("button", { name: "Import" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Name the base.");
+    await expect(name).toBeFocused();
+    await name.fill("Samples");
+    await sheet.uncheck();
+    await dialog.getByRole("button", { name: "Import" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "Keep at least one sheet.",
+    );
+    await expect(sheet).toBeFocused();
+    await sheet.check();
     await dialog.getByRole("button", { name: "Import" }).click();
 
     await expect(
@@ -2228,4 +2244,21 @@ test("two edits of a cell lost on the way show what it held", async ({
   await expect.poll(() => held.length).toBe(2);
   for (const each of held) await each.abort("internetdisconnected");
   await expect(name).toHaveText("Kept");
+  // What was typed is not lost with them: each notice gives it back, and
+  // stays, and once the server is back the last one sends it again.
+  const lost = (value: string) =>
+    page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: `What you typed: ${value}` });
+  await expect(lost("One")).toBeVisible();
+  await expect(lost("Two")).toBeVisible();
+  await page.unrouteAll();
+  const saved = page.waitForResponse(
+    (response) => response.url().includes("rows.updateMany") && response.ok(),
+  );
+  await lost("Two").getByRole("button", { name: "Try again" }).click();
+  await saved;
+  await expect(name).toHaveText("Two");
+  await page.reload();
+  await expect(name).toHaveText("Two");
 });

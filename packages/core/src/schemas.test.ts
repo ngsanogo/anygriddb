@@ -11,6 +11,7 @@ import {
   reorderTablesInputSchema,
   resolveChangeReason,
   resolveCommentInputSchema,
+  rowsFindInputSchema,
   rowsReadInputSchema,
   setLinksInputSchema,
   TABLE_ACTIVITY_MAX,
@@ -20,6 +21,25 @@ import {
 
 const TABLE = "11111111-1111-4111-8111-111111111111";
 const IMPORT = "abcdefghijklmnopqrstuvwxyz012345";
+
+const BASE = "22222222-2222-4222-8222-222222222222";
+
+describe("rowsFindInputSchema", () => {
+  it("accepts a word and refuses a single character", () => {
+    expect(
+      rowsFindInputSchema.safeParse({ baseId: BASE, search: "acme" }).success,
+    ).toBe(true);
+    expect(
+      rowsFindInputSchema.parse({ baseId: BASE, search: "  acme  " }).search,
+    ).toBe("acme");
+    expect(
+      rowsFindInputSchema.safeParse({ baseId: BASE, search: "a" }).success,
+    ).toBe(false);
+    expect(
+      rowsFindInputSchema.safeParse({ baseId: BASE, search: "" }).success,
+    ).toBe(false);
+  });
+});
 
 describe("importCommitInputSchema", () => {
   it("accepts a mapping into an existing table with an upsert key", () => {

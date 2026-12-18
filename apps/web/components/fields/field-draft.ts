@@ -765,6 +765,8 @@ export function fieldRequest(
 
 /** A part of the field dialog that still lacks what the type needs. */
 export type DraftSpot =
+  | "label"
+  | "formula"
   | "optionNames"
   | "options"
   | "relation"
@@ -779,6 +781,8 @@ export type DraftSpot =
 
 /** The control each part is answered in, which takes the keyboard. */
 export const DRAFT_SPOT_CONTROLS: Record<DraftSpot, string> = {
+  label: "field-label",
+  formula: "field-formula",
   optionNames: "field-misnamed-option",
   options: "field-new-option",
   relation: "lookup-relation",
@@ -898,7 +902,7 @@ const PROBLEMS: Record<FieldType, Problems> = {
   attachment: NONE,
   relation_one_to_many: NONE,
   relation_many_to_many: NONE,
-  formula: NONE,
+  formula: (draft) => (draft.formula.trim() ? [] : ["formula"]),
   lookup: linkMissing,
   rollup: linkMissing,
   created_time: NONE,
@@ -916,15 +920,22 @@ const PROBLEMS: Record<FieldType, Problems> = {
 
 /**
  * What the dialog still needs before the server can make the field, in
- * the order the dialog shows it: a list's option without a name or with
- * another's, a list without options, a lookup or a
- * rollup without its link or the field it reads, a button that opens no
- * address, a bound that is no number or a largest below the smallest, a
- * length or a mask the field cannot take. The server would refuse each
- * without saying which part.
+ * the order the dialog shows it: its name (a lookup, a rollup, and a link
+ * take theirs from what they read), a formula, a list's option without a
+ * name or with another's, a list without options, a lookup or a rollup
+ * without its link or the field it reads, a button that opens no address,
+ * a bound that is no number or a largest below the smallest, a length or
+ * a mask the field cannot take. The server would refuse each without
+ * saying which part.
  */
 export function draftProblems(draft: FieldDraft, isNew: boolean): DraftSpot[] {
-  return isFieldType(draft.fieldType)
-    ? PROBLEMS[draft.fieldType](draft, isNew)
-    : [];
+  if (!isFieldType(draft.fieldType)) return [];
+  const unnamed =
+    !draft.label.trim() &&
+    draft.fieldType !== "lookup" &&
+    draft.fieldType !== "rollup";
+  return [
+    ...(unnamed ? (["label"] as const) : []),
+    ...PROBLEMS[draft.fieldType](draft, isNew),
+  ];
 }

@@ -17,6 +17,31 @@ export function looksLikeAddress(text: string): boolean {
   return at > 0 && at < text.length - 1 && !/\s/.test(text);
 }
 
+/**
+ * What a new password typed twice needs before it is sent: its length,
+ * then the same text twice. The server says the rest (a common password).
+ */
+export function newPasswordNeeds(input: {
+  password: string;
+  again: string;
+  minLength: number;
+  fields: { password: string; again: string };
+  say: { short: string; differ: string };
+}): Need[] {
+  return [
+    {
+      missing: input.password.length < input.minLength,
+      say: input.say.short,
+      field: input.fields.password,
+    },
+    {
+      missing: input.again !== input.password,
+      say: input.say.differ,
+      field: input.fields.again,
+    },
+  ];
+}
+
 /** The first need still wanting, or null when the form may go. */
 export function unmetNeed(needs: readonly Need[]): Need | null {
   return needs.find((need) => need.missing) ?? null;

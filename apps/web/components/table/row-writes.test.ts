@@ -6,6 +6,7 @@ import {
   linkedIds,
   rowCopies,
   touchedFields,
+  typedText,
   valuesBefore,
   valuesSeen,
   writeInParts,
@@ -57,6 +58,37 @@ describe("touchedFields", () => {
       ]),
     ).toEqual(["name", "tags"]);
     expect(touchedFields([])).toEqual([]);
+  });
+});
+
+describe("typedText", () => {
+  it("gives back the text or the number typed in the one cell refused", () => {
+    expect(typedText([{ rowId: "r1", values: { name: "Draft line" } }])).toBe(
+      "Draft line",
+    );
+    expect(typedText([{ rowId: "r1", values: { total: 12.5 } }])).toBe("12.5");
+  });
+
+  it("gives back nothing for several cells, a blank, or a value nobody types", () => {
+    expect(
+      typedText([
+        { rowId: "r1", values: { name: "a" } },
+        { rowId: "r2", values: { name: "b" } },
+      ]),
+    ).toBeUndefined();
+    expect(
+      typedText([{ rowId: "r1", values: { name: "a", tags: ["x"] } }]),
+    ).toBeUndefined();
+    expect(
+      typedText([{ rowId: "r1", values: { name: "  " } }]),
+    ).toBeUndefined();
+    expect(
+      typedText([{ rowId: "r1", values: { tags: ["x"] } }]),
+    ).toBeUndefined();
+    expect(
+      typedText([{ rowId: "r1", values: { name: null } }]),
+    ).toBeUndefined();
+    expect(typedText([])).toBeUndefined();
   });
 });
 
