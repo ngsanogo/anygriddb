@@ -11,7 +11,7 @@ import {
   baseBeforeWorkspaces,
   catalogBefore,
 } from "../data/catalog-before.test-helpers.js";
-import { insertBase, insertTable } from "../data/schema-ops.js";
+import { insertTable } from "../data/schema-ops.js";
 
 const hash = (n: number) => n.toString(16).padStart(64, "0");
 

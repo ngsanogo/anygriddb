@@ -10,7 +10,7 @@ import {
   baseBeforeWorkspaces,
   catalogBefore,
 } from "./catalog-before.test-helpers.js";
-import { insertBase, insertTable } from "./schema-ops.js";
+import { insertTable } from "./schema-ops.js";
 
 describe("a number's bounds from the setting before them", () => {
   it("turns a refusal of negatives into a smallest value of 0, and drops the key", async () => {

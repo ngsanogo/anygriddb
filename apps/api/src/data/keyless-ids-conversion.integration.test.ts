@@ -13,7 +13,6 @@ import {
   baseBeforeWorkspaces,
   catalogBefore,
 } from "./catalog-before.test-helpers.js";
-import { insertBase } from "./schema-ops.js";
 
 const md5 = (text: string) => createHash("md5").update(text).digest("hex");
 const asUuid = (hex: string) =>

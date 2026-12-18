@@ -14,7 +14,7 @@ import {
 } from "./catalog-before.test-helpers.js";
 import { loadEngine } from "./engine.js";
 import { addRelation } from "./relations.js";
-import { insertBase, insertTable } from "./schema-ops.js";
+import { insertTable } from "./schema-ops.js";
 
 describe("a junction made before the database held a sealed row's links", () => {
   it("holds them once upgraded", async () => {

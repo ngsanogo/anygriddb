@@ -11,7 +11,7 @@ import {
   baseBeforeWorkspaces,
   catalogBefore,
 } from "./catalog-before.test-helpers.js";
-import { insertBase, insertTable } from "./schema-ops.js";
+import { insertTable } from "./schema-ops.js";
 
 describe("tables whose circuit began with another state", () => {
   it("take new rows again, in that state", async () => {
