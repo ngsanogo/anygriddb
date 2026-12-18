@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.29.6 - 2026-12-18
+
 ### Added
 
 - The command palette finds rows of the open base by a word in their
