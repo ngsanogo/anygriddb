@@ -13,6 +13,22 @@ import { postgresCode } from "./pg-error.js";
 /** An id no team has: a list that must match nothing. */
 const NO_TEAM = "00000000-0000-0000-0000-000000000000";
 
+/**
+ * Whether someone reaches the base `bases` names: a role of theirs or of
+ * a group they are in, on the base or on one of its tables, not ended.
+ */
+function reachedBy(userId: string) {
+  return sql<boolean>`exists (
+    select 1 from attributions a
+    where (a.user_id = ${userId}
+      or a.group_id in (select group_id from group_members where user_id = ${userId}))
+      and (a.ends_at is null or a.ends_at > now())
+      and ((a.scope = 'base' and a.scope_id = bases.id)
+        or (a.scope = 'table' and a.scope_id in
+          (select t.id from data_tables t where t.base_id = bases.id)))
+  )`;
+}
+
 export async function workspaceForNewBase(
   tx: AuditTx,
   userId: string,
@@ -125,7 +141,9 @@ export async function listWorkspaces(db: Database, userId: string) {
       "w.name",
       "w.description",
       "m.role",
-      sql<string>`(select count(*) from bases b where b.workspace_id = w.id and b.deleted_at is null)`.as(
+      // The bases of it they open: a role on one base tells nothing of
+      // the others.
+      sql<string>`(select count(*) from bases where bases.workspace_id = w.id and bases.deleted_at is null and ${reachedBy(userId)})`.as(
         "bases",
       ),
     ])
@@ -220,19 +238,7 @@ export async function readWorkspace(
     .execute();
   const held = await db
     .selectFrom("bases")
-    .select([
-      "id",
-      "name",
-      sql<boolean>`exists (
-        select 1 from attributions a
-        where (a.user_id = ${userId}
-          or a.group_id in (select group_id from group_members where user_id = ${userId}))
-          and (a.ends_at is null or a.ends_at > now())
-          and ((a.scope = 'base' and a.scope_id = bases.id)
-            or (a.scope = 'table' and a.scope_id in
-              (select t.id from data_tables t where t.base_id = bases.id)))
-      )`.as("reached"),
-    ])
+    .select(["id", "name", reachedBy(userId).as("reached")])
     .where("workspaceId", "=", workspaceId)
     .where("deletedAt", "is", null)
     .orderBy("name")

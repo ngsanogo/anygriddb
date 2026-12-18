@@ -89,6 +89,52 @@ describe("workspaces", () => {
     ).toBe("workspace_has_bases");
   });
 
+  it("names no workspace it makes, and shows a member only what is theirs", async () => {
+    const workspaceId =
+      (await world.owner.call().catalog.workspaces())[0]?.id ?? "";
+    const listed = await world.viewer.call().catalog.list();
+    const library = listed.find((base) => base.id === world.baseId);
+    expect(library?.workspaceId).toBe(workspaceId);
+    expect(library?.workspaceName).toBeNull();
+    expect(listed.some((base) => base.name === "Annex")).toBe(false);
+
+    const asOwner = await world.owner.call().catalog.workspace({ workspaceId });
+    expect(asOwner.name).toBeNull();
+    expect(asOwner.members.map((member) => member.id)).toEqual(
+      expect.arrayContaining([world.ownerId, world.viewerId]),
+    );
+    expect(asOwner.otherBases).toBe(0);
+
+    // A role on one base: the viewer sees that base and themselves.
+    const asViewer = await world.viewer.call().catalog.workspace({
+      workspaceId,
+    });
+    expect(asViewer.bases.map((base) => base.id)).toEqual([world.baseId]);
+    expect(asViewer.members.map((member) => member.id)).toEqual([
+      world.viewerId,
+    ]);
+    expect(asViewer.otherBases).toBe(0);
+    expect(asViewer.teams).toEqual([]);
+    expect(JSON.stringify(asViewer)).not.toContain("Annex");
+    expect(
+      await errorCode(
+        world.viewer.call().catalog.updateWorkspace({
+          workspaceId,
+          name: "Mine now",
+        }),
+      ),
+    ).toBe("unknown_workspace");
+
+    await world.owner.call().catalog.updateWorkspace({
+      workspaceId,
+      name: "Reading room",
+    });
+    const named = await world.viewer.call().catalog.list();
+    expect(named.find((base) => base.id === world.baseId)?.workspaceName).toBe(
+      "Reading room",
+    );
+  });
+
   it("keeps a team inside its workspace, and a member off the base", async () => {
     const made = await world.owner.call().catalog.createWorkspace({
       name: "Studio",
@@ -184,6 +230,18 @@ describe("workspaces", () => {
     const asStranger = await stranger.call().catalog.list();
     expect(asStranger.some((base) => base.id === empty.id)).toBe(false);
     expect(library).not.toBe("");
+  });
+
+  it("makes a base in the oldest workspace its maker owns when none is named", async () => {
+    const owned = await world.owner.call().catalog.workspaces();
+    expect(owned.filter((space) => space.role === "owner").length).toBe(2);
+    const made = await world.owner.call().catalog.createBase({
+      name: "Later",
+    });
+    const bases = await world.owner.call().catalog.list();
+    expect(bases.find((base) => base.id === made.id)?.workspaceId).toBe(
+      owned[0]?.id,
+    );
   });
 
   it("leaves an owner when the only one goes", async () => {
