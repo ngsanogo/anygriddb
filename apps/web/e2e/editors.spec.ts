@@ -36,6 +36,12 @@ function savedValues(page: Page) {
 const cell = (page: Page, column: string) =>
   page.locator(`[role="gridcell"][data-column="${column}"]`).first();
 
+/** A field's text size, in pixels, as the browser draws it. */
+const textSize = (field: Locator) =>
+  field.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).fontSize),
+  );
+
 /**
  * The pixels between a refusal and the field it speaks of, under it or over
  * it, read in one evaluation: a notice at the foot of the screen is far.
@@ -328,6 +334,11 @@ test("the grid, the record panel, and a form pass axe and work by keyboard", asy
   await editDue.focus();
   await page.keyboard.press("Enter");
   await expect(panel.getByRole("spinbutton", { name: /day/i })).toBeFocused();
+  // With a mouse, a field keeps the panel's small text (a touch screen's
+  // is the journey "a touch screen").
+  expect(
+    await textSize(panel.getByRole("spinbutton", { name: /day/i })),
+  ).toBeLessThan(16);
   expect(await accessibilityViolations(page)).toEqual([]);
   // Half a date is refused under the field, which the refusal describes;
   // the rest typed after it is taken.
@@ -1030,6 +1041,46 @@ test.describe("a map over tiles", () => {
         mapTileCredit: null,
       });
     }
+    expect(blocked).toEqual([]);
+  });
+});
+
+// On a touch screen what is typed is at least 16 px: an iPhone zooms the
+// page into a field whose text is smaller as it takes the keyboard, and
+// leaves it zoomed.
+test.describe("a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("a phone types in text it does not zoom into", async ({ page }) => {
+    const blocked = watchPolicy(page);
+    await signUpWithTable(page, "Touch User");
+    expect(
+      await page.evaluate(() => matchMedia("(pointer: coarse)").matches),
+    ).toBe(true);
+    const tableId = /\/t\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
+    await addField(page, tableId, {
+      name: "due",
+      label: "Due",
+      fieldType: "date",
+    });
+    await send(page, "rows.insertMany", { tableId, rows: [{ name: "Order" }] });
+    // A phone's width: the rows are cards, and a row covers the page.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+
+    await page.getByRole("button", { name: "Order", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Row details" });
+    await expect(panel).toBeVisible();
+    await panel.getByRole("button", { name: "Edit Notes" }).click();
+    const notes = panel.getByRole("textbox", { name: "Notes" });
+    await expect(notes).toBeFocused();
+    expect(await textSize(notes)).toBeGreaterThanOrEqual(16);
+    await page.keyboard.press("Escape");
+    await panel.getByRole("button", { name: "Edit Due" }).click();
+    const day = panel.getByRole("spinbutton", { name: /day/i });
+    await expect(day).toBeFocused();
+    expect(await textSize(day)).toBeGreaterThanOrEqual(16);
+    expect(await accessibilityViolations(page)).toEqual([]);
     expect(blocked).toEqual([]);
   });
 });

@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- On a touch screen, what is typed in a field is drawn at 16 pixels at
+  least: an iPhone zoomed the page into each smaller field as it took the
+  keyboard, and left it zoomed. A field drawn larger keeps its size, and
+  a screen used with a mouse is unchanged.
+
 ## 0.29.6 - 2026-12-18
 
 ### Added
