@@ -1,5 +1,6 @@
 import { ownValue } from "@anygriddb/core";
 import { readingIn } from "../../lib/cell-reading";
+import { sendFile, tableFileUrl, type SentFile } from "../../lib/send-file";
 import {
   Button,
   Dialog,
@@ -22,8 +23,11 @@ import {
   FormField,
   FormProblems,
   focusFormField,
+  describedBy,
+  formFieldIds,
   useAnswerProblemText,
 } from "../views/form-field";
+import { FormFiles } from "../views/form-files";
 import { FieldInput } from "../views/form-view";
 import { useTable } from "./table-context";
 
@@ -31,7 +35,7 @@ type Draft = string | string[] | boolean;
 
 /**
  * What the dialog asks: what is typed, picked on a calendar, among stars
- * or options, or ticked. People and files are given to a row that exists.
+ * or options, or ticked, a person, or a file, which a field may require.
  */
 const INPUTS: ReadonlySet<Editing["by"]> = new Set([
   "typing",
@@ -39,6 +43,8 @@ const INPUTS: ReadonlySet<Editing["by"]> = new Set([
   "rating",
   "options",
   "checkbox",
+  "people",
+  "files",
 ]);
 
 /** A link the new row holds itself: a client's own foreign key. */
@@ -176,11 +182,13 @@ export function NewRowDialog(props: {
   onCreate: (values: Record<string, unknown>) => Promise<string | undefined>;
 }) {
   const { t } = useLingui();
-  const { people, locale } = useTable();
+  const { people, locale, table } = useTable();
   const fields = newRowFields(props.columns, props.external);
   const [values, setValues] = useState<Record<string, Draft>>(() =>
     draftsOf(props.initial ?? {}),
   );
+  // The files each file field sent, shown by name; the row names their keys.
+  const [files, setFiles] = useState<Record<string, SentFile[]>>({});
   const [busy, setBusy] = useState(false);
 
   // What is wrong with each answer, by its field, once the form was sent.
@@ -224,6 +232,7 @@ export function NewRowDialog(props: {
       if (id) {
         // The row appears in the grid: that is the confirmation.
         setValues({});
+        setFiles({});
         props.onClose();
       }
     } finally {
@@ -261,6 +270,29 @@ export function NewRowDialog(props: {
                   column={column}
                   value={String(ownValue(values, column.name) ?? "")}
                   onChange={(id) => answer(column.name, id)}
+                />
+              ) : column.fieldType === "attachment" ? (
+                <FormFiles
+                  id={formFieldIds(column.name).id}
+                  labelId={formFieldIds(column.name).label}
+                  descriptionId={describedBy(
+                    column.name,
+                    false,
+                    Boolean(ownValue(problems, column.name)),
+                  )}
+                  required={column.required}
+                  files={ownValue(files, column.name) ?? []}
+                  onChange={(sent) => {
+                    setFiles((current) => ({
+                      ...current,
+                      [column.name]: sent,
+                    }));
+                    answer(
+                      column.name,
+                      sent.map((file) => file.key),
+                    );
+                  }}
+                  send={(file) => sendFile(tableFileUrl(table.id), file)}
                 />
               ) : (
                 <FieldInput

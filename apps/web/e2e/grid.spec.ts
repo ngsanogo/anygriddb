@@ -579,6 +579,34 @@ test.describe("a number field that refuses negatives, then empties", () => {
     await expect(page.getByRole("textbox", { name: "Ref" })).toHaveCount(0);
     expect(await accessibilityViolations(page)).toEqual([]);
 
+    // A file can be required too: the new row's dialog asks for one, takes
+    // it, and the row is added with it.
+    await page.getByRole("button", { name: "Add a field" }).click();
+    await dialog.getByLabel("Field name").fill("Plan");
+    await pickFieldType(page, dialog, "Attachment");
+    await dialog.getByLabel("Require a value in every row").check();
+    await dialog.getByRole("button", { name: "Create field" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole("columnheader", { name: /Plan ?, Value required/ }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Add a row", exact: true }).click();
+    await newRow.getByLabel("Stock").fill("2");
+    await newRow.getByRole("button", { name: "Add the row" }).click();
+    await expect(newRow.getByText("“Plan” is required")).toBeVisible();
+    await newRow.locator('input[type="file"]').setInputFiles({
+      name: "plan.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("North is up"),
+    });
+    await expect(newRow.getByText("plan.txt")).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await newRow.getByRole("button", { name: "Add the row" }).click();
+    await expect(newRow).toBeHidden();
+    const plans = page.locator('[role="gridcell"][data-column="plan"]');
+    await expect(plans).toHaveCount(4);
+    await expect(plans.nth(3)).toContainText("plan.txt");
+
     // A reason asked for every change is said in the header's name, as a
     // value required is, and not by its sign alone.
     await page.getByRole("button", { name: "Code field menu" }).click();

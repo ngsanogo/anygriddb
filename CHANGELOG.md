@@ -16,6 +16,12 @@ first.
   role also exports), a few rows of each and a few tables at once, and
   says when more rows match or how many tables it searched. Choosing a
   row opens it; the table's own search reads it in full.
+- A person or a file can be required on a table AnyGridDB keeps: a new
+  row fills it, from the new row's form too, and a change cannot leave it
+  empty. A public form's answer is the one exception for a person, whom a
+  stranger is not shown: the base's members fill it in. A link still
+  cannot be required, since rows it names can empty it, and a checkbox
+  always holds true or false.
 
 ### Fixed
 

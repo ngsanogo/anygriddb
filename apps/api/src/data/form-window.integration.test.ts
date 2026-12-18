@@ -11,6 +11,7 @@ import cookie from "@fastify/cookie";
 import type { ViewConfig } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import Fastify, { type FastifyInstance } from "fastify";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { registerAttachmentRoutes } from "../attachments.js";
 import { keyRing } from "../auth/key-ring.js";
@@ -139,6 +140,56 @@ describe("the time a form's public link takes answers", () => {
   afterAll(async () => {
     await app.close();
     await close?.();
+  });
+
+  it("leaves a person the table requires to the base's members", async () => {
+    // A stranger is not shown the base's people: the answer is kept, its
+    // person empty, as on a row made before the field was required.
+    const owner = await db
+      .selectFrom("users")
+      .select("id")
+      .where("email", "=", `owner-${suffix}@example.org`)
+      .executeTakeFirstOrThrow();
+    const answers = await db
+      .selectFrom("dataTables")
+      .select(["baseId"])
+      .where("id", "=", tableId)
+      .executeTakeFirstOrThrow();
+    const crew = await insertTable(db, owner.id, {
+      baseId: answers.baseId,
+      name: "Crew",
+      columns: [
+        { name: "title", label: "Title", fieldType: "text", required: true },
+        { name: "lead", label: "Lead", fieldType: "user", required: true },
+      ],
+    });
+    const { engine } = await loadEngine(db, crew.id, () => true);
+    const view = await createView(db, engine, owner.id, {
+      tableId: crew.id,
+      name: "Join",
+      viewType: "form",
+      config: { form: {} },
+      ownerId: null,
+    });
+    const share = await createShare(db, {
+      viewId: view.id,
+      createdBy: owner.id,
+      allowCopy: false,
+    });
+    const submit = (values: Record<string, string | string[]>) =>
+      anyone().call().share.submit({ token: share.token, values });
+    // What the table requires of what a stranger can give is still asked.
+    expect(await errorCode(submit({ lead: [owner.id] }))).toBe("invalid_cell");
+    await submit({ title: "Ready to help", lead: [owner.id] });
+    const physical = await db
+      .selectFrom("dataTables")
+      .select("physicalName")
+      .where("id", "=", crew.id)
+      .executeTakeFirstOrThrow();
+    const rows = await sql<{ title: string; lead: string[] | null }>`
+      select title, lead from ${sql.table(physical.physicalName)}
+    `.execute(db);
+    expect(rows.rows).toEqual([{ title: "Ready to help", lead: null }]);
   });
 
   it("says where each link stands, by the server's clock", async () => {

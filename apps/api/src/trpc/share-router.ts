@@ -373,6 +373,9 @@ export const shareRouter = t.router({
         const values: Record<string, CellValue> = {};
         for (const column of columns.filter((item) => shown.has(item.name))) {
           const raw = ownValue(input.values, column.name);
+          // A stranger is not shown the base's people: a person is never
+          // asked of this answer, even one the form or the table requires.
+          if (column.fieldType === "user") continue;
           if (
             raw === undefined ||
             raw === null ||
@@ -382,7 +385,6 @@ export const shareRouter = t.router({
             if (required.has(column.name)) throw new AppError("invalid_cell");
             continue;
           }
-          if (column.fieldType === "user") continue;
           const value = coerceCellValue(column, raw);
           if (value === undefined) {
             throw new AppError(
@@ -407,7 +409,14 @@ export const shareRouter = t.router({
             bindings: [],
             table: opened.table,
             engine: opened.engine,
-            catalog: opened.rows,
+            catalog: {
+              ...opened.rows,
+              columns: opened.rows.columns.map((column) =>
+                column.fieldType === "user"
+                  ? { ...column, required: false }
+                  : column,
+              ),
+            },
           },
           [{ values }],
           // A public form cannot ask for a reason. Its files are the ones
