@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.29.7 - 2026-12-18
+
 ### Added
 
 - An n8n package, in the repository's `integrations/n8n`: a credential

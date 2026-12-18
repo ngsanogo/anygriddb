@@ -402,6 +402,7 @@ const RELEASED = [
   ["0.29.4", "0194"],
   ["0.29.5", "0194"],
   ["0.29.6", "0194"],
+  ["0.29.7", "0196"],
 ] as const;
 
 // An instance is upgraded from any release, not only from the last: the
