@@ -174,41 +174,39 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
                 <span className="text-xs text-muted-foreground">
                   {member.role === "owner" ? t`Owner` : t`Member`}
                 </span>
-                {owner ? (
-                  <>
-                    <Button
-                      variant="outline"
-                      className="h-6"
-                      onClick={() =>
-                        run(() =>
-                          trpc.catalog.setWorkspaceMember.mutate({
-                            workspaceId,
-                            userId: member.id,
-                            role: member.role === "owner" ? "member" : "owner",
-                          }),
-                        )
-                      }
-                    >
-                      {member.role === "owner"
-                        ? t`Make a member`
-                        : t`Make an owner`}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="h-6"
-                      onClick={() =>
-                        run(() =>
-                          trpc.catalog.removeWorkspaceMember.mutate({
-                            workspaceId,
-                            userId: member.id,
-                          }),
-                        )
-                      }
-                    >
-                      {t`Remove`}
-                    </Button>
-                  </>
-                ) : null}
+                <>
+                  <Button
+                    variant="outline"
+                    className="h-6"
+                    onClick={() =>
+                      run(() =>
+                        trpc.catalog.setWorkspaceMember.mutate({
+                          workspaceId,
+                          userId: member.id,
+                          role: member.role === "owner" ? "member" : "owner",
+                        }),
+                      )
+                    }
+                  >
+                    {member.role === "owner"
+                      ? t`Make a member`
+                      : t`Make an owner`}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-6"
+                    onClick={() =>
+                      run(() =>
+                        trpc.catalog.removeWorkspaceMember.mutate({
+                          workspaceId,
+                          userId: member.id,
+                        }),
+                      )
+                    }
+                  >
+                    {t`Remove`}
+                  </Button>
+                </>
               </li>
             ))}
           </ul>
