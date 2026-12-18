@@ -45,6 +45,8 @@ type Draft = {
   access?: Record<string, FieldAccess>;
   /** The rows each field holds on, when not every row of the rule's. */
   fieldRows?: Record<string, FilterGroup | null>;
+  /** Null: every shared view. */
+  viewIds?: readonly string[] | null;
 };
 
 /** Rows of the table a preview shows. */
@@ -73,6 +75,9 @@ export function TableRulesPanel(props: {
   const queryClient = useQueryClient();
   const rules = useQuery(
     api.catalog.tableAcl.queryOptions({ tableId: props.tableId }),
+  );
+  const listed = useQuery(
+    api.catalog.views.queryOptions({ tableId: props.tableId }),
   );
   // What a rule may name as the reader's own (ADR 0142).
   const attributes = useQuery(api.catalog.personAttributes.queryOptions());
@@ -110,6 +115,9 @@ export function TableRulesPanel(props: {
     );
   const rowFilter =
     own?.rowFilter !== undefined ? own.rowFilter : (stored?.rowFilter ?? null);
+  const viewIds =
+    own?.viewIds !== undefined ? own.viewIds : (stored?.viewIds ?? null);
+  const shared = (listed.data?.views ?? []).filter((view) => !view.personal);
   const fieldRows: Record<string, FilterGroup | null> =
     own?.fieldRows ?? storedFieldRows(stored);
   const edit = (patch: Omit<Draft, "key">) =>
@@ -162,6 +170,7 @@ export function TableRulesPanel(props: {
         ...subjectInput(target),
         rowFilter: rule.rowFilter,
         columns: [...rule.columns],
+        viewIds: viewIds === null ? null : [...viewIds],
       });
       await refresh();
     });
@@ -263,6 +272,51 @@ export function TableRulesPanel(props: {
             </p>
           ) : null}
           <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                {t`Views`}
+              </span>
+              <Select
+                aria-label={t`Views this member may open`}
+                className="h-8 w-64"
+                value={viewIds === null ? "all" : "some"}
+                onChange={(event) =>
+                  edit({
+                    viewIds:
+                      event.target.value === "all"
+                        ? null
+                        : shared.map((view) => view.id),
+                  })
+                }
+              >
+                <option value="all">{t`Every shared view`}</option>
+                <option value="some">{t`Only these views`}</option>
+              </Select>
+            </div>
+            {viewIds === null ? null : (
+              <div className="flex flex-col gap-1">
+                {shared.map((view) => (
+                  <label
+                    key={view.id}
+                    className="flex items-center gap-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      className="h-6 w-6"
+                      checked={viewIds.includes(view.id)}
+                      onChange={(event) =>
+                        edit({
+                          viewIds: event.target.checked
+                            ? [...viewIds, view.id]
+                            : viewIds.filter((id) => id !== view.id),
+                        })
+                      }
+                    />
+                    {view.name}
+                  </label>
+                ))}
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground">
                 {t`Rows`}

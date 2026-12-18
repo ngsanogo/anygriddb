@@ -128,6 +128,7 @@ import {
   setPrimaryColumn,
 } from "./schema-ops.js";
 import { removeBase } from "./tables.js";
+import { sqlArray } from "../auth/delegated.js";
 import type { FileStore } from "../files/index.js";
 import { createView } from "./views.js";
 import { ZipError, type ZipReader, ZipWriter } from "./zip.js";
@@ -295,6 +296,27 @@ function givenBack(
 
 type TableAccess = NonNullable<SnapshotTable["access"]>;
 
+/** Each table's shared views, by id, at their place in the snapshot. */
+type ViewRanks = ReadonlyMap<string, ReadonlyMap<string, number>>;
+
+/**
+ * The shared views an attribution names, as their places in the snapshot.
+ * One that is not a shared view of the table is left out: a list that
+ * names none of them still opens none.
+ */
+function viewPlaces(
+  viewIds: readonly string[] | null,
+  ranks: ReadonlyMap<string, number> | undefined,
+): { views?: number[] } {
+  if (viewIds == null) return {};
+  return {
+    views: viewIds.flatMap((id) => {
+      const rank = ranks?.get(id);
+      return rank === undefined ? [] : [rank];
+    }),
+  };
+}
+
 /**
  * Each person's own access to the base's tables, by email: a role given
  * on a table, and the row and field rules it carries (ADR 0131). A rule
@@ -303,6 +325,7 @@ type TableAccess = NonNullable<SnapshotTable["access"]>;
 async function tablesAccess(
   db: Database,
   tableIds: readonly string[],
+  ranks: ViewRanks,
 ): Promise<Map<string, TableAccess>> {
   const found = new Map<string, Map<string, TableAccess[number]>>();
   if (tableIds.length === 0) return new Map();
@@ -324,6 +347,7 @@ async function tablesAccess(
       "a.role",
       "a.rowFilter",
       "a.fieldAccess",
+      "a.viewIds",
       "a.endsAt",
       ...MADE_COLUMNS,
     ])
@@ -341,6 +365,7 @@ async function tablesAccess(
     if (rows) current.rowFilter = rows;
     const columns = aclColumnsOf(row.fieldAccess);
     if (columns) current.columns = columns;
+    Object.assign(current, viewPlaces(row.viewIds, ranks.get(row.tableId)));
   }
   return new Map(
     [...found].map(([tableId, byEmail]) => [tableId, [...byEmail.values()]]),
@@ -362,6 +387,7 @@ async function keptGroups(
   db: Database,
   baseId: string,
   tableIds: readonly string[],
+  ranks: ViewRanks,
 ): Promise<KeptGroups> {
   const rows = await db
     .selectFrom("attributions as a")
@@ -373,6 +399,7 @@ async function keptGroups(
       "a.role",
       "a.rowFilter",
       "a.fieldAccess",
+      "a.viewIds",
       "a.endsAt",
       ...MADE_COLUMNS,
     ])
@@ -410,6 +437,7 @@ async function keptGroups(
       ...untilOf(row.endsAt),
       ...(rules ? { rowFilter: rules } : {}),
       ...(columns ? { columns } : {}),
+      ...viewPlaces(row.viewIds, ranks.get(row.scopeId)),
     });
     kept.tables.set(row.scopeId, list);
   }
@@ -429,6 +457,8 @@ type SourceTable = {
   userColumns: ReadonlySet<string>;
   /** Links from this table to a table of the snapshot, by field name. */
   links: Array<{ name: string; targetPhysical: string }>;
+  /** Its shared views, by their place in the snapshot's `views`. */
+  viewRanks: ReadonlyMap<string, number>;
 };
 
 /**
@@ -540,10 +570,8 @@ async function describeBase(
     if (shared.length > MAX_SNAPSHOT_VIEWS) {
       throw new AppError("too_large_snapshot");
     }
-    placed.set(table.id, {
-      key,
-      views: new Map(shared.map((view, rank) => [view.id, rank])),
-    });
+    const viewRanks = new Map(shared.map((view, rank) => [view.id, rank]));
+    placed.set(table.id, { key, views: viewRanks });
 
     const links: SourceTable["links"] = [];
     for (const column of own.filter((item) => LINK_TYPES.has(item.fieldType))) {
@@ -609,6 +637,7 @@ async function describeBase(
       id: table.id,
       physicalName: table.physicalName,
       engine,
+      viewRanks,
       snapshot: {
         key,
         name: table.name,
@@ -1105,9 +1134,13 @@ async function readBaseSnapshot(
   let written = 0;
   await input.onProgress?.(0, total);
   try {
+    const ranks: ViewRanks = new Map(
+      described.tables.map((table) => [table.id, table.viewRanks]),
+    );
     const access = await tablesAccess(
       db,
       described.tables.map((table) => table.id),
+      ranks,
     );
     // The instance's own copy keeps its groups' roles too, an empty list
     // saying there were none (a copy made before kept nothing of them).
@@ -1116,6 +1149,7 @@ async function readBaseSnapshot(
           db,
           baseId,
           described.tables.map((table) => table.id),
+          ranks,
         )
       : undefined;
     const tables: SnapshotTable[] = [];
@@ -1557,6 +1591,7 @@ async function restoreGroups(
         givenBy: restoring.userId,
         rowFilter: item.rowFilter ?? null,
         fieldAccess: storedFieldAccess(item.columns),
+        viewIds: noViewYet(item.views),
       },
     ];
   });
@@ -1566,6 +1601,71 @@ async function restoreGroups(
   await withAudit(db, { userId: restoring.userId, source: "snapshot" }, (tx) =>
     tx.insertInto("attributions").values(given).execute(),
   );
+}
+
+/**
+ * An access the snapshot limits to some views opens none until those
+ * views are made again (`restoreViewAllowances`): the roles are given
+ * back before the views exist.
+ */
+function noViewYet(views: readonly number[] | undefined) {
+  return views ? sql<string[]>`ARRAY[]::uuid[]` : null;
+}
+
+/**
+ * The views each limited access may open, once the table's views are
+ * made: the snapshot's places become the new views' ids.
+ */
+async function restoreViewAllowances(
+  db: Database,
+  tables: readonly SnapshotTable[],
+  ids: ReadonlyMap<string, string>,
+  viewIds: ReadonlyMap<string, string[]>,
+  restoring: Restoring,
+): Promise<void> {
+  for (const table of tables) {
+    const tableId = ids.get(table.key);
+    const made = viewIds.get(table.key) ?? [];
+    if (!tableId) continue;
+    const limited: Array<{
+      column: "userId" | "groupId";
+      id: string;
+      views: readonly number[];
+    }> = [
+      ...(table.access ?? []).flatMap((item) => {
+        const userId = restoring.accounts.get(item.email.toLowerCase());
+        return item.views && userId
+          ? [{ column: "userId" as const, id: userId, views: item.views }]
+          : [];
+      }),
+      ...(table.groups ?? []).flatMap((item) =>
+        item.views
+          ? [{ column: "groupId" as const, id: item.group, views: item.views }]
+          : [],
+      ),
+    ];
+    if (limited.length === 0) continue;
+    await withAudit(
+      db,
+      { userId: restoring.userId, tableId, source: "snapshot" },
+      async (tx) => {
+        for (const access of limited) {
+          const opened = [
+            ...new Set(access.views.flatMap((rank) => made[rank] ?? [])),
+          ];
+          if (opened.length === 0) continue;
+          await tx
+            .updateTable("attributions")
+            .set({ viewIds: sqlArray(opened, "uuid") })
+            .where(access.column, "=", access.id)
+            .where("scope", "=", "table")
+            .where("scopeId", "=", tableId)
+            .where("viewIds", "is not", null)
+            .execute();
+        }
+      },
+    );
+  }
 }
 
 /**
@@ -1613,6 +1713,7 @@ async function restoreTableAccess(
             endsAt,
             rowFilter: item?.rowFilter ?? null,
             fieldAccess: storedFieldAccess(item?.columns),
+            viewIds: noViewYet(item?.views),
           },
         ];
       },
@@ -2139,6 +2240,15 @@ export async function importBaseSnapshot(
     await importComputed(run);
     await addFormulas(run, formulas);
     const viewIds = await importViews(run);
+    if (restoring) {
+      await restoreViewAllowances(
+        db,
+        parsed.tables,
+        run.ids,
+        viewIds,
+        restoring,
+      );
+    }
     await importDashboards(run, viewIds);
     // The rows' states last: a locked row takes no link or other write.
     await importStates(run);

@@ -50,7 +50,10 @@ async function guarded(
       "rows.read",
       absent,
     );
-    if (loaded.personal || !canEditView(loaded.view, user.id, role)) {
+    if (
+      loaded.personal ||
+      !canEditView(loaded.view, user.id, role, { bindings, table })
+    ) {
       throw new AppError("access_denied");
     }
     // An earlier version is shown and put back whole, with what it says of

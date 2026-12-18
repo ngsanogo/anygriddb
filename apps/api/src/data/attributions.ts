@@ -4,17 +4,23 @@
  * attribution is one row; who is in the group is read when it is asked.
  */
 import {
+  AppError,
   type Binding,
   type FilterGroup,
   type Given,
   filterAttributes,
+  normalizeViewConfig,
   type Permission,
   resolveAttributes,
   ROLES,
   roleGrants,
+  throughViews,
+  viewFilter,
+  type ViewReach,
 } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { Database, ViewType } from "@anygriddb/db";
 import { sql, type ExpressionBuilder } from "kysely";
+import { liveView } from "./live.js";
 import { bindingsFrom, MADE_COLUMNS } from "./made-roles.js";
 
 /** What a read of attributions selects as `a`, beside `MADE_COLUMNS`. */
@@ -24,6 +30,7 @@ const ATTRIBUTION_COLUMNS = [
   "a.scopeId",
   "a.rowFilter",
   "a.fieldAccess",
+  "a.viewIds",
 ] as const;
 
 /** An attribution that gives something now: none past its end. */
@@ -74,7 +81,74 @@ export async function attributionsOf(
       ...bindingsFrom([row]),
     ]);
   }
-  return withAttributes(db, held);
+  return withAttributes(db, await withViews(db, held));
+}
+
+/**
+ * Each attribution limited to some shared views, as one per view that
+ * still stands (ADR 0211, `throughViews`): its rules then follow the views'
+ * filters and hidden fields on every read and write. The views are read in
+ * one query, and none when no attribution names a list.
+ */
+async function withViews(
+  db: Pick<Database, "selectFrom">,
+  held: Map<string, Binding[]>,
+): Promise<Map<string, Binding[]>> {
+  const named = new Set(
+    [...held.values()].flatMap((bindings) =>
+      bindings.flatMap((binding) => [...(binding.views ?? [])]),
+    ),
+  );
+  const limited = [...held.values()].some((bindings) =>
+    bindings.some((binding) => binding.views != null),
+  );
+  if (!limited) return held;
+  const views =
+    named.size === 0
+      ? []
+      : await db
+          .selectFrom("views")
+          .select(["id", "tableId", "config", "viewType"])
+          .where("id", "in", [...named])
+          .where("ownerId", "is", null)
+          .where(liveView())
+          .execute();
+  const reach = new Map(views.map((view) => [view.id, view]));
+  for (const [userId, bindings] of held) {
+    held.set(
+      userId,
+      bindings.flatMap((binding) =>
+        throughViews(
+          binding,
+          (binding.views ?? []).flatMap((id) => {
+            const view = reach.get(id);
+            return view && view.tableId === binding.scopeId
+              ? [reachOf(view)]
+              : [];
+          }),
+        ),
+      ),
+    );
+  }
+  return held;
+}
+
+/** What a shared view shows, as a rule: nothing when its settings no longer read. */
+function reachOf(view: { config: unknown; viewType: ViewType }): ViewReach {
+  const config = normalizeViewConfig(view.config, view.viewType);
+  if (config.unreadable?.hiddenFields !== undefined) {
+    return { filter: null, hiddenFields: [] };
+  }
+  let filter: FilterGroup | null | undefined;
+  try {
+    filter = viewFilter(config);
+  } catch (error) {
+    if (!(error instanceof AppError && error.code === "invalid_filter")) {
+      throw error;
+    }
+    filter = null;
+  }
+  return { filter, hiddenFields: config.hiddenFields ?? [] };
 }
 
 /**

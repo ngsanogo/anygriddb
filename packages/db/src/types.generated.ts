@@ -272,6 +272,7 @@ export interface Attributions {
   scope: Scope;
   scopeId: string | null;
   userId: string | null;
+  viewIds: string[] | null;
 }
 
 export interface AuditEvents {

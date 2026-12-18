@@ -423,6 +423,7 @@ describe("snapshots with files and people", () => {
             conditions: [{ column: "name", op: "is_not_empty" }],
           },
           columns: [{ column: "files", access: "hide" }],
+          viewIds: null,
         },
       ]);
       const a = rows.find((row) => row.name === "A");
@@ -504,6 +505,7 @@ describe("snapshots with files and people", () => {
           conditions: [{ column: "name", op: "is_not_empty" }],
         },
         columns: [{ column: "files", access: "hide" }],
+        viewIds: null,
       },
     ]);
   });

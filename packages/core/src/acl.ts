@@ -38,6 +38,11 @@ const ruleShape = {
   tableId: z.uuid(),
   rowFilter: filterGroupSchema.nullable(),
   columns: z.array(columnAclEntrySchema).max(MAX_TABLE_FIELDS),
+  /**
+   * Shared views this member may open. Null: every one. Omitted on an
+   * older caller: every one, which is what a rule saved before kept.
+   */
+  viewIds: z.array(z.uuid()).max(200).nullable().optional(),
 };
 
 export const setTableAclInputSchema = z.union([
@@ -69,5 +74,7 @@ export const viewAsInputSchema = z
 export type TableAcl = AclSubject & {
   rowFilter: FilterGroup | null;
   columns: ColumnAclEntry[];
+  /** Null: every shared view. */
+  viewIds: readonly string[] | null;
 };
 export type ColumnAclEntry = z.infer<typeof columnAclEntrySchema>;

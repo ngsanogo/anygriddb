@@ -31,6 +31,7 @@ import {
   upsertWidget,
 } from "./dashboards.js";
 import { loadEngine } from "./engine.js";
+import { createView } from "./views.js";
 import {
   deleteRestorePoint,
   listRestorePoints,
@@ -280,6 +281,7 @@ describe("restore points", () => {
         userId: ada,
         rowFilter: null,
         columns: [{ column: "margin", access: "hide" }],
+        viewIds: null,
       },
     ]);
     const { engine } = await loadEngine(db, table.id, () => true);
@@ -415,6 +417,7 @@ describe("restore points", () => {
       groupId: payroll,
       rowFilter: acme,
       columns: [],
+      viewIds: null,
     });
     expect(restored.report.groupsLeft).toBe(3);
     // Only Payroll holds the restored base, on its table.
@@ -438,6 +441,74 @@ describe("restore points", () => {
         )
         .execute(),
     ).toEqual([{ groupId: payroll, scope: "table" }]);
+  });
+
+  it("gives a member back the views their role was kept to, as made again", async () => {
+    const kept = (await insertBase(db, owner, { name: "Vues" })).id;
+    const tableId = (
+      await insertTable(db, owner, {
+        baseId: kept,
+        name: "Notes",
+        columns: [{ name: "name", label: "Name", fieldType: "text" }],
+      })
+    ).id;
+    const { engine } = await loadEngine(db, tableId, () => true);
+    const second = await createView(db, engine, owner, {
+      tableId,
+      name: "Second",
+      viewType: "grid",
+      ownerId: null,
+    });
+    await withAudit(db, { userId: owner }, (tx) =>
+      tx
+        .insertInto("attributions")
+        .values({ userId: ada, role: "viewer", scope: "base", scopeId: kept })
+        .execute(),
+    );
+    // Ada reads the notes through their second view alone.
+    await narrowOn(db, owner, {
+      tableId,
+      userId: ada,
+      rowFilter: null,
+      columns: [],
+      viewIds: [second.id],
+    });
+    const made = await makeRestorePoint(deps(), {
+      userId: owner,
+      baseId: kept,
+    });
+    const restored = await restoreFromPoint(
+      {
+        db,
+        files,
+        maxRows: 1_000_000,
+        maxFileBytes: 1_000_000,
+        names: madeNames("fr"),
+      },
+      { userId: owner, restorePointId: made.id },
+    );
+    const table = await db
+      .selectFrom("dataTables")
+      .select("id")
+      .where("baseId", "=", restored.baseId)
+      .executeTakeFirstOrThrow();
+    const again = await db
+      .selectFrom("views")
+      .select(["id", "name"])
+      .where("tableId", "=", table.id)
+      .execute();
+    expect(again).toHaveLength(2);
+    // Not the view of then, nor every view: the one made again for it.
+    expect(await listTableAcls(db, table.id)).toEqual([
+      {
+        userId: ada,
+        rowFilter: null,
+        columns: [],
+        viewIds: again
+          .filter((view) => view.name === "Second")
+          .map((view) => view.id),
+      },
+    ]);
   });
 
   it("refuses one more past the most a base keeps, two asked at once included", async () => {
