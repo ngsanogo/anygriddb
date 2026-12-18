@@ -24,13 +24,6 @@ export { firstPageInputSchema, mayRead } from "./first-page";
 
 export { isRedirectAddress, redirectAddresses } from "./oauth-redirect";
 
-export {
-  connectorPreset,
-  connectorPresets,
-  oauthEndpoints,
-  type ConnectorPreset,
-} from "./connectors";
-
 export { OUTBOUND_FAILURES } from "./outbound-failures";
 
 export { CHANGE_ACTIONS, SIGN_IN_ACTIONS } from "./trail-actions";

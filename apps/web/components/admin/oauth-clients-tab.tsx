@@ -1,16 +1,9 @@
-import {
-  connectorPreset,
-  connectorPresets,
-  isRedirectAddress,
-  oauthEndpoints,
-  redirectAddresses,
-} from "@anygriddb/core";
+import { isRedirectAddress, redirectAddresses } from "@anygriddb/core";
 import {
   Button,
   Input,
   Label,
   Loading,
-  Select,
   SkeletonRows,
   Textarea,
 } from "@anygriddb/ui";
@@ -39,7 +32,6 @@ export function OauthClientsTab() {
   const api = useTRPC();
   const queryClient = useQueryClient();
   const listed = useQuery(api.admin.oauthClients.list.queryOptions());
-  const [presetId, setPresetId] = useState("");
   const [name, setName] = useState("");
   const [typed, setTyped] = useState("");
   const needs = useNeeds();
@@ -69,16 +61,6 @@ export function OauthClientsTab() {
 
   const live = listed.data.filter((client) => !client.revokedAt);
   const gone = listed.data.filter((client) => client.revokedAt);
-  const preset = connectorPreset(presetId);
-  const origin = window.location.origin;
-  const summary =
-    preset?.id === "n8n"
-      ? t`Automations that list rows, create a row, and start when a row is created.`
-      : preset?.id === "zapier"
-        ? t`Zaps that find rows, create a row, and start when a row is created.`
-        : preset?.id === "make"
-          ? t`Scenarios that list rows, create a row, and start when a row is created.`
-          : null;
 
   return (
     <div className="flex max-w-3xl flex-col gap-4 text-sm">
@@ -199,7 +181,6 @@ export function OauthClientsTab() {
                   clientId: created.clientId,
                   clientSecret: created.clientSecret,
                 });
-                setPresetId("");
                 setName("");
                 setTyped("");
                 await refresh();
@@ -210,65 +191,6 @@ export function OauthClientsTab() {
           }}
         >
           <div className="flex flex-col items-start gap-3">
-            <div className="flex w-full flex-col gap-1">
-              <Label htmlFor="oauth-preset">{t`Connector`}</Label>
-              <Select
-                id="oauth-preset"
-                aria-describedby={summary ? "oauth-preset-summary" : undefined}
-                value={presetId}
-                onChange={(event) => {
-                  const id = event.target.value;
-                  setPresetId(id);
-                  const chosen = connectorPreset(id);
-                  if (chosen) setName(chosen.name);
-                }}
-              >
-                <option value="">{t`Blank application`}</option>
-                {connectorPresets.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            {preset && summary ? (
-              <div className="flex w-full flex-col gap-2 rounded border border-rule bg-muted/30 p-3">
-                <p id="oauth-preset-summary">{summary}</p>
-                <p className="text-xs text-muted-foreground">
-                  {preset.redirectHint.includes("{app}")
-                    ? t`Replace ${{ host: "{host}" }} with the address of that connector and ${{ app: "{app}" }} with the identifier it shows, then paste the address below. The application is registered only with the addresses you type.`
-                    : t`Replace ${{ host: "{host}" }} with the address of that connector, then paste the address below. The application is registered only with the addresses you type.`}
-                </p>
-                <CopyField
-                  id="oauth-redirect-hint"
-                  label={t`Redirect hint`}
-                  value={preset.redirectHint}
-                  copyLabel={t`Copy the redirect hint`}
-                  copied={t`Redirect hint copied`}
-                />
-                <CopyField
-                  id="oauth-authorize-url"
-                  label={t`Authorize URL`}
-                  value={`${origin}${oauthEndpoints.authorize}`}
-                  copyLabel={t`Copy the authorize URL`}
-                  copied={t`Authorize URL copied`}
-                />
-                <CopyField
-                  id="oauth-token-url"
-                  label={t`Token URL`}
-                  value={`${origin}${oauthEndpoints.token}`}
-                  copyLabel={t`Copy the token URL`}
-                  copied={t`Token URL copied`}
-                />
-                <CopyField
-                  id="oauth-revoke-url"
-                  label={t`Revoke URL`}
-                  value={`${origin}${oauthEndpoints.revoke}`}
-                  copyLabel={t`Copy the revoke URL`}
-                  copied={t`Revoke URL copied`}
-                />
-              </div>
-            ) : null}
             <div className="flex w-full flex-col gap-1">
               <Label htmlFor="oauth-client-name">{t`Name`}</Label>
               <Input

@@ -1,8 +1,0 @@
-{
-  "name": "anygriddb-zapier",
-  "version": "0.1.0",
-  "private": true,
-  "description": "Plain Zapier app definition for AnyGridDB. A publisher wraps it. AnyGridDB does not install or publish it.",
-  "license": "MIT",
-  "main": "index.js"
-}

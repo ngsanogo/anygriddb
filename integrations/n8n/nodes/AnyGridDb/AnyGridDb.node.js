@@ -33,6 +33,7 @@ class AnyGridDb {
       subtitle: '={{$parameter["operation"]}}',
       description: "Read and write the records of an AnyGridDB table",
       defaults: { name: "AnyGridDB" },
+      usableAsTool: true,
       inputs: ["main"],
       outputs: ["main"],
       credentials: [{ name: CREDENTIAL, required: true }],

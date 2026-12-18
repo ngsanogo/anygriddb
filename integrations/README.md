@@ -1,70 +1,80 @@
 # Connectors
 
-Definitions for n8n, Zapier, and Make. They call an AnyGridDB instance
-through its REST API (`/api/v1`) and its OAuth 2.1 endpoints
-(`/oauth/authorize`, `/oauth/token`, `/oauth/revoke`). They are not
-installed with the instance, and they are not part of its image.
+Packages that automation services load to work with an AnyGridDB
+instance. They call its REST API (`/api/v1`) with a token given through
+OAuth 2.1 (`/oauth/authorize`, `/oauth/token`), and start from its
+webhooks. They are neither in the image nor in the release archive: you
+install them in the service (ADR 0212).
 
-An administrator registers the OAuth client in Administration, under
-Connections, Applications. Choose the connector, replace `{host}` in the
-redirect hint with the connector address, and `{app}` with the identifier
-that connector shows, then paste that address. The
-page shows this instance's authorize, token, and revoke URLs. The client
-id and the secret are shown once. Nothing is registered on n8n, Zapier,
-or Make by installing AnyGridDB.
-
-The grant is an authorization code with PKCE (S256). The client proves
-itself with its secret in the `Authorization: Basic` header, or in the
-body, and not both. Calls send `Authorization: Bearer` and the access
-token.
-
-Example instance: `https://grid.example.org`.
+Example instance: `https://grid.example.org`. Example n8n:
+`https://n8n.example.org`.
 
 ## n8n
 
-`integrations/n8n` is a community node package. Point n8n at this folder
-(`AnyGridDb.node.js`, `AnyGridDb.credentials.js`). AnyGridDB does not
-install it. `n8n-workflow` is a peer that n8n itself provides.
+`integrations/n8n` is an n8n community node package, `n8n-nodes-anygriddb`,
+with no dependency:
 
-The credential **AnyGridDB OAuth2 API** takes the instance origin
-(`https://grid.example.org`), the authorize URL, the token URL, and the
-client id and secret from Administration. The redirect n8n uses is
-`https://{host}/rest/oauth2-credential/callback`, where `{host}` is the
-n8n host. Register that exact address on the OAuth client. The credential
-sends the secret in the header. Turn on PKCE (S256) if the OAuth2
-credential offers it: the instance requires the challenge.
+- **AnyGridDB OAuth2 API**, the credential: an authorization code with
+  PKCE (S256), the client's secret in a Basic header.
+- **AnyGridDB**, the node: create, get, get many, update and delete the
+  records of a table, chosen from lists of the bases and tables the token
+  reaches.
+- **AnyGridDB Trigger**: starts a workflow when a webhook of the table
+  delivers a change (a row created, updated, deleted, a status changed,
+  rows imported).
+- **AnyGridDB Webhook Secret**, the trigger's credential.
 
-**AnyGridDB** lists records (`GET /api/v1/tables/{tableId}/records`) and
-creates one (`POST` the same path, body
-`{ "records": [{ "fields": {} }] }`).
+### Install
 
-**AnyGridDB Trigger** receives the webhook AnyGridDB already sends. In
-the base, under Webhooks, put the URL n8n shows and the event for a row
-created (`insert`). The node keeps deliveries whose `event` is `insert`.
+Copy the folder `integrations/n8n` into n8n's custom extensions, as
+`node_modules/n8n-nodes-anygriddb`, then restart n8n. With Docker, for
+one:
 
-## Zapier
+```bash
+docker run … \
+  -e N8N_CUSTOM_EXTENSIONS=/extensions \
+  -v ./integrations/n8n:/extensions/node_modules/n8n-nodes-anygriddb:ro \
+  n8nio/n8n
+```
 
-`integrations/zapier/index.js` is a plain definition. A publisher wraps
-it with the Zapier platform tooling, which this repository does not
-install: copy `authentication`, `creates`, `searches`, and `triggers`
-into the app that tooling generates, and turn on PKCE (S256). Publish
-from there. AnyGridDB does not publish it.
+The nodes then appear as **AnyGridDB** and **AnyGridDB Trigger**.
 
-The person types the instance origin. Register the redirect URI the
-platform shows on the OAuth client. The token request sends the client
-id and secret in the body, not also in a header.
+### Connect
 
-Create record posts `{ "records": [{ "fields": {} }] }`. Find records
-reads `GET /api/v1/tables/{tableId}/records` and uses the `records`
-array. The trigger is a webhook: paste its URL into the base's Webhooks
-for `insert`. There is no API that registers the webhook.
+1. In n8n, create an **AnyGridDB OAuth2 API** credential. Copy its
+   **OAuth Redirect URL**
+   (`https://n8n.example.org/rest/oauth2-credential/callback`).
+2. In AnyGridDB, under Administration, Applications, register an
+   application with that address. Copy its client ID and its secret, shown
+   once.
+3. In the credential, type the instance URL (`https://grid.example.org`),
+   the client ID and the secret, then **Connect my account**. AnyGridDB asks
+   which bases n8n may reach, and whether it may write.
 
-## Make
+The instance must be reachable from n8n, and n8n's address from the
+browser that connects.
 
-`integrations/make/app.json` is a custom-app blueprint. The base URL is
-`https://{host}`, which you replace with the instance origin. OAuth2
-uses `/oauth/authorize` and `/oauth/token` with PKCE (S256) and the
-client secret in the header. The modules list records, create a record,
-and offer a webhook URL for `insert`. Register that URL in the base's
-Webhooks. Import the blueprint in Make yourself. AnyGridDB does not
-register an application there.
+### Start a workflow when rows change
+
+1. Add an **AnyGridDB Trigger** node, choose its events, and copy its
+   production URL (`https://n8n.example.org/webhook/…/webhook`).
+2. In AnyGridDB, on the table, under Webhooks, make a webhook to that URL
+   for the same events. Copy the secret it shows once.
+3. In n8n, create an **AnyGridDB Webhook Secret** credential with that
+   secret, choose it on the trigger, and publish the workflow.
+
+The trigger answers 401 to a delivery that AnyGridDB did not sign with
+that secret, or whose time is more than five minutes from n8n's clock. It
+answers a delivery of an event it was not given without starting the
+workflow. An instance's webhook only reaches a public address.
+
+### Test
+
+`pnpm check` runs the package's tests (`node --test`), with no n8n.
+
+## Other services
+
+A connector lives here when it needs nothing but open code (ADR 0212).
+Until another one does, any service that sends an HTTPS request with a
+bearer token, or receives a webhook, reaches the same API: an API token
+from Settings, or an application registered in Administration.

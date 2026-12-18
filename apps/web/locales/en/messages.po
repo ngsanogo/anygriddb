@@ -3666,14 +3666,6 @@ msgstr "Authenticator or backup code"
 msgid "Author"
 msgstr "Author"
 
-#: components/admin/oauth-clients-tab.tsx
-msgid "Authorize URL"
-msgstr "Authorize URL"
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Authorize URL copied"
-msgstr "Authorize URL copied"
-
 #: components/fields/field-settings.tsx
 msgid "Auto"
 msgstr "Auto"
@@ -3709,10 +3701,6 @@ msgstr "Automations of {table}"
 #: components/admin/limits-tab.tsx
 msgid "Automations one change sets off in turn"
 msgstr "Automations one change sets off in turn"
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Automations that list rows, create a row, and start when a row is created."
-msgstr "Automations that list rows, create a row, and start when a row is created."
 
 #: components/fields/field-meta.tsx
 msgid "Autonumber"
@@ -3978,10 +3966,6 @@ msgstr "Between two reports of the same failure to the error store"
 #: components/dashboards/widget-form.tsx
 msgid "Bins"
 msgstr "Bins"
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Blank application"
-msgstr "Blank application"
 
 #: components/shell/new-table-dialog.tsx
 msgid "Blank table"
@@ -4909,10 +4893,6 @@ msgstr "Connections"
 msgid "Connections at most"
 msgstr "Connections at most"
 
-#: components/admin/oauth-clients-tab.tsx
-msgid "Connector"
-msgstr "Connector"
-
 #: components/admin/relaxations-tab.tsx
 msgid "Connects without TLS"
 msgstr "Connects without TLS"
@@ -5022,10 +5002,6 @@ msgstr "Copy the address"
 msgid "Copy the address of the API"
 msgstr "Copy the address of the API"
 
-#: components/admin/oauth-clients-tab.tsx
-msgid "Copy the authorize URL"
-msgstr "Copy the authorize URL"
-
 #: components/admin/integrations-tab.tsx
 msgid "Copy the back-channel logout URL"
 msgstr "Copy the back-channel logout URL"
@@ -5054,17 +5030,9 @@ msgstr "Copy the key"
 msgid "Copy the link"
 msgstr "Copy the link"
 
-#: components/admin/oauth-clients-tab.tsx
-msgid "Copy the redirect hint"
-msgstr "Copy the redirect hint"
-
 #: components/admin/integrations-tab.tsx
 msgid "Copy the redirect URL"
 msgstr "Copy the redirect URL"
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Copy the revoke URL"
-msgstr "Copy the revoke URL"
 
 #: components/admin/scim-tab.tsx
 msgid "Copy the SCIM address"
@@ -5082,10 +5050,6 @@ msgstr "Copy the sign-in address"
 #: components/admin/scim-tab.tsx
 msgid "Copy the token"
 msgstr "Copy the token"
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Copy the token URL"
-msgstr "Copy the token URL"
 
 #: components/views/calendar-feed.tsx
 msgid "Copy this address now: it will not be shown again."
@@ -11834,14 +11798,6 @@ msgid "Redirect after submit"
 msgstr "Redirect after submit"
 
 #: components/admin/oauth-clients-tab.tsx
-msgid "Redirect hint"
-msgstr "Redirect hint"
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Redirect hint copied"
-msgstr "Redirect hint copied"
-
-#: components/admin/oauth-clients-tab.tsx
 msgid "Redirect URIs"
 msgstr "Redirect URIs"
 
@@ -12176,14 +12132,6 @@ msgstr "Reopen"
 msgid "Repeats a text, up to 10,000 characters."
 msgstr "Repeats a text, up to 10,000 characters."
 
-#: components/admin/oauth-clients-tab.tsx
-msgid "Replace {host} with the address of that connector and {app} with the identifier it shows, then paste the address below. The application is registered only with the addresses you type."
-msgstr "Replace {host} with the address of that connector and {app} with the identifier it shows, then paste the address below. The application is registered only with the addresses you type."
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Replace {host} with the address of that connector, then paste the address below. The application is registered only with the addresses you type."
-msgstr "Replace {host} with the address of that connector, then paste the address below. The application is registered only with the addresses you type."
-
 #: components/admin/integrations-tab.tsx
 msgid "Replace {placeholder} with your directory (tenant) ID: Microsoft has one issuer per directory."
 msgstr "Replace {placeholder} with your directory (tenant) ID: Microsoft has one issuer per directory."
@@ -12491,14 +12439,6 @@ msgstr "Revoke their API tokens"
 #: components/table/revoke-link.tsx
 msgid "Revoke this link?"
 msgstr "Revoke this link?"
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Revoke URL"
-msgstr "Revoke URL"
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Revoke URL copied"
-msgstr "Revoke URL copied"
 
 #: components/admin/accesses-tab.tsx
 msgid "Revoke: {what}"
@@ -13042,10 +12982,6 @@ msgstr "Scale"
 #: components/settings/second-factor.tsx
 msgid "Scan this code with your authenticator app."
 msgstr "Scan this code with your authenticator app."
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Scenarios that list rows, create a row, and start when a row is created."
-msgstr "Scenarios that list rows, create a row, and start when a row is created."
 
 #: components/admin/backups-section.tsx
 msgid "scheduled"
@@ -16973,14 +16909,6 @@ msgstr "Token copied"
 msgid "Token name"
 msgstr "Token name"
 
-#: components/admin/oauth-clients-tab.tsx
-msgid "Token URL"
-msgstr "Token URL"
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Token URL copied"
-msgstr "Token URL copied"
-
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/scim-tab.tsx
 msgid "Tokens"
@@ -18505,10 +18433,6 @@ msgstr "Your SQL tables, read and written like a page of a notebook."
 #: components/table/view-actions.tsx
 msgid "Your view settings stay local."
 msgstr "Your view settings stay local."
-
-#: components/admin/oauth-clients-tab.tsx
-msgid "Zaps that find rows, create a row, and start when a row is created."
-msgstr "Zaps that find rows, create a row, and start when a row is created."
 
 #: components/views/map-view.tsx
 msgid "Zoom in"
