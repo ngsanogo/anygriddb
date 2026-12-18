@@ -6,6 +6,7 @@ import {
   Input,
   Label,
 } from "@anygriddb/ui";
+import { NAME_CHARS } from "@anygriddb/core";
 import { useState, type SubmitEvent } from "react";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
@@ -114,6 +115,7 @@ function NewTableForm(props: {
           id="new-table-name"
           autoFocus
           aria-invalid={needs.invalid("new-table-name")}
+          maxLength={NAME_CHARS}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />

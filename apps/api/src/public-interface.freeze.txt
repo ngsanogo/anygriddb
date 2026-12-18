@@ -579,6 +579,7 @@ refusal review_own_role 403
 refusal review_line_changed 409
 refusal rule_needs_table_role 400
 refusal rule_binds_no_manager 400
+refusal key_column_shown 400
 refusal no_base_role 400
 refusal invalid_relation 400
 refusal invalid_link_selection 400

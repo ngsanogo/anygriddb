@@ -30,7 +30,12 @@ import {
   updateBaseInputSchema,
 } from "@anygriddb/core";
 import { z } from "zod";
-import { readerAccess, readerEngines, readableTables } from "../data/acl.js";
+import {
+  keyColumnNames,
+  readerAccess,
+  readerEngines,
+  readableTables,
+} from "../data/acl.js";
 import { applyTemplate } from "../data/data-ops.js";
 import { enqueueJob } from "../jobs.js";
 import {
@@ -152,7 +157,11 @@ export const catalogBaseProcedures = {
         bindings,
       );
       const readable = readableTables(bindings, baseIndex(rows));
-      const access = readerAccess({ userId: user.id, bindings }, rows.tables);
+      const access = readerAccess(
+        { userId: user.id, bindings },
+        rows.tables,
+        keyColumnNames(rows.tables, rows.columns),
+      );
       // Client tables read from a copy (ADR 0034), and when it was made.
       const externalIds = rows.tables
         .filter((table) => table.storage === "external")

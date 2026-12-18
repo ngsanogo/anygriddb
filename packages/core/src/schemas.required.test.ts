@@ -48,6 +48,17 @@ describe("assertRequiredValues", () => {
     ).toBe("value_required");
   });
 
+  it("refuses a change that takes the last person or file away", () => {
+    const people = [{ name: "owner", label: "Owner", required: true }];
+    expect(
+      refusal(() => assertRequiredValues(people, [{ owner: [] }], "update"))
+        ?.detail,
+    ).toBe("Owner");
+    expect(() =>
+      assertRequiredValues(people, [{ owner: ["a"] }], "update"),
+    ).not.toThrow();
+  });
+
   it("asks the values for a field, whatever its name", () => {
     const maker = [
       { name: "constructor", label: "Constructor", required: true },
@@ -85,13 +96,15 @@ describe("isBlankCell", () => {
 });
 
 describe("canBeRequired", () => {
-  it("offers it to typed and chosen values only", () => {
+  it("offers it to what the row keeps itself, not a checkbox or a link", () => {
     expect(canBeRequired("text")).toBe(true);
     expect(canBeRequired("single_select")).toBe(true);
     expect(canBeRequired("date")).toBe(true);
     expect(canBeRequired("boolean")).toBe(false);
-    expect(canBeRequired("attachment")).toBe(false);
+    expect(canBeRequired("attachment")).toBe(true);
+    expect(canBeRequired("user")).toBe(true);
     expect(canBeRequired("formula")).toBe(false);
     expect(canBeRequired("relation_one_to_many")).toBe(false);
+    expect(canBeRequired("relation_many_to_many")).toBe(false);
   });
 });

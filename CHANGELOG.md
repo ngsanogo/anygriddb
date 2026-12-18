@@ -8,6 +8,85 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- On a touch screen, what is typed in a field is drawn at 16 pixels at
+  least: an iPhone zoomed the page into each smaller field as it took the
+  keyboard, and left it zoomed. A field drawn larger keeps its size, and
+  a screen used with a mouse is unchanged.
+
+## 0.29.6 - 2026-12-18
+
+### Added
+
+- The command palette finds rows of the open base by a word in their
+  stored fields, after the tables, bases and actions its text names.
+  It reads the tables that person may read (through a token, those its
+  role also exports), a few rows of each and a few tables at once, and
+  says when more rows match or how many tables it searched. Choosing a
+  row opens it; the table's own search reads it in full.
+- A person or a file can be required on a table AnyGridDB keeps: a new
+  row fills it, from the new row's form too, and a change cannot leave it
+  empty. A public form's answer is the one exception for a person, whom a
+  stranger is not shown: the base's members fill it in. A link still
+  cannot be required, since rows it names can empty it, and a checkbox
+  always holds true or false.
+
+### Fixed
+
+- The field dialog's "Create field" no longer stays greyed without a
+  reason: sent without a name or a formula, it says which is missing
+  under it and puts the keyboard there. A formula that does not work
+  takes the keyboard back to where it says why.
+- A value refused in a cell says what its field takes, with a value that
+  would do (a number, a date, a date and a time, a duration, an email or
+  web address, a colour), instead of "Invalid value".
+- That refusal is said under the field it was typed in, or over it at the
+  foot of what can be seen, and the field gives it as its description to
+  a screen reader. It was a notice at the foot of the screen, which a
+  phone's keyboard covers.
+- A new base's "Create" and "Import" no longer stay greyed without a
+  reason: sent without a name, or a workbook with no sheet kept, the page
+  says which and puts the keyboard there.
+- A base or a table that does not exist, or is not shared, offers a way
+  out: its base when it is a table of a base still there, the home page
+  otherwise. On a phone the navigation is folded away.
+- An address the app has no page for is drawn in the frame of the sign-in
+  page, with the instance's name, and says that it may have been
+  mistyped.
+- A slow server shows the shape of the app while the session is read,
+  instead of a small spinner on an empty screen.
+- The page that stops a notice's emails keeps its button after a failure
+  other than a link that is not valid: it can be sent again without
+  reloading the page.
+- A link to shared rows or to a base cut short when it was copied says
+  that it does not exist, has expired, or was revoked, instead of
+  "Invalid input: token" with a "Try again" that could not help. An
+  unsubscribe link cut short says that it is not valid.
+- The navigation's dialogs (a new table or folder; renaming or deleting a
+  base, a folder or a table) say a refusal, such as a name already
+  taken, inside the dialog, which keeps what was typed. A dashboard's rename
+  refused no longer closes its dialog.
+- A field that types a name (a table, a view, a base, a dashboard, a
+  folder) holds 80 characters, what the server keeps, instead of letting
+  more through and then answering "Invalid input: name". The length is
+  the limit `name.chars`, listed with the others.
+- The account's password form says what is missing, two new passwords
+  that differ, and a current password that is wrong, under the form and
+  in the app's language, and puts the keyboard in the field to correct.
+  The pages that reset a password and confirm an account do the same.
+  After a refused sign-in or code, the keyboard goes back to the field
+  to correct.
+- A change of a cell the server never answered, the connection lost on
+  the way, is no longer lost with its notice: the notice stays, says what
+  was typed, and offers to send it again. One the server refused gives
+  back what was typed, with a button to copy it.
+- A row opened from a cell's menu ("Expand row") gives the keyboard back
+  to that cell when its panel closes, as one opened with Space does. It
+  was left nowhere, and the grid had to be clicked again.
+
+## 0.29.5 - 2026-12-17
+
 ### Added
 
 - A date or an instant takes an earliest and a latest, both included, set
@@ -21,12 +100,38 @@ first.
 
 ### Fixed
 
+- The queue's connections give up after thirty seconds when the database
+  accepts one and never finishes signing in. The start waits for them,
+  and waited for as long as the server said nothing.
 - A failure's log keeps the frames of its stack, each with its file and
   its line. A line of the message that begins like a frame is left out:
   a message quotes what failed.
+- A field rule on a client's table cannot hide a column of the table's key,
+  nor show it on some rows only: that column is the row's id, so it stays
+  visible. A rule saved earlier that hid one no longer does.
 - A list's `next` is the text that page gave. Any other text sent as
   `after` is refused (`invalid_query`, detail `after`). A list that was
   in progress on the version before starts again from its first page.
+- A reply from the process that reads an import file is kept only when it
+  is one of the replies that process sends. Anything else ends the read.
+- A filter the API refuses on a field a rule hides says the filter is
+  wrong, and not what kind of value that field holds.
+- A step the API refuses on a row whose status a rule hides does not say
+  which state the row is in.
+- A link of a table kept here, given as a plain value, is refused: a link
+  is written as a link. A foreign key of a client's table, given as that
+  column's value, is held to the same check a link is.
+- A read that asks for an exact total records how long that count took.
+
+### Security
+
+- The statement that reads a row of a client's view without a key binds the
+  source's secret instead of writing it in the statement. The row's id is
+  unchanged.
+- The image no longer carries semver 7.8.5, which the server's framework,
+  its job queue and the SQL Server client pulled in (GHSA-rfgr-cjwv-66j6):
+  it takes 7.8.6. Each of them reads only version ranges written in its own
+  code, never a value someone sends; image scanners named it.
 
 ## 0.29.4 - 2026-12-15
 

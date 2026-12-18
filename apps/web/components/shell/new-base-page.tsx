@@ -9,6 +9,7 @@ import {
   Spinner,
   Steps,
 } from "@anygriddb/ui";
+import { NAME_CHARS } from "@anygriddb/core";
 import { useQuery } from "@tanstack/react-query";
 import { FileUp } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -22,6 +23,7 @@ import {
 import { toast } from "sonner";
 import { useTrackJob } from "../../lib/jobs";
 import { trpc, useTRPC } from "../../lib/trpc";
+import { useNeeds } from "../../lib/form-needs";
 import { Refusal, useRefusal } from "./dialogs";
 import { useInvalidateCatalog } from "./sidebar";
 import { plural } from "@lingui/core/macro";
@@ -64,6 +66,10 @@ type Workbook = {
 type Source = "start" | "backup" | "spreadsheet" | "airtable";
 
 const NEW_BASE_STEPS = ["start", "name"] as const;
+
+/** The first sheet of a workbook, which takes the keyboard when none is kept. */
+const FIRST_SHEET = "new-base-first-sheet";
+
 export type NewBaseStep = (typeof NEW_BASE_STEPS)[number];
 
 const ACCEPT: Partial<Record<Source, string>> = {
@@ -120,6 +126,7 @@ function NewBaseForm(props: {
   const { t } = useLingui();
   const errorText = useErrorText();
   const refusal = useRefusal();
+  const needs = useNeeds();
   const api = useTRPC();
   const navigate = useNavigate();
   const invalidate = useInvalidateCatalog();
@@ -166,8 +173,11 @@ function NewBaseForm(props: {
       here.current = false;
     };
   }, []);
-  const go = (step: NewBaseStep, from: Source = source) =>
+  // Another step is another form: what the last one lacked is not said there.
+  const go = (step: NewBaseStep, from: Source = source) => {
+    needs.clear();
     void navigate({ to: "/bases/new", search: { step, from } });
+  };
   const open = (baseId: string | undefined) => {
     if (baseId && here.current)
       void navigate({ to: "/b/$baseId", params: { baseId } });
@@ -299,7 +309,15 @@ function NewBaseForm(props: {
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (!name.trim()) return;
+    const ready = needs.met([
+      { missing: !name.trim(), say: t`Name the base.`, field: "new-base-name" },
+      {
+        missing: source === "spreadsheet" && sheets.size === 0,
+        say: t`Keep at least one sheet.`,
+        field: FIRST_SHEET,
+      },
+    ]);
+    if (!ready) return;
     if (!requireMfa()) return;
     refusal.clear();
     setBusy(true);
@@ -502,8 +520,9 @@ function NewBaseForm(props: {
           <Input
             id="new-base-name"
             autoFocus
+            aria-invalid={needs.invalid("new-base-name")}
             value={name}
-            maxLength={100}
+            maxLength={NAME_CHARS}
             onChange={(event) => setName(event.target.value)}
           />
         </div>
@@ -771,7 +790,7 @@ function NewBaseForm(props: {
               {t`Sheets to keep`}
             </legend>
             <ul className="flex flex-col gap-1">
-              {workbook.sheets.map((sheet) => (
+              {workbook.sheets.map((sheet, index) => (
                 <li key={sheet.sheet}>
                   <label // NOSONAR: name is the sheet's title in the span
                     className="flex items-start gap-2"
@@ -779,6 +798,7 @@ function NewBaseForm(props: {
                     <input
                       type="checkbox"
                       className="mt-1"
+                      id={index === 0 ? FIRST_SHEET : undefined}
                       checked={sheets.has(sheet.sheet)}
                       onChange={(event) => {
                         const next = new Set(sheets);
@@ -864,7 +884,7 @@ function NewBaseForm(props: {
           {backToStart}
         </div>
       ) : null}
-      <Refusal text={refusal.text} />
+      <Refusal text={needs.said ?? refusal.text} />
       {queued ? (
         <p role="status" className="text-sm text-muted-foreground">
           {t`Importing… You can leave this page: the import goes on in the jobs menu, and the base opens here once it is in.`}
@@ -901,16 +921,7 @@ function NewBaseForm(props: {
             >
               {t`Back`}
             </Button>
-            <Button
-              key="submit"
-              type="submit"
-              disabled={
-                busy ||
-                queued ||
-                !name.trim() ||
-                (source === "spreadsheet" && sheets.size === 0)
-              }
-            >
+            <Button key="submit" type="submit" disabled={busy || queued}>
               {busy ? <Spinner /> : null}
               {source === "start" ? t`Create` : t`Import`}
             </Button>

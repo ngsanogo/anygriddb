@@ -1,4 +1,4 @@
-import { expect, test } from "./journey";
+import { expect, test, type Route } from "./journey";
 import {
   accessibilityViolations,
   enableTotp,
@@ -121,6 +121,33 @@ test("a wrong code of the authenticator is said wrong, and a sign-in left too lo
   const wrong = "This code is wrong, has expired or was already used";
   await signUp(page, { email, name: `Mistyped ${stamp}`, password });
 
+  // The password's form says what it needs under it, and what the server
+  // refused, with the field to correct holding the keyboard.
+  await openAccountSettings(page);
+  const changePassword = page.getByRole("button", {
+    name: "Change the password",
+  });
+  const passwordSaid = page
+    .locator("form")
+    .filter({ has: changePassword })
+    .getByRole("alert");
+  await changePassword.click();
+  await expect(passwordSaid).toHaveText("Enter your current password.");
+  await expect(page.getByLabel("Current password")).toBeFocused();
+  await page.getByLabel("Current password").fill("not-the-password-at-all");
+  await page
+    .getByLabel("New password", { exact: true })
+    .fill("a-new-long-passphrase");
+  await page.getByLabel("New password, again").fill("a-new-long-passphrase!");
+  await changePassword.click();
+  await expect(passwordSaid).toHaveText("The two new passwords differ.");
+  await expect(page.getByLabel("New password, again")).toBeFocused();
+  await page.getByLabel("New password, again").fill("a-new-long-passphrase");
+  await changePassword.click();
+  await expect(passwordSaid).toHaveText("This is not your current password.");
+  await expect(page.getByLabel("Current password")).toBeFocused();
+  expect(await accessibilityViolations(page)).toEqual([]);
+
   await openAccountSettings(page);
   await page
     .getByRole("button", { name: "Set up an authenticator app" })
@@ -132,6 +159,10 @@ test("a wrong code of the authenticator is said wrong, and a sign-in left too lo
   const secret = await enableTotp(page);
 
   await page.context().clearCookies();
+  // A wrong password is said, and the keyboard is back on the password.
+  await signIn(page, email, "not-the-password-at-all");
+  await expect(page.getByRole("alert")).toHaveText("Invalid email or password");
+  await expect(page.getByLabel("Password")).toBeFocused();
   await signIn(page, email, password);
   const code = page.getByLabel("Authenticator code");
   await code.fill("000000");
@@ -278,7 +309,16 @@ test("a person chooses where each notice goes, and mutes a base", async ({
   await page.keyboard.press("Escape");
 
   await page.goto(`/notify/unsubscribe/${"a".repeat(30)}~${"b".repeat(43)}`);
-  await page.getByRole("button", { name: "Stop these emails" }).click();
+  // Lost on the way, it is sent again from the page, as it stands.
+  const stop = page.getByRole("button", { name: "Stop these emails" });
+  const lose = (route: Route) => route.abort("internetdisconnected");
+  await page.route("**/trpc/notifications.unsubscribe*", lose);
+  await stop.click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "The server could not be reached. Check your connection, then try again.",
+  );
+  await page.unroute("**/trpc/notifications.unsubscribe*", lose);
+  await stop.click();
   await expect(page.getByRole("alert")).toHaveText("This link is not valid.");
   expect(blocked).toEqual([]);
 });

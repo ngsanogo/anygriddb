@@ -182,7 +182,16 @@ export function AuthPage({
       : navigate({ href: next, replace: true }));
   }
 
-  async function run(action: () => Promise<void>) {
+  /**
+   * Sends what a form holds. A refusal is said under it, and the keyboard
+   * goes to `field`, the one to correct (named by the refusal, or always
+   * the same): the button pressed was off while it was sent, and the
+   * keyboard had fallen back to the top of the page.
+   */
+  async function run(
+    action: () => Promise<void>,
+    field?: string | ((cause: unknown) => string),
+  ) {
     setBusy(true);
     setError("");
     try {
@@ -196,6 +205,9 @@ export function AuthPage({
       setError(
         errorText(over ? { reason: { code: "challenge_expired" } } : cause),
       );
+      const id = typeof field === "function" ? field(cause) : field;
+      const corrected = id && !over ? document.getElementById(id) : null;
+      if (corrected) corrected.focus();
     } finally {
       setBusy(false);
     }
@@ -208,6 +220,13 @@ export function AuthPage({
     setBackup("");
     setEmailSent(false);
     setMailCode("");
+  }
+
+  /** The field a refusal of the first step names: the token, or the password. */
+  function refusedField(cause: unknown): string {
+    return refusedAs(cause, "install_token_invalid", "install_token_required")
+      ? "install-token"
+      : "password";
   }
 
   /** The address first: an empty field said by the page, not the browser. */
@@ -274,7 +293,7 @@ export function AuthPage({
         return;
       }
       await finish();
-    });
+    }, refusedField);
   }
 
   return (
@@ -299,7 +318,7 @@ export function AuthPage({
             void run(async () => {
               await trpc.auth.requestPasswordReset.mutate({ email });
               setSent(true);
-            });
+            }, "forgot-email");
           }}
         >
           <h1 className="text-display font-semibold">{t`Forgot your password?`}</h1>
@@ -349,7 +368,7 @@ export function AuthPage({
               void run(async () => {
                 await trpc.auth.backup.verify.mutate({ code: backup });
                 await finish();
-              });
+              }, "backup");
             }}
           >
             <h1 className="text-display font-semibold">{t`Backup code`}</h1>
@@ -390,7 +409,7 @@ export function AuthPage({
                   void run(async () => {
                     await trpc.auth.totp.verify.mutate({ code });
                     await finish();
-                  });
+                  }, "totp");
                 }}
               >
                 <Label htmlFor="totp">{t`Authenticator code`}</Label>
@@ -417,7 +436,7 @@ export function AuthPage({
                   void run(async () => {
                     await trpc.auth.email.verify.mutate({ code: mailCode });
                     await finish();
-                  });
+                  }, "email-otp");
                 }}
               >
                 {emailSent ? (

@@ -460,6 +460,33 @@ test.describe("a field's menu", () => {
     await expect(header("Amount")).toHaveCount(0);
     await expect(tinted).toHaveCount(3);
 
+    // The palette finds the base's rows too, after what it names by its
+    // own text: Enter takes the table "Samples", not a row that holds the
+    // word, and a row opens from its own option.
+    await send(page, "rows.insertMany", {
+      tableId: tableIdOf(page),
+      rows: [{ name: "Samples to send" }],
+    });
+    await page.keyboard.press("Control+k");
+    const typed = palette.getByRole("combobox");
+    await typed.fill("Samples");
+    const found = palette.getByRole("option", { name: /^Samples to send/ });
+    await expect(found).toBeVisible();
+    const chosen = palette.getByRole("option", { selected: true });
+    await expect(chosen).toContainText("Lab");
+    await expect(chosen).not.toContainText("to send");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(palette).toBeHidden();
+    // Opened again, it starts from nothing: no row of the search before.
+    await page.keyboard.press("Control+k");
+    await expect(typed).toHaveValue("");
+    await expect(found).toHaveCount(0);
+    await typed.fill("to send");
+    await found.click();
+    await expect(palette).toBeHidden();
+    await expect(page).toHaveURL(/[?&]row=/);
+
     expect(blocked).toEqual([]);
   });
 });
@@ -775,6 +802,21 @@ test.describe("the grid", () => {
     await expect(panel.getByRole("heading", { name: "One" })).toBeVisible();
     await panel.getByRole("button", { name: "Close" }).click();
     await expect(panel).toHaveCount(0);
+
+    // From the cell's menu too. Closed, the panel gives the keyboard back
+    // to the cell the menu was opened on: the entry went with its menu.
+    await names.first().click();
+    await page.keyboard.press("Shift+F10");
+    await page.keyboard.type("Expand");
+    await expect(
+      page.getByRole("menuitem", { name: "Expand row" }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(panel).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(grid).toBeFocused();
+    await expect(selected).toHaveText("One");
 
     // A range, extended with Shift: its cells are counted and added up.
     await amounts.first().click();

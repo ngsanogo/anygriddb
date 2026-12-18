@@ -53,5 +53,9 @@ jobs:
             docker/lab/seeds/sakila
           key: lab-seeds-${{ hashFiles('scripts/lab/fetch-seeds.sh') }}
 
+      # The same image as the engines' job: its registry has answered 404.
+      - name: Pull SQL Server
+        run: scripts/ci-pull.sh mcr.microsoft.com/mssql/server:2022-latest
+
       - name: Sample database suites
         run: pnpm test:samples

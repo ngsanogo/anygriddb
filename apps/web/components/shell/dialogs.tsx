@@ -99,6 +99,8 @@ type PromptProps = {
   optional?: boolean;
   /** Several lines of text. */
   multiline?: boolean;
+  /** What the line holds at most: a name's length, as the server keeps it. */
+  maxLength?: number;
 };
 
 export function PromptDialog(props: PromptProps) {
@@ -153,6 +155,7 @@ function PromptForm(props: PromptProps) {
           id="prompt-value"
           autoFocus // NOSONAR: a prompt opens with the caret in its field
           aria-invalid={needs.invalid("prompt-value")}
+          maxLength={props.maxLength}
           value={value}
           onChange={(event) => setValue(event.target.value)}
         />

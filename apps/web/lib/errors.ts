@@ -145,6 +145,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   review_own_role: msg`Your own role is reviewed by someone else`,
   review_line_changed: msg`This role changed or went since the review began: there is nothing to answer`,
   rule_binds_no_manager: msg`Whoever manages this table sets its rules: no rule narrows them`,
+  key_column_shown: msg`A column of the key stays visible, because a row's id is that key. Show it, to read or to write, on every row`,
   no_base_role: msg`They hold no role of their own on this base: a group gives it, or they have left`,
   rule_needs_table_role: msg`A rule narrows only a role given on this table. Give them a role here, and none on the base, which gives them the whole table`,
   invalid_relation: msg`Invalid link`,
