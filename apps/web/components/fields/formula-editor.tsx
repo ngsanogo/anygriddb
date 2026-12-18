@@ -50,7 +50,7 @@ import {
 } from "react";
 import type { MessageDescriptor } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
-import { editorEchoes } from "../../lib/editor-echoes";
+import { sendText, useTextFromPage } from "../../lib/editor-text";
 import { useErrorText } from "../../lib/errors";
 import { distinctLimits, useLimitText } from "../../lib/limits";
 import { FORMULA_DOCS } from "./formula-docs";
@@ -195,7 +195,8 @@ export default function FormulaEditor(props: {
   const [problem, setProblem] = useState("");
   const [limits, setLimits] = useState<string[]>([]);
   const view = useRef<EditorView | null>(null);
-  const [echoes] = useState(editorEchoes);
+  // A value set from outside (a reset) replaces the text.
+  const echoes = useTextFromPage(view, props.value);
   const changed = useEffectEvent((value: string) => props.onChange(value));
   const current = useEffectEvent(() => ({
     refs: props.refs,
@@ -346,12 +347,7 @@ export default function FormulaEditor(props: {
               .join(" "),
           }),
           placeholder("{Prix} * {Quantité}"),
-          EditorView.updateListener.of((update) => {
-            if (!update.docChanged) return;
-            const text = update.state.doc.toString();
-            echoes.sent(text);
-            changed(text);
-          }),
+          sendText(echoes, (text) => changed(text)),
           theme,
         ],
       }),
@@ -364,18 +360,6 @@ export default function FormulaEditor(props: {
     // The editor is created once; later props arrive through effect events.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // A value set from outside (a reset) replaces the text;
-  // what the editor sent itself, given back late, does not.
-  useEffect(() => {
-    const editor = view.current;
-    if (!editor) return;
-    const text = echoes.fromPage(props.value, editor.state.doc.toString());
-    if (text === undefined) return;
-    editor.dispatch({
-      changes: { from: 0, to: editor.state.doc.length, insert: text },
-    });
-  }, [props.value, echoes]);
 
   return (
     <div className="flex flex-col gap-1">
