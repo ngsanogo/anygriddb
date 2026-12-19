@@ -149,7 +149,7 @@ export function PivotView(props: {
                 </tr>
               ))}
             </tbody>
-            <tfoot className="sticky bottom-0 bg-card">
+            <tfoot className="sticky bottom-0 z-mark bg-card">
               <tr className="border-t-2 border-strong-border font-medium">
                 <th scope="row" className={`${PINNED} px-2 py-1`}>
                   {t`Total`}

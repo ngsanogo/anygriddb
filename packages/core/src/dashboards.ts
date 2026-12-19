@@ -2,7 +2,11 @@ import { ceilingOf } from "./limits";
 import { z } from "zod";
 import { columnNameSchema, labelSchema } from "./names";
 import { AGGREGATE_FNS, MAX_HISTOGRAM_BINS } from "./query/read";
-import { descriptionSchema, wholeOrderSchema } from "./schemas";
+import {
+  descriptionSchema,
+  timeZoneInputSchema,
+  wholeOrderSchema,
+} from "./schemas";
 
 /** The widgets of one dashboard: all of them move in one call. */
 export const MAX_DASHBOARD_WIDGETS = ceilingOf("snapshot.widgets");
@@ -390,6 +394,8 @@ export const widgetDataInputSchema = z
   .object({
     dashboardId: z.uuid(),
     widgetId: z.uuid(),
+    /** The reader's: where a day of a time starts and ends. */
+    timeZone: timeZoneInputSchema.optional(),
   })
   .strict();
 

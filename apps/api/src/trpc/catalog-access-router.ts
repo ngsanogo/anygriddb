@@ -593,11 +593,7 @@ export const catalogAccessProcedures = {
           {
             ...(engine.access ? { fields: visibleFields(engine) } : {}),
             limit: input.limit,
-            timeZone: safeTimeZone(
-              typeof ctx.req.headers["x-timezone"] === "string"
-                ? ctx.req.headers["x-timezone"]
-                : "UTC",
-            ),
+            timeZone: safeTimeZone(input.timeZone),
             me: input.userId,
           },
           { total: true },

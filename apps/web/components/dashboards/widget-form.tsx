@@ -20,6 +20,7 @@ import {
   isChartStyle,
   isWidgetKind,
   shownChoices,
+  suggestedTitle,
   widgetConfig,
   widgetSavable,
   type WidgetChoice,
@@ -37,6 +38,9 @@ const OFFERED_MEASURES = new Set([
   "max",
   "last",
 ]);
+
+/** How long a widget's title may be. */
+const TITLE_CHARS = 100;
 
 type Choose = (change: Partial<WidgetChoice>) => void;
 
@@ -66,9 +70,16 @@ export function WidgetForm(props: {
   });
   const views = viewsQuery.data?.views ?? [];
   const shown = shownChoices(choice, columns, views);
+  const suggested = suggestedTitle(choice, shown, {
+    table: tables.find((item) => item.id === tableId)?.name ?? "",
+    columns,
+    views,
+    measure: t(AGGREGATE_LABELS[shown.measure] ?? raw(shown.measure)),
+    by: (table, field) => t`${table} by ${field}`,
+  }).slice(0, TITLE_CHARS);
 
   function submit() {
-    if (!choice.title.trim() || !tableId) return;
+    if (!tableId) return;
     refusal.clear();
     if (kind === "view_embed" && !shown.embedded) {
       refusal.show(t`Invalid view`);
@@ -77,7 +88,7 @@ export function WidgetForm(props: {
     setBusy(true);
     props
       .onSubmit({
-        title: choice.title.trim(),
+        title: choice.title.trim() || suggested,
         kind,
         config: widgetConfig(choice, shown, columns),
       })
@@ -98,7 +109,9 @@ export function WidgetForm(props: {
         <Input
           id="widget-title"
           value={choice.title}
-          maxLength={100}
+          // Left blank, the title is the one shown here.
+          placeholder={suggested}
+          maxLength={TITLE_CHARS}
           onChange={(event) => choose({ title: event.target.value })}
         />
       </div>

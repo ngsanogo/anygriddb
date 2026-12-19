@@ -264,10 +264,7 @@ export const dashboardsRouter = t.router({
             widget,
             userId: user.id,
             bindings: readingBindings(ctx.tokenScope, bindings),
-            timeZone:
-              typeof ctx.req.headers["x-timezone"] === "string"
-                ? ctx.req.headers["x-timezone"]
-                : "UTC",
+            timeZone: input.timeZone,
             canReadTable: (tableId) =>
               roleGrants(
                 effectiveTableRole(bindings, tableId, dashboard.baseId),

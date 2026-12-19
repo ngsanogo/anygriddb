@@ -432,6 +432,11 @@ describe("what each call on dashboards takes", () => {
       expect(takes(schema, { dashboardId: id, widgetId: id })).toBe(true);
       expect(takes(schema, { dashboardId: id })).toBe(false);
     }
+    const read = { dashboardId: id, widgetId: id };
+    expect(takes(widgetDataInputSchema, { ...read, timeZone: "UTC" })).toBe(
+      true,
+    );
+    expect(takes(widgetDataInputSchema, { ...read, timeZone: 2 })).toBe(false);
     expect(
       takes(updateDashboardInputSchema, {
         dashboardId: id,

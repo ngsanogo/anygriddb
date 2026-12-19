@@ -13,6 +13,9 @@ first.
 - A row added in the grid, at its end or beside another, takes the cursor:
   what is typed next is written in it, without a click. Down from the last
   row goes to the line that adds one, and Up comes back.
+- An empty dashboard has the button that adds its first widget. A widget's
+  title can be left blank: it takes the one the form shows. A new chart is
+  grouped by a list, a person, or a date before the table's title.
 - An empty base, and the dialog that makes a table, offer to import a CSV,
   Excel, or JSON file. It was only in the menu beside a base's name.
 
@@ -22,6 +25,10 @@ first.
   was saved as December of the year 27. A year in two digits is refused, and
   says so, instead of being saved as a year of the first century. Look for
   dates before the year 1000 in what was typed by hand.
+- A dashboard cuts days in the reader's time zone, as the grid does. It cut
+  them in UTC: a sale late in the evening counted for another day. The
+  preview of what a person sees in a table did the same.
+- A pivot table's total line stays over the lines that scroll under it.
 - In a row's panel, a field being edited and a comment being written stay
   with their row. They went on with the next row, and were saved there.
 - "Next row" and "Previous row" go through every row of the view. They

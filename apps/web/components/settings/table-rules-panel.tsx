@@ -97,6 +97,7 @@ export function TableRulesPanel(props: {
       tableId: props.tableId,
       userId,
       limit: PREVIEW_ROWS,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }),
     enabled: viewing && userId !== "",
   });

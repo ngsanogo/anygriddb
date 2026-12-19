@@ -545,7 +545,8 @@ export async function widgetData(
     userId: string;
     bindings: readonly Binding[];
     canReadTable: (tableId: string) => boolean;
-    timeZone: string;
+    /** The reader's, as their browser says it; UTC for one that cannot. */
+    timeZone: string | undefined;
   },
 ): Promise<
   | { kind: "metric"; value: unknown; fn: MetricFn; column: string }
