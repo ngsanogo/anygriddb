@@ -1,12 +1,10 @@
+import { readYesNo } from "@anygriddb/core";
 import type { CatalogColumn } from "../../lib/types";
 import { editingOf } from "../fields/field-editing";
 
 type FormValue = string | string[] | boolean;
 
 type Option = { name: string };
-
-const TRUE_WORDS = new Set(["1", "true", "yes", "oui", "on", "x"]);
-const FALSE_WORDS = new Set(["0", "false", "no", "non", "off", ""]);
 
 function optionNames(column: CatalogColumn): string[] {
   const options = (column.config as { options?: Option[] }).options ?? [];
@@ -25,12 +23,8 @@ function inputValue(
 ): FormValue | undefined {
   const editing = editingOf(column.fieldType);
   switch (editing.by) {
-    case "checkbox": {
-      const word = text.trim().toLowerCase();
-      if (TRUE_WORDS.has(word)) return true;
-      if (FALSE_WORDS.has(word)) return false;
-      return undefined;
-    }
+    case "checkbox":
+      return readYesNo(text);
     case "options": {
       const names = optionNames(column);
       if (!editing.multiple) return pick(names, text);
@@ -73,7 +67,7 @@ export function formPrefill(
       const column = find(key.slice("prefill_".length));
       const value = column ? inputValue(column, text) : undefined;
       if (column && value !== undefined) values[column.name] = value;
-    } else if (key.startsWith("hide_") && TRUE_WORDS.has(text.toLowerCase())) {
+    } else if (key.startsWith("hide_") && readYesNo(text) === true) {
       const column = find(key.slice("hide_".length));
       if (column) hide.add(column.name);
     }

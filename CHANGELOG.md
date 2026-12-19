@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Added
+
+- A date with its month's name, a yes or a no, and the roles of a file of
+  people are read in German, Spanish, and Portuguese too, typed, pasted, or
+  imported: `14. März 2026`, `14 de marzo de 2026`, `sim`. So is a duration
+  with its days in German, `1T 1:01`.
+
 ### Fixed
 
 - A public link locked after too many wrong passwords says so, as does one

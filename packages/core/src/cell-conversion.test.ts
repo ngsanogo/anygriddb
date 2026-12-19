@@ -210,10 +210,10 @@ describe("a value converted", () => {
 
   it("reads what a checkbox reads, and a number by whether it is zero", () => {
     const box = field("boolean");
-    for (const word of ["true", "on", "✓", "oui"]) {
+    for (const word of ["true", "on", "✓", "oui", "Ja", "Sí", "sim"]) {
       expect(convertCell("text", box, word)).toBe(true);
     }
-    for (const word of ["off", "non"]) {
+    for (const word of ["off", "non", "Nein", "no", "Não"]) {
       expect(convertCell("text", box, word)).toBe(false);
     }
     for (const word of ["maybe", "abc", "2024-02-29"]) {

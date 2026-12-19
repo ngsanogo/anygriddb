@@ -84,6 +84,7 @@ export {
   parsePlace,
   type Place,
   readCellValue,
+  readYesNo,
   refusalDetail,
 } from "./cell-values";
 
