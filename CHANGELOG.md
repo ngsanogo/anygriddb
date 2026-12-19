@@ -10,6 +10,12 @@ first.
 
 ### Changed
 
+- A workbook holds times as the grid shows them, in the field's time zone or
+  the reader's: both ways were in UTC, and said nothing. A file exported
+  before this version, imported now, is read as local time: export it again.
+- A workbook holds numbers as numbers, so that a sheet adds them up. One of
+  more than 15 digits stays a text, which a spreadsheet would round.
+- A base's export downloads once it is ready, as a view's does.
 - A row added in the grid, at its end or beside another, takes the cursor:
   what is typed next is written in it, without a click. Down from the last
   row goes to the line that adds one, and Up comes back.
@@ -38,6 +44,15 @@ first.
   it, and Enter applies the filter.
 - A search finds a decimal typed with a comma.
 - A look at a view's colour rules leaves its colour by field as it is.
+- A table's own export is imported back. A column whose field is calculated,
+  a link, or a file is left out and says why: one of them refused the whole
+  file. The apostrophe an export puts before `=`, `+`, `-` or `@` is taken
+  off by itself when the file shows it came from one.
+- The lines an import refused are still read in Tasks after its page is
+  left, with their field, their value, and the reason. A cancelled import
+  says how many rows it kept, and opens its table.
+- A column of dates and times without a time zone, or with one of them at
+  midnight, is guessed as a date and time. It was a text, or lost its times.
 
 ## 0.29.10 - 2026-12-20
 

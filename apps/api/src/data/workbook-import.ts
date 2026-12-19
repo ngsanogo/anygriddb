@@ -204,6 +204,8 @@ export async function importWorkbook(
     name: string;
     workspaceId?: string | undefined;
     sheets: readonly number[];
+    /** Where the workbook's times, which say no zone, are read. */
+    timeZone?: string;
     eventKey: string;
     onCreated?: (tx: AuditTx, id: string) => Promise<void>;
     onProgress?: (done: number, total: number) => Promise<void>;
@@ -284,6 +286,7 @@ export async function importWorkbook(
         },
         mapping,
         addOptions: true,
+        ...(input.timeZone ? { timeZone: input.timeZone } : {}),
         canManage: true,
         created,
         onProgress: async (read) => {

@@ -75,6 +75,7 @@ export {
   cellValueSchema,
   CELL_TEXT_LIMITS,
   coerceCellValue,
+  fieldZone,
   formatPlace,
   isColor,
   isEmail,
@@ -94,6 +95,7 @@ export {
   isAmbiguousDate,
   isAmbiguousNumber,
   isAmbiguousPoint,
+  wallMillis,
 } from "./typed-text";
 
 export { jsonCellText, prettyJson } from "./json-text";
@@ -104,6 +106,7 @@ export {
   cellText,
   DelimitedReader,
   detectDelimiter,
+  isFormulaBare,
   isFormulaGuarded,
   listItems,
   listText,

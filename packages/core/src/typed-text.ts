@@ -288,6 +288,14 @@ function instantsOf(timeZone: string, wall: number): number[] {
     .sort((a, b) => a - b);
 }
 
+/**
+ * What a zone's clocks show at an instant, as the milliseconds of that day
+ * and time read in UTC: what a file that has no zones keeps of it.
+ */
+export function wallMillis(at: number, timeZone: string): number {
+  return at + zoneOffset(timeZone, at);
+}
+
 function instantText(at: number, fraction: string): string | undefined {
   const text = new Date(at).toISOString();
   const written = `${text.slice(0, 19)}${fraction ? `.${fraction}` : ""}Z`;

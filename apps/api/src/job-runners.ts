@@ -781,6 +781,7 @@ const runImportWorkbook =
           name: input.name,
           workspaceId: input.workspaceId,
           sheets: input.sheets,
+          ...(input.timeZone ? { timeZone: input.timeZone } : {}),
           eventKey: `job:${job.id}`,
           onCreated: making("base"),
           onProgress: progress,

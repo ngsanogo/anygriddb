@@ -94,6 +94,10 @@ Bring rows in from a CSV, a TSV, a JSON file, or an Excel workbook, and
 send a view back out as CSV, JSON, or Excel. A workbook can also be made
 a base, one table for each sheet.
 
+A workbook's times have no time zone. They are written as the grid shows
+them, and read the same way: in the field's own time zone if it has one,
+otherwise in yours.
+
 ## A database you already run
 
 AnyGridDB can show the tables of a PostgreSQL, MySQL, MariaDB, SQL Server,

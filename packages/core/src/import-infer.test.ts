@@ -111,6 +111,38 @@ describe("a column of codes written in digits", () => {
   });
 });
 
+describe("a column of times", () => {
+  it("is a date and time, its zone written or not", () => {
+    for (const values of [
+      ["2026-07-01 14:30"],
+      ["2026-07-01T14:30:05"],
+      ["13/07/2026 14:30"],
+      ["2026-07-01 2:30 PM"],
+    ]) {
+      expect(inferFieldType(values).fieldType, values[0]).toBe("datetime");
+    }
+  });
+
+  it("keeps its times when one of them is midnight, written as a day", () => {
+    expect(inferFieldType(["2026-07-01", "2026-07-02 14:30"]).fieldType).toBe(
+      "datetime",
+    );
+    expect(
+      inferFieldType(["2026-07-01T14:30:00Z", "2026-07-02T00:00:00Z"])
+        .fieldType,
+    ).toBe("datetime");
+  });
+
+  it("is no time when a value is none, or reads two ways unasked", () => {
+    expect(inferFieldType(["2026-07-01 14:30", "soon"]).fieldType).toBe("text");
+    expect(inferFieldType(["2026-07-01 25:30"]).fieldType).toBe("text");
+    expect(inferFieldType(["03/04/2026 14:30"]).fieldType).toBe("text");
+    expect(inferFieldType(["03/04/2026 14:30"], true).fieldType).toBe(
+      "datetime",
+    );
+  });
+});
+
 describe("a column of dates that read two ways", () => {
   it("is a date when the file's reader will be asked their order", () => {
     expect(inferFieldType(["03/04/2026", "05/06/2026"], true).fieldType).toBe(
