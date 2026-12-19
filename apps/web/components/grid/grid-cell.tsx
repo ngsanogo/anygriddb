@@ -127,8 +127,9 @@ export function GridCell(props: {
         !editable && !painted?.fill && "text-muted-foreground",
         painted?.bold && "font-semibold",
         painted?.italic && "italic",
-        painted?.size === "small" && "text-xs",
-        painted?.size === "large" && "text-base",
+        // The line keeps its height: the text stays in the middle of its row.
+        painted?.size === "small" && "text-xs/5",
+        painted?.size === "large" && "text-base/5",
       )}
       style={{
         width: props.width,
