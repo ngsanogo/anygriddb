@@ -247,10 +247,8 @@ export async function lockShownOn(
     for (const id of ids) rows.add(id.toLowerCase());
     wanted.set(physical, rows);
   }
-  for (const [table, rows] of [...wanted].sort(([a], [b]) =>
-    a < b ? -1 : 1,
-  )) {
-    const ids = [...rows].sort();
+  for (const [table, rows] of [...wanted].sort(([a], [b]) => inOrder(a, b))) {
+    const ids = [...rows].sort(inOrder);
     for (let start = 0; start < ids.length; start += LOCKED_TOGETHER) {
       await lockedStatuses(
         tx,
@@ -259,6 +257,12 @@ export async function lockShownOn(
       );
     }
   }
+}
+
+/** The order PostgreSQL gives uuids, which no language's own order is. */
+function inOrder(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
 }
 
 /** Whether a row linked through `relation` is written, or shows the link. */
