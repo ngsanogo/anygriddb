@@ -171,14 +171,33 @@ function shares(data: NamedChart): NamedChart {
   };
 }
 
-export function ChartView(props: {
+type ChartProps = {
   data: ChartData;
   title: string;
   /** The format of the field the chart measures, if it sets one. */
   measured: CatalogColumn | undefined;
   /** The base's people, who name the groups of a field that holds some. */
   people: ReadonlyMap<string, Collaborator>;
-}) {
+};
+
+/**
+ * A chart, or the word that it has nothing to count. The drawing is made
+ * when its place is put on the page: it goes with the last row, and comes
+ * back whole with the next one.
+ */
+export function ChartView(props: ChartProps) {
+  const { t } = useLingui();
+  if (props.data.categories.length === 0) {
+    return (
+      <p className="flex h-full items-center text-sm text-muted-foreground">
+        {t`No row to count.`}
+      </p>
+    );
+  }
+  return <DrawnChart {...props} />;
+}
+
+function DrawnChart(props: ChartProps) {
   const { t, i18n } = useLingui();
   const { locale } = useLocale();
   const ref = useRef<HTMLDivElement>(null);
@@ -307,13 +326,6 @@ export function ChartView(props: {
     (row) => row.id,
   );
   const single = data.series.length === 1;
-  if (data.categories.length === 0) {
-    return (
-      <p className="flex h-full items-center text-sm text-muted-foreground">
-        {t`No row to count.`}
-      </p>
-    );
-  }
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
       {single || asTable ? null : (

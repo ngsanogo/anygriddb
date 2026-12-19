@@ -469,6 +469,49 @@ test.describe("a kanban, a gallery, and a calendar", () => {
   });
 });
 
+// A chart on a table that has no row yet says so, and is drawn once there is
+// one: a dashboard is often made before its rows. It makes an account, so it
+// takes a client address of its own.
+test.describe("a chart with nothing to draw", () => {
+  test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.114" } });
+
+  test("is drawn once its table has a row, each time", async ({ page }) => {
+    await signUpWithTable(page, "Early Charter");
+    const tableId = tableIdOf(page);
+    await page.getByRole("link", { name: "Dashboards" }).click();
+    await page.getByLabel("New dashboard").fill("Board");
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("button", { name: "Add a widget" }).click();
+    const added = page.getByRole("dialog", { name: "Add a widget" });
+    await added.getByLabel("Title", { exact: true }).fill("By status");
+    await added.getByLabel("Type").selectOption({ label: "Chart" });
+    await added.getByLabel("Group by").selectOption({ label: "Status" });
+    await added.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(added).toBeHidden();
+    const chart = page.getByRole("article", { name: "By status", exact: true });
+    const nothing = chart.getByText("No row to count.");
+    const drawn = chart.locator("svg text", { hasText: "To do" });
+    await expect(nothing).toBeVisible();
+    for (const name of ["Alpha", "Bravo"]) {
+      const made = await page.request.post("/trpc/rows.insertMany", {
+        data: { tableId, rows: [{ name, status: "To do" }] },
+      });
+      expect(made.ok(), await made.text()).toBe(true);
+      const { ids } = (
+        (await made.json()) as { result: { data: { ids: string[] } } }
+      ).result.data;
+      await expect(drawn).toBeVisible();
+      await expect(nothing).toBeHidden();
+      const gone = await page.request.post("/trpc/rows.deleteMany", {
+        data: { tableId, rowIds: ids },
+      });
+      expect(gone.ok(), await gone.text()).toBe(true);
+      await expect(nothing).toBeVisible();
+    }
+  });
+});
+
 // A dashboard's widgets are moved the same way while it is arranged: by
 // a handle, onto another widget, whose place the one moved takes. One of
 // them shows a view of a table. It makes an account, so it takes a client
