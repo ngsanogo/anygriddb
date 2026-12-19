@@ -308,12 +308,39 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/lint-workflows.sh
 
+  # SonarCloud analyses every push on its own and gives a check of ratings,
+  # which a few minor issues do not lower. This one waits for that analysis
+  # and passes only when no issue is open: none the pull request adds, and
+  # on main none at all.
+  issues:
+    name: issues
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - name: No issue open on SonarCloud
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PULL_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/open-issues.mjs
+
   # The one check the ruleset needs from this workflow: it passes only when
   # every job above passed, so a new job never means a new required check.
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [unit, integration, engines, e2e, image, guards, workflows]
+    needs: [unit, integration, engines, e2e, image, guards, workflows, issues]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -322,7 +349,7 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           set -eu
-          echo "unit integration engines e2e image guards workflows: $RESULTS"
+          echo "unit integration engines e2e image guards workflows issues: $RESULTS"
           for result in $RESULTS; do
             if [ "$result" != "success" ]; then
               echo "a job ended $result" >&2

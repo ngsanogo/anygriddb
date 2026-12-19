@@ -307,9 +307,12 @@ only when every job of CI passed: `unit`, `integration`, `engines` (the
 integration suites that start a client's engine, in a job of their own),
 `e2e`, `image`, which builds the image of every pull request and starts it
 as an operator does (`scripts/smoke-image.sh`), `guards` (ShellCheck,
-Hadolint, Gitleaks), and `workflows` (actionlint and zizmor on every run,
-`scripts/lint-workflows.sh`). A job added to CI joins `ci-ok`, not the
-ruleset. Only maintainers create, move, or delete `v*` tags.
+Hadolint, Gitleaks), `workflows` (actionlint and zizmor on every run,
+`scripts/lint-workflows.sh`), and `issues`, which waits for SonarCloud's
+analysis of the commit and refuses any issue open on it: one the pull
+request adds, or any at all on `main` (`scripts/open-issues.mjs`). A job
+added to CI joins `ci-ok`, not the ruleset. Only maintainers create, move,
+or delete `v*` tags.
 Workflows pin each action to a commit SHA and may use actions from GitHub and
 an allowlist; a new third-party action needs a maintainer to add it. Their
 jobs get the permissions they use and no more, and a checkout keeps no
