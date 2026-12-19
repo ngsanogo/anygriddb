@@ -327,7 +327,10 @@ const snapshotLinkSchema = z
         z
           .object({
             from: z.string().min(1).max(64),
-            to: z.array(z.string().min(1).max(64)).min(1).max(500),
+            to: z
+              .array(z.string().min(1).max(64))
+              .min(1)
+              .max(MAX_SNAPSHOT_ROWS),
           })
           .strict(),
       )

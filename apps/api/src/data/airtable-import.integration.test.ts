@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { type AirtableRecord, airtableToSnapshot } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
@@ -15,6 +16,7 @@ import { DiskStore } from "../files/index.js";
 import { jobRunners } from "../job-runners.js";
 import { unnoted } from "../jobs.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
+import { importBaseSnapshot } from "./base-snapshot.js";
 import { loadEngine } from "./engine.js";
 import { readPage } from "./rows.js";
 
@@ -266,5 +268,108 @@ describe("an Airtable base imported", () => {
     expect(stored.input).toMatchObject({
       airtableBaseId: "app" + "A".repeat(14),
     });
+  });
+
+  it("brings what Airtable keeps and a type here refuses, and every link of a record", async () => {
+    const linked = Array.from({ length: 501 }, (_, n) => `recO${String(n)}`);
+    const { snapshot, report } = airtableToSnapshot({
+      name: "Loose values",
+      tables: [
+        {
+          id: "tblA",
+          name: "Places",
+          primaryFieldId: "fldName",
+          views: [],
+          fields: [
+            { id: "fldName", name: "Name", type: "singleLineText" },
+            { id: "fldSite", name: "Site", type: "url" },
+            { id: "fldMail", name: "Mail", type: "email" },
+            { id: "fldDelay", name: "Delay", type: "duration" },
+            {
+              id: "fldTier",
+              name: "Tier",
+              type: "singleSelect",
+              options: { choices: [] },
+            },
+            {
+              id: "fldFull",
+              name: "Full",
+              type: "formula",
+              options: { formula: '{fldSite} & "!"' },
+            },
+            {
+              id: "fldVisits",
+              name: "Visits",
+              type: "multipleRecordLinks",
+              options: { linkedTableId: "tblO", prefersSingleRecordLink: true },
+            },
+          ],
+        },
+        {
+          id: "tblO",
+          name: "Visits",
+          primaryFieldId: "fldRef",
+          views: [],
+          fields: [{ id: "fldRef", name: "Ref", type: "singleLineText" }],
+        },
+      ],
+      records: new Map<string, AirtableRecord[]>([
+        [
+          "tblA",
+          [
+            {
+              id: "recA",
+              fields: {
+                fldName: "Hall",
+                fldSite: "www.example.org",
+                fldMail: "ask Ada",
+                fldDelay: -60,
+                fldVisits: linked,
+              },
+            },
+          ],
+        ],
+        ["tblO", linked.map((id) => ({ id, fields: { fldRef: id } }))],
+      ]),
+    });
+    expect(report.map((item) => [item.field, item.note])).toEqual([
+      ["Tier", "select_as_text"],
+      ["Site", "values_as_text"],
+      ["Mail", "values_as_text"],
+      ["Delay", "values_as_numbers"],
+    ]);
+    const files = new DiskStore(await mkdtemp(join(tmpdir(), "airtable-")));
+    const made = await importBaseSnapshot(db, files, userId, snapshot, {
+      maxRows: 10_000,
+    });
+    const places = await db
+      .selectFrom("dataTables")
+      .select("id")
+      .where("baseId", "=", made.baseId)
+      .where("name", "=", "Places")
+      .executeTakeFirstOrThrow();
+    const { engine } = await loadEngine(db, places.id, () => true);
+    const { rows } = await readPage(
+      db,
+      engine,
+      { limit: 10, timeZone: "UTC" },
+      { total: false },
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      name: "Hall",
+      site: "www.example.org",
+      mail: "ask Ada",
+      delay: "-60",
+      full: "www.example.org!",
+    });
+    const [link] = await db
+      .selectFrom("auditEvents")
+      .select("newValue")
+      .where("tableId", "=", places.id)
+      .where("action", "=", "update")
+      .where("recordId", "=", String(rows[0]?.id))
+      .execute();
+    expect((link?.newValue as { visits: string[] }).visits).toHaveLength(501);
   });
 });
