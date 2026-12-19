@@ -39,8 +39,8 @@ const ruleShape = {
   rowFilter: filterGroupSchema.nullable(),
   columns: z.array(columnAclEntrySchema).max(MAX_TABLE_FIELDS),
   /**
-   * Shared views this member may open. Null: every one. Omitted on an
-   * older caller: every one, which is what a rule saved before kept.
+   * Shared views this member may open. Null: every one. Omitted: those the
+   * rule names already.
    */
   viewIds: z.array(z.uuid()).max(200).nullable().optional(),
 };

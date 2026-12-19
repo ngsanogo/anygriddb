@@ -647,7 +647,7 @@ export async function linkCandidates(
   const targetEngine: EngineCatalog = { ...engine, table: target };
   const primary = target.primaryColumn;
   // Only the rows the field's selection keeps (a view, a filter).
-  const filter = await selectionFilter(db, column, targetEngine);
+  const kept = await selectionFilter(db, column, targetEngine);
   // In the client's database for a client's table, where the rows live.
   const rows = await guardingLongJoins(targetEngine, (guarded) =>
     readTransaction(db, guarded, (run) =>
@@ -656,7 +656,7 @@ export async function linkCandidates(
           limit,
           search,
           fields: primary ? [primary] : [],
-          ...(filter ? { filter } : {}),
+          ...kept,
         }),
       ),
     ),

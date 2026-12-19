@@ -1,5 +1,5 @@
 import { roleGrants, type Binding } from "./rbac";
-import type { FilterGroup } from "./filter";
+import { isFilterGroup, type FilterGroup } from "./filter";
 
 /**
  * The shared views a reader may open on a table (ADR 0211).
@@ -42,11 +42,32 @@ function grants(
   );
 }
 
-/** What one shared view shows: its filter (null when it cannot be read) and the fields it hides. */
+/**
+ * What one shared view shows: its filter (null when it shows no row: one
+ * that cannot be read, a form) and the fields it hides.
+ */
 export type ViewReach = {
   filter: FilterGroup | null | undefined;
   hiddenFields: readonly string[];
 };
+
+/**
+ * The filter of a view as a rule: none once no condition is left in it,
+ * as a page saves a filter emptied, where a rule without a condition
+ * would keep no row. A condition still waiting for its value stays, and
+ * keeps none (ADR 0215): left out, as the view's own page leaves it, the
+ * view would open whole while someone types.
+ */
+export function ruleOfView(
+  filter: FilterGroup | undefined,
+): FilterGroup | undefined {
+  if (!filter) return undefined;
+  const conditions = filter.conditions.flatMap((node) => {
+    const kept = isFilterGroup(node) ? ruleOfView(node) : node;
+    return kept ? [kept] : [];
+  });
+  return conditions.length > 0 ? { ...filter, conditions } : undefined;
+}
 
 /** A filter no row passes. */
 const NO_ROW: FilterGroup = { conjunction: "or", conditions: [] };

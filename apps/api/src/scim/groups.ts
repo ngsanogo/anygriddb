@@ -159,6 +159,7 @@ export async function getGroup(db: Database, groupId: string) {
         "r.role",
         "r.rowFilter",
         "r.fieldAccess",
+        "r.viewIds",
         "r.endsAt",
         "made.id as madeId",
         "made.name as madeName",
@@ -188,7 +189,10 @@ export async function getGroup(db: Database, groupId: string) {
       tableId: row.tableId,
       tableName: row.tableName,
       role: givenOf(row),
-      ruled: row.rowFilter !== null || row.fieldAccess !== null,
+      ruled:
+        row.rowFilter !== null ||
+        row.fieldAccess !== null ||
+        row.viewIds !== null,
       endsAt: row.endsAt?.toISOString() ?? null,
     })),
   };

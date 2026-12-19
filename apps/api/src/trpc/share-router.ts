@@ -1,6 +1,5 @@
 import { publicConfig } from "./share-config.js";
 import {
-  andFilters,
   AppError,
   type CellValue,
   cellValueSchema,
@@ -23,7 +22,7 @@ import {
   writeColumns,
 } from "../data/rows.js";
 import { createRows } from "../services/rows.js";
-import { appliedViewFilter } from "../data/stored-filter.js";
+import { viewScope } from "../data/stored-filter.js";
 import { linkColumns } from "./catalog-shared.js";
 import type { Context } from "./context.js";
 import { handle } from "./guard.js";
@@ -292,7 +291,10 @@ export const shareRouter = t.router({
           ctx.db,
           opened.engine,
           {
-            filter: andFilters(appliedViewFilter(opened.engine, opened.config)),
+            ...viewScope(opened.engine, {
+              id: opened.view.id,
+              config: opened.config,
+            }),
             sort: shareSort(opened.fields, input.sort, opened.config.sort),
             search: input.search,
             fields: opened.fields,

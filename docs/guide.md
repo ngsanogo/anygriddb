@@ -80,7 +80,8 @@ A rule can hide a field, keep it read-only, or limit which rows a person
 reaches. It holds everywhere that person reads: the grid, an export, and
 the API. Someone whose role is on one table alone can also be kept to some
 of its shared views: they reach the rows and the fields those views show,
-and nothing else of the table.
+and nothing else of the table. Such a view's filter and hidden fields are
+then changed only by someone who manages the table's members.
 
 A view, a form, or a whole base can also be opened by a link, with a
 password and a date it stops working. A shared form accepts new rows. A

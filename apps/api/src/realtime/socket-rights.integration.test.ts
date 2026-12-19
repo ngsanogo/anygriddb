@@ -513,6 +513,46 @@ describe("what an open socket hears", () => {
     });
   });
 
+  it("hears at once that the view a reader is limited to shows less", async () => {
+    const member = await person("limited");
+    await admin
+      .call()
+      .admin.setBaseRole({ userId: member.id, baseId, role: "viewer" });
+    await giveTableByTable(db, adminId, { tableId, userId: member.id });
+    const view = await admin
+      .call()
+      .catalog.createView({ tableId, name: "Whole", viewType: "grid" });
+    await admin.call().catalog.setTableAcl({
+      tableId,
+      userId: member.id,
+      rowFilter: null,
+      columns: [],
+      viewIds: [view.id],
+    });
+    const socket = await following(member.id);
+    await change();
+    expect(socket.sent.at(-1)).toMatchObject({ rowIds: [ROW] });
+
+    await admin.call().catalog.updateView({
+      viewId: view.id,
+      config: {
+        filter: {
+          conjunction: "and",
+          conditions: [{ column: "title", op: "is", value: "mine" }],
+        },
+      },
+    });
+    // No heartbeat runs here: only the bus can have told that process.
+    const deadline = Date.now() + 8_000;
+    do {
+      await change();
+    } while (
+      (socket.sent.at(-1)?.rowIds as string[]).length > 0 &&
+      Date.now() < deadline
+    );
+    expect(socket.sent.at(-1)).toMatchObject({ rowIds: [] });
+  });
+
   it("holds the rule to nobody who owns the table", async () => {
     const member = await person("co-owner");
     await enrollTotp(member.page);

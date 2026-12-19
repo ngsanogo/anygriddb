@@ -32,6 +32,10 @@ export const ERRORS = {
     403,
     "This view has a public link: only someone who sees the whole table and may make public links can change what it shows",
   ],
+  view_limits: [
+    403,
+    "This view is what some members are limited to: only someone who manages the table's members can change what it shows, delete it or restore it",
+  ],
   /** Administration is closed while the administrator acts as someone. */
   acting_as: [403, "Acting as someone"],
   acting_no_job: [403, "No job while acting as someone"],

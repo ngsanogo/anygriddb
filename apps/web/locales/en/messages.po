@@ -14211,6 +14211,10 @@ msgstr "Smallest value"
 msgid "Some fields only"
 msgstr "Some fields only"
 
+#: lib/errors.ts
+msgid "Some members are limited to this view: only someone who manages the table's members can change its filter or its hidden fields, delete it or restore it"
+msgstr "Some members are limited to this view: only someone who manages the table's members can change its filter or its hidden fields, delete it or restore it"
+
 #: components/admin/effective-rights.tsx
 msgid "Some rows and fields only"
 msgstr "Some rows and fields only"

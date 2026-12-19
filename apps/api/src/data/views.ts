@@ -26,6 +26,7 @@ import { granted } from "../access/declaration.js";
 import type { Database, ViewRow } from "@anygriddb/db";
 import { sql as sqlTag } from "kysely";
 import { hiddenColumnNames, type Reader, readerAccess } from "./acl.js";
+import { sqlArray } from "../auth/delegated.js";
 import { withAudit } from "./audit-context.js";
 import { liveColumnNames, liveView, trashedColumnNames } from "./live.js";
 import { hasOpenLink } from "./sharing.js";
@@ -183,7 +184,36 @@ export type ViewAuthor = {
    * show as much: one made by someone else opens with its maker's rights.
    */
   publishes: boolean;
+  /** Whether they manage the table's members, some of whom a view may limit. */
+  managesMembers: boolean;
 };
+
+/** Whether a shared view is the rule of someone on its table (ADR 0211). */
+async function limitsMembers(db: Database, viewId: string): Promise<boolean> {
+  const rule = await db
+    .selectFrom("attributions")
+    .select("id")
+    .where("viewIds", "is not", null)
+    .where("viewIds", "@>", sqlArray([viewId], "uuid"))
+    .limit(1)
+    .executeTakeFirst();
+  return rule !== undefined;
+}
+
+/**
+ * Refuses to whoever does not manage the table's members what would change
+ * the reach of those a view limits (ADR 0215): what it lets out, its
+ * deletion, which closes the table to them, and its return.
+ */
+export async function assertMayChangeLimit(
+  db: Database,
+  viewId: string,
+  managesMembers: boolean,
+): Promise<void> {
+  if (!managesMembers && (await limitsMembers(db, viewId))) {
+    throw new AppError("view_limits");
+  }
+}
 
 export async function viewAuthor(
   db: Database,
@@ -207,6 +237,7 @@ export async function viewAuthor(
       LINK_PERMISSIONS[form ? "form" : "view"].every((asked) =>
         granted(role, asked),
       ),
+    managesMembers: granted(role, "members.manage"),
   };
 }
 
@@ -342,12 +373,11 @@ export async function updateView(
     ),
     Object.keys(input.config ?? input.patch ?? {}),
   );
-  if (
-    !author.publishes &&
-    letsOutOtherwise(current, next) &&
-    (await hasOpenLink(db, view.id))
-  ) {
-    throw new AppError("view_linked");
+  if (letsOutOtherwise(current, next)) {
+    if (!author.publishes && (await hasOpenLink(db, view.id))) {
+      throw new AppError("view_linked");
+    }
+    await assertMayChangeLimit(db, view.id, author.managesMembers);
   }
   // A condition on a field deleted for good stays until its filter is
   // saved without it: what else is saved meanwhile is still taken.

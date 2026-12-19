@@ -14211,6 +14211,10 @@ msgstr "Plus petite valeur"
 msgid "Some fields only"
 msgstr "Certains champs seulement"
 
+#: lib/errors.ts
+msgid "Some members are limited to this view: only someone who manages the table's members can change its filter or its hidden fields, delete it or restore it"
+msgstr "Des membres sont limités à cette vue : seule une personne qui gère les membres de la table peut changer son filtre ou ses champs masqués, la supprimer ou la restaurer"
+
 #: components/admin/effective-rights.tsx
 msgid "Some rows and fields only"
 msgstr "Certaines lignes et certains champs seulement"

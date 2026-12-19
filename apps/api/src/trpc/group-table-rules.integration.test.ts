@@ -199,6 +199,36 @@ describe("a group's role and rules on a table", () => {
     expect(seen.sample.total).toBe(2);
   });
 
+  it("says a group has a rule when it is only limited to some views", async () => {
+    const manager = await asPerson("owner");
+    const { views } = await manager.catalog.views({ tableId });
+    const limit = (viewIds: string[] | null) =>
+      manager.catalog.setTableAcl({
+        tableId,
+        groupId,
+        rowFilter: null,
+        columns: [],
+        viewIds,
+      });
+    const ruled = async () => (await getGroup(db, groupId)).tables[0]?.ruled;
+    await limit(null);
+    expect(await ruled()).toBe(false);
+    await limit([views[0]?.id ?? ""]);
+    expect(await ruled()).toBe(true);
+    // The rule the tests around it read, whole: it hides what it leaves out.
+    await manager.catalog.setTableAcl({
+      tableId,
+      groupId,
+      rowFilter: mine,
+      columns: [
+        { column: "name", access: "read" },
+        { column: "carer", access: "read" },
+        { column: "salary", access: "hide" },
+      ],
+      viewIds: null,
+    });
+  });
+
   it("adds what else reaches a member: their own role on the table, unruled", async () => {
     await (
       await asPerson("owner")

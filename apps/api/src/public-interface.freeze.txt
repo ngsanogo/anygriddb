@@ -567,6 +567,7 @@ refusal sso_address_unproved 403
 refusal sso_account_linked 403
 refusal access_denied 403
 refusal view_linked 403
+refusal view_limits 403
 refusal acting_as 403
 refusal acting_no_job 403
 refusal acting_signs_nothing 403

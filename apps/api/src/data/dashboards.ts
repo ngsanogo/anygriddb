@@ -32,7 +32,12 @@ import type { Database, DashboardRow, WidgetRow } from "@anygriddb/db";
 import { readerAccess, readerEngine } from "./acl.js";
 import { withAudit } from "./audit-context.js";
 import { liveColumnNames, liveTable, liveView } from "./live.js";
-import { appliedStoredFilter } from "./stored-filter.js";
+import {
+  appliedStoredFilter,
+  limitedToView,
+  type ViewScope,
+  viewScope,
+} from "./stored-filter.js";
 import {
   aggregateRows,
   guardingLongJoins,
@@ -446,6 +451,7 @@ async function widgetScope(
   );
   const viewed: ReadSpec = {
     filter: spec.filter,
+    ...(spec.within ? { within: spec.within } : {}),
     search: spec.search,
     timeZone: input.timeZone,
     me: spec.me,
@@ -465,7 +471,7 @@ async function viewFilterSpec(
   timeZone: string,
   extra?: Partial<ReadSpec>,
 ): Promise<Omit<ReadSpec, "limit"> & { limit: number }> {
-  let filter: ReadSpec["filter"];
+  let kept: ViewScope = {};
   let search: string | undefined;
   if (viewId) {
     const view = await loadView(db, viewId);
@@ -477,12 +483,17 @@ async function viewFilterSpec(
       await liveColumnNames(db, tableId),
     );
     // A widget counts the rows its view keeps: never more, when the
-    // view's filter does not read as written.
-    filter = appliedStoredFilter(engine, config, rulesOwner(userId));
+    // view's filter does not read as written. Filters set aside are no
+    // rule of the reader's: they are read as the view's own.
+    const me = rulesOwner(userId);
+    kept =
+      limitedToView(engine, viewId) && !config.filtersDisabled
+        ? viewScope(engine, { id: viewId, config }, me)
+        : { filter: appliedStoredFilter(engine, config, me) };
     search = config.search;
   }
   return {
-    filter,
+    ...kept,
     search,
     timeZone,
     me: rulesOwner(userId),

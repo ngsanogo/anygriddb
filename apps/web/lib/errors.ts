@@ -26,6 +26,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   sso_account_linked: msg`The account with your address is linked to another identity of your organization. Ask an administrator to unlink its single sign-on.`,
   access_denied: msg`Access denied`,
   view_linked: msg`This view has a public link: only someone who sees the whole table and may make public links can change its filter, its hidden fields or its form`,
+  view_limits: msg`Some members are limited to this view: only someone who manages the table's members can change its filter or its hidden fields, delete it or restore it`,
   acting_as: msg`Stop acting as this person before using Administration`,
   acting_no_job: msg`Stop acting as this person before starting this: it would run with your own rights`,
   acting_signs_nothing: msg`A signature is its signer's own: the person signs it themselves`,

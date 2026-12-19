@@ -140,6 +140,11 @@ export type EngineAccess = {
   shownOn?: (tableId: string, columnName: string) => FilterGroup | undefined;
   /** The rows on which a field may be written, when not every row written. */
   writableOn?: (tableId: string, columnName: string) => FilterGroup | undefined;
+  /**
+   * The shared views of a table the reader is limited to, whose filters
+   * are their rule (ADR 0211); null, or absent, when none limits them.
+   */
+  limitedTo?: (tableId: string) => readonly string[] | null;
   /** The reader, substituted for `me` in row filters. */
   me?: string;
 };

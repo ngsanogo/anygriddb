@@ -1004,7 +1004,12 @@ export {
   type SnapshotSelection,
 } from "./snapshot";
 
-export { throughViews, viewAllowance, type ViewReach } from "./view-allowance";
+export {
+  ruleOfView,
+  throughViews,
+  viewAllowance,
+  type ViewReach,
+} from "./view-allowance";
 
 export {
   aclSubjectOf,

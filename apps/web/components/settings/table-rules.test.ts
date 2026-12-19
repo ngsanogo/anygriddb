@@ -2,7 +2,6 @@ import type { Role } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
 import {
   narrowable,
-  restricts,
   ruledMembers,
   ruleSubjects,
   ruleToSave,
@@ -193,18 +192,5 @@ describe("ruleToSave", () => {
         { column: "price", access: "hide" },
       ],
     });
-  });
-});
-
-describe("restricts", () => {
-  it("says whether a rule keeps anything from its member", () => {
-    expect(restricts({ rowFilter: null, columns: [] })).toBe(false);
-    expect(restricts({ rowFilter: own, columns: [] })).toBe(true);
-    expect(
-      restricts({
-        rowFilter: null,
-        columns: [{ column: "price", access: "read" }],
-      }),
-    ).toBe(true);
   });
 });

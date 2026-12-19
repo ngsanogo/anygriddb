@@ -1,6 +1,6 @@
 # 0016 — Field and row rules are enforced by the read engine
 
-- Status: Accepted; amended by 0112
+- Status: Accepted; amended by 0112, 0215
 - Date: 2026-11-07
 
 ## Context

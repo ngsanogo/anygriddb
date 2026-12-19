@@ -8,14 +8,40 @@ first.
 
 ## Unreleased
 
+### Security
+
+- A shared view that some members are limited to is their rule, and only
+  someone who manages the table's members changes what it shows, deletes
+  it or restores it. Anyone who could change views could empty its filter,
+  and so open the whole table to those members.
+- A form named in the list of views a member is limited to opened the
+  whole table to them. It opens nothing now, and a list no longer takes
+  one.
+
 ### Changed
 
+- **A new refusal, `view_limits` (403),** for a change to a view that
+  limits members by someone who does not manage them. They copy the view
+  to change it.
+- A table rule saved through the API without `viewIds` keeps the views it
+  names. It gave them all back.
 - The first files that nothing names any more are deleted seven days after
   this upgrade, and take room until then. `anygriddb storage sweep` waits as
   long, and says so; `--force` does not wait.
 
 ### Fixed
 
+- A view that hides the field it filters by opens for the members limited
+  to it, on every way in. It was empty for them alone.
+- A listed view whose filter no longer reads closes itself, and no longer
+  the other views of the list, nor another role's rule on the same table.
+  A filter emptied on screen shows every row to its members, as it does
+  to everyone.
+- A rule can be saved while one of the views it names is in the trash.
+  The view is in the list again once it is restored.
+- Administration says that a role limited to some views is narrowed, on an
+  account's rights and on a group's page. Pages open on the table hear at
+  once that such a view shows something else.
 - A copy of an instance left on the same bucket or folder, a database
   brought back without its files, or an empty one started in front of them,
   no longer deletes at night the files it does not know. Each database signs

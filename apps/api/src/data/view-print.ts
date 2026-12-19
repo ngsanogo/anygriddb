@@ -82,7 +82,9 @@ export async function readViewPrint(
   // reader, nor a value a condition on one holds.
   const said = viewConfigForReader(
     {
-      ...(spec.filter ? { filter: spec.filter } : {}),
+      ...((spec.filter ?? spec.within)
+        ? { filter: spec.filter ?? spec.within }
+        : {}),
       sort: [...(spec.sort ?? [])],
     },
     hidden,

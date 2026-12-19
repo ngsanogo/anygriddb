@@ -10,7 +10,7 @@ import {
   roleFor,
   trashListInputSchema,
 } from "@anygriddb/core";
-import { demand, holds } from "../access/declaration.js";
+import { granted, demand, holds } from "../access/declaration.js";
 import { enqueueJob } from "../jobs.js";
 import {
   baseTrashItems,
@@ -25,7 +25,7 @@ import {
   restoreView,
   trashedColumnTable,
 } from "../data/trash.js";
-import { canEditView } from "../data/views.js";
+import { assertMayChangeLimit, canEditView } from "../data/views.js";
 import { publishCatalog } from "../realtime/channels.js";
 import { authorize, guardBase, guardTable, handle } from "./guard.js";
 import { asking } from "./init.js";
@@ -79,7 +79,7 @@ export const catalogTrashProcedures = {
   ),
   restore: asking({
     asks: ["base.manage"],
-    also: ["schema.manage", "rows.read", "views.manage"],
+    also: ["schema.manage", "rows.read", "views.manage", "members.manage"],
   })
     .input(restoreInputSchema)
     .mutation(({ ctx, input }) =>
@@ -124,6 +124,11 @@ export const catalogTrashProcedures = {
             if (!canEditView(view, user.id, role, { bindings, table })) {
               throw new AppError("access_denied");
             }
+            await assertMayChangeLimit(
+              ctx.db,
+              view.id,
+              granted(role, "members.manage"),
+            );
             await restoreView(ctx.db, user.id, view);
             return { baseId: table.baseId, tableId: table.id };
           }

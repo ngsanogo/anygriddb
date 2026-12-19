@@ -10,14 +10,17 @@ import {
   buildReadRows,
   type EngineCatalog,
   type EngineColumn,
-  type FilterGroup,
   MAX_READ_LIMIT,
   normalizeViewConfig,
   type LinkSelection,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { readTransaction } from "./rows.js";
-import { appliedViewFilter, assertStoredFilter } from "./stored-filter.js";
+import {
+  assertStoredFilter,
+  type ViewScope,
+  viewScope,
+} from "./stored-filter.js";
 
 /**
  * The filter a link field's selection applies, if any, read on the linked
@@ -30,12 +33,12 @@ export async function selectionFilter(
   db: Database,
   column: EngineColumn,
   target: EngineCatalog,
-): Promise<FilterGroup | undefined> {
+): Promise<ViewScope> {
   const selection = column.config.selectFrom;
-  if (!selection) return undefined;
+  if (!selection) return {};
   if ("filter" in selection) {
     assertStoredFilter(target, selection.filter);
-    return selection.filter;
+    return { filter: selection.filter };
   }
   const view = await db
     .selectFrom("views")
@@ -50,10 +53,10 @@ export async function selectionFilter(
   ) {
     throw new AppError("invalid_link_selection");
   }
-  return appliedViewFilter(
-    target,
-    normalizeViewConfig(view.config, view.viewType),
-  );
+  return viewScope(target, {
+    id: selection.view,
+    config: normalizeViewConfig(view.config, view.viewType),
+  });
 }
 
 /**
@@ -100,8 +103,8 @@ export async function assertLinksInSelection(
     : undefined;
   if (!target) return;
   const targetEngine: EngineCatalog = { ...engine, table: target };
-  const filter = await selectionFilter(db, column, targetEngine);
-  if (!filter) return;
+  const kept = await selectionFilter(db, column, targetEngine);
+  if (!kept.filter && !kept.within) return;
   const unique = [...new Set(added)];
   const found = new Set<string>();
   for (let from = 0; from < unique.length; from += MAX_READ_LIMIT) {
@@ -109,7 +112,7 @@ export async function assertLinksInSelection(
     const statement = buildReadRows(targetEngine, {
       limit: ids.length,
       rowIds: ids,
-      filter,
+      ...kept,
       fields: [],
     });
     const rows = await readTransaction(db, targetEngine, (run) =>

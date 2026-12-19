@@ -16,6 +16,7 @@ import {
 import { granted } from "../access/declaration.js";
 import { loadEngine } from "../data/engine.js";
 import {
+  assertMayChangeLimit,
   canEditView,
   createView,
   duplicateView,
@@ -123,7 +124,13 @@ export const catalogViewProcedures = {
     ),
   updateView: asking({
     asks: ["rows.read"],
-    also: ["views.manage", "schema.manage", "publish", "data.export"],
+    also: [
+      "views.manage",
+      "schema.manage",
+      "publish",
+      "data.export",
+      "members.manage",
+    ],
   })
     .input(updateViewInputSchema)
     .mutation(({ ctx, input }) =>
@@ -215,7 +222,10 @@ export const catalogViewProcedures = {
         return { ok: true as const };
       }),
     ),
-  deleteView: asking({ asks: ["rows.read"], also: ["views.manage"] })
+  deleteView: asking({
+    asks: ["rows.read"],
+    also: ["views.manage", "members.manage"],
+  })
     .input(deleteViewInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
@@ -233,6 +243,11 @@ export const catalogViewProcedures = {
         ) {
           throw new AppError("access_denied");
         }
+        await assertMayChangeLimit(
+          ctx.db,
+          view.id,
+          granted(role, "members.manage"),
+        );
         await trashView(ctx.db, user.id, view);
         await tellViews(ctx, table, view.ownerId === null);
         return { ok: true as const };

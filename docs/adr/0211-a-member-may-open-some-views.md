@@ -1,6 +1,6 @@
 # 0211 — A member may open only some shared views
 
-- Status: Accepted
+- Status: Accepted; amended by 0215
 - Date: 2026-12-18
 - Amends: 0131 (an attribution on a table may narrow what it gives)
 

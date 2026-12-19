@@ -17,7 +17,6 @@ import {
   type CalendarMoment,
   describeColumns,
   effectiveTableRole,
-  type FilterGroup,
   normalizeViewConfig,
   ceilingOf,
   takingOut,
@@ -31,7 +30,7 @@ import { readerEngine } from "./acl.js";
 import { withAudit } from "./audit-context.js";
 import { liveBase } from "./live.js";
 import { readPage } from "./rows.js";
-import { appliedViewFilter } from "./stored-filter.js";
+import { type ViewScope, viewScope } from "./stored-filter.js";
 
 const TOKEN = /^agcal_[A-Za-z0-9_-]{43}$/;
 /** Events from six months ago to two years ahead, 3,000 at most. */
@@ -224,16 +223,16 @@ export async function calendarFeedDocument(
     new Date(now.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
   // A filter that does not read as written keeps every event out: the
   // feed answers as one it may no longer read, its view's page says why.
-  let kept: FilterGroup | undefined;
+  let kept: ViewScope;
   try {
-    kept = appliedViewFilter(engine, config, feed.userId);
+    kept = viewScope(engine, { id: feed.viewId, config }, feed.userId);
   } catch (error) {
     if (error instanceof AppError && error.code === "invalid_filter") {
       return null;
     }
     throw error;
   }
-  const filter = andFilters(kept, {
+  const filter = andFilters(kept.filter, {
     conjunction: "and",
     conditions: [
       {
@@ -256,6 +255,7 @@ export async function calendarFeedDocument(
         sort: [{ column: start, direction: "asc" }],
         fields: [...new Set(fields)],
         timeZone: "UTC",
+        ...kept,
         ...(filter ? { filter } : {}),
       },
       { total: false, budget },

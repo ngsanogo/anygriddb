@@ -18,7 +18,7 @@ import {
 import type { Database } from "@anygriddb/db";
 import { rulesOwner } from "./acting-context.js";
 import { safeTimeZone } from "./rows.js";
-import { appliedViewFilter } from "./stored-filter.js";
+import { appliedViewFilter, viewScope } from "./stored-filter.js";
 import { loadView } from "./views.js";
 
 /** Visible columns of a view, in its order; every column without a view. */
@@ -84,7 +84,9 @@ export async function viewReading(
     me,
     ...(config
       ? {
-          filter: andFilters(appliedViewFilter(engine, config, me)),
+          ...(query.viewId && !query.settings?.rows
+            ? viewScope(engine, { id: query.viewId, config }, me)
+            : { filter: andFilters(appliedViewFilter(engine, config, me)) }),
           sort: config.sort,
         }
       : {}),
