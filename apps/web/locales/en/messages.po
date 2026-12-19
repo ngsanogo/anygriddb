@@ -10887,7 +10887,7 @@ msgstr "Only with a password"
 msgid "Only you see it. Others keep the shared views."
 msgstr "Only you see it. Others keep the shared views."
 
-#: components/public/public-view.tsx
+#: components/public/share-access.tsx
 #: components/settings/restore-points.tsx
 #: components/shell/base-activity.tsx
 #: components/shell/new-base-page.tsx
@@ -16657,8 +16657,7 @@ msgstr "This job cannot be retried"
 msgid "This kind of field is not a column of a table that lives in an external source. Multiple select, duration, collaborator, attachment, links, lookups, rollups, and the row's own times, authors, and number stay out."
 msgstr "This kind of field is not a column of a table that lives in an external source. Multiple select, duration, collaborator, attachment, links, lookups, rollups, and the row's own times, authors, and number stay out."
 
-#: components/public/public-base.tsx
-#: components/public/public-view.tsx
+#: components/public/share-access.tsx
 msgid "This link does not exist, has expired, or was revoked."
 msgstr "This link does not exist, has expired, or was revoked."
 
@@ -16816,7 +16815,7 @@ msgstr "This server version is not supported: PostgreSQL 13, MySQL 8.0.16, Maria
 msgid "This setting is changed in Administration, not with a token"
 msgstr "This setting is changed in Administration, not with a token"
 
-#: components/public/public-view.tsx
+#: components/public/share-access.tsx
 msgid "This share is password protected."
 msgstr "This share is password protected."
 
@@ -18415,7 +18414,7 @@ msgstr "Writes allowed in this base"
 msgid "Wrong email or password"
 msgstr "Wrong email or password"
 
-#: components/public/public-view.tsx
+#: components/public/share-access.tsx
 msgid "Wrong password"
 msgstr "Wrong password"
 

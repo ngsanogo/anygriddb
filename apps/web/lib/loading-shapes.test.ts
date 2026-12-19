@@ -14,8 +14,7 @@ import { ROOT, sources } from "./source-files.test-helpers";
 const FOLDERS = ["apps/web/app", "apps/web/components"];
 const FIRST_LOAD = new Set([
   "apps/web/components/shell/app-shell.tsx",
-  "apps/web/components/public/public-base.tsx",
-  "apps/web/components/public/public-view.tsx",
+  "apps/web/components/public/share-access.tsx",
   // The gallery shows the control itself.
   "apps/web/components/dev/ui-gallery.tsx",
 ]);

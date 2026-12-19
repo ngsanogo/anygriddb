@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { keepProof, openingOf, readProof, shareProofKey } from "./share-access";
+
+function memory(): Pick<Storage, "getItem" | "setItem"> & {
+  dump(): Record<string, string>;
+} {
+  const kept = new Map<string, string>();
+  return {
+    getItem: (key) => kept.get(key) ?? null,
+    setItem: (key, value) => {
+      kept.set(key, value);
+    },
+    dump: () => Object.fromEntries(kept),
+  };
+}
+
+const blocked = {
+  getItem: (): string | null => {
+    throw new Error("blocked");
+  },
+  setItem: (): void => {
+    throw new Error("blocked");
+  },
+};
+
+describe("a public link's proof", () => {
+  it("is kept under the start of the link, and read again from the tab", () => {
+    const store = memory();
+    const key = shareProofKey("abcdefghijklmnop");
+    expect(key).toBe("ag_share_abcdefghijkl");
+    expect(readProof(key, store)).toBeUndefined();
+    keepProof(key, "proof-of-the-password", store);
+    expect(readProof(key, store)).toBe("proof-of-the-password");
+    expect(store.dump()).toEqual({
+      ag_share_abcdefghijkl: "proof-of-the-password",
+    });
+  });
+
+  it("reads nothing, and keeps nothing, when the tab's storage is blocked", () => {
+    expect(readProof("ag_share_abcdefghijkl", blocked)).toBeUndefined();
+    expect(() =>
+      keepProof("ag_share_abcdefghijkl", "proof-of-the-password", blocked),
+    ).not.toThrow();
+  });
+});
+
+describe("opening a public link", () => {
+  it("shows the link once it is open, and asks the password while it is locked", () => {
+    expect(
+      openingOf({
+        isLoading: false,
+        isError: false,
+        error: null,
+        data: { locked: false, access: "proof" },
+      }),
+    ).toEqual({ step: "open", data: { locked: false, access: "proof" } });
+    expect(
+      openingOf({
+        isLoading: false,
+        isError: false,
+        error: null,
+        data: { locked: true, access: null },
+      }),
+    ).toEqual({ step: "locked", data: { locked: true, access: null } });
+  });
+
+  it("says a failed read is not a link that is gone, and a gone link is not a failed read", () => {
+    expect(
+      openingOf({
+        isLoading: true,
+        isError: false,
+        error: null,
+        data: undefined,
+      }),
+    ).toEqual({ step: "loading" });
+    const failed = { data: { httpStatus: 500 } };
+    expect(
+      openingOf({
+        isLoading: false,
+        isError: true,
+        error: failed,
+        data: undefined,
+      }),
+    ).toEqual({ step: "failed", error: failed });
+    expect(
+      openingOf({
+        isLoading: false,
+        isError: true,
+        error: { data: { reason: { code: "unknown_share" } } },
+        data: undefined,
+      }),
+    ).toEqual({ step: "unknown" });
+    // A link cut short when it was copied holds no link at all.
+    expect(
+      openingOf({
+        isLoading: false,
+        isError: true,
+        error: { data: { reason: { code: "invalid_input" } } },
+        data: undefined,
+      }),
+    ).toEqual({ step: "unknown" });
+  });
+});
