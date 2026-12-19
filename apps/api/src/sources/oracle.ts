@@ -240,13 +240,18 @@ export function oracleSourceError(raised: unknown): AppError {
   if (number === 1013 || /NJS-123|call timeout/i.test(message)) {
     return new AppError("source_timeout");
   }
+  // The driver's first line names the host and an id drawn at random, whose
+  // letters may be any word: the cause is in the lines after it.
+  const cause = /^NJS-50[134]/.test(message)
+    ? message.split("\n").slice(1).join("\n")
+    : message;
   // NJS-506 to 508: the handshake failed, the authority or the name did
   // not match.
-  if (/NJS-50[678]|certificate|self[- ]signed|SSL|TLS/i.test(message)) {
+  if (/NJS-50[678]|certificate|self[- ]signed|SSL|TLS/i.test(cause)) {
     return new AppError("source_tls_failed");
   }
   const failed = connectionError(raised);
   if (failed) return failed;
-  if (/timeout|timed out/i.test(message)) return new AppError("source_timeout");
+  if (/timeout|timed out/i.test(cause)) return new AppError("source_timeout");
   return new AppError("source_unreachable");
 }

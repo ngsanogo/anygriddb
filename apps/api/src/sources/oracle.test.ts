@@ -72,4 +72,27 @@ describe("Oracle sign-in errors", () => {
     expect(unreachable.code).toBe("source_unreachable");
     expect(unreachable.detail).toBeUndefined();
   });
+
+  it("read the cause of a failed connection, never its host or its random id", () => {
+    const closed = (host: string, id: string) =>
+      oracleSourceError(
+        failure(
+          `NJS-503: connection to host ${host} port 1521 could not be established. (CONNECTION_ID=${id})\nconnect ECONNREFUSED 10.0.0.9:1521`,
+        ),
+      ).code;
+    expect(closed("10.0.0.9", "q1TlS0xkT7yWb2mZr5vN3A==")).toBe(
+      "source_unreachable",
+    );
+    expect(closed("tls.example.org", "q1ab0xkT7yWb2mZr5vN3A==")).toBe(
+      "source_unreachable",
+    );
+    // A certificate refused is said in the cause.
+    expect(
+      oracleSourceError(
+        failure(
+          "NJS-501: connection to host 10.0.0.9 port 2484 terminated unexpectedly. (CONNECTION_ID=q1ab0xkT7yWb2mZr5vN3A==)\nself-signed certificate in certificate chain",
+        ),
+      ).code,
+    ).toBe("source_tls_failed");
+  });
 });

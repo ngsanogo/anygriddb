@@ -38,6 +38,9 @@ first.
 - A job whose database keeps the connection and stops answering is given
   up after 65 seconds, as a request already was. The jobs that follow are
   no longer held until the process is restarted.
+- A closed port of an Oracle server whose name holds "tls" or "ssl" is said
+  to be unreachable. It was said to have a certificate that is not trusted,
+  and any other Oracle server was too, once in some 830 tries.
 
 ## 0.29.9 - 2026-12-19
 
