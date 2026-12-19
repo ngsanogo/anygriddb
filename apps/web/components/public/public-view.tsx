@@ -10,14 +10,12 @@ import {
   Button,
   cn,
   Input,
-  Label,
   Loading,
   Select,
   SkeletonRows,
-  Spinner,
 } from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Lock, Search } from "lucide-react";
+import { CheckCircle2, Search } from "lucide-react";
 import { useEffect, useState, type SubmitEvent } from "react";
 import { trpc, useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
@@ -40,11 +38,11 @@ import { FieldInput, FORM_TIME_ZONE, formKinds } from "../views/form-view";
 import { blankAnswer, editingOf } from "../fields/field-editing";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { refusedAs, useErrorText } from "../../lib/errors";
+import { useErrorText } from "../../lib/errors";
 import { InstanceMark } from "../brand/instance-mark";
 import { AboutButton } from "../shell/about-dialog";
-import { LoadFailed } from "../shell/load-failed";
 import { SortHeader } from "../sort-header";
+import { ShareOpened, useShareAccess } from "./share-access";
 import { readingIn } from "../../lib/cell-reading";
 import { useLocale } from "../../lib/i18n";
 import { intlLocale } from "../../lib/format";
@@ -616,180 +614,84 @@ export function PublicRows({
   );
 }
 
-/** The proof that a link's password was given, kept for the tab. */
-export function readProof(key: string): string | undefined {
-  try {
-    return window.sessionStorage.getItem(key) ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 export function PublicView({ token }: { token: string }) {
-  const { t } = useLingui();
   const api = useTRPC();
-  // An access proof outlives a reload of the tab, not the tab itself.
-  const proofKey = `ag_share_${token.slice(0, 12)}`;
-  const [granted, setGranted] = useState(() => readProof(proofKey));
-  const [password, setPassword] = useState("");
-  const [wrong, setWrong] = useState(false);
-  const [checking, setChecking] = useState(false);
+  const share = useShareAccess(token);
   const opened = useQuery({
-    ...api.share.open.queryOptions({ token, access: granted }),
+    ...api.share.open.queryOptions({ token, access: share.granted }),
     retry: false,
   });
-  // A share without a password hands out its proof on the first read.
-  const access = granted ?? opened.data?.access ?? undefined;
-  useEffect(() => {
-    if (!access) return;
-    try {
-      window.sessionStorage.setItem(proofKey, access);
-    } catch {
-      // The access proof then lasts for this page only.
-    }
-  }, [access, proofKey]);
 
-  async function unlock() {
-    setChecking(true);
-    try {
-      const result = await trpc.share.unlock.mutate({ token, password });
-      setWrong(result.locked);
-      if (!result.locked) setGranted(result.access ?? undefined);
-    } catch {
-      setWrong(true);
-    } finally {
-      setChecking(false);
-    }
-  }
-
-  if (opened.isLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <Spinner />
-      </div>
-    );
-  }
-  // A link that could not be read is not a link that does not exist: only
-  // the server says that one, or that the address holds no link at all (one
-  // cut short when it was copied), which trying again would not change.
-  if (
-    opened.isError &&
-    !refusedAs(opened.error, "unknown_share", "invalid_input")
-  ) {
-    return <LoadFailed fullScreen error={opened.error} />;
-  }
-  if (opened.isError || !opened.data) {
-    return (
-      <p className="p-10 text-center text-muted-foreground">
-        {t`This link does not exist, has expired, or was revoked.`}
-      </p>
-    );
-  }
-  const data = opened.data;
-  if (data.locked) {
-    return (
-      <ShareLocked
-        password={password}
-        onPassword={setPassword}
-        wrong={wrong}
-        checking={checking}
-        onSubmit={() => void unlock()}
-      />
-    );
-  }
-  const columns = data.columns as unknown as CatalogColumn[];
-  const viewType = data.view.viewType;
-  const config = data.view.config as {
-    form?: FormConfig;
-    titleColumn?: string;
-    cardFields?: string[];
-  };
   return (
-    <main className="flex h-screen flex-col">
-      <header className="flex items-center gap-2 border-b border-border bg-card px-4 py-3">
-        <InstanceMark className="h-6 w-6" named />
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">{data.table.name}</p>
-          <h1 className="truncate font-semibold">{data.view.name}</h1>
-        </div>
-        <AboutButton />
-      </header>
-      {viewType === "form" ? (
-        <div className="flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6">
-          <div className="mx-auto max-w-xl rounded-sm border border-border bg-card p-4 sm:p-6">
-            <h2 className="text-title font-semibold">
-              {config.form?.title || data.view.name}
-            </h2>
-            {config.form?.description ? (
-              <p className="mt-2 text-sm text-muted-foreground">
-                {config.form.description}
-              </p>
-            ) : null}
-            {data.view.window === "open" ? (
-              <PublicForm
+    <ShareOpened
+      opened={opened}
+      share={share}
+      unlock={() =>
+        share.unlock((password) =>
+          trpc.share.unlock.mutate({ token, password }),
+        )
+      }
+    >
+      {(data, access) => {
+        const columns = data.columns as unknown as CatalogColumn[];
+        const viewType = data.view.viewType;
+        const config = data.view.config as {
+          form?: FormConfig;
+          titleColumn?: string;
+          cardFields?: string[];
+        };
+        return (
+          <main className="flex h-screen flex-col">
+            <header className="flex items-center gap-2 border-b border-border bg-card px-4 py-3">
+              <InstanceMark className="h-6 w-6" named />
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">
+                  {data.table.name}
+                </p>
+                <h1 className="truncate font-semibold">{data.view.name}</h1>
+              </div>
+              <AboutButton />
+            </header>
+            {viewType === "form" ? (
+              <div className="flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6">
+                <div className="mx-auto max-w-xl rounded-sm border border-border bg-card p-4 sm:p-6">
+                  <h2 className="text-title font-semibold">
+                    {config.form?.title || data.view.name}
+                  </h2>
+                  {config.form?.description ? (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {config.form.description}
+                    </p>
+                  ) : null}
+                  {data.view.window === "open" ? (
+                    <PublicForm
+                      token={token}
+                      access={access}
+                      columns={columns}
+                      form={config.form ?? {}}
+                    />
+                  ) : (
+                    <FormClosed
+                      window={data.view.window}
+                      form={config.form ?? {}}
+                    />
+                  )}
+                </div>
+              </div>
+            ) : (
+              <PublicRows
                 token={token}
                 access={access}
                 columns={columns}
-                form={config.form ?? {}}
+                allowCopy={data.allowCopy}
+                cards={viewType !== "grid"}
+                titleColumn={config.titleColumn}
+                cardFields={config.cardFields}
               />
-            ) : (
-              <FormClosed window={data.view.window} form={config.form ?? {}} />
             )}
-          </div>
-        </div>
-      ) : (
-        <PublicRows
-          token={token}
-          access={access}
-          columns={columns}
-          allowCopy={data.allowCopy}
-          cards={viewType !== "grid"}
-          titleColumn={config.titleColumn}
-          cardFields={config.cardFields}
-        />
-      )}
-    </main>
-  );
-}
-
-/** A link's password asked, before anything it shows. */
-export function ShareLocked(props: {
-  password: string;
-  onPassword: (password: string) => void;
-  wrong: boolean;
-  checking: boolean;
-  onSubmit: () => void;
-}) {
-  const { t } = useLingui();
-  return (
-    <main className="flex h-screen items-center justify-center p-6">
-      <form
-        className="flex w-full max-w-sm flex-col gap-3 rounded-sm border border-border bg-card p-6"
-        onSubmit={(event) => {
-          event.preventDefault();
-          props.onSubmit();
-        }}
-      >
-        <Lock className="h-6 w-6 text-primary" aria-hidden />
-        <Label htmlFor="share-password">
-          {t`This share is password protected.`}
-        </Label>
-        <Input
-          id="share-password"
-          type="password"
-          autoFocus
-          value={props.password}
-          onChange={(event) => props.onPassword(event.target.value)}
-        />
-        {props.wrong ? (
-          <p role="alert" className="text-sm text-danger">
-            {t`Wrong password`}
-          </p>
-        ) : null}
-        <Button type="submit" disabled={props.checking || !props.password}>
-          {t`Open`}
-        </Button>
-      </form>
-    </main>
+          </main>
+        );
+      }}
+    </ShareOpened>
   );
 }
