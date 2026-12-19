@@ -325,7 +325,12 @@ function LineFields({
       {shown.map(({ column, value, error }) => (
         <span key={column.name} className="flex min-w-0 items-center gap-1.5">
           <span className="shrink-0 text-muted-foreground">{column.label}</span>
-          <span className={formatClass(table.formatOf?.(row, column.name))}>
+          <span
+            className={cn(
+              "flex min-w-0",
+              formatClass(table.formatOf?.(row, column.name)),
+            )}
+          >
             <CellValueView
               value={value}
               column={column}

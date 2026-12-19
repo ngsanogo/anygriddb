@@ -637,15 +637,11 @@ export {
 export { evaluateFilter, type FilterEvalContext } from "./filter-eval";
 
 export {
-  FORMAT_SIZES,
+  cellFormatter,
   MAX_FORMAT_RULES,
-  formatRuleColumns,
-  formatRulesForReader,
-  formatRulesSchema,
-  resolveCellFormat,
-  rowFormats,
+  ROW_FORMAT,
+  rowFormat,
   type FormatRule,
-  type FormatSize,
   type FormatStyle,
 } from "./view-format";
 

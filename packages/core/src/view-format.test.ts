@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { FilterEvalContext } from "./filter-eval";
 import {
-  formatRulesForReader,
-  resolveCellFormat,
-  rowFormats,
+  cellFormatter,
+  ROW_FORMAT,
+  rowFormat,
   type FormatRule,
 } from "./view-format";
-import { REMOVED_FIELD } from "./view-config";
 
 const context: FilterEvalContext = {
   kinds: new Map([
@@ -19,42 +18,47 @@ const context: FilterEvalContext = {
 
 const row = { tension: "14.2", age: "70", note: "suivi" };
 
+const onTension = (
+  op: "gte" | "is_between" | "is_empty",
+  value?: number | string[],
+): FormatRule["filter"] => ({
+  conjunction: "and",
+  conditions: [
+    { column: "tension", op, ...(value === undefined ? {} : { value }) },
+  ],
+});
+
 const high: FormatRule = {
-  filter: {
-    conjunction: "and",
-    conditions: [{ column: "tension", op: "gte", value: 14 }],
-  },
+  filter: onTension("gte", 14),
   fields: ["tension"],
   style: { fill: "red", bold: true },
 };
 
 const mid: FormatRule = {
-  filter: {
-    conjunction: "and",
-    conditions: [
-      { column: "tension", op: "is_between", value: ["12", "13.9"] },
-    ],
-  },
+  filter: onTension("is_between", ["12", "13.9"]),
   fields: ["tension"],
   style: { fill: "orange" },
 };
 
-describe("resolveCellFormat", () => {
+describe("cellFormatter", () => {
   it("paints the named field when the value is past the threshold", () => {
-    expect(resolveCellFormat(row, "tension", [high, mid], context)).toEqual({
-      fill: "red",
-      bold: true,
+    const formatOf = cellFormatter([high, mid], context);
+    expect(formatOf(row, "tension")).toEqual({ fill: "red", bold: true });
+    expect(formatOf({ ...row, tension: "12.4" }, "tension")).toEqual({
+      fill: "orange",
     });
   });
 
-  it("takes the other range, and leaves a field the rule does not name", () => {
-    const calm = { ...row, tension: "12.4" };
-    expect(resolveCellFormat(calm, "tension", [high, mid], context)).toEqual({
-      fill: "orange",
-    });
-    expect(
-      resolveCellFormat(row, "note", [high, mid], context),
-    ).toBeUndefined();
+  it("leaves a field no rule names, and a value no rule matches", () => {
+    const formatOf = cellFormatter([high, mid], context);
+    expect(formatOf(row, "note")).toBeUndefined();
+    expect(formatOf({ ...row, tension: "9" }, "tension")).toBeUndefined();
+    expect(cellFormatter(undefined, context)(row, "tension")).toBeUndefined();
+  });
+
+  it("paints every field of a row for a rule on the whole row", () => {
+    const formatOf = cellFormatter([{ ...high, fields: "row" }], context);
+    expect(formatOf(row, "note")).toEqual({ fill: "red", bold: true });
   });
 
   it("needs every condition of an and", () => {
@@ -69,72 +73,78 @@ describe("resolveCellFormat", () => {
       fields: ["tension"],
       style: { italic: true },
     };
-    expect(resolveCellFormat(row, "tension", [both], context)).toEqual({
-      italic: true,
+    const formatOf = cellFormatter([both], context);
+    expect(formatOf(row, "tension")).toEqual({ italic: true });
+    expect(formatOf({ ...row, age: "40" }, "tension")).toBeUndefined();
+  });
+
+  it("lets a later rule set what the first left open, unless the first stops", () => {
+    const first: FormatRule = { ...high, style: { bold: true, size: "large" } };
+    const later: FormatRule = {
+      ...high,
+      style: { fill: "red", size: "small" },
+    };
+    expect(cellFormatter([first, later], context)(row, "tension")).toEqual({
+      bold: true,
+      size: "large",
+      fill: "red",
     });
     expect(
-      resolveCellFormat({ ...row, age: "40" }, "tension", [both], context),
-    ).toBeUndefined();
+      cellFormatter([{ ...first, stop: true }, later], context)(row, "tension"),
+    ).toEqual({ bold: true, size: "large" });
   });
 
-  it("lets a later rule set a property the first left open, unless it stops", () => {
-    const boldOnly: FormatRule = {
-      ...high,
-      style: { bold: true },
-    };
-    const fillLater: FormatRule = {
-      ...high,
-      style: { fill: "red" },
-    };
-    expect(
-      resolveCellFormat(row, "tension", [boldOnly, fillLater], context),
-    ).toEqual({ bold: true, fill: "red" });
-    expect(
-      resolveCellFormat(
-        row,
-        "tension",
-        [{ ...boldOnly, stop: true }, fillLater],
-        context,
-      ),
-    ).toEqual({ bold: true });
-  });
-
-  it("paints nothing when a condition names a field that is gone", () => {
-    const gone: FormatRule = {
+  it("paints nothing for a rule on a field the reader does not have", () => {
+    const unknown: FormatRule = {
       ...high,
       filter: {
-        conjunction: "and",
+        conjunction: "or",
         conditions: [
           { column: "tension", op: "gte", value: 14 },
-          { column: REMOVED_FIELD, op: "is_empty" },
+          { column: "salary", op: "is_empty" },
         ],
       },
     };
-    expect(resolveCellFormat(row, "tension", [gone], context)).toBeUndefined();
+    expect(cellFormatter([unknown], context)(row, "tension")).toBeUndefined();
   });
-});
 
-describe("rowFormats", () => {
-  it("gives a style for each painted field and nothing else", () => {
-    expect(rowFormats(row, ["tension", "note"], [high], context)).toEqual({
-      tension: { fill: "red", bold: true },
-    });
+  it("paints no field on a row that hides it", () => {
+    const formatOf = cellFormatter(
+      [{ ...high, filter: onTension("is_empty"), fields: "row" }],
+      context,
+    );
+    const hiding = { note: "suivi", ag_hidden: { tension: "hidden" } };
+    expect(formatOf(hiding, "tension")).toBeUndefined();
+    expect(formatOf(hiding, "note")).toEqual({ fill: "red", bold: true });
   });
-});
 
-describe("formatRulesForReader", () => {
-  it("drops a rule that names a hidden field, and keeps the others", () => {
-    const onAge: FormatRule = {
-      filter: {
-        conjunction: "and",
-        conditions: [{ column: "age", op: "gte", value: 65 }],
+  it("reads a row's conditions once, whatever the fields asked of it", () => {
+    let reads = 0;
+    const counted = {
+      ...row,
+      get tension() {
+        reads += 1;
+        return "14.2";
       },
-      fields: ["tension"],
-      style: { fill: "yellow" },
     };
-    expect(formatRulesForReader([high, onAge], new Set(["age"]))).toEqual([
-      high,
-    ]);
-    expect(formatRulesForReader([onAge], new Set(["age"]))).toBeUndefined();
+    const formatOf = cellFormatter([{ ...high, fields: "row" }], context);
+    for (const column of ["tension", "age", "note"]) {
+      expect(formatOf(counted, column)).toBeDefined();
+    }
+    expect(reads).toBe(1);
+  });
+});
+
+describe("rowFormat", () => {
+  it("gives the style a link was given for a field", () => {
+    const given = { note: "suivi", [ROW_FORMAT]: { note: { bold: true } } };
+    expect(rowFormat(given, "note")).toEqual({ bold: true });
+  });
+
+  it("gives none for another field, nor for a name every object answers for", () => {
+    const given = { [ROW_FORMAT]: { note: { bold: true } } };
+    expect(rowFormat(given, "age")).toBeUndefined();
+    expect(rowFormat(given, "constructor")).toBeUndefined();
+    expect(rowFormat(row, "note")).toBeUndefined();
   });
 });

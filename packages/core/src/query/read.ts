@@ -115,6 +115,8 @@ export type ReadSpec = {
   groupBy?: readonly GroupSpec[];
   /** Columns to return. Defaults to every column. */
   fields?: readonly string[];
+  /** Columns a search looks in. Defaults to those returned. */
+  searched?: readonly string[];
   rowIds?: readonly string[];
   /**
    * Ids to skip (ADR 0046 control-plane blank / is_not): rows without a bag
@@ -855,7 +857,7 @@ function prepare(
   };
   // Do not object-spread `filterContext`: its `tz` getter would run now and
   // bind a time zone Postgres never sees in the SQL (42P18).
-  const visible = spec.fields;
+  const visible = spec.searched ?? spec.fields;
   const searchContext: FilterContext = visible
     ? {
         params: filterContext.params,

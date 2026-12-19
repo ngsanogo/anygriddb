@@ -1,4 +1,4 @@
-import { cellText, resolveCellFormat, rowHidden } from "@anygriddb/core";
+import { cellFormatter, cellText } from "@anygriddb/core";
 import { Button, cn, Loading, SkeletonRows } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -64,17 +64,13 @@ export function ViewWidget(props: {
     ? new Map(collaborators.data.users.map((person) => [person.id, person]))
     : NO_PEOPLE;
   const session = useSession();
-  const formatContext = {
+  const formatOf = cellFormatter(view?.config.format, {
     kinds: new Map(
       (table?.columns ?? []).map((column) => [column.name, column.kind]),
     ),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     me: session.data?.id,
-  };
-  const formatOf = (row: RowItem, column: string) =>
-    rowHidden(row, column)
-      ? undefined
-      : resolveCellFormat(row, column, view?.config.format, formatContext);
+  });
   const open = {
     to: "/b/$baseId/t/$tableId/{-$viewId}",
     params: {

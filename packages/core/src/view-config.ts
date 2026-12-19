@@ -299,8 +299,8 @@ export const snapshotViewConfigSchema: z.ZodType<ViewConfig> = z
  * yet, a reader's own on a view they may not change), for a view printed as
  * it is shown (ADR 0153). Each part the page sends takes the place of what
  * is stored, whole: a key it leaves out is one it does not hold (no filter,
- * no sort). The page sends the rows' part only when it holds its own, as
- * its own reads do: what it holds of a stored filter leaves out the
+ * no sort). The page sends the rows' part, and the paint's, only when it
+ * holds its own, as its own reads do: what it holds of a stored filter leaves out the
  * conditions on fields hidden from its reader.
  */
 export const pageSettingsSchema = z
@@ -326,6 +326,8 @@ export const pageSettingsSchema = z
       .partial()
       .strict()
       .optional(),
+    /** What paints the cells, whose fields a print reads besides its own. */
+    paint: z.object({ format: shape.format }).partial().strict().optional(),
   })
   .strict();
 
@@ -334,6 +336,7 @@ export type PageSettings = z.infer<typeof pageSettingsSchema>;
 const PAGE_PARTS = {
   layout: ["fieldOrder", "hiddenFields", "aggregations"],
   rows: ["filter", "filtersDisabled", "sort", "groupBy"],
+  paint: ["format"],
 } as const;
 
 /** A view's stored settings, with each part the page holds in its place. */
@@ -342,7 +345,7 @@ export function withPageSettings(
   page: PageSettings | undefined,
 ): ViewConfig {
   let config: ViewConfig = stored;
-  for (const part of ["layout", "rows"] as const) {
+  for (const part of ["layout", "rows", "paint"] as const) {
     const held = page?.[part];
     if (!held) continue;
     const replaced = new Set<string>(PAGE_PARTS[part]);
@@ -706,13 +709,17 @@ export function stripColumnFromConfig(
  * it goes, but a condition of its filter, or of a form field's showing,
  * names `REMOVED_FIELD` in its place. Dropped, it would keep fewer rows
  * out (an "and" without it lets through what it held back), or show a
- * form field its author meant only for some answers.
+ * form field its author meant only for some answers. A format rule whose
+ * condition names the field goes whole: nothing can tell any more which
+ * rows it meant.
  */
 export function forgetColumnInConfig(
   config: ViewConfig,
   name: string,
 ): ViewConfig {
-  const { filter, ...rest } = config;
+  const { filter, ...others } = config;
+  const painted = rulesWithout(config.format, name);
+  const rest = painted ? { ...others, format: painted } : others;
   const fields = rest.form?.fields;
   const marked: ViewConfig =
     rest.form && fields
@@ -732,35 +739,21 @@ export function forgetColumnInConfig(
         }
       : rest;
   const next = stripColumnFromConfig(marked, name);
-  const forgotten = filter
+  return filter
     ? { ...next, filter: filterRenaming(filter, name, REMOVED_FIELD) }
     : next;
-  const rules = markedFormat(config.format, name);
-  if (rules) forgotten.format = rules;
-  else delete forgotten.format;
-  return forgotten;
 }
 
-function markedFormat(
+/** Format rules that no longer paint `name`; one that painted it alone goes. */
+function rulesWithout(
   rules: readonly FormatRule[] | undefined,
   name: string,
 ): FormatRule[] | undefined {
-  if (!rules) return undefined;
-  const kept = rules.flatMap((rule) => {
-    const fields =
-      rule.fields === "row"
-        ? rule.fields
-        : rule.fields.filter((field) => field !== name);
-    if (fields !== "row" && fields.length === 0) return [];
-    return [
-      {
-        ...rule,
-        fields,
-        filter: filterRenaming(rule.filter, name, REMOVED_FIELD),
-      },
-    ];
+  return rules?.flatMap((rule) => {
+    if (rule.fields === "row") return [rule];
+    const fields = rule.fields.filter((field) => field !== name);
+    return fields.length > 0 ? [{ ...rule, fields }] : [];
   });
-  return kept.length > 0 ? kept : undefined;
 }
 
 /**

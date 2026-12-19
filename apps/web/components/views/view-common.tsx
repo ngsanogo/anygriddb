@@ -106,14 +106,21 @@ export function ViewSetupPrompt({
   );
 }
 
+/** The field a card or a row is named by: `titleColumn`, else the primary. */
+function titleField(
+  columns: readonly CatalogColumn[],
+  titleColumn: string | undefined,
+): CatalogColumn | undefined {
+  return (
+    columns.find((column) => column.name === titleColumn) ??
+    columns.find((column) => column.isPrimary)
+  );
+}
+
 /** Title text for a card/row: `titleColumn` when set, else the primary field. */
 export function useRowTitle(titleColumn?: string) {
   const table = useTable();
-  const primary = table.table.columns.find((column) => column.isPrimary);
-  const chosen = titleColumn
-    ? (table.table.columns.find((column) => column.name === titleColumn) ??
-      primary)
-    : primary;
+  const chosen = titleField(table.table.columns, titleColumn);
   return (row: RowItem) => {
     if (!chosen) return `#${cellText(row.ag_seq)}`;
     return (
@@ -130,11 +137,7 @@ export function useRowTitle(titleColumn?: string) {
 /** The style of the field a card or a list uses as its title. */
 export function useTitleFormat(titleColumn?: string) {
   const table = useTable();
-  const primary = table.table.columns.find((column) => column.isPrimary);
-  const chosen = titleColumn
-    ? (table.table.columns.find((column) => column.name === titleColumn) ??
-      primary)
-    : primary;
+  const chosen = titleField(table.table.columns, titleColumn);
   return (row: RowItem) =>
     chosen ? formatClass(table.formatOf?.(row, chosen.name)) : "";
 }

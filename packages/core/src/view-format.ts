@@ -5,16 +5,15 @@
  * public link that must not be given the rules themselves.
  */
 import { z } from "zod";
-import { optionColorSchema, type OptionColor } from "./field-config";
+import { optionColorSchema } from "./field-config";
 import { filterColumnNames, filterGroupSchema } from "./filter";
 import { evaluateFilter, type FilterEvalContext } from "./filter-eval";
 import { columnNameSchema } from "./names";
 import { ceilingOf, MAX_TABLE_FIELDS } from "./limits";
+import { ownValue } from "./own-value";
+import { rowHidden } from "./query/read";
 
-const GONE_FIELD = "ag_removed";
-
-export const FORMAT_SIZES = ["small", "normal", "large"] as const;
-export type FormatSize = (typeof FORMAT_SIZES)[number];
+const FORMAT_SIZES = ["small", "normal", "large"] as const;
 
 export const MAX_FORMAT_RULES = ceilingOf("view.format_rules");
 
@@ -40,7 +39,7 @@ const formatFieldsSchema = z.union([
   z.array(columnNameSchema).min(1).max(MAX_TABLE_FIELDS),
 ]);
 
-export const formatRuleSchema = z
+const formatRuleSchema = z
   .object({
     filter: filterGroupSchema,
     fields: formatFieldsSchema,
@@ -62,84 +61,66 @@ export function formatRuleColumns(rule: FormatRule): string[] {
   return [...new Set([...targets, ...filterColumnNames(rule.filter)])];
 }
 
-function ruleCanApply(rule: FormatRule, context: FilterEvalContext): boolean {
-  return formatRuleColumns(rule).every(
-    (name) => name !== GONE_FIELD && context.kinds.has(name),
+/**
+ * The style a view's rules give a field of a row: for each property, the
+ * first rule that matches and sets it. A rule that says stop ends the walk
+ * once it has given what it sets. A rule on a field the context does not
+ * know paints nothing, nor is a field painted on a row that hides it.
+ *
+ * A row's rules are evaluated once, whatever the fields asked of it: a page
+ * of a thousand rows would otherwise read every condition for every cell.
+ * A row is a value here: one that changes is another object.
+ */
+export function cellFormatter(
+  rules: readonly FormatRule[] | undefined,
+  context: FilterEvalContext,
+): (
+  row: Readonly<Record<string, unknown>>,
+  column: string,
+) => FormatStyle | undefined {
+  const usable = (rules ?? []).filter((rule) =>
+    formatRuleColumns(rule).every((name) => context.kinds.has(name)),
   );
+  if (usable.length === 0) return () => undefined;
+  const matching = new WeakMap<object, readonly FormatRule[]>();
+  return (row, column) => {
+    if (rowHidden(row, column)) return undefined;
+    let matched = matching.get(row);
+    if (!matched) {
+      matched = usable.filter(
+        (rule) => evaluateFilter(rule.filter, row, context) === true,
+      );
+      matching.set(row, matched);
+    }
+    return styleOf(matched, column);
+  };
 }
 
-function targets(rule: FormatRule, column: string): boolean {
-  return rule.fields === "row" || rule.fields.includes(column);
+function styleOf(
+  rules: readonly FormatRule[],
+  column: string,
+): FormatStyle | undefined {
+  let style: FormatStyle | undefined;
+  for (const rule of rules) {
+    if (rule.fields !== "row" && !rule.fields.includes(column)) continue;
+    style = { ...rule.style, ...style };
+    if (rule.stop) break;
+  }
+  return style;
 }
 
 /**
- * The style one field of a row takes: for each property, the first rule
- * that matches and sets it. A rule that says stop ends the walk after it
- * has given what it sets. A rule whose condition cannot be read, or that
- * names a field this reader does not have, paints nothing.
+ * The key of a row's styles on a public link: field name to style. The link
+ * is given them in the place of the rules (ADR 0217).
  */
-export function resolveCellFormat(
+export const ROW_FORMAT = "ag_format";
+
+/** The style a public link was given for a field of a row, if any. */
+export function rowFormat(
   row: Readonly<Record<string, unknown>>,
   column: string,
-  rules: readonly FormatRule[] | undefined,
-  context: FilterEvalContext,
 ): FormatStyle | undefined {
-  if (!rules || rules.length === 0) return undefined;
-  const style: {
-    fill?: OptionColor;
-    bold?: true;
-    italic?: true;
-    size?: FormatSize;
-  } = {};
-  let any = false;
-  for (const rule of rules) {
-    if (!targets(rule, column) || !ruleCanApply(rule, context)) continue;
-    if (evaluateFilter(rule.filter, row, context) !== true) continue;
-    if (style.fill === undefined && rule.style.fill !== undefined) {
-      style.fill = rule.style.fill;
-      any = true;
-    }
-    if (style.bold === undefined && rule.style.bold === true) {
-      style.bold = true;
-      any = true;
-    }
-    if (style.italic === undefined && rule.style.italic === true) {
-      style.italic = true;
-      any = true;
-    }
-    if (style.size === undefined && rule.style.size !== undefined) {
-      style.size = rule.style.size;
-      any = true;
-    }
-    if (rule.stop === true) break;
-  }
-  return any ? style : undefined;
-}
-
-/** The style of each named field of a row, for a link that is given no rule. */
-export function rowFormats(
-  row: Readonly<Record<string, unknown>>,
-  columns: readonly string[],
-  rules: readonly FormatRule[] | undefined,
-  context: FilterEvalContext,
-): Record<string, FormatStyle> | undefined {
-  if (!rules || rules.length === 0) return undefined;
-  const painted: Record<string, FormatStyle> = {};
-  for (const column of columns) {
-    const style = resolveCellFormat(row, column, rules, context);
-    if (style) painted[column] = style;
-  }
-  return Object.keys(painted).length > 0 ? painted : undefined;
-}
-
-/** Rules a reader may be shown: none that names a field hidden from them. */
-export function formatRulesForReader(
-  rules: readonly FormatRule[] | undefined,
-  hidden: ReadonlySet<string>,
-): FormatRule[] | undefined {
-  if (!rules) return undefined;
-  const kept = rules.filter((rule) =>
-    formatRuleColumns(rule).every((name) => !hidden.has(name)),
-  );
-  return kept.length > 0 ? kept : undefined;
+  const styles = row[ROW_FORMAT];
+  if (!styles || typeof styles !== "object") return undefined;
+  return ownValue(styles as Record<string, FormatStyle>, column);
 }

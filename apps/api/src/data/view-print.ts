@@ -10,6 +10,7 @@ import {
   AppError,
   type EngineCatalog,
   fieldsHolding,
+  filterColumnNames,
   type FilterGroup,
   MAX_PRINT_ROWS,
   type PageSettings,
@@ -94,9 +95,16 @@ export async function readViewPrint(
   const totals = Object.entries(config?.aggregations ?? {})
     .filter(([column]) => names.includes(column))
     .map(([column, fn]) => ({ column, fn }));
-  const fields = [
+  const searched = [
     ...new Set([...names, ...groupBy.map((group) => group.column)]),
   ];
+  // A format rule may read a field the view does not show: the rows hold it
+  // for the rule, as a page's do, and a search does not look in it.
+  const painting = (config?.format ?? []).flatMap((rule) =>
+    filterColumnNames(rule.filter).filter(seen),
+  );
+  const fields = [...new Set([...searched, ...painting])];
+  const read = { ...spec, searched };
   // Counted first, exactly, as it is read (a search looks in the fields
   // printed): a view too large is refused before a row of it is read. Out
   // of the snapshot: a count stopped by its time limit falls back to an
@@ -104,7 +112,7 @@ export async function readViewPrint(
   const counted = await readPage(
     db,
     engine,
-    { ...spec, limit: 1, fields },
+    { ...read, limit: 1, fields },
     { total: true, countUpTo: Infinity, groups: "none" },
   );
   if ((counted.total ?? 0) > MAX_PRINT_ROWS) {
@@ -120,7 +128,7 @@ export async function readViewPrint(
       (page) => {
         rows.push(...page);
       },
-      { ...spec, groupBy },
+      { ...read, groupBy },
       MAX_PRINT_ROWS,
       "print_too_large",
       budget,
@@ -132,7 +140,7 @@ export async function readViewPrint(
             await readPage(
               within,
               engine,
-              { ...spec, groupBy, limit: 1, fields },
+              { ...read, groupBy, limit: 1, fields },
               { total: false, groups: "starts", ...held },
             )
           ).groups
@@ -140,7 +148,7 @@ export async function readViewPrint(
     await enrichAttachments(within, fieldsHolding(engine, "files"), rows);
     const values =
       totals.length > 0
-        ? await aggregateRows(within, engine, { ...spec, fields }, totals)
+        ? await aggregateRows(within, engine, { ...read, fields }, totals)
         : [];
     return {
       fields: names,

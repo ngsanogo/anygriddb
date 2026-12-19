@@ -20,13 +20,14 @@ conditions that chose them.
   part of the style, the first rule that matches and sets that part wins.
   A rule may stop the ones after it.
 - **The application evaluates the rules on the rows it already holds**, as
-  it evaluates a row's colour. A rule that names a field the reader does
-  not see is left out for that reader, so a fill cannot tell a hidden
-  value. A field deleted for good is marked in the condition: dropping
-  the condition would widen an "and".
+  it evaluates a row's colour, once a row whatever the fields shown. A rule
+  that names a field the reader does not see is left out for that reader,
+  so a fill cannot tell a hidden value. A rule whose condition names a
+  field deleted for good goes whole: without that condition alone, an "and"
+  would paint rows it left out.
 - **A public link is given the style, never the rules.** The server
   computes the style of each shown field and attaches it to the row. A
-  rule that names a field the link does not show paints nothing.
+  rule whose condition reads a field the link does not show paints nothing.
 - **The selection and the cell being edited keep their own look.** The
   form being filled is not painted. An export stays the values.
 
@@ -37,7 +38,9 @@ conditions that chose them.
   drop the rules.
 - Whoever may change a view may change its format rules. A save by
   someone who does not see a field puts back the rules that name it.
-- A print of the view draws the same fill and the same weight.
+- A print of the view draws the same fill and the same weight: it reads the
+  fields the rules ask about besides those it prints, and its search does
+  not look in them.
 
 ## Rejected
 

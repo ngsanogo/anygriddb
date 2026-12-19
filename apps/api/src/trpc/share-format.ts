@@ -1,21 +1,19 @@
 import {
+  cellFormatter,
   describeColumns,
-  formatRuleColumns,
-  rowFormats,
-  rowHidden,
+  filterColumnNames,
+  ROW_FORMAT,
   type EngineCatalog,
-  type FilterKind,
   type FormatRule,
   type FormatStyle,
 } from "@anygriddb/core";
 import type { RowRecord } from "../data/rows.js";
 
-export const ROW_FORMAT = "ag_format";
-
 /**
- * Styles a public link may show: computed here, so the link is never given
- * the rules. A rule that names a field the link does not show paints
- * nothing.
+ * The rows of a public link, each with the style its view's rules give the
+ * fields the link shows (ADR 0217): worked out here, so that the link is
+ * never given the rules. A rule whose condition reads a field the link does
+ * not show paints nothing: its fill would tell what that field holds.
  */
 export function paintedShareRows(
   rows: readonly RowRecord[],
@@ -23,33 +21,24 @@ export function paintedShareRows(
   fields: readonly string[],
   rules: readonly FormatRule[] | undefined,
   timeZone: string,
-): RowRecord[] {
-  if (!rules || rules.length === 0) return [...rows];
-  const shown = new Set(fields);
-  const usable = rules.filter((rule) =>
-    formatRuleColumns(rule).every((name) => shown.has(name)),
+): readonly RowRecord[] {
+  const told = rules?.filter((rule) =>
+    filterColumnNames(rule.filter).every((name) => fields.includes(name)),
   );
-  if (usable.length === 0) return [...rows];
-  const kinds = new Map<string, FilterKind>(
-    describeColumns(engine).map((column) => [column.name, column.kind]),
-  );
-  const context = { kinds, timeZone };
-  return rows.map((row) => {
-    const visible = fields.filter((name) => !rowHidden(row, name));
-    const painted = rowFormats(row, visible, usable, context);
-    return painted ? { ...row, [ROW_FORMAT]: painted } : row;
-  });
-}
-
-export function shownFormat(
-  value: unknown,
-  fields: readonly string[],
-): Record<string, FormatStyle> | undefined {
-  if (!value || typeof value !== "object") return undefined;
-  const kept = Object.fromEntries(
-    Object.entries(value as Record<string, FormatStyle>).filter(([name]) =>
-      fields.includes(name),
+  if (!told || told.length === 0) return rows;
+  const formatOf = cellFormatter(told, {
+    kinds: new Map(
+      describeColumns(engine).map((column) => [column.name, column.kind]),
     ),
-  );
-  return Object.keys(kept).length > 0 ? kept : undefined;
+    timeZone,
+  });
+  return rows.map((row) => {
+    const styles = fields.flatMap((name): Array<[string, FormatStyle]> => {
+      const style = formatOf(row, name);
+      return style ? [[name, style]] : [];
+    });
+    return styles.length > 0
+      ? { ...row, [ROW_FORMAT]: Object.fromEntries(styles) }
+      : row;
+  });
 }

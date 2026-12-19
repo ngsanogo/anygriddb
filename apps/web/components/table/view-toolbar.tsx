@@ -101,6 +101,7 @@ export function ViewToolbar(props: {
   const [searchText, setSearchText] = useState(props.search);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [formatOpen, setFormatOpen] = useState(false);
+  const formatOn = (config.format?.length ?? 0) > 0;
   const folded = useFoldedTools();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsId = useId();
@@ -214,7 +215,7 @@ export function ViewToolbar(props: {
       )}
       onColor={(color) => onPatch({ color })}
       onEditRules={() => setRulesOpen(true)}
-      formatOn={(config.format?.length ?? 0) > 0}
+      formatOn={formatOn}
       onEditFormat={() => setFormatOpen(true)}
     />
   );
@@ -367,7 +368,8 @@ export function ViewToolbar(props: {
     sorts.length > 0 ||
     groups.length > 0 ||
     config.color?.mode === "select" ||
-    config.color?.mode === "rules";
+    config.color?.mode === "rules" ||
+    formatOn;
 
   return (
     <div className="border-b border-border bg-card">

@@ -84,20 +84,15 @@ export function FormatRulesEditor(props: {
                     <Select
                       aria-label={t`Fields of rule ${{ number: index + 1 }}`}
                       value={rule.fields === "row" ? "row" : "fields"}
-                      onChange={(event) => {
-                        const value = event.target.value;
+                      onChange={(event) =>
                         change(index, {
                           ...rule,
                           fields:
-                            value === "row"
-                              ? "row"
-                              : painted.length > 0
-                                ? painted
-                                : first
-                                  ? [first.name]
-                                  : "row",
-                        });
-                      }}
+                            event.target.value === "fields" && first
+                              ? [first.name]
+                              : "row",
+                        })
+                      }
                     >
                       <option value="row">{t`The whole row`}</option>
                       <option value="fields">{t`Chosen fields`}</option>
