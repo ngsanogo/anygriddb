@@ -240,8 +240,8 @@ What runs where:
 
 ## Messages (i18n)
 
-The interface is written in **English** (Lingui, ADR 0041); French and German
-must stay complete (ADR 0216).
+The interface is written in **English** (Lingui, ADR 0041); French, German, and
+Spanish must stay complete (ADR 0216).
 
 - In components: `` t`Create` `` / `<Trans>` (`useLingui` from
   `@lingui/react/macro`); named placeholders; `plural` for counts. Glossary:

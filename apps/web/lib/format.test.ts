@@ -50,6 +50,7 @@ describe("an instant, written for a person", () => {
     expect(intlLocale("en")).toBe("en-GB");
     expect(intlLocale("fr")).toBe("fr-FR");
     expect(intlLocale("de")).toBe("de-DE");
+    expect(intlLocale("es")).toBe("es-ES");
     expect(intlLocale("en-US")).toBe("en-GB");
     expect(intlLocale("xx")).toBe("en-GB");
     expect(formatDay(new Date(2026, 3, 3), "en-US")).toBe("03/04/2026");

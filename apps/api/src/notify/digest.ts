@@ -95,6 +95,7 @@ export function digestText(
     en: `What waited for you (${count}):`,
     fr: `Ce qui vous attendait (${count})\u00a0:`,
     de: `Was auf Sie gewartet hat (${count}):`,
+    es: `Lo que le esperaba (${count}):`,
   });
   const rest =
     more > 0
@@ -103,6 +104,7 @@ export function digestText(
             en: `… and ${extra} more.`,
             fr: `… et ${extra} de plus.`,
             de: `… und ${extra} weitere.`,
+            es: `… y ${extra} más.`,
           }),
         ]
       : [];
@@ -110,11 +112,13 @@ export function digestText(
     en: `Your preferences: ${settingsUrl}`,
     fr: `Vos préférences\u00a0: ${settingsUrl}`,
     de: `Ihre Einstellungen: ${settingsUrl}`,
+    es: `Sus preferencias: ${settingsUrl}`,
   });
   const stop = phrase(voice.locale, {
     en: `Stop this ${period} digest: ${stopUrl}`,
     fr: `Ne plus recevoir ce résumé ${daily ? "quotidien" : "hebdomadaire"}\u00a0: ${stopUrl}`,
     de: `Diese ${daily ? "tägliche" : "wöchentliche"} Zusammenfassung nicht mehr erhalten: ${stopUrl}`,
+    es: `Dejar de recibir este resumen ${daily ? "diario" : "semanal"}: ${stopUrl}`,
   });
   return [
     intro,
@@ -211,6 +215,7 @@ export async function sendDigests(
       en: `${period} digest`,
       fr: `résumé ${daily ? "quotidien" : "hebdomadaire"}`,
       de: `${daily ? "tägliche" : "wöchentliche"} Zusammenfassung`,
+      es: `resumen ${daily ? "diario" : "semanal"}`,
     },
   )}`;
   let sent = 0;

@@ -47,12 +47,15 @@
       }
       #boot [lang="fr"],
       #boot [lang="de"],
+      #boot [lang="es"],
       :root[lang="fr"] #boot [lang="en"],
-      :root[lang="de"] #boot [lang="en"] {
+      :root[lang="de"] #boot [lang="en"],
+      :root[lang="es"] #boot [lang="en"] {
         display: none;
       }
       :root[lang="fr"] #boot [lang="fr"],
-      :root[lang="de"] #boot [lang="de"] {
+      :root[lang="de"] #boot [lang="de"],
+      :root[lang="es"] #boot [lang="es"] {
         display: block;
       }
       @keyframes boot-late {
@@ -78,6 +81,10 @@
         <p lang="de">
           AnyGridDB braucht lange zum Laden. Wenn sich nichts ändert, prüfen Sie
           Ihre Verbindung und <a href="">laden Sie die Seite neu</a>.
+        </p>
+        <p lang="es">
+          AnyGridDB está tardando en cargar. Si nada cambia, compruebe su
+          conexión y luego <a href="">vuelva a cargar la página</a>.
         </p>
       </div>
     </div>

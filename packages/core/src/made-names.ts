@@ -68,6 +68,18 @@ const NAMES: Record<NameLocale, MadeNames> = {
     automation: (name) => `Automatisierung „${name}“`,
     account: "Konto",
   },
+  es: {
+    locale: "es",
+    grid: "Cuadrícula",
+    copy: (name, index) =>
+      index === undefined ? `${name} (copia)` : `${name} (copia ${index})`,
+    restored: (name) => `${name} (restaurada)`,
+    field: "Campo",
+    name: "Nombre",
+    view: "Vista",
+    automation: (name) => `Automatización «${name}»`,
+    account: "Cuenta",
+  },
 };
 
 /** The names in a language; English, the source language, by default. */
