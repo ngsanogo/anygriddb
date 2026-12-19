@@ -1,5 +1,6 @@
 import {
   AppError,
+  type ColumnConfig,
   deriveColumnName,
   describeColumns,
   isRelationType,
@@ -14,6 +15,19 @@ import { assembleEngine, loadCatalogRows } from "./engine.js";
 import { liveColumn } from "./live.js";
 import { isUniqueViolation } from "./schema-ops.js";
 
+export type ComputedInput = {
+  tableId: string;
+  name?: string;
+  label?: string;
+  description?: string;
+  relation: string;
+  target: string;
+  fn?: RollupFn;
+  filter?: FilterGroup;
+  /** How a rollup shows its figure. */
+  number?: ColumnConfig["number"];
+};
+
 /**
  * Adds a lookup (`fn` absent) or a rollup over a link column. The target
  * may be any column of the linked table except another link.
@@ -21,22 +35,10 @@ import { isUniqueViolation } from "./schema-ops.js";
 export async function insertComputed(
   db: Database,
   userId: string,
-  input: {
-    tableId: string;
-    name?: string;
-    label?: string;
-    relation: string;
-    target: string;
-    fn?: RollupFn;
-    filter?: FilterGroup;
-  },
+  input: ComputedInput,
   canRead: (tableId: string) => boolean,
 ): Promise<{ id: string; name: string }> {
-  const all = await db
-    .selectFrom("dataColumns")
-    .selectAll()
-    .where("tableId", "=", input.tableId)
-    .execute();
+  const all = await columnsOf(db, input.tableId);
   // Fields in the trash keep their names, but nothing new may build on them.
   const own = all.filter((column) => !column.deletedAt);
   const relation = own.find((column) => column.name === input.relation);
@@ -78,15 +80,7 @@ export async function insertComputed(
   ) {
     throw new AppError("column_already_exists");
   }
-  const name =
-    input.name ??
-    deriveColumnName(label, new Set(all.map((column) => column.name)));
-  const config = {
-    relation: input.relation,
-    target: input.target,
-    ...(fn ? { fn } : {}),
-    ...(input.filter?.conditions.length ? { filter: input.filter } : {}),
-  };
+  const { name, config } = plannedComputed({ ...input, label }, all);
   const rows = await loadCatalogRows(db, [input.tableId]);
   const trial = assembleEngine(
     input.tableId,
@@ -121,6 +115,62 @@ export async function insertComputed(
   if (!described || described.error) {
     throw new Error(described?.error ?? "Invalid formula");
   }
+  return writeComputed(db, userId, { ...input, name, label }, config);
+}
+
+/**
+ * Adds a lookup or a rollup of a copy as it was where it comes from, though
+ * it no longer reads: its link leads to a table in the trash, its target
+ * changed type, its condition names a field deleted since. It is as empty,
+ * or says the same error.
+ */
+export async function insertComputedAsItWas(
+  db: Database,
+  userId: string,
+  input: ComputedInput,
+): Promise<{ id: string; name: string }> {
+  const label = input.label ?? input.name ?? input.target;
+  const { name, config } = plannedComputed(
+    { ...input, label },
+    await columnsOf(db, input.tableId),
+  );
+  return writeComputed(db, userId, { ...input, name, label }, config);
+}
+
+function columnsOf(db: Database, tableId: string) {
+  return db
+    .selectFrom("dataColumns")
+    .selectAll()
+    .where("tableId", "=", tableId)
+    .execute();
+}
+
+/** The name a lookup or a rollup takes, and the settings it keeps. */
+function plannedComputed(
+  input: ComputedInput & { label: string },
+  all: ReadonlyArray<{ name: string }>,
+) {
+  return {
+    name:
+      input.name ??
+      deriveColumnName(input.label, new Set(all.map((column) => column.name))),
+    config: {
+      relation: input.relation,
+      target: input.target,
+      ...(input.fn ? { fn: input.fn } : {}),
+      ...(input.filter?.conditions.length ? { filter: input.filter } : {}),
+      ...(input.fn && input.number ? { number: input.number } : {}),
+    },
+  };
+}
+
+async function writeComputed(
+  db: Database,
+  userId: string,
+  input: ComputedInput & { name: string; label: string },
+  config: Record<string, unknown>,
+): Promise<{ id: string; name: string }> {
+  const { name, label, fn } = input;
   try {
     return await withAudit(
       db,
@@ -141,6 +191,7 @@ export async function insertComputed(
             requireReason: false,
             config,
             label,
+            description: input.description ?? null,
             position: position?.max ?? 0,
           })
           .returning("id")

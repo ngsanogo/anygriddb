@@ -10,6 +10,23 @@ first.
 
 ### Fixed
 
+- A restore point, a copy of a base or an exported file comes back whatever
+  state its base was in. It was refused ("Invalid view", "Unknown column")
+  when a lookup or a rollup read a formula, or a computed field of a table
+  placed after its own; when a view named a field in the trash; when a
+  field's change of type had stopped a view or a rollup; and when a lookup
+  went through a link to a table in the trash. The restore points and files
+  already made come back too. What no longer read in the base comes as it
+  was: a view whose filter names a field the copy does not have shows no row
+  until that filter is saved again.
+- A copied base or table keeps the condition of its lookups and rollups,
+  which then read every linked row and gave other totals; the format of a
+  rollup's figure; the rows a link field offers; what a link, a lookup or a
+  rollup says of itself; the order of its fields; and, for a base, the lock
+  of its views. Restore points and files made before this version do not
+  hold these: set them again after bringing one back.
+- A table copied whose rollup reads, through a link to itself, one of its
+  formulas is copied. It was refused.
 - A view's tool left open as the window narrows, a tablet turned for one,
   closes with the bar that folds. It opened by itself the next time the
   view's settings were shown.

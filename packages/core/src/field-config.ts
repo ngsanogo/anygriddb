@@ -92,7 +92,7 @@ const selectOptionsSchema = z
     }
   });
 
-const numberFormatSchema = z
+export const numberFormatSchema = z
   .object({
     precision: z.int().min(0).max(8).optional(),
     style: z.enum(["decimal", "percent", "currency"]).optional(),

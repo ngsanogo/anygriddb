@@ -623,6 +623,8 @@ export async function addColumn(
   tableId: string,
   definition: ColumnDefinition,
   position?: number,
+  /** A copy's formula, kept as it was though it no longer reads. */
+  asItWas = false,
 ): Promise<{ id: string; name: string }> {
   const { table, rows } = await tableRows(db, tableId);
   const existing = ownColumns(rows, table.id);
@@ -683,7 +685,7 @@ export async function addColumn(
         : Math.min(position, existing.length),
     );
   }
-  if (planned.fieldType === "formula") {
+  if (planned.fieldType === "formula" && !asItWas) {
     assertCompiles(
       withPlanned(rows, table, [planned], existing.length),
       table.id,

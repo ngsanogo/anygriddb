@@ -588,6 +588,7 @@ export { localizeTemplate } from "./template-words";
 export {
   applyViewConfigPatch,
   filterNamesGone,
+  filterWithin,
   forgetColumnInConfig,
   type FormWindow,
   formWindow,
@@ -612,6 +613,7 @@ export {
   type ViewConfigPatch,
   viewConfigShown,
   viewConfigToRead,
+  viewConfigWithin,
   viewFilter,
   type ViewType,
   withPageSettings,
@@ -999,6 +1001,7 @@ export {
   type SnapshotRowState,
   type SnapshotRole,
   type SnapshotTable,
+  type SnapshotSelection,
 } from "./snapshot";
 
 export { throughViews, viewAllowance, type ViewReach } from "./view-allowance";
