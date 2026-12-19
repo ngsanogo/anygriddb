@@ -8,7 +8,9 @@
 # written after, and the instance is removed with its volumes. Then, for
 # each backup: another one is started empty, with the same settings, the
 # backup is restored into it (scripts/restore.sh), everything is read
-# again and compared, and a row is written.
+# again and compared, and a row is written. The last one is then restored
+# in place: refused under another key, which must leave the instance
+# serving, and given back whole under its own.
 #
 #   scripts/verify/restore.sh             both backups
 #   scripts/verify/restore.sh instance    the instance's own alone
@@ -131,3 +133,23 @@ for maker in "${makers[@]}"; do
   write_row "Written after the restore"
   echo "The backup made by the $maker gave everything back."
 done
+
+echo "== the same backup, in place, under another key"
+sed "s|^AUTH_ENCRYPTION_KEY=.*|AUTH_ENCRYPTION_KEY=$(openssl rand -base64 32)|" \
+  "$work/compose.env" >"$work/other-key.env"
+code=0
+ENV_FILE="$work/other-key.env" \
+  "$root/scripts/restore.sh" --in-place "${backup[0]}" "${options[@]}" || code=$?
+if [[ "$code" -ne 3 ]]; then
+  echo "Under another key, a restore in place ended with $code, not 3." >&2
+  exit 1
+fi
+write_row "Written after the refusal"
+
+echo "== in place, under its own key"
+ENV_FILE="$VERIFY_DIR/compose.env" \
+  "$root/scripts/restore.sh" --in-place "${backup[0]}" "${options[@]}"
+fixture snapshot >"$work/after.json"
+fixture compare "$work/before.json" "$work/after.json"
+write_row "Written after the restore in place"
+echo "Restored in place, the backup gave everything back."
