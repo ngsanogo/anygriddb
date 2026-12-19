@@ -13,6 +13,7 @@ import {
   resolveCommentInputSchema,
   rowsFindInputSchema,
   rowsReadInputSchema,
+  trashInputSchema,
   setLinksInputSchema,
   TABLE_ACTIVITY_MAX,
   tableActivityInputSchema,
@@ -41,6 +42,18 @@ describe("rowsFindInputSchema", () => {
     expect(rowsFindInputSchema.safeParse({ search: "acme" }).success).toBe(
       true,
     );
+  });
+});
+
+describe("trashInputSchema", () => {
+  it("starts at the first deleted row, and refuses a negative offset", () => {
+    expect(trashInputSchema.parse({ tableId: TABLE }).offset).toBe(0);
+    expect(
+      trashInputSchema.parse({ tableId: TABLE, limit: 2, offset: 2 }).offset,
+    ).toBe(2);
+    expect(
+      trashInputSchema.safeParse({ tableId: TABLE, offset: -1 }).success,
+    ).toBe(false);
   });
 });
 

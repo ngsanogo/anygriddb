@@ -1353,6 +1353,7 @@ async function deletedRows(
   tableId: string,
   rowIds: readonly string[] | null,
   limit: number,
+  offset = 0,
 ): Promise<DeletedRow[]> {
   const since = purgeCutoff(new Date(), (await readSettings(db)).trashDays);
   let query = db
@@ -1397,25 +1398,32 @@ async function deletedRows(
         ),
       ),
     )
+    // A row deleted twice shows once, by its last delete.
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("externalWrites as l")
+            .innerJoin("externalWriteSteps as e", (join) =>
+              join.onRef("e.writeId", "=", "l.id").on("e.step", "=", "applied"),
+            )
+            .select("l.id")
+            .whereRef("l.tableId", "=", "w.tableId")
+            .whereRef("l.rowId", "=", "w.rowId")
+            .where("l.action", "=", "delete")
+            .whereRef("l.requestedAt", ">", "w.requestedAt"),
+        ),
+      ),
+    )
     .orderBy("w.requestedAt", "desc")
+    .orderBy("w.id", "desc")
+    .offset(offset)
     .limit(limit);
   if (rowIds) query = query.where("w.rowId", "in", [...rowIds]);
   const rows = await query.execute();
-  // A row deleted twice shows once, by its last delete.
-  const seen = new Set<string>();
-  return rows.flatMap((row) => {
-    if (!row.rowId || seen.has(row.rowId)) return [];
-    seen.add(row.rowId);
-    return [
-      {
-        id: row.id,
-        rowId: row.rowId,
-        oldValue: row.oldValue,
-        requestedAt: row.requestedAt,
-        displayName: row.displayName,
-      },
-    ];
-  });
+  return rows.flatMap(({ rowId, ...row }) =>
+    rowId ? [{ ...row, rowId }] : [],
+  );
 }
 
 /** A client table's row trash, as the trash dialog lists it. */
@@ -1423,9 +1431,10 @@ export async function listExternalTrash(
   db: Database,
   engine: EngineCatalog,
   limit: number,
+  offset = 0,
 ) {
   const primary = engine.table.primaryColumn;
-  const rows = await deletedRows(db, engine.table.id, null, limit);
+  const rows = await deletedRows(db, engine.table.id, null, limit, offset);
   return rows.map((row) => {
     const values = (row.oldValue ?? {}) as Record<string, unknown>;
     const label = primary ? linkKey(ownValue(values, primary)) : null;

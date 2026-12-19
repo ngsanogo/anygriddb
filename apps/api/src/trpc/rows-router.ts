@@ -570,7 +570,14 @@ export const rowsRouter = t.router({
         if (access.table.storage === "external") {
           return {
             own: false,
-            rows: named(await listExternalTrash(ctx.db, engine, input.limit)),
+            rows: named(
+              await listExternalTrash(
+                ctx.db,
+                engine,
+                input.limit,
+                input.offset,
+              ),
+            ),
           };
         }
         return {
@@ -585,6 +592,7 @@ export const rowsRouter = t.router({
               },
               input.limit,
               deletedBy,
+              input.offset,
             ),
           ),
         };

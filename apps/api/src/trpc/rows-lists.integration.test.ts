@@ -104,6 +104,20 @@ describe("lists that read rows, not a window of events", () => {
     expect(page.rows.map((row) => row.rowId)).toEqual([gone]);
   });
 
+  it("lists the next deleted rows from an offset", async () => {
+    const { tableId, ids } = await table(["One", "Two", "Three"]);
+    await owner.call().rows.deleteMany({ tableId, rowIds: ids });
+    const first = await owner.call().rows.trash({ tableId, limit: 2 });
+    const next = await owner
+      .call()
+      .rows.trash({ tableId, limit: 2, offset: 2 });
+    expect(first.rows).toHaveLength(2);
+    expect(next.rows).toHaveLength(1);
+    expect(
+      [...first.rows, ...next.rows].map((row) => row.rowId).sort(),
+    ).toEqual([...ids].sort());
+  });
+
   it("restores several rows at once, one of them deleted and put back since", async () => {
     const { tableId, ids } = await table(["Still", "Restless"]);
     const [still = "", moved = ""] = ids;

@@ -451,6 +451,7 @@ export const restoreRowsInputSchema = z.object({
 export const trashInputSchema = z.object({
   tableId: z.uuid(),
   limit: z.int().min(1).max(200).default(50),
+  offset: z.int().min(0).max(1_000_000).default(0),
 });
 const relationKindSchema = z.enum(["one_to_many", "many_to_many"]);
 
