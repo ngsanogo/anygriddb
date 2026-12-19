@@ -95,9 +95,7 @@ export function CommandPalette() {
       <DialogContent title={t`Go to…`} className="[&>div:last-child]:p-0">
         <Command loop>
           <CommandInput
-            placeholder={
-              base ? t`Table, base, row, or action` : t`Table, base, or action`
-            }
+            placeholder={t`Table, base, row, or action`}
             autoFocus
           />
           <PaletteResults baseId={base?.id} go={go}>

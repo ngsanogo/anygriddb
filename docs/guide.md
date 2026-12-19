@@ -52,7 +52,8 @@ others keep the filter and the fields you set.
 Save a view to open that arrangement of the table again.
 
 The command palette (Ctrl K, or ⌘ K on a Mac) opens a base, a table or a
-view by its name, and finds rows of the open base by a word in them.
+view by its name, and finds a row by a word in it, in the tables you may
+read.
 
 ## Gather bases in a workspace
 

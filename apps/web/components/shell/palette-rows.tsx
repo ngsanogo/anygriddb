@@ -21,6 +21,8 @@ const TYPING_MS = 250;
 type RowHit = {
   tableId: string;
   tableName: string;
+  baseId: string;
+  baseName: string;
   rowId: string;
   label: string;
 };
@@ -36,9 +38,10 @@ type RowSearch =
     };
 
 /**
- * The rows of the open base that hold what is typed, asked of the server
- * a moment after typing stops. Only the answer to what is typed now is
- * given: one to an earlier text is not shown as this one's.
+ * The rows that hold what is typed, asked of the server a moment after
+ * typing stops: of the open base, or of every table the person may read
+ * when none is open. Only the answer to what is typed now is given: one
+ * to an earlier text is not shown as this one's.
  */
 function useRowSearch(baseId: string | undefined, typed: string): RowSearch {
   const api = useTRPC();
@@ -47,12 +50,12 @@ function useRowSearch(baseId: string | undefined, typed: string): RowSearch {
     const timer = setTimeout(() => setAsked(typed), TYPING_MS);
     return () => clearTimeout(timer);
   }, [typed]);
-  const wanted = baseId !== undefined && typed.length >= SEARCH_CHARS;
+  const wanted = typed.length >= SEARCH_CHARS;
   const ready = wanted && asked === typed;
   const found = useQuery({
     ...api.rows.find.queryOptions({
-      baseId: baseId ?? "",
-      search: ready ? asked : "",
+      ...(baseId ? { baseId } : {}),
+      search: ready ? asked : "xx",
     }),
     enabled: ready,
   });
@@ -64,12 +67,12 @@ function useRowSearch(baseId: string | undefined, typed: string): RowSearch {
 }
 
 /**
- * The palette's options, the rows of the open base after them, and what
- * the search of rows says: in text beside the list, never as an option
- * that does nothing.
+ * The palette's options, the rows after them, and what the search of
+ * rows says: in text beside the list, never as an option that does
+ * nothing.
  */
 export function PaletteResults(props: {
-  /** The base on screen; without one, no row is searched. */
+  /** The base on screen; without one, every table the person reads. */
   baseId: string | undefined;
   go: (navigation: () => Promise<void>) => void;
   children: ReactNode;
@@ -86,16 +89,15 @@ export function PaletteResults(props: {
     note =
       rows.searched === 0
         ? t`Rows could not be searched.`
-        : t`Searched ${{ searched: rows.searched }} of the base's ${{ tables: rows.tables }} tables. Open a table to search the others.`;
+        : t`Searched ${{ searched: rows.searched }} of ${{ tables: rows.tables }} tables. Open a table to search the others.`;
   } else if (rows.state === "done" && rows.more) {
     note = t`More rows match. Open a table and search there.`;
   }
-  const { baseId } = props;
   return (
     <>
       <CommandList>
         {props.children}
-        {baseId && hits.length > 0 ? (
+        {hits.length > 0 ? (
           <CommandGroup heading={t`Rows`}>
             {hits.map((hit) => (
               <CommandItem
@@ -106,7 +108,7 @@ export function PaletteResults(props: {
                   props.go(() =>
                     navigate({
                       to: "/b/$baseId/t/$tableId/{-$viewId}",
-                      params: { baseId, tableId: hit.tableId },
+                      params: { baseId: hit.baseId, tableId: hit.tableId },
                       search: { row: hit.rowId },
                     }),
                   )
@@ -115,7 +117,9 @@ export function PaletteResults(props: {
                 <Search className="h-4 w-4 opacity-70" aria-hidden />
                 <span className="truncate">{hit.label}</span>
                 <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                  {hit.tableName}
+                  {props.baseId
+                    ? hit.tableName
+                    : `${hit.tableName} · ${hit.baseName}`}
                 </span>
               </CommandItem>
             ))}
@@ -133,9 +137,7 @@ export function PaletteResults(props: {
               </span>
               <span className="mt-1 block">
                 {note ??
-                  (baseId
-                    ? t`Try another name, or a word from a row of this base.`
-                    : t`Try another table or base name, or open a recent one from home.`)}
+                  t`Try another name, or a word from a row you can read.`}
               </span>
             </span>
           )

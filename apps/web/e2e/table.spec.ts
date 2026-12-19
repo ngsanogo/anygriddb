@@ -502,6 +502,24 @@ test.describe("a field's menu", () => {
     await found.click();
     await expect(palette).toBeHidden();
     await expect(page).toHaveURL(/[?&]row=/);
+    // From home, the same word still finds the row, and a name that only
+    // shares letters with an administration page does not open that page.
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "Hello Mona Menu" }),
+    ).toBeVisible();
+    await page.keyboard.press("Control+k");
+    await expect(typed).toBeVisible();
+    await typed.fill("to send");
+    await expect(found).toBeVisible();
+    await found.click();
+    await expect(palette).toBeHidden();
+    await expect(page).toHaveURL(/[?&]row=/);
+    await page.keyboard.press("Control+k");
+    await typed.fill("Martin");
+    await expect(
+      palette.getByRole("option", { name: /Policy|Politique/ }),
+    ).toHaveCount(0);
 
     expect(blocked).toEqual([]);
   });

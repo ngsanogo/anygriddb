@@ -241,6 +241,18 @@ describe("what takes rows out of a base", () => {
       expect(
         labels(await exporter.call(await bearer(ids.exporter)).rows.find(find)),
       ).toEqual(["Samples 1"]);
+      // Without a base named, the same read: the token that does not
+      // export finds nothing, the session finds the row.
+      const anywhere = { search: "Samples 1" };
+      expect(await member.call(token).rows.find(anywhere)).toEqual({
+        hits: [],
+        more: false,
+        searched: 0,
+        tables: 0,
+      });
+      expect(labels(await member.call().rows.find(anywhere))).toEqual([
+        "Samples 1",
+      ]);
     } finally {
       await give("member", ids.keeps);
     }

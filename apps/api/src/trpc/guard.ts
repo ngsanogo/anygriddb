@@ -9,7 +9,7 @@ import {
   roleGrants,
   tokenMay,
 } from "@anygriddb/core";
-import { demand, demandAll, holds } from "../access/declaration.js";
+import { demand, demandAll, holds, noteDemand } from "../access/declaration.js";
 import {
   assertEnrolled,
   loadBindings,
@@ -223,6 +223,30 @@ export async function tableAccess(
     throw refusal(error, role === null ? absent : undefined);
   }
   return { ...actor, table, role };
+}
+
+/**
+ * Who may search rows: on one base, as that base is reached; without a
+ * base, a person who reads at least one table. The check is noted either
+ * way, so a caller who reads none is refused as every guard refuses.
+ */
+export async function guardFind(
+  ctx: Context,
+  baseId: string | undefined,
+): Promise<Actor> {
+  if (baseId !== undefined) {
+    return guardBase(ctx, baseId, "rows.read", false, "tables");
+  }
+  const actor = await authorize(ctx);
+  refuseToken(ctx, "rows.read");
+  const canRead = actor.bindings.some(
+    (binding) =>
+      roleGrants(binding.role, "rows.read") &&
+      (binding.entrusted == null || binding.entrusted.includes("rows.read")),
+  );
+  noteDemand("rows.read", canRead);
+  if (!canRead) throw new AppError("access_denied");
+  return actor;
 }
 
 export async function guardBase(

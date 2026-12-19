@@ -106,16 +106,16 @@ describe("find rows in a base", () => {
     return findInBase(
       db,
       { userId: owner, bindings: await loadBindings(db, owner) },
-      baseId,
       text,
-      { limit: limit ?? 20 },
+      { limit: limit ?? 20, baseId },
     );
   }
 
   /** A search by someone who holds only `bindings`. */
   async function searchAs(bindings: Binding[], text: string) {
-    return findInBase(db, { userId: owner, bindings }, baseId, text, {
+    return findInBase(db, { userId: owner, bindings }, text, {
       limit: 20,
+      baseId,
     });
   }
 
@@ -130,6 +130,7 @@ describe("find rows in a base", () => {
     ]);
     expect(found.hits.map((hit) => hit.tableName)).toEqual(["Alpha", "Beta"]);
     expect(found.hits.map((hit) => hit.tableId)).toEqual([alpha, beta]);
+    expect(found.hits.every((hit) => hit.baseId === baseId)).toBe(true);
   });
 
   it("stops after a few rows of one table and says more remain", async () => {
@@ -202,10 +203,10 @@ describe("find rows in a base", () => {
     const found = await findInBase(
       db,
       { userId: owner, bindings: await loadBindings(db, owner) },
-      baseId,
       "common",
       {
         limit: 20,
+        baseId,
         now: () => {
           clock += 5_000;
           return clock;
@@ -217,5 +218,105 @@ describe("find rows in a base", () => {
     expect(found.searched).toBe(4);
     expect(found.tables).toBe(7);
     expect(found.hits.map((hit) => hit.tableName)).toEqual(["Gamma", "Delta"]);
+  });
+});
+
+describe("find rows without a base", () => {
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  let owner = "";
+  let first = "";
+  let second = "";
+  let alpha = "";
+  let other = "";
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("findall");
+    db = created.db;
+    close = created.close;
+    const people = await db
+      .insertInto("users")
+      .values({ email: `all-${suffix}@example.com`, displayName: "Finder" })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    owner = people.id;
+    first = (await insertBase(db, owner, { name: "First" })).id;
+    second = (await insertBase(db, owner, { name: "Second" })).id;
+    alpha = (
+      await insertTable(db, owner, {
+        baseId: first,
+        name: "Alpha",
+        columns: [{ name: "name", label: "Name", fieldType: "text" }],
+      })
+    ).id;
+    other = (
+      await insertTable(db, owner, {
+        baseId: second,
+        name: "Other",
+        columns: [{ name: "name", label: "Name", fieldType: "text" }],
+      })
+    ).id;
+    await write(alpha, ["shared alpha"]);
+    await write(other, ["shared other"]);
+  });
+
+  afterAll(async () => {
+    await close?.();
+  });
+
+  async function write(tableId: string, names: readonly string[]) {
+    const table = await findLiveTable(db, tableId);
+    if (!table) throw new Error("missing table");
+    const scope = await loadRowScope(
+      db,
+      { userId: owner, bindings: await loadBindings(db, owner) },
+      table,
+    );
+    await createRows(
+      { db, bus: recordingBus().bus, log: () => undefined },
+      scope,
+      names.map((name) => ({ values: { name } })),
+      { source: "web" },
+    );
+  }
+
+  it("finds a row in each base the reader may read", async () => {
+    const found = await findInBase(
+      db,
+      { userId: owner, bindings: await loadBindings(db, owner) },
+      "shared",
+      { limit: 20 },
+    );
+    expect(found.more).toBe(false);
+    expect(found.hits.map((hit) => hit.label)).toEqual([
+      "shared alpha",
+      "shared other",
+    ]);
+    expect(found.hits.map((hit) => hit.baseName)).toEqual(["First", "Second"]);
+    expect(found.hits.map((hit) => hit.tableId)).toEqual([alpha, other]);
+  });
+
+  it("searches only the tables a role is given on", async () => {
+    const found = await findInBase(
+      db,
+      {
+        userId: owner,
+        bindings: [{ role: "viewer", scope: "table", scopeId: other }],
+      },
+      "shared",
+      { limit: 20 },
+    );
+    expect(found.hits.map((hit) => hit.label)).toEqual(["shared other"]);
+    expect(found.tables).toBe(1);
+  });
+
+  it("returns nothing to someone who may read no table", async () => {
+    const found = await findInBase(
+      db,
+      { userId: owner, bindings: [] },
+      "shared",
+      { limit: 20 },
+    );
+    expect(found).toEqual({ hits: [], more: false, searched: 0, tables: 0 });
   });
 });

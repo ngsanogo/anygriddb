@@ -121,6 +121,7 @@ import {
   assertGrants,
   authorize,
   guardBase,
+  guardFind,
   guardTable,
   guardTableRows,
   handle,
@@ -352,32 +353,27 @@ export const rowsRouter = t.router({
       }),
     ),
   /**
-   * Rows of one base that hold the text, in the tables this person may
-   * read. A role on one table is enough to search that table. Rows read
-   * through a token are an extraction, as every read of rows is: a token
-   * reads with the roles that export, and so searches only their tables.
+   * Rows that hold the text, in the tables this person may read: of one
+   * base, or of every base they read when none is named. A role on one
+   * table is enough to search that table. Rows read through a token are
+   * an extraction, as every read of rows is: a token reads with the roles
+   * that export, and so searches only their tables.
    */
   find: asking({ asks: ["rows.read"], also: ["data.export"] })
     .input(rowsFindInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
-        const access = await guardBase(
-          ctx,
-          input.baseId,
-          "rows.read",
-          false,
-          "tables",
-        );
+        const access = await guardFind(ctx, input.baseId);
         return findInBase(
           ctx.db,
           {
             userId: access.user.id,
             bindings: readingBindings(ctx.tokenScope, access.bindings),
           },
-          input.baseId,
           input.search,
           {
             limit: input.limit,
+            ...(input.baseId ? { baseId: input.baseId } : {}),
             ...(ctx.readBudget ? { budget: ctx.readBudget } : {}),
           },
         );

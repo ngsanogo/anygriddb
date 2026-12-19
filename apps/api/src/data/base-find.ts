@@ -62,6 +62,8 @@ const LABEL_CHARS = 160;
 export type FindHit = {
   tableId: string;
   tableName: string;
+  baseId: string;
+  baseName: string;
   rowId: string;
   label: string;
 };
@@ -83,39 +85,56 @@ type TableHits = {
 };
 
 /**
- * Rows of one base whose stored fields hold `search`, among the tables
- * this reader may read: through a token, the bindings it reads with
- * (`readingBindings`), so only the roles that export. Each table is the
- * grid's own read, so a field or a row they cannot see stays out. At most `limit` hits, a few rows a table,
- * from the first tables in the base's order: `limit` tables at most,
- * a few at once, none started once the search has taken its time.
+ * Rows whose stored fields hold `search`, among the tables this reader
+ * may read: of one base, or of every live base when `baseId` is left
+ * out. Through a token, the bindings it reads with (`readingBindings`),
+ * so only the roles that export. Each table is the grid's own read, so a
+ * field or a row they cannot see stays out. At most `limit` hits, a few
+ * rows a table, from the first tables in order (a base's tables in its
+ * own order; without a base, bases in the order they were made): `limit`
+ * tables at most, a few at once, none started once the search has taken
+ * its time.
  */
 export async function findInBase(
   db: Database,
   reader: Reader,
-  baseId: string,
   search: string,
   options: {
     limit: number;
+    baseId?: string;
     budget?: ReadBudget;
     now?: () => number;
   },
 ): Promise<FindPage> {
-  const { limit, budget, now = Date.now } = options;
-  const tables = await db
+  const { limit, baseId, budget, now = Date.now } = options;
+  let query = db
     .selectFrom("dataTables as t")
     .innerJoin("bases as b", "b.id", "t.baseId")
-    .select(["t.id", "t.name"])
-    .where("t.baseId", "=", baseId)
+    .select(["t.id", "t.name", "t.baseId", "b.name as baseName"])
     .where(liveTable("t"))
-    .where(liveBase("b"))
+    .where(liveBase("b"));
+  if (baseId !== undefined) {
+    query = query.where("t.baseId", "=", baseId);
+  } else {
+    const scoped = [
+      ...new Set(reader.bindings.map((binding) => binding.scopeId)),
+    ];
+    if (scoped.length === 0) {
+      return { hits: [], more: false, searched: 0, tables: 0 };
+    }
+    query = query.where((eb) =>
+      eb.or([eb("t.id", "in", scoped), eb("t.baseId", "in", scoped)]),
+    );
+  }
+  const tables = await query
+    .orderBy("b.createdAt")
     .orderBy("t.position")
     .orderBy("t.name")
     .orderBy("t.id")
     .execute();
   const readable = tables.filter((table) =>
     roleGrants(
-      effectiveTableRole(reader.bindings, table.id, baseId),
+      effectiveTableRole(reader.bindings, table.id, table.baseId),
       "rows.read",
     ),
   );
@@ -157,6 +176,8 @@ export async function findInBase(
         page.hits.push({
           tableId: table.id,
           tableName: table.name,
+          baseId: table.baseId,
+          baseName: table.baseName,
           rowId: row.id,
           label: clip(rowLabel(row, result.label, result.names)),
         });
