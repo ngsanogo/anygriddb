@@ -8,11 +8,8 @@ const CLOCK_STEPS = [1, 5, 15, 30]
   .map((minutes) => minutes * MINUTE)
   .concat([1, 2, 3, 6, 12].map((hours) => hours * HOUR));
 
-/**
- * How far apart, in seconds, the figures of an axis of durations stand: by
- * hours or minutes rather than thousands of seconds, `figures` at most.
- */
-export function durationStep(greatest: number, figures: number): number {
+/** How far apart the figures stand, `figures` of them at most. */
+function durationStep(greatest: number, figures: number): number {
   const fits = (step: number) => greatest / step <= figures;
   const clock = CLOCK_STEPS.find(fits);
   if (clock !== undefined) return clock;
@@ -20,6 +17,22 @@ export function durationStep(greatest: number, figures: number): number {
     const step = [1, 2, 5].map((days) => days * scale).find(fits);
     if (step !== undefined) return step;
   }
+}
+
+/**
+ * Where an axis of durations writes its figures, in seconds: by minutes,
+ * hours, or days rather than by thousands of seconds, the last one at its
+ * end.
+ */
+export function durationAxis(
+  greatest: number,
+  figures: number,
+): { interval: number; max: number } {
+  const interval = durationStep(greatest, figures);
+  return {
+    interval,
+    max: Math.max(1, Math.ceil(greatest / interval)) * interval,
+  };
 }
 
 /**

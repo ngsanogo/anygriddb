@@ -134,13 +134,11 @@ describe("chartOption", () => {
       { name: "Grace", values: [7_200, 9_000] },
     ];
     const step = (stacked: boolean, durations = true) =>
-      (
-        chartOption(data({ series }), { ...context, durations, stacked })
-          .yAxis as { interval?: number }
-      ).interval;
-    expect(step(true)).toBe(3_600);
-    expect(step(false)).toBe(1_800);
-    expect(step(true, false)).toBeUndefined();
+      chartOption(data({ series }), { ...context, durations, stacked })
+        .yAxis as { interval?: number; max?: number };
+    expect(step(true)).toMatchObject({ interval: 3_600, max: 5 * 3_600 });
+    expect(step(false)).toMatchObject({ interval: 1_800, max: 9_000 });
+    expect(step(true, false)).not.toHaveProperty("interval");
   });
 
   it("writes a value beside its bar as its field is, short past ten thousand", () => {

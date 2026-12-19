@@ -20,7 +20,7 @@ import { useLingui } from "@lingui/react/macro";
 import { watched } from "../../lib/narrow-screen";
 import { sortRows } from "../../lib/sort-rows";
 import { SortHeader, useColumnSort } from "../sort-header";
-import { axisFormat, durationStep } from "./axis-format";
+import { axisFormat, durationAxis } from "./axis-format";
 import { measureAddsUp } from "./widget-view";
 import type { DateSpan } from "./span-label";
 import { ChartLegend } from "./chart-legend";
@@ -520,12 +520,7 @@ export function chartOption(
       ? { max: 100, interval: figures >= 4 ? 25 : 50 }
       : {}),
     ...(context.durations
-      ? {
-          interval: durationStep(
-            greatestDrawn(drawn, stacked),
-            horizontal ? figures : 5,
-          ),
-        }
+      ? durationAxis(greatestDrawn(drawn, stacked), horizontal ? figures : 5)
       : {}),
     splitLine: { lineStyle: { color: colors.grid, width: 1, type: "solid" } },
     axisLabel: { ...text, formatter: compact },
