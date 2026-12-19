@@ -13,7 +13,12 @@ import {
   type TaskList,
   type WorkerEvents,
 } from "graphile-worker";
-import { KEEP_ALIVE, POOL_WAIT_MS, SESSION_OPTIONS } from "@anygriddb/db";
+import {
+  ANSWER_MS,
+  KEEP_ALIVE,
+  POOL_WAIT_MS,
+  SESSION_OPTIONS,
+} from "@anygriddb/db";
 import pg from "pg";
 
 export type QueueLog = {
@@ -67,22 +72,73 @@ export function queueLogger(log: QueueLog): Logger {
 }
 
 /**
+ * Gives each statement of a connection the wait a request's has: past the
+ * server's own limit and the grace, the connection is closed rather than
+ * kept for a server that may never speak again, where `statement_timeout`
+ * never fires. The statement then fails as one that timed out, whichever way
+ * it was asked: graphile-worker sends such a one again, and no other.
+ */
+function giveUpUnanswered(client: pg.PoolClient): void {
+  const send = client.query.bind(client) as (...args: unknown[]) => unknown;
+  const query = (...args: unknown[]): unknown => {
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      // With a statement in flight the driver closes the socket at once,
+      // and fails the statement.
+      void client.end().catch(() => undefined);
+    }, ANSWER_MS);
+    const failure = (error: unknown): unknown =>
+      late
+        ? Object.assign(
+            new Error("The database left a statement unanswered", {
+              cause: error,
+            }),
+            { code: "ETIMEDOUT" },
+          )
+        : error;
+    const callback = args.at(-1);
+    if (typeof callback === "function") {
+      return send(...args.slice(0, -1), (error: unknown, result: unknown) => {
+        clearTimeout(timer);
+        (callback as (error: unknown, result: unknown) => void)(
+          error ? failure(error) : error,
+          result,
+        );
+      });
+    }
+    return (send(...args) as Promise<unknown>)
+      .catch((error: unknown) => {
+        throw failure(error);
+      })
+      .finally(() => {
+        clearTimeout(timer);
+      });
+  };
+  client.query = query as typeof client.query;
+}
+
+/**
  * The pool the queue signs in with. A server that accepts the connection
  * and never finishes signing in is given up, after the same wait as a
  * request: the start waits for this pool, and would otherwise wait for as
  * long as the server said nothing. The wait is set after the caller's
- * fields, so one of them cannot turn it off.
+ * fields, so one of them cannot turn it off. A statement the server then
+ * leaves unanswered is given up the same way a request's is.
  */
 export function openQueuePool(
   connectionString: string,
   fields: pg.PoolConfig,
   waitMs = POOL_WAIT_MS,
 ): pg.Pool {
-  return new pg.Pool({
+  const pool = new pg.Pool({
     ...fields,
     connectionString,
     connectionTimeoutMillis: waitMs,
   });
+  // Said of each connection once, before the pool gives it to anyone.
+  pool.on("connect", giveUpUnanswered);
+  return pool;
 }
 
 /**
@@ -182,8 +238,8 @@ export async function startQueue(options: {
     options: `${SESSION_OPTIONS} -c idle_in_transaction_session_timeout=60s`,
     statement_timeout: 60_000,
     lock_timeout: 15_000,
-    // The runners wait on their connections between jobs: a server gone
-    // without a word is found by the system, not by a job that never comes.
+    // Idle, a server gone without a word is found by the system. A
+    // statement already sent is given up by the pool's own wait.
     ...KEEP_ALIVE,
   });
   const failed = (error: Error) => {

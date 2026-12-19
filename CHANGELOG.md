@@ -25,6 +25,9 @@ first.
 - A grid's middle row height is "Medium" (it said "Average"), and a
   gallery's picture that covers its card is set to "Fill" (it said "Cover",
   the name of the field above it).
+- A job whose database keeps the connection and stops answering is given
+  up after 65 seconds, as a request already was. The jobs that follow are
+  no longer held until the process is restarted.
 
 ## 0.29.9 - 2026-12-19
 
