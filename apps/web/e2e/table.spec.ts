@@ -253,15 +253,32 @@ test.describe("a field's menu", () => {
     await expect(page.getByLabel("Operator")).toHaveCount(0);
     await page.keyboard.press("Escape");
 
-    // A condition with nothing typed yet asks nothing: every row shows,
-    // and a row is added as before. A number took the empty value of
-    // its condition, and the row was refused whole.
+    // A condition with nothing typed filters nothing, and is not kept as a
+    // filter: every row shows, and a row is added as before.
     await fieldMenu(page, "Amount", "Filter by this field");
     await page.getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(page.getByRole("button", { name: "1 filter" })).toBeVisible();
+    await expect(filterButton).toBeVisible();
     await expect(names).toHaveCount(4);
     await page.getByRole("button", { name: "Add a row", exact: true }).click();
     await expect(names).toHaveCount(5);
+
+    // What is no number is said beside it, and the filter stays open: it
+    // applied, and showed every row. Another operator keeps what was typed,
+    // and Enter applies it.
+    await fieldMenu(page, "Amount", "Filter by this field");
+    const value = page.getByRole("textbox", { name: "Value" });
+    await value.fill("ten");
+    await value.press("Enter");
+    await expect(value).toHaveAttribute("aria-invalid", "true");
+    await expect(value).toHaveAccessibleDescription(
+      "“Amount” takes a number, such as 1234.5",
+    );
+    await value.fill("10");
+    await page.getByLabel("Operator").selectOption({ label: ">" });
+    await expect(value).toHaveValue("10");
+    await value.press("Enter");
+    await expect(value).toBeHidden();
+    await expect(names).toHaveText(["Bravo", "Charlie"]);
     await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(names).toHaveCount(5);
 
@@ -441,11 +458,22 @@ test.describe("a field's menu", () => {
     await expect(header("Name")).not.toHaveCSS("position", "sticky");
     await page.setViewportSize({ width: 1280, height: 720 });
 
-    // Rows coloured by rules: the first rule a row matches tints its
-    // margin.
+    // A look at the rules leaves the colour by field as it is: it went as
+    // soon as they were opened.
+    await page.getByRole("button", { name: "Colour", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Status", exact: true }).click();
     await page.getByRole("button", { name: "Colour", exact: true }).click();
     await page.getByRole("menuitem", { name: "Edit colour rules" }).click();
     const rules = page.getByRole("dialog", { name: "Colour rules" });
+    await rules.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Colour", exact: true }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Status ✓" }),
+    ).toBeVisible();
+
+    // Rows coloured by rules: the first rule a row matches tints its
+    // margin.
+    await page.getByRole("menuitem", { name: "Edit colour rules" }).click();
     await rules.getByRole("button", { name: "Add a colour rule" }).click();
     await rules.getByLabel("Operator").selectOption({ label: "is" });
     await rules.getByLabel("Value").fill("Alpha");

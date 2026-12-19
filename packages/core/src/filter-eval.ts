@@ -10,6 +10,7 @@ import {
   OPERATORS_BY_KIND,
   attributeOf,
   calendarPeriod,
+  filterNumber,
   isFilterGroup,
   type DateFilterValue,
   type FilterCondition,
@@ -17,7 +18,7 @@ import {
   type FilterKind,
   type FilterValue,
 } from "./filter";
-import { compareDecimals, numberToDecimal, toDecimalString } from "./decimal";
+import { compareDecimals, numberToDecimal } from "./decimal";
 import { isIsoDate } from "./iso-date";
 import { readNumberText } from "./typed-text";
 
@@ -197,13 +198,9 @@ function numberOf(x: unknown): string | null {
   return null;
 }
 
-/** A condition's number as the SQL binds it (`numberValue`, filter-sql). */
+/** A condition's number as the SQL binds it. */
 function conditionNumber(value: unknown): string | null {
-  if (typeof value === "number") return numberToDecimal(value) ?? null;
-  if (typeof value === "string" && value.trim() !== "") {
-    return toDecimalString(value) ?? null;
-  }
-  return null;
+  return filterNumber(value) ?? null;
 }
 
 function numberCondition(

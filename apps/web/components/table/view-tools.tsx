@@ -19,10 +19,10 @@ import { useLingui } from "@lingui/react/macro";
 import { EyeOff, Filter, Palette, Pencil, Plus, Rows3, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
+import { useLocale } from "../../lib/i18n";
 import { raw } from "../../lib/known-text";
 import { FieldIcon } from "../fields/field-meta";
 import {
-  countConditions,
   DATE_MODE_LABELS,
   FilterBuilder,
   OPERATOR_LABELS,
@@ -33,6 +33,12 @@ import {
   filterChips,
   withoutChip,
 } from "./filter-chips";
+import {
+  appliedFilter,
+  countApplied,
+  shownFilterValue,
+  unreadNumber,
+} from "./filter-values";
 
 /** A button of the view's bar, marked while what it sets is in use. */
 export function ToolButton({
@@ -200,7 +206,14 @@ export function FilterControl(props: {
 }) {
   const { t } = useLingui();
   const { draft } = props;
-  const filterCount = countConditions(props.filter);
+  const filterCount = countApplied(props.filter);
+  // What was typed for a number and is none keeps the filter open, where
+  // the condition says so: applied, it would show every row.
+  const apply = () => {
+    if (unreadNumber(draft, props.columns) !== undefined) return;
+    props.onFilter(appliedFilter(draft));
+    props.onOpenChange(false);
+  };
   const filterLabel =
     filterCount > 0
       ? plural(filterCount, { one: "# filter", other: "# filters" })
@@ -232,41 +245,43 @@ export function FilterControl(props: {
         </ToolButton>
       </PopoverTrigger>
       <PopoverContent className="w-[40rem] max-w-[95vw]">
-        <FilterBuilder
-          group={draft}
-          columns={props.columns}
-          people={props.people}
-          onChange={props.onDraft}
-        />
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2">
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Checkbox
-              checked={props.disabled}
-              onChange={(event) =>
-                props.onDisabled(event.target.checked ? true : null)
-              }
-            />
-            {t`Disable filters`}
-          </label>
-          <div className="flex gap-2">
-            <Button
-              size="xs"
-              variant="ghost"
-              onClick={() => props.onFilter(null)}
-            >
-              {t`Clear`}
-            </Button>
-            <Button
-              size="xs"
-              onClick={() => {
-                props.onFilter(draft.conditions.length > 0 ? draft : null);
-                props.onOpenChange(false);
-              }}
-            >
-              {t`Apply`}
-            </Button>
+        {/* Enter in a value applies, as the button does. */}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            apply();
+          }}
+        >
+          <FilterBuilder
+            group={draft}
+            columns={props.columns}
+            people={props.people}
+            onChange={props.onDraft}
+          />
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2">
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Checkbox
+                checked={props.disabled}
+                onChange={(event) =>
+                  props.onDisabled(event.target.checked ? true : null)
+                }
+              />
+              {t`Disable filters`}
+            </label>
+            <div className="flex gap-2">
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => props.onFilter(null)}
+              >
+                {t`Clear`}
+              </Button>
+              <Button size="xs" type="submit">
+                {t`Apply`}
+              </Button>
+            </div>
           </div>
-        </div>
+        </form>
       </PopoverContent>
     </Popover>
   );
@@ -284,6 +299,7 @@ export function ActiveFilters(props: {
   onFilter: (filter: FilterGroup | null) => void;
 }) {
   const { t } = useLingui();
+  const { locale } = useLocale();
   const { conjunction: joined, chips } = filterChips(props.filter);
   if (chips.length === 0) return null;
   const chipWords: ChipWords = {
@@ -322,7 +338,16 @@ export function ActiveFilters(props: {
                 : [
                     columnLabel(chip.condition.column),
                     t(OPERATOR_LABELS[chip.condition.op]),
-                    chipValueText(chip.condition.value, chipWords),
+                    chipValueText(
+                      shownFilterValue(
+                        chip.condition.value,
+                        props.columns.find(
+                          (column) => column.name === chip.condition.column,
+                        ),
+                        locale,
+                      ),
+                      chipWords,
+                    ),
                   ]
                     .filter(Boolean)
                     .join(" ")}
@@ -551,12 +576,8 @@ export function ColorControl(props: {
         ) : null}
         <DropdownMenuSection title={t`By rules`}>
           <DropdownMenuItem
-            onSelect={() => {
-              if (color?.mode !== "rules") {
-                props.onColor({ mode: "rules", rules: [] });
-              }
-              props.onEditRules();
-            }}
+            // The colour by field stays until rules are saved in its place.
+            onSelect={() => props.onEditRules()}
           >
             {t`Edit colour rules`}
             {color?.mode === "rules" ? " ✓" : ""}

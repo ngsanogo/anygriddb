@@ -1959,6 +1959,30 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     ).toBeVisible();
     await page.keyboard.press("Escape");
     expect((await rowById(page, tableId, rowId)).qty).toBe("1.234");
+
+    // A filter reads the comma as a cell does, and shows it. Kept as text,
+    // it said it filtered and showed every row.
+    const filterOn = async (value: string) => {
+      await page.getByRole("button", { name: /^(1 filtre|Filtrer)$/ }).click();
+      const add = page.getByRole("button", { name: "Ajouter une condition" });
+      const typed = page.getByRole("textbox", { name: "Valeur" });
+      if ((await typed.count()) === 0) {
+        await add.click();
+        await page
+          .getByLabel("Champ", { exact: true })
+          .selectOption({ label: "qty" });
+      }
+      await typed.fill(value);
+      await typed.press("Enter");
+      await expect(add).toBeHidden();
+      await expect(
+        page.getByRole("group", { name: "Filtres actifs" }),
+      ).toContainText(`qty est ${value}`);
+    };
+    await filterOn("2,5");
+    await expect(cellOf("qty")).toHaveCount(0);
+    await filterOn("1,234");
+    await expect(cellOf("qty")).toContainText("1,234");
   });
 
   test("adds one row for a double click, and two for two clicks", async ({

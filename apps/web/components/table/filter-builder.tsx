@@ -21,7 +21,16 @@ import { useRowStates } from "../fields/use-row-states";
 import { useLingui } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
+import { useId, useState } from "react";
+import { useRefusedText } from "../../lib/cell-reading";
+import { useLocale } from "../../lib/i18n";
 import { raw } from "../../lib/known-text";
+import {
+  carriedValue,
+  filterNumberText,
+  typedAs,
+  typedFilterNumber,
+} from "./filter-values";
 
 export const OPERATOR_LABELS: Record<FilterOperator, MessageDescriptor> = {
   is: msg`is`,
@@ -148,6 +157,58 @@ export function newCondition(column: CatalogColumn): FilterCondition {
   return { column: column.name, op, value: defaultValue(column, op) };
 }
 
+/**
+ * A number a condition compares with, typed as a cell's is: with the
+ * decimal mark of the reader's language, or as hours and minutes. What
+ * does not read stays as typed, and says what to write.
+ */
+function NumberInput(props: {
+  column: CatalogColumn;
+  label: string;
+  className: string;
+  value: string | number;
+  onChange: (value: string) => void;
+}) {
+  const { column, value } = props;
+  const { locale } = useLocale();
+  const refusedText = useRefusedText();
+  const noteId = useId();
+  // The text typed last, while the value is still the one it gave: "1," is
+  // on its way to "1,5", and is not written again as "1".
+  const [typed, setTyped] = useState({ text: "", value: "" });
+  const text =
+    value === ""
+      ? ""
+      : typed.value === value
+        ? typed.text
+        : filterNumberText(value, column, locale);
+  const unread =
+    text.trim() !== "" && typedFilterNumber(text, column, locale) === undefined;
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <Input
+        aria-label={props.label}
+        aria-invalid={unread || undefined}
+        aria-describedby={unread ? noteId : undefined}
+        className={props.className}
+        inputMode={typedAs(column) === "number" ? "decimal" : undefined}
+        value={text}
+        onChange={(event) => {
+          const next = event.target.value;
+          const read = typedFilterNumber(next, column, locale) ?? next;
+          setTyped({ text: next, value: read });
+          props.onChange(read);
+        }}
+      />
+      {unread ? (
+        <span id={noteId} className="max-w-60 text-xs text-danger">
+          {refusedText(column.label, undefined, typedAs(column))}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function ValueInput({
   column,
   condition,
@@ -179,24 +240,34 @@ function ValueInput({
   if (op === "is_between") {
     const ends = Array.isArray(value) && value.length === 2 ? value : ["", ""];
     const dates = column.kind === "date" || column.kind === "datetime";
-    const end = (index: 0 | 1, label: string) => (
-      <Input
-        type={dates ? "date" : "text"}
-        inputMode={dates ? undefined : "decimal"}
-        aria-label={label}
-        className={dates ? "h-8 w-40" : "h-8 w-28"}
-        value={ends[index] ?? ""}
-        onChange={(event) => {
-          const next = [...ends];
-          next[index] = event.target.value;
-          onChange(next);
-        }}
-      />
-    );
+    const end = (index: 0 | 1, label: string) => {
+      const change = (text: string) => {
+        const next = [...ends];
+        next[index] = text;
+        onChange(next);
+      };
+      return dates ? (
+        <Input
+          type="date"
+          aria-label={label}
+          className="h-8 w-40"
+          value={ends[index] ?? ""}
+          onChange={(event) => change(event.target.value)}
+        />
+      ) : (
+        <NumberInput
+          column={column}
+          label={label}
+          className="h-8 w-28"
+          value={ends[index] ?? ""}
+          onChange={change}
+        />
+      );
+    };
     return (
-      <div className="flex items-center gap-1 text-sm">
+      <div className="flex items-start gap-1 text-sm">
         {end(0, t`From`)}
-        <span className="text-muted-foreground">{t`and`}</span>
+        <span className="pt-1.5 text-muted-foreground">{t`and`}</span>
         {end(1, t`To`)}
       </div>
     );
@@ -341,18 +412,24 @@ function ValueInput({
       </Select>
     );
   }
+  const written =
+    typeof value === "string" || typeof value === "number" ? value : "";
+  if (column.kind === "number") {
+    return (
+      <NumberInput
+        column={column}
+        label={t`Value`}
+        className="h-8 w-40"
+        value={written}
+        onChange={onChange}
+      />
+    );
+  }
   return (
     <Input
       aria-label={t`Value`}
       className="h-8 w-40"
-      inputMode={column.kind === "number" ? "decimal" : undefined}
-      value={
-        typeof value === "string" || typeof value === "number"
-          ? String(value)
-          : ""
-      }
-      // A number stays the text that was typed: the server reads it as an
-      // exact decimal, and "1." must survive on the way to "1.5".
+      value={String(written)}
       onChange={(event) => onChange(event.target.value)}
     />
   );
@@ -479,10 +556,11 @@ export function FilterBuilder({
                     value={node.op}
                     onChange={(event) => {
                       const op = event.target.value as FilterOperator;
+                      const fresh = defaultValue(column, op);
                       update(index, {
                         column: node.column,
                         op,
-                        value: defaultValue(column, op),
+                        value: carriedValue(column, node, op, fresh) ?? fresh,
                       });
                     }}
                   >

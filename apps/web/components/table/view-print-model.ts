@@ -1,4 +1,5 @@
 import {
+  awaitsValue,
   type FilterCondition,
   type FilterGroup,
   isFilterGroup,
@@ -54,6 +55,8 @@ export type FilterWords = ChipWords & {
   or: string;
   field: (name: string) => string;
   operator: (op: FilterCondition["op"]) => string;
+  /** The condition's value, its numbers as the reader's language writes them. */
+  value: (condition: FilterCondition) => FilterCondition["value"];
 };
 
 /**
@@ -72,10 +75,11 @@ export function filterSentence(
         const inner = filterSentence(node, words);
         return inner && node.conditions.length > 1 ? `(${inner})` : inner;
       }
+      if (awaitsValue(node)) return "";
       return [
         words.field(node.column),
         words.operator(node.op),
-        chipValueText(node.value, words),
+        chipValueText(words.value(node), words),
       ]
         .filter(Boolean)
         .join(" ");

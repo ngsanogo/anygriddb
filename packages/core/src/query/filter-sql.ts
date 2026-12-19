@@ -1,9 +1,9 @@
-import { numberToDecimal, toDecimalString } from "../decimal";
 import {
   OPERATORS_BY_KIND,
   attributeOf,
   awaitsValue,
   calendarPeriod,
+  filterNumber,
   isFilterGroup,
   type DateFilterValue,
   type FilterCondition,
@@ -186,17 +186,6 @@ function listValue(
   return items.map((item) => (item === "me" && me ? me : item));
 }
 
-/** A filter's number, kept exact: it is bound as text and cast to numeric. */
-function numberValue(value: FilterValue | undefined): string | undefined {
-  if (typeof value === "number") {
-    return numberToDecimal(value);
-  }
-  if (typeof value === "string" && value.trim() !== "") {
-    return toDecimalString(value);
-  }
-  return undefined;
-}
-
 type DateRange = { start: string; end: string };
 
 /** A calendar day, bound and cast to the engine's date. */
@@ -270,7 +259,7 @@ function betweenSql(
   if (ref.kind === "number") {
     subject = x;
     bound = (end) => {
-      const number = numberValue(end);
+      const number = filterNumber(end);
       return number === undefined
         ? undefined
         : d.numberParam(ctx.params.bind(number));
@@ -533,7 +522,7 @@ export function compileCondition(
       }
     }
     case "number": {
-      const number = numberValue(value);
+      const number = filterNumber(value);
       if (number === undefined) {
         return unusable(ctx, condition);
       }
@@ -714,6 +703,8 @@ const SEARCHED_KINDS: ReadonlySet<string> = new Set([
  * a point, an exponent (`1e+20`, `1.0E+20`), `NaN`, `Inf`, `Infinity`.
  */
 const NUMBER_TEXT = /^[0-9.+\-aefinty]+$/i;
+/** A decimal written with a comma, whole or still being typed. */
+const DECIMAL_COMMA = /^[+-]?\d+,\d*$/;
 /** Every character a day's text holds: `YYYY-MM-DD`. */
 const DATE_TEXT = /^[0-9-]+$/;
 
@@ -742,8 +733,10 @@ export function compileSearch(
   if (!text) {
     return null;
   }
+  // `11,5` is how many languages write the 11.5 a number's text holds.
+  const number = DECIMAL_COMMA.test(text) ? text.replace(",", ".") : text;
   const searched = [...ctx.columns.values()].filter((ref) =>
-    mayHold(ref.kind, text),
+    mayHold(ref.kind, ref.kind === "number" ? number : text),
   );
   // With nothing to search, the text is not bound: a parameter no statement
   // reads has no type, and PostgreSQL refuses the whole statement (42P18).
@@ -752,12 +745,18 @@ export function compileSearch(
     return "(1 = 0)";
   }
   const d = ctx.d;
-  const pattern = d.textParam(
-    ctx.params.bind(likePattern(text, "contains", d)),
-  );
+  const bound = new Map<string, string>();
+  const holds = (looked: string) => {
+    const pattern =
+      bound.get(looked) ??
+      d.textParam(ctx.params.bind(likePattern(looked, "contains", d)));
+    bound.set(looked, pattern);
+    return pattern;
+  };
   const parts: string[] = [];
   for (const ref of searched) {
     const x = refSql(ref.name);
+    const pattern = holds(ref.kind === "number" ? number : text);
     switch (ref.kind) {
       case "text":
         parts.push(d.like(x, pattern));

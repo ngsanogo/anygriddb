@@ -91,6 +91,7 @@ describe("a number condition, read in the application as the SQL reads it", () =
     expect(test("5", "is", "5.")).toBe(true);
     expect(test(1000, "gte", "1E3")).toBe(true);
     expect(test("0", "is", "0e9999")).toBe(true);
+    expect(test("11.5", "is", "11,5")).toBe(true);
     // Past what a float tells apart.
     expect(test("12345678901234567890", "is", "12345678901234567891")).toBe(
       false,

@@ -37,6 +37,22 @@ describe("filterChips", () => {
     expect(chips[1]).toMatchObject({ kind: "group", count: 2 });
   });
 
+  it("gives no chip to a condition still waiting for its value", () => {
+    const { chips } = filterChips({
+      conjunction: "and",
+      conditions: [
+        { column: "cost", op: "is", value: "" },
+        { column: "status", op: "is", value: "Done" },
+        {
+          conjunction: "or",
+          conditions: [{ column: "owner", op: "is_any_of", value: [] }],
+        },
+      ],
+    });
+    // The chip keeps its condition's place, which its cross removes.
+    expect(chips).toMatchObject([{ kind: "condition", index: 1 }]);
+  });
+
   it("removes a top-level chip, the group with all it holds", () => {
     expect(withoutChip(filter, 1)).toEqual({
       conjunction: "or",
