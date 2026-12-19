@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.29.9 - 2026-12-19
+
 ### Security
 
 - A shared view that some members are limited to is their rule, and only
