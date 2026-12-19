@@ -139,6 +139,12 @@ services:
           echo "Move it to PostgreSQL 18 first: scripts/upgrade-postgres.sh (docs/operations.md)." >&2
           exit 1
         fi
+        # That script's mark, until the new cluster holds all of the old.
+        if [ -f /new/.ag-moving ] && [ -z "$$ANYGRIDDB_PG_UPGRADE" ]; then
+          echo "The move to PostgreSQL 18 stopped midway: volume postgres_18 holds part of the data, postgres_data all of it." >&2
+          echo "Run scripts/upgrade-postgres.sh again: it starts over (docs/operations.md)." >&2
+          exit 1
+        fi
         # On a new cluster only: `postgres` is the cluster's own superuser,
         # and AnyGridDB would sign in as it. A cluster that exists keeps
         # the role it was made with, and is told so in Health.

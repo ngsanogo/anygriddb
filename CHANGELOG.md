@@ -35,6 +35,11 @@ first.
   once the database in service was gone, and left the instance stopped; it now
   refuses (status 3) and changes nothing. Its options are also taken before the
   backup's folder, where they ended on "cd: --: invalid option".
+- A move from PostgreSQL 17 to 18 that stops midway (no room left, the
+  machine off) no longer leaves a new database that the stack would start on
+  with part of the data, or none. The stack refuses it and says what to do,
+  and `scripts/upgrade-postgres.sh`, run again, starts over from the old
+  volume, which it never changes.
 - A backup, a restore or the move to PostgreSQL 18 stopped by a missing
   setting ends as a failure (status 1) under the bash of macOS. It said so
   in words and ended with 0, which a scheduled task takes for a backup made.
