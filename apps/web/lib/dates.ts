@@ -13,11 +13,9 @@ import {
   toZoned,
   type DateValue,
 } from "@anygriddb/ui";
-import type { DateFormat } from "@anygriddb/core";
+import type { DateFormat, Locale } from "@anygriddb/core";
 import type { CatalogColumn } from "./types";
 import { intlLocale } from "./format";
-
-type Locale = "fr" | "en";
 
 /** A field's date settings, from its configuration. */
 export function dateFormatOf(column: CatalogColumn): DateFormat {

@@ -3,12 +3,17 @@
  * mark of their language and their time zone, and what they are told when
  * a value is refused.
  */
-import type { CellRefusal, DayOrder, DecimalMark } from "@anygriddb/core";
+import {
+  isLocale,
+  type CellRefusal,
+  type DayOrder,
+  type DecimalMark,
+  type Locale,
+} from "@anygriddb/core";
 import { getLocalTimeZone } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
-
-type Locale = "fr" | "en";
+import { intlLocale } from "./format";
 
 /** What a value is read with: a reader's language, or a link's canonical text. */
 export type Reading = {
@@ -17,15 +22,43 @@ export type Reading = {
   timeZone: string;
 };
 
+/** The decimal mark `Intl` uses for this language. */
+function decimalMarkOf(locale: Locale): DecimalMark {
+  const mark = new Intl.NumberFormat(intlLocale(locale))
+    .formatToParts(1.1)
+    .find((part) => part.type === "decimal")?.value;
+  return mark === "," ? "," : ".";
+}
+
+/**
+ * English dates are written both ways, so a typed date stays unset. The
+ * other languages put the day before the month, as their own tags do.
+ */
+function dayFirst(locale: Locale): boolean {
+  if (locale === "en") return false;
+  const parts = new Intl.DateTimeFormat(intlLocale(locale), {
+    day: "numeric",
+    month: "numeric",
+  }).formatToParts(new Date(Date.UTC(2026, 3, 5)));
+  const day = parts.findIndex((part) => part.type === "day");
+  const month = parts.findIndex((part) => part.type === "month");
+  return day !== -1 && day < month;
+}
+
 /**
  * What a value typed or pasted by this reader is read with. `1,234` is a
- * thousand and more in English, a little over one in French. French puts
- * the day first; English is written both ways, so it settles no date.
+ * thousand and more in English, a little over one where the comma is the
+ * decimal mark.
  */
 export function readingIn(locale: Locale): Reading {
-  return locale === "fr"
-    ? { decimalMark: ",", dayOrder: "day-first", timeZone: getLocalTimeZone() }
-    : { decimalMark: ".", timeZone: getLocalTimeZone() };
+  const dayOrder: DayOrder | undefined = dayFirst(locale)
+    ? "day-first"
+    : undefined;
+  return {
+    decimalMark: decimalMarkOf(locale),
+    ...(dayOrder ? { dayOrder } : {}),
+    timeZone: getLocalTimeZone(),
+  };
 }
 
 /**
@@ -38,7 +71,7 @@ export function readingGiven(): Reading {
 
 /** A number as an editor shows it: with the decimal mark of the language. */
 export function editableNumber(text: string, locale: Locale): string {
-  return locale === "fr" ? text.replace(".", ",") : text;
+  return decimalMarkOf(locale) === "," ? text.replace(".", ",") : text;
 }
 
 /**
@@ -99,7 +132,7 @@ export function useRefusedText(): (
           break;
       }
       const example = fieldType
-        ? typedExample(fieldType, i18n.locale === "fr" ? "fr" : "en")
+        ? typedExample(fieldType, isLocale(i18n.locale) ? i18n.locale : "en")
         : undefined;
       if (example !== undefined) {
         switch (fieldType) {

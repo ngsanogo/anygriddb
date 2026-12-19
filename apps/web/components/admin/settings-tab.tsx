@@ -9,7 +9,12 @@ import {
   SkeletonText,
   Textarea,
 } from "@anygriddb/ui";
-import type { InstanceSettingsPatch } from "@anygriddb/core";
+import {
+  LOCALES,
+  LOCALE_ENDONYMS,
+  type InstanceSettingsPatch,
+  type Locale,
+} from "@anygriddb/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -193,15 +198,18 @@ export function SettingsTab() {
             value={settings.data.defaultLocale}
             onChange={(event) =>
               void save("language", {
-                defaultLocale: event.target.value as "fr" | "en",
+                defaultLocale: event.target.value as Locale,
               })
             }
           >
-            <option value="fr">Français</option>
-            <option value="en">English</option>
+            {LOCALES.map((value) => (
+              <option key={value} value={value}>
+                {LOCALE_ENDONYMS[value]}
+              </option>
+            ))}
           </Select>
           <p className="text-xs text-muted-foreground">
-            {t`For mail, and for people whose browser asks for neither English nor French, until they pick their own language.`}
+            {t`For mail, and for people whose browser asks for another language, until they pick their own language.`}
           </p>
         </div>
       </RuledSection>

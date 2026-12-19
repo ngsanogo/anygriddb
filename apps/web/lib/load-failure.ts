@@ -1,10 +1,13 @@
+import type { Locale } from "@anygriddb/core";
+
 /**
  * What the page shows when its words could not be loaded: the language
  * catalog is a file of its own, and the network may fail on it. There is
- * then no catalog to translate with, so these two sentences live here, in
- * both languages. Everything else the app says goes through Lingui.
+ * then no catalog to translate with, so these sentences live here, in
+ * every language the app speaks. Everything else the app says goes
+ * through Lingui.
  */
-const WORDS = {
+const WORDS: Record<Locale, { text: string; action: string }> = {
   en: {
     text: "AnyGridDB could not be loaded. Check your connection, then reload the page.",
     action: "Reload the page",
@@ -13,7 +16,7 @@ const WORDS = {
     text: "AnyGridDB n’a pas pu être chargé. Vérifiez votre connexion, puis rechargez la page.",
     action: "Recharger la page",
   },
-} as const;
+};
 
 /** The little of a document this needs: a test hands a stand-in. */
 type Page = Pick<Document, "createElement">;
@@ -21,7 +24,7 @@ type Page = Pick<Document, "createElement">;
 /** Puts the message and a way to reload in place of the empty page. */
 export function showLoadFailure(
   root: Pick<HTMLElement, "replaceChildren">,
-  locale: keyof typeof WORDS,
+  locale: Locale,
   reload: () => void = () => {
     window.location.reload();
   },

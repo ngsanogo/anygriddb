@@ -29,6 +29,7 @@ import type { CatalogColumn } from "../../lib/types";
 import { FIELD_LABELS } from "../fields/field-meta";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { readingIn } from "../../lib/cell-reading";
 import { useErrorText } from "../../lib/errors";
 import { useLocale } from "../../lib/i18n";
 import { raw } from "../../lib/known-text";
@@ -271,11 +272,13 @@ export function ImportPage(props: {
         : undefined;
     return limit !== undefined && (preview?.longest[source] ?? 0) > limit;
   }).length;
-  // In French a point can group thousands: `1.234` alone is worth asking.
+  // Where the comma is the decimal mark, a point can group thousands:
+  // `1.234` alone is worth asking.
+  const reading = readingIn(locale);
   const asksDecimal =
     preview !== null &&
     (preview.ambiguousNumbers > 0 ||
-      (locale === "fr" && preview.ambiguousPoints > 0));
+      (reading.decimalMark === "," && preview.ambiguousPoints > 0));
   const needsReason =
     target.kind === "existing" &&
     mapped.some(({ choice }) =>
@@ -353,8 +356,8 @@ export function ImportPage(props: {
       const parsed = json as Preview;
       setPreview(parsed);
       props.onStep("fields");
-      // French puts the day first; English is written both ways.
-      setDayOrder(locale === "fr" ? "day-first" : "");
+      // English is written both ways; the other languages put the day first.
+      setDayOrder(reading.dayOrder ?? "");
       setChoices(initialChoices(parsed, target));
       setTableName(parsed.filename.replace(/\.[^.]+$/, "").slice(0, 100));
     } catch (cause) {

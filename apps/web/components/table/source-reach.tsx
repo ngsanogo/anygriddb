@@ -3,6 +3,7 @@
  * on tables, bases, and dashboards. Objects stay visible; they are marked
  * unavailable or as reading a frozen copy.
  */
+import type { Locale } from "@anygriddb/core";
 import { cn } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -37,7 +38,7 @@ export function CopyNote({
   locale,
 }: {
   external: NonNullable<CatalogTable["external"]>;
-  locale: "fr" | "en";
+  locale: Locale;
 }) {
   const { t } = useLingui();
   const session = useSession();
@@ -107,7 +108,7 @@ export function BlockedSourcesBanner({
   surface,
 }: {
   tables: readonly CatalogTable[];
-  locale: "fr" | "en";
+  locale: Locale;
   surface: "base" | "dashboard";
 }) {
   const { t } = useLingui();

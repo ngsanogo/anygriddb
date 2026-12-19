@@ -1,3 +1,4 @@
+import type { Locale } from "@anygriddb/core";
 import { createContext, useContext } from "react";
 import type {
   CatalogColumn,
@@ -19,7 +20,7 @@ export type TableContextValue = {
   role: Grant | null;
   view: ViewItem | null;
   people: ReadonlyMap<string, Collaborator>;
-  locale: "fr" | "en";
+  locale: Locale;
   search: string;
   /**
    * Writes cell values. Resolves once the server accepted them. `seen` is

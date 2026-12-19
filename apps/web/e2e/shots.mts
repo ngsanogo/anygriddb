@@ -35,7 +35,12 @@ const webRoot = resolve(here, "..");
 const repoRoot = resolve(here, "../../..");
 
 type Theme = "light" | "dark";
-type Locale = "en" | "fr";
+/** The languages of `packages/core/src/locales.ts`, which Node cannot load. */
+const BROWSER_TAGS = {
+  en: "en-US",
+  fr: "fr-FR",
+};
+type Locale = keyof typeof BROWSER_TAGS;
 type Who = "admin" | "member" | "nobody";
 
 const options = readOptions(process.argv.slice(2));
@@ -59,8 +64,8 @@ function readOptions(args: string[]) {
   if (!themes.every((theme) => theme === "light" || theme === "dark")) {
     throw new Error("--themes takes light, dark");
   }
-  if (!locales.every((locale) => locale === "en" || locale === "fr")) {
-    throw new Error("--locales takes en, fr");
+  if (!locales.every((locale) => Object.hasOwn(BROWSER_TAGS, locale))) {
+    throw new Error(`--locales takes ${Object.keys(BROWSER_TAGS).join(", ")}`);
   }
   const only = value("only");
   const jobs = Number(value("jobs") ?? "4");
@@ -92,10 +97,15 @@ function screenFilter(list: string): (id: string) => boolean {
 }
 
 // ---------------------------------------------------------------------
-// The French catalog: a control is found by its English name, or by the
-// French the catalog gives it when the page is in French.
+// The catalogs: a control is found by its English name, or by the one the
+// catalog of the page's language gives it.
 
-const FRENCH = readCatalog(resolve(webRoot, "locales/fr/messages.po"));
+const CATALOGS = new Map(
+  options.locales.map((locale) => [
+    locale,
+    readCatalog(resolve(webRoot, `locales/${locale}/messages.po`)),
+  ]),
+);
 
 function readCatalog(path: string): Map<string, string> {
   const catalog = new Map<string, string>();
@@ -130,7 +140,7 @@ function readCatalog(path: string): Map<string, string> {
 }
 
 function say(locale: Locale, english: string): string {
-  return locale === "fr" ? (FRENCH.get(english) ?? english) : english;
+  return CATALOGS.get(locale)?.get(english) ?? english;
 }
 
 /** An exact name, as a pattern: a name the catalog fills is matched whole. */
@@ -276,7 +286,7 @@ async function newContext(
     deviceScaleFactor: 1,
     colorScheme: setting.theme,
     reducedMotion: "reduce",
-    locale: setting.locale === "fr" ? "fr-FR" : "en-US",
+    locale: BROWSER_TAGS[setting.locale],
     timezoneId: "Europe/Paris",
     ...(setting.storage
       ? { storageState: JSON.parse(setting.storage) as never }

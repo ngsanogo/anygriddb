@@ -6,6 +6,7 @@ import {
   parseDelimited,
   keysIn,
   readCellValue,
+  type Locale,
 } from "@anygriddb/core";
 import { plural } from "@lingui/core/macro";
 import type { Reading } from "../../lib/cell-reading";
@@ -67,7 +68,7 @@ function unguarded(cell: string): string {
 export function toTsv(
   rows: readonly RowItem[],
   columns: readonly CatalogColumn[],
-  locale: "fr" | "en",
+  locale: Locale,
   people: ReadonlyMap<string, Collaborator>,
 ): string {
   const alone = rows.length === 1 && columns.length === 1;
@@ -106,7 +107,7 @@ export function toTsv(
 export function copiedCells(
   rows: readonly RowItem[],
   columns: readonly CatalogColumn[],
-  locale: "fr" | "en",
+  locale: Locale,
   people: ReadonlyMap<string, Collaborator>,
 ): { text: string; cells: CopiedCell[][] } {
   return {

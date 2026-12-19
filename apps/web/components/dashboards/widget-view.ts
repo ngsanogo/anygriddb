@@ -2,6 +2,7 @@ import {
   aggregatesOfField,
   cellText,
   type FilterKind,
+  type Locale,
   ceilingOf,
 } from "@anygriddb/core";
 import { cellDisplay } from "../../lib/format";
@@ -123,7 +124,7 @@ export function measureShown(kind: string, fn: string): string {
 export function lastValueText(
   value: unknown,
   column: CatalogColumn | undefined,
-  locale: "fr" | "en",
+  locale: Locale,
 ): string {
   if (value === null || value === undefined || value === "") return "—";
   return column

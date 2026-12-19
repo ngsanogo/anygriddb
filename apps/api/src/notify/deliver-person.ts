@@ -11,7 +11,11 @@ import {
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import type { KeyRing } from "../auth/key-ring.js";
-import { notificationMailBody, notificationMailSubject } from "../mail-i18n.js";
+import {
+  notificationMailBody,
+  notificationMailSubject,
+  unsubscribeLine,
+} from "../mail-i18n.js";
 import { sendMail, smtpReady, type SmtpConfig } from "../mail.js";
 import type { Publisher } from "../realtime/bus.js";
 import { gridChannel } from "../realtime/channels.js";
@@ -264,10 +268,4 @@ async function enabledOnly(
     .execute();
   const ids = new Set(enabled.map((row) => row.id));
   return notices.filter((notice) => ids.has(notice.userId));
-}
-
-function unsubscribeLine(locale: "en" | "fr", url: string): string {
-  return locale === "fr"
-    ? `Pour ne plus recevoir ce type de message par e-mail immédiat : ${url}`
-    : `Stop immediate email for this kind of notice: ${url}`;
 }

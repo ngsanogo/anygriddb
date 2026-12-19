@@ -1,4 +1,9 @@
-import { NAME_CHARS, WIDGET_SIZES, firstFreeSpot } from "@anygriddb/core";
+import {
+  NAME_CHARS,
+  WIDGET_SIZES,
+  firstFreeSpot,
+  isLocale,
+} from "@anygriddb/core";
 import {
   Button,
   cn,
@@ -308,7 +313,7 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
   }
   const ordered = readingOrder(widgets);
   const modifying = manage && editing;
-  const boardLocale = i18n.locale === "fr" ? "fr" : "en";
+  const boardLocale = isLocale(i18n.locale) ? i18n.locale : "en";
 
   function fail(cause: unknown) {
     toast.error(errorText(cause));

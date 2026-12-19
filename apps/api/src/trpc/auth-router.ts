@@ -3,9 +3,11 @@ import { z } from "zod";
 import {
   AppError,
   createApiTokenInputSchema,
+  isLocale,
   labelSchema,
   revokeApiTokenInputSchema,
   instanceCallers,
+  type Locale,
 } from "@anygriddb/core";
 import { previewOauthClient } from "../oauth/clients.js";
 import { issueAuthorizationCode } from "../oauth/flow.js";
@@ -441,15 +443,13 @@ async function invitedAddress(
 }
 
 /** The page's language, when it is one mail is written in. */
-function mailLocaleOf(
-  header: string | string[] | undefined,
-): "en" | "fr" | null {
+function mailLocaleOf(header: string | string[] | undefined): Locale | null {
   const first = (Array.isArray(header) ? header[0] : header)
     ?.split(",")[0]
     ?.trim()
-    .slice(0, 2)
-    .toLowerCase();
-  return first === "en" || first === "fr" ? first : null;
+    .toLowerCase()
+    .split("-")[0];
+  return first && isLocale(first) ? first : null;
 }
 
 export const authRouter = t.router({

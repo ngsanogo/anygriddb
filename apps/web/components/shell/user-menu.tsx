@@ -1,3 +1,4 @@
+import { LOCALES, LOCALE_ENDONYMS } from "@anygriddb/core";
 import {
   Avatar,
   DropdownMenu,
@@ -112,9 +113,9 @@ export function UserMenu({
               {t`Language`}
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
-              {(["fr", "en"] as const).map((value) => (
+              {LOCALES.map((value) => (
                 <DropdownMenuItem key={value} onSelect={() => setLocale(value)}>
-                  {value === "fr" ? "Français" : "English"}
+                  {LOCALE_ENDONYMS[value]}
                   {locale === value ? (
                     <Check className="ml-auto h-4 w-4" aria-hidden />
                   ) : null}

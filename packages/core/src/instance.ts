@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ATTACHMENT_REFUSABLE_KINDS } from "./attachment-types";
+import { LOCALES } from "./locales";
 import { ageRecipientSchema, backupScheduleSchema } from "./backups";
 import { boundsOf, ceilingOf, limitValuesSchema } from "./limits";
 
@@ -156,7 +157,7 @@ const lines = (max: number) =>
 
 const fields = {
   signup: z.enum(SIGNUP_POLICIES),
-  defaultLocale: z.enum(["fr", "en"]),
+  defaultLocale: z.enum(LOCALES),
   /** Only administrators may work while it is on (ADR 0042). */
   maintenance: z.boolean(),
   /** A short announcement every signed-in person sees; null shows none. */

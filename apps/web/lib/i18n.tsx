@@ -3,6 +3,7 @@
  * language; English is the source. A language the person picked wins, then
  * the browser's when the app speaks it, then the instance's default.
  */
+import { isLocale, type Locale } from "@anygriddb/core";
 import { i18n } from "@lingui/core";
 import { formatClock, formatDay, formatInstant } from "./format";
 import { I18nProvider as LinguiProvider } from "@lingui/react";
@@ -15,7 +16,7 @@ import {
   type ReactNode,
 } from "react";
 
-type Locale = "fr" | "en";
+export type { Locale };
 
 const STORAGE_KEY = "ag_locale";
 
@@ -37,7 +38,7 @@ const LocaleContext = createContext<{
 function storedLocale(): Locale | null {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored === "en" || stored === "fr" ? stored : null;
+    return stored !== null && isLocale(stored) ? stored : null;
   } catch {
     return null;
   }
@@ -46,9 +47,8 @@ function storedLocale(): Locale | null {
 /** The first of the browser's languages the app speaks, if any. */
 export function browserLocale(languages: readonly string[]): Locale | null {
   for (const language of languages) {
-    const tag = language.toLowerCase();
-    if (tag === "fr" || tag.startsWith("fr-")) return "fr";
-    if (tag === "en" || tag.startsWith("en-")) return "en";
+    const primary = language.toLowerCase().split("-")[0] ?? "";
+    if (isLocale(primary)) return primary;
   }
   return null;
 }
@@ -76,7 +76,7 @@ export async function activateLocale(locale: Locale): Promise<void> {
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() =>
-    i18n.locale === "fr" ? "fr" : "en",
+    isLocale(i18n.locale) ? i18n.locale : "en",
   );
   // The instance's default applies only when neither the person nor their
   // browser named a language the app speaks.

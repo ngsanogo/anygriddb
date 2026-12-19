@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Every screen of the app, captured in light and dark, English and French,
+# Every screen of the app, captured in light and dark, English and French
+# (or the languages `--locales` names),
 # at 1440, 1024 and 390 pixels: `pnpm ui:shots [--out dir] [--only id,prefix*]
 # [--widths …] [--themes …] [--locales …] [--jobs n]` (apps/web/e2e/shots.mts).
 #

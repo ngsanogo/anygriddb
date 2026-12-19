@@ -4,7 +4,7 @@
  * enqueue time; the worker sends one message each and never logs an
  * address or the body.
  */
-import { AppError, ceilingOf } from "@anygriddb/core";
+import { AppError, ceilingOf, LOCALES } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { z } from "zod";
 import { recordAuthEvent } from "./auth/auth-events.js";
@@ -51,7 +51,7 @@ export const operatorMailPayloadSchema = z.object({
   subject: z.string().min(1).max(MAX_OPERATOR_MAIL_SUBJECT),
   body: z.string().min(1).max(MAX_OPERATOR_MAIL_BODY),
   userIds: z.array(z.uuid()).min(1).max(MAX_OPERATOR_MAIL_RECIPIENTS),
-  locale: z.enum(["en", "fr"]),
+  locale: z.enum(LOCALES),
 });
 
 type OperatorMailPayload = z.infer<typeof operatorMailPayloadSchema>;

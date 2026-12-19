@@ -1,3 +1,4 @@
+import type { Locale } from "@anygriddb/core";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -23,7 +24,7 @@ export type TableFrame = {
   tables: readonly CatalogTable[];
   columns: readonly CatalogColumn[];
   people: ReadonlyMap<string, Collaborator>;
-  locale: "fr" | "en";
+  locale: Locale;
   role: Grant | null;
   rights: TableRights;
 };

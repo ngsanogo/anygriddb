@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
+import { LOCALES } from "./locales";
 import { ATTACHMENT_REFUSABLE_KINDS } from "./attachment-types";
 import {
   ADMIN_LOCK_MINUTES,
@@ -473,10 +474,10 @@ describe("what an administrator may set, value by value", () => {
       attachmentRefusedExtensions: [],
       attachmentRefusedKinds: [],
     });
-    for (const defaultLocale of ["fr", "en"]) {
+    for (const defaultLocale of LOCALES) {
       expect(parsed({ defaultLocale }).defaultLocale).toBe(defaultLocale);
     }
-    refused({ defaultLocale: "de" });
+    refused({ defaultLocale: "xx" });
   });
 
   it("takes addresses and ranges for sign-in, once each", () => {

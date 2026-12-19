@@ -7153,8 +7153,8 @@ msgid "For example: Approved, Verified, Reviewed"
 msgstr "Par exemple : Approuvé, Vérifié, Relu"
 
 #: components/admin/settings-tab.tsx
-msgid "For mail, and for people whose browser asks for neither English nor French, until they pick their own language."
-msgstr "Pour les emails, et pour les personnes dont le navigateur ne demande ni l’anglais ni le français, tant qu’elles n’ont pas choisi leur langue."
+msgid "For mail, and for people whose browser asks for another language, until they pick their own language."
+msgstr "Pour les emails, et pour les personnes dont le navigateur demande une autre langue, tant qu’elles n’ont pas choisi la leur."
 
 #: components/admin/support-tab.tsx
 msgid "For whoever helps you"

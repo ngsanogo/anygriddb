@@ -1,6 +1,9 @@
 import {
   PRODUCT_NAME,
+  intlTag,
+  isLocale,
   type InstanceCaller,
+  type Locale,
   type Role,
   WEBHOOK_FAILURE_LIMIT,
   type AlertKind,
@@ -8,20 +11,29 @@ import {
 } from "@anygriddb/core";
 import type { NotificationKind } from "./notifications.js";
 
-export type MailLocale = "en" | "fr";
+export type MailLocale = Locale;
 
 /** User preference when present, else the instance default, else English. */
 export function resolveLocale(
   userPreference?: MailLocale | null,
   instanceDefault?: InstanceSettings["defaultLocale"] | null,
 ): MailLocale {
-  if (userPreference === "en" || userPreference === "fr") {
-    return userPreference;
-  }
-  if (instanceDefault === "en" || instanceDefault === "fr") {
-    return instanceDefault;
-  }
+  if (userPreference && isLocale(userPreference)) return userPreference;
+  if (instanceDefault && isLocale(instanceDefault)) return instanceDefault;
   return "en";
+}
+
+/** The same words in the reader's language. */
+export function phrase(
+  locale: MailLocale,
+  text: Record<MailLocale, string>,
+): string {
+  return text[locale];
+}
+
+/** French puts a non-breaking space before a colon. The others do not. */
+export function subjectSeparator(locale: MailLocale): string {
+  return locale === "fr" ? "\u00a0: " : ": ";
 }
 
 /**
@@ -55,6 +67,7 @@ export function mailVoice(
   preference?: MailLocale | null,
 ): MailVoice {
   const locale = resolveLocale(preference, settings.defaultLocale);
+  // French has columns of its own; any other language uses the English ones.
   const french = locale === "fr";
   return {
     locale,
@@ -68,10 +81,10 @@ export function mailVoice(
 }
 
 function tableQuoted(locale: MailLocale, tableName: string): string {
-  if (locale === "fr") {
-    return `«\u00a0${tableName}\u00a0»`;
-  }
-  return `"${tableName}"`;
+  return phrase(locale, {
+    en: `"${tableName}"`,
+    fr: `«\u00a0${tableName}\u00a0»`,
+  });
 }
 
 const NOTIFICATION_SUBJECTS: Record<
@@ -139,8 +152,15 @@ export function notificationMailSubject(
   kind: NotificationKind,
   tableName: string,
 ): string {
-  const separator = voice.locale === "fr" ? "\u00a0: " : ": ";
-  return `${voice.name}${separator}${notificationSubject(voice, kind, tableName)}`;
+  return `${voice.name}${subjectSeparator(voice.locale)}${notificationSubject(voice, kind, tableName)}`;
+}
+
+/** The line that stops immediate mail for one kind of notice. */
+export function unsubscribeLine(locale: MailLocale, url: string): string {
+  return phrase(locale, {
+    en: `Stop immediate email for this kind of notice: ${url}`,
+    fr: `Pour ne plus recevoir ce type de message par e-mail immédiat : ${url}`,
+  });
 }
 
 export function notificationMailBody(
@@ -152,9 +172,7 @@ export function notificationMailBody(
 ): string {
   const subject = notificationSubject(voice, kind, tableName);
   const footer = unsubscribe
-    ? voice.locale === "fr"
-      ? `${NOTIFICATION_FOOTER.fr}\nPour ne plus recevoir ce type de message par e-mail immédiat : ${unsubscribe}`
-      : `${NOTIFICATION_FOOTER.en}\nStop immediate email for this kind of notice: ${unsubscribe}`
+    ? `${NOTIFICATION_FOOTER[voice.locale]}\n${unsubscribeLine(voice.locale, unsubscribe)}`
     : NOTIFICATION_FOOTER[voice.locale];
   return `${subject}.\n\n${link}\n\n${footer}`;
 }
@@ -164,9 +182,11 @@ export function invitationMailSubject(
   baseName: string,
 ): string {
   const quoted = tableQuoted(voice.locale, baseName);
-  return voice.locale === "fr"
-    ? `${voice.name}\u00a0: invitation à ${quoted}`
-    : `${voice.name}: invitation to ${quoted}`;
+  const subject = phrase(voice.locale, {
+    en: `invitation to ${quoted}`,
+    fr: `invitation à ${quoted}`,
+  });
+  return `${voice.name}${subjectSeparator(voice.locale)}${subject}`;
 }
 
 export function invitationMailBody(
@@ -180,10 +200,10 @@ export function invitationMailBody(
   // The instance's own note sits between who invites and the link: the
   // link and its expiry are there whatever the note says.
   const note = voice.invitationNote ? `${voice.invitationNote}\n\n` : "";
-  if (voice.locale === "fr") {
-    return `${input.inviterName} vous invite sur ${voice.name}.\n\n${note}${input.link}\n\nLe lien expire le ${input.expiresDate}.`;
-  }
-  return `${input.inviterName} invited you to ${voice.name}.\n\n${note}${input.link}\n\nThe link expires on ${input.expiresDate}.`;
+  return phrase(voice.locale, {
+    en: `${input.inviterName} invited you to ${voice.name}.\n\n${note}${input.link}\n\nThe link expires on ${input.expiresDate}.`,
+    fr: `${input.inviterName} vous invite sur ${voice.name}.\n\n${note}${input.link}\n\nLe lien expire le ${input.expiresDate}.`,
+  });
 }
 
 /**
@@ -233,14 +253,17 @@ export function adminAccessMailSubject(
   notice: AdminAccessNotice,
 ): string {
   const quoted = tableQuoted(voice.locale, notice.baseName);
-  if (voice.locale === "fr") {
-    return notice.mode === "emergency"
-      ? `${voice.name}\u00a0: un administrateur a ouvert ${quoted}`
-      : `${voice.name}\u00a0: un administrateur s’est donné un rôle sur ${quoted}`;
-  }
-  return notice.mode === "emergency"
-    ? `${voice.name}: an administrator opened ${quoted}`
-    : `${voice.name}: an administrator gave themselves a role on ${quoted}`;
+  const subject =
+    notice.mode === "emergency"
+      ? phrase(voice.locale, {
+          en: `an administrator opened ${quoted}`,
+          fr: `un administrateur a ouvert ${quoted}`,
+        })
+      : phrase(voice.locale, {
+          en: `an administrator gave themselves a role on ${quoted}`,
+          fr: `un administrateur s’est donné un rôle sur ${quoted}`,
+        });
+  return `${voice.name}${subjectSeparator(voice.locale)}${subject}`;
 }
 
 export function adminAccessMailBody(
@@ -249,24 +272,32 @@ export function adminAccessMailBody(
   link: string,
 ): string {
   const quoted = tableQuoted(voice.locale, notice.baseName);
-  if (voice.locale === "fr") {
-    const what =
+  const when =
+    notice.mode === "emergency" ? moment(voice.locale, notice.until) : "";
+  const role =
+    notice.mode === "role" ? roleName(voice.locale, notice.role) : "";
+  const what = phrase(voice.locale, {
+    en:
       notice.mode === "emergency"
-        ? `${notice.adminName}, qui administre ${voice.name}, a ouvert votre base ${quoted} sans en être membre. Cette personne peut la lire, sans rien y modifier, jusqu’au ${moment("fr", notice.until)}.`
-        : `${notice.adminName}, qui administre ${voice.name}, s’est donné le rôle ${roleName("fr", notice.role)} sur votre base ${quoted}. Vous pouvez changer ce rôle ou le retirer, comme pour tout membre.`;
-    return `${what}\n\nLa raison donnée\u00a0:\n${notice.reason}\n\nC’est inscrit au journal des modifications de l’instance. Les membres de la base\u00a0:\n${link}`;
-  }
-  const what =
-    notice.mode === "emergency"
-      ? `${notice.adminName}, an administrator of ${voice.name}, opened your base ${quoted} without being a member of it. They can read it, and change nothing, until ${moment("en", notice.until)}.`
-      : `${notice.adminName}, an administrator of ${voice.name}, gave themselves the role of ${roleName("en", notice.role)} on your base ${quoted}. You can change this role or take it away, as for any member.`;
-  return `${what}\n\nThe reason they gave:\n${notice.reason}\n\nIt is written to the instance's change trail. The members of the base:\n${link}`;
+        ? `${notice.adminName}, an administrator of ${voice.name}, opened your base ${quoted} without being a member of it. They can read it, and change nothing, until ${when}.`
+        : `${notice.adminName}, an administrator of ${voice.name}, gave themselves the role of ${role} on your base ${quoted}. You can change this role or take it away, as for any member.`,
+    fr:
+      notice.mode === "emergency"
+        ? `${notice.adminName}, qui administre ${voice.name}, a ouvert votre base ${quoted} sans en être membre. Cette personne peut la lire, sans rien y modifier, jusqu’au ${when}.`
+        : `${notice.adminName}, qui administre ${voice.name}, s’est donné le rôle ${role} sur votre base ${quoted}. Vous pouvez changer ce rôle ou le retirer, comme pour tout membre.`,
+  });
+  const close = phrase(voice.locale, {
+    en: `The reason they gave:\n${notice.reason}\n\nIt is written to the instance's change trail. The members of the base:\n${link}`,
+    fr: `La raison donnée\u00a0:\n${notice.reason}\n\nC’est inscrit au journal des modifications de l’instance. Les membres de la base\u00a0:\n${link}`,
+  });
+  return `${what}\n\n${close}`;
 }
 
 export function actingAsMailSubject(voice: MailVoice): string {
-  return voice.locale === "fr"
-    ? `${voice.name}\u00a0: un administrateur agit en tant que vous`
-    : `${voice.name}: an administrator is acting as you`;
+  return `${voice.name}${subjectSeparator(voice.locale)}${phrase(voice.locale, {
+    en: "an administrator is acting as you",
+    fr: "un administrateur agit en tant que vous",
+  })}`;
 }
 
 export function actingAsMailBody(
@@ -274,10 +305,10 @@ export function actingAsMailBody(
   notice: { adminName: string; reason: string; until: Date },
 ): string {
   const when = moment(voice.locale, notice.until);
-  if (voice.locale === "fr") {
-    return `${notice.adminName}, qui administre ${voice.name}, agit en tant que vous jusqu’au ${when}. Les modifications porteront son nom.\n\nLa raison donnée\u00a0:\n${notice.reason}`;
-  }
-  return `${notice.adminName}, an administrator of ${voice.name}, is acting as you until ${when}. Changes will carry their name.\n\nThe reason they gave:\n${notice.reason}`;
+  return phrase(voice.locale, {
+    en: `${notice.adminName}, an administrator of ${voice.name}, is acting as you until ${when}. Changes will carry their name.\n\nThe reason they gave:\n${notice.reason}`,
+    fr: `${notice.adminName}, qui administre ${voice.name}, agit en tant que vous jusqu’au ${when}. Les modifications porteront son nom.\n\nLa raison donnée\u00a0:\n${notice.reason}`,
+  });
 }
 
 /**
@@ -294,9 +325,10 @@ export type ActingAsBasesNotice = {
 };
 
 export function actingAsBasesMailSubject(voice: MailVoice): string {
-  return voice.locale === "fr"
-    ? `${voice.name}\u00a0: un administrateur agit sur vos bases`
-    : `${voice.name}: an administrator is acting on your bases`;
+  return `${voice.name}${subjectSeparator(voice.locale)}${phrase(voice.locale, {
+    en: "an administrator is acting on your bases",
+    fr: "un administrateur agit sur vos bases",
+  })}`;
 }
 
 export function actingAsBasesMailBody(
@@ -305,29 +337,32 @@ export function actingAsBasesMailBody(
 ): string {
   const when = moment(voice.locale, notice.until);
   const listed = notice.baseNames.map((name) => `• ${name}`).join("\n");
-  if (voice.locale === "fr") {
-    return `${notice.adminName}, qui administre ${voice.name}, agit en tant que ${notice.personName} jusqu’au ${when}. Cette personne peut atteindre vos bases suivantes\u00a0:\n${listed}\n\nLa raison donnée\u00a0:\n${notice.reason}\n\nC’est inscrit au journal de connexion de l’instance.`;
-  }
-  return `${notice.adminName}, an administrator of ${voice.name}, is acting as ${notice.personName} until ${when}. That person can reach the following bases of yours:\n${listed}\n\nThe reason they gave:\n${notice.reason}\n\nIt is written to the instance's sign-in trail.`;
+  return phrase(voice.locale, {
+    en: `${notice.adminName}, an administrator of ${voice.name}, is acting as ${notice.personName} until ${when}. That person can reach the following bases of yours:\n${listed}\n\nThe reason they gave:\n${notice.reason}\n\nIt is written to the instance's sign-in trail.`,
+    fr: `${notice.adminName}, qui administre ${voice.name}, agit en tant que ${notice.personName} jusqu’au ${when}. Cette personne peut atteindre vos bases suivantes\u00a0:\n${listed}\n\nLa raison donnée\u00a0:\n${notice.reason}\n\nC’est inscrit au journal de connexion de l’instance.`,
+  });
 }
 
 export function testMailSubject(voice: MailVoice): string {
-  return voice.locale === "fr"
-    ? `${voice.name}\u00a0: message de test`
-    : `${voice.name}: test message`;
+  return `${voice.name}${subjectSeparator(voice.locale)}${phrase(voice.locale, {
+    en: "test message",
+    fr: "message de test",
+  })}`;
 }
 
 export function testMailBody(voice: MailVoice): string {
-  return voice.locale === "fr"
-    ? "Ce message confirme que cette instance envoie bien ses emails."
-    : "This message confirms that this instance can send email.";
+  return phrase(voice.locale, {
+    en: "This message confirms that this instance can send email.",
+    fr: "Ce message confirme que cette instance envoie bien ses emails.",
+  });
 }
 
 /** Fixed footer on an administrator's notice to accounts (ADR 0052). */
 export function operatorMailFooter(voice: MailVoice): string {
-  return voice.locale === "fr"
-    ? `Ce message a été envoyé par un administrateur de votre instance ${voice.name}.`
-    : `This message was sent by an administrator of your ${voice.name} instance.`;
+  return phrase(voice.locale, {
+    en: `This message was sent by an administrator of your ${voice.name} instance.`,
+    fr: `Ce message a été envoyé par un administrateur de votre instance ${voice.name}.`,
+  });
 }
 
 export function operatorMailText(voice: MailVoice, body: string): string {
@@ -335,22 +370,22 @@ export function operatorMailText(voice: MailVoice, body: string): string {
 }
 
 export function webhookDisabledMailSubject(voice: MailVoice): string {
-  return voice.locale === "fr"
-    ? `${voice.name}\u00a0: webhook désactivé`
-    : `${voice.name}: webhook disabled`;
+  return `${voice.name}${subjectSeparator(voice.locale)}${phrase(voice.locale, {
+    en: "webhook disabled",
+    fr: "webhook désactivé",
+  })}`;
 }
 
 export function webhookDisabledMailBody(
   voice: MailVoice,
   webhookName: string,
 ): string {
-  const limit = WEBHOOK_FAILURE_LIMIT;
-  if (voice.locale === "fr") {
-    const quoted = tableQuoted("fr", webhookName);
-    return `Le webhook ${quoted} a échoué ${String(limit)} fois de suite et a été désactivé. Réactivez-le depuis les réglages de la base.`;
-  }
-  const quoted = tableQuoted("en", webhookName);
-  return `The webhook ${quoted} failed ${String(limit)} times in a row and was disabled. Re-enable it from the base settings.`;
+  const limit = String(WEBHOOK_FAILURE_LIMIT);
+  const quoted = tableQuoted(voice.locale, webhookName);
+  return phrase(voice.locale, {
+    en: `The webhook ${quoted} failed ${limit} times in a row and was disabled. Re-enable it from the base settings.`,
+    fr: `Le webhook ${quoted} a échoué ${limit} fois de suite et a été désactivé. Réactivez-le depuis les réglages de la base.`,
+  });
 }
 
 /** What the security mails tell the person (ADR 0043). */
@@ -365,7 +400,7 @@ export type SecurityNotice =
 
 /** A date and time in UTC, as the person reads it. */
 export function moment(locale: MailLocale, date: Date): string {
-  const text = new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", {
+  const text = new Intl.DateTimeFormat(intlTag(locale), {
     dateStyle: "long",
     timeStyle: "short",
     timeZone: "UTC",
@@ -377,27 +412,27 @@ export function securityMailSubject(
   voice: MailVoice,
   notice: SecurityNotice,
 ): string {
-  const fr = {
-    locked: "votre compte est verrouillé",
-    password_changed: "votre mot de passe a changé",
-    factors_removed: "vos seconds facteurs ont été retirés",
-    factor_added: "un second facteur a été ajouté à votre compte",
-    sso_linked: "votre compte est lié à un fournisseur d’identité",
-    inactive_soon: "votre compte sera bientôt désactivé",
-    inactive_disabled: "votre compte est désactivé",
+  const subjects: Record<MailLocale, Record<SecurityNotice["kind"], string>> = {
+    en: {
+      locked: "your account is locked",
+      password_changed: "your password was changed",
+      factors_removed: "your second factors were removed",
+      factor_added: "a second factor was added to your account",
+      sso_linked: "your account was linked to an identity provider",
+      inactive_soon: "your account will soon be disabled",
+      inactive_disabled: "your account is disabled",
+    },
+    fr: {
+      locked: "votre compte est verrouillé",
+      password_changed: "votre mot de passe a changé",
+      factors_removed: "vos seconds facteurs ont été retirés",
+      factor_added: "un second facteur a été ajouté à votre compte",
+      sso_linked: "votre compte est lié à un fournisseur d’identité",
+      inactive_soon: "votre compte sera bientôt désactivé",
+      inactive_disabled: "votre compte est désactivé",
+    },
   };
-  const en = {
-    locked: "your account is locked",
-    password_changed: "your password was changed",
-    factors_removed: "your second factors were removed",
-    factor_added: "a second factor was added to your account",
-    sso_linked: "your account was linked to an identity provider",
-    inactive_soon: "your account will soon be disabled",
-    inactive_disabled: "your account is disabled",
-  };
-  return voice.locale === "fr"
-    ? `${voice.name}\u00a0: ${fr[notice.kind]}`
-    : `${voice.name}: ${en[notice.kind]}`;
+  return `${voice.name}${subjectSeparator(voice.locale)}${subjects[voice.locale][notice.kind]}`;
 }
 
 export function securityMailBody(
@@ -504,34 +539,35 @@ export function roleEndingMail(
   voice: MailVoice,
   notice: RoleEndingNotice,
 ): { subject: string; text: string } {
-  const fr = voice.locale === "fr";
   const from = moment(voice.locale, notice.endsAt);
   const said = (subject: string, body: string) => ({
-    subject: `${voice.name}${fr ? "\u00a0: " : ": "}${subject}`,
+    subject: `${voice.name}${subjectSeparator(voice.locale)}${subject}`,
     text: body,
   });
   if (notice.scope === "instance") {
     const role = ADMINISTRATION_ROLES[voice.locale][notice.role];
     if (notice.to === "holder") {
-      return fr
-        ? said(
-            `votre ${role} prend bientôt fin`,
-            `Votre ${role} sur ${voice.name} ne donnera plus rien à partir du ${from}.\n\nPour le garder, demandez-le à un administrateur.\n\n${notice.link}`,
-          )
-        : said(
-            `your ${role} ends soon`,
-            `Your ${role} on ${voice.name} gives nothing from ${from}.\n\nTo keep it, ask an administrator.\n\n${notice.link}`,
-          );
+      return said(
+        phrase(voice.locale, {
+          en: `your ${role} ends soon`,
+          fr: `votre ${role} prend bientôt fin`,
+        }),
+        phrase(voice.locale, {
+          en: `Your ${role} on ${voice.name} gives nothing from ${from}.\n\nTo keep it, ask an administrator.\n\n${notice.link}`,
+          fr: `Votre ${role} sur ${voice.name} ne donnera plus rien à partir du ${from}.\n\nPour le garder, demandez-le à un administrateur.\n\n${notice.link}`,
+        }),
+      );
     }
-    return fr
-      ? said(
-          `le ${role} donné à ${notice.person} prend bientôt fin`,
-          `Le ${role} donné à ${notice.person} ne donnera plus rien à partir du ${from}.\n\nPour le garder, donnez-lui une autre fin, ou aucune, sur sa page\u00a0:\n${notice.link}`,
-        )
-      : said(
-          `the ${role} of ${notice.person} ends soon`,
-          `The ${role} of ${notice.person} gives nothing from ${from}.\n\nTo keep it, give it another end, or none, on their page:\n${notice.link}`,
-        );
+    return said(
+      phrase(voice.locale, {
+        en: `the ${role} of ${notice.person} ends soon`,
+        fr: `le ${role} donné à ${notice.person} prend bientôt fin`,
+      }),
+      phrase(voice.locale, {
+        en: `The ${role} of ${notice.person} gives nothing from ${from}.\n\nTo keep it, give it another end, or none, on their page:\n${notice.link}`,
+        fr: `Le ${role} donné à ${notice.person} ne donnera plus rien à partir du ${from}.\n\nPour le garder, donnez-lui une autre fin, ou aucune, sur sa page\u00a0:\n${notice.link}`,
+      }),
+    );
   }
   const where = tableQuoted(
     voice.locale,
@@ -539,32 +575,33 @@ export function roleEndingMail(
   );
   const role = roleName(voice.locale, notice.role);
   if (notice.to === "holder") {
-    return fr
-      ? said(
-          `votre rôle sur ${where} prend bientôt fin`,
-          `Votre rôle sur ${where} (${role}) ne donnera plus rien à partir du ${from}.\n\nPour le garder, demandez-le à qui gère les membres de la base.\n\n${notice.link}`,
-        )
-      : said(
-          `your role on ${where} ends soon`,
-          `Your role on ${where} (${role}) gives nothing from ${from}.\n\nTo keep it, ask whoever manages the base's members.\n\n${notice.link}`,
-        );
+    return said(
+      phrase(voice.locale, {
+        en: `your role on ${where} ends soon`,
+        fr: `votre rôle sur ${where} prend bientôt fin`,
+      }),
+      phrase(voice.locale, {
+        en: `Your role on ${where} (${role}) gives nothing from ${from}.\n\nTo keep it, ask whoever manages the base's members.\n\n${notice.link}`,
+        fr: `Votre rôle sur ${where} (${role}) ne donnera plus rien à partir du ${from}.\n\nPour le garder, demandez-le à qui gère les membres de la base.\n\n${notice.link}`,
+      }),
+    );
   }
-  const whose = fr
-    ? notice.group
+  const whose = phrase(voice.locale, {
+    en: notice.group ? `the group ${notice.group}` : (notice.person ?? "—"),
+    fr: notice.group
       ? `au groupe ${notice.group}`
-      : `à ${notice.person ?? "—"}`
-    : notice.group
-      ? `the group ${notice.group}`
-      : (notice.person ?? "—");
-  return fr
-    ? said(
-        `le rôle donné ${whose} sur ${where} prend bientôt fin`,
-        `Le rôle donné ${whose} sur ${where} (${role}) ne donnera plus rien à partir du ${from}.\n\nPour le garder, donnez-lui une autre fin, ou aucune, là où il est donné\u00a0:\n${notice.link}`,
-      )
-    : said(
-        `the role of ${whose} on ${where} ends soon`,
-        `The role of ${whose} on ${where} (${role}) gives nothing from ${from}.\n\nTo keep it, give it another end, or none, where it is given:\n${notice.link}`,
-      );
+      : `à ${notice.person ?? "—"}`,
+  });
+  return said(
+    phrase(voice.locale, {
+      en: `the role of ${whose} on ${where} ends soon`,
+      fr: `le rôle donné ${whose} sur ${where} prend bientôt fin`,
+    }),
+    phrase(voice.locale, {
+      en: `The role of ${whose} on ${where} (${role}) gives nothing from ${from}.\n\nTo keep it, give it another end, or none, where it is given:\n${notice.link}`,
+      fr: `Le rôle donné ${whose} sur ${where} (${role}) ne donnera plus rien à partir du ${from}.\n\nPour le garder, donnez-lui une autre fin, ou aucune, là où il est donné\u00a0:\n${notice.link}`,
+    }),
+  );
 }
 
 /**
@@ -586,47 +623,54 @@ export function accessReviewMail(
   voice: MailVoice,
   notice: AccessReviewNotice,
 ): { subject: string; text: string } {
-  const fr = voice.locale === "fr";
   const before = moment(voice.locale, notice.dueAt);
   const review = tableQuoted(voice.locale, notice.review);
   const said = (subject: string, body: string) => ({
-    subject: `${voice.name}${fr ? "\u00a0: " : ": "}${subject}`,
+    subject: `${voice.name}${subjectSeparator(voice.locale)}${subject}`,
     text: `${body}\n\n${notice.link}`,
   });
-  const roles = fr
-    ? notice.count === 1
-      ? "1 rôle"
-      : `${String(notice.count)} rôles`
-    : notice.count === 1
-      ? "1 role"
-      : `${String(notice.count)} roles`;
-  const where = fr
-    ? notice.to === "manager"
-      ? "dans les bases dont vous gérez les membres"
-      : "dans l’Administration"
-    : notice.to === "manager"
-      ? "in the bases whose members you manage"
-      : "in Administration";
+  const count = String(notice.count);
+  const one = notice.count === 1;
+  const roles = phrase(voice.locale, {
+    en: one ? "1 role" : `${count} roles`,
+    fr: one ? "1 rôle" : `${count} rôles`,
+  });
+  const where = phrase(voice.locale, {
+    en:
+      notice.to === "manager"
+        ? "in the bases whose members you manage"
+        : "in Administration",
+    fr:
+      notice.to === "manager"
+        ? "dans les bases dont vous gérez les membres"
+        : "dans l’Administration",
+  });
+  const still = phrase(voice.locale, {
+    en: one ? "is" : "are",
+    fr: one ? "reste" : "restent",
+  });
   if (notice.when === "reminder") {
-    return fr
-      ? said(
-          `la revue des accès ${review} se termine bientôt`,
-          `La revue des accès ${review} se termine le ${before}\u00a0: ${roles} ${notice.count === 1 ? "reste" : "restent"} à revoir ${where}. Gardez chacun ou retirez-le.`,
-        )
-      : said(
-          `the access review ${review} ends soon`,
-          `The access review ${review} ends on ${before}: ${roles} ${notice.count === 1 ? "is" : "are"} still to review ${where}. Keep each one or remove it.`,
-        );
+    return said(
+      phrase(voice.locale, {
+        en: `the access review ${review} ends soon`,
+        fr: `la revue des accès ${review} se termine bientôt`,
+      }),
+      phrase(voice.locale, {
+        en: `The access review ${review} ends on ${before}: ${roles} ${still} still to review ${where}. Keep each one or remove it.`,
+        fr: `La revue des accès ${review} se termine le ${before}\u00a0: ${roles} ${still} à revoir ${where}. Gardez chacun ou retirez-le.`,
+      }),
+    );
   }
-  return fr
-    ? said(
-        `${roles} à revoir pour la revue des accès ${review}`,
-        `La revue des accès ${review} vous demande de revoir ${roles} ${where}, avant le ${before}\u00a0: gardez chacun ou retirez-le.`,
-      )
-    : said(
-        `${roles} to review for the access review ${review}`,
-        `The access review ${review} asks you to review ${roles} ${where}, before ${before}: keep each one or remove it.`,
-      );
+  return said(
+    phrase(voice.locale, {
+      en: `${roles} to review for the access review ${review}`,
+      fr: `${roles} à revoir pour la revue des accès ${review}`,
+    }),
+    phrase(voice.locale, {
+      en: `The access review ${review} asks you to review ${roles} ${where}, before ${before}: keep each one or remove it.`,
+      fr: `La revue des accès ${review} vous demande de revoir ${roles} ${where}, avant le ${before}\u00a0: gardez chacun ou retirez-le.`,
+    }),
+  );
 }
 
 /** An open alert as a mail names it (ROADMAP #25). */
@@ -639,70 +683,99 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
   const { detail } = alert;
   const when = (value: unknown) =>
     typeof value === "string" ? moment(locale, new Date(value)) : null;
-  const fr = locale === "fr";
+  const hours = String(detail.hours);
+  const percent = String(detail.percent);
+  const threshold = String(detail.threshold);
+  const days = String(detail.days);
+  const name = String(detail.name);
+  const count = String(detail.count);
   switch (alert.kind) {
     case "backup_late": {
       const last = when(detail.lastGoodAt);
-      return fr
-        ? `Aucune sauvegarde n’a réussi depuis plus de ${String(detail.hours)} heures. La dernière réussie\u00a0: ${last ?? "aucune"}.`
-        : `No backup has succeeded for more than ${String(detail.hours)} hours. The last that did: ${last ?? "none"}.`;
+      return phrase(locale, {
+        en: `No backup has succeeded for more than ${hours} hours. The last that did: ${last ?? "none"}.`,
+        fr: `Aucune sauvegarde n’a réussi depuis plus de ${hours} heures. La dernière réussie\u00a0: ${last ?? "aucune"}.`,
+      });
     }
-    case "backup_failed":
-      return fr
-        ? `La dernière sauvegarde a échoué, le ${when(detail.failedAt) ?? ""}.`
-        : `The last backup failed, on ${when(detail.failedAt) ?? ""}.`;
+    case "backup_failed": {
+      const failed = when(detail.failedAt) ?? "";
+      return phrase(locale, {
+        en: `The last backup failed, on ${failed}.`,
+        fr: `La dernière sauvegarde a échoué, le ${failed}.`,
+      });
+    }
     case "storage_full":
-      return fr
-        ? `Le volume où sont les fichiers est plein à ${String(detail.percent)}\u00a0% (alerte à ${String(detail.threshold)}\u00a0%).`
-        : `The volume the files are on is ${String(detail.percent)}% full (alert at ${String(detail.threshold)}%).`;
-    case "certificate_expiring":
-      return fr
-        ? `Le certificat de l’instance expire dans ${String(detail.days)} jours, le ${when(detail.expiresAt) ?? ""}.`
-        : `The instance's certificate expires in ${String(detail.days)} days, on ${when(detail.expiresAt) ?? ""}.`;
+      return phrase(locale, {
+        en: `The volume the files are on is ${percent}% full (alert at ${threshold}%).`,
+        fr: `Le volume où sont les fichiers est plein à ${percent}\u00a0% (alerte à ${threshold}\u00a0%).`,
+      });
+    case "certificate_expiring": {
+      const expires = when(detail.expiresAt) ?? "";
+      return phrase(locale, {
+        en: `The instance's certificate expires in ${days} days, on ${expires}.`,
+        fr: `Le certificat de l’instance expire dans ${days} jours, le ${expires}.`,
+      });
+    }
     case "source_unreachable":
-      return fr
-        ? `La source ${String(detail.name)} ne répond pas\u00a0: ses tables surveillées n’ont pas pu être lues.`
-        : `The source ${String(detail.name)} does not answer: its watched tables could not be read.`;
+      return phrase(locale, {
+        en: `The source ${name} does not answer: its watched tables could not be read.`,
+        fr: `La source ${name} ne répond pas\u00a0: ses tables surveillées n’ont pas pu être lues.`,
+      });
     case "failures":
-      return fr
-        ? `${String(detail.count)} tâches, envois et exécutions d’automatisations ont échoué en 24 heures (alerte à ${String(detail.threshold)}).`
-        : `${String(detail.count)} jobs, deliveries, and automation runs failed in 24 hours (alert at ${String(detail.threshold)}).`;
+      return phrase(locale, {
+        en: `${count} jobs, deliveries, and automation runs failed in 24 hours (alert at ${threshold}).`,
+        fr: `${count} tâches, envois et exécutions d’automatisations ont échoué en 24 heures (alerte à ${threshold}).`,
+      });
     case "indexes_waiting": {
-      const count = String(detail.count);
       const one = count === "1";
       const command = "anygriddb database indexes";
       const compose = "docker compose run --rm indexes";
-      if (fr) {
-        const run = `Lancez ${command} avec ce rôle (sous Compose\u00a0: ${compose}).`;
-        return one
-          ? `Un index de vue triée attend le rôle propriétaire des tables\u00a0: jusque-là, cette vue d’une grande table est triée sans lui. ${run}`
-          : `${count} index de vues triées attendent le rôle propriétaire des tables\u00a0: jusque-là, ces vues de grandes tables sont triées sans eux. ${run}`;
-      }
-      const run = `Run ${command} as that role (under Compose: ${compose}).`;
+      const run = phrase(locale, {
+        en: `Run ${command} as that role (under Compose: ${compose}).`,
+        fr: `Lancez ${command} avec ce rôle (sous Compose\u00a0: ${compose}).`,
+      });
       return one
-        ? `One index of a sorted view waits for the tables' owner: until then, that view of a large table is sorted without it. ${run}`
-        : `${count} indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. ${run}`;
+        ? phrase(locale, {
+            en: `One index of a sorted view waits for the tables' owner: until then, that view of a large table is sorted without it. ${run}`,
+            fr: `Un index de vue triée attend le rôle propriétaire des tables\u00a0: jusque-là, cette vue d’une grande table est triée sans lui. ${run}`,
+          })
+        : phrase(locale, {
+            en: `${count} indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. ${run}`,
+            fr: `${count} index de vues triées attendent le rôle propriétaire des tables\u00a0: jusque-là, ces vues de grandes tables sont triées sans eux. ${run}`,
+          });
     }
   }
 }
 
-const ALERT_TITLES: Record<AlertKind, [en: string, fr: string]> = {
-  backup_late: ["the backup is late", "la sauvegarde est en retard"],
-  backup_failed: ["the last backup failed", "la dernière sauvegarde a échoué"],
-  storage_full: [
-    "file storage is nearly full",
-    "le stockage des fichiers est presque plein",
-  ],
-  certificate_expiring: [
-    "the certificate is close to expiry",
-    "le certificat expire bientôt",
-  ],
-  source_unreachable: ["a source does not answer", "une source ne répond pas"],
-  failures: ["failures are piling up", "les échecs s’accumulent"],
-  indexes_waiting: [
-    "indexes wait for the tables' owner",
-    "des index attendent le propriétaire des tables",
-  ],
+const ALERT_TITLES: Record<AlertKind, Record<MailLocale, string>> = {
+  backup_late: {
+    en: "the backup is late",
+    fr: "la sauvegarde est en retard",
+  },
+  backup_failed: {
+    en: "the last backup failed",
+    fr: "la dernière sauvegarde a échoué",
+  },
+  storage_full: {
+    en: "file storage is nearly full",
+    fr: "le stockage des fichiers est presque plein",
+  },
+  certificate_expiring: {
+    en: "the certificate is close to expiry",
+    fr: "le certificat expire bientôt",
+  },
+  source_unreachable: {
+    en: "a source does not answer",
+    fr: "une source ne répond pas",
+  },
+  failures: {
+    en: "failures are piling up",
+    fr: "les échecs s’accumulent",
+  },
+  indexes_waiting: {
+    en: "indexes wait for the tables' owner",
+    fr: "des index attendent le propriétaire des tables",
+  },
 };
 
 export function alertMailSubject(
@@ -711,14 +784,13 @@ export function alertMailSubject(
 ): string {
   const first = alerts[0];
   if (alerts.length === 1 && first) {
-    const [en, fr] = ALERT_TITLES[first.kind];
-    return voice.locale === "fr"
-      ? `${voice.name}\u00a0: ${fr}`
-      : `${voice.name}: ${en}`;
+    return `${voice.name}${subjectSeparator(voice.locale)}${ALERT_TITLES[first.kind][voice.locale]}`;
   }
-  return voice.locale === "fr"
-    ? `${voice.name}\u00a0: ${String(alerts.length)} alertes sont ouvertes`
-    : `${voice.name}: ${String(alerts.length)} alerts are open`;
+  const open = phrase(voice.locale, {
+    en: `${String(alerts.length)} alerts are open`,
+    fr: `${String(alerts.length)} alertes sont ouvertes`,
+  });
+  return `${voice.name}${subjectSeparator(voice.locale)}${open}`;
 }
 
 export function alertMailBody(
@@ -727,10 +799,10 @@ export function alertMailBody(
   healthUrl: string,
 ): string {
   const lines = alerts.map((alert) => `- ${alertLine(voice.locale, alert)}`);
-  const close =
-    voice.locale === "fr"
-      ? "Une alerte se ferme d’elle-même quand sa cause a disparu. Tant qu’elle reste ouverte, vous êtes prévenu une fois par jour au plus. Les seuils se règlent dans Administration > Santé."
-      : "An alert closes by itself once its cause is gone. While it stays open, you are told once a day at most. Thresholds are set in Administration > Health.";
+  const close = phrase(voice.locale, {
+    en: "An alert closes by itself once its cause is gone. While it stays open, you are told once a day at most. Thresholds are set in Administration > Health.",
+    fr: "Une alerte se ferme d’elle-même quand sa cause a disparu. Tant qu’elle reste ouverte, vous êtes prévenu une fois par jour au plus. Les seuils se règlent dans Administration > Santé.",
+  });
   return `${lines.join("\n")}\n\n${close}\n\n${healthUrl}`;
 }
 
@@ -746,14 +818,16 @@ export type LockAlert =
   | { many: true };
 
 export function lockAlertSubject(voice: MailVoice, alert: LockAlert): string {
-  if (alert.many) {
-    return voice.locale === "fr"
-      ? `${voice.name}\u00a0: de nombreux comptes se verrouillent`
-      : `${voice.name}: many accounts are locking`;
-  }
-  return voice.locale === "fr"
-    ? `${voice.name}\u00a0: le compte de ${alert.name} est verrouillé`
-    : `${voice.name}: ${alert.name}'s account is locked`;
+  const subject = alert.many
+    ? phrase(voice.locale, {
+        en: "many accounts are locking",
+        fr: "de nombreux comptes se verrouillent",
+      })
+    : phrase(voice.locale, {
+        en: `${alert.name}'s account is locked`,
+        fr: `le compte de ${alert.name} est verrouillé`,
+      });
+  return `${voice.name}${subjectSeparator(voice.locale)}${subject}`;
 }
 
 export function lockAlertBody(
@@ -762,21 +836,33 @@ export function lockAlertBody(
   adminUrl: string,
 ): string {
   if (alert.many) {
-    return voice.locale === "fr"
-      ? `Plus de 10 comptes se sont verrouillés en une heure\u00a0: quelqu’un essaie peut-être des mots de passe en masse. Vous ne recevrez plus d’alerte par compte pendant cette heure ; le journal des connexions les garde toutes.\n\n${adminUrl}`
-      : `More than 10 accounts locked within an hour: someone may be trying passwords at scale. You will get no more alerts per account for this hour; the sign-in trail keeps them all.\n\n${adminUrl}`;
+    return phrase(voice.locale, {
+      en: `More than 10 accounts locked within an hour: someone may be trying passwords at scale. You will get no more alerts per account for this hour; the sign-in trail keeps them all.\n\n${adminUrl}`,
+      fr: `Plus de 10 comptes se sont verrouillés en une heure\u00a0: quelqu’un essaie peut-être des mots de passe en masse. Vous ne recevrez plus d’alerte par compte pendant cette heure ; le journal des connexions les garde toutes.\n\n${adminUrl}`,
+    });
   }
   const until = alert.until ? moment(voice.locale, alert.until) : null;
-  if (voice.locale === "fr") {
-    return `Le compte de ${alert.name} (${alert.email}) est verrouillé après ${String(alert.failures)} essais manqués, ${until ? `jusqu’au ${until}` : "jusqu’à ce qu’un administrateur le déverrouille"}.\n\nSi la personne vous le demande, déverrouillez-le depuis Administration > Comptes. Sinon, quelqu’un essaie peut-être son mot de passe.\n\n${adminUrl}`;
-  }
-  return `${alert.name}'s account (${alert.email}) is locked after ${String(alert.failures)} failed attempts, ${until ? `until ${until}` : "until an administrator unlocks it"}.\n\nIf the person asks, unlock it from Administration > Accounts. Otherwise, someone may be trying their password.\n\n${adminUrl}`;
+  const failures = String(alert.failures);
+  const lockedUntil = until
+    ? phrase(voice.locale, {
+        en: `until ${until}`,
+        fr: `jusqu’au ${until}`,
+      })
+    : phrase(voice.locale, {
+        en: "until an administrator unlocks it",
+        fr: "jusqu’à ce qu’un administrateur le déverrouille",
+      });
+  return phrase(voice.locale, {
+    en: `${alert.name}'s account (${alert.email}) is locked after ${failures} failed attempts, ${lockedUntil}.\n\nIf the person asks, unlock it from Administration > Accounts. Otherwise, someone may be trying their password.\n\n${adminUrl}`,
+    fr: `Le compte de ${alert.name} (${alert.email}) est verrouillé après ${failures} essais manqués, ${lockedUntil}.\n\nSi la personne vous le demande, déverrouillez-le depuis Administration > Comptes. Sinon, quelqu’un essaie peut-être son mot de passe.\n\n${adminUrl}`,
+  });
 }
 
 export function resetMailSubject(voice: MailVoice): string {
-  return voice.locale === "fr"
-    ? `${voice.name}\u00a0: choisir un nouveau mot de passe`
-    : `${voice.name}: set a new password`;
+  return `${voice.name}${subjectSeparator(voice.locale)}${phrase(voice.locale, {
+    en: "set a new password",
+    fr: "choisir un nouveau mot de passe",
+  })}`;
 }
 
 export function resetMailBody(
@@ -784,23 +870,28 @@ export function resetMailBody(
   input: { link: string; expiresAt: Date; byAdmin: boolean },
 ): string {
   const until = moment(voice.locale, input.expiresAt);
-  if (voice.locale === "fr") {
-    const who = input.byAdmin
-      ? `Un administrateur vous envoie un lien pour choisir un nouveau mot de passe ${voice.name}.`
-      : `Vous avez demandé à choisir un nouveau mot de passe ${voice.name}.`;
-    return `${who}\n\n${input.link}\n\nLe lien sert une fois, jusqu’au ${until}. Vos seconds facteurs restent en place.\n\nSi vous n’avez rien demandé, ignorez ce message\u00a0: votre mot de passe ne change pas.`;
-  }
   const who = input.byAdmin
-    ? `An administrator sent you a link to set a new ${voice.name} password.`
-    : `You asked to set a new ${voice.name} password.`;
-  return `${who}\n\n${input.link}\n\nThe link works once, until ${until}. Your second factors stay as they are.\n\nIf you did not ask for it, ignore this email: your password does not change.`;
+    ? phrase(voice.locale, {
+        en: `An administrator sent you a link to set a new ${voice.name} password.`,
+        fr: `Un administrateur vous envoie un lien pour choisir un nouveau mot de passe ${voice.name}.`,
+      })
+    : phrase(voice.locale, {
+        en: `You asked to set a new ${voice.name} password.`,
+        fr: `Vous avez demandé à choisir un nouveau mot de passe ${voice.name}.`,
+      });
+  const rest = phrase(voice.locale, {
+    en: `The link works once, until ${until}. Your second factors stay as they are.\n\nIf you did not ask for it, ignore this email: your password does not change.`,
+    fr: `Le lien sert une fois, jusqu’au ${until}. Vos seconds facteurs restent en place.\n\nSi vous n’avez rien demandé, ignorez ce message\u00a0: votre mot de passe ne change pas.`,
+  });
+  return `${who}\n\n${input.link}\n\n${rest}`;
 }
 
 /** The link that proves the address of a sign-up (ADR 0058). */
 export function signupMailSubject(voice: MailVoice): string {
-  return voice.locale === "fr"
-    ? `${voice.name}\u00a0: confirmer votre adresse`
-    : `${voice.name}: confirm your address`;
+  return `${voice.name}${subjectSeparator(voice.locale)}${phrase(voice.locale, {
+    en: "confirm your address",
+    fr: "confirmer votre adresse",
+  })}`;
 }
 
 export function signupMailBody(
@@ -808,10 +899,10 @@ export function signupMailBody(
   input: { link: string; expiresAt: Date },
 ): string {
   const until = moment(voice.locale, input.expiresAt);
-  if (voice.locale === "fr") {
-    return `Pour créer votre compte ${voice.name}, ouvrez ce lien et saisissez le mot de passe choisi à l’inscription\u00a0:\n\n${input.link}\n\nLe lien sert jusqu’au ${until}.\n\nSi vous n’avez rien demandé, ignorez ce message\u00a0: aucun compte n’est créé. Pour créer quand même un compte avec cette adresse, ouvrez le lien et choisissez-y un mot de passe.`;
-  }
-  return `To create your ${voice.name} account, open this link and enter the password you chose when signing up:\n\n${input.link}\n\nThe link works until ${until}.\n\nIf you did not ask for it, ignore this email: no account is created. To create an account with this address all the same, open the link and choose a password there.`;
+  return phrase(voice.locale, {
+    en: `To create your ${voice.name} account, open this link and enter the password you chose when signing up:\n\n${input.link}\n\nThe link works until ${until}.\n\nIf you did not ask for it, ignore this email: no account is created. To create an account with this address all the same, open the link and choose a password there.`,
+    fr: `Pour créer votre compte ${voice.name}, ouvrez ce lien et saisissez le mot de passe choisi à l’inscription\u00a0:\n\n${input.link}\n\nLe lien sert jusqu’au ${until}.\n\nSi vous n’avez rien demandé, ignorez ce message\u00a0: aucun compte n’est créé. Pour créer quand même un compte avec cette adresse, ouvrez le lien et choisissez-y un mot de passe.`,
+  });
 }
 
 /**
@@ -819,19 +910,20 @@ export function signupMailBody(
  * it here, never on the page, which answers the same for every address.
  */
 export function accountExistsMailSubject(voice: MailVoice): string {
-  return voice.locale === "fr"
-    ? `${voice.name}\u00a0: vous avez déjà un compte`
-    : `${voice.name}: you already have an account`;
+  return `${voice.name}${subjectSeparator(voice.locale)}${phrase(voice.locale, {
+    en: "you already have an account",
+    fr: "vous avez déjà un compte",
+  })}`;
 }
 
 export function accountExistsMailBody(
   voice: MailVoice,
   input: { loginUrl: string },
 ): string {
-  if (voice.locale === "fr") {
-    return `Quelqu’un a voulu créer un compte ${voice.name} avec cette adresse, qui en a déjà un. Rien n’a changé.\n\nPour vous connecter, ou choisir un nouveau mot de passe si vous l’avez oublié :\n\n${input.loginUrl}\n\nSi vous n’avez rien demandé, ignorez ce message.`;
-  }
-  return `Someone tried to create an ${voice.name} account with this address, which already has one. Nothing changed.\n\nTo sign in, or to set a new password if you forgot it:\n\n${input.loginUrl}\n\nIf you did not ask for it, ignore this email.`;
+  return phrase(voice.locale, {
+    en: `Someone tried to create an ${voice.name} account with this address, which already has one. Nothing changed.\n\nTo sign in, or to set a new password if you forgot it:\n\n${input.loginUrl}\n\nIf you did not ask for it, ignore this email.`,
+    fr: `Quelqu’un a voulu créer un compte ${voice.name} avec cette adresse, qui en a déjà un. Rien n’a changé.\n\nPour vous connecter, ou choisir un nouveau mot de passe si vous l’avez oublié :\n\n${input.loginUrl}\n\nSi vous n’avez rien demandé, ignorez ce message.`,
+  });
 }
 
 /**
@@ -844,14 +936,17 @@ export function emailOtpMailSubject(
   voice: MailVoice,
   purpose: "enroll" | "login",
 ): string {
-  if (voice.locale === "fr") {
-    return purpose === "login"
-      ? `${voice.name}\u00a0: votre code de connexion`
-      : `${voice.name}\u00a0: votre code de confirmation`;
-  }
-  return purpose === "login"
-    ? `${voice.name}: your sign-in code`
-    : `${voice.name}: your confirmation code`;
+  const subject =
+    purpose === "login"
+      ? phrase(voice.locale, {
+          en: "your sign-in code",
+          fr: "votre code de connexion",
+        })
+      : phrase(voice.locale, {
+          en: "your confirmation code",
+          fr: "votre code de confirmation",
+        });
+  return `${voice.name}${subjectSeparator(voice.locale)}${subject}`;
 }
 
 export function emailOtpMailBody(
@@ -859,23 +954,27 @@ export function emailOtpMailBody(
   input: { code: string; expiresAt: Date; purpose: "enroll" | "login" },
 ): string {
   const until = moment(voice.locale, input.expiresAt);
-  if (voice.locale === "fr") {
-    const use = `Il sert une fois, jusqu’au ${until}. Ne le donnez à personne.`;
-    return input.purpose === "login"
-      ? `Quelqu’un se connecte à ${voice.name} avec votre mot de passe et a demandé ce code\u00a0:\n\n${input.code}\n\n${use}\n\nSi ce n’est pas vous, votre mot de passe est connu de quelqu’un d’autre\u00a0: changez-le.`
-      : `Ce code confirme votre adresse comme second facteur de votre compte ${voice.name}\u00a0:\n\n${input.code}\n\n${use}\n\nSi vous n’avez rien demandé, ignorez ce message\u00a0: rien ne change.`;
-  }
-  const use = `It works once, until ${until}. Give it to no one.`;
+  const use = phrase(voice.locale, {
+    en: `It works once, until ${until}. Give it to no one.`,
+    fr: `Il sert une fois, jusqu’au ${until}. Ne le donnez à personne.`,
+  });
   return input.purpose === "login"
-    ? `Someone is signing in to ${voice.name} with your password, and asked for this code:\n\n${input.code}\n\n${use}\n\nIf it is not you, someone else knows your password: change it.`
-    : `This code confirms your address as the second factor of your ${voice.name} account:\n\n${input.code}\n\n${use}\n\nIf you did not ask for it, ignore this email: nothing changes.`;
+    ? phrase(voice.locale, {
+        en: `Someone is signing in to ${voice.name} with your password, and asked for this code:\n\n${input.code}\n\n${use}\n\nIf it is not you, someone else knows your password: change it.`,
+        fr: `Quelqu’un se connecte à ${voice.name} avec votre mot de passe et a demandé ce code\u00a0:\n\n${input.code}\n\n${use}\n\nSi ce n’est pas vous, votre mot de passe est connu de quelqu’un d’autre\u00a0: changez-le.`,
+      })
+    : phrase(voice.locale, {
+        en: `This code confirms your address as the second factor of your ${voice.name} account:\n\n${input.code}\n\n${use}\n\nIf you did not ask for it, ignore this email: nothing changes.`,
+        fr: `Ce code confirme votre adresse comme second facteur de votre compte ${voice.name}\u00a0:\n\n${input.code}\n\n${use}\n\nSi vous n’avez rien demandé, ignorez ce message\u00a0: rien ne change.`,
+      });
 }
 
 /** An account an administrator created (ROADMAP #67): the first password. */
 export function welcomeMailSubject(voice: MailVoice): string {
-  return voice.locale === "fr"
-    ? `${voice.name}\u00a0: votre compte vous attend`
-    : `${voice.name}: your account is ready`;
+  return `${voice.name}${subjectSeparator(voice.locale)}${phrase(voice.locale, {
+    en: "your account is ready",
+    fr: "votre compte vous attend",
+  })}`;
 }
 
 export function welcomeMailBody(
@@ -883,8 +982,8 @@ export function welcomeMailBody(
   input: { creatorName: string; link: string; expiresAt: Date },
 ): string {
   const until = moment(voice.locale, input.expiresAt);
-  if (voice.locale === "fr") {
-    return `${input.creatorName} vous a créé un compte ${voice.name}. Choisissez votre mot de passe avec ce lien\u00a0:\n\n${input.link}\n\nLe lien sert une fois, jusqu’au ${until}. Passé ce délai, demandez-en un nouveau à un administrateur, ou depuis la page de connexion.`;
-  }
-  return `${input.creatorName} created an ${voice.name} account for you. Choose your password with this link:\n\n${input.link}\n\nThe link works once, until ${until}. After that, ask an administrator for a new one, or ask for one from the sign-in page.`;
+  return phrase(voice.locale, {
+    en: `${input.creatorName} created an ${voice.name} account for you. Choose your password with this link:\n\n${input.link}\n\nThe link works once, until ${until}. After that, ask an administrator for a new one, or ask for one from the sign-in page.`,
+    fr: `${input.creatorName} vous a créé un compte ${voice.name}. Choisissez votre mot de passe avec ce lien\u00a0:\n\n${input.link}\n\nLe lien sert une fois, jusqu’au ${until}. Passé ce délai, demandez-en un nouveau à un administrateur, ou depuis la page de connexion.`,
+  });
 }
