@@ -112,6 +112,7 @@ test("menus, submenus, a context menu, and a popover work from the keyboard", as
   const addRow = {
     de: "Zeile hinzufügen",
     es: "Añadir una fila",
+    pt: "Adicionar uma linha",
   };
   for (const [language, name] of Object.entries(addRow)) {
     await page.evaluate(
@@ -325,6 +326,7 @@ test.describe("a narrow screen", () => {
       fr: ["Règles", "Filtrer"],
       de: ["Regeln", "Filter"],
       es: ["Reglas", "Filtrar"],
+      pt: ["Regras", "Filtrar"],
     };
     for (const [language, names] of Object.entries(longer)) {
       await page.evaluate(

@@ -291,6 +291,7 @@ administration PATCH /settings takes.defaultLocale? = fr
 administration PATCH /settings takes.defaultLocale? = en
 administration PATCH /settings takes.defaultLocale? = de
 administration PATCH /settings takes.defaultLocale? = es
+administration PATCH /settings takes.defaultLocale? = pt
 administration PATCH /settings takes.attachmentMaxBytes?: null|integer
 administration PATCH /settings takes.releaseCheck?: boolean
 administration PATCH /settings takes.alertBackupHours?: number|integer

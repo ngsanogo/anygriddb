@@ -3,7 +3,7 @@
  * English is the source. A language is offered only when its catalog,
  * its mail, and the names the server writes are complete.
  */
-export const LOCALES = ["en", "fr", "de", "es"] as const;
+export const LOCALES = ["en", "fr", "de", "es", "pt"] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -22,18 +22,20 @@ export const LOCALE_ENDONYMS: Record<Locale, string> = {
   fr: "Français",
   de: "Deutsch",
   es: "Español",
+  pt: "Português",
 };
 
 /**
  * The tag dates and numbers are written in. English uses `en-GB`: the day
  * first and a clock of 24 hours, so one instant reads the same on every
- * screen.
+ * screen. Portuguese is Portugal's.
  */
 export const INTL_LOCALE: Record<Locale, string> = {
   en: "en-GB",
   fr: "fr-FR",
   de: "de-DE",
   es: "es-ES",
+  pt: "pt-PT",
 };
 
 /** The tag for a language the app speaks; English otherwise. */

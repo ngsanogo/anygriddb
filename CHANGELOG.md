@@ -10,10 +10,10 @@ first.
 
 ### Added
 
-- The interface and system mail speak German and Spanish, beside English and
-  French. A browser that asks for one of them gets it, and an instance's
-  default language can be one of them. People who already picked a language
-  keep it.
+- The interface and system mail speak German, Spanish, and Portuguese, beside
+  English and French. A browser that asks for one of them gets it, and an
+  instance's default language can be one of them. People who already picked a
+  language keep it.
 - A date with its month's name, a yes or a no, and the roles of a file of
   people are read in German, Spanish, and Portuguese too, typed, pasted, or
   imported: `14. März 2026`, `14 de marzo de 2026`, `sim`. So is a duration

@@ -30,6 +30,7 @@ describe("a date field's settings", () => {
     expect(dateFieldLocale("en")).toBe("en-GB");
     expect(dateFieldLocale("de")).toBe("de-DE");
     expect(dateFieldLocale("es")).toBe("es-ES");
+    expect(dateFieldLocale("pt")).toBe("pt-PT");
     expect(dateFieldLocale("de", "iso")).toBe("en-CA");
     expect(dateFieldLocale("es", "us")).toBe("en-US");
   });

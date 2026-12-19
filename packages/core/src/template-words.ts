@@ -1,285 +1,173 @@
 import type { NameLocale } from "./made-names";
 import type { BaseTemplate } from "./templates";
 
+/** The columns of the tables below: English, their source, then each language. */
+const COLUMNS = ["en", "fr", "de", "es", "pt"] as const;
+
 /**
- * The words of the base templates in each language AnyGridDB writes in
- * but English, their source. Labels name tables, fields, links, views,
- * and forms; values fill options and sample rows. They are apart because
- * one English word can be both ("Industry", a field and an option).
+ * The words of the base templates in each language AnyGridDB writes, one to
+ * a line, so that its translations are read side by side. Labels name
+ * tables, fields, links, views, and forms; values fill options and sample
+ * rows. They are apart because one English word can be both ("Industry", a
+ * field and an option).
  */
-type Words = Record<string, Record<Exclude<NameLocale, "en">, string>>;
+const LABELS = `
+Companies | Entreprises | Unternehmen | Empresas | Empresas
+Name | Nom | Name | Nombre | Nome
+Industry | Secteur | Branche | Sector | Setor
+Website | Site web | Webseite | Sitio web | Sítio web
+City | Ville | Stadt | Ciudad | Cidade
+Contacts | Contacts | Kontakte | Contactos | Contactos
+Email | Email | E-Mail | Correo | E-mail
+Phone | Téléphone | Telefon | Teléfono | Telefone
+Role | Rôle | Rolle | Rol | Função
+Deals | Affaires | Abschlüsse | Negocios | Negócios
+Title | Titre | Titel | Título | Título
+Amount | Montant | Betrag | Importe | Montante
+Stage | Étape | Phase | Etapa | Etapa
+Expected close | Clôture prévue | Voraussichtlicher Abschluss | Cierre previsto | Fecho previsto
+Probability | Probabilité | Wahrscheinlichkeit | Probabilidad | Probabilidade
+Weighted amount | Montant pondéré | Gewichteter Betrag | Importe ponderado | Montante ponderado
+Pipeline | Pipeline | Pipeline | Embudo | Funil
+Due dates | Échéances | Fälligkeiten | Vencimientos | Prazos
+Company | Entreprise | Unternehmen | Empresa | Empresa
+Total amount | Montant total | Gesamtbetrag | Importe total | Montante total
+Projects | Projets | Projekte | Proyectos | Projetos
+Start | Début | Beginn | Inicio | Início
+End | Fin | Ende | Fin | Fim
+Status | Statut | Status | Estado | Estado
+Timeline | Chronologie | Zeitachse | Cronología | Cronologia
+Tasks | Tâches | Aufgaben | Tareas | Tarefas
+Task | Tâche | Aufgabe | Tarea | Tarefa
+Due date | Échéance | Fälligkeit | Fecha límite | Data limite
+Estimate (h) | Estimation (h) | Schätzung (h) | Estimación (h) | Estimativa (h)
+Priority | Priorité | Priorität | Prioridad | Prioridade
+Board | Tableau | Tafel | Tablero | Quadro
+Project | Projet | Projekt | Proyecto | Projeto
+Workload (h) | Charge (h) | Auslastung (h) | Carga (h) | Carga (h)
+Task count | Nombre de tâches | Anzahl Aufgaben | Número de tareas | Número de tarefas
+Suppliers | Fournisseurs | Lieferanten | Proveedores | Fornecedores
+Lead time (days) | Délai (jours) | Lieferzeit (Tage) | Plazo (días) | Prazo (dias)
+Products | Produits | Produkte | Productos | Produtos
+Product | Produit | Produkt | Producto | Produto
+SKU | Référence | Artikelnummer | Referencia | Referência
+Stock | Stock | Bestand | Existencias | Existências
+Reorder point | Seuil de commande | Meldebestand | Punto de pedido | Ponto de encomenda
+Unit price | Prix unitaire | Stückpreis | Precio unitario | Preço unitário
+Reorder | À commander | Nachbestellen | Reponer | Encomendar
+Stock value | Valeur du stock | Bestandswert | Valor de existencias | Valor das existências
+Supplier | Fournisseur | Lieferant | Proveedor | Fornecedor
+Tickets | Tickets | Tickets | Incidencias | Ocorrências
+Description | Description | Beschreibung | Descripción | Descrição
+Severity | Gravité | Schweregrad | Gravedad | Gravidade
+Assignee | Responsable | Zuständige Person | Responsable | Responsável
+Reported on | Signalé le | Gemeldet am | Notificado el | Comunicado em
+No. | N° | Nr. | N.º | N.º
+By status | Par statut | Nach Status | Por estado | Por estado
+Report an issue | Signaler un problème | Problem melden | Informar de un problema | Comunicar um problema
+Sessions | Sessions | Sitzungen | Sesiones | Sessões
+Format | Format | Format | Formato | Formato
+Calendar | Calendrier | Kalender | Calendario | Calendário
+Venues | Lieux | Veranstaltungsorte | Lugares | Locais
+Venue | Lieu | Veranstaltungsort | Lugar | Local
+Capacity | Capacité | Kapazität | Aforo | Capacidade
+Attendees | Participants | Teilnehmende | Asistentes | Participantes
+Ticket | Billet | Ticket | Entrada | Bilhete
+Register | S’inscrire | Anmelden | Inscribirse | Inscrever-se
+Attendee count | Nombre de participants | Anzahl Teilnehmende | Número de asistentes | Número de participantes
+Positions | Postes | Stellen | Puestos | Cargos
+Position | Poste | Stelle | Puesto | Cargo
+Team | Équipe | Team | Equipo | Equipa
+Open | Ouvert | Offen | Abierto | Aberto
+Candidates | Candidats | Bewerber | Candidatos | Candidatos
+Applied on | Candidature le | Beworben am | Candidatura el | Candidatura em
+Candidate count | Nombre de candidats | Anzahl Bewerber | Número de candidatos | Número de candidatos
+`;
 
-const LABELS: Words = {
-  Companies: { fr: "Entreprises", de: "Unternehmen", es: "Empresas" },
-  Name: { fr: "Nom", de: "Name", es: "Nombre" },
-  Industry: { fr: "Secteur", de: "Branche", es: "Sector" },
-  Website: { fr: "Site web", de: "Webseite", es: "Sitio web" },
-  City: { fr: "Ville", de: "Stadt", es: "Ciudad" },
-  Contacts: { fr: "Contacts", de: "Kontakte", es: "Contactos" },
-  Email: { fr: "Email", de: "E-Mail", es: "Correo" },
-  Phone: { fr: "Téléphone", de: "Telefon", es: "Teléfono" },
-  Role: { fr: "Rôle", de: "Rolle", es: "Rol" },
-  Deals: { fr: "Affaires", de: "Abschlüsse", es: "Negocios" },
-  Title: { fr: "Titre", de: "Titel", es: "Título" },
-  Amount: { fr: "Montant", de: "Betrag", es: "Importe" },
-  Stage: { fr: "Étape", de: "Phase", es: "Etapa" },
-  "Expected close": {
-    fr: "Clôture prévue",
-    de: "Voraussichtlicher Abschluss",
-    es: "Cierre previsto",
-  },
-  Probability: {
-    fr: "Probabilité",
-    de: "Wahrscheinlichkeit",
-    es: "Probabilidad",
-  },
-  "Weighted amount": {
-    fr: "Montant pondéré",
-    de: "Gewichteter Betrag",
-    es: "Importe ponderado",
-  },
-  Pipeline: { fr: "Pipeline", de: "Pipeline", es: "Embudo" },
-  "Due dates": { fr: "Échéances", de: "Fälligkeiten", es: "Vencimientos" },
-  Company: { fr: "Entreprise", de: "Unternehmen", es: "Empresa" },
-  "Total amount": {
-    fr: "Montant total",
-    de: "Gesamtbetrag",
-    es: "Importe total",
-  },
-  Projects: { fr: "Projets", de: "Projekte", es: "Proyectos" },
-  Start: { fr: "Début", de: "Beginn", es: "Inicio" },
-  End: { fr: "Fin", de: "Ende", es: "Fin" },
-  Status: { fr: "Statut", de: "Status", es: "Estado" },
-  Timeline: { fr: "Chronologie", de: "Zeitachse", es: "Cronología" },
-  Tasks: { fr: "Tâches", de: "Aufgaben", es: "Tareas" },
-  Task: { fr: "Tâche", de: "Aufgabe", es: "Tarea" },
-  "Due date": { fr: "Échéance", de: "Fälligkeit", es: "Fecha límite" },
-  "Estimate (h)": {
-    fr: "Estimation (h)",
-    de: "Schätzung (h)",
-    es: "Estimación (h)",
-  },
-  Priority: { fr: "Priorité", de: "Priorität", es: "Prioridad" },
-  Board: { fr: "Tableau", de: "Tafel", es: "Tablero" },
-  Project: { fr: "Projet", de: "Projekt", es: "Proyecto" },
-  "Workload (h)": { fr: "Charge (h)", de: "Auslastung (h)", es: "Carga (h)" },
-  "Task count": {
-    fr: "Nombre de tâches",
-    de: "Anzahl Aufgaben",
-    es: "Número de tareas",
-  },
-  Suppliers: { fr: "Fournisseurs", de: "Lieferanten", es: "Proveedores" },
-  "Lead time (days)": {
-    fr: "Délai (jours)",
-    de: "Lieferzeit (Tage)",
-    es: "Plazo (días)",
-  },
-  Products: { fr: "Produits", de: "Produkte", es: "Productos" },
-  Product: { fr: "Produit", de: "Produkt", es: "Producto" },
-  SKU: { fr: "Référence", de: "Artikelnummer", es: "Referencia" },
-  Stock: { fr: "Stock", de: "Bestand", es: "Existencias" },
-  "Reorder point": {
-    fr: "Seuil de commande",
-    de: "Meldebestand",
-    es: "Punto de pedido",
-  },
-  "Unit price": {
-    fr: "Prix unitaire",
-    de: "Stückpreis",
-    es: "Precio unitario",
-  },
-  Reorder: { fr: "À commander", de: "Nachbestellen", es: "Reponer" },
-  "Stock value": {
-    fr: "Valeur du stock",
-    de: "Bestandswert",
-    es: "Valor de existencias",
-  },
-  Supplier: { fr: "Fournisseur", de: "Lieferant", es: "Proveedor" },
-  Tickets: { fr: "Tickets", de: "Tickets", es: "Incidencias" },
-  Description: { fr: "Description", de: "Beschreibung", es: "Descripción" },
-  Severity: { fr: "Gravité", de: "Schweregrad", es: "Gravedad" },
-  Assignee: { fr: "Responsable", de: "Zuständige Person", es: "Responsable" },
-  "Reported on": { fr: "Signalé le", de: "Gemeldet am", es: "Notificado el" },
-  "No.": { fr: "N°", de: "Nr.", es: "N.º" },
-  "By status": { fr: "Par statut", de: "Nach Status", es: "Por estado" },
-  "Report an issue": {
-    fr: "Signaler un problème",
-    de: "Problem melden",
-    es: "Informar de un problema",
-  },
-  Sessions: { fr: "Sessions", de: "Sitzungen", es: "Sesiones" },
-  Format: { fr: "Format", de: "Format", es: "Formato" },
-  Calendar: { fr: "Calendrier", de: "Kalender", es: "Calendario" },
-  Venues: { fr: "Lieux", de: "Veranstaltungsorte", es: "Lugares" },
-  Venue: { fr: "Lieu", de: "Veranstaltungsort", es: "Lugar" },
-  Capacity: { fr: "Capacité", de: "Kapazität", es: "Aforo" },
-  Attendees: { fr: "Participants", de: "Teilnehmende", es: "Asistentes" },
-  Ticket: { fr: "Billet", de: "Ticket", es: "Entrada" },
-  Register: { fr: "S’inscrire", de: "Anmelden", es: "Inscribirse" },
-  "Attendee count": {
-    fr: "Nombre de participants",
-    de: "Anzahl Teilnehmende",
-    es: "Número de asistentes",
-  },
-  Positions: { fr: "Postes", de: "Stellen", es: "Puestos" },
-  Position: { fr: "Poste", de: "Stelle", es: "Puesto" },
-  Team: { fr: "Équipe", de: "Team", es: "Equipo" },
-  Open: { fr: "Ouvert", de: "Offen", es: "Abierto" },
-  Candidates: { fr: "Candidats", de: "Bewerber", es: "Candidatos" },
-  "Applied on": {
-    fr: "Candidature le",
-    de: "Beworben am",
-    es: "Candidatura el",
-  },
-  "Candidate count": {
-    fr: "Nombre de candidats",
-    de: "Anzahl Bewerber",
-    es: "Número de candidatos",
-  },
-};
+const VALUES = `
+Industry | Industrie | Industrie | Industria | Indústria
+Services | Services | Dienstleistungen | Servicios | Serviços
+Public | Public | Öffentlich | Público | Público
+Retail | Commerce | Einzelhandel | Comercio | Comércio
+City of Sète | Ville de Sète | Stadt Sète | Ciudad de Sète | Cidade de Sète
+Purchasing | Achats | Einkauf | Compras | Compras
+Executive | Direction | Geschäftsleitung | Dirección | Direção
+Prospect | Prospect | Interessent | Prospecto | Potencial cliente
+Qualified | Qualifié | Qualifiziert | Cualificado | Qualificado
+Proposal | Proposition | Angebot | Propuesta | Proposta
+Won | Gagné | Gewonnen | Ganado | Ganho
+Lost | Perdu | Verloren | Perdido | Perdido
+Production line | Ligne de production | Produktionslinie | Línea de producción | Linha de produção
+Annual audit | Audit annuel | Jahresprüfung | Auditoría anual | Auditoria anual
+Citizen portal | Portail citoyen | Bürgerportal | Portal ciudadano | Portal do cidadão
+Not started | Pas commencé | Nicht begonnen | Sin empezar | Por começar
+In progress | En cours | In Arbeit | En curso | Em curso
+Completed | Terminé | Abgeschlossen | Terminado | Concluído
+Website redesign | Refonte du site web | Neugestaltung der Webseite | Rediseño del sitio web | Redesenho do sítio web
+Data migration | Migration des données | Datenmigration | Migración de datos | Migração de dados
+To do | À faire | Zu erledigen | Por hacer | Por fazer
+In review | En revue | In Prüfung | En revisión | Em revisão
+Done | Fait | Erledigt | Hecho | Feito
+Mockups | Maquettes | Entwürfe | Maquetas | Maquetas
+Integration | Intégration | Integration | Integración | Integração
+Acceptance testing | Recette | Abnahme | Pruebas de aceptación | Testes de aceitação
+Central Office Supply | Papeterie centrale | Bürobedarf Zentral | Papelería central | Papelaria central
+A4 paper ream | Ramette de papier A4 | Paket A4-Papier | Paquete de papel A4 | Resma de papel A4
+Blue pens | Stylos bleus | Blaue Stifte | Bolígrafos azules | Canetas azuis
+Minor | Mineure | Gering | Leve | Ligeira
+Major | Majeure | Erheblich | Grave | Grave
+Critical | Critique | Kritisch | Crítica | Crítica
+New | Nouveau | Neu | Nuevo | Novo
+Investigating | En analyse | In Analyse | En análisis | Em análise
+Fixed | Corrigé | Behoben | Corregido | Corrigido
+Closed | Fermé | Geschlossen | Cerrado | Fechado
+CSV export is empty | L’export CSV est vide | Der CSV-Export ist leer | La exportación CSV está vacía | A exportação CSV está vazia
+Typo on the home page | Coquille sur la page d’accueil | Tippfehler auf der Startseite | Errata en la página de inicio | Gralha na página inicial
+Talk | Conférence | Vortrag | Charla | Palestra
+Workshop | Atelier | Workshop | Taller | Oficina
+Panel | Table ronde | Podium | Mesa redonda | Mesa-redonda
+Opening keynote | Conférence d’ouverture | Eröffnungsvortrag | Conferencia de apertura | Conferência de abertura
+Hands-on lab | Atelier pratique | Praxisworkshop | Taller práctico | Oficina prática
+Closing panel | Table ronde de clôture | Abschlussdiskussion | Mesa redonda de clausura | Mesa-redonda de encerramento
+Main hall | Grande salle | Großer Saal | Sala principal | Sala principal
+Workshop room | Salle d’atelier | Workshopraum | Sala de taller | Sala de oficina
+Standard | Standard | Standard | Estándar | Padrão
+Student | Étudiant | Studierende | Estudiante | Estudante
+Speaker | Intervenant | Vortragende | Ponente | Orador
+Product | Produit | Produkt | Producto | Produto
+Engineering | Ingénierie | Entwicklung | Ingeniería | Engenharia
+Operations | Opérations | Betrieb | Operaciones | Operações
+Product designer | Designer produit | Produktdesigner | Diseñador de producto | Designer de produto
+Backend engineer | Développeur backend | Backend-Entwickler | Ingeniero de backend | Engenheiro de backend
+Applied | Candidature reçue | Eingegangen | Candidatura recibida | Candidatura recebida
+Screening | Présélection | Vorauswahl | Preselección | Pré-seleção
+Interview | Entretien | Gespräch | Entrevista | Entrevista
+Offer | Offre | Angebot | Oferta | Oferta
+Hired | Embauché | Eingestellt | Contratado | Contratado
+Declined | Refusé | Abgelehnt | Rechazado | Recusado
+`;
 
-const VALUES: Words = {
-  Industry: { fr: "Industrie", de: "Industrie", es: "Industria" },
-  Services: { fr: "Services", de: "Dienstleistungen", es: "Servicios" },
-  Public: { fr: "Public", de: "Öffentlich", es: "Público" },
-  Retail: { fr: "Commerce", de: "Einzelhandel", es: "Comercio" },
-  "City of Sète": {
-    fr: "Ville de Sète",
-    de: "Stadt Sète",
-    es: "Ciudad de Sète",
-  },
-  Purchasing: { fr: "Achats", de: "Einkauf", es: "Compras" },
-  Executive: { fr: "Direction", de: "Geschäftsleitung", es: "Dirección" },
-  Prospect: { fr: "Prospect", de: "Interessent", es: "Prospecto" },
-  Qualified: { fr: "Qualifié", de: "Qualifiziert", es: "Cualificado" },
-  Proposal: { fr: "Proposition", de: "Angebot", es: "Propuesta" },
-  Won: { fr: "Gagné", de: "Gewonnen", es: "Ganado" },
-  Lost: { fr: "Perdu", de: "Verloren", es: "Perdido" },
-  "Production line": {
-    fr: "Ligne de production",
-    de: "Produktionslinie",
-    es: "Línea de producción",
-  },
-  "Annual audit": {
-    fr: "Audit annuel",
-    de: "Jahresprüfung",
-    es: "Auditoría anual",
-  },
-  "Citizen portal": {
-    fr: "Portail citoyen",
-    de: "Bürgerportal",
-    es: "Portal ciudadano",
-  },
-  "Not started": {
-    fr: "Pas commencé",
-    de: "Nicht begonnen",
-    es: "Sin empezar",
-  },
-  "In progress": { fr: "En cours", de: "In Arbeit", es: "En curso" },
-  Completed: { fr: "Terminé", de: "Abgeschlossen", es: "Terminado" },
-  "Website redesign": {
-    fr: "Refonte du site web",
-    de: "Neugestaltung der Webseite",
-    es: "Rediseño del sitio web",
-  },
-  "Data migration": {
-    fr: "Migration des données",
-    de: "Datenmigration",
-    es: "Migración de datos",
-  },
-  "To do": { fr: "À faire", de: "Zu erledigen", es: "Por hacer" },
-  "In review": { fr: "En revue", de: "In Prüfung", es: "En revisión" },
-  Done: { fr: "Fait", de: "Erledigt", es: "Hecho" },
-  Mockups: { fr: "Maquettes", de: "Entwürfe", es: "Maquetas" },
-  Integration: { fr: "Intégration", de: "Integration", es: "Integración" },
-  "Acceptance testing": {
-    fr: "Recette",
-    de: "Abnahme",
-    es: "Pruebas de aceptación",
-  },
-  "Central Office Supply": {
-    fr: "Papeterie centrale",
-    de: "Bürobedarf Zentral",
-    es: "Papelería central",
-  },
-  "A4 paper ream": {
-    fr: "Ramette de papier A4",
-    de: "Paket A4-Papier",
-    es: "Paquete de papel A4",
-  },
-  "Blue pens": {
-    fr: "Stylos bleus",
-    de: "Blaue Stifte",
-    es: "Bolígrafos azules",
-  },
-  Minor: { fr: "Mineure", de: "Gering", es: "Leve" },
-  Major: { fr: "Majeure", de: "Erheblich", es: "Grave" },
-  Critical: { fr: "Critique", de: "Kritisch", es: "Crítica" },
-  New: { fr: "Nouveau", de: "Neu", es: "Nuevo" },
-  Investigating: { fr: "En analyse", de: "In Analyse", es: "En análisis" },
-  Fixed: { fr: "Corrigé", de: "Behoben", es: "Corregido" },
-  Closed: { fr: "Fermé", de: "Geschlossen", es: "Cerrado" },
-  "CSV export is empty": {
-    fr: "L’export CSV est vide",
-    de: "Der CSV-Export ist leer",
-    es: "La exportación CSV está vacía",
-  },
-  "Typo on the home page": {
-    fr: "Coquille sur la page d’accueil",
-    de: "Tippfehler auf der Startseite",
-    es: "Errata en la página de inicio",
-  },
-  Talk: { fr: "Conférence", de: "Vortrag", es: "Charla" },
-  Workshop: { fr: "Atelier", de: "Workshop", es: "Taller" },
-  Panel: { fr: "Table ronde", de: "Podium", es: "Mesa redonda" },
-  "Opening keynote": {
-    fr: "Conférence d’ouverture",
-    de: "Eröffnungsvortrag",
-    es: "Conferencia de apertura",
-  },
-  "Hands-on lab": {
-    fr: "Atelier pratique",
-    de: "Praxisworkshop",
-    es: "Taller práctico",
-  },
-  "Closing panel": {
-    fr: "Table ronde de clôture",
-    de: "Abschlussdiskussion",
-    es: "Mesa redonda de clausura",
-  },
-  "Main hall": { fr: "Grande salle", de: "Großer Saal", es: "Sala principal" },
-  "Workshop room": {
-    fr: "Salle d’atelier",
-    de: "Workshopraum",
-    es: "Sala de taller",
-  },
-  Standard: { fr: "Standard", de: "Standard", es: "Estándar" },
-  Student: { fr: "Étudiant", de: "Studierende", es: "Estudiante" },
-  Speaker: { fr: "Intervenant", de: "Vortragende", es: "Ponente" },
-  Product: { fr: "Produit", de: "Produkt", es: "Producto" },
-  Engineering: { fr: "Ingénierie", de: "Entwicklung", es: "Ingeniería" },
-  Operations: { fr: "Opérations", de: "Betrieb", es: "Operaciones" },
-  "Product designer": {
-    fr: "Designer produit",
-    de: "Produktdesigner",
-    es: "Diseñador de producto",
-  },
-  "Backend engineer": {
-    fr: "Développeur backend",
-    de: "Backend-Entwickler",
-    es: "Ingeniero de backend",
-  },
-  Applied: {
-    fr: "Candidature reçue",
-    de: "Eingegangen",
-    es: "Candidatura recibida",
-  },
-  Screening: { fr: "Présélection", de: "Vorauswahl", es: "Preselección" },
-  Interview: { fr: "Entretien", de: "Gespräch", es: "Entrevista" },
-  Offer: { fr: "Offre", de: "Angebot", es: "Oferta" },
-  Hired: { fr: "Embauché", de: "Eingestellt", es: "Contratado" },
-  Declined: { fr: "Refusé", de: "Abgelehnt", es: "Rechazado" },
-};
+/** A table's words in one language, by the English ones. */
+function wordsIn(
+  table: string,
+  locale: (typeof COLUMNS)[number],
+): ReadonlyMap<string, string> {
+  const column = COLUMNS.indexOf(locale);
+  return new Map(
+    table
+      .trim()
+      .split("\n")
+      .map((line) => {
+        const cells = line.split(" | ");
+        const [en] = cells;
+        const word = cells[column];
+        if (!en || !word || cells.length !== COLUMNS.length) {
+          throw new Error(`A template's word lacks a language: ${line}`);
+        }
+        return [en, word] as const;
+      }),
+  );
+}
 
 /**
  * A template written in a language: what a person who reads the app in it
@@ -292,8 +180,10 @@ export function localizeTemplate(
   locale: NameLocale,
 ): BaseTemplate {
   if (locale === "en") return template;
-  const label = (text: string) => LABELS[text]?.[locale] ?? text;
-  const value = (text: string) => VALUES[text]?.[locale] ?? text;
+  const labels = wordsIn(LABELS, locale);
+  const values = wordsIn(VALUES, locale);
+  const label = (text: string) => labels.get(text) ?? text;
+  const value = (text: string) => values.get(text) ?? text;
   const cell = (item: unknown): unknown =>
     typeof item === "string"
       ? value(item)

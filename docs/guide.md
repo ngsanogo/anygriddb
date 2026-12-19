@@ -5,8 +5,8 @@ For someone who already has an account. To install an instance, follow
 follow [`sources.md`](sources.md). To change the software, start at
 [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
-The interface is in English, French, German, and Spanish. Pick one, and a light
-or a dark theme, from your account.
+The interface is in English, French, German, Spanish, and Portuguese. Pick
+one, and a light or a dark theme, from your account.
 
 ## Edit rows
 

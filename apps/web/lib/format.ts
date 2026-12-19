@@ -274,6 +274,7 @@ const DAY_MARK: Record<Locale, string> = {
   fr: "j",
   de: "T",
   es: "d",
+  pt: "d",
 };
 
 function formatDuration(
