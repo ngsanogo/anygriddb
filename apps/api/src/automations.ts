@@ -9,6 +9,7 @@ import {
   type AutomationTrigger,
   automationFieldsGone,
   automationTables,
+  unknownTextKeys,
   automationTriggerSchema,
   checkFilter,
   type FieldsGone,
@@ -303,9 +304,19 @@ export async function assertAutomation(
     }
   }
   // Whoever saves a script has read it: what it may name is theirs.
-  const saved = { trigger, actions: withoutScriptMarks(input.actions) };
-  if (held(await fieldsGoneOf(db, { tableId: table.id }, saved))) {
+  const saved = {
+    tableId: table.id,
+    trigger,
+    actions: withoutScriptMarks(input.actions),
+  };
+  const fields = await tableFields(db, automationTables(saved));
+  if (held(automationFieldsGone(saved, fields))) {
     throw new AppError("invalid_automation");
+  }
+  // A name nothing gives would leave a hole in each message sent.
+  const [unknown] = unknownTextKeys(saved, fields);
+  if (unknown !== undefined) {
+    throw new AppError("unknown_text_key", `{{${unknown}}}`);
   }
 }
 
@@ -1231,7 +1242,73 @@ async function logRun(
     .set({ lastRunAt: new Date() })
     .where("id", "=", automation.id)
     .execute();
+  if (status === "failed") await tellFailure(deps, automation, request, error);
   return { status, error };
+}
+
+/** How long an automation that keeps failing says nothing more: a day. */
+const FAILURE_TOLD_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Tells an automation's author that it failed, once a day at most. A run
+ * started by hand says so to whoever started it, on the spot.
+ */
+async function tellFailure(
+  deps: AutomationDeps,
+  automation: AutomationRow,
+  request: RunRequest,
+  error: string | undefined,
+): Promise<void> {
+  if (request.trigger === "manual") return;
+  try {
+    const first = await deps.db
+      .updateTable("automations")
+      .set({ failureToldAt: new Date() })
+      .where("id", "=", automation.id)
+      .where((eb) =>
+        eb.or([
+          eb("failureToldAt", "is", null),
+          eb("failureToldAt", "<", new Date(Date.now() - FAILURE_TOLD_MS)),
+        ]),
+      )
+      .returning("id")
+      .executeTakeFirst();
+    if (!first) return;
+    await tellAuthor(deps, automation, {
+      code: "failed",
+      ...(error === undefined ? {} : { error: error.slice(0, 300) }),
+    });
+  } catch (cause) {
+    deps.log(cause, "failed automation notice failed");
+  }
+}
+
+/** A notice to whoever made the automation, about the automation itself. */
+async function tellAuthor(
+  deps: AutomationDeps,
+  automation: AutomationRow,
+  data: Record<string, string>,
+): Promise<void> {
+  if (!automation.createdBy) return;
+  await notify(
+    {
+      db: deps.db,
+      bus: deps.bus,
+      smtp: deps.smtp,
+      webOrigin: deps.webOrigin,
+      log: deps.log,
+      keys: deps.key,
+    },
+    [
+      {
+        userId: automation.createdBy,
+        kind: "automation_failed",
+        actorId: null,
+        tableId: automation.tableId,
+        data: { automationId: automation.id, name: automation.name, ...data },
+      },
+    ],
+  );
 }
 
 /**
@@ -2059,32 +2136,11 @@ async function dropRun(
   await runAutomation(deps, automation, { ...context, dropped: true });
   if (!(await firstDropToTell(deps.db, automation.id, at))) return;
   deps.log(null, "automation runs dropped past their longest wait");
-  if (!automation.createdBy) return;
   try {
-    await notify(
-      {
-        db: deps.db,
-        bus: deps.bus,
-        smtp: deps.smtp,
-        webOrigin: deps.webOrigin,
-        log: deps.log,
-        keys: deps.key,
-      },
-      [
-        {
-          userId: automation.createdBy,
-          kind: "automation",
-          actorId: null,
-          tableId: automation.tableId,
-          data: {
-            automationId: automation.id,
-            name: automation.name,
-            code: "runs_dropped",
-            waitMinutes: String(pace.maxDelayMinutes),
-          },
-        },
-      ],
-    );
+    await tellAuthor(deps, automation, {
+      code: "runs_dropped",
+      waitMinutes: String(pace.maxDelayMinutes),
+    });
   } catch (error) {
     deps.log(error, "dropped automation runs notice failed");
   }
@@ -2298,9 +2354,7 @@ export async function pressButton(
       parsed.trigger.column === input.column
     );
   });
-  if (linked.length === 0) {
-    throw new AppError("invalid_automation");
-  }
+  if (linked.length === 0) throw new AppError("button_unused");
   const results = [];
   for (const automation of linked) {
     // One press per row every two seconds, so a double click runs once.

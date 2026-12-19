@@ -48,6 +48,7 @@ const BELL_SUBJECTS: ReadonlySet<string> = new Set<NotificationKind>([
   "reply",
   "assigned",
   "automation",
+  "automation_failed",
   "webhook_disabled",
   "row_changed",
   "role_given",

@@ -8,10 +8,11 @@
  * place names a field its table no longer has (in the trash, deleted), the
  * automation does not run.
  */
-import type {
-  AutomationAction,
-  AutomationStep,
-  AutomationTrigger,
+import {
+  TEMPLATE_KEYS,
+  type AutomationAction,
+  type AutomationStep,
+  type AutomationTrigger,
 } from "./automation";
 import { filterColumnNames, filterRenaming, type FilterGroup } from "./filter";
 import { REMOVED_FIELD } from "./view-config";
@@ -304,6 +305,59 @@ export function automationFieldsGone(
     } else steps([action], own, [own]);
   }
   return { fields: gone, script: [...script] };
+}
+
+/** Anything written between two pairs of braces, a name or not. */
+const PUT_IN = /\{\{([^{}]{1,200})\}\}/g;
+
+/**
+ * What the automation's texts put in that nothing gives: no field of the
+ * row they are about, no key of the run, no field of a webhook's body, no
+ * value of a script. The run would leave a hole there, or the braces.
+ */
+export function unknownTextKeys(
+  parts: AutomationParts,
+  fields: (tableId: string) => TableFields | undefined,
+): string[] {
+  const all = parts.actions.flatMap((action) =>
+    action.type === "branch"
+      ? [...action.then, ...(action.otherwise ?? [])]
+      : action.type === "for_each"
+        ? action.actions
+        : [action],
+  );
+  const given: ReadonlySet<string> = new Set(TEMPLATE_KEYS);
+  const scripted = all.some((step) => step.type === "run_script");
+  const unknown = new Set<string>();
+  const read = (list: readonly AutomationStep[], tables: readonly string[]) => {
+    const known = tables.map((id) => fields(id));
+    // A table it does not know is left to the run, which refuses it.
+    if (known.includes(undefined)) return;
+    for (const step of list) {
+      // Another system's own braces may travel in what is posted to it.
+      const written = step.type === "call_webhook" ? TEMPLATE_KEY : PUT_IN;
+      for (const text of stepTexts(step)) {
+        for (const [, inside = ""] of text.matchAll(written)) {
+          const key = inside.trim();
+          const gives =
+            given.has(key) ||
+            known.some((table) => table?.live.has(key)) ||
+            (parts.trigger.type === "webhook" && /^body(_\w+)?$/.test(key)) ||
+            (scripted && /^script_\w+$/.test(key));
+          if (!gives) unknown.add(key);
+        }
+      }
+    }
+  };
+  const own = parts.tableId;
+  for (const action of parts.actions) {
+    if (action.type === "branch") {
+      read([...action.then, ...(action.otherwise ?? [])], [own]);
+    } else if (action.type === "for_each") {
+      read(action.actions, [action.tableId, own]);
+    } else read([action], [own]);
+  }
+  return [...unknown];
 }
 
 type Branch = Extract<AutomationAction, { type: "branch" }>;

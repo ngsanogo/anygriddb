@@ -100,6 +100,8 @@ const NOTIFICATION_SUBJECTS: Record<
     assigned: (table) =>
       `A row was assigned to you in ${tableQuoted("en", table)}`,
     automation: (table) => `Automation in ${tableQuoted("en", table)}`,
+    automation_failed: (table) =>
+      `Automation failed in ${tableQuoted("en", table)}`,
     webhook_disabled: (table) =>
       `Webhook disabled on ${tableQuoted("en", table)}`,
     row_changed: (table, name) =>
@@ -119,6 +121,8 @@ const NOTIFICATION_SUBJECTS: Record<
     assigned: (table) =>
       `Ihnen wurde eine Zeile in ${tableQuoted("de", table)} zugewiesen`,
     automation: (table) => `Automatisierung in ${tableQuoted("de", table)}`,
+    automation_failed: (table) =>
+      `Automatisierung fehlgeschlagen in ${tableQuoted("de", table)}`,
     webhook_disabled: (table) =>
       `Webhook in ${tableQuoted("de", table)} deaktiviert`,
     row_changed: (table, name) =>
@@ -140,6 +144,8 @@ const NOTIFICATION_SUBJECTS: Record<
     assigned: (table) =>
       `Se le ha asignado una fila en ${tableQuoted("es", table)}`,
     automation: (table) => `Automatización en ${tableQuoted("es", table)}`,
+    automation_failed: (table) =>
+      `Una automatización ha fallado en ${tableQuoted("es", table)}`,
     webhook_disabled: (table) =>
       `Webhook desactivado en ${tableQuoted("es", table)}`,
     row_changed: (table, name) =>
@@ -159,6 +165,8 @@ const NOTIFICATION_SUBJECTS: Record<
     assigned: (table) =>
       `Foi-lhe atribuída uma linha em ${tableQuoted("pt", table)}`,
     automation: (table) => `Automatização em ${tableQuoted("pt", table)}`,
+    automation_failed: (table) =>
+      `Uma automatização falhou em ${tableQuoted("pt", table)}`,
     webhook_disabled: (table) =>
       `Webhook desativado em ${tableQuoted("pt", table)}`,
     row_changed: (table, name) =>
@@ -179,6 +187,8 @@ const NOTIFICATION_SUBJECTS: Record<
     assigned: (table) =>
       `Une ligne vous a été assignée dans ${tableQuoted("fr", table)}`,
     automation: (table) => `Automatisation dans ${tableQuoted("fr", table)}`,
+    automation_failed: (table) =>
+      `Une automatisation a échoué dans ${tableQuoted("fr", table)}`,
     webhook_disabled: (table) =>
       `Webhook désactivé sur ${tableQuoted("fr", table)}`,
     row_changed: (table, name) =>

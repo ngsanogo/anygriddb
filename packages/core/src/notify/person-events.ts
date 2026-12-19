@@ -26,6 +26,7 @@ export const PERSON_EVENTS = [
   "reply",
   "assigned",
   "automation",
+  "automation_failed",
   "webhook_disabled",
   "row_changed",
   "role_given",
@@ -103,7 +104,10 @@ export const PERSON_EVENT_CATALOG: ReadonlyArray<PersonEventDefinition> = [
   aboutWork("mention"),
   aboutWork("reply"),
   aboutWork("assigned"),
+  // What an automation's own "notify" action sends, and an automation that
+  // failed, told to whoever made it.
   aboutWork("automation"),
+  aboutWork("automation_failed"),
   aboutWork("webhook_disabled"),
   aboutWork("row_changed"),
   aboutWork("role_given"),

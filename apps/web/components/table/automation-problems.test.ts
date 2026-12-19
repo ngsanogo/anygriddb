@@ -67,6 +67,35 @@ describe("automationProblems", () => {
   });
 });
 
+describe("an action about a row", () => {
+  const actions: AutomationAction[] = [
+    { type: "update_record", values: {} },
+    { type: "notify", users: [PERSON], message: "Seen" },
+    { type: "delete_record" },
+  ];
+
+  it("is said to need one when the trigger gives none", () => {
+    expect(
+      automationProblems(
+        { name: "Nightly", trigger: { type: "webhook" }, actions },
+        true,
+      ),
+    ).toEqual([
+      { at: "a0", part: "row" },
+      { at: "a2", part: "row" },
+    ]);
+  });
+
+  it("keeps what it needs otherwise when the trigger gives one", () => {
+    expect(
+      automationProblems(
+        { name: "Nightly", trigger: { type: "row_created" }, actions },
+        true,
+      ),
+    ).toEqual([{ at: "a0", part: "values" }]);
+  });
+});
+
 describe("an automation's conditions", () => {
   const region = (value: string) => ({
     conjunction: "and" as const,

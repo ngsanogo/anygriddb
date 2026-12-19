@@ -10,6 +10,43 @@ import {
 const base = (name: string) => ({ id: "base", name, description: null });
 
 describe("earlierChanges", () => {
+  it("names what differs inside a document, and not the whole of it", () => {
+    const actions = (subject: string, users: string[]) => [
+      { type: "send_email", to: "ada@example.com", subject },
+      { type: "notify", users, message: "Seen" },
+    ];
+    const listed = earlierChanges({
+      kind: "automation",
+      oldValue: { name: "Mail", actions: actions("New row", ["a"]) },
+      newValue: { name: "Mail", actions: actions("A new row", ["a", "b"]) },
+    });
+    expect(listed.changes).toHaveLength(1);
+    expect(listed.changes[0]).toMatchObject({
+      field: "actions",
+      parts: [
+        { path: ["1", "subject"], before: "New row", after: "A new row" },
+        { path: ["2", "users", "2"], before: "", after: "b" },
+      ],
+    });
+    expect(listed.changes[0]).not.toHaveProperty("partsLeft");
+  });
+
+  it("counts the differences it leaves out, and gives a plain value none", () => {
+    const listed = earlierChanges({
+      kind: "automation",
+      oldValue: { name: "Mail", actions: [] },
+      newValue: {
+        name: "Post",
+        actions: Array.from({ length: 10 }, () => ({ type: "delete_record" })),
+      },
+    });
+    const [name, actions] = listed.changes;
+    expect(name).toMatchObject({ field: "name", before: "Mail" });
+    expect(name).not.toHaveProperty("parts");
+    expect(actions?.parts).toHaveLength(8);
+    expect(actions?.partsLeft).toBe(2);
+  });
+
   it("offers the name a base had before an edit", () => {
     const listed = earlierChanges({
       kind: "base",
@@ -150,6 +187,10 @@ describe("what an earlier change offers back", () => {
         field: "config",
         before: '{"b":[1,2]}',
         after: '{"b":[2,1]}',
+        parts: [
+          { path: ["b", "1"], before: "1", after: "2" },
+          { path: ["b", "2"], before: "2", after: "1" },
+        ],
         canRevert: true,
       },
     ]);

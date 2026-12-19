@@ -113,9 +113,17 @@ export async function notify(
     deliverDeps,
     allowed.map((item) => {
       const table = item.tableId ? byId.get(item.tableId) : undefined;
+      const automation =
+        item.kind === "automation_failed" ? item.data?.automationId : undefined;
       const link =
         table &&
-        `${deps.webOrigin}/b/${table.baseId}/t/${table.id}${item.rowId ? `?row=${encodeURIComponent(item.rowId)}` : ""}`;
+        `${deps.webOrigin}/b/${table.baseId}/t/${table.id}${
+          automation
+            ? `/automations/${automation}`
+            : item.rowId
+              ? `?row=${encodeURIComponent(item.rowId)}`
+              : ""
+        }`;
       return {
         userId: item.userId,
         event: item.kind,

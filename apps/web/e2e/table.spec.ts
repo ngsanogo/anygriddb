@@ -1662,3 +1662,69 @@ test.describe("a table's page", () => {
     await early.close();
   });
 });
+
+test("an automation keeps its actions, says what they lack, and tells its author that it failed", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Flow Author");
+  const tableId = tableIdOf(page);
+  await send(page, "catalog.addColumn", {
+    tableId,
+    name: "amount",
+    label: "Amount",
+    fieldType: "number",
+  });
+  await page.reload();
+  await page.getByRole("grid").waitFor();
+  const main = page.getByRole("main");
+  await page.getByRole("button", { name: "Rules", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Automations" }).click();
+  await main.getByRole("button", { name: "New automation" }).click();
+  await main.getByLabel("Name").fill("Copy the name");
+  await main.getByRole("button", { name: "Save" }).waitFor();
+
+  // A trigger without a row: the action stays, and says what it lacks.
+  const trigger = main.getByLabel("When");
+  const action = main.getByLabel("Action", { exact: true });
+  const started = await trigger.inputValue();
+  const lacks = main.getByText(/This action needs a row/);
+  await expect(action).toHaveValue("update_record");
+  await trigger.selectOption("webhook");
+  await expect(lacks).toBeVisible();
+  await expect(action).toHaveValue("update_record");
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await trigger.selectOption(started);
+  await expect(lacks).toBeHidden();
+
+  // A name that nothing gives is refused, and named.
+  await trigger.selectOption("row_created");
+  await action.selectOption("send_email");
+  await main.getByLabel("Recipients", { exact: true }).fill("ada@example.com");
+  await main.getByLabel("Subject", { exact: true }).fill("{{Full name}}");
+  await main.getByRole("button", { name: "Save" }).click();
+  await expect(
+    main.getByText(/A text puts in \{\{Full name\}\}, which nothing gives/),
+  ).toBeVisible();
+
+  // One that fails, and the bell that opens it.
+  await send(page, "automations.create", {
+    tableId,
+    name: "Name as a number",
+    enabled: true,
+    trigger: { type: "row_created" },
+    actions: [{ type: "update_record", values: { amount: "{{name}}" } }],
+    secrets: [],
+  });
+  await send(page, "rows.insert", { tableId, values: { name: "Bravo" } });
+  await page
+    .getByRole("button", { name: /^Notifications, \d+ unread$/ })
+    .click({ timeout: 30_000 });
+  await page
+    .getByText(/Name as a number failed in .+: Invalid value.*amount/)
+    .click();
+  await page.getByRole("button", { name: "Leave" }).click();
+  await expect(page).toHaveURL(/\/automations\/[0-9a-f-]{36}$/);
+  await expect(main.getByRole("textbox", { name: "Name" })).toHaveValue(
+    "Name as a number",
+  );
+});

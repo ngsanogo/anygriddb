@@ -73,6 +73,7 @@ describe("each person event, whole", () => {
       reply: work,
       assigned: work,
       automation: work,
+      automation_failed: work,
       webhook_disabled: work,
       row_changed: work,
       role_given: work,
