@@ -310,6 +310,72 @@ describe("snapshots read and written line by line", () => {
     }
   }, 120_000);
 
+  it("brings back every link of a row, past what one call or one statement writes", async () => {
+    const base = (await insertBase(db, owner, { name: "Crowd" })).id;
+    const tasks = (
+      await insertTable(db, owner, {
+        baseId: base,
+        name: "Tasks",
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      })
+    ).id;
+    await addRelation(db, owner, {
+      tableId: tasks,
+      name: "blocks",
+      label: "Blocks",
+      kind: "many_to_many",
+      targetTableId: tasks,
+    });
+    const t = await storage(tasks);
+    const junction = t.relation("blocks").junction ?? "";
+    const ROWS = 5_200;
+    await withAudit(db, { userId: owner, tableId: tasks }, async (tx) => {
+      await sql`insert into ${sql.table(t.physical)} ("title") select 'Task ' || n from generate_series(1, ${sql.lit(ROWS)}) n`.execute(
+        tx,
+      );
+      // Row 1 leads to all of them, row 2 to 501, row 3 to 2.
+      await sql`insert into ${sql.table(junction)} ("left_id", "right_id") select r."id", b."id" from ${sql.table(t.physical)} r join ${sql.table(t.physical)} b on b."ag_seq" <= case r."ag_seq" when 1 then ${sql.lit(ROWS)} when 2 then 501 else 2 end where r."ag_seq" <= 3`.execute(
+        tx,
+      );
+    });
+    const links = async (tableId: string) => {
+      const s = await storage(tableId);
+      const held = await sql<{
+        seq: string;
+        count: number;
+        far: string;
+      }>`select r."ag_seq"::text as "seq", count(*)::int as "count", max(b."ag_seq")::text as "far" from ${sql.table(s.relation("blocks").junction ?? "")} j join ${sql.table(s.physical)} r on r."id" = j."left_id" join ${sql.table(s.physical)} b on b."id" = j."right_id" group by r."ag_seq" order by r."ag_seq"`.execute(
+        db,
+      );
+      return held.rows;
+    };
+    const before = await links(tasks);
+    expect(before).toEqual([
+      { seq: "1", count: ROWS, far: String(ROWS) },
+      { seq: "2", count: 501, far: "501" },
+      { seq: "3", count: 2, far: "2" },
+    ]);
+
+    const written = await snapshotOf(db, files, base, { withData: true });
+    try {
+      const imported = await importBaseSnapshot(
+        db,
+        files,
+        owner,
+        written.snapshot,
+        { readLines: written.readLines, maxRows: 1_000_000 },
+      );
+      const copy = await db
+        .selectFrom("dataTables")
+        .select("id")
+        .where("baseId", "=", imported.baseId)
+        .executeTakeFirstOrThrow();
+      expect(await links(copy.id)).toEqual(before);
+    } finally {
+      await written.close();
+    }
+  }, 120_000);
+
   it("refuses a base past the ceiling, both ways, and a file whose counts lie", async () => {
     await expect(
       snapshotOf(db, files, baseId, { withData: true, maxRows: 100 }),
