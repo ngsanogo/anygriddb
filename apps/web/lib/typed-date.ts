@@ -22,6 +22,8 @@ export type TypedDate =
   | { state: "empty" }
   /** Some parts are still blank. */
   | { state: "partial"; text: string }
+  /** The year is short of its four digits: `27`, or a year misread. */
+  | { state: "short-year"; text: string }
   /** Every part is written, and together they name no date. */
   | { state: "impossible"; text: string }
   | { state: "date"; value: DateValue; text: string };
@@ -32,7 +34,12 @@ type Reading = {
   zone: string;
   /** What the field holds: kept when the segments still say it. */
   held?: DateValue | null;
+  /** The year saved before the edit: a short one is left as it was. */
+  savedYear?: number | undefined;
 };
+
+/** The first year written with four digits. */
+const FOUR_DIGITS = 1000;
 
 const PARTS = new Set(["day", "month", "year", "hour", "minute", "dayPeriod"]);
 
@@ -94,7 +101,7 @@ function says(value: DateValue, fields: Fields, withTime: boolean): boolean {
 export function typedDate(
   segments: readonly TypedSegment[],
   text: string,
-  { withTime, zone, held }: Reading,
+  { withTime, zone, held, savedYear }: Reading,
 ): TypedDate {
   const parts = segments.filter((segment) => PARTS.has(segment.type));
   if (
@@ -107,6 +114,11 @@ export function typedDate(
   if (blank === parts.length) return { state: "empty" };
   if (blank > 0) return { state: "partial", text };
   const fields = fieldsOf(parts);
+  // `27` was saved as the year 27, which reads right in a short date, and
+  // sorts and filters wrong.
+  if (fields.year < FOUR_DIGITS && fields.year !== savedYear) {
+    return { state: "short-year", text };
+  }
   const value = dateOf(fields, withTime, zone);
   if (!value) return { state: "impossible", text };
   // What is held keeps its seconds and, the night the clocks go back,

@@ -27,6 +27,10 @@ msgstr ": valor sellado {value}"
 msgid "“{date}” does not exist."
 msgstr "«{date}» no existe."
 
+#: components/views/form-date.tsx
+msgid "“{date}” needs its year in four digits."
+msgstr "«{date}»: el año debe tener cuatro cifras."
+
 #: lib/cell-reading.ts
 msgid "“{field}” holds at most {limit} characters"
 msgstr "«{field}» admite {limit} caracteres como máximo"
@@ -895,6 +899,10 @@ msgstr "{field}:"
 #: components/fields/cell-editor.tsx
 msgid "{field}: “{date}” does not exist. Nothing was saved."
 msgstr "{field}: «{date}» no existe. No se ha guardado nada."
+
+#: components/fields/cell-editor.tsx
+msgid "{field}: “{date}” needs its year in four digits. Nothing was saved."
+msgstr "{field}: «{date}» necesita un año de cuatro cifras. No se ha guardado nada."
 
 #: components/table/view-print.tsx
 msgid "{field}: {value}"

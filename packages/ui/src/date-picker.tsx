@@ -22,6 +22,7 @@ import {
   type DateValue,
 } from "react-aria-components";
 import { cn } from "./cn";
+import { readSeparators } from "./date-separators";
 
 export type { DateValue };
 export {
@@ -112,6 +113,7 @@ export function DatePicker(props: DatePickerProps) {
         )}
       >
         <DateInput
+          ref={readSeparators}
           className={cn(
             "flex items-center whitespace-nowrap",
             !cell && "min-w-0 flex-1 overflow-hidden",
