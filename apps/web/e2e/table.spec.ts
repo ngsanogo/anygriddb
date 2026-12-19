@@ -354,6 +354,22 @@ test.describe("a field's menu", () => {
     await expect(levels.locator("option", { hasText: "Files" })).toHaveCount(0);
     await page.getByRole("button", { name: "Remove", exact: true }).click();
     await page.getByRole("dialog").press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    // A tool left open as the bar folds closes with its button: it stays
+    // closed once the settings unfold, until someone opens it.
+    await page.getByRole("button", { name: "Group", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Add a level" }),
+    ).toBeVisible();
+    await page.setViewportSize({ width: 1024, height: 720 });
+    const settings = page.getByRole("button", { name: "View settings" });
+    await settings.click();
+    await expect(
+      page.getByRole("button", { name: "Group", exact: true }),
+    ).toHaveAttribute("aria-expanded", "false");
+    await settings.click();
+    await page.setViewportSize({ width: 1280, height: 720 });
 
     // Frozen columns leave the others room to scroll. Frozen up to its
     // last field, a table wider than its window kept every column in
