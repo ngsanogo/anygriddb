@@ -1211,11 +1211,13 @@ froze, a stalled disk, a failover that drops what it is sent) is waited
 for as long as the statement's own time limit and 5 s more, 20 s for a
 read of rows and 65 s for anything else: the request then answers the
 same, and its connection is closed rather than kept for a server that
-may never speak again. In both cases only a request whose commit was on
-its way cannot know whether it was kept. Before its own work a request
-waits at most 2 s for the limits Administration set and 2 s for its
-count, and goes on without them (the limits as shipped, counted by its
-process); `/ready` and `/readyz` wait 2 s for what they ask. Every
+may never speak again. A job's statement on the queue's pool is given
+up at the same 65 s, and that connection closed, so a frozen server
+does not hold the jobs that follow. In both cases only a request whose
+commit was on its way cannot know whether it was kept. Before its own
+work a request waits at most 2 s for the limits Administration set and
+2 s for its count, and goes on without them (the limits as shipped,
+counted by its process); `/ready` and `/readyz` wait 2 s for what they ask. Every
 connection AnyGridDB keeps open, the pool's, the queue's, the one
 realtime listens on and one that builds an index, also has the system
 check that its server is still there once it has said nothing for 30 s:

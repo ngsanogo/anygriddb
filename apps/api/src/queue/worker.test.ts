@@ -1,6 +1,8 @@
-import { POOL_WAIT_MS } from "@anygriddb/db";
+import { ANSWER_MS, POOL_WAIT_MS } from "@anygriddb/db";
 import { createServer, type AddressInfo, type Socket } from "node:net";
-import { describe, expect, it } from "vitest";
+import pg from "pg";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { postgresStandIn } from "../data/postgres-stand-in.test-helpers.js";
 import { quietError } from "../logged-error.js";
 import { openQueuePool, queueLogger } from "./worker.js";
 
@@ -54,6 +56,96 @@ describe("the queue's pool", () => {
       server.close(() => {
         resolve();
       });
+    });
+  });
+
+  describe("a statement the server leaves unanswered", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** The queue's pool on a server that never answers `select 1`. */
+    const onSilentServer = async () => {
+      const server = await postgresStandIn((statement) =>
+        statement === "select 1" ? { silent: true } : undefined,
+      );
+      const pool = openQueuePool(server.url, {
+        max: 1,
+        idleTimeoutMillis: 120_000,
+      });
+      pool.on("error", () => undefined);
+      const close = async () => {
+        await pool.end();
+        await server.close();
+      };
+      return { server, pool, close };
+    };
+
+    // The driver answers a statement by one or the other: graphile-worker
+    // takes a job by the first, the pool's own `query` uses the second.
+    it.each([
+      [
+        "a promise",
+        (client: pg.PoolClient) =>
+          client.query("select 1").then(
+            () => null,
+            (error: unknown) => error,
+          ),
+      ],
+      [
+        "a callback",
+        (client: pg.PoolClient) =>
+          new Promise<unknown>((resolve) => {
+            client.query("select 1", (error) => {
+              resolve(error);
+            });
+          }),
+      ],
+    ])(
+      "is given up at the wait of a request, asked with %s",
+      async (_way, ask) => {
+        const { server, pool, close } = await onSilentServer();
+        try {
+          const client = await pool.connect();
+          const asked = ask(client);
+          // By turns of the loop: `vi.waitFor` would move the clock too.
+          while (!server.statements.includes("select 1")) {
+            await new Promise<void>((next) => {
+              setImmediate(next);
+            });
+          }
+          await vi.advanceTimersByTimeAsync(ANSWER_MS - 1);
+          expect(await Promise.race([asked, Promise.resolve("waiting")])).toBe(
+            "waiting",
+          );
+          await vi.advanceTimersByTimeAsync(1);
+          // The code graphile-worker sends a statement again for.
+          expect(await asked).toMatchObject({ code: "ETIMEDOUT" });
+          client.release();
+          await pool.query("select 2");
+          expect(server.opened()).toBe(2);
+        } finally {
+          await close();
+        }
+      },
+    );
+
+    it("is not given up once answered, however long its connection lives", async () => {
+      const { server, pool, close } = await onSilentServer();
+      try {
+        await pool.query("select 2");
+        const client = await pool.connect();
+        await client.query("select 3");
+        client.release();
+        await vi.advanceTimersByTimeAsync(ANSWER_MS);
+        await pool.query("select 4");
+        expect(server.opened()).toBe(1);
+      } finally {
+        await close();
+      }
     });
   });
 });
