@@ -8,11 +8,11 @@ export function useChangeActionLabel(): (action: string) => string {
   const { t } = useLingui();
   const actions: Record<string, string> = {
     insert: t`Creation`,
-    update: t`Edit`,
-    delete: t`Delete`,
+    update: t({ message: "Edit", context: "an event of the change trail" }),
+    delete: t({ message: "Delete", context: "an event of the change trail" }),
     submit: t`Submission`,
-    lock: t`Lock`,
-    unlock: t`Unlock`,
+    lock: t({ message: "Lock", context: "an event of the change trail" }),
+    unlock: t({ message: "Unlock", context: "an event of the change trail" }),
     sign: t`Signature`,
     catalog: t`Structure`,
     export: t`Export`,

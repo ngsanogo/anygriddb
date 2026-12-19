@@ -4416,7 +4416,11 @@ msgid "checked"
 msgstr "checked"
 
 #: components/admin/sources-tab.tsx
+msgid "Checked"
+msgstr "Checked"
+
 #: lib/aggregate-labels.ts
+msgctxt "boxes of a column"
 msgid "Checked"
 msgstr "Checked"
 
@@ -5504,7 +5508,6 @@ msgid "delete"
 msgstr "delete"
 
 #: components/admin/account-actions.tsx
-#: components/admin/change-labels.ts
 #: components/admin/group-page.tsx
 #: components/admin/roles-tab.tsx
 #: components/admin/sources-tab.tsx
@@ -5521,6 +5524,11 @@ msgstr "delete"
 #: components/table/delete-field-dialog.tsx
 #: components/table/use-row-writes.ts
 #: components/table/view-tabs.tsx
+msgid "Delete"
+msgstr "Delete"
+
+#: components/admin/change-labels.ts
+msgctxt "an event of the change trail"
 msgid "Delete"
 msgstr "Delete"
 
@@ -6071,13 +6079,17 @@ msgid "Earliest date"
 msgstr "Earliest date"
 
 #: components/admin/account-actions.tsx
-#: components/admin/change-labels.ts
 #: components/admin/group-page.tsx
 #: components/admin/notify-channels.tsx
 #: components/admin/sources-tab.tsx
 #: components/dashboards/dashboard-board.tsx
 #: components/record/record-panel.tsx
 #: components/table/use-row-writes.ts
+msgid "Edit"
+msgstr "Edit"
+
+#: components/admin/change-labels.ts
+msgctxt "an event of the change trail"
 msgid "Edit"
 msgstr "Edit"
 
@@ -6292,8 +6304,12 @@ msgstr "encrypted"
 msgid "Encrypted connection (HTTPS)"
 msgstr "Encrypted connection (HTTPS)"
 
-#: components/admin/sessions-tab.tsx
 #: components/views/timeline-view.tsx
+msgid "End"
+msgstr "End"
+
+#: components/admin/sessions-tab.tsx
+msgctxt "a session"
 msgid "End"
 msgstr "End"
 
@@ -7015,8 +7031,12 @@ msgstr "Filled"
 msgid "Filled: {filled} of {cells}"
 msgstr "Filled: {filled} of {cells}"
 
-#: components/history/earlier.tsx
 #: components/table/view-tools.tsx
+msgid "Filter"
+msgstr "Filter"
+
+#: components/history/earlier.tsx
+msgctxt "a setting of a webhook, an automation"
 msgid "Filter"
 msgstr "Filter"
 
@@ -7243,8 +7263,12 @@ msgid "Friday"
 msgstr "Friday"
 
 #: components/admin/instant-range.tsx
-#: components/table/circuit-editor.tsx
 #: components/table/filter-builder.tsx
+msgid "From"
+msgstr "From"
+
+#: components/table/circuit-editor.tsx
+msgctxt "a step of a circuit"
 msgid "From"
 msgstr "From"
 
@@ -9026,8 +9050,12 @@ msgstr "Local group"
 msgid "Local settings"
 msgstr "Local settings"
 
-#: components/admin/change-labels.ts
 #: components/record/circuit-labels.ts
+msgid "Lock"
+msgstr "Lock"
+
+#: components/admin/change-labels.ts
+msgctxt "an event of the change trail"
 msgid "Lock"
 msgstr "Lock"
 
@@ -10646,7 +10674,11 @@ msgid "Now: at most {most} for one base; {past} at the limit."
 msgstr "Now: at most {most} for one base; {past} at the limit."
 
 #: components/fields/field-meta.tsx
+msgid "Number"
+msgstr "Number"
+
 #: lib/aggregate-labels.ts
+msgctxt "how many rows"
 msgid "Number"
 msgstr "Number"
 
@@ -10671,8 +10703,12 @@ msgstr "OAuth, MCP, clients, consent"
 msgid "Object storage (S3)"
 msgstr "Object storage (S3)"
 
-#: components/admin/notify-channels.tsx
 #: components/admin/security-tab.tsx
+msgid "Off"
+msgstr "Off"
+
+#: components/admin/notify-channels.tsx
+msgctxt "a channel"
 msgid "Off"
 msgstr "Off"
 
@@ -17064,8 +17100,12 @@ msgid "TLS, HTTPS, plaintext, private networks, exceptions, strict"
 msgstr "TLS, HTTPS, plaintext, private networks, exceptions, strict"
 
 #: components/admin/instant-range.tsx
-#: components/table/circuit-editor.tsx
 #: components/table/filter-builder.tsx
+msgid "To"
+msgstr "To"
+
+#: components/table/circuit-editor.tsx
+msgctxt "a step of a circuit"
 msgid "To"
 msgstr "To"
 
@@ -17571,8 +17611,12 @@ msgid "Unlink single sign-on"
 msgstr "Unlink single sign-on"
 
 #: components/admin/account-actions.tsx
-#: components/admin/change-labels.ts
 #: components/record/circuit-labels.ts
+msgid "Unlock"
+msgstr "Unlock"
+
+#: components/admin/change-labels.ts
+msgctxt "an event of the change trail"
 msgid "Unlock"
 msgstr "Unlock"
 

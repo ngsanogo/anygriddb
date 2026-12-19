@@ -178,7 +178,7 @@ export function SessionsTab() {
                           )
                         }
                       >
-                        {t`End`}
+                        {t({ message: "End", context: "a session" })}
                       </Button>
                     )}
                   </td>

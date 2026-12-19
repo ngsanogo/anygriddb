@@ -12,6 +12,9 @@ first.
 
 - A public link locked after too many wrong passwords says so, as does one
   that could not be reached. It answered "Wrong password" to the right one.
+- In French, the change trail names its events ("Modification",
+  "Verrouillage") instead of giving orders, a session's button says
+  "Terminer", and a circuit's step goes "De" one state "Vers" another.
 
 ## 0.29.9 - 2026-12-19
 

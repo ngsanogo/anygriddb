@@ -269,7 +269,8 @@ function useStatusLabel() {
   const { t } = useLingui();
   return (status: Integration["status"]): string => {
     if (status === "error") return t`Failing`;
-    if (status === "disabled") return t`Off`;
+    if (status === "disabled")
+      return t({ message: "Off", context: "a channel" });
     return t`On`;
   };
 }

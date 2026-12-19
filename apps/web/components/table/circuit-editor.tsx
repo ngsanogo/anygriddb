@@ -344,7 +344,10 @@ function CircuitForm(props: {
                 }
               />
               <Select
-                aria-label={t`From`}
+                aria-label={t({
+                  message: "From",
+                  context: "a step of a circuit",
+                })}
                 className="h-8 w-40"
                 value={step.from}
                 onChange={(event) =>
@@ -362,7 +365,10 @@ function CircuitForm(props: {
                 aria-hidden
               />
               <Select
-                aria-label={t`To`}
+                aria-label={t({
+                  message: "To",
+                  context: "a step of a circuit",
+                })}
                 className="h-8 w-40"
                 value={step.to}
                 onChange={(event) => setStep(index, { to: event.target.value })}
