@@ -1045,9 +1045,9 @@ function SidebarBase({
         <Link
           to="/b/$baseId"
           params={{ baseId: base.id }}
-          className="flex min-h-6 min-w-0 flex-1 items-center truncate"
+          className="flex min-h-6 min-w-0 flex-1 items-center"
         >
-          {base.name}
+          <span className="truncate">{base.name}</span>
         </Link>
         <PinButton
           pinned={shortcuts.pinnedBases.has(base.id)}

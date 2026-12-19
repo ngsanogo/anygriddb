@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axisFormat } from "./axis-format";
+import { axisFormat, durationAxis } from "./axis-format";
 
 /** Intl parts a number with narrow and no-break spaces: read as one kind. */
 const plain = (text: string) => text.replace(/\s/g, " ");
@@ -34,5 +34,30 @@ describe("axisFormat", () => {
       false,
     );
     expect(format(500)).toBe("500");
+  });
+});
+
+describe("durationAxis", () => {
+  const HOUR = 3_600;
+  const DAY = 24 * HOUR;
+
+  it("goes by minutes, by hours, then by days", () => {
+    expect(durationAxis(200, 5)).toEqual({ interval: 60, max: 240 });
+    expect(durationAxis(3 * HOUR, 5)).toEqual({
+      interval: HOUR,
+      max: 3 * HOUR,
+    });
+    expect(durationAxis(3.5 * HOUR, 2)).toEqual({
+      interval: 2 * HOUR,
+      max: 4 * HOUR,
+    });
+    expect(durationAxis(41 * DAY, 5)).toEqual({
+      interval: 10 * DAY,
+      max: 50 * DAY,
+    });
+  });
+
+  it("stands with nothing to measure", () => {
+    expect(durationAxis(0, 5)).toEqual({ interval: 60, max: 60 });
   });
 });
