@@ -144,6 +144,18 @@ describe("a field hidden from its reader", () => {
           hiddenFields: [FIELD],
           columnWidths: { [FIELD]: 111, title: 222 },
           aggregations: { [FIELD]: "sum" },
+          format: [
+            {
+              filter: {
+                conjunction: "and",
+                conditions: [
+                  { column: FIELD, op: "gt", value: Number(THRESHOLD) },
+                ],
+              },
+              fields: ["title"],
+              style: { fill: "red" },
+            },
+          ],
           color: {
             mode: "rules",
             rules: [

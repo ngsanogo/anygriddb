@@ -270,6 +270,16 @@ describe("a person's attributes in a row rule", () => {
         as("admin").catalog.updateView({ viewId, config: { filter: byWard } }),
       ),
     ).toBe("invalid_view");
+    // Nor do the rules that paint its cells.
+    const painting = (filter: typeof plain | typeof byWard) =>
+      errorCode(
+        as("admin").catalog.updateView({
+          viewId,
+          patch: { format: [{ filter, fields: "row", style: { bold: true } }] },
+        }),
+      );
+    expect(await painting(plain)).toBe("ok");
+    expect(await painting(byWard)).toBe("invalid_view");
     expect(await names("nina")).toEqual(["Alba", "Cora"]);
   });
 
