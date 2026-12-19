@@ -4,6 +4,14 @@
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
+function pathWithoutTrailingSlashes(pathname) {
+  let end = pathname.length;
+  while (end > 0 && pathname.charAt(end - 1) === "/") {
+    end -= 1;
+  }
+  return pathname.slice(0, end);
+}
+
 /**
  * The instance's origin, from the address typed in the credential: HTTPS,
  * or HTTP on the machine's own loopback, with no account, path or query.
@@ -26,7 +34,11 @@ function instanceOrigin(typed) {
   if (url.username !== "" || url.password !== "") {
     throw new Error("The instance URL names no account.");
   }
-  if (url.pathname.replace(/\/+$/, "") !== "" || url.search || url.hash) {
+  if (
+    pathWithoutTrailingSlashes(url.pathname) !== "" ||
+    url.search ||
+    url.hash
+  ) {
     throw new Error(
       "The instance URL is its origin alone, such as https://grid.example.org.",
     );

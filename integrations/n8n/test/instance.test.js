@@ -14,6 +14,10 @@ test("an HTTPS origin is taken, its trailing slash dropped", () => {
     "https://grid.example.org",
   );
   assert.equal(
+    instanceOrigin("https://grid.example.org///"),
+    "https://grid.example.org",
+  );
+  assert.equal(
     instanceOrigin("https://grid.example.org:8443"),
     "https://grid.example.org:8443",
   );
@@ -34,6 +38,10 @@ test("HTTP is taken on the machine's own loopback only", () => {
 test("a path, a query, an account or no address is refused", () => {
   assert.throws(
     () => instanceOrigin("https://grid.example.org/api"),
+    /origin alone/,
+  );
+  assert.throws(
+    () => instanceOrigin("https://grid.example.org/api/"),
     /origin alone/,
   );
   assert.throws(
