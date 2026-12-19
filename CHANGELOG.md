@@ -22,6 +22,11 @@ first.
   fields chosen or the whole row, where a filter matches. They are set in
   the view's Colour menu, and show in every kind of view, the record, a
   print and a public link. A link is given the style, never the rules.
+- The demonstration fills nine made-up bases instead of one: a clinic's
+  findings beside the water samples, the product's templates, and a base
+  that uses every kind of field, with circuits, dashboards, automations,
+  rules on what a reader sees, and public links. Seven people sign in to
+  it, each with another role. One already started stays as it is.
 
 ### Fixed
 

@@ -48,8 +48,10 @@ curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygri
 ```
 
 It starts the release's image and a PostgreSQL of its own, fills them with
-a made-up base, and says how to sign in: as the base's owner, or as someone
-a rule hides a field from. Run again, it says the same.
+made-up bases that show its features in use, and says how to sign in: as
+the bases' owner, as someone who writes, comments, or adds rows, as someone
+who approves them, or as someone a rule hides fields and rows from. Run
+again, it says the same.
 
 - It answers on this machine alone, at `https://localhost:3000`.
   `ANYGRIDDB_DEMO_PORT=3443`, given to `docker compose`, chooses another

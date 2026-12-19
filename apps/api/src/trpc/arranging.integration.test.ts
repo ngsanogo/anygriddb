@@ -205,6 +205,16 @@ describe("orders and places the API takes", () => {
       config: metric,
     });
     expect(place(beside)).toEqual({ x: 0, y: 4, w: 6, h: 2 });
+    // A size given alone is the one the free spot is looked for with.
+    const wide = await owner.call().dashboards.upsertWidget({
+      dashboardId: dashboard.id,
+      title: "Wide",
+      kind: "metric",
+      w: 12,
+      h: 2,
+      config: metric,
+    });
+    expect(place(wide)).toEqual({ x: 0, y: 6, w: 12, h: 2 });
 
     // Renamed without a word of its place: it stays where it was put.
     await owner.call().dashboards.layout({
