@@ -802,7 +802,7 @@ describe("an instant", () => {
 });
 
 describe("a duration", () => {
-  it.each(["1d 1:01", "1j 1:01"])("reads %s", (written) => {
+  it.each(["1d 1:01", "1j 1:01", "1T 1:01"])("reads %s", (written) => {
     expect(coerceCellValue(duration, written)).toBe(90_060);
   });
 

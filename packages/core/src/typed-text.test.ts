@@ -55,6 +55,42 @@ describe("readDayText", () => {
     expect(readDayText("10  January 2026")).toBe("2026-01-10");
   });
 
+  it.each([
+    ["14 March 2026", "14 mars 2026", "14. März 2026", "14 de marzo de 2026"],
+    ["March 14, 2026", "14 Mrz 2026", "14 mar. 2026", "14 de março de 2026"],
+  ])("reads a month in each of five languages: %s, %s, %s, %s", (...days) => {
+    for (const day of days) expect(readDayText(day), day).toBe("2026-03-14");
+  });
+
+  it("reads the first of a month as each language writes it, and no word for a month", () => {
+    for (const day of [
+      "1st May 2026",
+      "1er mai 2026",
+      "1. Mai 2026",
+      "1.º de maio de 2026",
+      "1º de mayo de 2026",
+    ]) {
+      expect(readDayText(day), day).toBe("2026-05-01");
+    }
+    for (const day of ["1 de 2026", "1. Montag 2026", "31 de abril de 2026"]) {
+      expect(readDayText(day), day).toBeUndefined();
+    }
+  });
+
+  it("gives every language the twelve months, long and short", () => {
+    for (const tag of ["en-GB", "fr-FR", "de-DE", "es-ES", "pt-PT"]) {
+      for (const month of ["long", "short"] as const) {
+        const write = new Intl.DateTimeFormat(tag, { month, timeZone: "UTC" });
+        for (let at = 0; at < 12; at += 1) {
+          const name = write.format(Date.UTC(2026, at, 15));
+          expect(readDayText(`15 ${name} 2026`), `${tag} ${name}`).toBe(
+            `2026-${String(at + 1).padStart(2, "0")}-15`,
+          );
+        }
+      }
+    }
+  });
+
   it("takes the one reading a day in numbers has, and none of two", () => {
     expect(readDayText("13/04/2026")).toBe("2026-04-13");
     expect(readDayText("04/13/2026")).toBe("2026-04-13");

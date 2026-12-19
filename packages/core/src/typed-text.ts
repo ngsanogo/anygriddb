@@ -124,21 +124,29 @@ export function isAmbiguousPoint(text: string): boolean {
 const MONTHS = new Map<string, number>(
   (
     [
-      ["january", "jan", "janvier", "janv"],
-      ["february", "feb", "fevrier", "fevr", "fev"],
-      ["march", "mar", "mars"],
-      ["april", "apr", "avril", "avr"],
-      ["may", "mai"],
-      ["june", "jun", "juin"],
-      ["july", "jul", "juillet", "juil"],
-      ["august", "aug", "aout"],
-      ["september", "sep", "sept", "septembre"],
-      ["october", "oct", "octobre"],
-      ["november", "nov", "novembre"],
-      ["december", "dec", "decembre"],
+      // English, French, German, Spanish, Portuguese, without their accents.
+      ["january jan", "janvier janv", "januar", "enero ene", "janeiro"],
+      ["february feb", "fevrier fevr fev", "februar", "febrero", "fevereiro"],
+      ["march mar", "mars", "marz mrz", "marzo", "marco"],
+      ["april apr", "avril avr", "abril abr"],
+      ["may", "mai", "mayo", "maio"],
+      ["june jun", "juin", "juni", "junio", "junho"],
+      ["july jul", "juillet juil", "juli", "julio", "julho"],
+      ["august aug", "aout", "agosto ago"],
+      [
+        "september sep sept",
+        "septembre",
+        "septiembre setiembre",
+        "setembro set",
+      ],
+      ["october oct", "octobre", "oktober okt", "octubre", "outubro out"],
+      ["november nov", "novembre", "noviembre", "novembro"],
+      ["december dec", "decembre", "dezember dez", "diciembre dic", "dezembro"],
     ] as const
   ).flatMap((names, index) =>
-    names.map((name): [string, number] => [name, index + 1]),
+    names
+      .flatMap((language) => language.split(" "))
+      .map((name): [string, number] => [name, index + 1]),
   ),
 );
 
@@ -154,7 +162,9 @@ function isoDay(year: string, month: number, day: string): string | undefined {
 const NUMBERS_YEAR_LAST = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})$/;
 const NUMBERS_YEAR_FIRST = /^(\d{4})([/.])(\d{1,2})\2(\d{1,2})$/;
 const NAME_THEN_DAY = /^(\p{L}+)\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})$/u;
-const DAY_THEN_NAME = /^(\d{1,2})(?:st|nd|rd|th|er)? (\p{L}+)\.?,? (\d{4})$/u;
+/** `14 March 2026`, `1er mars 2026`, `14. März 2026`, `14 de marzo de 2026`. */
+const DAY_THEN_NAME =
+  /^(\d{1,2})(?:st|nd|rd|th|er|\.?º|\.)? (?:de )?(\p{L}+)\.?,? (?:de )?(\d{4})$/u;
 
 /** The two days a text in numbers can name: day first, and month first. */
 function bothReadings(numbers: RegExpExecArray): {
@@ -170,9 +180,10 @@ function bothReadings(numbers: RegExpExecArray): {
 
 /**
  * The day a text writes, with a year of four digits: in numbers, or with
- * the month's name in English or French. `order` is what the field or the
- * reader declares, and is followed. Without one, a text with a single
- * valid reading has that one, and `03/04/2026`, which has two, has none.
+ * the month's name in English, French, German, Spanish, or Portuguese.
+ * `order` is what the field or the reader declares, and is followed.
+ * Without one, a text with a single valid reading has that one, and
+ * `03/04/2026`, which has two, has none.
  */
 export function readDayText(raw: string, order?: DayOrder): string | undefined {
   const text = raw.trim().replace(/\s+/g, " ");
@@ -372,6 +383,6 @@ export function readInstantText(
   return first === undefined ? undefined : instantText(first, clock.fraction);
 }
 
-/** The time of a duration written with its days: `1d 1:01`, `1j 1:01`. */
+/** The time of a duration written with its days: `1d 1:01`, `1j 1:01`, `1T 1:01`. */
 export const DURATION_WITH_DAYS =
-  /^(\d+) ?[dj] (\d+):([0-5]\d)(?::([0-5]\d(?:\.\d+)?))?$/;
+  /^(\d+) ?[djT] (\d+):([0-5]\d)(?::([0-5]\d(?:\.\d+)?))?$/;

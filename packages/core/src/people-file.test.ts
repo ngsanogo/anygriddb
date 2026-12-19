@@ -156,6 +156,35 @@ describe("a file of people, at its edges", () => {
     });
   });
 
+  it("reads the columns and the roles in German, Spanish, and Portuguese", () => {
+    const roles = ["owner", "editor", "commenter", "viewer"];
+    for (const [header, words] of [
+      [
+        "email,name,basen",
+        ["Eigentümer", "Bearbeiter", "Kommentator", "Betrachter"],
+      ],
+      [
+        "correo,nombre,bases",
+        ["propietario", "editor", "comentarista", "observador"],
+      ],
+      [
+        "e-mail,nome,bases",
+        ["proprietário", "editor", "comentador", "observador"],
+      ],
+    ] as const) {
+      const cell = words.map((word) => `Sales:${word}`).join(";");
+      expect(
+        one(`${header}\nada@example.org,Ada,"${cell}"`)?.bases.map(
+          ({ role }) => role,
+        ),
+        header,
+      ).toEqual(roles);
+    }
+    expect(
+      one("email,name,bases\nada@example.org,Ada,Sales:jefe")?.problem,
+    ).toBe("invalid_bases");
+  });
+
   it("reads each role in English or French, a base's name holding a colon, and spaces around both", () => {
     const bases = (cell: string) =>
       one(`email,name,bases\nada@example.org,Ada,"${cell}"`)?.bases;

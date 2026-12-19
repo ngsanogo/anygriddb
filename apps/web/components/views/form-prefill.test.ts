@@ -36,6 +36,19 @@ describe("form prefill", () => {
     expect([...hidden]).toEqual(["source"]);
   });
 
+  it("reads a checkbox as a cell does, in each language a cell reads", () => {
+    for (const [word, checked] of [
+      ["Ja", true],
+      ["s%C3%AD", true],
+      ["checked", true],
+      ["n%C3%A3o", false],
+      ["Nein", false],
+    ] as const) {
+      const { values } = formPrefill(`?prefill_valide=${word}`, columns);
+      expect(values, word).toEqual({ valide: checked });
+    }
+  });
+
   it("ignores fields outside the form, values that do not fit, and bare hides", () => {
     const { values, hidden } = formPrefill(
       "?prefill_secret=1&prefill_statut=Inconnu&prefill_valide=peut-etre&hide_nom=true&row=7",

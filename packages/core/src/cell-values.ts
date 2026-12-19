@@ -243,29 +243,24 @@ export function assertCellValue(column: CellColumn, value: unknown): void {
 }
 
 const TRUE_WORDS = new Set([
-  "true",
-  "yes",
-  "y",
-  "1",
-  "x",
-  "✓",
-  "✔",
-  "oui",
-  "vrai",
-  "checked",
-  "on",
+  ...["true", "yes", "y", "1", "x", "✓", "✔", "checked", "on"],
+  ...["oui", "vrai", "ja", "wahr", "sí", "si", "verdadero"],
+  ...["sim", "verdadeiro"],
 ]);
 const FALSE_WORDS = new Set([
-  "false",
-  "no",
-  "n",
-  "0",
-  "",
-  "non",
-  "faux",
-  "unchecked",
-  "off",
+  ...["false", "no", "n", "0", "", "unchecked", "off"],
+  ...["non", "faux", "nein", "falsch", "falso", "não", "nao"],
 ]);
+
+/**
+ * What a text says of a checkbox, in English, French, German, Spanish, or
+ * Portuguese; nothing when it says neither.
+ */
+export function readYesNo(text: string): boolean | undefined {
+  const word = text.trim().toLowerCase();
+  if (TRUE_WORDS.has(word)) return true;
+  return FALSE_WORDS.has(word) ? false : undefined;
+}
 
 function parseDuration(
   raw: string,
@@ -603,12 +598,7 @@ const CELL_RULES = {
     keeps: (value) => typeof value === "boolean",
     readScalar: (raw) => (typeof raw === "boolean" ? raw : raw !== 0),
     readsEmpty: true,
-    read: ({ trimmed }) => {
-      const lower = trimmed.toLowerCase();
-      if (TRUE_WORDS.has(lower)) return true;
-      if (FALSE_WORDS.has(lower)) return false;
-      return undefined;
-    },
+    read: ({ trimmed }) => readYesNo(trimmed),
   },
   date: {
     keeps: (value, column) => {

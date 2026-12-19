@@ -46,9 +46,16 @@ type PeopleFileLine = {
   problem: PeopleFileProblem | null;
 };
 
-const EMAIL_HEADERS = new Set(["email", "e-mail"]);
-const NAME_HEADERS = new Set(["name", "nom", "displayname", "display name"]);
-const BASES_HEADERS = new Set(["bases"]);
+const EMAIL_HEADERS = new Set(["email", "e-mail", "correo"]);
+const NAME_HEADERS = new Set([
+  "name",
+  "nom",
+  "nombre",
+  "nome",
+  "displayname",
+  "display name",
+]);
+const BASES_HEADERS = new Set(["bases", "basen"]);
 
 const emailSchema = z.email().max(254);
 
@@ -56,7 +63,10 @@ function column(header: readonly string[], names: Set<string>): number {
   return header.findIndex((cell) => names.has(cell.trim().toLowerCase()));
 }
 
-/** A role as the file may write it: the product's word, or the French one. */
+/**
+ * A role as the file may write it, in English, French, German, Spanish,
+ * or Portuguese.
+ */
 const ROLE_WORDS: Readonly<Record<string, Role>> = {
   owner: "owner",
   editor: "editor",
@@ -68,6 +78,17 @@ const ROLE_WORDS: Readonly<Record<string, Role>> = {
   editeur: "editor",
   commentateur: "commenter",
   lecteur: "viewer",
+  eigentümer: "owner",
+  eigentuemer: "owner",
+  bearbeiter: "editor",
+  kommentator: "commenter",
+  betrachter: "viewer",
+  propietario: "owner",
+  comentarista: "commenter",
+  observador: "viewer",
+  proprietário: "owner",
+  proprietario: "owner",
+  comentador: "commenter",
 };
 
 /**
