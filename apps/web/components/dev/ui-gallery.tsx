@@ -370,7 +370,7 @@ function Pickers() {
       </div>
       <div className="rounded-sm border border-border bg-card">
         <Command label="Commands">
-          <CommandInput placeholder="Table, base, or action" />
+          <CommandInput placeholder="Table, base, row, or action" />
           <CommandList>
             <CommandGroup heading="Actions">
               <CommandItem>

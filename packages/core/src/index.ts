@@ -462,6 +462,7 @@ export {
   type Permission,
   type Role,
   type TableRules,
+  bindingGrants,
 } from "./rbac";
 
 export {

@@ -304,11 +304,13 @@ export const previewConversionInputSchema = z.object({
 export const FIND_HITS = ceilingOf("find.hits");
 
 /**
- * A search of the rows of one base. Two characters at least: one character
- * matches too much of every table to be worth the reads.
+ * A search of rows that hold a word. Two characters at least: one
+ * character matches too much of every table to be worth the reads.
+ * `baseId` keeps the search to that base; without it, every table the
+ * person may read is in reach, within the same bounds.
  */
 export const rowsFindInputSchema = z.object({
-  baseId: z.uuid(),
+  baseId: z.uuid().optional(),
   search: z.string().trim().min(2).max(200),
   limit: z.int().min(1).max(FIND_HITS).default(FIND_HITS),
 });

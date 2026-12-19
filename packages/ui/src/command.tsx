@@ -1,28 +1,59 @@
-import {
-  Command as CommandPrimitive,
-  defaultFilter,
-  useCommandState,
-} from "cmdk";
+import { Command as CommandPrimitive, useCommandState } from "cmdk";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn";
 
 /** Marks an option found elsewhere than in its own text (`found`). */
 const FOUND = "ag:found";
 
+/** Case and accents set aside, so "ines" finds "Inès". */
+function folded(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("en");
+}
+
+/** The score of a word that starts with what was typed. */
+const WORD_START = 0.8;
+
 /**
- * An option is kept when its text holds what was typed, best match first.
- * One found elsewhere (a row the server found by any of its fields) is
- * kept whatever its text, and comes after every option the text matched:
- * Enter takes what the person named.
+ * How well `hay` holds `needle`, once both are folded: a whole match, a
+ * start, a word that starts with it, or the letters in a row. Letters
+ * scattered through the text are not a match: they would keep a page
+ * whose keywords happen to hold them.
+ */
+function hold(hay: string, needle: string): number {
+  const text = folded(hay);
+  if (text === needle) return 1;
+  if (text.startsWith(needle)) return 0.9;
+  if (text.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(needle))) {
+    return WORD_START;
+  }
+  return text.includes(needle) ? 0.6 : 0;
+}
+
+/**
+ * An option is kept when its text, or a keyword, holds what was typed as
+ * letters in a row, best match first; then, of several words, when each
+ * starts one of its own ("sales cont" finds "Sales CRM Contacts"). One
+ * found elsewhere (a row the
+ * server found by any of its fields) is kept whatever its text, and comes
+ * after every option the text matched: Enter takes what the person named.
  */
 export function commandScore(
   value: string,
   search: string,
   keywords?: string[],
 ): number {
-  return keywords?.includes(FOUND)
-    ? Number.MIN_VALUE
-    : defaultFilter(value, search, keywords);
+  if (keywords?.includes(FOUND)) return Number.MIN_VALUE;
+  const needle = folded(search.trim());
+  if (needle.length === 0) return 1;
+  const texts = [value, ...(keywords ?? [])];
+  const best = Math.max(...texts.map((text) => hold(text, needle)));
+  const words = needle.split(/\s+/);
+  if (best > 0 || words.length < 2) return best;
+  return words.every((word) =>
+    texts.some((text) => hold(text, word) >= WORD_START),
+  )
+    ? 0.4
+    : 0;
 }
 
 export function Command({

@@ -25,6 +25,13 @@ first.
 
 ### Fixed
 
+- The command palette keeps an option only when its text holds the words
+  typed, each as letters in a row. A person's name no longer lists
+  administration pages that merely share its letters, and Enter opens
+  what was named.
+- The command palette finds a row from home and from any screen, in the
+  tables the person may read, not only in the base on screen. Choosing
+  it opens the row.
 - A search or a filter on a link, and an insert of many rows with links,
   take less time on a large table.
 - Rows inserted together are all linked, or none is. The history of a row

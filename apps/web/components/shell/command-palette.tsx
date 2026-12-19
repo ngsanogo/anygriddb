@@ -95,12 +95,16 @@ export function CommandPalette() {
       <DialogContent title={t`Go to…`} className="[&>div:last-child]:p-0">
         <Command loop>
           <CommandInput
-            placeholder={
-              base ? t`Table, base, row, or action` : t`Table, base, or action`
-            }
+            placeholder={t`Table, base, row, or action`}
             autoFocus
           />
-          <PaletteResults baseId={base?.id} go={go}>
+          <PaletteResults
+            baseId={base?.id}
+            searches={(catalog.data ?? []).some(
+              (item) => item.tables.length > 0,
+            )}
+            go={go}
+          >
             {screen.length > 0 ? (
               <CommandGroup heading={t`On this screen`}>
                 {screen.map((action) => (

@@ -38,6 +38,9 @@ describe("rowsFindInputSchema", () => {
     expect(
       rowsFindInputSchema.safeParse({ baseId: BASE, search: "" }).success,
     ).toBe(false);
+    expect(rowsFindInputSchema.safeParse({ search: "acme" }).success).toBe(
+      true,
+    );
   });
 });
 

@@ -13032,8 +13032,8 @@ msgid "Rows exported at once"
 msgstr "Auf einmal exportierte Zeilen"
 
 #: components/admin/limits-tab.tsx
-msgid "Rows found in a base"
-msgstr "In einer Basis gefundene Zeilen"
+msgid "Rows found in a search"
+msgstr "In einer Suche gefundene Zeilen"
 
 #: components/admin/limits-tab.tsx
 msgid "Rows imported at once"
@@ -13417,8 +13417,8 @@ msgid "Search: {search}"
 msgstr "Suche: {search}"
 
 #: components/shell/palette-rows.tsx
-msgid "Searched {searched} of the base's {tables} tables. Open a table to search the others."
-msgstr "{searched} der {tables} Tabellen der Basis durchsucht. Öffnen Sie eine Tabelle, um die anderen zu durchsuchen."
+msgid "Searched {searched} of {tables} tables. Open a table to search the others."
+msgstr "{searched} von {tables} Tabellen durchsucht. Öffnen Sie eine Tabelle, um die anderen zu durchsuchen."
 
 #: components/shell/palette-rows.tsx
 msgid "Searching rows…"
@@ -14928,10 +14928,6 @@ msgstr "Zeilen der Tabelle"
 #: components/table/automations-page.tsx
 msgid "Table to go through"
 msgstr "Zu durchlaufende Tabelle"
-
-#: components/shell/command-palette.tsx
-msgid "Table, base, or action"
-msgstr "Tabelle, Basis oder Aktion"
 
 #: components/shell/command-palette.tsx
 msgid "Table, base, row, or action"
@@ -17501,12 +17497,8 @@ msgid "Try again"
 msgstr "Erneut versuchen"
 
 #: components/shell/palette-rows.tsx
-msgid "Try another name, or a word from a row of this base."
-msgstr "Versuchen Sie einen anderen Namen oder ein Wort aus einer Zeile dieser Basis."
-
-#: components/shell/palette-rows.tsx
-msgid "Try another table or base name, or open a recent one from home."
-msgstr "Versuchen Sie einen anderen Tabellen- oder Basisnamen oder öffnen Sie auf der Startseite eine zuletzt verwendete."
+msgid "Try another name, or a word from a row you can read."
+msgstr "Versuchen Sie einen anderen Namen oder ein Wort aus einer Zeile, die Sie lesen können."
 
 #: components/settings/api-console.tsx
 #: components/settings/api-docs.tsx
