@@ -1,6 +1,8 @@
 import { ceilingOf } from "./limits";
 import { z } from "zod";
+import { numberToDecimal, toDecimalString } from "./decimal";
 import { isIsoDate } from "./iso-date";
+import { readNumberText } from "./typed-text";
 import type { ValueKind } from "./field-types";
 import { columnNameSchema } from "./names";
 
@@ -298,6 +300,18 @@ export function filterColumnNames(group: FilterGroup): string[] {
   return group.conditions.flatMap((node) =>
     isFilterGroup(node) ? filterColumnNames(node) : [node.column],
   );
+}
+
+/**
+ * A condition's number, kept exact, or undefined for a text that is none.
+ * One kept as it was typed is read where it reads one way, whatever the
+ * language (`11,5`): left unread, the condition would be dropped and the
+ * filter show every row. `1,234` reads two ways and is not.
+ */
+export function filterNumber(value: unknown): string | undefined {
+  if (typeof value === "number") return numberToDecimal(value);
+  if (typeof value !== "string" || value.trim() === "") return undefined;
+  return toDecimalString(value) ?? readNumberText(value);
 }
 
 /**

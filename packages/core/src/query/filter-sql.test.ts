@@ -295,6 +295,19 @@ describe("a condition whose value its field cannot use", () => {
     expect(compileFilter(context(), group(...blank))).toBeNull();
   });
 
+  it("is read when it is a number typed with a comma, which reads one way", () => {
+    const ctx = context("values");
+    const priced = { column: "amount", op: "is", value: "370,5" } as const;
+    expect(compileCondition(ctx, priced)).not.toBeNull();
+    expect(ctx.params.values).toContain("370.5");
+    // `1,234` is a thousand and more, or a little over one.
+    expect(
+      refusal(() =>
+        compileCondition(context("values"), { ...priced, value: "1,234" }),
+      ),
+    ).toEqual(["invalid_filter", "amount"]);
+  });
+
   it("is refused from a request's filter unless it is blank", () => {
     for (const condition of blank) {
       expect(compileCondition(context("values"), condition)).toBeNull();
@@ -599,6 +612,17 @@ describe("compileSearch", () => {
     expect(searched("12.5")).toEqual(["name", "age"]);
     expect(search("2026").sql).toContain(`trim_scale(q."age")::text`);
     expect(search("2026").sql).toContain(`to_char(q."admitted", 'YYYY-MM-DD')`);
+  });
+
+  it("looks for a decimal typed with a comma where a number is, and as typed elsewhere", () => {
+    const { sql, values } = search("11,5");
+    expect(searched("11,5")).toEqual(["name", "age"]);
+    expect(values).toEqual(["%11,5%", "%11.5%"]);
+    expect(sql).toContain(`trim_scale(q."age")::text ilike $3`);
+    expect(searched("11,")).toEqual(["name", "age"]);
+    // Not a decimal: a list, a text.
+    expect(searched("1,2,3")).toEqual(["name"]);
+    expect(searched("a,5")).toEqual(["name"]);
   });
 
   it("holds for no row, and binds nothing, when no column could hold the text", () => {

@@ -12,6 +12,7 @@ import type { CatalogColumn, RowItem } from "../../lib/types";
 import { rowStateWord } from "../fields/use-row-states";
 import { formatClass } from "./cell-format";
 import { DATE_MODE_LABELS, OPERATOR_LABELS } from "./filter-builder";
+import { shownFilterValue } from "./filter-values";
 import { useTable } from "./table-context";
 import { groupLevels } from "../grid/group-layout";
 import { filterSentence, oneLineColumns, printLines } from "./view-print-model";
@@ -69,6 +70,8 @@ export function PrintedView(props: {
     or: t`or`,
     field: label,
     operator: (op) => t(OPERATOR_LABELS[op]),
+    value: (condition) =>
+      shownFilterValue(condition.value, byName(condition.column), table.locale),
   });
   const sort = printed.sort
     .map(

@@ -28,6 +28,16 @@ first.
   stopped at the hundredth row, or jumped over the rows not read yet.
 - The guided tour no longer opens over the first row someone adds, where it
   took what they were typing. It waits for a table that opens with rows.
+- A filter on a number reads it as a cell does: with the decimal mark of the
+  reader's language, or as hours and minutes on a duration. `11,5` said it
+  filtered and showed every row, and a public link of that view showed
+  none. A view saved with such a number filters again by itself.
+- What a filter cannot read as a number is said beside it, and the filter
+  stays open. A condition left blank is no longer counted as a filter.
+- A condition keeps its value when its operator changes to one that takes
+  it, and Enter applies the filter.
+- A search finds a decimal typed with a comma.
+- A look at a view's colour rules leaves its colour by field as it is.
 
 ## 0.29.10 - 2026-12-20
 

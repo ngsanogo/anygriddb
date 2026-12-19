@@ -183,6 +183,7 @@ export {
   attributeKeySchema,
   attributeOf,
   awaitsValue,
+  filterNumber,
   filterAttributes,
   filterColumnNames,
   filterGap,

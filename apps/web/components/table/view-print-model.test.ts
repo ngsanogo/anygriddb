@@ -65,6 +65,7 @@ const words: FilterWords = {
   or: "or",
   field: (name) => name.toUpperCase(),
   operator: (op) => op.replace("_", " "),
+  value: (condition) => condition.value,
 };
 
 describe("filterSentence", () => {

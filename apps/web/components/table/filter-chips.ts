@@ -1,25 +1,21 @@
 import {
+  awaitsValue,
   isFilterGroup,
   type FilterCondition,
   type FilterGroup,
 } from "@anygriddb/core";
+import { countApplied } from "./filter-values";
 
 /**
  * What the bar under the toolbar shows of a view's filter: one chip per
  * condition at the top of the tree, one per group below it, and the word
  * that joins them. A nested group stays whole, so an OR never reads as an
- * AND.
+ * AND. A condition still waiting for its value filters nothing, and has no
+ * chip.
  */
 type FilterChip =
   | { kind: "condition"; index: number; condition: FilterCondition }
   | { kind: "group"; index: number; count: number };
-
-function leaves(group: FilterGroup): number {
-  return group.conditions.reduce(
-    (count, node) => count + (isFilterGroup(node) ? leaves(node) : 1),
-    0,
-  );
-}
 
 export function filterChips(group: FilterGroup | undefined | null): {
   conjunction: FilterGroup["conjunction"];
@@ -28,11 +24,15 @@ export function filterChips(group: FilterGroup | undefined | null): {
   if (!group) return { conjunction: "and", chips: [] };
   return {
     conjunction: group.conjunction,
-    chips: group.conditions.map((node, index): FilterChip =>
-      isFilterGroup(node)
-        ? { kind: "group", index, count: leaves(node) }
-        : { kind: "condition", index, condition: node },
-    ),
+    chips: group.conditions.flatMap((node, index): FilterChip[] => {
+      if (isFilterGroup(node)) {
+        const count = countApplied(node);
+        return count > 0 ? [{ kind: "group", index, count }] : [];
+      }
+      return awaitsValue(node)
+        ? []
+        : [{ kind: "condition", index, condition: node }];
+    }),
   };
 }
 
