@@ -218,7 +218,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     initial: rowId,
     onLeaveInitial: forgetRow,
     rowsById: loadedById,
-    loaded,
+    rows,
   });
   const rowsById =
     record.row && !loadedById.has(record.row.id)
@@ -674,6 +674,8 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
               onClose={record.close}
               onPrevious={record.previous}
               onNext={record.next}
+              commentDraft={record.commentDraft}
+              onCommentDraft={record.onCommentDraft}
               onDuplicate={
                 canAdd ? () => void duplicateRows([openRow.id]) : undefined
               }

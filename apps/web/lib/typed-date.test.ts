@@ -44,6 +44,24 @@ describe("typedDate", () => {
     expect(written(day(29, 2, 2026))).toBe("impossible");
   });
 
+  it("refuses a year short of its four digits, but the one already saved", () => {
+    expect(written(day(5, 1, 27))).toBe("short-year");
+    expect(written(day(5, 12, 7))).toBe("short-year");
+    expect(written(day(5, 1, 999))).toBe("short-year");
+    expect(written(day(5, 1, 1000))).toBe("1000-01-05");
+    expect(written(at(5, 1, 271, 14, 30), true)).toBe("short-year");
+    // The field holds what is typed as it is typed: that is no reason to
+    // take it. What was saved is.
+    const held = toDateValue("0812-01-06", false, ZONE);
+    const reading = { withTime: false, zone: ZONE, held };
+    expect(typedDate(day(6, 1, 812), "typed", reading).state).toBe(
+      "short-year",
+    );
+    expect(
+      typedDate(day(6, 1, 812), "typed", { ...reading, savedYear: 812 }),
+    ).toMatchObject({ state: "date", value: held });
+  });
+
   it("reads a time, in the field's zone", () => {
     expect(written(at(14, 3, 2026, 10, 30), true)).toBe(
       "2026-03-14T09:30:00.000Z",

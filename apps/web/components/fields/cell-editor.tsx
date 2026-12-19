@@ -477,9 +477,16 @@ function DateEditor({
             withTime,
             zone,
             held: latest.current,
+            savedYear: toDateValue(current, withTime, zone)?.year,
           });
     if (typed?.state === "partial") {
       refuse(t`Invalid value for ${{ field: column.label }}`);
+      return false;
+    }
+    if (typed?.state === "short-year") {
+      refuse(
+        t`${{ field: column.label }}: “${{ date: typed.text }}” needs its year in four digits. Nothing was saved.`,
+      );
       return false;
     }
     if (typed?.state === "impossible") {

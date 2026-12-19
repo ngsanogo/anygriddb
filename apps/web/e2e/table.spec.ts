@@ -716,6 +716,28 @@ test.describe("a table's rows", () => {
     await expect(title("Alpha")).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
 
+    // An edit left open ends with its row, which keeps it: it went on with
+    // the next row, and was saved there. A comment being written waits on
+    // the row it is about.
+    const comment = panel.getByRole("textbox", { name: "Comment" });
+    await comment.fill("About Alpha");
+    await panel.getByRole("button", { name: "Edit Amount" }).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("21");
+    await panel.getByRole("button", { name: "Next row" }).click();
+    await expect(title("Charlie")).toBeVisible();
+    await expect(panel.getByRole("textbox", { name: "Amount" })).toHaveCount(0);
+    await expect(comment).toHaveValue("");
+    await panel.getByRole("button", { name: "Previous row" }).click();
+    await expect(comment).toHaveValue("About Alpha");
+    await comment.fill("");
+    await expect(sum).toContainText("71");
+    await panel.getByRole("button", { name: "Edit Amount" }).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("10");
+    await page.keyboard.press("Enter");
+    await expect(sum).toContainText("60");
+
     // Copied from its panel, a row lands under the one it copies, and the
     // summary counts it.
     await panel.getByRole("button", { name: "More actions" }).click();

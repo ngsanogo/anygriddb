@@ -18,6 +18,14 @@ first.
 
 ### Fixed
 
+- A date typed with its separators is the date that was typed: `5/1/2027`
+  was saved as December of the year 27. A year in two digits is refused, and
+  says so, instead of being saved as a year of the first century. Look for
+  dates before the year 1000 in what was typed by hand.
+- In a row's panel, a field being edited and a comment being written stay
+  with their row. They went on with the next row, and were saved there.
+- "Next row" and "Previous row" go through every row of the view. They
+  stopped at the hundredth row, or jumped over the rows not read yet.
 - The guided tour no longer opens over the first row someone adds, where it
   took what they were typing. It waits for a table that opens with rows.
 

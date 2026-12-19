@@ -401,6 +401,18 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
   await expect(named("n0601")).toBeVisible();
   await expect(named("n0001")).toHaveCount(0);
   expect(await accessibilityViolations(page)).toEqual([]);
+  // The row's panel goes to the row beside, one the sheet has not read yet:
+  // it went to the nearest row read, five hundred above.
+  await named("n0601").click();
+  await page.keyboard.press(" ");
+  const beside = page.getByRole("complementary", { name: "Row details" });
+  await expect(beside.getByRole("heading", { name: "n0601" })).toBeVisible();
+  await beside.getByRole("button", { name: "Previous row" }).click();
+  await expect(beside.getByRole("heading", { name: "n0600" })).toBeVisible();
+  await beside.getByRole("button", { name: "Next row" }).click();
+  await expect(beside.getByRole("heading", { name: "n0601" })).toBeVisible();
+  await beside.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(beside).toHaveCount(0);
 
   // The home page picks up where the person left off: the table, how many
   // rows it holds, and who changed it last.
@@ -1850,6 +1862,32 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("spinbutton")).toHaveCount(0);
     expect((await rowById(page, tableId, rowId)).day).toBe("2026-03-14");
+
+    // Typed with its separators, a day or a month of one digit is that day
+    // and that month: the second was December 0027.
+    const typesDay = async (text: string) => {
+      await cellOf("day").click();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type(text);
+      await page.keyboard.press("Enter");
+    };
+    for (const [text, kept] of [
+      ["5/1/2027", "2027-01-05"],
+      ["1.5.2027", "2027-05-01"],
+      ["05/01/2027", "2027-01-05"],
+    ] as const) {
+      await typesDay(text);
+      await expect
+        .poll(async () => (await rowById(page, tableId, rowId)).day)
+        .toBe(kept);
+    }
+    // A year of two digits reads two ways: it is asked whole.
+    await typesDay("05/01/28");
+    await expect(page.getByRole("alert")).toContainText(
+      "needs its year in four digits. Nothing was saved.",
+    );
+    await page.keyboard.press("Escape");
+    expect((await rowById(page, tableId, rowId)).day).toBe("2027-01-05");
 
     // A date that does exist, its day typed before its month, is kept.
     await cellOf("day").click();

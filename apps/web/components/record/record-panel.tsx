@@ -67,6 +67,7 @@ import { isEditableColumn, isEditableLink } from "../grid/grid-clipboard";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { useTable } from "../table/table-context";
+import type { CommentDraft } from "../table/use-record-panel";
 import { CommentBody, MentionTextarea } from "./mention-input";
 import { linkedTitles } from "./history-links";
 import { usePanelFocus } from "./panel-focus";
@@ -280,7 +281,15 @@ function FieldRow({
   );
 }
 
-function Comments({ rowId }: { rowId: string }) {
+function Comments({
+  rowId,
+  draft,
+  onDraft,
+}: {
+  rowId: string;
+  draft: CommentDraft;
+  onDraft: (draft: CommentDraft) => void;
+}) {
   const { t } = useLingui();
   const errorText = useErrorText();
   const api = useTRPC();
@@ -290,8 +299,8 @@ function Comments({ rowId }: { rowId: string }) {
   const comments = useQuery(
     api.rows.comments.queryOptions({ tableId: table.table.id, rowId }),
   );
-  const [body, setBody] = useState("");
-  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const { body, replyTo } = draft;
+  const setReplyTo = (id: string | null) => onDraft({ body, replyTo: id });
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(
     null,
   );
@@ -505,8 +514,7 @@ function Comments({ rowId }: { rowId: string }) {
                   body,
                   parentId: replyTo ?? undefined,
                 });
-                setBody("");
-                setReplyTo(null);
+                onDraft({ body: "", replyTo: null });
               }),
             );
           }}
@@ -530,7 +538,7 @@ function Comments({ rowId }: { rowId: string }) {
             placeholder={t`Write a comment… (@ to mention)`}
             people={table.people}
             value={body}
-            onValueChange={setBody}
+            onValueChange={(text) => onDraft({ body: text, replyTo })}
             onKeyDown={(event) => {
               if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
                 event.currentTarget.form?.requestSubmit();
@@ -839,6 +847,8 @@ export function RecordPanel({
   onClose,
   onPrevious,
   onNext,
+  commentDraft,
+  onCommentDraft,
   onDuplicate,
   onDelete,
 }: {
@@ -847,6 +857,9 @@ export function RecordPanel({
   onClose: () => void;
   onPrevious?: () => void;
   onNext?: () => void;
+  /** The comment being written on the row, kept while another is open. */
+  commentDraft: CommentDraft;
+  onCommentDraft: (rowId: string, draft: CommentDraft) => void;
   /** Given when the reader may add rows to the table. */
   onDuplicate?: () => void;
   /** Given when the reader may delete rows from the table. */
@@ -1025,6 +1038,9 @@ export function RecordPanel({
             view that hides it still names the row. */}
         {titleColumn ? (
           <FieldRow
+            // An edit left open is its row's: without the row in its key, it
+            // went on with the next row, and was saved there.
+            key={`${row.id}:${titleColumn.name}`}
             column={titleColumn}
             row={row}
             editable={editableField(titleColumn)}
@@ -1040,7 +1056,7 @@ export function RecordPanel({
             .filter((column) => column !== titleColumn)
             .map((column) => (
               <FieldRow
-                key={column.name}
+                key={`${row.id}:${column.name}`}
                 column={column}
                 row={row}
                 editable={editableField(column)}
@@ -1062,7 +1078,7 @@ export function RecordPanel({
               <div className="divide-y divide-border">
                 {hidden.map((column) => (
                   <FieldRow
-                    key={column.name}
+                    key={`${row.id}:${column.name}`}
                     column={column}
                     row={row}
                     editable={editableField(column)}
@@ -1123,7 +1139,12 @@ export function RecordPanel({
               role="tabpanel"
               aria-labelledby={commentsTabId}
             >
-              <Comments rowId={row.id} />
+              <Comments
+                key={row.id}
+                rowId={row.id}
+                draft={commentDraft}
+                onDraft={(draft) => onCommentDraft(row.id, draft)}
+              />
             </div>
           ) : (
             <div

@@ -77,13 +77,19 @@ export function FormDate({
     if (next instanceof Node && root.contains(next)) return;
     const typed = readTypedDate(root, { withTime, zone, held: date });
     if (typed.state === "unread") return;
-    if (typed.state === "partial" || typed.state === "impossible") {
+    if (
+      typed.state === "partial" ||
+      typed.state === "short-year" ||
+      typed.state === "impossible"
+    ) {
       // The field must not go on to correct what was typed.
       event.stopPropagation();
       setProblem(
         typed.state === "partial"
           ? t`This date is not complete.`
-          : t`“${{ date: typed.text }}” does not exist.`,
+          : typed.state === "short-year"
+            ? t`“${{ date: typed.text }}” needs its year in four digits.`
+            : t`“${{ date: typed.text }}” does not exist.`,
       );
       onChange(UNREADABLE_DATE);
       return;
