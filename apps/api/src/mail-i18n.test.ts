@@ -200,6 +200,18 @@ describe("the instance's voice (ADR 0072)", () => {
       signature: "The data team",
       invitationNote: null,
     });
+    for (const locale of ["de"] as const) {
+      expect(mailVoice(settings, locale)).toMatchObject({
+        locale,
+        signature: "The data team",
+        invitationNote: null,
+      });
+      expect(
+        notificationSubject(mailVoice(settings, locale), "mention", TABLE),
+      ).not.toBe(notificationSubject(EN, "mention", TABLE));
+    }
+    expect(resolveLocale("xx" as "en", "de")).toBe("de");
+    expect(resolveLocale(undefined, "xx" as "en")).toBe("en");
   });
 
   it("sends under the instance's name unless a sender name is set", () => {
@@ -335,6 +347,25 @@ describe("a notice before a role ends (ADR 0148)", () => {
     );
     expect(mail.text).toContain("à partir du 5 décembre 2026");
     expect(mail.text).toContain("là où il est donné\u00a0:\nhttps://");
+  });
+
+  it("says whose role it is as German says it, a person or a group", () => {
+    const subject = (locale: "de", whose: object) =>
+      roleEndingMail(mailVoice(INSTANCE_DEFAULTS, locale), {
+        endsAt: new Date("2026-12-31T00:00:00Z"),
+        to: "manager",
+        link: "https://grid.example.org/b/1",
+        scope: "base",
+        role: "editor",
+        base: "Sales",
+        ...whose,
+      }).subject;
+    expect(subject("de", { person: "Ada" })).toContain(
+      "die Rolle von Ada in „Sales“",
+    );
+    expect(subject("de", { group: "Ops" })).toContain(
+      "die Rolle der Gruppe Ops in",
+    );
   });
 
   it("names a role of Administration, never an administrator's", () => {

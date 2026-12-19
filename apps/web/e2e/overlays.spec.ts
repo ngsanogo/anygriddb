@@ -108,6 +108,21 @@ test("menus, submenus, a context menu, and a popover work from the keyboard", as
     page.getByRole("button", { name: "Ajouter une ligne", exact: true }),
   ).toBeVisible();
 
+  // So does each other language, whose catalog is asked when it is chosen.
+  const addRow = {
+    de: "Zeile hinzufügen",
+  };
+  for (const [language, name] of Object.entries(addRow)) {
+    await page.evaluate(
+      (spoken) => window.localStorage.setItem("ag_locale", spoken),
+      language,
+    );
+    await page.reload();
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    expect(await accessibilityViolations(page), language).toEqual([]);
+  }
+
   expect(blocked).toEqual([]);
 });
 
@@ -302,16 +317,30 @@ test.describe("a narrow screen", () => {
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
 
-    // In French, whose words are longer, the bar still keeps within the
-    // screen: the filter shows its funnel alone there, named all the same.
-    await page.evaluate(() => window.localStorage.setItem("ag_locale", "fr"));
-    await page.reload();
-    await expect(
-      page.getByRole("button", { name: "Règles", exact: true }),
-    ).toBeInViewport({ ratio: 1 });
-    await expect(
-      page.getByRole("button", { name: "Filtrer", exact: true }),
-    ).toBeInViewport({ ratio: 1 });
+    // In the other languages, whose words are longer, the bar still keeps
+    // within the screen: the filter shows its funnel alone there, named all
+    // the same.
+    const longer = {
+      fr: ["Règles", "Filtrer"],
+      de: ["Regeln", "Filter"],
+    };
+    for (const [language, names] of Object.entries(longer)) {
+      await page.evaluate(
+        (spoken) => window.localStorage.setItem("ag_locale", spoken),
+        language,
+      );
+      await page.reload();
+      for (const name of names) {
+        await expect(
+          page.getByRole("button", { name, exact: true }),
+          language,
+        ).toBeInViewport({ ratio: 1 });
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        language,
+      ).toBeLessThanOrEqual(390);
+    }
     await page.evaluate(() => window.localStorage.removeItem("ag_locale"));
     await page.reload();
     await expect(cards).toBeVisible();

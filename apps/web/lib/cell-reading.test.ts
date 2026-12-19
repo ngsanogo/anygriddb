@@ -11,13 +11,20 @@ const number = { fieldType: "number" as const, config: {} };
 const day = { fieldType: "date" as const, config: {} };
 
 describe("what the screens read a value with", () => {
-  it("fixes the decimal mark by language, and the day's place in French only", () => {
+  it("fixes the decimal mark by language, and puts the day first except in English", () => {
     expect(readingIn("fr")).toMatchObject({
       decimalMark: ",",
       dayOrder: "day-first",
     });
     expect(readingIn("en")).toMatchObject({ decimalMark: "." });
     expect(readingIn("en").dayOrder).toBeUndefined();
+    for (const locale of ["de"] as const) {
+      expect(readingIn(locale), locale).toMatchObject({
+        decimalMark: ",",
+        dayOrder: "day-first",
+      });
+      expect(editableNumber("1.234", locale)).toBe("1,234");
+    }
   });
 
   it("reads what a link gave with a decimal point, whatever the language", () => {

@@ -3495,8 +3495,8 @@ msgid "API and documentation"
 msgstr "API and documentation"
 
 #: components/fields/field-editor.tsx
-msgid "API key"
-msgstr "API key"
+msgid "API key: {name}"
+msgstr "API key: {name}"
 
 #: components/admin/accesses-tab.tsx
 msgid "API token"

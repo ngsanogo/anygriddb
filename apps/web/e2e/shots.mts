@@ -39,6 +39,7 @@ type Theme = "light" | "dark";
 const BROWSER_TAGS = {
   en: "en-US",
   fr: "fr-FR",
+  de: "de-DE",
 };
 type Locale = keyof typeof BROWSER_TAGS;
 type Who = "admin" | "member" | "nobody";

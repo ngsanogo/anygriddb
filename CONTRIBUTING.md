@@ -240,15 +240,15 @@ What runs where:
 
 ## Messages (i18n)
 
-The interface is written in **English** (Lingui, ADR 0041); French must stay
-complete.
+The interface is written in **English** (Lingui, ADR 0041); French and German
+must stay complete (ADR 0216).
 
 - In components: `` t`Create` `` / `<Trans>` (`useLingui` from
   `@lingui/react/macro`); named placeholders; `plural` for counts. Glossary:
   [`docs/i18n-glossary.md`](docs/i18n-glossary.md).
 - After changing text: `pnpm --filter @anygriddb/web i18n:extract`, then fill
-  `apps/web/locales/fr/messages.po`. CI fails when catalogs lag or French is
-  missing.
+  `messages.po` of each language in `apps/web/locales/`. CI fails when a
+  catalog lags or a translation is missing.
 - Names the server writes as data (a new table's grid, a copy) come from
   `packages/core/src/made-names.ts`, never a literal.
 

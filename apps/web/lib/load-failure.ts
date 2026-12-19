@@ -16,6 +16,10 @@ const WORDS: Record<Locale, { text: string; action: string }> = {
     text: "AnyGridDB n’a pas pu être chargé. Vérifiez votre connexion, puis rechargez la page.",
     action: "Recharger la page",
   },
+  de: {
+    text: "AnyGridDB konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und laden Sie dann die Seite neu.",
+    action: "Seite neu laden",
+  },
 };
 
 /** The little of a document this needs: a test hands a stand-in. */

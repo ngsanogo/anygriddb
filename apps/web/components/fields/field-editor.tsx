@@ -540,7 +540,7 @@ export function FieldEditor({
           </DialogFooter>
           {editing ? (
             <p className="text-xs text-muted-foreground">
-              {t`API key`} : <code>{editing.name}</code>
+              {t`API key: ${ph({ name: editing.name })}`}
             </p>
           ) : null}
         </div>

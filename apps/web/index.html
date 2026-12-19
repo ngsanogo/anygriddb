@@ -46,10 +46,13 @@
         text-underline-offset: 2px;
       }
       #boot [lang="fr"],
-      :root[lang="fr"] #boot [lang="en"] {
+      #boot [lang="de"],
+      :root[lang="fr"] #boot [lang="en"],
+      :root[lang="de"] #boot [lang="en"] {
         display: none;
       }
-      :root[lang="fr"] #boot [lang="fr"] {
+      :root[lang="fr"] #boot [lang="fr"],
+      :root[lang="de"] #boot [lang="de"] {
         display: block;
       }
       @keyframes boot-late {
@@ -71,6 +74,10 @@
         <p lang="fr">
           AnyGridDB met du temps à se charger. Si rien ne change, vérifiez votre
           connexion, puis <a href="">rechargez la page</a>.
+        </p>
+        <p lang="de">
+          AnyGridDB braucht lange zum Laden. Wenn sich nichts ändert, prüfen Sie
+          Ihre Verbindung und <a href="">laden Sie die Seite neu</a>.
         </p>
       </div>
     </div>

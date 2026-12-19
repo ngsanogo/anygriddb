@@ -16,7 +16,8 @@ describe("made names", () => {
   it("takes the first language an Accept-Language header prefers", () => {
     expect(acceptedLocale("fr")).toBe("fr");
     expect(acceptedLocale("fr-CH,fr;q=0.9,en;q=0.8")).toBe("fr");
-    expect(acceptedLocale("de-DE,de;q=0.9,en;q=0.8,fr;q=0.7")).toBe("en");
+    expect(acceptedLocale("de-DE,de;q=0.9,en;q=0.8,fr;q=0.7")).toBe("de");
+    expect(acceptedLocale("de-AT")).toBe("de");
     expect(acceptedLocale("en;q=0.5, fr;q=0.8")).toBe("fr");
     expect(acceptedLocale("EN-gb")).toBe("en");
     expect(acceptedLocale("fr;q=0, en")).toBe("en");
@@ -26,7 +27,8 @@ describe("made names", () => {
     expect(acceptedLocale(undefined)).toBeUndefined();
     expect(acceptedLocale("")).toBeUndefined();
     expect(acceptedLocale("*")).toBeUndefined();
-    expect(acceptedLocale("de, it;q=0.5")).toBeUndefined();
+    expect(acceptedLocale("it, ja;q=0.5")).toBeUndefined();
+    expect(acceptedLocale("xx")).toBeUndefined();
   });
 });
 
@@ -62,6 +64,21 @@ describe("made names, each language whole", () => {
       "Plan (restaurée)",
     ]);
     expect(fr.automation("Clore")).toBe("Automatisation «\u00a0Clore\u00a0»");
+    const de = madeNames("de");
+    expect([
+      de.locale,
+      de.grid,
+      de.field,
+      de.name,
+      de.view,
+      de.account,
+    ]).toEqual(["de", "Raster", "Feld", "Name", "Ansicht", "Konto"]);
+    expect([de.copy("Plan"), de.copy("Plan", 2), de.restored("Plan")]).toEqual([
+      "Plan (Kopie)",
+      "Plan (Kopie 2)",
+      "Plan (wiederhergestellt)",
+    ]);
+    expect(de.automation("Schließen")).toBe("Automatisierung „Schließen“");
   });
 });
 
@@ -69,8 +86,9 @@ describe("the language a header prefers, at its edges", () => {
   it("keeps the header's order between equal weights", () => {
     expect(acceptedLocale("en,fr")).toBe("en");
     expect(acceptedLocale("fr,en")).toBe("fr");
-    expect(acceptedLocale("de,fr,en")).toBe("fr");
-    expect(acceptedLocale("de,en,fr")).toBe("en");
+    expect(acceptedLocale("de,fr,en")).toBe("de");
+    expect(acceptedLocale("it,en,fr")).toBe("en");
+    expect(acceptedLocale("it,fr,en")).toBe("fr");
   });
 
   it("leaves out a language of weight 0", () => {
@@ -100,8 +118,8 @@ describe("the language a header prefers, at its edges", () => {
   });
 
   it("reads the first 20 languages a header names, no more", () => {
-    const others = Array.from({ length: 19 }, () => "de");
+    const others = Array.from({ length: 19 }, () => "it");
     expect(acceptedLocale([...others, "fr"].join(","))).toBe("fr");
-    expect(acceptedLocale([...others, "de", "fr"].join(","))).toBeUndefined();
+    expect(acceptedLocale([...others, "it", "fr"].join(","))).toBeUndefined();
   });
 });

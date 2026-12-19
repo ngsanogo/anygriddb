@@ -94,6 +94,7 @@ export function digestText(
   const intro = phrase(voice.locale, {
     en: `What waited for you (${count}):`,
     fr: `Ce qui vous attendait (${count})\u00a0:`,
+    de: `Was auf Sie gewartet hat (${count}):`,
   });
   const rest =
     more > 0
@@ -101,16 +102,19 @@ export function digestText(
           phrase(voice.locale, {
             en: `… and ${extra} more.`,
             fr: `… et ${extra} de plus.`,
+            de: `… und ${extra} weitere.`,
           }),
         ]
       : [];
   const settings = phrase(voice.locale, {
     en: `Your preferences: ${settingsUrl}`,
     fr: `Vos préférences\u00a0: ${settingsUrl}`,
+    de: `Ihre Einstellungen: ${settingsUrl}`,
   });
   const stop = phrase(voice.locale, {
     en: `Stop this ${period} digest: ${stopUrl}`,
     fr: `Ne plus recevoir ce résumé ${daily ? "quotidien" : "hebdomadaire"}\u00a0: ${stopUrl}`,
+    de: `Diese ${daily ? "tägliche" : "wöchentliche"} Zusammenfassung nicht mehr erhalten: ${stopUrl}`,
   });
   return [
     intro,
@@ -206,6 +210,7 @@ export async function sendDigests(
     {
       en: `${period} digest`,
       fr: `résumé ${daily ? "quotidien" : "hebdomadaire"}`,
+      de: `${daily ? "tägliche" : "wöchentliche"} Zusammenfassung`,
     },
   )}`;
   let sent = 0;
