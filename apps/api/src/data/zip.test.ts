@@ -153,6 +153,29 @@ describe("ZIP archives", () => {
     },
   );
 
+  it("reads a line that comes in many pieces, as long as a line may be", async () => {
+    const path = join(folder, "long-line.zip");
+    const writer = new ZipWriter(path);
+    // Letters of two bytes, so that some pieces end inside one.
+    const long = "é".repeat(1_500_000);
+    async function* three() {
+      yield `first\n${long}`;
+      yield "\n\nlast";
+    }
+    await writer.addDeflatedStream("rows/t.ndjson", three());
+    await writer.finish();
+    const reader = await ZipReader.open(path, { maxEntries: 10 });
+    const lines = await collect(
+      reader.lines("rows/t.ndjson", { maxLine: 3_000_000 }),
+    );
+    expect(lines.map((line) => line.length)).toEqual([5, long.length, 4]);
+    expect(lines[1] === long).toBe(true);
+    expect([lines[0], lines[2]]).toEqual(["first", "last"]);
+    await expect(
+      collect(reader.lines("rows/t.ndjson", { maxLine: 2_999_999 })),
+    ).rejects.toThrow("Line too long");
+  });
+
   it("refuses a missing entry, a line too long, and a changed byte in a deflated entry", async () => {
     const path = join(folder, "lines-broken.zip");
     const writer = new ZipWriter(path);

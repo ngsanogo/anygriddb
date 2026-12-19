@@ -24,6 +24,9 @@ first.
   to a field made there later under the same name. It could show them rows
   and values the rule was made to hide. In a base brought back before this
   version, read once the rules that name a field the table does not have.
+- Importing a base file holds a few megabytes of its rows at a time, and
+  stops at the first value that is wrong. A file made on purpose, small as
+  it was, could take all the memory of the instance and stop it.
 
 ### Changed
 
@@ -68,6 +71,9 @@ first.
   link of a row. Past the first 500, they were left out and nothing said so,
   where a link joins many rows to many. The restore points and files already
   made hold all of them: bring one back again after the upgrade to find them.
+- A row too large to be read back, 4 MiB of text and links, refuses the
+  export, the copy or the restore point that would hold it, and names its
+  table. The file was made, and could not be imported.
 - A copied base or table keeps the condition of its lookups and rollups,
   which then read every linked row and gave other totals; the format of a
   rollup's figure; the rows a link field offers; what a link, a lookup or a

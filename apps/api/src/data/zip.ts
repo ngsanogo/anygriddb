@@ -9,7 +9,6 @@ import { createReadStream, createWriteStream, type WriteStream } from "node:fs";
 import { open } from "node:fs/promises";
 import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { StringDecoder } from "node:string_decoder";
 import {
   crc32,
   createDeflateRaw,
@@ -26,6 +25,7 @@ const END = 0x06054b50;
 const FLAGS = 0x0008 | 0x0800;
 const LIMIT = 0xffff_ffff;
 const MAX_ENTRIES = 0xffff;
+const NEWLINE = 0x0a;
 
 export class ZipError extends Error {
   constructor(message: string) {
@@ -432,31 +432,43 @@ export class ZipReader {
   ): AsyncGenerator<string> {
     const entry = this.entries.get(name);
     if (!entry) throw new ZipError(`Missing entry: ${name}`);
-    const decoder = new StringDecoder("utf8");
     let crc = 0;
     let size = 0;
-    let rest = "";
+    // The line begun, in the pieces it came in: joined once, at its end, so
+    // that a long line is looked through once and not at every piece.
+    let pieces: Buffer[] = [];
+    let held = 0;
+    const keep = (piece: Buffer) => {
+      held += piece.length;
+      if (held > limits.maxLine) throw new ZipError("Line too long");
+      if (piece.length > 0) pieces.push(piece);
+    };
+    const ended = () => {
+      const line = Buffer.concat(pieces, held).toString("utf8");
+      pieces = [];
+      held = 0;
+      return line;
+    };
     for await (const chunk of this.stream(entry)) {
       crc = crc32(chunk, crc);
       size += chunk.length;
       if (size > entry.size) throw new ZipError("Broken entry");
-      rest += decoder.write(chunk);
-      let at = rest.indexOf("\n");
-      while (at >= 0) {
-        const line = rest.slice(0, at);
-        rest = rest.slice(at + 1);
-        if (line.length > 0) yield line;
-        at = rest.indexOf("\n");
+      let from = 0;
+      for (
+        let at = chunk.indexOf(NEWLINE);
+        at >= 0;
+        at = chunk.indexOf(NEWLINE, from)
+      ) {
+        keep(chunk.subarray(from, at));
+        from = at + 1;
+        if (held > 0) yield ended();
       }
-      if (Buffer.byteLength(rest, "utf8") > limits.maxLine) {
-        throw new ZipError("Line too long");
-      }
+      keep(chunk.subarray(from));
     }
-    rest += decoder.end();
     if (size !== entry.size || crc !== entry.crc) {
       throw new ZipError("Broken entry");
     }
-    if (rest.length > 0) yield rest;
+    if (held > 0) yield ended();
   }
 
   /**

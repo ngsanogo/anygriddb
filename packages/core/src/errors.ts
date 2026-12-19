@@ -339,6 +339,7 @@ export const ERRORS = {
   ],
   too_many_rows: [BAD, "Too many rows"],
   snapshot_too_many_rows: [BAD, "Too many rows for one base file"],
+  snapshot_row_too_large: [BAD, "A row is too large for a base file"],
   restore_points_full: [BAD, "Too many restore points"],
   unknown_restore_point: [BAD, "Unknown restore point"],
   export_too_large: [BAD, "Too many rows to export"],

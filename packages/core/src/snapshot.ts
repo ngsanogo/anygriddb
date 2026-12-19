@@ -76,14 +76,80 @@ export const snapshotFileRefSchema = z
   .object({ file: fileIdSchema, name: z.string().min(1).max(255) })
   .strict();
 
-const cellSchema = z.union([
-  z.string(),
-  z.number(),
-  z.boolean(),
-  z.null(),
-  z.array(z.string()),
-  z.array(snapshotFileRefSchema).max(100),
-]);
+/**
+ * A list read one item after the other, up to the first that is wrong: a
+ * file may hold millions of wrong ones, and saying what is wrong with each
+ * takes hundreds of times the room the file does.
+ */
+function listOf<Item extends z.ZodType>(
+  item: Item,
+  bounds: { min?: number; max: number },
+) {
+  return z
+    .array(z.unknown())
+    .min(bounds.min ?? 0)
+    .max(bounds.max)
+    .transform((values, context): Array<z.output<Item>> => {
+      const read: Array<z.output<Item>> = [];
+      for (const [index, value] of values.entries()) {
+        const parsed = item.safeParse(value);
+        if (!parsed.success) {
+          const issue = parsed.error.issues[0];
+          context.addIssue({
+            code: "custom",
+            message: issue?.message ?? "Invalid input",
+            path: [index, ...(issue?.path ?? [])],
+          });
+          return z.NEVER;
+        }
+        read.push(parsed.data);
+      }
+      return read;
+    });
+}
+
+/** The files a cell of a snapshot names at most. */
+const MAX_CELL_REFS = ceilingOf("cell.list_items");
+
+type SnapshotCell =
+  | string
+  | number
+  | boolean
+  | null
+  | string[]
+  | Array<z.infer<typeof snapshotFileRefSchema>>;
+
+/** Whether a value is a cell's, its list read up to the first wrong item. */
+function isCell(value: unknown): value is SnapshotCell {
+  if (value === null) return true;
+  if (Array.isArray(value)) {
+    return (
+      value.every((item) => typeof item === "string") ||
+      (value.length <= MAX_CELL_REFS &&
+        value.every((item) => snapshotFileRefSchema.safeParse(item).success))
+    );
+  }
+  return (
+    typeof value === "string" ||
+    typeof value === "boolean" ||
+    (typeof value === "number" && Number.isFinite(value))
+  );
+}
+
+const cellSchema = z.custom<SnapshotCell>(isCell);
+
+/**
+ * Whether what stands under each name is a cell, up to the first that is
+ * not, but for the names told: a line's own keys, which are read apart.
+ */
+const holdsCells =
+  (apart: readonly string[] = []) =>
+  (row: unknown): boolean =>
+    typeof row === "object" &&
+    row !== null &&
+    Object.entries(row).every(
+      ([name, value]) => apart.includes(name) || isCell(value),
+    );
 
 /** A file an archive holds, checked against its size and SHA-256. */
 const snapshotFileSchema = z
@@ -149,7 +215,7 @@ const snapshotTableAccessSchema = z
     role: snapshotRoleSchema.optional(),
     until: untilSchema,
     rowFilter: filterGroupSchema.optional(),
-    columns: z.array(columnAclEntrySchema).max(MAX_TABLE_FIELDS).optional(),
+    columns: listOf(columnAclEntrySchema, { max: MAX_TABLE_FIELDS }).optional(),
     views: snapshotViewPlacesSchema,
   })
   .strict();
@@ -165,7 +231,7 @@ const snapshotGroupRoleSchema = z
 const snapshotGroupAccessSchema = snapshotGroupRoleSchema
   .extend({
     rowFilter: filterGroupSchema.optional(),
-    columns: z.array(columnAclEntrySchema).max(MAX_TABLE_FIELDS).optional(),
+    columns: listOf(columnAclEntrySchema, { max: MAX_TABLE_FIELDS }).optional(),
     views: snapshotViewPlacesSchema,
   })
   .strict();
@@ -201,26 +267,25 @@ const snapshotTableSchema = z
       .max(63),
     name: labelSchema,
     description: descriptionSchema.optional(),
-    columns: z.array(snapshotColumnSchema).min(1).max(MAX_TABLE_FIELDS),
+    columns: listOf(snapshotColumnSchema, { min: 1, max: MAX_TABLE_FIELDS }),
     primary: columnNameSchema.optional(),
-    views: z.array(snapshotViewSchema).max(MAX_SNAPSHOT_VIEWS).default([]),
+    views: listOf(snapshotViewSchema, { max: MAX_SNAPSHOT_VIEWS }).default([]),
     /**
      * Versions 1 and 2: row cells keyed by column name; `__id` is the
      * source row id for links.
      */
-    rows: z
-      .array(z.record(z.string(), cellSchema))
-      .max(MAX_SNAPSHOT_ROWS)
-      .optional(),
+    rows: listOf(
+      z.custom(holdsCells()).pipe(z.record(z.string(), cellSchema)),
+      { max: MAX_SNAPSHOT_ROWS },
+    ).optional(),
     /** Version 3: how many lines the table's entry holds. */
     rowCount: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
     /** Version 3, with the members: each person's own access to the table. */
-    access: z.array(snapshotTableAccessSchema).max(5_000).optional(),
+    access: listOf(snapshotTableAccessSchema, { max: 5_000 }).optional(),
     /** Version 4: each group's role on the table, with its rules. */
-    groups: z
-      .array(snapshotGroupAccessSchema)
-      .max(MAX_SNAPSHOT_GROUPS)
-      .optional(),
+    groups: listOf(snapshotGroupAccessSchema, {
+      max: MAX_SNAPSHOT_GROUPS,
+    }).optional(),
     /** The folder the table is kept in, by its name; none: the base's root. */
     folder: labelSchema.optional(),
     /**
@@ -273,7 +338,7 @@ const snapshotDashboardSchema = z
   .object({
     name: labelSchema,
     description: descriptionSchema.optional(),
-    widgets: z.array(snapshotWidgetSchema).max(MAX_SNAPSHOT_WIDGETS),
+    widgets: listOf(snapshotWidgetSchema, { max: MAX_SNAPSHOT_WIDGETS }),
     /**
      * The widgets the snapshot could not hold: those that read a table
      * that lives in a client's database, or a view only one person has.
@@ -322,20 +387,18 @@ const snapshotLinkSchema = z
      * Versions 1 and 2: source row `__id` → target `__id` list. In version
      * 3 a row's line names its targets' sequence numbers under `name`.
      */
-    links: z
-      .array(
-        z
-          .object({
-            from: z.string().min(1).max(64),
-            to: z
-              .array(z.string().min(1).max(64))
-              .min(1)
-              .max(MAX_SNAPSHOT_ROWS),
-          })
-          .strict(),
-      )
-      .max(MAX_SNAPSHOT_ROWS)
-      .optional(),
+    links: listOf(
+      z
+        .object({
+          from: z.string().min(1).max(64),
+          to: listOf(z.string().min(1).max(64), {
+            min: 1,
+            max: MAX_SNAPSHOT_ROWS,
+          }),
+        })
+        .strict(),
+      { max: MAX_SNAPSHOT_ROWS },
+    ).optional(),
   })
   .strict();
 
@@ -373,39 +436,38 @@ export const baseSnapshotSchema = z
         description: descriptionSchema.optional(),
       })
       .strict(),
-    tables: z.array(snapshotTableSchema).min(1).max(MAX_SNAPSHOT_TABLES),
-    links: z.array(snapshotLinkSchema).max(MAX_SNAPSHOT_LINKS).default([]),
-    computed: z
-      .array(snapshotComputedSchema)
-      .max(MAX_SNAPSHOT_LINKS)
-      .default([]),
+    tables: listOf(snapshotTableSchema, { min: 1, max: MAX_SNAPSHOT_TABLES }),
+    links: listOf(snapshotLinkSchema, { max: MAX_SNAPSHOT_LINKS }).default([]),
+    computed: listOf(snapshotComputedSchema, {
+      max: MAX_SNAPSHOT_LINKS,
+    }).default([]),
     /** Version 2: the base's members. User cells hold their emails. */
-    members: z.array(snapshotMemberSchema).max(5_000).optional(),
+    members: listOf(snapshotMemberSchema, { max: 5_000 }).optional(),
     /**
      * Version 4: each group's role on the base, as it was. Absent from a
      * restore point made before it was kept, whose groups are read as they
      * are now.
      */
-    groups: z
-      .array(snapshotGroupRoleSchema)
-      .max(MAX_SNAPSHOT_GROUPS)
-      .optional(),
+    groups: listOf(snapshotGroupRoleSchema, {
+      max: MAX_SNAPSHOT_GROUPS,
+    }).optional(),
     /** Version 2, with an archive: the files attachment cells name. */
-    files: z.array(snapshotFileSchema).max(MAX_SNAPSHOT_FILES).optional(),
+    files: listOf(snapshotFileSchema, { max: MAX_SNAPSHOT_FILES }).optional(),
     /**
      * The folders the base keeps its tables in, in their order. Written
      * only for a base that has some: a base without folders gives the
      * snapshot it always gave.
      */
-    folders: z.array(snapshotFolderSchema).max(MAX_SNAPSHOT_FOLDERS).optional(),
+    folders: listOf(snapshotFolderSchema, {
+      max: MAX_SNAPSHOT_FOLDERS,
+    }).optional(),
     /**
      * The base's dashboards, in their order. Written only for a base that
      * has some, as the folders are.
      */
-    dashboards: z
-      .array(snapshotDashboardSchema)
-      .max(MAX_SNAPSHOT_DASHBOARDS)
-      .optional(),
+    dashboards: listOf(snapshotDashboardSchema, {
+      max: MAX_SNAPSHOT_DASHBOARDS,
+    }).optional(),
   })
   .strict()
   .superRefine((snapshot, context) => {
@@ -613,26 +675,32 @@ const lineFieldsSchema = z
  * number (`__seq`) and place (`__position`), and under each link's name the
  * sequence numbers of the rows it links to.
  */
-export const snapshotLineSchema = z
-  .object({
-    __seq: lineSeqSchema,
-    __position: linePositionSchema,
-    [LINE_FIELDS_KEY]: lineFieldsSchema.optional(),
-  })
-  .catchall(cellSchema);
+export const snapshotLineSchema = z.custom(holdsCells([LINE_FIELDS_KEY])).pipe(
+  z
+    .object({
+      __seq: lineSeqSchema,
+      __position: linePositionSchema,
+      [LINE_FIELDS_KEY]: lineFieldsSchema.optional(),
+    })
+    .catchall(cellSchema),
+);
 
 /**
  * A line of a copy the instance made of its own table: the row's number as
  * that table holds it and, in version 4, its state.
  */
 export const ownSnapshotLineSchema = z
-  .object({
-    __seq: ownLineSeqSchema,
-    __position: ownLinePositionSchema,
-    [LINE_FIELDS_KEY]: lineFieldsSchema.optional(),
-    [ROW_STATE_KEY]: snapshotRowStateSchema.optional(),
-  })
-  .catchall(cellSchema);
+  .custom(holdsCells([LINE_FIELDS_KEY, ROW_STATE_KEY]))
+  .pipe(
+    z
+      .object({
+        __seq: ownLineSeqSchema,
+        __position: ownLinePositionSchema,
+        [LINE_FIELDS_KEY]: lineFieldsSchema.optional(),
+        [ROW_STATE_KEY]: snapshotRowStateSchema.optional(),
+      })
+      .catchall(cellSchema),
+  );
 
 export type SnapshotLine = {
   __seq: string;

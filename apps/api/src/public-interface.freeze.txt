@@ -768,6 +768,7 @@ refusal too_large_snapshot 400
 refusal snapshot_too_many_tables 400
 refusal too_many_rows 400
 refusal snapshot_too_many_rows 400
+refusal snapshot_row_too_large 400
 refusal restore_points_full 400
 refusal unknown_restore_point 400
 refusal export_too_large 400

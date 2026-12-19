@@ -310,6 +310,72 @@ describe("snapshots read and written line by line", () => {
     }
   }, 120_000);
 
+  it("writes rows of long texts a few at a time, and refuses to copy one too large to read back", async () => {
+    const base = (await insertBase(db, owner, { name: "Letters" })).id;
+    const names = Array.from({ length: 75 }, (_, n) => `text_${String(n)}`);
+    const letters = (
+      await insertTable(db, owner, {
+        baseId: base,
+        name: "Letters",
+        columns: names.map((name) => ({
+          name,
+          label: name,
+          fieldType: "long_text",
+        })),
+      })
+    ).id;
+    const t = await storage(letters);
+    // A row whose every text is as long as a field holds.
+    const write = (letter: string, count: number) =>
+      withAudit(db, { userId: owner, tableId: letters }, (tx) =>
+        sql`insert into ${sql.table(t.physical)} (${sql.join(names.map((name) => sql.ref(name)))}) select ${sql.join(names.map(() => sql`repeat(${sql.lit(letter)}, 20000)`))} from generate_series(1, ${sql.lit(count)})`.execute(
+          tx,
+        ),
+      );
+    await write("x", 10);
+    const written = await snapshotOf(db, files, base, { withData: true });
+    try {
+      const done: number[] = [];
+      const imported = await importBaseSnapshot(
+        db,
+        files,
+        owner,
+        written.snapshot,
+        {
+          readLines: written.readLines,
+          maxRows: 1_000_000,
+          onProgress: async (at) => {
+            done.push(at);
+          },
+        },
+      );
+      const { id } = await db
+        .selectFrom("dataTables")
+        .select("id")
+        .where("baseId", "=", imported.baseId)
+        .executeTakeFirstOrThrow();
+      const copy = await storage(id);
+      const held = await sql<{
+        rows: number;
+        length: number;
+      }>`select count(*)::int as "rows", min(length(${sql.ref(names.at(-1) ?? "")}))::int as "length" from ${sql.table(copy.physical)}`.execute(
+        db,
+      );
+      expect(held.rows).toEqual([{ rows: 10, length: 20_000 }]);
+      // Six rows of 1.5 million letters are past what a batch weighs.
+      const steps = done.map((at, index) => at - (done[index - 1] ?? 0));
+      expect(steps).toContain(6);
+      expect(steps).toContain(4);
+      expect(steps).not.toContain(10);
+    } finally {
+      await written.close();
+    }
+    await write("\u6f22", 1);
+    await expect(
+      snapshotOf(db, files, base, { withData: true }),
+    ).rejects.toThrow("A row is too large for a base file: Letters");
+  }, 120_000);
+
   it("brings back every link of a row, past what one call or one statement writes", async () => {
     const base = (await insertBase(db, owner, { name: "Crowd" })).id;
     const tasks = (

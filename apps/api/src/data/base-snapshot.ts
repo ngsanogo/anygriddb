@@ -150,6 +150,14 @@ const COMPUTED_TYPES = new Set<FieldType>(["lookup", "rollup"]);
 const SNAPSHOT_PAGE = 1_000;
 /** Rows a snapshot writes into a new table at a time. */
 const IMPORT_BATCH = 500;
+/**
+ * What the rows of a batch weigh, at most, before they are written: a few
+ * rows of long texts hold as much as a thousand others, and a batch is kept
+ * whole, in memory and in its statement.
+ */
+const IMPORT_BATCH_WEIGHT = 8 * 1024 * 1024;
+/** What a value holds beside its text, so that empty ones count too. */
+const VALUE_WEIGHT = 32;
 /** A sequence number as a line names it. */
 const SEQ = /^[1-9]\d{0,18}$/;
 
@@ -948,7 +956,12 @@ async function* tableLines(
         cells: row.cells,
         state: row.state,
       });
-      yield `${JSON.stringify(line)}\n`;
+      const text = JSON.stringify(line);
+      // Refused here: written, it would be a copy nothing can read back.
+      if (Buffer.byteLength(text, "utf8") > MAX_SNAPSHOT_LINE_BYTES) {
+        throw new AppError("snapshot_row_too_large", table.snapshot.name);
+      }
+      yield `${text}\n`;
     }
     await onRows(rows.length);
   }
@@ -2502,6 +2515,26 @@ async function importTableRows(
 }
 
 /**
+ * What a line's values take in memory, near enough: their text, and as much
+ * again for each value as an empty one takes. Walked with a list: a file's
+ * values may be nested deeper than calls go.
+ */
+function weightOf(line: SnapshotLine): number {
+  let weight = 0;
+  const pending: unknown[] = [line];
+  while (pending.length > 0) {
+    const value = pending.pop();
+    weight += VALUE_WEIGHT;
+    if (typeof value === "string") {
+      weight += value.length;
+    } else if (typeof value === "object" && value !== null) {
+      for (const inner of Object.values(value)) pending.push(inner);
+    }
+  }
+  return weight;
+}
+
+/**
  * A table's rows as lines, written a batch at a time with their numbers
  * and places, then its comments. An instance's own copy lists its rows by
  * number: those nothing could follow come last, and go on from the others.
@@ -2516,6 +2549,7 @@ async function importLinesOf(
   const { db, userId, input } = run;
   const { tableId, physicalName } = into;
   let batch: SnapshotLine[] = [];
+  let weight = 0;
   let count = 0;
   let last = 0n;
   const flush = async () => {
@@ -2541,6 +2575,7 @@ async function importLinesOf(
     }
     await run.step(batch.length);
     batch = [];
+    weight = 0;
   };
   const far = BigInt(FAR_ROW_NUMBER);
   const moved = new Map<string, string>();
@@ -2559,7 +2594,10 @@ async function importLinesOf(
     const seq = BigInt(line.__seq);
     if (seq > last) last = seq;
     batch.push(line);
-    if (batch.length >= IMPORT_BATCH) await flush();
+    weight += weightOf(line);
+    if (batch.length >= IMPORT_BATCH || weight >= IMPORT_BATCH_WEIGHT) {
+      await flush();
+    }
   }
   await flush();
   if (count !== table.rowCount) throw new AppError("invalid_snapshot");

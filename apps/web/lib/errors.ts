@@ -234,6 +234,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   snapshot_too_many_tables: msg`A base of more than 100 tables cannot be copied or exported`,
   too_many_rows: msg`Too many rows (100,000 at most)`,
   snapshot_too_many_rows: msg`This base has more rows than this instance puts in one base file`,
+  snapshot_row_too_large: msg`A row holds too much text or too many links for a base file or a restore point (4 MiB at most)`,
   restore_points_full: msg`This base keeps as many restore points as it may: delete one to make another`,
   unknown_restore_point: msg`This restore point no longer exists`,
   export_too_large: msg`This view has more rows than this instance exports at once: filter it first`,

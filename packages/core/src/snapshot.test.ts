@@ -1203,3 +1203,115 @@ describe("an archive's entries and a copy's choices", () => {
     );
   });
 });
+
+describe("a file full of wrong values", () => {
+  const MANY = 200_000;
+  const table = (more: Record<string, unknown>) => ({
+    key: "t1",
+    name: "Tasks",
+    columns: [{ name: "title", label: "Title", fieldType: "text" }],
+    ...more,
+  });
+  const base = (tables: unknown, more: Record<string, unknown> = {}) => ({
+    kind: SNAPSHOT_KIND,
+    version: 2,
+    base: { name: "Base" },
+    tables,
+    ...more,
+  });
+  const link = (links: unknown) => ({
+    from: "t1",
+    to: "t1",
+    label: "Blocks",
+    inverseLabel: "Blocked by",
+    multiple: true,
+    links,
+  });
+  const wrong = Array.from({ length: MANY }, () => 0);
+  const named = Object.fromEntries(wrong.map((_, n) => [`f${String(n)}`, {}]));
+
+  // What is said of it stays as short as for one wrong value.
+  it.each([
+    ["a cell's list", base([table({ rows: [{ title: wrong }] })])],
+    ["a row's cells", base([table({ rows: [named] })])],
+    [
+      "the cells of many rows",
+      base([
+        table({ rows: Array.from({ length: 1_000 }, () => ({ title: [0] })) }),
+      ]),
+    ],
+    [
+      "the settings of many tables",
+      base(
+        Array.from({ length: 100 }, () =>
+          table({ columns: Array.from({ length: 500 }, () => ({})) }),
+        ),
+      ),
+    ],
+    [
+      "the rows of many links",
+      base([table({})], {
+        links: [
+          link(
+            Array.from({ length: 400 }, () => ({
+              from: "r1",
+              to: Array.from({ length: 500 }, () => 0),
+            })),
+          ),
+        ],
+      }),
+    ],
+  ])("is refused at the first, in %s", (_what, file) => {
+    const read = baseSnapshotSchema.safeParse(file);
+    expect(read.success).toBe(false);
+    expect(read.error?.issues).toHaveLength(1);
+    expect(JSON.stringify(read.error?.issues).length).toBeLessThan(1_000);
+  });
+
+  it("says where the first one is", () => {
+    const read = baseSnapshotSchema.safeParse(
+      base([table({}), table({ columns: [{ label: "A" }] })]),
+    );
+    expect(read.error?.issues[0]?.path.slice(0, 4)).toEqual([
+      "tables",
+      1,
+      "columns",
+      0,
+    ]);
+  });
+
+  it.each([
+    ["a cell's list", { title: wrong }],
+    ["its cells", named],
+  ])("is refused at the first, in %s of a line", (_what, cells) => {
+    for (const schema of [snapshotLineSchema, ownSnapshotLineSchema]) {
+      const read = schema.safeParse({
+        __seq: "1",
+        __position: "1",
+        ...cells,
+      });
+      expect(read.success).toBe(false);
+      expect(JSON.stringify(read.error?.issues).length).toBeLessThan(1_000);
+    }
+  });
+
+  it("keeps every kind of cell, and 100 files at most in one", () => {
+    const line = (title: unknown) =>
+      snapshotLineSchema.safeParse({ __seq: "1", __position: "1", title });
+    const ref = { file: "f1", name: "a.png" };
+    for (const cell of ["a", "", 1.5, true, null, [], ["a", "b"], [ref]]) {
+      expect(line(cell).data?.title, JSON.stringify(cell)).toEqual(cell);
+    }
+    expect(line(Array.from({ length: 100 }, () => ref)).success).toBe(true);
+    for (const cell of [
+      Array.from({ length: 101 }, () => ref),
+      ["a", ref],
+      [["a"]],
+      { file: "f1", name: "a.png" },
+      [{ ...ref, more: 1 }],
+      Number.NaN,
+    ]) {
+      expect(line(cell).success, JSON.stringify(cell).slice(0, 60)).toBe(false);
+    }
+  });
+});
