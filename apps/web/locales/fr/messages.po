@@ -3743,7 +3743,6 @@ msgstr "Numéro auto"
 
 #: components/dashboards/widget-form.tsx
 #: components/fields/field-link-settings.tsx
-#: components/table/view-tools.tsx
 #: lib/aggregate-labels.ts
 msgid "Average"
 msgstr "Moyenne"
@@ -4416,9 +4415,13 @@ msgid "checked"
 msgstr "coché"
 
 #: components/admin/sources-tab.tsx
-#: lib/aggregate-labels.ts
 msgid "Checked"
 msgstr "Vérifiée"
+
+#: lib/aggregate-labels.ts
+msgctxt "boxes of a column"
+msgid "Checked"
+msgstr "Cochés"
 
 #: components/admin/sources-tab.tsx
 msgid "Checked at {time}"
@@ -5504,7 +5507,6 @@ msgid "delete"
 msgstr "suppression"
 
 #: components/admin/account-actions.tsx
-#: components/admin/change-labels.ts
 #: components/admin/group-page.tsx
 #: components/admin/roles-tab.tsx
 #: components/admin/sources-tab.tsx
@@ -5523,6 +5525,11 @@ msgstr "suppression"
 #: components/table/view-tabs.tsx
 msgid "Delete"
 msgstr "Supprimer"
+
+#: components/admin/change-labels.ts
+msgctxt "an event of the change trail"
+msgid "Delete"
+msgstr "Suppression"
 
 #: lib/key-names.ts
 msgctxt "keyboard key"
@@ -6071,7 +6078,6 @@ msgid "Earliest date"
 msgstr "Plus ancienne date"
 
 #: components/admin/account-actions.tsx
-#: components/admin/change-labels.ts
 #: components/admin/group-page.tsx
 #: components/admin/notify-channels.tsx
 #: components/admin/sources-tab.tsx
@@ -6080,6 +6086,11 @@ msgstr "Plus ancienne date"
 #: components/table/use-row-writes.ts
 msgid "Edit"
 msgstr "Modifier"
+
+#: components/admin/change-labels.ts
+msgctxt "an event of the change trail"
+msgid "Edit"
+msgstr "Modification"
 
 #: components/record/record-panel.tsx
 msgid "Edit {field}"
@@ -6292,10 +6303,14 @@ msgstr "chiffrée"
 msgid "Encrypted connection (HTTPS)"
 msgstr "Connexion chiffrée (HTTPS)"
 
-#: components/admin/sessions-tab.tsx
 #: components/views/timeline-view.tsx
 msgid "End"
 msgstr "Fin"
+
+#: components/admin/sessions-tab.tsx
+msgctxt "a session"
+msgid "End"
+msgstr "Terminer"
 
 #: lib/key-names.ts
 msgctxt "keyboard key"
@@ -6990,6 +7005,11 @@ msgstr "Fichiers envoyés"
 msgid "Files sent to public forms"
 msgstr "Fichiers envoyés aux formulaires publics"
 
+#: components/views/gallery-view.tsx
+msgctxt "how a picture fits its card"
+msgid "Fill"
+msgstr "Remplir"
+
 #: components/shell/shortcut-list.ts
 msgid "Fill down"
 msgstr "Recopier vers le bas"
@@ -7015,10 +7035,14 @@ msgstr "Remplis"
 msgid "Filled: {filled} of {cells}"
 msgstr "Remplies : {filled} sur {cells}"
 
-#: components/history/earlier.tsx
 #: components/table/view-tools.tsx
 msgid "Filter"
 msgstr "Filtrer"
+
+#: components/history/earlier.tsx
+msgctxt "a setting of a webhook, an automation"
+msgid "Filter"
+msgstr "Filtre"
 
 #: components/shell/product-tour.tsx
 msgid "Filter and search"
@@ -7243,10 +7267,14 @@ msgid "Friday"
 msgstr "Vendredi"
 
 #: components/admin/instant-range.tsx
-#: components/table/circuit-editor.tsx
 #: components/table/filter-builder.tsx
 msgid "From"
 msgstr "À partir de"
+
+#: components/table/circuit-editor.tsx
+msgctxt "a step of a circuit"
+msgid "From"
+msgstr "De"
 
 #: components/admin/limits-tab.tsx
 msgid "From {floor} to {top}; shipped with {shipped}."
@@ -9026,10 +9054,14 @@ msgstr "Groupe local"
 msgid "Local settings"
 msgstr "Réglages locaux"
 
-#: components/admin/change-labels.ts
 #: components/record/circuit-labels.ts
 msgid "Lock"
 msgstr "Verrouiller"
+
+#: components/admin/change-labels.ts
+msgctxt "an event of the change trail"
+msgid "Lock"
+msgstr "Verrouillage"
 
 #: components/admin/security-tab.tsx
 msgid "Lock an account after"
@@ -9301,6 +9333,11 @@ msgstr "Champ mesuré"
 #: lib/aggregate-labels.ts
 msgid "Median"
 msgstr "Médiane"
+
+#: components/table/view-tools.tsx
+msgctxt "a row's height"
+msgid "Medium"
+msgstr "Moyenne"
 
 #: components/shell/workspace-members.tsx
 msgid "Member"
@@ -10646,7 +10683,11 @@ msgid "Now: at most {most} for one base; {past} at the limit."
 msgstr "Maintenant : au plus {most} pour une base ; {past} à la limite."
 
 #: components/fields/field-meta.tsx
+msgid "Number"
+msgstr "Nombre"
+
 #: lib/aggregate-labels.ts
+msgctxt "how many rows"
 msgid "Number"
 msgstr "Nombre"
 
@@ -10671,10 +10712,14 @@ msgstr "OAuth, MCP, clients, consentement"
 msgid "Object storage (S3)"
 msgstr "Stockage objet (S3)"
 
-#: components/admin/notify-channels.tsx
 #: components/admin/security-tab.tsx
 msgid "Off"
 msgstr "Désactivés"
+
+#: components/admin/notify-channels.tsx
+msgctxt "a channel"
+msgid "Off"
+msgstr "Désactivé"
 
 #: components/admin/notifications-tab.tsx
 msgid "Off, a channel can only call a public HTTPS address. On, it may also call a private address, still over HTTPS. Loopback and cloud metadata stay blocked."
@@ -14577,9 +14622,13 @@ msgid "Submission"
 msgstr "Soumission"
 
 #: components/public/public-view.tsx
-#: components/record/circuit-labels.ts
 #: components/settings/api-console.tsx
 #: components/views/form-view.tsx
+msgid "Submit"
+msgstr "Soumettre"
+
+#: components/record/circuit-labels.ts
+msgctxt "a step of a circuit"
 msgid "Submit"
 msgstr "Soumettre"
 
@@ -17064,10 +17113,14 @@ msgid "TLS, HTTPS, plaintext, private networks, exceptions, strict"
 msgstr "TLS, HTTPS, en clair, réseaux privés, exceptions, strict"
 
 #: components/admin/instant-range.tsx
-#: components/table/circuit-editor.tsx
 #: components/table/filter-builder.tsx
 msgid "To"
 msgstr "Jusqu’à"
+
+#: components/table/circuit-editor.tsx
+msgctxt "a step of a circuit"
+msgid "To"
+msgstr "Vers"
 
 #: components/reviews/review-lines.tsx
 msgid "To answer"
@@ -17571,10 +17624,14 @@ msgid "Unlink single sign-on"
 msgstr "Délier l’authentification unique"
 
 #: components/admin/account-actions.tsx
-#: components/admin/change-labels.ts
 #: components/record/circuit-labels.ts
 msgid "Unlock"
 msgstr "Déverrouiller"
+
+#: components/admin/change-labels.ts
+msgctxt "an event of the change trail"
+msgid "Unlock"
+msgstr "Déverrouillage"
 
 #: components/admin/account-actions.tsx
 msgid "Unlock {name}'s account?"

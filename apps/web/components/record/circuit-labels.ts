@@ -24,7 +24,7 @@ const STATES: Record<string, MessageDescriptor> = {
 };
 
 const TRANSITIONS: Record<string, MessageDescriptor> = {
-  submit: msg`Submit`,
+  submit: msg({ message: "Submit", context: "a step of a circuit" }),
   lock: msg`Lock`,
   unlock: msg`Unlock`,
   sign: msg`Sign`,

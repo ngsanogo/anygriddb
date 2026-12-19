@@ -159,7 +159,10 @@ function useFieldLabel(): (field: string) => string {
       case "events":
         return t`Events`;
       case "filter":
-        return t`Filter`;
+        return t({
+          message: "Filter",
+          context: "a setting of a webhook, an automation",
+        });
       case "watchColumns":
         return t`Watched fields`;
       case "includeValues":

@@ -3,7 +3,7 @@ import { msg } from "@lingui/core/macro";
 
 /** What each aggregate is called, under a grid's column and on a dashboard. */
 export const AGGREGATE_LABELS: Record<string, MessageDescriptor> = {
-  count_all: msg`Number`,
+  count_all: msg({ message: "Number", context: "how many rows" }),
   count_empty: msg`Empty`,
   count_filled: msg`Filled`,
   count_unique: msg`Unique`,
@@ -19,7 +19,7 @@ export const AGGREGATE_LABELS: Record<string, MessageDescriptor> = {
   earliest: msg`Earliest`,
   latest: msg`Latest`,
   date_range_days: msg`Range (days)`,
-  checked: msg`Checked`,
+  checked: msg({ message: "Checked", context: "boxes of a column" }),
   unchecked: msg`Unchecked`,
   percent_checked: msg`% checked`,
   percent_unchecked: msg`% unchecked`,
