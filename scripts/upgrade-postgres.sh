@@ -7,6 +7,10 @@
 # 17 of its own, starts PostgreSQL 18 on the new volume, and restores the
 # dump there. The old volume is kept, untouched, until you drop it.
 #
+# Until the dump is restored whole, a mark on the new volume keeps the stack
+# from starting on it, however this script ended: killed, or with the
+# machine. Run again, it starts over from the old volume.
+#
 #   scripts/upgrade-postgres.sh            # the stack in docker/, project "anygriddb"
 #   scripts/upgrade-postgres.sh -p name -f compose.yml -f other.yml
 #
@@ -57,10 +61,19 @@ if [[ "$version" != "17" ]]; then
   echo "Volume $old holds PostgreSQL '${version:-nothing}', not 17: nothing done." >&2
   exit 1
 fi
+# On the new volume from before its cluster is made until it holds the whole
+# dump. The stack's own check reads it (compose.yml, postgres-upgrade-check).
+mark=.ag-moving
+in_new() {
+  docker run --rm -v "$new:/new" --network none docker.io/library/postgres:18 sh -c "$1"
+}
 # Only a volume that exists is looked into: naming one that does not would
 # make it, outside the stack, and `docker compose` would say so ever after.
-if docker volume inspect "$new" >/dev/null 2>&1 \
-  && docker run --rm -v "$new:/new:ro" --network none docker.io/library/postgres:18 test -f /new/18/docker/PG_VERSION 2>/dev/null; then
+holds=nothing
+if docker volume inspect "$new" >/dev/null 2>&1; then
+  holds="$(in_new "if [ -f /new/$mark ]; then echo part; elif [ -f /new/18/docker/PG_VERSION ]; then echo cluster; else echo nothing; fi")"
+fi
+if [[ "$holds" = cluster ]]; then
   echo "Volume $new already holds a PostgreSQL 18 cluster: nothing done." >&2
   echo "Drop it (docker volume rm $new) to start the move again." >&2
   exit 1
@@ -70,6 +83,10 @@ say "Stopping AnyGridDB and the database"
 running=(app db)
 if grep -qx backup <<<"$("${compose[@]}" config --services)"; then running+=(backup); fi
 "${compose[@]}" stop "${running[@]}" >/dev/null 2>&1 || true
+if [[ "$holds" = part ]]; then
+  echo "An earlier move stopped midway: starting over from volume $old."
+  in_new "rm -rf /new/18"
+fi
 
 # Beside the stack's other local files, which git ignores (data/).
 backups="${BACKUP_DIR:-$root/data/backups}"
@@ -84,9 +101,28 @@ docker rm -f "$helper" >/dev/null 2>&1 || true
 docker run -d --name "$helper" --network none \
   -v "$old:/var/lib/postgresql/data" \
   -e POSTGRES_PASSWORD=unused docker.io/library/postgres:17 >/dev/null
-# Until the dump is written, an end is a failure: the bash of macOS (3.2)
+# Until the dump is restored, an end is a failure: the bash of macOS (3.2)
 # says 0 here when a value was missing.
-trap 'status=$?; docker rm -f "$helper" >/dev/null 2>&1 || true; exit "$((status ? status : 1))"' EXIT
+stopped() {
+  local status=$?
+  trap - EXIT HUP INT TERM
+  set +e
+  docker rm -f "$helper" >/dev/null 2>&1
+  # The old volume holds all of it, and the next run makes another.
+  rm -f -- "$dump"
+  "${compose[@]}" stop db >/dev/null 2>&1
+  {
+    echo
+    echo "The move stopped before its end, and AnyGridDB is left stopped. Nothing"
+    echo "is lost: the PostgreSQL 17 data is as it was, in volume $old."
+    echo "Once what stopped it is mended, run this again: it starts over."
+  } >&2
+  exit "$((status ? status : 1))"
+}
+trap stopped EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 for _ in $(seq 1 60); do
   if docker exec "$helper" pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1; then break; fi
   sleep 1
@@ -100,10 +136,13 @@ docker exec "$helper" pg_dump -U "$old_admin" -d "$POSTGRES_DB" \
   --format=custom --no-subscriptions >"$dump"
 chmod 600 "$dump"
 docker rm -f "$helper" >/dev/null
-trap - EXIT
 echo "Dump: $dump ($(du -h "$dump" | cut -f1))"
 
 say "Starting PostgreSQL 18 on volume $new"
+# Made by Compose, which would otherwise say at every start that it is not
+# the stack's, then marked before there is a cluster on it.
+"${compose[@]}" up --no-start db >/dev/null
+in_new ": >/new/$mark"
 ANYGRIDDB_PG_UPGRADE=1 "${compose[@]}" up -d --wait db
 
 say "Restoring the dump into PostgreSQL 18"
@@ -114,12 +153,14 @@ db_admin="$("${compose[@]}" exec -T db psql -X -At -U "$POSTGRES_USER" \
 missing="$(sort_dump "$db_admin" "$POSTGRES_DB")"
 if [[ -n "$missing" ]]; then
   echo "The PostgreSQL 17 database uses an extension PostgreSQL 18 does not have here: ${missing//$'\n'/, }." >&2
-  echo "Nothing was moved. Run an image that has it, drop the new volume (docker volume rm $new), then run this again." >&2
+  echo "Run an image that has it, then run this again." >&2
   exit 1
 fi
 restore_dump "$db_admin" "$POSTGRES_USER" "$POSTGRES_DB"
 left_out="$(say_left_out)"
 forget_dump
+in_new "rm /new/$mark"
+trap - EXIT HUP INT TERM
 
 say "Starting AnyGridDB"
 "${compose[@]}" up -d --wait

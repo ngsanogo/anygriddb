@@ -948,8 +948,11 @@ scripts/upgrade-postgres.sh
 ```
 
 Stops app → dump with PG17 on old volume → restore to PG18 → start app.
-Old volume and dump kept until you drop them. Moves what an administrator
-added as a restore does ("What others add to the database", below).
+Old volume and dump kept until you drop them. A move that stops midway (no
+room left, the machine off) loses nothing: the stack does not start on the
+part it left, and the script, run again, starts over. Moves what an
+administrator added as a restore does ("What others add to the database",
+below).
 
 ## Backups
 

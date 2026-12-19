@@ -296,5 +296,19 @@ if ! grep -Fq "scripts/upgrade-postgres.sh" <<<"$said"; then
 fi
 # And the script that moves it is let through.
 ANYGRIDDB_PG_UPGRADE=1 "${compose[@]}" run --rm --no-deps postgres-upgrade-check
+# A move that stopped midway left a cluster with part of the data: the stack
+# does not start on it either, and the script is let through again.
+docker run --rm --network none --volume "${project}_postgres_18:/new" \
+  --entrypoint sh docker.io/library/postgres:18 -c \
+  'mkdir -p /new/18/docker && echo 18 > /new/18/docker/PG_VERSION && : > /new/.ag-moving && chown -R postgres:postgres /new && chmod 700 /new/18/docker'
+if said="$("${compose[@]}" run --rm --no-deps postgres-upgrade-check 2>&1)"; then
+  echo "The stack would start on the part of the data a stopped move left." >&2
+  exit 1
+fi
+if ! grep -Fq "stopped midway" <<<"$said"; then
+  echo "The check stopped without saying that the move did: $said" >&2
+  exit 1
+fi
+ANYGRIDDB_PG_UPGRADE=1 "${compose[@]}" run --rm --no-deps postgres-upgrade-check
 
 echo "The image started, reached PostgreSQL, and answers."
