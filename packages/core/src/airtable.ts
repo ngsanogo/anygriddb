@@ -5,12 +5,18 @@
  * What has no equivalent comes with a note in the report, never dropped
  * silently.
  */
+import { assertCellValue, CELL_TEXT_LIMITS } from "./cell-values";
 import { numberToDecimal } from "./decimal";
+import { AppError } from "./errors";
 import type { BaseSnapshot, SnapshotLink, SnapshotTable } from "./snapshot";
 import { MAX_SNAPSHOT_TABLES, SNAPSHOT_KIND } from "./snapshot";
 import { madeNames, type MadeNames } from "./made-names";
 import { deriveColumnName, labelSchema, tidyLabel } from "./names";
-import { OPTION_COLORS, type OptionColor } from "./field-config";
+import {
+  OPTION_COLORS,
+  type OptionColor,
+  selectOptionsSchema,
+} from "./field-config";
 import { parseFormula } from "./formula";
 import type { ViewType } from "./view-config";
 
@@ -40,7 +46,7 @@ export type AirtableRecord = {
   fields: Record<string, unknown>;
 };
 
-/** Why a field or a view did not come over as it was. */
+/** Why a table, a field or a view did not come over as it was. */
 export type AirtableNote =
   | "attachments_as_names"
   | "people_as_text"
@@ -49,9 +55,14 @@ export type AirtableNote =
   | "lookup_as_values"
   | "system_as_values"
   | "unknown_as_text"
+  | "select_as_text"
+  | "values_as_text"
+  | "values_as_numbers"
+  | "text_cut"
   | "button_skipped"
   | "view_settings"
-  | "view_skipped";
+  | "view_skipped"
+  | "table_skipped";
 
 type AirtableReportItem = {
   table: string;
@@ -62,13 +73,16 @@ type AirtableReportItem = {
 
 type Cell = string | number | boolean | null | string[];
 
+/** A field that comes as a column of values. */
+type ColumnPlan = {
+  as: "column";
+  column: SnapshotTable["columns"][number];
+  cell: (value: unknown) => Cell;
+};
+
 /** How a field comes over. */
 type Plan =
-  | {
-      as: "column";
-      column: SnapshotTable["columns"][number];
-      cell: (value: unknown) => Cell;
-    }
+  | ColumnPlan
   | { as: "link" }
   | { as: "lookup"; relation: string; target: string }
   | { as: "count"; relation: string }
@@ -135,7 +149,7 @@ function choices(
     if (!name || seen.has(name)) return [];
     seen.add(name);
     const color = (choice as { color?: unknown }).color;
-    return [{ name: name.slice(0, 100), color: optionColor(color, index) }];
+    return [{ name, color: optionColor(color, index) }];
   });
 }
 
@@ -210,17 +224,121 @@ const day = (value: unknown): Cell =>
 const instant = (value: unknown): Cell =>
   typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null;
 
-const names = (value: unknown): Cell =>
+const choice = (value: unknown): Cell =>
+  typeof value === "string" ? value.trim() : null;
+
+/** Several choices, each once; none when one of them is not a name. */
+const chosen = (value: unknown): Cell =>
+  Array.isArray(value) && value.every((item) => typeof item === "string")
+    ? [...new Set(value.map((item: string) => item.trim()))]
+    : null;
+
+/** The records a link's value names. */
+const linkedRecords = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string")
-    : null;
+    : [];
+
+/**
+ * Whether Airtable gives nothing there: an empty value, a list of them, or
+ * the error a computed field stopped on.
+ */
+function isNothing(value: unknown): boolean {
+  if (value === undefined || value === null || value === "") return true;
+  if (Array.isArray(value)) return value.every(isNothing);
+  return (
+    typeof value === "object" && ("error" in value || "specialValue" in value)
+  );
+}
+
+/** Whether a column takes a cell, as it will be asked when it is written. */
+function takes(column: ColumnPlan["column"], cell: Cell): boolean {
+  try {
+    assertCellValue(
+      { fieldType: column.fieldType, config: column.config ?? {} },
+      cell,
+    );
+    return true;
+  } catch (error) {
+    if (error instanceof AppError) return false;
+    throw error;
+  }
+}
+
+/** A text as long as a long text field holds, no character cut in two. */
+function cutText(value: string): string {
+  if (value.length <= CELL_TEXT_LIMITS.long_text) return value;
+  const last = value.charCodeAt(CELL_TEXT_LIMITS.long_text - 1);
+  const half = last >= 0xd800 && last <= 0xdbff;
+  return value.slice(0, CELL_TEXT_LIMITS.long_text - (half ? 1 : 0));
+}
+
+/**
+ * A column that takes every value the field has. Airtable keeps whatever is
+ * typed in a link, an address or a phone number, and longer texts: one
+ * value its type refuses here, and the whole field comes as numbers when
+ * they all are, as text otherwise. Refused when it is written, that value
+ * would refuse the base. With the note that says so, when there is one.
+ */
+function fitting(
+  plan: ColumnPlan,
+  values: readonly unknown[],
+): { plan: ColumnPlan; note?: AirtableNote } {
+  const given = values.filter((value) => !isNothing(value));
+  const fits = given.every((value) => {
+    const cell = plan.cell(value);
+    return cell !== null && takes(plan.column, cell);
+  });
+  if (fits) return { plan };
+  const { name, label, description, fieldType } = plan.column;
+  const as = (
+    type: ColumnPlan["column"]["fieldType"],
+    cell: ColumnPlan["cell"],
+  ): ColumnPlan => ({
+    as: "column",
+    column: {
+      name,
+      label,
+      fieldType: type,
+      ...(description ? { description } : {}),
+    },
+    cell,
+  });
+  const single = given.map(onlyOne);
+  if (single.every((value) => typeof value === "number")) {
+    return {
+      plan: as("number", (value) => number(onlyOne(value))),
+      note: "values_as_numbers",
+    };
+  }
+  const longest = given.reduce<number>(
+    (most, value) => Math.max(most, String(text(value)).length),
+    0,
+  );
+  const wide = fieldType === "long_text" || longest > CELL_TEXT_LIMITS.text;
+  return {
+    plan: as(wide ? "long_text" : "text", (value) =>
+      isNothing(value) ? null : cutText(String(text(value))),
+    ),
+    ...(longest > CELL_TEXT_LIMITS.long_text
+      ? { note: "text_cut" as const }
+      : fieldType === "text"
+        ? {}
+        : { note: "values_as_text" as const }),
+  };
+}
+
+/** The one value of a list of one, as a lookup gives it; else as it is. */
+function onlyOne(value: unknown): unknown {
+  return Array.isArray(value) && value.length === 1 ? value[0] : value;
+}
 
 /** A field of a computed result (formula, rollup, lookup) kept as values. */
 function resultColumn(
   field: AirtableField,
   name: string,
   label: string,
-): Extract<Plan, { as: "column" }> {
+): ColumnPlan {
   const result = field.options?.result as { type?: string } | undefined;
   switch (result?.type) {
     case "number":
@@ -234,25 +352,28 @@ function resultColumn(
         as: "column",
         column: { name, label, fieldType: "number" },
         cell: (value) =>
-          result.type === "percent" ? percent(value) : number(value),
+          (result.type === "percent" ? percent : number)(onlyOne(value)),
       };
     case "checkbox":
       return {
         as: "column",
         column: { name, label, fieldType: "boolean" },
-        cell: (value) => (typeof value === "boolean" ? value : null),
+        cell: (value) => {
+          const checked = onlyOne(value);
+          return typeof checked === "boolean" ? checked : null;
+        },
       };
     case "date":
       return {
         as: "column",
         column: { name, label, fieldType: "date" },
-        cell: day,
+        cell: (value) => day(onlyOne(value)),
       };
     case "dateTime":
       return {
         as: "column",
         column: { name, label, fieldType: "datetime" },
-        cell: instant,
+        cell: (value) => instant(onlyOne(value)),
       };
     default:
       return {
@@ -290,6 +411,9 @@ export function airtableToSnapshot(input: {
   const made = input.names ?? madeNames();
   const report: AirtableReportItem[] = [];
   const tables = input.tables.slice(0, MAX_SNAPSHOT_TABLES);
+  for (const table of input.tables.slice(MAX_SNAPSHOT_TABLES)) {
+    report.push({ table: table.name, note: "table_skipped" });
+  }
   const keyOf = new Map(
     tables.map((table, index) => [table.id, `t${String(index + 1)}`]),
   );
@@ -400,16 +524,16 @@ export function airtableToSnapshot(input: {
       case "checkbox":
         return column({ fieldType: "boolean" }, (value) => value === true);
       case "singleSelect":
-        return column(
-          { fieldType: "single_select", config: { options: choices(field) } },
-          (value) =>
-            typeof value === "string" ? value.trim().slice(0, 100) : null,
-        );
-      case "multipleSelects":
-        return column(
-          { fieldType: "multi_select", config: { options: choices(field) } },
-          names,
-        );
+      case "multipleSelects": {
+        const options = choices(field);
+        if (!selectOptionsSchema.safeParse(options).success) {
+          note("select_as_text");
+          return column({ fieldType: "text" }, text);
+        }
+        return field.type === "singleSelect"
+          ? column({ fieldType: "single_select", config: { options } }, choice)
+          : column({ fieldType: "multi_select", config: { options } }, chosen);
+      }
       case "date":
         return column({ fieldType: "date" }, day);
       case "dateTime":
@@ -542,10 +666,8 @@ export function airtableToSnapshot(input: {
           : undefined;
       if (inverse) paired.add(inverse);
       const rows = (input.records.get(table.id) ?? []).flatMap((record) => {
-        const to = names(record.fields[field.id]);
-        return Array.isArray(to) && to.length > 0
-          ? [{ from: record.id, to: to.slice(0, 500) }]
-          : [];
+        const to = linkedRecords(record.fields[field.id]);
+        return to.length > 0 ? [{ from: record.id, to }] : [];
       });
       links.push({
         from: keyOf.get(table.id) ?? "",
@@ -558,7 +680,10 @@ export function airtableToSnapshot(input: {
           "Lien",
         ...(inverse ? { inverseName: fieldName.get(inverse) } : {}),
         twoWay: inverse !== undefined,
-        multiple: field.options?.prefersSingleRecordLink !== true,
+        // Airtable prefers one, and keeps several all the same.
+        multiple:
+          field.options?.prefersSingleRecordLink !== true ||
+          rows.some((row) => row.to.length > 1),
         ...(rows.length > 0 ? { links: rows } : {}),
       });
     }
@@ -590,15 +715,23 @@ export function airtableToSnapshot(input: {
   const computed: BaseSnapshot["computed"] = [];
   const snapshotTables: SnapshotTable[] = tables.map((table) => {
     const key = keyOf.get(table.id) ?? "";
+    const records = input.records.get(table.id) ?? [];
     const columns: SnapshotTable["columns"] = [];
     const cells: Array<[string, (value: unknown) => Cell, string]> = [];
     for (const field of table.fields) {
       const planned = plans.get(field.id);
       if (planned?.as === "column") {
-        columns.push(planned.column);
-        if (planned.column.fieldType !== "formula") {
-          cells.push([field.id, planned.cell, planned.column.name ?? ""]);
+        if (planned.column.fieldType === "formula") {
+          columns.push(planned.column);
+          continue;
         }
+        const { plan: kept, note } = fitting(
+          planned,
+          records.map((record) => record.fields[field.id]),
+        );
+        if (note) report.push({ table: table.name, field: field.name, note });
+        columns.push(kept.column);
+        cells.push([field.id, kept.cell, kept.column.name ?? ""]);
       } else if (planned?.as === "lookup" || planned?.as === "count") {
         const relationField = table.fields.find(
           (item) => fieldName.get(item.id) === planned.relation,
@@ -658,7 +791,7 @@ export function airtableToSnapshot(input: {
     if (views.length > 0) {
       report.push({ table: table.name, note: "view_settings" });
     }
-    const rows = (input.records.get(table.id) ?? []).map((record) => {
+    const rows = records.map((record) => {
       const row: Record<string, Cell> = { __id: record.id };
       for (const [fieldId, cell, name] of cells) {
         const value = cell(record.fields[fieldId]);
@@ -672,9 +805,9 @@ export function airtableToSnapshot(input: {
       ...(table.description
         ? { description: table.description.slice(0, 1_000) }
         : {}),
-      columns: columns.slice(0, 200),
+      columns,
       ...(primary ? { primary } : {}),
-      views: views.slice(0, 50),
+      views,
       rows,
     };
   });

@@ -81,7 +81,8 @@ const selectOptionSchema = z
 
 export type SelectOption = z.infer<typeof selectOptionSchema>;
 
-const selectOptionsSchema = z
+/** The choices one select field may have. */
+export const selectOptionsSchema = z
   .array(selectOptionSchema)
   .min(1)
   .max(200)

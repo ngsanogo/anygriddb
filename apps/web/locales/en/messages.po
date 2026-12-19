@@ -4200,6 +4200,14 @@ msgstr "Card fields"
 msgid "Card title"
 msgstr "Card title"
 
+#: components/shell/airtable-report.tsx
+msgid "carried over as numbers: a value is not of its type (a negative duration, for example)"
+msgstr "carried over as numbers: a value is not of its type (a negative duration, for example)"
+
+#: components/shell/airtable-report.tsx
+msgid "carried over as text: a value is not of its type (a link without https://, for example)"
+msgstr "carried over as text: a value is not of its type (a link without https://, for example)"
+
 #: components/admin/limits-tab.tsx
 msgid "Categories of a chart"
 msgstr "Categories of a chart"
@@ -4419,6 +4427,10 @@ msgstr "Checklist"
 #: components/fields/field-meta.tsx
 msgid "Choices and people"
 msgstr "Choices and people"
+
+#: components/shell/airtable-report.tsx
+msgid "choices carried over as text: none, more than 200, or one longer than 80 characters"
+msgstr "choices carried over as text: none, more than 200, or one longer than 80 characters"
 
 #: components/admin/sources-tab.tsx
 msgid "Choose a column"
@@ -14760,6 +14772,10 @@ msgstr "Table moved to the trash"
 msgid "Table name"
 msgstr "Table name"
 
+#: components/shell/airtable-report.tsx
+msgid "table not carried over: a base holds 100 tables at most here"
+msgstr "table not carried over: a base holds 100 tables at most here"
+
 #: lib/errors.ts
 msgid "Table not found"
 msgstr "Table not found"
@@ -14947,6 +14963,10 @@ msgstr "Text a formula repeats"
 #: lib/errors.ts
 msgid "Text too long for the client's database column"
 msgstr "Text too long for the client's database column"
+
+#: components/shell/airtable-report.tsx
+msgid "texts cut to their first 20,000 characters"
+msgstr "texts cut to their first 20,000 characters"
 
 #: components/table/automations-page.tsx
 msgid "Texts read the row's id and, for an AnyGridDB table, its values from before the deletion."

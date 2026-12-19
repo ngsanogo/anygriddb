@@ -2647,17 +2647,23 @@ async function linkRowsByIds(
       const mapped = toMap.get(id);
       return mapped ? [mapped] : [];
     });
-    if (targetIds.length === 0) continue;
-    await setLinks(db, engine, {
-      userId,
-      tableId: from,
-      physicalName: physical.physicalName,
-      column,
-      rowId,
-      targetIds: link.multiple ? targetIds : targetIds.slice(0, 1),
-      reason: null,
-      source: "snapshot",
-    });
+    const wanted = link.multiple ? targetIds : targetIds.slice(0, 1);
+    // As many at a time as one statement links.
+    for (let at = 0; at < wanted.length; at += MAX_SNAPSHOT_LINK_PAIRS) {
+      await setLinks(db, engine, {
+        userId,
+        tableId: from,
+        physicalName: physical.physicalName,
+        column,
+        rowId,
+        change: {
+          add: wanted.slice(at, at + MAX_SNAPSHOT_LINK_PAIRS),
+          remove: [],
+        },
+        reason: null,
+        source: "snapshot",
+      });
+    }
   }
 }
 

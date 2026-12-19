@@ -41,6 +41,17 @@ first.
   rollup says of itself; the order of its fields; and, for a base, the lock
   of its views. Restore points and files made before this version do not
   hold these: set them again after bringing one back.
+- An Airtable base comes over whatever its cells hold. One value that a
+  field's type refuses here refused the whole base: a link without https://,
+  a phone number with words in it, a text past 20,000 characters, a negative
+  duration, a select with no choice, with more than 200 or with one past 80
+  characters. Such a field now comes as text, or as numbers, and the
+  import's report says so; a text too long is cut, and the report says that
+  too.
+- An Airtable import no longer leaves out, without a word, a record's links
+  past 500, the second link of a field that prefers one, a table's fields
+  past 200 and its views past 50. A base of more than 100 tables has those
+  left out named in the report.
 - A table copied whose rollup reads, through a link to itself, one of its
   formulas is copied. It was refused.
 - A view's tool left open as the window narrows, a tablet turned for one,

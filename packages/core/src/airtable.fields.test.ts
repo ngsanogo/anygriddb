@@ -85,27 +85,12 @@ describe("each field Airtable gives", () => {
     ["phoneNumber", "555-0100", "phone", "555-0100"],
     ["barcode", { text: "0123" }, "text", "0123"],
     ["number", 12.5, "number", 12.5],
-    ["number", "12", "number", undefined],
-    ["number", Number.POSITIVE_INFINITY, "number", undefined],
     ["percent", 0.125, "number", 12.5],
     ["percent", 0.07, "number", 7],
-    ["percent", "x", "number", undefined],
-    ["percent", Number.NaN, "number", undefined],
     ["checkbox", true, "boolean", true],
     ["checkbox", "true", "boolean", false],
-    ["singleSelect", "  Gold  ", "single_select", "Gold"],
-    ["singleSelect", "g".repeat(101), "single_select", "g".repeat(100)],
-    ["singleSelect", 3, "single_select", undefined],
-    ["multipleSelects", ["x", 2, "y"], "multi_select", ["x", "y"]],
-    ["multipleSelects", "x", "multi_select", undefined],
     ["date", when, "date", "2026-03-01"],
-    ["date", "03/01/2026", "date", undefined],
-    ["date", "on 2026-03-01", "date", undefined],
-    ["date", "2026-03-1", "date", undefined],
-    ["date", 20260301, "date", undefined],
     ["dateTime", when, "datetime", when],
-    ["dateTime", "not a time", "datetime", undefined],
-    ["dateTime", 5, "datetime", undefined],
     ["rating", 4, "rating", 4],
     ["duration", 90, "duration", 90],
   ] as const)("%s of %j is a %s of %j", (type, value, fieldType, cell) => {
@@ -143,13 +128,6 @@ describe("each field Airtable gives", () => {
       "attachments_as_names",
     ],
     [
-      "multipleAttachments",
-      "a.png",
-      "long_text",
-      undefined,
-      "attachments_as_names",
-    ],
-    [
       "somethingNew",
       [1, true, null, "x"],
       "long_text",
@@ -168,6 +146,106 @@ describe("each field Airtable gives", () => {
       expect(made.notes).toEqual([`Cell:${note}`]);
     },
   );
+
+  it.each([
+    ["url", "www.example.org", "text", "www.example.org"],
+    ["email", "ask Ada", "text", "ask Ada"],
+    ["email", "a@example.org, b@example.org", "text"],
+    ["phoneNumber", "555-0100 (desk 4, ask for Ada)", "text"],
+    ["number", "12", "text", "12"],
+    ["percent", "x", "text", "x"],
+    ["date", "03/01/2026", "text", "03/01/2026"],
+    ["date", "on 2026-03-01", "text", "on 2026-03-01"],
+    ["date", "2026-03-1", "text", "2026-03-1"],
+    ["dateTime", "not a time", "text", "not a time"],
+    ["url", `https://example.org/${"p".repeat(4_000)}x y`, "long_text"],
+  ] as const)(
+    "%s comes as text when %j is not one, with a note",
+    (type, value, fieldType, cell: string = value) => {
+      const made = field(type, value);
+      expect(made.column?.fieldType).toBe(fieldType);
+      expect(made.column).not.toHaveProperty("config");
+      expect(made.cell).toBe(cell);
+      expect(made.notes).toEqual(["Cell:values_as_text"]);
+    },
+  );
+
+  it.each([
+    ["duration", -60, -60],
+    ["rating", 2.5, 2.5],
+    ["date", 20260301, 20260301],
+    ["dateTime", 5, 5],
+    ["number", Number.POSITIVE_INFINITY, undefined],
+    ["percent", Number.NaN, undefined],
+  ] as const)(
+    "%s comes as numbers when %j is one its type refuses, with a note",
+    (type, value, cell) => {
+      const made = field(type, value);
+      expect(made.column?.fieldType).toBe("number");
+      expect(made.cell).toBe(cell);
+      expect(made.notes).toEqual(["Cell:values_as_numbers"]);
+    },
+  );
+
+  it("changes a field whole: the values its type takes come as text too", () => {
+    const { snapshot, notes } = convert(
+      [
+        table("tblA", [
+          {
+            id: "fldA",
+            name: "Site",
+            type: "url",
+            description: "Where it is",
+          },
+        ]),
+      ],
+      {
+        tblA: [
+          { id: "rec1", fields: { fldA: "https://example.org/" } },
+          { id: "rec2", fields: { fldA: "www.example.org" } },
+          { id: "rec3", fields: { fldA: "" } },
+          { id: "rec4", fields: {} },
+        ],
+      },
+    );
+    expect(snapshot.tables[0]?.columns).toEqual([
+      {
+        name: "site",
+        label: "Site",
+        fieldType: "text",
+        description: "Where it is",
+      },
+    ]);
+    expect(snapshot.tables[0]?.rows).toEqual([
+      { __id: "rec1", site: "https://example.org/" },
+      { __id: "rec2", site: "www.example.org" },
+      { __id: "rec3" },
+      { __id: "rec4" },
+    ]);
+    expect(notes).toEqual(["Site:values_as_text"]);
+  });
+
+  it("gives a line too long for a text field a long text one", () => {
+    const line = field("singleLineText", "x".repeat(4_000));
+    expect(line.column?.fieldType).toBe("text");
+    const long = field("singleLineText", "x".repeat(4_001));
+    expect(long.column?.fieldType).toBe("long_text");
+    expect(long.cell).toBe("x".repeat(4_001));
+    expect(long.notes).toEqual([]);
+  });
+
+  it("cuts a text longer than a field holds, between two characters, and says so", () => {
+    const whole = field("multilineText", "x".repeat(20_000));
+    expect(whole.cell).toBe("x".repeat(20_000));
+    expect(whole.notes).toEqual([]);
+    const cut = field("multilineText", "x".repeat(20_001));
+    expect(cut.column?.fieldType).toBe("long_text");
+    expect(cut.cell).toBe("x".repeat(20_000));
+    expect(cut.notes).toEqual(["Cell:text_cut"]);
+    expect(field("richText", `${"x".repeat(19_999)}😀y`).cell).toBe(
+      "x".repeat(19_999),
+    );
+  });
 
   it("leaves a value Airtable did not give out of the row", () => {
     expect(
@@ -256,6 +334,64 @@ describe("a select's choices", () => {
   const options = (choices: unknown) =>
     field("singleSelect", undefined, { choices }).column?.config;
 
+  it("hold the values, trimmed, one or several", () => {
+    const choices = [{ name: "Gold" }, { name: "Silver " }];
+    const one = field("singleSelect", "  Gold  ", { choices });
+    expect(one.column?.fieldType).toBe("single_select");
+    expect(one.cell).toBe("Gold");
+    const several = field("multipleSelects", ["Silver", " Gold", "Gold"], {
+      choices,
+    });
+    expect(several.column?.fieldType).toBe("multi_select");
+    expect(several.cell).toEqual(["Silver", "Gold"]);
+    expect([...one.notes, ...several.notes]).toEqual([]);
+  });
+
+  it.each([
+    ["singleSelect", "Bronze", "Bronze"],
+    ["multipleSelects", ["Gold", "Bronze"], "Gold, Bronze"],
+    ["multipleSelects", ["Gold", 2], "Gold, 2"],
+    ["multipleSelects", "Gold", "Gold"],
+  ] as const)(
+    "give way to text where a %s holds %j, which is not among them",
+    (type, value, cell) => {
+      const made = field(type, value, { choices: [{ name: "Gold" }] });
+      expect(made.column).toStrictEqual({
+        name: "cell",
+        label: "Cell",
+        fieldType: "text",
+      });
+      expect(made.cell).toBe(cell);
+      expect(made.notes).toEqual(["Cell:values_as_text"]);
+    },
+  );
+
+  it("give way to text where a field cannot hold them: none, too many, too long", () => {
+    const named = (count: number) =>
+      Array.from({ length: count }, (_, n) => ({ name: `c${String(n)}` }));
+    expect(options(named(200))).toHaveProperty("options.length", 200);
+    expect(options([{ name: "x".repeat(80) }])).toHaveProperty(
+      "options.length",
+      1,
+    );
+    for (const choices of [
+      undefined,
+      [],
+      "Gold",
+      named(201),
+      [{ name: "x".repeat(81) }],
+    ]) {
+      const made = field("multipleSelects", ["c0", "c1"], { choices });
+      expect(made.column).toEqual({
+        name: "cell",
+        label: "Cell",
+        fieldType: "text",
+      });
+      expect(made.cell).toBe("c0, c1");
+      expect(made.notes).toEqual(["Cell:select_as_text"]);
+    }
+  });
+
   it("take Airtable's colour by its first word", () => {
     const colors = [
       ["blueLight2", "blue"],
@@ -289,7 +425,7 @@ describe("a select's choices", () => {
     });
   });
 
-  it("are named, trimmed, cut, and kept once, where a list holds them", () => {
+  it("are named, trimmed, and kept once, where a list holds them", () => {
     expect(
       options([
         { name: " Gold " },
@@ -299,17 +435,15 @@ describe("a select's choices", () => {
         { color: "red" },
         { name: "   " },
         { name: 5 },
-        { name: "x".repeat(101) },
+        { name: "x".repeat(80) },
       ]),
     ).toEqual({
       options: [
         { name: "Gold", color: OPTION_COLORS[0] },
         { name: "5", color: OPTION_COLORS[6] },
-        { name: "x".repeat(100), color: OPTION_COLORS[7] },
+        { name: "x".repeat(80), color: OPTION_COLORS[7] },
       ],
     });
-    expect(options("Gold")).toEqual({ options: [] });
-    expect(field("multipleSelects").column?.config).toEqual({ options: [] });
   });
 });
 
@@ -410,13 +544,21 @@ describe("the names it gives", () => {
 });
 
 describe("how much it takes", () => {
-  it("takes the first tables, fields and views the snapshot holds", () => {
+  it("takes every field and view, and names the tables past those a base holds", () => {
     const many = Array.from({ length: MAX_SNAPSHOT_TABLES + 1 }, (_, n) =>
       table(`tbl${String(n)}`, [
         { id: `fld${String(n)}`, name: "A", type: "singleLineText" },
       ]),
     );
-    expect(convert(many).snapshot.tables).toHaveLength(MAX_SNAPSHOT_TABLES);
+    const { snapshot, report } = airtableToSnapshot({
+      name: "Base",
+      tables: many,
+      records: new Map(),
+    });
+    expect(snapshot.tables).toHaveLength(MAX_SNAPSHOT_TABLES);
+    expect(report).toEqual([
+      { table: `tbl${String(MAX_SNAPSHOT_TABLES)}`, note: "table_skipped" },
+    ]);
     const { table: wide } = one(
       Array.from({ length: 201 }, (_, n) => ({
         id: `fld${String(n)}`,
@@ -432,9 +574,9 @@ describe("how much it takes", () => {
         })),
       },
     );
-    expect(wide?.columns).toHaveLength(200);
-    expect(wide?.columns.at(-1)?.label).toBe("F199");
-    expect(wide?.views).toHaveLength(50);
+    expect(wide?.columns).toHaveLength(201);
+    expect(wide?.columns.at(-1)?.label).toBe("F200");
+    expect(wide?.views).toHaveLength(51);
   });
 });
 
@@ -480,7 +622,7 @@ describe("links between tables", () => {
         inverseLabel: "tblT",
         twoWay: false,
         multiple: true,
-        links: [{ from: "recT1", to: ids.slice(0, 500) }],
+        links: [{ from: "recT1", to: ids }],
       },
     ]);
   });
@@ -498,6 +640,22 @@ describe("links between tables", () => {
       tasks({ linkedTableId: "tblP", prefersSingleRecordLink: "true" }),
     ]);
     expect(prefers.links[0]).toMatchObject({ multiple: true });
+  });
+
+  it("take several where Airtable prefers one and a record holds more", () => {
+    const linking = (owners: string[]) =>
+      convert(
+        [
+          people(),
+          tasks({ linkedTableId: "tblP", prefersSingleRecordLink: true }),
+        ],
+        { tblT: [{ id: "recT1", fields: { fldOwner: owners } }] },
+      ).snapshot.links[0];
+    expect(linking(["recP1"])).toMatchObject({ multiple: false });
+    expect(linking(["recP1", "recP2"])).toMatchObject({
+      multiple: true,
+      links: [{ from: "recT1", to: ["recP1", "recP2"] }],
+    });
   });
 
   it("keep a table's link to itself one-way, each field its own", () => {
@@ -673,11 +831,17 @@ describe("a computed field read as its values", () => {
     ["duration", 60, "number", 60],
     ["autoNumber", 9, "number", 9],
     ["count", 2, "number", 2],
-    ["number", "2", "number", undefined],
+    ["number", [2], "number", 2],
+    ["percent", [0.5], "number", 50],
     ["checkbox", true, "boolean", true],
-    ["checkbox", 1, "boolean", undefined],
+    ["checkbox", [false], "boolean", false],
     ["date", when, "date", "2026-03-01"],
+    ["date", [when], "date", "2026-03-01"],
     ["dateTime", when, "datetime", when],
+    ["dateTime", [when], "datetime", when],
+    ["number", { error: "#ERROR!" }, "number", undefined],
+    ["number", { specialValue: "NaN" }, "number", undefined],
+    ["number", [null], "number", undefined],
     ["singleLineText", ["a", "b"], "long_text", "a, b"],
   ] as const)(
     "a result of %s, %j, is a %s of %j",
@@ -686,6 +850,21 @@ describe("a computed field read as its values", () => {
       expect(made.column?.fieldType).toBe(fieldType);
       expect(made.cell).toEqual(cell);
       expect(made.notes).toEqual(["Cell:rollup_as_values"]);
+    },
+  );
+
+  it.each([
+    ["number", "2", "text", "2", "values_as_text"],
+    ["number", [1, 2], "text", "1, 2", "values_as_text"],
+    ["date", [when, when], "text", `${when}, ${when}`, "values_as_text"],
+    ["checkbox", 1, "number", 1, "values_as_numbers"],
+  ] as const)(
+    "a result of %s, %j, changes type, with a note",
+    (type, value, fieldType, cell, note) => {
+      const made = field("rollup", value, { result: { type } });
+      expect(made.column?.fieldType).toBe(fieldType);
+      expect(made.cell).toBe(cell);
+      expect(made.notes).toEqual(["Cell:rollup_as_values", `Cell:${note}`]);
     },
   );
 

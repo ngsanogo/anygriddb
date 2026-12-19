@@ -13,9 +13,14 @@ const AIRTABLE_NOTE_TEXT: Record<AirtableNote, MessageDescriptor> = {
   lookup_as_values: msg`lookup carried over as values`,
   system_as_values: msg`created time, modified time, or number carried over as values`,
   unknown_as_text: msg`type without an equivalent carried over as text`,
+  select_as_text: msg`choices carried over as text: none, more than 200, or one longer than 80 characters`,
+  values_as_text: msg`carried over as text: a value is not of its type (a link without https://, for example)`,
+  values_as_numbers: msg`carried over as numbers: a value is not of its type (a negative duration, for example)`,
+  text_cut: msg`texts cut to their first 20,000 characters`,
   button_skipped: msg`button not carried over`,
   view_settings: msg`view filters, sorts, and hidden fields not carried over: Airtable's API does not give them`,
   view_skipped: msg`view not carried over: its type has no equivalent`,
+  table_skipped: msg`table not carried over: a base holds 100 tables at most here`,
 };
 
 type Item = {
