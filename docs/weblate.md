@@ -7,6 +7,7 @@
 | `apps/web/locales/en/messages.po` | Source locale (identity: `msgstr` ≈ `msgid`) |
 | `apps/web/locales/fr/messages.po` | French translations                          |
 | `apps/web/locales/de/messages.po` | German translations                          |
+| `apps/web/locales/es/messages.po` | Spanish translations                         |
 
 The languages are listed once, in `packages/core/src/locales.ts`; the Lingui
 config (`apps/web/lingui.config.ts`) reads that list. Each catalog is kept

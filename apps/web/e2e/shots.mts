@@ -40,6 +40,7 @@ const BROWSER_TAGS = {
   en: "en-US",
   fr: "fr-FR",
   de: "de-DE",
+  es: "es-ES",
 };
 type Locale = keyof typeof BROWSER_TAGS;
 type Who = "admin" | "member" | "nobody";

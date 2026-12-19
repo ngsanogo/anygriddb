@@ -29,7 +29,9 @@ describe("a date field's settings", () => {
     expect(dateFieldLocale("fr", "eu")).toBe("fr-FR");
     expect(dateFieldLocale("en")).toBe("en-GB");
     expect(dateFieldLocale("de")).toBe("de-DE");
+    expect(dateFieldLocale("es")).toBe("es-ES");
     expect(dateFieldLocale("de", "iso")).toBe("en-CA");
+    expect(dateFieldLocale("es", "us")).toBe("en-US");
   });
 
   it("edits an instant in its field's zone, else the reader's", () => {

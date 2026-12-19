@@ -15,7 +15,7 @@ const root = path.resolve(
 const localesDir = path.join(root, "apps/web/locales");
 const enPo = path.join(localesDir, "en/messages.po");
 /** Languages kept complete beside the English source. */
-const TRANSLATED = ["fr", "de"];
+const TRANSLATED = ["fr", "de", "es"];
 
 function extractPlaceholders(text) {
   const names = [];

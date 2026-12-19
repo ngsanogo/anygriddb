@@ -28,18 +28,21 @@ describe("i18n", () => {
     expect(english.filter((entry) => entry.text === "")).toEqual([]);
   });
 
-  it.each(["fr", "de"])("has a %s translation for every message", (locale) => {
-    const translated = catalog(locale);
-    expect(translated.length).toBeGreaterThan(900);
-    expect(translated.filter((entry) => entry.text === "")).toEqual([]);
-    for (const entry of translated) {
-      expect(placeholderNames(entry.text), entry.id).toEqual(
-        placeholderNames(entry.id),
-      );
-      if (!entry.id.includes(", plural,")) continue;
-      expect(entry.text, entry.id).toMatch(/\bone \{.*\bother \{/);
-    }
-  });
+  it.each(["fr", "de", "es"])(
+    "has a %s translation for every message",
+    (locale) => {
+      const translated = catalog(locale);
+      expect(translated.length).toBeGreaterThan(900);
+      expect(translated.filter((entry) => entry.text === "")).toEqual([]);
+      for (const entry of translated) {
+        expect(placeholderNames(entry.text), entry.id).toEqual(
+          placeholderNames(entry.id),
+        );
+        if (!entry.id.includes(", plural,")) continue;
+        expect(entry.text, entry.id).toMatch(/\bone \{.*\bother \{/);
+      }
+    },
+  );
 
   it("counts one thing in the singular", () => {
     // "1 rows deleted": a sentence that opens with a count is written
@@ -73,6 +76,7 @@ describe("i18n", () => {
     expect(browserLocale(["fr-FR", "en-US"])).toBe("fr");
     expect(browserLocale(["de-DE", "fr-CA", "en"])).toBe("de");
     expect(browserLocale(["de-AT"])).toBe("de");
+    expect(browserLocale(["es-MX", "en"])).toBe("es");
     expect(browserLocale(["en-GB"])).toBe("en");
     // None spoken: the instance's default decides.
     expect(browserLocale(["it", "ja"])).toBeNull();

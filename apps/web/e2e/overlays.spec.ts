@@ -111,6 +111,7 @@ test("menus, submenus, a context menu, and a popover work from the keyboard", as
   // So does each other language, whose catalog is asked when it is chosen.
   const addRow = {
     de: "Zeile hinzufügen",
+    es: "Añadir una fila",
   };
   for (const [language, name] of Object.entries(addRow)) {
     await page.evaluate(
@@ -323,6 +324,7 @@ test.describe("a narrow screen", () => {
     const longer = {
       fr: ["Règles", "Filtrer"],
       de: ["Regeln", "Filter"],
+      es: ["Reglas", "Filtrar"],
     };
     for (const [language, names] of Object.entries(longer)) {
       await page.evaluate(

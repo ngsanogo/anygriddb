@@ -23,6 +23,7 @@ describe("the page before the app has drawn", () => {
       ["en", "reload the page"],
       ["fr", "rechargez la page"],
       ["de", "laden Sie die Seite neu"],
+      ["es", "vuelva a cargar la página"],
     ]) {
       const said = new RegExp(
         `<p lang="${language}">[\\s\\S]*?<a href="">${action}</a>[\\s\\S]*?</p>`,
@@ -94,6 +95,7 @@ describe("the page's language, said before the app", () => {
     expect(language({ picked: "en", languages: ["fr-FR"] })).toBe("en");
     expect(language({ languages: ["de-DE", "fr-CA", "en-US"] })).toBe("de");
     expect(language({ languages: ["de-AT"] })).toBe("de");
+    expect(language({ languages: ["es-MX"] })).toBe("es");
     expect(language({ languages: ["en-US", "fr-FR"] })).toBe("en");
     expect(language({ languages: [], fallback: "fr" })).toBe("fr");
   });

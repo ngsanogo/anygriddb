@@ -3,7 +3,7 @@
  * English is the source. A language is offered only when its catalog,
  * its mail, and the names the server writes are complete.
  */
-export const LOCALES = ["en", "fr", "de"] as const;
+export const LOCALES = ["en", "fr", "de", "es"] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -21,6 +21,7 @@ export const LOCALE_ENDONYMS: Record<Locale, string> = {
   en: "English",
   fr: "Français",
   de: "Deutsch",
+  es: "Español",
 };
 
 /**
@@ -32,6 +33,7 @@ export const INTL_LOCALE: Record<Locale, string> = {
   en: "en-GB",
   fr: "fr-FR",
   de: "de-DE",
+  es: "es-ES",
 };
 
 /** The tag for a language the app speaks; English otherwise. */
