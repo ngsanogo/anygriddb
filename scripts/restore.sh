@@ -24,32 +24,41 @@
 # was there and starts it again.
 #
 #   --in-place          When there is no room for two copies: the same
-#                       checks of the files, then the data is replaced
-#                       directly. A failure then cannot be undone.
+#                       checks of the files and of the key, then the data is
+#                       replaced directly. A failure then cannot be undone.
 #   --keep-store-files  A backup without the object store's files, on a
 #                       stack that runs one: the files it has now stay.
 #
 # Exits 3 when the key in place does not open the backup, 4 when there is
 # no room for two copies, 1 on any other refusal or failure. Those options
-# come right after the folder; what follows goes to `docker compose` as it
-# is. Settings come from docker/.env, or the file ENV_FILE names. A backup
-# encrypted with age (BACKUP_AGE_RECIPIENT) needs BACKUP_AGE_IDENTITY, the
-# path of the matching identity file. RESTORE_START_SECONDS is how long the
-# application is given to start healthy (600 by default).
+# come before the folder or right after it; what follows goes to `docker
+# compose` as it is. Settings come from docker/.env, or the file ENV_FILE
+# names. A backup encrypted with age (BACKUP_AGE_RECIPIENT) needs
+# BACKUP_AGE_IDENTITY, the path of the matching identity file.
+# RESTORE_START_SECONDS is how long the application is given to start
+# healthy (600 by default).
 set -euo pipefail
 
-backup="$(cd "${1:?usage: scripts/restore.sh <backup folder> [--in-place] [--keep-store-files] [compose options]}" && pwd)"
-shift
+usage() {
+  echo "usage: scripts/restore.sh <backup folder> [--in-place] [--keep-store-files] [compose options]" >&2
+  exit 1
+}
+backup=""
 in_place=""
 keep_store=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --in-place) in_place=yes ;;
     --keep-store-files) keep_store=yes ;;
-    *) break ;;
+    *)
+      if [[ -n "$backup" ]]; then break; fi
+      case "$1" in '' | -*) usage ;; esac
+      backup="$(cd "$1" && pwd)"
+      ;;
   esac
   shift
 done
+if [[ -z "$backup" ]]; then usage; fi
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root/docker"
 
@@ -482,11 +491,11 @@ fi
 # own database and authority: started under a key that does not, the
 # instance would replace the authority it could not open.
 prove_key() {
-  local database="$1" said address
+  local said address
   docker volume create "$proof_volume" >/dev/null
   read_back "$backup/tls_data.tar.gz" | docker run --rm -i --network none \
     -v "$proof_volume:/tls" docker.io/library/postgres:18 sh -c 'tar -C /tls -xzf - && chown -R 1000:1000 /tls'
-  address="postgres://$(url_encode "$POSTGRES_USER"):$(url_encode "${POSTGRES_PASSWORD:-}")@db:5432/$(url_encode "$database")"
+  address="postgres://$(url_encode "$POSTGRES_USER"):$(url_encode "${POSTGRES_PASSWORD:-}")@db:5432/$(url_encode "$new_db")"
   address="$address?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt"
   # By name, from this process: an address on the command line would show
   # the password to anyone who lists the host's processes.
@@ -504,11 +513,40 @@ prove_key() {
   docker volume rm -f "$proof_volume" >/dev/null
 }
 
-if [[ -n "$in_place" ]]; then
-  say "Database: the backup's structure restored, empty, beside the one in service"
+create_new_database() {
   in_db --set=name="$new_db" --set=owner="$POSTGRES_USER" >/dev/null <<'SQL'
 CREATE DATABASE :"name" OWNER :"owner" TEMPLATE template0;
 SQL
+}
+
+# The tables of the backup that hold a sealed value, by the name every such
+# column has: few rows, and all that `keys status` reads.
+SEALED_TABLES_SQL="select distinct table_name from information_schema.columns
+ where table_schema = 'public' and data_type = 'bytea' and column_name like '%ciphertext'"
+
+# Their rows alone, in a database that has no more than its tables yet: what
+# ties them to rows left out, a foreign key or a trigger, comes after.
+restore_sealed() {
+  local names name tables=()
+  names="$("${compose[@]}" exec -T db psql -X -At -v ON_ERROR_STOP=1 -U "$db_admin" \
+    -d "$new_db" -c "$SEALED_TABLES_SQL" </dev/null)"
+  while IFS= read -r name; do
+    if [[ -n "$name" ]]; then tables+=(-t "$name"); fi
+  done <<<"$names"
+  if [[ ${#tables[@]} -eq 0 ]]; then return 0; fi
+  from_dump "${compose[@]}" exec -T db pg_restore -U "$POSTGRES_USER" -d "$new_db" \
+    -L "$dump_lists/rest" --data-only --no-owner --exit-on-error -n public "${tables[@]}"
+}
+
+if [[ -n "$in_place" ]]; then
+  say "Checking AUTH_ENCRYPTION_KEY against the backup"
+  create_new_database
+  restore_dump "$db_admin" "$POSTGRES_USER" "$new_db" --section=pre-data
+  restore_sealed
+  prove_key
+  drop_database "$new_db"
+  say "Database: the backup's structure restored, empty, beside the one in service"
+  create_new_database
   restore_dump "$db_admin" "$POSTGRES_USER" "$new_db" --schema-only
   drop_database "$new_db"
   say "Replacing in place, as asked: a failure from here cannot be undone"
@@ -521,7 +559,6 @@ DROP DATABASE IF EXISTS :"name" WITH (FORCE);
 CREATE DATABASE :"name" OWNER :"owner" TEMPLATE template0;
 SQL
   restore_dump "$db_admin" "$POSTGRES_USER" "$POSTGRES_DB"
-  prove_key "$POSTGRES_DB"
   left_out="$(say_left_out)"
   for volume in "${volumes[@]}"; do
     say "Volume ${project}_${volume}: replaced by the backup's"
@@ -541,14 +578,12 @@ SQL
 fi
 
 say "Database: the backup restored whole beside the one in service"
-in_db --set=name="$new_db" --set=owner="$POSTGRES_USER" >/dev/null <<'SQL'
-CREATE DATABASE :"name" OWNER :"owner" TEMPLATE template0;
-SQL
+create_new_database
 restore_dump "$db_admin" "$POSTGRES_USER" "$new_db"
 left_out="$(say_left_out)"
 
 say "Checking AUTH_ENCRYPTION_KEY against the backup"
-prove_key "$new_db"
+prove_key
 
 say "Stopping AnyGridDB"
 stage=switching
