@@ -24,11 +24,11 @@ attempts="${PULL_ATTEMPTS:-5}"
 pause="${PULL_PAUSE_SECONDS:-5}"
 
 try=1
-while [ "$try" -le "$attempts" ]; do
+while [[ "$try" -le "$attempts" ]]; do
   if docker pull "$image"; then
     exit 0
   fi
-  if [ "$try" -eq "$attempts" ]; then
+  if [[ "$try" -eq "$attempts" ]]; then
     exit 1
   fi
   sleep "$((try * pause))"
