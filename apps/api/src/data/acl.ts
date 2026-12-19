@@ -5,6 +5,9 @@ import {
   AppError,
   type AclSubject,
   effectiveTableRole,
+  filterColumnNames,
+  filterGroupSchema,
+  filterWithin,
   roleGrants,
   tableRules,
   viewAllowance,
@@ -317,6 +320,84 @@ export async function setTableAcl(
         .execute();
     },
   );
+}
+
+/**
+ * Writes again the filters the rules on a table keep, those on its rows
+ * and those on one field's: `rewrite` answers the new one, or nothing for
+ * one that stays.
+ */
+export async function rewriteRules(
+  tx: AuditTx,
+  tableId: string,
+  rewrite: (stored: unknown) => FilterGroup | undefined,
+): Promise<void> {
+  const rules = await tx
+    .selectFrom("attributions")
+    .select(["id", "rowFilter", "fieldAccess"])
+    .where("scope", "=", "table")
+    .where("scopeId", "=", tableId)
+    .execute();
+  for (const rule of rules) {
+    const rowFilter = rewrite(rule.rowFilter);
+    let fieldAccess = rule.fieldAccess;
+    for (const [field, entry] of Object.entries(rule.fieldAccess ?? {})) {
+      if (typeof entry !== "object") continue;
+      const rows = rewrite(entry.rows);
+      if (rows) {
+        fieldAccess = {
+          ...fieldAccess,
+          [field]: {
+            ...entry,
+            rows: rows as unknown as Record<string, unknown>,
+          },
+        };
+      }
+    }
+    if (!rowFilter && fieldAccess === rule.fieldAccess) continue;
+    await tx
+      .updateTable("attributions")
+      .set({
+        ...(rowFilter
+          ? { rowFilter: rowFilter as unknown as Record<string, unknown> }
+          : {}),
+        fieldAccess,
+      })
+      .where("id", "=", rule.id)
+      .execute();
+  }
+}
+
+/**
+ * The rules brought with a copied table, once its fields are made: what
+ * they say of a field the copy does not have is marked as once that field
+ * is deleted for good, so that a field made later under that name never
+ * takes it up: such a condition holds on no row until the rule is set again.
+ */
+export async function closeAbsentInRules(
+  db: Database,
+  userId: string,
+  tableId: string,
+): Promise<void> {
+  await withAudit(db, { userId, tableId, source: "snapshot" }, async (tx) => {
+    const known = new Set(
+      (
+        await tx
+          .selectFrom("dataColumns")
+          .select("name")
+          .where("tableId", "=", tableId)
+          .where(liveColumn())
+          .execute()
+      ).map((column) => column.name),
+    );
+    await rewriteRules(tx, tableId, (stored) => {
+      const parsed = filterGroupSchema.safeParse(stored);
+      return parsed.success &&
+        filterColumnNames(parsed.data).some((name) => !known.has(name))
+        ? filterWithin(parsed.data, known)
+        : undefined;
+    });
+  });
 }
 
 /** Takes away one person's or one group's rules on a table: the role there stays. */

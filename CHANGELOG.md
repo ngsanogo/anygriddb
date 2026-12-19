@@ -19,6 +19,11 @@ first.
 - A form named in the list of views a member is limited to opened the
   whole table to them. It opens nothing now, and a list no longer takes
   one.
+- A rule on a member's or a group's rows that named a field in the trash,
+  brought back with a restored, imported or copied base, no longer applies
+  to a field made there later under the same name. It could show them rows
+  and values the rule was made to hide. In a base brought back before this
+  version, read once the rules that name a field the table does not have.
 
 ### Changed
 

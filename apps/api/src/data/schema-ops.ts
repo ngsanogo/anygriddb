@@ -66,6 +66,7 @@ export { PRIMARY_TYPES };
 import { runStatement, type Database, type Tx } from "@anygriddb/db";
 import { type BasePlace, workspaceForNewBase } from "./workspaces.js";
 import { sql as sqlTag } from "kysely";
+import { rewriteRules } from "./acl.js";
 import { runRows, withAudit, type AuditTx } from "./audit-context.js";
 import { lockColumnPositions } from "./column-lock.js";
 import { liveColumn, liveTable, trashedColumnNames } from "./live.js";
@@ -950,40 +951,7 @@ async function forgetColumn(
       .where("id", "=", automation.id)
       .execute();
   }
-  const rules = await tx
-    .selectFrom("attributions")
-    .select(["id", "rowFilter", "fieldAccess"])
-    .where("scope", "=", "table")
-    .where("scopeId", "=", tableId)
-    .execute();
-  for (const rule of rules) {
-    const rowFilter = rename(rule.rowFilter);
-    let fieldAccess = rule.fieldAccess;
-    for (const [field, entry] of Object.entries(rule.fieldAccess ?? {})) {
-      if (typeof entry !== "object") continue;
-      const rows = rename(entry.rows);
-      if (rows) {
-        fieldAccess = {
-          ...fieldAccess,
-          [field]: {
-            ...entry,
-            rows: rows as unknown as Record<string, unknown>,
-          },
-        };
-      }
-    }
-    if (!rowFilter && fieldAccess === rule.fieldAccess) continue;
-    await tx
-      .updateTable("attributions")
-      .set({
-        ...(rowFilter
-          ? { rowFilter: rowFilter as unknown as Record<string, unknown> }
-          : {}),
-        fieldAccess,
-      })
-      .where("id", "=", rule.id)
-      .execute();
-  }
+  await rewriteRules(tx, tableId, rename);
 }
 
 /**

@@ -89,6 +89,7 @@ import {
   loadAttachmentMeta,
   storeAttachment,
 } from "../attachments.js";
+import { closeAbsentInRules } from "./acl.js";
 import { runRows, withAudit, type AuditTx } from "./audit-context.js";
 import {
   circuitToCopy,
@@ -2299,6 +2300,11 @@ export async function importBaseSnapshot(
     }
     await importLinks(run);
     await importReadingFields(run, formulas);
+    if (restoring) {
+      for (const tableId of run.ids.values()) {
+        await closeAbsentInRules(db, userId, tableId);
+      }
+    }
     const viewIds = await importViews(run);
     await importLinkSettings(run, viewIds);
     if (restoring) {
