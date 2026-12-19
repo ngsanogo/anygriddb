@@ -132,7 +132,16 @@ export function useGridKeys(input: {
         }
         return;
       case "edit":
-        event.preventDefault();
+        // The search of a panel of choices holds the focus once this key is
+        // read, and the browser writes the key in it: the first letter of a
+        // search counts as the others do. Everywhere else the editor opens
+        // on what was typed.
+        if (
+          action.text === undefined ||
+          !opensPanel(columns[active.c]?.fieldType ?? "")
+        ) {
+          event.preventDefault();
+        }
         startEdit(active, action.text);
         return;
       case "open": {

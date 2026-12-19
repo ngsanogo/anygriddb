@@ -770,6 +770,35 @@ describe("rows store, page by page", () => {
       ]);
     });
 
+    it("ends where the rows left do, whichever page answers last", async () => {
+      for (const left of [0, 4, 10, 14]) {
+        table(45);
+        const store = await opened();
+        await store.waitFor(0, 44);
+        const answers: Array<() => void> = [];
+        table(left);
+        const now = read.getMockImplementation();
+        read.mockImplementation(
+          (input: unknown) =>
+            new Promise((resolve) => {
+              answers.push(() => {
+                resolve(now?.(input));
+              });
+            }),
+        );
+        store.refresh();
+        for (const answer of answers) {
+          answer();
+          await settle();
+        }
+        expect(store.getSnapshot(), String(left)).toMatchObject({
+          total: left,
+          totalEstimated: false,
+        });
+        expect(store.loadedRows(), String(left)).toHaveLength(left);
+      }
+    });
+
     it("keeps an edit made while a page was being read again", async () => {
       table(1);
       const store = await opened();

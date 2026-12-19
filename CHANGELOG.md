@@ -15,6 +15,12 @@ first.
   row goes to the line that adds one, and Up comes back.
 - An empty base, and the dialog that makes a table, offer to import a CSV,
   Excel, or JSON file. It was only in the menu beside a base's name.
+- A row's menu acts on the rows it is opened on, and says how many:
+  "Delete 3 rows". Rows ticked elsewhere are left alone, and a search or a
+  filter lets go of them. On a field's name, the menu is the field's.
+- The row trash restores every row shown at once.
+- Options shown as radios are gone through with the arrows, and Enter keeps
+  the one they stopped at.
 
 ### Fixed
 
@@ -26,6 +32,20 @@ first.
   with their row. They went on with the next row, and were saved there.
 - "Next row" and "Previous row" go through every row of the view. They
   stopped at the hundredth row, or jumped over the rows not read yet.
+- Adding, pasting, copying, deleting, or restoring more than 500 rows works,
+  as does undoing a delete of more than 100: all were refused. When the
+  server refuses rows midway, the grid says how many went through, and
+  what did not stays ticked.
+- Copying, clearing, or deleting a long selection takes all of it, up to
+  10,000 rows. Only the rows already read were taken, and the notice counted
+  the others too.
+- Undoing a fill puts back what every row held. Rows further down, read for
+  the fill itself, were emptied instead.
+- A delete that leaves fewer pages than were read no longer leaves empty
+  lines at the end of the grid.
+- The first letter typed on a list, a person, or a link is part of the
+  search. Searching for the choice a cell holds, and picking it, keeps it.
+- A cell's files, radios, and checklists open with the keyboard on them.
 - The guided tour no longer opens over the first row someone adds, where it
   took what they were typing. It waits for a table that opens with rows.
 - A filter on a number reads it as a cell does: with the decimal mark of the

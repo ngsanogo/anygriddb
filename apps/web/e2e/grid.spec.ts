@@ -335,7 +335,7 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
   await expect(names.nth(1)).toContainText("gamma");
   // The empty row goes, so the grouping below counts what it did before.
   await names.first().click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Delete rows" }).click();
+  await page.getByRole("menuitem", { name: "Delete row" }).click();
   await expect(names).toHaveCount(1);
   await expect(page.getByText("1 row deleted", { exact: true })).toBeVisible();
   await expect(nameCell(page)).toContainText("gamma");
@@ -2039,6 +2039,176 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await expect(nameCells(page)).toHaveCount(1);
     await add.click();
     await expect(nameCells(page)).toHaveCount(2);
+  });
+
+  test("writes a long list of rows in parts, and acts on the whole selection", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.133" });
+    await signUpWithTable(page, "Long Lists");
+    const tableId = tableOf(page);
+    for (let part = 0; part < 2; part += 1)
+      await call(page, "rows.insertMany", {
+        tableId,
+        rows: Array.from({ length: 300 }, (_, index) => ({
+          name: `Row ${part * 300 + index + 1}`,
+        })),
+      });
+    await page.reload();
+    const total = page.getByRole("grid");
+    await expect(total).toHaveAttribute("aria-rowcount", "602");
+    const clipboardLines = () =>
+      page.evaluate(
+        async () => (await navigator.clipboard.readText()).split("\n").length,
+      );
+
+    // The rows not read yet are copied with the others, and counted.
+    await nameCell(page).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("ControlOrMeta+c");
+    await expect.poll(clipboardLines).toBe(600);
+
+    // Cleared whole, and put back whole: the rows read for it included.
+    const names = async () => {
+      const input = encodeURIComponent(
+        JSON.stringify({ tableId, offset: 0, limit: 1000, timeZone: "UTC" }),
+      );
+      const response = await page.request.get(`/trpc/rows.read?input=${input}`);
+      const body = (await response.json()) as {
+        result: { data: { rows: Array<{ name?: string | null }> } };
+      };
+      return new Set(body.result.data.rows.map((row) => row.name)).size;
+    };
+    await page.reload();
+    await nameCell(page).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Delete");
+    await expect.poll(names).toBe(1);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(names).toBe(600);
+
+    // The menu acts on what it is opened on, and says how many rows.
+    await nameCell(page).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete 600 rows" }).click();
+    await expect(
+      page.getByText("600 rows deleted", { exact: true }),
+    ).toBeVisible();
+    await expect(nameCells(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(total).toHaveAttribute("aria-rowcount", "602");
+    await expect(nameCell(page)).toHaveText("Row 1");
+
+    // A part refused keeps those before it, and says how many they are.
+    let parts = 0;
+    await page.route("**/trpc/rows.deleteMany*", async (route) => {
+      parts += 1;
+      if (parts > 1) await route.abort();
+      else await route.continue();
+    });
+    await nameCell(page).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await nameCell(page).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete 600 rows" }).click();
+    await expect(
+      page.getByText("Done for the first 500 rows, not for the others."),
+    ).toBeVisible();
+    await expect(total).toHaveAttribute("aria-rowcount", "102");
+    await page.unroute("**/trpc/rows.deleteMany*");
+    await nameCell(page).click({ button: "right" });
+    await expect(
+      page.getByRole("menuitem", { name: "Delete 100 rows" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Ticked rows elsewhere are left alone by the menu of another row, and
+    // let go of by a search.
+    await page
+      .getByRole("checkbox", { name: "Select row 1", exact: true })
+      .check();
+    await page
+      .getByRole("checkbox", { name: "Select row 2", exact: true })
+      .check();
+    await nameCells(page).nth(3).click();
+    await nameCells(page).nth(3).click({ button: "right" });
+    await expect(
+      page.getByRole("menuitem", { name: "Delete row", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await nameCell(page).click({ button: "right" });
+    await expect(
+      page.getByRole("menuitem", { name: "Delete 2 rows" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByLabel("Search this view").fill("Row 60");
+    await expect(page.getByText("2 rows selected")).toHaveCount(0);
+
+    // On a field's name, the menu is the field's.
+    await page
+      .getByRole("columnheader")
+      .filter({ hasText: "Name" })
+      .click({ button: "right" });
+    await expect(
+      page.getByRole("menuitem", { name: "Edit field" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("menuitem", { name: /^Delete row/ }),
+    ).toHaveCount(0);
+  });
+
+  test("goes on with the first letter typed on a list, and keeps what is held", async ({
+    page,
+  }) => {
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.134" });
+    await signUpWithTable(page, "First Letters");
+    const tableId = tableOf(page);
+    await call(page, "catalog.addColumn", {
+      tableId,
+      name: "stage",
+      label: "Stage",
+      fieldType: "single_select",
+      options: ["Draft", "Review", "Done"],
+    });
+    await call(page, "catalog.addColumn", {
+      tableId,
+      name: "level",
+      label: "Level",
+      fieldType: "single_select",
+      options: ["Low", "Mid", "High"],
+      config: { appearance: "radio" },
+    });
+    await addRow(page, tableId, { name: "One" });
+    await page.reload();
+    const cell = (name: string) =>
+      page.locator(`[role="gridcell"][data-column="${name}"]`).first();
+    await cell("stage").click();
+    await page.keyboard.type("do");
+    await page.keyboard.press("Enter");
+    await expect(cell("stage")).toHaveText("Done");
+    // One letter is enough, and the option held is kept, not let go of.
+    await cell("stage").click();
+    await page.keyboard.type("v");
+    await page.keyboard.press("Enter");
+    await expect(cell("stage")).toHaveText("Review");
+    await cell("stage").click();
+    await page.keyboard.type("rev");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("listbox", { name: "Stage" })).toHaveCount(0);
+    await expect(cell("stage")).toHaveText("Review");
+
+    // Options shown as radios take the keyboard: the arrows go through
+    // them, Enter keeps the one they stopped at.
+    await cell("level").click();
+    await page.keyboard.press("Enter");
+    const radios = page.getByRole("radiogroup", { name: "Level" });
+    await expect(radios.getByRole("radio").first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(radios).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(radios).toHaveCount(0);
+    await expect(cell("level")).toHaveText("High");
   });
 
   test("the active cell stays clear of the grid's head and foot", async ({

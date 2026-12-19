@@ -1,4 +1,5 @@
 import { ContextMenuItem, ContextMenuSeparator } from "@anygriddb/ui";
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import {
   ArrowDown,
@@ -37,6 +38,8 @@ export function GridMenuItems(props: {
   /** Unset for a reader who cannot change the cells. */
   onContinueSeries: ((room: number) => void) | undefined;
   onCopy: () => void;
+  /** How many rows "Duplicate" and "Delete" act on: their names say it. */
+  count: number;
   onDuplicate: () => void;
   onDelete: () => void;
 }) {
@@ -119,13 +122,23 @@ export function GridMenuItems(props: {
       {props.canAdd ? (
         <ContextMenuItem onSelect={props.onDuplicate}>
           <CopyPlus className="h-4 w-4" aria-hidden />
-          {t`Duplicate`}
+          {props.count > 1
+            ? plural(props.count, {
+                one: "Duplicate # row",
+                other: "Duplicate # rows",
+              })
+            : t`Duplicate row`}
         </ContextMenuItem>
       ) : null}
       {props.canDelete ? (
         <ContextMenuItem danger onSelect={props.onDelete}>
           <Trash2 className="h-4 w-4" aria-hidden />
-          {t`Delete rows`}
+          {props.count > 1
+            ? plural(props.count, {
+                one: "Delete # row",
+                other: "Delete # rows",
+              })
+            : t`Delete row`}
         </ContextMenuItem>
       ) : null}
     </>

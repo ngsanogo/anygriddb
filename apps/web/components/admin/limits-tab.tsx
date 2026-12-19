@@ -186,6 +186,7 @@ function useLimitNames(): Record<LimitId, string> {
     "source.tables_listed": t`Tables listed of a client's database`,
     "request.input_depth": t`Levels of what a call sends`,
     "grid.series_rows": t`Rows a series typed in figures reaches`,
+    "grid.range_rows": t`Rows a selection copies, clears or deletes at once`,
     "cell.place_chars": t`A place's name`,
     "account.attribute_values": t`Values of one attribute an account holds`,
     "field.mask_chars": t`A short text's pattern`,

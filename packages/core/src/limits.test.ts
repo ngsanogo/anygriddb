@@ -142,6 +142,7 @@ describe("the catalogue of limits", () => {
       "source.tables_listed": 2000,
       "request.input_depth": 128,
       "grid.series_rows": 1000,
+      "grid.range_rows": 10_000,
       "cell.place_chars": 64,
       "account.attribute_values": 20,
       "field.mask_chars": 100,

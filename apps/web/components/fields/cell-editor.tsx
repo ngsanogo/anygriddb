@@ -674,6 +674,16 @@ function ListPanel({
   tabCloses?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // A panel with no search of its own takes the keyboard on its first
+  // control, or on the one chosen: the keys went to the grid behind it.
+  useEffect(() => {
+    const panel = ref.current;
+    if (!panel || panel.contains(document.activeElement)) return;
+    const first =
+      panel.querySelector<HTMLElement>("input:checked") ??
+      panel.querySelector<HTMLElement>("input:not([type=file]), button");
+    first?.focus({ preventScroll: true });
+  }, []);
   const [placement, setPlacement] = useState<Placement>({
     x: "start",
     y: "below",
@@ -751,6 +761,8 @@ function SelectEditor({
   // An undo, or another person, changes the cell under the open panel. The
   // same choices read again are not a change: they leave the picks alone.
   const held = JSON.stringify(pickedOf(current));
+  /** Whether the last key pressed on the radios was an arrow. */
+  const arrowed = useRef(false);
   const [shown, setShown] = useState(held);
   if (shown !== held) {
     setShown(held);
@@ -774,20 +786,43 @@ function SelectEditor({
       return;
     }
     onDone("down");
+    const kept = picked[0] === name;
+    // Searched for and picked, the option held is the answer: it is let go
+    // of only when picked again from the whole list.
+    if (kept && query.trim() !== "") return;
     await updateCells([
-      {
-        rowId: row.id,
-        values: { [column.name]: picked[0] === name ? null : name },
-      },
+      { rowId: row.id, values: { [column.name]: kept ? null : name } },
     ]);
+  }
+  /** Ends on the option the arrows stopped at. */
+  async function keepArrowed(move: Move | undefined) {
+    onDone(move);
+    const name = picked[0];
+    if (name === undefined || JSON.stringify([name]) === held) return;
+    await updateCells([{ rowId: row.id, values: { [column.name]: name } }]);
   }
   if (!multiple && selectAppearance === "radio") {
     return (
-      <ListPanel onClose={onDone} tabCloses>
-        <div
+      <ListPanel
+        // Tab keeps what the arrows chose, as Enter does; Escape does not.
+        onClose={(move) => {
+          if (move) void keepArrowed(move);
+          else onDone();
+        }}
+        tabCloses
+      >
+        <div // NOSONAR: the radios hold the focus; their keys are read here
           role="radiogroup"
           aria-label={column.label}
           className="flex max-h-72 flex-col gap-1 overflow-auto p-2"
+          onKeyDown={(event) => {
+            // The arrows of a group of radios choose as they go: the panel
+            // stays open until Enter, or the second option is out of reach.
+            arrowed.current = event.key.startsWith("Arrow");
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            void keepArrowed("down");
+          }}
         >
           {optionsOf(column).map((option) => {
             const checked = picked[0] === option.name;
@@ -801,7 +836,11 @@ function SelectEditor({
                   name={`select-${column.name}`}
                   checked={checked}
                   className="accent-primary"
-                  onChange={() => void toggle(option.name)}
+                  onChange={() => {
+                    if (arrowed.current) setPicked([option.name]);
+                    else void toggle(option.name);
+                    arrowed.current = false;
+                  }}
                 />
                 <OptionBadge color={option.color}>{option.name}</OptionBadge>
               </label>
@@ -882,13 +921,15 @@ function UserEditor({ column, row, onDone }: EditorProps) {
     ),
   }));
   async function toggle(id: string) {
-    const next = picked.includes(id)
+    const kept = picked.includes(id);
+    if (!multiple) onDone("down");
+    if (kept && !multiple && query.trim() !== "") return;
+    const next = kept
       ? picked.filter((item) => item !== id)
       : multiple
         ? [...picked, id]
         : [id];
     setPicked(next);
-    if (!multiple) onDone("down");
     await updateCells([{ rowId: row.id, values: { [column.name]: next } }]);
   }
   return (
@@ -953,13 +994,14 @@ function LinkEditor({ column, row, onDone }: EditorProps) {
   );
   async function toggle(item: { id: string; label: string }) {
     const has = picked.some((link) => link.id === item.id);
+    if (single) onDone("down");
+    if (has && single && query.trim() !== "") return;
     const next = has
       ? picked.filter((link) => link.id !== item.id)
       : single
         ? [item]
         : [...picked, item];
     setPicked(next);
-    if (single) onDone("down");
     await setLinks(
       row.id,
       column.name,

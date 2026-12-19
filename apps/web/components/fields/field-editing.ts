@@ -95,8 +95,7 @@ export function editingOf(fieldType: string): Editing {
 
 /**
  * Whether the field is edited in a panel of choices (options, people,
- * rows, files): a key typed on its cell opens the panel and is not
- * written into it.
+ * rows, files): what is typed on its cell is a search, not its value.
  */
 export function opensPanel(fieldType: string): boolean {
   const { by } = editingOf(fieldType);
