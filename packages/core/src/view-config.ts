@@ -722,6 +722,40 @@ export function forgetColumnInConfig(
 }
 
 /**
+ * A filter in a copy that holds the fields `known` and no other: a
+ * condition on one it lacks names `REMOVED_FIELD`, as once a field is
+ * deleted for good, so that a field the copy gets later under that name
+ * never takes the condition up.
+ */
+export function filterWithin(
+  filter: FilterGroup,
+  known: ReadonlySet<string>,
+): FilterGroup {
+  return filterColumnNames(filter).reduce(
+    (next, name) =>
+      known.has(name) ? next : filterRenaming(next, name, REMOVED_FIELD),
+    filter,
+  );
+}
+
+/**
+ * A view's settings in a copy that holds the fields `known` and no other:
+ * each field it lacks is forgotten, as one deleted for good.
+ */
+export function viewConfigWithin(
+  config: ViewConfig,
+  known: ReadonlySet<string>,
+): ViewConfig {
+  let next = config;
+  for (const name of namedFields(config)) {
+    if (!known.has(name) && name !== REMOVED_FIELD) {
+      next = forgetColumnInConfig(next, name);
+    }
+  }
+  return next;
+}
+
+/**
  * Drops references to columns a view can no longer see, such as fields
  * in the trash. The stored config keeps them, so a restored field comes
  * back in its views.

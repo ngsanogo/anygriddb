@@ -18,6 +18,7 @@ import {
   viewConfigForReader,
   type ViewConfigPatch,
   viewConfigShown,
+  viewConfigWithin,
   type ViewType,
   viewAllowance,
 } from "@anygriddb/core";
@@ -227,9 +228,55 @@ export async function createView(
     normalizeViewConfig(input.config ?? {}, input.viewType),
     hidden,
   );
-  // A copy (a base's snapshot, a template) keeps what its filter says of a
-  // field deleted for good: it shows no row until that is saved again.
+  // A copy keeps what its filter says of a field deleted for good: it
+  // shows no row until that is saved again.
   assertViewConfig(engine, config, new Set([REMOVED_FIELD]));
+  return insertView(db, engine, userId, { ...input, config }, hidden);
+}
+
+/**
+ * Adds a shared view of a copied table as it was where it comes from. What
+ * it says of a field the copy lacks, one in the trash there, is forgotten as
+ * when a field is deleted for good, and a filter that no longer reads stays:
+ * the copy shows no more than the base did.
+ */
+export async function copyView(
+  db: Database,
+  engine: EngineCatalog,
+  userId: string,
+  input: {
+    tableId: string;
+    name: string;
+    viewType: ViewType;
+    config?: ViewConfig;
+    locked?: boolean;
+  },
+) {
+  const known = new Set(engine.table.columns.map((column) => column.name));
+  return insertView(db, engine, userId, {
+    ...input,
+    config: viewConfigWithin(
+      normalizeViewConfig(input.config ?? {}, input.viewType),
+      known,
+    ),
+    ownerId: null,
+  });
+}
+
+async function insertView(
+  db: Database,
+  engine: EngineCatalog,
+  userId: string,
+  input: {
+    tableId: string;
+    name: string;
+    viewType: ViewType;
+    config: ViewConfig;
+    ownerId: string | null;
+    locked?: boolean;
+  },
+  hidden: ReadonlySet<string> = NO_FIELDS,
+) {
   const known = new Set(engine.table.columns.map((column) => column.name));
   const position = await nextViewPosition(db, input.tableId);
   const inserted = await withAudit(
@@ -242,9 +289,10 @@ export async function createView(
           tableId: input.tableId,
           name: input.name,
           viewType: input.viewType,
-          config: config as Record<string, unknown>,
+          config: input.config as Record<string, unknown>,
           position,
           ownerId: input.ownerId,
+          locked: input.locked ?? false,
         })
         .returningAll()
         .executeTakeFirst();

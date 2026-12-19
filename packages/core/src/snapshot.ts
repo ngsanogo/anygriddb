@@ -9,7 +9,11 @@ import {
   widgetConfigOn,
   widgetPlace,
 } from "./dashboards";
-import { rollupFnSchema, settingsFromBefore } from "./field-config";
+import {
+  numberFormatSchema,
+  rollupFnSchema,
+  settingsFromBefore,
+} from "./field-config";
 import { filterGroupSchema } from "./filter";
 import { zonedInstantSchema } from "./iso-date";
 import { columnNameSchema, labelSchema } from "./names";
@@ -119,17 +123,18 @@ const snapshotMemberSchema = z
   })
   .strict();
 
+/** A shared view of a table, by its place in the table's `views`. */
+const viewPlaceSchema = z
+  .int()
+  .min(0)
+  .max(MAX_SNAPSHOT_VIEWS - 1);
+
 /**
- * The shared views an access may open (ADR 0211), by their place in the
- * table's `views`. Absent: every one.
+ * The shared views an access may open (ADR 0211), by their places.
+ * Absent: every one.
  */
 const snapshotViewPlacesSchema = z
-  .array(
-    z
-      .int()
-      .min(0)
-      .max(MAX_SNAPSHOT_VIEWS - 1),
-  )
+  .array(viewPlaceSchema)
   .max(MAX_SNAPSHOT_VIEWS)
   .optional();
 
@@ -180,6 +185,11 @@ const snapshotViewSchema = z
     name: labelSchema,
     viewType: viewTypeSchema,
     config: snapshotViewConfigSchema.optional(),
+    /**
+     * Only who may change the table changes it. Written only when it is,
+     * so that the version before reads the others.
+     */
+    locked: z.literal(true).optional(),
   })
   .strict();
 
@@ -229,6 +239,15 @@ const snapshotTableSchema = z
      * so that the version before reads the others.
      */
     trailReads: z.literal(true).optional(),
+    /**
+     * The fields in their order, links and computed ones with the others.
+     * Written only when it is not the order an import gives them by itself
+     * (its `columns`, its links, its lookups and rollups, its formulas).
+     */
+    order: z
+      .array(columnNameSchema)
+      .max(MAX_TABLE_FIELDS + 3 * MAX_SNAPSHOT_LINKS)
+      .optional(),
   })
   .strict();
 
@@ -244,11 +263,7 @@ const snapshotWidgetSchema = z
     kind: z.enum(DASHBOARD_WIDGET_KINDS),
     ...widgetPlace,
     table: z.string().min(1).max(63),
-    view: z
-      .int()
-      .min(0)
-      .max(MAX_SNAPSHOT_VIEWS - 1)
-      .optional(),
+    view: viewPlaceSchema.optional(),
     config: z.record(z.string(), z.unknown()),
   })
   .strict();
@@ -273,6 +288,16 @@ const SOME_ID = "00000000-0000-4000-8000-000000000000";
 /** A folder of tables: a name, and its place by its rank in the list. */
 const snapshotFolderSchema = z.object({ name: labelSchema }).strict();
 
+/**
+ * The rows a link field offers: those of a shared view of the linked
+ * table, by its place there, or those a filter keeps.
+ */
+const snapshotSelectionSchema = z.union([
+  z.object({ view: viewPlaceSchema }).strict(),
+  z.object({ filter: filterGroupSchema }).strict(),
+]);
+export type SnapshotSelection = z.infer<typeof snapshotSelectionSchema>;
+
 const snapshotLinkSchema = z
   .object({
     from: z.string().min(1).max(63),
@@ -285,6 +310,14 @@ const snapshotLinkSchema = z
     /** False for a one-way link: no field on the other table. */
     twoWay: z.boolean().default(true),
     multiple: z.boolean(),
+    /**
+     * What each end says of itself and the rows it offers. Written only
+     * when it has some, so that the version before reads the others.
+     */
+    description: descriptionSchema.optional(),
+    selectFrom: snapshotSelectionSchema.optional(),
+    inverseDescription: descriptionSchema.optional(),
+    inverseSelectFrom: snapshotSelectionSchema.optional(),
     /**
      * Versions 1 and 2: source row `__id` → target `__id` list. In version
      * 3 a row's line names its targets' sequence numbers under `name`.
@@ -311,6 +344,13 @@ const snapshotComputedSchema = z
     relation: columnNameSchema,
     target: columnNameSchema,
     fn: rollupFnSchema.optional(),
+    /**
+     * Its description, the linked rows it reads (absent: every one), and
+     * how a rollup shows its figure. Written only when it has some.
+     */
+    description: descriptionSchema.optional(),
+    filter: filterGroupSchema.optional(),
+    number: numberFormatSchema.optional(),
   })
   .strict();
 
@@ -413,9 +453,15 @@ export const baseSnapshotSchema = z
     // A link joins two tables the snapshot lists, and a lookup or a rollup
     // sits on one: the import would leave it out, and its values with it.
     const keys = new Set(snapshot.tables.map((table) => table.key));
+    const listed = (from: SnapshotSelection | undefined, key: string) =>
+      !from || !("view" in from) || from.view < (views.get(key) ?? 0);
     if (
       snapshot.links.some(
-        (link) => !keys.has(link.from) || !keys.has(link.to),
+        (link) =>
+          !keys.has(link.from) ||
+          !keys.has(link.to) ||
+          !listed(link.selectFrom, link.to) ||
+          !listed(link.inverseSelectFrom, link.from),
       ) ||
       snapshot.computed.some((item) => !keys.has(item.table))
     ) {

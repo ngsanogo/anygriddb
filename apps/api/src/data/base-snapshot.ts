@@ -20,8 +20,10 @@ import {
   type EngineCatalog,
   FAR_ROW_NUMBER,
   type FieldType,
+  filterWithin,
   type FormulaExpr,
   type KeptRowStamp,
+  type LinkSelection,
   type MadeNames,
   madeNames,
   MAX_SNAPSHOT_ARCHIVE_BYTES,
@@ -39,9 +41,7 @@ import {
   MAX_SNAPSHOT_WIDGETS,
   normalizeViewConfig,
   ownSnapshotLineSchema,
-  ROLLUP_FNS,
   type Given,
-  type RollupFn,
   ROW_STATE_KEY,
   SNAPSHOT_ENTRY,
   SNAPSHOT_KEPT_VERSION,
@@ -65,6 +65,7 @@ import {
   type SnapshotRowState,
   snapshotRowStateSchema,
   snapshotRowsEntry,
+  type SnapshotSelection,
   type SnapshotTable,
   widgetConfigOn,
   widgetSettings,
@@ -98,16 +99,23 @@ import {
   type RowState,
   startCircuitCopy,
 } from "./circuit-copy.js";
-import { insertComputed } from "./computed.js";
 import { createDashboard, listDashboards, upsertWidget } from "./dashboards.js";
 import { ERASED_USER_ID } from "./erasure.js";
 import { MAX_COPY_ROWS, toCell } from "./data-ops.js";
 import {
+  columnConfig,
   loadEngine,
   loadEngines,
   sortColumns,
   type ColumnRow,
 } from "./engine.js";
+import {
+  addReadingFields,
+  keepLinkSettings,
+  OFFERS_NONE,
+  placeFields,
+  type ReadingField,
+} from "./field-copies.js";
 import { createFolder, listFolders, moveTableToFolder } from "./folders.js";
 import { liveAttribution } from "./attributions.js";
 import { groupsOpenTo } from "./group-roles.js";
@@ -122,16 +130,11 @@ import {
   type WriteContext,
 } from "./rows.js";
 import { insertNativeBatch } from "../services/rows.js";
-import {
-  addColumn,
-  insertBase,
-  insertTable,
-  setPrimaryColumn,
-} from "./schema-ops.js";
+import { insertBase, insertTable, setPrimaryColumn } from "./schema-ops.js";
 import { removeBase } from "./tables.js";
 import { sqlArray } from "../auth/delegated.js";
 import type { FileStore } from "../files/index.js";
-import { createView } from "./views.js";
+import { copyView } from "./views.js";
 import { type BasePlace, enrolHolders } from "./workspaces.js";
 import { ZipError, type ZipReader, ZipWriter } from "./zip.js";
 import { exactInstant } from "../trail-cursor.js";
@@ -163,13 +166,6 @@ function writeContext(
     reason: null,
     source: "snapshot",
   };
-}
-
-function isRollupFn(value: unknown): value is RollupFn {
-  return (
-    typeof value === "string" &&
-    (ROLLUP_FNS as readonly string[]).includes(value)
-  );
 }
 
 function creatable(fieldType: FieldType): ColumnDefinition["fieldType"] {
@@ -464,6 +460,43 @@ type SourceTable = {
 };
 
 /**
+ * The rows a link field offers, as a snapshot says them: a view by its
+ * place, a filter on the fields the linked table has. One whose view is no
+ * longer shared there keeps every row out, and does in the copy.
+ */
+function selectionOf(
+  selection: LinkSelection | undefined,
+  linked: { views: ReadonlyMap<string, number>; fields: ReadonlySet<string> },
+): SnapshotSelection | undefined {
+  if (!selection) return undefined;
+  if ("filter" in selection) {
+    return { filter: filterWithin(selection.filter, linked.fields) };
+  }
+  const view = linked.views.get(selection.view);
+  return view === undefined ? OFFERS_NONE : { view };
+}
+
+/** Which fields an import adds first: stored, links, computed, formulas. */
+function importTurn(fieldType: FieldType): number {
+  if (LINK_TYPES.has(fieldType)) return 1;
+  if (COMPUTED_TYPES.has(fieldType)) return 2;
+  return fieldType === "formula" ? 3 : 0;
+}
+
+/**
+ * The order of a table's fields, when an import would give them another: by
+ * turns, and the other end of another table's link when that link is made.
+ */
+function keptOrder(own: readonly ColumnRow[]): { order?: string[] } {
+  const turns = own.map((column) => importTurn(column.fieldType));
+  const links = own.filter((column) => LINK_TYPES.has(column.fieldType));
+  const kept =
+    turns.every((turn, at) => turn >= (turns[at - 1] ?? 0)) &&
+    (links.length < 2 || links.every((link) => !link.config?.inverseOf));
+  return kept ? {} : { order: own.map((column) => column.name) };
+}
+
+/**
  * What a base is made of: its own tables with their stored fields and
  * views, the links between them, and their lookups and rollups.
  */
@@ -551,13 +584,29 @@ async function describeBase(
     if (held) held.push(view);
     else viewsOf.set(view.tableId, [view]);
   }
+  // The views everyone has: one person's own stay with that person.
+  const sharedIn = (tableId: string) =>
+    (viewsOf.get(tableId) ?? []).filter((view) => !view.ownerId);
+  const ownOf = new Map<string, ColumnRow[]>();
+  for (const column of sortColumns(rows.columns)) {
+    const held = ownOf.get(column.tableId);
+    if (held) held.push(column);
+    else ownOf.set(column.tableId, [column]);
+  }
+  for (const table of tableRows) {
+    placed.set(table.id, {
+      key: idToKey.get(table.id) ?? tableKey(table.name, keys),
+      views: new Map(sharedIn(table.id).map((view, rank) => [view.id, rank])),
+      fields: new Set((ownOf.get(table.id) ?? []).map((column) => column.name)),
+    });
+  }
 
   for (const table of tableRows) {
-    const key = idToKey.get(table.id) ?? tableKey(table.name, keys);
+    const here = placed.get(table.id);
+    if (!here) continue;
+    const { key, views: viewRanks } = here;
     const engine = engineOf(table.id);
-    const own = sortColumns(
-      rows.columns.filter((column) => column.tableId === table.id),
-    );
+    const own = ownOf.get(table.id) ?? [];
     const stored = own.filter(
       (column) =>
         !LINK_TYPES.has(column.fieldType) &&
@@ -565,15 +614,10 @@ async function describeBase(
     );
     const primary = own.find((column) => column.isPrimary)?.name;
 
-    // The views everyone has: one person's own stay with that person.
-    const shared = (viewsOf.get(table.id) ?? []).filter(
-      (view) => !view.ownerId,
-    );
+    const shared = sharedIn(table.id);
     if (shared.length > MAX_SNAPSHOT_VIEWS) {
       throw new AppError("too_large_snapshot");
     }
-    const viewRanks = new Map(shared.map((view, rank) => [view.id, rank]));
-    placed.set(table.id, { key, views: viewRanks });
 
     const links: SourceTable["links"] = [];
     for (const column of own.filter((item) => LINK_TYPES.has(item.fieldType))) {
@@ -582,9 +626,9 @@ async function describeBase(
       );
       const relation = engineColumn?.relation;
       if (!relation || relation.direction !== "forward") continue;
-      const toKey = idToKey.get(relation.targetTableId);
+      const linked = placed.get(relation.targetTableId);
       const targetPhysical = physicalOf.get(relation.targetTableId);
-      if (!toKey || !targetPhysical) continue;
+      if (!linked || !targetPhysical) continue;
       const mark = `${key}:${column.name}`;
       if (emittedLinks.has(mark)) continue;
       emittedLinks.add(mark);
@@ -596,13 +640,18 @@ async function describeBase(
         : undefined;
       snapshotLinks.push({
         from: key,
-        to: toKey,
+        to: linked.key,
         name: column.name,
         label: column.label,
         inverseLabel: inverse?.label ?? column.label,
         ...(inverse ? { inverseName: inverse.name } : {}),
         twoWay: inverse !== undefined,
         multiple: relation.kind === "many_to_many",
+        description: column.description ?? undefined,
+        selectFrom: selectionOf(columnConfig(column).selectFrom, linked),
+        inverseDescription: inverse?.description ?? undefined,
+        inverseSelectFrom:
+          inverse && selectionOf(columnConfig(inverse).selectFrom, here),
       });
       links.push({ name: column.name, targetPhysical });
     }
@@ -610,20 +659,24 @@ async function describeBase(
     for (const column of own.filter((item) =>
       COMPUTED_TYPES.has(item.fieldType),
     )) {
-      const config = column.config ?? {};
-      if (
-        typeof config.relation !== "string" ||
-        typeof config.target !== "string"
-      ) {
-        continue;
-      }
+      const { relation, target, fn, filter, number } = columnConfig(column);
+      if (relation === undefined || target === undefined) continue;
+      // No table is linked when it is in the trash: the field reads as
+      // empty, and its condition then names nothing here.
+      const linked = engine.table.columns.find(
+        (item) => item.name === relation,
+      )?.relation;
+      const fields = linked && placed.get(linked.targetTableId)?.fields;
       computed.push({
         table: key,
         name: column.name,
         label: column.label,
-        relation: config.relation,
-        target: config.target,
-        fn: isRollupFn(config.fn) ? config.fn : undefined,
+        relation,
+        target,
+        fn,
+        description: column.description ?? undefined,
+        filter: filter && filterWithin(filter, fields ?? new Set()),
+        number,
       });
     }
 
@@ -650,10 +703,12 @@ async function describeBase(
         ...(table.trailReads ? { trailReads: true as const } : {}),
         columns: stored.map(definitionOf),
         primary,
+        ...keptOrder(own),
         views: shared.map((view) => ({
           name: view.name,
           viewType: view.viewType,
           config: normalizeViewConfig(view.config, view.viewType),
+          ...(view.locked ? { locked: true as const } : {}),
         })),
       },
       writable: write.map((column) => column.name),
@@ -678,8 +733,15 @@ async function describeBase(
   };
 }
 
-/** Where a snapshot keeps a table: its key, and its views by their rank. */
-type PlacedTable = { key: string; views: ReadonlyMap<string, number> };
+/**
+ * Where a snapshot keeps a table: its key, its shared views by their rank,
+ * and the names of its fields.
+ */
+type PlacedTable = {
+  key: string;
+  views: ReadonlyMap<string, number>;
+  fields: ReadonlySet<string>;
+};
 
 /**
  * The base's dashboards in their order, each widget naming the table it
@@ -2091,6 +2153,8 @@ type ImportRun = {
   /** An instance's own copy: each row's state comes with it. */
   keepState: boolean;
   ids: Map<string, string>;
+  /** Each link's field here, and the other end's when it has one. */
+  linkFields: Map<SnapshotLink, { id: string; inverseId: string | null }>;
   /** By table, its circuit in an instance's own copy. */
   circuits: Map<string, CircuitCopy>;
   rowMaps: Map<string, Map<string, string>>;
@@ -2185,6 +2249,7 @@ export async function importBaseSnapshot(
     lines,
     keepState,
     ids: new Map(),
+    linkFields: new Map(),
     circuits: new Map(),
     rowMaps: new Map(),
     renumbered: new Map(),
@@ -2232,9 +2297,9 @@ export async function importBaseSnapshot(
       await importTableRows(run, table, people);
     }
     await importLinks(run);
-    await importComputed(run);
-    await addFormulas(run, formulas);
+    await importReadingFields(run, formulas);
     const viewIds = await importViews(run);
+    await importLinkSettings(run, viewIds);
     if (restoring) {
       await restoreViewAllowances(
         db,
@@ -2533,6 +2598,7 @@ async function importLinks(run: ImportRun): Promise<void> {
       inverseLabel: link.inverseLabel,
       inverseName: link.inverseName,
     });
+    run.linkFields.set(link, relation);
     if (run.lines) {
       if (
         input.readLines &&
@@ -2594,59 +2660,88 @@ async function linkRowsByIds(
   }
 }
 
-/** The lookups and rollups, once the links they read exist. */
-async function importComputed(run: ImportRun): Promise<void> {
-  for (const item of run.parsed.computed) {
-    const tableId = run.ids.get(item.table);
+/**
+ * The lookups, the rollups and the formulas, once the links they read
+ * exist, then each table's primary field and the order of its fields.
+ */
+async function importReadingFields(
+  run: ImportRun,
+  formulas: ReadonlyMap<string, ColumnDefinition[]>,
+): Promise<void> {
+  const { db, userId, parsed } = run;
+  const fields: ReadingField[] = [
+    ...parsed.computed.flatMap(({ table, ...computed }) => {
+      const tableId = run.ids.get(table);
+      return tableId ? [{ ...computed, tableId }] : [];
+    }),
+    ...parsed.tables.flatMap((table) => {
+      const tableId = run.ids.get(table.key);
+      return tableId
+        ? (formulas.get(table.key) ?? []).map((formula) => ({
+            tableId,
+            formula,
+          }))
+        : [];
+    }),
+  ];
+  const names = await addReadingFields(db, userId, fields, async (field) => {
+    if (!("formula" in field)) await run.step();
+  });
+  for (const table of parsed.tables) {
+    const tableId = run.ids.get(table.key);
     if (!tableId) continue;
-    await insertComputed(
-      run.db,
-      run.userId,
-      {
-        tableId,
-        name: item.name,
-        label: item.label,
-        relation: item.relation,
-        target: item.target,
-        fn: item.fn,
-      },
-      () => true,
+    if (table.primary) {
+      await setPrimaryColumn(db, userId, tableId, table.primary);
+    }
+    // Added in the order they read each other: back in the snapshot's.
+    const added = names.filter(
+      (_, index) => fields[index]?.tableId === tableId,
     );
-    await run.step();
+    await placeFields(db, userId, tableId, table.order ?? added);
   }
 }
 
 /**
- * The formulas, then each table's primary field. A formula may read
- * another formula: they are added until none is left, or none can be
- * added, which means the snapshot does not hold together.
+ * What each link says of itself and the rows it offers, once the views it
+ * may offer the rows of exist.
  */
-async function addFormulas(
+async function importLinkSettings(
   run: ImportRun,
-  formulas: ReadonlyMap<string, ColumnDefinition[]>,
+  viewIds: ReadonlyMap<string, string[]>,
 ): Promise<void> {
   const { db, userId } = run;
-  for (const table of run.parsed.tables) {
-    const tableId = run.ids.get(table.key);
-    let pending = [...(formulas.get(table.key) ?? [])];
-    if (!tableId) continue;
-    while (pending.length > 0) {
-      const failed: ColumnDefinition[] = [];
-      let lastError: unknown;
-      for (const definition of pending) {
-        try {
-          await addColumn(db, userId, tableId, definition);
-        } catch (error) {
-          failed.push(definition);
-          lastError = error;
-        }
-      }
-      if (failed.length === pending.length) throw lastError;
-      pending = failed;
-    }
-    if (table.primary) {
-      await setPrimaryColumn(db, userId, tableId, table.primary);
-    }
+  const offered = (
+    selection: SnapshotSelection | undefined,
+    linked: string,
+  ): LinkSelection | undefined => {
+    if (!selection || "filter" in selection) return selection;
+    const view = viewIds.get(linked)?.[selection.view];
+    if (!view) throw new AppError("invalid_snapshot");
+    return { view };
+  };
+  for (const [link, made] of run.linkFields) {
+    const from = run.ids.get(link.from);
+    const to = run.ids.get(link.to);
+    if (!from || !to) continue;
+    await keepLinkSettings(
+      db,
+      userId,
+      { tableId: from, id: made.id },
+      {
+        description: link.description,
+        selectFrom: offered(link.selectFrom, link.to),
+      },
+    );
+    if (!made.inverseId) continue;
+    await keepLinkSettings(
+      db,
+      userId,
+      { tableId: to, id: made.inverseId },
+      {
+        description: link.inverseDescription,
+        selectFrom: offered(link.inverseSelectFrom, link.from),
+      },
+    );
   }
 }
 
@@ -2669,12 +2764,12 @@ async function importViews(run: ImportRun): Promise<Map<string, string[]>> {
     }
     const made: string[] = [];
     for (const view of table.views) {
-      const created = await createView(db, engine, userId, {
+      const created = await copyView(db, engine, userId, {
         tableId,
         name: view.name,
         viewType: view.viewType,
         config: view.config,
-        ownerId: null,
+        locked: view.locked,
       });
       made.push(created.id);
     }

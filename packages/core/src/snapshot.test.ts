@@ -393,6 +393,78 @@ describe("baseSnapshotSchema", () => {
   });
 });
 
+describe("what a field says of itself, and the rows it reads or offers", () => {
+  const condition = {
+    conjunction: "and",
+    conditions: [{ column: "name", op: "is_not_empty" }],
+  };
+  const withFields = (
+    link: Record<string, unknown> = {},
+    computed: Record<string, unknown> = {},
+  ) => ({
+    ...minimal,
+    tables: minimal.tables.map((table) => ({
+      ...table,
+      views: [{ name: "All", viewType: "grid", locked: true }],
+      order: ["boss", "name"],
+    })),
+    links: [
+      {
+        from: "contacts",
+        to: "contacts",
+        name: "boss",
+        label: "Boss",
+        inverseLabel: "Team",
+        multiple: false,
+        ...link,
+      },
+    ],
+    computed: [
+      {
+        table: "contacts",
+        label: "Boss's name",
+        relation: "boss",
+        target: "name",
+        ...computed,
+      },
+    ],
+  });
+
+  it("travels with a link, a lookup and a rollup", () => {
+    const link = {
+      description: "Who leads them",
+      selectFrom: { view: 0 },
+      inverseDescription: "Whom they lead",
+      inverseSelectFrom: { filter: condition },
+    };
+    const computed = {
+      fn: "count",
+      description: "How many",
+      filter: condition,
+      number: { precision: 2 },
+    };
+    const parsed = baseSnapshotSchema.parse(withFields(link, computed));
+    expect(parsed.links[0]).toMatchObject(link);
+    expect(parsed.computed[0]).toMatchObject(computed);
+    expect(parsed.tables[0]).toMatchObject({
+      order: ["boss", "name"],
+      views: [{ locked: true }],
+    });
+  });
+
+  it("refuses a view the linked table does not list, and an id of another base", () => {
+    for (const link of [
+      { selectFrom: { view: 1 } },
+      { inverseSelectFrom: { view: 1 } },
+      { selectFrom: { view: id } },
+    ]) {
+      expect(baseSnapshotSchema.safeParse(withFields(link)).success).toBe(
+        false,
+      );
+    }
+  });
+});
+
 describe("version 3: rows as lines of their own entry", () => {
   const lines = {
     ...minimal,

@@ -12,6 +12,7 @@ import {
   viewConfigShown,
   viewConfigToRead,
   viewFilter,
+  filterWithin,
   formWindow,
   formWindowNeverOpens,
   keepUnseenParts,
@@ -19,6 +20,7 @@ import {
   pageSettingsSchema,
   type ViewConfig,
   viewConfigForReader,
+  viewConfigWithin,
   withRequiredFormFields,
   pruneViewConfig,
   viewConfigColumns,
@@ -197,6 +199,86 @@ describe("normalizeViewConfig", () => {
       color: { mode: "rules", rules: [{ color: "blue", filter: on("b") }] },
     });
     expect(stripColumnFromConfig({ filter: on("a") }, "a")).toEqual({});
+  });
+});
+
+describe("a copy that lacks some fields", () => {
+  const known = new Set(["kept", "other"]);
+
+  it("marks the conditions on them, at any depth, and keeps the others", () => {
+    expect(
+      filterWithin(
+        {
+          conjunction: "and",
+          conditions: [
+            { column: "gone", op: "is", value: "a" },
+            {
+              conjunction: "or",
+              conditions: [
+                { column: "left", op: "is_empty" },
+                { column: "kept", op: "is_empty" },
+              ],
+            },
+          ],
+        },
+        known,
+      ),
+    ).toEqual({
+      conjunction: "and",
+      conditions: [
+        { column: REMOVED_FIELD, op: "is", value: "a" },
+        {
+          conjunction: "or",
+          conditions: [
+            { column: REMOVED_FIELD, op: "is_empty" },
+            { column: "kept", op: "is_empty" },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("forgets them in a view's settings, its display included", () => {
+    expect(
+      viewConfigWithin(
+        {
+          filter: {
+            conjunction: "and",
+            conditions: [
+              { column: "gone", op: "is_empty" },
+              { column: REMOVED_FIELD, op: "is_empty" },
+            ],
+          },
+          sort: [
+            { column: "gone", direction: "asc" },
+            { column: "kept", direction: "desc" },
+          ],
+          fieldOrder: ["gone", "kept", "left"],
+          hiddenFields: ["left", "other"],
+          stackColumn: "gone",
+        },
+        known,
+      ),
+    ).toEqual({
+      filter: {
+        conjunction: "and",
+        conditions: [
+          { column: REMOVED_FIELD, op: "is_empty" },
+          { column: REMOVED_FIELD, op: "is_empty" },
+        ],
+      },
+      sort: [{ column: "kept", direction: "desc" }],
+      fieldOrder: ["kept"],
+      hiddenFields: ["other"],
+    });
+  });
+
+  it("leaves as it is what names none of them", () => {
+    const config: ViewConfig = {
+      sort: [{ column: "kept", direction: "asc" }],
+      hiddenFields: ["other"],
+    };
+    expect(viewConfigWithin(config, known)).toBe(config);
   });
 });
 

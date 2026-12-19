@@ -19,19 +19,23 @@ import {
   type EngineCatalog,
   type ErrorCode,
   type FieldType,
+  type FilterGroup,
+  filterWithin,
   type FormulaExpr,
+  formulaReferences,
   isWritableType,
+  type LinkSelection,
   type MadeNames,
   localizeTemplate,
   templateOn,
   madeNames,
+  normalizeViewConfig,
   type ReadSpec,
   rowAfter,
-  ROLLUP_FNS,
-  type RollupFn,
   ceilingOf,
   takingOut,
   ownValue,
+  viewConfigWithin,
 } from "@anygriddb/core";
 import { demand } from "../access/declaration.js";
 import { runStatement, type Database } from "@anygriddb/db";
@@ -45,12 +49,21 @@ import {
 } from "./circuit-copy.js";
 import { insertComputed } from "./computed.js";
 import {
+  columnConfig,
   loadEngine,
   loadEngines,
   sortColumns,
   type ColumnRow,
   type TableRow,
 } from "./engine.js";
+import {
+  addReadingFields,
+  keepLinkSettings,
+  OFFERS_NONE,
+  placeFields,
+  type ReadingField,
+} from "./field-copies.js";
+import { selectionFilter } from "./link-selection.js";
 import { moveTableToFolder } from "./folders.js";
 import { liveView, trashedColumnNames } from "./live.js";
 import { addRelation, setLinks } from "./relations.js";
@@ -98,13 +111,6 @@ function writeContext(
     reason: null,
     source,
   };
-}
-
-function isRollupFn(value: unknown): value is RollupFn {
-  return (
-    typeof value === "string" &&
-    (ROLLUP_FNS as readonly string[]).includes(value)
-  );
 }
 
 /** A read value back into a writable cell; empty arrays stay empty. */
@@ -602,6 +608,66 @@ export function assertMayCopyRows(
 }
 
 /**
+ * The lookups, rollups and formulas a table's copy can have: those that
+ * read what it has, through the links in `linkedTo` (the table each leads
+ * to).
+ */
+function readingCopied(
+  own: readonly ColumnRow[],
+  sourceId: string,
+  stored: readonly ColumnRow[],
+  linkedTo: ReadonlyMap<string, string>,
+): ColumnRow[] {
+  let reading = own.filter(
+    (column) =>
+      COMPUTED_TYPES.has(column.fieldType) || column.fieldType === "formula",
+  );
+  for (;;) {
+    const names = new Set([
+      ...[...stored, ...reading].map((column) => column.name),
+      ...linkedTo.keys(),
+    ]);
+    const next = reading.filter((column) => {
+      const { expr, relation = "", target = "" } = columnConfig(column);
+      if (column.fieldType === "formula") {
+        return (
+          expr !== undefined &&
+          formulaReferences(expr).every((name) => names.has(name))
+        );
+      }
+      const linked = linkedTo.get(relation);
+      return linked !== undefined && (linked !== sourceId || names.has(target));
+    });
+    if (next.length === reading.length) return next;
+    reading = next;
+  }
+}
+
+/**
+ * The rows a link of a table to itself offers in the table's copy, which
+ * has its own rows and, of its views, the first: what a view kept is said
+ * as its filter.
+ */
+async function ownSelection(
+  db: Database,
+  engine: EngineCatalog,
+  name: string,
+  kept: ReadonlySet<string>,
+): Promise<LinkSelection | undefined> {
+  const column = engine.table.columns.find((item) => item.name === name);
+  if (!column) return undefined;
+  try {
+    const filter = await selectionFilter(db, column, engine);
+    return filter && { filter: filterWithin(filter, kept) };
+  } catch (error) {
+    // Its view or its filter no longer reads: it offers no row, nor does
+    // the copy.
+    if (error instanceof AppError) return OFFERS_NONE;
+    throw error;
+  }
+}
+
+/**
  * Copies a table into the same base: stored and system columns, formulas,
  * outgoing links, and the lookups and rollups over them, its status
  * circuit, plus the first view's settings. With `withData`, rows and their
@@ -679,6 +745,8 @@ export async function duplicateTable(
   }
 
   const links = new Map<string, string>();
+  const linkedTo = new Map<string, string>();
+  const made: Array<{ id: string; column: ColumnRow; target: string }> = [];
   for (const column of own.filter((item) => LINK_TYPES.has(item.fieldType))) {
     const engineColumn = engine.table.columns.find(
       (item) => item.id === column.id,
@@ -696,53 +764,65 @@ export async function duplicateTable(
           : relation.targetTableId,
     });
     links.set(column.name, added.name);
+    linkedTo.set(column.name, relation.targetTableId);
+    made.push({ id: added.id, column, target: relation.targetTableId });
   }
-  for (const column of own.filter((item) =>
-    COMPUTED_TYPES.has(item.fieldType),
-  )) {
-    const config = column.config ?? {};
-    const relation =
-      typeof config.relation === "string"
-        ? links.get(config.relation)
-        : undefined;
-    if (!relation || typeof config.target !== "string") continue;
-    await insertComputed(
-      db,
-      userId,
-      {
+  // A two-way link's other end stays with the source, and what reads
+  // through it: the copy has neither.
+  const reading = readingCopied(own, source.id, stored, linkedTo);
+  const kept = new Set(
+    [...stored, ...made.map((link) => link.column), ...reading].map(
+      (column) => column.name,
+    ),
+  );
+  // What names this table's fields through a link to itself names the
+  // copy's, which lacks some.
+  const within = (filter: FilterGroup, target: string | undefined) =>
+    target === source.id ? filterWithin(filter, kept) : filter;
+  await addReadingFields(
+    db,
+    userId,
+    reading.map((column): ReadingField => {
+      if (column.fieldType === "formula") {
+        return { tableId: created.id, formula: definitionOf(column) };
+      }
+      const { relation, target, fn, filter, number } = columnConfig(column);
+      return {
         tableId: created.id,
         name: column.name,
         label: column.label,
-        relation,
-        target: config.target,
-        fn: isRollupFn(config.fn) ? config.fn : undefined,
+        description: column.description ?? undefined,
+        relation: relation ?? "",
+        target: target ?? "",
+        fn,
+        filter: filter && within(filter, linkedTo.get(relation ?? "")),
+        number,
+      };
+    }),
+  );
+  for (const { id, column, target } of made) {
+    const { selectFrom } = columnConfig(column);
+    await keepLinkSettings(
+      db,
+      userId,
+      { tableId: created.id, id },
+      {
+        description: column.description,
+        selectFrom:
+          selectFrom && target === source.id
+            ? await ownSelection(db, engine, column.name, kept)
+            : selectFrom,
       },
-      () => true,
     );
   }
-  // Formulas may reference each other in any order: add what compiles
-  // until a pass makes no progress, then drop the rest.
-  let pending = own.filter((column) => column.fieldType === "formula");
-  while (pending.length > 0) {
-    const failed: ColumnRow[] = [];
-    for (const column of pending) {
-      try {
-        await addColumn(db, userId, created.id, definitionOf(column));
-      } catch (error) {
-        if (
-          !(error instanceof Error) ||
-          !error.message.startsWith("Unknown column")
-        ) {
-          throw error;
-        }
-        failed.push(column);
-      }
-    }
-    if (failed.length === pending.length) break;
-    pending = failed;
-  }
+  await placeFields(
+    db,
+    userId,
+    created.id,
+    own.map((column) => column.name),
+  );
   const primary = own.find((column) => column.isPrimary);
-  if (primary && stored.some((column) => column.name === primary.name)) {
+  if (primary && kept.has(primary.name)) {
     await setPrimaryColumn(db, userId, created.id, primary.name);
   }
   const firstView = await db
@@ -766,7 +846,13 @@ export async function duplicateTable(
       async (tx) => {
         await tx
           .updateTable("views")
-          .set({ config: firstView.config, name: firstView.name })
+          .set({
+            config: viewConfigWithin(
+              normalizeViewConfig(firstView.config, firstView.viewType),
+              kept,
+            ) as Record<string, unknown>,
+            name: firstView.name,
+          })
           .where("id", "=", copyView.id)
           .execute();
         await queueSortIndexes(tx, created.id);
