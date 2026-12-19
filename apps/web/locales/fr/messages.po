@@ -3372,6 +3372,10 @@ msgstr "Une autre application modifie cette ligne : réessayez dans un instant"
 msgid "Another attribute already has this name"
 msgstr "Un autre attribut porte déjà ce nom"
 
+#: components/admin/health-tab.tsx
+msgid "Another database uses this file storage: a copy of this instance, or this one before its database was restored. Files nothing names any more are kept meanwhile. Give a copy a bucket or a folder of its own: what is deleted for good there is deleted here too."
+msgstr "Une autre base de données utilise ce stockage de fichiers : une copie de cette instance, ou cette instance avant la restauration de sa base. Les fichiers que plus rien ne nomme sont gardés en attendant. Donnez à la copie un bucket ou un dossier à elle : ce qui y est supprimé définitivement l’est ici aussi."
+
 #: lib/errors.ts
 msgid "Another row already holds this value, in a field of unique values"
 msgstr "Une autre ligne contient déjà cette valeur, dans un champ à valeurs uniques"

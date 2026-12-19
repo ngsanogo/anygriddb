@@ -2,7 +2,7 @@
  * Operator commands, run where the API runs (`anygriddb` in the image):
  *
  *   anygriddb storage migrate --from disk --to s3 [--dry-run]
- *   anygriddb storage sweep [--dry-run]
+ *   anygriddb storage sweep [--dry-run] [--force]
  *   anygriddb health
  *   anygriddb version
  *   anygriddb tls services --out <dir> [--postgres <name[:uid:gid]>] [--service <name[:uid:gid]>]…
@@ -60,7 +60,7 @@ import {
   storeTrouble,
   type FileSettings,
 } from "./files/index.js";
-import { sweepOrphanFiles } from "./files/sweep.js";
+import { sweepOrphanFiles, type SweepReport } from "./files/sweep.js";
 import { copyFiles, type CopyReport } from "./files/transfer.js";
 import { recoverTrashedLinks } from "./data/trash-links.js";
 import { buildFileIndexes } from "./data/file-indexes.js";
@@ -82,8 +82,10 @@ import { notifyMigrationFailure } from "./notify/migrate.js";
 export const USAGE = `Usage:
   anygriddb storage migrate --from <disk|s3> --to <disk|s3> [--dry-run] [--concurrency <n>]
       Copies every file the target lacks. Nothing is deleted.
-  anygriddb storage sweep [--dry-run]
-      Deletes files older than a day that no row names.
+  anygriddb storage sweep [--dry-run] [--force]
+      Deletes files older than a day that no row names, once this database
+      has been alone on the store for seven days. With --force, at once: the
+      store is this instance's, and its files are of the same moment.
   anygriddb health
       Exits 0 when the API on this machine answers (container health checks).
   anygriddb version [--json]
@@ -387,10 +389,22 @@ async function databaseIndexes(args: string[]): Promise<number> {
   return failures.length > 0 ? 1 : 0;
 }
 
+/** Why a sweep left the files no row names, and what to do about it. */
+function keptBecause(kept: NonNullable<SweepReport["kept"]>): string {
+  const day = kept.until.toISOString().slice(0, 10);
+  const why = kept.shared
+    ? "another database used this store in the last two days: a copy of this instance, or this one before its database was brought back"
+    : "this database has not been alone on this store for seven days yet";
+  return `kept ${kept.count} that no row names: ${why}. They go from ${day} on, or at once with --force when no other instance uses the store\n`;
+}
+
 async function sweep(args: string[], settings: FileSettings) {
   const { values } = parseArgs({
     args,
-    options: { "dry-run": { type: "boolean", default: false } },
+    options: {
+      "dry-run": { type: "boolean", default: false },
+      force: { type: "boolean", default: false },
+    },
     strict: true,
   });
   const url = databaseUrl();
@@ -402,6 +416,7 @@ async function sweep(args: string[], settings: FileSettings) {
       { db, files },
       {
         dryRun: values["dry-run"],
+        force: values.force,
         onOrphan: values["dry-run"]
           ? (key) => process.stdout.write(`${key}\n`)
           : undefined,
@@ -415,6 +430,7 @@ async function sweep(args: string[], settings: FileSettings) {
     process.stdout.write(
       `checked ${report.checked} files in ${files.driver}, ${verb} ${report.removed}, cleared ${report.tidied} leftovers\n`,
     );
+    if (report.kept) process.stdout.write(keptBecause(report.kept));
   } finally {
     await close();
   }

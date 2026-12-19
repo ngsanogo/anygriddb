@@ -578,7 +578,7 @@ describe("restore points", () => {
     await sweepOrphanFiles(
       { db, files },
       {
-        before: new Date(Date.now() + 60_000),
+        now: new Date(Date.now() + 2 * 86_400_000),
         dryRun: true,
         onOrphan: (key) => orphans.push(key),
         onError: () => undefined,

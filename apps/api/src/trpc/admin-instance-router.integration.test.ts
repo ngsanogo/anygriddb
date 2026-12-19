@@ -260,6 +260,29 @@ describe("health", () => {
     expect(JSON.stringify(health)).not.toContain("/srv/files");
   });
 
+  it("says when another database uses the files' store", async () => {
+    const shared = async () =>
+      (await callIn(admin, {}).admin.health()).storageShared;
+    expect(await shared()).toBe(false);
+    const signed = (value: boolean) =>
+      JSON.stringify({
+        mark: "marks/00000000-0000-4000-8000-000000000001",
+        aloneSince: new Date().toISOString(),
+        shared: value,
+      });
+    await db
+      .insertInto("instanceSettings")
+      .values({ key: "fileStoreMark", value: signed(true) })
+      .execute();
+    expect(await shared()).toBe(true);
+    await db
+      .updateTable("instanceSettings")
+      .set({ value: signed(false) })
+      .where("key", "=", "fileStoreMark")
+      .execute();
+    expect(await shared()).toBe(false);
+  });
+
   it("is read by an auditor, and refused to whoever does not operate the instance", async () => {
     expect((await callIn(auditor, {}).admin.health()).checks.database.ok).toBe(
       true,
