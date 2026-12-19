@@ -137,14 +137,17 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
       .catch(() => undefined);
   }, [openedId, api, queryClient]);
 
+  // An address without a view takes the one shown, and keeps the row it
+  // names: links by mail, and the palette away from a table, name no view.
   useEffect(() => {
     if (!viewId && activeView)
       void navigate({
         to: "/b/$baseId/t/$tableId/{-$viewId}",
         params: { baseId: baseId, tableId: tableId, viewId: activeView.id },
+        search: { row: rowId },
         replace: true,
       });
-  }, [viewId, activeView, navigate, baseId, tableId]);
+  }, [viewId, activeView, navigate, baseId, tableId, rowId]);
 
   // The view: its settings, its fields in its order, and its rows.
   const settings = useViewSettings({ tableId, view: activeView, role });

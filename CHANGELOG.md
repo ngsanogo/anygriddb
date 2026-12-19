@@ -69,6 +69,8 @@ Nothing to do before or after the upgrade.
   reader's time zone, as one whose dates are days already did.
 - A link to a row opens it when its table is already on screen. One to a
   row that is gone, or that could not be read, says so.
+- A row opened from a mail, a notification, a calendar or home stays in the
+  page's address, so loading the page again keeps it open.
 - Someone who may add rows but not change them adds one from a gallery, a
   list, a kanban or a calendar. Someone who may not sees a form's fields
   closed, and why. Only someone who may change the view rearranges a form.

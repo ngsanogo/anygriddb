@@ -633,7 +633,15 @@ test.describe("a field's menu", () => {
     await expect(found).toBeVisible();
     await found.click();
     await expect(palette).toBeHidden();
-    await expect(page).toHaveURL(/[?&]row=/);
+    // The address takes the view shown, and still names the row: loaded
+    // again, it opens it.
+    await expect(page).toHaveURL(/\/t\/[^/?]+\/[^/?]+\?row=/);
+    await page.reload();
+    await expect(
+      page
+        .getByRole("complementary", { name: "Row details" })
+        .getByText("Samples to send"),
+    ).toBeVisible();
 
     expect(blocked).toEqual([]);
   });
