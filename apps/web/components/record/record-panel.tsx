@@ -60,6 +60,7 @@ import { editingOf, opensPanel, takesLines } from "../fields/field-editing";
 import { linkTarget } from "../fields/link-actions";
 import { ButtonCell } from "../fields/button-cell";
 import { CellValueView, UntickedBox } from "../fields/cell-value";
+import { formatClass } from "../table/cell-format";
 import { booleanAppearance } from "../fields/field-appearance";
 import { FieldIcon } from "../fields/field-meta";
 import { isEditableColumn, isEditableLink } from "../grid/grid-clipboard";
@@ -184,6 +185,7 @@ function FieldRow({
             ? "text-title leading-tight font-semibold break-words"
             : "text-sm",
           canEditField && "cursor-text hover:border-border",
+          !editing && formatClass(table.formatOf?.(row, column.name)),
           editing && !opensPanel(column.fieldType) && "h-9",
           takesLines(column.fieldType) && editing && "h-40",
         )}

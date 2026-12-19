@@ -637,6 +637,19 @@ export {
 export { evaluateFilter, type FilterEvalContext } from "./filter-eval";
 
 export {
+  FORMAT_SIZES,
+  MAX_FORMAT_RULES,
+  formatRuleColumns,
+  formatRulesForReader,
+  formatRulesSchema,
+  resolveCellFormat,
+  rowFormats,
+  type FormatRule,
+  type FormatSize,
+  type FormatStyle,
+} from "./view-format";
+
+export {
   heldConditionFields,
   misplacedConditionFields,
   visibleFormFields,

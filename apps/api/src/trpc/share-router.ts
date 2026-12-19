@@ -1,4 +1,5 @@
 import { publicConfig } from "./share-config.js";
+import { paintedShareRows, ROW_FORMAT, shownFormat } from "./share-format.js";
 import {
   AppError,
   type CellValue,
@@ -90,6 +91,10 @@ function publicRows(
               ),
             ],
           ];
+        if (key === ROW_FORMAT) {
+          const painted = shownFormat(value, fields);
+          return painted ? [[key, painted]] : [];
+        }
         return [];
       }),
     ),
@@ -306,7 +311,13 @@ export const shareRouter = t.router({
         );
         return {
           rows: publicRows(
-            page.rows,
+            paintedShareRows(
+              page.rows,
+              opened.engine,
+              opened.fields,
+              opened.config.format,
+              safeTimeZone(input.timeZone),
+            ),
             opened.fields,
             fieldsHolding(opened.engine, "files"),
           ),

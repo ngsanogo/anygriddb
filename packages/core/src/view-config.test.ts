@@ -1473,3 +1473,79 @@ describe("withPageSettings (a view printed as it is shown)", () => {
     expect(pageSettingsSchema.safeParse({ search: "x" }).success).toBe(false);
   });
 });
+
+describe("format rules of a view", () => {
+  const rule = {
+    filter: {
+      conjunction: "and" as const,
+      conditions: [{ column: "tension", op: "gte" as const, value: 14 }],
+    },
+    fields: ["tension"],
+    style: { fill: "red" as const, bold: true as const },
+  };
+
+  it("keeps a rule that reads, and drops one with no style", () => {
+    expect(normalizeViewConfig({ format: [rule] }).format).toEqual([rule]);
+    expect(
+      normalizeViewConfig({
+        format: [{ ...rule, style: {} }],
+      }).format,
+    ).toBeUndefined();
+  });
+
+  it("marks a deleted field in the condition, and drops a rule left with no field", () => {
+    const next = forgetColumnInConfig(
+      {
+        format: [
+          rule,
+          {
+            ...rule,
+            fields: ["note"],
+            filter: {
+              conjunction: "and",
+              conditions: [
+                { column: "tension", op: "gte", value: 14 },
+                { column: "note", op: "is_not_empty" },
+              ],
+            },
+          },
+        ],
+      },
+      "tension",
+    );
+    expect(next.format).toEqual([
+      {
+        ...rule,
+        fields: ["note"],
+        filter: {
+          conjunction: "and",
+          conditions: [
+            { column: REMOVED_FIELD, op: "gte", value: 14 },
+            { column: "note", op: "is_not_empty" },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("tells a reader nothing of a rule that names a hidden field", () => {
+    const seen = viewConfigForReader({ format: [rule] }, new Set(["tension"]));
+    expect(seen.format).toBeUndefined();
+    expect(JSON.stringify(seen)).not.toContain("tension");
+  });
+
+  it("puts back a rule the saver could not see", () => {
+    const stored = { format: [rule] };
+    const kept = keepUnseenParts(
+      stored,
+      { format: [] },
+      {
+        hidden: new Set(["tension"]),
+        trashed: new Set(),
+        fields: ["tension", "note"],
+      },
+      ["format"],
+    );
+    expect(kept.format).toEqual([rule]);
+  });
+});

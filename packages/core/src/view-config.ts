@@ -16,6 +16,11 @@ import { isIsoDateTime } from "./iso-date";
 import { columnNameSchema } from "./names";
 import { AGGREGATE_FNS, groupSpecSchema, rowSortSchema } from "./query/read";
 import { ceilingOf, MAX_TABLE_FIELDS } from "./limits";
+import {
+  formatRuleColumns,
+  formatRulesSchema,
+  type FormatRule,
+} from "./view-format";
 
 const VIEW_TYPES = [
   "grid",
@@ -176,6 +181,7 @@ const shape = {
   rowHeight: z.enum(ROW_HEIGHTS),
   aggregations: z.record(columnNameSchema, z.enum(AGGREGATE_FNS)),
   color: viewColorSchema,
+  format: formatRulesSchema,
   stackColumn: columnNameSchema,
   hideEmptyStacks: z.boolean(),
   coverColumn: columnNameSchema,
@@ -575,6 +581,9 @@ export function viewConfigColumns(config: ViewConfig): string[] {
   for (const group of config.groupBy ?? []) add(group.column);
   for (const rule of config.color?.rules ?? []) addFilter(rule.filter);
   add(config.color?.column);
+  for (const rule of config.format ?? []) {
+    for (const name of formatRuleColumns(rule)) add(name);
+  }
   for (const name of [
     config.stackColumn,
     config.coverColumn,
@@ -651,6 +660,13 @@ export function stripColumnFromConfig(
         ),
     };
   }
+  if (config.format) {
+    const kept = config.format.filter(
+      (rule) => !formatRuleColumns(rule).includes(name),
+    );
+    if (kept.length > 0) next.format = kept;
+    else delete next.format;
+  }
   for (const key of [
     "stackColumn",
     "coverColumn",
@@ -716,9 +732,35 @@ export function forgetColumnInConfig(
         }
       : rest;
   const next = stripColumnFromConfig(marked, name);
-  return filter
+  const forgotten = filter
     ? { ...next, filter: filterRenaming(filter, name, REMOVED_FIELD) }
     : next;
+  const rules = markedFormat(config.format, name);
+  if (rules) forgotten.format = rules;
+  else delete forgotten.format;
+  return forgotten;
+}
+
+function markedFormat(
+  rules: readonly FormatRule[] | undefined,
+  name: string,
+): FormatRule[] | undefined {
+  if (!rules) return undefined;
+  const kept = rules.flatMap((rule) => {
+    const fields =
+      rule.fields === "row"
+        ? rule.fields
+        : rule.fields.filter((field) => field !== name);
+    if (fields !== "row" && fields.length === 0) return [];
+    return [
+      {
+        ...rule,
+        fields,
+        filter: filterRenaming(rule.filter, name, REMOVED_FIELD),
+      },
+    ];
+  });
+  return kept.length > 0 ? kept : undefined;
 }
 
 /**
@@ -1015,6 +1057,24 @@ function keptUnseenColor(
   return parsed.data;
 }
 
+function keptUnseenFormat(
+  stored: readonly FormatRule[],
+  next: ViewConfig["format"],
+  unseen: ReadonlySet<string>,
+): FormatRule[] | undefined {
+  const visible = (rule: FormatRule) =>
+    formatRuleColumns(rule).every((name) => !unseen.has(name));
+  if (stored.every(visible)) return next ? [...next] : undefined;
+  const kept = [...(next ?? [])];
+  stored.forEach((rule, index) => {
+    if (visible(rule)) return;
+    kept.splice(Math.min(index, kept.length), 0, rule);
+  });
+  const parsed = formatRulesSchema.safeParse(kept);
+  if (!parsed.success) throw new AppError("invalid_view");
+  return parsed.data.length > 0 ? parsed.data : undefined;
+}
+
 /**
  * What to store when someone saves `sent`, having seen the view without
  * the fields in `unseen`. A setting they left as they saw it stays as
@@ -1166,6 +1226,10 @@ function keepPartsOn(
       const color = keptUnseenColor(stored.color, kept.color, unseen);
       if (color) kept.color = color;
       else delete kept.color;
+    } else if (key === "format" && stored.format) {
+      const format = keptUnseenFormat(stored.format, kept.format, unseen);
+      if (format) kept.format = format;
+      else delete kept.format;
     } else if (key === "form" && kept.form) {
       const before = new Map(
         (stored.form?.fields ?? []).map((field) => [field.column, field]),

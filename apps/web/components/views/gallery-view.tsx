@@ -15,6 +15,7 @@ import {
   cardColumns,
   ColumnPicker,
   useRowTitle,
+  useTitleFormat,
   VIEW_BODY,
   type ViewProps,
 } from "./view-common";
@@ -113,6 +114,7 @@ export function GalleryView(props: ViewProps) {
       ? props.config.titleColumn
       : undefined;
   const title = useRowTitle(titleName);
+  const titleFormat = useTitleFormat(titleName);
   const attachments = props.allColumns.filter(
     (column) => column.fieldType === "attachment",
   );
@@ -333,7 +335,7 @@ export function GalleryView(props: ViewProps) {
                             name={title(row)}
                             onOpen={() => table.openRecord(row.id)}
                             // Clear of the handle at the card's corner.
-                            className="pr-5"
+                            className={cn("pr-5", titleFormat(row))}
                           />
                           <CardFields row={row} columns={fields} />
                         </div>

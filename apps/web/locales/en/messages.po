@@ -2680,6 +2680,10 @@ msgstr "Add a field"
 msgid "Add a file"
 msgstr "Add a file"
 
+#: components/table/format-rules-editor.tsx
+msgid "Add a fill"
+msgstr "Add a fill"
+
 #: components/table/empty-table-hint.tsx
 msgid "Add a first row on the line above, or bring the rows of a CSV, Excel, or JSON file."
 msgstr "Add a first row on the line above, or bring the rows of a CSV, Excel, or JSON file."
@@ -2691,6 +2695,10 @@ msgstr "Add a first row on the line above."
 #: components/shell/sidebar.tsx
 msgid "Add a folder"
 msgstr "Add a folder"
+
+#: components/table/format-rules-editor.tsx
+msgid "Add a format rule"
+msgstr "Add a format rule"
 
 #: components/table/filter-builder.tsx
 msgid "Add a group"
@@ -3579,6 +3587,10 @@ msgstr "As on the base"
 msgid "As the field orders them"
 msgstr "As the field orders them"
 
+#: components/table/format-rules-editor.tsx
+msgid "As the view"
+msgstr "As the view"
+
 #: components/table/view-print.tsx
 msgid "ascending"
 msgstr "ascending"
@@ -4025,6 +4037,10 @@ msgstr "Body"
 msgid "Body (an id per row)"
 msgstr "Body (an id per row)"
 
+#: components/table/format-rules-editor.tsx
+msgid "Bold"
+msgstr "Bold"
+
 #: components/fields/field-settings.tsx
 msgid "Both included. Checked on every change, wherever it comes from; values already in the table stay until they are changed."
 msgstr "Both included. Checked on every change, wherever it comes from; values already in the table stay until they are changed."
@@ -4158,6 +4174,7 @@ msgstr "Came back too late, or from another browser"
 #: components/table/automations-page.tsx
 #: components/table/circuit-editor.tsx
 #: components/table/color-rules-editor.tsx
+#: components/table/format-rules-editor.tsx
 #: components/table/new-row-dialog.tsx
 #: components/table/use-row-writes.ts
 #: lib/jobs.tsx
@@ -4527,6 +4544,10 @@ msgstr "Choose, for each kind of notice, where you want to hear it. Some securit
 #: components/admin/sign-in-trail.tsx
 msgid "Chosen accounts"
 msgstr "Chosen accounts"
+
+#: components/table/format-rules-editor.tsx
+msgid "Chosen fields"
+msgstr "Chosen fields"
 
 #: components/table/new-row-dialog.tsx
 msgid "Chosen: {label}"
@@ -5596,6 +5617,7 @@ msgid "Delete rows (DELETE)"
 msgstr "Delete rows (DELETE)"
 
 #: components/table/color-rules-editor.tsx
+#: components/table/format-rules-editor.tsx
 msgid "Delete rule"
 msgstr "Delete rule"
 
@@ -6904,6 +6926,10 @@ msgstr "Fields marked with an asterisk need a value before the row is added."
 msgid "Fields of a table"
 msgstr "Fields of a table"
 
+#: components/table/format-rules-editor.tsx
+msgid "Fields of rule {number}"
+msgstr "Fields of rule {number}"
+
 #: components/admin/source-page.tsx
 msgid "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
 msgstr "Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed."
@@ -7021,6 +7047,10 @@ msgstr "Fill down, or drag the corner of the selection. Copy and paste work with
 #: components/admin/integrations-tab.tsx
 msgid "Fill it for"
 msgstr "Fill it for"
+
+#: components/table/format-rules-editor.tsx
+msgid "Fill of rule {number}"
+msgstr "Fill of rule {number}"
 
 #: components/admin/integrations-tab.tsx
 msgid "Fill the issuer of a provider"
@@ -7212,6 +7242,15 @@ msgstr "Form title"
 #: components/fields/field-settings.tsx
 msgid "Format"
 msgstr "Format"
+
+#: components/table/format-rules-editor.tsx
+#: components/table/view-tools.tsx
+msgid "Format rules"
+msgstr "Format rules"
+
+#: components/admin/limits-tab.tsx
+msgid "Format rules of a view"
+msgstr "Format rules of a view"
 
 #: components/fields/field-formula-settings.tsx
 #: components/fields/field-meta.tsx
@@ -8443,6 +8482,10 @@ msgstr "It was deleted, or it belongs to another table."
 msgid "It's copied"
 msgstr "It's copied"
 
+#: components/table/format-rules-editor.tsx
+msgid "Italic"
+msgstr "Italic"
+
 #: components/admin/limits-tab.tsx
 msgid "items"
 msgstr "items"
@@ -8671,6 +8714,10 @@ msgstr "Label for {field}"
 #: components/shell/user-menu.tsx
 msgid "Language"
 msgstr "Language"
+
+#: components/table/format-rules-editor.tsx
+msgid "Large"
+msgstr "Large"
 
 #: components/admin/settings-tab.tsx
 msgid "Largest attachment"
@@ -9565,6 +9612,14 @@ msgstr "Move right"
 msgid "Move rows to the trash and bring them back."
 msgstr "Move rows to the trash and bring them back."
 
+#: components/table/format-rules-editor.tsx
+msgid "Move rule down"
+msgstr "Move rule down"
+
+#: components/table/format-rules-editor.tsx
+msgid "Move rule up"
+msgstr "Move rule up"
+
 #: components/views/map-view.tsx
 msgid "Move south"
 msgstr "Move south"
@@ -10156,6 +10211,10 @@ msgstr "No fields"
 msgid "No file could be read at this address. Check that it opens the file without signing in."
 msgstr "No file could be read at this address. Check that it opens the file without signing in."
 
+#: components/table/format-rules-editor.tsx
+msgid "No fill"
+msgstr "No fill"
+
 #: components/fields/formula-help-panel.tsx
 msgid "No function"
 msgstr "No function"
@@ -10462,6 +10521,10 @@ msgstr "None"
 #: components/admin/settings-tab.tsx
 msgid "None: a request's address is its client's"
 msgstr "None: a request's address is its client's"
+
+#: components/table/format-rules-editor.tsx
+msgid "Normal"
+msgstr "Normal"
 
 #: components/admin/sign-in-trail.tsx
 msgid "Not accepted"
@@ -11221,6 +11284,10 @@ msgstr "pages"
 #: components/admin/limits-tab.tsx
 msgid "Pages one connection follows"
 msgstr "Pages one connection follows"
+
+#: components/table/format-rules-editor.tsx
+msgid "Paint"
+msgstr "Paint"
 
 #: components/fields/field-meta.tsx
 msgid "Paragraphs and notes"
@@ -13124,6 +13191,7 @@ msgstr "Saturday"
 #: components/table/automations-page.tsx
 #: components/table/circuit-editor.tsx
 #: components/table/color-rules-editor.tsx
+#: components/table/format-rules-editor.tsx
 msgid "Save"
 msgstr "Save"
 
@@ -14227,6 +14295,14 @@ msgstr "Sites a link may be shown in"
 msgid "Sites that may embed it (optional)"
 msgstr "Sites that may embed it (optional)"
 
+#: components/table/format-rules-editor.tsx
+msgid "Size"
+msgstr "Size"
+
+#: components/table/format-rules-editor.tsx
+msgid "Size of rule {number}"
+msgstr "Size of rule {number}"
+
 #: components/shell/product-tour.tsx
 #: components/table/import-page.tsx
 msgid "Skip"
@@ -14251,6 +14327,10 @@ msgstr "Slow"
 #: components/admin/health-tab.tsx
 msgid "Slow means one second or more. Figures come from every process writing to the database, not from Prometheus."
 msgstr "Slow means one second or more. Figures come from every process writing to the database, not from Prometheus."
+
+#: components/table/format-rules-editor.tsx
+msgid "Small"
+msgstr "Small"
 
 #: components/fields/field-settings.tsx
 msgid "Smallest value"
@@ -14565,6 +14645,10 @@ msgstr "Stop acting as this person before starting this: it would run with your 
 #: lib/errors.ts
 msgid "Stop acting as this person before using Administration"
 msgstr "Stop acting as this person before using Administration"
+
+#: components/table/format-rules-editor.tsx
+msgid "Stop after this rule"
+msgstr "Stop after this rule"
 
 #: components/settings/base-settings.tsx
 msgid "Stop being an owner of {base}?"
@@ -15480,6 +15564,10 @@ msgstr "The first rows as {name} reads them"
 msgid "The first rows of the file"
 msgstr "The first rows of the file"
 
+#: components/table/format-rules-editor.tsx
+msgid "The first rule that matches sets each part of the style."
+msgstr "The first rule that matches sets each part of the style."
+
 #: components/admin/backups-section.tsx
 msgid "The folder backups go to cannot be written. The operations guide says who must own it."
 msgstr "The folder backups go to cannot be written. The operations guide says who must own it."
@@ -16191,6 +16279,10 @@ msgstr "The whole number just below, as INT gives."
 #: components/fields/formula-docs.ts
 msgid "The whole number just below: INT(-1.5) is -2."
 msgstr "The whole number just below: INT(-1.5) is -2."
+
+#: components/table/format-rules-editor.tsx
+msgid "The whole row"
+msgstr "The whole row"
 
 #: components/admin/account-page.tsx
 msgid "The whole sign-in trail"

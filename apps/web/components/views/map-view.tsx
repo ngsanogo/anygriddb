@@ -35,6 +35,7 @@ import {
 import {
   ColumnPicker,
   useRowTitle,
+  useTitleFormat,
   ViewSetupPrompt,
   type ViewProps,
 } from "./view-common";
@@ -90,11 +91,12 @@ export function MapView(props: ViewProps) {
   // projection.
   const tileUrl = instance.data?.mapTileUrl ?? null;
   const tileCredit = instance.data?.mapTileCredit ?? null;
-  const title = useRowTitle(
+  const titleColumn =
     typeof props.config.titleColumn === "string"
       ? props.config.titleColumn
-      : undefined,
-  );
+      : undefined;
+  const title = useRowTitle(titleColumn);
+  const titleFormat = useTitleFormat(titleColumn);
   const found = placeColumns(props.config, props.allColumns);
   const { places, numbers, place, latitude: lat, longitude: lon } = found;
   const notice = mapNotice(found);
@@ -444,7 +446,10 @@ export function MapView(props: ViewProps) {
               >
                 <button
                   type="button"
-                  className="block min-h-6 w-full text-left font-medium hover:underline"
+                  className={cn(
+                    "block min-h-6 w-full text-left font-medium hover:underline",
+                    titleFormat(row),
+                  )}
                   onClick={() => table.openRecord(row.id)}
                 >
                   {title(row)}

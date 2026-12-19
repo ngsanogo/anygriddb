@@ -320,6 +320,7 @@ record, whose number and file never change.
 | [0216](0216-more-interface-languages.md)       | More interface languages, each kept complete                        | Accepted (amends 0041)                             |
 | [0045](0045-cell-editors-and-exact-numbers.md) | Cell editors on React Aria; exact numbers edited as text            | Accepted (amends 0012)                             |
 | [0191](0191-long-work-is-a-page.md)            | Long-running tasks as pages instead of dialogs                      | Accepted                                           |
+| [0217](0217-a-view-paints-cells-by-rules.md)   | A view paints cells by rules                                        | Accepted                                           |
 
 ## Observability and limits
 

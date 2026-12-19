@@ -190,6 +190,7 @@ describe("the catalogue of limits", () => {
       "snapshot.groups": 1000,
       "view.sorts": 10,
       "view.frozen_fields": 10,
+      "view.format_rules": 20,
       "attachment.max_bytes_top": 524_288_000,
       "timeout.mcp_call_ms": 60_000,
       "timeout.object_store_ms": 60_000,

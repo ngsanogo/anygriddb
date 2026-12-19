@@ -1,4 +1,5 @@
 import { rowError, rowHidden } from "@anygriddb/core";
+import { formatClass } from "../table/cell-format";
 import { cn } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { EyeOff } from "lucide-react";
@@ -76,6 +77,9 @@ export function GridCell(props: {
   const error = row ? rowError(row, column.name) : null;
   // A field the reader sees on other rows and not on this one (ADR 0144).
   const hiddenHere = row ? rowHidden(row, column.name) : false;
+  const painted =
+    row && !hiddenHere ? table.formatOf?.(row, column.name) : undefined;
+  const chosen = selected || (flags & FILLING) !== 0;
   const { t, i18n } = useLingui();
   return (
     <div // NOSONAR: the grid holds the focus and names the active cell (aria-activedescendant)
@@ -103,6 +107,8 @@ export function GridCell(props: {
             : column.label
       }
       data-column={column.name}
+      data-fill={painted?.fill}
+      data-bold={painted?.bold ? "true" : undefined}
       className={cn(
         "relative flex shrink-0 items-start overflow-visible border-r border-b border-rule px-2 py-1.5 text-sm leading-5",
         // While editing, sit above later rows so the panel receives clicks
@@ -110,12 +116,19 @@ export function GridCell(props: {
         editing
           ? cn("z-editing bg-card", props.left !== undefined && "sticky")
           : props.left !== undefined
-            ? "sticky z-sticky bg-card"
-            : "bg-card",
+            ? "sticky z-sticky"
+            : "",
+        !editing && !chosen && painted?.fill
+          ? formatClass({ fill: painted.fill })
+          : !editing && "bg-card",
         props.margin && "border-r-2 border-r-margin",
-        (selected || (flags & FILLING) !== 0) && "bg-selection",
+        chosen && "bg-selection",
         column.kind === "number" && "justify-end",
-        !editable && "text-muted-foreground",
+        !editable && !painted?.fill && "text-muted-foreground",
+        painted?.bold && "font-semibold",
+        painted?.italic && "italic",
+        painted?.size === "small" && "text-xs",
+        painted?.size === "large" && "text-base",
       )}
       style={{
         width: props.width,

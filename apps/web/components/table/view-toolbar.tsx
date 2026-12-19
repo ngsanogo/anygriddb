@@ -26,6 +26,7 @@ import { useEffect, useEffectEvent, useId, useState } from "react";
 import { useFoldedTools } from "../../lib/narrow-screen";
 import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
 import { ColorRulesEditor } from "./color-rules-editor";
+import { FormatRulesEditor } from "./format-rules-editor";
 import { canGroupBy, canSortBy } from "./field-roles";
 import { SaveState } from "../shell/save-state";
 import { useScreenActions, type ScreenAction } from "../shell/screen-actions";
@@ -99,6 +100,7 @@ export function ViewToolbar(props: {
   const [draft, setDraft] = useFilterDraft(config.filter);
   const [searchText, setSearchText] = useState(props.search);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
   const folded = useFoldedTools();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsId = useId();
@@ -212,6 +214,8 @@ export function ViewToolbar(props: {
       )}
       onColor={(color) => onPatch({ color })}
       onEditRules={() => setRulesOpen(true)}
+      formatOn={(config.format?.length ?? 0) > 0}
+      onEditFormat={() => setFormatOpen(true)}
     />
   );
   // Every tool of the bar, offered by the command palette as well: what
@@ -434,6 +438,16 @@ export function ViewToolbar(props: {
             onPatch({
               color: rules.length > 0 ? { mode: "rules", rules } : null,
             })
+          }
+        />
+        <FormatRulesEditor
+          open={drawsRows && formatOpen}
+          onOpenChange={setFormatOpen}
+          columns={columns}
+          people={props.people}
+          rules={config.format ?? []}
+          onSave={(rules) =>
+            onPatch({ format: rules.length > 0 ? rules : null })
           }
         />
 

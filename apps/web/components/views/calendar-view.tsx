@@ -19,6 +19,7 @@ import { LoadFailed } from "../shell/load-failed";
 import type { FilterGroup } from "@anygriddb/core";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { canDateBy, startField } from "../table/field-roles";
+import { formatClass } from "../table/cell-format";
 import { useTable } from "../table/table-context";
 import {
   ColumnPicker,
@@ -188,6 +189,14 @@ function Event({
       className={cn(
         "min-h-6 w-full shrink-0 truncate rounded bg-accent px-1.5 py-0.5 text-left text-xs text-accent-foreground",
         tint && `row-tint-${tint}`,
+        formatClass(
+          table.formatOf?.(
+            row,
+            table.view?.config.titleColumn ??
+              table.columns.find((column) => column.isPrimary)?.name ??
+              "",
+          ),
+        ),
       )}
     >
       {label}

@@ -1,5 +1,5 @@
-import { cellText } from "@anygriddb/core";
-import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
+import { cellText, resolveCellFormat, rowHidden } from "@anygriddb/core";
+import { Button, cn, Loading, SkeletonRows } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +8,8 @@ import { useErrorText } from "../../lib/errors";
 import { cellDisplay, formatNumber } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useTableChanges } from "../../lib/realtime";
-import { useCatalog } from "../../lib/session";
+import { useCatalog, useSession } from "../../lib/session";
+import { formatClass } from "../table/cell-format";
 import { useTRPC } from "../../lib/trpc";
 import type { Collaborator, RowItem } from "../../lib/types";
 import { CellValueView } from "../fields/cell-value";
@@ -62,6 +63,18 @@ export function ViewWidget(props: {
   const people = collaborators.data
     ? new Map(collaborators.data.users.map((person) => [person.id, person]))
     : NO_PEOPLE;
+  const session = useSession();
+  const formatContext = {
+    kinds: new Map(
+      (table?.columns ?? []).map((column) => [column.name, column.kind]),
+    ),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    me: session.data?.id,
+  };
+  const formatOf = (row: RowItem, column: string) =>
+    rowHidden(row, column)
+      ? undefined
+      : resolveCellFormat(row, column, view?.config.format, formatContext);
   const open = {
     to: "/b/$baseId/t/$tableId/{-$viewId}",
     params: {
@@ -124,7 +137,13 @@ export function ViewWidget(props: {
                   {columns.map((column) => {
                     const value = row[column.name as keyof RowItem];
                     return (
-                      <td key={column.name} className="max-w-56 px-2 py-1">
+                      <td
+                        key={column.name}
+                        className={cn(
+                          "max-w-56 px-2 py-1",
+                          formatClass(formatOf(row, column.name)),
+                        )}
+                      >
                         {column.isPrimary ? (
                           // The row's name opens it, in its table.
                           <Link

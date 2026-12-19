@@ -1,3 +1,4 @@
+import { resolveCellFormat, rowHidden } from "@anygriddb/core";
 import { Button, Loading, Skeleton, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -347,6 +348,11 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     return <NotShared table baseId={base ? baseId : undefined} />;
   }
 
+  const formatOf = (row: RowItem, column: string) =>
+    rowHidden(row, column)
+      ? undefined
+      : resolveCellFormat(row, column, config.format, tintContext);
+
   const contextValue: TableContextValue = {
     baseId,
     table,
@@ -364,6 +370,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     rowsById,
     saveStatus: writes.saveStatus,
     states,
+    formatOf,
   };
 
   const tintOf = (row: RowItem) =>

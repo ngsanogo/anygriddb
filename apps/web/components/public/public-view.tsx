@@ -20,6 +20,7 @@ import { useEffect, useState, type SubmitEvent } from "react";
 import { trpc, useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { CellValueView } from "../fields/cell-value";
+import { formatClass, sharedFormat } from "../table/cell-format";
 import { drawnFields } from "../views/card-fields";
 import { formPrefill } from "../views/form-prefill";
 import { formRedirectAfterSubmit } from "../views/form-redirect";
@@ -488,6 +489,12 @@ export function PublicRows({
                     className={cn(
                       "font-medium",
                       narrow ? "line-clamp-2 break-words" : "truncate",
+                      formatClass(
+                        sharedFormat(
+                          row as Record<string, unknown>,
+                          titleField.name,
+                        ),
+                      ),
                     )}
                   >
                     <CellValueView
@@ -507,7 +514,17 @@ export function PublicRows({
                         <dt className="text-micro text-muted-foreground">
                           {column.label}
                         </dt>
-                        <dd className="flex min-w-0 text-xs">
+                        <dd
+                          className={cn(
+                            "flex min-w-0 text-xs",
+                            formatClass(
+                              sharedFormat(
+                                row as Record<string, unknown>,
+                                column.name,
+                              ),
+                            ),
+                          )}
+                        >
                           <CellValueView
                             value={value}
                             error={error}
@@ -561,7 +578,16 @@ export function PublicRows({
                   {columns.map((column) => (
                     <td
                       key={column.name}
-                      className="max-w-80 border-r border-b border-border px-3 py-1.5"
+                      data-column={column.name}
+                      className={cn(
+                        "max-w-80 border-r border-b border-border px-3 py-1.5",
+                        formatClass(
+                          sharedFormat(
+                            row as Record<string, unknown>,
+                            column.name,
+                          ),
+                        ),
+                      )}
                     >
                       <div
                         className={cn(

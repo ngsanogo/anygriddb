@@ -504,6 +504,8 @@ export function ColorControl(props: {
   selectable: readonly CatalogColumn[];
   onColor: (color: ViewColor | null) => void;
   onEditRules: () => void;
+  formatOn: boolean;
+  onEditFormat: () => void;
 }) {
   const { t } = useLingui();
   const { color, selectable } = props;
@@ -514,7 +516,11 @@ export function ColorControl(props: {
     >
       <DropdownMenuTrigger asChild>
         <ToolButton
-          active={color?.mode === "select" || color?.mode === "rules"}
+          active={
+            color?.mode === "select" ||
+            color?.mode === "rules" ||
+            props.formatOn
+          }
         >
           <Palette className="h-3.5 w-3.5" aria-hidden />
           {t`Colour`}
@@ -551,6 +557,10 @@ export function ColorControl(props: {
           >
             {t`Edit colour rules`}
             {color?.mode === "rules" ? " ✓" : ""}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => props.onEditFormat()}>
+            {t`Format rules`}
+            {props.formatOn ? " ✓" : ""}
           </DropdownMenuItem>
         </DropdownMenuSection>
       </DropdownMenuContent>
