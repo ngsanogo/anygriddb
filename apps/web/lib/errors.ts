@@ -92,7 +92,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   unknown_dashboard: msg`Dashboard not found`,
   unknown_group: msg`Group not found`,
   unknown_workspace: msg`Workspace not found`,
-  workspace_has_bases: msg`Move or delete the bases of this workspace first`,
+  workspace_has_bases: msg`Move the bases of this workspace first, or delete them permanently: those in the trash count too`,
   workspace_keeps_owner: msg`A workspace keeps at least one owner`,
   group_already_exists: msg`A group already has this name`,
   group_provisioned: msg`This group is kept by the identity provider`,

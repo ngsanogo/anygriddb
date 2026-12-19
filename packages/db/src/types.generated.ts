@@ -1351,8 +1351,6 @@ export interface WorkspaceMembers {
 export interface Workspaces {
   createdAt: Generated<Timestamp>;
   createdBy: string | null;
-  deletedAt: Timestamp | null;
-  deletedBy: string | null;
   description: string | null;
   id: Generated<string>;
   name: string | null;

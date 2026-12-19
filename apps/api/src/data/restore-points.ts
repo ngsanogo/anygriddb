@@ -23,6 +23,7 @@ import { readSettings } from "../settings.js";
 import { importBaseSnapshot, writeBaseSnapshot } from "./base-snapshot.js";
 import { groupsIn } from "./attributions.js";
 import { withAudit, type AuditTx } from "./audit-context.js";
+import { groupsOpenTo } from "./group-roles.js";
 import { ERASED_USER_ID } from "./erasure.js";
 import { recordExport } from "./export-audit.js";
 import { liveBase } from "./live.js";
@@ -275,6 +276,7 @@ export async function restoreFromPoint(
         ? await listGroupRoles(db, point.baseId)
         : [];
     return await importBaseSnapshot(db, files, input.userId, opened.snapshot, {
+      place: { besideBaseId: point.baseId },
       name:
         input.name ??
         deps.names
@@ -285,7 +287,12 @@ export async function restoreFromPoint(
       keepAccounts: stillIn,
       keepGroups: groupsStillIn,
       beforeRows: async (baseId) => {
-        for (const group of groups) {
+        const open = await groupsOpenTo(
+          db,
+          baseId,
+          groups.map((group) => group.groupId),
+        );
+        for (const group of groups.filter((row) => open.has(row.groupId))) {
           await setGroupRole(db, input.userId, {
             baseId,
             groupId: group.groupId,

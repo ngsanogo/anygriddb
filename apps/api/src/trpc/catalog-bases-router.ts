@@ -61,6 +61,7 @@ import {
   loadStagedWorkbook,
   workbookBaseName,
 } from "../data/workbook-import.js";
+import { assertInWorkspace } from "../data/workspaces.js";
 import { readSettings } from "../settings.js";
 import { trashBase } from "../data/trash.js";
 import { publishCatalog } from "../realtime/channels.js";
@@ -204,7 +205,7 @@ export const catalogBaseProcedures = {
               ctx.db
                 .selectFrom("workspaceMembers")
                 .select(["workspaceId", "role"])
-                .where("userId", "=", user.id)
+                .where("userId", "=", user.actingAs?.id ?? user.id)
                 .where("workspaceId", "in", workspaceIds)
                 .execute(),
             ]);
@@ -609,6 +610,7 @@ export const catalogBaseProcedures = {
         const { user } = await authorize(ctx, true);
         const airtableBase = airtableBaseId(input.base);
         if (!airtableBase) throw new AppError("airtable_base_not_found");
+        await assertInWorkspace(ctx.db, user.id, input.workspaceId);
         const sealed = encryptSecret(
           input.token,
           ctx.env.AUTH_ENCRYPTION_KEY,
@@ -620,6 +622,7 @@ export const catalogBaseProcedures = {
           input: {
             airtableBaseId: airtableBase,
             ...(input.name ? { name: input.name } : {}),
+            workspaceId: input.workspaceId,
             token: {
               ciphertext: sealed.ciphertext.toString("base64"),
               nonce: sealed.nonce.toString("base64"),
@@ -635,6 +638,7 @@ export const catalogBaseProcedures = {
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const { user } = await authorize(ctx, true);
+        await assertInWorkspace(ctx.db, user.id, input.workspaceId);
         const job = await enqueueJob(queueDeps(ctx), {
           kind: "import_snapshot",
           userId: user.id,
@@ -662,6 +666,7 @@ export const catalogBaseProcedures = {
         if (input.sheets.some((sheet) => !found.has(sheet))) {
           throw new AppError("invalid_mapping");
         }
+        await assertInWorkspace(ctx.db, user.id, input.workspaceId);
         await keepStagedWorkbook(ctx.db, input.importId);
         const job = await enqueueJob(queueDeps(ctx), {
           kind: "import_workbook",
@@ -670,6 +675,7 @@ export const catalogBaseProcedures = {
             importId: input.importId,
             name: input.name ?? workbookBaseName(staged.filename),
             sheets: input.sheets,
+            workspaceId: input.workspaceId,
           },
         });
         return { jobId: job.id };

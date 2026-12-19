@@ -732,6 +732,8 @@ export const importSnapshotJobInputSchema = z
     name: labelSchema.optional(),
     /** Gives members with an account here their role back. */
     restoreMembers: z.boolean().default(false),
+    /** Where the base is created, as for `createBase`. */
+    workspaceId: z.uuid().optional(),
   })
   .strict();
 /** Filename for a downloaded snapshot: an archive when it holds files. */

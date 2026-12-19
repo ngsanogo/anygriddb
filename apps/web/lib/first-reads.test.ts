@@ -14,6 +14,9 @@ const ada = { id: "ada", displayName: "Ada" } as unknown as Session;
 const bases = [{ id: BASE, tables: [{ id: TABLE }] }] as unknown as NonNullable<
   First["catalog"]
 >;
+const workspaces = [{ id: "w1" }] as unknown as NonNullable<
+  First["workspaces"]
+>;
 const table = {
   id: TABLE,
   baseId: BASE,
@@ -33,6 +36,7 @@ function page(first: First | Error, tableId?: string) {
   const read = firstSessionRead({ api: reads, cache, ask, again, tableId });
   const kept = () => ({
     catalog: cache.getQueryData(reads.catalog.list.queryKey()),
+    workspaces: cache.getQueryData(reads.catalog.workspaces.queryKey()),
     views: cache.getQueryData(reads.catalog.views.queryKey({ tableId: TABLE })),
     collaborators: cache.getQueryData(
       reads.catalog.collaborators.queryKey({ baseId: BASE }),
@@ -49,6 +53,7 @@ function page(first: First | Error, tableId?: string) {
 
 const NOTHING = {
   catalog: undefined,
+  workspaces: undefined,
   views: undefined,
   collaborators: undefined,
   circuit: undefined,
@@ -78,11 +83,15 @@ describe("a first page's read of the session", () => {
   });
 
   it("keeps each part where the page's own read of it looks", async () => {
-    const first = page({ session: ada, catalog: bases, table }, TABLE);
+    const first = page(
+      { session: ada, catalog: bases, workspaces, table },
+      TABLE,
+    );
     await first.cache.query(first.read);
     expect(first.ask).toHaveBeenCalledWith({ tableId: TABLE });
     expect(first.kept()).toEqual({
       catalog: bases,
+      workspaces,
       views: table.views,
       collaborators: table.collaborators,
       circuit: table.circuit,

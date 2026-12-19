@@ -24,6 +24,7 @@ import { jobRunners } from "../job-runners.js";
 import { claimJob, runJob } from "../jobs.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { readSettings, writeSettings } from "../settings.js";
+import { addLocalGroupMember, createLocalGroup } from "../scim/groups.js";
 import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
 import {
   browserFactory,
@@ -127,6 +128,34 @@ describe("a new base made", () => {
       sheets: await scanWorkbook(workbook, 1_000_000, "Field"),
     });
     return importId;
+  }
+
+  /** A snapshot of the world's base staged by `userId`. */
+  async function stagedSnapshot(userId: string) {
+    const written = await snapshotOf(world.db, files, world.baseId, {
+      withData: true,
+    });
+    try {
+      let path: string;
+      let size: number;
+      if (written.packed.kind === "zip") {
+        ({ path, size } = written.packed);
+      } else {
+        path = join(written.folder.path, "upload.json");
+        await writeFile(path, written.packed.bytes);
+        size = written.packed.bytes.length;
+      }
+      return (
+        await stageSnapshotFile(world.db, files, {
+          userId,
+          path,
+          size,
+          filename: written.packed.filename,
+        })
+      ).snapshotId;
+    } finally {
+      await written.close();
+    }
   }
 
   /** Runs `body` while only administrators may make a base. */
@@ -302,33 +331,6 @@ describe("a new base made", () => {
   });
 
   describe("from a snapshot", () => {
-    async function stagedSnapshot(userId: string) {
-      const written = await snapshotOf(world.db, files, world.baseId, {
-        withData: true,
-      });
-      try {
-        let path: string;
-        let size: number;
-        if (written.packed.kind === "zip") {
-          ({ path, size } = written.packed);
-        } else {
-          path = join(written.folder.path, "upload.json");
-          await writeFile(path, written.packed.bytes);
-          size = written.packed.bytes.length;
-        }
-        return (
-          await stageSnapshotFile(world.db, files, {
-            userId,
-            path,
-            size,
-            filename: written.packed.filename,
-          })
-        ).snapshotId;
-      } finally {
-        await written.close();
-      }
-    }
-
     it("makes a base of the uploaded snapshot, with its rows, under the name given", async () => {
       const snapshotId = await stagedSnapshot(world.ownerId);
       const { jobId } = await owner
@@ -452,6 +454,106 @@ describe("a new base made", () => {
         .where("userId", "in", [world.viewerId, makerId])
         .execute();
       expect(queued).toEqual([]);
+    });
+  });
+
+  describe("in a workspace", () => {
+    it("goes into the one its maker names, whatever it is made from", async () => {
+      const { catalog } = owner.call();
+      const { id: workspaceId } = await catalog.createWorkspace({
+        name: "Imports",
+      });
+      const workbookId = await staged(world.ownerId);
+      const snapshotId = await stagedSnapshot(world.ownerId);
+      const jobs = [
+        await catalog.importWorkbook({
+          importId: workbookId,
+          sheets: [1],
+          workspaceId,
+        }),
+        await catalog.importSnapshot({ snapshotId, workspaceId }),
+        await catalog.importAirtable({
+          base: AIRTABLE_BASE,
+          token: AIRTABLE_TOKEN,
+          workspaceId,
+        }),
+      ];
+      for (const { jobId } of jobs) {
+        expect(await madeBy(jobId)).toMatchObject({ workspaceId });
+      }
+    });
+
+    it("is refused, before any job, in one its maker is not in", async () => {
+      const { id: workspaceId } = await owner
+        .call()
+        .catalog.createWorkspace({ name: "Not theirs" });
+      const importId = await staged(makerId);
+      const snapshotId = await stagedSnapshot(makerId);
+      const { catalog } = maker.call();
+      for (const call of [
+        () => catalog.importWorkbook({ importId, sheets: [0], workspaceId }),
+        () => catalog.importSnapshot({ snapshotId, workspaceId }),
+        () =>
+          catalog.importAirtable({
+            base: AIRTABLE_BASE,
+            token: AIRTABLE_TOKEN,
+            workspaceId,
+          }),
+      ]) {
+        expect(await errorCode(call())).toBe("unknown_workspace");
+      }
+    });
+
+    it("gives a copy the workspace of its original, or one of its own to whoever is not in that", async () => {
+      const { catalog } = owner.call();
+      const { id: workspaceId } = await catalog.createWorkspace({
+        name: "Originals",
+      });
+      const base = await catalog.createBase({ name: "Plan", workspaceId });
+      await catalog.createTable({
+        baseId: base.id,
+        name: "Steps",
+        columns: [{ name: "step", label: "Step", fieldType: "text" }],
+      });
+      const copy = async (who: TestBrowser) =>
+        madeBy(
+          (await who.call().catalog.duplicateBase({ baseId: base.id })).jobId,
+          who,
+        );
+      expect(await copy(owner)).toMatchObject({ workspaceId });
+      // A group of the instance brings Max to the base, not to its workspace.
+      const { id: groupId } = await createLocalGroup(world.db, world.ownerId, {
+        displayName: `Copyists ${suffix}`,
+        description: undefined,
+      });
+      await addLocalGroupMember(world.db, world.ownerId, {
+        groupId,
+        userId: makerId,
+      });
+      await catalog.setGroupRole({ baseId: base.id, groupId, role: "owner" });
+      const theirs = await copy(maker);
+      expect(theirs.workspaceId).not.toBe(workspaceId);
+      expect(theirs.workspaceRole).toBe("owner");
+    });
+
+    it("brings in whom a snapshot gives a role back", async () => {
+      const { catalog } = owner.call();
+      const { id: workspaceId } = await catalog.createWorkspace({
+        name: "Given back",
+      });
+      const { jobId } = await catalog.importSnapshot({
+        snapshotId: await stagedSnapshot(world.ownerId),
+        restoreMembers: true,
+        workspaceId,
+      });
+      await madeBy(jobId);
+      const { members } = await catalog.workspace({ workspaceId });
+      expect(members.map((member) => [member.id, member.role]).sort()).toEqual(
+        [
+          [world.ownerId, "owner"],
+          [world.viewerId, "member"],
+        ].sort(),
+      );
     });
   });
 });

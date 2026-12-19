@@ -737,6 +737,7 @@ const runImportSnapshot =
         opened.snapshot,
         {
           name: input.name,
+          place: { workspaceId: input.workspaceId },
           onCreated: making("base"),
           onProgress: progress,
           restoreMembers: input.restoreMembers,
@@ -778,6 +779,7 @@ const runImportWorkbook =
           userId,
           importId: input.importId,
           name: input.name,
+          workspaceId: input.workspaceId,
           sheets: input.sheets,
           eventKey: `job:${job.id}`,
           onCreated: making("base"),
@@ -837,6 +839,7 @@ const runImportAirtable =
         snapshot,
         {
           ...(input.name ? { name: input.name } : {}),
+          place: { workspaceId: input.workspaceId },
           onCreated: making("base"),
           onProgress: (done, total) => share(500, done, total),
           maxRows: await importCeiling(deps.db, deps.rowsFixed),
@@ -941,6 +944,7 @@ const runDuplicateBase =
         written.snapshot,
         {
           name: input.name,
+          place: { besideBaseId: input.baseId },
           onCreated: making("base"),
           onProgress: half(DUPLICATE_SCALE / 2),
           ...(archive

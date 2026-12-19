@@ -11,8 +11,8 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { liveAttribution } from "./attributions.js";
 import { withAudit, type AuditTx } from "./audit-context.js";
-import { liveBase } from "./live.js";
-import { ensureWorkspaceMember } from "./workspaces.js";
+import { lockedOwners } from "./base-owners.js";
+import { joinWorkspace } from "./workspaces.js";
 import {
   bindingsFrom,
   givenColumns,
@@ -42,73 +42,6 @@ async function tableIds(db: Database, baseId: string): Promise<string[]> {
     .where("baseId", "=", baseId)
     .execute();
   return rows.map((row) => row.id);
-}
-
-/**
- * Who owns the base, by their own role or a group's, and can still sign
- * in: an owner whose account is disabled runs it for nobody, and a base
- * that had someone to run it keeps them.
- */
-export async function ownerIds(
-  db: Pick<Database, "selectFrom">,
-  baseId: string,
-): Promise<string[]> {
-  const rows = await db
-    .selectFrom("attributions as a")
-    .leftJoin("groupMembers as gm", "gm.groupId", "a.groupId")
-    .innerJoin("users as u", (join) =>
-      join.on(sql<boolean>`u.id = coalesce(a.user_id, gm.user_id)`),
-    )
-    .select("u.id")
-    .distinct()
-    .where("a.scope", "=", "base")
-    .where("a.scopeId", "=", baseId)
-    .where("a.role", "=", "owner")
-    .where("u.disabledAt", "is", null)
-    .where(liveAttribution)
-    .execute();
-  return rows.map((row) => row.id);
-}
-
-/**
- * Live bases this account owns by its own role, and nobody else who can
- * still sign in owns: those its erasure or its hand-over gives on.
- */
-export async function soleOwnerBases(
-  db: Database,
-  userId: string,
-): Promise<{ id: string; name: string }[]> {
-  return db
-    .selectFrom("bases as b")
-    .innerJoin("attributions as own", (join) =>
-      join
-        .onRef("own.scopeId", "=", "b.id")
-        .on("own.scope", "=", "base")
-        .on("own.role", "=", "owner")
-        .on("own.userId", "=", userId),
-    )
-    .select(["b.id", "b.name"])
-    .where(liveBase("b"))
-    .where((eb) =>
-      eb.not(
-        eb.exists(
-          eb
-            .selectFrom("attributions as other")
-            .leftJoin("groupMembers as gm", "gm.groupId", "other.groupId")
-            .innerJoin("users as u", (join) =>
-              join.on(sql<boolean>`u.id = coalesce(other.user_id, gm.user_id)`),
-            )
-            .select("other.id")
-            .whereRef("other.scopeId", "=", "b.id")
-            .where("other.scope", "=", "base")
-            .where("other.role", "=", "owner")
-            .where("u.disabledAt", "is", null)
-            .where("u.id", "<>", userId),
-        ),
-      ),
-    )
-    .orderBy("b.name", "asc")
-    .execute();
 }
 
 /**
@@ -172,25 +105,21 @@ export async function bindRole(
       endsAt: role === "owner" ? null : (before?.endsAt ?? null),
     })
     .execute();
-  await ensureWorkspaceMember(tx, baseId, userId);
+  await joinWorkspace(tx, { baseId, userId, ownsBase: role === "owner" });
 }
 
 /**
- * The base's owners, its row held until the transaction ends: two changes
- * to one base's members wait for each other, so neither can leave it
- * without an owner while each thought the other one stayed.
+ * Gives a base its one owner leaves to someone else, and its workspace
+ * with it when nobody else runs that: whoever holds the bases manages
+ * where they are.
  */
-export async function lockedOwners(
+export async function handBase(
   tx: AuditTx,
-  baseId: string,
-): Promise<string[]> {
-  await tx
-    .selectFrom("bases")
-    .select("id")
-    .where("id", "=", baseId)
-    .forUpdate()
-    .execute();
-  return ownerIds(tx, baseId);
+  input: { baseId: string; fromUserId: string; toUserId: string },
+): Promise<void> {
+  const { baseId, fromUserId: leaving, toUserId: userId } = input;
+  await bindRole(tx, userId, "owner", baseId);
+  await joinWorkspace(tx, { baseId, userId, ownsBase: true, leaving });
 }
 
 /**

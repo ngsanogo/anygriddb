@@ -26,6 +26,7 @@ function keepFirstReads(
 ): void {
   // Left out, it is `undefined`, which the cache does not keep.
   cache.setQueryData(api.catalog.list.queryKey(), first.catalog);
+  cache.setQueryData(api.catalog.workspaces.queryKey(), first.workspaces);
   const table = first.table;
   if (!table) return;
   const { id: tableId, baseId } = table;

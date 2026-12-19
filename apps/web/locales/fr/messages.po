@@ -1534,7 +1534,7 @@ msgstr "Une base, une première table, trois champs. Dans PostgreSQL dès la pre
 msgid "A base's manager keeps the whole base on the instance before a risky change, and restores it as a new base if it goes wrong. Each one takes room in the files' store."
 msgstr "Qui gère une base la garde entière sur l’instance avant un changement risqué, et la restaure dans une nouvelle base s’il tourne mal. Chaque point prend de la place dans le stockage des fichiers."
 
-#: components/shell/workspace-page.tsx
+#: components/shell/workspace-teams.tsx
 msgid "A base’s owner gives a team a role from the base’s settings, as for any group. A team reaches only the bases of this workspace."
 msgstr "Le propriétaire d’une base donne un rôle à une équipe depuis les réglages de la base, comme pour n’importe quel groupe. Une équipe n’atteint que les bases de cet espace."
 
@@ -1873,6 +1873,10 @@ msgstr "Par minute"
 #: components/admin/security-tab.tsx
 msgid "A new link or feed lives this long unless a shorter time is chosen. A shorter choice also ends the tokens already made that are older."
 msgstr "Un nouveau lien ou flux vit aussi longtemps, sauf si une durée plus courte est choisie. Un choix plus court arrête aussi les jetons déjà créés qui sont plus anciens."
+
+#: components/shell/new-base-page.tsx
+msgid "A new workspace of your own"
+msgstr "Un nouvel espace à vous"
 
 #: components/admin/limits-tab.tsx
 msgid "A notice waiting for a digest"
@@ -2616,7 +2620,7 @@ msgstr "Activité"
 #: components/admin/accounts-tab.tsx
 #: components/dashboards/dashboard-board.tsx
 #: components/dashboards/widget-form.tsx
-#: components/shell/workspace-page.tsx
+#: components/shell/workspace-teams.tsx
 msgid "Add"
 msgstr "Ajouter"
 
@@ -2697,11 +2701,11 @@ msgid "Add a link to another table first."
 msgstr "Ajoutez d’abord un lien vers une autre table."
 
 #: components/admin/group-page.tsx
-#: components/shell/workspace-page.tsx
+#: components/shell/workspace-teams.tsx
 msgid "Add a member"
 msgstr "Ajouter un membre"
 
-#: components/shell/workspace-page.tsx
+#: components/shell/workspace-teams.tsx
 msgid "Add a member to {name}"
 msgstr "Ajouter un membre à {name}"
 
@@ -5211,7 +5215,7 @@ msgstr "Créer l’adresse"
 msgid "Create the link"
 msgstr "Créer le lien"
 
-#: components/shell/workspace-page.tsx
+#: components/shell/workspace-teams.tsx
 msgid "Create the team"
 msgstr "Créer l’équipe"
 
@@ -5516,6 +5520,7 @@ msgid "Delete {name} permanently"
 msgstr "Supprimer définitivement {name}"
 
 #: components/admin/group-page.tsx
+#: components/shell/workspace-page.tsx
 msgid "Delete {name}?"
 msgstr "Supprimer {name} ?"
 
@@ -5542,10 +5547,6 @@ msgstr "Supprimer le champ"
 #: components/shell/sidebar.tsx
 msgid "Delete folder"
 msgstr "Supprimer le dossier"
-
-#: components/shell/workspace-page.tsx
-msgid "Delete it, and its teams"
-msgstr "Le supprimer, ainsi que ses équipes"
 
 #: components/shell/trash-dialog.tsx
 #: components/shell/trashed-bases.tsx
@@ -5618,6 +5619,18 @@ msgstr "Supprimer la source {name} ?"
 #: components/shell/sidebar.tsx
 msgid "Delete the table “{name}”?"
 msgstr "Supprimer la table « {name} » ?"
+
+#: components/shell/workspace-teams.tsx
+msgid "Delete the team"
+msgstr "Supprimer l’équipe"
+
+#: components/shell/workspace-teams.tsx
+msgid "Delete the team {name}"
+msgstr "Supprimer l’équipe {name}"
+
+#: components/shell/workspace-teams.tsx
+msgid "Delete the team {name}?"
+msgstr "Supprimer l’équipe {name} ?"
 
 #: components/table/view-tabs.tsx
 msgid "Delete the view “{name}”?"
@@ -5746,15 +5759,24 @@ msgstr "service, revendications, règles de lignes"
 msgid "descending"
 msgstr "décroissant"
 
+#: components/shell/workspace-page.tsx
+msgid "Describe"
+msgstr "Décrire"
+
 #: components/table/view-tabs.tsx
 msgid "Describe the view"
 msgstr "Décrire la vue"
+
+#: components/shell/workspace-page.tsx
+msgid "Describe the workspace"
+msgstr "Décrire l’espace"
 
 #: components/admin/group-page.tsx
 #: components/admin/groups-tab.tsx
 #: components/fields/field-editor.tsx
 #: components/history/earlier.tsx
 #: components/settings/base-settings.tsx
+#: components/shell/workspace-page.tsx
 msgid "Description"
 msgstr "Description"
 
@@ -7544,8 +7566,8 @@ msgid "Groups a page reads"
 msgstr "Groupes qu’une page lit"
 
 #: components/settings/base-settings.tsx
-msgid "Groups come from Administration or your identity provider. Each member gets the group's role, and loses it on leaving the group."
-msgstr "Les groupes viennent de l’Administration ou de votre fournisseur d’identité. Chaque membre reçoit le rôle du groupe, et le perd en quittant le groupe."
+msgid "Groups come from Administration, your identity provider, or the teams of this base’s workspace. Each member gets the group's role, and loses it on leaving the group."
+msgstr "Les groupes viennent de l’Administration, de votre fournisseur d’identité ou des équipes de l’espace de cette base. Chaque membre reçoit le rôle du groupe et le perd en le quittant."
 
 #: components/settings/api-docs.tsx
 msgid "Guide"
@@ -8231,9 +8253,9 @@ msgstr "Inviter"
 msgid "Invite by email"
 msgstr "Inviter par email"
 
-#: components/shell/workspace-page.tsx
-msgid "Invite someone to a base to add them here. Removing them leaves the roles they already have on those bases, and takes them out of the teams."
-msgstr "Invitez quelqu’un dans une base pour l’ajouter ici. Le retirer laisse les rôles qu’il a déjà sur ces bases, et le retire des équipes."
+#: components/shell/workspace-members.tsx
+msgid "Invite someone to a base to add them here. An owner of the workspace manages its members and its teams, and opens no base by that alone."
+msgstr "Invitez quelqu’un sur une base pour l’ajouter ici. Un propriétaire de l’espace gère ses membres et ses équipes, sans que cela lui ouvre une base."
 
 #: components/admin/invitations-panel.tsx
 msgid "Invited by"
@@ -8310,6 +8332,10 @@ msgstr "Il donnait alors : {permissions}"
 #: components/settings/role-end.tsx
 msgid "It gives nothing from the day after the last one, and goes within the hour."
 msgstr "Il ne donne plus rien à partir du lendemain du dernier jour, et disparaît dans l’heure."
+
+#: components/shell/workspace-page.tsx
+msgid "It goes for good, with its teams. Nobody loses a base: it holds none."
+msgstr "Il disparaît définitivement, avec ses équipes. Personne ne perd de base : il n’en contient aucune."
 
 #: components/admin/base-admin-page.tsx
 msgid "It goes to the trash for {days} days with its data, where its owners and administrators can restore it, then it is deleted permanently."
@@ -8396,6 +8422,10 @@ msgstr "Son lien prend des réponses à partir du"
 #: components/views/form-view.tsx
 msgid "Its link takes answers until"
 msgstr "Son lien prend des réponses jusqu’au"
+
+#: components/shell/workspace-teams.tsx
+msgid "Its members lose at once the roles it gave them on bases and tables. The roles of their own stay."
+msgstr "Ses membres perdent aussitôt les rôles qu’elle leur donnait sur les bases et les tables. Leurs propres rôles restent."
 
 #: components/admin/base-admin-page.tsx
 msgid "Its members lose it at once. It stays in the trash for {days} days with its data, then is deleted permanently."
@@ -9088,6 +9118,7 @@ msgid "Lost your authenticator? Use a backup code"
 msgstr "Authentificateur perdu ? Utilisez un code de secours"
 
 #: components/settings/base-settings.tsx
+#: components/shell/workspace-members.tsx
 msgid "Lower my role"
 msgstr "Baisser mon rôle"
 
@@ -9129,10 +9160,6 @@ msgstr "maintenance, inscription, annonce, langue, fichiers, extensions, cartes"
 msgid "Make {name} an administrator?"
 msgstr "Faire de {name} un administrateur ?"
 
-#: components/shell/workspace-page.tsx
-msgid "Make a member"
-msgstr "Rendre membre"
-
 #: components/settings/base-links.tsx
 msgid "Make a read-only link"
 msgstr "Créer un lien en lecture seule"
@@ -9148,10 +9175,6 @@ msgstr "Créer un jeton"
 #: components/admin/account-actions.tsx
 msgid "Make administrator"
 msgstr "Faire administrateur"
-
-#: components/shell/workspace-page.tsx
-msgid "Make an owner"
-msgstr "Rendre propriétaire"
 
 #: components/admin/permission-labels.ts
 msgid "Make and change dashboards and their widgets."
@@ -9259,7 +9282,7 @@ msgstr "Champ mesuré"
 msgid "Median"
 msgstr "Médiane"
 
-#: components/shell/workspace-page.tsx
+#: components/shell/workspace-members.tsx
 msgid "Member"
 msgstr "Membre"
 
@@ -9272,7 +9295,7 @@ msgstr "Membre d’un groupe"
 #: components/admin/group-page.tsx
 #: components/admin/permission-labels.ts
 #: components/settings/base-settings.tsx
-#: components/shell/workspace-page.tsx
+#: components/shell/workspace-members.tsx
 msgid "Members"
 msgstr "Membres"
 
@@ -9403,6 +9426,10 @@ msgstr "Déplacement"
 msgid "Move “{name}” to the trash?"
 msgstr "Mettre « {name} » à la corbeille ?"
 
+#: components/settings/base-workspace.tsx
+msgid "Move {base} to {name}?"
+msgstr "Déplacer {base} vers {name} ?"
+
 #: components/views/form-view.tsx
 msgid "Move {field} down"
 msgstr "Descendre {field}"
@@ -9468,10 +9495,6 @@ msgstr "Déplacer à gauche"
 msgid "Move north"
 msgstr "Vers le nord"
 
-#: lib/errors.ts
-msgid "Move or delete the bases of this workspace first"
-msgstr "Déplacez ou supprimez d’abord les bases de cet espace"
-
 #: components/shell/sidebar.tsx
 msgid "Move out of folder"
 msgstr "Retirer du dossier"
@@ -9489,6 +9512,14 @@ msgstr "Mettre des lignes à la corbeille et les en sortir."
 msgid "Move south"
 msgstr "Vers le sud"
 
+#: components/settings/base-workspace.tsx
+msgid "Move the base"
+msgstr "Déplacer la base"
+
+#: lib/errors.ts
+msgid "Move the bases of this workspace first, or delete them permanently: those in the trash count too"
+msgstr "Déplacez d’abord les bases de cet espace, ou supprimez-les définitivement : celles de la corbeille comptent aussi"
+
 #: components/views/map-view.tsx
 msgid "Move the map"
 msgstr "Déplacer la carte"
@@ -9500,6 +9531,10 @@ msgstr "Descendre la ligne"
 #: components/grid/grid-menu.tsx
 msgid "Move the row up"
 msgstr "Monter la ligne"
+
+#: components/settings/base-workspace.tsx
+msgid "Move to"
+msgstr "Déplacer vers"
 
 #: components/shell/sidebar.tsx
 msgid "Move to {name}"
@@ -9602,6 +9637,10 @@ msgstr "Nom de l’étape {n}"
 #: components/admin/sign-in-trail.tsx
 msgid "Name of the instance"
 msgstr "Nom de l’instance"
+
+#: components/shell/workspace-teams.tsx
+msgid "Name of the team"
+msgstr "Nom de l’équipe"
 
 #: components/shell/workspace-page.tsx
 msgid "Name of the workspace"
@@ -9763,7 +9802,7 @@ msgstr "Nouvelle étape"
 msgid "New table in {name}"
 msgstr "Nouvelle table dans {name}"
 
-#: components/shell/workspace-page.tsx
+#: components/shell/workspace-teams.tsx
 msgid "New team"
 msgstr "Nouvelle équipe"
 
@@ -9973,6 +10012,7 @@ msgstr "Aucune base pour l’instant."
 msgid "No base yet. Give them a role on one below."
 msgstr "Aucune base pour l’instant. Donnez-lui un rôle sur l’une d’elles ci-dessous."
 
+#: components/shell/home-page.tsx
 #: components/shell/sidebar.tsx
 #: components/shell/workspace-page.tsx
 msgid "No bases yet."
@@ -10301,6 +10341,10 @@ msgstr "Aucune table."
 msgid "No tables yet"
 msgstr "Aucune table pour l’instant"
 
+#: components/shell/workspace-teams.tsx
+msgid "No team yet."
+msgstr "Aucune équipe pour l’instant."
+
 #: components/admin/scim-tab.tsx
 msgid "No token yet. Create one below and give it to your identity provider, which adds and updates accounts and groups with it."
 msgstr "Aucun jeton pour l’instant. Créez-en un ci-dessous et donnez-le à votre fournisseur d’identité, qui ajoute et met à jour les comptes et les groupes avec lui."
@@ -10338,6 +10382,10 @@ msgstr "Personne ne peut les gérer : le compte de chaque propriétaire est dé
 #: components/admin/roles-tab.tsx
 msgid "Nobody holds it. Invitations already answered or expired that named it go with it."
 msgstr "Personne ne le détient. Les invitations déjà acceptées ou expirées qui le nommaient partent avec lui."
+
+#: components/shell/workspace-teams.tsx
+msgid "Nobody is in it yet."
+msgstr "Personne n’en fait encore partie."
 
 #: components/admin/health-tab.tsx
 msgid "Node.js, up for"
@@ -10698,6 +10746,10 @@ msgstr "Sur cet écran"
 #: components/admin/notify-common.tsx
 msgid "Once a day"
 msgstr "Une fois par jour"
+
+#: components/shell/workspace-page.tsx
+msgid "Once it holds no base. A base in the trash still counts until it is deleted permanently."
+msgstr "Quand il ne contient plus aucune base. Une base dans la corbeille compte encore, jusqu’à sa suppression définitive."
 
 #: components/fields/field-meta.tsx
 msgid "One line of text"
@@ -11076,7 +11128,7 @@ msgstr "Appartient à {owners}"
 
 #: components/admin/webhooks-tab.tsx
 #: components/settings/role-label.ts
-#: components/shell/workspace-page.tsx
+#: components/shell/workspace-members.tsx
 msgid "Owner"
 msgstr "Propriétaire"
 
@@ -12019,7 +12071,7 @@ msgstr "Recharger la page"
 #: components/reviews/review-lines.tsx
 #: components/settings/base-settings.tsx
 #: components/settings/notification-preferences.tsx
-#: components/shell/workspace-page.tsx
+#: components/shell/workspace-members.tsx
 #: components/table/automations-page.tsx
 #: components/table/view-tools.tsx
 msgid "Remove"
@@ -12033,6 +12085,7 @@ msgstr "Retirer {base}"
 #: components/admin/base-admin-members.tsx
 #: components/admin/group-page.tsx
 #: components/settings/base-settings.tsx
+#: components/shell/workspace-members.tsx
 #: components/views/form-files.tsx
 msgid "Remove {name}"
 msgstr "Retirer {name}"
@@ -12042,6 +12095,10 @@ msgstr "Retirer {name}"
 #: components/settings/base-settings.tsx
 msgid "Remove {name} from {base}?"
 msgstr "Retirer {name} de {base} ?"
+
+#: components/shell/workspace-members.tsx
+msgid "Remove {name} from this workspace?"
+msgstr "Retirer {name} de cet espace ?"
 
 #: components/admin/account-actions.tsx
 msgid "Remove {name}'s account manager role?"
@@ -12215,6 +12272,18 @@ msgstr "Renommer la table"
 #: components/dashboards/dashboard-board.tsx
 msgid "Rename the dashboard"
 msgstr "Renommer le tableau de bord"
+
+#: components/shell/workspace-teams.tsx
+msgid "Rename the team"
+msgstr "Renommer l’équipe"
+
+#: components/shell/workspace-teams.tsx
+msgid "Rename the team {name}"
+msgstr "Renommer l’équipe {name}"
+
+#: components/shell/workspace-page.tsx
+msgid "Rename the workspace"
+msgstr "Renommer l’espace"
 
 #: components/table/view-tabs.tsx
 msgid "Rename view"
@@ -12577,6 +12646,10 @@ msgstr "Rôle de {name}"
 #: components/settings/person-event-labels.ts
 msgid "Role given on a base you own"
 msgstr "Rôle donné sur une base dont vous êtes propriétaire"
+
+#: components/shell/workspace-members.tsx
+msgid "Role of {name}"
+msgstr "Rôle de {name}"
 
 #: components/admin/trails.tsx
 msgid "Role of a group"
@@ -14428,6 +14501,10 @@ msgstr "Arrêtez d’agir en tant que cette personne avant d’utiliser l’admi
 msgid "Stop being an owner of {base}?"
 msgstr "Ne plus être propriétaire de {base} ?"
 
+#: components/shell/workspace-members.tsx
+msgid "Stop being an owner of this workspace?"
+msgstr "Ne plus être propriétaire de cet espace ?"
+
 #: components/public/unsubscribe-page.tsx
 msgid "Stop these emails"
 msgstr "Ne plus recevoir ces e-mails"
@@ -14744,6 +14821,10 @@ msgstr "Les tables que vous créez, et les colonnes que vous y ajoutez, sont éc
 msgid "Tables, folders, fields, status circuits and locked views."
 msgstr "Les tables, dossiers, champs, circuits d’état et vues verrouillées."
 
+#: components/shell/workspace-teams.tsx
+msgid "Take {name} out of {team}"
+msgstr "Retirer {name} de {team}"
+
 #: components/admin/permission-labels.ts
 msgid "Take a circuit's steps"
 msgstr "Franchir les étapes d’un circuit"
@@ -14781,7 +14862,7 @@ msgstr "Tâches"
 msgid "Teal"
 msgstr "Turquoise"
 
-#: components/shell/workspace-page.tsx
+#: components/shell/workspace-teams.tsx
 msgid "Teams"
 msgstr "Équipes"
 
@@ -15915,6 +15996,10 @@ msgstr "La table, ses vues et les liens vers elle vont dans la corbeille de la b
 msgid "The table's status circuit changed while it was being copied. Try again"
 msgstr "Le circuit d’état de la table a changé pendant sa copie. Réessayez"
 
+#: components/settings/base-workspace.tsx
+msgid "The teams of the workspace it leaves lose their roles on it and on its tables. Its members and the instance’s groups keep theirs, and its members join the other workspace."
+msgstr "Les équipes de l’espace qu’elle quitte perdent leurs rôles sur elle et sur ses tables. Ses membres et les groupes de l’instance gardent les leurs, et ses membres rejoignent l’autre espace."
+
 #: components/fields/formula-docs.ts
 msgid "The text in lower case."
 msgstr "Le texte en minuscules."
@@ -16142,6 +16227,10 @@ msgstr "La personne garde son compte et ses bases, et n’ouvre plus l’Adminis
 msgid "They keep their role on each table the base holds now, and no longer hold it on the base: a table made later is not theirs until someone gives it to them."
 msgstr "Cette personne garde son rôle sur chaque table que la base contient aujourd’hui, et ne l’a plus sur la base : une table créée plus tard ne sera la sienne que si quelqu’un la lui donne."
 
+#: components/shell/workspace-members.tsx
+msgid "They leave its teams, and lose at once what a team gave them. The roles of their own on its bases stay."
+msgstr "La personne quitte ses équipes et perd aussitôt ce qu’une équipe lui donnait. Ses propres rôles sur les bases de l’espace restent."
+
 #: components/admin/account-bases.tsx
 #: components/admin/base-admin-members.tsx
 msgid "They lose their own role on the base and its tables at once, and their open pages reload. A role a group gives them stays."
@@ -16267,6 +16356,10 @@ msgstr "Cette base a des tables dont l’hôte de source n’est pas autorisé."
 #: components/shell/base-home.tsx
 msgid "This base is empty."
 msgstr "Cette base est vide."
+
+#: components/settings/base-workspace.tsx
+msgid "This base is in {name}. You can move it to another workspace you own."
+msgstr "Cette base est dans {name}. Vous pouvez la déplacer vers un autre espace dont vous êtes propriétaire."
 
 #: components/shell/not-shared.tsx
 msgid "This base is not available."
@@ -16948,6 +17041,10 @@ msgstr "Jusqu’à"
 #: components/reviews/review-lines.tsx
 msgid "To answer"
 msgstr "À revoir"
+
+#: components/shell/workspace-page.tsx
+msgid "To bring a base you own here, open its settings and choose this workspace."
+msgstr "Pour amener ici une base dont vous êtes propriétaire, ouvrez ses réglages et choisissez cet espace."
 
 #: components/admin/sign-in-trail.tsx
 msgid "To change a second factor"
@@ -18230,7 +18327,9 @@ msgstr "sans valeurs"
 msgid "Work in the background and live connections"
 msgstr "Travail en arrière-plan et connexions en direct"
 
+#: components/settings/base-workspace.tsx
 #: components/shell/home-page.tsx
+#: components/shell/new-base-page.tsx
 #: components/shell/sidebar.tsx
 #: components/shell/workspace-page.tsx
 msgid "Workspace"
@@ -18377,6 +18476,10 @@ msgstr "Vous ne pouvez donner qu’un rôle qui ne donne pas plus que le vôtre"
 msgid "You can leave this page: the import goes on and stays in the jobs menu."
 msgstr "Vous pouvez quitter cette page : l’import continue et reste dans le menu des tâches."
 
+#: components/settings/base-workspace.tsx
+msgid "You can move this base to another workspace you own."
+msgstr "Vous pouvez déplacer cette base vers un autre espace dont vous êtes propriétaire."
+
 #: lib/errors.ts
 msgid "You cannot act as this person"
 msgstr "Vous ne pouvez pas agir en tant que cette personne"
@@ -18396,6 +18499,10 @@ msgstr "Vous n’avez encore aucune base à partager."
 #: components/shell/pending-invitations.tsx
 msgid "You joined {base}"
 msgstr "Vous avez rejoint {base}"
+
+#: components/shell/workspace-members.tsx
+msgid "You no longer manage its members and its teams. Only another owner can make you an owner again."
+msgstr "Vous ne gérez plus ses membres ni ses équipes. Seul un autre propriétaire peut vous rendre ce rôle."
 
 #: components/admin/admin-shell.tsx
 msgid "You read Administration as an auditor: every page is open to you, and nothing in it can be changed. What you export is written to the change trail under your name."

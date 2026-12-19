@@ -289,7 +289,6 @@ export const ACCOUNT_COLUMNS: Readonly<
   "webhooks.created_by": { out: ON_WRITES },
   "workspace_members.user_id": { in: "memberships" },
   "workspaces.created_by": { out: ON_WRITES },
-  "workspaces.deleted_by": { out: ON_WRITES },
 };
 
 /** The long lists of the file, in the order it writes them. */

@@ -110,6 +110,7 @@ import {
 } from "./engine.js";
 import { createFolder, listFolders, moveTableToFolder } from "./folders.js";
 import { liveAttribution } from "./attributions.js";
+import { groupsOpenTo } from "./group-roles.js";
 import { liveBase, liveTable, liveView } from "./live.js";
 import { postgresCode } from "./pg-error.js";
 import { addRelation, setLinks } from "./relations.js";
@@ -131,6 +132,7 @@ import { removeBase } from "./tables.js";
 import { sqlArray } from "../auth/delegated.js";
 import type { FileStore } from "../files/index.js";
 import { createView } from "./views.js";
+import { type BasePlace, enrolHolders } from "./workspaces.js";
 import { ZipError, type ZipReader, ZipWriter } from "./zip.js";
 import { exactInstant } from "../trail-cursor.js";
 
@@ -1503,18 +1505,23 @@ async function restoreMembers(
   }
   report.members += grants.size + held.size;
   if (grants.size === 0) return held;
-  await withAudit(db, { userId: restoring.userId, source: "snapshot" }, (tx) =>
-    tx
-      .insertInto("attributions")
-      .values(
-        [...grants].map(([userId, given]) => ({
-          userId,
-          ...given,
-          scope: "base" as const,
-          scopeId: baseId,
-        })),
-      )
-      .execute(),
+  await withAudit(
+    db,
+    { userId: restoring.userId, source: "snapshot" },
+    async (tx) => {
+      await tx
+        .insertInto("attributions")
+        .values(
+          [...grants].map(([userId, given]) => ({
+            userId,
+            ...given,
+            scope: "base" as const,
+            scopeId: baseId,
+          })),
+        )
+        .execute();
+      await enrolHolders(tx, baseId);
+    },
   );
   return held;
 }
@@ -1555,25 +1562,10 @@ async function restoreGroups(
     }),
   ];
   if (named.length === 0) return;
-  const baseSpace = await db
-    .selectFrom("bases")
-    .select("workspaceId")
-    .where("id", "=", baseId)
-    .executeTakeFirst();
-  const here = new Set(
-    (
-      await db
-        .selectFrom("groups")
-        .select(["id", "workspaceId"])
-        .where("id", "in", [...new Set(named.map((item) => item.group))])
-        .execute()
-    )
-      .filter(
-        (group) =>
-          group.workspaceId === null ||
-          group.workspaceId === baseSpace?.workspaceId,
-      )
-      .map((group) => group.id),
+  const here = await groupsOpenTo(
+    db,
+    baseId,
+    named.map((item) => item.group),
   );
   const given = named.flatMap((item) => {
     const role = givenBack(item.role, restoring.made);
@@ -2049,6 +2041,8 @@ async function restoreComments(
 /** What an import is given beside its snapshot. */
 type ImportOptions = {
   name?: string;
+  /** The workspace the base goes into (`workspaceForNewBase`). */
+  place?: BasePlace;
   onCreated?: (tx: AuditTx, id: string) => Promise<void>;
   onProgress?: (done: number, total: number | null) => Promise<void>;
   /**
@@ -2147,6 +2141,7 @@ export async function importBaseSnapshot(
     {
       name: input.name ?? parsed.base.name,
       description: parsed.base.description,
+      ...input.place,
     },
     input.onCreated,
   );

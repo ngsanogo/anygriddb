@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { workspaceGroups } from "../../lib/workspace-groups";
+import { useWorkspaces } from "../../lib/workspaces";
 import {
   type Dispatch,
   type SetStateAction,
@@ -104,8 +105,41 @@ type Dialog =
 export function useInvalidateCatalog() {
   const queryClient = useQueryClient();
   const api = useTRPC();
-  return () =>
-    queryClient.invalidateQueries({ queryKey: api.catalog.list.queryKey() });
+  return async () => {
+    // A workspace's page and the navigation list the same bases under it.
+    await Promise.all(
+      [
+        api.catalog.list.queryKey(),
+        api.catalog.workspaces.queryKey(),
+        api.catalog.workspace.pathKey(),
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    );
+  };
+}
+
+/** A workspace's name over its bases, a link for whoever is in it. */
+function WorkspaceHeading(props: {
+  id: string;
+  name: string | null;
+  inIt: boolean;
+}) {
+  const { t } = useLingui();
+  const line =
+    "mt-2 flex min-h-6 items-center px-1 text-xs font-medium text-muted-foreground";
+  const name = <span className="truncate">{props.name ?? t`Workspace`}</span>;
+  if (!props.inIt) return <p className={line}>{name}</p>;
+  return (
+    <Link
+      to="/w/$workspaceId"
+      params={{ workspaceId: props.id }}
+      aria-label={
+        props.name ? t`Workspace ${{ name: props.name }}` : t`Workspace`
+      }
+      className={cn(line, "hover:underline")}
+    >
+      {name}
+    </Link>
+  );
 }
 
 /** One table line in the sidebar, at the root or inside a folder. */
@@ -323,6 +357,7 @@ export function Sidebar({
     },
   });
   const bases = catalog.data ?? [];
+  const workspaces = useWorkspaces().data ?? [];
   const shortcuts = useShortcuts();
   const { pinned } = resolveShortcuts(bases, shortcuts.data);
 
@@ -636,20 +671,15 @@ export function Sidebar({
           </div>
         ) : null}
         <ul className="flex flex-col gap-0.5">
-          {workspaceGroups(bases).map((group) => (
+          {workspaceGroups(bases, workspaces).map((group) => (
             <li key={group.id}>
-              <Link
-                to="/w/$workspaceId"
-                params={{ workspaceId: group.id }}
-                aria-label={
-                  group.name
-                    ? t`Workspace ${{ name: group.name }}`
-                    : t`Workspace`
-                }
-                className="mt-2 flex min-h-6 items-center truncate px-1 text-xs font-medium text-muted-foreground hover:underline"
-              >
-                {group.name ?? t`Workspace`}
-              </Link>
+              <WorkspaceHeading
+                id={group.id}
+                name={group.name}
+                // Someone whom a group or a table brings to a base is not
+                // in its workspace: its page would answer them nothing.
+                inIt={group.role !== null}
+              />
               <ul className="flex flex-col gap-0.5">
                 {group.bases.map((base) => (
                   <SidebarBase

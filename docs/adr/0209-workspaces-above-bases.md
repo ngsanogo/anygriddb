@@ -1,6 +1,6 @@
 # 0209 — Workspaces above bases
 
-- Status: Accepted
+- Status: Accepted; amended by 0213
 - Date: 2026-12-17
 
 ## Context

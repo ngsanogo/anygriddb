@@ -31,7 +31,7 @@ import {
   ERASED_USER_ID,
   type TakenBases,
 } from "./data/erasure.js";
-import { soleOwnerBases } from "./data/members.js";
+import { soleOwnerBases } from "./data/base-owners.js";
 import type { Env } from "./env.js";
 import type { FileStore } from "./files/index.js";
 import { resolveOidc } from "./integrations/oidc.js";
