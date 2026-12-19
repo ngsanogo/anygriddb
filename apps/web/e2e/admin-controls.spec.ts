@@ -1005,7 +1005,9 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(
       page.getByText(`Editor, through the group Team ${stamp}`),
     ).toBeVisible();
-    await page.getByRole("button", { name: baseName }).click();
+    // Exact: the navigation has a "Pin" button of the base's name too, once
+    // it has read the name given above.
+    await page.getByRole("button", { name: baseName, exact: true }).click();
     await expect(page.getByText(`Group Team ${stamp}`).first()).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
 
