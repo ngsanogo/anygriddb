@@ -65,6 +65,8 @@ Nothing to do before or after the upgrade.
 - An empty table, and a search or a filter that leaves no row, say so on a
   phone, in a kanban, a gallery, a list, a timeline, a map and a public
   link, as the grid already did.
+- A chart with no row to count says so, and is drawn as soon as its table
+  has one.
 - A calendar whose dates keep a time counts each day's rows, in the
   reader's time zone, as one whose dates are days already did.
 - A link to a row opens it when its table is already on screen. One to a
