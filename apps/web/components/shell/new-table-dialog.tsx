@@ -11,6 +11,7 @@ import { useState, type SubmitEvent } from "react";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { FileUp } from "lucide-react";
 import { useNeeds } from "../../lib/form-needs";
 import { Refusal, useAction } from "./dialogs";
 
@@ -62,6 +63,8 @@ export function NewTableDialog(props: {
     name: string;
     columns: ReturnType<typeof newTableColumns>;
   }) => unknown;
+  /** Makes the table from a file instead, for who may import one. */
+  onImport?: () => void;
 }) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
@@ -78,6 +81,7 @@ function NewTableForm(props: {
     name: string;
     columns: ReturnType<typeof newTableColumns>;
   }) => unknown;
+  onImport?: () => void;
 }) {
   const { t } = useLingui();
   const { run, refusal } = useAction();
@@ -157,6 +161,17 @@ function NewTableForm(props: {
           </span>
         </label>
       </fieldset>
+      {props.onImport ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          <p className="text-sm text-muted-foreground">
+            {t`Are the rows already in a CSV, Excel, or JSON file?`}
+          </p>
+          <Button size="sm" variant="outline" onClick={props.onImport}>
+            <FileUp className="h-4 w-4" aria-hidden />
+            {t`Import a file`}
+          </Button>
+        </div>
+      ) : null}
       <Refusal text={needs.said ?? refusal} />
       <DialogFooter>
         <Button variant="ghost" onClick={() => props.onOpenChange(false)}>

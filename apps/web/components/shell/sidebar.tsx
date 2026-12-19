@@ -859,6 +859,17 @@ export function Sidebar({
         <NewTableDialog
           open
           onOpenChange={(open) => !open && setDialog(null)}
+          onImport={
+            grants(dialog.base.role, "data.import")
+              ? () => {
+                  setDialog(null);
+                  void navigate({
+                    to: "/b/$baseId/import",
+                    params: { baseId: dialog.base.id },
+                  });
+                }
+              : undefined
+          }
           title={t`New table in ${{ name: dialog.base.name }}`}
           onCreate={async ({ name, columns }) => {
             const created = await trpc.catalog.createTable.mutate({

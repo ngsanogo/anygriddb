@@ -59,6 +59,7 @@ import { ADD_FIELD_WIDTH, gutterWidth } from "./margin-column";
 import { RowsError } from "./rows-error";
 import { cellId, GridSelection, useEditedRowId, type Cell } from "./selection";
 import { SelectionSummaryBar } from "./selection-summary";
+import { useAddedRow } from "./use-added-row";
 import { useCellMenus } from "./use-cell-menus";
 import { useCellPointer } from "./use-cell-pointer";
 import { useFieldMove } from "./use-field-move";
@@ -97,12 +98,13 @@ type GridProps = {
   aggregatesFailed?: boolean;
   presence: readonly Presence[];
   onActiveCell: (rowId: string | undefined, column: string | undefined) => void;
-  onAddRow: () => Promise<void>;
+  /** Adds a row and names it; nothing when it is filled apart first. */
+  onAddRow: () => Promise<string | undefined>;
   onInsertRows: (rows: Array<Record<string, CellValue>>) => Promise<void>;
   onDeleteRows: (rowIds: string[]) => Promise<void>;
   onDuplicateRows: (rowIds: string[]) => Promise<void>;
   /** A new row just above or just below another; unset where rows have no order of their own. */
-  onInsertBeside?: (place: RowPlace) => Promise<void>;
+  onInsertBeside?: (place: RowPlace) => Promise<string | undefined>;
   /**
    * Rows put beside another by hand, and where they were (`back`, for
    * undo); unset while the view sorts or groups its rows, or where they
@@ -365,7 +367,8 @@ export function GridView(props: GridProps) {
       }
       const grid = scroller.current;
       if (!grid) return;
-      if (active) {
+      // A cell whose row or field went is named no more.
+      if (active && active.r < visibleRowIndexes.length && column) {
         grid.setAttribute(
           "aria-activedescendant",
           cellId(gridId, active.r, active.c),
@@ -432,6 +435,7 @@ export function GridView(props: GridProps) {
     [visibleRowIndexes, items, rowVirtualizer, columnVirtualizer, frozenCount],
   );
 
+  const addLine = useRef<HTMLButtonElement>(null);
   const { openFieldMenu, menuClosed, askedWidth, askWidth, widthClosed } =
     useCellMenus({ scroller, scrollTo });
   const { startEdit, endEdit, onKeyDown } = useGridKeys({
@@ -442,9 +446,25 @@ export function GridView(props: GridProps) {
     scroller,
     scrollTo,
     canEdit: props.canEdit,
+    goToAddLine: canAdd
+      ? () => {
+          rowVirtualizer.scrollToIndex(items.length - 1, { align: "auto" });
+          addLine.current?.focus({ preventScroll: true });
+        }
+      : undefined,
     clearRange,
     fillDown,
     openFieldMenu,
+  });
+  const { goToAdded, holdKey } = useAddedRow({
+    selection,
+    columns,
+    rows,
+    visibleRowIndexes,
+    scroller,
+    addLine,
+    scrollTo,
+    startEdit,
   });
   const pointer = useCellPointer({ selection, scroller, applyFill });
 
@@ -615,7 +635,9 @@ export function GridView(props: GridProps) {
             // A control that takes the keyboard among the columns that
             // scroll is brought clear of those that stay, not under them.
             style={{ scrollPaddingLeft: gutter + frozenWidth }}
-            onKeyDown={onKeyDown}
+            onKeyDown={(event) => {
+              if (!holdKey(event)) onKeyDown(event);
+            }}
             onCopy={onCopy}
             onPaste={(event) => void onPaste(event)}
           >
@@ -704,8 +726,17 @@ export function GridView(props: GridProps) {
                         frozenCount={frozenCount}
                         adding={addingRow.busy}
                         onAdd={() =>
-                          void addingRow.guard(() => props.onAddRow())
+                          void addingRow.guard(() => goToAdded(props.onAddRow))
                         }
+                        button={addLine}
+                        onUp={() => {
+                          const r = visibleRowIndexes.length - 1;
+                          if (r < 0) return;
+                          const c = selection.getState().active?.c ?? 0;
+                          selection.update({ active: { r, c }, anchor: null });
+                          scrollTo({ r, c });
+                          scroller.current?.focus({ preventScroll: true });
+                        }}
                       />
                     );
                   }
@@ -756,7 +787,9 @@ export function GridView(props: GridProps) {
             canAdd={canAdd}
             canDelete={canDelete}
             onInsertBeside={
-              onInsertBeside ? (place) => void onInsertBeside(place) : undefined
+              onInsertBeside
+                ? (place) => void goToAdded(() => onInsertBeside(place))
+                : undefined
             }
             onMove={
               onMoveRows

@@ -25,6 +25,8 @@ export function useGridKeys(input: {
   scroller: RefObject<HTMLDivElement | null>;
   scrollTo: (cell: Cell) => void;
   canEdit: boolean;
+  /** Puts the keyboard on the line that adds a row; unset without one. */
+  goToAddLine: (() => void) | undefined;
   clearRange: () => Promise<void>;
   fillDown: (range: Range) => Promise<void>;
   openFieldMenu: (cell: Cell) => void;
@@ -104,6 +106,7 @@ export function useGridKeys(input: {
       active,
       rows: rowCount,
       columns: columns.length,
+      adds: input.goToAddLine !== undefined,
     });
     if (!action || !active) {
       if (action?.kind === "move") {
@@ -117,6 +120,10 @@ export function useGridKeys(input: {
       case "move":
         event.preventDefault();
         move(action.cell, action.extend);
+        return;
+      case "addLine":
+        event.preventDefault();
+        input.goToAddLine?.();
         return;
       case "leave":
         // The key is the browser's unless the grid found where to go.

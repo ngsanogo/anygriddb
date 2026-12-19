@@ -15,6 +15,8 @@ export type GridKeyAction =
   | { kind: "move"; cell: Cell; extend: boolean }
   /** Tab past a row's end: the focus leaves the grid, forward or backward. */
   | { kind: "leave"; backward: boolean }
+  /** Down from the last row: the line that adds one takes the keyboard. */
+  | { kind: "addLine" }
   /** The active cell is edited; a typed character starts its new text. */
   | { kind: "edit"; text?: string }
   /** The active row opens in its panel. */
@@ -40,6 +42,7 @@ const PAGE = 15;
  * the grid past its ends; Enter and F2 edit, Shift Enter and Space open
  * the row; Delete empties the range; Ctrl D fills it down, Ctrl A takes
  * every cell; Alt Down opens the field's menu; a character starts typing.
+ * Down from the last row goes to the line that adds one.
  * Nothing for any other key.
  */
 export function gridKeyAction(
@@ -50,6 +53,8 @@ export function gridKeyAction(
     /** How many rows and fields the sheet shows. */
     rows: number;
     columns: number;
+    /** A line under the last row adds one. */
+    adds: boolean;
   },
 ): GridKeyAction | null {
   const { active } = state;
@@ -72,6 +77,9 @@ export function gridKeyAction(
         extend,
       };
     case "ArrowDown":
+      if (state.adds && !mod && !extend && active.r >= lastRow) {
+        return { kind: "addLine" };
+      }
       return {
         kind: "move",
         cell: { r: mod ? lastRow : active.r + 1, c: active.c },

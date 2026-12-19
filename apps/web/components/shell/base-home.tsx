@@ -1,6 +1,7 @@
 import { Button } from "@anygriddb/ui";
 import {
   Code2,
+  FileUp,
   History,
   LayoutDashboard,
   Plus,
@@ -11,7 +12,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { formatDate } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
-import { useCatalog } from "../../lib/session";
+import { useCatalog, useSession } from "../../lib/session";
 import { resolveShortcuts } from "../../lib/shortcut-list";
 import { useShortcuts } from "../../lib/shortcuts";
 import { trpc } from "../../lib/trpc";
@@ -31,12 +32,16 @@ export function BaseHome({ baseId }: { baseId: string }) {
   const { t } = useLingui();
   const navigate = useNavigate();
   const catalog = useCatalog();
+  const session = useSession();
   const invalidate = useInvalidateCatalog();
   const { locale } = useLocale();
   const shortcuts = useShortcuts();
   const [creating, setCreating] = useState(false);
   const base = catalog.data?.find((item) => item.id === baseId);
   const manage = grants(base?.role, "schema.manage");
+  const mayImport = manage && grants(base?.role, "data.import");
+  const importFile = () =>
+    void navigate({ to: "/b/$baseId/import", params: { baseId } });
   const { recent } = resolveShortcuts(catalog.data ?? [], shortcuts.data);
   const recentHere = recent
     .filter((item) => item.base.id === baseId)
@@ -148,16 +153,32 @@ export function BaseHome({ baseId }: { baseId: string }) {
           <EmptyState
             title={t`This base is empty.`}
             description={
-              manage
-                ? t`Add a table to start keeping rows, or connect a client database from administration.`
-                : t`This base has no tables yet.`
+              mayImport
+                ? t`Add a table to start keeping rows, or make one from a CSV, Excel, or JSON file.`
+                : manage
+                  ? t`Add a table to start keeping rows.`
+                  : t`This base has no tables yet.`
             }
             action={
               manage ? (
-                <Button onClick={() => setCreating(true)}>
-                  <Plus className="h-4 w-4" aria-hidden />
-                  {t`Add a table`}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => setCreating(true)}>
+                    <Plus className="h-4 w-4" aria-hidden />
+                    {t`Add a table`}
+                  </Button>
+                  {mayImport ? (
+                    <Button variant="outline" onClick={importFile}>
+                      <FileUp className="h-4 w-4" aria-hidden />
+                      {t`Import a file`}
+                    </Button>
+                  ) : null}
+                  {session.data?.isAdmin ||
+                  session.data?.instanceRoles.includes("source_manager") ? (
+                    <Button asChild variant="outline">
+                      <Link to="/admin/sources">{t`Connect a database`}</Link>
+                    </Button>
+                  ) : null}
+                </div>
               ) : undefined
             }
           />
@@ -198,6 +219,7 @@ export function BaseHome({ baseId }: { baseId: string }) {
       <NewTableDialog
         open={creating}
         onOpenChange={setCreating}
+        onImport={mayImport ? importFile : undefined}
         title={t`New table in ${{ name: base.name }}`}
         onCreate={async ({ name, columns }) => {
           const created = await trpc.catalog.createTable.mutate({

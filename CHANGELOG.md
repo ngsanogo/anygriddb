@@ -8,6 +8,19 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- A row added in the grid, at its end or beside another, takes the cursor:
+  what is typed next is written in it, without a click. Down from the last
+  row goes to the line that adds one, and Up comes back.
+- An empty base, and the dialog that makes a table, offer to import a CSV,
+  Excel, or JSON file. It was only in the menu beside a base's name.
+
+### Fixed
+
+- The guided tour no longer opens over the first row someone adds, where it
+  took what they were typing. It waits for a table that opens with rows.
+
 ## 0.29.10 - 2026-12-20
 
 Nothing to do before or after the upgrade.
