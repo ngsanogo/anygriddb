@@ -19,6 +19,7 @@ describe("made names", () => {
     expect(acceptedLocale("de-DE,de;q=0.9,en;q=0.8,fr;q=0.7")).toBe("de");
     expect(acceptedLocale("de-AT")).toBe("de");
     expect(acceptedLocale("es-MX,en;q=0.5")).toBe("es");
+    expect(acceptedLocale("pt-BR,en;q=0.8")).toBe("pt");
     expect(acceptedLocale("en;q=0.5, fr;q=0.8")).toBe("fr");
     expect(acceptedLocale("EN-gb")).toBe("en");
     expect(acceptedLocale("fr;q=0, en")).toBe("en");
@@ -91,6 +92,18 @@ describe("made names, each language whole", () => {
     ]).toEqual(["es", "Cuadrícula", "Campo", "Nombre", "Vista", "Cuenta"]);
     expect(es.copy("Plan", 2)).toBe("Plan (copia 2)");
     expect(es.automation("Cerrar")).toBe("Automatización «Cerrar»");
+    const pt = madeNames("pt");
+    expect([
+      pt.locale,
+      pt.grid,
+      pt.field,
+      pt.name,
+      pt.view,
+      pt.account,
+    ]).toEqual(["pt", "Grelha", "Campo", "Nome", "Vista", "Conta"]);
+    expect(pt.copy("Plano")).toBe("Plano (cópia)");
+    expect(pt.restored("Plano")).toBe("Plano (restaurada)");
+    expect(pt.automation("Fechar")).toBe("Automatização «Fechar»");
   });
 });
 

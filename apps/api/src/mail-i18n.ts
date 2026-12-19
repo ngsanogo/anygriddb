@@ -86,6 +86,7 @@ function tableQuoted(locale: MailLocale, tableName: string): string {
     fr: `«\u00a0${tableName}\u00a0»`,
     de: `„${tableName}“`,
     es: `«${tableName}»`,
+    pt: `«${tableName}»`,
   });
 }
 
@@ -152,6 +153,25 @@ const NOTIFICATION_SUBJECTS: Record<
     acting_as_bases: () =>
       `Un administrador actúa como otra persona en sus bases`,
   },
+  pt: {
+    mention: (table) => `Foi mencionado em ${tableQuoted("pt", table)}`,
+    reply: (table) => `Nova resposta em ${tableQuoted("pt", table)}`,
+    assigned: (table) =>
+      `Foi-lhe atribuída uma linha em ${tableQuoted("pt", table)}`,
+    automation: (table) => `Automatização em ${tableQuoted("pt", table)}`,
+    webhook_disabled: (table) =>
+      `Webhook desativado em ${tableQuoted("pt", table)}`,
+    row_changed: (table, name) =>
+      `Uma linha selada de ${tableQuoted("pt", table)} mudou fora de ${name}`,
+    role_given: (table) => `Um papel mudou em ${tableQuoted("pt", table)}`,
+    owner_named: (table) => `Novo proprietário em ${tableQuoted("pt", table)}`,
+    account_locked: () => `Uma conta foi bloqueada`,
+    admin_access: (table) =>
+      `Um administrador abriu ${tableQuoted("pt", table)}`,
+    acting_as: () => `Um administrador está a agir como si`,
+    acting_as_bases: () =>
+      `Um administrador está a agir como outra pessoa nas suas bases`,
+  },
   fr: {
     mention: (table) =>
       `Vous avez été mentionné dans ${tableQuoted("fr", table)}`,
@@ -180,6 +200,7 @@ const NOTIFICATION_FOOTER: Record<MailLocale, string> = {
   fr: "Vous recevez cet email selon vos préférences de notification.",
   de: "Sie erhalten diese E-Mail aufgrund Ihrer Benachrichtigungseinstellungen.",
   es: "Recibe este correo por sus preferencias de notificación.",
+  pt: "Recebe este e-mail devido às suas preferências de notificação.",
 };
 
 export function notificationSubject(
@@ -206,6 +227,7 @@ export function unsubscribeLine(locale: MailLocale, url: string): string {
     fr: `Pour ne plus recevoir ce type de message par e-mail immédiat : ${url}`,
     de: `Keine sofortigen E-Mails mehr für diese Art von Hinweis: ${url}`,
     es: `No recibir más correos inmediatos para este tipo de aviso: ${url}`,
+    pt: `Deixar de receber e-mails imediatos para este tipo de aviso: ${url}`,
   });
 }
 
@@ -233,6 +255,7 @@ export function invitationMailSubject(
     fr: `invitation à ${quoted}`,
     de: `Einladung zu ${quoted}`,
     es: `invitación a ${quoted}`,
+    pt: `convite para ${quoted}`,
   });
   return `${voice.name}${subjectSeparator(voice.locale)}${subject}`;
 }
@@ -253,6 +276,7 @@ export function invitationMailBody(
     fr: `${input.inviterName} vous invite sur ${voice.name}.\n\n${note}${input.link}\n\nLe lien expire le ${input.expiresDate}.`,
     de: `${input.inviterName} lädt Sie zu ${voice.name} ein.\n\n${note}${input.link}\n\nDer Link läuft am ${input.expiresDate} ab.`,
     es: `${input.inviterName} le invita a ${voice.name}.\n\n${note}${input.link}\n\nEl enlace caduca el ${input.expiresDate}.`,
+    pt: `${input.inviterName} convida-o para ${voice.name}.\n\n${note}${input.link}\n\nO link expira em ${input.expiresDate}.`,
   });
 }
 
@@ -305,6 +329,15 @@ const ROLE_NAMES: Record<MailLocale, Record<Role, string>> = {
     validator: "validador",
     reader: "lector",
   },
+  pt: {
+    owner: "proprietário",
+    editor: "editor",
+    commenter: "comentador",
+    viewer: "observador",
+    contributor: "contribuidor",
+    validator: "validador",
+    reader: "leitor",
+  },
   fr: {
     owner: "propriétaire",
     editor: "éditeur",
@@ -328,12 +361,14 @@ export function adminAccessMailSubject(
           fr: `un administrateur a ouvert ${quoted}`,
           de: `ein Administrator hat ${quoted} geöffnet`,
           es: `un administrador ha abierto ${quoted}`,
+          pt: `um administrador abriu ${quoted}`,
         })
       : phrase(voice.locale, {
           en: `an administrator gave themselves a role on ${quoted}`,
           fr: `un administrateur s’est donné un rôle sur ${quoted}`,
           de: `ein Administrator hat sich eine Rolle in ${quoted} gegeben`,
           es: `un administrador se ha dado un rol en ${quoted}`,
+          pt: `um administrador atribuiu a si próprio um papel em ${quoted}`,
         });
   return `${voice.name}${subjectSeparator(voice.locale)}${subject}`;
 }
@@ -365,12 +400,17 @@ export function adminAccessMailBody(
       notice.mode === "emergency"
         ? `${notice.adminName}, administrador de ${voice.name}, ha abierto su base ${quoted} sin ser miembro. Puede leerla, sin cambiar nada, hasta el ${when}.`
         : `${notice.adminName}, administrador de ${voice.name}, se ha dado el rol de ${role} en su base ${quoted}. Puede cambiar este rol o retirarlo, como con cualquier miembro.`,
+    pt:
+      notice.mode === "emergency"
+        ? `${notice.adminName}, administrador de ${voice.name}, abriu a sua base ${quoted} sem ser membro. Pode lê-la, sem alterar nada, até ${when}.`
+        : `${notice.adminName}, administrador de ${voice.name}, atribuiu a si próprio o papel de ${role} na sua base ${quoted}. Pode alterar este papel ou retirá-lo, como a qualquer membro.`,
   });
   const close = phrase(voice.locale, {
     en: `The reason they gave:\n${notice.reason}\n\nIt is written to the instance's change trail. The members of the base:\n${link}`,
     fr: `La raison donnée\u00a0:\n${notice.reason}\n\nC’est inscrit au journal des modifications de l’instance. Les membres de la base\u00a0:\n${link}`,
     de: `Der angegebene Grund:\n${notice.reason}\n\nDies ist im Änderungsprotokoll der Instanz festgehalten. Die Mitglieder der Basis:\n${link}`,
     es: `El motivo indicado:\n${notice.reason}\n\nQueda anotado en el registro de cambios de la instancia. Los miembros de la base:\n${link}`,
+    pt: `O motivo indicado:\n${notice.reason}\n\nFica anotado no registo de alterações da instância. Os membros da base:\n${link}`,
   });
   return `${what}\n\n${close}`;
 }
@@ -381,6 +421,7 @@ export function actingAsMailSubject(voice: MailVoice): string {
     fr: "un administrateur agit en tant que vous",
     de: "ein Administrator handelt in Ihrem Namen",
     es: "un administrador actúa como usted",
+    pt: "um administrador está a agir como si",
   })}`;
 }
 
@@ -394,6 +435,7 @@ export function actingAsMailBody(
     fr: `${notice.adminName}, qui administre ${voice.name}, agit en tant que vous jusqu’au ${when}. Les modifications porteront son nom.\n\nLa raison donnée\u00a0:\n${notice.reason}`,
     de: `${notice.adminName}, Administrator von ${voice.name}, handelt bis zum ${when} in Ihrem Namen. Änderungen tragen den Namen dieser Person.\n\nDer angegebene Grund:\n${notice.reason}`,
     es: `${notice.adminName}, administrador de ${voice.name}, actúa como usted hasta el ${when}. Los cambios llevarán el nombre de esa persona.\n\nEl motivo indicado:\n${notice.reason}`,
+    pt: `${notice.adminName}, administrador de ${voice.name}, está a agir como si até ${when}. As alterações terão o nome dessa pessoa.\n\nO motivo indicado:\n${notice.reason}`,
   });
 }
 
@@ -416,6 +458,7 @@ export function actingAsBasesMailSubject(voice: MailVoice): string {
     fr: "un administrateur agit sur vos bases",
     de: "ein Administrator handelt in Ihren Basen",
     es: "un administrador actúa en sus bases",
+    pt: "um administrador está a agir nas suas bases",
   })}`;
 }
 
@@ -430,6 +473,7 @@ export function actingAsBasesMailBody(
     fr: `${notice.adminName}, qui administre ${voice.name}, agit en tant que ${notice.personName} jusqu’au ${when}. Cette personne peut atteindre vos bases suivantes\u00a0:\n${listed}\n\nLa raison donnée\u00a0:\n${notice.reason}\n\nC’est inscrit au journal de connexion de l’instance.`,
     de: `${notice.adminName}, Administrator von ${voice.name}, handelt bis zum ${when} im Namen von ${notice.personName}. Diese Person hat Zugang zu folgenden Ihrer Basen:\n${listed}\n\nDer angegebene Grund:\n${notice.reason}\n\nDies ist im Anmeldeprotokoll der Instanz festgehalten.`,
     es: `${notice.adminName}, administrador de ${voice.name}, actúa como ${notice.personName} hasta el ${when}. Esa persona tiene acceso a estas bases de usted:\n${listed}\n\nEl motivo indicado:\n${notice.reason}\n\nQueda anotado en el registro de inicios de sesión de la instancia.`,
+    pt: `${notice.adminName}, administrador de ${voice.name}, está a agir como ${notice.personName} até ${when}. Essa pessoa tem acesso às seguintes bases suas:\n${listed}\n\nO motivo indicado:\n${notice.reason}\n\nFica anotado no registo de inícios de sessão da instância.`,
   });
 }
 
@@ -439,6 +483,7 @@ export function testMailSubject(voice: MailVoice): string {
     fr: "message de test",
     de: "Testnachricht",
     es: "mensaje de prueba",
+    pt: "mensagem de teste",
   })}`;
 }
 
@@ -448,6 +493,7 @@ export function testMailBody(voice: MailVoice): string {
     fr: "Ce message confirme que cette instance envoie bien ses emails.",
     de: "Diese Nachricht bestätigt, dass diese Instanz E-Mails senden kann.",
     es: "Este mensaje confirma que esta instancia puede enviar correos.",
+    pt: "Esta mensagem confirma que esta instância consegue enviar e-mails.",
   });
 }
 
@@ -458,6 +504,7 @@ export function operatorMailFooter(voice: MailVoice): string {
     fr: `Ce message a été envoyé par un administrateur de votre instance ${voice.name}.`,
     de: `Diese Nachricht wurde von einem Administrator Ihrer Instanz ${voice.name} gesendet.`,
     es: `Este mensaje lo ha enviado un administrador de su instancia ${voice.name}.`,
+    pt: `Esta mensagem foi enviada por um administrador da sua instância ${voice.name}.`,
   });
 }
 
@@ -471,6 +518,7 @@ export function webhookDisabledMailSubject(voice: MailVoice): string {
     fr: "webhook désactivé",
     de: "Webhook deaktiviert",
     es: "webhook desactivado",
+    pt: "webhook desativado",
   })}`;
 }
 
@@ -485,6 +533,7 @@ export function webhookDisabledMailBody(
     fr: `Le webhook ${quoted} a échoué ${limit} fois de suite et a été désactivé. Réactivez-le depuis les réglages de la base.`,
     de: `Der Webhook ${quoted} ist ${limit}-mal hintereinander fehlgeschlagen und wurde deaktiviert. Aktivieren Sie ihn in den Einstellungen der Basis wieder.`,
     es: `El webhook ${quoted} ha fallado ${limit} veces seguidas y se ha desactivado. Vuelva a activarlo desde los ajustes de la base.`,
+    pt: `O webhook ${quoted} falhou ${limit} vezes seguidas e foi desativado. Volte a ativá-lo nas definições da base.`,
   });
 }
 
@@ -548,6 +597,15 @@ export function securityMailSubject(
       sso_linked: "su cuenta se ha vinculado a un proveedor de identidad",
       inactive_soon: "su cuenta se desactivará pronto",
       inactive_disabled: "su cuenta está desactivada",
+    },
+    pt: {
+      locked: "a sua conta está bloqueada",
+      password_changed: "a sua palavra-passe foi alterada",
+      factors_removed: "os seus segundos fatores foram removidos",
+      factor_added: "foi adicionado um segundo fator à sua conta",
+      sso_linked: "a sua conta foi ligada a um fornecedor de identidade",
+      inactive_soon: "a sua conta será desativada em breve",
+      inactive_disabled: "a sua conta está desativada",
     },
   };
   return `${voice.name}${subjectSeparator(voice.locale)}${subjects[voice.locale][notice.kind]}`;
@@ -635,6 +693,31 @@ export function securityMailBody(
         return `Su cuenta de ${voice.name} no se ha usado durante ${String(notice.days)} días: está desactivada y sus tokens de API dejan de funcionar. Los datos se conservan.\n\nPara recuperarla, pida a un administrador que la active de nuevo.`;
     }
   }
+  if (voice.locale === "pt") {
+    const warn = "Se não foi o próprio, avise já o administrador.";
+    switch (notice.kind) {
+      case "locked":
+        return `Após ${String(notice.failures)} tentativas de início de sessão falhadas, a sua conta em ${voice.name} está bloqueada ${notice.until ? `até ${moment(voice.locale, notice.until)}` : "até um administrador a desbloquear"}.\n\nSe não foi o próprio, alguém pode estar a tentar adivinhar a palavra-passe: avise o administrador.`;
+      case "password_changed":
+        return `A palavra-passe da sua conta em ${voice.name} acabou de ser alterada e as outras sessões terminaram.\n\n${warn}`;
+      case "factors_removed":
+        return `Um administrador removeu os segundos fatores da sua conta em ${voice.name} (aplicação de autenticação, chaves de acesso, códigos de recuperação). Configure um de novo no próximo início de sessão.\n\n${warn}`;
+      case "factor_added":
+        return `Acabou de ser adicionado um segundo fator à sua conta em ${voice.name}: ${
+          {
+            totp: "uma aplicação de autenticação",
+            webauthn: "uma chave de acesso",
+            email: "um código por e-mail",
+          }[notice.method]
+        }.\n\n${warn}`;
+      case "sso_linked":
+        return `A sua conta em ${voice.name} acabou de ser ligada a uma identidade do seu fornecedor de identidade, que passa a abrir esta conta.\n\n${warn}`;
+      case "inactive_soon":
+        return `A sua conta em ${voice.name} não é usada há muito tempo. Se não iniciar sessão até ${moment(voice.locale, notice.disableAt)}, será desativada, como qualquer conta sem uso durante ${String(notice.days)} dias nesta instância.\n\nPara a manter, inicie sessão.`;
+      case "inactive_disabled":
+        return `A sua conta em ${voice.name} não foi usada durante ${String(notice.days)} dias: está desativada e os tokens de API deixam de funcionar. Os dados mantêm-se.\n\nPara a recuperar, peça a um administrador que a volte a ativar.`;
+    }
+  }
   const warn = "If it was not you, tell your administrator at once.";
   switch (notice.kind) {
     case "locked":
@@ -715,6 +798,12 @@ const ADMINISTRATION_ROLES: Record<
     account_manager: "rol de gestor de cuentas",
     source_manager: "rol de gestor de fuentes",
   },
+  pt: {
+    support: "papel de suporte",
+    auditor: "papel de auditor",
+    account_manager: "papel de gestor de contas",
+    source_manager: "papel de gestor de fontes",
+  },
 };
 
 export function roleEndingMail(
@@ -735,12 +824,14 @@ export function roleEndingMail(
           fr: `votre ${role} prend bientôt fin`,
           de: `Ihre ${role} endet bald`,
           es: `su ${role} termina pronto`,
+          pt: `o seu ${role} termina em breve`,
         }),
         phrase(voice.locale, {
           en: `Your ${role} on ${voice.name} gives nothing from ${from}.\n\nTo keep it, ask an administrator.\n\n${notice.link}`,
           fr: `Votre ${role} sur ${voice.name} ne donnera plus rien à partir du ${from}.\n\nPour le garder, demandez-le à un administrateur.\n\n${notice.link}`,
           de: `Ihre ${role} in ${voice.name} gilt ab dem ${from} nicht mehr.\n\nUm sie zu behalten, bitten Sie einen Administrator darum.\n\n${notice.link}`,
           es: `Su ${role} en ${voice.name} deja de tener efecto a partir del ${from}.\n\nPara conservarlo, pídaselo a un administrador.\n\n${notice.link}`,
+          pt: `O seu ${role} em ${voice.name} deixa de valer a partir de ${from}.\n\nPara o manter, peça-o a um administrador.\n\n${notice.link}`,
         }),
       );
     }
@@ -750,12 +841,14 @@ export function roleEndingMail(
         fr: `le ${role} donné à ${notice.person} prend bientôt fin`,
         de: `die ${role} von ${notice.person} endet bald`,
         es: `el ${role} de ${notice.person} termina pronto`,
+        pt: `o ${role} de ${notice.person} termina em breve`,
       }),
       phrase(voice.locale, {
         en: `The ${role} of ${notice.person} gives nothing from ${from}.\n\nTo keep it, give it another end, or none, on their page:\n${notice.link}`,
         fr: `Le ${role} donné à ${notice.person} ne donnera plus rien à partir du ${from}.\n\nPour le garder, donnez-lui une autre fin, ou aucune, sur sa page\u00a0:\n${notice.link}`,
         de: `Die ${role} von ${notice.person} gilt ab dem ${from} nicht mehr.\n\nUm sie zu erhalten, legen Sie auf der Seite der Person ein anderes Enddatum fest oder keines:\n${notice.link}`,
         es: `El ${role} de ${notice.person} deja de tener efecto a partir del ${from}.\n\nPara conservarlo, póngale otra fecha de fin, o ninguna, en la página de esa persona:\n${notice.link}`,
+        pt: `O ${role} de ${notice.person} deixa de valer a partir de ${from}.\n\nPara o manter, defina outra data de fim, ou nenhuma, na página dessa pessoa:\n${notice.link}`,
       }),
     );
   }
@@ -771,12 +864,14 @@ export function roleEndingMail(
         fr: `votre rôle sur ${where} prend bientôt fin`,
         de: `Ihre Rolle in ${where} endet bald`,
         es: `su rol en ${where} termina pronto`,
+        pt: `o seu papel em ${where} termina em breve`,
       }),
       phrase(voice.locale, {
         en: `Your role on ${where} (${role}) gives nothing from ${from}.\n\nTo keep it, ask whoever manages the base's members.\n\n${notice.link}`,
         fr: `Votre rôle sur ${where} (${role}) ne donnera plus rien à partir du ${from}.\n\nPour le garder, demandez-le à qui gère les membres de la base.\n\n${notice.link}`,
         de: `Ihre Rolle in ${where} (${role}) gilt ab dem ${from} nicht mehr.\n\nUm sie zu behalten, bitten Sie die Person, die die Mitglieder der Basis verwaltet.\n\n${notice.link}`,
         es: `Su rol en ${where} (${role}) deja de tener efecto a partir del ${from}.\n\nPara conservarlo, pídaselo a quien gestiona los miembros de la base.\n\n${notice.link}`,
+        pt: `O seu papel em ${where} (${role}) deixa de valer a partir de ${from}.\n\nPara o manter, peça-o a quem gere os membros da base.\n\n${notice.link}`,
       }),
     );
   }
@@ -791,6 +886,9 @@ export function roleEndingMail(
     es: notice.group
       ? `del grupo ${notice.group}`
       : `de ${notice.person ?? "—"}`,
+    pt: notice.group
+      ? `do grupo ${notice.group}`
+      : `de ${notice.person ?? "—"}`,
   });
   return said(
     phrase(voice.locale, {
@@ -798,12 +896,14 @@ export function roleEndingMail(
       fr: `le rôle donné ${whose} sur ${where} prend bientôt fin`,
       de: `die Rolle ${whose} in ${where} endet bald`,
       es: `el rol ${whose} en ${where} termina pronto`,
+      pt: `o papel ${whose} em ${where} termina em breve`,
     }),
     phrase(voice.locale, {
       en: `The role of ${whose} on ${where} (${role}) gives nothing from ${from}.\n\nTo keep it, give it another end, or none, where it is given:\n${notice.link}`,
       fr: `Le rôle donné ${whose} sur ${where} (${role}) ne donnera plus rien à partir du ${from}.\n\nPour le garder, donnez-lui une autre fin, ou aucune, là où il est donné\u00a0:\n${notice.link}`,
       de: `Die Rolle ${whose} in ${where} (${role}) gilt ab dem ${from} nicht mehr.\n\nUm sie zu erhalten, legen Sie dort, wo sie vergeben wurde, ein anderes Enddatum fest oder keines:\n${notice.link}`,
       es: `El rol ${whose} en ${where} (${role}) deja de tener efecto a partir del ${from}.\n\nPara conservarlo, póngale otra fecha de fin, o ninguna, donde se ha otorgado:\n${notice.link}`,
+      pt: `O papel ${whose} em ${where} (${role}) deixa de valer a partir de ${from}.\n\nPara o manter, defina outra data de fim, ou nenhuma, onde foi atribuído:\n${notice.link}`,
     }),
   );
 }
@@ -840,6 +940,7 @@ export function accessReviewMail(
     fr: one ? "1 rôle" : `${count} rôles`,
     de: one ? "1 Rolle" : `${count} Rollen`,
     es: one ? "1 rol" : `${count} roles`,
+    pt: one ? "1 papel" : `${count} papéis`,
   });
   const where = phrase(voice.locale, {
     en:
@@ -858,12 +959,17 @@ export function accessReviewMail(
       notice.to === "manager"
         ? "en las bases cuyos miembros gestiona"
         : "en Administración",
+    pt:
+      notice.to === "manager"
+        ? "nas bases cujos membros gere"
+        : "na Administração",
   });
   const still = phrase(voice.locale, {
     en: one ? "is" : "are",
     fr: one ? "reste" : "restent",
     de: one ? "ist" : "sind",
     es: one ? "queda" : "quedan",
+    pt: one ? "falta" : "faltam",
   });
   if (notice.when === "reminder") {
     return said(
@@ -872,12 +978,14 @@ export function accessReviewMail(
         fr: `la revue des accès ${review} se termine bientôt`,
         de: `die Zugriffsprüfung ${review} endet bald`,
         es: `la revisión de accesos ${review} termina pronto`,
+        pt: `a revisão de acessos ${review} termina em breve`,
       }),
       phrase(voice.locale, {
         en: `The access review ${review} ends on ${before}: ${roles} ${still} still to review ${where}. Keep each one or remove it.`,
         fr: `La revue des accès ${review} se termine le ${before}\u00a0: ${roles} ${still} à revoir ${where}. Gardez chacun ou retirez-le.`,
         de: `Die Zugriffsprüfung ${review} endet am ${before}: ${roles} ${still} ${where} noch zu prüfen. Behalten Sie jede Rolle bei oder entziehen Sie sie.`,
         es: `La revisión de accesos ${review} termina el ${before}: ${roles} ${still} por revisar ${where}. Conserve o retire cada uno.`,
+        pt: `A revisão de acessos ${review} termina em ${before}: ${roles} ${still} por rever ${where}. Mantenha cada um ou retire-o.`,
       }),
     );
   }
@@ -887,12 +995,14 @@ export function accessReviewMail(
       fr: `${roles} à revoir pour la revue des accès ${review}`,
       de: `${roles} zu prüfen für die Zugriffsprüfung ${review}`,
       es: `${roles} por revisar para la revisión de accesos ${review}`,
+      pt: `${roles} por rever para a revisão de acessos ${review}`,
     }),
     phrase(voice.locale, {
       en: `The access review ${review} asks you to review ${roles} ${where}, before ${before}: keep each one or remove it.`,
       fr: `La revue des accès ${review} vous demande de revoir ${roles} ${where}, avant le ${before}\u00a0: gardez chacun ou retirez-le.`,
       de: `Die Zugriffsprüfung ${review} bittet Sie, ${roles} ${where} vor dem ${before} zu prüfen: Behalten Sie jede Rolle bei oder entziehen Sie sie.`,
       es: `La revisión de accesos ${review} le pide revisar ${roles} ${where}, antes del ${before}: conserve o retire cada uno.`,
+      pt: `A revisão de acessos ${review} pede-lhe que reveja ${roles} ${where}, antes de ${before}: mantenha cada um ou retire-o.`,
     }),
   );
 }
@@ -921,6 +1031,7 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
         fr: `Aucune sauvegarde n’a réussi depuis plus de ${hours} heures. La dernière réussie\u00a0: ${last ?? "aucune"}.`,
         de: `Seit mehr als ${hours} Stunden ist keine Sicherung gelungen. Letzte gelungene Sicherung: ${last ?? "keine"}.`,
         es: `Hace más de ${hours} horas que no se completa ninguna copia de seguridad. Última completada: ${last ?? "ninguna"}.`,
+        pt: `Há mais de ${hours} horas que nenhuma cópia de segurança é concluída. Última concluída: ${last ?? "nenhuma"}.`,
       });
     }
     case "backup_failed": {
@@ -930,6 +1041,7 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
         fr: `La dernière sauvegarde a échoué, le ${failed}.`,
         de: `Die letzte Sicherung ist am ${failed} fehlgeschlagen.`,
         es: `La última copia de seguridad falló el ${failed}.`,
+        pt: `A última cópia de segurança falhou em ${failed}.`,
       });
     }
     case "storage_full":
@@ -938,6 +1050,7 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
         fr: `Le volume où sont les fichiers est plein à ${percent}\u00a0% (alerte à ${threshold}\u00a0%).`,
         de: `Der Datenträger der Dateien ist zu ${percent} % voll (Alarm bei ${threshold} %).`,
         es: `El volumen de los archivos está lleno al ${percent} % (alerta al ${threshold} %).`,
+        pt: `O volume dos ficheiros está ${percent} % cheio (alerta a ${threshold} %).`,
       });
     case "certificate_expiring": {
       const expires = when(detail.expiresAt) ?? "";
@@ -946,6 +1059,7 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
         fr: `Le certificat de l’instance expire dans ${days} jours, le ${expires}.`,
         de: `Das Zertifikat der Instanz läuft in ${days} Tagen ab, am ${expires}.`,
         es: `El certificado de la instancia caduca en ${days} días, el ${expires}.`,
+        pt: `O certificado da instância expira dentro de ${days} dias, em ${expires}.`,
       });
     }
     case "source_unreachable":
@@ -954,6 +1068,7 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
         fr: `La source ${name} ne répond pas\u00a0: ses tables surveillées n’ont pas pu être lues.`,
         de: `Die Quelle ${name} antwortet nicht: Ihre überwachten Tabellen konnten nicht gelesen werden.`,
         es: `La fuente ${name} no responde: no se han podido leer sus tablas vigiladas.`,
+        pt: `A fonte ${name} não responde: as tabelas vigiadas não puderam ser lidas.`,
       });
     case "failures":
       return phrase(locale, {
@@ -961,6 +1076,7 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
         fr: `${count} tâches, envois et exécutions d’automatisations ont échoué en 24 heures (alerte à ${threshold}).`,
         de: `${count} Aufträge, Zustellungen und Automatisierungsläufe sind in 24 Stunden fehlgeschlagen (Alarm bei ${threshold}).`,
         es: `${count} tareas, envíos y ejecuciones de automatizaciones han fallado en 24 horas (alerta en ${threshold}).`,
+        pt: `${count} tarefas, envios e execuções de automatizações falharam em 24 horas (alerta a ${threshold}).`,
       });
     case "indexes_waiting": {
       const one = count === "1";
@@ -971,6 +1087,7 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
         fr: `Lancez ${command} avec ce rôle (sous Compose\u00a0: ${compose}).`,
         de: `Führen Sie ${command} mit dieser Rolle aus (unter Compose: ${compose}).`,
         es: `Ejecute ${command} con ese rol (con Compose: ${compose}).`,
+        pt: `Execute ${command} com esse papel (sob o Compose: ${compose}).`,
       });
       return one
         ? phrase(locale, {
@@ -978,12 +1095,14 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
             fr: `Un index de vue triée attend le rôle propriétaire des tables\u00a0: jusque-là, cette vue d’une grande table est triée sans lui. ${run}`,
             de: `Ein Index einer sortierten Ansicht wartet auf den Eigentümer der Tabellen: Bis dahin wird diese Ansicht einer großen Tabelle ohne ihn sortiert. ${run}`,
             es: `Un índice de una vista ordenada espera al propietario de las tablas: hasta entonces, esa vista de una tabla grande se ordena sin él. ${run}`,
+            pt: `Um índice de uma vista ordenada espera pelo proprietário das tabelas: até lá, essa vista de uma tabela grande é ordenada sem ele. ${run}`,
           })
         : phrase(locale, {
             en: `${count} indexes of sorted views wait for the tables' owner: until then, those views of large tables are sorted without them. ${run}`,
             fr: `${count} index de vues triées attendent le rôle propriétaire des tables\u00a0: jusque-là, ces vues de grandes tables sont triées sans eux. ${run}`,
             de: `${count} Indizes sortierter Ansichten warten auf den Eigentümer der Tabellen: Bis dahin werden diese Ansichten großer Tabellen ohne sie sortiert. ${run}`,
             es: `${count} índices de vistas ordenadas esperan al propietario de las tablas: hasta entonces, esas vistas de tablas grandes se ordenan sin ellos. ${run}`,
+            pt: `${count} índices de vistas ordenadas esperam pelo proprietário das tabelas: até lá, essas vistas de tabelas grandes são ordenadas sem eles. ${run}`,
           });
     }
   }
@@ -995,42 +1114,49 @@ const ALERT_TITLES: Record<AlertKind, Record<MailLocale, string>> = {
     fr: "la sauvegarde est en retard",
     de: "die Sicherung ist verspätet",
     es: "la copia de seguridad llega tarde",
+    pt: "a cópia de segurança está atrasada",
   },
   backup_failed: {
     en: "the last backup failed",
     fr: "la dernière sauvegarde a échoué",
     de: "die letzte Sicherung ist fehlgeschlagen",
     es: "la última copia de seguridad ha fallado",
+    pt: "a última cópia de segurança falhou",
   },
   storage_full: {
     en: "file storage is nearly full",
     fr: "le stockage des fichiers est presque plein",
     de: "der Dateispeicher ist fast voll",
     es: "el almacenamiento de archivos está casi lleno",
+    pt: "o armazenamento de ficheiros está quase cheio",
   },
   certificate_expiring: {
     en: "the certificate is close to expiry",
     fr: "le certificat expire bientôt",
     de: "das Zertifikat läuft bald ab",
     es: "el certificado está próximo a caducar",
+    pt: "o certificado está perto de expirar",
   },
   source_unreachable: {
     en: "a source does not answer",
     fr: "une source ne répond pas",
     de: "eine Quelle antwortet nicht",
     es: "una fuente no responde",
+    pt: "uma fonte não responde",
   },
   failures: {
     en: "failures are piling up",
     fr: "les échecs s’accumulent",
     de: "die Fehler häufen sich",
     es: "los fallos se acumulan",
+    pt: "as falhas acumulam-se",
   },
   indexes_waiting: {
     en: "indexes wait for the tables' owner",
     fr: "des index attendent le propriétaire des tables",
     de: "Indizes warten auf den Eigentümer der Tabellen",
     es: "hay índices que esperan al propietario de las tablas",
+    pt: "há índices à espera do proprietário das tabelas",
   },
 };
 
@@ -1047,6 +1173,7 @@ export function alertMailSubject(
     fr: `${String(alerts.length)} alertes sont ouvertes`,
     de: `${String(alerts.length)} Alarme sind offen`,
     es: `${String(alerts.length)} alertas están abiertas`,
+    pt: `${String(alerts.length)} alertas estão abertos`,
   });
   return `${voice.name}${subjectSeparator(voice.locale)}${open}`;
 }
@@ -1062,6 +1189,7 @@ export function alertMailBody(
     fr: "Une alerte se ferme d’elle-même quand sa cause a disparu. Tant qu’elle reste ouverte, vous êtes prévenu une fois par jour au plus. Les seuils se règlent dans Administration > Santé.",
     de: "Ein Alarm schließt sich von selbst, wenn seine Ursache weg ist. Solange er offen bleibt, werden Sie höchstens einmal am Tag benachrichtigt. Die Schwellen stehen in Administration > Zustand.",
     es: "Una alerta se cierra sola cuando su causa desaparece. Mientras sigue abierta, se le avisa como mucho una vez al día. Los umbrales se ajustan en Administración > Salud.",
+    pt: "Um alerta fecha-se sozinho quando a causa desaparece. Enquanto fica aberto, é avisado no máximo uma vez por dia. Os limiares ajustam-se em Administração > Saúde.",
   });
   return `${lines.join("\n")}\n\n${close}\n\n${healthUrl}`;
 }
@@ -1084,12 +1212,14 @@ export function lockAlertSubject(voice: MailVoice, alert: LockAlert): string {
         fr: "de nombreux comptes se verrouillent",
         de: "viele Konten werden gesperrt",
         es: "muchas cuentas se están bloqueando",
+        pt: "muitas contas estão a ser bloqueadas",
       })
     : phrase(voice.locale, {
         en: `${alert.name}'s account is locked`,
         fr: `le compte de ${alert.name} est verrouillé`,
         de: `das Konto von ${alert.name} ist gesperrt`,
         es: `la cuenta de ${alert.name} está bloqueada`,
+        pt: `a conta de ${alert.name} está bloqueada`,
       });
   return `${voice.name}${subjectSeparator(voice.locale)}${subject}`;
 }
@@ -1105,6 +1235,7 @@ export function lockAlertBody(
       fr: `Plus de 10 comptes se sont verrouillés en une heure\u00a0: quelqu’un essaie peut-être des mots de passe en masse. Vous ne recevrez plus d’alerte par compte pendant cette heure ; le journal des connexions les garde toutes.\n\n${adminUrl}`,
       de: `Mehr als 10 Konten wurden innerhalb einer Stunde gesperrt: Möglicherweise probiert jemand in großem Umfang Passwörter aus. Sie erhalten in dieser Stunde keine weiteren Alarme je Konto; im Anmeldeprotokoll stehen sie alle.\n\n${adminUrl}`,
       es: `Más de 10 cuentas se han bloqueado en una hora: puede que alguien esté probando contraseñas a gran escala. No recibirá más alertas por cuenta durante esta hora; el registro de inicios de sesión las conserva todas.\n\n${adminUrl}`,
+      pt: `Mais de 10 contas foram bloqueadas numa hora: alguém pode estar a tentar palavras-passe em massa. Não receberá mais alertas por conta durante esta hora; o registo de inícios de sessão guarda-os todos.\n\n${adminUrl}`,
     });
   }
   const until = alert.until ? moment(voice.locale, alert.until) : null;
@@ -1115,18 +1246,21 @@ export function lockAlertBody(
         fr: `jusqu’au ${until}`,
         de: `bis zum ${until}`,
         es: `hasta el ${until}`,
+        pt: `até ${until}`,
       })
     : phrase(voice.locale, {
         en: "until an administrator unlocks it",
         fr: "jusqu’à ce qu’un administrateur le déverrouille",
         de: "bis ein Administrator es entsperrt",
         es: "hasta que un administrador la desbloquee",
+        pt: "até um administrador a desbloquear",
       });
   return phrase(voice.locale, {
     en: `${alert.name}'s account (${alert.email}) is locked after ${failures} failed attempts, ${lockedUntil}.\n\nIf the person asks, unlock it from Administration > Accounts. Otherwise, someone may be trying their password.\n\n${adminUrl}`,
     fr: `Le compte de ${alert.name} (${alert.email}) est verrouillé après ${failures} essais manqués, ${lockedUntil}.\n\nSi la personne vous le demande, déverrouillez-le depuis Administration > Comptes. Sinon, quelqu’un essaie peut-être son mot de passe.\n\n${adminUrl}`,
     de: `Das Konto von ${alert.name} (${alert.email}) ist nach ${failures} fehlgeschlagenen Versuchen gesperrt, ${lockedUntil}.\n\nWenn die Person Sie bittet, entsperren Sie es unter Administration > Konten. Andernfalls versucht möglicherweise jemand, das Passwort zu erraten.\n\n${adminUrl}`,
     es: `La cuenta de ${alert.name} (${alert.email}) está bloqueada tras ${failures} intentos fallidos, ${lockedUntil}.\n\nSi la persona se lo pide, desbloquéela desde Administración > Cuentas. Si no, puede que alguien esté probando su contraseña.\n\n${adminUrl}`,
+    pt: `A conta de ${alert.name} (${alert.email}) está bloqueada após ${failures} tentativas falhadas, ${lockedUntil}.\n\nSe a pessoa lho pedir, desbloqueie-a em Administração > Contas. Caso contrário, alguém pode estar a tentar a palavra-passe.\n\n${adminUrl}`,
   });
 }
 
@@ -1136,6 +1270,7 @@ export function resetMailSubject(voice: MailVoice): string {
     fr: "choisir un nouveau mot de passe",
     de: "ein neues Passwort wählen",
     es: "elegir una nueva contraseña",
+    pt: "escolher uma nova palavra-passe",
   })}`;
 }
 
@@ -1150,18 +1285,21 @@ export function resetMailBody(
         fr: `Un administrateur vous envoie un lien pour choisir un nouveau mot de passe ${voice.name}.`,
         de: `Ein Administrator hat Ihnen einen Link gesendet, um ein neues Passwort für ${voice.name} zu wählen.`,
         es: `Un administrador le ha enviado un enlace para elegir una nueva contraseña de ${voice.name}.`,
+        pt: `Um administrador enviou-lhe um link para escolher uma nova palavra-passe de ${voice.name}.`,
       })
     : phrase(voice.locale, {
         en: `You asked to set a new ${voice.name} password.`,
         fr: `Vous avez demandé à choisir un nouveau mot de passe ${voice.name}.`,
         de: `Sie haben darum gebeten, ein neues Passwort für ${voice.name} zu wählen.`,
         es: `Ha pedido elegir una nueva contraseña de ${voice.name}.`,
+        pt: `Pediu para escolher uma nova palavra-passe de ${voice.name}.`,
       });
   const rest = phrase(voice.locale, {
     en: `The link works once, until ${until}. Your second factors stay as they are.\n\nIf you did not ask for it, ignore this email: your password does not change.`,
     fr: `Le lien sert une fois, jusqu’au ${until}. Vos seconds facteurs restent en place.\n\nSi vous n’avez rien demandé, ignorez ce message\u00a0: votre mot de passe ne change pas.`,
     de: `Der Link funktioniert einmal, bis zum ${until}. Ihre zweiten Faktoren bleiben unverändert.\n\nWenn Sie nichts angefordert haben, ignorieren Sie diese Nachricht: Ihr Passwort ändert sich nicht.`,
     es: `El enlace funciona una sola vez, hasta el ${until}. Sus segundos factores no cambian.\n\nSi no lo ha pedido, ignore este mensaje: su contraseña no cambia.`,
+    pt: `O link funciona uma só vez, até ${until}. Os segundos fatores não mudam.\n\nSe não pediu nada, ignore esta mensagem: a palavra-passe não muda.`,
   });
   return `${who}\n\n${input.link}\n\n${rest}`;
 }
@@ -1173,6 +1311,7 @@ export function signupMailSubject(voice: MailVoice): string {
     fr: "confirmer votre adresse",
     de: "bestätigen Sie Ihre Adresse",
     es: "confirme su dirección",
+    pt: "confirme o seu endereço",
   })}`;
 }
 
@@ -1186,6 +1325,7 @@ export function signupMailBody(
     fr: `Pour créer votre compte ${voice.name}, ouvrez ce lien et saisissez le mot de passe choisi à l’inscription\u00a0:\n\n${input.link}\n\nLe lien sert jusqu’au ${until}.\n\nSi vous n’avez rien demandé, ignorez ce message\u00a0: aucun compte n’est créé. Pour créer quand même un compte avec cette adresse, ouvrez le lien et choisissez-y un mot de passe.`,
     de: `Um Ihr Konto bei ${voice.name} zu erstellen, öffnen Sie diesen Link und geben Sie das bei der Registrierung gewählte Passwort ein:\n\n${input.link}\n\nDer Link funktioniert bis zum ${until}.\n\nWenn Sie nichts angefordert haben, ignorieren Sie diese Nachricht: Es wird kein Konto erstellt. Um dennoch ein Konto mit dieser Adresse zu erstellen, öffnen Sie den Link und wählen Sie dort ein Passwort.`,
     es: `Para crear su cuenta de ${voice.name}, abra este enlace e introduzca la contraseña elegida al crear la cuenta:\n\n${input.link}\n\nEl enlace funciona hasta el ${until}.\n\nSi no lo ha pedido, ignore este mensaje: no se crea ninguna cuenta. Para crear una cuenta con esta dirección de todos modos, abra el enlace y elija allí una contraseña.`,
+    pt: `Para criar a sua conta em ${voice.name}, abra este link e introduza a palavra-passe escolhida ao criar a conta:\n\n${input.link}\n\nO link funciona até ${until}.\n\nSe não pediu nada, ignore esta mensagem: não é criada nenhuma conta. Para criar mesmo assim uma conta com este endereço, abra o link e escolha lá uma palavra-passe.`,
   });
 }
 
@@ -1199,6 +1339,7 @@ export function accountExistsMailSubject(voice: MailVoice): string {
     fr: "vous avez déjà un compte",
     de: "Sie haben bereits ein Konto",
     es: "ya tiene una cuenta",
+    pt: "já tem uma conta",
   })}`;
 }
 
@@ -1211,6 +1352,7 @@ export function accountExistsMailBody(
     fr: `Quelqu’un a voulu créer un compte ${voice.name} avec cette adresse, qui en a déjà un. Rien n’a changé.\n\nPour vous connecter, ou choisir un nouveau mot de passe si vous l’avez oublié :\n\n${input.loginUrl}\n\nSi vous n’avez rien demandé, ignorez ce message.`,
     de: `Jemand wollte ein Konto bei ${voice.name} mit dieser Adresse erstellen, die bereits eines hat. Nichts hat sich geändert.\n\nZum Anmelden, oder um ein neues Passwort zu wählen, wenn Sie es vergessen haben:\n\n${input.loginUrl}\n\nWenn Sie nichts angefordert haben, ignorieren Sie diese Nachricht.`,
     es: `Alguien ha intentado crear una cuenta de ${voice.name} con esta dirección, que ya tiene una. Nada ha cambiado.\n\nPara iniciar sesión, o elegir una nueva contraseña si la ha olvidado:\n\n${input.loginUrl}\n\nSi no lo ha pedido, ignore este mensaje.`,
+    pt: `Alguém tentou criar uma conta em ${voice.name} com este endereço, que já tem uma. Nada mudou.\n\nPara iniciar sessão, ou escolher uma nova palavra-passe se a esqueceu:\n\n${input.loginUrl}\n\nSe não pediu nada, ignore esta mensagem.`,
   });
 }
 
@@ -1231,12 +1373,14 @@ export function emailOtpMailSubject(
           fr: "votre code de connexion",
           de: "Ihr Anmeldecode",
           es: "su código de inicio de sesión",
+          pt: "o seu código de início de sessão",
         })
       : phrase(voice.locale, {
           en: "your confirmation code",
           fr: "votre code de confirmation",
           de: "Ihr Bestätigungscode",
           es: "su código de confirmación",
+          pt: "o seu código de confirmação",
         });
   return `${voice.name}${subjectSeparator(voice.locale)}${subject}`;
 }
@@ -1251,6 +1395,7 @@ export function emailOtpMailBody(
     fr: `Il sert une fois, jusqu’au ${until}. Ne le donnez à personne.`,
     de: `Er gilt einmal, bis zum ${until}. Geben Sie ihn an niemanden weiter.`,
     es: `Sirve una sola vez, hasta el ${until}. No se lo dé a nadie.`,
+    pt: `Serve uma só vez, até ${until}. Não o dê a ninguém.`,
   });
   return input.purpose === "login"
     ? phrase(voice.locale, {
@@ -1258,12 +1403,14 @@ export function emailOtpMailBody(
         fr: `Quelqu’un se connecte à ${voice.name} avec votre mot de passe et a demandé ce code\u00a0:\n\n${input.code}\n\n${use}\n\nSi ce n’est pas vous, votre mot de passe est connu de quelqu’un d’autre\u00a0: changez-le.`,
         de: `Jemand meldet sich bei ${voice.name} mit Ihrem Passwort an und hat diesen Code angefordert:\n\n${input.code}\n\n${use}\n\nWenn Sie das nicht sind, kennt eine andere Person Ihr Passwort: Ändern Sie es.`,
         es: `Alguien está iniciando sesión en ${voice.name} con su contraseña y ha pedido este código:\n\n${input.code}\n\n${use}\n\nSi no es usted, otra persona conoce su contraseña: cámbiela.`,
+        pt: `Alguém está a iniciar sessão em ${voice.name} com a sua palavra-passe e pediu este código:\n\n${input.code}\n\n${use}\n\nSe não for o próprio, outra pessoa conhece a palavra-passe: altere-a.`,
       })
     : phrase(voice.locale, {
         en: `This code confirms your address as the second factor of your ${voice.name} account:\n\n${input.code}\n\n${use}\n\nIf you did not ask for it, ignore this email: nothing changes.`,
         fr: `Ce code confirme votre adresse comme second facteur de votre compte ${voice.name}\u00a0:\n\n${input.code}\n\n${use}\n\nSi vous n’avez rien demandé, ignorez ce message\u00a0: rien ne change.`,
         de: `Dieser Code bestätigt Ihre Adresse als zweiten Faktor Ihres Kontos bei ${voice.name}:\n\n${input.code}\n\n${use}\n\nWenn Sie nichts angefordert haben, ignorieren Sie diese Nachricht: Nichts ändert sich.`,
         es: `Este código confirma su dirección como segundo factor de su cuenta de ${voice.name}:\n\n${input.code}\n\n${use}\n\nSi no lo ha pedido, ignore este mensaje: nada cambia.`,
+        pt: `Este código confirma o seu endereço como segundo fator da sua conta em ${voice.name}:\n\n${input.code}\n\n${use}\n\nSe não pediu nada, ignore esta mensagem: nada muda.`,
       });
 }
 
@@ -1274,6 +1421,7 @@ export function welcomeMailSubject(voice: MailVoice): string {
     fr: "votre compte vous attend",
     de: "Ihr Konto ist bereit",
     es: "su cuenta está lista",
+    pt: "a sua conta está pronta",
   })}`;
 }
 
@@ -1287,5 +1435,6 @@ export function welcomeMailBody(
     fr: `${input.creatorName} vous a créé un compte ${voice.name}. Choisissez votre mot de passe avec ce lien\u00a0:\n\n${input.link}\n\nLe lien sert une fois, jusqu’au ${until}. Passé ce délai, demandez-en un nouveau à un administrateur, ou depuis la page de connexion.`,
     de: `${input.creatorName} hat ein Konto bei ${voice.name} für Sie erstellt. Wählen Sie Ihr Passwort über diesen Link:\n\n${input.link}\n\nDer Link funktioniert einmal, bis zum ${until}. Danach bitten Sie einen Administrator um einen neuen oder fordern Sie auf der Anmeldeseite einen an.`,
     es: `${input.creatorName} le ha creado una cuenta de ${voice.name}. Elija su contraseña con este enlace:\n\n${input.link}\n\nEl enlace funciona una sola vez, hasta el ${until}. Después, pida uno nuevo a un administrador o desde la página de inicio de sesión.`,
+    pt: `${input.creatorName} criou-lhe uma conta em ${voice.name}. Escolha a palavra-passe com este link:\n\n${input.link}\n\nO link funciona uma só vez, até ${until}. Depois disso, peça um novo a um administrador ou na página de início de sessão.`,
   });
 }

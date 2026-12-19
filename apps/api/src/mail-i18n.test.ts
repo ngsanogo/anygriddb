@@ -200,7 +200,7 @@ describe("the instance's voice (ADR 0072)", () => {
       signature: "The data team",
       invitationNote: null,
     });
-    for (const locale of ["de", "es"] as const) {
+    for (const locale of ["de", "es", "pt"] as const) {
       expect(mailVoice(settings, locale)).toMatchObject({
         locale,
         signature: "The data team",
@@ -350,8 +350,8 @@ describe("a notice before a role ends (ADR 0148)", () => {
     expect(mail.text).toContain("là où il est donné\u00a0:\nhttps://");
   });
 
-  it("says whose role it is as German and Spanish say it, a person or a group", () => {
-    const subject = (locale: "de" | "es", whose: object) =>
+  it("says whose role it is as German, Spanish and Portuguese say it, a person or a group", () => {
+    const subject = (locale: "de" | "es" | "pt", whose: object) =>
       roleEndingMail(mailVoice(INSTANCE_DEFAULTS, locale), {
         endsAt: new Date("2026-12-31T00:00:00Z"),
         to: "manager",
@@ -372,6 +372,12 @@ describe("a notice before a role ends (ADR 0148)", () => {
     );
     expect(subject("es", { group: "Ops" })).toContain(
       "el rol del grupo Ops en",
+    );
+    expect(subject("pt", { person: "Ada" })).toContain(
+      "o papel de Ada em «Sales»",
+    );
+    expect(subject("pt", { group: "Ops" })).toContain(
+      "o papel do grupo Ops em",
     );
   });
 

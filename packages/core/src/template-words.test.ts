@@ -48,7 +48,7 @@ const PROPER = [
   "Chloé Moreau",
 ];
 /** Words a language keeps as English writes them. */
-const SAME: Record<"fr" | "de" | "es", Set<string>> = {
+const SAME: Record<"fr" | "de" | "es" | "pt", Set<string>> = {
   fr: new Set([
     ...PROPER,
     "Contacts",
@@ -78,8 +78,9 @@ const SAME: Record<"fr" | "de" | "es", Set<string>> = {
     "Standard",
   ]),
   es: new Set(PROPER),
+  pt: new Set(PROPER),
 };
-const kept = (word: string, locale: "fr" | "de" | "es") =>
+const kept = (word: string, locale: "fr" | "de" | "es" | "pt") =>
   SAME[locale].has(word) ||
   /^(https:\/\/|\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}\.\d{3}Z)?$)|@|^[A-Z]{3}-[A-Z0-9]{2}$/.test(
     word,
@@ -88,7 +89,7 @@ const kept = (word: string, locale: "fr" | "de" | "es") =>
 describe("localizeTemplate", () => {
   it.each(
     BASE_TEMPLATES.flatMap((template) =>
-      (["fr", "de", "es"] as const).map(
+      (["fr", "de", "es", "pt"] as const).map(
         (locale) => [template.id, locale, template] as const,
       ),
     ),

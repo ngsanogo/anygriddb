@@ -28,7 +28,7 @@ describe("i18n", () => {
     expect(english.filter((entry) => entry.text === "")).toEqual([]);
   });
 
-  it.each(["fr", "de", "es"])(
+  it.each(["fr", "de", "es", "pt"])(
     "has a %s translation for every message",
     (locale) => {
       const translated = catalog(locale);
@@ -77,6 +77,8 @@ describe("i18n", () => {
     expect(browserLocale(["de-DE", "fr-CA", "en"])).toBe("de");
     expect(browserLocale(["de-AT"])).toBe("de");
     expect(browserLocale(["es-MX", "en"])).toBe("es");
+    expect(browserLocale(["pt-BR", "en"])).toBe("pt");
+    expect(browserLocale(["pt", "en"])).toBe("pt");
     expect(browserLocale(["en-GB"])).toBe("en");
     // None spoken: the instance's default decides.
     expect(browserLocale(["it", "ja"])).toBeNull();

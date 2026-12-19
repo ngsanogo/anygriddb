@@ -15,7 +15,7 @@ try {
 // while the app has not drawn (index.html). The same rule as lib/i18n.tsx:
 // the language the person picked, or the first of the browser's that the
 // app speaks, or English. A region tag uses its language (de-AT is de).
-var SPOKEN = { en: 1, fr: 1, de: 1, es: 1 };
+var SPOKEN = { en: 1, fr: 1, de: 1, es: 1, pt: 1 };
 function languageOf(tag) {
   var primary = String(tag).toLowerCase().split("-")[0];
   return Object.prototype.hasOwnProperty.call(SPOKEN, primary) ? primary : null;

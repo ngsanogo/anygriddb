@@ -18,7 +18,7 @@ describe("what the screens read a value with", () => {
     });
     expect(readingIn("en")).toMatchObject({ decimalMark: "." });
     expect(readingIn("en").dayOrder).toBeUndefined();
-    for (const locale of ["de", "es"] as const) {
+    for (const locale of ["de", "es", "pt"] as const) {
       expect(readingIn(locale), locale).toMatchObject({
         decimalMark: ",",
         dayOrder: "day-first",
