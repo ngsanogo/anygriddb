@@ -19,17 +19,20 @@ const COLORS = new Set([
 export function OptionBadge({
   color,
   className,
+  children,
   ...props
 }: HTMLAttributes<HTMLSpanElement> & { color?: string }) {
   const tone = color && COLORS.has(color) ? color : "gray";
   return (
     <span
       className={cn(
-        `opt-${tone} contrast-edge inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-xs leading-4 font-medium`,
+        `opt-${tone} contrast-edge inline-flex max-w-full min-w-0 items-center rounded-full px-2 py-0.5 text-xs leading-4 font-medium`,
         className,
       )}
       {...props}
-    />
+    >
+      <span className="truncate">{children}</span>
+    </span>
   );
 }
 
