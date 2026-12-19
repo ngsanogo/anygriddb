@@ -146,7 +146,7 @@ What each package owns, and where a change usually goes, is the table of
 
 - **Attachments**: the MIME type comes from the bytes; images get a WebP thumbnail; downloads check the reader's rights and send `nosniff`.
 - **Files** (ADR 0010) go through one `FileStore`: a directory by default (`STORAGE_PATH`, writes land in a temporary file, are synced, then renamed), or any S3-compatible service (`STORAGE_DRIVER=s3`). Keys match one whitelist, so a key never becomes a path outside the store. An instance with `S3_*` set and no driver keeps using S3.
-- **Orphaned files.** A file is stored before the row that names it. A daily sweep deletes files older than a day that no row names (an upload that died before its row), and the disk driver's leftover temporary files. A folder or a bucket therefore belongs to one instance, and a database restored from a backup should come with the files of the same moment: the sweep removes files only newer rows named.
+- **Orphaned files.** A file is stored before the row that names it. A daily sweep deletes files older than a day that no row names (an upload that died before its row), and the disk driver's leftover temporary files. A folder or a bucket belongs to one instance, since another's files look orphaned: each database signs the store every night (`apps/api/src/files/marks.ts`, ADR 0214), and deletes nothing until it has been alone there for seven days. A database restored from a backup should still come with the files of the same moment.
 
 ### Administration
 

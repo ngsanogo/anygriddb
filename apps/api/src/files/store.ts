@@ -12,7 +12,12 @@ import { AppError } from "@anygriddb/core";
  * reference check in `sweep.ts`; until then the orphan sweep keeps it.
  */
 export const FILE_KEY =
-  /^(?:att[A-Za-z0-9_-]{20,80}|(?:exports|staged|restore-points)\/[0-9a-f-]{36})$/;
+  /^(?:att[A-Za-z0-9_-]{20,80}|(?:exports|staged|restore-points|marks)\/[0-9a-f-]{36})$/;
+
+/** A database's mark on the store (`marks.ts`), and no file of anyone's. */
+export function isMark(key: string): boolean {
+  return key.startsWith("marks/");
+}
 
 export function assertFileKey(key: string): void {
   if (!FILE_KEY.test(key)) throw new AppError("invalid_file");

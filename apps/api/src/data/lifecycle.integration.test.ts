@@ -18,7 +18,7 @@ import { JobStoppedAfter, runJob } from "../jobs.js";
 import { mkdtemp, readFile, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DiskStore } from "../files/index.js";
+import { DiskStore, isMark } from "../files/index.js";
 import { sweepOrphanFiles } from "../files/sweep.js";
 import { exportKey } from "../storage.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
@@ -394,7 +394,8 @@ describe("jobs, trash, and authors", () => {
         { db, files },
         { dryRun: true, onOrphan: (key) => orphans.push(key), onError },
       );
-      expect(dry).toEqual({ checked: 7, removed: 3, tidied: 0 });
+      expect(dry).toMatchObject({ checked: 7, removed: 0, tidied: 0 });
+      expect(dry.kept).toMatchObject({ count: 3, shared: false });
       expect(orphans.sort()).toEqual(
         [lostAttachment, lostExport, lostStaged].sort(),
       );
@@ -405,10 +406,10 @@ describe("jobs, trash, and authors", () => {
       };
       expect(await listed()).toHaveLength(8);
 
-      expect(await sweepOrphanFiles({ db, files }, { onError })).toMatchObject({
-        removed: 3,
-      });
-      expect(await listed()).toEqual(
+      expect(
+        await sweepOrphanFiles({ db, files }, { force: true, onError }),
+      ).toMatchObject({ removed: 3, kept: null });
+      expect((await listed()).filter((key) => !isMark(key))).toEqual(
         [attachment, thumbnail, young, exported, staged.fileKey].sort(),
       );
       expect(onError).not.toHaveBeenCalled();

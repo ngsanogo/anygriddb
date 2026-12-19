@@ -8,8 +8,20 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- The first files that nothing names any more are deleted seven days after
+  this upgrade, and take room until then. `anygriddb storage sweep` waits as
+  long, and says so; `--force` does not wait.
+
 ### Fixed
 
+- A copy of an instance left on the same bucket or folder, a database
+  brought back without its files, or an empty one started in front of them,
+  no longer deletes at night the files it does not know. Each database signs
+  the store every night, and deletes nothing until it has been alone there
+  for seven days; Health says when another uses it. An instance that runs an
+  earlier version does not sign: give a copy a bucket of its own.
 - A restore point, a copy of a base or an exported file comes back whatever
   state its base was in. It was refused ("Invalid view", "Unknown column")
   when a lookup or a rollup read a formula, or a computed field of a table

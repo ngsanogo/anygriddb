@@ -1,4 +1,4 @@
-import type { FileStore } from "./store.js";
+import { type FileStore, isMark } from "./store.js";
 
 export type CopyReport = {
   /** Files copied, or that a dry run would copy. */
@@ -36,6 +36,8 @@ export async function copyFiles(
       const next = await entries.next();
       if (next.done) return;
       const entry = next.value;
+      // A mark says who uses the store it is in, not the one copied to.
+      if (isMark(entry.key)) continue;
       if (present.get(entry.key) === entry.size) {
         report.skipped += 1;
       } else if (options.dryRun) {

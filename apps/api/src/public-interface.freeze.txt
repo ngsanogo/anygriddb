@@ -990,6 +990,7 @@ command anygriddb storage migrate [--dry-run]
 command anygriddb storage migrate [--concurrency <n>]
 command anygriddb storage sweep
 command anygriddb storage sweep [--dry-run]
+command anygriddb storage sweep [--force]
 command anygriddb health
 command anygriddb version
 command anygriddb version [--json]

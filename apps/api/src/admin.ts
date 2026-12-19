@@ -56,6 +56,7 @@ import {
   type FileStore,
   type StoreTrouble,
 } from "./files/index.js";
+import { storeIsShared } from "./files/marks.js";
 import { readSettings } from "./settings.js";
 import { changedKeys } from "./data/audit-keys.js";
 
@@ -1022,6 +1023,7 @@ export async function instanceHealth(deps: {
       ? deps.files.driver
       : `${deps.files.driver}: ${checked.detail ?? "error"}`,
   };
+  const storageShared = await storeIsShared(deps.db).catch(() => false);
   // Background work waiting in graphile-worker; permanently failed jobs aside.
   const queued = await sqlTag<{ value: number }>`
     select count(*)::int as value from graphile_worker.jobs
@@ -1116,6 +1118,7 @@ export async function instanceHealth(deps: {
     databaseSuperuser,
     databaseOwnerSuperuser,
     databaseOwnsTables,
+    storageShared,
     checks: { database, realtime, storage },
     queue: {
       events: queued,

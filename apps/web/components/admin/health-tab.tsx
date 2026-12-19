@@ -166,6 +166,11 @@ export function HealthTab() {
           {t(STORE_TROUBLE[data.checks.storage.trouble])}
         </p>
       ) : null}
+      {data?.storageShared ? (
+        <p role="status" className="text-sm text-danger">
+          {t`Another database uses this file storage: a copy of this instance, or this one before its database was restored. Files nothing names any more are kept meanwhile. Give a copy a bucket or a folder of its own: what is deleted for good there is deleted here too.`}
+        </p>
+      ) : null}
       {data?.databaseSuperuser ? (
         <p role="status" className="text-sm text-danger">
           {t`AnyGridDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server. The operations guide says how to move to a limited role.`}

@@ -475,8 +475,20 @@ docker compose exec app anygriddb storage migrate --from disk --to s3
 # STORAGE_DRIVER=s3, up -d, then the same command again
 ```
 
-`anygriddb storage sweep [--dry-run]` removes orphan uploads older than a
-day. One store per instance; restore DB with files of the same moment.
+One store per instance: **a copy of an instance, made to try an upgrade for
+example, takes a bucket or a folder of its own.** What is deleted for good on
+the copy, by someone or at its date, is deleted from the store they share.
+Restore a database with the files of the same moment.
+
+Files that no row names any more (an upload given up, a file taken out of
+its cell) are deleted each night, once the instance's database has been alone
+on the store for seven days. A copy on the same store, or a database brought
+back without its files, names fewer files than there are: while another
+database has used the store in the last two days, nothing is deleted and
+Health says so. The seven days start again after it, after a move to another
+store, and at the first start of the version that brought this.
+`anygriddb storage sweep [--dry-run]` does the same at once, and says until
+when it waits; `--force` does not wait, when no other instance uses the store.
 
 A transfer with an S3 store takes as long as it needs: a large file read
 over a slow link, or copied by `storage migrate`, streams to its end. What

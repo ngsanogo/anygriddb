@@ -531,11 +531,17 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
     },
     [TASKS.fileSweep]: () =>
       withPulse(pulseDeps, "file_sweep", async () => {
-        await sweepOrphanFiles(deps, {
+        const { kept } = await sweepOrphanFiles(deps, {
           onError: (_key, error) => {
             deps.log(error, "orphan file delete failed");
           },
         });
+        if (kept?.shared) {
+          deps.log(
+            new Error("Another database signed the file store"),
+            "the file store is shared: no orphan file is deleted",
+          );
+        }
       }),
     [TASKS.externalSettle]: async () => {
       await settleExternalWrites(deps.db, deps.log);

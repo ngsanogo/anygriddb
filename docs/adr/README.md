@@ -63,7 +63,7 @@ record, whose number and file never change.
 | [0003](0003-postgresql-only-internal-store.md)   | PostgreSQL as the only internal store                                | Accepted; amended by 0119, 0172              |
 | [0004](0004-kysely-and-sql-migrations.md)        | Kysely, `pg`, plain SQL migrations, generated types                  | Accepted; amended by 0097, 0106              |
 | [0009](0009-no-redis.md)                         | No Redis                                                             | Accepted; amended by 0102, 0104, 0132        |
-| [0010](0010-file-storage.md)                     | File storage: local disk by default, S3 optional                     | Accepted; amended by 0097                    |
+| [0010](0010-file-storage.md)                     | File storage: local disk by default, S3 optional                     | Accepted; amended by 0097, 0214              |
 | [0017](0017-schema-per-base.md)                  | One PostgreSQL schema per base                                       | Not built: deferred by 0097; amended by 0161 |
 | [0023](0023-exact-numbers.md)                    | Decimals and 64-bit integers serialized as strings                   | Accepted                                     |
 | [0060](0060-rows-ordered-by-hand.md)             | Manual row ordering, separate from the row sequence                  | Accepted                                     |
@@ -72,6 +72,7 @@ record, whose number and file never change.
 | [0106](0106-a-migration-asks-before-any-runs.md) | Migration preflight checks                                           | Accepted (amends 0004); amended by 0131      |
 | [0136](0136-a-file-no-cell-holds-is-released.md) | Orphaned file cleanup and storage quotas                             | Accepted (amends 0132)                       |
 | [0172](0172-the-store-keeps-its-sessions.md)     | Session-level PostgreSQL connections required; PostgreSQL 16 minimum | Accepted (amends 0003)                       |
+| [0214](0214-a-store-is-signed-before-a-sweep.md) | Files nobody names deleted only by a database alone on the store     | Accepted (amends 0010)                       |
 
 ## Read engine and performance
 
