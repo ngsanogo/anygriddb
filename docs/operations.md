@@ -141,10 +141,9 @@ COMPOSE_FILE=compose.yml:compose.proxy.yml
 
 0.24.0 is the first version released under the MIT License, and the
 earliest this guide installs. Versions up to 0.23.x were released under
-AGPL-3.0-or-later, and their images are not distributed at
-`ghcr.io/ngsanogo/anygriddb`. The former addresses,
-`github.com/anygriddb/anygriddb` and `ghcr.io/anygriddb/anygriddb`, are
-not maintained: rely on neither.
+AGPL-3.0-or-later and get no correction: do not install them. The former
+addresses, `github.com/anygriddb/anygriddb` and
+`ghcr.io/anygriddb/anygriddb`, are not maintained: rely on neither.
 
 SPDX SBOMs ship per arch on the release
 (`anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`), and
