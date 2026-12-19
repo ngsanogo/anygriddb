@@ -119,11 +119,28 @@ const VALUE_AGGREGATES = new Set([
   "std_dev",
 ]);
 
+/** What writing an aggregate asks of the field it was taken over. */
+type MeasuredColumn = Pick<CatalogColumn, "kind" | "config"> &
+  Partial<Pick<CatalogColumn, "fieldType" | "duration">>;
+
 /** The format a field's numbers are written in, if it sets one. */
 export function numberFormatOf(
   column: Pick<CatalogColumn, "config"> | undefined,
 ): NumberFormat | undefined {
   return column?.config.number;
+}
+
+/**
+ * How a field writes its durations, when they are what it holds: its own
+ * values, or those a lookup or a rollup brings.
+ */
+export function durationFormatOf(
+  column: MeasuredColumn | undefined,
+): string | undefined {
+  if (column?.duration) return column.duration;
+  return column?.fieldType === "duration"
+    ? (column.config.durationFormat ?? "h:mm")
+    : undefined;
 }
 
 /**
@@ -143,7 +160,7 @@ export function aggregateKeepsFormat(fn: string): boolean {
 export function formatAggregate(
   value: unknown,
   fn: string,
-  column: Pick<CatalogColumn, "kind" | "config"> | undefined,
+  column: MeasuredColumn | undefined,
   locale: Locale,
   maxDecimals?: number,
 ): string {
@@ -153,6 +170,8 @@ export function formatAggregate(
     if (fn.startsWith("percent"))
       return `${formatNumber(value, locale, { precision: 1 })} %`;
     if (aggregateKeepsFormat(fn)) {
+      const duration = durationFormatOf(column);
+      if (duration) return formatDuration(Number(value), locale, duration);
       const format = numberFormatOf(column);
       return formatNumber(
         value,
@@ -277,7 +296,7 @@ const DAY_MARK: Record<Locale, string> = {
   pt: "d",
 };
 
-function formatDuration(
+export function formatDuration(
   seconds: number,
   locale: Locale,
   format = "h:mm",

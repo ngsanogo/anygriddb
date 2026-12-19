@@ -27,6 +27,7 @@ const context = {
   },
   format: (value: number | null) => (value === null ? "" : String(value)),
   compact: (value: number) => String(value),
+  durations: false,
   stacked: true,
   title: "Rows by week",
   dark: false,
@@ -125,6 +126,36 @@ describe("chartOption", () => {
     expect(colours([0])).toEqual([draft, review]);
     expect(colours([1])).toEqual([idea, review]);
     expect(colours([0, 1, 2])).toEqual([]);
+  });
+
+  it("goes by hours on an axis of durations, whether stacked or side by side", () => {
+    const series = [
+      { name: "Ada", values: [3_600, 7_200] },
+      { name: "Grace", values: [7_200, 9_000] },
+    ];
+    const step = (stacked: boolean, durations = true) =>
+      (
+        chartOption(data({ series }), { ...context, durations, stacked })
+          .yAxis as { interval?: number }
+      ).interval;
+    expect(step(true)).toBe(3_600);
+    expect(step(false)).toBe(1_800);
+    expect(step(true, false)).toBeUndefined();
+  });
+
+  it("writes a value beside its bar as its field is, short past ten thousand", () => {
+    const option = chartOption(data({}), {
+      ...context,
+      format: (value) => `exact ${String(value)}`,
+      compact: (value) => `short ${String(value)}`,
+    });
+    const [bar] = option.series as Array<{
+      label: { formatter: (params: { value: number | null }) => string };
+    }>;
+    const written = (value: number | null) => bar?.label.formatter({ value });
+    expect(written(24.98)).toBe("exact 24.98");
+    expect(written(12_500)).toBe("short 12500");
+    expect(written(null)).toBe("");
   });
 
   it("draws at once a labelled line that starts with no value", () => {

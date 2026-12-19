@@ -91,6 +91,20 @@ describe("formatAggregate", () => {
     expect(formatAggregate("12.3333", "avg", euros, "en", 0)).toBe("€12.33");
   });
 
+  it("writes a total of durations as a duration, and a count of them as a number", () => {
+    const spent = {
+      kind: "number",
+      fieldType: "duration",
+      config: { durationFormat: "h:mm:ss" },
+    } as const;
+    expect(formatAggregate("12600", "sum", spent, "en")).toBe("3:30:00");
+    expect(formatAggregate("62.5", "avg", spent, "en", 2)).toBe("0:01:03");
+    expect(formatAggregate(6, "count_filled", spent, "en")).toBe("6");
+    // Those a lookup or a rollup brings, in their own field's format.
+    const brought = { kind: "number", config: {}, duration: "h:mm" } as const;
+    expect(formatAggregate("12600", "max", brought, "en")).toBe("3:30");
+  });
+
   it("writes a number without its field, and a dash for no value", () => {
     expect(formatAggregate("1234.5", "sum", undefined, "en")).toBe("1,234.5");
     expect(formatAggregate(null, "sum", euros, "en")).toBe("—");

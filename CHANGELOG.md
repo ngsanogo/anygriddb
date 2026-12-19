@@ -25,6 +25,10 @@ first.
 
 ### Fixed
 
+- A total of durations is written as a duration: at the foot of a grid, in a
+  print, and on a dashboard, 3 h 30 read 12,600, its seconds. A chart's axis
+  goes by minutes, hours, or days, and a value beside its mark is written as
+  its field is, where a mean could read 24.983.
 - The command palette keeps an option only when its text holds the words
   typed, each as letters in a row. A person's name no longer lists
   administration pages that merely share its letters, and Enter opens

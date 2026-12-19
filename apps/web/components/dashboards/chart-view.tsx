@@ -20,7 +20,7 @@ import { useLingui } from "@lingui/react/macro";
 import { watched } from "../../lib/narrow-screen";
 import { sortRows } from "../../lib/sort-rows";
 import { SortHeader, useColumnSort } from "../sort-header";
-import { axisFormat } from "./axis-format";
+import { axisFormat, durationStep } from "./axis-format";
 import { measureAddsUp } from "./widget-view";
 import type { DateSpan } from "./span-label";
 import { ChartLegend } from "./chart-legend";
@@ -36,12 +36,14 @@ import {
 } from "react";
 import {
   aggregateKeepsFormat,
+  durationFormatOf,
+  formatDuration,
   formatNumber,
   intlLocale,
-  type NumberFormat,
+  numberFormatOf,
 } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
-import type { Collaborator } from "../../lib/types";
+import type { CatalogColumn, Collaborator } from "../../lib/types";
 
 echarts.use([
   BarChart,
@@ -173,7 +175,7 @@ export function ChartView(props: {
   data: ChartData;
   title: string;
   /** The format of the field the chart measures, if it sets one. */
-  numberFormat?: NumberFormat;
+  measured: CatalogColumn | undefined;
   /** The base's people, who name the groups of a field that holds some. */
   people: ReadonlyMap<string, Collaborator>;
 }) {
@@ -217,20 +219,24 @@ export function ChartView(props: {
   const percent = pie || PERCENT.has(props.data.fn);
   // A sum or a mean of a field is written as the field is, euros as
   // euros; a count or a share of rows is a number of its own.
-  const fieldFormat =
-    !pie && aggregateKeepsFormat(props.data.fn)
-      ? props.numberFormat
-      : undefined;
+  const measured =
+    !pie && aggregateKeepsFormat(props.data.fn) ? props.measured : undefined;
+  const fieldFormat = numberFormatOf(measured);
+  const duration = durationFormatOf(measured);
   const format = useMemo(
-    () => (value: number | null) =>
-      value === null
-        ? "—"
-        : `${formatNumber(value, locale, { ...fieldFormat, maxDecimals: 2 })}${percent ? " %" : ""}`,
-    [locale, percent, fieldFormat],
+    () => (value: number | null) => {
+      if (value === null) return "—";
+      if (duration) return formatDuration(value, locale, duration);
+      return `${formatNumber(value, locale, { ...fieldFormat, maxDecimals: 2 })}${percent ? " %" : ""}`;
+    },
+    [locale, percent, fieldFormat, duration],
   );
   const compact = useMemo(
-    () => axisFormat(intlLocale(locale), fieldFormat, percent),
-    [locale, percent, fieldFormat],
+    () =>
+      duration
+        ? (value: number) => formatDuration(value, locale, duration)
+        : axisFormat(intlLocale(locale), fieldFormat, percent),
+    [locale, percent, fieldFormat, duration],
   );
 
   useEffect(() => {
@@ -272,6 +278,7 @@ export function ChartView(props: {
         colors: tokens(),
         format,
         compact,
+        durations: duration !== undefined,
         // Series that add up stand one on another, unless they are set
         // side by side: money in and money out are compared, not summed.
         stacked: measureAddsUp(data.fn) && !pie && !data.sideBySide,
@@ -283,7 +290,7 @@ export function ChartView(props: {
       }),
       true,
     );
-  }, [data, format, compact, pie, props.title, theme, width, hidden]);
+  }, [data, format, compact, duration, pie, props.title, theme, width, hidden]);
 
   const tableSort = useColumnSort<string>();
   const tableRows = sortRows(
@@ -424,6 +431,24 @@ export function namesOnAxis(
     : { width: 2 * SHORTEST_NAME, overflow: "truncate" };
 }
 
+/** The highest point a chart reaches: of one series, or of those stacked. */
+function greatestDrawn(
+  series: ReadonlyArray<{ values: ReadonlyArray<number | null> }>,
+  stacked: boolean,
+): number {
+  const places = series[0]?.values.map((_, place) =>
+    series.map(({ values }) => values[place] ?? 0),
+  );
+  return Math.max(
+    0,
+    ...(places ?? []).map((values) =>
+      stacked
+        ? values.reduce((sum, value) => sum + value, 0)
+        : Math.max(...values),
+    ),
+  );
+}
+
 /** What the charting library is asked to draw for these values. */
 export function chartOption(
   data: NamedChart,
@@ -431,6 +456,8 @@ export function chartOption(
     colors: ReturnType<typeof tokens>;
     format: (value: number | null) => string;
     compact: (value: number) => string;
+    /** Whether the values are durations, whose axis goes by hours. */
+    durations: boolean;
     stacked: boolean;
     title: string;
     dark: boolean;
@@ -447,6 +474,12 @@ export function chartOption(
   const histogram = data.chartType === "histogram";
   const many = data.series.length > 1;
   const text = { color: colors.muted, fontSize: 11 };
+  // A value beside its mark is written as its field is, and short only
+  // where it would be long.
+  const label = (value: number | null) => {
+    if (value === null) return "";
+    return Math.abs(value) < 10_000 ? format(value) : compact(value);
+  };
   const categoryAxis = {
     type: "category" as const,
     data: data.categories,
@@ -468,6 +501,9 @@ export function chartOption(
     5,
     Math.max(2, Math.floor((context.width * 0.6 - 64) / 50)),
   );
+  const drawn = data.series.flatMap((item, place) =>
+    hidden.has(place) ? [] : [{ ...item, place }],
+  );
   const valueAxis = {
     type: "value" as const,
     // Beside names that take two fifths of the width, a figure for each 50
@@ -476,12 +512,17 @@ export function chartOption(
     ...(data.chartType === "pie"
       ? { max: 100, interval: figures >= 4 ? 25 : 50 }
       : {}),
+    ...(context.durations
+      ? {
+          interval: durationStep(
+            greatestDrawn(drawn, stacked),
+            horizontal ? figures : 5,
+          ),
+        }
+      : {}),
     splitLine: { lineStyle: { color: colors.grid, width: 1, type: "solid" } },
     axisLabel: { ...text, formatter: compact },
   };
-  const drawn = data.series.flatMap((item, place) =>
-    hidden.has(place) ? [] : [{ ...item, place }],
-  );
   const last = drawn.length - 1;
   return {
     color: colors.series,
@@ -557,7 +598,7 @@ export function chartOption(
             color: colors.text,
             fontSize: 11,
             formatter: (params: { value: number | null }) =>
-              params.value === null ? "" : compact(params.value),
+              label(params.value),
           },
         };
       }
@@ -584,8 +625,7 @@ export function chartOption(
           position: horizontal ? "right" : "top",
           color: colors.text,
           fontSize: 11,
-          formatter: (params: { value: number | null }) =>
-            params.value === null ? "" : compact(params.value),
+          formatter: (params: { value: number | null }) => label(params.value),
         },
       };
     }),

@@ -67,11 +67,7 @@ import { useUndo } from "../grid/use-undo";
 import { tableTakesUndo, undoShortcut } from "../../lib/keyboard-undo";
 import { useLingui } from "@lingui/react/macro";
 import { reasonOf, useErrorText } from "../../lib/errors";
-import {
-  formatAggregate,
-  formatInstant,
-  numberFormatOf,
-} from "../../lib/format";
+import { formatAggregate, formatInstant } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useChannel, useTableChanges } from "../../lib/realtime";
 // ECharts loads with the dashboards only (ADR 0035).
@@ -754,7 +750,7 @@ function WidgetCard(props: {
               <ChartView
                 data={shown}
                 title={name}
-                numberFormat={numberFormatOf(measured)}
+                measured={measured}
                 people={people}
               />
             </Suspense>

@@ -1,5 +1,27 @@
 import type { NumberFormat } from "../../lib/format";
 
+const MINUTE = 60;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+/** The steps a clock is read by, then days: 1, 2 and 5 of them, and so on. */
+const CLOCK_STEPS = [1, 5, 15, 30]
+  .map((minutes) => minutes * MINUTE)
+  .concat([1, 2, 3, 6, 12].map((hours) => hours * HOUR));
+
+/**
+ * How far apart, in seconds, the figures of an axis of durations stand: by
+ * hours or minutes rather than thousands of seconds, `figures` at most.
+ */
+export function durationStep(greatest: number, figures: number): number {
+  const fits = (step: number) => greatest / step <= figures;
+  const clock = CLOCK_STEPS.find(fits);
+  if (clock !== undefined) return clock;
+  for (let scale = DAY; ; scale *= 10) {
+    const step = [1, 2, 5].map((days) => days * scale).find(fits);
+    if (step !== undefined) return step;
+  }
+}
+
 /**
  * A value on the chart's axis: short past ten thousand, with its
  * currency or its percent sign when the measured field has one.
