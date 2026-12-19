@@ -3743,7 +3743,6 @@ msgstr "Autonumber"
 
 #: components/dashboards/widget-form.tsx
 #: components/fields/field-link-settings.tsx
-#: components/table/view-tools.tsx
 #: lib/aggregate-labels.ts
 msgid "Average"
 msgstr "Average"
@@ -7006,6 +7005,11 @@ msgstr "Files sent"
 msgid "Files sent to public forms"
 msgstr "Files sent to public forms"
 
+#: components/views/gallery-view.tsx
+msgctxt "how a picture fits its card"
+msgid "Fill"
+msgstr "Fill"
+
 #: components/shell/shortcut-list.ts
 msgid "Fill down"
 msgstr "Fill down"
@@ -9329,6 +9333,11 @@ msgstr "Measured field"
 #: lib/aggregate-labels.ts
 msgid "Median"
 msgstr "Median"
+
+#: components/table/view-tools.tsx
+msgctxt "a row's height"
+msgid "Medium"
+msgstr "Medium"
 
 #: components/shell/workspace-members.tsx
 msgid "Member"
@@ -14613,9 +14622,13 @@ msgid "Submission"
 msgstr "Submission"
 
 #: components/public/public-view.tsx
-#: components/record/circuit-labels.ts
 #: components/settings/api-console.tsx
 #: components/views/form-view.tsx
+msgid "Submit"
+msgstr "Submit"
+
+#: components/record/circuit-labels.ts
+msgctxt "a step of a circuit"
 msgid "Submit"
 msgstr "Submit"
 

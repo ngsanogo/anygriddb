@@ -15,6 +15,9 @@ first.
 - In French, the change trail names its events ("Modification",
   "Verrouillage") instead of giving orders, a session's button says
   "Terminer", and a circuit's step goes "De" one state "Vers" another.
+- A grid's middle row height is "Medium" (it said "Average"), and a
+  gallery's picture that covers its card is set to "Fill" (it said "Cover",
+  the name of the field above it).
 
 ## 0.29.9 - 2026-12-19
 

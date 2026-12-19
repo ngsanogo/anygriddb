@@ -212,7 +212,9 @@ export function GalleryView(props: ViewProps) {
                 })
               }
             >
-              <option value="cover">{t`Cover`}</option>
+              <option value="cover">
+                {t({ message: "Fill", context: "how a picture fits its card" })}
+              </option>
               <option value="contain">{t`Contain`}</option>
             </Select>
           </label>

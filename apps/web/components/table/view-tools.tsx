@@ -456,7 +456,7 @@ type RowHeight = NonNullable<ViewConfig["rowHeight"]>;
 
 const ROW_HEIGHT_LABELS = {
   short: msg`Short`,
-  medium: msg`Average`,
+  medium: msg({ message: "Medium", context: "a row's height" }),
   tall: msg`Tall`,
   extra: msg`Extra tall`,
 };
