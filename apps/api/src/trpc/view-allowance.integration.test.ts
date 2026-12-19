@@ -1,19 +1,32 @@
 /**
- * A member limited to some shared views (ADR 0211): every way in reads and
- * writes only what those views show, and the views themselves are not
- * theirs to change.
+ * A member limited to some shared views (ADR 0211, 0215): every way in
+ * reads and writes only what those views show, the views themselves are
+ * not theirs to change, and only who manages the members changes what one
+ * lets out.
  */
 import { randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
+import { takingOut } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadBindings } from "../auth/access.js";
+import { sqlArray } from "../auth/delegated.js";
 import { keyRing } from "../auth/key-ring.js";
 import { createApiToken } from "../auth/tokens.js";
 import { withAudit } from "../data/audit-context.js";
-import { setTableAcl } from "../data/acl.js";
+import { effectiveAccess } from "../admin-access.js";
+import { listTableAcls, readerEngines, setTableAcl } from "../data/acl.js";
+import {
+  calendarFeedDocument,
+  renewCalendarFeed,
+} from "../data/calendar-feeds.js";
+import { readViewPrint } from "../data/view-print.js";
+import { widgetData } from "../data/dashboards.js";
 import { splitBaseRole, grantMember } from "../data/members.js";
+import { addRelation } from "../data/relations.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
+import { giveOnTableOnly } from "../data/sharing.test-helpers.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { registerRestApi } from "../rest-api.js";
 import { writeSettings } from "../settings.js";
@@ -21,6 +34,7 @@ import { createTestDatabase } from "../test-database.js";
 import { errorCode, plainBrowsers } from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
+const today = new Date().toISOString().slice(0, 10);
 
 describe("a member limited to some views", () => {
   let db: Database;
@@ -30,8 +44,10 @@ describe("a member limited to some views", () => {
   const page = browsers();
   let owner = "";
   let nina = "";
+  let ed = "";
   let ownerToken = "";
   let ninaToken = "";
+  let edToken = "";
   let baseId = "";
   let tableId = "";
   let northId = "";
@@ -41,6 +57,52 @@ describe("a member limited to some views", () => {
   const as = (token: string) => page.call({ authorization: `Bearer ${token}` });
   const names = (rows: ReadonlyArray<Record<string, unknown>>) =>
     rows.map((row) => row.name).sort();
+
+  const ofTeam = (team: string) => ({
+    conjunction: "and" as const,
+    conditions: [{ column: "team", op: "is" as const, value: team }],
+  });
+  /** A shared view, its settings written as they are given. */
+  const sharedView = (
+    name: string,
+    config: Record<string, unknown>,
+    viewType: "grid" | "calendar" | "form" = "grid",
+  ) =>
+    withAudit(
+      db,
+      { userId: owner, tableId, source: "web" },
+      async (tx) =>
+        (
+          await tx
+            .insertInto("views")
+            .values({
+              tableId,
+              name,
+              viewType,
+              position: 1,
+              ownerId: null,
+              config,
+            })
+            .returning("id")
+            .executeTakeFirstOrThrow()
+        ).id,
+    );
+  const limitNina = (viewIds: string[] | null) =>
+    setTableAcl(db, owner, {
+      tableId,
+      userId: nina,
+      rowFilter: null,
+      columns: [],
+      viewIds,
+    });
+  const listed = async () =>
+    (await listTableAcls(db, tableId)).find(
+      (rule) => "userId" in rule && rule.userId === nina,
+    )?.viewIds;
+  const read = async (viewId?: string) =>
+    names(
+      (await as(ninaToken).rows.read({ tableId, viewId, limit: 100 })).rows,
+    );
 
   beforeAll(async () => {
     const created = await createTestDatabase("view_allowance");
@@ -60,6 +122,14 @@ describe("a member limited to some views", () => {
         .returning("id")
         .executeTakeFirstOrThrow()
     ).id;
+    ed = (
+      await db
+        .insertInto("users")
+        .values({ email: `ed-${suffix}@example.org`, displayName: "Ed" })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    edToken = (await createApiToken(db, ed, "ed", { days: 1 })).token;
     ownerToken = (await createApiToken(db, owner, "owner", { days: 1 })).token;
     ninaToken = (await createApiToken(db, nina, "nina", { days: 1 })).token;
     await writeSettings(db, owner, { mfaScope: "admins" });
@@ -72,52 +142,31 @@ describe("a member limited to some views", () => {
           { name: "name", label: "Name", fieldType: "text" },
           { name: "team", label: "Team", fieldType: "text" },
           { name: "diagnosis", label: "Diagnosis", fieldType: "text" },
+          { name: "seen", label: "Seen", fieldType: "date" },
         ],
       })
     ).id;
-    await grantMember(db, owner, {
-      baseId,
-      email: `nina-${suffix}@example.org`,
-      role: "editor",
+    for (const [name, userId] of [
+      ["nina", nina],
+      ["ed", ed],
+    ] as const) {
+      await grantMember(db, owner, {
+        baseId,
+        email: `${name}-${suffix}@example.org`,
+        role: "editor",
+      });
+      await splitBaseRole(db, owner, { baseId, userId });
+    }
+    northId = await sharedView("North", {
+      filter: ofTeam("North"),
+      hiddenFields: ["diagnosis"],
     });
-    await splitBaseRole(db, owner, { baseId, userId: nina });
-    northId = await withAudit(
-      db,
-      { userId: owner, tableId, source: "web" },
-      async (tx) =>
-        (
-          await tx
-            .insertInto("views")
-            .values({
-              tableId,
-              name: "North",
-              viewType: "grid",
-              position: 1,
-              ownerId: null,
-              config: {
-                filter: {
-                  conjunction: "and",
-                  conditions: [{ column: "team", op: "is", value: "North" }],
-                },
-                hiddenFields: ["diagnosis"],
-              },
-            })
-            .returning("id")
-            .executeTakeFirstOrThrow()
-        ).id,
-    );
-    await setTableAcl(db, owner, {
-      tableId,
-      userId: nina,
-      rowFilter: null,
-      columns: [],
-      viewIds: [northId],
-    });
+    await limitNina([northId]);
     const made = await as(ownerToken).rows.insertMany({
       tableId,
       rows: [
-        { name: "Ada", team: "North", diagnosis: "a" },
-        { name: "Bob", team: "South", diagnosis: "b" },
+        { name: "Ada", team: "North", diagnosis: "a", seen: today },
+        { name: "Bob", team: "South", diagnosis: "b", seen: today },
       ],
     });
     [adaId = "", bobId = ""] = made.ids;
@@ -277,5 +326,264 @@ describe("a member limited to some views", () => {
     const copy = await as(ninaToken).catalog.duplicateView({ viewId: northId });
     const views = await as(ownerToken).catalog.views({ tableId });
     expect(views.views.some((view) => view.id === copy.id)).toBe(false);
+  });
+
+  it("opens a view that hides the field it filters by, on every way in", async () => {
+    const config = { hiddenFields: ["team"], startColumn: "seen" };
+    const [north, south] = [
+      await sharedView(
+        "North, no team",
+        { ...config, filter: ofTeam("North") },
+        "calendar",
+      ),
+      await sharedView(
+        "South, no team",
+        { ...config, filter: ofTeam("South") },
+        "calendar",
+      ),
+    ];
+    await limitNina([north, south]);
+    expect(await read()).toEqual(["Ada North", "Bob"]);
+    expect(await read(north)).toEqual(["Ada North"]);
+    expect(await read(south)).toEqual(["Bob"]);
+    const page = await as(ninaToken).rows.read({
+      tableId,
+      viewId: north,
+      limit: 100,
+      withTotal: true,
+    });
+    expect(page.total).toBe(1);
+    expect(page.rows[0]).not.toHaveProperty("team");
+
+    const counted = await as(ninaToken).rows.aggregate({
+      tableId,
+      viewId: south,
+      items: [{ column: "name", fn: "count_filled" }],
+    });
+    expect(counted.values.map(Number)).toEqual([1]);
+
+    const bindings = await loadBindings(db, nina);
+    const { engineOf } = await readerEngines(db, [tableId], {
+      userId: nina,
+      bindings: takingOut(bindings),
+    });
+    const printed = await readViewPrint(db, engineOf(tableId), nina, {
+      viewId: north,
+    });
+    expect(names(printed.rows)).toEqual(["Ada North"]);
+    // What the page itself holds is its reader's: it says nothing of a
+    // field hidden from them.
+    const guess = await readViewPrint(db, engineOf(tableId), nina, {
+      viewId: north,
+      settings: { rows: { filter: ofTeam("South") } },
+    });
+    expect(guess.rows).toEqual([]);
+
+    const list = await rest?.inject({
+      method: "GET",
+      url: `/api/v1/tables/${tableId}/records?view=${south}`,
+      headers: { authorization: `Bearer ${ninaToken}` },
+    });
+    expect(
+      list
+        ?.json<{ records: { id: string }[] }>()
+        .records.map((record) => record.id),
+    ).toEqual([bobId]);
+
+    const feed = await calendarFeedDocument(
+      db,
+      await renewCalendarFeed(db, nina, north),
+      "https://grid.example.org",
+    );
+    expect(feed?.match(/SUMMARY:.*/g)?.map((line) => line.trim())).toEqual([
+      "SUMMARY:Ada North",
+    ]);
+
+    const board = await as(ownerToken).dashboards.create({
+      baseId,
+      name: "Counts",
+    });
+    const widget = await as(ownerToken).dashboards.upsertWidget({
+      dashboardId: board.id,
+      title: "South",
+      kind: "metric",
+      config: { tableId, viewId: south, column: "name", fn: "count_filled" },
+    });
+    expect(
+      await widgetData(
+        { db },
+        {
+          widget: await db
+            .selectFrom("dashboardWidgets")
+            .selectAll()
+            .where("id", "=", widget.id)
+            .executeTakeFirstOrThrow(),
+          userId: nina,
+          bindings,
+          canReadTable: () => true,
+          timeZone: "UTC",
+        },
+      ),
+    ).toMatchObject({ kind: "metric", value: 1 });
+
+    const visits = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Visits",
+        columns: [{ name: "title", label: "Title", fieldType: "text" }],
+      })
+    ).id;
+    await giveOnTableOnly(db, owner, visits, nina, "editor");
+    await addRelation(db, owner, {
+      tableId: visits,
+      name: "patient",
+      label: "Patient",
+      kind: "many_to_many",
+      targetTableId: tableId,
+    });
+    await as(ownerToken).catalog.updateColumn({
+      tableId: visits,
+      name: "patient",
+      config: { selectFrom: { view: south } },
+    });
+    const offered = await as(ninaToken).rows.linkCandidates({
+      tableId: visits,
+      column: "patient",
+    });
+    expect(offered.rows.map((row) => row.id)).toEqual([bobId]);
+    const { ids } = await as(ninaToken).rows.insertMany({
+      tableId: visits,
+      rows: [{ title: "Monday" }],
+    });
+    const link = (targetId: string) =>
+      errorCode(
+        as(ninaToken).rows.setLinks({
+          tableId: visits,
+          rowId: ids[0] ?? "",
+          column: "patient",
+          targetIds: [targetId],
+        }),
+      );
+    expect(await link(adaId)).toBe("link_outside_selection");
+    expect(await link(bobId)).toBe("ok");
+  });
+
+  it("closes a view that does not read alone, never the others", async () => {
+    const blank = await sharedView("Blank", { filter: ofTeam("") });
+    const gone = await sharedView("Gone", {
+      filter: {
+        conjunction: "and",
+        conditions: [{ column: "ag_removed", op: "is", value: "x" }],
+      },
+    });
+    const unread = await sharedView("Unread", { filter: "nonsense" });
+    const unsaid = await sharedView("Unsaid", { hiddenFields: "nonsense" });
+    for (const closed of [blank, gone, unread, unsaid]) {
+      await limitNina([closed]);
+      expect(await read()).toEqual([]);
+      await limitNina([northId, closed]);
+      expect(await read()).toEqual(["Ada North"]);
+    }
+    const emptied = await sharedView("Emptied", {
+      filter: {
+        conjunction: "and",
+        conditions: [{ conjunction: "or", conditions: [] }],
+      },
+    });
+    await limitNina([emptied]);
+    expect(await read()).toEqual(["Ada North", "Bob"]);
+    expect(await read(emptied)).toEqual(["Ada North", "Bob"]);
+  });
+
+  it("limits nobody to a form, which shows no row", async () => {
+    const form = await sharedView(
+      "Intake",
+      { form: { fields: [{ column: "name" }] } },
+      "form",
+    );
+    expect(await errorCode(limitNina([form]))).toBe("invalid_view");
+    // One a list named before forms were refused opens nothing.
+    await limitNina([northId]);
+    await withAudit(db, { userId: owner, source: "web" }, (tx) =>
+      tx
+        .updateTable("attributions")
+        .set({ viewIds: sqlArray([form], "uuid") })
+        .where("userId", "=", nina)
+        .where("scopeId", "=", tableId)
+        .execute(),
+    );
+    expect(await read()).toEqual([]);
+    await limitNina([form, northId]);
+    expect(await listed()).toEqual([northId]);
+  });
+
+  it("keeps in a list the view that waits in the trash, and says no word of the views unasked", async () => {
+    const later = await sharedView("Later", { filter: ofTeam("South") });
+    await limitNina([northId, later]);
+    await as(ownerToken).catalog.deleteView({ viewId: later });
+    expect(await read()).toEqual(["Ada North"]);
+    await limitNina([northId, later]);
+    expect(await listed()).toEqual([northId, later]);
+    await setTableAcl(db, owner, {
+      tableId,
+      userId: nina,
+      rowFilter: null,
+      columns: [],
+    });
+    expect(await listed()).toEqual([northId, later]);
+    await as(ownerToken).catalog.restore({ kind: "view", id: later });
+    expect(await read()).toEqual(["Ada North", "Bob"]);
+
+    await limitNina([northId]);
+    await as(ownerToken).catalog.deleteView({ viewId: later });
+    expect(await errorCode(limitNina([northId, later]))).toBe("invalid_view");
+  });
+
+  it("is changed in what it lets out by who manages the members alone", async () => {
+    const limit = await sharedView("Limit", { filter: ofTeam("North") });
+    const free = await sharedView("Free", { filter: ofTeam("North") });
+    await limitNina([limit]);
+    const change = (
+      token: string,
+      viewId: string,
+      config: Record<string, unknown>,
+    ) => errorCode(as(token).catalog.updateView({ viewId, config }));
+    const wider = { filter: ofTeam("South") };
+    for (const config of [
+      wider,
+      {},
+      { filter: ofTeam("North"), filtersDisabled: true },
+      { filter: ofTeam("North"), hiddenFields: ["name"] },
+    ]) {
+      expect(await change(edToken, limit, config)).toBe("view_limits");
+    }
+    expect(await read()).toEqual(["Ada North"]);
+    expect(
+      await change(edToken, limit, {
+        filter: ofTeam("North"),
+        sort: [{ column: "name", direction: "asc" }],
+      }),
+    ).toBe("ok");
+    expect(await change(edToken, free, wider)).toBe("ok");
+    const remove = (token: string, viewId: string) =>
+      errorCode(as(token).catalog.deleteView({ viewId }));
+    const restore = (token: string, id: string) =>
+      errorCode(as(token).catalog.restore({ kind: "view", id }));
+    expect(await remove(edToken, limit)).toBe("view_limits");
+    expect(await remove(edToken, free)).toBe("ok");
+    expect(await restore(edToken, free)).toBe("ok");
+    expect(await remove(ownerToken, limit)).toBe("ok");
+    expect(await restore(edToken, limit)).toBe("view_limits");
+    expect(await restore(ownerToken, limit)).toBe("ok");
+    expect(await change(ownerToken, limit, wider)).toBe("ok");
+    expect(await read()).toEqual(["Bob"]);
+  });
+
+  it("is said where an administrator reads what someone reaches", async () => {
+    await limitNina([northId]);
+    const access = await effectiveAccess(db, { userId: nina, baseId });
+    const patients = access.tables.find((table) => table.tableId === tableId);
+    expect(patients?.narrowed).toEqual({ rows: true, fields: true });
+    expect(patients?.origins.map((origin) => origin.narrows)).toEqual([true]);
   });
 });

@@ -117,7 +117,10 @@ export function TableRulesPanel(props: {
     own?.rowFilter !== undefined ? own.rowFilter : (stored?.rowFilter ?? null);
   const viewIds =
     own?.viewIds !== undefined ? own.viewIds : (stored?.viewIds ?? null);
-  const shared = (listed.data?.views ?? []).filter((view) => !view.personal);
+  // A form takes rows and shows none: nobody is limited to one.
+  const shared = (listed.data?.views ?? []).filter(
+    (view) => !view.personal && view.viewType !== "form",
+  );
   const fieldRows: Record<string, FilterGroup | null> =
     own?.fieldRows ?? storedFieldRows(stored);
   const edit = (patch: Omit<Draft, "key">) =>

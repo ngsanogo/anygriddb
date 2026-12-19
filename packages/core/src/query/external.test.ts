@@ -183,6 +183,24 @@ describe("reading a client's table", () => {
         sort: [{ column: "note", direction: "asc" }],
       }),
     ).toThrow(expect.objectContaining({ code: "control_plane_sort" }));
+    // In a rule of the table's owner, "is empty" would match the
+    // placeholder on every row: the rule keeps none.
+    for (const op of ["is", "is_empty"] as const) {
+      const ruled: EngineCatalog = {
+        ...kept,
+        access: {
+          hidden: () => false,
+          readOnly: () => false,
+          rowFilter: () => on(op),
+        },
+      };
+      for (const read of [
+        buildReadRows(ruled, { limit: 1 }),
+        buildReadRows(kept, { limit: 1, within: on(op) }),
+      ]) {
+        expect(read.text).toContain("where (1 = 0)");
+      }
+    }
   });
 
   it("writes a blank text and a number's text on MySQL as a literal holds its collation", () => {

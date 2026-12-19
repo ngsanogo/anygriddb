@@ -5,4 +5,5 @@ export const ownerOf = (userId: string): ViewAuthor => ({
   userId,
   hidden: new Set(),
   publishes: true,
+  managesMembers: true,
 });

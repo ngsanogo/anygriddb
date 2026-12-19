@@ -854,13 +854,16 @@ describe("the role the application signs in as", () => {
       });
     });
 
-    it("cannot call the trigger that tells sockets of a change of rights", async () => {
-      // It runs only as a trigger, so it sends nothing the role could not
-      // send itself; and it does not take what it is given.
-      await expect(inTransaction("select ag_rights_changed()")).rejects.toThrow(
-        /trigger functions can only be called as triggers/,
-      );
-    });
+    it.each(["ag_rights_changed", "ag_view_rule_changed"])(
+      "cannot call %s, the trigger that tells sockets of a change of rights",
+      async (name) => {
+        // It runs only as a trigger, so it sends nothing the role could not
+        // send itself; and it does not take what it is given.
+        await expect(inTransaction(`select ${name}()`)).rejects.toThrow(
+          /trigger functions can only be called as triggers/,
+        );
+      },
+    );
 
     it.each(["ag_hold_links", "ag_hold_seals"])(
       "cannot call %s, which holds what a sealed row shows outside it",

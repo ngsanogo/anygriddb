@@ -8,14 +8,50 @@ first.
 
 ## Unreleased
 
+## 0.29.9 - 2026-12-19
+
+### Security
+
+- A shared view that some members are limited to is their rule, and only
+  someone who manages the table's members changes what it shows, deletes
+  it or restores it. Anyone who could change views could empty its filter,
+  and so open the whole table to those members.
+- A form named in the list of views a member is limited to opened the
+  whole table to them. It opens nothing now, and a list no longer takes
+  one.
+- A rule on a member's or a group's rows that named a field in the trash,
+  brought back with a restored, imported or copied base, no longer applies
+  to a field made there later under the same name. It could show them rows
+  and values the rule was made to hide. In a base brought back before this
+  version, read once the rules that name a field the table does not have.
+- Importing a base file holds a few megabytes of its rows at a time, and
+  stops at the first value that is wrong. A file made on purpose, small as
+  it was, could take all the memory of the instance and stop it.
+
 ### Changed
 
+- **A new refusal, `view_limits` (403),** for a change to a view that
+  limits members by someone who does not manage them. They copy the view
+  to change it.
+- A table rule saved through the API without `viewIds` keeps the views it
+  names. It gave them all back.
 - The first files that nothing names any more are deleted seven days after
   this upgrade, and take room until then. `anygriddb storage sweep` waits as
   long, and says so; `--force` does not wait.
 
 ### Fixed
 
+- A view that hides the field it filters by opens for the members limited
+  to it, on every way in. It was empty for them alone.
+- A listed view whose filter no longer reads closes itself, and no longer
+  the other views of the list, nor another role's rule on the same table.
+  A filter emptied on screen shows every row to its members, as it does
+  to everyone.
+- A rule can be saved while one of the views it names is in the trash.
+  The view is in the list again once it is restored.
+- Administration says that a role limited to some views is narrowed, on an
+  account's rights and on a group's page. Pages open on the table hear at
+  once that such a view shows something else.
 - A copy of an instance left on the same bucket or folder, a database
   brought back without its files, or an empty one started in front of them,
   no longer deletes at night the files it does not know. Each database signs
@@ -35,6 +71,9 @@ first.
   link of a row. Past the first 500, they were left out and nothing said so,
   where a link joins many rows to many. The restore points and files already
   made hold all of them: bring one back again after the upgrade to find them.
+- A row too large to be read back, 4 MiB of text and links, refuses the
+  export, the copy or the restore point that would hold it, and names its
+  table. The file was made, and could not be imported.
 - A copied base or table keeps the condition of its lookups and rollups,
   which then read every linked row and gave other totals; the format of a
   rollup's figure; the rows a link field offers; what a link, a lookup or a

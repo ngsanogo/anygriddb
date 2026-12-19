@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FilterGroup } from "./filter";
 import { tableRules, type Binding } from "./rbac";
-import { throughViews, viewAllowance } from "./view-allowance";
+import { ruleOfView, throughViews, viewAllowance } from "./view-allowance";
 
 const table = "00000000-0000-4000-8000-000000000010";
 const base = "00000000-0000-4000-8000-000000000020";
@@ -148,5 +148,32 @@ describe("an attribution limited to views, as rules", () => {
         base,
       ),
     ).toBeUndefined();
+  });
+});
+
+describe("the filter of a view, as a rule", () => {
+  it("is none once no condition is left in it", () => {
+    expect(ruleOfView(undefined)).toBeUndefined();
+    expect(ruleOfView({ conjunction: "and", conditions: [] })).toBeUndefined();
+    expect(
+      ruleOfView({
+        conjunction: "and",
+        conditions: [{ conjunction: "or", conditions: [] }],
+      }),
+    ).toBeUndefined();
+  });
+
+  it("keeps every condition, one that waits for its value included", () => {
+    const waiting = { column: "team", op: "is" as const, value: "" };
+    expect(
+      ruleOfView({
+        conjunction: "and",
+        conditions: [
+          { conjunction: "or", conditions: [] },
+          team("North"),
+          waiting,
+        ],
+      }),
+    ).toEqual({ conjunction: "and", conditions: [team("North"), waiting] });
   });
 });

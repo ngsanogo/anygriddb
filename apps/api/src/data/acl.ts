@@ -5,8 +5,12 @@ import {
   AppError,
   type AclSubject,
   effectiveTableRole,
+  filterColumnNames,
+  filterGroupSchema,
+  filterWithin,
   roleGrants,
   tableRules,
+  viewAllowance,
   type Binding,
   type ColumnAclEntry,
   type EngineAccess,
@@ -27,7 +31,7 @@ import {
   rowsOf,
   storedFieldAccess,
 } from "./made-roles.js";
-import { liveColumn, liveColumnNames, liveView } from "./live.js";
+import { liveColumn, liveColumnNames } from "./live.js";
 import {
   assembleEngine,
   indexCatalog,
@@ -205,6 +209,40 @@ async function assertRuleNarrows(
   }
 }
 
+/**
+ * The views a rule is to name, once each: shared, of the table, and
+ * showing rows, which a form does not. One the rule named already is kept
+ * while it waits in the trash, so that it comes back with it, and is let
+ * go once it is gone for good or is no longer shared.
+ */
+async function listedViews(
+  tx: AuditTx,
+  tableId: string,
+  asked: readonly string[],
+  before: readonly string[],
+): Promise<string[]> {
+  const ids = [...new Set(asked)];
+  if (ids.length === 0) return [];
+  const found = await tx
+    .selectFrom("views")
+    .select(["id", "deletedAt"])
+    .where("tableId", "=", tableId)
+    .where("id", "in", ids)
+    .where("ownerId", "is", null)
+    .where("viewType", "<>", "form")
+    .execute();
+  const held = new Set(before);
+  const named = new Set(
+    found
+      .filter((view) => view.deletedAt === null || held.has(view.id))
+      .map((view) => view.id),
+  );
+  if (ids.some((id) => !named.has(id) && !held.has(id))) {
+    throw new AppError("invalid_view");
+  }
+  return ids.filter((id) => named.has(id));
+}
+
 /** Replaces one person's or one group's rules on a table, audited under the manager. */
 export async function setTableAcl(
   db: Database,
@@ -241,35 +279,40 @@ export async function setTableAcl(
       ) {
         throw new AppError("key_column_shown");
       }
-      const viewIds = input.viewIds ?? null;
-      if (viewIds && viewIds.length > 0) {
-        const found = await tx
-          .selectFrom("views")
-          .select(["id", "ownerId"])
-          .where("tableId", "=", table.id)
-          .where("id", "in", [...viewIds])
-          .where(liveView())
-          .execute();
-        const ids = new Set(viewIds);
-        if (
-          found.length !== ids.size ||
-          found.some((view) => view.ownerId !== null)
-        ) {
-          throw new AppError("invalid_view");
-        }
-      }
       const [column, id] = subjectColumn(subject);
+      const viewIds =
+        input.viewIds == null
+          ? input.viewIds
+          : await listedViews(
+              tx,
+              table.id,
+              input.viewIds,
+              (
+                await tx
+                  .selectFrom("attributions")
+                  .select("viewIds")
+                  .where(column, "=", id)
+                  .where("scope", "=", "table")
+                  .where("scopeId", "=", table.id)
+                  .executeTakeFirst()
+              )?.viewIds ?? [],
+            );
       await tx
         .updateTable("attributions")
         .set({
           rowFilter: input.rowFilter,
           fieldAccess: storedFieldAccess(input.columns),
-          viewIds:
-            viewIds === null
-              ? null
-              : viewIds.length === 0
-                ? sql<string[]>`ARRAY[]::uuid[]`
-                : sqlArray([...new Set(viewIds)], "uuid"),
+          // A caller that says nothing of the views changes nothing there.
+          ...(viewIds === undefined
+            ? {}
+            : {
+                viewIds:
+                  viewIds === null
+                    ? null
+                    : viewIds.length === 0
+                      ? sql<string[]>`ARRAY[]::uuid[]`
+                      : sqlArray(viewIds, "uuid"),
+              }),
         })
         .where(column, "=", id)
         .where("scope", "=", "table")
@@ -277,6 +320,84 @@ export async function setTableAcl(
         .execute();
     },
   );
+}
+
+/**
+ * Writes again the filters the rules on a table keep, those on its rows
+ * and those on one field's: `rewrite` answers the new one, or nothing for
+ * one that stays.
+ */
+export async function rewriteRules(
+  tx: AuditTx,
+  tableId: string,
+  rewrite: (stored: unknown) => FilterGroup | undefined,
+): Promise<void> {
+  const rules = await tx
+    .selectFrom("attributions")
+    .select(["id", "rowFilter", "fieldAccess"])
+    .where("scope", "=", "table")
+    .where("scopeId", "=", tableId)
+    .execute();
+  for (const rule of rules) {
+    const rowFilter = rewrite(rule.rowFilter);
+    let fieldAccess = rule.fieldAccess;
+    for (const [field, entry] of Object.entries(rule.fieldAccess ?? {})) {
+      if (typeof entry !== "object") continue;
+      const rows = rewrite(entry.rows);
+      if (rows) {
+        fieldAccess = {
+          ...fieldAccess,
+          [field]: {
+            ...entry,
+            rows: rows as unknown as Record<string, unknown>,
+          },
+        };
+      }
+    }
+    if (!rowFilter && fieldAccess === rule.fieldAccess) continue;
+    await tx
+      .updateTable("attributions")
+      .set({
+        ...(rowFilter
+          ? { rowFilter: rowFilter as unknown as Record<string, unknown> }
+          : {}),
+        fieldAccess,
+      })
+      .where("id", "=", rule.id)
+      .execute();
+  }
+}
+
+/**
+ * The rules brought with a copied table, once its fields are made: what
+ * they say of a field the copy does not have is marked as once that field
+ * is deleted for good, so that a field made later under that name never
+ * takes it up: such a condition holds on no row until the rule is set again.
+ */
+export async function closeAbsentInRules(
+  db: Database,
+  userId: string,
+  tableId: string,
+): Promise<void> {
+  await withAudit(db, { userId, tableId, source: "snapshot" }, async (tx) => {
+    const known = new Set(
+      (
+        await tx
+          .selectFrom("dataColumns")
+          .select("name")
+          .where("tableId", "=", tableId)
+          .where(liveColumn())
+          .execute()
+      ).map((column) => column.name),
+    );
+    await rewriteRules(tx, tableId, (stored) => {
+      const parsed = filterGroupSchema.safeParse(stored);
+      return parsed.success &&
+        filterColumnNames(parsed.data).some((name) => !known.has(name))
+        ? filterWithin(parsed.data, known)
+        : undefined;
+    });
+  });
 }
 
 /** Takes away one person's or one group's rules on a table: the role there stays. */
@@ -330,9 +451,15 @@ export function readerAccess(
   keys: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): EngineAccess | undefined {
   const rules = new Map<string, TableRules>();
+  const limits = new Map<string, readonly string[] | null>();
   for (const table of tables) {
     const held = tableRules(reader.bindings, table.id, table.baseId);
-    if (held) rules.set(table.id, held);
+    if (!held) continue;
+    rules.set(table.id, held);
+    limits.set(
+      table.id,
+      viewAllowance(reader.bindings, table.id, table.baseId),
+    );
   }
   if (rules.size === 0) return undefined;
   const isKey = (tableId: string, column: string) =>
@@ -348,6 +475,7 @@ export function readerAccess(
     shownOn: (tableId, column) =>
       isKey(tableId, column) ? undefined : rules.get(tableId)?.shownOn(column),
     writableOn: (tableId, column) => rules.get(tableId)?.writableOn(column),
+    limitedTo: (tableId) => limits.get(tableId) ?? null,
     me: rulesOwner(reader.userId),
   };
 }

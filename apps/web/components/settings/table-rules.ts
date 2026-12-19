@@ -184,11 +184,3 @@ export function ruleToSave(
         }),
   };
 }
-
-/** Whether a rule keeps anything from its member. */
-export function restricts(rule: {
-  rowFilter: FilterGroup | null;
-  columns: StoredRule["columns"];
-}): boolean {
-  return rule.rowFilter !== null || rule.columns.length > 0;
-}

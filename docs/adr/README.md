@@ -151,7 +151,7 @@ record, whose number and file never change.
 
 | #                                                                  | Decision                                                               | Status                                                                                  |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [0016](0016-field-and-row-rules-in-the-engine.md)                  | Field and row rules enforced by the read engine                        | Accepted; amended by 0112                                                               |
+| [0016](0016-field-and-row-rules-in-the-engine.md)                  | Field and row rules enforced by the read engine                        | Accepted; amended by 0112, 0215                                                         |
 | [0057](0057-administration-grants-bases.md)                        | Instance-level control of base access, with audited grants             | Accepted                                                                                |
 | [0109](0109-acting-holds-the-persons-rules.md)                     | Impersonation is bound by the impersonated user's rules                | Accepted (amends 0091)                                                                  |
 | [0112](0112-row-rules-hold-after-writes.md)                        | Row rules checked against the resulting row on write                   | Accepted                                                                                |
@@ -172,8 +172,9 @@ record, whose number and file never change.
 | [0179](0179-what-leaves-goes-through-the-roles-that-let-it-out.md) | Every export path restricted to roles with the export permission       | Accepted (amends 0099, 0129, 0131)                                                      |
 | [0198](0198-changing-a-shared-view-or-webhook.md)                  | Changing a linked view or a webhook requires the rights it exposes     | Accepted                                                                                |
 | [0209](0209-workspaces-above-bases.md)                             | Workspaces above bases, teams as their groups                          | Accepted; amended by 0213                                                               |
-| [0211](0211-a-member-may-open-some-views.md)                       | A table role may open only some shared views                           | Accepted (amends 0131)                                                                  |
+| [0211](0211-a-member-may-open-some-views.md)                       | A table role may open only some shared views                           | Accepted (amends 0131); amended by 0215                                                 |
 | [0213](0213-a-workspace-is-run-from-its-screens.md)                | A workspace run, left and deleted from its screens                     | Accepted (amends 0209)                                                                  |
+| [0215](0215-a-view-that-limits-is-a-rule.md)                       | A view that limits a member is read and guarded as a rule              | Accepted (amends 0016, 0211)                                                            |
 
 ## Authentication and accounts
 

@@ -17,7 +17,7 @@ import {
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { z } from "zod";
-import { liveAttribution } from "./data/attributions.js";
+import { liveAttribution, withViews } from "./data/attributions.js";
 import { ERASED_USER_ID } from "./data/erasure.js";
 import { liveBase, liveTable } from "./data/live.js";
 import {
@@ -113,6 +113,7 @@ export async function effectiveAccess(
         "a.endsAt",
         "a.rowFilter",
         "a.fieldAccess",
+        "a.viewIds",
         "g.displayName as groupName",
         ...MADE_COLUMNS,
       ])
@@ -158,7 +159,7 @@ export async function effectiveAccess(
             ? null
             : { id: row.groupId, name: row.groupName ?? "" },
         endsAt: row.endsAt ? new Date(row.endsAt).toISOString() : null,
-        narrows: rule !== null || fields !== null,
+        narrows: rule !== null || fields !== null || row.viewIds !== null,
         binding: {
           role,
           scope: row.scope,
@@ -166,6 +167,7 @@ export async function effectiveAccess(
           ...(rule ? { rows: rule } : {}),
           ...(fields ? { fields } : {}),
           ...(fieldRows ? { fieldRows } : {}),
+          ...(row.viewIds ? { views: row.viewIds } : {}),
         },
       },
     ];
@@ -182,7 +184,13 @@ export async function effectiveAccess(
   const onBase = sourced.filter(
     (origin) => origin.scope === "base" && origin.binding.scopeId === baseId,
   );
-  const bindings = sourced.map((origin) => origin.binding);
+  // As the decision reads them: one limited to some views is what those
+  // views show (ADR 0211).
+  const held = await withViews(
+    db,
+    new Map([[userId, sourced.map((origin) => origin.binding)]]),
+  );
+  const bindings = held.get(userId) ?? [];
 
   return {
     userId: account.id,

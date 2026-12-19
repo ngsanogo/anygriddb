@@ -15,6 +15,8 @@ import {
   type EngineCatalog,
   type FilterGroup,
   filterNamesGone,
+  type ReadSpec,
+  ruleOfView,
   storedFilter,
   type ViewConfig,
   viewFilter,
@@ -97,6 +99,34 @@ export function appliedViewFilter(
   const filter = viewFilter(config);
   assertStoredFilter(engine, filter, me);
   return filter;
+}
+
+/** What a stored filter brings to a read: a filter, or an owner's rule. */
+export type ViewScope = Pick<ReadSpec, "filter" | "within">;
+
+/**
+ * What a view brings to a read of its rows. Its filter; or, for a reader
+ * limited to it (ADR 0215), the same filter as the rule it is to them,
+ * read on the values as they are: on a field the view hides, it would
+ * otherwise keep every row from the very person it is for. `config` is
+ * what is stored, never what a request sent.
+ */
+export function viewScope(
+  engine: EngineCatalog,
+  view: { id: string; config: ViewConfig },
+  me?: string,
+): ViewScope {
+  if (!limitedToView(engine, view.id)) {
+    const filter = appliedViewFilter(engine, view.config, me);
+    return filter ? { filter } : {};
+  }
+  const within = ruleOfView(viewFilter(view.config));
+  return within ? { within } : {};
+}
+
+/** Whether the view is one its reader is limited to. */
+export function limitedToView(engine: EngineCatalog, viewId: string): boolean {
+  return engine.access?.limitedTo?.(engine.table.id)?.includes(viewId) === true;
 }
 
 /**

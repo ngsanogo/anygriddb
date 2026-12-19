@@ -2002,6 +2002,10 @@ msgstr "Un rôle qui prend fin dans la semaine"
 msgid "A row cannot be placed next to itself"
 msgstr "Une ligne ne peut pas être placée à côté d’elle-même"
 
+#: lib/errors.ts
+msgid "A row holds too much text or too many links for a base file or a restore point (4 MiB at most)"
+msgstr "Une ligne contient trop de texte ou trop de liens pour un fichier de base ou un point de restauration (4 Mio au plus)"
+
 #: components/table/automations-page.tsx
 msgid "A row is created"
 msgstr "Une ligne est créée"
@@ -14210,6 +14214,10 @@ msgstr "Plus petite valeur"
 #: components/admin/effective-rights.tsx
 msgid "Some fields only"
 msgstr "Certains champs seulement"
+
+#: lib/errors.ts
+msgid "Some members are limited to this view: only someone who manages the table's members can change its filter or its hidden fields, delete it or restore it"
+msgstr "Des membres sont limités à cette vue : seule une personne qui gère les membres de la table peut changer son filtre ou ses champs masqués, la supprimer ou la restaurer"
 
 #: components/admin/effective-rights.tsx
 msgid "Some rows and fields only"

@@ -38,7 +38,7 @@ import {
   safeTimeZone,
   type RowRecord,
 } from "../data/rows.js";
-import { appliedViewFilter } from "../data/stored-filter.js";
+import { type ViewScope, viewScope } from "../data/stored-filter.js";
 import { loadView } from "../data/views.js";
 import { circuitKeysOf, loadTableCircuit } from "../data/status-circuits.js";
 import { liveBase, liveTable } from "../data/live.js";
@@ -611,7 +611,9 @@ export async function listRecords(
   const table = await tableFor(deps, actor, tableId, "rows.read");
   const { engine } = await engineFor(deps, actor, table);
   const { fromKey } = keyMap(engine, query.data.fieldKey);
+  const me = rulesOwner(actor.user.id);
   let viewConfig = normalizeViewConfig({});
+  let kept: ViewScope = {};
   if (query.data.view) {
     const view = await loadView(deps.db, query.data.view);
     if (
@@ -623,6 +625,7 @@ export async function listRecords(
       normalizeViewConfig(view.config, view.viewType),
       new Set(engine.table.columns.map((column) => column.name)),
     );
+    kept = viewScope(engine, { id: view.id, config: viewConfig }, me);
   }
   const fields = query.data.fields
     ?.split(",")
@@ -654,10 +657,8 @@ export async function listRecords(
     deps.db,
     engine,
     {
-      filter: andFilters(
-        appliedViewFilter(engine, viewConfig, rulesOwner(actor.user.id)),
-        asked,
-      ),
+      ...kept,
+      filter: andFilters(kept.filter, asked),
       sort,
       search: query.data.search,
       fields,

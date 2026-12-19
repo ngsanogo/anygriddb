@@ -445,6 +445,74 @@ describe("row access", () => {
     }
   });
 
+  it("drops the branches of an OR that do not read, and keeps the others", () => {
+    const open = rule("status", "is", "Open");
+    const gone = rule("gone", "is", "x");
+    const blank = rule("status", "is", "");
+    const where = (kept: FilterGroup) => {
+      const sql = buildReadRows(
+        withAccess({
+          rowFilter: (tableId) => (tableId === ORDERS_ID ? kept : undefined),
+        }),
+        { limit: 10 },
+      );
+      expectBound(sql);
+      return sql;
+    };
+    const alone = where(open);
+    const any = (...conditions: FilterGroup["conditions"]): FilterGroup => ({
+      conjunction: "or",
+      conditions,
+    });
+    for (const kept of [
+      any(gone, open),
+      any(open, blank),
+      any({ conjunction: "and", conditions: [gone, open] }, open),
+      any(any(gone, blank), open),
+    ]) {
+      const sql = where(kept);
+      expect(sql.values).toEqual(alone.values);
+      expect(sql.text).not.toContain("(1 = 0)");
+    }
+    // An AND that lost one of its conditions would keep more than asked.
+    for (const kept of [
+      any(gone, blank),
+      any({ conjunction: "and", conditions: [gone, open] }, blank),
+      { conjunction: "and" as const, conditions: [any(gone, blank), open] },
+    ]) {
+      const sql = where(kept);
+      expect(sql.text).toContain(`from "t_orders" r where (1 = 0)) q`);
+      expect(sql.values).not.toContain("Open");
+    }
+  });
+
+  it("holds a read to the rule it is given, on a field hidden from the reader", () => {
+    const hiding = withAccess({
+      hidden: (tableId, column) => tableId === ORDERS_ID && column === "status",
+      rowFilter: (tableId) =>
+        tableId === ORDERS_ID ? rule("price", "gt", 3) : undefined,
+    });
+    const within = rule("status", "is", "Open");
+    const held = buildReadRows(hiding, { limit: 10, within });
+    expect(held.text).toContain('"status"');
+    expect(held.values).toEqual(
+      expect.arrayContaining(["3", "Open"]) as unknown,
+    );
+    expectBound(held);
+    // The same as a filter reads what the reader sees: nothing.
+    const asked = buildReadRows(hiding, { limit: 10, filter: within });
+    expect(asked.text).not.toContain('r."status"');
+    const counted = buildCountRows(hiding, { within });
+    expect(counted.values).toContain("Open");
+    expectBound(counted);
+    const broken = buildReadRows(hiding, {
+      limit: 10,
+      within: rule("gone", "is", "x"),
+    });
+    expect(broken.text).toContain("(1 = 0)");
+    expectBound(broken);
+  });
+
   it("keeps no row when a rule field fails to project", () => {
     const base = withAccess({
       rowFilter: (tableId) =>

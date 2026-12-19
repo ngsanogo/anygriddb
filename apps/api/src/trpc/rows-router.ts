@@ -42,6 +42,9 @@ import {
   type FilterFault,
   StoredFilterRefused,
   viewFilterFault,
+  type ViewScope,
+  viewScope,
+  limitedToView,
 } from "../data/stored-filter.js";
 import { granted } from "../access/declaration.js";
 import {
@@ -234,6 +237,8 @@ async function readSpec(
   engine: EngineCatalog,
 ): Promise<ReadSpec> {
   let config = normalizeViewConfig({});
+  const me = rulesOwner(access.user.id);
+  let kept: ViewScope = {};
   if (input.viewId) {
     const view = await loadView(ctx.db, input.viewId);
     if (
@@ -251,8 +256,14 @@ async function readSpec(
     // its page says why, and its rows are never read without it.
     const fault = input.ignoreViewFilter
       ? undefined
-      : viewFilterFault(engine, config, live, rulesOwner(access.user.id));
+      : viewFilterFault(engine, config, live, me);
     if (fault) throw new StoredFilterRefused(fault);
+    if (!input.ignoreViewFilter) {
+      // Its filter reads as written: the fault above says when not.
+      kept = limitedToView(engine, view.id)
+        ? viewScope(engine, { id: view.id, config }, me)
+        : { filter: viewFilter(config) };
+    }
   }
   const groupBy =
     typeof input.groupBy === "string"
@@ -260,10 +271,8 @@ async function readSpec(
       : (input.groupBy ?? (input.viewId ? config.groupBy : undefined));
   const fields = visibleFields(engine, input.fields);
   return {
-    filter: andFilters(
-      input.ignoreViewFilter ? undefined : viewFilter(config),
-      input.filter,
-    ),
+    ...kept,
+    filter: andFilters(kept.filter, input.filter),
     search: input.search ?? (input.viewId ? config.search : undefined),
     sort:
       input.sort ??
@@ -273,7 +282,7 @@ async function readSpec(
     offset: input.offset ?? 0,
     limit: input.limit,
     timeZone: safeTimeZone(input.timeZone),
-    me: rulesOwner(access.user.id),
+    me,
   };
 }
 

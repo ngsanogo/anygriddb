@@ -14,6 +14,7 @@ import {
   resolveAttributes,
   ROLES,
   roleGrants,
+  ruleOfView,
   throughViews,
   viewFilter,
   type ViewReach,
@@ -90,7 +91,7 @@ export async function attributionsOf(
  * filters and hidden fields on every read and write. The views are read in
  * one query, and none when no attribution names a list.
  */
-async function withViews(
+export async function withViews(
   db: Pick<Database, "selectFrom">,
   held: Map<string, Binding[]>,
 ): Promise<Map<string, Binding[]>> {
@@ -133,15 +134,19 @@ async function withViews(
   return held;
 }
 
-/** What a shared view shows, as a rule: nothing when its settings no longer read. */
+/**
+ * What a shared view shows, as a rule: nothing when its settings no longer
+ * read, nor a form, which takes rows and shows none (ADR 0215).
+ */
 function reachOf(view: { config: unknown; viewType: ViewType }): ViewReach {
+  if (view.viewType === "form") return { filter: null, hiddenFields: [] };
   const config = normalizeViewConfig(view.config, view.viewType);
   if (config.unreadable?.hiddenFields !== undefined) {
     return { filter: null, hiddenFields: [] };
   }
   let filter: FilterGroup | null | undefined;
   try {
-    filter = viewFilter(config);
+    filter = ruleOfView(viewFilter(config));
   } catch (error) {
     if (!(error instanceof AppError && error.code === "invalid_filter")) {
       throw error;

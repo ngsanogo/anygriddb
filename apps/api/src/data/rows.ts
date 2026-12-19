@@ -369,6 +369,7 @@ export function inOneSnapshot<T>(
 function readsEveryRow(engine: EngineCatalog, spec: ReadSpec): boolean {
   return (
     !spec.filter?.conditions.length &&
+    !spec.within &&
     !spec.search &&
     !spec.rowIds &&
     !spec.excludeRowIds?.length &&

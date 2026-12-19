@@ -657,7 +657,8 @@ async function ownSelection(
   const column = engine.table.columns.find((item) => item.name === name);
   if (!column) return undefined;
   try {
-    const filter = await selectionFilter(db, column, engine);
+    const scope = await selectionFilter(db, column, engine);
+    const filter = scope.filter ?? scope.within;
     return filter && { filter: filterWithin(filter, kept) };
   } catch (error) {
     // Its view or its filter no longer reads: it offers no row, nor does

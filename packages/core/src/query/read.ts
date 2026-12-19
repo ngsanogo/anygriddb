@@ -102,6 +102,13 @@ export type ReadSpec = {
   filter?: FilterGroup;
   /** What `filter` may hold that its fields cannot use (`FilterCheck`). */
   filterCheck?: FilterCheck;
+  /**
+   * A rule of the table's owner the read is held to besides the reader's
+   * own, on the values as they are: the filter of a shared view they are
+   * limited to (ADR 0215), whose field they may not see. Never a filter the
+   * request sent, which would answer a guess about a hidden value.
+   */
+  within?: FilterGroup;
   search?: string;
   sort?: readonly RowSort[];
   groupBy?: readonly GroupSpec[];
@@ -540,10 +547,12 @@ function filterColumns(
 /**
  * Predicate on `alias` keeping the rows of `table` the reader may see. The
  * rule is the owner's, so it reads the real values (no field is hidden from
- * it) and only the columns it names. A rule that no longer compiles keeps
- * no row: one over a deleted field, and one with a condition that holds no
- * value its field takes, kept before such a rule was refused. Dropping the
- * condition would show the rows it was set to hide.
+ * it) and only the columns it names. A condition that no longer compiles
+ * keeps no row: one over a deleted field, and one that holds no value its
+ * field takes, kept before such a rule was refused. Dropping it would show
+ * the rows it was set to hide. Beside it, by OR, the others keep theirs: a
+ * rule joins every attribution that reaches the table, and one that broke
+ * takes nothing from the rest.
  */
 function rowScope(
   ctx: ExprContext,
@@ -552,7 +561,7 @@ function rowScope(
   alias: string,
 ): string | null {
   const rule = access.rowFilter(table.id);
-  return rule ? rulePredicate(ctx, access, table, alias, rule) : null;
+  return rule ? rulePredicate(ctx, access.me, table, alias, rule) : null;
 }
 
 /**
@@ -569,7 +578,7 @@ function fieldScope(
   alias: string,
 ): string | null {
   const rule = access.shownOn?.(table.id, column.name);
-  return rule ? rulePredicate(ctx, access, table, alias, rule) : null;
+  return rule ? rulePredicate(ctx, access.me, table, alias, rule) : null;
 }
 
 /** A condition no row meets, on every engine: SQL Server has no `false`. */
@@ -578,12 +587,16 @@ const NO_ROW_SQL = "(1 = 0)";
 /** A rule of the table's owner as a predicate on `alias`, read on real values. */
 function rulePredicate(
   ctx: ExprContext,
-  access: EngineAccess,
+  me: string | undefined,
   table: EngineTable,
   alias: string,
   rule: FilterGroup,
 ): string {
-  const compile = (params: SqlParams, tz: () => string): string | null => {
+  const compile = (
+    asked: FilterGroup,
+    params: SqlParams,
+    tz: () => string,
+  ): string => {
     const privileged: ExprContext = {
       catalog: { table, tables: ctx.catalog.tables, readable: () => true },
       d: ctx.d,
@@ -595,16 +608,13 @@ function rulePredicate(
       zone: ctx.zone,
     };
     const columns = new Map<string, ProjectedColumn>();
-    for (const name of filterColumns(rule)) {
+    for (const name of filterColumns(asked)) {
       const column = findColumn(table, name);
       if (!column) {
         throw new AppError("unknown_column", name);
       }
       const projected = projectColumn(privileged, column);
-      if (projected.error) {
-        // Same as a rule that no longer compiles: keep no row.
-        return NO_ROW_SQL;
-      }
+      if (projected.error) throw new AppError("invalid_filter", name);
       columns.set(name, projected);
     }
     const where = compileFilter(
@@ -612,18 +622,16 @@ function rulePredicate(
         params,
         check: "rule",
         d: ctx.d,
-        me: access.me,
+        me,
         columns,
         get tz() {
           return tz();
         },
         zone: ctx.zone,
       },
-      rule,
+      asked,
     );
-    if (!where) {
-      return NO_ROW_SQL;
-    }
+    if (!where) throw new AppError("invalid_filter");
     const select = [
       aliased(idSql(table, "r", params), "id"),
       ...[...columns.values()].map(
@@ -634,12 +642,41 @@ function rulePredicate(
   };
   // A dry run on throwaway parameters: a rule that fails must not leave
   // half its bound values (or the time zone) in the statement.
-  try {
-    compile(new SqlParams(), () => "null::text");
-  } catch {
-    return NO_ROW_SQL;
+  const reads = (asked: FilterGroup): boolean => {
+    try {
+      compile(asked, new SqlParams(), () => "null::text");
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const standing = reads(rule) ? rule : standingRule(rule, reads);
+  return standing ? compile(standing, ctx.params, () => ctx.tz) : NO_ROW_SQL;
+}
+
+/**
+ * What is left of a rule once each condition that does not read counts for
+ * false: an OR keeps the branches that read, an AND that lost one keeps no
+ * row, nor does a group without a condition. Null when nothing is left. A
+ * rule has no negation, so it never keeps a row the whole would not.
+ */
+function standingRule(
+  rule: FilterGroup,
+  reads: (asked: FilterGroup) => boolean,
+): FilterGroup | null {
+  const left = rule.conditions.flatMap((node) => {
+    const stands = isFilterGroup(node)
+      ? standingRule(node, reads)
+      : reads({ conjunction: "and", conditions: [node] })
+        ? node
+        : null;
+    return stands ? [stands] : [];
+  });
+  if (left.length === 0) return null;
+  if (rule.conjunction === "and" && left.length < rule.conditions.length) {
+    return null;
   }
-  return compile(ctx.params, () => ctx.tz) ?? NO_ROW_SQL;
+  return { ...rule, conditions: left };
 }
 
 function prepare(
@@ -791,7 +828,13 @@ function prepare(
     ]);
     projected.hiddenOn = `q.${hiddenColumn(index)}`;
   });
-  const own = ctx.scope?.(table, "r");
+  const scopes = [
+    ctx.scope?.(table, "r"),
+    spec.within
+      ? rulePredicate(ctx, access?.me ?? spec.me, table, "r", spec.within)
+      : null,
+  ].filter(Boolean);
+  const own = scopes.join(" and ");
   const source = `from ${readTableSql(table)} r${own ? ` where ${own}` : ""}`;
   const filterContext: FilterContext = {
     params,

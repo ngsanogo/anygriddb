@@ -92,7 +92,13 @@ async function guarded(
 export const catalogRevertProcedures = {
   earlier: asking({
     asks: ["schema.manage"],
-    also: ["rows.read", "views.manage", "publish", "data.export"],
+    also: [
+      "rows.read",
+      "views.manage",
+      "publish",
+      "data.export",
+      "members.manage",
+    ],
   })
     .input(earlierInputSchema)
     .query(({ ctx, input }) =>
@@ -105,7 +111,13 @@ export const catalogRevertProcedures = {
     ),
   revert: asking({
     asks: ["schema.manage"],
-    also: ["rows.read", "views.manage", "publish", "data.export"],
+    also: [
+      "rows.read",
+      "views.manage",
+      "publish",
+      "data.export",
+      "members.manage",
+    ],
   })
     .input(revertCatalogInputSchema)
     .mutation(({ ctx, input }) =>
