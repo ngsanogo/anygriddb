@@ -8,6 +8,10 @@ first.
 
 ## Unreleased
 
+## 0.29.10 - 2026-12-20
+
+Nothing to do before or after the upgrade.
+
 ### Added
 
 - The interface and system mail speak German, Spanish, and Portuguese, beside
