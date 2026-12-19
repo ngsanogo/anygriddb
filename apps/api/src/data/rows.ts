@@ -1703,6 +1703,8 @@ async function deletedSnapshots(
   limit: number,
   /** Only the rows this account deleted last. */
   deletedBy?: string,
+  /** How many still-deleted rows to pass over, newest first. */
+  skip = 0,
 ): Promise<
   Array<{
     recordId: string;
@@ -1721,6 +1723,7 @@ async function deletedSnapshots(
     deletedAt: string;
     deletedBy: string;
   }> = [];
+  let passed = 0;
   // Rows put back since are passed over: read on until the page is full.
   const page = rowIds ? rowIds.length : Math.max(limit * 2, 50);
   for (let offset = 0; result.length < limit; offset += page) {
@@ -1744,6 +1747,10 @@ async function deletedSnapshots(
         !event.oldValue ||
         typeof event.oldValue !== "object"
       ) {
+        continue;
+      }
+      if (passed < skip) {
+        passed += 1;
         continue;
       }
       result.push({
@@ -1770,13 +1777,21 @@ export async function listTrash(
    * named by their primary field when they may see it.
    */
   deletedBy?: string,
+  offset = 0,
 ) {
   const primary = engine.table.primaryColumn;
   const named =
     primary && !engine.access?.hidden(engine.table.id, primary)
       ? primary
       : undefined;
-  const deleted = await deletedSnapshots(db, context, null, limit, deletedBy);
+  const deleted = await deletedSnapshots(
+    db,
+    context,
+    null,
+    limit,
+    deletedBy,
+    offset,
+  );
   return deleted.map((item) => ({
     rowId: item.recordId,
     label:

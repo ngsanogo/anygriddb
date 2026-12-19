@@ -13934,6 +13934,7 @@ msgid "Show every notice"
 msgstr "Afficher tous les avis"
 
 #: components/public/public-view.tsx
+#: components/table/row-trash-dialog.tsx
 msgid "Show more"
 msgstr "Afficher plus"
 

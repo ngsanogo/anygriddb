@@ -9,7 +9,7 @@ import {
 } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -40,7 +40,21 @@ export function RowTrashDialog({
   const refusal = useRefusal();
   const api = useTRPC();
   const queryClient = useQueryClient();
-  const trash = useQuery(api.rows.trash.queryOptions({ tableId, limit: 100 }));
+  const pageSize = 100;
+  const trash = useInfiniteQuery({
+    queryKey: api.rows.trash.queryKey({ tableId, limit: pageSize }),
+    queryFn: ({ pageParam }) =>
+      trpc.rows.trash.query({
+        tableId,
+        limit: pageSize,
+        offset: pageParam,
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (page, _pages, offset) =>
+      page.rows.length === pageSize ? offset + pageSize : undefined,
+  });
+  const listed = (trash.data?.pages ?? []).flatMap((page) => page.rows);
+  const own = trash.data?.pages[0]?.own;
   const [picked, setPicked] = useState<Set<string>>(new Set());
   // One restore at a time, a second click on the button included.
   const busy = useRef(false);
@@ -66,7 +80,7 @@ export function RowTrashDialog({
       setPicked(new Set());
       onRestored();
       await queryClient.invalidateQueries({
-        queryKey: api.rows.trash.queryKey({ tableId, limit: 100 }),
+        queryKey: api.rows.trash.queryKey({ tableId, limit: pageSize }),
       });
     } catch (cause) {
       refusal.say(cause);
@@ -77,7 +91,7 @@ export function RowTrashDialog({
       <DialogContent
         title={t`Row trash`}
         description={
-          trash.data?.own
+          own
             ? t`The rows you deleted come back as drafts, with their original number. Rows others deleted are not listed here.`
             : t`Deleted rows come back as drafts, with their original number.`
         }
@@ -89,7 +103,7 @@ export function RowTrashDialog({
         ) : null}
         {trash.error ? <LoadFailed error={trash.error} part /> : null}
         <ul className="flex max-h-80 flex-col divide-y divide-border overflow-y-auto">
-          {(trash.data?.rows ?? []).map((item) => (
+          {listed.map((item) => (
             <li key={item.rowId} className="py-1.5 text-sm">
               {/* The row's name is the box's: a click on either ticks it. */}
               <label className="flex items-center gap-2">
@@ -111,12 +125,23 @@ export function RowTrashDialog({
               </label>
             </li>
           ))}
-          {trash.data?.rows.length === 0 ? (
+          {trash.data && listed.length === 0 ? (
             <li className="py-4 text-sm text-muted-foreground">
               {t`The trash is empty.`}
             </li>
           ) : null}
         </ul>
+        {trash.hasNextPage ? (
+          <Button
+            className="mt-2 self-start"
+            size="sm"
+            variant="outline"
+            disabled={trash.isFetchingNextPage}
+            onClick={() => void trash.fetchNextPage()}
+          >
+            {t`Show more`}
+          </Button>
+        ) : null}
         <Refusal text={refusal.text} />
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>

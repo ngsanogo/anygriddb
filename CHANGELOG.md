@@ -43,6 +43,8 @@ first.
   take less time on a large table.
 - Rows inserted together are all linked, or none is. The history of a row
   they named could keep a link that was refused a moment later.
+- The row trash lists more than its first hundred rows, and a client
+  table's trash no longer leaves one out when a row was deleted twice.
 - A word searched in a SQL Server table whose fields on the page hold only
   numbers and dates finds nothing. It answered with an error.
 - A public link locked after too many wrong passwords says so, as does one
