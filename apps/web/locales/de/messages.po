@@ -851,7 +851,7 @@ msgstr "{disabled} deaktiviert, {refused} nicht möglich: Laden Sie die Liste ne
 msgid "{elsewhere, plural, one {# field in a table you cannot read will stop computing.} other {# fields in tables you cannot read will stop computing.}}"
 msgstr "{elsewhere, plural, one {# Feld in einer Tabelle, die Sie nicht lesen können, wird nicht mehr berechnet.} other {# Felder in Tabellen, die Sie nicht lesen können, werden nicht mehr berechnet.}}"
 
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "{emptyFormulas, plural, one {# formula had no stored value: its cell stayed empty.} other {# formulas had no stored value: their cells stayed empty.}}"
 msgstr "{emptyFormulas, plural, one {# Formel hatte keinen gespeicherten Wert: Ihre Zelle blieb leer.} other {# Formeln hatten keinen gespeicherten Wert: Ihre Zellen blieben leer.}}"
 
@@ -878,6 +878,10 @@ msgstr "{events, plural, one {# Ereignis gelöscht: Das Protokoll wird nur für 
 #: components/admin/trails.tsx
 msgid "{events, plural, one {# event from before {before} deleted: the trail is kept for a time} other {# events from before {before} deleted: the trail is kept for a time}}"
 msgstr "{events, plural, one {# Ereignis von vor dem {before} gelöscht: Das Protokoll wird nur für eine bestimmte Zeit aufbewahrt} other {# Ereignisse von vor dem {before} gelöscht: Das Protokoll wird nur für eine bestimmte Zeit aufbewahrt}}"
+
+#: components/table/import-report.tsx
+msgid "{failed, plural, one {# rejected row} other {# rejected rows}}"
+msgstr "{failed, plural, one {# abgelehnte Zeile} other {# abgelehnte Zeilen}}"
 
 #: components/shell/new-base-page.tsx
 msgid "{failed, plural, one {# row did not fit its field and was left out} other {# rows did not fit their fields and were left out}}"
@@ -934,7 +938,7 @@ msgid "{hours} h"
 msgstr "{hours} Std."
 
 #: components/shell/jobs-menu.tsx
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "{inserted, plural, one {# row added, {updated} updated, {failed} rejected.} other {# rows added, {updated} updated, {failed} rejected.}}"
 msgstr "{inserted, plural, one {# Zeile hinzugefügt, {updated} aktualisiert, {failed} abgelehnt.} other {# Zeilen hinzugefügt, {updated} aktualisiert, {failed} abgelehnt.}}"
 
@@ -950,7 +954,7 @@ msgstr "{kept, plural, one {# beibehalten} other {# beibehalten}}"
 msgid "{kept, plural, one {# row was kept before it stopped.} other {# rows were kept before it stopped.}}"
 msgstr "{kept, plural, one {# Zeile wurde vor dem Abbruch übernommen.} other {# Zeilen wurden vor dem Abbruch übernommen.}}"
 
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "{kept, plural, one {The # row already written is kept.} other {The # rows already written are kept.}}"
 msgstr "{kept, plural, one {Die # bereits geschriebene Zeile bleibt erhalten.} other {Die # bereits geschriebenen Zeilen bleiben erhalten.}}"
 
@@ -1212,7 +1216,7 @@ msgstr "{removingLabel} ist Ihr einziger zweiter Faktor. Ihre Wiederherstellungs
 msgid "{removingLabel} will no longer sign you in."
 msgstr "{removingLabel} dient nicht mehr zur Anmeldung."
 
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "{replaced, plural, one {# line was replaced by a later line with the same key.} other {# lines were replaced by a later line with the same key.}}"
 msgstr "{replaced, plural, one {# Zeile wurde durch eine spätere Zeile mit demselben Schlüssel ersetzt.} other {# Zeilen wurden durch eine spätere Zeile mit demselben Schlüssel ersetzt.}}"
 
@@ -1277,11 +1281,11 @@ msgstr "{total, plural, one {# Zeile} other {# Zeilen}}"
 msgid "{total, plural, one {about # row} other {about # rows}}"
 msgstr "{total, plural, one {ungefähr # Zeile} other {ungefähr # Zeilen}}"
 
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "{unlistedErrors, plural, one {# more rejected row is not listed.} other {# more rejected rows are not listed.}}"
 msgstr "{unlistedErrors, plural, one {# weitere abgelehnte Zeile ist nicht aufgeführt.} other {# weitere abgelehnte Zeilen sind nicht aufgeführt.}}"
 
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "{unlistedReplaced, plural, one {# more replaced line is not listed.} other {# more replaced lines are not listed.}}"
 msgstr "{unlistedReplaced, plural, one {# weitere ersetzte Zeile ist nicht aufgeführt.} other {# weitere ersetzte Zeilen sind nicht aufgeführt.}}"
 
@@ -4168,6 +4172,10 @@ msgstr "Nach Regeln"
 msgid "bytes"
 msgstr "Bytes"
 
+#: components/table/import-page.tsx
+msgid "Calculated: not imported"
+msgstr "Berechnet: nicht importiert"
+
 #: components/table/view-tabs.tsx
 msgid "Calendar"
 msgstr "Kalender"
@@ -4255,6 +4263,10 @@ msgstr "Abgebrochen"
 #: components/admin/sign-in-trail.tsx
 msgid "Cancelled or not allowed at the provider"
 msgstr "Beim Anbieter abgebrochen oder nicht erlaubt"
+
+#: components/shell/jobs-menu.tsx
+msgid "Cancelled. {kept}"
+msgstr "Abgebrochen. {kept}"
 
 #: lib/known-text.ts
 msgid "Candidates"
@@ -4835,7 +4847,7 @@ msgid "Coloured badges"
 msgstr "Farbige Etiketten"
 
 #: components/admin/sources-tab.tsx
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "Column"
 msgstr "Spalte"
 
@@ -6020,7 +6032,6 @@ msgid "Done: these notices no longer come by email."
 msgstr "Erledigt: Diese Hinweise kommen nicht mehr per E-Mail."
 
 #: components/fields/attachment-preview.tsx
-#: components/settings/base-settings.tsx
 #: components/settings/second-factor.tsx
 #: components/shell/jobs-menu.tsx
 msgid "Download"
@@ -7110,6 +7121,10 @@ msgstr "Gesendete Dateien"
 #: components/admin/limits-tab.tsx
 msgid "Files sent to public forms"
 msgstr "An öffentliche Formulare gesendete Dateien"
+
+#: components/table/import-page.tsx
+msgid "Files: not imported"
+msgstr "Dateien: nicht importiert"
 
 #: components/views/gallery-view.tsx
 msgctxt "how a picture fits its card"
@@ -8379,7 +8394,7 @@ msgstr "Ungültiger Wert für"
 msgid "Invalid value for {field}"
 msgstr "Ungültiger Wert für {field}"
 
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "Invalid value for this type"
 msgstr "Ungültiger Wert für diesen Typ"
 
@@ -8768,7 +8783,7 @@ msgid "key"
 msgstr "Schlüssel"
 
 #: components/settings/api-docs.tsx
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "Key"
 msgstr "Schlüssel"
 
@@ -9027,7 +9042,7 @@ msgstr "Zeilen jeder Liste in den Daten eines Kontos"
 msgid "Lines of the log Administration shows"
 msgstr "Zeilen des Logs, das die Administration zeigt"
 
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "Lines replaced by a later line"
 msgstr "Durch eine spätere Zeile ersetzte Zeilen"
 
@@ -9111,6 +9126,10 @@ msgstr "Links, die nicht mehr passen, lassen sich sofort nicht mehr öffnen und 
 #: components/admin/limits-tab.tsx
 msgid "Links written to one cell"
 msgstr "In eine Zelle geschriebene Verknüpfungen"
+
+#: components/table/import-page.tsx
+msgid "Links: not imported"
+msgstr "Verknüpfungen: nicht importiert"
 
 #: components/table/view-tabs.tsx
 msgid "List"
@@ -11823,7 +11842,7 @@ msgstr "Private Zertifizierungsstelle"
 msgid "Private networks"
 msgstr "Private Netzwerke"
 
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "Problem"
 msgstr "Problem"
 
@@ -12577,7 +12596,7 @@ msgstr "Ersetzen und bestätigen"
 msgid "Replace the authenticator app"
 msgstr "Authentifizierungs-App ersetzen"
 
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "Replaced by row"
 msgstr "Ersetzt durch Zeile"
 
@@ -12784,6 +12803,7 @@ msgstr "Die Basis wird auf den Stand vom {date} wiederhergestellt…"
 #: components/settings/webhooks-panel.tsx
 #: components/table/automations-page.tsx
 #: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "Result"
 msgstr "Ergebnis"
 
@@ -13032,9 +13052,13 @@ msgid "Rounds toward zero, cutting the decimals."
 msgstr "Rundet zu null hin und schneidet die Dezimalstellen ab."
 
 #: components/fields/formula-docs.ts
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "Row"
 msgstr "Zeile"
+
+#: components/table/import-report.tsx
+msgid "Row {line}, {field}: “{value}”. {problem}"
+msgstr "Zeile {line}, {field}: „{value}“. {problem}"
 
 #: components/grid/grid-rows.tsx
 #: components/record/record-panel.tsx
@@ -18061,7 +18085,7 @@ msgstr "Prüfer"
 #: components/admin/limits-tab.tsx
 #: components/table/automations-page.tsx
 #: components/table/filter-builder.tsx
-#: components/table/import-page.tsx
+#: components/table/import-report.tsx
 msgid "Value"
 msgstr "Wert"
 

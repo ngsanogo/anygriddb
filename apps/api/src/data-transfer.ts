@@ -21,14 +21,19 @@ import {
   exportJobInputSchema,
   MAX_SNAPSHOT_ARCHIVE_BYTES,
   pageSettingsSchema,
+  describeColumns,
   fieldsHolding,
+  fieldZone,
+  type FilterKind,
   keysIn,
   roleFor,
   snapshotSummary,
   toCsv,
   toCsvRows,
   takingOut,
+  trimEndRun,
   ownValue,
+  wallMillis,
 } from "@anygriddb/core";
 import { granted, holds } from "./access/declaration.js";
 import type { Database } from "@anygriddb/db";
@@ -191,7 +196,11 @@ async function loadTable(
 /* ------------------------------------------------------------------ */
 
 /** A field as an export writes it, `people` when that is who it holds. */
-type ExportedColumn = EngineColumn & { people?: boolean };
+type ExportedColumn = EngineColumn & {
+  people?: boolean;
+  /** What its values are, a computed field's included. */
+  kind?: FilterKind;
+};
 
 /**
  * A cell as exported: people by name, links and attachments by label,
@@ -251,19 +260,67 @@ function isFinerThanMillis(value: string): boolean {
   return /[1-9]/.test(fraction.slice(3));
 }
 
+/** The digits a spreadsheet keeps of a number. */
+const EXCEL_DIGITS = 15;
+
+/**
+ * A number's text as the number a spreadsheet adds up, when it holds it to
+ * the last digit: a long identifier stays the text it is.
+ */
+function excelNumber(text: string): number | undefined {
+  const written = /^[+-]?(\d+)(?:\.(\d+))?(?:e[+-]?\d+)?$/i.exec(text);
+  if (!written) return undefined;
+  const digits = trimEndRun(
+    `${written[1]}${written[2] ?? ""}`.replace(/^0+/, ""),
+    "0",
+  );
+  const number = Number(text);
+  return digits.length <= EXCEL_DIGITS &&
+    Number.isFinite(number) &&
+    (number !== 0 || digits === "")
+    ? number
+    : undefined;
+}
+
+/** What the product stamps on a row: the moment, not a value someone keeps. */
+const STAMPED = new Set(["created_time", "last_modified_time"]);
+
+function isDayColumn(column: ExportedColumn): boolean {
+  return DATE_TYPES.has(column.fieldType) || column.kind === "date";
+}
+
+function isInstantColumn(column: ExportedColumn): boolean {
+  return DATETIME_TYPES.has(column.fieldType) || column.kind === "datetime";
+}
+
 function excelValue(
-  column: EngineColumn,
+  column: ExportedColumn,
   value: ReturnType<typeof exportValue>,
+  timeZone: string | undefined,
 ): string | number | boolean | Date | null {
   if (value === null) return null;
   if (Array.isArray(value)) return excelString(listText(value));
   if (typeof value === "string") {
-    if (DATE_TYPES.has(column.fieldType) && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    if (isDayColumn(column) && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
       return new Date(`${value}T00:00:00Z`);
     }
-    if (DATETIME_TYPES.has(column.fieldType) && !isFinerThanMillis(value)) {
+    if (
+      isInstantColumn(column) &&
+      (STAMPED.has(column.fieldType) || !isFinerThanMillis(value))
+    ) {
       const time = Date.parse(value);
-      if (Number.isFinite(time)) return new Date(time);
+      // A sheet's cells have no zone: they hold what the grid shows.
+      if (Number.isFinite(time)) {
+        return new Date(
+          wallMillis(
+            time,
+            fieldZone(column.config, timeZone ? { timeZone } : {}),
+          ),
+        );
+      }
+    }
+    if (column.kind === "number") {
+      return excelNumber(value) ?? excelString(value);
     }
     return excelString(value);
   }
@@ -296,8 +353,8 @@ async function writeText(stream: WriteStream, text: string): Promise<void> {
 
 /**
  * Writes an export to `path` as its rows come: CSV and JSON as text, an
- * XLSX workbook through the writer that streams. No page is kept once
- * written.
+ * XLSX workbook through the writer that streams, its times as they show in
+ * `timeZone` where their field names no zone. No page is kept once written.
  */
 export function exportWriter(
   format: ExportFormat,
@@ -305,6 +362,7 @@ export function exportWriter(
   tableName: string,
   columns: readonly ExportedColumn[],
   people: ReadonlyMap<string, string>,
+  timeZone?: string,
 ): ExportWriter {
   const valuesOf = (row: RowRecord) =>
     columns.map((column) =>
@@ -324,9 +382,9 @@ export function exportWriter(
       header: excelEscaped(column.label),
       key: column.name,
       width: Math.min(60, Math.max(10, column.label.length + 2)),
-      style: DATE_TYPES.has(column.fieldType)
+      style: isDayColumn(column)
         ? { numFmt: "yyyy-mm-dd" }
-        : DATETIME_TYPES.has(column.fieldType)
+        : isInstantColumn(column)
           ? { numFmt: "yyyy-mm-dd hh:mm" }
           : {},
     }));
@@ -338,7 +396,7 @@ export function exportWriter(
           sheet
             .addRow(
               columns.map((column, at) =>
-                excelValue(column, cells[at] ?? null),
+                excelValue(column, cells[at] ?? null, timeZone),
               ),
             )
             .commit();
@@ -508,12 +566,20 @@ export async function exportTable(
   );
   const files = fieldsHolding(engine, "files");
   const held = fieldsHolding(engine, "people");
+  const kinds = new Map(
+    describeColumns(engine).map((column) => [column.name, column.kind]),
+  );
   const writer = exportWriter(
     query.format,
     options.path,
     table.name,
-    columns.map((column) => ({ ...column, people: held.has(column.name) })),
+    columns.map((column) => ({
+      ...column,
+      people: held.has(column.name),
+      ...(kinds.has(column.name) ? { kind: kinds.get(column.name) } : {}),
+    })),
     people,
+    query.timeZone,
   );
   let rows = 0;
   try {

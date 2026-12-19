@@ -107,19 +107,11 @@ export function BaseSettings({ baseId }: { baseId: string }) {
         baseId,
         withData,
       });
-      await track(jobId, {
+      const job = await track(jobId, {
         label: t`Base export`,
-        onDone: (job) =>
-          job.download
-            ? {
-                message: t`Export ready`,
-                action: {
-                  label: t`Download`,
-                  onClick: () => downloadJobFile(job.id),
-                },
-              }
-            : { message: t`Export ready` },
+        onDone: () => ({ message: t`Export ready` }),
       });
+      if (job?.status === "done" && job.download) downloadJobFile(job.id);
     } catch (cause) {
       toast.error(errorText(cause));
     } finally {

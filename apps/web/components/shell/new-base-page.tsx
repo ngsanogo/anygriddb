@@ -8,6 +8,7 @@ import {
   SkeletonText,
   Spinner,
   Steps,
+  getLocalTimeZone,
 } from "@anygriddb/ui";
 import { NAME_CHARS } from "@anygriddb/core";
 import { useQuery } from "@tanstack/react-query";
@@ -396,6 +397,7 @@ function NewBaseForm(props: {
           name: name.trim(),
           sheets: [...sheets].sort((a, b) => a - b),
           workspaceId: props.workspaceId,
+          timeZone: getLocalTimeZone(),
         });
         leave.release();
         setQueued(true);

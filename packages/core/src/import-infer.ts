@@ -2,7 +2,7 @@ import { coerceCellValue, isEmail, isHttpUrl } from "./cell-values";
 import { OPTION_COLORS, type SelectOption } from "./field-config";
 import type { WritableType } from "./field-types";
 import { isIsoDateTime } from "./iso-date";
-import { isAmbiguousDate } from "./typed-text";
+import { isAmbiguousDate, readInstantText } from "./typed-text";
 
 export type InferredField = {
   fieldType: WritableType;
@@ -14,6 +14,8 @@ const SAMPLE = 2_000;
 const SELECT_OPTIONS = 25;
 
 const PLAIN = { config: {} };
+/** An instant at midnight in UTC: a day, as many files write one. */
+const MIDNIGHT = /T00:00(:00)?(\.0+)?(Z|[+-]00:00)$/;
 
 /**
  * Whether digits are a code and no quantity: a postal code, an account or
@@ -34,7 +36,9 @@ export class FieldGuess {
   private seen = 0;
   private boolean = true;
   private number = true;
+  /** Every value names an instant or a day, and one at least its time. */
   private datetime = true;
+  private timed = false;
   private date = true;
   private email = true;
   private url = true;
@@ -75,20 +79,13 @@ export class FieldGuess {
     ) {
       this.number = false;
     }
-    if (
-      this.datetime &&
-      !(
-        isIsoDateTime(value) && !/T00:00(:00)?(\.0+)?(Z|[+-]00:00)$/.test(value)
-      )
-    ) {
-      this.datetime = false;
-    }
-    if (
-      this.date &&
-      coerceCellValue({ fieldType: "date", ...PLAIN }, value) === undefined &&
-      !(this.asked && isAmbiguousDate(value))
-    ) {
-      this.date = false;
+    if (this.datetime || this.date) {
+      const day = this.isDay(value);
+      if (!day) this.date = false;
+      if (day || !this.datetime) {
+        // A day among times is the one at midnight, as a workbook holds it.
+      } else if (this.isInstant(value)) this.timed = true;
+      else this.datetime = false;
     }
     if (this.email && !isEmail(value)) this.email = false;
     if (this.url && !isHttpUrl(value)) this.url = false;
@@ -100,6 +97,27 @@ export class FieldGuess {
     }
   }
 
+  /** A day, or the midnight in UTC that stands for one. */
+  private isDay(value: string): boolean {
+    if (isIsoDateTime(value)) return MIDNIGHT.test(value);
+    return (
+      coerceCellValue({ fieldType: "date", ...PLAIN }, value) !== undefined ||
+      (this.asked && isAmbiguousDate(value) && !/[\sT]\d/.test(value))
+    );
+  }
+
+  /** A day and its time, with its zone or without: `2026-07-01 14:30`. */
+  private isInstant(value: string): boolean {
+    return (
+      readInstantText(value, {
+        timeZone: "UTC",
+        ...(this.asked && isAmbiguousDate(value)
+          ? { order: "day-first" as const }
+          : {}),
+      }) !== undefined
+    );
+  }
+
   /**
    * The guess so far. A short list of repeated values becomes a single
    * select with options.
@@ -108,7 +126,7 @@ export class FieldGuess {
     if (this.seen === 0) return { fieldType: "text" };
     if (this.boolean && this.lowered.size <= 4) return { fieldType: "boolean" };
     if (this.number) return { fieldType: "number" };
-    if (this.datetime) return { fieldType: "datetime" };
+    if (this.datetime && this.timed) return { fieldType: "datetime" };
     if (this.date) return { fieldType: "date" };
     if (this.email) return { fieldType: "email" };
     if (this.url) return { fieldType: "url" };

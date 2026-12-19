@@ -477,13 +477,7 @@ describe("reading an import file", () => {
       { line: 3, cells: ["Acme", "2026-11-07", "12.5", "true", ""] },
       {
         line: 5,
-        cells: [
-          "Boréal",
-          "2026-11-07T14:30:00.000Z",
-          "25",
-          "false",
-          "sans titre",
-        ],
+        cells: ["Boréal", "2026-11-07 14:30", "25", "false", "sans titre"],
       },
     ]);
   });

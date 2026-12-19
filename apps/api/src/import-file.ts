@@ -19,6 +19,7 @@ import {
   isAmbiguousDate,
   isAmbiguousNumber,
   isAmbiguousPoint,
+  isFormulaBare,
   isFormulaGuarded,
   type InferredField,
   MAX_WORKBOOK_SHEETS,
@@ -98,6 +99,8 @@ export type ImportPreview = {
   encoding: TextEncoding;
   /** Cells of each column with the apostrophe an export puts before a formula. */
   guarded: number[];
+  /** Cells that begin as a formula and carry none: no export wrote them. */
+  bare: number;
   /** Formula cells with no stored value, which stay empty. */
   emptyFormulas: number;
 };
@@ -587,13 +590,21 @@ function jsonKeys(records: ReadonlyArray<Record<string, unknown>>): string[] {
 /** A character a workbook's XML cannot hold, as the format escapes it. */
 const EXCEL_ESCAPE = /_x([0-9A-Fa-f]{4})_/g;
 
-/** Text of one ExcelJS cell value; dates become ISO dates or date-times. */
+/**
+ * Text of one ExcelJS cell value. A workbook's dates have no zone: a day is
+ * a day, and a time is what the cell shows (`2026-07-01 14:30`), read where
+ * its field or its reader is, as a CSV's is.
+ */
 export function excelText(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return "";
     const iso = value.toISOString();
-    return iso.endsWith("T00:00:00.000Z") ? iso.slice(0, 10) : iso;
+    if (iso.endsWith("T00:00:00.000Z")) return iso.slice(0, 10);
+    return iso
+      .replace("T", " ")
+      .replace(/(?::00)?\.000Z$/, "")
+      .replace("Z", "");
   }
   if (typeof value === "string") {
     return value.replace(EXCEL_ESCAPE, (_, hex: string) =>
@@ -738,6 +749,7 @@ type Found = {
   ambiguousDates: number;
   longest: number[];
   guarded: number[];
+  bare: number;
   /** Each column's first digits that are a code: `01000`, wherever it is. */
   codes: string[];
   emptyFormulas: number;
@@ -756,6 +768,7 @@ function nothingFound(): Found {
     ambiguousDates: 0,
     longest: [],
     guarded: [],
+    bare: 0,
     codes: [],
     emptyFormulas: 0,
     encoding: "utf-8",
@@ -781,7 +794,7 @@ function keepRow(
     if (isAmbiguousDate(cell)) found.ambiguousDates += 1;
     if (isFormulaGuarded(cell)) {
       found.guarded[index] = (found.guarded[index] ?? 0) + 1;
-    }
+    } else if (isFormulaBare(cell)) found.bare += 1;
     if (found.codes[index] === undefined && isDigitCode(cell)) {
       found.codes[index] = cell;
     }
@@ -843,6 +856,7 @@ function scanResult(
       longest: headers.map((_, index) => found.longest[index] ?? 0),
       encoding: found.encoding,
       guarded: headers.map((_, index) => found.guarded[index] ?? 0),
+      bare: found.bare,
       emptyFormulas: found.emptyFormulas,
     },
   };

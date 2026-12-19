@@ -821,7 +821,8 @@ test.describe("a file of more rows than one batch", () => {
     await finish(dialog);
     await expect(names.filter({ hasText: "Hélène" })).toHaveCount(1);
 
-    // An export's apostrophe leaves a text only when asked.
+    // An export's apostrophe leaves a text, unless the file holds a formula
+    // without one: no export wrote it.
     dialog = await openImport();
     await dialog.locator('input[type="file"]').setInputFiles({
       name: "guarded.csv",
@@ -832,10 +833,18 @@ test.describe("a file of more rows than one batch", () => {
     const strip = dialog.getByRole("checkbox", {
       name: /Remove the apostrophe before/,
     });
-    await expect(strip).not.toBeChecked();
-    await strip.check();
+    await expect(strip).toBeChecked();
     await finish(dialog);
     await expect(names.filter({ hasText: /^-reste$/ })).toHaveCount(1);
+
+    dialog = await openImport();
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: "elsewhere.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("Name\n'-kept\n=1+1\n"),
+    });
+    await preview(dialog);
+    await expect(strip).not.toBeChecked();
   });
 
   test("asks what a comma is and what comes first in a date, or refuses", async ({
@@ -897,6 +906,15 @@ test.describe("a file of more rows than one batch", () => {
     ).toBeVisible();
     await expect(unsaid.dialog.getByText(/date reads two ways/)).toBeVisible();
     await closeReport(unsaid.dialog);
+    // Away from the import's page, the jobs menu still says which line.
+    await page.getByRole("button", { name: "Tasks", exact: true }).click();
+    const tasks = page.getByRole("dialog");
+    await tasks.getByText("1 rejected row", { exact: true }).click();
+    await expect(
+      tasks.getByText(/^Row 2, Qty: “1,234”\. .*reads two ways/),
+    ).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await page.keyboard.press("Escape");
 
     // Told both, the file reads as it was said.
     const told = await open(lines("told"));
@@ -935,6 +953,39 @@ test.describe("a file of more rows than one batch", () => {
     const rows = await readRows(page, tableId);
     expect(rows.find((row) => row.name === "comma")?.qty).toBe("1.234");
     expect(rows.some((row) => row.name === "point")).toBe(false);
+
+    // The table's own export comes back: what it calculates is left out,
+    // and says why, instead of refusing the whole file.
+    await call(page, "catalog.addColumn", {
+      tableId,
+      name: "twice",
+      label: "Twice",
+      fieldType: "formula",
+      formulaSource: "{Qty} * 2",
+    });
+    await page.reload();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Data", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Export view as CSV" }).click();
+    const own = await readFile((await (await download).path()) ?? "");
+    await page.getByRole("button", { name: "Data", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Import a file" }).click();
+    const main = page.getByRole("main");
+    await main.locator('input[type="file"]').setInputFiles({
+      name: "own.csv",
+      mimeType: "text/csv",
+      buffer: own,
+    });
+    await expect(main.getByLabel("Destination of Twice")).toHaveValue("");
+    await expect(main.getByText("Calculated: not imported")).toBeVisible();
+    await main.getByRole("button", { name: "See the preview" }).click();
+    await main
+      .getByLabel("Existing rows")
+      .selectOption({ label: "Update when “Name” matches" });
+    await main.getByRole("button", { name: /^Import \d+ rows/ }).click();
+    await expect(
+      main.getByText(/0 rows added, \d+ updated, 0 rejected\./),
+    ).toBeVisible({ timeout: 60_000 });
   });
 });
 
@@ -1067,12 +1118,12 @@ test.describe("a base kept for later", () => {
     await countingDashboard(page, "Follow-up");
 
     await openBaseSettings(page, base);
+    // The file comes down by itself once it is ready, as a view's does.
+    const download = page.waitForEvent("download", { timeout: 60_000 });
     await page.getByRole("button", { name: "Export with data" }).click();
     await expect(page.getByText("Export ready")).toBeVisible({
       timeout: 60_000,
     });
-    const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download", exact: true }).click();
     const file = testInfo.outputPath("lab.anygriddb.zip");
     await (await download).saveAs(file);
 

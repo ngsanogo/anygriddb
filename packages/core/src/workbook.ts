@@ -25,6 +25,8 @@ export const importWorkbookInputSchema = z
     sheets: sheetsSchema,
     /** Where the base is created, as for `createBase`. */
     workspaceId: z.uuid().optional(),
+    /** Where its times are read: a workbook's cells have no zone. */
+    timeZone: z.string().max(64).optional(),
   })
   .strict();
 
@@ -35,5 +37,6 @@ export const importWorkbookJobInputSchema = z
     sheets: sheetsSchema,
     /** Where the base is created, as for `createBase`. */
     workspaceId: z.uuid().optional(),
+    timeZone: z.string().max(64).optional(),
   })
   .strict();

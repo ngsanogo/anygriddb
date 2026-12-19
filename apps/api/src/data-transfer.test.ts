@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { EngineColumn, ExportFormat } from "@anygriddb/core";
+import ExcelJS from "exceljs";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   exportQuery,
@@ -179,11 +180,19 @@ describe("exportWriter", () => {
 
   async function writtenOne(
     format: ExportFormat,
-    only: readonly EngineColumn[],
+    only: Parameters<typeof exportWriter>[3],
     row: Record<string, unknown>,
+    timeZone?: string,
   ): Promise<Buffer> {
     const path = join(await folder, `${String(Math.random())}.${format}`);
-    const writer = exportWriter(format, path, "Clients", only, people);
+    const writer = exportWriter(
+      format,
+      path,
+      "Clients",
+      only,
+      people,
+      timeZone,
+    );
     await writer.add([{ id: "r", ...row }]);
     await writer.finish();
     return readFile(path);
@@ -244,8 +253,62 @@ describe("exportWriter", () => {
       at: "2026-06-15T12:00:00.123000Z",
     });
     expect(cellsOf((await readImport("xlsx", bytes)).rows)).toEqual([
-      ["2026-06-15T12:00:00.123Z"],
+      ["2026-06-15 12:00:00.123"],
     ]);
+  });
+
+  it("writes a time as the grid shows it: in its field's zone, else in the reader's", async () => {
+    const at = column("at", "At", "datetime");
+    const there = {
+      ...at,
+      name: "there",
+      config: { date: { timeZone: "Asia/Tokyo" } },
+    };
+    const bytes = await writtenOne(
+      "xlsx",
+      [at, there],
+      { at: "2026-07-01T12:30:00.000Z", there: "2026-07-01T12:30:00.000Z" },
+      "Europe/Paris",
+    );
+    expect(cellsOf((await readImport("xlsx", bytes)).rows)).toEqual([
+      ["2026-07-01 14:30", "2026-07-01 21:30"],
+    ]);
+  });
+
+  it("writes when a row was made as a date, whatever its microseconds", async () => {
+    const made = column("made", "Made", "created_time");
+    const bytes = await writtenOne(
+      "xlsx",
+      [made],
+      { made: "2026-12-31T23:30:00.123456Z" },
+      "Europe/Paris",
+    );
+    expect(cellsOf((await readImport("xlsx", bytes)).rows)).toEqual([
+      ["2027-01-01 00:30:00.123"],
+    ]);
+  });
+
+  it("writes a number as a number, and as text one a sheet would round", async () => {
+    const amount = { ...column("n", "N", "number"), kind: "number" as const };
+    const cells = async (n: unknown) => {
+      const workbook = new ExcelJS.Workbook();
+      const bytes = await writtenOne("xlsx", [amount], { n });
+      await workbook.xlsx.load(bytes as unknown as ArrayBuffer);
+      return workbook.worksheets[0]?.getCell("A2").value;
+    };
+    expect(await cells("1234.5600")).toBe(1234.56);
+    expect(await cells("-0.10")).toBe(-0.1);
+    expect(await cells("0")).toBe(0);
+    expect(await cells("123456789012345")).toBe(123456789012345);
+    expect(await cells("1234567890123456")).toBe("1234567890123456");
+    expect(await cells("0.1234567890123456")).toBe("0.1234567890123456");
+    expect(await cells("NaN")).toBe("NaN");
+    // A text that looks like one stays the text it is.
+    const code = column("n", "N", "text");
+    const workbook = new ExcelJS.Workbook();
+    const bytes = await writtenOne("xlsx", [code], { n: "12" });
+    await workbook.xlsx.load(bytes as unknown as ArrayBuffer);
+    expect(workbook.worksheets[0]?.getCell("A2").value).toBe("12");
   });
 
   it("writes a workbook that imports back", async () => {

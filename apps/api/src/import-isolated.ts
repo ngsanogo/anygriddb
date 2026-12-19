@@ -320,6 +320,7 @@ function previewOf(value: unknown): ImportPreview | undefined {
   const ambiguousPoints = whole(raw.ambiguousPoints ?? 0, 1_000_000_000);
   const ambiguousDates = whole(raw.ambiguousDates ?? 0, 1_000_000_000);
   const emptyFormulas = whole(raw.emptyFormulas ?? 0, 1_000_000_000);
+  const bare = whole(raw.bare ?? 0, 1_000_000_000);
   const longest = counts(raw.longest ?? []);
   const guarded = counts(raw.guarded ?? []);
   if (
@@ -328,6 +329,7 @@ function previewOf(value: unknown): ImportPreview | undefined {
     ambiguousPoints === undefined ||
     ambiguousDates === undefined ||
     emptyFormulas === undefined ||
+    bare === undefined ||
     !longest ||
     !guarded
   ) {
@@ -344,6 +346,7 @@ function previewOf(value: unknown): ImportPreview | undefined {
     longest,
     encoding,
     guarded,
+    bare,
     emptyFormulas,
   };
 }

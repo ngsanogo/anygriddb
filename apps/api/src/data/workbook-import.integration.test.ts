@@ -40,9 +40,10 @@ async function workbookFile(folder: string): Promise<string> {
   }
   workbook.addWorksheet("Empty");
   const notes = workbook.addWorksheet("Notes");
-  notes.addRow(["Text"]);
-  notes.addRow(["First"]);
-  notes.addRow(["Second"]);
+  notes.addRow(["Text", "Called"]);
+  // A workbook's times have no zone: this one shows 14:30.
+  notes.addRow(["First", new Date(Date.UTC(2026, 6, 1, 14, 30))]);
+  notes.addRow(["Second", new Date(Date.UTC(2026, 6, 2))]);
   const path = join(folder, "Ventes 2026.xlsx");
   await writeFile(path, Buffer.from(await workbook.xlsx.writeBuffer()));
   return path;
@@ -106,6 +107,7 @@ describe("a workbook made a base", () => {
         importId,
         name: workbookBaseName("Ventes 2026.xlsx"),
         sheets: [0, 2],
+        timeZone: "Europe/Paris",
         eventKey: "test",
         onProgress: async (done) => {
           progress.push(done);
@@ -153,6 +155,22 @@ describe("a workbook made a base", () => {
       since: "2026-01-02",
       stage: "Won",
     });
+    // Its times are the importer's: the cell says what the sheet said.
+    const notes = await loadEngine(db, tables[1]?.id ?? "", () => true);
+    expect(
+      notes.engine.table.columns.find((column) => column.label === "Called")
+        ?.fieldType,
+    ).toBe("datetime");
+    const calls = await readPage(
+      db,
+      notes.engine,
+      { limit: 2 },
+      { total: false },
+    );
+    expect(calls.rows.map((row) => Date.parse(String(row.called)))).toEqual([
+      Date.UTC(2026, 6, 1, 12, 30),
+      Date.UTC(2026, 6, 1, 22, 0),
+    ]);
   });
 
   it("refuses a sheet the workbook has not, and someone else's workbook", async () => {

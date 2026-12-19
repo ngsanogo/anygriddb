@@ -43,6 +43,11 @@ import { LoadFailed } from "./load-failed";
 import { useSnapshotGaps } from "../../lib/snapshot-report";
 import { AirtableReport } from "./airtable-report";
 import { useWhen } from "../../lib/i18n";
+import {
+  ImportRefusals,
+  importReport,
+  keptSentence,
+} from "../table/import-report";
 
 const ICONS = {
   import: FileUp,
@@ -173,7 +178,10 @@ export function JobsMenu() {
 
   function summary(job: Job): string {
     if (job.status === "queued") return t`Queued`;
-    if (job.status === "cancelled") return t`Cancelled`;
+    if (job.status === "cancelled") {
+      const kept = job.kind === "import" ? keptSentence(job) : undefined;
+      return kept ? t`Cancelled. ${kept}` : t`Cancelled`;
+    }
     if (job.status === "failed") {
       // An import that stopped says what it kept, and whether trying
       // again takes it up without writing a row twice (ADR 0149).
@@ -443,9 +451,10 @@ export function JobsMenu() {
                         {t`Download`}
                       </button>
                     ) : null}
-                    {job.status === "done" &&
-                    (job.kind === "import" ||
-                      job.kind === "duplicate_table") ? (
+                    {(job.status === "done" &&
+                      (job.kind === "import" ||
+                        job.kind === "duplicate_table")) ||
+                    (job.kind === "import" && keptSentence(job)) ? (
                       <button
                         type="button"
                         className="text-primary hover:underline"
@@ -472,6 +481,9 @@ export function JobsMenu() {
                       {when.clock(job.createdAt)}
                     </span>
                   </div>
+                  {isFinished(job.status) && job.kind === "import" ? (
+                    <ImportRefusals result={importReport(job.result)} />
+                  ) : null}
                   {job.status === "done" && job.kind === "import_airtable" ? (
                     <AirtableReport report={job.result?.report} />
                   ) : null}

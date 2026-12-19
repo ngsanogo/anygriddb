@@ -277,6 +277,11 @@ export function isFormulaGuarded(text: string): boolean {
   return FORMULA_GUARDED.test(text);
 }
 
+/** Whether a cell begins as a formula without it: no export of ours did. */
+export function isFormulaBare(text: string): boolean {
+  return needsGuard(text) && !FORMULA_GUARDED.test(text);
+}
+
 /**
  * Whether a file of this format may carry the guard a CSV export writes: a
  * delimited text may; a workbook and a JSON file hold their texts as they

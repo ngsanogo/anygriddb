@@ -323,7 +323,10 @@ function isUsableZone(zone: string): boolean {
 }
 
 /** The zone a date and time field keeps: its own, else the reader's, else UTC. */
-function fieldZone(config: ColumnConfig, context: CoerceContext): string {
+export function fieldZone(
+  config: ColumnConfig,
+  context: Pick<CoerceContext, "timeZone">,
+): string {
   const own = (config as { date?: { timeZone?: string } }).date?.timeZone;
   if (own && isUsableZone(own)) return own;
   return context.timeZone && isUsableZone(context.timeZone)
