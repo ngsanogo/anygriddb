@@ -31,6 +31,10 @@ first.
   already made come back too. What no longer read in the base comes as it
   was: a view whose filter names a field the copy does not have shows no row
   until that filter is saved again.
+- A restore point, a copy of a base or an exported file brings back every
+  link of a row. Past the first 500, they were left out and nothing said so,
+  where a link joins many rows to many. The restore points and files already
+  made hold all of them: bring one back again after the upgrade to find them.
 - A copied base or table keeps the condition of its lookups and rollups,
   which then read every linked row and gave other totals; the format of a
   rollup's figure; the rows a link field offers; what a link, a lookup or a

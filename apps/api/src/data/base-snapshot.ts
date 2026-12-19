@@ -149,8 +149,6 @@ const COMPUTED_TYPES = new Set<FieldType>(["lookup", "rollup"]);
 const SNAPSHOT_PAGE = 1_000;
 /** Rows a snapshot writes into a new table at a time. */
 const IMPORT_BATCH = 500;
-/** The targets one row of a version 3 line links to at most. */
-const ROW_TARGETS = 500;
 /** A sequence number as a line names it. */
 const SEQ = /^[1-9]\d{0,18}$/;
 
@@ -1926,20 +1924,23 @@ async function linkLines(
     seen += 1;
     const named = snapshotLineField(line, input.field);
     if (Array.isArray(named)) {
-      const targets = named.filter(
-        (item): item is string => typeof item === "string" && SEQ.test(item),
-      );
-      for (const seq of targets.slice(0, input.multiple ? ROW_TARGETS : 1)) {
+      const targets = named
+        .filter(
+          (item): item is string => typeof item === "string" && SEQ.test(item),
+        )
+        .slice(0, input.multiple ? undefined : 1);
+      // A row's links go in one statement, hence in one change of the
+      // trail, whenever one can hold them.
+      if (fromSeqs.length + targets.length > MAX_SNAPSHOT_LINK_PAIRS) {
+        await flush();
+      }
+      for (const seq of targets) {
+        if (fromSeqs.length >= MAX_SNAPSHOT_LINK_PAIRS) await flush();
         fromSeqs.push(input.fromSeqs.get(line.__seq) ?? line.__seq);
         toSeqs.push(input.toSeqs.get(seq) ?? seq);
       }
     }
-    if (
-      fromSeqs.length > MAX_SNAPSHOT_LINK_PAIRS - ROW_TARGETS ||
-      seen >= SNAPSHOT_PAGE
-    ) {
-      await flush();
-    }
+    if (seen >= SNAPSHOT_PAGE) await flush();
   }
   await flush();
 }
