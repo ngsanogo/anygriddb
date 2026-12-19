@@ -867,6 +867,11 @@ taken before it.
 Version: Administration → Health, or
 `docker compose exec app anygriddb version`.
 
+`docker compose exec app anygriddb help` lists the commands of an instance.
+For a script that runs one: it exits 0 once it did what it was asked, 1 when
+it failed, was refused or found something wrong, and 2 when it was asked
+wrongly (an unknown command or option, or something it needs left out).
+
 ### Links of rows already in the trash
 
 Rows trashed before link recovery existed come back without one-to-many

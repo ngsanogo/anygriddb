@@ -158,6 +158,10 @@ export const USAGE = `Usage:
       that has no account with a made-up base and two people, and says how
       to sign in. Their password is DEMO_PASSWORD, or what the file
       DEMO_PASSWORD_FILE names holds. An instance in use is left as it is.
+
+A command exits 0 once it did what it was asked, 1 when it failed, was
+refused or found something wrong, and 2 when it was asked wrongly: a command
+or an option that is not one of these, or something it needs left out.
 `;
 
 class UsageError extends Error {}
@@ -417,7 +421,6 @@ async function sweep(args: string[], settings: FileSettings) {
   return failed === 0 ? 0 : 1;
 }
 
-/** Whether the API on this machine answers over verified HTTPS. */
 /** Which AnyGridDB this is: one line, or the facts as JSON. */
 function version(args: string[]): number {
   const { values } = parseArgs({

@@ -387,6 +387,111 @@ value autonumber reads: number
 value row_id reads: string
 value row_state reads: string
 value button reads: string
+filter takes a group joined by and
+filter takes a group joined by or
+filter takes a group in a group
+filter takes a day counted from today
+filter takes a day of its own
+filter text is
+filter text is_not
+filter text contains
+filter text not_contains
+filter text starts_with
+filter text ends_with
+filter text is_any_of
+filter text is_none_of
+filter text is_empty
+filter text is_not_empty
+filter number is
+filter number is_not
+filter number gt
+filter number gte
+filter number lt
+filter number lte
+filter number is_between
+filter number is_empty
+filter number is_not_empty
+filter boolean is
+filter date is
+filter date is_not
+filter date is_before
+filter date is_after
+filter date is_on_or_before
+filter date is_on_or_after
+filter date is_within
+filter date is_between
+filter date is_empty
+filter date is_not_empty
+filter datetime is
+filter datetime is_not
+filter datetime is_before
+filter datetime is_after
+filter datetime is_on_or_before
+filter datetime is_on_or_after
+filter datetime is_within
+filter datetime is_between
+filter datetime is_empty
+filter datetime is_not_empty
+filter options has_any_of
+filter options has_all_of
+filter options has_none_of
+filter options is_exactly
+filter options is_empty
+filter options is_not_empty
+filter options contains
+filter options not_contains
+filter users has_any_of
+filter users has_all_of
+filter users has_none_of
+filter users is_exactly
+filter users is_empty
+filter users is_not_empty
+filter user is
+filter user is_not
+filter user is_any_of
+filter user is_none_of
+filter user is_empty
+filter user is_not_empty
+filter files is_empty
+filter files is_not_empty
+filter links has_any_of
+filter links has_none_of
+filter links contains
+filter links not_contains
+filter links is_empty
+filter links is_not_empty
+filter array contains
+filter array not_contains
+filter array has_any_of
+filter array has_none_of
+filter array is_empty
+filter array is_not_empty
+filter day today
+filter day yesterday
+filter day tomorrow
+filter day days_ago
+filter day days_from_now
+filter day this_week
+filter day last_week
+filter day next_week
+filter day this_month
+filter day last_month
+filter day next_month
+filter day this_year
+filter day last_year
+filter day next_year
+filter day exact
+filter is_within past_week
+filter is_within past_month
+filter is_within past_year
+filter is_within next_week
+filter is_within next_month
+filter is_within next_year
+filter is_within past_days
+filter is_within next_days
+filter is_within this_week
+filter is_within this_month
+filter is_within this_year
 tool list_bases: object
 tool list_tables: object
 tool list_tables.baseId: string uuid
@@ -830,6 +935,54 @@ webhook body.row
 webhook body.row.id
 webhook body.row.status
 webhook body.row.fields
+channel event job.failed
+channel event job.succeeded
+channel event backup.failed
+channel event backup.succeeded
+channel event import.failed
+channel event datasource.unreachable
+channel event datasource.recovered
+channel event migration.failed
+channel event disk.low
+channel event auth.login_failed_burst
+channel event user.created
+channel event user.deleted
+channel event integration.failing
+channel body.id
+channel body.type
+channel body.at
+channel body.subject
+channel body.fields
+collector action login_failure
+collector action proof_failed
+collector action account_locked
+collector action account_unlocked
+collector action account_created
+collector action account_updated
+collector action password_reset_requested
+collector action settings_changed
+collector action relaxation_enabled
+collector action relaxation_disabled
+collector action account_erased
+collector action account_disabled
+collector action session_revoked
+collector action factors_cleared
+collector action factor_added
+collector action token_created
+collector action install_token_issued
+collector action install_token_used
+collector action tokens_revoked
+collector action sso_unlinked
+collector action trail_purged
+collector body.source
+collector body.id
+collector body.action
+collector body.userId
+collector body.actorId
+collector body.method
+collector body.detail
+collector body.ip
+collector body.occurredAt
 command anygriddb storage migrate
 command anygriddb storage migrate --from <disk|s3>
 command anygriddb storage migrate --to <disk|s3>
@@ -873,6 +1026,11 @@ command anygriddb backups record [--encrypted]
 command anygriddb backups serve
 command anygriddb scripts check
 command anygriddb demo
+command that did what it was asked exits 0
+command that failed exits 1
+command that is none of these exits 2
+command given an option it does not take exits 2
+command given less than it needs exits 2
 variable POSTGRES_USER
 variable POSTGRES_PASSWORD
 variable POSTGRES_DB
@@ -969,3 +1127,19 @@ compose.secrets.yml services prepare
 compose.secrets.yml services indexes
 compose.secrets.yml services app
 compose.tls.yml services app
+script backup.sh reads ENV_FILE
+script backup.sh reads POSTGRES_USER
+script backup.sh reads POSTGRES_DB
+script backup.sh reads BACKUP_AGE_RECIPIENT
+script backup.sh reads BACKUP_KEEP_DAYS
+script backup.sh reads BACKUP_DIR
+script restore.sh reads ENV_FILE
+script restore.sh reads POSTGRES_USER
+script restore.sh reads POSTGRES_DB
+script restore.sh reads RESTORE_START_SECONDS
+script restore.sh reads BACKUP_AGE_IDENTITY
+script restore.sh reads POSTGRES_PASSWORD
+script upgrade-postgres.sh reads ENV_FILE
+script upgrade-postgres.sh reads POSTGRES_USER
+script upgrade-postgres.sh reads POSTGRES_DB
+script upgrade-postgres.sh reads BACKUP_DIR
