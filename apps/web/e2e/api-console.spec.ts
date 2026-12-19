@@ -39,7 +39,9 @@ test("the API page lists and creates rows with the reader's session", async ({
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(answer).toContainText('"Acme"');
 
-  await page.getByRole("tab", { name: "MCP (AI)" }).click();
+  // The arrows walk the tabs, and the one reached takes the keyboard.
+  await page.getByRole("tab", { name: "Try it" }).press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "MCP (AI)" })).toBeFocused();
   await expect(page.getByText(/\/mcp/).first()).toBeVisible();
   // Every tool the server offers, and a file for a client that takes none
   // of its address.

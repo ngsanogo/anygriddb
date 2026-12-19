@@ -96,8 +96,7 @@ export function PageTabs<T extends string>({
   /** The panel the tabs open, named by the tab in use. */
   panelId: string;
 }) {
-  const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (tabs.length === 0) return;
+  const move = (event: KeyboardEvent<HTMLButtonElement>) => {
     const at = tabs.findIndex((tab) => tab.value === value);
     if (at < 0) return;
     let next: number;
@@ -111,15 +110,13 @@ export function PageTabs<T extends string>({
     if (!chosen) return;
     event.preventDefault();
     onChange(chosen.value);
-    const buttons =
-      event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]');
-    buttons[next]?.focus();
+    const list = event.currentTarget.parentElement;
+    list?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
   };
   return (
     <div
       role="tablist"
       className="mt-4 flex gap-1 overflow-x-auto border-b border-rule"
-      onKeyDown={move}
     >
       {tabs.map(({ value: id, label, icon: Icon }) => (
         <button
@@ -131,6 +128,7 @@ export function PageTabs<T extends string>({
           aria-selected={value === id}
           tabIndex={value === id ? 0 : -1}
           onClick={() => onChange(id)}
+          onKeyDown={move}
           className={cn(
             "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm",
             value === id
