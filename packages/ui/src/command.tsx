@@ -10,6 +10,9 @@ function folded(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("en");
 }
 
+/** The score of a word that starts with what was typed. */
+const WORD_START = 0.8;
+
 /**
  * How well `hay` holds `needle`, once both are folded: a whole match, a
  * start, a word that starts with it, or the letters in a row. Letters
@@ -21,14 +24,16 @@ function hold(hay: string, needle: string): number {
   if (text === needle) return 1;
   if (text.startsWith(needle)) return 0.9;
   if (text.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(needle))) {
-    return 0.8;
+    return WORD_START;
   }
   return text.includes(needle) ? 0.6 : 0;
 }
 
 /**
  * An option is kept when its text, or a keyword, holds what was typed as
- * letters in a row, best match first. One found elsewhere (a row the
+ * letters in a row, best match first; then, of several words, when each
+ * starts one of its own ("sales cont" finds "Sales CRM Contacts"). One
+ * found elsewhere (a row the
  * server found by any of its fields) is kept whatever its text, and comes
  * after every option the text matched: Enter takes what the person named.
  */
@@ -40,11 +45,15 @@ export function commandScore(
   if (keywords?.includes(FOUND)) return Number.MIN_VALUE;
   const needle = folded(search.trim());
   if (needle.length === 0) return 1;
-  let best = hold(value, needle);
-  for (const keyword of keywords ?? []) {
-    best = Math.max(best, hold(keyword, needle));
-  }
-  return best;
+  const texts = [value, ...(keywords ?? [])];
+  const best = Math.max(...texts.map((text) => hold(text, needle)));
+  const words = needle.split(/\s+/);
+  if (best > 0 || words.length < 2) return best;
+  return words.every((word) =>
+    texts.some((text) => hold(text, word) >= WORD_START),
+  )
+    ? 0.4
+    : 0;
 }
 
 export function Command({

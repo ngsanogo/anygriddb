@@ -43,19 +43,23 @@ type RowSearch =
  * when none is open. Only the answer to what is typed now is given: one
  * to an earlier text is not shown as this one's.
  */
-function useRowSearch(baseId: string | undefined, typed: string): RowSearch {
+function useRowSearch(
+  baseId: string | undefined,
+  searches: boolean,
+  typed: string,
+): RowSearch {
   const api = useTRPC();
   const [asked, setAsked] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setAsked(typed), TYPING_MS);
     return () => clearTimeout(timer);
   }, [typed]);
-  const wanted = typed.length >= SEARCH_CHARS;
+  const wanted = searches && typed.length >= SEARCH_CHARS;
   const ready = wanted && asked === typed;
   const found = useQuery({
     ...api.rows.find.queryOptions({
       ...(baseId ? { baseId } : {}),
-      search: ready ? asked : "xx",
+      search: asked,
     }),
     enabled: ready,
   });
@@ -74,13 +78,15 @@ function useRowSearch(baseId: string | undefined, typed: string): RowSearch {
 export function PaletteResults(props: {
   /** The base on screen; without one, every table the person reads. */
   baseId: string | undefined;
+  /** Whether the person reads a table at all: else there is no row to ask for. */
+  searches: boolean;
   go: (navigation: () => Promise<void>) => void;
   children: ReactNode;
 }) {
   const { t } = useLingui();
   const navigate = useNavigate();
   const typed = useCommandSearch().trim();
-  const rows = useRowSearch(props.baseId, typed);
+  const rows = useRowSearch(props.baseId, props.searches, typed);
   const hits = rows.state === "done" ? rows.hits : [];
   // What the search of rows says besides its rows, if anything.
   let note: string | undefined;

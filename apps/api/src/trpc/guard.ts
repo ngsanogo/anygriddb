@@ -1,6 +1,7 @@
 import {
   AppError,
   type Binding,
+  bindingGrants,
   effectiveTableRole,
   type ErrorCode,
   type Grant,
@@ -239,10 +240,8 @@ export async function guardFind(
   }
   const actor = await authorize(ctx);
   refuseToken(ctx, "rows.read");
-  const canRead = actor.bindings.some(
-    (binding) =>
-      roleGrants(binding.role, "rows.read") &&
-      (binding.entrusted == null || binding.entrusted.includes("rows.read")),
+  const canRead = actor.bindings.some((binding) =>
+    bindingGrants(binding, "rows.read"),
   );
   noteDemand("rows.read", canRead);
   if (!canRead) throw new AppError("access_denied");

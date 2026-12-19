@@ -12966,7 +12966,7 @@ msgstr "Lignes exportées en une fois"
 
 #: components/admin/limits-tab.tsx
 msgid "Rows found in a search"
-msgstr "Lignes trouvées dans une recherche"
+msgstr "Lignes trouvées par une recherche"
 
 #: components/admin/limits-tab.tsx
 msgid "Rows imported at once"

@@ -21,8 +21,8 @@ first.
 
 ### Fixed
 
-- The command palette keeps an option only when its text holds what was
-  typed as letters in a row. A person's name no longer lists
+- The command palette keeps an option only when its text holds the words
+  typed, each as letters in a row. A person's name no longer lists
   administration pages that merely share its letters, and Enter opens
   what was named.
 - The command palette finds a row from home and from any screen, in the

@@ -253,6 +253,10 @@ describe("what takes rows out of a base", () => {
       expect(labels(await member.call().rows.find(anywhere))).toEqual([
         "Samples 1",
       ]);
+      // Who reads no table is refused, an administrator as anyone.
+      expect(await errorCode(admin.call().rows.find(anywhere))).toBe(
+        "access_denied",
+      );
     } finally {
       await give("member", ids.keeps);
     }

@@ -128,6 +128,7 @@ export async function findInBase(
   }
   const tables = await query
     .orderBy("b.createdAt")
+    .orderBy("b.id")
     .orderBy("t.position")
     .orderBy("t.name")
     .orderBy("t.id")

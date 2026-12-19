@@ -419,7 +419,7 @@ export type Binding = {
 };
 
 /** Whether an attribution gives a permission, within what was entrusted. */
-function bindingGrants(
+export function bindingGrants(
   binding: Pick<Binding, "role" | "entrusted">,
   permission: Permission,
 ): boolean {

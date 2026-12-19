@@ -26,6 +26,13 @@ describe("commandScore", () => {
     expect(commandScore("Inès Martin", "ines")).toBeGreaterThan(0);
   });
 
+  it("takes several words in any order, each the start of one", () => {
+    const apart = commandScore("Sales CRM Contacts", "contacts sal");
+    expect(apart).toBeGreaterThan(0);
+    expect(apart).toBeLessThan(commandScore("Sales CRM Contacts", "sales crm"));
+    expect(commandScore("Sales CRM Contacts", "sales tacts")).toBe(0);
+  });
+
   it("ranks a start above a word inside the text", () => {
     expect(commandScore("Invoices", "inv")).toBeGreaterThan(
       commandScore("Sales invoices", "inv"),

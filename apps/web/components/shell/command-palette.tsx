@@ -98,7 +98,13 @@ export function CommandPalette() {
             placeholder={t`Table, base, row, or action`}
             autoFocus
           />
-          <PaletteResults baseId={base?.id} go={go}>
+          <PaletteResults
+            baseId={base?.id}
+            searches={(catalog.data ?? []).some(
+              (item) => item.tables.length > 0,
+            )}
+            go={go}
+          >
             {screen.length > 0 ? (
               <CommandGroup heading={t`On this screen`}>
                 {screen.map((action) => (
