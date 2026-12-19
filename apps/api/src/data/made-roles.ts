@@ -443,7 +443,7 @@ async function assertNameFree(
   name: string,
   except: string | null,
 ): Promise<void> {
-  // The four keep their names too, in either language a screen shows.
+  // The four keep their names too, as the API gives them.
   if ((ROLES as readonly string[]).includes(name.toLowerCase())) {
     throw new AppError("role_name_taken");
   }

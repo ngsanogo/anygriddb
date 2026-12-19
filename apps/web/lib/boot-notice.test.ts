@@ -17,7 +17,7 @@ describe("the page before the app has drawn", () => {
     page,
   )?.[1];
 
-  it("holds a word and a way to reload, in both languages, that need no script", () => {
+  it("holds a word and a way to reload, in each language, that need no script", () => {
     expect(root).toBeDefined();
     for (const [language, action] of [
       ["en", "reload the page"],
@@ -42,7 +42,7 @@ describe("the page before the app has drawn", () => {
       /#boot\s*\{[^}]*animation:\s*boot-late 0s \d+s forwards/,
     );
     expect(style).toMatch(/@keyframes boot-late[\s\S]*visibility:\s*visible/);
-    // One language at a time: English unless the page says French.
+    // One language at a time: English unless the page says another.
     expect(style).toMatch(/:root\[lang="fr"\] #boot \[lang="en"\]/);
     expect(style).not.toMatch(/var\(--|@import|url\(/);
   });
