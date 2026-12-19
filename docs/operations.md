@@ -1023,9 +1023,9 @@ BACKUP_AGE_IDENTITY=/path/to/anygriddb-backup.key \
 Checks sums → decrypt → room for two copies → restore to temp DB →
 `keys status` → cut over; previous data removed only when healthy. Exit 3 =
 key mismatch, 4 = no room, 1 = other. `--in-place` when disk cannot hold two
-copies (failure not undoable; the structure is first restored, empty, beside
-the database in service). `--keep-store-files` for backups without
-object-store files. `RESTORE_START_SECONDS` default 600.
+copies (failure not undoable; the key is first tried and the structure
+restored, empty, beside the database in service). `--keep-store-files` for
+backups without object-store files. `RESTORE_START_SECONDS` default 600.
 
 ### What others add to the database
 

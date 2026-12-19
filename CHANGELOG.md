@@ -30,6 +30,11 @@ first.
 - A view's tool left open as the window narrows, a tablet turned for one,
   closes with the bar that folds. It opened by itself the next time the
   view's settings were shown.
+- `scripts/restore.sh --in-place` tries the key before it replaces anything.
+  With an `AUTH_ENCRYPTION_KEY` that does not open the backup, it found out
+  once the database in service was gone, and left the instance stopped; it now
+  refuses (status 3) and changes nothing. Its options are also taken before the
+  backup's folder, where they ended on "cd: --: invalid option".
 - A backup, a restore or the move to PostgreSQL 18 stopped by a missing
   setting ends as a failure (status 1) under the bash of macOS. It said so
   in words and ended with 0, which a scheduled task takes for a backup made.

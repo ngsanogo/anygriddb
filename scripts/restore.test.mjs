@@ -48,10 +48,21 @@ case " $* " in
     printf '/dev/fake 100 50 %s 1%% /\\n' "\${FAKE_FREE:-1000000000}"
     exit 0 ;;
   *"select rolname"*) echo postgres; exit 0 ;;
+  *"like '%ciphertext'"*) echo totp_secrets; exit 0 ;;
+  *" ps -q app "*) echo app-id; exit 0 ;;
+  *" inspect -f "*) echo 'healthy 0'; exit 0 ;;
   *" run "*"tar -tvf"*) cat >/dev/null; echo '10 1'; exit 0 ;;
   *" run "*"pg_restore -f"*) cat >/dev/null; echo 10; exit 0 ;;
 esac
 echo "$*" >> "$FAKE_LOG"
+case " $* " in
+  *" exec -T db pg_restore "* | *" run --rm -i "*) cat >/dev/null ;;
+  *" keys status "*)
+    if [ -n "$FAKE_OTHER_KEY" ]; then
+      echo 'Some values open with no key given: add the key that sealed them.' >&2
+      exit 1
+    fi ;;
+esac
 exit 0
 `;
 
@@ -192,5 +203,82 @@ describe("restore.sh, before it touches anything", () => {
         await rm(dir, { recursive: true, force: true });
       }
     });
+  }
+});
+
+/** What an in-place restore is asked with, and what it did, in order. */
+async function inPlace(given, env = {}) {
+  const { dir, backup, bin, log, envFile } = await prepared({ names: WHOLE });
+  try {
+    const ended = await exec(
+      "bash",
+      [restore, ...given(backup), "-p", "fake"],
+      {
+        env: {
+          ...process.env,
+          PATH: `${bin}:${process.env.PATH}`,
+          ENV_FILE: envFile,
+          FAKE_LOG: log,
+          ...env,
+        },
+      },
+    ).then(
+      ({ stdout, stderr }) => ({ code: 0, stdout, stderr }),
+      ({ code, stdout, stderr }) => ({ code, stdout, stderr }),
+    );
+    return { ...ended, calls: (await readFile(log, "utf8")).split("\n") };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+const at = (calls, what) => calls.findIndex((call) => call.includes(what));
+
+describe("restore.sh --in-place", () => {
+  const orders = [
+    ["before the folder", (backup) => ["--in-place", backup]],
+    ["after the folder", (backup) => [backup, "--in-place"]],
+  ];
+  for (const [where, given] of orders) {
+    it(`replaces the data once the key is proved, asked ${where}`, async () => {
+      const { code, stdout, calls } = await inPlace(given);
+      assert.equal(code, 0);
+      assert.match(stdout, /Restored from .*, in place\./);
+      const sealed = at(calls, "--data-only");
+      const proved = at(calls, "keys status");
+      const stopped = at(calls, " stop app");
+      const emptied = at(calls, "-mindepth 1 -delete");
+      assert.ok(sealed >= 0 && sealed < proved, "the sealed rows come first");
+      assert.match(calls[sealed], /-d anygriddb_restore_new .*-t totp_secrets/);
+      assert.ok(proved < stopped, "the key is tried while all still runs");
+      assert.ok(stopped < emptied);
+    });
+
+    it(`changes nothing under a key that does not open the backup, asked ${where}`, async () => {
+      const { code, stderr, calls } = await inPlace(given, {
+        FAKE_OTHER_KEY: "yes",
+      });
+      assert.equal(code, 3);
+      assert.match(stderr, /AUTH_ENCRYPTION_KEY does not open/);
+      assert.match(stderr, /Nothing was changed\./);
+      assert.equal(at(calls, " stop app"), -1);
+      assert.equal(at(calls, "-mindepth 1 -delete"), -1);
+      assert.equal(at(calls, "--set=name=sheets"), -1);
+    });
+  }
+});
+
+describe("restore.sh, asked wrongly", () => {
+  for (const [what, args] of [
+    ["nothing", []],
+    ["an option it does not have", ["--inplace", "backup"]],
+    ["options and no folder", ["--in-place"]],
+  ]) {
+    it(`says how it is asked, given ${what}`, () =>
+      assert.rejects(exec("bash", [restore, ...args]), (error) => {
+        assert.equal(error.code, 1);
+        assert.match(error.stderr, /^usage: scripts\/restore\.sh <backup/);
+        return true;
+      }));
   }
 });
