@@ -33,7 +33,13 @@ test("a person deletes their own account with their password and a code", async 
   await page
     .getByRole("textbox", { name: "Password", exact: true })
     .fill(password);
-  await expect(remove).toBeDisabled();
+  await remove.click();
+  await expect(
+    page.getByText(
+      "Enter the code from your authenticator app, or a backup code.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   // A code is used once: the one that enrolled is spent, the next step's is not.
   await page
     .getByLabel("Code from your authenticator app, or a backup code")

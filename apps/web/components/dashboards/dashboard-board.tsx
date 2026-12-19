@@ -482,7 +482,9 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
       </div>
       {widgets.length === 0 ? (
         <p className="rounded-sm border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-          {t`Add a metric, a chart, or a view.`}
+          {manage
+            ? t`Add a metric, a chart, or a view.`
+            : t`This dashboard has no widgets.`}
         </p>
       ) : null}
       <Dialog
@@ -733,6 +735,8 @@ function WidgetCard(props: {
             <Loading className="h-full">
               <Skeleton className="h-full" />
             </Loading>
+          ) : named && collaborators.isError && !collaborators.data ? (
+            <LoadFailed error={collaborators.error} part />
           ) : shown?.kind === "metric" ? (
             <p className="flex h-full items-center justify-center text-display font-semibold tabular-nums">
               {shown.fn === "last"

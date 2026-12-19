@@ -14,7 +14,7 @@ import { useChannel, useConnectionDown } from "./realtime";
 import { useSession } from "./session";
 import { trpc, useTRPC, type RouterOutputs } from "./trpc";
 import { useLingui } from "@lingui/react/macro";
-import { useErrorText } from "./errors";
+import { unreached, useErrorText } from "./errors";
 
 export type Job = RouterOutputs["jobs"]["get"];
 export type JobStatus = Job["status"];
@@ -67,7 +67,20 @@ export function downloadJobFile(jobId: string): void {
 type Watcher = {
   onUpdate?: (update: JobUpdate) => void;
   resolve: (job: Job) => void;
+  reject: (cause: unknown) => void;
 };
+
+/** Refused reads of a followed job, in a row, before the page stops waiting. */
+const REFUSED_READS = 3;
+
+/**
+ * How many reads of a followed job were refused in a row, this failure
+ * counted. A server that did not answer is not counted: it restarts, and
+ * the job goes on with it.
+ */
+export function refusedReads(before: number, cause: unknown): number {
+  return unreached(cause) ? before : before + 1;
+}
 
 type JobsApi = {
   /** Latest progress of each job reported since the page loaded. */
@@ -87,6 +100,7 @@ export function JobsProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const watchers = useRef(new Map<string, Set<Watcher>>());
   const statuses = useRef(new Map<string, JobStatus>());
+  const refusals = useRef(new Map<string, number>());
   const [live, setLive] = useState<ReadonlyMap<string, JobUpdate>>(new Map());
 
   const report = useCallback(
@@ -113,8 +127,18 @@ export function JobsProvider({ children }: { children: ReactNode }) {
       let job: Job;
       try {
         job = await trpc.jobs.get.query({ jobId });
-      } catch {
-        // A failed read is retried by the next poll.
+        refusals.current.delete(jobId);
+      } catch (cause) {
+        // A failed read is retried by the next poll. Refused a few times,
+        // the page stops waiting: the job may still finish in Tasks.
+        const refused = refusedReads(refusals.current.get(jobId) ?? 0, cause);
+        if (refused < REFUSED_READS) {
+          refusals.current.set(jobId, refused);
+          return;
+        }
+        refusals.current.delete(jobId);
+        watchers.current.delete(jobId);
+        for (const watcher of set) watcher.reject(cause);
         return;
       }
       report(jobId, { status: job.status, done: job.done, total: job.total });
@@ -156,9 +180,9 @@ export function JobsProvider({ children }: { children: ReactNode }) {
 
   const watch = useCallback(
     (jobId: string, onUpdate?: (update: JobUpdate) => void) =>
-      new Promise<Job>((resolve) => {
+      new Promise<Job>((resolve, reject) => {
         const set = watchers.current.get(jobId) ?? new Set<Watcher>();
-        set.add({ onUpdate, resolve });
+        set.add({ onUpdate, resolve, reject });
         watchers.current.set(jobId, set);
         // The job may have finished before anyone watched it.
         void settle(jobId);
@@ -201,11 +225,13 @@ type Done = {
 
 /**
  * Follows a job in a toast with its progress and a cancel button, and
- * resolves with the finished job.
+ * resolves with the finished job, or with nothing once the server refused
+ * to say how it goes: the toast says why.
  */
 export function useTrackJob() {
   const { t } = useLingui();
   const jobError = useJobErrorText();
+  const errorText = useErrorText();
   const { watch } = useJobs();
   return useCallback(
     async (
@@ -216,26 +242,32 @@ export function useTrackJob() {
         /** What a failed job still did, said after its error. */
         onFailed?: (job: Job) => string | undefined;
       },
-    ): Promise<Job> => {
+    ): Promise<Job | undefined> => {
       const cancel = {
         label: t`Cancel`,
         onClick: () => {
-          trpc.jobs.cancel.mutate({ jobId }).catch(() => {
-            toast.error(t`The job has already finished`);
+          trpc.jobs.cancel.mutate({ jobId }).catch((cause: unknown) => {
+            toast.error(errorText(cause));
           });
         },
       };
       toast.loading(options.label, { id: jobId, action: cancel });
-      const job = await watch(jobId, (update) => {
-        if (isFinished(update.status)) return;
-        const percent = jobPercent(update);
-        toast.loading(
-          percent === null
-            ? options.label
-            : t`${{ label: options.label }} (${percent}%)`,
-          { id: jobId, action: cancel },
-        );
-      });
+      let job: Job;
+      try {
+        job = await watch(jobId, (update) => {
+          if (isFinished(update.status)) return;
+          const percent = jobPercent(update);
+          toast.loading(
+            percent === null
+              ? options.label
+              : t`${{ label: options.label }} (${percent}%)`,
+            { id: jobId, action: cancel },
+          );
+        });
+      } catch (cause) {
+        toast.error(errorText(cause), { id: jobId });
+        return undefined;
+      }
       if (job.status === "done") {
         const done = options.onDone?.(job);
         toast.success(done?.message ?? t`Job finished`, {
@@ -253,6 +285,6 @@ export function useTrackJob() {
       }
       return job;
     },
-    [t, watch, jobError],
+    [t, watch, jobError, errorText],
   );
 }

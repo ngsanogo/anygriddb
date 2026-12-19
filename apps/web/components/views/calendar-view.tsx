@@ -79,6 +79,11 @@ function DayRows(props: {
         </Loading>
       ) : null}
       {read.isError ? <LoadFailed error={read.error} /> : null}
+      {read.isSuccess && rows.length === 0 ? (
+        <p className="px-3 py-2 text-xs text-muted-foreground">
+          {t`No rows on this day.`}
+        </p>
+      ) : null}
       <ul className="overflow-y-auto p-1">
         {rows.map((row) => (
           <li key={row.id}>
@@ -449,6 +454,9 @@ export function CalendarView(
     onPickDay: (day: string) => void;
     /** The view, for its private iCal feed. */
     viewId?: string;
+    /** The days' counts could not be read: a day then counts the rows drawn. */
+    countsFailed?: boolean;
+    countsError?: unknown;
   },
 ) {
   const { t } = useLingui();
@@ -488,6 +496,9 @@ export function CalendarView(
   const withTime = start.kind === "datetime";
   const editable =
     props.canEdit &&
+    (start.fieldType === "date" || start.fieldType === "datetime");
+  const addable =
+    props.canAdd &&
     (start.fieldType === "date" || start.fieldType === "datetime");
   const days = calendarDays(month);
   const byDay = new Map<string, RowItem[]>();
@@ -533,7 +544,7 @@ export function CalendarView(
   );
   const dayName = new Intl.DateTimeFormat(intl, { dateStyle: "full" });
   const createOn = (day: string) =>
-    editable
+    addable
       ? () =>
           void props
             .onCreate({ [start.name]: dayValue(day, withTime, null) })
@@ -599,6 +610,11 @@ export function CalendarView(
           </div>
         ) : null}
       </div>
+      {props.countsFailed ? (
+        <div className="border-b border-border px-4 py-2">
+          <LoadFailed error={props.countsError} part />
+        </div>
+      ) : null}
       <div className="grid grid-cols-7 border-b border-l border-b-strong-border border-l-rule bg-head text-xs text-muted-foreground">
         {weekdays.map((day) => (
           <div key={day} className="border-r border-rule px-2 py-1 capitalize">

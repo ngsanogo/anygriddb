@@ -125,19 +125,25 @@ export function FieldInput({
   value,
   onChange,
   people,
+  peopleFailed = false,
   required = false,
   described = false,
   invalid = false,
+  disabled = false,
 }: {
   column: CatalogColumn;
   value: string | string[] | boolean;
   onChange: (value: string | string[] | boolean) => void;
   people: ReadonlyMap<string, Collaborator>;
+  /** The people could not be read: the field says so, not an empty list. */
+  peopleFailed?: boolean;
   required?: boolean;
   /** Whether a description is shown under the label. */
   described?: boolean;
   /** Whether what it holds is missing or refused, said under it. */
   invalid?: boolean;
+  /** Shown, and not changed: a fieldset does not close a date or a rating. */
+  disabled?: boolean;
 }) {
   const { t } = useLingui();
   const ids = formFieldIds(column.name);
@@ -155,6 +161,7 @@ export function FieldInput({
           id={id}
           {...aria}
           value={String(value)}
+          disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
           className={editing.code ? "font-mono text-xs" : undefined}
           spellCheck={editing.code ? false : undefined}
@@ -166,6 +173,7 @@ export function FieldInput({
           type={editing.input}
           inputMode={editing.digits ? "decimal" : undefined}
           value={String(value)}
+          disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
         />
       );
@@ -176,6 +184,7 @@ export function FieldInput({
           <Select
             id={id}
             {...aria}
+            disabled={disabled}
             value={value === true ? "yes" : value === false ? "no" : ""}
             onChange={(event) => {
               const next = event.target.value;
@@ -199,6 +208,7 @@ export function FieldInput({
             aria-labelledby={ids.label}
             aria-describedby={aria["aria-describedby"]}
             aria-required={required || undefined}
+            disabled={disabled}
             className={cn(
               "contrast-edge inline-flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition-colors",
               on ? "bg-primary" : "bg-muted",
@@ -223,6 +233,7 @@ export function FieldInput({
           aria-describedby={aria["aria-describedby"]}
           aria-invalid={aria["aria-invalid"]}
           checked={value === true}
+          disabled={disabled}
           onChange={(event) => onChange(event.target.checked)}
         />
       );
@@ -245,6 +256,7 @@ export function FieldInput({
               >
                 <Checkbox
                   checked={list.includes(option.name)}
+                  disabled={disabled}
                   onChange={(event) =>
                     onChange(
                       event.target.checked
@@ -277,6 +289,7 @@ export function FieldInput({
                   type="radio"
                   name={id}
                   checked={value === option.name}
+                  disabled={disabled}
                   className="accent-primary"
                   onChange={() => onChange(option.name)}
                 />
@@ -290,6 +303,7 @@ export function FieldInput({
         <Select
           id={id}
           {...aria}
+          disabled={disabled}
           value={String(value)}
           onChange={(event) => onChange(event.target.value)}
         >
@@ -307,7 +321,7 @@ export function FieldInput({
           id={id}
           column={column}
           value={Number.isFinite(rating) ? rating : null}
-          interactive
+          interactive={!disabled}
           aria-labelledby={ids.label}
           aria-describedby={aria["aria-describedby"]}
           aria-required={required || undefined}
@@ -323,6 +337,13 @@ export function FieldInput({
         : value
           ? [String(value)]
           : [];
+      if (peopleFailed) {
+        return (
+          <p id={id} className="text-sm text-muted-foreground" {...aria}>
+            {t`The people of this base could not be read.`}
+          </p>
+        );
+      }
       if (multiple) {
         return (
           <div
@@ -341,6 +362,7 @@ export function FieldInput({
                 >
                   <Checkbox
                     checked={checked}
+                    disabled={disabled}
                     onChange={(event) =>
                       onChange(
                         event.target.checked
@@ -360,6 +382,7 @@ export function FieldInput({
         <Select
           id={id}
           {...aria}
+          disabled={disabled}
           value={picked[0] ?? ""}
           onChange={(event) =>
             onChange(event.target.value ? [event.target.value] : [])
@@ -382,6 +405,7 @@ export function FieldInput({
           describedBy={aria["aria-describedby"]}
           required={required}
           invalid={invalid}
+          disabled={disabled}
           column={column}
           value={typeof value === "string" ? value : ""}
           onChange={onChange}
@@ -400,6 +424,7 @@ export function FieldInput({
 export function FormView(props: ViewProps) {
   const { t } = useLingui();
   const table = useTable();
+  const canDesign = props.canDesign === true;
   const form = (props.config.form ?? {}) as FormConfig;
   const candidates = props.allColumns.filter(
     (column) => isEditableColumn(column) && answers(column.fieldType),
@@ -506,7 +531,7 @@ export function FormView(props: ViewProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
       <div className="min-h-0 flex-1 overflow-y-auto bg-muted/40 p-6 max-md:p-3">
-        {props.canEdit && narrow ? (
+        {canDesign && narrow ? (
           <div className="mx-auto mb-3 flex max-w-xl justify-end">
             <Button
               size="sm"
@@ -520,7 +545,7 @@ export function FormView(props: ViewProps) {
           </div>
         ) : null}
         <div className="mx-auto max-w-xl rounded-sm border border-border bg-card p-6 max-md:p-4">
-          {props.canEdit ? (
+          {canDesign ? (
             <input
               aria-label={t`Form title`}
               className="w-full rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring bg-transparent text-title font-semibold"
@@ -534,7 +559,7 @@ export function FormView(props: ViewProps) {
           ) : (
             <h2 className="text-title font-semibold">{form.title}</h2>
           )}
-          {props.canEdit ? (
+          {canDesign ? (
             <textarea
               aria-label={t`Form description`}
               className="mt-2 w-full resize-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring bg-transparent text-sm text-muted-foreground"
@@ -551,7 +576,12 @@ export function FormView(props: ViewProps) {
             </p>
           ) : null}
           {done ? (
-            <div className="mt-6 flex flex-col items-center gap-3 py-6 text-center">
+            <div
+              role="status"
+              tabIndex={-1}
+              ref={(node) => node?.focus()}
+              className="mt-6 flex flex-col items-center gap-3 py-6 text-center"
+            >
               <CheckCircle2 className="h-10 w-10 text-primary" aria-hidden />
               <p>
                 {form.successMessage || t`Thank you, your response was saved.`}
@@ -568,74 +598,86 @@ export function FormView(props: ViewProps) {
               noValidate
               onSubmit={submit}
             >
-              {shown
-                .filter(({ column }) => !prefill.hidden.has(column.name))
-                .map(({ field, column }) => (
-                  <FormField
-                    key={column.name}
-                    name={column.name}
-                    label={field.label || column.label}
-                    description={field.description || column.description}
-                    required={Boolean(field.required)}
-                    labelClassName="text-sm text-foreground"
-                    error={ownValue(problems, column.name)}
-                  >
-                    {column.fieldType === "attachment" ? (
-                      <FormFiles
-                        id={formFieldIds(column.name).id}
-                        labelId={formFieldIds(column.name).label}
-                        descriptionId={describedBy(
-                          column.name,
-                          Boolean(field.description || column.description),
-                          Boolean(ownValue(problems, column.name)),
-                        )}
-                        required={field.required === true}
-                        files={ownValue(sent, column.name) ?? []}
-                        onChange={(files) => {
-                          setSent((current) => ({
-                            ...current,
-                            [column.name]: files,
-                          }));
-                          answer(
-                            column.name,
-                            files.map((file) => file.key),
-                          );
-                        }}
-                        send={(file) =>
-                          sendFile(tableFileUrl(table.table.id), file)
-                        }
-                      />
-                    ) : (
-                      <FieldInput
-                        column={column}
-                        required={field.required === true}
-                        described={Boolean(
-                          field.description || column.description,
-                        )}
-                        invalid={Boolean(ownValue(problems, column.name))}
-                        value={
-                          ownValue(values, column.name) ??
-                          blankAnswer(column.fieldType)
-                        }
-                        onChange={(value) => answer(column.name, value)}
-                        people={table.people}
-                      />
-                    )}
-                  </FormField>
-                ))}
-              <FormProblems count={Object.keys(problems).length} />
-              <Button
-                type="submit"
-                disabled={busy || !props.canEdit}
-                className="self-start"
+              {!props.canEdit ? (
+                <p className="text-sm text-muted-foreground" role="status">
+                  {t`Your role does not let you add a row from this form.`}
+                </p>
+              ) : null}
+              <fieldset
+                disabled={!props.canEdit}
+                className="flex min-w-0 flex-col gap-4 border-0 p-0"
               >
-                {form.submitLabel || t`Submit`}
-              </Button>
+                {shown
+                  .filter(({ column }) => !prefill.hidden.has(column.name))
+                  .map(({ field, column }) => (
+                    <FormField
+                      key={column.name}
+                      name={column.name}
+                      label={field.label || column.label}
+                      description={field.description || column.description}
+                      required={Boolean(field.required)}
+                      labelClassName="text-sm text-foreground"
+                      error={ownValue(problems, column.name)}
+                    >
+                      {column.fieldType === "attachment" ? (
+                        <FormFiles
+                          id={formFieldIds(column.name).id}
+                          labelId={formFieldIds(column.name).label}
+                          descriptionId={describedBy(
+                            column.name,
+                            Boolean(field.description || column.description),
+                            Boolean(ownValue(problems, column.name)),
+                          )}
+                          required={field.required === true}
+                          files={ownValue(sent, column.name) ?? []}
+                          onChange={(files) => {
+                            setSent((current) => ({
+                              ...current,
+                              [column.name]: files,
+                            }));
+                            answer(
+                              column.name,
+                              files.map((file) => file.key),
+                            );
+                          }}
+                          send={(file) =>
+                            sendFile(tableFileUrl(table.table.id), file)
+                          }
+                        />
+                      ) : (
+                        <FieldInput
+                          column={column}
+                          required={field.required === true}
+                          described={Boolean(
+                            field.description || column.description,
+                          )}
+                          invalid={Boolean(ownValue(problems, column.name))}
+                          disabled={!props.canEdit}
+                          value={
+                            ownValue(values, column.name) ??
+                            blankAnswer(column.fieldType)
+                          }
+                          onChange={(value) => answer(column.name, value)}
+                          people={table.people}
+                          peopleFailed={table.peopleFailed}
+                        />
+                      )}
+                    </FormField>
+                  ))}
+                <FormProblems count={Object.keys(problems).length} />
+                <Button
+                  type="submit"
+                  disabled={busy || !props.canEdit}
+                  className="self-start"
+                >
+                  {form.submitLabel || t`Submit`}
+                </Button>
+              </fieldset>
             </form>
           )}
         </div>
       </div>
-      {props.canEdit ? (
+      {canDesign ? (
         <FormFieldsPanel
           narrow={narrow}
           open={fieldsOpen}

@@ -45,6 +45,9 @@ describe("webhooks", () => {
 
 describe("failureText", () => {
   it("says a delivery by mail failed for want of a mail server", () => {
+    expect(failureText(new AppError("smtp_not_configured"))).toBe(
+      "Mail is not configured",
+    );
     expect(failureText(new AppError("invalid_webhook"))).toBe(
       "Invalid email settings",
     );

@@ -128,7 +128,11 @@ function WorkspaceChoice(props: {
   onChoose: (workspaceId: string | undefined) => void;
 }) {
   const { t } = useLingui();
-  const workspaces = useWorkspaces().data ?? [];
+  const list = useWorkspaces();
+  if (list.isError && !list.data) {
+    return <LoadFailed error={list.error} part />;
+  }
+  const workspaces = list.data ?? [];
   const usual = workspaces.find((space) => space.role === "owner");
   if (workspaces.length < (usual ? 2 : 1)) return null;
   return (
@@ -375,10 +379,14 @@ function NewBaseForm(props: {
           onDone: () => ({ message: t`Base imported from Airtable` }),
         });
         const baseId =
-          typeof job.result?.baseId === "string"
+          typeof job?.result?.baseId === "string"
             ? job.result.baseId
             : undefined;
         await invalidate();
+        if (!baseId) {
+          setQueued(false);
+          return;
+        }
         open(baseId);
         return;
       }
@@ -407,10 +415,14 @@ function NewBaseForm(props: {
           },
         });
         const baseId =
-          typeof job.result?.baseId === "string"
+          typeof job?.result?.baseId === "string"
             ? job.result.baseId
             : undefined;
         await invalidate();
+        if (!baseId) {
+          setQueued(false);
+          return;
+        }
         open(baseId);
         return;
       }
@@ -453,10 +465,14 @@ function NewBaseForm(props: {
           },
         });
         const baseId =
-          typeof job.result?.baseId === "string"
+          typeof job?.result?.baseId === "string"
             ? job.result.baseId
             : undefined;
         await invalidate();
+        if (!baseId) {
+          setQueued(false);
+          return;
+        }
         open(baseId);
         return;
       }
@@ -470,6 +486,9 @@ function NewBaseForm(props: {
       leave.release();
       void navigate({ to: "/b/$baseId", params: { baseId: created.id } });
     } catch (cause) {
+      // The jobs menu still follows a job that started: this page can
+      // be used again, to correct what failed or to start another.
+      setQueued(false);
       refusal.say(cause);
     } finally {
       setBusy(false);

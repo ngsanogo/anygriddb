@@ -27,6 +27,7 @@ export function FormDate({
   describedBy,
   required,
   invalid,
+  disabled,
   column,
   value,
   onChange,
@@ -37,6 +38,8 @@ export function FormDate({
   required: boolean;
   /** Its answer is missing or refused, as the form says under it. */
   invalid?: boolean;
+  /** Shown, and not changed. */
+  disabled?: boolean;
   column: CatalogColumn;
   value: string;
   onChange: (value: string) => void;
@@ -104,6 +107,7 @@ export function FormDate({
         aria-labelledby={labelId}
         aria-describedby={describedBy}
         isRequired={required}
+        isDisabled={disabled === true}
         isInvalid={
           invalid === true || (value === UNREADABLE_DATE && problem !== "")
         }

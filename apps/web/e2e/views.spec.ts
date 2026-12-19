@@ -957,6 +957,13 @@ test.describe("a timeline", () => {
     expect(await nameWidth("Tasting")).toBeLessThanOrEqual(1);
     await expect(bar("Tasting")).toHaveAccessibleName("Tasting");
 
+    await page.getByLabel("Search this view").fill("zulu");
+    await expect(
+      page.getByText("No row matches this view's filters or search."),
+    ).toBeVisible();
+    await page.getByLabel("Search this view").fill("");
+    await expect(bar("Harvest")).toBeInViewport();
+
     // The scale is named by the span it shows.
     await expect(scale.locator("option")).toHaveText([
       "Month",
@@ -1168,6 +1175,35 @@ test.describe("a timeline", () => {
     ).toBeVisible();
     await expect(onTime).toHaveCount(2);
     await expect(early).toHaveCount(0);
+    expect(blocked).toEqual([]);
+  });
+});
+
+// An empty kanban, and a search that finds nothing, say so as the grid does.
+test.describe("an empty view", () => {
+  test("says how to start, and that a search found nothing", async ({
+    page,
+  }) => {
+    const blocked = watchPolicy(page);
+    await signUpWithTable(page, "Empty Board");
+    await newView(page, "Kanban");
+    await expect(page.getByText("No rows yet.")).toBeVisible();
+    await expect(page.getByText("Add a first card")).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await send(page, "rows.insertMany", {
+      tableId: tableIdOf(page),
+      rows: [{ name: "Alpha", status: "To do" }],
+    });
+    await page.reload();
+    await expect(page.getByText("Alpha", { exact: true })).toBeVisible();
+    await expect(page.getByText("No rows yet.")).toHaveCount(0);
+    await page.getByLabel("Search this view").fill("zulu");
+    await expect(
+      page.getByText("No row matches this view's filters or search."),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Clear search" }).click();
+    await expect(page.getByLabel("Search this view")).toHaveValue("");
+    await expect(page.getByText("Alpha", { exact: true })).toBeVisible();
     expect(blocked).toEqual([]);
   });
 });

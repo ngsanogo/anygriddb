@@ -200,8 +200,12 @@ const shape = {
   placeColumn: columnNameSchema,
   latitudeColumn: columnNameSchema,
   longitudeColumn: columnNameSchema,
-  /** A list's link to the same table: the row each row is drawn under. */
-  parentColumn: columnNameSchema,
+  /**
+   * A list's link to the same table: the row each row is drawn under.
+   * Empty, the list does not nest; unset, it nests by the table's first
+   * such link.
+   */
+  parentColumn: z.union([columnNameSchema, z.literal("")]),
   /** A timeline's link to the same table: the rows each row comes after. */
   dependencyColumn: columnNameSchema,
   form: formConfigSchema,

@@ -89,6 +89,15 @@ test.describe("a field's menu", () => {
     await expect(page).toHaveURL(/\/t\/[^/]+\/import$/);
     await page.goBack();
     await expect(page.getByText("No rows yet.")).toBeVisible();
+    // A phone draws the same empty table as cards: it says how to start too.
+    const wide = page.viewportSize() ?? { width: 1280, height: 720 };
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByText("No rows yet.")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Import a file" }),
+    ).toBeVisible();
+    await page.setViewportSize(wide);
+    await expect(page.getByRole("grid")).toBeVisible();
 
     await threeRows(page);
     const names = cells(page, "name");
@@ -605,6 +614,14 @@ test.describe("a field's menu", () => {
     await found.click();
     await expect(palette).toBeHidden();
     await expect(page).toHaveURL(/[?&]row=/);
+    await expect(
+      page.getByRole("complementary", { name: "Row details" }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("complementary", { name: "Row details" })
+        .getByText("Samples to send"),
+    ).toBeVisible();
     // From home, the same word still finds the row.
     await page.goto("/");
     await expect(
@@ -716,6 +733,17 @@ test.describe("a table's rows", () => {
     await expect(title("Charlie")).toBeVisible();
     await panel.getByRole("button", { name: "Close" }).click();
     await expect(panel).toHaveCount(0);
+    // Closed, the address lets go of the row: asked again, it opens again.
+    await expect(page).not.toHaveURL(/[?&]row=/);
+    // A link to a row that is gone says so, rather than opening nothing.
+    await page.goto(
+      `${new URL(page.url()).pathname}?row=00000000-0000-4000-8000-000000000099`,
+    );
+    await expect(page.getByText("This row could not be opened.")).toBeVisible();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(page.getByText("This row could not be opened.")).toHaveCount(
+      0,
+    );
 
     // Rows ticked in the margin are counted, copied, and deleted together.
     await page.getByRole("checkbox", { name: "Select row 1" }).check();

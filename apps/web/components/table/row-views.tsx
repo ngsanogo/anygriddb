@@ -13,7 +13,8 @@ import type { useViewRows } from "./use-view-rows";
 /**
  * A view that draws its rows as cards, days, a timeline, a form or a map:
  * every view but the grid, which reads its rows as it scrolls. Each waits
- * for its rows, and says why they could not be read.
+ * for its rows, and says why they could not be read. A form does not wait
+ * for a page of rows it does not draw.
  */
 export function RowViews(props: {
   viewType: string;
@@ -24,10 +25,13 @@ export function RowViews(props: {
   clientTableId: string | undefined;
   /** Whether the person may add rows: a form does nothing else. */
   canAdd: boolean;
+  /** Whether the person may change the view: a form's fields and copy. */
+  canDesign: boolean;
 }) {
   const { view, read } = props;
   const { rows } = read;
-  if (rows.error) {
+  const form = props.viewType === "form";
+  if (!form && rows.error) {
     return (
       <RowsError
         error={rows.error}
@@ -36,42 +40,58 @@ export function RowViews(props: {
       />
     );
   }
-  if (rows.loading) {
+  if (!form && rows.loading) {
     return (
       <Loading className="flex-1 overflow-hidden p-3">
         <SkeletonRows rows={12} columns={6} />
       </Loading>
     );
   }
+  let body;
   switch (props.viewType) {
     case "kanban":
-      return <KanbanView {...view} />;
+      body = <KanbanView {...view} />;
+      break;
     case "gallery":
-      return <GalleryView {...view} />;
+      body = <GalleryView {...view} />;
+      break;
     case "list":
-      return <ListView {...view} />;
+      body = <ListView {...view} />;
+      break;
     case "calendar":
-      return (
+      body = (
         <CalendarView
           {...view}
           month={read.calendarMonth}
           onMonth={read.setCalendarMonth}
           pickedDay={read.pickedDay}
           onPickDay={read.setPickedDay}
+          countsFailed={read.dayCountsFailed}
+          countsError={read.dayCountsError}
           {...(props.viewId ? { viewId: props.viewId } : {})}
         />
       );
+      break;
     case "timeline":
-      return (
+      body = (
         <TimelineView
           {...view}
           focus={read.timelineFocus}
           onFocus={read.setTimelineFocus}
         />
       );
+      break;
     case "form":
-      return <FormView {...view} canEdit={props.canAdd} />;
+      body = (
+        <FormView
+          {...view}
+          canEdit={props.canAdd}
+          canDesign={props.canDesign}
+        />
+      );
+      break;
     default:
-      return <MapView {...view} />;
+      body = <MapView {...view} />;
   }
+  return body;
 }

@@ -48,3 +48,26 @@ export function RowsError(props: {
     </div>
   );
 }
+
+/**
+ * Rows further down that could not be read, said above the ones shown:
+ * their places stay empty, which alone reads as rows that hold nothing.
+ */
+export function LaterRowsError(props: { error: unknown; onRetry: () => void }) {
+  const { t } = useLingui();
+  const errorText = useErrorText();
+  return (
+    <div
+      role="alert"
+      className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-sm"
+    >
+      <p className="min-w-0 flex-1">
+        {t`The rows could not be read: ${{ reason: errorText(props.error) }}`}
+      </p>
+      <Button variant="outline" size="sm" onClick={props.onRetry}>
+        <RotateCw className="h-4 w-4" aria-hidden />
+        {t`Try again`}
+      </Button>
+    </div>
+  );
+}

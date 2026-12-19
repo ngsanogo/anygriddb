@@ -87,7 +87,7 @@ Passwords are hashed with Argon2id (64 MiB). TOTP secrets are encrypted at rest 
 
 ### The security policy
 
-The security policy is the administrator's, from defaults most organizations keep (ADR 0043, Administration > Security):
+The security policy is the administrator's, from defaults most organizations keep (ADR 0043, Administration > Security > Policy):
 
 - Whoever holds a role of Administration always needs an authenticator app or a passkey, whatever the policy or their identity provider says (ADR 0163). By default, base owners need a second factor too.
 - An account locks for 15 minutes after 10 failed passwords or codes in a row, counted per account whatever the address, and guesses sent together take turns so that none is compared past the count (each API process keeps its own turns).
@@ -105,7 +105,7 @@ Administrators can also keep invitations to the organization's domains, keep bas
 
 Sign-ins, refused sign-ins, sign-outs, a second factor added or removed (ADR 0157), and what an administrator does to an account (ended sessions, removed second factors, revoked tokens, unlocks, reset links, a corrected name or address) go to the `auth_events` trail, with the acting administrator and the client address but never an email, a password, or a token: a corrected address is recorded as a change, without the old or the new one (an identity provider keeps the name and address of the accounts it provisions). Each setting an administrator changes goes there too, by name.
 
-It is append-only, kept six months to a year as the instance says, and cleared of an erased account's ids and addresses (ADRs 0042, 0043). Its purge is the database owner's, never less than the retention set, and writes on the trail how many events went, under the administrator who chose the retention (ADR 0154). Administration > Audit log > Sign-ins shows it. Row and catalog changes stay in the separate `audit_events` trail.
+It is append-only, kept six months to a year as the instance says, and cleared of an erased account's ids and addresses (ADRs 0042, 0043). Its purge is the database owner's, never less than the retention set, and writes on the trail how many events went, under the administrator who chose the retention (ADR 0154). Administration > Trails > Sign-ins shows it. Row and catalog changes stay in the separate `audit_events` trail.
 
 ### What the application's database account can do
 
@@ -113,7 +113,7 @@ Under Compose the application signs in to PostgreSQL as a role that owns no tabl
 
 ### A copy of the trails out of the database's reach
 
-The role that owns the tables can still rewrite the trails: the change trail, the signatures, and a client's table's writes and its rows' steps and seals. Once an administrator turns it on (Administration > Security > Change trail), each event leaves for the instance's collectors as a fingerprint: its id, time, action and authors, and a keyed digest of what it holds, never a value. Batches are numbered and chained. `anygriddb trail verify` compares what a collector kept with the database and names any event changed, deleted outside a purge, given another author, or never sent (ADR 0120). The whole trail goes, oldest first, and the database gives each event its place in it, so that the application's own account cannot write one the collectors never see (ADR 0121). The signatures and the clients' trails go in the same batches, a signer's name as a fingerprint too (ADR 0174). It detects and does not prevent.
+The role that owns the tables can still rewrite the trails: the change trail, the signatures, and a client's table's writes and its rows' steps and seals. Once an administrator turns it on (Administration > Security > Policy, Change trail), each event leaves for the instance's collectors as a fingerprint: its id, time, action and authors, and a keyed digest of what it holds, never a value. Batches are numbered and chained. `anygriddb trail verify` compares what a collector kept with the database and names any event changed, deleted outside a purge, given another author, or never sent (ADR 0120). The whole trail goes, oldest first, and the database gives each event its place in it, so that the application's own account cannot write one the collectors never see (ADR 0121). The signatures and the clients' trails go in the same batches, a signer's name as a fingerprint too (ADR 0174). It detects and does not prevent.
 
 ### An administrator's way into data
 

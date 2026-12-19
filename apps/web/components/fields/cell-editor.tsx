@@ -851,7 +851,7 @@ function SelectEditor({
 
 function UserEditor({ column, row, onDone }: EditorProps) {
   const { t } = useLingui();
-  const { updateCells, people } = useTable();
+  const { updateCells, people, peopleFailed } = useTable();
   const [query, setQuery] = useState("");
   const multiple = (column.config as { multiple?: boolean }).multiple === true;
   const current = row[column.name as keyof RowItem];
@@ -896,7 +896,11 @@ function UserEditor({ column, row, onDone }: EditorProps) {
         selectionMode={multiple ? "multiple" : "single"}
         selected={picked}
         onToggle={(id) => void toggle(id)}
-        empty={t`No one found`}
+        empty={
+          peopleFailed
+            ? t`The people of this base could not be read.`
+            : t`No one found`
+        }
       />
     </ListPanel>
   );
@@ -1029,6 +1033,8 @@ function LinkEditor({ column, row, onDone }: EditorProps) {
             <Loading>
               <SkeletonText lines={2} />
             </Loading>
+          ) : candidates.isError ? (
+            errorText(candidates.error)
           ) : (
             t`No matching row`
           )

@@ -1185,11 +1185,11 @@ export function alertMailBody(
 ): string {
   const lines = alerts.map((alert) => `- ${alertLine(voice.locale, alert)}`);
   const close = phrase(voice.locale, {
-    en: "An alert closes by itself once its cause is gone. While it stays open, you are told once a day at most. Thresholds are set in Administration > Health.",
-    fr: "Une alerte se ferme d’elle-même quand sa cause a disparu. Tant qu’elle reste ouverte, vous êtes prévenu une fois par jour au plus. Les seuils se règlent dans Administration > Santé.",
-    de: "Ein Alarm schließt sich von selbst, wenn seine Ursache weg ist. Solange er offen bleibt, werden Sie höchstens einmal am Tag benachrichtigt. Die Schwellen stehen in Administration > Zustand.",
-    es: "Una alerta se cierra sola cuando su causa desaparece. Mientras sigue abierta, se le avisa como mucho una vez al día. Los umbrales se ajustan en Administración > Salud.",
-    pt: "Um alerta fecha-se sozinho quando a causa desaparece. Enquanto fica aberto, é avisado no máximo uma vez por dia. Os limiares ajustam-se em Administração > Saúde.",
+    en: "An alert closes by itself once its cause is gone. While it stays open, you are told once a day at most. Thresholds are set in Administration > Instance > Health.",
+    fr: "Une alerte se ferme d’elle-même quand sa cause a disparu. Tant qu’elle reste ouverte, vous êtes prévenu une fois par jour au plus. Les seuils se règlent dans Administration > Instance > Santé.",
+    de: "Ein Alarm schließt sich von selbst, wenn seine Ursache weg ist. Solange er offen bleibt, werden Sie höchstens einmal am Tag benachrichtigt. Die Schwellen stehen in Administration > Instanz > Zustand.",
+    es: "Una alerta se cierra sola cuando su causa desaparece. Mientras sigue abierta, se le avisa como mucho una vez al día. Los umbrales se ajustan en Administración > Instancia > Salud.",
+    pt: "Um alerta fecha-se sozinho quando a causa desaparece. Enquanto fica aberto, é avisado no máximo uma vez por dia. Os limiares ajustam-se em Administração > Instância > Saúde.",
   });
   return `${lines.join("\n")}\n\n${close}\n\n${healthUrl}`;
 }
@@ -1256,11 +1256,11 @@ export function lockAlertBody(
         pt: "até um administrador a desbloquear",
       });
   return phrase(voice.locale, {
-    en: `${alert.name}'s account (${alert.email}) is locked after ${failures} failed attempts, ${lockedUntil}.\n\nIf the person asks, unlock it from Administration > Accounts. Otherwise, someone may be trying their password.\n\n${adminUrl}`,
-    fr: `Le compte de ${alert.name} (${alert.email}) est verrouillé après ${failures} essais manqués, ${lockedUntil}.\n\nSi la personne vous le demande, déverrouillez-le depuis Administration > Comptes. Sinon, quelqu’un essaie peut-être son mot de passe.\n\n${adminUrl}`,
-    de: `Das Konto von ${alert.name} (${alert.email}) ist nach ${failures} fehlgeschlagenen Versuchen gesperrt, ${lockedUntil}.\n\nWenn die Person Sie bittet, entsperren Sie es unter Administration > Konten. Andernfalls versucht möglicherweise jemand, das Passwort zu erraten.\n\n${adminUrl}`,
-    es: `La cuenta de ${alert.name} (${alert.email}) está bloqueada tras ${failures} intentos fallidos, ${lockedUntil}.\n\nSi la persona se lo pide, desbloquéela desde Administración > Cuentas. Si no, puede que alguien esté probando su contraseña.\n\n${adminUrl}`,
-    pt: `A conta de ${alert.name} (${alert.email}) está bloqueada após ${failures} tentativas falhadas, ${lockedUntil}.\n\nSe a pessoa lho pedir, desbloqueie-a em Administração > Contas. Caso contrário, alguém pode estar a tentar a palavra-passe.\n\n${adminUrl}`,
+    en: `${alert.name}'s account (${alert.email}) is locked after ${failures} failed attempts, ${lockedUntil}.\n\nIf the person asks, unlock it from Administration > People > Accounts. Otherwise, someone may be trying their password.\n\n${adminUrl}`,
+    fr: `Le compte de ${alert.name} (${alert.email}) est verrouillé après ${failures} essais manqués, ${lockedUntil}.\n\nSi la personne vous le demande, déverrouillez-le depuis Administration > Personnes > Comptes. Sinon, quelqu’un essaie peut-être son mot de passe.\n\n${adminUrl}`,
+    de: `Das Konto von ${alert.name} (${alert.email}) ist nach ${failures} fehlgeschlagenen Versuchen gesperrt, ${lockedUntil}.\n\nWenn die Person Sie bittet, entsperren Sie es unter Administration > Personen > Konten. Andernfalls versucht möglicherweise jemand, das Passwort zu erraten.\n\n${adminUrl}`,
+    es: `La cuenta de ${alert.name} (${alert.email}) está bloqueada tras ${failures} intentos fallidos, ${lockedUntil}.\n\nSi la persona se lo pide, desbloquéela desde Administración > Personas > Cuentas. Si no, puede que alguien esté probando su contraseña.\n\n${adminUrl}`,
+    pt: `A conta de ${alert.name} (${alert.email}) está bloqueada após ${failures} tentativas falhadas, ${lockedUntil}.\n\nSe a pessoa lho pedir, desbloqueie-a em Administração > Pessoas > Contas. Caso contrário, alguém pode estar a tentar a palavra-passe.\n\n${adminUrl}`,
   });
 }
 

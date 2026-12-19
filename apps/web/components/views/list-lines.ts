@@ -22,11 +22,15 @@ export function parentColumns(
   );
 }
 
-/** The link a list nests by: the one its view chose, or the table's first. */
+/**
+ * The link a list nests by: the one its view chose, or the table's first.
+ * Empty, the view asked for no nesting.
+ */
 export function parentColumn(
   config: Record<string, unknown>,
   parents: readonly CatalogColumn[],
 ): string | undefined {
+  if (config.parentColumn === "") return undefined;
   return (
     parents.find((column) => column.name === config.parentColumn)?.name ??
     parents[0]?.name

@@ -181,7 +181,7 @@ export function WelcomePage() {
                   />
                 </>
               )}
-              {user.isAdmin ? (
+              {user.isAdmin || user.instanceRoles.includes("source_manager") ? (
                 <Option
                   icon={Database}
                   title={t`Connect a database`}

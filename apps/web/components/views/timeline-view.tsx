@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useWhen } from "../../lib/i18n";
 import { useNarrowScreen } from "../../lib/narrow-screen";
-import type { CatalogColumn, RowItem } from "../../lib/types";
+import type { CatalogColumn, RowItem, ViewConfig } from "../../lib/types";
 
 import { canDateBy, endField, startField } from "../table/field-roles";
 import { useTable, type CellValue } from "../table/table-context";
@@ -101,6 +101,9 @@ export function TimelineView(
   const endColumn = endField(props.config, props.allColumns);
   const startName = startColumn?.name;
   const endName = endColumn?.name;
+  const view = props.config as ViewConfig;
+  const filtered =
+    view.filtersDisabled !== true && (view.filter?.conditions.length ?? 0) > 0;
   // A bar moves when its start is a date the row holds; its edges move
   // when its end is one too, another field than the start.
   const startMoves = props.canEdit ? barField(startColumn) : undefined;
@@ -328,7 +331,9 @@ export function TimelineView(
       </div>
       {props.total === 0 ? (
         <p className="p-6 text-sm text-muted-foreground">
-          {t`No rows in this period.`}
+          {table.search.trim() !== "" || filtered
+            ? t`No row matches this view's filters or search.`
+            : t`No rows in this period.`}
         </p>
       ) : (
         <div className={cn(VIEW_BODY, "flex overflow-hidden")}>

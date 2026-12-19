@@ -9,6 +9,7 @@ import { useTrashActions, useTrashDays } from "../../lib/trash";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { ConfirmDialog } from "./dialogs";
+import { LoadFailed } from "./load-failed";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
@@ -33,6 +34,18 @@ export function TrashedBases() {
   const [purging, setPurging] = useState<Entry | null>(null);
   const [schemaName, setSchemaName] = useState("");
   const items = list.data?.items ?? [];
+  if (list.isError && !list.data) {
+    return (
+      <section aria-label={t`Deleted bases`} className="mt-10">
+        <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
+          {t`Deleted bases`}
+        </h2>
+        <div className="py-3">
+          <LoadFailed error={list.error} part />
+        </div>
+      </section>
+    );
+  }
   if (items.length === 0) return null;
 
   async function purge(entry: Entry, dropSchema?: string) {

@@ -43,6 +43,10 @@ export type ViewProps = {
   allColumns: readonly CatalogColumn[];
   config: Record<string, unknown>;
   canEdit: boolean;
+  /** Whether the person may add a row: a card, a line, a day. */
+  canAdd: boolean;
+  /** A form's fields, title and submit copy: only who may change the view. */
+  canDesign?: boolean;
   onPatch: (patch: ViewPatch) => void;
   onCreate: (values: Record<string, unknown>) => Promise<string | undefined>;
   /**

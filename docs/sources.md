@@ -46,7 +46,7 @@ instance, and whoever administers the database, called the DBA here.
    internal authority's, or the server's own when it signed itself. Left
    empty, the public authorities are trusted. **Test the connection** says
    what is wrong before anything is saved.
-5. **The administrator chooses the tables**: **Tables** on the source's line,
+5. **The administrator, or the source manager, chooses the tables**: **Tables** on the source's line,
    tick the ones to show, choose the base, **Expose**. Their rows stay in the
    database. The list holds what the account may read, up to 2,000 tables; a
    search reaches the others.

@@ -116,7 +116,15 @@ function importSentence({ inserted, updated, failed }: ImportReport): string {
 }
 
 /** What an import left out without refusing it, when it did. */
-function importNotes({ replaced, emptyFormulas }: ImportReport): string[] {
+function importNotes({
+  replaced,
+  replacedLines,
+  emptyFormulas,
+  failed,
+  errors,
+}: ImportReport): string[] {
+  const unlistedErrors = Math.max(0, failed - errors.length);
+  const unlistedReplaced = Math.max(0, replaced - replacedLines.length);
   return [
     replaced > 0
       ? plural(replaced, {
@@ -128,6 +136,18 @@ function importNotes({ replaced, emptyFormulas }: ImportReport): string[] {
       ? plural(emptyFormulas, {
           one: "# formula had no stored value: its cell stayed empty.",
           other: "# formulas had no stored value: their cells stayed empty.",
+        })
+      : "",
+    unlistedErrors > 0
+      ? plural(unlistedErrors, {
+          one: "# more rejected row is not listed.",
+          other: "# more rejected rows are not listed.",
+        })
+      : "",
+    unlistedReplaced > 0
+      ? plural(unlistedReplaced, {
+          one: "# more replaced line is not listed.",
+          other: "# more replaced lines are not listed.",
         })
       : "",
   ].filter(Boolean);
@@ -459,6 +479,7 @@ export function ImportPage(props: {
         setPreview(null);
       }
     } catch (cause) {
+      setRunning(null);
       refusal.say(cause);
     } finally {
       setBusy(false);
@@ -880,9 +901,23 @@ export function ImportPage(props: {
             >
               {t`Choose another file`}
             </Button>
-            <Button onClick={() => props.onStep("preview")} disabled={!ready}>
+            <Button
+              onClick={() => props.onStep("preview")}
+              disabled={!ready}
+              aria-describedby={!ready ? "import-preview-reason" : undefined}
+            >
               {t`See the preview`}
             </Button>
+            {!ready ? (
+              <p
+                id="import-preview-reason"
+                className="basis-full text-right text-xs text-muted-foreground"
+              >
+                {mapped.length === 0
+                  ? t`Map at least one field to continue.`
+                  : t`Name the table to continue.`}
+              </p>
+            ) : null}
           </div>
         </div>
       ) : (
@@ -1057,6 +1092,11 @@ export function ImportPage(props: {
                 </div>
               ) : null}
             </div>
+          ) : null}
+          {needsReason && !reason.trim() ? (
+            <p className="text-xs text-muted-foreground">
+              {t`Give a reason to import.`}
+            </p>
           ) : null}
           <Refusal text={refusal.text} />
           <div className="flex flex-wrap justify-end gap-2">

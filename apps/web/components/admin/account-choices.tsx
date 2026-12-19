@@ -1,6 +1,7 @@
 import type { PickerOption } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useErrorText } from "../../lib/errors";
 import { useTRPC } from "../../lib/trpc";
 
 /** An account an administrator may give a base role to. */
@@ -16,6 +17,7 @@ export type AccountChoice = {
  */
 export function useAccountChoices(typed: string, enabled: boolean) {
   const { t } = useLingui();
+  const errorText = useErrorText();
   const api = useTRPC();
   const users = useQuery({
     ...api.admin.users.queryOptions({
@@ -39,7 +41,15 @@ export function useAccountChoices(typed: string, enabled: boolean) {
     textValue: t`${{ name: account.displayName }} (${{ email: account.email }})`,
     children: <AccountName name={account.displayName} email={account.email} />,
   }));
-  return { found, options, loading: users.isLoading };
+  return {
+    found,
+    options,
+    loading: users.isLoading,
+    empty:
+      users.isError && !users.data
+        ? errorText(users.error)
+        : t`No account by that name`,
+  };
 }
 
 /** An account's name, and its address under it. */

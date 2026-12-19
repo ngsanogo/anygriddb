@@ -557,6 +557,14 @@ describe("a list's link to nest by", () => {
     expect(applyViewConfigPatch(config, { parentColumn: null })).toEqual({
       titleColumn: "name",
     });
+    // Empty, the list does not nest: unset would take the first link again.
+    expect(applyViewConfigPatch(config, { parentColumn: "" })).toEqual({
+      parentColumn: "",
+      titleColumn: "name",
+    });
+    expect(
+      normalizeViewConfig({ parentColumn: "", titleColumn: "name" }, "list"),
+    ).toEqual({ parentColumn: "", titleColumn: "name" });
   });
 
   it("is no field's name unless it is one", () => {

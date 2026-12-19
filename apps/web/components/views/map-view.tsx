@@ -334,9 +334,11 @@ export function MapView(props: ViewProps) {
         <span className="text-xs text-muted-foreground">
           {notice === "choose-fields"
             ? t`Choose the fields that hold the latitude and the longitude.`
-            : props.total > MAP_CEILING && placed
-              ? t`The first ${{ shown: formatNumber(MAP_CEILING, locale) }} of ${{ total: formatNumber(props.total, locale) }} places`
-              : plural(points.length, { one: `# point`, other: `# points` })}
+            : placed && props.total === 0
+              ? t`No row in this view has a place.`
+              : props.total > MAP_CEILING && placed
+                ? t`The first ${{ shown: formatNumber(MAP_CEILING, locale) }} of ${{ total: formatNumber(props.total, locale) }} places`
+                : plural(points.length, { one: `# point`, other: `# points` })}
         </span>
       </div>
       {/* On a narrow screen the map stands over its list, each as wide as

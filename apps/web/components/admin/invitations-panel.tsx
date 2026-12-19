@@ -3,12 +3,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useCopy } from "../../lib/clipboard";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { sortRows } from "../../lib/sort-rows";
 import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
@@ -22,6 +24,7 @@ export function InvitationsPanel() {
   const { t } = useLingui();
   const date = useWhen().instant;
   const errorText = useErrorText();
+  const copy = useCopy();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const [withdraw, setWithdraw] = useState<{
@@ -66,11 +69,14 @@ export function InvitationsPanel() {
             <SkeletonRows />
           </Loading>
         ) : null}
+        {invitations.isError && !invitations.data ? (
+          <LoadFailed error={invitations.error} part />
+        ) : null}
         {invitations.data?.invitations.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t`No invitation is waiting. One shows here from the moment someone is invited to a base until they answer it or it expires.`}
           </p>
-        ) : (
+        ) : invitations.data ? (
           <>
             <AdminTable label={t`Pending invitations`} tableClassName="text-xs">
               <AdminTableHead>
@@ -112,19 +118,17 @@ export function InvitationsPanel() {
                                 toast.success(
                                   t`Invitation sent again to ${{ email: invitation.email }}`,
                                 );
-                              } else {
-                                await navigator.clipboard.writeText(
+                              } else if (result.reason) {
+                                copy(
                                   result.link,
+                                  t`Link copied: the mail did not go. ${errorText({ code: result.reason })}`,
+                                  "warning",
                                 );
-                                if (result.reason) {
-                                  toast.warning(
-                                    t`Link copied: the mail did not go. ${errorText({ code: result.reason })}`,
-                                  );
-                                } else {
-                                  toast.success(
-                                    t`Link copied — email is not set up`,
-                                  );
-                                }
+                              } else {
+                                copy(
+                                  result.link,
+                                  t`Link copied — email is not set up`,
+                                );
                               }
                             })
                           }
@@ -158,7 +162,7 @@ export function InvitationsPanel() {
               onNext={() => setPage(page + 1)}
             />
           </>
-        )}
+        ) : null}
       </RuledSection>
       {withdraw ? (
         <ConfirmDialog

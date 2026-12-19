@@ -142,105 +142,116 @@ export function ApiDocs({ baseId }: { baseId: string }) {
         </a>
       }
     >
-      <PageTabs tabs={tabs} value={tab} onChange={setTab} />
-      {tab === "mcp" ? <McpGuide origin={origin} /> : null}
-      {tab !== "mcp" ? (
-        <RuledSection title={t`Table`}>
-          <div className="flex flex-wrap gap-1">
-            {base.tables.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={item.id === table?.id}
-                onClick={() => setTableId(item.id)}
-                className={cn(
-                  "rounded-full border px-2.5 py-0.5 text-sm",
-                  item.id === table?.id
-                    ? "border-primary bg-accent text-accent-foreground"
-                    : "border-border hover:bg-muted",
-                )}
-              >
-                {item.name}
-              </button>
-            ))}
-          </div>
-        </RuledSection>
-      ) : null}
-      {tab === "try" && table ? (
-        <ApiConsole key={table.id} tableId={table.id} sample={sample} />
-      ) : null}
-      {tab === "guide" && table ? (
-        <>
-          <RuledSection title={t`${{ name: table.name }} fields`}>
-            <TableScroll label={t`${{ name: table.name }} fields`}>
-              <table className="w-full text-sm">
-                <thead className="text-left text-xs text-muted-foreground">
-                  <tr>
-                    {fieldSort.header("key", t`Key`, "pl-0")}
-                    {fieldSort.header("label", t`Label`)}
-                    {fieldSort.header("type", t`Type`)}
-                    {fieldSort.header("write", t`Write`)}
-                    {fieldSort.header("example", t`Example`)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {fields.map((column) => (
-                    <tr
-                      key={column.name}
-                      className="border-t border-rule align-middle [&>td]:px-2 [&>td]:py-1.5 [&>td:first-child]:pl-0"
-                    >
-                      <td className="font-mono text-xs whitespace-nowrap">
-                        {column.name}
-                      </td>
-                      <td>{column.label}</td>
-                      <td className="whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1">
-                          <FieldIcon fieldType={column.fieldType} />
-                          {t(
-                            FIELD_LABELS[column.fieldType] ??
-                              raw(column.fieldType),
-                          )}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        {writable(column)
-                          ? t`Yes`
-                          : writing(table, column) === "computed"
-                            ? t`Computed`
-                            : t`Read only`}
-                      </td>
-                      <td className="font-mono text-xs whitespace-nowrap">
-                        {writable(column)
-                          ? JSON.stringify(example(column, text))
-                          : "—"}
-                      </td>
+      <PageTabs tabs={tabs} value={tab} onChange={setTab} panelId="api-panel" />
+      <div
+        role="tabpanel"
+        id="api-panel"
+        aria-labelledby={`api-panel-tab-${tab}`}
+      >
+        {base.tables.length === 0 && tab !== "mcp" ? (
+          <p className="mt-4 text-sm text-muted-foreground">
+            {t`This base has no table: the API has nothing to read yet.`}
+          </p>
+        ) : null}
+        {tab === "mcp" ? <McpGuide origin={origin} /> : null}
+        {tab !== "mcp" && table ? (
+          <RuledSection title={t`Table`}>
+            <div className="flex flex-wrap gap-1">
+              {base.tables.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={item.id === table.id}
+                  onClick={() => setTableId(item.id)}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-sm",
+                    item.id === table.id
+                      ? "border-primary bg-accent text-accent-foreground"
+                      : "border-border hover:bg-muted",
+                  )}
+                >
+                  {item.name}
+                </button>
+              ))}
+            </div>
+          </RuledSection>
+        ) : null}
+        {tab === "try" && table ? (
+          <ApiConsole key={table.id} tableId={table.id} sample={sample} />
+        ) : null}
+        {tab === "guide" && table ? (
+          <>
+            <RuledSection title={t`${{ name: table.name }} fields`}>
+              <TableScroll label={t`${{ name: table.name }} fields`}>
+                <table className="w-full text-sm">
+                  <thead className="text-left text-xs text-muted-foreground">
+                    <tr>
+                      {fieldSort.header("key", t`Key`, "pl-0")}
+                      {fieldSort.header("label", t`Label`)}
+                      {fieldSort.header("type", t`Type`)}
+                      {fieldSort.header("write", t`Write`)}
+                      {fieldSort.header("example", t`Example`)}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
-          </RuledSection>
-          <RuledSection
-            title={t`Read rows`}
-            description={t`Parameters: limit (1000 at most), after, offset, view, sort (list, - for descending), fields, search, fieldKey=label, filter (JSON tree). To read every row, send back the next of each page as after, until it is null: without a sort, none is missed when others are deleted meanwhile.`}
-          >
-            <Code
-              text={`curl -H "Authorization: Bearer $AG_TOKEN" \\\n  "${origin}/api/v1/tables/${table.id}/records?limit=50&sort=-${table.columns[0]?.name ?? "id"}"`}
-            />
-            <Code
-              text={`curl -G -H "Authorization: Bearer $AG_TOKEN" "${origin}/api/v1/tables/${table.id}/records" \\\n  --data-urlencode 'filter={"conjunction":"and","conditions":[{"column":"${table.columns[0]?.name ?? "id"}","op":"is_not_empty"}]}'`}
-            />
-          </RuledSection>
-          <RuledSection
-            title={t`Create or update`}
-            description={t`PATCH takes the same shape with an id per row; DELETE takes ?records=id1,id2. 100 rows per call. X-Reason header for fields that require a reason.`}
-          >
-            <Code
-              text={`curl -X POST -H "Authorization: Bearer $AG_TOKEN" -H "Content-Type: application/json" \\\n  "${origin}/api/v1/tables/${table.id}/records" \\\n  -d '${JSON.stringify({ records: [{ fields: sample }], typecast: true })}'`}
-            />
-          </RuledSection>
-        </>
-      ) : null}
+                  </thead>
+                  <tbody>
+                    {fields.map((column) => (
+                      <tr
+                        key={column.name}
+                        className="border-t border-rule align-middle [&>td]:px-2 [&>td]:py-1.5 [&>td:first-child]:pl-0"
+                      >
+                        <td className="font-mono text-xs whitespace-nowrap">
+                          {column.name}
+                        </td>
+                        <td>{column.label}</td>
+                        <td className="whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1">
+                            <FieldIcon fieldType={column.fieldType} />
+                            {t(
+                              FIELD_LABELS[column.fieldType] ??
+                                raw(column.fieldType),
+                            )}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap">
+                          {writable(column)
+                            ? t`Yes`
+                            : writing(table, column) === "computed"
+                              ? t`Computed`
+                              : t`Read only`}
+                        </td>
+                        <td className="font-mono text-xs whitespace-nowrap">
+                          {writable(column)
+                            ? JSON.stringify(example(column, text))
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableScroll>
+            </RuledSection>
+            <RuledSection
+              title={t`Read rows`}
+              description={t`Parameters: limit (1000 at most), after, offset, view, sort (list, - for descending), fields, search, fieldKey=label, filter (JSON tree). To read every row, send back the next of each page as after, until it is null: without a sort, none is missed when others are deleted meanwhile.`}
+            >
+              <Code
+                text={`curl -H "Authorization: Bearer $AG_TOKEN" \\\n  "${origin}/api/v1/tables/${table.id}/records?limit=50&sort=-${table.columns[0]?.name ?? "id"}"`}
+              />
+              <Code
+                text={`curl -G -H "Authorization: Bearer $AG_TOKEN" "${origin}/api/v1/tables/${table.id}/records" \\\n  --data-urlencode 'filter={"conjunction":"and","conditions":[{"column":"${table.columns[0]?.name ?? "id"}","op":"is_not_empty"}]}'`}
+              />
+            </RuledSection>
+            <RuledSection
+              title={t`Create or update`}
+              description={t`PATCH takes the same shape with an id per row; DELETE takes ?records=id1,id2. 100 rows per call. X-Reason header for fields that require a reason.`}
+            >
+              <Code
+                text={`curl -X POST -H "Authorization: Bearer $AG_TOKEN" -H "Content-Type: application/json" \\\n  "${origin}/api/v1/tables/${table.id}/records" \\\n  -d '${JSON.stringify({ records: [{ fields: sample }], typecast: true })}'`}
+              />
+            </RuledSection>
+          </>
+        ) : null}
+      </div>
     </NotebookPage>
   );
 }
@@ -252,7 +263,7 @@ function McpGuide({ origin }: { origin: string }) {
   return (
     <RuledSection title={t`Connect an AI (MCP)`}>
       <p className="text-sm text-muted-foreground">
-        {t`AnyGridDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only.`}
+        {t`AnyGridDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only. A token that writes deletes rows only when Allow deleting rows is ticked.`}
       </p>
       <h3 className="text-sm font-medium">{t`Address (Streamable HTTP)`}</h3>
       <Code text={`${endpoint}\nAuthorization: Bearer ag_…`} />

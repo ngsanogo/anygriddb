@@ -26,8 +26,9 @@ export function canEditView(
  * A client's table is read where it lives, and written only as an
  * administrator enabled it: editing, adding and deleting apart. Fields
  * AnyGridDB added to it are edited even when the client's own are
- * read-only (ADR 0032). Imports, the row trash and automations stay with
- * AnyGridDB's own tables.
+ * read-only (ADR 0032). The row trash and automations stay with
+ * AnyGridDB's own tables. An import writes a client's table only as its
+ * inserts or its updates are enabled.
  */
 export function tableRights(input: {
   role: Grant | null;
@@ -56,7 +57,9 @@ export function tableRights(input: {
      */
     byHand: own && may("rows.write") && !input.sorted,
     export: may("data.export"),
-    import: own && may("data.import"),
+    import:
+      may("data.import") &&
+      (own || external.writes.insert || external.writes.update),
     trash: own && may("rows.delete"),
     automations: own && may("automations.manage"),
   };

@@ -7,7 +7,9 @@ import {
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { useErrorText } from "../../lib/errors";
 import { useChannel } from "../../lib/realtime";
 import { mayRead, useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -21,9 +23,17 @@ import {
 import { useWhen } from "../../lib/i18n";
 import { LoadFailed } from "./load-failed";
 
+const OPEN_EVENT = "ag:notifications";
+
+/** Opens the notification list, from the home page's count of the rest. */
+export function openNotifications() {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
 /** Unread count, list, and live updates on the user's own channel. */
 export function NotificationBell() {
   const { t } = useLingui();
+  const errorText = useErrorText();
   const when = useWhen();
   const api = useTRPC();
   const queryClient = useQueryClient();
@@ -31,6 +41,11 @@ export function NotificationBell() {
   const describe = useDescribeNotification();
   const openNotification = useOpenNotification();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_EVENT, onOpen);
+  }, []);
   const options = api.notifications.list.queryOptions({ limit: 30 });
   const list = useQuery({ ...options, enabled: mayRead(session.data) });
   const refresh = () =>
@@ -45,8 +60,10 @@ export function NotificationBell() {
       void refresh();
     },
   });
-  const unread = list.data?.unread ?? 0;
-  const shown = unread > 99 ? "99+" : String(unread);
+  // Until the first read, the badge stays off: a missing count is not zero.
+  const unread = list.data?.unread;
+  const shown =
+    unread !== undefined && unread > 99 ? "99+" : String(unread ?? "");
   const items = list.data?.notifications ?? [];
 
   function openItem(item: NotificationItem) {
@@ -64,13 +81,13 @@ export function NotificationBell() {
           // The name says the count the badge shows, as a word of its own
           // (WCAG 2.5.3, label in name): "(1" is not "1" to a reader.
           aria-label={
-            unread > 0
+            unread !== undefined && unread > 0
               ? t`Notifications, ${{ count: shown }} unread`
               : t`Notifications`
           }
         >
           <Bell className="h-4 w-4" aria-hidden />
-          {unread > 0 ? (
+          {unread !== undefined && unread > 0 ? (
             <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-micro leading-4 font-semibold text-primary-foreground">
               {shown}
             </span>
@@ -80,13 +97,17 @@ export function NotificationBell() {
       <PopoverContent align="start" className="w-80 p-0">
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
           <span className="text-sm font-semibold">{t`Notifications`}</span>
-          {unread > 0 ? (
+          {unread !== undefined && unread > 0 ? (
             <button
               type="button"
               className="text-xs text-primary hover:underline"
               onClick={async () => {
-                await trpc.notifications.markRead.mutate({});
-                void refresh();
+                try {
+                  await trpc.notifications.markRead.mutate({});
+                  void refresh();
+                } catch (cause) {
+                  toast.error(errorText(cause));
+                }
               }}
             >
               {t`Mark all as read`}
@@ -126,6 +147,11 @@ export function NotificationBell() {
               </li>
             );
           })}
+          {list.isLoading ? (
+            <li className="px-3 py-6 text-center text-sm text-muted-foreground">
+              {t`Loading`}
+            </li>
+          ) : null}
           {list.isError && !list.data ? (
             <li className="px-3 py-4">
               <LoadFailed error={list.error} part />

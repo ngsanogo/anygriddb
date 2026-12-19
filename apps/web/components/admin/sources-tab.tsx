@@ -129,12 +129,19 @@ export function SourcesTab() {
   const impact = settings.data?.impact;
   const blockedListed = allSources.filter((source) => !source.hostAllowed);
   const plaintextSources = allSources.filter((source) => source.allowPlaintext);
-  // Unread settings are no host allowed, an unread list no source.
+  // A failed read is said; unread settings wait, rather than looking empty.
   const failed = [settings, list].find((read) => read.isError && !read.data);
   if (failed) return <LoadFailed error={failed.error} />;
+  if (!settings.data) {
+    return (
+      <Loading>
+        <SkeletonRows />
+      </Loading>
+    );
+  }
   return (
     <div className="flex flex-col gap-3">
-      {settings.data?.allowPlaintext ? (
+      {settings.data.allowPlaintext ? (
         <p
           role="alert"
           className="flex items-center gap-2 rounded-md border border-danger/40 bg-danger/10 p-2 text-sm"
@@ -143,7 +150,7 @@ export function SourcesTab() {
           {t`ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only.`}
         </p>
       ) : null}
-      {!settings.data?.allowPlaintext && plaintextSources.length > 0 ? (
+      {!settings.data.allowPlaintext && plaintextSources.length > 0 ? (
         <p
           role="alert"
           className="flex items-start gap-2 rounded-md border border-danger/40 bg-danger/10 p-2 text-sm"
@@ -160,7 +167,7 @@ export function SourcesTab() {
           </span>
         </p>
       ) : null}
-      {settings.data && allowed.length === 0 ? (
+      {allowed.length === 0 ? (
         <p
           role="status"
           className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-sm"
@@ -692,7 +699,16 @@ function SourceTables(props: { source: Source }) {
           );
         })}
       </ul>
-      {owned.length === 0 ? (
+      {exposures.isError && !exposures.data ? (
+        <LoadFailed error={exposures.error} part />
+      ) : null}
+      {bases.isError && !bases.data ? (
+        <LoadFailed error={bases.error} part />
+      ) : bases.isLoading ? (
+        <Loading>
+          <SkeletonRows rows={1} />
+        </Loading>
+      ) : owned.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {t`Create a base first: exposed tables show there.`}
         </p>
