@@ -653,6 +653,66 @@ test("an owner shares a whole base read-only, and anyone with the link reads it"
   expect(blocked).toEqual([]);
 });
 
+// Whoever has the right password must not be told it is wrong while the
+// link is locked by someone else's guesses.
+test("a link asks its password, and says when guesses have locked it", async ({
+  page,
+  browser,
+}) => {
+  await signUpWithTable(page, "Pia Password");
+  const tableId = /\/t\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
+  const made = async (procedure: string, data: object) => {
+    const answer = await page.request.post(`/trpc/${procedure}`, { data });
+    expect(answer.ok(), await answer.text()).toBe(true);
+    return (
+      (await answer.json()) as {
+        result: { data: { id: string; token: string } };
+      }
+    ).result.data;
+  };
+  const view = await made("catalog.createView", {
+    tableId,
+    name: "Guarded",
+    viewType: "gallery",
+  });
+  const password = "a link password";
+  const open = await made("catalog.createShare", { viewId: view.id, password });
+  const guessed = await made("catalog.createShare", {
+    viewId: view.id,
+    password,
+  });
+
+  const someone = await browser.newContext(from("198.51.100.65"));
+  const reader = await someone.newPage();
+  const give = async (typed: string) => {
+    await reader.getByLabel("This share is password protected.").fill(typed);
+    await reader.getByRole("button", { name: "Open", exact: true }).click();
+  };
+  await reader.goto(`/s/${open.token}`);
+  await give("not this one");
+  await expect(reader.getByRole("alert")).toHaveText("Wrong password");
+  expect(await accessibilityViolations(reader)).toEqual([]);
+  await give(password);
+  await expect(reader.getByRole("heading", { name: "Guarded" })).toBeVisible();
+
+  await reader.goto(`/s/${guessed.token}`);
+  const asked = reader.getByLabel("This share is password protected.");
+  await expect(asked).toBeVisible();
+  let locked = false;
+  for (let guess = 0; guess < 30 && !locked; guess += 1) {
+    const answer = await reader.request.post("/trpc/share.unlock", {
+      data: { token: guessed.token, password: "a guess" },
+    });
+    locked = answer.status() === 429;
+  }
+  expect(locked).toBe(true);
+  await give(password);
+  await expect(reader.getByRole("alert")).toHaveText(
+    "This link is locked after too many wrong passwords. Try again later.",
+  );
+  await someone.close();
+});
+
 // A public form takes files: each is sent as it is chosen, by someone with
 // no account, and the row the answer writes holds it.
 test("a public form takes a file, and the row it writes holds it", async ({

@@ -8,6 +8,11 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A public link locked after too many wrong passwords says so, as does one
+  that could not be reached. It answered "Wrong password" to the right one.
+
 ## 0.29.9 - 2026-12-19
 
 ### Security

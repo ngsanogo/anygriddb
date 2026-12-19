@@ -2,7 +2,7 @@ import { Button, Input, Label, Spinner } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Lock } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { refusedAs } from "../../lib/errors";
+import { refusedAs, useErrorText } from "../../lib/errors";
 import { LoadFailed } from "../shell/load-failed";
 
 type ProofStorage = Pick<Storage, "getItem" | "setItem">;
@@ -79,14 +79,37 @@ export function openingOf<T extends { locked: boolean }>(
   return { step: "open", data: opened.data };
 }
 
+type Unlocked = { locked: boolean; access: string | null };
+
+/** Why a password did not open its link. */
+export type Unopened = { why: "wrong" } | { why: "refused"; error: unknown };
+
+/**
+ * Gives a link's password. A wrong one is told apart from one the server
+ * did not judge (the link locked after too many guesses, the network gone):
+ * said wrong, a right password would be looked for elsewhere.
+ */
+export async function tryPassword(
+  ask: () => Promise<Unlocked>,
+): Promise<{ why: "opened"; access: string | undefined } | Unopened> {
+  try {
+    const { locked, access } = await ask();
+    if (locked) return { why: "wrong" };
+    return { why: "opened", access: access ?? undefined };
+  } catch (error) {
+    return { why: "refused", error };
+  }
+}
+
 export function useShareAccess(token: string) {
   // An access proof outlives a reload of the tab, not the tab itself.
   const proofKey = shareProofKey(token);
   const [granted, setGranted] = useState(() => readProof(proofKey));
   const [password, setPassword] = useState("");
-  const [wrong, setWrong] = useState(false);
+  const [unopened, setUnopened] = useState<Unopened | null>(null);
   const [checking, setChecking] = useState(false);
 
+  // A link without a password hands out its proof on the first read.
   const accessOf = (handed: string | null | undefined) =>
     granted ?? handed ?? undefined;
 
@@ -95,28 +118,17 @@ export function useShareAccess(token: string) {
     granted,
     password,
     setPassword,
-    wrong,
+    unopened,
     checking,
     accessOf,
-    async unlock(
-      ask: (password: string) => Promise<{
-        locked: boolean;
-        access: string | null;
-      }>,
-    ) {
+    async unlock(ask: (password: string) => Promise<Unlocked>) {
       setChecking(true);
-      let result: { locked: boolean; access: string | null } | undefined;
-      try {
-        result = await ask(password);
-      } catch {
-        setWrong(true);
-      }
-      if (result) {
-        setWrong(result.locked);
-        if (!result.locked) {
-          const access = result.access;
-          setGranted(access === null ? undefined : access);
-        }
+      const answer = await tryPassword(() => ask(password));
+      if (answer.why === "opened") {
+        setUnopened(null);
+        setGranted(answer.access);
+      } else {
+        setUnopened(answer);
       }
       setChecking(false);
     },
@@ -168,7 +180,7 @@ export function ShareOpened<
       <ShareLocked
         password={props.share.password}
         onPassword={props.share.setPassword}
-        wrong={props.share.wrong}
+        unopened={props.share.unopened}
         checking={props.share.checking}
         onSubmit={() => void props.unlock()}
       />
@@ -181,11 +193,12 @@ export function ShareOpened<
 function ShareLocked(props: {
   password: string;
   onPassword: (password: string) => void;
-  wrong: boolean;
+  unopened: Unopened | null;
   checking: boolean;
   onSubmit: () => void;
 }) {
   const { t } = useLingui();
+  const errorText = useErrorText();
   return (
     <main className="flex h-screen items-center justify-center p-6">
       <form
@@ -206,9 +219,11 @@ function ShareLocked(props: {
           value={props.password}
           onChange={(event) => props.onPassword(event.target.value)}
         />
-        {props.wrong ? (
+        {props.unopened ? (
           <p role="alert" className="text-sm text-danger">
-            {t`Wrong password`}
+            {props.unopened.why === "wrong"
+              ? t`Wrong password`
+              : errorText(props.unopened.error)}
           </p>
         ) : null}
         <Button type="submit" disabled={props.checking || !props.password}>

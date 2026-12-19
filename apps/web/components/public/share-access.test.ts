@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { keepProof, openingOf, readProof, shareProofKey } from "./share-access";
+import {
+  keepProof,
+  openingOf,
+  readProof,
+  shareProofKey,
+  tryPassword,
+} from "./share-access";
 
 function memory(): Pick<Storage, "getItem" | "setItem"> & {
   dump(): Record<string, string>;
@@ -99,5 +105,29 @@ describe("opening a public link", () => {
         data: undefined,
       }),
     ).toEqual({ step: "unknown" });
+  });
+});
+
+describe("giving a link's password", () => {
+  it("opens the link with the proof the server hands out", async () => {
+    expect(
+      await tryPassword(() =>
+        Promise.resolve({ locked: false, access: "proof" }),
+      ),
+    ).toEqual({ why: "opened", access: "proof" });
+  });
+
+  it("says a password is wrong only when the server judged it so", async () => {
+    expect(
+      await tryPassword(() => Promise.resolve({ locked: true, access: null })),
+    ).toEqual({ why: "wrong" });
+    // The link is locked after too many guesses: the right password too.
+    const locked = Object.assign(new Error("locked"), {
+      data: { reason: { code: "share_locked" } },
+    });
+    expect(await tryPassword(() => Promise.reject(locked))).toEqual({
+      why: "refused",
+      error: locked,
+    });
   });
 });
