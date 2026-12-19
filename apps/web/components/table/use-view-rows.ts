@@ -132,9 +132,9 @@ export function useViewRows(input: {
   const rows = useRows(tableId, readQuery, layout, ready);
 
   // A calendar shows a page of rows; its days count every row, as the
-  // database groups them.
-  const dayField =
-    calendarField?.kind === "date" ? calendarField.name : undefined;
+  // database groups them. A field that keeps a time is grouped by the
+  // day where the reader is, as the calendar places its rows.
+  const dayField = calendarField?.name;
   const dayCounts = useQuery({
     ...api.rows.read.queryOptions({
       ...query,
@@ -142,6 +142,7 @@ export function useViewRows(input: {
       offset: 0,
       limit: 1,
       withTotal: false,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       groupBy: [{ column: dayField ?? "", direction: "asc" }],
     }),
     enabled: dayField !== undefined,
@@ -206,6 +207,9 @@ export function useViewRows(input: {
     rows,
     layout,
     counts,
+    /** The days' counts could not be read: a day then counts only the rows drawn. */
+    dayCountsFailed: dayField !== undefined && dayCounts.isError,
+    dayCountsError: dayCounts.error,
     dayQuery,
     calendarMonth,
     setCalendarMonth: onMonth,

@@ -1,4 +1,4 @@
-import { Button, Label, Select } from "@anygriddb/ui";
+import { Button, Label, Loading, Select, SkeletonRows } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, UsersRound } from "lucide-react";
 import { useState } from "react";
@@ -7,6 +7,7 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
+import { LoadFailed } from "../shell/load-failed";
 import { HolderRow } from "./holder-row";
 import { givenValue } from "./role-label";
 import { RoleOptions } from "./role-options";
@@ -51,7 +52,16 @@ export function GroupRoles(props: { baseId: string }) {
     }
   }
 
-  if (!data.data) return null;
+  if (data.isError && !data.data) {
+    return <LoadFailed error={data.error} part />;
+  }
+  if (!data.data) {
+    return (
+      <Loading>
+        <SkeletonRows rows={2} />
+      </Loading>
+    );
+  }
   const given = new Set(data.data.roles.map((item) => item.groupId));
   const available = data.data.groups.filter((group) => !given.has(group.id));
   if (data.data.groups.length === 0) {

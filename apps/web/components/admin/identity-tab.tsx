@@ -371,12 +371,14 @@ function MailForm(props: {
       <Field
         id="identity-invitation-en"
         label={t`Note in invitations, in English`}
+        hint={t`Added to an invitation to a base, between the name of who invites and the link. The link and the day it expires are always there.`}
       >
         <Textarea
           id="identity-invitation-en"
           rows={3}
           maxLength={2000}
           value={invitationEn}
+          aria-describedby="identity-invitation-en-hint"
           onChange={(event) => setInvitationEn(event.target.value)}
         />
       </Field>

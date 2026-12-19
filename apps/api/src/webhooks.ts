@@ -75,10 +75,13 @@ export async function assertPublicHttps(target: string): Promise<URL> {
 
 /**
  * A short, stable description of a failed delivery, safe to show. A
- * webhook that writes to an address fails as `invalid_webhook` only when
+ * webhook that writes to an address fails as `smtp_not_configured` when
  * the instance has no mail server.
  */
 export function failureText(error: unknown): string {
+  if (error instanceof AppError && error.code === "smtp_not_configured") {
+    return "Mail is not configured";
+  }
   if (error instanceof AppError && error.code === "invalid_webhook") {
     return "Invalid email settings";
   }

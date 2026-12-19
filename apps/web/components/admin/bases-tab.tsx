@@ -28,7 +28,10 @@ type Trashed =
  * and the bases in the trash, whoever deleted them, restored from here.
  * Metadata only: never a cell value. A base opens its own page.
  */
-export function BasesTab() {
+export function BasesTab(props: {
+  ownerless?: boolean;
+  onOwnerless?: (ownerless: boolean) => void;
+}) {
   const { t } = useLingui();
   const when = useWhen();
   const formatBytes = useFormatBytes();
@@ -40,7 +43,11 @@ export function BasesTab() {
   const readsAll = useReadsAll();
   const [search, setSearch] = useState("");
   const [asked, setAsked] = useState("");
-  const [ownerlessOnly, setOwnerlessOnly] = useState(false);
+  const [ownerlessLocal, setOwnerlessLocal] = useState(false);
+  const ownerlessOnly = props.onOwnerless
+    ? Boolean(props.ownerless)
+    : ownerlessLocal;
+  const setOwnerlessOnly = props.onOwnerless ?? setOwnerlessLocal;
   const [pageSize, setPageSize] = useAdminPageSize();
   const columns = useColumnSort<
     | "name"

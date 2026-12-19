@@ -14,6 +14,7 @@ import { raw } from "../../lib/known-text";
 import { useCatalog } from "../../lib/session";
 import { useTRPC } from "../../lib/trpc";
 import { Refusal, useRefusal } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
 import {
   choiceOf,
   isChartStyle,
@@ -133,6 +134,20 @@ export function WidgetForm(props: {
           ))}
         </Select>
       </div>
+      {tables.length === 0 ? (
+        <p className="text-sm text-muted-foreground sm:col-span-2">
+          {t`This base has no table: a widget reads one.`}
+        </p>
+      ) : null}
+      {viewsQuery.isError && !viewsQuery.data ? (
+        <div className="sm:col-span-2">
+          <LoadFailed error={viewsQuery.error} part />
+        </div>
+      ) : viewsQuery.isLoading ? (
+        <p className="text-sm text-muted-foreground sm:col-span-2">
+          {t`Loading`}
+        </p>
+      ) : null}
       {kind !== "view_embed" ? (
         <div className="flex flex-col gap-1">
           <Label htmlFor="widget-view">{t`View (optional filter)`}</Label>
@@ -176,7 +191,10 @@ export function WidgetForm(props: {
       ) : null}
       <Refusal text={refusal.text} className="sm:col-span-2" />
       <div className="flex justify-end gap-2 sm:col-span-2">
-        <Button type="submit" disabled={busy || !widgetSavable(choice, shown)}>
+        <Button
+          type="submit"
+          disabled={busy || !viewsQuery.data || !widgetSavable(choice, shown)}
+        >
           {busy ? <Spinner /> : null}
           {props.mode === "add" ? t`Add` : t`Save`}
         </Button>

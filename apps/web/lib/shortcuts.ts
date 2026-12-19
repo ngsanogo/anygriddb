@@ -32,5 +32,11 @@ export function useShortcuts() {
     },
     [api, queryClient, errorText],
   );
-  return { data: list.data, pinnedBases, pinnedTables, setPinned };
+  return {
+    data: list.data,
+    error: list.error,
+    pinnedBases,
+    pinnedTables,
+    setPinned,
+  };
 }

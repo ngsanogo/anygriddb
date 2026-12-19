@@ -93,6 +93,8 @@ type GridProps = {
   tableKeepsValues: boolean;
   aggregations: Readonly<Record<string, string>>;
   aggregateValues: ReadonlyArray<unknown> | undefined;
+  /** The summaries could not be read: the footer says so, rather than a dash. */
+  aggregatesFailed?: boolean;
   presence: readonly Presence[];
   onActiveCell: (rowId: string | undefined, column: string | undefined) => void;
   onAddRow: () => Promise<void>;
@@ -741,6 +743,7 @@ export function GridView(props: GridProps) {
                   : {})}
                 aggregations={props.aggregations}
                 values={props.aggregateValues}
+                failed={props.aggregatesFailed}
                 onAggregate={props.onAggregate}
               />
             </div>

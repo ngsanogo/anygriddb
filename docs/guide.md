@@ -6,7 +6,7 @@ follow [`sources.md`](sources.md). To change the software, start at
 [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 The interface is in English, French, German, Spanish, and Portuguese. Pick
-one, and a light or a dark theme, from your account.
+one, and a light or a dark theme, from the menu of your name.
 
 ## Edit rows
 
@@ -49,11 +49,11 @@ The same rows can be a grid, a form, a kanban, a gallery, a list, a
 calendar, a timeline, or a map. A view can be personal, or locked so
 others keep the filter and the fields you set.
 
-Save a view to open that arrangement of the table again.
+Save a view to open that arrangement of the table again. A calendar view
+can give you a private address that a calendar application reads.
 
-The command palette (Ctrl K, or ⌘ K on a Mac) opens a base, a table or a
-view by its name, and finds a row by a word in it, in the tables you may
-read.
+The command palette (Ctrl K, or ⌘ K on a Mac) opens a base or a table by
+its name, and finds a row by a word in it, in the tables you may read.
 
 ## Gather bases in a workspace
 
@@ -100,8 +100,8 @@ AnyGridDB can show the tables of a PostgreSQL, MySQL, MariaDB, SQL Server,
 or Oracle database, and read and write their rows where they live. It
 does not change the definition of a table it finds there.
 
-Connecting one is an administrator's task, with the person who runs that
-database: [`sources.md`](sources.md).
+Connecting one is a task of an administrator, or of a source manager, with
+the person who runs that database: [`sources.md`](sources.md).
 
 ## From a program
 

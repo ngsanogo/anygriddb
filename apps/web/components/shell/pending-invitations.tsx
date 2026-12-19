@@ -7,6 +7,7 @@ import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import type { Given } from "../../lib/types";
 import { useRoleLabel } from "../settings/role-label";
+import { LoadFailed } from "./load-failed";
 import { useInvalidateCatalog } from "./sidebar";
 
 type Invitation = {
@@ -30,6 +31,18 @@ export function PendingInvitations() {
   const pending = useQuery(api.auth.pendingInvitations.queryOptions());
   const [answering, setAnswering] = useState<string | null>(null);
   const invitations = pending.data?.invitations ?? [];
+  if (pending.isError && !pending.data) {
+    return (
+      <section aria-label={t`Invitations`} className="mt-10">
+        <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
+          {t`Invitations`}
+        </h2>
+        <div className="py-3">
+          <LoadFailed error={pending.error} part />
+        </div>
+      </section>
+    );
+  }
   if (invitations.length === 0) return null;
 
   async function answer(invitation: Invitation, accept: boolean) {

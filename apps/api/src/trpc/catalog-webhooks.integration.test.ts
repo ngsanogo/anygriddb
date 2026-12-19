@@ -115,13 +115,13 @@ describe("a table's webhooks", () => {
       const { id } = await hook();
       mailOff();
       expect(await owner.call().catalog.testWebhook({ webhookId: id })).toEqual(
-        { ok: false, status: null, error: "Invalid email settings" },
+        { ok: false, status: null, error: "Mail is not configured" },
       );
       expect(await deliveriesOf(id)).toEqual([
         expect.objectContaining({
           event: "test",
           status: "failed",
-          error: "Invalid email settings",
+          error: "Mail is not configured",
           retryable: true,
         }),
       ]);

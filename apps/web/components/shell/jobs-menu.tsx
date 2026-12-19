@@ -39,6 +39,7 @@ import { mayRead, useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
+import { LoadFailed } from "./load-failed";
 import { useSnapshotGaps } from "../../lib/snapshot-report";
 import { AirtableReport } from "./airtable-report";
 import { useWhen } from "../../lib/i18n";
@@ -135,7 +136,8 @@ export function JobsMenu() {
   const active = jobs.filter((job) => !isFinished(job.status)).length;
   const finished = jobs.length - active;
   const shown = shownJobs(jobs, hideFinished);
-  if (jobs.length === 0) return null;
+  const unread = list.isError && !list.data;
+  if (jobs.length === 0 && !unread) return null;
 
   function title(job: Job): string {
     const table = job.tableName ?? "—";
@@ -285,7 +287,10 @@ export function JobsMenu() {
       job.kind === "import_workbook"
     ) {
       const baseId = resultText(job, "baseId");
-      if (!baseId) return;
+      if (!baseId) {
+        toast.error(t`This result cannot be opened.`);
+        return;
+      }
       setOpen(false);
       void navigate({ to: "/b/$baseId", params: { baseId: baseId } });
       return;
@@ -294,7 +299,10 @@ export function JobsMenu() {
       job.kind === "duplicate_table"
         ? resultText(job, "tableId")
         : (job.tableId ?? undefined);
-    if (!job.baseId || !tableId) return;
+    if (!job.baseId || !tableId) {
+      toast.error(t`This result cannot be opened.`);
+      return;
+    }
     setOpen(false);
     void navigate({
       to: "/b/$baseId/t/$tableId/{-$viewId}",
@@ -341,7 +349,11 @@ export function JobsMenu() {
           ) : null}
         </div>
         <ul className="max-h-96 overflow-y-auto">
-          {shown.length === 0 ? (
+          {unread ? (
+            <li className="px-3 py-3">
+              <LoadFailed error={list.error} part />
+            </li>
+          ) : shown.length === 0 ? (
             <li className="px-3 py-4 text-center text-sm text-muted-foreground">
               {t`No running tasks`}
             </li>

@@ -44,6 +44,7 @@ import { useErrorText } from "../../lib/errors";
 import { InstanceMark } from "../brand/instance-mark";
 import { AboutButton } from "../shell/about-dialog";
 import { SortHeader } from "../sort-header";
+import { LoadFailed } from "../shell/load-failed";
 import { ShareOpened, useShareAccess } from "./share-access";
 import { readingIn } from "../../lib/cell-reading";
 import { useLocale } from "../../lib/i18n";
@@ -222,9 +223,15 @@ function PublicForm({
       setBusy(false);
     }
   }
+  const drawn = usable.filter((column) => !prefill.hidden.has(column.name));
   if (done) {
     return (
-      <div className="flex flex-col items-center gap-3 py-10 text-center">
+      <div
+        role="status"
+        tabIndex={-1}
+        ref={(node) => node?.focus()}
+        className="flex flex-col items-center gap-3 py-10 text-center"
+      >
         <CheckCircle2 className="h-10 w-10 text-primary" aria-hidden />
         <p>{form.successMessage || t`Thank you, your response was saved.`}</p>
         {form.allowAnother !== false ? (
@@ -235,68 +242,72 @@ function PublicForm({
       </div>
     );
   }
+  if (drawn.length === 0 && prefill.hidden.size === 0) {
+    return (
+      <p role="status" className="mt-6 text-sm text-muted-foreground">
+        {t`This form asks nothing of a visitor.`}
+      </p>
+    );
+  }
   return (
     <form className="mt-6 flex flex-col gap-4" noValidate onSubmit={submit}>
-      {usable
-        .filter((column) => !prefill.hidden.has(column.name))
-        .map((column) => {
-          const field = fieldOf(column.name);
-          return (
-            <FormField
-              key={column.name}
-              name={column.name}
-              label={field?.label || column.label}
-              description={field?.description || column.description}
-              required={Boolean(field?.required)}
-              labelClassName="text-sm text-foreground"
-              error={ownValue(problems, column.name)}
-            >
-              {column.fieldType === "attachment" ? (
-                <FormFiles
-                  id={formFieldIds(column.name).id}
-                  labelId={formFieldIds(column.name).label}
-                  descriptionId={describedBy(
+      {drawn.map((column) => {
+        const field = fieldOf(column.name);
+        return (
+          <FormField
+            key={column.name}
+            name={column.name}
+            label={field?.label || column.label}
+            description={field?.description || column.description}
+            required={Boolean(field?.required)}
+            labelClassName="text-sm text-foreground"
+            error={ownValue(problems, column.name)}
+          >
+            {column.fieldType === "attachment" ? (
+              <FormFiles
+                id={formFieldIds(column.name).id}
+                labelId={formFieldIds(column.name).label}
+                descriptionId={describedBy(
+                  column.name,
+                  Boolean(field?.description || column.description),
+                  Boolean(ownValue(problems, column.name)),
+                )}
+                required={field?.required === true}
+                files={ownValue(sent, column.name) ?? []}
+                onChange={(files) => {
+                  setSent((current) => ({
+                    ...current,
+                    [column.name]: files,
+                  }));
+                  answer(
                     column.name,
-                    Boolean(field?.description || column.description),
-                    Boolean(ownValue(problems, column.name)),
-                  )}
-                  required={field?.required === true}
-                  files={ownValue(sent, column.name) ?? []}
-                  onChange={(files) => {
-                    setSent((current) => ({
-                      ...current,
-                      [column.name]: files,
-                    }));
-                    answer(
-                      column.name,
-                      files.map((file) => file.key),
-                    );
-                  }}
-                  send={(file) =>
-                    sendFile(
-                      formFileUrl(token, column.name),
-                      file,
-                      access ? { "x-share-access": access } : undefined,
-                    )
-                  }
-                />
-              ) : (
-                <FieldInput
-                  column={column}
-                  required={field?.required === true}
-                  described={Boolean(field?.description || column.description)}
-                  invalid={Boolean(ownValue(problems, column.name))}
-                  people={NO_PEOPLE}
-                  value={
-                    ownValue(values, column.name) ??
-                    blankAnswer(column.fieldType)
-                  }
-                  onChange={(value) => answer(column.name, value)}
-                />
-              )}
-            </FormField>
-          );
-        })}
+                    files.map((file) => file.key),
+                  );
+                }}
+                send={(file) =>
+                  sendFile(
+                    formFileUrl(token, column.name),
+                    file,
+                    access ? { "x-share-access": access } : undefined,
+                  )
+                }
+              />
+            ) : (
+              <FieldInput
+                column={column}
+                required={field?.required === true}
+                described={Boolean(field?.description || column.description)}
+                invalid={Boolean(ownValue(problems, column.name))}
+                people={NO_PEOPLE}
+                value={
+                  ownValue(values, column.name) ?? blankAnswer(column.fieldType)
+                }
+                onChange={(value) => answer(column.name, value)}
+              />
+            )}
+          </FormField>
+        );
+      })}
       <FormProblems count={Object.keys(problems).length} />
       {error ? (
         <p role="alert" className="text-sm text-danger">
@@ -356,8 +367,8 @@ function CardsOrder(props: {
             })
           }
         >
-          <option value="asc">A → Z</option>
-          <option value="desc">Z → A</option>
+          <option value="asc">{t`A → Z`}</option>
+          <option value="desc">{t`Z → A`}</option>
         </Select>
       ) : null}
     </div>
@@ -460,9 +471,11 @@ export function PublicRows({
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
-        <span className="text-xs text-muted-foreground">
-          {plural(rows.data?.total ?? 0, { one: "# row", other: "# rows" })}
-        </span>
+        {rows.data ? (
+          <span className="text-xs text-muted-foreground">
+            {plural(rows.data.total, { one: "# row", other: "# rows" })}
+          </span>
+        ) : null}
         {asCards ? (
           <CardsOrder columns={columns} order={order} onOrder={setOrder} />
         ) : null}
@@ -608,17 +621,32 @@ export function PublicRows({
             <SkeletonRows rows={8} columns={5} />
           </Loading>
         ) : null}
+        {rows.isError && !rows.data ? (
+          <LoadFailed error={rows.error} part />
+        ) : null}
+        {!rows.isLoading && !rows.isError && rows.data && list.length === 0 ? (
+          <p className="p-4 text-sm text-muted-foreground">
+            {debounced
+              ? t`No row matches this search.`
+              : t`No rows in this view.`}
+          </p>
+        ) : null}
         {rows.data && list.length < rows.data.total ? (
           <div className="flex justify-center p-4">
-            <Button
-              variant="outline"
-              onClick={() =>
-                setLimit((current) => Math.min(1000, current + 100))
-              }
-              disabled={limit >= 1000}
-            >
-              {t`Show more`}
-            </Button>
+            {limit >= 1000 ? (
+              <p className="text-sm text-muted-foreground">
+                {t`Only the first 1,000 rows are shown.`}
+              </p>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  setLimit((current) => Math.min(1000, current + 100))
+                }
+              >
+                {t`Show more`}
+              </Button>
+            )}
           </div>
         ) : null}
       </div>

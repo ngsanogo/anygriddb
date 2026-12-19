@@ -18,6 +18,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { datedName, downloadJson } from "../../lib/download";
 import { useErrorText } from "../../lib/errors";
+import { useJobErrorText } from "../../lib/jobs";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { sortRows } from "../../lib/sort-rows";
 import { useWhen } from "../../lib/i18n";
@@ -44,6 +45,7 @@ export function SupportTab() {
   const { t } = useLingui();
   const date = useWhen().instant;
   const errorText = useErrorText();
+  const jobError = useJobErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<JobStatus | "">("");
@@ -402,6 +404,11 @@ export function SupportTab() {
                     <span className="text-muted-foreground tabular-nums">
                       {" "}
                       · {job.done}/{job.total}
+                    </span>
+                  ) : null}
+                  {job.status === "failed" ? (
+                    <span className="mt-0.5 block text-muted-foreground">
+                      {jobError(job)}
                     </span>
                   ) : null}
                 </td>

@@ -1,4 +1,11 @@
-import { Checkbox, cn, DragHandle, OptionBadge } from "@anygriddb/ui";
+import {
+  Checkbox,
+  cn,
+  DragHandle,
+  Loading,
+  OptionBadge,
+  SkeletonRows,
+} from "@anygriddb/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ChevronsDownUp,
@@ -19,6 +26,7 @@ import { kanbanStacks, stackPlaces, stateStacks } from "./kanban-stacks";
 import { allowedTransitions, statusSealed } from "../record/row-status-model";
 import { useTakeStep } from "../record/take-step";
 import { useTableCircuit } from "../record/use-table-circuit";
+import { LoadFailed } from "../shell/load-failed";
 import { rowStateWord } from "../fields/use-row-states";
 import {
   CardFields,
@@ -349,7 +357,8 @@ function Stack({
 export function KanbanView(props: ViewProps) {
   const { t, i18n } = useLingui();
   const table = useTable();
-  const circuit = useTableCircuit(table.table.id).data;
+  const circuitRead = useTableCircuit(table.table.id);
+  const circuit = circuitRead.data;
   const steps = useTakeStep();
   const stackable = props.allColumns.filter(canStackBy);
   const stack = stackField(props.config, props.allColumns);
@@ -397,6 +406,16 @@ export function KanbanView(props: ViewProps) {
   // Stacked by the row's state, a card moves by a step of its circuit,
   // which whoever may take steps takes; a new row starts in the first state.
   const byState = stack.fieldType === "row_state";
+  if (byState && circuitRead.isPending) {
+    return (
+      <Loading className="flex-1 overflow-hidden p-3">
+        <SkeletonRows rows={8} columns={4} />
+      </Loading>
+    );
+  }
+  if (byState && circuitRead.isError && !circuitRead.data) {
+    return <LoadFailed error={circuitRead.error} />;
+  }
   const mayStep = byState && grants(table.role, "rows.transition");
   const firstState = circuit?.states.find((state) => state.isInitial)?.key;
   const options = optionsOf(stack);
@@ -404,8 +423,11 @@ export function KanbanView(props: ViewProps) {
   const stacks = byState
     ? stateStacks(table.states)
     : kanbanStacks(options, placed);
+  // An empty table keeps its columns: hiding every empty one would leave
+  // nowhere to add the first card.
   const visible = stacks.filter(
-    (item) => !hideEmpty || (placed.get(item.id)?.count ?? 0) > 0,
+    (item) =>
+      !hideEmpty || props.total === 0 || (placed.get(item.id)?.count ?? 0) > 0,
   );
   const allFolded =
     visible.length > 0 && visible.every((item) => folded.has(item.id));
@@ -521,6 +543,11 @@ export function KanbanView(props: ViewProps) {
         ) : null}
       </div>
       <div className={cn(VIEW_BODY, "flex gap-3 overflow-x-auto p-4")}>
+        {hideEmpty && visible.length === 0 && props.total > 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t`Every column is empty.`}
+          </p>
+        ) : null}
         {visible.map((item) => (
           <Stack
             key={item.id || "__empty"}
@@ -543,7 +570,7 @@ export function KanbanView(props: ViewProps) {
             titleColumn={titleName}
             tintOf={props.tintOf}
             onToggle={() => toggle(item.id)}
-            {...(props.canEdit && (!byState || item.id === firstState)
+            {...(props.canAdd && (!byState || item.id === firstState)
               ? {
                   onAdd: () =>
                     void props

@@ -1,6 +1,7 @@
 import type { PickerOption } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useErrorText } from "../../lib/errors";
 import { useTRPC } from "../../lib/trpc";
 
 /** A base an administrator may give a role on, with its owners' names. */
@@ -13,6 +14,7 @@ export type BaseChoice = { id: string; name: string; owners: string[] };
  */
 export function useBaseChoices(typed: string, enabled: boolean) {
   const { t } = useLingui();
+  const errorText = useErrorText();
   const api = useTRPC();
   const bases = useQuery({
     ...api.admin.bases.list.queryOptions({
@@ -33,7 +35,15 @@ export function useBaseChoices(typed: string, enabled: boolean) {
       children: <BaseName name={base.name} owners={owners} />,
     };
   });
-  return { found, options, loading: bases.isLoading };
+  return {
+    found,
+    options,
+    loading: bases.isLoading,
+    empty:
+      bases.isError && !bases.data
+        ? errorText(bases.error)
+        : t`No base by that name`,
+  };
 }
 
 /** A base's name, and who owns it under it. */

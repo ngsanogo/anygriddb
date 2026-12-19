@@ -74,6 +74,7 @@ import type { CatalogBase, CatalogTable } from "../../lib/types";
 import { grants, type Permission } from "../../lib/types";
 import { InstanceMark, InstanceName } from "../brand/instance-mark";
 import { ConfirmDialog, PromptDialog } from "./dialogs";
+import { LoadFailed } from "./load-failed";
 import { NewTableDialog } from "./new-table-dialog";
 import { SidebarDashboards } from "./sidebar-dashboards";
 import { SidebarSources } from "./sidebar-sources";
@@ -357,7 +358,8 @@ export function Sidebar({
     },
   });
   const bases = catalog.data ?? [];
-  const workspaces = useWorkspaces().data ?? [];
+  const workspaceList = useWorkspaces();
+  const workspaces = workspaceList.data ?? [];
   const shortcuts = useShortcuts();
   const { pinned } = resolveShortcuts(bases, shortcuts.data);
 
@@ -655,6 +657,16 @@ export function Sidebar({
           <Loading className="px-1 py-2">
             <SkeletonText lines={4} />
           </Loading>
+        ) : null}
+        {catalog.isError && !catalog.data ? (
+          <div className="px-1 py-2">
+            <LoadFailed error={catalog.error} part />
+          </div>
+        ) : null}
+        {workspaceList.isError && !workspaceList.data ? (
+          <div className="px-1 py-2">
+            <LoadFailed error={workspaceList.error} part />
+          </div>
         ) : null}
         {bases.length === 0 && catalog.isSuccess ? (
           <div className="px-1 py-2 text-sm">

@@ -6,7 +6,7 @@ import {
   SkeletonText,
 } from "@anygriddb/ui";
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type KeyboardEvent, type ReactNode } from "react";
 
 /** The column every notebook page shares, so a title never moves. */
 export function notebookFrame(
@@ -88,22 +88,48 @@ export function PageTabs<T extends string>({
   tabs,
   value,
   onChange,
+  panelId,
 }: {
   tabs: ReadonlyArray<{ value: T; label: string; icon?: LucideIcon }>;
   value: T;
   onChange: (value: T) => void;
+  /** The panel the tabs open, named by the tab in use. */
+  panelId: string;
 }) {
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (tabs.length === 0) return;
+    const at = tabs.findIndex((tab) => tab.value === value);
+    if (at < 0) return;
+    let next: number;
+    if (event.key === "ArrowRight") next = (at + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") {
+      next = (at - 1 + tabs.length) % tabs.length;
+    } else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    else return;
+    const chosen = tabs[next];
+    if (!chosen) return;
+    event.preventDefault();
+    onChange(chosen.value);
+    const buttons =
+      event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]');
+    buttons[next]?.focus();
+  };
   return (
     <div
       role="tablist"
       className="mt-4 flex gap-1 overflow-x-auto border-b border-rule"
+      onKeyDown={move}
     >
       {tabs.map(({ value: id, label, icon: Icon }) => (
         <button
           key={id}
           type="button"
           role="tab"
+          id={`${panelId}-tab-${id}`}
+          aria-controls={panelId}
           aria-selected={value === id}
+          tabIndex={value === id ? 0 : -1}
           onClick={() => onChange(id)}
           className={cn(
             "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm",

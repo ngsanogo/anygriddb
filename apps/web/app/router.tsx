@@ -517,6 +517,31 @@ const adminSourceRoute = createRoute({
   }),
 });
 
+const basesSearchSchema = z.object({
+  ownerless: z.enum(["yes"]).optional().catch(undefined),
+});
+
+const adminBasesRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "bases",
+  validateSearch: basesSearchSchema,
+  component: drawing([BasesTab], function Bases() {
+    const search = adminBasesRoute.useSearch();
+    const navigate = adminBasesRoute.useNavigate();
+    return (
+      <BasesTab
+        ownerless={search.ownerless === "yes"}
+        onOwnerless={(ownerless) =>
+          void navigate({
+            search: ownerless ? { ownerless: "yes" } : {},
+            replace: true,
+          })
+        }
+      />
+    );
+  }),
+});
+
 const adminGroupRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: "people/groups/$groupId",
@@ -656,7 +681,7 @@ const adminRoutes = [
   adminPage("sources", SourcesTab),
   adminNewSourceRoute,
   adminSourceRoute,
-  adminPage("bases", BasesTab),
+  adminBasesRoute,
   adminBaseRoute,
   adminPage("sharing", AccessesTab),
   adminPage("sharing/webhooks", WebhooksTab),

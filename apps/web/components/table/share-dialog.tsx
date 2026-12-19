@@ -5,7 +5,9 @@ import {
   DialogContent,
   Input,
   Label,
+  Loading,
   Select,
+  SkeletonRows,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Link2, Lock } from "lucide-react";
@@ -211,6 +213,14 @@ export function ShareDialog({
         {shares.isError && !shares.data ? (
           <LoadFailed error={shares.error} part />
         ) : null}
+        {shares.isLoading ? (
+          <Loading>
+            <SkeletonRows rows={2} />
+          </Loading>
+        ) : null}
+        {shares.data && shares.data.shares.length === 0 ? (
+          <p className="mt-1 text-sm text-muted-foreground">{t`No link yet.`}</p>
+        ) : null}
         <ul className="mt-1 divide-y divide-border text-sm">
           {(shares.data?.shares ?? []).map((share) => (
             <li key={share.id} className="flex items-center gap-2 py-1.5">
@@ -252,6 +262,7 @@ export function ShareDialog({
                 <Button
                   size="xs"
                   variant="ghost"
+                  aria-label={t`Revoke the link created by ${{ name: share.createdBy }}`}
                   onClick={() => setRevoking(share.id)}
                 >
                   {t`Revoke`}

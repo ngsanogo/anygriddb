@@ -120,6 +120,12 @@ describe("what a failure says", () => {
       "Not found",
       undefined,
     ]);
+    expect(
+      said({
+        data: { reason: { code: "unknown_field", detail: "price" } },
+        message: "x",
+      }),
+    ).toEqual(["Unknown field", "price"]);
     // A detail that is no text is not shown.
     expect(said({ code: "unknown_column", detail: 3 })).toEqual([
       "Unknown field",

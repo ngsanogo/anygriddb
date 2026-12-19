@@ -20,6 +20,8 @@ export type TableContextValue = {
   role: Grant | null;
   view: ViewItem | null;
   people: ReadonlyMap<string, Collaborator>;
+  /** The base's people could not be read: a picker says so, not that none matched. */
+  peopleFailed: boolean;
   locale: Locale;
   search: string;
   /**

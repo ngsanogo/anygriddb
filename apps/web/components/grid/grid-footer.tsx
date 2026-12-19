@@ -33,6 +33,7 @@ export function GridFooter(props: {
   estimated?: { onCount: () => void };
   aggregations: Readonly<Record<string, string>>;
   values: ReadonlyArray<unknown> | undefined;
+  failed?: boolean;
   onAggregate: (column: string, fn: AggregateFn | null) => void;
 }) {
   const { t } = useLingui();
@@ -71,14 +72,26 @@ export function GridFooter(props: {
                 <span className="truncate">
                   {t(AGGREGATE_LABELS[fn] ?? raw(fn))}
                 </span>
-                <span className="font-medium text-foreground tabular-nums">
-                  {formatAggregate(
-                    props.values?.[valueIndex],
-                    fn,
-                    column,
-                    locale,
-                  )}
-                </span>
+                {props.failed ? (
+                  <span
+                    className="font-medium text-danger"
+                    title={t`The summary could not be read.`}
+                  >
+                    <span aria-hidden>!</span>
+                    <span className="sr-only">
+                      {t`The summary could not be read.`}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatAggregate(
+                      props.values?.[valueIndex],
+                      fn,
+                      column,
+                      locale,
+                    )}
+                  </span>
+                )}
               </>
             ) : (
               <span className="opacity-0 hover:opacity-100">{t`Summary`}</span>

@@ -266,7 +266,7 @@ export function BaseAdminMembers({
                     <SkeletonText lines={2} />
                   </Loading>
                 ) : (
-                  t`No account by that name`
+                  choices.empty
                 )
               }
             />

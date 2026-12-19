@@ -1,5 +1,5 @@
 import { instanceCallers } from "@anygriddb/core";
-import { Button, Input, Label } from "@anygriddb/ui";
+import { Button, Input, Label, Loading, SkeletonText } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Copy,
@@ -285,6 +285,11 @@ export function SecondFactorSetup({
             <li>{t`A code by email is set up.`}</li>
           ) : null}
         </ul>
+      ) : null}
+      {methods.includes("webauthn") && passkeys.isPending ? (
+        <Loading>
+          <SkeletonText lines={2} />
+        </Loading>
       ) : null}
       {methods.includes("webauthn") && passkeys.isError && !passkeys.data ? (
         <LoadFailed error={passkeys.error} part />

@@ -4,6 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
+import { offersSignup } from "../auth/auth-page";
 import { useRoleLabel } from "../settings/role-label";
 import { useLingui } from "@lingui/react/macro";
 import { refusedAs, useErrorText } from "../../lib/errors";
@@ -22,9 +23,28 @@ export function InvitationPage({ token }: { token: string }) {
     ...api.auth.invitation.queryOptions({ token }),
     retry: false,
   });
+  const instance = useQuery(api.auth.instance.queryOptions());
+  const mayCreate =
+    instance.data !== undefined &&
+    offersSignup({
+      policy: instance.data.signup,
+      ssoOnly: instance.data.ssoOnly,
+    });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const next = `/invite/${token}`;
+
+  async function leaveForInvite() {
+    setBusy(true);
+    try {
+      await trpc.auth.logout.mutate();
+      queryClient.clear();
+      void navigate({ to: "/login", search: { next }, replace: true });
+    } catch (cause) {
+      setError(errorText(cause));
+      setBusy(false);
+    }
+  }
 
   async function accept() {
     setError("");
@@ -80,17 +100,35 @@ export function InvitationPage({ token }: { token: string }) {
               {t`Offered role: ${{ role: roleLabel(preview.data.role) }}. Sent to ${{ email: preview.data.email }}.`}
             </p>
             {session.data ? (
-              <Button disabled={busy} onClick={() => void accept()}>
-                {t`Accept the invitation`}
-              </Button>
+              session.data.email.toLowerCase() ===
+              preview.data.email.toLowerCase() ? (
+                <Button disabled={busy} onClick={() => void accept()}>
+                  {t`Accept the invitation`}
+                </Button>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  <p role="status" className="text-sm">
+                    {t`This invitation was sent to another address. Sign out, then sign in as ${{ email: preview.data.email }}.`}
+                  </p>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void leaveForInvite()}
+                  >
+                    {t`Sign out`}
+                  </Button>
+                </div>
+              )
             ) : (
               <div className="flex flex-wrap gap-2">
-                <Button asChild>
-                  <Link to="/signup" search={{ next }}>
-                    {t`Create an account`}
-                  </Link>
-                </Button>
-                <Button asChild variant="outline">
+                {mayCreate ? (
+                  <Button asChild>
+                    <Link to="/signup" search={{ next }}>
+                      {t`Create an account`}
+                    </Link>
+                  </Button>
+                ) : null}
+                <Button asChild variant={mayCreate ? "outline" : "default"}>
                   <Link to="/login" search={{ next }}>
                     {t`Sign in`}
                   </Link>

@@ -13,6 +13,7 @@ import { useShortcuts } from "../../lib/shortcuts";
 import { useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { useRoleLabel } from "../settings/role-label";
 import { LoadFailed } from "./load-failed";
+import { openNotifications } from "./notification-bell";
 import { EmptyState, NotebookPage, NotebookWait } from "./notebook-page";
 import {
   NOTIFICATION_ICONS,
@@ -64,6 +65,15 @@ function ForYou() {
     enabled: Boolean(session.data),
     placeholderData: keepPreviousData,
   });
+  if (list.isError && !list.data) {
+    return (
+      <Section title={t`For you`}>
+        <div className="py-3">
+          <LoadFailed error={list.error} part />
+        </div>
+      </Section>
+    );
+  }
   if (!list.data) return null;
   const items = list.data.notifications;
   const more = list.data.unread - items.length;
@@ -96,12 +106,16 @@ function ForYou() {
         </ul>
       )}
       {more > 0 ? (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <button
+          type="button"
+          className="mt-2 text-xs text-primary hover:underline"
+          onClick={() => openNotifications()}
+        >
           {plural(more, {
             one: `# more in your notifications`,
             other: `# more in your notifications`,
           })}
-        </p>
+        </button>
       ) : null}
     </Section>
   );
@@ -148,6 +162,11 @@ function PickUp({ recent }: { recent: readonly Recent[] }) {
   };
   return (
     <Section title={t`Pick up where you left off`}>
+      {activity.isError && !activity.data ? (
+        <div className="py-3">
+          <LoadFailed error={activity.error} part />
+        </div>
+      ) : null}
       <ul className="@container">
         {shown.map((item) => {
           const entry = byTable.get(item.table.id);
@@ -203,7 +222,8 @@ export function HomePage() {
   const catalog = useCatalog();
   const roleLabel = useRoleLabel();
   const bases = catalog.data ?? [];
-  const workspaces = useWorkspaces().data ?? [];
+  const workspaceList = useWorkspaces();
+  const workspaces = workspaceList.data ?? [];
   const shortcuts = useShortcuts();
   const { recent } = resolveShortcuts(bases, shortcuts.data);
   const needsMfaForBases = Boolean(
@@ -258,7 +278,15 @@ export function HomePage() {
           </Link>
         ) : null}
         {bases.length > 0 ? <ForYou /> : null}
-        {recent.length > 0 ? <PickUp recent={recent} /> : null}
+        {shortcuts.error && !shortcuts.data && bases.length > 0 ? (
+          <Section title={t`Pick up where you left off`}>
+            <div className="py-3">
+              <LoadFailed error={shortcuts.error} part />
+            </div>
+          </Section>
+        ) : recent.length > 0 ? (
+          <PickUp recent={recent} />
+        ) : null}
         {bases.length === 0 ? (
           // One empty invitation: MFA first when required, else create,
           // else ask an administrator. Never stack a banner above this.
@@ -287,7 +315,8 @@ export function HomePage() {
                     <Plus className="h-4 w-4" aria-hidden />
                     {t`New base`}
                   </Button>
-                  {session.data?.isAdmin ? (
+                  {session.data?.isAdmin ||
+                  session.data?.instanceRoles.includes("source_manager") ? (
                     <Button variant="outline" asChild>
                       <Link to="/admin/sources">{t`Connect a database`}</Link>
                     </Button>
@@ -296,6 +325,9 @@ export function HomePage() {
               )
             }
           />
+        ) : null}
+        {workspaceList.isError && !workspaceList.data ? (
+          <LoadFailed error={workspaceList.error} part />
         ) : null}
         {workspaceGroups(bases, workspaces).map((group) => (
           <Section key={group.id} title={group.name ?? t`Workspace`}>
