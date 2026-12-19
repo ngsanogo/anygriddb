@@ -287,6 +287,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   download_is_a_page: msg`This address opens a web page, not a file. Use the link that downloads the file, shared with anyone who has it.`,
   download_address_refused: msg`Only a public HTTPS address can be read. Send a file from a private network instead.`,
   invalid_outbound_target: msg`This address is not allowed. Use HTTPS. A private network stays blocked unless an administrator allows it.`,
+  webhook_headers_again: msg`This webhook now writes to another host: enter its HTTP header again, or take it off, so that it is not sent there unasked`,
   notify_secret_again: msg`This channel's address changed: enter its secret again, so that it is not sent to the new host unasked`,
   notify_needs_mail: msg`Configure the mail relay under Connections before this channel can send.`,
   invalid_delivery: msg`This delivery cannot be sent again`,

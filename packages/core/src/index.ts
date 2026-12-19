@@ -571,6 +571,7 @@ export {
   updateTableInputSchema,
   updateViewInputSchema,
   updateWebhookInputSchema,
+  webhookTargetFits,
   retryDeliveryInputSchema,
   WEBHOOK_EVENTS,
   webhookDeliveriesInputSchema,

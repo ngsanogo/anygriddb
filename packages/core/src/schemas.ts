@@ -931,6 +931,17 @@ const webhookOptions = {
   includeValues: z.boolean().optional(),
 };
 
+/** Whether a webhook of this kind may write to `target`: an HTTPS address with no account in it, or an email address. */
+export function webhookTargetFits(
+  kind: "http" | "smtp",
+  target: string,
+): boolean {
+  if (kind === "smtp") return z.email().safeParse(target).success;
+  if (!URL.canParse(target)) return false;
+  const url = new URL(target);
+  return url.protocol === "https:" && !url.username && !url.password;
+}
+
 export const createWebhookInputSchema = z
   .object({
     tableId: z.uuid(),
@@ -943,21 +954,11 @@ export const createWebhookInputSchema = z
     if (new Set(input.events).size !== input.events.length) {
       context.addIssue({ code: "custom", message: "Invalid webhook" });
     }
-    if (input.kind === "smtp" && !z.email().safeParse(input.target).success) {
+    if (!webhookTargetFits(input.kind, input.target)) {
       context.addIssue({ code: "custom", message: "Invalid webhook" });
     }
     if (input.kind === "smtp" && input.headers) {
       context.addIssue({ code: "custom", message: "Invalid webhook" });
-    }
-    if (input.kind === "http") {
-      try {
-        const url = new URL(input.target);
-        if (url.protocol !== "https:" || url.username || url.password) {
-          context.addIssue({ code: "custom", message: "Invalid webhook" });
-        }
-      } catch {
-        context.addIssue({ code: "custom", message: "Invalid webhook" });
-      }
     }
   });
 
@@ -973,6 +974,8 @@ export const updateWebhookInputSchema = z.object({
     })
     .optional(),
   name: webhookOptions.name,
+  /** Where it writes now; its kind stays what it is. */
+  target: z.string().trim().min(1).max(500).optional(),
   /** `null` removes the filter or the watched columns. */
   filter: filterInputSchema.nullable().optional(),
   watchColumns: z.array(columnNameSchema).max(50).nullable().optional(),

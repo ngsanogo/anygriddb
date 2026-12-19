@@ -1,0 +1,122 @@
+import {
+  filterInputSchema,
+  type FilterCondition,
+  type FilterGroup,
+} from "@anygriddb/core";
+import type { RouterOutputs } from "../../lib/trpc";
+import { countConditions } from "../table/filter-builder";
+
+export const HOOK_EVENTS = [
+  "insert",
+  "update",
+  "delete",
+  "status",
+  "import",
+] as const;
+export type HookEvent = (typeof HOOK_EVENTS)[number];
+
+export type Hook = RouterOutputs["catalog"]["webhooks"]["webhooks"][number];
+
+/** A webhook as its form holds it. */
+export type WebhookDraft = {
+  name: string;
+  kind: "http" | "smtp";
+  target: string;
+  events: HookEvent[];
+  watch: string[];
+  filter: FilterGroup;
+  includeValues: boolean;
+  /** Whether the headers it was saved with stay: they are never read back. */
+  keepHeaders: boolean;
+  headerName: string;
+  headerValue: string;
+};
+
+export const NO_CONDITION: FilterGroup = {
+  conjunction: "and",
+  conditions: [],
+};
+
+/** A condition without what names a field the table no longer has. */
+function onLiveFields(
+  group: FilterGroup,
+  fields: ReadonlySet<string>,
+): FilterGroup {
+  const conditions = group.conditions.flatMap(
+    (node): (FilterCondition | FilterGroup)[] => {
+      if (!("conjunction" in node))
+        return fields.has(node.column) ? [node] : [];
+      const inner = onLiveFields(node, fields);
+      return inner.conditions.length > 0 ? [inner] : [];
+    },
+  );
+  return { ...group, conditions };
+}
+
+/** What the form starts from: a webhook to change, or a new one. */
+export function webhookDraft(
+  hook: Hook | null,
+  fields: ReadonlySet<string>,
+): WebhookDraft {
+  const filter = filterInputSchema.safeParse(hook?.filter);
+  return {
+    name: hook?.name ?? "",
+    kind: hook?.kind ?? "http",
+    target: hook?.target ?? "",
+    events: hook
+      ? HOOK_EVENTS.filter((event) => hook.events.includes(event))
+      : ["insert", "update", "delete"],
+    watch: (hook?.watchColumns ?? []).filter((name) => fields.has(name)),
+    filter: filter.success ? onLiveFields(filter.data, fields) : NO_CONDITION,
+    includeValues: hook?.includeValues ?? false,
+    keepHeaders: hook?.hasHeaders ?? false,
+    headerName: "",
+    headerValue: "",
+  };
+}
+
+/** The headers a draft gives, if any: a mail has none. */
+export function draftHeaders(
+  draft: WebhookDraft,
+): Record<string, string> | undefined {
+  const name = draft.headerName.trim();
+  return draft.kind === "http" && name
+    ? { [name]: draft.headerValue }
+    : undefined;
+}
+
+/**
+ * What a draft changes in its webhook. Nothing else is sent: whoever says
+ * what a webhook sends, and where, is who it reads the rows as from then
+ * on, and a new name alone makes nobody that.
+ */
+export function webhookChanges(hook: Hook, draft: WebhookDraft) {
+  const same = (left: unknown, right: unknown) =>
+    JSON.stringify(left) === JSON.stringify(right);
+  const filter = countConditions(draft.filter) > 0 ? draft.filter : null;
+  const watch = draft.events.includes("update") ? draft.watch : [];
+  const headers = draftHeaders(draft);
+  return {
+    ...(draft.name.trim() === hook.name ? {} : { name: draft.name.trim() }),
+    ...(draft.target.trim() === hook.target
+      ? {}
+      : { target: draft.target.trim() }),
+    ...(same([...draft.events].sort(), [...hook.events].sort())
+      ? {}
+      : { events: draft.events }),
+    ...(same([...watch].sort(), [...(hook.watchColumns ?? [])].sort())
+      ? {}
+      : { watchColumns: watch.length > 0 ? watch : null }),
+    ...(same(filter, hook.filter ?? null) ? {} : { filter }),
+    ...(draft.includeValues === hook.includeValues
+      ? {}
+      : { includeValues: draft.includeValues }),
+    ...(hook.hasHeaders && draft.keepHeaders
+      ? {}
+      : headers
+        ? { headers }
+        : hook.hasHeaders
+          ? { headers: null }
+          : {}),
+  };
+}

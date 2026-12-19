@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import {
+  draftHeaders,
+  type Hook,
+  webhookChanges,
+  webhookDraft,
+} from "./webhook-form-model";
+
+const fields = new Set(["name", "status"]);
+const saved: Hook = {
+  id: "01a20eab-d2d2-7a3f-8569-9dc74a139929",
+  name: "Orders",
+  kind: "http",
+  target: "https://hooks.example.org/in",
+  events: ["insert", "update"],
+  filter: {
+    conjunction: "and",
+    conditions: [{ column: "status", op: "is", value: "done" }],
+  },
+  watchColumns: ["status"],
+  includeValues: true,
+  hasHeaders: true,
+  active: true,
+  failureCount: 0,
+  disabledReason: null,
+  createdBy: "Ada",
+  createdAt: "2026-01-02T03:04:05.000Z",
+  filterBroken: false,
+};
+
+describe("webhookDraft", () => {
+  it("starts a new webhook from the events most want, and no condition", () => {
+    expect(webhookDraft(null, fields)).toMatchObject({
+      kind: "http",
+      target: "",
+      events: ["insert", "update", "delete"],
+      filter: { conditions: [] },
+      keepHeaders: false,
+    });
+  });
+
+  it("leaves out what names a field that went", () => {
+    const draft = webhookDraft(
+      {
+        ...saved,
+        watchColumns: ["status", "gone"],
+        filter: {
+          conjunction: "or",
+          conditions: [
+            { column: "gone", op: "is", value: "x" },
+            {
+              conjunction: "and",
+              conditions: [{ column: "gone", op: "is", value: "y" }],
+            },
+            { column: "name", op: "is", value: "z" },
+          ],
+        },
+      },
+      fields,
+    );
+    expect(draft.watch).toEqual(["status"]);
+    expect(draft.filter).toEqual({
+      conjunction: "or",
+      conditions: [{ column: "name", op: "is", value: "z" }],
+    });
+  });
+});
+
+describe("webhookChanges", () => {
+  const draft = webhookDraft(saved, fields);
+
+  it("sends nothing of a form saved as it was opened", () => {
+    expect(webhookChanges(saved, draft)).toEqual({});
+  });
+
+  it("sends a new name alone, which changes nobody's rights", () => {
+    expect(webhookChanges(saved, { ...draft, name: " Sales " })).toEqual({
+      name: "Sales",
+    });
+  });
+
+  it("sends each part that changed, and takes off what was emptied", () => {
+    expect(
+      webhookChanges(saved, {
+        ...draft,
+        target: "https://other.example.org/in",
+        events: ["insert"],
+        filter: { conjunction: "and", conditions: [] },
+        includeValues: false,
+        keepHeaders: false,
+      }),
+    ).toEqual({
+      target: "https://other.example.org/in",
+      events: ["insert"],
+      watchColumns: null,
+      filter: null,
+      includeValues: false,
+      headers: null,
+    });
+  });
+
+  it("sends a header typed again, and none for a mail", () => {
+    const typed = {
+      ...draft,
+      keepHeaders: false,
+      headerName: " X-Team ",
+      headerValue: "ops",
+    };
+    expect(webhookChanges(saved, typed)).toEqual({
+      headers: { "X-Team": "ops" },
+    });
+    expect(draftHeaders({ ...typed, kind: "smtp" })).toBeUndefined();
+  });
+});

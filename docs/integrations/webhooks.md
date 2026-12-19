@@ -5,7 +5,13 @@ base adds one under the base's settings, Webhooks: an HTTPS address, the events
 it hears, and, if only some rows matter, a filter. Its secret is shown once,
 when it is made.
 
+It is changed where it is listed, and keeps its secret and its log. A header it
+was given is never shown again, and stays until it is replaced or taken off; a
+webhook moved to another host asks for it again, rather than send it there.
+
 It sends what its maker may read and export, and stops when they no longer may.
+Whoever changes its address, its events, its condition, or what it sends
+becomes its maker.
 
 ## What is sent
 

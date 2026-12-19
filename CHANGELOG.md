@@ -16,6 +16,10 @@ first.
 - A workbook holds numbers as numbers, so that a sheet adds them up. One of
   more than 15 digits stays a text, which a spreadsheet would round.
 - A base's export downloads once it is ready, as a view's does.
+- A webhook is changed where it is listed: its name, address, events,
+  watched fields, condition and header. It had to be deleted and made again,
+  with a new secret and its log lost, even to set again a condition the list
+  said was broken. On another host, its header is asked for again.
 - A row added in the grid, at its end or beside another, takes the cursor:
   what is typed next is written in it, without a click. Down from the last
   row goes to the line that adds one, and Up comes back.

@@ -17,7 +17,12 @@ import {
 import { expectSigned } from "./outbound/signed.test-helpers.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import { createTestDatabase } from "./test-database.js";
-import { createWebhook, testWebhook, webhookDestination } from "./webhooks.js";
+import {
+  createWebhook,
+  testWebhook,
+  updateWebhook,
+  webhookDestination,
+} from "./webhooks.js";
 
 const dial = vi.hoisted((): { agent: Agent | undefined } => ({
   agent: undefined,
@@ -56,6 +61,7 @@ describe("a table's webhook, as its receiver gets it", () => {
   let close: () => Promise<void>;
   let hook: { id: string; secret: string };
   let tableId = "";
+  let ownerId = "";
   let answer = 204;
   const deps = () => ({ db, key, smtp: {}, log: () => undefined });
 
@@ -78,6 +84,7 @@ describe("a table's webhook, as its receiver gets it", () => {
       .values({ email: "owner@example.org", displayName: "Owner" })
       .returning("id")
       .executeTakeFirstOrThrow();
+    ownerId = owner.id;
     const base = await insertBase(db, owner.id, { name: "Shop" });
     ({ id: tableId } = await insertTable(db, owner.id, {
       baseId: base.id,
@@ -128,6 +135,68 @@ describe("a table's webhook, as its receiver gets it", () => {
       "x-anygrid-delivery": body.id,
       "x-anygrid-signature": expect.stringMatching(/^sha256=[0-9a-f]{64}$/),
     });
+  });
+
+  it("moves to another address, and asks for its headers again on another host", async () => {
+    const moved = await createWebhook(db, key, {
+      tableId,
+      createdBy: ownerId,
+      kind: "http",
+      target: `https://${HOST}/one`,
+      events: ["insert"],
+      headers: { authorization: "Bearer made-up" },
+    });
+    const move = (
+      target: string,
+      headers?: Record<string, string> | null,
+      id = moved.id,
+    ) =>
+      updateWebhook(db, key, ownerId, id, {
+        target,
+        ...(headers === undefined ? {} : { headers }),
+      });
+    const stored = (id = moved.id) =>
+      db
+        .selectFrom("webhooks")
+        .select(["target", "headersCiphertext"])
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow();
+
+    // The same host is sent what was entered for it.
+    await move(`https://${HOST}/two`);
+    expect(await stored()).toMatchObject({ target: `https://${HOST}/two` });
+    await expect(move("https://other.example.org/in")).rejects.toMatchObject({
+      code: "webhook_headers_again",
+    });
+    await expect(
+      move("http://other.example.org/in", null),
+    ).rejects.toMatchObject({ code: "invalid_webhook" });
+    await expect(move("ops@example.org", null)).rejects.toMatchObject({
+      code: "invalid_webhook",
+    });
+    expect((await stored()).target).toBe(`https://${HOST}/two`);
+    await move("https://other.example.org/in", null);
+    expect(await stored()).toEqual({
+      target: "https://other.example.org/in",
+      headersCiphertext: null,
+    });
+
+    // One that mails takes an address, and no header.
+    const mail = await createWebhook(db, key, {
+      tableId,
+      createdBy: ownerId,
+      kind: "smtp",
+      target: "ops@example.org",
+      events: ["insert"],
+    });
+    await move("desk@example.org", undefined, mail.id);
+    expect((await stored(mail.id)).target).toBe("desk@example.org");
+    await expect(
+      move("https://other.example.org/in", undefined, mail.id),
+    ).rejects.toMatchObject({ code: "invalid_webhook" });
+    await expect(
+      move("desk@example.org", { "X-Team": "ops" }, mail.id),
+    ).rejects.toMatchObject({ code: "invalid_webhook" });
   });
 
   it("keeps its id from one attempt to the next", async () => {
