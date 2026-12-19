@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
   Loading,
   SkeletonRows,
+  TableScroll,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -115,7 +116,7 @@ export function ChannelTable(props: {
           {t`No integration yet. Add one above and send a test.`}
         </p>
       ) : (
-        <AdminTable>
+        <AdminTable label={t`Channels and heartbeats`}>
           <AdminTableHead>
             <tr>
               <th className="px-3 py-2 font-medium">{t`Name`}</th>
@@ -320,7 +321,7 @@ function DeliveriesDialog(props: {
           <p className="text-sm text-muted-foreground">{t`No delivery yet.`}</p>
         ) : null}
         {history.data?.length ? (
-          <div className="max-h-[56vh] overflow-auto">
+          <TableScroll label={t`Delivery log`} both className="max-h-[56vh]">
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-muted text-left">
                 <tr>
@@ -351,7 +352,7 @@ function DeliveriesDialog(props: {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         ) : null}
       </DialogContent>
     </Dialog>

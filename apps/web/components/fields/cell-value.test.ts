@@ -130,4 +130,47 @@ describe("CellValueView", () => {
     });
     expect(textOf(false, sent)).toBe("No");
   });
+
+  it("wraps values under a field's name, and keeps a column on one line", () => {
+    const tags = column({ fieldType: "multi_select", kind: "options" });
+    const drawn = (inColumn: boolean) =>
+      renderToStaticMarkup(
+        createElement(
+          I18nProvider,
+          { i18n },
+          createElement(CellValueView, {
+            value: ["Website", "Letter"],
+            column: tags,
+            locale: "en",
+            people,
+            inColumn,
+          }),
+        ),
+      );
+    expect(drawn(true)).toContain("overflow-hidden");
+    expect(drawn(true)).not.toContain("flex-wrap");
+    expect(drawn(false)).toContain("flex-wrap");
+    expect(drawn(false)).not.toContain("overflow-hidden");
+  });
+
+  it("cuts a long text at three lines on a card, and never in a panel", () => {
+    const notes = column({ fieldType: "long_text" });
+    const drawn = (place: { inColumn?: boolean; wrap?: boolean }) =>
+      renderToStaticMarkup(
+        createElement(
+          I18nProvider,
+          { i18n },
+          createElement(CellValueView, {
+            value: "A long note. ".repeat(200),
+            column: notes,
+            locale: "en",
+            people,
+            ...place,
+          }),
+        ),
+      );
+    expect(drawn({})).toContain("truncate");
+    expect(drawn({ inColumn: false })).toContain("line-clamp-3");
+    expect(drawn({ wrap: true })).not.toMatch(/line-clamp|truncate/);
+  });
 });

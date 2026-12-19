@@ -99,7 +99,7 @@ export function AccessesTab() {
       ) : null}
       {accesses.length > 0 ? (
         <>
-          <AdminTable>
+          <AdminTable label={t`Access without sign-in`}>
             <AdminTableHead>
               <tr>
                 {columns.header("what", t`What`, "px-3 py-2")}

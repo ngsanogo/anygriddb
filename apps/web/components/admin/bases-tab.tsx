@@ -141,7 +141,7 @@ export function BasesTab() {
       ) : null}
       {list.length > 0 ? (
         <>
-          <AdminTable>
+          <AdminTable label={t`Bases`}>
             <AdminTableHead>
               <tr>
                 {columns.header("name", t`Base`, "px-3 py-2")}

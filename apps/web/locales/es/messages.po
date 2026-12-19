@@ -2381,6 +2381,7 @@ msgstr "Revisiones de accesos"
 msgid "Access token"
 msgstr "Token de acceso"
 
+#: components/admin/accesses-tab.tsx
 #: components/admin/admin-sections.ts
 msgid "Access without sign-in"
 msgstr "Acceso sin inicio de sesión"
@@ -2488,6 +2489,7 @@ msgid "accounts"
 msgstr "cuentas"
 
 #: components/admin/account-page.tsx
+#: components/admin/accounts-tab.tsx
 #: components/admin/admin-sections.ts
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/group-page.tsx
@@ -3949,6 +3951,7 @@ msgstr "bases"
 #: components/admin/accounts-tab.tsx
 #: components/admin/admin-sections.ts
 #: components/admin/base-admin-page.tsx
+#: components/admin/bases-tab.tsx
 #: components/admin/health-tab.tsx
 #: components/admin/people-file-dialog.tsx
 #: components/admin/reviews-tab.tsx
@@ -4340,6 +4343,7 @@ msgid "Changed since the review began"
 msgstr "Cambiado desde el inicio de la revisión"
 
 #: components/admin/admin-sections.ts
+#: components/admin/trails.tsx
 msgid "Changes"
 msgstr "Cambios"
 
@@ -4368,6 +4372,7 @@ msgid "Channels"
 msgstr "Canales"
 
 #: components/admin/notifications-tab.tsx
+#: components/admin/notify-channels.tsx
 msgid "Channels and heartbeats"
 msgstr "Canales y latidos"
 
@@ -4787,6 +4792,7 @@ msgstr "Columna {column}"
 msgid "Column {column} (suggested)"
 msgstr "Columna {column} (sugerida)"
 
+#: components/admin/sources-tab.tsx
 #: components/dashboards/widget-form.tsx
 msgid "Columns"
 msgstr "Columnas"
@@ -9078,12 +9084,6 @@ msgstr "Cargando los cambios anteriores…"
 #: components/fields/attachment-preview.tsx
 msgid "Loading preview…"
 msgstr "Cargando la vista previa…"
-
-#: components/admin/notification-defaults-section.tsx
-#: components/history/earlier.tsx
-#: components/settings/notification-preferences.tsx
-msgid "Loading…"
-msgstr "Cargando…"
 
 #: components/admin/groups-tab.tsx
 msgid "Local"
@@ -13750,6 +13750,7 @@ msgstr "Duración de las sesiones"
 #: components/admin/account-page.tsx
 #: components/admin/admin-sections.ts
 #: components/admin/security-tab.tsx
+#: components/admin/sessions-tab.tsx
 #: lib/known-text.ts
 msgid "Sessions"
 msgstr "Sesiones"
@@ -14092,6 +14093,7 @@ msgid "sign-in trail, failed sign-ins, audit, export"
 msgstr "registro de inicios de sesión, inicios de sesión fallidos, auditoría, exportar"
 
 #: components/admin/admin-sections.ts
+#: components/admin/sign-in-trail.tsx
 msgid "Sign-ins"
 msgstr "Inicios de sesión"
 
@@ -14473,6 +14475,7 @@ msgstr "Fuente inaccesible: compruebe el host, el puerto y el cortafuegos"
 
 #: components/admin/admin-sections.ts
 #: components/admin/source-page.tsx
+#: components/admin/sources-tab.tsx
 #: components/shell/sidebar-sources.tsx
 msgid "Sources"
 msgstr "Fuentes"

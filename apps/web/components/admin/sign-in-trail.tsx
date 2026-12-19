@@ -277,7 +277,7 @@ export function SignInTrail({
       ) : null}
       {invalid ? null : (
         <>
-          <AdminTable tableClassName="text-xs">
+          <AdminTable label={t`Sign-ins`} tableClassName="text-xs">
             <AdminTableHead>
               <tr>
                 <SortHeader

@@ -1,4 +1,4 @@
-import { Checkbox } from "@anygriddb/ui";
+import { Checkbox, Loading, SkeletonRows, TableScroll } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { toast } from "sonner";
@@ -28,9 +28,11 @@ export function NotificationDefaultsSection() {
         className="text-sm"
       >
         {!defaults.data ? (
-          <p className="text-muted-foreground">{t`Loading…`}</p>
+          <Loading>
+            <SkeletonRows rows={4} columns={3} />
+          </Loading>
         ) : (
-          <div className="overflow-x-auto">
+          <TableScroll label={t`Person notification defaults`}>
             <table className="w-full min-w-[32rem] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs text-muted-foreground">
@@ -87,7 +89,7 @@ export function NotificationDefaultsSection() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         )}
       </RuledSection>
     </>

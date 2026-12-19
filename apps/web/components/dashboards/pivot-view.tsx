@@ -5,6 +5,7 @@
  * lines are put in order by any of its columns, the totals staying last.
  */
 import { isDecimalString } from "@anygriddb/core";
+import { TableScroll } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { AGGREGATE_LABELS } from "../../lib/aggregate-labels";
@@ -101,13 +102,7 @@ export function PivotView(props: {
   const nothing = data.rows.length === 0 && data.omitted.rows === 0;
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
-      {/* A region that scrolls is reached from the keyboard, and named. */}
-      <div
-        className="min-h-0 flex-1 overflow-auto text-xs"
-        role="region"
-        aria-label={props.title}
-        tabIndex={0} // NOSONAR: a region that scrolls is reached from the keyboard
-      >
+      <TableScroll label={props.title} both className="min-h-0 flex-1 text-xs">
         {nothing ? (
           <p className="text-muted-foreground">{t`No row to count.`}</p>
         ) : data.rows.length === 0 ? null : (
@@ -169,7 +164,7 @@ export function PivotView(props: {
             </tfoot>
           </table>
         )}
-      </div>
+      </TableScroll>
       <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
         {data.omitted.rows > 0 ? (
           <span>

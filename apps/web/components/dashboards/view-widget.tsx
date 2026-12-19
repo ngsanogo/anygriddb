@@ -1,5 +1,5 @@
 import { cellFormatter, cellText } from "@anygriddb/core";
-import { Button, cn, Loading, SkeletonRows } from "@anygriddb/ui";
+import { Button, cn, Loading, SkeletonRows, TableScroll } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
@@ -112,7 +112,7 @@ export function ViewWidget(props: {
           {t`No rows in this view.`}
         </p>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto">
+        <TableScroll label={props.title} both className="min-h-0 flex-1">
           <table className="w-full text-left text-xs" aria-label={props.title}>
             <thead className="sticky top-0 bg-card">
               <tr>
@@ -168,7 +168,7 @@ export function ViewWidget(props: {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
       <p className="flex shrink-0 items-center justify-between gap-3 text-xs text-muted-foreground">
         <span>

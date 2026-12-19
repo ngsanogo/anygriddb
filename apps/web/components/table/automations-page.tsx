@@ -27,6 +27,7 @@ import {
   SkeletonRows,
   Spinner,
   Textarea,
+  TableScroll,
   Tooltip,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1682,7 +1683,7 @@ function RunsList({ automationId }: { automationId: string }) {
         ? t`Failed`
         : t`Skipped`;
   return (
-    <div className="overflow-x-auto">
+    <TableScroll label={t`Runs`} both>
       {runs.isLoading ? (
         <Loading>
           <SkeletonRows />
@@ -1720,7 +1721,7 @@ function RunsList({ automationId }: { automationId: string }) {
       {runs.data?.runs.length === 0 ? (
         <p className="p-3 text-sm text-muted-foreground">{t`No runs yet.`}</p>
       ) : null}
-    </div>
+    </TableScroll>
   );
 }
 

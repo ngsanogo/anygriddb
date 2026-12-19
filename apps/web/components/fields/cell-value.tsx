@@ -122,6 +122,14 @@ export function CellValueView({
   onOpenFile?: (index: number) => void;
 }) {
   const { t } = useLingui();
+  // A column keeps one line. Under a field's name, chips go on to the next
+  // one, and a text to its third before it is cut.
+  const laidOut = wrap || !inColumn;
+  const lines = wrap
+    ? "break-words whitespace-pre-wrap"
+    : inColumn
+      ? "truncate"
+      : "line-clamp-3 break-words";
   if (column.error) {
     return <span className="text-xs text-danger">#{column.error}</span>;
   }
@@ -198,7 +206,7 @@ export function CellValueView({
     const plain = appearance === "text";
     return (
       <span
-        className={cn("flex gap-1", wrap ? "flex-wrap" : "overflow-hidden")}
+        className={cn("flex gap-1", laidOut ? "flex-wrap" : "overflow-hidden")}
       >
         {spaced(
           names.map((name) =>
@@ -228,7 +236,10 @@ export function CellValueView({
   if (drawing === "people") {
     return (
       <span
-        className={cn("flex gap-1.5", wrap ? "flex-wrap" : "overflow-hidden")}
+        className={cn(
+          "flex gap-1.5",
+          laidOut ? "flex-wrap" : "overflow-hidden",
+        )}
       >
         {spaced(
           peopleNames(value, people).map((name, index) => {
@@ -251,7 +262,7 @@ export function CellValueView({
     const files = attachmentList(value);
     return (
       <span
-        className={cn("flex gap-1", wrap ? "flex-wrap" : "overflow-hidden")}
+        className={cn("flex gap-1", laidOut ? "flex-wrap" : "overflow-hidden")}
       >
         {files.map((file, index) => {
           // In a narrow cell a name is cut; a picture keeps its size.
@@ -305,7 +316,7 @@ export function CellValueView({
   if (drawing === "links" && isLinkArray(value)) {
     return (
       <span
-        className={cn("flex gap-1", wrap ? "flex-wrap" : "overflow-hidden")}
+        className={cn("flex gap-1", laidOut ? "flex-wrap" : "overflow-hidden")}
       >
         {spaced(
           value.map((link) =>
@@ -354,16 +365,14 @@ export function CellValueView({
     );
   if (drawing === "address" && typeof value === "string") {
     if (!isHttpUrl(value)) {
-      return withCode(
-        <span className="truncate">{highlight(text, search)}</span>,
-      );
+      return withCode(<span className={lines}>{highlight(text, search)}</span>);
     }
     return withCode(
       <a
         href={value}
         target="_blank"
         rel="noopener noreferrer"
-        className="truncate text-primary underline"
+        className={cn("text-primary underline", lines)}
         onClick={(event) => event.stopPropagation()}
       >
         {highlight(text, search)}
@@ -372,12 +381,12 @@ export function CellValueView({
   }
   if (drawing === "mail" && typeof value === "string") {
     if (!isEmail(value)) {
-      return <span className="truncate">{highlight(text, search)}</span>;
+      return <span className={lines}>{highlight(text, search)}</span>;
     }
     return (
       <a
         href={`mailto:${value}`}
-        className="truncate text-primary underline"
+        className={cn("text-primary underline", lines)}
         onClick={(event) => event.stopPropagation()}
       >
         {highlight(text, search)}
@@ -392,7 +401,12 @@ export function CellValueView({
           className="h-3.5 w-3.5 shrink-0 rounded-sm border border-border contrast-own"
           style={{ backgroundColor: value }}
         />
-        <span className="truncate font-mono text-xs">
+        <span
+          className={cn(
+            "font-mono text-xs",
+            laidOut ? "break-all" : "truncate",
+          )}
+        >
           {highlight(text, search)}
         </span>
       </span>
@@ -405,19 +419,14 @@ export function CellValueView({
           aria-hidden
           className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
         />
-        <span className="truncate">{highlight(text, search)}</span>
+        <span className={lines}>{highlight(text, search)}</span>
       </span>
     );
   }
   if (drawing === "document" && typeof value === "string") {
     // Folded on a grid's line; laid out, a member a line, where it wraps.
     return (
-      <span
-        className={cn(
-          "font-mono text-xs",
-          wrap ? "break-words whitespace-pre-wrap" : "truncate",
-        )}
-      >
+      <span className={cn("font-mono text-xs", lines)}>
         {highlight(wrap ? prettyJson(value) : value, search)}
       </span>
     );
@@ -426,7 +435,7 @@ export function CellValueView({
   return withCode(
     <span
       className={cn(
-        wrap ? "break-words whitespace-pre-wrap" : "truncate",
+        lines,
         numeric && "tabular-nums",
         numeric && inColumn && !code && "ml-auto",
         // An id is read character by character, and copied whole.

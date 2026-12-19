@@ -1,5 +1,5 @@
 import { apiValueExample, MCP_TOOLS, takesApiWrites } from "@anygriddb/core";
-import { Button, cn } from "@anygriddb/ui";
+import { Button, cn, TableScroll } from "@anygriddb/ui";
 import { Copy, ExternalLink } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -172,9 +172,7 @@ export function ApiDocs({ baseId }: { baseId: string }) {
       {tab === "guide" && table ? (
         <>
           <RuledSection title={t`${{ name: table.name }} fields`}>
-            {/* Its own scroll on a narrow screen: the columns keep their
-                words apart rather than run together. */}
-            <div className="overflow-x-auto">
+            <TableScroll label={t`${{ name: table.name }} fields`}>
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground">
                   <tr>
@@ -220,7 +218,7 @@ export function ApiDocs({ baseId }: { baseId: string }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           </RuledSection>
           <RuledSection
             title={t`Read rows`}

@@ -122,7 +122,7 @@ export function WebhooksTab() {
           ) : null}
           {list.length > 0 ? (
             <>
-              <AdminTable>
+              <AdminTable label={title}>
                 <AdminTableHead>
                   <tr>
                     {columns.header("name", t`Name`, head)}

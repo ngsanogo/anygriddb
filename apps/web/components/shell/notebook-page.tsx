@@ -1,6 +1,25 @@
-import { cn } from "@anygriddb/ui";
+import {
+  cn,
+  Loading,
+  Skeleton,
+  SkeletonRows,
+  SkeletonText,
+} from "@anygriddb/ui";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+
+/** The column every notebook page shares, so a title never moves. */
+export function notebookFrame(
+  width: "page" | "wide" = "page",
+  className?: string,
+) {
+  return cn(
+    "mx-auto flex w-full flex-col px-4 py-8 md:px-8 md:py-10",
+    width === "page" && "max-w-4xl",
+    width === "wide" && "max-w-6xl",
+    className,
+  );
+}
 
 /**
  * A page of the notebook (`docs/brand.md`): the desk around one column
@@ -28,14 +47,7 @@ export function NotebookPage({
   width?: "page" | "wide";
 }) {
   return (
-    <div
-      className={cn(
-        "mx-auto flex w-full flex-col px-4 py-8 md:px-8 md:py-10",
-        width === "page" && "max-w-4xl",
-        width === "wide" && "max-w-6xl",
-        className,
-      )}
-    >
+    <div className={notebookFrame(width, className)}>
       {back ? <div className="mb-4">{back}</div> : null}
       {/* A title keeps the room of a few words: what is done from the page
           goes under it rather than leave it one word a line. */}
@@ -50,6 +62,24 @@ export function NotebookPage({
       </header>
       <div className="mt-3 flex flex-col">{children}</div>
     </div>
+  );
+}
+
+/**
+ * The shape of a notebook page while it loads: the same column, so the
+ * title does not jump when the page arrives.
+ */
+export function NotebookWait() {
+  return (
+    <Loading className="flex-1 overflow-hidden">
+      <div className={notebookFrame()}>
+        <Skeleton className="h-8 w-56" />
+        <SkeletonText lines={2} className="mt-2 max-w-xl" />
+        <div className="mt-10">
+          <SkeletonRows rows={4} columns={3} />
+        </div>
+      </div>
+    </Loading>
   );
 }
 

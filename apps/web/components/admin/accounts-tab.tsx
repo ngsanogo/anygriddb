@@ -386,7 +386,7 @@ export function AccountsTab({
         </p>
       ) : null}
       {users.length > 0 ? (
-        <AdminTable>
+        <AdminTable label={t`Accounts`}>
           <AdminTableHead>
             <tr>
               {manages ? (

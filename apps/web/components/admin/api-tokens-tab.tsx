@@ -5,6 +5,7 @@ import {
   Label,
   Loading,
   SkeletonRows,
+  TableScroll,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
@@ -154,7 +155,7 @@ export function ApiTokensTab() {
           </div>
         ) : null}
         {tokens.length > 0 ? (
-          <div className="overflow-x-auto">
+          <TableScroll label={t`Tokens`}>
             <table className="w-full text-left">
               <thead className="bg-muted text-xs">
                 <tr>
@@ -210,7 +211,7 @@ export function ApiTokensTab() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         ) : (
           <p className="text-muted-foreground">
             {t`No token yet. Make one below, for what your script has to do and nothing more.`}

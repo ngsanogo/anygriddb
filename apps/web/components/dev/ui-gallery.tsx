@@ -56,6 +56,7 @@ import {
   SkeletonText,
   Spinner,
   Steps,
+  TableScroll,
   Textarea,
   Tooltip,
   type DateValue,
@@ -181,12 +182,7 @@ function States(props: {
   // Narrower than its states, the table scrolls in its own frame, by
   // keyboard too, and the page does not.
   return (
-    <div
-      role="region"
-      aria-label={props.label}
-      tabIndex={0} // NOSONAR: a table wider than the frame scrolls by keyboard
-      className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
-    >
+    <TableScroll label={props.label}>
       <table className="w-full min-w-160 border-collapse text-xs">
         <thead>
           <tr>
@@ -226,7 +222,7 @@ function States(props: {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }
 

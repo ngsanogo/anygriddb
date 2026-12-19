@@ -75,12 +75,7 @@ export function RelaxationsPage() {
           {t`Nothing is relaxed: every requirement is strict.`}
         </p>
       ) : (
-        <AdminTable
-          role="region"
-          aria-label={t`Relaxed requirements`}
-          tabIndex={0}
-          className="focus-visible:outline-2 focus-visible:outline-ring"
-        >
+        <AdminTable label={t`Relaxed requirements`}>
           <AdminTableHead>
             <tr>
               <th className="px-3 py-2 text-left">{t`Requirement`}</th>

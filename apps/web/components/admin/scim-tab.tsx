@@ -1,4 +1,11 @@
-import { Button, Input, Label, Loading, SkeletonSections } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  SkeletonSections,
+  TableScroll,
+} from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -115,57 +122,59 @@ export function ScimTab() {
           </div>
         ) : null}
         {tokens.length > 0 ? (
-          <table className="w-full text-left">
-            <thead className="bg-muted text-xs">
-              <tr>
-                {columns.header("name", t`Name`)}
-                {columns.header("by", t`Created by`)}
-                {columns.header("created", t`Created`)}
-                {columns.header("expires", t`Expires`)}
-                {columns.header("used", t`Last used`)}
-                <th className="px-2 py-1.5" />
-              </tr>
-            </thead>
-            <tbody>
-              {tokens.map((token) => (
-                <tr key={token.id} className="border-t border-border">
-                  <td className="px-2 py-1.5 font-medium">{token.name}</td>
-                  <td className="px-2 py-1.5">
-                    {token.createdBy}
-                    {token.active ? null : (
-                      <span className="ml-1 text-xs text-danger">
-                        {t`(inactive: no longer an administrator)`}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-2 py-1.5 text-xs">
-                    {date(token.createdAt)}
-                  </td>
-                  <td className="px-2 py-1.5 text-xs">
-                    {date(token.expiresAt)}
-                    {new Date(token.expiresAt) <= new Date() ? (
-                      <span className="ml-1 text-danger">{t`(expired)`}</span>
-                    ) : null}
-                  </td>
-                  <td className="px-2 py-1.5 text-xs">
-                    {date(token.lastUsedAt)}
-                  </td>
-                  <td className="px-2 py-1.5 text-right">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label={t`Revoke the token ${{ name: token.name }}`}
-                      onClick={() =>
-                        setRevoking({ id: token.id, name: token.name })
-                      }
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden />
-                    </Button>
-                  </td>
+          <TableScroll label={t`Tokens`}>
+            <table className="w-full text-left">
+              <thead className="bg-muted text-xs">
+                <tr>
+                  {columns.header("name", t`Name`)}
+                  {columns.header("by", t`Created by`)}
+                  {columns.header("created", t`Created`)}
+                  {columns.header("expires", t`Expires`)}
+                  {columns.header("used", t`Last used`)}
+                  <th className="px-2 py-1.5" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {tokens.map((token) => (
+                  <tr key={token.id} className="border-t border-border">
+                    <td className="px-2 py-1.5 font-medium">{token.name}</td>
+                    <td className="px-2 py-1.5">
+                      {token.createdBy}
+                      {token.active ? null : (
+                        <span className="ml-1 text-xs text-danger">
+                          {t`(inactive: no longer an administrator)`}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-1.5 text-xs">
+                      {date(token.createdAt)}
+                    </td>
+                    <td className="px-2 py-1.5 text-xs">
+                      {date(token.expiresAt)}
+                      {new Date(token.expiresAt) <= new Date() ? (
+                        <span className="ml-1 text-danger">{t`(expired)`}</span>
+                      ) : null}
+                    </td>
+                    <td className="px-2 py-1.5 text-xs">
+                      {date(token.lastUsedAt)}
+                    </td>
+                    <td className="px-2 py-1.5 text-right">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={t`Revoke the token ${{ name: token.name }}`}
+                        onClick={() =>
+                          setRevoking({ id: token.id, name: token.name })
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         ) : (
           <p className="text-sm text-muted-foreground">
             {t`No token yet. Create one below and give it to your identity provider, which adds and updates accounts and groups with it.`}

@@ -365,7 +365,7 @@ export function SupportTab() {
           </Loading>
         ) : null}
         {jobs.isError ? <LoadFailed error={jobs.error} part /> : null}
-        <AdminTable tableClassName="text-xs">
+        <AdminTable label={t`Jobs`} tableClassName="text-xs">
           <AdminTableHead>
             <tr>
               {jobSort.header("started", t`Started`, "px-2 py-1.5")}
@@ -468,7 +468,10 @@ export function SupportTab() {
           </p>
         ) : (
           <>
-            <AdminTable tableClassName="text-xs">
+            <AdminTable
+              label={t`Deliveries that failed`}
+              tableClassName="text-xs"
+            >
               <AdminTableHead>
                 <tr>
                   {deliverySort.header("date", t`Date`, "px-2 py-1.5")}

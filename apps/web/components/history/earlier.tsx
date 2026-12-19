@@ -1,4 +1,4 @@
-import { Button } from "@anygriddb/ui";
+import { Button, Loading, SkeletonText } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -224,7 +224,11 @@ export function Earlier(props: {
     }
   }
   if (earlier.isLoading) {
-    return <p className="text-xs text-muted-foreground">{t`Loading…`}</p>;
+    return (
+      <Loading>
+        <SkeletonText lines={2} />
+      </Loading>
+    );
   }
   if (earlier.isError) {
     return <LoadFailed error={earlier.error} />;

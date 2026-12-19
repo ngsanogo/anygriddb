@@ -17,6 +17,7 @@ import { AboutDialog } from "./about-dialog";
 import { Notices } from "./notices";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
+import { notebookFrame } from "./notebook-page";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useLingui();
@@ -154,9 +155,9 @@ function ShellWaiting() {
         <Skeleton className="h-7 w-full" />
         <SkeletonText lines={5} className="mt-3" />
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-6 p-6 md:p-10">
-        <Skeleton className="h-6 w-48" />
-        <SkeletonText lines={4} className="max-w-xl" />
+      <div className={notebookFrame()}>
+        <Skeleton className="h-8 w-56" />
+        <SkeletonText lines={2} className="mt-2 max-w-xl" />
       </div>
     </Loading>
   );

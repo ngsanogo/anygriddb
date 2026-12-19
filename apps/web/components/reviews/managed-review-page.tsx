@@ -1,9 +1,4 @@
-import {
-  getLocalTimeZone,
-  Loading,
-  SkeletonRows,
-  SkeletonText,
-} from "@anygriddb/ui";
+import { getLocalTimeZone } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,7 +9,7 @@ import { useWhen } from "../../lib/i18n";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { lastDayOf } from "../settings/role-end";
 import { LoadFailed } from "../shell/load-failed";
-import { NotebookPage } from "../shell/notebook-page";
+import { NotebookPage, NotebookWait } from "../shell/notebook-page";
 import {
   answerInput,
   LinePager,
@@ -51,12 +46,7 @@ export function ManagedReviewPage({ reviewId }: { reviewId: string }) {
     return <LoadFailed error={review.error} />;
   }
   if (!review.data) {
-    return (
-      <Loading className="flex-1 overflow-hidden p-6 md:p-10">
-        <SkeletonText lines={2} className="max-w-xl" />
-        <SkeletonRows rows={6} className="mt-8" />
-      </Loading>
-    );
+    return <NotebookWait />;
   }
   const data = review.data;
   const zone = getLocalTimeZone();
