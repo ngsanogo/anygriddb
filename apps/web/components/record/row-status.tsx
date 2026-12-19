@@ -1,4 +1,4 @@
-import type { StatusCircuit, StatusTransition } from "@anygriddb/core";
+import type { Locale, StatusCircuit, StatusTransition } from "@anygriddb/core";
 import { stateByKey, ownValue } from "@anygriddb/core";
 import { Button, cn } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
@@ -198,7 +198,7 @@ function DriftAlert({
   drift: NonNullable<RowItem["ag_drift"]>;
   byName: Map<string, (typeof table.table.columns)[number]>;
   table: ReturnType<typeof useTable>;
-  locale: "fr" | "en";
+  locale: Locale;
 }) {
   const { t } = useLingui();
   return (

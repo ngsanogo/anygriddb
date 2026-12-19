@@ -268,7 +268,20 @@ export {
   instanceLogoType,
 } from "./instance-logo";
 
-export { acceptedLocale, madeNames, type MadeNames } from "./made-names";
+export {
+  INTL_LOCALE,
+  LOCALES,
+  LOCALE_ENDONYMS,
+  intlTag,
+  isLocale,
+  type Locale,
+} from "./locales";
+export {
+  acceptedLocale,
+  madeNames,
+  type MadeNames,
+  type NameLocale,
+} from "./made-names";
 export { ownValue } from "./own-value";
 
 export {

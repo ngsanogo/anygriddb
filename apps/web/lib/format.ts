@@ -1,12 +1,12 @@
 import {
   cellText,
+  intlTag,
   isDecimalString,
   jsonCellText,
   keysIn,
+  type Locale,
 } from "@anygriddb/core";
 import type { CatalogColumn, Collaborator } from "./types";
-
-type Locale = "fr" | "en";
 
 const DATE_STYLES: Record<string, Intl.DateTimeFormatOptions> = {
   eu: { year: "numeric", month: "2-digit", day: "2-digit" },
@@ -16,14 +16,15 @@ const DATE_STYLES: Record<string, Intl.DateTimeFormatOptions> = {
 
 /**
  * The tag dates and numbers are written in, for the language the app is
- * read in: the day first and a clock of 24 hours, in English as in
- * French. Said in one place, so that an instant reads the same on every
- * screen: left to the browser, one screen wrote `11/19/2026, 8:56 PM`
- * and the next `19/11/2026, 20:56`, and the third of April could be read
- * as the fourth of March.
+ * read in: the day first and a clock of 24 hours, in English as in every
+ * other language it speaks. Said in one place, so that an instant reads
+ * the same on every screen: left to the browser, one screen wrote
+ * `11/19/2026, 8:56 PM` and the next `19/11/2026, 20:56`, and the third
+ * of April could be read as the fourth of March. A language the app does
+ * not speak stays on the English tag.
  */
-export function intlLocale(language: string): "fr-FR" | "en-GB" {
-  return language === "fr" ? "fr-FR" : "en-GB";
+export function intlLocale(language: string): string {
+  return intlTag(language);
 }
 
 function localeTag(locale: Locale, format?: string): string {
@@ -267,6 +268,12 @@ export function formatAgo(
   return format.format(Math.round(seconds / 86_400), "day");
 }
 
+/** One letter for a day in a duration, as each language abbreviates it. */
+const DAY_MARK: Record<Locale, string> = {
+  en: "d",
+  fr: "j",
+};
+
 function formatDuration(
   seconds: number,
   locale: Locale,
@@ -283,7 +290,7 @@ function formatDuration(
   if (format === "h:mm:ss") return `${hours}:${two(minutes)}:${two(rest)}`;
   if (format === "d h:mm")
     return days > 0
-      ? `${days}${locale === "fr" ? "j" : "d"} ${hours}:${two(minutes)}`
+      ? `${days}${DAY_MARK[locale]} ${hours}:${two(minutes)}`
       : `${hours}:${two(minutes)}`;
   return `${hours}:${two(minutes)}`;
 }

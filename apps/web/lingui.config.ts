@@ -1,11 +1,13 @@
+import { LOCALES } from "@anygriddb/core";
 import { defineConfig } from "@lingui/conf";
 import { formatter } from "@lingui/format-po";
 
 // English is the source language (ADR 0041); translators work on PO files,
-// which Weblate reads and writes (see docs/weblate.md).
+// which Weblate reads and writes (see docs/weblate.md). Every other
+// language in LOCALES is kept complete in the repository (ADR 0041).
 export default defineConfig({
   sourceLocale: "en",
-  locales: ["en", "fr"],
+  locales: [...LOCALES],
   catalogs: [
     {
       path: "<rootDir>/locales/{locale}/messages",

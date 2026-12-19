@@ -5,6 +5,7 @@ import {
   isHttpUrl,
   isPlace,
   prettyJson,
+  type Locale,
 } from "@anygriddb/core";
 
 import { Avatar, cn, OptionBadge } from "@anygriddb/ui";
@@ -93,7 +94,7 @@ export function CellValueView({
 }: {
   value: unknown;
   column: CatalogColumn;
-  locale: "fr" | "en";
+  locale: Locale;
   people: ReadonlyMap<string, Collaborator>;
   search?: string;
   wrap?: boolean;

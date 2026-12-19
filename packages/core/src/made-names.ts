@@ -6,9 +6,9 @@
  * reads the app in, else the instance's default (ADR 0041).
  */
 
-const NAME_LOCALES = ["en", "fr"] as const;
+import { LOCALES, type Locale } from "./locales";
 
-export type NameLocale = (typeof NAME_LOCALES)[number];
+export type NameLocale = Locale;
 
 export type MadeNames = {
   /** The language they are written in. */
@@ -90,7 +90,7 @@ export function acceptedLocale(
     .filter((item) => item.weight > 0)
     .sort((a, b) => b.weight - a.weight || a.order - b.order);
   for (const { language } of ranked) {
-    if ((NAME_LOCALES as readonly string[]).includes(language)) {
+    if ((LOCALES as readonly string[]).includes(language)) {
       return language as NameLocale;
     }
   }

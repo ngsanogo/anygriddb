@@ -1,4 +1,9 @@
-import { cellText, prettyJson, type FieldType } from "@anygriddb/core";
+import {
+  cellText,
+  prettyJson,
+  type FieldType,
+  type Locale,
+} from "@anygriddb/core";
 import { editableNumber } from "../../lib/cell-reading";
 
 /** A value typed into an input of one line, or of many. */
@@ -140,12 +145,12 @@ export function durationText(seconds: number): string {
 export function editableText(
   value: unknown,
   fieldType: string,
-  locale: "fr" | "en",
+  locale: Locale,
 ): string {
   if (value === null || value === undefined) return "";
   const editing = editingOf(fieldType);
   const shownAs = editing.by === "typing" ? editing.shownAs : undefined;
-  // Read back in the same language: `1.234` is written `1,234` in French.
+  // Read back with this language's decimal mark.
   if (shownAs === "number") return editableNumber(cellText(value), locale);
   if (shownAs === "duration" && typeof value === "number") {
     return durationText(value);

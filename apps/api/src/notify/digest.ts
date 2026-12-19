@@ -13,7 +13,13 @@ import { loadBindings } from "../auth/access.js";
 import type { KeyRing } from "../auth/key-ring.js";
 import { liveBase, liveTable } from "../data/live.js";
 import { resolveSmtp } from "../integrations/smtp.js";
-import { moment, notificationSubject, type MailVoice } from "../mail-i18n.js";
+import {
+  moment,
+  notificationSubject,
+  phrase,
+  subjectSeparator,
+  type MailVoice,
+} from "../mail-i18n.js";
 import { sendMail, smtpReady, type SmtpConfig } from "../mail.js";
 import type { NotificationKind } from "../notifications.js";
 import { readMailVoice } from "../settings.js";
@@ -82,22 +88,30 @@ export function digestText(
 ): string {
   const shown = items.slice(0, DIGEST_LINES);
   const more = items.length - shown.length;
-  const fr = voice.locale === "fr";
-  const intro = fr
-    ? `Ce qui vous attendait (${String(items.length)})\u00a0:`
-    : `What waited for you (${String(items.length)}):`;
+  const count = String(items.length);
+  const extra = String(more);
+  const daily = period === "daily";
+  const intro = phrase(voice.locale, {
+    en: `What waited for you (${count}):`,
+    fr: `Ce qui vous attendait (${count})\u00a0:`,
+  });
   const rest =
     more > 0
-      ? fr
-        ? [`… et ${String(more)} de plus.`]
-        : [`… and ${String(more)} more.`]
+      ? [
+          phrase(voice.locale, {
+            en: `… and ${extra} more.`,
+            fr: `… et ${extra} de plus.`,
+          }),
+        ]
       : [];
-  const settings = fr
-    ? `Vos préférences\u00a0: ${settingsUrl}`
-    : `Your preferences: ${settingsUrl}`;
-  const stop = fr
-    ? `Ne plus recevoir ce résumé ${period === "daily" ? "quotidien" : "hebdomadaire"}\u00a0: ${stopUrl}`
-    : `Stop this ${period} digest: ${stopUrl}`;
+  const settings = phrase(voice.locale, {
+    en: `Your preferences: ${settingsUrl}`,
+    fr: `Vos préférences\u00a0: ${settingsUrl}`,
+  });
+  const stop = phrase(voice.locale, {
+    en: `Stop this ${period} digest: ${stopUrl}`,
+    fr: `Ne plus recevoir ce résumé ${daily ? "quotidien" : "hebdomadaire"}\u00a0: ${stopUrl}`,
+  });
   return [
     intro,
     "",
@@ -186,10 +200,14 @@ export async function sendDigests(
   const origin = trimEndRun(deps.env.PUBLIC_URL, "/");
   const settingsUrl = `${origin}/settings/account`;
   const channel = period === "daily" ? "email_daily" : "email_weekly";
-  const subject =
-    voice.locale === "fr"
-      ? `${voice.name}\u00a0: résumé ${period === "daily" ? "quotidien" : "hebdomadaire"}`
-      : `${voice.name}: ${period} digest`;
+  const daily = period === "daily";
+  const subject = `${voice.name}${subjectSeparator(voice.locale)}${phrase(
+    voice.locale,
+    {
+      en: `${period} digest`,
+      fr: `résumé ${daily ? "quotidien" : "hebdomadaire"}`,
+    },
+  )}`;
   let sent = 0;
   for (const user of users) {
     const queued = byUser.get(user.id) ?? [];
