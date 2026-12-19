@@ -5,7 +5,7 @@ import { Download } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
-import { useJobs } from "../../lib/jobs";
+import { useJobErrorText, useJobs } from "../../lib/jobs";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { useWhen } from "../../lib/i18n";
@@ -27,6 +27,7 @@ export function AccountExport({ userId }: { userId: string }) {
   const labels = useAuthLabels();
   const queryClient = useQueryClient();
   const { watch } = useJobs();
+  const jobError = useJobErrorText();
   const actionLabel = useChangeActionLabel();
   const [exporting, setExporting] = useState(false);
   const isAdmin = session.data?.isAdmin === true;
@@ -42,16 +43,20 @@ export function AccountExport({ userId }: { userId: string }) {
     try {
       const { jobId } = await trpc.admin.exportAccountData.mutate({ userId });
       toast.success(t`Account data export started`);
-      void watch(jobId).then((job) => {
-        if (job.status === "done") {
-          toast.success(t`Account data ready to download from Tasks`);
-          void queryClient.invalidateQueries({
-            queryKey: api.jobs.list.queryKey(),
-          });
-        } else if (job.status === "failed") {
-          toast.error(t`Account data export failed`);
-        }
-      });
+      void watch(jobId)
+        .then((job) => {
+          if (job.status === "done") {
+            toast.success(t`Account data ready to download from Tasks`);
+            void queryClient.invalidateQueries({
+              queryKey: api.jobs.list.queryKey(),
+            });
+          } else if (job.status === "cancelled") {
+            toast.message(t`Account data export cancelled`);
+          } else if (job.status === "failed") {
+            toast.error(jobError(job));
+          }
+        })
+        .catch((cause: unknown) => toast.error(errorText(cause)));
     } catch (cause) {
       toast.error(errorText(cause));
     } finally {

@@ -184,6 +184,12 @@ function NewWebhookForm(props: {
   const { t } = useLingui();
   const errorText = useErrorText();
   const eventLabel = useEventLabel();
+  const api = useTRPC();
+  const instance = useQuery(api.auth.instance.queryOptions());
+  // Said only once read: until then, or if that read fails, the server
+  // answers for itself.
+  const mailMissing = instance.data?.mailReady === false;
+  const noMail = t`Email is not set up on this instance: an administrator sets it up in Administration, Connections.`;
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"http" | "smtp">("http");
   const [target, setTarget] = useState("");
@@ -223,6 +229,16 @@ function NewWebhookForm(props: {
           },
         ]);
         if (!ready) return;
+        if (kind === "smtp" && mailMissing) {
+          needs.met([
+            {
+              missing: true,
+              say: noMail,
+              field: `hook-kind-${props.tableId}`,
+            },
+          ]);
+          return;
+        }
         setBusy(true);
         try {
           const created = await trpc.catalog.createWebhook.mutate({
@@ -276,8 +292,13 @@ function NewWebhookForm(props: {
             }
           >
             <option value="http">HTTPS</option>
-            <option value="smtp">{t`Email`}</option>
+            <option value="smtp" disabled={mailMissing}>
+              {t`Email`}
+            </option>
           </Select>
+          {mailMissing ? (
+            <p className="max-w-56 text-xs text-muted-foreground">{noMail}</p>
+          ) : null}
         </div>
         <div className="flex min-w-56 flex-1 flex-col gap-1">
           <Label htmlFor={`hook-target-${props.tableId}`}>{t`Target`}</Label>
@@ -431,6 +452,14 @@ export function WebhooksPanel(props: {
     <div className="flex flex-col gap-2">
       {hooks.isError && !hooks.data ? (
         <LoadFailed error={hooks.error} part />
+      ) : null}
+      {hooks.isLoading ? (
+        <Loading>
+          <SkeletonRows rows={2} />
+        </Loading>
+      ) : null}
+      {hooks.data && hooks.data.webhooks.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t`No webhook yet.`}</p>
       ) : null}
       <ul className="divide-y divide-border text-sm">
         {(hooks.data?.webhooks ?? []).map((hook) => (

@@ -43,5 +43,9 @@ export function useAggregates(input: {
   useEffect(() => {
     if (items.length > 0) void refetch();
   }, [input.version, items.length, refetch]);
-  return { aggregations, values: aggregates.data?.values };
+  return {
+    aggregations,
+    values: aggregates.data?.values,
+    failed: aggregates.isError,
+  };
 }

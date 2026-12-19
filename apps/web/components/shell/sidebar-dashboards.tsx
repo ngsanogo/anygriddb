@@ -36,7 +36,11 @@ export function SidebarDashboards({
   const listPath = `/b/${baseId}/dashboards`;
   const shown = current ? params.dashboardId : undefined;
   const dashboards = current ? (list.data?.dashboards ?? []) : [];
-  if (!showsDashboards({ current, manage, count: dashboards.length })) {
+  const unread = current && list.isError && !list.data;
+  if (
+    !unread &&
+    !showsDashboards({ current, manage, count: dashboards.length })
+  ) {
     return null;
   }
 

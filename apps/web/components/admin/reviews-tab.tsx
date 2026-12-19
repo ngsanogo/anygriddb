@@ -299,7 +299,7 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
                           <SkeletonText lines={2} />
                         </Loading>
                       ) : (
-                        t`No base by that name`
+                        bases.empty
                       )
                     }
                   />

@@ -60,6 +60,7 @@ describe("parentColumns", () => {
     expect(parentColumn({ parentColumn: "manager" }, parents)).toBe("manager");
     // A field that is no such link any more: the first again.
     expect(parentColumn({ parentColumn: "client" }, parents)).toBe("parent");
+    expect(parentColumn({ parentColumn: "" }, parents)).toBeUndefined();
     expect(parentColumn({}, [])).toBeUndefined();
   });
 });

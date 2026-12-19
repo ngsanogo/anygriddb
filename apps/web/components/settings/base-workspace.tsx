@@ -5,6 +5,7 @@ import { trpc } from "../../lib/trpc";
 import type { CatalogBase } from "../../lib/types";
 import { useWorkspaces } from "../../lib/workspaces";
 import { ConfirmDialog } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { useInvalidateCatalog } from "../shell/sidebar";
 
@@ -15,15 +16,30 @@ import { useInvalidateCatalog } from "../shell/sidebar";
 export function BaseWorkspace({ base }: { base: CatalogBase }) {
   const { t } = useLingui();
   const invalidate = useInvalidateCatalog();
-  const workspaces = useWorkspaces().data ?? [];
+  const list = useWorkspaces();
+  const workspaces = list.data ?? [];
   const [picked, setPicked] = useState("");
   const [asking, setAsking] = useState(false);
   const others = workspaces.filter(
     (space) => space.role === "owner" && space.id !== base.workspaceId,
   );
   const target = others.find((space) => space.id === picked) ?? others[0];
-  if (!target) return null;
   const nameOf = (name: string | null) => name ?? t`Workspace`;
+  if (list.isError && !list.data) {
+    return (
+      <RuledSection
+        title={t`Workspace`}
+        description={
+          base.workspaceName
+            ? t`This base is in ${{ name: base.workspaceName }}. You can move it to another workspace you own.`
+            : t`You can move this base to another workspace you own.`
+        }
+      >
+        <LoadFailed error={list.error} part />
+      </RuledSection>
+    );
+  }
+  if (!target) return null;
 
   return (
     <RuledSection

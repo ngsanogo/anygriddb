@@ -4,15 +4,17 @@ import {
   DialogContent,
   DialogFooter,
   Input,
+  Loading,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, Copy } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
+import { useCopy } from "../../lib/clipboard";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { formatInstant } from "../../lib/format";
 import { Refusal, useRefusal } from "../shell/dialogs";
+import { LoadFailed } from "../shell/load-failed";
 
 /**
  * A private iCal address of a calendar view, for the person: a calendar
@@ -24,6 +26,7 @@ export function CalendarFeedButton({ viewId }: { viewId: string }) {
   const api = useTRPC();
   const queryClient = useQueryClient();
   const refusal = useRefusal();
+  const copy = useCopy();
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,11 +88,7 @@ export function CalendarFeedButton({ viewId }: { viewId: string }) {
                     size="icon"
                     variant="outline"
                     aria-label={t`Copy the address`}
-                    onClick={() => {
-                      void navigator.clipboard
-                        .writeText(url)
-                        .then(() => toast.success(t`Address copied`));
-                    }}
+                    onClick={() => copy(url, t`Address copied`)}
                   >
                     <Copy className="h-4 w-4" aria-hidden />
                   </Button>
@@ -102,9 +101,15 @@ export function CalendarFeedButton({ viewId }: { viewId: string }) {
                   ? t`Last read on ${{ date: when(current.lastUsedAt) }}.`
                   : t`It has not been read yet.`}
               </p>
+            ) : feed.isError && !feed.data ? (
+              <LoadFailed error={feed.error} part />
             ) : feed.isSuccess ? (
               <p>{t`You have no address for this view yet.`}</p>
-            ) : null}
+            ) : (
+              <Loading>
+                <p className="text-sm text-muted-foreground">{t`Loading`}</p>
+              </Loading>
+            )}
           </div>
           <Refusal text={refusal.text} className="mx-4 mt-0" />
           <DialogFooter>
@@ -119,7 +124,7 @@ export function CalendarFeedButton({ viewId }: { viewId: string }) {
                   })
                 }
               >
-                {t`Revoke`}
+                {t`Revoke the calendar address`}
               </Button>
             ) : null}
             <Button

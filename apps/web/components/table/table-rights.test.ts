@@ -75,7 +75,15 @@ describe("tableRights", () => {
     });
     expect(
       tableRights({ role: "owner", ...client({ insert: true }) }),
-    ).toMatchObject({ writable: false, canAdd: true, canDelete: false });
+    ).toMatchObject({
+      writable: false,
+      canAdd: true,
+      canDelete: false,
+      import: true,
+    });
+    expect(
+      tableRights({ role: "owner", ...client({ update: true }) }),
+    ).toMatchObject({ import: true });
     expect(
       tableRights({ role: "owner", ...client({ delete: true }) }),
     ).toMatchObject({ writable: false, canAdd: false, canDelete: true });

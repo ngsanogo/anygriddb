@@ -1,4 +1,11 @@
-import { Button, Input, Label, Select } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  Select,
+  SkeletonRows,
+} from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2, Lock } from "lucide-react";
@@ -118,6 +125,14 @@ export function BaseLinks({ baseId }: { baseId: string }) {
       {shares.isError && !shares.data ? (
         <LoadFailed error={shares.error} part />
       ) : null}
+      {shares.isLoading ? (
+        <Loading>
+          <SkeletonRows rows={2} />
+        </Loading>
+      ) : null}
+      {shares.data && live.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t`No link yet.`}</p>
+      ) : null}
       {live.length > 0 ? (
         <ul className="divide-y divide-border text-sm">
           {live.map((share) => (
@@ -141,6 +156,7 @@ export function BaseLinks({ baseId }: { baseId: string }) {
               <Button
                 size="xs"
                 variant="ghost"
+                aria-label={t`Revoke the link created by ${{ name: share.createdBy }}`}
                 onClick={() => setRevoking(share.id)}
               >
                 {t`Revoke`}

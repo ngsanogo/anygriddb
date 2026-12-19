@@ -168,7 +168,8 @@ export function ListView(props: ViewProps) {
             label={t`Rows under`}
             value={parent}
             columns={parents}
-            onChange={(value) => props.onPatch({ parentColumn: value })}
+            allowNone
+            onChange={(value) => props.onPatch({ parentColumn: value ?? "" })}
           />
         ) : null}
         <ColumnPicker
@@ -292,7 +293,7 @@ export function ListView(props: ViewProps) {
         </div>
         {/* After the tree, not in it: a tree holds its rows and nothing
             else. */}
-        {props.canEdit ? (
+        {props.canAdd ? (
           <button
             type="button"
             onClick={() =>

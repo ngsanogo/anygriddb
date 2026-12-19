@@ -84,7 +84,7 @@ export async function sendMail(
 ): Promise<void> {
   const { SMTP_HOST, SMTP_FROM } = config;
   if (!SMTP_HOST || !SMTP_FROM) {
-    throw new AppError("invalid_webhook");
+    throw new AppError("smtp_not_configured");
   }
   const transport = transportFor({ ...config, SMTP_HOST });
   try {

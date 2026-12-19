@@ -79,7 +79,29 @@ export function ViewWidget(props: {
       viewId: props.viewId,
     },
   } as const;
-  if (read.isLoading || !table) {
+  if (catalog.data && !table) {
+    return (
+      <p className="flex h-full items-center text-sm text-muted-foreground">
+        {t`This table is no longer in the base.`}
+      </p>
+    );
+  }
+  if (views.isError && !views.data) {
+    return (
+      <div className="flex h-full flex-col items-start justify-center gap-2">
+        <p className="text-sm text-danger">{errorText(views.error)}</p>
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={views.isFetching}
+          onClick={() => void views.refetch()}
+        >
+          {t`Try again`}
+        </Button>
+      </div>
+    );
+  }
+  if (read.isLoading || !table || views.isLoading) {
     return (
       <Loading className="h-full">
         <SkeletonRows rows={4} columns={3} />
@@ -102,11 +124,17 @@ export function ViewWidget(props: {
     );
   }
   const rows: readonly RowItem[] = read.data?.rows ?? [];
+  const peopleFailed = collaborators.isError && !collaborators.data;
   const leftOut = rowsLeftOut(rows.length, read.data?.total);
   const shown = formatNumber(rows.length, locale);
   const total = formatNumber(read.data?.total ?? rows.length, locale);
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
+      {peopleFailed ? (
+        <p className="text-xs text-muted-foreground" role="status">
+          {t`People could not be read: their names are missing.`}
+        </p>
+      ) : null}
       {rows.length === 0 ? (
         <p className="flex-1 text-sm text-muted-foreground">
           {t`No rows in this view.`}

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
+import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -26,6 +27,8 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
   const query = useQuery(api.catalog.workspace.queryOptions({ workspaceId }));
   const invalidateCatalog = useInvalidateCatalog();
   const navigate = useNavigate();
+  const session = useSession();
+  const mayCreate = session.data?.canCreateBases === true;
   const [dialog, setDialog] = useState<"rename" | "describe" | "delete" | null>(
     null,
   );
@@ -44,12 +47,16 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
   useScreenActions(
     owner
       ? [
-          {
-            id: "workspace.base",
-            label: t`New base in this workspace`,
-            icon: Plus,
-            run: newBase,
-          },
+          ...(mayCreate
+            ? [
+                {
+                  id: "workspace.base",
+                  label: t`New base in this workspace`,
+                  icon: Plus,
+                  run: newBase,
+                },
+              ]
+            : []),
           {
             id: "workspace.rename",
             label: t`Rename the workspace`,
@@ -86,10 +93,12 @@ export function WorkspacePage({ workspaceId }: { workspaceId: string }) {
         action={
           owner ? (
             <div className="flex flex-wrap gap-2">
-              <Button onClick={newBase}>
-                <Plus className="h-4 w-4" aria-hidden />
-                {t`New base`}
-              </Button>
+              {mayCreate ? (
+                <Button onClick={newBase}>
+                  <Plus className="h-4 w-4" aria-hidden />
+                  {t`New base`}
+                </Button>
+              ) : null}
               <Button variant="outline" onClick={() => setDialog("rename")}>
                 {t`Rename`}
               </Button>

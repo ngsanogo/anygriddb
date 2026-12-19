@@ -239,7 +239,7 @@ export function AccountBases({
                     <SkeletonText lines={2} />
                   </Loading>
                 ) : (
-                  t`No base by that name`
+                  choices.empty
                 )
               }
             />

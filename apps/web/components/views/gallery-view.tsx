@@ -147,7 +147,7 @@ export function GalleryView(props: ViewProps) {
     return () => observer.disconnect();
   }, []);
   // Every row of the view has its place; the card that adds one comes last.
-  const count = props.total + (props.canEdit ? 1 : 0);
+  const count = props.total + (props.canAdd ? 1 : 0);
   // Rows of cards, each measured once drawn: a card is as tall as its
   // fields make it, and the cards of a row share the tallest one's height,
   // as in a plain grid.
@@ -194,13 +194,15 @@ export function GalleryView(props: ViewProps) {
           noneLabel={t`Primary field`}
           onChange={(value) => props.onPatch({ titleColumn: value })}
         />
-        <ColumnPicker
-          label={t`Cover`}
-          value={cover}
-          columns={attachments}
-          allowNone
-          onChange={(value) => props.onPatch({ coverColumn: value })}
-        />
+        {attachments.length > 0 ? (
+          <ColumnPicker
+            label={t`Cover`}
+            value={cover}
+            columns={attachments}
+            allowNone
+            onChange={(value) => props.onPatch({ coverColumn: value })}
+          />
+        ) : null}
         {cover ? (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             {t`Fit`}

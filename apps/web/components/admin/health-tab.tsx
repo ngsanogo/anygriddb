@@ -70,7 +70,7 @@ export function HealthTab() {
   const data = health.data;
   // A check, a figure or a setting that could not be read is not shown
   // as passed, zero or off.
-  const unread = [health, usage, sourceLoad, settings].find(
+  const unread = [health, usage, sourceLoad, settings, release].find(
     (read) => read.isError && !read.data,
   );
   const releaseStatus: ReleaseStatusView | null = release.data?.status ?? null;
@@ -263,11 +263,11 @@ export function HealthTab() {
                       {t`This instance is up to date`}
                     </span>
                   )
-                ) : (
+                ) : release.data ? (
                   <span className="text-sm text-muted-foreground">
                     {t`Not checked yet`}
                   </span>
-                )
+                ) : null
               ) : null}
             </div>
             {settings.data?.releaseCheck && releaseStatus ? (
@@ -578,7 +578,19 @@ function TlsCard() {
   const api = useTRPC();
   const tls = useQuery(api.admin.tls.queryOptions());
   const data = tls.data;
-  if (!data) return tls.isError ? <LoadFailed error={tls.error} part /> : null;
+  if (!data) {
+    return (
+      <RuledSection title={t`Encrypted connection (HTTPS)`} className="text-sm">
+        {tls.isError ? (
+          <LoadFailed error={tls.error} part />
+        ) : (
+          <Loading>
+            <SkeletonText lines={3} />
+          </Loading>
+        )}
+      </RuledSection>
+    );
+  }
   const date = (iso: string) =>
     new Date(iso).toLocaleDateString(intlLocale(i18n.locale), {
       dateStyle: "long",

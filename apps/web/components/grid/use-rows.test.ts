@@ -328,6 +328,7 @@ describe("rows store, page by page", () => {
       totalEstimated: false,
       loading: true,
       error: null,
+      moreError: null,
       version: 0,
       groups: [],
       viewFilterBroken: undefined,
@@ -468,6 +469,7 @@ describe("rows store, page by page", () => {
       expect(read).toHaveBeenCalledTimes(2);
       await settle();
       expect(store.getSnapshot().error).toBeNull();
+      expect(store.getSnapshot().moreError).toBeInstanceOf(Error);
       expect(store.rowAt(0)).toBeDefined();
       // Drawing the rows again does not ask again at once.
       store.ensure(10, 15);
@@ -480,6 +482,7 @@ describe("rows store, page by page", () => {
       await vi.waitFor(() => {
         expect(store.rowAt(15)).toBeDefined();
       });
+      expect(store.getSnapshot().moreError).toBeNull();
     });
 
     it("says the first page failed when read again, rows shown or not", async () => {

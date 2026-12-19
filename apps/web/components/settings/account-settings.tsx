@@ -1,4 +1,4 @@
-import { Button, Input } from "@anygriddb/ui";
+import { Button, Input, Label, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, Trash2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -46,6 +46,7 @@ export function AccountSettings() {
   const minLength = instance.data?.passwordMinLength ?? 12;
   const [erasePassword, setErasePassword] = useState("");
   const [eraseCode, setEraseCode] = useState("");
+  const eraseNeeds = useNeeds();
   const [confirmErase, setConfirmErase] = useState(false);
   // The token about to be revoked, once that is confirmed.
   const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(
@@ -74,9 +75,6 @@ export function AccountSettings() {
     ((user.mfaMethods.includes("webauthn") ||
       user.mfaMethods.includes("email")) &&
       !eraseAsksCode);
-  const eraseReady =
-    (!user.hasPassword || erasePassword.length > 0) &&
-    (!eraseAsksCode || eraseCode.length >= 6);
 
   return (
     <NotebookPage
@@ -109,7 +107,7 @@ export function AccountSettings() {
       ) : null}
       <RuledSection
         title={t`Second factor`}
-        description={t`An authenticator app or a passkey, asked at each sign-in after your password.`}
+        description={t`An authenticator app, a passkey, or a code by email, asked at each sign-in after your password.`}
       >
         <p className="flex items-center gap-2 text-sm">
           <ShieldCheck
@@ -161,28 +159,37 @@ export function AccountSettings() {
               });
             }}
           >
-            <Input
-              id="token-name"
-              aria-label={t`Token name`}
-              aria-invalid={needs.invalid("token-name")}
-              placeholder={t`Token name`}
-              value={tokenName}
-              onChange={(event) => setTokenName(event.target.value)}
-            />
-            <Input
-              type="number"
-              className="w-28"
-              aria-label={t`Days`}
-              placeholder={t`${{ days: Math.min(30, tokenMaxDays) }} days`}
-              min={1}
-              max={tokenMaxDays}
-              value={tokenDays}
-              onChange={(event) => setTokenDays(event.target.value)}
-            />
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="token-name">{t`Token name`}</Label>
+              <Input
+                id="token-name"
+                aria-invalid={needs.invalid("token-name")}
+                placeholder={t`Token name`}
+                value={tokenName}
+                onChange={(event) => setTokenName(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="token-days">{t`Days`}</Label>
+              <Input
+                id="token-days"
+                type="number"
+                className="w-28"
+                placeholder={t`${{ days: Math.min(30, tokenMaxDays) }} days`}
+                min={1}
+                max={tokenMaxDays}
+                value={tokenDays}
+                onChange={(event) => setTokenDays(event.target.value)}
+              />
+            </div>
             <Button type="submit">{t`Create`}</Button>
             <div className="flex w-full flex-wrap items-center gap-3 text-xs text-muted-foreground">
               <span>{t`Reachable bases:`}</span>
-              {tokenBases.length === 0 ? <span>{t`All bases`}</span> : null}
+              {catalog.isError && !catalog.data ? (
+                <LoadFailed error={catalog.error} part />
+              ) : tokenBases.length === 0 ? (
+                <span>{t`All bases`}</span>
+              ) : null}
               {(catalog.data ?? []).map((base) => (
                 <label key={base.id} className="flex items-center gap-1">
                   <input
@@ -244,6 +251,14 @@ export function AccountSettings() {
         {tokens.isError && !tokens.data ? (
           <LoadFailed error={tokens.error} part />
         ) : null}
+        {tokens.isLoading ? (
+          <Loading>
+            <SkeletonRows rows={2} />
+          </Loading>
+        ) : null}
+        {tokens.data && tokens.data.tokens.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t`No token yet.`}</p>
+        ) : null}
         <ul className="divide-y divide-border text-sm">
           {(tokens.data?.tokens ?? []).map((token) => (
             <li
@@ -278,6 +293,7 @@ export function AccountSettings() {
               <Button
                 size="xs"
                 variant="ghost"
+                aria-label={t`Revoke ${{ name: token.name }}`}
                 onClick={() => setRevoking({ id: token.id, name: token.name })}
               >
                 {t`Revoke`}
@@ -293,9 +309,11 @@ export function AccountSettings() {
         <div className="flex flex-wrap gap-2">
           {user.hasPassword ? (
             <Input
+              id="erase-password"
               type="password"
               className="w-56"
               aria-label={t`Password`}
+              aria-invalid={eraseNeeds.invalid("erase-password")}
               placeholder={t`Password`}
               value={erasePassword}
               onChange={(event) => setErasePassword(event.target.value)}
@@ -303,9 +321,11 @@ export function AccountSettings() {
           ) : null}
           {eraseAsksCode ? (
             <Input
+              id="erase-code"
               className="w-56"
               autoComplete="one-time-code"
               aria-label={t`Code from your authenticator app, or a backup code`}
+              aria-invalid={eraseNeeds.invalid("erase-code")}
               placeholder={t`Authenticator or backup code`}
               value={eraseCode}
               onChange={(event) => setEraseCode(event.target.value)}
@@ -313,13 +333,31 @@ export function AccountSettings() {
           ) : null}
           <Button
             variant="danger"
-            disabled={!eraseReady}
-            onClick={() => setConfirmErase(true)}
+            onClick={() => {
+              if (
+                !eraseNeeds.met([
+                  {
+                    missing: user.hasPassword && erasePassword.length === 0,
+                    say: t`Enter your password.`,
+                    field: "erase-password",
+                  },
+                  {
+                    missing: eraseAsksCode && eraseCode.length < 6,
+                    say: t`Enter the code from your authenticator app, or a backup code.`,
+                    field: "erase-code",
+                  },
+                ])
+              ) {
+                return;
+              }
+              setConfirmErase(true);
+            }}
           >
             <Trash2 className="h-4 w-4" aria-hidden />
             {t`Delete`}
           </Button>
         </div>
+        <Refusal text={eraseNeeds.said} />
         {eraseAsksSignIn ? (
           <p className="text-xs text-muted-foreground">
             {t`Your sign-in is the proof here: sign out, sign in again, and delete within ten minutes.`}

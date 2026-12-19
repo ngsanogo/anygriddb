@@ -8,6 +8,7 @@ import { useErrorText } from "../../lib/errors";
 import { newPasswordNeeds, useNeeds } from "../../lib/form-needs";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { LoadFailed } from "../shell/load-failed";
+import { offersSignup } from "./auth-page";
 import { AuthFrame } from "./auth-frame";
 
 /**
@@ -28,6 +29,13 @@ export function ConfirmSignupPage({ token }: { token: string }) {
     ...api.auth.signupLink.queryOptions({ token }),
     retry: false,
   });
+  const instance = useQuery(api.auth.instance.queryOptions());
+  const mayCreate =
+    instance.data !== undefined &&
+    offersSignup({
+      policy: instance.data.signup,
+      ssoOnly: instance.data.ssoOnly,
+    });
   const [choosing, setChoosing] = useState(false);
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
@@ -50,11 +58,18 @@ export function ConfirmSignupPage({ token }: { token: string }) {
       {link.data && !link.data.valid ? (
         <div className="flex flex-col gap-3">
           <p role="alert" className="text-sm">
-            {t`This link no longer works: it was used, it expired, or the account exists already. Sign in, or create an account again.`}
+            {mayCreate
+              ? t`This link no longer works: it was used, it expired, or the account exists already. Sign in, or create an account again.`
+              : t`This link no longer works: it was used, it expired, or the account exists already. Sign in.`}
           </p>
           <Link className="text-sm text-primary hover:underline" to="/login">
             {t`Back to sign-in`}
           </Link>
+          {mayCreate ? (
+            <Link className="text-sm text-primary hover:underline" to="/signup">
+              {t`Create an account`}
+            </Link>
+          ) : null}
         </div>
       ) : link.data?.valid && link.data.refusal ? (
         // The policy holds when the account is made: the link says why it

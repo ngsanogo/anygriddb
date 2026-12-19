@@ -30,7 +30,17 @@ export function useViewExport(input: {
 
   return async function exportView(format: "csv" | "json" | "xlsx") {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (jobList.data?.exportFiles) {
+    // The first export can come before the jobs list has answered: wait,
+    // or a file the instance builds in a job would download at once.
+    const read = jobList.data ? jobList : await jobList.refetch();
+    const jobs = read.data;
+    if (!jobs) {
+      toast.error(
+        read.error ? errorText(read.error) : t`The export could not start.`,
+      );
+      return;
+    }
+    if (jobs.exportFiles) {
       // Large views take a while: the file is built by a job, then downloaded.
       const asked = {
         tableId,
@@ -51,7 +61,7 @@ export function useViewExport(input: {
         label: t`Exporting ${{ table: tableName }}…`,
         onDone: () => ({ message: t`Export ready` }),
       });
-      if (job.status === "done" && job.download) downloadJobFile(job.id);
+      if (job?.status === "done" && job.download) downloadJobFile(job.id);
       return;
     }
     const query = new URLSearchParams({ format });
