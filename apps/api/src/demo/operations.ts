@@ -4,7 +4,18 @@
  */
 import { AppError, findTemplate, type BaseTemplate } from "@anygriddb/core";
 import { FIELD_TYPES_BASE } from "./showcase.js";
-import { type BaseUses, type CircuitStep, stepsByRow, when } from "./uses.js";
+import {
+  type BaseUses,
+  type CircuitStep,
+  chart,
+  figure,
+  formOf,
+  pivot,
+  rowsOfView,
+  stepsByRow,
+  tell,
+  when,
+} from "./uses.js";
 
 function shipped(id: string): BaseTemplate {
   const template = findTemplate(id);
@@ -97,17 +108,7 @@ const CRM: BaseUses = {
       table: "Contacts",
       name: "Add a contact",
       type: "form",
-      config: {
-        form: {
-          title: "Add a contact",
-          fields: [
-            { column: "nom", required: true },
-            { column: "email", required: true },
-            { column: "telephone" },
-            { column: "role" },
-          ],
-        },
-      },
+      config: formOf("Add a contact", ["nom", "email"], ["telephone", "role"]),
     },
   ],
   viewSettings: [
@@ -149,52 +150,24 @@ const CRM: BaseUses = {
       name: "Pipeline",
       description: "Amounts by stage, and the deals themselves.",
       widgets: [
-        {
-          title: "Deals",
-          kind: "metric",
-          table: "Deals",
-          size: [4, 2],
-          config: { column: "titre", fn: "count_all" },
-        },
-        {
-          title: "Total amount",
-          kind: "metric",
-          table: "Deals",
-          size: [4, 2],
-          config: { column: "montant", fn: "sum" },
-        },
-        {
-          title: "Amount of the last deal to close",
-          kind: "metric",
-          table: "Deals",
-          size: [4, 2],
-          config: { column: "montant", fn: "last", orderBy: "cloture" },
-        },
-        {
-          title: "Weighted amount by stage",
-          kind: "chart",
-          table: "Deals",
-          config: {
-            groupBy: "etape",
-            chartType: "bar_horizontal",
-            column: "pondere",
-            fn: "sum",
-          },
-        },
-        {
-          title: "Amount by stage",
-          kind: "pivot",
-          table: "Deals",
-          size: [6, 4],
-          config: { rowsBy: "etape", column: "montant", fn: "sum" },
-        },
-        {
-          title: "The pipeline",
-          kind: "view_embed",
-          table: "Deals",
-          view: "Pipeline",
-          size: [12, 4],
-        },
+        figure(4, "Deals", "Deals", { column: "titre", fn: "count_all" }),
+        figure(4, "Total amount", "Deals", { column: "montant", fn: "sum" }),
+        figure(4, "Amount of the last deal to close", "Deals", {
+          column: "montant",
+          fn: "last",
+          orderBy: "cloture",
+        }),
+        chart("Weighted amount by stage", "Deals", "bar_horizontal", {
+          groupBy: "etape",
+          column: "pondere",
+          fn: "sum",
+        }),
+        pivot("Amount by stage", "Deals", {
+          rowsBy: "etape",
+          column: "montant",
+          fn: "sum",
+        }),
+        rowsOfView("The pipeline", "Deals", "Pipeline"),
       ],
     },
   ],
@@ -203,13 +176,7 @@ const CRM: BaseUses = {
       table: "Deals",
       name: "A deal is recorded",
       trigger: { type: "row_created" },
-      actions: [
-        {
-          type: "notify",
-          users: [ids.person("editor")],
-          message: "{{titre}} joined the pipeline.",
-        },
-      ],
+      actions: [tell(ids, ["editor"], "{{titre}} joined the pipeline.")],
     },
     {
       table: "Deals",
@@ -221,13 +188,7 @@ const CRM: BaseUses = {
       table: "Deals",
       name: "A deal is approved",
       trigger: { type: "step_taken", transition: "approve" },
-      actions: [
-        {
-          type: "notify",
-          users: [ids.person("editor")],
-          message: "{{titre}} is approved.",
-        },
-      ],
+      actions: [tell(ids, ["editor"], "{{titre}} is approved.")],
     },
   ],
   links: [{ view: ["Deals", "Pipeline"], copy: true }],
@@ -311,46 +272,23 @@ const PROJECTS: BaseUses = {
       name: "Delivery",
       description: "Hours by week and by status, and the projects.",
       widgets: [
-        {
-          title: "Tasks",
-          kind: "metric",
-          table: "Tasks",
-          size: [6, 2],
-          config: { column: "tache", fn: "count_all" },
-        },
-        {
-          title: "Hours estimated",
-          kind: "metric",
-          table: "Tasks",
-          size: [6, 2],
-          config: { column: "estimation", fn: "sum" },
-        },
-        {
-          title: "Hours due by week",
-          kind: "chart",
-          table: "Tasks",
-          config: {
-            groupBy: "echeance",
-            chartType: "area",
-            period: "week",
-            column: "estimation",
-            fn: "sum",
-          },
-        },
-        {
-          title: "Hours by status",
-          kind: "pivot",
-          table: "Tasks",
-          size: [6, 4],
-          config: { rowsBy: "statut", column: "estimation", fn: "sum" },
-        },
-        {
-          title: "Projects",
-          kind: "view_embed",
-          table: "Projects",
-          view: "Timeline",
-          size: [12, 4],
-        },
+        figure(6, "Tasks", "Tasks", { column: "tache", fn: "count_all" }),
+        figure(6, "Hours estimated", "Tasks", {
+          column: "estimation",
+          fn: "sum",
+        }),
+        chart("Hours due by week", "Tasks", "area", {
+          groupBy: "echeance",
+          period: "week",
+          column: "estimation",
+          fn: "sum",
+        }),
+        pivot("Hours by status", "Tasks", {
+          rowsBy: "statut",
+          column: "estimation",
+          fn: "sum",
+        }),
+        rowsOfView("Projects", "Projects", "Timeline"),
       ],
     },
   ],
@@ -412,17 +350,11 @@ const INVENTORY: BaseUses = {
       table: "Products",
       name: "Add a product",
       type: "form",
-      config: {
-        form: {
-          title: "Add a product",
-          fields: [
-            { column: "produit", required: true },
-            { column: "reference", required: true },
-            { column: "stock" },
-            { column: "prix" },
-          ],
-        },
-      },
+      config: formOf(
+        "Add a product",
+        ["produit", "reference"],
+        ["stock", "prix"],
+      ),
     },
   ],
   viewSettings: [
@@ -452,38 +384,26 @@ const INVENTORY: BaseUses = {
       name: "Stock",
       description: "What is in stock, and what to reorder.",
       widgets: [
-        {
-          title: "Products to reorder",
-          kind: "metric",
-          table: "Products",
-          view: "To reorder",
-          size: [6, 2],
-          config: { column: "produit", fn: "count_all" },
-        },
-        {
-          title: "Value in stock",
-          kind: "metric",
-          table: "Products",
-          size: [6, 2],
-          config: { column: "valeur", fn: "sum" },
-        },
-        {
-          title: "Spread of stock",
-          kind: "chart",
-          table: "Products",
-          config: { column: "stock", chartType: "histogram", bins: 4 },
-        },
-        {
-          title: "Value by product",
-          kind: "chart",
-          table: "Products",
-          config: {
-            groupBy: "produit",
-            chartType: "bar",
-            column: "valeur",
-            fn: "sum",
-          },
-        },
+        figure(
+          6,
+          "Products to reorder",
+          "Products",
+          { column: "produit", fn: "count_all" },
+          "To reorder",
+        ),
+        figure(6, "Value in stock", "Products", {
+          column: "valeur",
+          fn: "sum",
+        }),
+        chart("Spread of stock", "Products", "histogram", {
+          column: "stock",
+          bins: 4,
+        }),
+        chart("Value by product", "Products", "bar", {
+          groupBy: "produit",
+          column: "valeur",
+          fn: "sum",
+        }),
       ],
     },
   ],
@@ -504,11 +424,11 @@ const INVENTORY: BaseUses = {
           filter: when("a_commander", "is", true),
           limit: 20,
           actions: [
-            {
-              type: "notify",
-              users: [ids.person("owner"), ids.person("editor")],
-              message: "{{produit}}: {{stock}} left, reorder at {{seuil}}.",
-            },
+            tell(
+              ids,
+              ["owner", "editor"],
+              "{{produit}}: {{stock}} left, reorder at {{seuil}}.",
+            ),
           ],
         },
       ],
@@ -600,11 +520,7 @@ const ISSUES: BaseUses = {
       trigger: { type: "button", column: "acknowledge" },
       actions: [
         { type: "update_record", values: { statut: "Investigating" } },
-        {
-          type: "notify",
-          users: [ids.person("editor")],
-          message: "{{titre}} is being looked at.",
-        },
+        tell(ids, ["editor"], "{{titre}} is being looked at."),
       ],
     },
   ],
@@ -665,32 +581,10 @@ const EVENTS: BaseUses = {
       name: "Programme",
       description: "Sessions by format, and each of them.",
       widgets: [
-        {
-          title: "Sessions",
-          kind: "metric",
-          table: "Sessions",
-          size: [6, 2],
-          config: { column: "titre", fn: "count_all" },
-        },
-        {
-          title: "Attendees",
-          kind: "metric",
-          table: "Attendees",
-          size: [6, 2],
-          config: { column: "nom", fn: "count_all" },
-        },
-        {
-          title: "Sessions by format",
-          kind: "chart",
-          table: "Sessions",
-          config: { groupBy: "format", chartType: "pie" },
-        },
-        {
-          title: "The sessions",
-          kind: "view_embed",
-          table: "Sessions",
-          view: "Calendar",
-        },
+        figure(6, "Sessions", "Sessions", { column: "titre", fn: "count_all" }),
+        figure(6, "Attendees", "Attendees", { column: "nom", fn: "count_all" }),
+        chart("Sessions by format", "Sessions", "pie", { groupBy: "format" }),
+        rowsOfView("The sessions", "Sessions", "Calendar", 6),
       ],
     },
   ],
@@ -850,50 +744,20 @@ const EVERY_FIELD: BaseUses = {
       name: "Records",
       description: "Amounts, and the records themselves.",
       widgets: [
-        {
-          title: "Records",
-          kind: "metric",
-          table: "Records",
-          size: [6, 2],
-          config: { column: "title", fn: "count_all" },
-        },
-        {
-          title: "Time spent",
-          kind: "metric",
-          table: "Records",
-          size: [6, 2],
-          config: { column: "spent", fn: "sum" },
-        },
-        {
-          title: "Amounts by day",
-          kind: "chart",
-          table: "Records",
-          config: {
-            groupBy: "on_day",
-            chartType: "line",
-            period: "day",
-            column: "amount",
-            fn: "sum",
-          },
-        },
-        {
-          title: "Mean amount by state",
-          kind: "chart",
-          table: "Records",
-          config: {
-            groupBy: "state",
-            chartType: "bar_horizontal",
-            column: "amount",
-            fn: "avg",
-          },
-        },
-        {
-          title: "The records",
-          kind: "view_embed",
-          table: "Records",
-          view: "Cards",
-          size: [12, 4],
-        },
+        figure(6, "Records", "Records", { column: "title", fn: "count_all" }),
+        figure(6, "Time spent", "Records", { column: "spent", fn: "sum" }),
+        chart("Amounts by day", "Records", "line", {
+          groupBy: "on_day",
+          period: "day",
+          column: "amount",
+          fn: "sum",
+        }),
+        chart("Mean amount by state", "Records", "bar_horizontal", {
+          groupBy: "state",
+          column: "amount",
+          fn: "avg",
+        }),
+        rowsOfView("The records", "Records", "Cards"),
       ],
     },
   ],
@@ -904,11 +768,7 @@ const EVERY_FIELD: BaseUses = {
       trigger: { type: "button", column: "mark" },
       actions: [
         { type: "update_record", values: { done: "true" } },
-        {
-          type: "notify",
-          users: [ids.person("owner")],
-          message: "{{title}} is done.",
-        },
+        tell(ids, ["owner"], "{{title}} is done."),
       ],
     },
   ],

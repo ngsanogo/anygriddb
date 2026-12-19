@@ -5,9 +5,11 @@
  */
 import type {
   AutomationAction,
+  AutomationStep,
   AutomationTrigger,
   BaseTemplate,
   CellValue,
+  ChartType,
   ColumnDefinition,
   FilterCondition,
   FilterGroup,
@@ -34,6 +36,16 @@ export interface CircuitStep {
   key: string;
   by?: Person;
   meaning?: string;
+}
+
+interface Widget {
+  title: string;
+  kind: UpsertWidgetInput["kind"];
+  table: string;
+  view?: string;
+  /** Columns of the twelve it takes, and lines. */
+  size: readonly [w: number, h: number];
+  config?: Record<string, unknown>;
 }
 
 export interface BaseUses {
@@ -128,15 +140,7 @@ export interface BaseUses {
   dashboards?: ReadonlyArray<{
     name: string;
     description: string;
-    widgets: ReadonlyArray<{
-      title: string;
-      kind: UpsertWidgetInput["kind"];
-      table: string;
-      view?: string;
-      /** Columns of the twelve it takes, and lines: its kind's own when absent. */
-      size?: readonly [w: number, h: number];
-      config?: Record<string, unknown>;
-    }>;
+    widgets: readonly Widget[];
   }>;
   automations?: (ids: DemoIds) => ReadonlyArray<{
     table: string;
@@ -173,3 +177,86 @@ export function when(
 ): FilterGroup {
   return { conjunction: "and", conditions: [{ column, op, value }] };
 }
+
+/** One figure, as wide as so many columns of the twelve. */
+export const figure = (
+  w: number,
+  title: string,
+  table: string,
+  config: Record<string, string>,
+  view?: string,
+): Widget => ({
+  title,
+  kind: "metric",
+  table,
+  size: [w, 2],
+  config,
+  ...(view ? { view } : {}),
+});
+
+/** A chart, half as wide as the dashboard. */
+export const chart = (
+  title: string,
+  table: string,
+  chartType: ChartType,
+  config: Record<string, unknown>,
+): Widget => ({
+  title,
+  kind: "chart",
+  table,
+  size: [6, 4],
+  config: { ...config, chartType },
+});
+
+export const pivot = (
+  title: string,
+  table: string,
+  config: Record<string, string>,
+  size: Widget["size"] = [6, 4],
+): Widget => ({ title, kind: "pivot", table, size, config });
+
+/** The rows of a view, as wide as the dashboard unless said. */
+export const rowsOfView = (
+  title: string,
+  table: string,
+  view: string,
+  w = 12,
+): Widget => ({ title, kind: "view_embed", table, view, size: [w, 4] });
+
+/** A message an automation leaves for some people. */
+export const tell = (
+  ids: DemoIds,
+  who: readonly Person[],
+  message: string,
+): AutomationStep => ({
+  type: "notify",
+  users: who.map(ids.person),
+  message,
+});
+
+/** What an automation does when its row matches, and when it does not. */
+export const either = (
+  match: FilterGroup,
+  yes: AutomationStep[],
+  no: AutomationStep[],
+): AutomationAction => ({
+  type: "branch",
+  when: match,
+  then: yes, // NOSONAR: a stored JSON key holding steps, never a function
+  otherwise: no,
+});
+
+/** A form that asks for its first fields, and leaves the others free. */
+export const formOf = (
+  title: string,
+  asked: readonly string[],
+  free: readonly string[],
+): ViewConfig => ({
+  form: {
+    title,
+    fields: [
+      ...asked.map((column) => ({ column, required: true })),
+      ...free.map((column) => ({ column })),
+    ],
+  },
+});

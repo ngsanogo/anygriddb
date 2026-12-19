@@ -372,7 +372,8 @@ async function buildDashboards(
         dashboardId: id,
         title,
         kind,
-        ...(size ? { w: size[0], h: size[1] } : {}),
+        w: size[0],
+        h: size[1],
         config: {
           ...config,
           tableId: filling.table(table),

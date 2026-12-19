@@ -11,7 +11,17 @@ import {
   SEEN_AGAIN,
   conditionStep,
 } from "./observations.js";
-import { type BaseUses, type CircuitStep, when } from "./uses.js";
+import {
+  type BaseUses,
+  type CircuitStep,
+  chart,
+  either,
+  figure,
+  pivot,
+  rowsOfView,
+  tell,
+  when,
+} from "./uses.js";
 
 /** What a row of each step took to be there. */
 function stepsTo(step: SampleStep, meaning: string): readonly CircuitStep[] {
@@ -206,72 +216,34 @@ const WATER: BaseUses = {
       name: "Laboratory",
       description: "Samples by verdict, and their nitrates.",
       widgets: [
-        {
-          title: "Samples",
-          kind: "metric",
-          table: "Samples",
-          size: [3, 2],
-          config: { column: "code", fn: "count_all" },
-        },
-        {
-          title: "Latest nitrates",
-          kind: "metric",
-          table: "Samples",
-          size: [3, 2],
-          config: { column: "nitrates", fn: "last", orderBy: "taken_on" },
-        },
-        {
-          title: "Highest nitrates",
-          kind: "metric",
-          table: "Samples",
-          size: [3, 2],
-          config: { column: "nitrates", fn: "max" },
-        },
-        {
-          title: "Mean pH",
-          kind: "metric",
-          table: "Samples",
-          size: [3, 2],
-          config: { column: "ph", fn: "avg" },
-        },
-        {
-          title: "Samples by verdict",
-          kind: "chart",
-          table: "Samples",
-          config: { groupBy: "verdict", chartType: "bar" },
-        },
-        {
-          title: "Mean nitrates by week",
-          kind: "chart",
-          table: "Samples",
-          config: {
-            groupBy: "taken_on",
-            chartType: "area",
-            period: "week",
-            column: "nitrates",
-            fn: "avg",
-          },
-        },
-        {
-          title: "Spread of nitrates",
-          kind: "chart",
-          table: "Samples",
-          config: { column: "nitrates", chartType: "histogram", bins: 8 },
-        },
-        {
-          title: "Mean nitrates by verdict",
-          kind: "pivot",
-          table: "Samples",
-          size: [6, 4],
-          config: { rowsBy: "verdict", column: "nitrates", fn: "avg" },
-        },
-        {
-          title: "Not accepted",
-          kind: "view_embed",
-          table: "Samples",
-          view: "Not accepted",
-          size: [12, 4],
-        },
+        figure(3, "Samples", "Samples", { column: "code", fn: "count_all" }),
+        figure(3, "Latest nitrates", "Samples", {
+          column: "nitrates",
+          fn: "last",
+          orderBy: "taken_on",
+        }),
+        figure(3, "Highest nitrates", "Samples", {
+          column: "nitrates",
+          fn: "max",
+        }),
+        figure(3, "Mean pH", "Samples", { column: "ph", fn: "avg" }),
+        chart("Samples by verdict", "Samples", "bar", { groupBy: "verdict" }),
+        chart("Mean nitrates by week", "Samples", "area", {
+          groupBy: "taken_on",
+          period: "week",
+          column: "nitrates",
+          fn: "avg",
+        }),
+        chart("Spread of nitrates", "Samples", "histogram", {
+          column: "nitrates",
+          bins: 8,
+        }),
+        pivot("Mean nitrates by verdict", "Samples", {
+          rowsBy: "verdict",
+          column: "nitrates",
+          fn: "avg",
+        }),
+        rowsOfView("Not accepted", "Samples", "Not accepted"),
       ],
     },
   ],
@@ -281,11 +253,7 @@ const WATER: BaseUses = {
       name: "A verdict changes",
       trigger: { type: "row_updated", columns: ["verdict"] },
       actions: [
-        {
-          type: "notify",
-          users: [ids.person("owner"), ids.person("validator")],
-          message: "{{code}} is now {{verdict}}.",
-        },
+        tell(ids, ["owner", "validator"], "{{code}} is now {{verdict}}."),
       ],
     },
     {
@@ -293,24 +261,23 @@ const WATER: BaseUses = {
       name: "A sample is not accepted",
       trigger: { type: "enters_filter", filter: refused },
       actions: [
-        {
-          type: "branch",
-          when: above,
-          then: [
-            {
-              type: "notify",
-              users: [ids.person("owner"), ids.person("editor")],
-              message: "{{code}} holds {{nitrates}} mg/L of nitrates.",
-            },
+        either(
+          above,
+          [
+            tell(
+              ids,
+              ["owner", "editor"],
+              "{{code}} holds {{nitrates}} mg/L of nitrates.",
+            ),
           ],
-          otherwise: [
-            {
-              type: "notify",
-              users: [ids.person("owner")],
-              message: "{{code}} is not accepted, its nitrates in order.",
-            },
+          [
+            tell(
+              ids,
+              ["owner"],
+              "{{code}} is not accepted, its nitrates in order.",
+            ),
           ],
-        },
+        ),
       ],
     },
     {
@@ -320,25 +287,13 @@ const WATER: BaseUses = {
         type: "form_submitted",
         viewId: ids.view("Samples", "Record a sample"),
       },
-      actions: [
-        {
-          type: "notify",
-          users: [ids.person("editor")],
-          message: "{{code}} was recorded from the form.",
-        },
-      ],
+      actions: [tell(ids, ["editor"], "{{code}} was recorded from the form.")],
     },
     {
       table: "Samples",
       name: "A sample is taken out",
       trigger: { type: "row_deleted" },
-      actions: [
-        {
-          type: "notify",
-          users: [ids.person("owner")],
-          message: "{{code}} was taken out.",
-        },
-      ],
+      actions: [tell(ids, ["owner"], "{{code}} was taken out.")],
     },
   ],
   links: [
@@ -475,57 +430,24 @@ const CLINIC: BaseUses = {
       name: "Ward",
       description: "Visits by kind, and what was found.",
       widgets: [
-        {
-          title: "People",
-          kind: "metric",
-          table: "People",
-          size: [4, 2],
-          config: { column: "code", fn: "count_all" },
-        },
-        {
-          title: "Visits",
-          kind: "metric",
-          table: "Visits",
-          size: [4, 2],
-          config: { column: "code", fn: "count_all" },
-        },
-        {
-          title: "Findings",
-          kind: "metric",
-          table: "Conditions",
-          size: [4, 2],
-          config: { column: "code", fn: "count_all" },
-        },
-        {
-          title: "Visits by kind",
-          kind: "chart",
-          table: "Visits",
-          config: { groupBy: "kind", chartType: "pie" },
-        },
-        {
-          title: "Findings by day",
-          kind: "chart",
-          table: "Conditions",
-          config: { groupBy: "started_on", chartType: "line", period: "day" },
-        },
-        {
-          title: "Findings by name and week",
-          kind: "pivot",
-          table: "Conditions",
-          size: [12, 5],
-          config: {
-            rowsBy: "finding",
-            columnsBy: "started_on",
-            columnsPeriod: "week",
-          },
-        },
-        {
-          title: "Visits of the month",
-          kind: "view_embed",
-          table: "Visits",
-          view: "This month",
-          size: [12, 4],
-        },
+        figure(4, "People", "People", { column: "code", fn: "count_all" }),
+        figure(4, "Visits", "Visits", { column: "code", fn: "count_all" }),
+        figure(4, "Findings", "Conditions", {
+          column: "code",
+          fn: "count_all",
+        }),
+        chart("Visits by kind", "Visits", "pie", { groupBy: "kind" }),
+        chart("Findings by day", "Conditions", "line", {
+          groupBy: "started_on",
+          period: "day",
+        }),
+        pivot(
+          "Findings by name and week",
+          "Conditions",
+          { rowsBy: "finding", columnsBy: "started_on", columnsPeriod: "week" },
+          [12, 5],
+        ),
+        rowsOfView("Visits of the month", "Visits", "This month"),
       ],
     },
   ],
@@ -538,24 +460,14 @@ const CLINIC: BaseUses = {
         viewId: ids.view("Conditions", "Record a finding"),
       },
       actions: [
-        {
-          type: "notify",
-          users: [ids.person("owner"), ids.person("editor")],
-          message: "{{finding}} was recorded as {{code}}.",
-        },
+        tell(ids, ["owner", "editor"], "{{finding}} was recorded as {{code}}."),
       ],
     },
     {
       table: "Conditions",
       name: "A finding is signed",
       trigger: { type: "step_taken", transition: "sign" },
-      actions: [
-        {
-          type: "notify",
-          users: [ids.person("validator")],
-          message: "{{code}} is signed.",
-        },
-      ],
+      actions: [tell(ids, ["validator"], "{{code}} is signed.")],
     },
   ],
   links: [

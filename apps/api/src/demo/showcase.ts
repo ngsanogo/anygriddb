@@ -2,7 +2,7 @@
  * A base of the demo that uses every kind of field. Every name and figure
  * is made up; only the days are counted from the one the demo is made.
  */
-import type { BaseTemplate } from "@anygriddb/core";
+import type { BaseTemplate, OptionColor } from "@anygriddb/core";
 
 export const KIND_COUNT = 3;
 export const PLACE_COUNT = 4;
@@ -30,6 +30,10 @@ const TAGS = [
   ["urgent"],
   ["night", "daily"],
 ] as const;
+
+const choices = (colours: Readonly<Record<string, OptionColor>>) => ({
+  options: Object.entries(colours).map(([name, color]) => ({ name, color })),
+});
 
 function record(index: number) {
   return {
@@ -98,26 +102,18 @@ export const FIELD_TYPES_BASE: BaseTemplate = {
           name: "state",
           label: "State",
           fieldType: "single_select",
-          config: {
-            options: [
-              { name: "Open", color: "blue" },
-              { name: "Held", color: "yellow" },
-              { name: "Closed", color: "green" },
-            ],
-          },
+          config: choices({ Open: "blue", Held: "yellow", Closed: "green" }),
         },
         {
           name: "tags",
           label: "Tags",
           fieldType: "multi_select",
-          config: {
-            options: [
-              { name: "river", color: "blue" },
-              { name: "daily", color: "gray" },
-              { name: "urgent", color: "red" },
-              { name: "night", color: "purple" },
-            ],
-          },
+          config: choices({
+            river: "blue",
+            daily: "gray",
+            urgent: "red",
+            night: "purple",
+          }),
         },
         { name: "email", label: "Email", fieldType: "email" },
         { name: "site", label: "Website", fieldType: "url" },
