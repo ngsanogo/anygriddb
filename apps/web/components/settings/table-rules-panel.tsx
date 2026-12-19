@@ -658,6 +658,7 @@ function MemberPreview(props: {
                               locale={locale}
                               people={props.people}
                               inColumn={false}
+                              oneLine
                             />
                           </span>
                         </td>

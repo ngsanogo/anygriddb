@@ -155,7 +155,11 @@ describe("CellValueView", () => {
 
   it("cuts a long text at three lines on a card, and never in a panel", () => {
     const notes = column({ fieldType: "long_text" });
-    const drawn = (place: { inColumn?: boolean; wrap?: boolean }) =>
+    const drawn = (place: {
+      inColumn?: boolean;
+      oneLine?: boolean;
+      wrap?: boolean;
+    }) =>
       renderToStaticMarkup(
         createElement(
           I18nProvider,
@@ -171,6 +175,7 @@ describe("CellValueView", () => {
       );
     expect(drawn({})).toContain("truncate");
     expect(drawn({ inColumn: false })).toContain("line-clamp-3");
+    expect(drawn({ inColumn: false, oneLine: true })).toContain("truncate");
     expect(drawn({ wrap: true })).not.toMatch(/line-clamp|truncate/);
   });
 });

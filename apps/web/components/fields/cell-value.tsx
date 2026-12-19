@@ -86,6 +86,7 @@ export function CellValueView({
   search = "",
   wrap = false,
   inColumn = true,
+  oneLine = false,
   codes = false,
   unticked = false,
   error = null,
@@ -103,6 +104,11 @@ export function CellValueView({
    * label (a card), they start where the label does.
    */
   inColumn?: boolean;
+  /**
+   * Keeps a text to one line where `inColumn` is not set: a line of a list,
+   * a small table. Under a field's name on a card, it runs to three.
+   */
+  oneLine?: boolean;
   /**
    * Draws the code of a field shown as one, above its text: where there is
    * room for a scanner to read it (a row's panel), not in a grid's line.
@@ -127,7 +133,7 @@ export function CellValueView({
   const laidOut = wrap || !inColumn;
   const lines = wrap
     ? "break-words whitespace-pre-wrap"
-    : inColumn
+    : inColumn || oneLine
       ? "truncate"
       : "line-clamp-3 break-words";
   if (column.error) {

@@ -158,6 +158,7 @@ export function ViewWidget(props: {
                               locale={locale}
                               people={people}
                               inColumn={false}
+                              oneLine
                             />
                           </span>
                         )}
