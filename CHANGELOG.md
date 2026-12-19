@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A view's tool left open as the window narrows, a tablet turned for one,
+  closes with the bar that folds. It opened by itself the next time the
+  view's settings were shown.
+
 ## 0.29.8 - 2026-12-19
 
 ### Security

@@ -105,6 +105,13 @@ export function ViewToolbar(props: {
   // The tool open, when the command palette opened it; otherwise each
   // opens from its own button.
   const [tool, setTool] = useState<Tool | null>(null);
+  // Folding or unfolding the bar takes the open tool's button away: the
+  // tool closes with it, or it would open by itself once drawn again.
+  const [drawnFolded, setDrawnFolded] = useState(folded);
+  if (folded !== drawnFolded) {
+    setDrawnFolded(folded);
+    setTool(null);
+  }
   const opened = (which: Tool): Opened => ({
     open: tool === which,
     onOpenChange: (open) => setTool(open ? which : null),
