@@ -1,9 +1,9 @@
 /**
  * Fills an instance that has no account yet for someone trying it
- * (`anygriddb demo`, docker/compose.demo.yml): two people, and one base
+ * (`anygriddb demo`, docker/compose.demo.yml): two people, and two bases
  * whose rows went through what AnyGridDB records of them.
  */
-import { AppError } from "@anygriddb/core";
+import { AppError, type BaseTemplate } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { hasAccounts } from "../admin.js";
 import { hashPassword } from "../auth/argon2.js";
@@ -24,6 +24,12 @@ import {
   type SampleStep,
   sampleStep,
 } from "./content.js";
+import {
+  CONDITION_COUNT,
+  CORRECTED_FINDING,
+  OBSERVATION_BASE,
+  conditionStep,
+} from "./observations.js";
 
 /** Who signs in to a demo: its owner, and someone shown less of it. */
 export const DEMO_PEOPLE = {
@@ -58,8 +64,12 @@ async function makePeople(
   };
 }
 
-/** The samples' ids, in the order the content writes them. */
-async function sampleIds(db: Database, tableId: string): Promise<string[]> {
+/** The rows' ids, in the order their codes write them. */
+async function rowIds(
+  db: Database,
+  tableId: string,
+  count: number,
+): Promise<string[]> {
   const { engine } = await loadEngine(db, tableId, () => true);
   const page = await readPage(
     db,
@@ -67,13 +77,123 @@ async function sampleIds(db: Database, tableId: string): Promise<string[]> {
     {
       sort: [{ column: "code", direction: "asc" }],
       fields: ["code"],
-      limit: SAMPLE_COUNT,
+      limit: count,
       offset: 0,
       timeZone: "UTC",
     },
     { total: false },
   );
   return page.rows.map((row) => row.id);
+}
+
+/**
+ * Someone who reads the base, and every field of one table but the one
+ * named: a rule narrows a role on a table, not one on the whole base.
+ */
+async function showReader(
+  db: Database,
+  owner: string,
+  reader: string,
+  baseId: string,
+  tableId: string,
+  hidden: string,
+): Promise<void> {
+  await grantMember(db, owner, {
+    baseId,
+    email: DEMO_PEOPLE.reader.email,
+    role: "viewer",
+  });
+  await splitBaseRole(db, owner, { baseId, userId: reader });
+  const { engine } = await loadEngine(db, tableId, () => true);
+  await setTableAcl(db, owner, {
+    userId: reader,
+    tableId,
+    rowFilter: null,
+    // A field a rule does not name is hidden too.
+    columns: engine.table.columns.map(({ name }) => ({
+      column: name,
+      access: name === hidden ? "hide" : "read",
+    })),
+  });
+}
+
+/** A base of the demo, and what happened to the rows of one of its tables. */
+interface DemoBase {
+  template: BaseTemplate;
+  /** The table whose rows went along the circuit, and how many it has. */
+  table: string;
+  count: number;
+  stepOf: (index: number) => SampleStep;
+  /** What the signatures say. */
+  meaning: string;
+  correction: {
+    row: number;
+    values: Record<string, string | number>;
+    reason: string;
+    comment: string;
+  };
+  /** The one field its reader is never shown. */
+  hidden: { table: string; field: string };
+}
+
+async function fillBase(
+  db: Database,
+  owner: string,
+  reader: string,
+  demo: DemoBase,
+): Promise<void> {
+  const { template, correction, hidden } = demo;
+  const { id: baseId } = await insertBase(db, owner, {
+    name: template.name,
+    description: template.description,
+  });
+  const tableIds = await applyTemplate(db, owner, baseId, template);
+  const idOf = (key: string) =>
+    tableIds[template.tables.findIndex((table) => table.key === key)];
+  const tableId = idOf(demo.table);
+  const hiddenIn = idOf(hidden.table);
+  if (!tableId || !hiddenIn) throw new AppError("no_row");
+
+  const ids = await rowIds(db, tableId, demo.count);
+  const { engine, rows } = await loadEngine(db, tableId, () => true);
+  const table = rows.tables.find((item) => item.id === tableId);
+  const corrected = ids[correction.row];
+  if (!table || !corrected) throw new AppError("no_row");
+  // A correction made before its row is locked, with its reason: what the
+  // row's history is for.
+  await updateRows(
+    db,
+    engine,
+    {
+      userId: owner,
+      tableId,
+      physicalName: table.physicalName,
+      baseId,
+      reason: correction.reason,
+      source: SOURCE,
+    },
+    [{ rowId: corrected, values: correction.values }],
+  );
+  for (const [index, rowId] of ids.entries()) {
+    for (const transitionKey of STEPS[demo.stepOf(index)]) {
+      await transitionRow(db, {
+        userId: owner,
+        role: "owner",
+        table,
+        rowId,
+        transitionKey,
+        ...(transitionKey === "sign" ? { meaning: demo.meaning } : {}),
+        source: SOURCE,
+      });
+    }
+  }
+  await showReader(db, owner, reader, baseId, hiddenIn, hidden.field);
+  await addComment(db, {
+    tableId,
+    rowId: corrected,
+    authorId: owner,
+    body: correction.comment,
+  });
 }
 
 /**
@@ -96,71 +216,34 @@ export async function fillDemo(
   // An owner is asked for a second factor by default, before anything
   // else: a demo would open on its enrolment. Administration asks it still.
   await writeSettings(db, owner, { mfaScope: "admins" });
-  const { id: baseId } = await insertBase(db, owner, {
-    name: DEMO_BASE.name,
-    description: DEMO_BASE.description,
-  });
-  const tableIds = await applyTemplate(db, owner, baseId, DEMO_BASE);
-  const [samples] = tableIds;
-  if (!samples) throw new AppError("no_row");
 
-  const ids = await sampleIds(db, samples);
-  const { engine, rows } = await loadEngine(db, samples, () => true);
-  const table = rows.tables.find((item) => item.id === samples);
-  const corrected = ids[CORRECTED.sample];
-  if (!table || !corrected) throw new AppError("no_row");
-  // A correction made before its row is locked, with its reason: what the
-  // row's history is for.
-  await updateRows(
-    db,
-    engine,
-    {
-      userId: owner,
-      tableId: table.id,
-      physicalName: table.physicalName,
-      baseId,
+  await fillBase(db, owner, reader, {
+    template: DEMO_BASE,
+    table: "samples",
+    count: SAMPLE_COUNT,
+    stepOf: sampleStep,
+    meaning: "Results approved",
+    correction: {
+      row: CORRECTED.sample,
+      values: { nitrates: CORRECTED.read },
       reason: "Typed without its decimal point",
-      source: SOURCE,
+      comment: "Read again on the sheet: 8.4, not 84.",
     },
-    [{ rowId: corrected, values: { nitrates: CORRECTED.read } }],
-  );
-  for (const [index, rowId] of ids.entries()) {
-    for (const transitionKey of STEPS[sampleStep(index)]) {
-      await transitionRow(db, {
-        userId: owner,
-        role: "owner",
-        table,
-        rowId,
-        transitionKey,
-        ...(transitionKey === "sign" ? { meaning: "Results approved" } : {}),
-        source: SOURCE,
-      });
-    }
-  }
-
-  // Someone who reads the tables, and never who took a sample: a rule
-  // narrows a role on a table, not one on the whole base.
-  await grantMember(db, owner, {
-    baseId,
-    email: DEMO_PEOPLE.reader.email,
-    role: "viewer",
+    hidden: { table: "samples", field: "taken_by" },
   });
-  await splitBaseRole(db, owner, { baseId, userId: reader });
-  await setTableAcl(db, owner, {
-    userId: reader,
-    tableId: samples,
-    rowFilter: null,
-    // A field a rule does not name is hidden too.
-    columns: engine.table.columns.map(({ name }) => ({
-      column: name,
-      access: name === "taken_by" ? "hide" : "read",
-    })),
-  });
-  await addComment(db, {
-    tableId: samples,
-    rowId: corrected,
-    authorId: owner,
-    body: "Read again on the sheet: 8.4, not 84.",
+  await fillBase(db, owner, reader, {
+    template: OBSERVATION_BASE,
+    table: "conditions",
+    count: CONDITION_COUNT,
+    stepOf: conditionStep,
+    meaning: "Finding confirmed",
+    correction: {
+      row: CORRECTED_FINDING.condition,
+      values: { finding: CORRECTED_FINDING.read },
+      reason: "Typed as another finding",
+      comment: "Read again on the sheet: heartburn, not gastritis.",
+    },
+    hidden: { table: "people", field: "born" },
   });
   return "filled";
 }

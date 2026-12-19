@@ -157,7 +157,7 @@ export const USAGE = `Usage:
       scripts run.
   anygriddb demo
       For trying AnyGridDB (docker/compose.demo.yml): fills an instance
-      that has no account with a made-up base and two people, and says how
+      that has no account with two made-up bases and two people, and says how
       to sign in. Their password is DEMO_PASSWORD, or what the file
       DEMO_PASSWORD_FILE names holds. An instance in use is left as it is.
 
@@ -803,7 +803,7 @@ async function scriptsCheck(): Promise<number> {
   }
 }
 
-/** A made-up base on an instance nobody uses, and how to sign in to it. */
+/** Made-up bases on an instance nobody uses, and how to sign in to them. */
 async function demo(): Promise<number> {
   const password = secretFromEnv(process.env, "DEMO_PASSWORD");
   if (!password) {
@@ -824,8 +824,8 @@ async function demo(): Promise<number> {
 AnyGridDB is ready: ${address}
 Your browser warns once: the certificate is this instance's own.
 
-  ${DEMO_PEOPLE.owner.email}    owns the sample base
-  ${DEMO_PEOPLE.reader.email}  reads it, less one field
+  ${DEMO_PEOPLE.owner.email}    owns the sample bases
+  ${DEMO_PEOPLE.reader.email}  reads them, less one field on each
   password: ${password}
 
 To remove all of it: docker compose -p anygriddb-demo down --volumes

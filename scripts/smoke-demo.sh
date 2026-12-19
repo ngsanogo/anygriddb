@@ -51,7 +51,7 @@ bound="$(docker compose -p "$project" ps --format '{{.Ports}}' app)"
   fail "The demo answers elsewhere than on the loopback: $bound"
 
 # Each of its two people signs in, with no second factor to set up, and
-# finds the sample base.
+# finds both sample bases.
 ask() {
   curl --fail --silent --show-error --insecure --cookie "$work/cookies" \
     --cookie-jar "$work/cookies" "$address/trpc/$1" "${@:2}"
@@ -65,6 +65,8 @@ for person in demo reader; do
   answer="$(ask catalog.list)"
   [[ "$answer" == *'"name":"Water quality"'* ]] ||
     fail "$person@example.org does not find the sample base."
+  [[ "$answer" == *'"name":"Clinic observations"'* ]] ||
+    fail "$person@example.org does not find the clinic observations."
 done
 
 # Started again, it is the same demo.

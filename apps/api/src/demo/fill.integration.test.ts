@@ -20,6 +20,11 @@ import {
 } from "../trpc/caller.test-helpers.js";
 import { CORRECTED, SAMPLE_COUNT, sampleStep } from "./content.js";
 import { DEMO_PEOPLE, fillDemo } from "./fill.js";
+import {
+  CONDITION_COUNT,
+  CORRECTED_FINDING,
+  conditionStep,
+} from "./observations.js";
 
 const PASSWORD = "correct horse battery staple";
 
@@ -29,6 +34,8 @@ describe("a demo", () => {
   let owner: TestBrowser;
   let reader: TestBrowser;
   let samples = "";
+  let people = "";
+  let conditions = "";
   const browser = plainBrowsers(() => db);
 
   const read = async (who: TestBrowser) =>
@@ -53,9 +60,16 @@ describe("a demo", () => {
         await who.call().auth.login({ email, password: PASSWORD }),
       ).toMatchObject({ status: "session" });
     }
-    const [base] = await owner.call().catalog.list();
-    samples = base?.tables.find((table) => table.name === "Samples")?.id ?? "";
+    const bases = await owner.call().catalog.list();
+    const water = bases.find((base) => base.name === "Water quality");
+    const clinic = bases.find((base) => base.name === "Clinic observations");
+    samples = water?.tables.find((table) => table.name === "Samples")?.id ?? "";
+    people = clinic?.tables.find((table) => table.name === "People")?.id ?? "";
+    conditions =
+      clinic?.tables.find((table) => table.name === "Conditions")?.id ?? "";
     expect(samples).not.toBe("");
+    expect(people).not.toBe("");
+    expect(conditions).not.toBe("");
   }, 180_000);
 
   afterAll(async () => {
@@ -90,6 +104,30 @@ describe("a demo", () => {
     expect(await errorCode(owner.call().admin.audit({}))).toBe("access_denied");
   });
 
+  it("opens on its clinic findings, each along the circuit", async () => {
+    const rows = (
+      await owner.call().rows.read({
+        tableId: conditions,
+        sort: [{ column: "code", direction: "asc" }],
+        limit: 100,
+      })
+    ).rows;
+    expect(rows).toHaveLength(CONDITION_COUNT);
+    expect(rows.map((row) => row.ag_status)).toEqual(
+      rows.map((_, index) => conditionStep(index)),
+    );
+    expect(rows.every((row) => row.visit !== null)).toBe(true);
+    const corrected = rows[CORRECTED_FINDING.condition];
+    expect(corrected?.finding).toBe(CORRECTED_FINDING.read);
+    const { events } = await owner.call().rows.audit({
+      tableId: conditions,
+      recordId: String(corrected?.id),
+    });
+    expect(events.map((event) => event.reason)).toContain(
+      "Typed as another finding",
+    );
+  });
+
   it("never shows its reader who took a sample, nor lets them write", async () => {
     const [seen] = await read(reader);
     const [whole] = await read(owner);
@@ -104,6 +142,29 @@ describe("a demo", () => {
         reader.call().rows.insert({ tableId: samples, values: { code: "X" } }),
       ),
     ).toBe("access_denied");
+  });
+
+  it("never shows its reader the year a person was born", async () => {
+    const seen = (
+      await reader.call().rows.read({
+        tableId: people,
+        sort: [{ column: "code", direction: "asc" }],
+        limit: 100,
+      })
+    ).rows;
+    const whole = (
+      await owner.call().rows.read({
+        tableId: people,
+        sort: [{ column: "code", direction: "asc" }],
+        limit: 100,
+      })
+    ).rows;
+    expect(whole[0]).toHaveProperty("born");
+    expect(Object.keys(seen[0] ?? {}).sort()).toEqual(
+      Object.keys(whole[0] ?? {})
+        .filter((name) => name !== "born")
+        .sort(),
+    );
   });
 
   it("starts again as it was left, its passwords too", async () => {

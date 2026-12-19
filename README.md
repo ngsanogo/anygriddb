@@ -20,7 +20,7 @@ curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygri
   docker compose -f - run --rm -T demo
 ```
 
-It starts an instance on your own machine, fills it with the made-up samples shown above, and says how to sign in at `https://localhost:3000` (the browser warns of its certificate, which it made itself). To remove all of it: `docker compose -p anygriddb-demo down --volumes`. More in [`docs/operations.md`](docs/operations.md#try-it-first).
+It starts an instance on your own machine, fills it with two made-up bases, the samples shown above and the observations of a clinic, and says how to sign in at `https://localhost:3000` (the browser warns of its certificate, which it made itself). To remove all of it: `docker compose -p anygriddb-demo down --volumes`. More in [`docs/operations.md`](docs/operations.md#try-it-first).
 
 ## Install
 

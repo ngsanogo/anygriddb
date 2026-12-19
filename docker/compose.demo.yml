@@ -1,6 +1,6 @@
 # AnyGridDB to try, in one command: compose.yml with nothing to write first.
 # Its secrets are made at random on a volume of its own, it answers on this
-# machine alone, and it opens on a made-up base. scripts/demo-file.sh puts
+# machine alone, and it opens on made-up bases. scripts/demo-file.sh puts
 # the two files in one, which each release carries as anygriddb-demo.yml:
 #
 #   docker compose -f anygriddb-demo.yml run --rm -T demo

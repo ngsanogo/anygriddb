@@ -10,6 +10,9 @@ first.
 
 ### Added
 
+- The demonstration fills a second made-up base, Clinic observations: people,
+  visits, and findings of a clinic that does not exist. A reader of it is
+  never shown the year a person was born.
 - The interface and system mail speak German, Spanish, and Portuguese, beside
   English and French. A browser that asks for one of them gets it, and an
   instance's default language can be one of them. People who already picked a
