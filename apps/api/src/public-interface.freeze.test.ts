@@ -1,13 +1,15 @@
 /**
  * Holds the public interfaces to what 1.0 promises (ADR 0200): the REST API
- * and the administration API with their refusals, the webhooks, the MCP
- * tools, the operator commands, the environment variables, and the services
- * and volumes of the Compose files a release carries. Each is written as
- * facts, one a line, in `public-interface.freeze.txt`.
+ * and the administration API with their refusals, the filters they read,
+ * the webhooks and the other calls the instance signs, the MCP tools, the
+ * operator commands and how they end, the environment variables, and the
+ * services and volumes of the Compose files a release carries. Each is
+ * written as facts, one a line, in `public-interface.freeze.txt`.
  *
  * Held elsewhere: SCIM, whose names are its standard's, by `scim/`'s tests;
  * the files of a release, by `scripts/release-archive.test.mjs`; the
- * snapshots of before, by `packages/core/src/snapshot.test.ts`.
+ * snapshots of before, by `packages/core/src/snapshot.test.ts` and, as a
+ * published version wrote one, `data/published-snapshot.integration.test.ts`.
  *
  * A fact that goes is a break: from 1.0.0 on, a major version's alone, after
  * six months of deprecation. A new one is an addition, which any version may
@@ -20,18 +22,30 @@ import { join } from "node:path";
 import {
   apiReadSchema,
   apiWriteSchema,
+  DATE_MODES,
   ERRORS,
   FIELD_TYPES,
+  type FilterKind,
+  filterInputSchema,
+  filterOperatorsFor,
+  INSTANCE_EVENT_TYPES,
   takesApiWrites,
   WEBHOOK_EVENTS,
+  WITHIN_MODES,
 } from "@anygriddb/core";
 import type { McpServer } from "@modelcontextprotocol/server";
 import Fastify from "fastify";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { registerAdminApi } from "./admin-api.js";
-import { USAGE } from "./cli-commands.js";
+import { main, USAGE } from "./cli-commands.js";
+import {
+  COLLECTED_ACTIONS,
+  type CollectorPayload,
+  siemEvent,
+} from "./integrations/siem.js";
 import { registerPublicApiTools } from "./mcp/tools.js";
+import { type NotifyPayload, webhookBody } from "./notify/providers/webhook.js";
 import { signedHeaders } from "./outbound/index.js";
 import { API_ERROR, buildOpenApi } from "./public-api/openapi.js";
 import type { WebhookPayload } from "./webhooks.js";
@@ -183,6 +197,89 @@ function webhookFacts(): string[] {
   ];
 }
 
+/** What an event of the instance, and one of the sign-in trail, holds. */
+const CHANNEL_EVENT: Required<NotifyPayload> = {
+  id: "",
+  type: "",
+  at: "",
+  subject: "",
+  fields: {},
+  page: "",
+  endedAt: "",
+};
+const COLLECTED_EVENT: CollectorPayload = {
+  id: null,
+  action: "login_failure",
+  userId: null,
+  actorId: null,
+  method: null,
+  detail: null,
+  ip: null,
+  occurredAt: "",
+};
+
+/** The other calls the instance signs: a channel's, and a collector's. */
+function signedCallFacts(): string[] {
+  const sent = (body: string) => JSON.parse(body) as Json;
+  return [
+    ...INSTANCE_EVENT_TYPES.map((type) => `channel event ${type}`),
+    ...keysOf(sent(webhookBody(CHANNEL_EVENT)), "channel body"),
+    ...COLLECTED_ACTIONS.map((action) => `collector action ${action}`),
+    ...keysOf(sent(siemEvent(COLLECTED_EVENT).body), "collector body"),
+  ];
+}
+
+/** Every kind of field a filter reads: the compiler holds the list. */
+const FILTER_KINDS: Record<FilterKind, true> = {
+  text: true,
+  number: true,
+  boolean: true,
+  date: true,
+  datetime: true,
+  options: true,
+  users: true,
+  user: true,
+  files: true,
+  links: true,
+  array: true,
+};
+
+/**
+ * The filters a program writes: to the API, where one travels as a text no
+ * schema describes, they are told in words (`filterNote`).
+ */
+function filterFacts(): string[] {
+  const condition = { column: "f_due", op: "is_empty" };
+  const taken = {
+    "a group joined by and": { conjunction: "and", conditions: [condition] },
+    "a group joined by or": { conjunction: "or", conditions: [condition] },
+    "a group in a group": {
+      conjunction: "and",
+      conditions: [{ conjunction: "or", conditions: [condition] }],
+    },
+    "a day counted from today": {
+      conjunction: "and",
+      conditions: [{ ...condition, value: { mode: "days_ago", days: 7 } }],
+    },
+    "a day of its own": {
+      conjunction: "and",
+      conditions: [
+        { ...condition, value: { mode: "exact", date: "2026-12-31" } },
+      ],
+    },
+  };
+  return [
+    ...Object.entries(taken)
+      .filter(([, filter]) => filterInputSchema.safeParse(filter).success)
+      .map(([what]) => `filter takes ${what}`),
+    ...(Object.keys(FILTER_KINDS) as FilterKind[]).flatMap((kind) =>
+      filterOperatorsFor(kind).map((op) => `filter ${kind} ${op}`),
+    ),
+    ...DATE_MODES.map((mode) => `filter day ${mode}`),
+    ...WITHIN_MODES.map((mode) => `filter is_within ${mode}`),
+  ];
+}
+
 /** How the API reads and writes the values of each type of field. */
 function valueFacts(): string[] {
   return FIELD_TYPES.flatMap((fieldType) => {
@@ -229,6 +326,29 @@ function commandFacts(): string[] {
     });
 }
 
+/**
+ * How a command ends, for the script that runs it: one of each kind, none
+ * of which reaches a database (port 9 takes no connection).
+ */
+async function exitFacts(): Promise<string[]> {
+  vi.stubEnv("DATABASE_URL", "postgres://grid@127.0.0.1:9/grid");
+  for (const stream of [process.stdout, process.stderr]) {
+    vi.spyOn(stream, "write").mockReturnValue(true);
+  }
+  const ends: Record<string, string[]> = {
+    "that did what it was asked": ["version"],
+    "that failed": ["install-token"],
+    "that is none of these": ["nothing"],
+    "given an option it does not take": ["version", "--nothing"],
+    "given less than it needs": ["storage", "migrate"],
+  };
+  const facts: string[] = [];
+  for (const [what, argv] of Object.entries(ends)) {
+    facts.push(`command ${what} exits ${String(await main(argv))}`);
+  }
+  return facts;
+}
+
 /** The Compose files a release carries (`scripts/release-archive.sh`). */
 const COMPOSE_FILES = [
   "compose.yml",
@@ -249,6 +369,19 @@ const OF_THE_BUILD = new Set([
 
 const docker = (file: string) =>
   readFileSync(join(ROOT, "docker", file), "utf8");
+
+/** The scripts an operator runs, with what each reads from its caller. */
+const SCRIPTS = ["backup.sh", "restore.sh", "upgrade-postgres.sh"];
+
+function scriptFacts(): string[] {
+  return SCRIPTS.flatMap((file) => {
+    const script = readFileSync(join(ROOT, "scripts", file), "utf8");
+    const read = script.matchAll(/\$\{([A-Z][A-Z0-9_]+):?[-?]/g);
+    return [...new Set([...read].map(([, name = ""]) => name))].map(
+      (name) => `script ${file} reads ${name}`,
+    );
+  });
+}
 
 /** The variables an operator sets, and the parts of the stack they run. */
 function installationFacts(): string[] {
@@ -277,16 +410,25 @@ function installationFacts(): string[] {
 }
 
 describe("the public interfaces", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
   it("keep every fact they were published with", async () => {
     const now = [
       ...documentFacts(REST, "rest"),
       ...(await administrationFacts()),
       ...valueFacts(),
+      ...filterFacts(),
       ...toolFacts(),
       ...refusalFacts(),
       ...webhookFacts(),
+      ...signedCallFacts(),
       ...commandFacts(),
+      ...(await exitFacts()),
       ...installationFacts(),
+      ...scriptFacts(),
     ];
     if (process.env.FREEZE_WRITE) {
       writeFileSync(FILE, `${now.join("\n")}\n`);
