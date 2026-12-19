@@ -73,7 +73,7 @@ export function FormatRulesEditor(props: {
         <p className="mb-3 text-sm text-muted-foreground">
           {t`The first rule that matches sets each part of the style.`}
         </p>
-        <ul className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
+        <ul className="flex flex-col gap-3 sm:max-h-[60vh] sm:overflow-y-auto">
           {draft.map((rule, index) => {
             const painted = rule.fields === "row" ? [] : rule.fields;
             return (
