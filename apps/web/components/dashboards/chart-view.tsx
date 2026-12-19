@@ -300,6 +300,13 @@ export function ChartView(props: {
     (row) => row.id,
   );
   const single = data.series.length === 1;
+  if (data.categories.length === 0) {
+    return (
+      <p className="flex h-full items-center text-sm text-muted-foreground">
+        {t`No row to count.`}
+      </p>
+    );
+  }
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
       {single || asTable ? null : (

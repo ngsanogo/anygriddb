@@ -10,6 +10,7 @@ import { signInWithPasskey } from "../../lib/webauthn";
 import { useLingui } from "@lingui/react/macro";
 import { refusedAs, useErrorText } from "../../lib/errors";
 import { looksLikeAddress, useNeeds } from "../../lib/form-needs";
+import { LoadFailed } from "../shell/load-failed";
 import { AuthFrame } from "./auth-frame";
 
 /**
@@ -128,6 +129,21 @@ export function AuthPage({
   const [methods, setMethods] = useState<Array<"totp" | "webauthn" | "email">>(
     [],
   );
+  /** Left the second step: the password form shows again. */
+  const [leftSecond, setLeftSecond] = useState(false);
+  const challenge = useQuery({
+    ...api.auth.challenge.queryOptions(),
+    enabled: secondStep,
+  });
+  const factors =
+    methods.length > 0
+      ? methods
+      : secondStep &&
+          !leftSecond &&
+          challenge.data &&
+          challenge.data.methods.length > 0
+        ? challenge.data.methods
+        : [];
   const [code, setCode] = useState("");
   const [backup, setBackup] = useState("");
   /** A code by email: whether one was asked for, and what is typed. */
@@ -143,9 +159,19 @@ export function AuthPage({
   /** The address a sign-up's link was mailed to (ADR 0058). */
   const [awaiting, setAwaiting] = useState("");
   const finishing = useRef(false);
+  const challengeGone =
+    secondStep &&
+    !leftSecond &&
+    challenge.isSuccess &&
+    (!challenge.data || challenge.data.methods.length === 0);
   const shownError =
     needs.said ??
-    (error || (refused ? errorText({ reason: { code: refused } }) : ""));
+    (error ||
+      (secondStep && challenge.isError ? errorText(challenge.error) : "") ||
+      (challengeGone
+        ? errorText({ reason: { code: "challenge_expired" } })
+        : "") ||
+      (refused ? errorText({ reason: { code: refused } }) : ""));
   const minLength = instance.data?.passwordMinLength ?? 12;
   // The sign-in form never waits on the policy; the sign-up form does.
   const view =
@@ -156,16 +182,6 @@ export function AuthPage({
           needsMail: signupNeedsMail(instance.data?.signupNeedsMail, next),
         })
       : "form";
-
-  // The second step a single sign-on left to do (ADR 0043).
-  useEffect(() => {
-    if (!secondStep) return;
-    void trpc.auth.challenge.query().then((challenge) => {
-      if (challenge && challenge.methods.length > 0) {
-        setMethods(challenge.methods);
-      }
-    });
-  }, [secondStep]);
 
   useEffect(() => {
     if (session.data && !finishing.current) {
@@ -200,7 +216,7 @@ export function AuthPage({
       // The server forgets a sign-in left at its second step too long, or
       // after too many wrong codes: none is taken any more, so the page
       // goes back to the first step and says why.
-      const over = methods.length > 0 && refusedAs(cause, "unauthenticated");
+      const over = factors.length > 0 && refusedAs(cause, "unauthenticated");
       if (over) leaveSecondStep();
       setError(
         errorText(over ? { reason: { code: "challenge_expired" } } : cause),
@@ -214,6 +230,7 @@ export function AuthPage({
   }
 
   function leaveSecondStep() {
+    setLeftSecond(true);
     setMethods([]);
     setUseBackup(false);
     setCode("");
@@ -359,7 +376,23 @@ export function AuthPage({
             {t`Back to sign-in`}
           </button>
         </form>
-      ) : methods.length > 0 ? (
+      ) : secondStep &&
+        !leftSecond &&
+        challenge.isPending &&
+        factors.length === 0 ? (
+        <Loading className="flex flex-col gap-3">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-9" />
+          <Skeleton className="h-9" />
+        </Loading>
+      ) : secondStep && !leftSecond && challenge.isError ? (
+        <div className="flex flex-col gap-3">
+          <h1 className="text-display font-semibold">{t`Second factor`}</h1>
+          <Button type="button" onClick={() => void challenge.refetch()}>
+            {t`Try again`}
+          </Button>
+        </div>
+      ) : factors.length > 0 ? (
         useBackup ? (
           <form
             className="flex flex-col gap-3"
@@ -401,7 +434,7 @@ export function AuthPage({
         ) : (
           <div className="flex flex-col gap-4">
             <h1 className="text-display font-semibold">{t`Second factor`}</h1>
-            {methods.includes("totp") ? (
+            {factors.includes("totp") ? (
               <form
                 className="flex flex-col gap-2"
                 onSubmit={(event) => {
@@ -426,7 +459,7 @@ export function AuthPage({
                 </Button>
               </form>
             ) : null}
-            {methods.includes("email") ? (
+            {factors.includes("email") ? (
               // Nothing is mailed until the person asks: the field for
               // the code comes with the code.
               <form
@@ -461,7 +494,7 @@ export function AuthPage({
                 <Button
                   type="button"
                   variant={
-                    emailSent || methods.length > 1 ? "outline" : "default"
+                    emailSent || factors.length > 1 ? "outline" : "default"
                   }
                   disabled={busy}
                   onClick={() =>
@@ -479,7 +512,7 @@ export function AuthPage({
                 </Button>
               </form>
             ) : null}
-            {methods.includes("webauthn") ? (
+            {factors.includes("webauthn") ? (
               <Button
                 variant="outline"
                 disabled={busy}
@@ -503,7 +536,7 @@ export function AuthPage({
                 setError("");
               }}
             >
-              {methods.includes("totp")
+              {factors.includes("totp")
                 ? t`Lost your authenticator? Use a backup code`
                 : t`Cannot get a code? Use a backup code`}
             </button>
@@ -638,6 +671,9 @@ export function AuthPage({
               </Button>
             </>
           )}
+          {providers.isError ? (
+            <LoadFailed error={providers.error} part />
+          ) : null}
           {providers.data?.oidc ? (
             <Button variant="outline" asChild>
               <a href={`/auth/oidc/start`}>

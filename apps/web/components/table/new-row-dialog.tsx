@@ -14,6 +14,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { useEffect, useState, type SubmitEvent } from "react";
+import { useErrorText } from "../../lib/errors";
 import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn } from "../../lib/types";
 import { isComputedField, isLinkField } from "../fields/field-meta";
@@ -84,6 +85,7 @@ function LinkInput(props: {
   onChange: (id: string) => void;
 }) {
   const { t } = useLingui();
+  const errorText = useErrorText();
   const api = useTRPC();
   const { table } = useTable();
   const [query, setQuery] = useState("");
@@ -124,6 +126,18 @@ function LinkInput(props: {
             <Loading>
               <SkeletonText lines={2} />
             </Loading>
+          </li>
+        ) : null}
+        {candidates.isError && !candidates.data ? (
+          <li className="p-2 text-xs text-danger">
+            {errorText(candidates.error)}
+          </li>
+        ) : null}
+        {!candidates.isLoading &&
+        !candidates.isError &&
+        (candidates.data?.rows.length ?? 0) === 0 ? (
+          <li className="p-2 text-xs text-muted-foreground">
+            {t`No matching row`}
           </li>
         ) : null}
         {(candidates.data?.rows ?? []).map((item) => (
@@ -182,7 +196,7 @@ export function NewRowDialog(props: {
   onCreate: (values: Record<string, unknown>) => Promise<string | undefined>;
 }) {
   const { t } = useLingui();
-  const { people, locale, table } = useTable();
+  const { people, peopleFailed, locale, table } = useTable();
   const fields = newRowFields(props.columns, props.external);
   const [values, setValues] = useState<Record<string, Draft>>(() =>
     draftsOf(props.initial ?? {}),
@@ -305,6 +319,7 @@ export function NewRowDialog(props: {
                   }
                   onChange={(value) => answer(column.name, value)}
                   people={people}
+                  peopleFailed={peopleFailed}
                 />
               )}
             </FormField>

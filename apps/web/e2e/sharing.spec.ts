@@ -556,6 +556,10 @@ test("an owner shares a whole base read-only, and anyone with the link reads it"
   await reader.goto(`/s/${token}`);
   const cards = reader.getByRole("region", { name: "Rows" });
   await expect(cards.getByText("Card 1", { exact: true })).toBeVisible();
+  await reader.getByLabel("Search").fill("zzzz-no-such-card");
+  await expect(reader.getByText("No row matches this search.")).toBeVisible();
+  await reader.getByLabel("Search").fill("");
+  await expect(cards.getByText("Card 1", { exact: true })).toBeVisible();
   expect(await accessibilityViolations(reader)).toEqual([]);
   await expect(
     cards.getByText("Card 60", { exact: true }),
@@ -685,7 +689,7 @@ test("a link asks its password, and says when guesses have locked it", async ({
   const someone = await browser.newContext(from("198.51.100.65"));
   const reader = await someone.newPage();
   const give = async (typed: string) => {
-    await reader.getByLabel("This share is password protected.").fill(typed);
+    await reader.getByLabel("This link is password protected.").fill(typed);
     await reader.getByRole("button", { name: "Open", exact: true }).click();
   };
   await reader.goto(`/s/${open.token}`);
@@ -696,7 +700,7 @@ test("a link asks its password, and says when guesses have locked it", async ({
   await expect(reader.getByRole("heading", { name: "Guarded" })).toBeVisible();
 
   await reader.goto(`/s/${guessed.token}`);
-  const asked = reader.getByLabel("This share is password protected.");
+  const asked = reader.getByLabel("This link is password protected.");
   await expect(asked).toBeVisible();
   let locked = false;
   for (let guess = 0; guess < 30 && !locked; guess += 1) {

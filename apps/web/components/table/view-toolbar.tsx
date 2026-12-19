@@ -99,6 +99,13 @@ export function ViewToolbar(props: {
   const { config, columns, onPatch } = props;
   const [draft, setDraft] = useFilterDraft(config.filter);
   const [searchText, setSearchText] = useState(props.search);
+  // Clear search, on an empty view, empties the query the page holds: the
+  // box follows it, or it would still show the words that found nothing.
+  const [seenSearch, setSeenSearch] = useState(props.search);
+  if (props.search !== seenSearch) {
+    setSeenSearch(props.search);
+    if (props.search === "") setSearchText("");
+  }
   const [rulesOpen, setRulesOpen] = useState(false);
   const [formatOpen, setFormatOpen] = useState(false);
   const formatOn = (config.format?.length ?? 0) > 0;

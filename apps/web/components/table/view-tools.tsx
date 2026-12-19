@@ -246,7 +246,7 @@ export function FilterControl(props: {
                 props.onDisabled(event.target.checked ? true : null)
               }
             />
-            {t`Temporarily disable filters`}
+            {t`Disable filters`}
           </label>
           <div className="flex gap-2">
             <Button
@@ -329,7 +329,7 @@ export function ActiveFilters(props: {
             </button>
             <button
               type="button"
-              className="px-1 py-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="inline-flex min-h-6 min-w-6 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label={t`Remove filter`}
               onClick={() =>
                 props.onFilter(withoutChip(props.filter, chip.index))
@@ -411,8 +411,8 @@ export function LevelsControl(props: {
                   })
                 }
               >
-                <option value="asc">A → Z</option>
-                <option value="desc">Z → A</option>
+                <option value="asc">{t`A → Z`}</option>
+                <option value="desc">{t`Z → A`}</option>
               </Select>
               <Button
                 size="icon"
@@ -427,7 +427,10 @@ export function LevelsControl(props: {
             </li>
           ))}
         </ul>
-        {levels.length < props.max ? (
+        {levels.length < props.max &&
+        fields.some(
+          (item) => !levels.some((level) => level.column === item.name),
+        ) ? (
           <Button
             size="xs"
             variant="ghost"

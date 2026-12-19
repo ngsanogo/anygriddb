@@ -1078,6 +1078,8 @@ export function stepError(error: unknown): string {
     ) {
       return error.message;
     }
+    if (error.message === "SMTP not configured")
+      return "Mail is not configured";
     if (error.message === "Invalid webhook") return "Invalid email settings";
   }
   return failureText(error);

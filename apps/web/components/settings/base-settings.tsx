@@ -4,7 +4,9 @@ import {
   Button,
   Input,
   Label,
+  Loading,
   Select,
+  SkeletonRows,
   Textarea,
   Tooltip,
 } from "@anygriddb/ui";
@@ -198,6 +200,11 @@ export function BaseSettings({ baseId }: { baseId: string }) {
               (read) => read.isError && !read.data,
             ) ? (
               <LoadFailed error={members.error ?? openAccess.error} part />
+            ) : null}
+            {members.isLoading ? (
+              <Loading>
+                <SkeletonRows rows={3} />
+              </Loading>
             ) : null}
             <ul className="divide-y divide-border">
               {(members.data ?? []).map((member) => (
@@ -428,16 +435,25 @@ export function BaseSettings({ baseId }: { baseId: string }) {
           title={t`Webhooks`}
           description={t`A signed HTTPS call (Standard Webhooks) or an email, on every write.`}
         >
-          {base.tables.map((table) => (
-            <div key={table.id} className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium">{table.name}</h3>
-              <WebhooksPanel
-                tableId={table.id}
-                columns={table.columns}
-                people={people}
-              />
-            </div>
-          ))}
+          {collaborators.isError && !collaborators.data ? (
+            <LoadFailed error={collaborators.error} part />
+          ) : null}
+          {base.tables.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t`Add a table before adding a webhook.`}
+            </p>
+          ) : (
+            base.tables.map((table) => (
+              <div key={table.id} className="flex flex-col gap-2">
+                <h3 className="text-sm font-medium">{table.name}</h3>
+                <WebhooksPanel
+                  tableId={table.id}
+                  columns={table.columns}
+                  people={people}
+                />
+              </div>
+            ))
+          )}
         </RuledSection>
       ) : null}
       <BaseMutes baseId={baseId} tables={base.tables} />
@@ -580,6 +596,7 @@ function PendingInvitations({ baseId }: { baseId: string }) {
             <Button
               size="xs"
               variant="ghost"
+              aria-label={t`Revoke the invitation to ${{ email: invitation.email }}`}
               onClick={async () => {
                 try {
                   await trpc.catalog.revokeInvitation.mutate({
@@ -661,6 +678,13 @@ function TableAccess({
     (read) => read.isError && !read.data,
   );
   if (unread) return <LoadFailed error={unread.error} part />;
+  if (!access.data) {
+    return (
+      <Loading>
+        <SkeletonRows rows={2} />
+      </Loading>
+    );
+  }
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-sm font-medium">{name}</h3>

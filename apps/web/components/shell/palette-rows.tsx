@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { useCatalog } from "../../lib/session";
 import { useTRPC } from "../../lib/trpc";
 
 /** What the server asks of a search: fewer characters match too much. */
@@ -86,6 +87,9 @@ export function PaletteResults(props: {
   const { t } = useLingui();
   const navigate = useNavigate();
   const typed = useCommandSearch().trim();
+  const catalog = useCatalog();
+  const catalogFailed = catalog.isError && !catalog.data;
+  const catalogPending = !catalog.data && !catalog.isError;
   const rows = useRowSearch(props.baseId, props.searches, typed);
   const hits = rows.state === "done" ? rows.hits : [];
   // What the search of rows says besides its rows, if anything.
@@ -134,7 +138,11 @@ export function PaletteResults(props: {
       </CommandList>
       <CommandStatus
         empty={
-          rows.state === "searching" ? (
+          catalogFailed ? (
+            t`Bases and tables could not be read.`
+          ) : catalogPending ? (
+            t`Loading`
+          ) : rows.state === "searching" ? (
             t`Searching rows…`
           ) : (
             <span className="block px-2 py-4">
@@ -148,7 +156,15 @@ export function PaletteResults(props: {
             </span>
           )
         }
-        note={rows.state === "searching" ? t`Searching rows…` : note}
+        note={
+          catalogFailed
+            ? t`Bases and tables could not be read.`
+            : catalogPending
+              ? t`Loading`
+              : rows.state === "searching"
+                ? t`Searching rows…`
+                : note
+        }
       />
     </>
   );

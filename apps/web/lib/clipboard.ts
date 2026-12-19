@@ -39,14 +39,21 @@ async function copyText(text: string): Promise<boolean> {
   return copyBySelection(text);
 }
 
-/** Copies, then says whether it worked: `done` on success. */
-export function useCopy(): (text: string, done?: string) => void {
+/**
+ * Copies, then says whether it worked: `done` on success, as a warning
+ * when what is copied makes up for something that did not go.
+ */
+export function useCopy(): (
+  text: string,
+  done?: string,
+  tone?: "success" | "warning",
+) => void {
   const { t } = useLingui();
   return useCallback(
-    (text: string, done?: string) => {
+    (text: string, done?: string, tone: "success" | "warning" = "success") => {
       void copyText(text).then((copied) => {
         if (copied) {
-          toast.success(done ?? t`Copied`);
+          toast[tone](done ?? t`Copied`);
         } else {
           toast.error(
             t`The browser refused to copy: select the text and copy it.`,

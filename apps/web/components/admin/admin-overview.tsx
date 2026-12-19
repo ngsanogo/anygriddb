@@ -195,7 +195,7 @@ export function AdminOverview() {
         other: "bases without an active owner",
       }),
       t`Nobody can manage them: every owner's account is disabled, or there is none.`,
-      <Link to="/admin/bases" className={open}>
+      <Link to="/admin/bases" search={{ ownerless: "yes" }} className={open}>
         {t`See the bases`}
       </Link>,
     );

@@ -131,6 +131,11 @@ export function NotificationPreferences() {
                   <button
                     type="button"
                     className="text-xs underline"
+                    aria-label={t`Remove the mute on ${{
+                      place: mute.tableName
+                        ? `${mute.baseName ?? "—"} / ${mute.tableName}`
+                        : (mute.baseName ?? "—"),
+                    }}`}
                     onClick={() =>
                       void run(async () => {
                         await trpc.notifications.removeMute.mutate({

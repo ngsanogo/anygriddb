@@ -1,4 +1,4 @@
-import { Button } from "@anygriddb/ui";
+import { Button, Input, Label } from "@anygriddb/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -43,16 +43,16 @@ export function NewWorkspacePage() {
             });
         }}
       >
-        <label className="flex flex-col gap-1 text-sm">
-          {t`Name`}
-          <input
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="workspace-name">{t`Name`}</Label>
+          <Input
+            id="workspace-name"
             required
             value={name}
             maxLength={80}
             onChange={(event) => setName(event.target.value)}
-            className="h-9 rounded-md border border-border bg-card px-2"
           />
-        </label>
+        </div>
         {error ? (
           <p className="text-sm text-danger" role="alert">
             {error}

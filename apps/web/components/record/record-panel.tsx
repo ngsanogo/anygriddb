@@ -673,6 +673,8 @@ function History({ row }: { row: RowItem }) {
         <li>
           <LoadFailed error={audit.error} part />
         </li>
+      ) : events.length === 0 ? (
+        <li className="text-sm text-muted-foreground">{t`No changes yet.`}</li>
       ) : null}
       {events.map((event, index) => {
         const before = (event.oldValue ?? {}) as Record<string, unknown>;

@@ -61,6 +61,8 @@ type DatePickerProps = {
   isRequired?: boolean;
   /** Its value is refused: drawn so, and said so to assistive technology. */
   isInvalid?: boolean;
+  /** Shown, and not changed. */
+  isDisabled?: boolean;
   /** `cell` covers a grid cell; `field` sits in a form. */
   variant?: "cell" | "field";
   className?: string;
@@ -96,6 +98,7 @@ export function DatePicker(props: DatePickerProps) {
       aria-describedby={props["aria-describedby"]}
       isRequired={props.isRequired}
       isInvalid={props.isInvalid}
+      isDisabled={props.isDisabled}
       shouldForceLeadingZeros
       // In a cell, the field grows past a narrow column to show it all.
       className={cn(cell && "h-full min-w-full w-max", props.className)}
@@ -105,7 +108,7 @@ export function DatePicker(props: DatePickerProps) {
           "flex items-center gap-1 bg-card text-sm text-foreground",
           cell
             ? "h-full w-full gap-2 border-2 border-primary px-2 shadow-lg"
-            : "h-9 w-full rounded-md border border-border px-2.5 data-[focus-within]:outline-2 data-[focus-within]:outline-ring data-[invalid]:border-danger",
+            : "h-9 w-full rounded-md border border-border px-2.5 data-[focus-within]:outline-2 data-[focus-within]:outline-ring data-[invalid]:border-danger data-[disabled]:opacity-60",
         )}
       >
         <DateInput

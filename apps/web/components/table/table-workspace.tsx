@@ -15,6 +15,7 @@ import type { FieldEditorTarget } from "../fields/field-editor";
 import { useCircuitStates } from "../fields/use-row-states";
 import { GridTips } from "../grid/grid-tips";
 import { GridView } from "../grid/grid-view";
+import { LaterRowsError, RowsError } from "../grid/rows-error";
 import { RecordPanel } from "../record/record-panel";
 import { LoadFailed } from "../shell/load-failed";
 import { NotShared } from "../shell/not-shared";
@@ -23,7 +24,8 @@ import { RowCards } from "../views/row-cards";
 import type { ViewProps } from "../views/view-common";
 import { DEFAULT_FROZEN, orderColumns, visibleColumns } from "./column-layout";
 import { EmptyTableHint } from "./empty-table-hint";
-import { emptyTableHint } from "./empty-table-hint-model";
+import { emptyTableHint, type EmptyStartPlace } from "./empty-table-hint-model";
+import { stackField } from "./field-roles";
 import {
   aggregatePatch,
   fieldMenuPatch,
@@ -76,7 +78,7 @@ type TableWorkspaceProps = {
   baseId: string;
   tableId: string;
   viewId?: string;
-  /** A record to open in the side panel on arrival. */
+  /** A record to open in the side panel, from a link or a notification. */
   rowId?: string;
 };
 
@@ -190,7 +192,29 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const people = new Map<string, Collaborator>(
     (collaborators.data?.users ?? []).map((person) => [person.id, person]),
   );
-  const rowsById = new Map(rows.loadedRows().map((row) => [row.id, row]));
+  // The row open in the panel. One opened by its address may sit outside
+  // the pages read: the panel holds it, and a change or a copy of it starts
+  // from there.
+  const loaded = rows.loadedRows();
+  const loadedById = new Map(loaded.map((row) => [row.id, row]));
+  const forgetRow = () =>
+    void navigate({
+      to: "/b/$baseId/t/$tableId/{-$viewId}",
+      params: { baseId, tableId, viewId },
+      search: {},
+      replace: true,
+    });
+  const record = useRecordPanel({
+    tableId,
+    initial: rowId,
+    onLeaveInitial: forgetRow,
+    rowsById: loadedById,
+    loaded,
+  });
+  const rowsById =
+    record.row && !loadedById.has(record.row.id)
+      ? new Map([...loadedById, [record.row.id, record.row]])
+      : loadedById;
   const states = useCircuitStates(tableId);
   const aggregates = useAggregates({
     tableId,
@@ -232,14 +256,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const { addRow, deleteRows, duplicateRows, insertRows, moveRows } = writes;
   useUndoKeys(writes.undo, writes.redo);
 
-  // The row open in the panel, and a row being added.
-  const loaded = rows.loadedRows();
-  const record = useRecordPanel({
-    tableId,
-    initial: rowId,
-    rowsById,
-    loaded,
-  });
+  // A row being added.
   // A client's table checks a new row as a whole, and a table with a
   // required field refuses an empty one: the row is filled first.
   const fillFirst =
@@ -251,21 +268,35 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     start: read.newRowValues,
   });
 
-  // What an empty grid says under its last line.
-  const hint = emptyTableHint({
-    total: rows.total,
-    loading: rows.loading,
-    grouped: groupBy.length > 0,
-    searched: search.trim() !== "",
-    // A filter the view cannot apply keeps every row out: the table is
-    // not empty for that.
-    filtered:
-      rows.viewFilterBroken !== undefined ||
-      (!config.filtersDisabled && (config.filter?.conditions.length ?? 0) > 0),
-    canAdd,
-    canImport: rights.import,
-  });
-
+  // What an empty view says: under the grid's last line, or above every
+  // other drawing of the rows (a phone's cards, a kanban, a gallery…).
+  // A calendar, a timeline and a map read only part of the view: a month,
+  // a period, the rows that have a place. Their total of zero is not an
+  // empty table, and they already say what they hold.
+  const scopedRead =
+    viewType === "calendar" || viewType === "timeline" || viewType === "map";
+  // A kanban with no field to stack by asks for that field: starting a
+  // card would not show it.
+  const kanbanUnready =
+    viewType === "kanban" && !stackField(config, allColumns);
+  const hint =
+    scopedRead || kanbanUnready
+      ? null
+      : emptyTableHint({
+          total: rows.total,
+          loading: rows.loading,
+          failed: Boolean(rows.error),
+          grouped: groupBy.length > 0,
+          searched: search.trim() !== "",
+          // A filter the view cannot apply keeps every row out: the table is
+          // not empty for that.
+          filtered:
+            rows.viewFilterBroken !== undefined ||
+            (!config.filtersDisabled &&
+              (config.filter?.conditions.length ?? 0) > 0),
+          canAdd,
+          canImport: rights.import,
+        });
   // The dialogs the page opens.
   const [dialog, setDialog] = useState<TableDialog | null>(null);
   const editField = (target: FieldEditorTarget) =>
@@ -284,6 +315,26 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
         ? navigate({ to: "/b/$baseId/t/$tableId/circuit", params })
         : navigate({ to: "/b/$baseId/t/$tableId/import", params }));
   };
+  const startPlace: EmptyStartPlace =
+    isGrid && !narrow
+      ? "line-above"
+      : viewType === "kanban" || viewType === "gallery"
+        ? "add-card"
+        : "add-row";
+  const emptyHint = hint ? (
+    <EmptyTableHint
+      hint={hint}
+      canImport={rights.import}
+      onImport={() => openPage("import")}
+      hasSearch={search.trim() !== ""}
+      hasFilters={
+        !config.filtersDisabled && (config.filter?.conditions.length ?? 0) > 0
+      }
+      onClearSearch={() => setSearch("")}
+      onClearFilters={() => void patchView({ filter: null })}
+      startPlace={startPlace}
+    />
+  ) : null;
   const [filterOpen, setFilterOpen] = useState(false);
   const fields = useFieldChanges({ tableId, refreshRows: rows.refresh });
   // A print and a file hold what the page shows.
@@ -356,6 +407,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     role,
     view: activeView ?? null,
     people,
+    peopleFailed: collaborators.isError && !collaborators.data,
     locale,
     search,
     updateCells: (updates) => writes.updateCells(updates),
@@ -379,6 +431,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     allColumns: ordered,
     config,
     canEdit: writable,
+    canAdd,
     onPatch: (patch: ViewPatch) => void patchView(patch),
     // A form fills its own fields; a card or a day added elsewhere opens
     // the new row with what it already knows.
@@ -411,6 +464,11 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
         />
         {table.external ? (
           <CopyNote external={table.external} locale={locale} />
+        ) : null}
+        {collaborators.isError && !collaborators.data ? (
+          <div className="border-b border-border px-4 py-2">
+            <LoadFailed error={collaborators.error} part />
+          </div>
         ) : null}
         <ViewToolbar
           config={config}
@@ -519,6 +577,14 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
           data-tour-anchor="rows"
         >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {emptyHint && viewType !== "form" && !(isGrid && !narrow) ? (
+              <div className="shrink-0 border-b border-border px-4 py-3">
+                {emptyHint}
+              </div>
+            ) : null}
+            {rows.moreError && !rows.error && viewType !== "form" ? (
+              <LaterRowsError error={rows.moreError} onRetry={rows.refresh} />
+            ) : null}
             {isGrid && narrow && rows.loading ? (
               // A phone draws the grid's rows as cards: their shape waits.
               <Loading className="flex flex-col gap-3 overflow-hidden p-3">
@@ -526,6 +592,12 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                   <Skeleton key={card} className="h-24 rounded-md" />
                 ))}
               </Loading>
+            ) : isGrid && narrow && rows.error ? (
+              <RowsError
+                error={rows.error}
+                onRetry={rows.refresh}
+                tableId={table.external ? table.id : undefined}
+              />
             ) : isGrid && narrow ? (
               <RowCards {...viewProps} groupBy={groupBy} canAdd={canAdd} />
             ) : isGrid ? (
@@ -544,27 +616,13 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                 tableKeepsValues={!external || external.enrichable}
                 aggregations={aggregates.aggregations}
                 aggregateValues={aggregates.values}
+                aggregatesFailed={aggregates.failed}
                 presence={presence.filter(
                   (peer) => peer.viewId === activeView?.id,
                 )}
                 onActiveCell={onActiveCell}
                 onAddRow={newRow.addInGrid}
-                emptyHint={
-                  hint ? (
-                    <EmptyTableHint
-                      hint={hint}
-                      canImport={rights.import}
-                      onImport={() => openPage("import")}
-                      hasSearch={search.trim() !== ""}
-                      hasFilters={
-                        !config.filtersDisabled &&
-                        (config.filter?.conditions.length ?? 0) > 0
-                      }
-                      onClearSearch={() => setSearch("")}
-                      onClearFilters={() => void patchView({ filter: null })}
-                    />
-                  ) : null
-                }
+                emptyHint={emptyHint}
                 onInsertRows={async (list) => {
                   await insertRows(list);
                 }}
@@ -596,6 +654,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                 read={read}
                 clientTableId={table.external ? table.id : undefined}
                 canAdd={canAdd}
+                canDesign={settings.editable}
               />
             )}
           </div>
@@ -607,9 +666,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
               onPrevious={record.previous}
               onNext={record.next}
               onDuplicate={
-                canAdd && rowsById.has(openRow.id)
-                  ? () => void duplicateRows([openRow.id])
-                  : undefined
+                canAdd ? () => void duplicateRows([openRow.id]) : undefined
               }
               onDelete={
                 canDelete
@@ -620,6 +677,32 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                   : undefined
               }
             />
+          ) : record.unread || record.missing || record.waiting ? (
+            <aside
+              className="flex w-[26rem] max-w-full shrink-0 flex-col border-l border-border bg-card max-md:w-full"
+              aria-label={t`Row details`}
+            >
+              <div className="flex flex-1 flex-col items-start gap-3 p-4">
+                {record.waiting ? (
+                  <Loading>
+                    <p className="text-sm text-muted-foreground">
+                      {t`Opening the row…`}
+                    </p>
+                  </Loading>
+                ) : record.unread ? (
+                  <LoadFailed error={record.unread} part />
+                ) : (
+                  <p className="text-sm text-muted-foreground" role="status">
+                    {t`This row could not be opened.`}
+                  </p>
+                )}
+                {record.waiting ? null : (
+                  <Button size="sm" variant="outline" onClick={record.close}>
+                    {t`Close`}
+                  </Button>
+                )}
+              </div>
+            </aside>
           ) : null}
         </div>
       </div>

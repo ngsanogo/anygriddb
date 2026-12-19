@@ -162,7 +162,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   formula_column_is_computed: msg`This field is computed`,
   formula_too_large: msg`Formula too long`,
   circular_formula: msg`Circular formula: it depends on itself`,
-  unknown_field: msg`Unknown column`,
+  unknown_field: msg`Unknown field`,
   unknown_function: msg`Unknown function`,
   invalid_arguments: msg`Invalid arguments for`,
   unexpected_character: msg`Unexpected character`,

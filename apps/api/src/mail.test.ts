@@ -86,6 +86,16 @@ describe("sendMail", () => {
     expect(mail.from).toContain("<no-reply@example.org>");
   });
 
+  it("refuses to send when mail is not set up", async () => {
+    await expect(
+      sendMail({ SMTP_HOST: "", SMTP_PORT: 25, SMTP_FROM: "" }, NOBODY, {
+        to: "ada@example.org",
+        subject: "Test",
+        text: "Hello.",
+      }),
+    ).rejects.toMatchObject({ code: "smtp_not_configured" });
+  });
+
   it("sends the bare address and the text as written with no voice", async () => {
     await sendMail(config(), NOBODY, {
       to: "linus@example.org",

@@ -98,7 +98,7 @@ export function BaseHome({ baseId }: { baseId: string }) {
           className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-rule bg-head px-3 py-1.5 text-sm font-medium text-foreground hover:border-strong-border hover:bg-muted"
         >
           <Code2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-          {t`API`}
+          {t`API and documentation`}
         </Link>
         <Link
           to="/b/$baseId/settings"

@@ -37,7 +37,7 @@ export function NotificationsTab() {
     (read) => read.isError && !read.data,
   );
   if (failed) return <LoadFailed error={failed.error} />;
-  if (!providers.data || !list.data)
+  if (!providers.data || !list.data || !automations.data)
     return (
       <Loading>
         <SkeletonRows />
@@ -49,7 +49,7 @@ export function NotificationsTab() {
     const kind = kinds.find((item) => item.id === row.provider);
     return kind?.family === "channel" || kind?.family === "heartbeat";
   });
-  const scheduled = automations.data ?? [];
+  const scheduled = automations.data;
   const editing = list.data.find((row) => row.id === draft.editing);
 
   return (
@@ -137,31 +137,37 @@ function PrivateNetworks() {
       title={t`Private networks`}
       description={t`Off, a channel can only call a public HTTPS address. On, it may also call a private address, still over HTTPS. Loopback and cloud metadata stay blocked.`}
     >
-      <label className="flex items-center gap-2 text-sm">
-        <Checkbox
-          checked={allowed}
-          disabled={!relaxations.data}
-          onChange={(event) => {
-            if (event.target.checked) {
-              setAsking(true);
-              return;
-            }
-            void allow(false).catch((error: unknown) =>
-              toast.error(errorText(error)),
-            );
-          }}
-        />
-        {t`Allow private networks`}
-      </label>
-      {allowed ? (
-        <p className="text-xs text-warning">
-          {t`Relaxed: listed with the instance's other relaxed requirements, under`}{" "}
-          <Link to="/admin/security/relaxed" className="underline">
-            {t`Security › Relaxed requirements`}
-          </Link>
-          .
-        </p>
-      ) : null}
+      {relaxations.isError && !relaxations.data ? (
+        <LoadFailed error={relaxations.error} part />
+      ) : (
+        <>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={allowed}
+              disabled={!relaxations.data}
+              onChange={(event) => {
+                if (event.target.checked) {
+                  setAsking(true);
+                  return;
+                }
+                void allow(false).catch((error: unknown) =>
+                  toast.error(errorText(error)),
+                );
+              }}
+            />
+            {t`Allow private networks`}
+          </label>
+          {allowed ? (
+            <p className="text-xs text-warning">
+              {t`Relaxed: listed with the instance's other relaxed requirements, under`}{" "}
+              <Link to="/admin/security/relaxed" className="underline">
+                {t`Security › Relaxed requirements`}
+              </Link>
+              .
+            </p>
+          ) : null}
+        </>
+      )}
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}

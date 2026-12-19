@@ -13,6 +13,7 @@ import type {
   Collaborator,
   Grant,
 } from "../../lib/types";
+import { LoadFailed } from "../shell/load-failed";
 import { EmptyState, NotebookPage } from "../shell/notebook-page";
 import { NotShared } from "../shell/not-shared";
 import { tableRights } from "./table-rights";
@@ -105,7 +106,12 @@ export function TablePage(props: {
         width={props.width}
       >
         {props.may(rights) ? (
-          <TableFrameContext value={frame}>{props.children}</TableFrameContext>
+          <TableFrameContext value={frame}>
+            {collaborators.isError && !collaborators.data ? (
+              <LoadFailed error={collaborators.error} part />
+            ) : null}
+            {props.children}
+          </TableFrameContext>
         ) : (
           <EmptyState
             title={t`This page is not open to you.`}

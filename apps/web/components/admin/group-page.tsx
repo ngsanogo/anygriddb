@@ -312,7 +312,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                     <SkeletonText lines={2} />
                   </Loading>
                 ) : (
-                  t`No account by that name`
+                  members.empty
                 )
               }
             />
@@ -456,7 +456,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                       <SkeletonText lines={2} />
                     </Loading>
                   ) : (
-                    t`No base by that name`
+                    bases.empty
                   )
                 }
               />

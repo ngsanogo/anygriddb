@@ -44,6 +44,45 @@ first.
   lines before it is cut.
 - A table wider than its place scrolls in its own frame, by keyboard too,
   and the page does not.
+- A read that failed no longer looks like an empty list, a zero or a
+  setting that is off. The home page, the navigation, the tasks, the
+  notifications, the palette, a base's settings, an account's tokens,
+  dashboards, public links and Administration say what could not be read,
+  and offer to try again.
+- A view whose later rows could not be read says so, and keeps its place,
+  rather than leaving those places empty. A calendar's day counts and a
+  grid's summaries say so too.
+- An empty table, and a search or a filter that leaves no row, say so on a
+  phone, in a kanban, a gallery, a list, a timeline, a map and a public
+  link, as the grid already did.
+- A calendar whose dates keep a time counts each day's rows, in the
+  reader's time zone, as one whose dates are days already did.
+- A link to a row opens it when its table is already on screen. One to a
+  row that is gone, or that could not be read, says so.
+- Someone who may add rows but not change them adds one from a gallery, a
+  list, a kanban or a calendar. Someone who may not sees a form's fields
+  closed, and why. Only someone who may change the view rearranges a form.
+- A list can be shown without nesting its rows.
+- A client's table offers an import when its inserts or its updates are
+  enabled, as the sources guide already said.
+- An import says why its preview stays closed, and how many rejected rows
+  it leaves out of its list. After a failed or cancelled import of a new
+  base, the page can be used again.
+- A task the server refuses to report on is no longer waited for without
+  end; one whose server restarts still is. A failed task says why on
+  Support, and so does the export of an account's data.
+- A large export is built as a task from the first one asked, when the
+  instance does that.
+- A webhook by email is offered only where mail is set up, and a delivery
+  that had no mail server says so.
+- An invitation opened from another account says which address it was sent
+  to. Creating an account, or a base, is offered only to someone who can.
+- After single sign-on, a second step that could not be read says so,
+  rather than showing the password form.
+- A source manager reaches Connect a database from the first pages, as an
+  administrator does.
+- Administration's pages are named as its navigation names them, in the
+  guides and in the mails that point there.
 - A search or a filter on a link, and an insert of many rows with links,
   take less time on a large table.
 - Rows inserted together are all linked, or none is. The history of a row

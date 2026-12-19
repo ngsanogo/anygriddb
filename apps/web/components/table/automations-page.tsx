@@ -54,6 +54,7 @@ import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { EmptyState } from "../shell/notebook-page";
 import { SaveState } from "../shell/save-state";
+import { useCopy } from "../../lib/clipboard";
 import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
 import {
@@ -866,7 +867,7 @@ function ScriptEditor(props: {
     <div className="flex flex-col gap-1">
       {off ? (
         <p role="note" className="text-xs text-warning">
-          {t`Scripts are turned off on this instance: an administrator turns them on in Administration, under Security.`}
+          {t`Scripts are turned off on this instance: an administrator turns them on in Administration, Security, Policy.`}
         </p>
       ) : null}
       {/* The editor comes with the first script opened; until then the
@@ -1309,6 +1310,7 @@ function AutomationEditor(props: {
 }) {
   const { t } = useLingui();
   const refusal = useRefusal();
+  const copy = useCopy();
   const table = useTableFrame();
   const labels = useLabels();
   const [name, setName] = useState(props.initial?.name ?? "");
@@ -1432,11 +1434,7 @@ function AutomationEditor(props: {
             size="icon"
             variant="outline"
             aria-label={t`Copy the address`}
-            onClick={() => {
-              void navigator.clipboard
-                .writeText(address.url)
-                .then(() => toast.success(t`Address copied`));
-            }}
+            onClick={() => copy(address.url, t`Address copied`)}
           >
             <Copy className="h-4 w-4" aria-hidden />
           </Button>

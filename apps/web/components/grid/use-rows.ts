@@ -77,6 +77,11 @@ type Snapshot = {
   loading: boolean;
   /** Why the first page could not be read; cleared by a refresh. */
   error: unknown;
+  /**
+   * Why a page further down could not be read, while the rows already
+   * shown stay; cleared when that page is read, or by a refresh.
+   */
+  moreError: unknown;
   version: number;
   groups: Groups;
   /**
@@ -140,6 +145,7 @@ export class RowPages {
     totalEstimated: false,
     loading: true,
     error: null,
+    moreError: null,
     version: 0,
     groups: [],
     viewFilterBroken: undefined,
@@ -279,6 +285,7 @@ export class RowPages {
         totalEstimated: estimated,
         loading: false,
         error: null,
+        moreError: this.laterFailure(),
         ...(page === 0
           ? {
               groups: result.groups,
@@ -293,6 +300,9 @@ export class RowPages {
       this.failed.set(page, Date.now());
       if (page === 0 || this.pages.size === 0) {
         this.publish({ loading: false, error });
+      } else {
+        // Rows already shown stay; the view says the rest did not come.
+        this.publish({ moreError: error });
       }
     } finally {
       if (this.inflight.get(page) === ticket) this.inflight.delete(page);
@@ -344,16 +354,26 @@ export class RowPages {
     return false;
   };
 
+  /** A page further down that failed, if one still has. */
+  private laterFailure(): unknown {
+    for (const page of this.failed.keys()) {
+      if (page > 0) return this.snapshot.moreError;
+    }
+    return null;
+  }
+
   /** Reads again every page already loaded; resolves when all answered. */
   private reloadPages(): Promise<unknown> {
+    const again = [...new Set([...this.pages.keys(), ...this.failed.keys()])];
     this.failed.clear();
-    if (this.snapshot.error) this.publish({ loading: true, error: null });
-    const loaded = [...this.pages.keys()];
-    return Promise.all(
-      (loaded.length > 0 ? loaded : [0]).map((page) =>
-        this.fetchPage(page, true),
-      ),
-    );
+    if (this.snapshot.error || this.snapshot.moreError) {
+      this.publish({
+        ...(this.snapshot.error ? { loading: true, error: null } : {}),
+        moreError: null,
+      });
+    }
+    const pages = again.length > 0 ? again : [0];
+    return Promise.all(pages.map((page) => this.fetchPage(page, true)));
   }
 
   /** Reloads the pages already loaded, now: what the person just did. */

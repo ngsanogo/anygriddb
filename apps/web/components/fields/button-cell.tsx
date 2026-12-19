@@ -102,7 +102,9 @@ export function ButtonCell({
       )}
       aria-label={
         runs
-          ? t`Run ${{ label: config.label }}`
+          ? disabled
+            ? t`${{ label: config.label }}: your role does not let you run this automation`
+            : t`Run ${{ label: config.label }}`
           : t`Open link: ${{ label: config.label }}`
       }
     >

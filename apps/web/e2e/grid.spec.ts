@@ -727,6 +727,18 @@ test.describe("a file of more rows than one batch", () => {
       .fill("Name\nDupont, Jean");
     await dialog.getByRole("button", { name: "Use the pasted data" }).click();
     await expect(dialog.getByText(/1 row found\./)).toBeVisible();
+    await dialog
+      .getByLabel("Destination of Name")
+      .selectOption({ label: "Skip" });
+    await expect(
+      dialog.getByRole("button", { name: "See the preview" }),
+    ).toBeDisabled();
+    await expect(
+      dialog.getByText("Map at least one field to continue."),
+    ).toBeVisible();
+    await dialog
+      .getByLabel("Destination of Name")
+      .selectOption({ label: "Name" });
     await preview(dialog);
     await finish(dialog);
     await expect(names.filter({ hasText: "Dupont, Jean" })).toHaveCount(1);
@@ -1292,6 +1304,8 @@ test.describe("a gallery, a timeline, a kanban, and a map past their first page"
     expect(await accessibilityViolations(page)).toEqual([]);
     await page.getByRole("button", { name: "Previous period" }).click();
     await expect(page.getByText("No rows in this period.")).toBeVisible();
+    // The table still has rows: the period being empty is not an empty table.
+    await expect(page.getByText("No rows yet.")).toHaveCount(0);
     await page.getByRole("button", { name: "Today" }).click();
     await expect(card("c0001").first()).toBeVisible();
 
@@ -1946,6 +1960,39 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await expect.poll(clear).toBe(true);
     await page.keyboard.press("ControlOrMeta+Home");
     await expect.poll(clear).toBe(true);
+  });
+
+  test("says that the rows further down could not be read, and reads them once asked", async ({
+    page,
+  }) => {
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.113" });
+    await signUpWithTable(page, "Later Rows");
+    const tableId = tableOf(page);
+    for (let part = 0; part < 2; part += 1)
+      await call(page, "rows.insertMany", {
+        tableId,
+        rows: Array.from({ length: 300 }, (_, index) => ({
+          name: `Row ${part * 300 + index + 1}`,
+        })),
+      });
+    await page.reload();
+    await expect(page.getByText("Row 1", { exact: true })).toBeVisible();
+    // The first page answers as ever: only the rows after it are refused.
+    const later = (url: URL) =>
+      url.pathname.includes("rows.read") &&
+      /"offset":[1-9]/.test(url.searchParams.get("input") ?? "");
+    await page.route(later, (route) => route.abort());
+    await nameCell(page).click();
+    await page.keyboard.press("ControlOrMeta+End");
+    const notice = page
+      .getByRole("alert")
+      .filter({ hasText: "The rows could not be read" });
+    await expect(notice).toBeVisible();
+    await page.unroute(later);
+    await notice.getByRole("button", { name: "Try again" }).click();
+    // The place is kept: the last row shows where the grid was scrolled.
+    await expect(page.getByText("Row 600", { exact: true })).toBeVisible();
+    await expect(notice).toHaveCount(0);
   });
 
   test("a long table's numbers leave each row its mark and its button", async ({

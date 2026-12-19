@@ -164,7 +164,7 @@ docker compose up -d
 HTTPS only on `PUBLIC_URL` (ADR 0029), but for a declared proxy on the same
 machine ([Behind a reverse proxy](#behind-a-reverse-proxy)). Without your cert, the instance
 makes its own authority; fingerprint in the start log and Administration >
-Health. TLS 1.2 or 1.3; over 1.2, AES-GCM and ChaCha20-Poly1305 with an
+Instance > Health. TLS 1.2 or 1.3; over 1.2, AES-GCM and ChaCha20-Poly1305 with an
 ECDHE exchange only, never CBC, for browsers and a proxy in front alike.
 HSTS comes with your certificate only: with the instance's authority, it
 would leave a browser that does not trust it yet no way past its warning.
@@ -306,7 +306,7 @@ a key given by `.env` is and one given by a file is not.
 
 ### Email and single sign-on: Administration, or the environment
 
-SMTP / OIDC / SAML: Administration → Connections after the first account, or
+SMTP / OIDC / SAML: Administration → Connections → Mail and sign-on after the first account, or
 `.env` (`SMTP_*`, `OIDC_*`, `OIDC_TRUST_ADDRESSES`, `SAML_*`, `SAML_TRUST_ADDRESSES`;
 `.env.example` names each). Environment wins; Administration shows it without
 secrets and cannot change it (ADR 0083). Half a config is none: every line
@@ -317,7 +317,7 @@ The largest attachment, `ATTACHMENT_MAX_BYTES`, follows the same rule.
 
 #### Single sign-on, step by step
 
-Administration → Connections shows what the provider asks for before
+Administration → Connections → Mail and sign-on shows what the provider asks for before
 anything is saved.
 
 **OpenID Connect**
@@ -359,7 +359,7 @@ too: the sign-in is asked for again from here, without a step more for the
 person.
 
 A refused sign-in says why on the sign-in page, and in the sign-in trail
-(Administration → Logs).
+(Administration → Trails → Sign-ins).
 
 **Addresses a provider does not prove** (ADR 0164). A first sign-in makes an
 account, or reaches the one with the same address, only with a proved
@@ -526,7 +526,7 @@ again; `docker compose exec app anygriddb keys status` names each:
 
 - Second factors: an administrator's first, by
   [`admin recover --clear-factors`](#when-no-administrator-can-sign-in),
-  then the others' in Administration → Accounts. Backup codes are void too.
+  then the others' in Administration → People → Accounts. Backup codes are void too.
 - The passwords of client databases, mail and single sign-on, the secrets of
   channels, webhooks and automations: typed again where each is set.
 
@@ -559,7 +559,7 @@ docker inspect -f '{{range .State.Health.Log}}{{.Output}}{{end}}' \
 
 For a mail relay, an identity provider, a syslog collector or an object
 store whose certificate a private authority signed. In Administration →
-Connections, paste that authority beside the server. When `.env` names the
+Connections → Mail and sign-on, paste that authority beside the server. When `.env` names the
 server, as it always does the object store, mount the authority's file:
 
 ```sh
@@ -710,12 +710,12 @@ Add `postgres:17` for an instance that still runs PostgreSQL 17:
 
 ### Imports / exports / snapshots / restore points
 
-| Limit                 | Default                   | Range          | Notes                                                                       |
-| --------------------- | ------------------------- | -------------- | --------------------------------------------------------------------------- |
-| Rows an import holds  | 1_000_000                 | 100k–10M       | 256 MiB for CSV and TSV, 64 MiB for Excel, 20 MiB for JSON; file kept ≤ 2 h |
-| Rows an export writes | 1_000_000                 | 100k–10M       | export kept 24 h; XLSX ≤ 1,048,575 (one sheet)                              |
-| Snapshot rows         | min of import/export caps | —              | archive ≤ 2 GiB; kept 24 h                                                  |
-| Restore points        | 20/base, 30 days (≤ 365)  | Admin Security | live with instance                                                          |
+| Limit                 | Default                   | Range            | Notes                                                                       |
+| --------------------- | ------------------------- | ---------------- | --------------------------------------------------------------------------- |
+| Rows an import holds  | 1_000_000                 | 100k–10M         | 256 MiB for CSV and TSV, 64 MiB for Excel, 20 MiB for JSON; file kept ≤ 2 h |
+| Rows an export writes | 1_000_000                 | 100k–10M         | export kept 24 h; XLSX ≤ 1,048,575 (one sheet)                              |
+| Snapshot rows         | min of import/export caps | —                | archive ≤ 2 GiB; kept 24 h                                                  |
+| Restore points        | 20/base, 30 days (≤ 365)  | Security, Policy | live with instance                                                          |
 
 The rows an import holds and an export writes are set in Administration ›
 Instance › Limits and usage. `IMPORT_MAX_ROWS` and `EXPORT_MAX_ROWS` fix
@@ -731,7 +731,7 @@ drafts.
 
 ### Scripts in automations
 
-Off until Administration → Security allows. Isolated process: no env, no
+Off until Administration → Security → Policy allows. Isolated process: no env, no
 network, no disk write; max 4 concurrent; 128 MiB process / 64 MiB script;
 10 s; share a minute per automation. Calls to URLs leave from the app
 (public HTTPS only). Secrets sealed with `AUTH_ENCRYPTION_KEY`.
@@ -877,7 +877,7 @@ start ("migrations this version does not know"), whatever role it signs in
 as: start the version the database was brought to, or restore the backup
 taken before it.
 
-Version: Administration → Health, or
+Version: Administration → Instance → Health, or
 `docker compose exec app anygriddb version`.
 
 `docker compose exec app anygriddb help` lists the commands of an instance.
@@ -1298,7 +1298,7 @@ it missed once back, in order. An event may arrive twice, with the same
 `auth_events_write_order`: `docker compose run --rm indexes` when the app
 does not own tables.
 
-- **HTTPS webhook** (ADR 0056): Administration → Connections. Private nets
+- **HTTPS webhook** (ADR 0056): Administration → Connections → Mail and sign-on. Private nets
   need Notifications allow-list, as for syslog; loopback/cloud metadata
   never accepted (ADR 0140). Signed as every call is:
   [Check who calls](integrations/webhooks.md#check-who-calls).
@@ -1320,7 +1320,7 @@ One message a connection, framed by its length (RFC 6587). No cleartext.
 ## The change trail to a collector
 
 DB trails are rewritable by the table-owning role. Administration → Security →
-Change trail → **Send to the collectors** ships batches (ADRs 0120, 0121,
+Policy → Change trail → **Send to the collectors** ships batches (ADRs 0120, 0121,
 0174): the change trail, signatures, and clients' tables' writes and steps,
 metadata only, ≤ 20 events / ≤ 8 KiB syslog msgid `trail`, chained digests.
 Needs indexes: `docker compose run --rm indexes` when the app does not own

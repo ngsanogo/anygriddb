@@ -954,6 +954,10 @@ msgstr "{label} ({percent} %)"
 msgid "{label}: {color}"
 msgstr "{label} : {color}"
 
+#: components/fields/button-cell.tsx
+msgid "{label}: your role does not let you run this automation"
+msgstr "{label} : votre rôle ne vous permet pas d’exécuter cette automatisation"
+
 #: components/fields/cell-editor.tsx
 #: components/views/form-files.tsx
 msgid "{left, plural, one {# file was not added: a cell holds {MAX_CELL_FILES} at most} other {# files were not added: a cell holds {MAX_CELL_FILES} at most}}"
@@ -1265,6 +1269,14 @@ msgstr "{total, plural, one {# ligne} other {# lignes}}"
 msgid "{total, plural, one {about # row} other {about # rows}}"
 msgstr "{total, plural, one {environ # ligne} other {environ # lignes}}"
 
+#: components/table/import-page.tsx
+msgid "{unlistedErrors, plural, one {# more rejected row is not listed.} other {# more rejected rows are not listed.}}"
+msgstr "{unlistedErrors, plural, one {# ligne rejetée de plus n’est pas listée.} other {# lignes rejetées de plus ne sont pas listées.}}"
+
+#: components/table/import-page.tsx
+msgid "{unlistedReplaced, plural, one {# more replaced line is not listed.} other {# more replaced lines are not listed.}}"
+msgstr "{unlistedReplaced, plural, one {# ligne remplacée de plus n’est pas listée.} other {# lignes remplacées de plus ne sont pas listées.}}"
+
 #: components/admin/admin-overview.tsx
 msgid "{unprotectedCount, plural, one {administrator without a second factor} other {administrators without a second factor}}"
 msgstr "{unprotectedCount, plural, one {administrateur sans second facteur} other {administrateurs sans second facteur}}"
@@ -1465,6 +1477,11 @@ msgstr "9 mois"
 #: components/table/share-dialog.tsx
 msgid "90 days"
 msgstr "90 jours"
+
+#: components/public/public-view.tsx
+#: components/table/view-tools.tsx
+msgid "A → Z"
+msgstr "A → Z"
 
 #: components/admin/notify-common.tsx
 msgid "A background job failed"
@@ -2413,8 +2430,8 @@ msgid "Account data export"
 msgstr "Export des données du compte"
 
 #: components/admin/account-export.tsx
-msgid "Account data export failed"
-msgstr "L’export des données du compte a échoué"
+msgid "Account data export cancelled"
+msgstr "Export des données du compte annulé"
 
 #: components/admin/account-export.tsx
 msgid "Account data export started"
@@ -2687,12 +2704,28 @@ msgid "Add a fill"
 msgstr "Ajouter un fond"
 
 #: components/table/empty-table-hint.tsx
+msgid "Add a first card, or bring the rows of a CSV, Excel, or JSON file."
+msgstr "Ajoutez une première carte, ou apportez les lignes d’un fichier CSV, Excel ou JSON."
+
+#: components/table/empty-table-hint.tsx
+msgid "Add a first card."
+msgstr "Ajoutez une première carte."
+
+#: components/table/empty-table-hint.tsx
 msgid "Add a first row on the line above, or bring the rows of a CSV, Excel, or JSON file."
 msgstr "Ajoutez une première ligne juste au-dessus, ou apportez les lignes d’un fichier CSV, Excel ou JSON."
 
 #: components/table/empty-table-hint.tsx
 msgid "Add a first row on the line above."
 msgstr "Ajoutez une première ligne juste au-dessus."
+
+#: components/table/empty-table-hint.tsx
+msgid "Add a first row, or bring the rows of a CSV, Excel, or JSON file."
+msgstr "Ajoutez une première ligne, ou apportez les lignes d’un fichier CSV, Excel ou JSON."
+
+#: components/table/empty-table-hint.tsx
+msgid "Add a first row."
+msgstr "Ajoutez une première ligne."
 
 #: components/shell/sidebar.tsx
 msgid "Add a folder"
@@ -2776,6 +2809,10 @@ msgstr "Ajouter une étape"
 #: components/shell/sidebar.tsx
 msgid "Add a table"
 msgstr "Ajouter une table"
+
+#: components/settings/base-settings.tsx
+msgid "Add a table before adding a webhook."
+msgstr "Ajoutez une table avant d’ajouter un webhook."
 
 #: components/shell/base-home.tsx
 msgid "Add a table to start keeping rows, or connect a client database from administration."
@@ -3268,8 +3305,8 @@ msgid "An authenticator app is set up."
 msgstr "Une application d’authentification est configurée."
 
 #: components/settings/account-settings.tsx
-msgid "An authenticator app or a passkey, asked at each sign-in after your password."
-msgstr "Une application d’authentification ou une clé d’accès, demandée à chaque connexion après votre mot de passe."
+msgid "An authenticator app, a passkey, or a code by email, asked at each sign-in after your password."
+msgstr "Une application d’authentification, une clé d’accès, ou un code par email, demandé à chaque connexion après votre mot de passe."
 
 #: components/admin/limits-tab.tsx
 msgid "An authenticator's code"
@@ -3433,8 +3470,8 @@ msgid "AnyGridDB does not change a client's table: this field cannot be added or
 msgstr "AnyGridDB ne modifie pas la table d’un client : ce champ ne peut pas y être ajouté ni modifié"
 
 #: components/settings/api-docs.tsx
-msgid "AnyGridDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only."
-msgstr "AnyGridDB n’embarque aucun modèle : l’IA que vous faites tourner (Claude, Cursor, Ollama avec un client MCP…) se connecte au serveur MCP de l’instance. Elle lit et écrit des lignes avec les droits du jeton, jamais plus que les vôtres ; ni administration, ni schéma. Un jeton en lecture seule ne lui propose que la lecture."
+msgid "AnyGridDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only. A token that writes deletes rows only when Allow deleting rows is ticked."
+msgstr "AnyGridDB n’embarque aucun modèle : l’IA que vous faites tourner (Claude, Cursor, Ollama avec un client MCP…) se connecte au serveur MCP de l’instance. Elle lit et écrit des lignes avec les droits du jeton, jamais plus que les vôtres ; ni administration, ni schéma. Un jeton en lecture seule ne lui propose que la lecture. Un jeton qui écrit ne supprime des lignes que si Autoriser la suppression de lignes est coché."
 
 #: components/admin/sources-tab.tsx
 msgid "AnyGridDB forgets this source and its password. The client's database is not touched."
@@ -3497,9 +3534,6 @@ msgid "Anyone with the link sees this view read-only, with your rights."
 msgstr "Toute personne qui a le lien voit cette vue en lecture seule, avec vos droits."
 
 #: components/shell/base-home.tsx
-msgid "API"
-msgstr "API"
-
 #: components/shell/sidebar.tsx
 msgid "API and documentation"
 msgstr "API et documentation"
@@ -3980,6 +4014,10 @@ msgstr "Les bases déjà créées restent à leurs propriétaires."
 #: components/admin/account-bases.tsx
 msgid "Bases and roles"
 msgstr "Bases et rôles"
+
+#: components/shell/palette-rows.tsx
+msgid "Bases and tables could not be read."
+msgstr "Les bases et les tables n’ont pas pu être lues."
 
 #: components/admin/people-file-dialog.tsx
 msgid "Bases are written \"Base name:role\", with a role among owner, editor, commenter, viewer, each base once"
@@ -4656,6 +4694,7 @@ msgstr "Secret client copié"
 #: components/settings/webhooks-panel.tsx
 #: components/shell/trash-dialog.tsx
 #: components/table/row-trash-dialog.tsx
+#: components/table/table-workspace.tsx
 msgid "Close"
 msgstr "Fermer"
 
@@ -5229,6 +5268,7 @@ msgid "Create a token"
 msgstr "Créer un jeton"
 
 #: components/auth/auth-page.tsx
+#: components/auth/confirm-signup-page.tsx
 #: components/public/invitation-page.tsx
 msgid "Create an account"
 msgstr "Créer un compte"
@@ -5874,6 +5914,10 @@ msgstr "Désactiver le compte de {name} ?"
 msgid "Disable accounts nobody uses"
 msgstr "Désactiver les comptes inutilisés"
 
+#: components/table/view-tools.tsx
+msgid "Disable filters"
+msgstr "Désactiver les filtres"
+
 #: components/admin/accounts-tab.tsx
 #: components/admin/support-tab.tsx
 #: components/reviews/review-lines.tsx
@@ -6214,6 +6258,10 @@ msgstr "Email et authentification unique pour cette instance. Vous pouvez laisse
 msgid "Email is not set up on this instance"
 msgstr "L’envoi d’emails n’est pas configuré sur cette instance"
 
+#: components/settings/webhooks-panel.tsx
+msgid "Email is not set up on this instance: an administrator sets it up in Administration, Connections."
+msgstr "L’email n’est pas configuré sur cette instance : un administrateur le configure dans l’Administration, Connexions externes."
+
 #: components/admin/people-file-dialog.tsx
 msgid "Email is not set up, and each person gets their link by email: set it up under Connections first."
 msgstr "L’envoi d’emails n’est pas configuré, et chaque personne reçoit son lien par email : configurez-le d’abord dans Connexions externes."
@@ -6398,6 +6446,10 @@ msgstr "Entrée"
 msgid "Enter an address such as name@example.com."
 msgstr "Saisissez une adresse de la forme nom@example.com."
 
+#: components/settings/account-settings.tsx
+msgid "Enter the code from your authenticator app, or a backup code."
+msgstr "Saisissez le code de votre application d’authentification, ou un code de secours."
+
 #: components/auth/auth-page.tsx
 msgid "Enter the install token."
 msgstr "Saisissez le jeton d’installation."
@@ -6425,6 +6477,7 @@ msgstr "Saisissez votre adresse email."
 
 #: components/auth/auth-page.tsx
 #: components/auth/confirm-signup-page.tsx
+#: components/settings/account-settings.tsx
 msgid "Enter your password."
 msgstr "Saisissez votre mot de passe."
 
@@ -6526,6 +6579,10 @@ msgstr "Toutes les bases"
 #: components/admin/accesses-tab.tsx
 msgid "Every base of its author"
 msgstr "Toutes les bases de son auteur"
+
+#: components/views/kanban-view.tsx
+msgid "Every column is empty."
+msgstr "Toutes les colonnes sont vides."
 
 #: components/admin/backups-section.tsx
 #: components/table/automations-page.tsx
@@ -7404,6 +7461,10 @@ msgstr "Donner un rôle à un groupe"
 #: components/settings/base-settings.tsx
 msgid "Give a group a role on {table}"
 msgstr "Donner à un groupe un rôle sur {table}"
+
+#: components/table/import-page.tsx
+msgid "Give a reason to import."
+msgstr "Indiquez un motif pour importer."
 
 #: components/admin/account-bases.tsx
 #: components/admin/group-page.tsx
@@ -9073,7 +9134,11 @@ msgid "Load by source"
 msgstr "Charge par source"
 
 #: app/providers.tsx
+#: components/dashboards/widget-form.tsx
+#: components/shell/notification-bell.tsx
+#: components/shell/palette-rows.tsx
 #: components/shell/workspace-page.tsx
+#: components/views/calendar-feed.tsx
 msgid "Loading"
 msgstr "Chargement"
 
@@ -9308,6 +9373,10 @@ msgstr "De nombreux comptes verrouillés en une heure : voir le journal des con
 #: components/table/view-tabs.tsx
 msgid "Map"
 msgstr "Carte"
+
+#: components/table/import-page.tsx
+msgid "Map at least one field to continue."
+msgstr "Faites correspondre au moins un champ pour continuer."
 
 #: components/admin/settings-tab.tsx
 #: components/admin/sign-in-trail.tsx
@@ -9775,6 +9844,10 @@ msgstr "Nommez le champ."
 msgid "Name the review."
 msgstr "Nommez la revue."
 
+#: components/table/import-page.tsx
+msgid "Name the table to continue."
+msgstr "Nommez la table pour continuer."
+
 #: components/shell/new-table-dialog.tsx
 msgid "Name, Notes, and a Status list."
 msgstr "Nom, Notes, et une liste Statut."
@@ -10002,9 +10075,7 @@ msgstr "Non"
 msgid "No access"
 msgstr "Aucun accès"
 
-#: components/admin/account-handoff.tsx
-#: components/admin/base-admin-members.tsx
-#: components/admin/group-page.tsx
+#: components/admin/account-choices.tsx
 msgid "No account by that name"
 msgstr "Aucun compte de ce nom"
 
@@ -10096,10 +10167,7 @@ msgstr "Aucun service de sauvegarde ne tourne à côté de cette instance : ell
 msgid "No backup yet."
 msgstr "Aucune sauvegarde pour l’instant."
 
-#: components/admin/account-bases.tsx
-#: components/admin/accounts-tab.tsx
-#: components/admin/group-page.tsx
-#: components/admin/reviews-tab.tsx
+#: components/admin/base-choices.tsx
 msgid "No base by that name"
 msgstr "Aucune base de ce nom"
 
@@ -10133,6 +10201,10 @@ msgstr "Aucune base pour l’instant."
 #: components/settings/second-factor.tsx
 msgid "No camera at hand? Type this key in the app instead."
 msgstr "Pas d’appareil photo sous la main ? Saisissez plutôt cette clé dans l’application."
+
+#: components/record/record-panel.tsx
+msgid "No changes yet."
+msgstr "Aucun changement pour l’instant."
 
 #: components/admin/security-tab.tsx
 msgid "No collector is set: changes wait until one is, in Connections."
@@ -10267,6 +10339,11 @@ msgstr "Aucune ligne dans cette plage."
 msgid "No line matches this search."
 msgstr "Aucune ligne ne correspond à cette recherche."
 
+#: components/settings/base-links.tsx
+#: components/table/share-dialog.tsx
+msgid "No link yet."
+msgstr "Aucun lien pour l’instant."
+
 #: components/admin/sign-in-trail.tsx
 msgid "No longer an administrator"
 msgstr "N’est plus administrateur"
@@ -10280,6 +10357,7 @@ msgid "No mail relay answers at this host and port"
 msgstr "Aucun relais de courrier ne répond à cet hôte et sur ce port"
 
 #: components/fields/cell-editor.tsx
+#: components/table/new-row-dialog.tsx
 msgid "No matching row"
 msgstr "Aucune ligne correspondante"
 
@@ -10364,14 +10442,24 @@ msgstr "Aucun rôle sur la piste pour cette personne à cette date."
 msgid "No row"
 msgstr "Ligne introuvable"
 
+#: components/views/map-view.tsx
+msgid "No row in this view has a place."
+msgstr "Aucune ligne de cette vue n’a de lieu."
+
 #: components/settings/table-rules-panel.tsx
 msgid "No row is visible to this member."
 msgstr "Aucune ligne n’est visible pour ce membre."
 
+#: components/public/public-view.tsx
+msgid "No row matches this search."
+msgstr "Aucune ligne ne correspond à cette recherche."
+
 #: components/table/empty-table-hint.tsx
+#: components/views/timeline-view.tsx
 msgid "No row matches this view's filters or search."
 msgstr "Aucune ligne ne correspond aux filtres ou à la recherche de cette vue."
 
+#: components/dashboards/chart-view.tsx
 #: components/dashboards/pivot-view.tsx
 msgid "No row to count."
 msgstr "Aucune ligne à compter."
@@ -10381,6 +10469,7 @@ msgid "No rows in this period."
 msgstr "Aucune ligne sur cette période."
 
 #: components/dashboards/view-widget.tsx
+#: components/public/public-view.tsx
 msgid "No rows in this view."
 msgstr "Aucune ligne dans cette vue."
 
@@ -10461,6 +10550,10 @@ msgstr "Aucune table pour l’instant"
 msgid "No team yet."
 msgstr "Aucune équipe pour l’instant."
 
+#: components/settings/account-settings.tsx
+msgid "No token yet."
+msgstr "Aucun jeton pour l’instant."
+
 #: components/admin/scim-tab.tsx
 msgid "No token yet. Create one below and give it to your identity provider, which adds and updates accounts and groups with it."
 msgstr "Aucun jeton pour l’instant. Créez-en un ci-dessous et donnez-le à votre fournisseur d’identité, qui ajoute et met à jour les comptes et les groupes avec lui."
@@ -10482,6 +10575,10 @@ msgstr "Aucun type ne correspond"
 #: components/views/row-cards.tsx
 msgid "No value"
 msgstr "Sans valeur"
+
+#: components/settings/webhooks-panel.tsx
+msgid "No webhook yet."
+msgstr "Aucun webhook pour l’instant."
 
 #: components/admin/webhooks-tab.tsx
 msgid "No webhook yet. A base's owner adds one in the base's settings, under Webhooks."
@@ -10959,6 +11056,10 @@ msgstr "Seules les formules, recherches, agrégats et boutons peuvent être ajou
 msgid "Only the first {count} tables are listed: search by schema or name to reach the others."
 msgstr "Seules les {count} premières tables sont listées : cherchez par schéma ou par nom pour atteindre les autres."
 
+#: components/public/public-view.tsx
+msgid "Only the first 1,000 rows are shown."
+msgstr "Seules les 1 000 premières lignes sont affichées."
+
 #: components/dashboards/pivot-view.tsx
 msgid "Only the first lines and columns are read: there may be more."
 msgstr "Seules les premières lignes et colonnes sont lues : il peut y en avoir d’autres."
@@ -11128,6 +11229,10 @@ msgstr "OpenID Connect"
 #: components/admin/integrations-tab.tsx
 msgid "OpenID discovery answered"
 msgstr "La découverte OpenID a répondu"
+
+#: components/table/table-workspace.tsx
+msgid "Opening the row…"
+msgstr "Ouverture de la ligne…"
 
 #: components/admin/notify-common.tsx
 msgid "Opens /metrics for a bearer token. The environment token wins when it is set."
@@ -11442,6 +11547,10 @@ msgstr "Les personnes déjà connectées par mot de passe le restent jusqu’à 
 #: components/shell/airtable-report.tsx
 msgid "people carried over as text (name and address)"
 msgstr "personnes reprises en texte (nom et adresse)"
+
+#: components/dashboards/view-widget.tsx
+msgid "People could not be read: their names are missing."
+msgstr "Les personnes n’ont pas pu être lues : leurs noms manquent."
 
 #: components/table/table-header.tsx
 msgid "People here"
@@ -12317,6 +12426,10 @@ msgstr "Retirer le groupe {name}"
 msgid "Remove the logo"
 msgstr "Retirer le logo"
 
+#: components/settings/notification-preferences.tsx
+msgid "Remove the mute on {place}"
+msgstr "Rétablir {place}"
+
 #: components/settings/second-factor.tsx
 msgid "Remove the passkey"
 msgstr "Retirer la clé d’accès"
@@ -12694,7 +12807,6 @@ msgstr "Voir les intégrations"
 #: components/settings/base-settings.tsx
 #: components/table/revoke-link.tsx
 #: components/table/share-dialog.tsx
-#: components/views/calendar-feed.tsx
 msgid "Revoke"
 msgstr "Révoquer"
 
@@ -12705,6 +12817,7 @@ msgid "Revoke “{name}”?"
 msgstr "Révoquer « {name} » ?"
 
 #: components/admin/oauth-clients-tab.tsx
+#: components/settings/account-settings.tsx
 msgid "Revoke {name}"
 msgstr "Révoquer {name}"
 
@@ -12727,6 +12840,19 @@ msgstr "Révoquer tous les jetons d’API ?"
 #: components/admin/base-admin-page.tsx
 msgid "Revoke from Sharing"
 msgstr "Révoquer depuis Partage"
+
+#: components/views/calendar-feed.tsx
+msgid "Revoke the calendar address"
+msgstr "Révoquer l’adresse du calendrier"
+
+#: components/settings/base-settings.tsx
+msgid "Revoke the invitation to {email}"
+msgstr "Révoquer l’invitation de {email}"
+
+#: components/settings/base-links.tsx
+#: components/table/share-dialog.tsx
+msgid "Revoke the link created by {name}"
+msgstr "Révoquer le lien créé par {name}"
 
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/scim-tab.tsx
@@ -12913,6 +13039,7 @@ msgid "Row counts are the database's estimates: a table gets one once it has bee
 msgstr "Les nombres de lignes sont les estimations de la base de données : une table en a une une fois analysée."
 
 #: components/record/record-panel.tsx
+#: components/table/table-workspace.tsx
 msgid "Row details"
 msgstr "Fiche de la ligne"
 
@@ -13334,8 +13461,8 @@ msgid "Scripts and tools using these tokens stop working at once."
 msgstr "Les scripts et outils qui utilisent ces jetons cessent aussitôt de fonctionner."
 
 #: components/table/automations-page.tsx
-msgid "Scripts are turned off on this instance: an administrator turns them on in Administration, under Security."
-msgstr "Les scripts sont désactivés sur cette instance : un administrateur les active dans l’Administration, sous Sécurité."
+msgid "Scripts are turned off on this instance: an administrator turns them on in Administration, Security, Policy."
+msgstr "Les scripts sont désactivés sur cette instance : un administrateur les active dans l’Administration, Sécurité, Politique."
 
 #: components/table/automations-page.tsx
 msgid "Scripts are turned off on this instance: choose another action."
@@ -14009,6 +14136,7 @@ msgstr "Déconnecter tous les autres ?"
 #: components/auth/auth-page.tsx
 #: components/auth/reset-page.tsx
 #: components/public/invitation-page.tsx
+#: components/public/share-access.tsx
 #: components/public/unsubscribe-page.tsx
 msgid "Sign in"
 msgstr "Se connecter"
@@ -14032,6 +14160,7 @@ msgstr "Se connecter avec votre organisation"
 #: components/admin/account-actions.tsx
 #: components/admin/emergency-section.tsx
 #: components/admin/sessions-tab.tsx
+#: components/public/invitation-page.tsx
 #: components/shell/user-menu.tsx
 msgid "Sign out"
 msgstr "Se déconnecter"
@@ -15040,10 +15169,6 @@ msgstr "Prévenir les administrateurs"
 msgid "Tell me about"
 msgstr "Me prévenir de"
 
-#: components/table/view-tools.tsx
-msgid "Temporarily disable filters"
-msgstr "Désactiver temporairement les filtres"
-
 #: components/admin/notify-common.tsx
 #: components/settings/webhooks-panel.tsx
 msgid "Test"
@@ -15436,6 +15561,10 @@ msgstr "L’environnement"
 msgid "The exchange itself"
 msgstr "L’échange lui-même"
 
+#: components/table/use-view-export.ts
+msgid "The export could not start."
+msgstr "L’export n’a pas pu démarrer."
+
 #: components/fields/formula-docs.ts
 msgid "The false value."
 msgstr "La valeur fausse."
@@ -15689,10 +15818,6 @@ msgstr "Le numéro de semaine ISO."
 msgid "The job failed"
 msgstr "Échec de la tâche"
 
-#: lib/jobs.tsx
-msgid "The job has already finished"
-msgstr "La tâche est déjà terminée"
-
 #: lib/errors.ts
 msgid "The job was interrupted by a restart. Start it again."
 msgstr "La tâche a été interrompue par un redémarrage. Relancez-la."
@@ -15880,6 +16005,11 @@ msgstr "les N derniers jours"
 #: components/table/filter-builder.tsx
 msgid "the past year"
 msgstr "la dernière année"
+
+#: components/fields/cell-editor.tsx
+#: components/views/form-view.tsx
+msgid "The people of this base could not be read."
+msgstr "Les personnes de cette base n’ont pas pu être lues."
 
 #: components/admin/account-actions.tsx
 msgid "The person can sign in again now, and their count of failed attempts starts over."
@@ -16140,6 +16270,10 @@ msgstr "Le début est après la fin."
 #: components/table/table-pages.tsx
 msgid "The states a row goes through and the steps between them: what each step asks, and who takes it."
 msgstr "Les états par lesquels passe une ligne et les étapes entre eux : ce que demande chaque étape, et qui la franchit."
+
+#: components/grid/grid-footer.tsx
+msgid "The summary could not be read."
+msgstr "Le résumé n’a pas pu être lu."
 
 #: lib/errors.ts
 msgid "The syslog collector did not take the event: check its address, its port, and the certificate it presents"
@@ -16518,6 +16652,14 @@ msgstr "Cette base a plus de lignes que l’instance n’en met dans un fichier 
 msgid "This base has no table to show."
 msgstr "Cette base n’a aucune table à montrer."
 
+#: components/dashboards/widget-form.tsx
+msgid "This base has no table: a widget reads one."
+msgstr "Cette base n’a aucune table : un widget en lit une."
+
+#: components/settings/api-docs.tsx
+msgid "This base has no table: the API has nothing to read yet."
+msgstr "Cette base n’a aucune table : l’API n’a encore rien à lire."
+
 #: components/shell/base-home.tsx
 msgid "This base has no tables yet."
 msgstr "Cette base ne contient encore aucune table."
@@ -16601,6 +16743,10 @@ msgstr "Cette conversion a besoin d’un fuseau horaire"
 #: components/dashboards/dashboard-board.tsx
 msgid "This dashboard does not exist."
 msgstr "Ce tableau de bord n’existe pas."
+
+#: components/dashboards/dashboard-board.tsx
+msgid "This dashboard has no widgets."
+msgstr "Ce tableau de bord n’a aucun widget."
 
 #: components/table/source-reach.tsx
 msgid "This dashboard uses tables whose source host is not allowed."
@@ -16699,6 +16845,10 @@ msgid "This first account will administer the instance. Whoever runs it asks for
 msgstr "Ce premier compte administrera l’instance. La personne qui l’exploite demande le jeton là où elle tourne, avec la commande anygriddb install-token : il sert une fois, pendant une heure."
 
 #: components/public/public-view.tsx
+msgid "This form asks nothing of a visitor."
+msgstr "Ce formulaire ne demande rien à un visiteur."
+
+#: components/public/public-view.tsx
 msgid "This form does not take answers yet."
 msgstr "Ce formulaire ne prend pas encore de réponses."
 
@@ -16778,6 +16928,10 @@ msgstr "Cette invitation n’existe pas ou a expiré"
 msgid "This invitation does not exist or has expired."
 msgstr "Cette invitation n’existe pas ou a expiré."
 
+#: components/public/invitation-page.tsx
+msgid "This invitation was sent to another address. Sign out, then sign in as {email}."
+msgstr "Cette invitation a été envoyée à une autre adresse. Déconnectez-vous, puis connectez-vous en tant que {email}."
+
 #: components/admin/backups-section.tsx
 msgid "This is not a whole age public key: one starts with age1 and is 62 characters long."
 msgstr "Ce n’est pas une clé publique age complète : elle commence par age1 et compte 62 caractères."
@@ -16814,6 +16968,10 @@ msgstr "Ce lien est verrouillé après trop de mots de passe incorrects. Réessa
 msgid "This link is not valid."
 msgstr "Ce lien n’est pas valide."
 
+#: components/public/share-access.tsx
+msgid "This link is password protected."
+msgstr "Ce lien est protégé par un mot de passe."
+
 #: components/oauth/consent-page.tsx
 msgid "This link names an address the application did not register. Open it again from the application."
 msgstr "Ce lien nomme une adresse que l’application n’a pas enregistrée. Rouvrez-le depuis l’application."
@@ -16833,6 +16991,10 @@ msgstr "Ce lien ne fonctionne plus : il a servi, il a expiré ou un plus récen
 #: components/auth/confirm-signup-page.tsx
 msgid "This link no longer works: it was used, it expired, or the account exists already. Sign in, or create an account again."
 msgstr "Ce lien ne fonctionne plus : il a servi, il a expiré, ou le compte existe déjà. Connectez-vous, ou créez de nouveau un compte."
+
+#: components/auth/confirm-signup-page.tsx
+msgid "This link no longer works: it was used, it expired, or the account exists already. Sign in."
+msgstr "Ce lien ne fonctionne plus : il a servi, il a expiré, ou le compte existe déjà. Connectez-vous."
 
 #: lib/errors.ts
 msgid "This link takes only one row"
@@ -16912,6 +17074,10 @@ msgstr "Cette requête a pris trop de temps. Réessayez dans un instant."
 msgid "This restore point no longer exists"
 msgstr "Ce point de restauration n’existe plus"
 
+#: components/shell/jobs-menu.tsx
+msgid "This result cannot be opened."
+msgstr "Ce résultat ne peut pas être ouvert."
+
 #: lib/errors.ts
 msgid "This review is closed: nothing is answered after"
 msgstr "Cette revue est close : plus aucune réponse n’est acceptée"
@@ -16923,6 +17089,10 @@ msgstr "Ce rôle a changé ou a été retiré depuis le début de la revue : il
 #: lib/errors.ts
 msgid "This role no longer exists"
 msgstr "Ce rôle n’existe plus"
+
+#: components/table/table-workspace.tsx
+msgid "This row could not be opened."
+msgstr "Cette ligne n’a pas pu être ouverte."
 
 #: components/record/row-status.tsx
 msgid "This row has disappeared from the client's database since it was sealed."
@@ -16955,10 +17125,6 @@ msgstr "Cette version du serveur n’est pas prise en charge : PostgreSQL 13, M
 #: lib/errors.ts
 msgid "This setting is changed in Administration, not with a token"
 msgstr "Ce réglage se change dans l’Administration, pas avec un jeton"
-
-#: components/public/share-access.tsx
-msgid "This share is password protected."
-msgstr "Ce partage est protégé par un mot de passe."
 
 #: components/fields/field-editor.tsx
 msgid "This source has no side schema: the field is kept in AnyGridDB. A view filters on it by value or emptiness; it cannot sort or group, and formulas, automations, and rules do not read it. Fields added once an administrator names a side schema sort and group."
@@ -17027,6 +17193,10 @@ msgstr "Cette table est une copie synchronisée : seules les formules, recherch
 #: components/fields/field-editor.tsx
 msgid "This table is large: it is converted in the background, and stays read-only until that ends."
 msgstr "Cette table est volumineuse : elle est convertie en arrière-plan et reste en lecture seule jusqu’à la fin."
+
+#: components/dashboards/view-widget.tsx
+msgid "This table is no longer in the base."
+msgstr "Cette table n’est plus dans la base."
 
 #: components/shell/not-shared.tsx
 msgid "This table is not available."
@@ -17492,6 +17662,7 @@ msgid "Trusted proxies"
 msgstr "Proxys de confiance"
 
 #: components/admin/support-tab.tsx
+#: components/auth/auth-page.tsx
 #: components/dashboards/dashboard-board.tsx
 #: components/dashboards/view-widget.tsx
 #: components/grid/rows-error.tsx
@@ -17670,10 +17841,6 @@ msgstr "Valeurs uniques"
 #: components/admin/health-tab.tsx
 msgid "Unknown"
 msgstr "Inconnu"
-
-#: lib/errors.ts
-msgid "Unknown column"
-msgstr "Champ inconnu"
 
 #: lib/errors.ts
 msgid "Unknown field"
@@ -18792,6 +18959,10 @@ msgstr "Votre mot de passe, pour confirmer un changement de second facteur"
 msgid "Your role {role} lasts until {day}"
 msgstr "Votre rôle {role} dure jusqu’au {day}"
 
+#: components/views/form-view.tsx
+msgid "Your role does not let you add a row from this form."
+msgstr "Votre rôle ne vous permet pas d’ajouter une ligne depuis ce formulaire."
+
 #: components/shell/notification-items.ts
 msgid "Your role on {where} ({role}) lasts until {day}"
 msgstr "Votre rôle sur {where} ({role}) dure jusqu’au {day}"
@@ -18839,6 +19010,11 @@ msgstr "Vos tables SQL, lues et écrites comme une page de cahier."
 #: components/table/view-actions.tsx
 msgid "Your view settings stay local."
 msgstr "Vos réglages de vue restent locaux."
+
+#: components/public/public-view.tsx
+#: components/table/view-tools.tsx
+msgid "Z → A"
+msgstr "Z → A"
 
 #: components/views/map-view.tsx
 msgid "Zoom in"

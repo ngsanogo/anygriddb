@@ -1,6 +1,7 @@
 import { Button, Input, Label, Spinner } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Lock } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { refusedAs, useErrorText } from "../../lib/errors";
 import { LoadFailed } from "../shell/load-failed";
@@ -170,9 +171,14 @@ export function ShareOpened<
   }
   if (opening.step === "unknown") {
     return (
-      <p className="p-10 text-center text-muted-foreground">
-        {t`This link does not exist, has expired, or was revoked.`}
-      </p>
+      <main className="flex h-screen flex-col items-center justify-center gap-3 p-10 text-center">
+        <p role="status" className="text-muted-foreground">
+          {t`This link does not exist, has expired, or was revoked.`}
+        </p>
+        <Link className="text-sm text-primary hover:underline" to="/login">
+          {t`Sign in`}
+        </Link>
+      </main>
     );
   }
   if (opening.step === "locked") {
@@ -210,7 +216,7 @@ function ShareLocked(props: {
       >
         <Lock className="h-6 w-6 text-primary" aria-hidden />
         <Label htmlFor="share-password">
-          {t`This share is password protected.`}
+          {t`This link is password protected.`}
         </Label>
         <Input
           id="share-password"

@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useWhen } from "../../lib/i18n";
 import { useTRPC } from "../../lib/trpc";
 import { lastDayOf } from "../settings/role-end";
+import { LoadFailed } from "./load-failed";
 
 /**
  * The access reviews that ask this person to answer roles (ADR 0150), on
@@ -17,6 +18,18 @@ export function ReviewsToAnswer() {
   const when = useWhen();
   const mine = useQuery(api.reviews.mine.queryOptions());
   const reviews = mine.data?.reviews ?? [];
+  if (mine.isError && !mine.data) {
+    return (
+      <section aria-label={t`Access reviews`} className="mt-10">
+        <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
+          {t`Access reviews`}
+        </h2>
+        <div className="py-3">
+          <LoadFailed error={mine.error} part />
+        </div>
+      </section>
+    );
+  }
   if (reviews.length === 0) return null;
   const zone = getLocalTimeZone();
   return (
