@@ -1006,6 +1006,50 @@ export function linksJsonSql(
     : links;
 }
 
+/**
+ * Whether a link matches a label or an id, asked of the rows it points to.
+ * A field the reader does not see matches nothing, as its empty cell does.
+ */
+export function linksMatchSql(
+  ctx: ExprContext,
+  table: EngineTable,
+  alias: string,
+  column: EngineColumn,
+  stack: readonly string[],
+  row: "alias" | "q" = "alias",
+): NonNullable<ColumnRef["links"]> {
+  const none = {
+    labelLike: () => "false",
+    idIn: () => "false",
+  };
+  const target = linkedTable(ctx, column);
+  const relation = column.relation;
+  if (!target || !relation || isHidden(ctx, table, column)) {
+    return none;
+  }
+  const match = (test: (inner: string) => string): string => {
+    const inner = nextAlias(ctx);
+    const own = row === "q" ? nextAlias(ctx) : alias;
+    const source = linkSource(relation, table, own, target, inner);
+    const linked = `exists (select 1 from ${source.from} where ${source.where}${scopeAnd(ctx, target, inner)} and ${test(inner)})`;
+    const shown = ctx.shown?.(table, column, own);
+    const holds = shown ? `(${shown} and ${linked})` : linked;
+    if (row !== "q") return holds;
+    return `exists (select 1 from ${readTableSql(table)} ${own} where ${idSql(table, own, ctx.params)} = q."id" and ${holds})`;
+  };
+  const labels = [...stack, `${table.id}:${column.name}`];
+  return {
+    labelLike: (pattern) =>
+      match((inner) =>
+        ctx.d.like(labelSql(ctx, target, inner, labels), pattern),
+      ),
+    idIn: (list) =>
+      match((inner) =>
+        ctx.d.inTexts(ctx.d.keyText(idSql(target, inner, ctx.params)), list),
+      ),
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Columns                                                             */
 /* ------------------------------------------------------------------ */
@@ -2327,6 +2371,7 @@ function linkedFilterSql(
         name,
         kind: "links",
         expression: linksJsonSql(ctx, target, alias, column, stack),
+        links: linksMatchSql(ctx, target, alias, column, stack),
       });
       continue;
     }

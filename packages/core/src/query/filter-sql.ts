@@ -54,6 +54,14 @@ export type ColumnRef = {
   unread?: string;
   /** The stored number behind such a value, for a comparison to read. */
   storedNumber?: string;
+  /**
+   * A link matched on the rows it points to. Left out, the cell's JSON is
+   * read instead.
+   */
+  links?: {
+    labelLike: (pattern: string) => string;
+    idIn: (list: string) => string;
+  };
 };
 
 /**
@@ -595,15 +603,15 @@ export function compileCondition(
         const text = textValue(value);
         if (text === undefined) return unusable(ctx, condition);
         const pattern = ctx.params.bind(likePattern(text, "contains", d));
-        const exists = d.linksLabelLike(x, pattern);
+        const exists = ref.links
+          ? ref.links.labelLike(pattern)
+          : d.linksLabelLike(x, pattern);
         return op === "contains" ? exists : `(not ${exists})`;
       }
       const items = listValue(value, ctx.me);
       if (!items) return unusable(ctx, condition);
-      const exists = d.linksIdIn(
-        x,
-        d.textList(items, (item) => ctx.params.bind(item)),
-      );
+      const list = d.textList(items, (item) => ctx.params.bind(item));
+      const exists = ref.links ? ref.links.idIn(list) : d.linksIdIn(x, list);
       return op === "has_any_of" ? exists : `(not ${exists})`;
     }
     case "options":
@@ -768,7 +776,11 @@ export function compileSearch(
         );
         break;
       case "links":
-        parts.push(d.linksLabelLike(x, pattern));
+        parts.push(
+          ref.links
+            ? ref.links.labelLike(pattern)
+            : d.linksLabelLike(x, pattern),
+        );
         break;
       default:
         break;

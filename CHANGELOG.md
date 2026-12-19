@@ -17,6 +17,8 @@ first.
 
 ### Fixed
 
+- A search or a filter on a link, and an insert of many rows with links,
+  take less time on a large table.
 - A public link locked after too many wrong passwords says so, as does one
   that could not be reached. It answered "Wrong password" to the right one.
 - In French, the change trail names its events ("Modification",

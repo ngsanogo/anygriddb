@@ -37,8 +37,10 @@ import { readerEngine } from "../data/acl.js";
 import { announceRows, type AnnounceDeps } from "../data/announce.js";
 import type { CatalogRows, TableRow } from "../data/engine.js";
 import { liveBase, liveTable } from "../data/live.js";
+import { withAudit, type AuditTx } from "../data/audit-context.js";
 import { violatedUnique } from "../data/pg-error.js";
 import { setLinks } from "../data/relations.js";
+import { linkMapOf, type LinkMap } from "../data/row-links.js";
 import {
   assertFieldsInScope,
   assertFieldsWritable,
@@ -420,25 +422,31 @@ async function writeLinks(
   reason: string | null,
   meta: WriteMeta,
   deferRule = false,
+  held?: { tx: AuditTx; map: LinkMap },
 ): Promise<string[]> {
   const touched: string[] = [];
   for (const link of links) {
     const column = checked.get(link.column);
     if (!column?.relation) throw new AppError("invalid_relation");
-    const result = await setLinks(deps.db, scope.engine, {
-      userId: scope.actorId,
-      tableId: scope.table.id,
-      physicalName: scope.table.physicalName,
-      column,
-      rowId,
-      ...("targetIds" in link
-        ? { targetIds: link.targetIds }
-        : { change: { add: link.add, remove: link.remove } }),
-      reason,
-      source: meta.source,
-      depth: meta.depth ?? 0,
-      deferRule,
-    });
+    const result = await setLinks(
+      deps.db,
+      scope.engine,
+      {
+        userId: scope.actorId,
+        tableId: scope.table.id,
+        physicalName: scope.table.physicalName,
+        column,
+        rowId,
+        ...("targetIds" in link
+          ? { targetIds: link.targetIds }
+          : { change: { add: link.add, remove: link.remove } }),
+        reason,
+        source: meta.source,
+        depth: meta.depth ?? 0,
+        deferRule,
+      },
+      held,
+    );
     touched.push(column.relation.targetTableId, ...result.touchedTables);
   }
   return touched;
@@ -943,20 +951,36 @@ async function linkNewRows(
 ): Promise<string[]> {
   const extra: string[] = [];
   try {
-    for (const [index, row] of rows.entries()) {
-      const id = ids[index];
-      if (!id || !row.links?.length) continue;
-      extra.push(
-        ...(await writeLinks(
-          deps,
-          scope,
-          id,
-          row.links,
-          checked,
+    if (rows.some((row) => row.links?.length)) {
+      const map = await linkMapOf(deps.db, scope.table.id);
+      await withAudit(
+        deps.db,
+        {
+          userId: scope.actorId,
+          tableId: scope.table.id,
           reason,
-          meta,
-          true,
-        )),
+          source: meta.source,
+          events: { depth: meta.depth ?? 0 },
+        },
+        async (tx) => {
+          for (const [index, row] of rows.entries()) {
+            const id = ids[index];
+            if (!id || !row.links?.length) continue;
+            extra.push(
+              ...(await writeLinks(
+                deps,
+                scope,
+                id,
+                row.links,
+                checked,
+                reason,
+                meta,
+                true,
+                { tx, map },
+              )),
+            );
+          }
+        },
       );
     }
     await assertNewRowsInRule(deps, scope, ids);

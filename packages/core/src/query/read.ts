@@ -24,6 +24,7 @@ import {
   forgetLinkedSince,
   linkedRowsSql,
   linksJsonSql,
+  linksMatchSql,
   ownLayersSql,
   ownShared,
   readsOwnComputed,
@@ -408,6 +409,7 @@ function projectColumn(
       kind: "links",
       column,
       sql: linksJsonSql(ctx, table, "r", column, []),
+      links: linksMatchSql(ctx, table, "r", column, [], "q"),
     };
   }
   const mark = ctx.params.values.length;
