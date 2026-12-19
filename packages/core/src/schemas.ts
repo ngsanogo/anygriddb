@@ -47,7 +47,7 @@ export const reasonSchema = z.string().trim().min(1).max(500);
  * refusing it here would refuse every read of that browser: one that
  * cannot tell its zone reports "Etc/Unknown".
  */
-const timeZoneInputSchema = z.string().max(64);
+export const timeZoneInputSchema = z.string().max(64);
 
 const userColumnName = columnNameSchema.refine(
   (name) => !isReservedColumnName(name),

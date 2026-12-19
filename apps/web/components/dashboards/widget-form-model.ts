@@ -127,13 +127,12 @@ export function choiceOf(
   };
 }
 
-/** Field types a chart groups by before any other. */
+/** Field types a chart groups by before any other: a few values, many rows. */
 const GROUPED_FIRST = new Set([
   "single_select",
   "multi_select",
   "user",
   "boolean",
-  "text",
 ]);
 
 /** What each list of the form shows, from what was chosen and the table. */
@@ -156,6 +155,8 @@ export function shownChoices(
       ...columns.filter(
         (column) => GROUPED_FIRST.has(column.fieldType) && canGroupBy(column),
       ),
+      // The title last: each row has its own, and a bar for each says nothing.
+      ...groupFields.filter((column) => !column.isPrimary),
       ...groupFields,
     ],
     choice.groupBy,
@@ -202,12 +203,47 @@ export function shownChoices(
 
 export type WidgetShown = ReturnType<typeof shownChoices>;
 
+/**
+ * The title a widget takes when none is given: what it shows, in the words
+ * of its table, its fields and its view.
+ */
+export function suggestedTitle(
+  choice: WidgetChoice,
+  shown: WidgetShown,
+  names: {
+    table: string;
+    columns: readonly CatalogColumn[];
+    views: ReadonlyArray<{ id: string; name: string }>;
+    /** The measure, as its list names it. */
+    measure: string;
+    /** "Orders by Stage", in the reader's language. */
+    by: (table: string, field: string) => string;
+  },
+): string {
+  const labelOf = (name: string) =>
+    names.columns.find((column) => column.name === name)?.label ?? "";
+  const beside = (first: string, second: string) =>
+    [first, second].filter(Boolean).join(" · ");
+  if (choice.kind === "view_embed") {
+    const view = names.views.find((item) => item.id === shown.embedded);
+    return beside(names.table, view?.name ?? "");
+  }
+  if (choice.kind === "chart" && choice.chartType === "histogram") {
+    return beside(names.table, labelOf(shown.binField));
+  }
+  if (choice.kind === "metric") {
+    return shown.measure === "count_all"
+      ? names.table
+      : beside(names.measure, labelOf(shown.measured));
+  }
+  return names.by(names.table, labelOf(shown.grouped));
+}
+
 /** Whether the widget can be saved as its lists show it. */
 export function widgetSavable(
   choice: WidgetChoice,
   shown: WidgetShown,
 ): boolean {
-  if (!choice.title.trim()) return false;
   if (choice.kind === "view_embed") return true;
   if (choice.kind === "chart" && choice.chartType === "histogram") {
     return shown.binnable.length > 0;

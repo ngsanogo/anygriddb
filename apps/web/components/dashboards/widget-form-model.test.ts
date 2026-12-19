@@ -5,6 +5,7 @@ import {
   choiceOf,
   isWidgetKind,
   shownChoices,
+  suggestedTitle,
   widgetConfig,
   widgetSavable,
   type WidgetChoice,
@@ -193,6 +194,45 @@ describe("what the form's lists show", () => {
       of("stage", "select", "single_select", { noGroup: true }),
     ];
     expect(shownChoices(choice, unsorted, VIEWS).grouped).toBe("amount");
+  });
+
+  it("groups by a few values first, then by any field, the title last", () => {
+    const choice = chose({ kind: "chart" });
+    const title = of("name", "text", "text", { isPrimary: true });
+    const city = of("city", "text", "text");
+    const due = of("due", "date", "date");
+    const grouped = (columns: CatalogColumn[]) =>
+      shownChoices(choice, columns, VIEWS).grouped;
+    expect(grouped([title, city, of("done", "boolean", "boolean")])).toBe(
+      "done",
+    );
+    expect(grouped([title, due, city])).toBe("due");
+    expect(grouped([title])).toBe("name");
+  });
+
+  it("offers a title that says what the widget shows", () => {
+    const titled = (change: Partial<WidgetChoice>) => {
+      const choice = chose(change);
+      return suggestedTitle(choice, shownChoices(choice, COLUMNS, VIEWS), {
+        table: "Orders",
+        columns: COLUMNS,
+        views: VIEWS.map((view) => ({ ...view, name: `View ${view.id}` })),
+        measure: "Sum",
+        by: (table, field) => `${table} by ${field}`,
+      });
+    };
+    expect(titled({ kind: "metric" })).toBe("Orders");
+    expect(titled({ kind: "metric", fn: "sum", column: "amount" })).toBe(
+      "Sum · AMOUNT",
+    );
+    expect(titled({ kind: "chart" })).toBe("Orders by STAGE");
+    expect(titled({ kind: "pivot", groupBy: "due" })).toBe("Orders by DUE");
+    expect(
+      titled({ kind: "chart", chartType: "histogram", binned: "amount" }),
+    ).toBe("Orders · AMOUNT");
+    expect(titled({ kind: "view_embed", viewId: "kanban" })).toBe(
+      "Orders · View kanban",
+    );
   });
 
   it("offers no order for a histogram, nor for a pie", () => {
@@ -384,8 +424,8 @@ describe("whether the widget can be saved", () => {
     expect(savable({}, unsorted)).toBe(true);
   });
 
-  it("refuses a widget without a title, or that its table cannot draw", () => {
-    expect(savable({ title: "  " })).toBe(false);
+  it("refuses a widget that its table cannot draw, not one without a title", () => {
+    expect(savable({ title: "  " })).toBe(true);
     const words = [of("name", "text", "text")];
     // Nothing to add up, to put in order, to bin, or to group by.
     expect(savable({ fn: "sum" }, words)).toBe(false);

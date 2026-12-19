@@ -1279,6 +1279,10 @@ msgstr "{size} MiB"
 msgid "{size} TiB"
 msgstr "{size} TiB"
 
+#: components/dashboards/widget-form.tsx
+msgid "{table} by {field}"
+msgstr "{table} nach {field}"
+
 #: components/admin/reviews-tab.tsx
 msgid "{toAnswer, plural, one {# role not reviewed} other {# roles not reviewed}}"
 msgstr "{toAnswer, plural, one {# Rolle nicht geprüft} other {# Rollen nicht geprüft}}"

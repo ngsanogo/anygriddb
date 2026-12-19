@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MAX_TABLE_FIELDS } from "./limits";
 import { columnNameSchema } from "./names";
 import { filterGroupSchema, type FilterGroup } from "./filter";
+import { timeZoneInputSchema } from "./schemas";
 
 const COLUMN_ACCESS = ["hide", "read", "write"] as const;
 export type ColumnAccess = (typeof COLUMN_ACCESS)[number];
@@ -67,6 +68,7 @@ export const viewAsInputSchema = z
     tableId: z.uuid(),
     userId: z.uuid(),
     limit: z.int().min(1).max(50).default(10),
+    timeZone: timeZoneInputSchema.optional(),
   })
   .strict();
 

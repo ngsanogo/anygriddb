@@ -481,11 +481,25 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
         </div>
       </div>
       {widgets.length === 0 ? (
-        <p className="rounded-sm border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-          {manage
-            ? t`Add a metric, a chart, or a view.`
-            : t`This dashboard has no widgets.`}
-        </p>
+        <div className="flex flex-col items-center gap-3 rounded-sm border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+          <p>
+            {manage
+              ? t`Add a metric, a chart, or a view.`
+              : t`This dashboard has no widgets.`}
+          </p>
+          {manage && !modifying ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditing(true);
+                setForm({ mode: "add" });
+              }}
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              {t`Add a widget`}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       <Dialog
         open={form !== null}
@@ -606,6 +620,7 @@ function WidgetCard(props: {
     api.dashboards.widgetData.queryOptions({
       dashboardId: props.dashboardId,
       widgetId: props.widget.id,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }),
   );
   // Groups of people come as their accounts: the base's people name them.

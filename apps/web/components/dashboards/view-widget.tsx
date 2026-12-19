@@ -45,12 +45,14 @@ export function ViewWidget(props: {
   const collaborators = useQuery(
     api.catalog.collaborators.queryOptions({ baseId: props.baseId }),
   );
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const read = useQuery(
     api.rows.read.queryOptions({
       tableId: props.tableId,
       viewId: props.viewId,
       limit: WIDGET_ROWS,
       withGroups: "none",
+      timeZone,
     }),
   );
   // Its table's rows changed: the view's first rows are read again.
@@ -68,7 +70,7 @@ export function ViewWidget(props: {
     kinds: new Map(
       (table?.columns ?? []).map((column) => [column.name, column.kind]),
     ),
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timeZone,
     me: session.data?.id,
   });
   const open = {

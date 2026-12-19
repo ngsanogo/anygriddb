@@ -1622,12 +1622,26 @@ test.describe("putting a value back", () => {
     await page.getByRole("link", { name: "Dashboards" }).click();
     await page.getByLabel("New dashboard").fill("Board");
     await page.getByRole("button", { name: "Create", exact: true }).click();
-    // A widget is changed while the dashboard is being edited.
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    // An empty dashboard says how to start, and a widget left without a
+    // title takes the one its form shows.
     await page.getByRole("button", { name: "Add a widget" }).click();
     const added = page.getByRole("dialog", { name: "Add a widget" });
-    await added.getByLabel("Title", { exact: true }).fill("Orders");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    const title = added.getByLabel("Title", { exact: true });
+    const suggested = (await title.getAttribute("placeholder")) ?? "";
+    expect(suggested).not.toBe("");
     await added.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: suggested, exact: true }),
+    ).toBeVisible();
+    // A widget is changed while the dashboard is being edited.
+    await page
+      .getByRole("button", { name: `Actions for ${suggested}` })
+      .click();
+    await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+    const named = page.getByRole("dialog", { name: "Edit the widget" });
+    await named.getByLabel("Title", { exact: true }).fill("Orders");
+    await named.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
     await page.getByRole("button", { name: "Actions for Orders" }).click();
     await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
@@ -1642,7 +1656,10 @@ test.describe("putting a value back", () => {
     await expect(
       earlier.getByText(/ edited \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}/).first(),
     ).toBeVisible();
-    await earlier.getByRole("button", { name: "Put this value back" }).click();
+    await earlier
+      .getByRole("button", { name: "Put this value back" })
+      .first()
+      .click();
     await expect(earlier.getByText("Orders 2 → Orders")).toBeVisible();
     await earlier.getByRole("button", { name: "Close" }).click();
     await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
