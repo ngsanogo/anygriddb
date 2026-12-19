@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.29.8 - 2026-12-19
+
 ### Security
 
 - A workspace's people, its teams and its settings are read and changed by
