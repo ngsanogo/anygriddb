@@ -316,6 +316,7 @@ export const LIMITS = {
   "write.links_per_cell": fixed("items", 500, "cell"),
   "view.sorts": fixed("items", 10, "view"),
   "view.frozen_fields": fixed("items", 10, "view"),
+  "view.format_rules": fixed("items", 20, "view"),
   // Signing in, codes and links; a protocol's durations never change.
   "auth.second_factor_attempts": fixed("attempts", 5, "session"),
   "auth.email_code_attempts": fixed("attempts", 5, "session"),

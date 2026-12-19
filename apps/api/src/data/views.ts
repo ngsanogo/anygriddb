@@ -139,7 +139,10 @@ function assertViewConfig(
       sort: config.sort,
       groupBy: config.groupBy,
     });
-    for (const rule of config.color?.rules ?? []) {
+    for (const rule of [
+      ...(config.color?.rules ?? []),
+      ...(config.format ?? []),
+    ]) {
       buildReadRows(engine, {
         limit: 1,
         filter: clientFilter(engine, rule.filter, { check: false }),

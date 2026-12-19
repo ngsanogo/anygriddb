@@ -17,6 +17,7 @@ import type { CatalogColumn, RowItem } from "../../lib/types";
 import { CellValueView } from "../fields/cell-value";
 import { drawnFields } from "./card-fields";
 import { EmptyState } from "../shell/notebook-page";
+import { formatClass } from "../table/cell-format";
 import { useTable } from "../table/table-context";
 import type { ViewPatch } from "../table/view-toolbar";
 import type { Groups, RowsQuery } from "../grid/use-rows";
@@ -105,14 +106,21 @@ export function ViewSetupPrompt({
   );
 }
 
+/** The field a card or a row is named by: `titleColumn`, else the primary. */
+function titleField(
+  columns: readonly CatalogColumn[],
+  titleColumn: string | undefined,
+): CatalogColumn | undefined {
+  return (
+    columns.find((column) => column.name === titleColumn) ??
+    columns.find((column) => column.isPrimary)
+  );
+}
+
 /** Title text for a card/row: `titleColumn` when set, else the primary field. */
 export function useRowTitle(titleColumn?: string) {
   const table = useTable();
-  const primary = table.table.columns.find((column) => column.isPrimary);
-  const chosen = titleColumn
-    ? (table.table.columns.find((column) => column.name === titleColumn) ??
-      primary)
-    : primary;
+  const chosen = titleField(table.table.columns, titleColumn);
   return (row: RowItem) => {
     if (!chosen) return `#${cellText(row.ag_seq)}`;
     return (
@@ -124,6 +132,14 @@ export function useRowTitle(titleColumn?: string) {
       ) || `#${cellText(row.ag_seq)}`
     );
   };
+}
+
+/** The style of the field a card or a list uses as its title. */
+export function useTitleFormat(titleColumn?: string) {
+  const table = useTable();
+  const chosen = titleField(table.table.columns, titleColumn);
+  return (row: RowItem) =>
+    chosen ? formatClass(table.formatOf?.(row, chosen.name)) : "";
 }
 
 export function ColumnPicker({
@@ -213,7 +229,12 @@ export function CardFields({
       {drawnFields(row, columns).map(({ column, value, error }) => (
         <div key={column.name} className="min-w-0">
           <dt className="text-micro text-muted-foreground">{column.label}</dt>
-          <dd className="flex min-w-0 text-xs">
+          <dd
+            className={cn(
+              "flex min-w-0 text-xs",
+              formatClass(table.formatOf?.(row, column.name)),
+            )}
+          >
             <CellValueView
               value={value}
               column={column}

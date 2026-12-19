@@ -16,6 +16,11 @@ import { isIsoDateTime } from "./iso-date";
 import { columnNameSchema } from "./names";
 import { AGGREGATE_FNS, groupSpecSchema, rowSortSchema } from "./query/read";
 import { ceilingOf, MAX_TABLE_FIELDS } from "./limits";
+import {
+  formatRuleColumns,
+  formatRulesSchema,
+  type FormatRule,
+} from "./view-format";
 
 const VIEW_TYPES = [
   "grid",
@@ -176,6 +181,7 @@ const shape = {
   rowHeight: z.enum(ROW_HEIGHTS),
   aggregations: z.record(columnNameSchema, z.enum(AGGREGATE_FNS)),
   color: viewColorSchema,
+  format: formatRulesSchema,
   stackColumn: columnNameSchema,
   hideEmptyStacks: z.boolean(),
   coverColumn: columnNameSchema,
@@ -293,8 +299,8 @@ export const snapshotViewConfigSchema: z.ZodType<ViewConfig> = z
  * yet, a reader's own on a view they may not change), for a view printed as
  * it is shown (ADR 0153). Each part the page sends takes the place of what
  * is stored, whole: a key it leaves out is one it does not hold (no filter,
- * no sort). The page sends the rows' part only when it holds its own, as
- * its own reads do: what it holds of a stored filter leaves out the
+ * no sort). The page sends the rows' part, and the paint's, only when it
+ * holds its own, as its own reads do: what it holds of a stored filter leaves out the
  * conditions on fields hidden from its reader.
  */
 export const pageSettingsSchema = z
@@ -320,6 +326,8 @@ export const pageSettingsSchema = z
       .partial()
       .strict()
       .optional(),
+    /** What paints the cells, whose fields a print reads besides its own. */
+    paint: z.object({ format: shape.format }).partial().strict().optional(),
   })
   .strict();
 
@@ -328,6 +336,7 @@ export type PageSettings = z.infer<typeof pageSettingsSchema>;
 const PAGE_PARTS = {
   layout: ["fieldOrder", "hiddenFields", "aggregations"],
   rows: ["filter", "filtersDisabled", "sort", "groupBy"],
+  paint: ["format"],
 } as const;
 
 /** A view's stored settings, with each part the page holds in its place. */
@@ -336,7 +345,7 @@ export function withPageSettings(
   page: PageSettings | undefined,
 ): ViewConfig {
   let config: ViewConfig = stored;
-  for (const part of ["layout", "rows"] as const) {
+  for (const part of ["layout", "rows", "paint"] as const) {
     const held = page?.[part];
     if (!held) continue;
     const replaced = new Set<string>(PAGE_PARTS[part]);
@@ -575,6 +584,9 @@ export function viewConfigColumns(config: ViewConfig): string[] {
   for (const group of config.groupBy ?? []) add(group.column);
   for (const rule of config.color?.rules ?? []) addFilter(rule.filter);
   add(config.color?.column);
+  for (const rule of config.format ?? []) {
+    for (const name of formatRuleColumns(rule)) add(name);
+  }
   for (const name of [
     config.stackColumn,
     config.coverColumn,
@@ -651,6 +663,13 @@ export function stripColumnFromConfig(
         ),
     };
   }
+  if (config.format) {
+    const kept = config.format.filter(
+      (rule) => !formatRuleColumns(rule).includes(name),
+    );
+    if (kept.length > 0) next.format = kept;
+    else delete next.format;
+  }
   for (const key of [
     "stackColumn",
     "coverColumn",
@@ -690,13 +709,17 @@ export function stripColumnFromConfig(
  * it goes, but a condition of its filter, or of a form field's showing,
  * names `REMOVED_FIELD` in its place. Dropped, it would keep fewer rows
  * out (an "and" without it lets through what it held back), or show a
- * form field its author meant only for some answers.
+ * form field its author meant only for some answers. A format rule whose
+ * condition names the field goes whole: nothing can tell any more which
+ * rows it meant.
  */
 export function forgetColumnInConfig(
   config: ViewConfig,
   name: string,
 ): ViewConfig {
-  const { filter, ...rest } = config;
+  const { filter, ...others } = config;
+  const painted = rulesWithout(config.format, name);
+  const rest = painted ? { ...others, format: painted } : others;
   const fields = rest.form?.fields;
   const marked: ViewConfig =
     rest.form && fields
@@ -719,6 +742,18 @@ export function forgetColumnInConfig(
   return filter
     ? { ...next, filter: filterRenaming(filter, name, REMOVED_FIELD) }
     : next;
+}
+
+/** Format rules that no longer paint `name`; one that painted it alone goes. */
+function rulesWithout(
+  rules: readonly FormatRule[] | undefined,
+  name: string,
+): FormatRule[] | undefined {
+  return rules?.flatMap((rule) => {
+    if (rule.fields === "row") return [rule];
+    const fields = rule.fields.filter((field) => field !== name);
+    return fields.length > 0 ? [{ ...rule, fields }] : [];
+  });
 }
 
 /**
@@ -1015,6 +1050,24 @@ function keptUnseenColor(
   return parsed.data;
 }
 
+function keptUnseenFormat(
+  stored: readonly FormatRule[],
+  next: ViewConfig["format"],
+  unseen: ReadonlySet<string>,
+): FormatRule[] | undefined {
+  const visible = (rule: FormatRule) =>
+    formatRuleColumns(rule).every((name) => !unseen.has(name));
+  if (stored.every(visible)) return next ? [...next] : undefined;
+  const kept = [...(next ?? [])];
+  stored.forEach((rule, index) => {
+    if (visible(rule)) return;
+    kept.splice(Math.min(index, kept.length), 0, rule);
+  });
+  const parsed = formatRulesSchema.safeParse(kept);
+  if (!parsed.success) throw new AppError("invalid_view");
+  return parsed.data.length > 0 ? parsed.data : undefined;
+}
+
 /**
  * What to store when someone saves `sent`, having seen the view without
  * the fields in `unseen`. A setting they left as they saw it stays as
@@ -1166,6 +1219,10 @@ function keepPartsOn(
       const color = keptUnseenColor(stored.color, kept.color, unseen);
       if (color) kept.color = color;
       else delete kept.color;
+    } else if (key === "format" && stored.format) {
+      const format = keptUnseenFormat(stored.format, kept.format, unseen);
+      if (format) kept.format = format;
+      else delete kept.format;
     } else if (key === "form" && kept.form) {
       const before = new Map(
         (stored.form?.fields ?? []).map((field) => [field.column, field]),

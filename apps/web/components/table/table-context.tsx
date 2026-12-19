@@ -1,4 +1,4 @@
-import type { Locale } from "@anygriddb/core";
+import type { FormatStyle, Locale } from "@anygriddb/core";
 import { createContext, useContext } from "react";
 import type {
   CatalogColumn,
@@ -49,6 +49,8 @@ export type TableContextValue = {
    * reader (ADR 0133): what a field of the row's state shows and chooses.
    */
   states: readonly RowStateChoice[];
+  /** The style this view's format rules give a field of a row, if any. */
+  formatOf?: (row: RowItem, column: string) => FormatStyle | undefined;
 };
 
 export const TableContext = createContext<TableContextValue | null>(null);

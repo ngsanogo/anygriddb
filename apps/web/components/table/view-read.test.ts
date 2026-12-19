@@ -389,6 +389,21 @@ describe("shownSettings", () => {
     });
   });
 
+  it("says the format rules only when they are the page's own", () => {
+    const format = [
+      {
+        filter: { conjunction: "and", conditions: [] },
+        fields: "row",
+        style: { bold: true },
+      },
+    ] as NonNullable<ViewConfig["format"]>;
+    const painted = { ...config, format };
+    expect(shownSettings(painted, {}, true).paint).toBeUndefined();
+    expect(shownSettings(painted, { format }, true).paint).toEqual({ format });
+    // Taken away on the page alone: the stored ones are not asked for.
+    expect(shownSettings(config, { format: null }, true).paint).toEqual({});
+  });
+
   it("totals and groups only a grid's rows", () => {
     const shown = shownSettings(config, { sort: [] }, false);
     expect(shown.layout?.aggregations).toBeUndefined();

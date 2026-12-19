@@ -27,6 +27,27 @@ describe("a view's settings on a public link", () => {
     });
   });
 
+  it("does not give a link the format rules", () => {
+    const given = publicConfig(
+      {
+        fieldOrder: ["tension"],
+        format: [
+          {
+            filter: {
+              conjunction: "and",
+              conditions: [{ column: "tension", op: "gte", value: 14 }],
+            },
+            fields: ["tension"],
+            style: { fill: "red" },
+          },
+        ],
+      },
+      ["tension"],
+    );
+    expect(given).toEqual({ fieldOrder: ["tension"] });
+    expect(JSON.stringify(given)).not.toContain("14");
+  });
+
   it("keeps what it shows as it is", () => {
     const config: ViewConfig = {
       fieldOrder: ["name", "city"],

@@ -1,3 +1,4 @@
+import { cellFormatter } from "@anygriddb/core";
 import { Button, Loading, Skeleton, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -364,6 +365,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     rowsById,
     saveStatus: writes.saveStatus,
     states,
+    formatOf: cellFormatter(config.format, tintContext),
   };
 
   const tintOf = (row: RowItem) =>

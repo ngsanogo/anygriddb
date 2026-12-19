@@ -10,6 +10,7 @@ import { raw } from "../../lib/known-text";
 import type { RouterOutputs } from "../../lib/trpc";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { rowStateWord } from "../fields/use-row-states";
+import { formatClass } from "./cell-format";
 import { DATE_MODE_LABELS, OPERATOR_LABELS } from "./filter-builder";
 import { useTable } from "./table-context";
 import { groupLevels } from "../grid/group-layout";
@@ -147,12 +148,14 @@ export function PrintedView(props: {
                 {columns.map((column, at) => (
                   <td
                     key={column.name}
+                    data-column={column.name}
                     className={cn(
                       "px-1 py-0.5",
                       oneLine[at]
                         ? "whitespace-nowrap"
                         : "break-words whitespace-pre-wrap",
                       column.kind === "number" && "text-right",
+                      formatClass(table.formatOf?.(line.row, column.name)),
                     )}
                   >
                     {cells[line.number - 1]?.[at]}

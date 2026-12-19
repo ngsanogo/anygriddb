@@ -23,6 +23,7 @@ import { useTable } from "../table/table-context";
 import {
   ColumnPicker,
   useRowTitle,
+  useTitleFormat,
   ViewSetupPrompt,
   type ViewProps,
 } from "./view-common";
@@ -167,11 +168,13 @@ function Event({
   label,
   draggable,
   tint,
+  format,
 }: {
   row: RowItem;
   label: string;
   draggable: boolean;
   tint?: string;
+  format: string;
 }) {
   const table = useTable();
   // By mouse or touch; from the keyboard, the date is edited in the record.
@@ -188,6 +191,7 @@ function Event({
       className={cn(
         "min-h-6 w-full shrink-0 truncate rounded bg-accent px-1.5 py-0.5 text-left text-xs text-accent-foreground",
         tint && `row-tint-${tint}`,
+        format,
       )}
     >
       {label}
@@ -223,6 +227,7 @@ function ChosenDay(props: {
   tableId: string;
   query: RowsQuery | undefined;
   title: (row: RowItem) => string;
+  titleFormat: (row: RowItem) => string;
   draggable: boolean;
   tintOf: ((row: RowItem) => string | undefined) | undefined;
   onCreate: (() => void) | undefined;
@@ -248,6 +253,7 @@ function ChosenDay(props: {
                 label={props.title(row)}
                 draggable={props.draggable}
                 tint={props.tintOf?.(row)}
+                format={props.titleFormat(row)}
               />
             </li>
           ))}
@@ -452,11 +458,12 @@ export function CalendarView(
   // A phone's day is too narrow to name its rows: it counts them, and the
   // chosen day lists them under the month.
   const narrow = useNarrowScreen();
-  const title = useRowTitle(
+  const titleColumn =
     typeof props.config.titleColumn === "string"
       ? props.config.titleColumn
-      : undefined,
-  );
+      : undefined;
+  const title = useRowTitle(titleColumn);
+  const titleFormat = useTitleFormat(titleColumn);
   const dated = props.allColumns.filter(canDateBy);
   const start = startField(props.config, props.allColumns);
   const month = props.month;
@@ -641,6 +648,7 @@ export function CalendarView(
                   label={title(row)}
                   draggable={editable}
                   tint={props.tintOf?.(row)}
+                  format={titleFormat(row)}
                 />
               ))}
               <MoreOfDay
@@ -670,6 +678,7 @@ export function CalendarView(
           tableId={table.table.id}
           query={props.dayQuery?.(tabStop)}
           title={title}
+          titleFormat={titleFormat}
           draggable={editable}
           tintOf={props.tintOf}
           onCreate={createOn(tabStop)}

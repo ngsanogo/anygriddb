@@ -146,6 +146,47 @@ describe("a view printed", () => {
     expect(printed.search).toBe("y");
   });
 
+  it("holds the fields its format rules read, which a search does not look in", async () => {
+    const asked = {
+      tableId,
+      viewId,
+      settings: {
+        layout: {
+          fieldOrder: ["title"],
+          hiddenFields: ["notes", "status", "team", FIELD],
+        },
+        rows: { sort: [{ column: "title", direction: "asc" as const }] },
+        paint: {
+          format: [
+            {
+              filter: {
+                conjunction: "and" as const,
+                conditions: [
+                  { column: "team", op: "is" as const, value: "North" },
+                ],
+              },
+              fields: ["title"],
+              style: { fill: "red" as const },
+            },
+          ],
+        },
+      },
+    };
+    const printed = await world.owner.call().rows.print(asked);
+    expect(printed.fields).toEqual(["title"]);
+    expect(printed.rows.map((row) => [row.title, row.team])).toEqual([
+      ["Ana", "South"],
+      ["Bo", "North"],
+      ["Cy", "North"],
+      ["Di", "North"],
+    ]);
+    expect(printed.rows[0]).not.toHaveProperty(FIELD);
+    const found = await world.owner
+      .call()
+      .rows.print({ ...asked, search: "North" });
+    expect(found.rows).toEqual([]);
+  });
+
   it("prints nothing of a field hidden from its reader, and the rows the page shows them", async () => {
     const team = { column: "team", op: "is" as const, value: "South" };
     const byTeam = { column: "team", direction: "asc" } as const;

@@ -18,6 +18,10 @@ first.
   people are read in German, Spanish, and Portuguese too, typed, pasted, or
   imported: `14. März 2026`, `14 de marzo de 2026`, `sim`. So is a duration
   with its days in German, `1T 1:01`.
+- A view paints its cells by rules: a fill, bold, italic and a size, on the
+  fields chosen or the whole row, where a filter matches. They are set in
+  the view's Colour menu, and show in every kind of view, the record, a
+  print and a public link. A link is given the style, never the rules.
 
 ### Fixed
 

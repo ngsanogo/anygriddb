@@ -26,6 +26,7 @@ import { useEffect, useEffectEvent, useId, useState } from "react";
 import { useFoldedTools } from "../../lib/narrow-screen";
 import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
 import { ColorRulesEditor } from "./color-rules-editor";
+import { FormatRulesEditor } from "./format-rules-editor";
 import { canGroupBy, canSortBy } from "./field-roles";
 import { SaveState } from "../shell/save-state";
 import { useScreenActions, type ScreenAction } from "../shell/screen-actions";
@@ -99,6 +100,8 @@ export function ViewToolbar(props: {
   const [draft, setDraft] = useFilterDraft(config.filter);
   const [searchText, setSearchText] = useState(props.search);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
+  const formatOn = (config.format?.length ?? 0) > 0;
   const folded = useFoldedTools();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsId = useId();
@@ -212,6 +215,8 @@ export function ViewToolbar(props: {
       )}
       onColor={(color) => onPatch({ color })}
       onEditRules={() => setRulesOpen(true)}
+      formatOn={formatOn}
+      onEditFormat={() => setFormatOpen(true)}
     />
   );
   // Every tool of the bar, offered by the command palette as well: what
@@ -363,7 +368,8 @@ export function ViewToolbar(props: {
     sorts.length > 0 ||
     groups.length > 0 ||
     config.color?.mode === "select" ||
-    config.color?.mode === "rules";
+    config.color?.mode === "rules" ||
+    formatOn;
 
   return (
     <div className="border-b border-border bg-card">
@@ -434,6 +440,16 @@ export function ViewToolbar(props: {
             onPatch({
               color: rules.length > 0 ? { mode: "rules", rules } : null,
             })
+          }
+        />
+        <FormatRulesEditor
+          open={drawsRows && formatOpen}
+          onOpenChange={setFormatOpen}
+          columns={columns}
+          people={props.people}
+          rules={config.format ?? []}
+          onSave={(rules) =>
+            onPatch({ format: rules.length > 0 ? rules : null })
           }
         />
 

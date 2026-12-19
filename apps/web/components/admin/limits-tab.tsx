@@ -231,6 +231,7 @@ function useLimitNames(): Record<LimitId, string> {
     "snapshot.groups": t`Group roles a restore point keeps, on the base or one table`,
     "view.sorts": t`Sorts of a view`,
     "view.frozen_fields": t`Fields a view keeps in place`,
+    "view.format_rules": t`Format rules of a view`,
     "attachment.max_bytes_top": t`The most a file in a cell may be set to`,
     "timeout.mcp_call_ms": t`A call of MCP`,
     "timeout.object_store_ms": t`A call to the object store`,

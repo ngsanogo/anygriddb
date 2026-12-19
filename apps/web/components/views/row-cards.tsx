@@ -18,6 +18,7 @@ import {
   CardOpener,
   cardColumns,
   useRowTitle,
+  useTitleFormat,
   VIEW_BODY,
   type ViewProps,
 } from "./view-common";
@@ -43,6 +44,7 @@ export function RowCards(
   const { locale } = useLocale();
   const table = useTable();
   const title = useRowTitle();
+  const titleFormat = useTitleFormat();
   const fields = cardColumns({}, props.columns, []);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -200,6 +202,7 @@ export function RowCards(
                     twoLines
                     name={title(row)}
                     onOpen={() => table.openRecord(row.id)}
+                    className={titleFormat(row)}
                   />
                   <CardFields row={row} columns={fields} />
                 </div>

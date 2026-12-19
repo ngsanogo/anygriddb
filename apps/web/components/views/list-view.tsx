@@ -15,6 +15,7 @@ import { useLocale } from "../../lib/i18n";
 import type { RowItem } from "../../lib/types";
 import { drawnFields } from "./card-fields";
 import { CellValueView } from "../fields/cell-value";
+import { formatClass } from "../table/cell-format";
 import { useTable } from "../table/table-context";
 import {
   LIST_CEILING,
@@ -27,6 +28,7 @@ import {
   cardColumns,
   ColumnPicker,
   useRowTitle,
+  useTitleFormat,
   VIEW_BODY,
   type ViewProps,
 } from "./view-common";
@@ -49,6 +51,7 @@ export function ListView(props: ViewProps) {
       ? props.config.titleColumn
       : undefined;
   const title = useRowTitle(titleName);
+  const titleFormat = useTitleFormat(titleName);
   const parents = parentColumns(props.allColumns, table.table.id);
   const parent = parentColumn(props.config, parents);
   // What a row is under shows by where it is drawn.
@@ -262,7 +265,12 @@ export function ListView(props: ViewProps) {
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="flex min-w-0 items-baseline gap-2">
-                        <span className="truncate text-sm font-medium">
+                        <span
+                          className={cn(
+                            "truncate text-sm font-medium",
+                            titleFormat(line.row),
+                          )}
+                        >
                           {title(line.row)}
                         </span>
                         {line.folded ? (
@@ -317,7 +325,12 @@ function LineFields({
       {shown.map(({ column, value, error }) => (
         <span key={column.name} className="flex min-w-0 items-center gap-1.5">
           <span className="shrink-0 text-muted-foreground">{column.label}</span>
-          <span className="flex min-w-0">
+          <span
+            className={cn(
+              "flex min-w-0",
+              formatClass(table.formatOf?.(row, column.name)),
+            )}
+          >
             <CellValueView
               value={value}
               column={column}

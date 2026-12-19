@@ -1,4 +1,5 @@
 import { publicConfig } from "./share-config.js";
+import { paintedShareRows } from "./share-format.js";
 import {
   AppError,
   type CellValue,
@@ -9,6 +10,7 @@ import {
   fieldsHolding,
   formWindow,
   ROW_ERRORS,
+  ROW_FORMAT,
   ROW_HIDDEN,
   visibleFormFields,
   ownValue,
@@ -76,9 +78,10 @@ function publicRows(
           return [[key, value]];
         }
         // Formula errors (ADR 0036), and the fields a row hides from its
-        // link's maker (ADR 0144), of the fields shown only.
+        // link's maker (ADR 0144), and their styles (ADR 0217), of the
+        // fields shown only.
         if (
-          (key === ROW_ERRORS || key === ROW_HIDDEN) &&
+          (key === ROW_ERRORS || key === ROW_HIDDEN || key === ROW_FORMAT) &&
           value &&
           typeof value === "object"
         )
@@ -306,7 +309,13 @@ export const shareRouter = t.router({
         );
         return {
           rows: publicRows(
-            page.rows,
+            paintedShareRows(
+              page.rows,
+              opened.engine,
+              opened.fields,
+              opened.config.format,
+              safeTimeZone(input.timeZone),
+            ),
             opened.fields,
             fieldsHolding(opened.engine, "files"),
           ),

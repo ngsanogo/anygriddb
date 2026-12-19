@@ -27,6 +27,8 @@ mark {
    each sheet, and a row is not cut between two. */
 [data-print-root] {
   display: none;
+  /* A format rule's fill is part of what is printed. */
+  print-color-adjust: exact;
 }
 @media print {
   @page {

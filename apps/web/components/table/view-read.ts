@@ -28,8 +28,8 @@ export function keepsOwnRows(local: ViewPatch): boolean {
 /**
  * What a print or a file of the page holds: the fields and figures it
  * shows, and the rows it chooses when it holds its own choice of them,
- * as its reads say them (`rowsQuery`). Only a grid totals its rows in a
- * footer and groups them.
+ * as its reads say them (`rowsQuery`), and its format rules when they are
+ * its own. Only a grid totals its rows in a footer and groups them.
  */
 export function shownSettings(
   config: ViewConfig,
@@ -52,6 +52,7 @@ export function shownSettings(
           },
         }
       : {}),
+    ...(local.format === undefined ? {} : { paint: { format: config.format } }),
   };
 }
 

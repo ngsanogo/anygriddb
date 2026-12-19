@@ -31,6 +31,7 @@ import {
 import {
   ColumnPicker,
   useRowTitle,
+  useTitleFormat,
   ViewSetupPrompt,
   VIEW_BODY,
   type ViewProps,
@@ -80,11 +81,12 @@ export function TimelineView(
   const { t } = useLingui();
   const { locale } = useLocale();
   const table = useTable();
-  const title = useRowTitle(
+  const titleColumn =
     typeof props.config.titleColumn === "string"
       ? props.config.titleColumn
-      : undefined,
-  );
+      : undefined;
+  const title = useRowTitle(titleColumn);
+  const titleFormat = useTitleFormat(titleColumn);
   // Today, as of when the view opened: the axis does not move as it renders.
   const [now] = useState(Date.now);
   // The column of names beside the axis (its own pane: bars never sit under it).
@@ -358,7 +360,10 @@ export function TimelineView(
                       <button
                         type="button"
                         onClick={() => table.openRecord(row.id)}
-                        className="block h-full w-full truncate border-b border-border px-3 text-left text-sm hover:bg-muted"
+                        className={cn(
+                          "block h-full w-full truncate border-b border-border px-3 text-left text-sm hover:bg-muted",
+                          titleFormat(row),
+                        )}
                       >
                         {title(row)}
                       </button>
@@ -449,6 +454,7 @@ export function TimelineView(
                       <Bar
                         row={row}
                         label={title(row)}
+                        format={titleFormat(row)}
                         after={predecessorsOf(row, dependency).map(
                           (item) => item.label,
                         )}
@@ -494,6 +500,7 @@ type Held = {
 function Bar(props: {
   row: RowItem;
   label: string;
+  format: string;
   /** The rows it comes after, by name (ROADMAP 10). */
   after: readonly string[];
   /** Those of them it starts before the end of, by name. */
@@ -664,6 +671,7 @@ function Bar(props: {
         className={cn(
           "block h-full truncate rounded-md bg-primary leading-6 text-primary-foreground",
           named && "px-2",
+          props.format,
           cutBefore && "rounded-l-none",
           cutAfter && "rounded-r-none",
           props.tint && `row-tint-${props.tint}`,

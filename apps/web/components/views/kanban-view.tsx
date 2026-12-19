@@ -23,6 +23,7 @@ import { rowStateWord } from "../fields/use-row-states";
 import {
   CardFields,
   CardFieldsPicker,
+  useTitleFormat,
   CardOpener,
   cardColumns,
   ColumnPicker,
@@ -63,6 +64,7 @@ function Card({
   const { t } = useLingui();
   const table = useTable();
   const title = useRowTitle(titleColumn);
+  const titleFormat = useTitleFormat(titleColumn);
   const name = title(row);
   const slot = { list: stack, index };
   const { dragProps, dragButtonProps, isDragging } = useRowDrag(
@@ -106,7 +108,11 @@ function Card({
           tint && `row-tint-${tint}`,
         )}
       >
-        <CardOpener name={name} onOpen={() => table.openRecord(row.id)} />
+        <CardOpener
+          name={name}
+          onOpen={() => table.openRecord(row.id)}
+          className={titleFormat(row)}
+        />
         <CardFields row={row} columns={fields} />
         {draggable ? (
           <DragHandle

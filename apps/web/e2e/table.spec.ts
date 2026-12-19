@@ -72,8 +72,9 @@ test.describe("a field's menu", () => {
 
   test("sorts, groups, filters, hides, and freezes the view, and adds, copies, and deletes fields", async ({
     page,
+    browser,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     const blocked = watchPolicy(page);
     await signUpWithTable(page, "Mona Menu");
 
@@ -464,8 +465,110 @@ test.describe("a field's menu", () => {
     await page.getByRole("menuitem", { name: "Edit colour rules" }).click();
     await expect(rules.getByLabel("Value")).toHaveValue("Alpha");
     await expect(ruleCount).toHaveCount(1);
+    await rules.getByRole("button", { name: "Cancel" }).click();
+    await expect(rules).toBeHidden();
+
+    // Format rules paint a cell: a threshold in red and bold, another
+    // range in orange. The row's colour band stays.
+    await page.getByRole("button", { name: "Colour", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Format rules" }).click();
+    const formats = page.getByRole("dialog", { name: "Format rules" });
+    await formats.getByRole("button", { name: "Add a format rule" }).click();
+    await formats.getByRole("checkbox", { name: "Amount" }).check();
+    await formats
+      .getByRole("checkbox", { name: "Name", exact: true })
+      .uncheck();
+    await formats
+      .getByLabel("Field", { exact: true })
+      .selectOption({ label: "Amount" });
+    await formats.getByLabel("Operator", { exact: true }).selectOption("gte");
+    await formats.getByLabel("Value", { exact: true }).fill("25");
+    await formats
+      .getByRole("radiogroup", { name: "Fill of rule 1" })
+      .getByRole("radio", { name: "Red" })
+      .check();
+    await formats.getByRole("checkbox", { name: "Bold" }).check();
+    await formats.getByRole("button", { name: "Add a format rule" }).click();
+    const second = formats.locator("li").nth(1);
+    await second.getByRole("checkbox", { name: "Amount" }).check();
+    await second.getByRole("checkbox", { name: "Name", exact: true }).uncheck();
+    await second
+      .getByLabel("Field", { exact: true })
+      .selectOption({ label: "Amount" });
+    await second
+      .getByLabel("Operator", { exact: true })
+      .selectOption("is_between");
+    await second.getByLabel("From", { exact: true }).fill("15");
+    await second.getByLabel("To", { exact: true }).fill("24");
+    await second
+      .getByRole("radiogroup", { name: "Fill of rule 2" })
+      .getByRole("radio", { name: "Orange" })
+      .check();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await formats.getByRole("button", { name: "Save" }).click();
+    await expect(formats).toBeHidden();
+    const amounts = cells(page, "amount");
+    await expect(amounts.nth(0)).toHaveAttribute("data-fill", "orange");
+    await expect(amounts.nth(1)).not.toHaveAttribute("data-fill");
+    await expect(amounts.nth(2)).toHaveAttribute("data-fill", "red");
+    await expect(amounts.nth(2)).toHaveAttribute("data-bold", "true");
+    await expect(page.locator('[role="rowheader"].row-tint-green')).toHaveCount(
+      2,
+    );
+
+    // The printed sheet carries the same fill and the same weight.
+    await page.evaluate(() => {
+      window.print = () => {
+        document.body.dataset.printed = "yes";
+      };
+    });
+    await page.getByRole("button", { name: "Data", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Print the view" }).click();
+    await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
+    const sheet = page.locator("[data-print-root]");
+    const printed = sheet.locator('td[data-column="amount"]');
+    await expect(printed.nth(2)).toHaveClass(/opt-red/);
+    await expect(printed.nth(2)).toHaveClass(/font-semibold/);
+    await expect(printed.nth(0)).toHaveClass(/opt-orange/);
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    await expect(sheet).toHaveCount(0);
+
+    // A public link shows the painted cells, and is never given the rules.
+    await page.getByRole("button", { name: "View actions" }).click();
+    await page.getByRole("menuitem", { name: "Share view" }).click();
+    const sharing = page.getByRole("dialog");
+    await sharing.getByRole("button", { name: "Create a link" }).click();
+    const link = (await sharing.locator("code").textContent()) ?? "";
+    expect(link).toMatch(/\/s\/[A-Za-z0-9_-]{32,64}$/);
+    await page.keyboard.press("Escape");
+    const visitorContext = await browser.newContext({
+      extraHTTPHeaders: { "x-forwarded-for": "198.51.100.86" },
+    });
+    const visitor = await visitorContext.newPage();
+    const told: string[] = [];
+    visitor.on("response", (response) => {
+      if (
+        response.url().includes("share.") &&
+        response.request().method() !== "OPTIONS"
+      ) {
+        void response.text().then((text) => told.push(text));
+      }
+    });
+    await visitor.goto(link);
+    const shown = visitor.locator('td[data-column="amount"]');
+    await expect(shown.nth(2)).toHaveClass(/opt-red/);
+    await expect(shown.nth(2)).toHaveClass(/font-semibold/);
+    await expect(shown.nth(0)).toHaveClass(/opt-orange/);
+    await expect(shown.nth(1)).not.toHaveClass(/opt-/);
+    await expect.poll(() => told.join("\n")).toContain("ag_format");
+    expect(told.join("\n")).not.toContain('"format"');
+    expect(told.join("\n")).not.toContain("gte");
+    await visitorContext.close();
+
     // A rule on a field the view then hides goes on colouring: its colour
     // went with the field.
+    await page.getByRole("button", { name: "Colour", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Edit colour rules" }).click();
     await rules.getByLabel("Field").selectOption({ label: "Amount" });
     await rules.getByLabel("Operator").selectOption({ label: "is not empty" });
     await rules.getByRole("button", { name: "Save" }).click();

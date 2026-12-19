@@ -1466,10 +1466,97 @@ describe("withPageSettings (a view printed as it is shown)", () => {
     });
   });
 
+  it("puts the page's own format rules in the place of the stored ones", () => {
+    const rule = (column: string) => ({
+      filter: {
+        conjunction: "and" as const,
+        conditions: [{ column, op: "is_not_empty" as const }],
+      },
+      fields: "row" as const,
+      style: { bold: true as const },
+    });
+    const painted: ViewConfig = { ...stored, format: [rule("due")] };
+    expect(
+      withPageSettings(painted, { paint: { format: [rule("status")] } }),
+    ).toEqual({ ...stored, format: [rule("status")] });
+    expect(withPageSettings(painted, { paint: {} }).format).toBeUndefined();
+    expect(withPageSettings(painted, { layout: {} }).format).toEqual([
+      rule("due"),
+    ]);
+  });
+
   it("refuses a setting that chooses nothing of the rows or the fields", () => {
     expect(
       pageSettingsSchema.safeParse({ layout: { rowHeight: "tall" } }).success,
     ).toBe(false);
     expect(pageSettingsSchema.safeParse({ search: "x" }).success).toBe(false);
+  });
+});
+
+describe("format rules of a view", () => {
+  const rule = {
+    filter: {
+      conjunction: "and" as const,
+      conditions: [{ column: "tension", op: "gte" as const, value: 14 }],
+    },
+    fields: ["tension"],
+    style: { fill: "red" as const, bold: true as const },
+  };
+
+  it("keeps a rule that reads, and drops one with no style", () => {
+    expect(normalizeViewConfig({ format: [rule] }).format).toEqual([rule]);
+    expect(
+      normalizeViewConfig({
+        format: [{ ...rule, style: {} }],
+      }).format,
+    ).toBeUndefined();
+  });
+
+  it("stops painting a field deleted for good, and keeps the rule for the others", () => {
+    const config: ViewConfig = {
+      format: [{ ...rule, fields: ["tension", "note"] }, rule],
+    };
+    expect(forgetColumnInConfig(config, "note").format).toEqual([rule, rule]);
+    const noteAlone: ViewConfig = { format: [{ ...rule, fields: ["note"] }] };
+    expect(forgetColumnInConfig(noteAlone, "note").format).toBeUndefined();
+  });
+
+  it("drops whole a rule whose condition names a field deleted for good", () => {
+    const both = {
+      ...rule,
+      fields: ["note"],
+      filter: {
+        conjunction: "and" as const,
+        conditions: [
+          ...rule.filter.conditions,
+          { column: "note", op: "is_not_empty" as const },
+        ],
+      },
+    };
+    const next = forgetColumnInConfig({ format: [both, rule] }, "tension");
+    expect(next.format).toBeUndefined();
+    // A field made later under that name takes nothing up.
+    expect(JSON.stringify(next)).not.toContain("tension");
+  });
+
+  it("tells a reader nothing of a rule that names a hidden field", () => {
+    const seen = viewConfigForReader({ format: [rule] }, new Set(["tension"]));
+    expect(seen.format).toBeUndefined();
+    expect(JSON.stringify(seen)).not.toContain("tension");
+  });
+
+  it("puts back a rule the saver could not see", () => {
+    const stored = { format: [rule] };
+    const kept = keepUnseenParts(
+      stored,
+      { format: [] },
+      {
+        hidden: new Set(["tension"]),
+        trashed: new Set(),
+        fields: ["tension", "note"],
+      },
+      ["format"],
+    );
+    expect(kept.format).toEqual([rule]);
   });
 });

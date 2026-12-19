@@ -40,7 +40,7 @@ export function ColorRulesEditor(props: {
         <p className="mb-3 text-sm text-muted-foreground">
           {t`The first matching rule colours the row.`}
         </p>
-        <ul className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
+        <ul className="flex flex-col gap-3 sm:max-h-[60vh] sm:overflow-y-auto">
           {draft.map((rule, index) => (
             <li key={index} className="rounded-md border border-border p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
