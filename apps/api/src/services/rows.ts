@@ -37,8 +37,10 @@ import { readerEngine } from "../data/acl.js";
 import { announceRows, type AnnounceDeps } from "../data/announce.js";
 import type { CatalogRows, TableRow } from "../data/engine.js";
 import { liveBase, liveTable } from "../data/live.js";
+import { withAudit, type AuditTx } from "../data/audit-context.js";
 import { violatedUnique } from "../data/pg-error.js";
 import { setLinks } from "../data/relations.js";
+import { linkMapOf, lockShownOn, type LinkMap } from "../data/row-links.js";
 import {
   assertFieldsInScope,
   assertFieldsWritable,
@@ -420,25 +422,31 @@ async function writeLinks(
   reason: string | null,
   meta: WriteMeta,
   deferRule = false,
+  held?: { tx: AuditTx; map: LinkMap },
 ): Promise<string[]> {
   const touched: string[] = [];
   for (const link of links) {
     const column = checked.get(link.column);
     if (!column?.relation) throw new AppError("invalid_relation");
-    const result = await setLinks(deps.db, scope.engine, {
-      userId: scope.actorId,
-      tableId: scope.table.id,
-      physicalName: scope.table.physicalName,
-      column,
-      rowId,
-      ...("targetIds" in link
-        ? { targetIds: link.targetIds }
-        : { change: { add: link.add, remove: link.remove } }),
-      reason,
-      source: meta.source,
-      depth: meta.depth ?? 0,
-      deferRule,
-    });
+    const result = await setLinks(
+      deps.db,
+      scope.engine,
+      {
+        userId: scope.actorId,
+        tableId: scope.table.id,
+        physicalName: scope.table.physicalName,
+        column,
+        rowId,
+        ...("targetIds" in link
+          ? { targetIds: link.targetIds }
+          : { change: { add: link.add, remove: link.remove } }),
+        reason,
+        source: meta.source,
+        depth: meta.depth ?? 0,
+        deferRule,
+      },
+      held,
+    );
     touched.push(column.relation.targetTableId, ...result.touchedTables);
   }
   return touched;
@@ -926,6 +934,29 @@ export async function createRows(
   return ids;
 }
 
+/** The rows that the links of new rows name, by the field that names them. */
+function linksNamed(
+  scope: RowScope,
+  rows: readonly RowInput[],
+  checked: ReadonlyMap<string, EngineColumn>,
+) {
+  return rows.flatMap((row) =>
+    (row.links ?? []).flatMap((link) => {
+      const relation = checked.get(link.column)?.relation;
+      const target =
+        relation && scope.engine.tables.get(relation.targetTableId);
+      if (!target) return [];
+      return [
+        {
+          relation,
+          physical: target.physicalName,
+          ids: namedTargets(link),
+        },
+      ];
+    }),
+  );
+}
+
 /**
  * New rows and their links are written apart, so a rule that reads a link
  * is asked once they are all there. A link that cannot be written, or rows
@@ -943,21 +974,42 @@ async function linkNewRows(
 ): Promise<string[]> {
   const extra: string[] = [];
   try {
-    for (const [index, row] of rows.entries()) {
-      const id = ids[index];
-      if (!id || !row.links?.length) continue;
-      extra.push(
-        ...(await writeLinks(
-          deps,
-          scope,
-          id,
-          row.links,
-          checked,
+    if (rows.some((row) => row.links?.length)) {
+      const map = await linkMapOf(deps.db, scope.table.id);
+      const named = linksNamed(scope, rows, checked);
+      const touched = await withAudit(
+        deps.db,
+        {
+          userId: scope.actorId,
+          tableId: scope.table.id,
           reason,
-          meta,
-          true,
-        )),
+          source: meta.source,
+          events: { depth: meta.depth ?? 0 },
+        },
+        async (tx) => {
+          await lockShownOn(tx, map, named);
+          const tables: string[] = [];
+          for (const [index, row] of rows.entries()) {
+            const id = ids[index];
+            if (!id || !row.links?.length) continue;
+            tables.push(
+              ...(await writeLinks(
+                deps,
+                scope,
+                id,
+                row.links,
+                checked,
+                reason,
+                meta,
+                true,
+                { tx, map },
+              )),
+            );
+          }
+          return tables;
+        },
       );
+      extra.push(...touched);
     }
     await assertNewRowsInRule(deps, scope, ids);
     await assertFieldsInScope(deps.db, scope.engine, ids, touchedColumns(rows));

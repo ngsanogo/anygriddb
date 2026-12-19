@@ -20,6 +20,12 @@ first.
 
 ### Fixed
 
+- A search or a filter on a link, and an insert of many rows with links,
+  take less time on a large table.
+- Rows inserted together are all linked, or none is. The history of a row
+  they named could keep a link that was refused a moment later.
+- A word searched in a SQL Server table whose fields on the page hold only
+  numbers and dates finds nothing. It answered with an error.
 - A public link locked after too many wrong passwords says so, as does one
   that could not be reached. It answered "Wrong password" to the right one.
 - In French, the change trail names its events ("Modification",

@@ -31,6 +31,7 @@ import {
   changeKeySide,
   leaveParents,
   linkMapOf,
+  type LinkMap,
   type LinkWriter,
 } from "./row-links.js";
 import { closedStates } from "./status-circuits.js";
@@ -320,6 +321,7 @@ export async function setLinks(
     /** A new row's links: its rule is asked once they are all written. */
     deferRule?: boolean;
   },
+  held?: { tx: AuditTx; map: LinkMap },
 ): Promise<{ touchedTables: string[] }> {
   const relation = input.column.relation;
   if (!relation) {
@@ -331,7 +333,7 @@ export async function setLinks(
   }
   const change = input.change;
   const listed = input.targetIds ?? [];
-  const map = await linkMapOf(db, input.tableId);
+  const map = held?.map ?? (await linkMapOf(db, input.tableId));
   const who: LinkWriter = {
     userId: input.userId,
     tableId: input.tableId,
@@ -347,253 +349,170 @@ export async function setLinks(
     throw new AppError("invalid_link_count");
   }
   try {
-    await withAudit(
-      db,
-      {
-        userId: input.userId,
-        tableId: input.tableId,
-        reason: input.reason,
-        source: input.source ?? "web",
-        events: { depth: input.depth ?? 0 },
-      },
-      async (tx) => {
-        const write = async (): Promise<void> => {
-          // What a change removes need not be there any more.
-          const named = change ? change.add : listed;
-          if (named.length > 0) {
-            const found = await runRows(
-              tx,
-              buildExistingIds({ table: target.physicalName, ids: named }),
-            );
-            if (found.length !== named.length) {
-              throw new AppError("unknown_row");
-            }
+    const run = async (tx: AuditTx): Promise<void> => {
+      const write = async (): Promise<void> => {
+        // What a change removes need not be there any more.
+        const named = change ? change.add : listed;
+        if (named.length > 0) {
+          const found = await runRows(
+            tx,
+            buildExistingIds({ table: target.physicalName, ids: named }),
+          );
+          if (found.length !== named.length) {
+            throw new AppError("unknown_row");
           }
-          await assertTakesLinks(tx, {
-            tableId: input.tableId,
-            physicalName: input.physicalName,
-            rowId: input.rowId,
-            field: input.column.name,
-            born: input.deferRule === true,
-          });
-          if (relation.kind === "one_to_many") {
-            if (!relation.fkColumn) {
-              throw new AppError("invalid_relation");
-            }
-            if (relation.direction === "forward") {
-              const key = map.ownKeys.find(
-                (item) => item.column === relation.fkColumn,
-              );
-              let held: string | null = null;
-              if (change || key?.inverseField) {
-                const [cells] = await runRows(
-                  tx,
-                  buildReadCells({
-                    table: input.physicalName,
-                    id: input.rowId,
-                    columns: [relation.fkColumn],
-                  }),
-                );
-                const stored = ownValue(cells, relation.fkColumn);
-                held = typeof stored === "string" ? stored : null;
-              }
-              const single = change
-                ? changedList(held === null ? [] : [held], change)
-                : listed;
-              if (single.length > 1) {
-                throw new AppError("invalid_link_count");
-              }
-              if (key) {
-                await changeKeySide(
-                  tx,
-                  who,
-                  key,
-                  input.rowId,
-                  held,
-                  single[0] ?? null,
-                );
-              }
-              const updated = await runRows(
+        }
+        await assertTakesLinks(tx, {
+          tableId: input.tableId,
+          physicalName: input.physicalName,
+          rowId: input.rowId,
+          field: input.column.name,
+          born: input.deferRule === true,
+        });
+        if (relation.kind === "one_to_many") {
+          if (!relation.fkColumn) {
+            throw new AppError("invalid_relation");
+          }
+          if (relation.direction === "forward") {
+            const key = map.ownKeys.find(
+              (item) => item.column === relation.fkColumn,
+            );
+            let held: string | null = null;
+            if (change || key?.inverseField) {
+              const [cells] = await runRows(
                 tx,
-                buildSetLink({
+                buildReadCells({
                   table: input.physicalName,
-                  column: relation.fkColumn,
-                  rowId: input.rowId,
-                  targetId: single[0] ?? null,
+                  id: input.rowId,
+                  columns: [relation.fkColumn],
                 }),
               );
-              if (updated.length !== 1) {
-                throw new AppError("no_row");
-              }
-              return;
+              const stored = ownValue(cells, relation.fkColumn);
+              held = typeof stored === "string" ? stored : null;
             }
-            await sqlTag`select set_config('anygrid.table_id', ${target.id}, true)`.execute(
+            const single = change
+              ? changedList(held === null ? [] : [held], change)
+              : listed;
+            if (single.length > 1) {
+              throw new AppError("invalid_link_count");
+            }
+            if (key) {
+              await changeKeySide(
+                tx,
+                who,
+                key,
+                input.rowId,
+                held,
+                single[0] ?? null,
+              );
+            }
+            const updated = await runRows(
               tx,
-            );
-            const current = await runRows(
-              tx,
-              buildReadReferencing({
-                table: target.physicalName,
+              buildSetLink({
+                table: input.physicalName,
                 column: relation.fkColumn,
-                targetId: input.rowId,
+                rowId: input.rowId,
+                targetId: single[0] ?? null,
               }),
             );
-            const targetIds = change
-              ? changedList(
-                  current.map((row) => String(row.id)),
-                  change,
-                )
-              : listed;
-            const wanted = new Set(targetIds);
-            const leavingIds = current.flatMap((row) =>
-              wanted.has(String(row.id)) ? [] : [String(row.id)],
+            if (updated.length !== 1) {
+              throw new AppError("no_row");
+            }
+            return;
+          }
+          await sqlTag`select set_config('anygrid.table_id', ${target.id}, true)`.execute(
+            tx,
+          );
+          const current = await runRows(
+            tx,
+            buildReadReferencing({
+              table: target.physicalName,
+              column: relation.fkColumn,
+              targetId: input.rowId,
+            }),
+          );
+          const targetIds = change
+            ? changedList(
+                current.map((row) => String(row.id)),
+                change,
+              )
+            : listed;
+          const wanted = new Set(targetIds);
+          const leavingIds = current.flatMap((row) =>
+            wanted.has(String(row.id)) ? [] : [String(row.id)],
+          );
+          for (const id of leavingIds) {
+            await runRows(
+              tx,
+              buildSetLink({
+                table: target.physicalName,
+                column: relation.fkColumn,
+                rowId: id,
+                targetId: null,
+              }),
             );
-            for (const id of leavingIds) {
+          }
+          const have = new Set(current.map((row) => String(row.id)));
+          const joining = targetIds.filter((id) => !have.has(id));
+          if (joining.length > 0) {
+            // A row that moves here leaves the row it pointed to.
+            const moving = await runRows(
+              tx,
+              buildReadHolders({
+                table: target.physicalName,
+                column: relation.fkColumn,
+                ids: joining,
+              }),
+            );
+            const leaving = new Map<string, string[]>();
+            const closed = await closedStates(tx, target.id, {
+              fields: [relation.fkColumn],
+            });
+            for (const row of moving) {
+              assertOpen(row.ag_status, closed);
+              if (typeof row.key === "string" && row.key !== input.rowId) {
+                leaving.set(row.key, [
+                  ...(leaving.get(row.key) ?? []),
+                  String(row.id),
+                ]);
+              }
+            }
+            await leaveParents(
+              tx,
+              who,
+              {
+                physical: input.physicalName,
+                tableId: input.tableId,
+                field: input.column.name,
+              },
+              { physical: target.physicalName, column: relation.fkColumn },
+              leaving,
+            );
+          }
+          for (const id of targetIds) {
+            if (!have.has(id)) {
               await runRows(
                 tx,
                 buildSetLink({
                   table: target.physicalName,
                   column: relation.fkColumn,
                   rowId: id,
-                  targetId: null,
+                  targetId: input.rowId,
                 }),
               );
             }
-            const have = new Set(current.map((row) => String(row.id)));
-            const joining = targetIds.filter((id) => !have.has(id));
-            if (joining.length > 0) {
-              // A row that moves here leaves the row it pointed to.
-              const moving = await runRows(
-                tx,
-                buildReadHolders({
-                  table: target.physicalName,
-                  column: relation.fkColumn,
-                  ids: joining,
-                }),
-              );
-              const leaving = new Map<string, string[]>();
-              const closed = await closedStates(tx, target.id, {
-                fields: [relation.fkColumn],
-              });
-              for (const row of moving) {
-                assertOpen(row.ag_status, closed);
-                if (typeof row.key === "string" && row.key !== input.rowId) {
-                  leaving.set(row.key, [
-                    ...(leaving.get(row.key) ?? []),
-                    String(row.id),
-                  ]);
-                }
-              }
-              await leaveParents(
-                tx,
-                who,
-                {
-                  physical: input.physicalName,
-                  tableId: input.tableId,
-                  field: input.column.name,
-                },
-                { physical: target.physicalName, column: relation.fkColumn },
-                leaving,
-              );
-            }
-            for (const id of targetIds) {
-              if (!have.has(id)) {
-                await runRows(
-                  tx,
-                  buildSetLink({
-                    table: target.physicalName,
-                    column: relation.fkColumn,
-                    rowId: id,
-                    targetId: input.rowId,
-                  }),
-                );
-              }
-            }
-            // Their key was written: the writer's rule holds for what these
-            // rows become, as it does for a key written from their side.
-            await assertOwnRowsStayInRule(tx, { ...engine, table: target }, [
-              ...leavingIds,
-              ...joining,
-            ]);
-            await sqlTag`select set_config('anygrid.table_id', ${input.tableId}, true)`.execute(
-              tx,
-            );
-            // The other rows' keys are audited by their trigger; the row the
-            // person edited records the change of its own field as well.
-            await tx
-              .insertInto("auditEvents")
-              .values({
-                userId: input.userId,
-                action: "update",
-                tableId: input.tableId,
-                recordId: input.rowId,
-                oldValue: { [input.column.name]: [...have] },
-                newValue: { [input.column.name]: [...targetIds] },
-                reason: input.reason,
-                source: input.source ?? "web",
-              })
-              .execute();
-            return;
           }
-          if (!relation.junction) {
-            throw new AppError("invalid_relation");
-          }
-          const near =
-            relation.direction === "forward" ? "left_id" : "right_id";
-          const far = relation.direction === "forward" ? "right_id" : "left_id";
-          const previous = await runRows(
+          // Their key was written: the writer's rule holds for what these
+          // rows become, as it does for a key written from their side.
+          await assertOwnRowsStayInRule(tx, { ...engine, table: target }, [
+            ...leavingIds,
+            ...joining,
+          ]);
+          await sqlTag`select set_config('anygrid.table_id', ${input.tableId}, true)`.execute(
             tx,
-            buildReadJunction({
-              junction: relation.junction,
-              side: near,
-              id: input.rowId,
-            }),
           );
-          const oldIds = previous.flatMap((row) =>
-            typeof row[far] === "string" ? [row[far]] : [],
-          );
-          const targetIds = change ? changedList(oldIds, change) : listed;
-          // Only what changes is written: a link kept is neither taken out
-          // nor put back, as the database holds a sealed row's links.
-          const kept = new Set(targetIds);
-          const had = new Set(oldIds);
-          const added = [...kept].filter((id) => !had.has(id));
-          const removed = oldIds.filter((id) => !kept.has(id));
-          const junction = map.junctions.find(
-            (item) => item.junction === relation.junction && item.side === near,
-          );
-          if (junction) {
-            await changeJunctionSide(
-              tx,
-              who,
-              junction,
-              input.rowId,
-              added,
-              removed,
-            );
-          }
-          if (removed.length > 0) {
-            await runRows(
-              tx,
-              buildRemoveLinks({
-                junction: relation.junction,
-                side: near,
-                id: input.rowId,
-                ids: removed,
-              }),
-            );
-          }
-          if (added.length > 0) {
-            const own = added.map(() => input.rowId);
-            await runRows(
-              tx,
-              buildInsertLinks({
-                junction: relation.junction,
-                leftIds: relation.direction === "forward" ? own : added,
-                rightIds: relation.direction === "forward" ? added : own,
-              }),
-            );
-          }
+          // The other rows' keys are audited by their trigger; the row the
+          // person edited records the change of its own field as well.
           await tx
             .insertInto("auditEvents")
             .values({
@@ -601,19 +520,105 @@ export async function setLinks(
               action: "update",
               tableId: input.tableId,
               recordId: input.rowId,
-              oldValue: { [input.column.name]: oldIds },
-              newValue: { [input.column.name]: targetIds },
+              oldValue: { [input.column.name]: [...have] },
+              newValue: { [input.column.name]: [...targetIds] },
               reason: input.reason,
               source: input.source ?? "web",
             })
             .execute();
-        };
-        await write();
-        if (!input.deferRule) {
-          await assertOwnRowsStayInRule(tx, engine, [input.rowId]);
+          return;
         }
-      },
-    );
+        if (!relation.junction) {
+          throw new AppError("invalid_relation");
+        }
+        const near = relation.direction === "forward" ? "left_id" : "right_id";
+        const far = relation.direction === "forward" ? "right_id" : "left_id";
+        const previous = await runRows(
+          tx,
+          buildReadJunction({
+            junction: relation.junction,
+            side: near,
+            id: input.rowId,
+          }),
+        );
+        const oldIds = previous.flatMap((row) =>
+          typeof row[far] === "string" ? [row[far]] : [],
+        );
+        const targetIds = change ? changedList(oldIds, change) : listed;
+        // Only what changes is written: a link kept is neither taken out
+        // nor put back, as the database holds a sealed row's links.
+        const kept = new Set(targetIds);
+        const had = new Set(oldIds);
+        const added = [...kept].filter((id) => !had.has(id));
+        const removed = oldIds.filter((id) => !kept.has(id));
+        const junction = map.junctions.find(
+          (item) => item.junction === relation.junction && item.side === near,
+        );
+        if (junction) {
+          await changeJunctionSide(
+            tx,
+            who,
+            junction,
+            input.rowId,
+            added,
+            removed,
+          );
+        }
+        if (removed.length > 0) {
+          await runRows(
+            tx,
+            buildRemoveLinks({
+              junction: relation.junction,
+              side: near,
+              id: input.rowId,
+              ids: removed,
+            }),
+          );
+        }
+        if (added.length > 0) {
+          const own = added.map(() => input.rowId);
+          await runRows(
+            tx,
+            buildInsertLinks({
+              junction: relation.junction,
+              leftIds: relation.direction === "forward" ? own : added,
+              rightIds: relation.direction === "forward" ? added : own,
+            }),
+          );
+        }
+        await tx
+          .insertInto("auditEvents")
+          .values({
+            userId: input.userId,
+            action: "update",
+            tableId: input.tableId,
+            recordId: input.rowId,
+            oldValue: { [input.column.name]: oldIds },
+            newValue: { [input.column.name]: targetIds },
+            reason: input.reason,
+            source: input.source ?? "web",
+          })
+          .execute();
+      };
+      await write();
+      if (!input.deferRule) {
+        await assertOwnRowsStayInRule(tx, engine, [input.rowId]);
+      }
+    };
+    if (held) await run(held.tx);
+    else {
+      await withAudit(
+        db,
+        {
+          userId: input.userId,
+          tableId: input.tableId,
+          reason: input.reason,
+          source: input.source ?? "web",
+          events: { depth: input.depth ?? 0 },
+        },
+        run,
+      );
+    }
   } catch (error) {
     if (isForeignKeyViolation(error)) {
       throw new AppError("unknown_row", { cause: error });

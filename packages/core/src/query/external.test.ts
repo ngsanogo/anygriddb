@@ -105,6 +105,25 @@ const catalog: EngineCatalog = {
 };
 
 describe("reading a client's table", () => {
+  it("matches a link on the cell read, not on the row found again by its id", () => {
+    // The id is made from the key: no index of the client's serves it.
+    for (const spec of [
+      { search: "acme" },
+      {
+        filter: {
+          conjunction: "and" as const,
+          conditions: [
+            { column: "customer", op: "has_any_of" as const, value: ["7"] },
+          ],
+        },
+      },
+    ]) {
+      const { text } = buildReadRows(catalog, { limit: 10, ...spec });
+      expect(text).toContain("jsonb_array_elements");
+      expect(text.split(`from "sales"."invoices"`)).toHaveLength(2);
+    }
+  });
+
   it("reads its own table, names rows by their key, and joins on it", () => {
     const sql = buildReadRows(catalog, {
       rowIds: ["1001"],

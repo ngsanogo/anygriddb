@@ -1394,7 +1394,8 @@ describe("filters", () => {
     expect(sql.text).toContain(
       `coalesce(q."tags" && array(select jsonb_array_elements_text(`,
     );
-    expect(sql.text).toContain(`e->>'label' ilike`);
+    expect(sql.text).toContain(`from "t_clients"`);
+    expect(sql.text).not.toContain(`e->>'label' ilike`);
     expect(sql.text).toContain(`(not (coalesce(q."title", '') = ''))`);
     expect(sql.values).toContain("%acme%");
     expect(sql.values).toContain(7);
@@ -1475,13 +1476,32 @@ describe("filters", () => {
     );
     const sql =
       statement.columns.find((column) => column.name === "named")?.sql ?? "";
-    // Same shape as a page filter on a link: JSON of id and label, then
+    // Same shape as a page filter on a link: the rows pointed to, and
     // membership on the id as text.
-    expect(sql).toContain("jsonb_build_object('id'");
-    expect(sql).toContain("e->>'id' = any(");
+    expect(sql).toContain(`from "t_categories"`);
+    expect(sql).toContain(`"id"::text = any(`);
     expect(sql).not.toMatch(/jsonb_array_elements\(\s*array\s*\(/);
+    expect(sql).not.toContain("e->>'id'");
     // Bound as a JSON list of texts, as a page filter on a link is.
     expect(statement.values).toContain(JSON.stringify([categoryId]));
+  });
+
+  it("matches no link that leads to a table its reader may not read", () => {
+    const read = (readable: boolean) =>
+      buildReadRows(
+        { ...catalogFor(), readable: () => readable },
+        {
+          limit: 10,
+          fields: ["client"],
+          filter: {
+            conjunction: "and",
+            conditions: [{ column: "client", op: "contains", value: "acme" }],
+          },
+        },
+      ).text;
+    expect(read(true)).toContain(`from "t_clients"`);
+    expect(read(false)).not.toContain(`from "t_clients"`);
+    expect(read(false)).toContain("(1 = 0)");
   });
 
   it("keeps both ends of a range, leaves a blank end open, and refuses odd values", () => {
@@ -1527,6 +1547,12 @@ describe("search", () => {
     expect(where).not.toContain(`q."price"`);
     const open = buildReadRows(catalogFor(), { limit: 10, search: "secret" });
     expect(open.text).toContain(`q."status"`);
+    expect(open.text).toContain(`from "t_clients"`);
+    expect(open.text).toContain(`q."id"`);
+    expect(open.text).not.toContain(`e->>'label' ilike`);
+    const count = buildCountRows(catalogFor(), { search: "secret" });
+    expect(count.text).toContain(`from "t_clients"`);
+    expect(count.text).not.toContain(`jsonb_agg`);
   });
 
   it("binds no text when the read holds no field to search", () => {
@@ -1536,7 +1562,7 @@ describe("search", () => {
       fields: [],
     });
     expect(page.text.slice(page.text.lastIndexOf(" where "))).toContain(
-      "false",
+      "(1 = 0)",
     );
     expect(page.values.join(" ")).not.toContain("secret");
     for (let index = 1; index <= page.values.length; index += 1) {
