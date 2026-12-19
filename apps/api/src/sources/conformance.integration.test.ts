@@ -7460,6 +7460,19 @@ describe("conformance of formulas across engines", () => {
         { total: false },
       ),
     );
+    // With numbers alone on the page, no row can hold a word.
+    const numbers = describeColumns(catalog)
+      .filter((field) => field.kind === "number")
+      .map((field) => field.name);
+    await play("search a word in numbers", async () => {
+      const page = await readPage(
+        db,
+        catalog,
+        { limit: 10, timeZone: "UTC", search: "plain", fields: numbers },
+        { total: true },
+      );
+      expect(page.rows).toEqual([]);
+    });
   };
 
   /**

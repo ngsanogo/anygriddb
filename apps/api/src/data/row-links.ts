@@ -17,6 +17,7 @@ import {
   buildReadReferencingIds,
   buildReadStatuses,
   buildSetForeignKeys,
+  type EngineRelation,
   ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
@@ -34,6 +35,9 @@ const FOR_DELETE = "__ag_for";
 const KEYS_KEPT = "__ag_keys";
 /** Left by a restore for a row still in the trash, not read from the trail. */
 const NOTE = "__ag_note";
+
+/** Rows one statement locks. */
+const LOCKED_TOGETHER = 1000;
 
 type Side = "left_id" | "right_id";
 
@@ -219,6 +223,61 @@ async function lockedStatuses(
 ): Promise<Map<string, string>> {
   const rows = await runRows(tx, buildReadStatuses({ table, ids: [...ids] }));
   return new Map(rows.map((row) => [String(row.id), String(row.ag_status)]));
+}
+
+/**
+ * Locks the rows that new links of `tableId` are about to be shown on, table
+ * by table and each in the order of its ids. A batch that took them one row
+ * of its own at a time would hold some while it waits for others, and two
+ * batches that name the same rows in another order would wait for each other.
+ */
+export async function lockShownOn(
+  tx: AuditTx,
+  map: LinkMap,
+  links: ReadonlyArray<{
+    relation: EngineRelation;
+    physical: string;
+    ids: readonly string[];
+  }>,
+): Promise<void> {
+  const wanted = new Map<string, Set<string>>();
+  for (const { relation, physical, ids } of links) {
+    if (!showsBack(map, relation)) continue;
+    const rows = wanted.get(physical) ?? new Set<string>();
+    for (const id of ids) rows.add(id.toLowerCase());
+    wanted.set(physical, rows);
+  }
+  for (const [table, rows] of [...wanted].sort(([a], [b]) =>
+    a < b ? -1 : 1,
+  )) {
+    const ids = [...rows].sort();
+    for (let start = 0; start < ids.length; start += LOCKED_TOGETHER) {
+      await lockedStatuses(
+        tx,
+        table,
+        ids.slice(start, start + LOCKED_TOGETHER),
+      );
+    }
+  }
+}
+
+/** Whether a row linked through `relation` is written, or shows the link. */
+function showsBack(map: LinkMap, relation: EngineRelation): boolean {
+  if (relation.kind === "one_to_many") {
+    return (
+      relation.direction === "inverse" ||
+      map.ownKeys.some(
+        (key) => key.column === relation.fkColumn && key.inverseField !== null,
+      )
+    );
+  }
+  const near = relation.direction === "forward" ? "left_id" : "right_id";
+  return map.junctions.some(
+    (item) =>
+      item.junction === relation.junction &&
+      item.side === near &&
+      item.otherField !== null,
+  );
 }
 
 /** What each of `ids` lists in a junction, read in one statement. */

@@ -409,7 +409,11 @@ function projectColumn(
       kind: "links",
       column,
       sql: linksJsonSql(ctx, table, "r", column, []),
-      links: linksMatchSql(ctx, table, "r", column, [], "q"),
+      // A client's row is found again by an id made from its key, which no
+      // index of its database serves: each candidate would read the table.
+      ...(table.external && !table.external.synced
+        ? {}
+        : { links: linksMatchSql(ctx, table, "r", column, [], "q") }),
     };
   }
   const mark = ctx.params.values.length;

@@ -601,12 +601,15 @@ describe("compileSearch", () => {
     expect(search("2026").sql).toContain(`to_char(q."admitted", 'YYYY-MM-DD')`);
   });
 
-  it("is false, and binds nothing, when no column could hold the text", () => {
+  it("holds for no row, and binds nothing, when no column could hold the text", () => {
     const columns: Array<[string, ColumnRef["kind"]]> = [
       ["age", "number"],
       ["admitted", "date"],
     ];
-    expect(search("fever", columns)).toEqual({ sql: "false", values: [] });
+    expect(search("fever", columns)).toEqual({
+      sql: "(1 = 0)",
+      values: [],
+    });
     expect(search("42", columns).values).toEqual(["%42%"]);
   });
 });

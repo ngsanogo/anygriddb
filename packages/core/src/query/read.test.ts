@@ -1486,6 +1486,24 @@ describe("filters", () => {
     expect(statement.values).toContain(JSON.stringify([categoryId]));
   });
 
+  it("matches no link that leads to a table its reader may not read", () => {
+    const read = (readable: boolean) =>
+      buildReadRows(
+        { ...catalogFor(), readable: () => readable },
+        {
+          limit: 10,
+          fields: ["client"],
+          filter: {
+            conjunction: "and",
+            conditions: [{ column: "client", op: "contains", value: "acme" }],
+          },
+        },
+      ).text;
+    expect(read(true)).toContain(`from "t_clients"`);
+    expect(read(false)).not.toContain(`from "t_clients"`);
+    expect(read(false)).toContain("(1 = 0)");
+  });
+
   it("keeps both ends of a range, leaves a blank end open, and refuses odd values", () => {
     const where = (conditions: unknown[]) =>
       buildReadRows(catalogFor(), {
@@ -1544,7 +1562,7 @@ describe("search", () => {
       fields: [],
     });
     expect(page.text.slice(page.text.lastIndexOf(" where "))).toContain(
-      "false",
+      "(1 = 0)",
     );
     expect(page.values.join(" ")).not.toContain("secret");
     for (let index = 1; index <= page.values.length; index += 1) {

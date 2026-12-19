@@ -747,8 +747,9 @@ export function compileSearch(
   );
   // With nothing to search, the text is not bound: a parameter no statement
   // reads has no type, and PostgreSQL refuses the whole statement (42P18).
+  // Not every engine takes a bare `false` for a condition.
   if (searched.length === 0) {
-    return "false";
+    return "(1 = 0)";
   }
   const d = ctx.d;
   const pattern = d.textParam(

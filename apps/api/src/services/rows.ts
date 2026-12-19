@@ -40,7 +40,7 @@ import { liveBase, liveTable } from "../data/live.js";
 import { withAudit, type AuditTx } from "../data/audit-context.js";
 import { violatedUnique } from "../data/pg-error.js";
 import { setLinks } from "../data/relations.js";
-import { linkMapOf, type LinkMap } from "../data/row-links.js";
+import { linkMapOf, lockShownOn, type LinkMap } from "../data/row-links.js";
 import {
   assertFieldsInScope,
   assertFieldsWritable,
@@ -934,6 +934,29 @@ export async function createRows(
   return ids;
 }
 
+/** The rows that the links of new rows name, by the field that names them. */
+function linksNamed(
+  scope: RowScope,
+  rows: readonly RowInput[],
+  checked: ReadonlyMap<string, EngineColumn>,
+) {
+  return rows.flatMap((row) =>
+    (row.links ?? []).flatMap((link) => {
+      const relation = checked.get(link.column)?.relation;
+      const target =
+        relation && scope.engine.tables.get(relation.targetTableId);
+      if (!target) return [];
+      return [
+        {
+          relation,
+          physical: target.physicalName,
+          ids: namedTargets(link),
+        },
+      ];
+    }),
+  );
+}
+
 /**
  * New rows and their links are written apart, so a rule that reads a link
  * is asked once they are all there. A link that cannot be written, or rows
@@ -953,7 +976,8 @@ async function linkNewRows(
   try {
     if (rows.some((row) => row.links?.length)) {
       const map = await linkMapOf(deps.db, scope.table.id);
-      await withAudit(
+      const named = linksNamed(scope, rows, checked);
+      const touched = await withAudit(
         deps.db,
         {
           userId: scope.actorId,
@@ -963,10 +987,12 @@ async function linkNewRows(
           events: { depth: meta.depth ?? 0 },
         },
         async (tx) => {
+          await lockShownOn(tx, map, named);
+          const tables: string[] = [];
           for (const [index, row] of rows.entries()) {
             const id = ids[index];
             if (!id || !row.links?.length) continue;
-            extra.push(
+            tables.push(
               ...(await writeLinks(
                 deps,
                 scope,
@@ -980,8 +1006,10 @@ async function linkNewRows(
               )),
             );
           }
+          return tables;
         },
       );
+      extra.push(...touched);
     }
     await assertNewRowsInRule(deps, scope, ids);
     await assertFieldsInScope(deps.db, scope.engine, ids, touchedColumns(rows));

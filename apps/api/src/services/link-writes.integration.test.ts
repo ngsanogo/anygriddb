@@ -8,7 +8,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { LinkSelection } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "kysely";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadBindings } from "../auth/access.js";
 import { setTableAcl } from "../data/acl.js";
 import { setMemberRole } from "../data/members.js";
@@ -642,6 +643,85 @@ describe("an inverse one-to-many written from the one side", () => {
 
   afterAll(async () => {
     await close?.();
+  });
+
+  it("holds none of the rows a batch is shown on while it waits for another", async () => {
+    const scope = await scopeOf(orders, owner);
+    const [low, high] = (
+      await createRows(
+        deps(),
+        scope,
+        [{ values: { title: "One" } }, { values: { title: "Two" } }],
+        META,
+      )
+    ).sort() as [string, string];
+    const table = sql.table(scope.table.physicalName);
+    let batch: Promise<string> = Promise.resolve("");
+    await db.transaction().execute(async (tx) => {
+      await sql`select 1 from ${table} where id = ${low} for update`.execute(
+        tx,
+      );
+      // Its first line names the order nobody holds, its second the other.
+      batch = answer(
+        createRows(
+          deps(),
+          await scopeOf(lines, owner),
+          [high, low].map((id) => ({
+            values: { title: "In a batch", ward: "z" },
+            links: [{ column: "order", targetIds: [id] }],
+          })),
+          META,
+        ),
+      );
+      await vi.waitFor(
+        async () => {
+          const { rows } = await sql<{ n: number }>`
+            select count(*)::int as n from pg_stat_activity
+             where datname = current_database() and wait_event_type = 'Lock'
+          `.execute(db);
+          expect(rows[0]?.n).toBe(1);
+        },
+        { timeout: 10_000, interval: 50 },
+      );
+      const free = await sql<{ id: string }>`
+        select id from ${table} where id = ${high} for update skip locked
+      `.execute(db);
+      expect(free.rows.map((row) => row.id)).toEqual([high]);
+    });
+    expect(await batch).toBe("ok");
+    const read = await readByIds(db, scope.engine, [low, high], "UTC", [
+      "children",
+    ]);
+    expect(read.map((row) => (row.children as unknown[]).length)).toEqual([
+      1, 1,
+    ]);
+  });
+
+  it("writes no link of a batch when one of them names a row that is not there", async () => {
+    const [parent] = await createRows(
+      deps(),
+      await scopeOf(orders, owner),
+      [{ values: { title: "Asked for" } }],
+      META,
+    );
+    const refused = await answer(
+      createRows(
+        deps(),
+        await scopeOf(lines, owner),
+        [parent ?? "", randomUUID()].map((id) => ({
+          values: { title: "Refused", ward: "z" },
+          links: [{ column: "order", targetIds: [id] }],
+        })),
+        META,
+      ),
+    );
+    expect(refused).not.toBe("ok");
+    // Nothing in the order's own history says it was ever listed there.
+    const { rows } = await sql<{ n: number }>`
+      select count(*)::int as n from audit_events
+       where record_id = ${parent} and action = 'update'
+    `.execute(db);
+    expect(rows[0]?.n).toBe(0);
   });
 
   it("keeps a child it cannot see when the one side is written without it", async () => {

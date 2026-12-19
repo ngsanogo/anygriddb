@@ -1018,9 +1018,10 @@ export function linksMatchSql(
   stack: readonly string[],
   row: "alias" | "q" = "alias",
 ): NonNullable<ColumnRef["links"]> {
+  // Not every engine takes a bare `false` for a condition.
   const none = {
-    labelLike: () => "false",
-    idIn: () => "false",
+    labelLike: () => "(1 = 0)",
+    idIn: () => "(1 = 0)",
   };
   const target = linkedTable(ctx, column);
   const relation = column.relation;
