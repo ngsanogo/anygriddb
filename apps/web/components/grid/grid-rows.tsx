@@ -11,7 +11,7 @@ import {
   MessageSquare,
   Plus,
 } from "lucide-react";
-import { type CSSProperties, type ReactNode, useRef } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useRef } from "react";
 import { useRowDrag, useRowPlaceDrop, type ListSlot } from "../../lib/drag";
 import { formatNumber } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
@@ -131,7 +131,10 @@ export function GridLimitRow(props: { line: Line; span: number }) {
 }
 
 /** The grid's last line, which adds a row. */
-export function GridAddRow(props: {
+export function GridAddRow({
+  button,
+  ...props
+}: {
   line: Line;
   span: number;
   /** Up to the end of the last field: the line is as wide as the sheet. */
@@ -142,6 +145,10 @@ export function GridAddRow(props: {
   /** A row is being added: another press waits for it. */
   adding: boolean;
   onAdd: () => void;
+  /** The line's button, for the grid to put the keyboard on. */
+  button: Ref<HTMLButtonElement>;
+  /** Up from the line: back to the rows. */
+  onUp: () => void;
 }) {
   const { t } = useLingui();
   return (
@@ -156,12 +163,18 @@ export function GridAddRow(props: {
     >
       <div role="gridcell" aria-colspan={props.span} className="contents">
         <button
+          ref={button}
           type="button"
           className="group/add flex h-full items-center border-b border-rule text-sm text-muted-foreground hover:text-foreground"
           style={{ width: props.sheetWidth }}
-          // Stays focusable, so that the keyboard adds the next one from here.
+          // Stays focusable while a row is on its way: the keyboard waits here.
           aria-disabled={props.adding || undefined}
           onClick={props.onAdd}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowUp") return;
+            event.preventDefault();
+            props.onUp();
+          }}
         >
           {/* The gutter's share of the row: the plus sits where the numbers do. */}
           <span

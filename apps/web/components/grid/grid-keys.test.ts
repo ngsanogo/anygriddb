@@ -12,7 +12,7 @@ function press(key: string, held: Partial<KeyPress> = {}): KeyPress {
   };
 }
 
-const sheet = { active: { r: 2, c: 1 }, rows: 10, columns: 4 };
+const sheet = { active: { r: 2, c: 1 }, rows: 10, columns: 4, adds: true };
 
 describe("gridKeyAction", () => {
   it("opens the field's menu with Alt Down, and moves down without Alt", () => {
@@ -46,6 +46,24 @@ describe("gridKeyAction", () => {
     expect(
       gridKeyAction(press("ArrowRight", { ctrlKey: true }), sheet),
     ).toEqual({ kind: "move", cell: { r: 2, c: 3 }, extend: false });
+  });
+
+  it("goes from the last row to the line that adds one, where there is one", () => {
+    const last = { ...sheet, active: { r: 9, c: 1 } };
+    expect(gridKeyAction(press("ArrowDown"), last)).toEqual({
+      kind: "addLine",
+    });
+    const down = { kind: "move", cell: { r: 10, c: 1 } };
+    expect(
+      gridKeyAction(press("ArrowDown"), { ...last, adds: false }),
+    ).toMatchObject(down);
+    // A range stretched past the end stays in the sheet, and so does a jump.
+    expect(
+      gridKeyAction(press("ArrowDown", { shiftKey: true }), last),
+    ).toMatchObject(down);
+    expect(
+      gridKeyAction(press("ArrowDown", { ctrlKey: true }), last),
+    ).toMatchObject({ kind: "move", cell: { r: 9, c: 1 } });
   });
 
   it("goes to a row's ends, the sheet's corners, and a page up or down", () => {
@@ -127,7 +145,7 @@ describe("gridKeyAction", () => {
   });
 
   it("enters the sheet at its first cell on an arrow, when no cell is active", () => {
-    const idle = { active: null, rows: 3, columns: 2 };
+    const idle = { active: null, rows: 3, columns: 2, adds: true };
     expect(gridKeyAction(press("ArrowDown"), idle)).toEqual({
       kind: "move",
       cell: { r: 0, c: 0 },

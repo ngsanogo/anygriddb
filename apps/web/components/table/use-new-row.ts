@@ -38,25 +38,25 @@ export function useNewRow(input: {
   }, [fillFirst, addRow, openRecord, start]);
 
   /** A new row at the end of the grid: its last line. */
-  const addInGrid = useCallback(async () => {
+  const addInGrid = useCallback((): Promise<string | undefined> => {
     if (fillFirst) {
       setPlace(undefined);
       setValues({});
-      return;
+      return Promise.resolve(undefined);
     }
-    // The new row appears in the grid: that is the confirmation.
-    await addRow();
+    // The new row appears in the grid, the cursor in it.
+    return addRow();
   }, [fillFirst, addRow]);
 
   /** A new row just above or below another: a row's menu. */
   const addBeside = useCallback(
-    async (beside: RowPlace) => {
+    (beside: RowPlace): Promise<string | undefined> => {
       if (fillFirst) {
         setPlace(beside);
         setValues({});
-        return;
+        return Promise.resolve(undefined);
       }
-      await addRow({}, beside);
+      return addRow({}, beside);
     },
     [fillFirst, addRow],
   );

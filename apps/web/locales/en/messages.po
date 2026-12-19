@@ -2815,8 +2815,12 @@ msgid "Add a table before adding a webhook."
 msgstr "Add a table before adding a webhook."
 
 #: components/shell/base-home.tsx
-msgid "Add a table to start keeping rows, or connect a client database from administration."
-msgstr "Add a table to start keeping rows, or connect a client database from administration."
+msgid "Add a table to start keeping rows, or make one from a CSV, Excel, or JSON file."
+msgstr "Add a table to start keeping rows, or make one from a CSV, Excel, or JSON file."
+
+#: components/shell/base-home.tsx
+msgid "Add a table to start keeping rows."
+msgstr "Add a table to start keeping rows."
 
 #: components/dashboards/dashboard-board.tsx
 msgid "Add a widget"
@@ -3598,6 +3602,10 @@ msgstr "Approved"
 #: components/record/circuit-labels.ts
 msgid "Approved once"
 msgstr "Approved once"
+
+#: components/shell/new-table-dialog.tsx
+msgid "Are the rows already in a CSV, Excel, or JSON file?"
+msgstr "Are the rows already in a CSV, Excel, or JSON file?"
 
 #: components/dashboards/widget-form.tsx
 msgid "Area"
@@ -4968,6 +4976,7 @@ msgstr "Confirming replaces your current authenticator and issues new backup cod
 msgid "Conjunction"
 msgstr "Conjunction"
 
+#: components/shell/base-home.tsx
 #: components/shell/home-page.tsx
 #: components/shell/welcome-page.tsx
 msgid "Connect a database"
@@ -7989,6 +7998,8 @@ msgstr "Import {0, plural, one {# row} other {# rows}}"
 msgid "Import {name}"
 msgstr "Import {name}"
 
+#: components/shell/base-home.tsx
+#: components/shell/new-table-dialog.tsx
 #: components/shell/sidebar.tsx
 #: components/table/empty-table-hint.tsx
 #: components/table/view-actions.tsx

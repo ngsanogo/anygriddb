@@ -133,6 +133,59 @@ async function expectWheelScrolls(page: Page, target: string) {
     .toBeGreaterThan(0);
 }
 
+test("a row just added takes what is typed, and the arrows reach the line that adds the next", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Adding User");
+  const grid = page.getByRole("grid");
+  const add = page.getByRole("button", { name: "Add a row", exact: true });
+  const named = (name: string) => grid.getByRole("gridcell", { name });
+  const activeCell = () =>
+    grid.evaluate((sheet) => {
+      const id = sheet.getAttribute("aria-activedescendant");
+      const cell = id ? document.getElementById(id) : null;
+      return cell?.closest('[role="row"]')?.getAttribute("aria-rowindex");
+    });
+
+  await add.click();
+  await expect(grid).toBeFocused();
+  await expect.poll(activeCell).toBe("2");
+  await page.keyboard.type("alpha");
+  await page.keyboard.press("Enter");
+  await expect(named("alpha")).toBeVisible();
+
+  // From the keyboard alone: down to the line, one more row, its name; and
+  // up from the line goes back to the rows.
+  await page.keyboard.press("ArrowDown");
+  await expect(add).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(grid).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(grid).toBeFocused();
+  await expect.poll(activeCell).toBe("3");
+  await page.keyboard.type("gamma");
+  await page.keyboard.press("Enter");
+  await expect(named("gamma")).toBeVisible();
+
+  // A row put between two others takes the cursor where it lands.
+  await named("gamma").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Insert a row above" }).click();
+  // Typed as soon as the menu is gone, the row there or not yet.
+  await expect(grid).toBeFocused();
+  await page.keyboard.type("beta");
+  await expect(grid.getByRole("textbox")).toHaveValue("beta");
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() =>
+      page
+        .locator('[role="gridcell"][data-column="name"]')
+        .allInnerTexts()
+        .then((names) => names.map((name) => name.trim())),
+    )
+    .toEqual(["alpha", "beta", "gamma"]);
+});
+
 test("signup, second factor, base, table, then a typed cell survives a reload", async ({
   page,
 }) => {

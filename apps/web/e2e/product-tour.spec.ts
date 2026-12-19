@@ -28,14 +28,32 @@ async function expectWholeCard(page: Page, tour: Locator, anchor: string) {
     .toBe(0);
 }
 
-test("a first grid with rows walks the product tour once", async ({ page }) => {
+/**
+ * Adds a first row and types in it: nothing takes the keyboard meanwhile.
+ * The tour is for a table that opens with rows, so for the next visit.
+ */
+async function writeFirstRow(page: Page, tour: Locator): Promise<void> {
+  await page.getByRole("button", { name: "Add a row", exact: true }).click();
+  await page.keyboard.type("First sample");
+  await expect(page.getByRole("grid").getByRole("textbox")).toHaveValue(
+    "First sample",
+  );
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("gridcell", { name: "First sample" }),
+  ).toBeVisible();
+  await expect(tour).toHaveCount(0);
+  await page.reload();
+}
+
+test("a grid that opens with rows walks the product tour once", async ({
+  page,
+}) => {
   const blocked = watchPolicy(page);
   await signUpWithTable(page, "Tour User", { productTour: true });
 
   const tour = page.getByRole("dialog", { name: "Product tour" });
-  await expect(tour).toHaveCount(0);
-
-  await page.getByRole("button", { name: "Add a row", exact: true }).click();
+  await writeFirstRow(page, tour);
   await expect(tour).toBeVisible();
   await expect(tour).toContainText("Your bases");
   await expect(tour).toContainText("1 of 5");
@@ -65,8 +83,8 @@ test("a first grid with rows walks the product tour once", async ({ page }) => {
 
 test("skip ends the product tour for this browser", async ({ page }) => {
   await signUpWithTable(page, "Skip Tour", { productTour: true });
-  await page.getByRole("button", { name: "Add a row", exact: true }).click();
   const tour = page.getByRole("dialog", { name: "Product tour" });
+  await writeFirstRow(page, tour);
   await expect(tour).toBeVisible();
   await tour.getByRole("button", { name: "Skip" }).click();
   await expect(tour).toHaveCount(0);
@@ -77,8 +95,8 @@ test("skip ends the product tour for this browser", async ({ page }) => {
 
 test("Escape ends the product tour for this browser", async ({ page }) => {
   await signUpWithTable(page, "Escape Tour", { productTour: true });
-  await page.getByRole("button", { name: "Add a row", exact: true }).click();
   const tour = page.getByRole("dialog", { name: "Product tour" });
+  await writeFirstRow(page, tour);
   await expect(tour).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(tour).toHaveCount(0);

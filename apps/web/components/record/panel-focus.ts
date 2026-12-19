@@ -1,13 +1,8 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { onceMenuGivesBack } from "../../lib/menu-focus";
 
 /** Where the keyboard is, as the row's panel sees it. */
-export type KeyboardPlace = "panel" | "menu" | "page" | "nowhere";
-
-/**
- * How long a row opened from a menu's entry waits for the menu to give the
- * keyboard back before taking it anyway.
- */
-const MENU_GIVES_BACK_MS = 500;
+export type KeyboardPlace = "panel" | "page" | "nowhere";
 
 /**
  * A row that opens takes the keyboard into its panel, unless the keyboard
@@ -15,16 +10,6 @@ const MENU_GIVES_BACK_MS = 500;
  */
 export function takesKeyboard(place: KeyboardPlace): boolean {
   return place !== "panel";
-}
-
-/**
- * A row opened from a menu's entry (a cell's "Expand row") waits for the
- * menu to give the keyboard back to where it was opened, and takes it from
- * there: the entry goes with its menu, and a panel that came back to it
- * on closing left the keyboard nowhere.
- */
-export function waitsForMenu(place: KeyboardPlace): boolean {
-  return place === "menu";
 }
 
 /**
@@ -42,8 +27,7 @@ export function givesKeyboardBack(
 function placeOf(panel: HTMLElement | null): KeyboardPlace {
   const active = document.activeElement;
   if (!active || active === document.body) return "nowhere";
-  if (panel?.contains(active)) return "panel";
-  return active.closest('[role="menu"]') ? "menu" : "page";
+  return panel?.contains(active) ? "panel" : "page";
 }
 
 /**
@@ -62,35 +46,18 @@ export function usePanelFocus(
   useEffect(() => {
     const element = panel.current;
     if (!beside || !element || rowId === undefined) return;
-    const place = placeOf(element);
-    if (!takesKeyboard(place)) return;
-    const take = () => {
+    // Opened from a menu's entry (a cell's "Expand row"), it takes the
+    // keyboard from where the menu was opened: the entry goes with its menu,
+    // and a panel that came back to it on closing left the keyboard nowhere.
+    // Given back to the panel itself (its own menu), the keyboard stays.
+    return onceMenuGivesBack(() => {
+      if (!takesKeyboard(placeOf(element))) return;
       const active = document.activeElement;
       if (active instanceof HTMLElement && active !== document.body) {
         opener.current = active;
       }
       element.focus();
-    };
-    if (!waitsForMenu(place)) {
-      take();
-      return;
-    }
-    // Given back to the panel itself (its own menu), the keyboard stays.
-    const waiting = new AbortController();
-    const settle = () => {
-      waiting.abort();
-      if (takesKeyboard(placeOf(element))) take();
-    };
-    const late = setTimeout(settle, MENU_GIVES_BACK_MS);
-    waiting.signal.addEventListener("abort", () => clearTimeout(late));
-    document.addEventListener(
-      "focusin",
-      () => {
-        if (placeOf(element) !== "menu") settle();
-      },
-      { signal: waiting.signal },
-    );
-    return () => waiting.abort();
+    });
   }, [rowId, beside]);
   useEffect(
     () => () => {

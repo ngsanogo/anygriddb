@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { givesKeyboardBack, takesKeyboard, waitsForMenu } from "./panel-focus";
+import { givesKeyboardBack, takesKeyboard } from "./panel-focus";
 
 describe("takesKeyboard", () => {
   it("takes it when a row opens from the page, or from nowhere", () => {
@@ -23,17 +23,5 @@ describe("givesKeyboardBack", () => {
 
   it("gives it to nothing when what opened the row is gone", () => {
     expect(givesKeyboardBack("nowhere", false)).toBe(false);
-  });
-});
-
-describe("waitsForMenu", () => {
-  it("waits when a menu's entry opened the row, for the place the menu gives back", () => {
-    expect(takesKeyboard("menu")).toBe(true);
-    expect(waitsForMenu("menu")).toBe(true);
-  });
-
-  it("takes the keyboard at once from the page, or from nowhere", () => {
-    expect(waitsForMenu("page")).toBe(false);
-    expect(waitsForMenu("nowhere")).toBe(false);
   });
 });

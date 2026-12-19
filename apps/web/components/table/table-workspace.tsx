@@ -164,7 +164,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   });
   const { writable, canAdd, canDelete, byHand } = rights;
   const [search, setSearch] = useState("");
-  // The product tour runs once; when it finishes, the grid tips may show.
+  // The product tour runs once; the grid's tips never show beside it.
   const [tourDone, setTourDone] = useState(() => productTourDone());
   const onTourFinished = useCallback(() => setTourDone(true), []);
   const viewType = activeView?.viewType ?? "grid";
@@ -192,6 +192,12 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
     columns: ordered,
   });
   const { rows } = read;
+  // The tour takes the keyboard: it waits for a table that opens with rows,
+  // where over the first row someone adds it took what they were typing.
+  const [openedWithRows, setOpenedWithRows] = useState<boolean>();
+  if (openedWithRows === undefined && !rows.loading && !rows.error) {
+    setOpenedWithRows(rows.total > 0);
+  }
   const people = new Map<string, Collaborator>(
     (collaborators.data?.users ?? []).map((person) => [person.id, person]),
   );
@@ -569,10 +575,10 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
             {t`Which fields this view shows or its form asks can no longer be read: its public link stays closed until they are saved again.`}
           </div>
         ) : null}
-        {isGrid && rows.total > 0 && !tourDone ? (
+        {isGrid && openedWithRows && !tourDone ? (
           <ProductTour onFinished={onTourFinished} />
         ) : null}
-        {isGrid && rows.total > 0 && tourDone ? (
+        {isGrid && rows.total > 0 && (tourDone || !openedWithRows) ? (
           <GridTips canEdit={writable} />
         ) : null}
         <div
