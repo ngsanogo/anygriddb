@@ -1,6 +1,6 @@
 /**
  * What a first page reads before anything of its own, in one answer: who
- * asks, the bases shared with them, and, when its address names a table
+ * asks, the bases shared with them, their workspaces, and, when its address names a table
  * they hold, that table's views, its base's people, its circuit and its
  * base's dashboards. Asked one after the other, each waited for the answer
  * before it: three round trips before a table's first row was asked for.
@@ -37,6 +37,8 @@ type FirstPage = {
   session: Answer<Reads["session"]["current"]>;
   /** Left out before a second factor the policy asks for. */
   catalog?: Answer<Reads["catalog"]["list"]>;
+  /** Left out with the catalog. */
+  workspaces?: Answer<Reads["catalog"]["workspaces"]>;
   /** Left out unless the address names a table the catalog holds. */
   table?: {
     id: string;
@@ -55,7 +57,10 @@ export const firstPageRouter = t.router({
       const ask = pageReads(ctx);
       const session = await ask.session.current();
       if (!mayRead(session)) return { session };
-      const catalog = await ask.catalog.list();
+      const [catalog, workspaces] = await Promise.all([
+        ask.catalog.list(),
+        ask.catalog.workspaces(),
+      ]);
       const { tableId } = input;
       const base =
         tableId === undefined
@@ -63,7 +68,9 @@ export const firstPageRouter = t.router({
           : catalog.find((one) =>
               one.tables.some((table) => table.id === tableId),
             );
-      if (!base || tableId === undefined) return { session, catalog };
+      if (!base || tableId === undefined) {
+        return { session, catalog, workspaces };
+      }
       const [views, collaborators, circuit, dashboards] = await Promise.all([
         ask.catalog.views({ tableId }),
         ask.catalog.collaborators({ baseId: base.id }),
@@ -73,6 +80,7 @@ export const firstPageRouter = t.router({
       return {
         session,
         catalog,
+        workspaces,
         table: {
           id: tableId,
           baseId: base.id,

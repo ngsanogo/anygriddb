@@ -51,6 +51,25 @@ others keep the filter and the fields you set.
 
 Save a view to open that arrangement of the table again.
 
+The command palette (Ctrl K, or ⌘ K on a Mac) opens a base, a table or a
+view by its name, and finds rows of the open base by a word in them.
+
+## Gather bases in a workspace
+
+A workspace holds bases and teams, and the navigation lists your bases
+under it. Open it by its name there. Being in a workspace opens no base:
+only a role on a base, or on one of its tables, does.
+
+Its owners name it, see who is in it, and keep its teams. Someone joins by
+being given a role on one of its bases. A team is a group of that
+workspace: a base's owner gives it a role from the base's settings, and
+whoever joins or leaves the team gains or loses that role.
+
+A new base goes into the workspace you choose when you name it. An owner of
+a base moves it later from the base's settings, into another workspace they
+own: the teams of the one it leaves lose their roles on it. A workspace
+that holds no base, the trash included, can be deleted.
+
 ## Decide who sees what
 
 Roles are given on a base, or on one table, to a person or to a group:
@@ -59,7 +78,9 @@ the same permissions.
 
 A rule can hide a field, keep it read-only, or limit which rows a person
 reaches. It holds everywhere that person reads: the grid, an export, and
-the API.
+the API. Someone whose role is on one table alone can also be kept to some
+of its shared views: they reach the rows and the fields those views show,
+and nothing else of the table.
 
 A view, a form, or a whole base can also be opened by a link, with a
 password and a date it stops working. A shared form accepts new rows. A

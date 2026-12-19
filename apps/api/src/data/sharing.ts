@@ -26,7 +26,7 @@ import {
   MADE_COLUMNS,
 } from "./made-roles.js";
 import { readGateSettings } from "../settings.js";
-import { ensureWorkspaceMember } from "./workspaces.js";
+import { joinWorkspace } from "./workspaces.js";
 
 const INVITATION_TTL_MS = ceilingOf("protocol.invitation_ms");
 const SHARE_ACCESS_TTL_MS = ceilingOf("protocol.link_unlocked_ms");
@@ -492,7 +492,11 @@ async function joinBase(
             givenBy: invitation.invitedBy,
           })
           .execute();
-        await ensureWorkspaceMember(tx, invitation.baseId, user.id);
+        await joinWorkspace(tx, {
+          baseId: invitation.baseId,
+          userId: user.id,
+          ownsBase: invitation.role === "owner",
+        });
       }
     },
   );

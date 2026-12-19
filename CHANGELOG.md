@@ -8,8 +8,47 @@ first.
 
 ## Unreleased
 
+## 0.29.8 - 2026-12-19
+
+### Security
+
+- A workspace's people, its teams and its settings are read and changed by
+  a person signed in, and no longer with an API token, whatever its scope.
+  An administrator acting as someone reads that person's workspaces and
+  changes none.
+- When the only owner of a workspace has their account erased, the
+  workspace goes to an owner of one of its bases. It went to its earliest
+  member, whatever their role.
+
+### Added
+
+- A workspace's page renames and describes it, renames and deletes its
+  teams, and asks before taking someone out, lowering one's own role or
+  deleting. A base moves to another workspace from its settings. The
+  navigation and the home page keep a workspace its owner has left empty.
+- A new base is made in the workspace chosen beside its name, an import
+  included. A copy and a restored base go into the workspace of the one
+  they come from.
+
+### Changed
+
+- Deleting a workspace is final, with its teams; it must hold no base, the
+  trash included. An upgrade removes those already marked deleted: nothing
+  gave them back.
+- The owners of a base are told when someone joins a team that has a role
+  on it, as they are for a group.
+
 ### Fixed
 
+- An account that alone owns a workspace can be erased. It was refused,
+  to its holder and to an administrator, even when the workspace was empty.
+- An administrator who hands a person's bases to another hands over the
+  workspace they are in when nobody else owns it.
+- A base whose only owner is a team keeps an owner: the last person is not
+  taken out of that team, nor the team deleted.
+- A new base asked from a workspace's page is made in that workspace: the
+  choice was lost at the form's second step.
+- The navigation no longer links to a workspace its reader is not in.
 - A formula or a script typed fast keeps every key: in Firefox, on a busy
   page, the editor could write back a text it had held a moment before,
   and a key typed since was lost.

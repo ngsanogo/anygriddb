@@ -112,7 +112,7 @@ export const createBaseInputSchema = z.object({
    * be chosen.
    */
   sourceId: z.uuid().optional(),
-  /** Where the base is created. Absent: the caller's only workspace, or a new one. */
+  /** Where the base is created. Absent: the oldest they own, or a new one. */
   workspaceId: z.uuid().optional(),
 });
 
@@ -161,6 +161,19 @@ export const createTeamInputSchema = z
     workspaceId: z.uuid(),
     name: labelSchema,
     description: descriptionSchema.optional(),
+  })
+  .strict();
+
+export const teamIdInputSchema = z
+  .object({ workspaceId: z.uuid(), teamId: z.uuid() })
+  .strict();
+
+export const updateTeamInputSchema = z
+  .object({
+    workspaceId: z.uuid(),
+    teamId: z.uuid(),
+    name: labelSchema.optional(),
+    description: descriptionSchema.nullable().optional(),
   })
   .strict();
 

@@ -7,6 +7,7 @@ import { formatAgo, formatDate } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useCatalog, useSession } from "../../lib/session";
 import { workspaceGroups } from "../../lib/workspace-groups";
+import { useWorkspaces } from "../../lib/workspaces";
 import { resolveShortcuts } from "../../lib/shortcut-list";
 import { useShortcuts } from "../../lib/shortcuts";
 import { useTRPC, type RouterOutputs } from "../../lib/trpc";
@@ -202,6 +203,7 @@ export function HomePage() {
   const catalog = useCatalog();
   const roleLabel = useRoleLabel();
   const bases = catalog.data ?? [];
+  const workspaces = useWorkspaces().data ?? [];
   const shortcuts = useShortcuts();
   const { recent } = resolveShortcuts(bases, shortcuts.data);
   const needsMfaForBases = Boolean(
@@ -300,9 +302,9 @@ export function HomePage() {
             }
           />
         ) : null}
-        {workspaceGroups(bases).map((group) => (
+        {workspaceGroups(bases, workspaces).map((group) => (
           <Section key={group.id} title={group.name ?? t`Workspace`}>
-            {group.bases[0]?.workspaceRole ? (
+            {group.role ? (
               <Link
                 to="/w/$workspaceId"
                 params={{ workspaceId: group.id }}
@@ -310,6 +312,11 @@ export function HomePage() {
               >
                 {t`Open the workspace`}
               </Link>
+            ) : null}
+            {group.bases.length === 0 ? (
+              <p className="border-b border-rule py-3 text-sm text-muted-foreground">
+                {t`No bases yet.`}
+              </p>
             ) : null}
             <ul>
               {group.bases.map((base) => (

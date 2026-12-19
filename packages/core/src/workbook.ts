@@ -23,6 +23,8 @@ export const importWorkbookInputSchema = z
     importId: z.uuid(),
     name: labelSchema.optional(),
     sheets: sheetsSchema,
+    /** Where the base is created, as for `createBase`. */
+    workspaceId: z.uuid().optional(),
   })
   .strict();
 
@@ -31,5 +33,7 @@ export const importWorkbookJobInputSchema = z
     importId: z.uuid(),
     name: labelSchema,
     sheets: sheetsSchema,
+    /** Where the base is created, as for `createBase`. */
+    workspaceId: z.uuid().optional(),
   })
   .strict();

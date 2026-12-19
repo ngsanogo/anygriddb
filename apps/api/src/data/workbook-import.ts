@@ -202,6 +202,7 @@ export async function importWorkbook(
     userId: string;
     importId: string;
     name: string;
+    workspaceId?: string | undefined;
     sheets: readonly number[];
     eventKey: string;
     onCreated?: (tx: AuditTx, id: string) => Promise<void>;
@@ -219,7 +220,7 @@ export async function importWorkbook(
   const base = await insertBase(
     db,
     input.userId,
-    { name: input.name },
+    { name: input.name, workspaceId: input.workspaceId },
     input.onCreated,
   );
   const report: SheetReport[] = [];

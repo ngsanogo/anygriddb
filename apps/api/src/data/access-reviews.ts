@@ -30,7 +30,7 @@ import { sqlArray } from "../auth/delegated.js";
 import { withAudit } from "./audit-context.js";
 import { ERASED_USER_ID } from "./erasure.js";
 import { givenOf } from "./made-roles.js";
-import { lockedOwners, ownerIds } from "./members.js";
+import { lockedOwners, ownerIds } from "./base-owners.js";
 
 /** What a line of a review says of the role it copied. */
 type LineScope = "base" | "table" | "instance";

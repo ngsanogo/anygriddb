@@ -12,7 +12,8 @@ import { z } from "zod";
 import { endOfChanged } from "../data/attributions.js";
 import { type AuditTx, withAudit } from "../data/audit-context.js";
 import { ERASED_USER_ID } from "../data/erasure.js";
-import { liveAttribution } from "../data/attributions.js";
+import { assertOwnersLeft, ownedThroughGroups } from "../data/base-owners.js";
+import { type GroupBaseRole, rolesOfGroup } from "../data/group-roles.js";
 import { basesReached, liveBase, liveTable } from "../data/live.js";
 import { givenColumns, givenOf, MADE_COLUMNS } from "../data/made-roles.js";
 import { postgresCode } from "../data/pg-error.js";
@@ -63,78 +64,6 @@ type UpdateLocalGroupInput = z.infer<typeof updateLocalGroupInputSchema>;
 /** True when Administration owns the group's membership. */
 export function isLocalGroup(provider: string | null): boolean {
   return provider === null;
-}
-
-/**
- * Which of these bases have an owner who can still sign in, by a role of
- * their own or a group's (as `ownerIds`).
- */
-async function basesWithOwner(
-  tx: AuditTx,
-  baseIds: readonly string[],
-): Promise<Set<string>> {
-  if (baseIds.length === 0) return new Set();
-  const rows = await tx
-    .selectFrom("attributions as a")
-    .leftJoin("groupMembers as gm", "gm.groupId", "a.groupId")
-    .innerJoin("users as u", (join) =>
-      join.on(sql<boolean>`u.id = coalesce(a.user_id, gm.user_id)`),
-    )
-    .select("a.scopeId")
-    .distinct()
-    .where("a.scope", "=", "base")
-    .where("a.scopeId", "in", baseIds)
-    .where("a.role", "=", "owner")
-    .where("u.disabledAt", "is", null)
-    .where(liveAttribution)
-    .execute();
-  return new Set(
-    rows.flatMap((row) => (row.scopeId === null ? [] : [row.scopeId])),
-  );
-}
-
-/**
- * The bases a group owns that have an owner now, their rows held until
- * the transaction ends, as a change to a base's members holds it: a change
- * to the group waits for any change to those bases' members, and sees it.
- */
-async function ownedThroughGroup(
-  tx: AuditTx,
-  groupId: string,
-): Promise<string[]> {
-  const bases = await tx
-    .selectFrom("bases as b")
-    .innerJoin("attributions as r", "r.scopeId", "b.id")
-    .select("b.id")
-    .where("r.groupId", "=", groupId)
-    .where("r.scope", "=", "base")
-    .where("r.role", "=", "owner")
-    .where(liveBase("b"))
-    .orderBy("b.id")
-    .forUpdate("b")
-    .execute();
-  return [
-    ...(await basesWithOwner(
-      tx,
-      bases.map((base) => base.id),
-    )),
-  ];
-}
-
-/**
- * Refuses a change to a group that left one of these bases, which had an
- * owner, with none: nobody could then share it, change its structure or
- * delete it. A person keeps their base by a role of their own, or another
- * group's.
- */
-async function assertOwnersLeft(
-  tx: AuditTx,
-  baseIds: readonly string[],
-): Promise<void> {
-  const owned = await basesWithOwner(tx, baseIds);
-  if (baseIds.some((id) => !owned.has(id))) {
-    throw new AppError("invalid_owner");
-  }
 }
 
 /** The instance's groups, for administrators and for sharing a base. */
@@ -341,7 +270,7 @@ export async function setGroupRole(
     if (group.workspaceId !== null && group.workspaceId !== base.workspaceId) {
       throw new AppError("unknown_group");
     }
-    const owned = await ownedThroughGroup(tx, input.groupId);
+    const owned = await ownedThroughGroups(tx, [input.groupId]);
     const before = await tx
       .selectFrom("attributions as r")
       .leftJoin("madeRoles as m", "m.id", "r.madeRoleId")
@@ -470,7 +399,7 @@ export async function deleteLocalGroup(
 ): Promise<void> {
   await withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
     await requireLocalGroup(tx, groupId);
-    const owned = await ownedThroughGroup(tx, groupId);
+    const owned = await ownedThroughGroups(tx, [groupId]);
     await tx.deleteFrom("groups").where("id", "=", groupId).execute();
     await assertOwnersLeft(tx, owned);
   });
@@ -500,7 +429,7 @@ export async function addLocalGroupMember(
   db: Database,
   actorId: string,
   input: { groupId: string; userId: string },
-): Promise<{ roles: { baseId: string; role: Given | null }[] }> {
+): Promise<{ roles: GroupBaseRole[] }> {
   return withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
     await requireLocalGroup(tx, input.groupId);
     await requireActiveAccount(tx, input.userId);
@@ -512,39 +441,8 @@ export async function addLocalGroupMember(
       )
       .returning("userId")
       .executeTakeFirst();
-    // The roles the group holds, which the new member now has; none for
-    // someone who was a member already.
-    if (!added) return { roles: [] };
-    const [roles, tables] = await Promise.all([
-      tx
-        .selectFrom("attributions as r")
-        .leftJoin("madeRoles as m", "m.id", "r.madeRoleId")
-        .select(["r.scopeId as baseId", "r.role", ...MADE_COLUMNS])
-        .where("r.groupId", "=", input.groupId)
-        .where("r.scope", "=", "base")
-        .execute(),
-      tx
-        .selectFrom("attributions as r")
-        .innerJoin("dataTables as t", "t.id", "r.scopeId")
-        .select("t.baseId")
-        .distinct()
-        .where("r.groupId", "=", input.groupId)
-        .where("r.scope", "=", "table")
-        .execute(),
-    ]);
-    const onBases = roles.flatMap((row) => {
-      const role = givenOf(row);
-      return role && row.baseId ? [{ baseId: row.baseId, role }] : [];
-    });
-    const reached = new Set(onBases.map((row) => row.baseId));
-    return {
-      roles: [
-        ...onBases,
-        ...tables
-          .filter((row) => !reached.has(row.baseId))
-          .map((row) => ({ baseId: row.baseId, role: null })),
-      ],
-    };
+    // None for someone who was a member already.
+    return { roles: added ? await rolesOfGroup(tx, input.groupId) : [] };
   });
 }
 
@@ -556,7 +454,7 @@ export async function removeLocalGroupMember(
 ): Promise<void> {
   await withAudit(db, { userId: actorId, source: "web" }, async (tx) => {
     await requireLocalGroup(tx, input.groupId);
-    const owned = await ownedThroughGroup(tx, input.groupId);
+    const owned = await ownedThroughGroups(tx, [input.groupId]);
     await tx
       .deleteFrom("groupMembers")
       .where("groupId", "=", input.groupId)

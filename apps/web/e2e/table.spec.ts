@@ -1429,6 +1429,7 @@ test.describe("a table's page", () => {
         [
           "session.current",
           "catalog.list",
+          "catalog.workspaces",
           "catalog.views",
           "catalog.collaborators",
           "catalog.getCircuit",

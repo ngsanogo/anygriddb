@@ -159,6 +159,8 @@ export const startAirtableImportInputSchema = z
       .trim()
       .regex(/^pat[A-Za-z0-9._-]{20,200}$/),
     name: labelSchema.optional(),
+    /** Where the base is created, as for `createBase`. */
+    workspaceId: z.uuid().optional(),
   })
   .strict();
 /**
@@ -169,6 +171,7 @@ export const importAirtableJobInputSchema = z
   .object({
     airtableBaseId: z.string().regex(/^app[A-Za-z0-9]{14}$/),
     name: labelSchema.optional(),
+    workspaceId: z.uuid().optional(),
     token: z
       .object({
         ciphertext: z.string().min(1).max(2_000),

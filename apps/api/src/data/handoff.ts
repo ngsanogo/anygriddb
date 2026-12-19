@@ -21,7 +21,8 @@ import { tellOwnersOfRole } from "./role-notices.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
 import { withAudit, type AuditTx } from "./audit-context.js";
 import { ERASED_USER_ID } from "./erasure.js";
-import { bindRole, soleOwnerBases } from "./members.js";
+import { soleOwnerBases } from "./base-owners.js";
+import { handBase } from "./members.js";
 
 export const handOverInputSchema = z
   .object({
@@ -182,7 +183,11 @@ export async function handOver(
       throw new AppError("reason_required");
     }
     for (const base of bases) {
-      await bindRole(tx, input.toUserId, "owner", base.id);
+      await handBase(tx, {
+        baseId: base.id,
+        fromUserId: input.fromUserId,
+        toUserId: input.toUserId,
+      });
     }
 
     // The successor's roles, the bases just handed over among them.

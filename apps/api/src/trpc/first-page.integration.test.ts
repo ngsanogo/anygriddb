@@ -82,7 +82,18 @@ describe("a first page's read", () => {
     expect(first.session?.id).toBe(world.viewerId);
     expect(first.catalog).toEqual(await viewer.catalog.list());
     expect(first.catalog?.map((base) => base.id)).toEqual([world.baseId]);
+    expect(first.workspaces).toEqual(await viewer.catalog.workspaces());
+    expect(first.workspaces).toHaveLength(1);
     expect(first).not.toHaveProperty("table");
+  });
+
+  it("answers an API token as nobody: a page is a person's", async () => {
+    const { token } = await world.owner
+      .call()
+      .auth.createToken({ name: "page" });
+    const holder = world.owner.call({ authorization: `Bearer ${token}` });
+    const first = await holder.firstPage.read({ tableId });
+    expect(first).toEqual({ session: null });
   });
 
   it("adds the first reads of the table its address names", async () => {

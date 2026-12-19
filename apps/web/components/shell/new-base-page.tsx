@@ -33,6 +33,7 @@ import { known } from "../../lib/known-text";
 import { reach } from "../../lib/reach";
 import { useSnapshotGaps } from "../../lib/snapshot-report";
 import { useSession } from "../../lib/session";
+import { useWorkspaces } from "../../lib/workspaces";
 import { LoadFailed } from "./load-failed";
 import { useLeaveGuard } from "./leave-guard";
 import { EmptyState, NotebookPage } from "./notebook-page";
@@ -117,6 +118,40 @@ export function NewBasePage(props: {
   );
 }
 
+/**
+ * Which workspace the base goes into, asked of whoever has a choice. None
+ * named is the oldest they own, as the server takes it, or a new one of
+ * their own for whoever owns none.
+ */
+function WorkspaceChoice(props: {
+  workspaceId: string | undefined;
+  onChoose: (workspaceId: string | undefined) => void;
+}) {
+  const { t } = useLingui();
+  const workspaces = useWorkspaces().data ?? [];
+  const usual = workspaces.find((space) => space.role === "owner");
+  if (workspaces.length < (usual ? 2 : 1)) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor="new-base-workspace">{t`Workspace`}</Label>
+      <Select
+        id="new-base-workspace"
+        value={props.workspaceId ?? usual?.id ?? ""}
+        onChange={(event) => props.onChoose(event.target.value || undefined)}
+      >
+        {usual ? null : (
+          <option value="">{t`A new workspace of your own`}</option>
+        )}
+        {workspaces.map((space) => (
+          <option key={space.id} value={space.id}>
+            {space.name ?? t`Workspace`}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+}
+
 function NewBaseForm(props: {
   step: NewBaseStep | undefined;
   from: Source;
@@ -176,7 +211,11 @@ function NewBaseForm(props: {
   // Another step is another form: what the last one lacked is not said there.
   const go = (step: NewBaseStep, from: Source = source) => {
     needs.clear();
-    void navigate({ to: "/bases/new", search: { step, from } });
+    void navigate({
+      to: "/bases/new",
+      // The workspace it was asked from goes with every step.
+      search: { step, from, workspace: props.workspaceId },
+    });
   };
   const open = (baseId: string | undefined) => {
     if (baseId && here.current)
@@ -327,6 +366,7 @@ function NewBaseForm(props: {
           base: airtableBase.trim(),
           token: airtableToken.trim(),
           name: name.trim(),
+          workspaceId: props.workspaceId,
         });
         leave.release();
         setQueued(true);
@@ -347,6 +387,7 @@ function NewBaseForm(props: {
           importId: workbook.importId,
           name: name.trim(),
           sheets: [...sheets].sort((a, b) => a - b),
+          workspaceId: props.workspaceId,
         });
         leave.release();
         setQueued(true);
@@ -378,6 +419,7 @@ function NewBaseForm(props: {
           snapshotId: staged.snapshotId,
           name: name.trim(),
           restoreMembers,
+          workspaceId: props.workspaceId,
         });
         leave.release();
         setQueued(true);
@@ -422,7 +464,7 @@ function NewBaseForm(props: {
         name: name.trim(),
         template: template || undefined,
         sourceId: home || undefined,
-        ...(props.workspaceId ? { workspaceId: props.workspaceId } : {}),
+        workspaceId: props.workspaceId,
       });
       await invalidate();
       leave.release();
@@ -526,6 +568,18 @@ function NewBaseForm(props: {
             onChange={(event) => setName(event.target.value)}
           />
         </div>
+      ) : null}
+      {current === "name" ? (
+        <WorkspaceChoice
+          workspaceId={props.workspaceId}
+          onChoose={(workspace) =>
+            void navigate({
+              to: "/bases/new",
+              search: { step: "name", from: source, workspace },
+              replace: true,
+            })
+          }
+        />
       ) : null}
       {current === "name" && source === "start" ? (
         <p className="text-sm text-muted-foreground">

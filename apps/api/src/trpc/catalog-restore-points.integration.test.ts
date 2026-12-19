@@ -201,6 +201,51 @@ describe("a base's restore points", () => {
       ).toBe("Ventes, December");
     });
 
+    it("goes back where its base is, with the roles of that workspace's teams", async () => {
+      const { catalog } = owner();
+      const { id: elsewhere } = await catalog.createWorkspace({
+        name: "Elsewhere",
+      });
+      const { id: baseId } = await catalog.createBase({
+        name: "Teamed",
+        workspaceId: elsewhere,
+      });
+      await catalog.createTable({
+        baseId,
+        name: "Items",
+        columns: [{ name: "name", label: "Name", fieldType: "text" }],
+      });
+      const team = await catalog.createTeam({
+        workspaceId: elsewhere,
+        name: "Crew",
+      });
+      await catalog.setGroupRole({ baseId, groupId: team.id, role: "editor" });
+      await run((await catalog.makeRestorePoint({ baseId })).jobId);
+      const [point] = (await catalog.restorePoints({ baseId })).points;
+      const restored = async () => {
+        const finished = await run(
+          (await catalog.restoreBase({ restorePointId: point?.id ?? "" }))
+            .jobId,
+        );
+        expect(finished?.status).toBe("done");
+        const made = (finished?.result as { baseId: string }).baseId;
+        const base = (await catalog.list()).find((item) => item.id === made);
+        const { roles } = await catalog.groupRoles({ baseId: made });
+        return {
+          workspaceId: base?.workspaceId,
+          teams: roles.map((role) => [role.displayName, role.role]),
+        };
+      };
+      expect(await restored()).toEqual({
+        workspaceId: elsewhere,
+        teams: [["Crew", "editor"]],
+      });
+      // Moved since: a team left behind gets no role where it does not reach.
+      const { id: target } = await catalog.createWorkspace({ name: "Target" });
+      await catalog.moveBase({ baseId, workspaceId: target });
+      expect(await restored()).toEqual({ workspaceId: target, teams: [] });
+    });
+
     it("is refused to a member who does not manage the base, and answered to a stranger as a point that is not there", async () => {
       const point = await madePoint();
       expect(

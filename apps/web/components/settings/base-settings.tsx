@@ -30,6 +30,7 @@ import { useInvalidateCatalog } from "../shell/sidebar";
 import { GroupRoles } from "./group-roles";
 import { HolderRow } from "./holder-row";
 import { BaseLinks } from "./base-links";
+import { BaseWorkspace } from "./base-workspace";
 import { RoleOptions, useRoleChoiceLabel } from "./role-options";
 import { RestorePoints } from "./restore-points";
 import { endWhereGiven, RoleEnd } from "./role-end";
@@ -361,11 +362,12 @@ export function BaseSettings({ baseId }: { baseId: string }) {
       {manageMembers ? (
         <RuledSection
           title={t`Groups`}
-          description={t`Groups come from Administration or your identity provider. Each member gets the group's role, and loses it on leaving the group.`}
+          description={t`Groups come from Administration, your identity provider, or the teams of this base’s workspace. Each member gets the group's role, and loses it on leaving the group.`}
         >
           <GroupRoles baseId={baseId} />
         </RuledSection>
       ) : null}
+      {base.role === "owner" ? <BaseWorkspace base={base} /> : null}
       {manage && may("data.export") ? (
         <RuledSection
           title={t`Backup`}

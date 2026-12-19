@@ -30,6 +30,10 @@ export function useTrashActions() {
         queryClient.invalidateQueries({
           queryKey: api.catalog.list.queryKey(),
         }),
+        // A workspace's page lists the bases it holds, or counts them.
+        queryClient.invalidateQueries({
+          queryKey: api.catalog.workspace.pathKey(),
+        }),
         queryClient.invalidateQueries({
           queryKey: api.catalog.trash.queryKey(),
         }),

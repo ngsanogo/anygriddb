@@ -6,9 +6,9 @@
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withAudit } from "../data/audit-context.js";
-import { bindRole } from "../data/members.js";
-import { keepWorkspaceOwner } from "../data/workspaces.js";
+import { insertBase } from "../data/schema-ops.js";
+import { removeBase } from "../data/tables.js";
+import type { FileStore } from "../files/index.js";
 import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
 import {
   errorCode,
@@ -244,27 +244,145 @@ describe("workspaces", () => {
     );
   });
 
-  it("leaves an owner when the only one goes", async () => {
-    const studio =
-      (await world.owner.call().catalog.workspaces()).find(
-        (workspace) => workspace.name === "Studio",
-      )?.id ?? "";
-    const quiet = await world.owner.call().catalog.createBase({
-      name: "Quiet",
-      workspaceId: studio,
+  it("is a person's affair: a token reads and changes none of it", async () => {
+    const owner = world.owner.call();
+    const workspaceId = (await owner.catalog.workspaces())[0]?.id ?? "";
+    const team = await owner.catalog.createTeam({ workspaceId, name: "Night" });
+    const calls = {
+      whole: await owner.auth.createToken({ name: "whole" }),
+      reads: await owner.auth.createToken({
+        name: "reads",
+        baseIds: [world.baseId],
+        readOnly: true,
+      }),
+    };
+    const member = { workspaceId, userId: world.viewerId };
+    for (const { token } of Object.values(calls)) {
+      const { catalog } = world.owner.call({
+        authorization: `Bearer ${token}`,
+      });
+      // The token is heard: it reads what it may.
+      expect(
+        (await catalog.list()).some((base) => base.id === world.baseId),
+      ).toBe(true);
+      const refused = [
+        () => catalog.workspaces(),
+        () => catalog.workspace({ workspaceId }),
+        () => catalog.createWorkspace({ name: "Token's" }),
+        () => catalog.updateWorkspace({ workspaceId, name: "Token's" }),
+        () => catalog.deleteWorkspace({ workspaceId }),
+        () => catalog.setWorkspaceMember({ ...member, role: "owner" }),
+        () => catalog.removeWorkspaceMember(member),
+        () => catalog.createTeam({ workspaceId, name: "Token's" }),
+        () =>
+          catalog.updateTeam({ workspaceId, teamId: team.id, name: "Token's" }),
+        () => catalog.deleteTeam({ workspaceId, teamId: team.id }),
+        () => catalog.addTeamMember({ ...member, teamId: team.id }),
+        () => catalog.removeTeamMember({ ...member, teamId: team.id }),
+        () => catalog.moveBase({ baseId: world.baseId, workspaceId }),
+      ];
+      for (const call of refused) {
+        expect(await errorCode(call())).toBe("access_denied");
+      }
+    }
+    // The same acts pass for the person.
+    expect(
+      await errorCode(
+        owner.catalog.addTeamMember({ ...member, teamId: team.id }),
+      ),
+    ).toBe("ok");
+    await owner.catalog.deleteTeam({ workspaceId, teamId: team.id });
+  });
+
+  it("renames a team, and deletes it with the roles it gave", async () => {
+    const owner = world.owner.call();
+    const { id: workspaceId } = await owner.catalog.createWorkspace({
+      name: "Press",
     });
-    await withAudit(db, { userId: world.ownerId, source: "web" }, (tx) =>
-      bindRole(tx, world.viewerId, "viewer", quiet.id),
+    const base = await owner.catalog.createBase({
+      name: "Issues",
+      workspaceId,
+    });
+    const desk = await owner.catalog.createTeam({ workspaceId, name: "Desk" });
+    await owner.catalog.createTeam({ workspaceId, name: "Photo" });
+    expect(
+      await errorCode(
+        owner.catalog.updateTeam({
+          workspaceId,
+          teamId: desk.id,
+          name: "photo",
+        }),
+      ),
+    ).toBe("group_already_exists");
+    await owner.catalog.updateTeam({
+      workspaceId,
+      teamId: desk.id,
+      name: "Layout",
+    });
+    await owner.catalog.setGroupRole({
+      baseId: base.id,
+      groupId: desk.id,
+      role: "editor",
+    });
+    const named = await owner.catalog.workspace({ workspaceId });
+    expect(named.teams.map((team) => team.name)).toEqual(["Layout", "Photo"]);
+    const elsewhere = (await owner.catalog.workspaces())[0]?.id ?? "";
+    expect(
+      await errorCode(
+        owner.catalog.deleteTeam({ workspaceId: elsewhere, teamId: desk.id }),
+      ),
+    ).toBe("unknown_group");
+    await owner.catalog.deleteTeam({ workspaceId, teamId: desk.id });
+    const left = await owner.catalog.workspace({ workspaceId });
+    expect(left.teams.map((team) => team.name)).toEqual(["Photo"]);
+    expect(
+      await db
+        .selectFrom("attributions")
+        .select("id")
+        .where("groupId", "=", desk.id)
+        .execute(),
+    ).toEqual([]);
+  });
+
+  it("deletes a workspace for good, once it holds no base, the trash included", async () => {
+    const owner = world.owner.call();
+    const { id: workspaceId } = await owner.catalog.createWorkspace({
+      name: "Short-lived",
+    });
+    const team = await owner.catalog.createTeam({ workspaceId, name: "Crew" });
+    const base = await owner.catalog.createBase({ name: "Draft", workspaceId });
+    await owner.catalog.deleteBase({ baseId: base.id });
+    expect(
+      await errorCode(owner.catalog.deleteWorkspace({ workspaceId })),
+    ).toBe("workspace_has_bases");
+    // Purged from the trash: an empty base holds no file to delete.
+    await removeBase(db, {} as FileStore, world.ownerId, base.id, () => {});
+    expect(
+      await errorCode(
+        world.viewer.call().catalog.deleteWorkspace({ workspaceId }),
+      ),
+    ).toBe("unknown_workspace");
+    await owner.catalog.deleteWorkspace({ workspaceId });
+    expect(await errorCode(owner.catalog.workspace({ workspaceId }))).toBe(
+      "unknown_workspace",
     );
-    await withAudit(db, { userId: world.ownerId, source: "web" }, (tx) =>
-      keepWorkspaceOwner(tx, world.ownerId, undefined),
-    );
-    const seat = await db
-      .selectFrom("workspaceMembers")
-      .select("role")
-      .where("workspaceId", "=", studio)
-      .where("userId", "=", world.viewerId)
-      .executeTakeFirst();
-    expect(seat?.role).toBe("owner");
+    expect(
+      await db
+        .selectFrom("groups")
+        .select("id")
+        .where("id", "=", team.id)
+        .execute(),
+    ).toEqual([]);
+  });
+
+  it("takes a base only from someone in it", async () => {
+    const owner = world.owner.call();
+    const { id: workspaceId } = await owner.catalog.createWorkspace({
+      name: "Closed",
+    });
+    const place = (userId: string) =>
+      errorCode(insertBase(db, userId, { name: "Put in", workspaceId }));
+    expect(await place(world.viewerId)).toBe("unknown_workspace");
+    expect(await place(world.ownerId)).toBe("ok");
   });
 });
