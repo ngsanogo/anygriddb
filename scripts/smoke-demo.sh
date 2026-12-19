@@ -50,13 +50,13 @@ bound="$(docker compose -p "$project" ps --format '{{.Ports}}' app)"
 [[ "$bound" == "127.0.0.1:$ANYGRIDDB_DEMO_PORT->4000/tcp" ]] ||
   fail "The demo answers elsewhere than on the loopback: $bound"
 
-# Each of its two people signs in, with no second factor to set up, and
-# finds the sample base.
+# Each of its people signs in, with no second factor to set up, and
+# finds the sample bases.
 ask() {
   curl --fail --silent --show-error --insecure --cookie "$work/cookies" \
     --cookie-jar "$work/cookies" "$address/trpc/$1" "${@:2}"
 }
-for person in demo reader; do
+for person in demo reader editor commenter contributor approver validator; do
   rm -f "$work/cookies"
   answer="$(ask auth.login --header "content-type: application/json" \
     --data "{\"email\":\"$person@example.org\",\"password\":\"$password\"}")"
@@ -65,6 +65,12 @@ for person in demo reader; do
   answer="$(ask catalog.list)"
   [[ "$answer" == *'"name":"Water quality"'* ]] ||
     fail "$person@example.org does not find the sample base."
+  [[ "$answer" == *'"name":"Clinic observations"'* ]] ||
+    fail "$person@example.org does not find the clinic observations."
+  [[ "$answer" == *'"name":"CRM"'* ]] ||
+    fail "$person@example.org does not find the CRM base."
+  [[ "$answer" == *'"name":"Every field"'* ]] ||
+    fail "$person@example.org does not find the every-field base."
 done
 
 # Started again, it is the same demo.

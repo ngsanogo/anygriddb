@@ -335,7 +335,8 @@ export async function upsertWidget(
   const created = await withAudit(db, { userId, source }, async (tx) => {
     // A widget made with no place takes the first free spot on the
     // twelve-column grid (beside a figure, not always under it).
-    const size = WIDGET_SIZES[input.kind];
+    const shipped = WIDGET_SIZES[input.kind];
+    const size = { w: input.w ?? shipped.w, h: input.h ?? shipped.h };
     const spot =
       input.x === undefined || input.y === undefined
         ? firstFreeSpot(
