@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Catalog health (ADR 0041). English is the source. Every other language
- * ships only when complete. French typography is checked for French alone.
+ * Catalog health (ADR 0041, ADR 0216). English is the source. Every other
+ * language ships only when complete. French typography is checked for French
+ * alone.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +15,7 @@ const root = path.resolve(
 const localesDir = path.join(root, "apps/web/locales");
 const enPo = path.join(localesDir, "en/messages.po");
 /** Languages kept complete beside the English source. */
-const TRANSLATED = ["fr"];
+const TRANSLATED = ["fr", "de"];
 
 function extractPlaceholders(text) {
   const names = [];

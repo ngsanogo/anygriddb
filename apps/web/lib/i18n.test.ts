@@ -28,10 +28,17 @@ describe("i18n", () => {
     expect(english.filter((entry) => entry.text === "")).toEqual([]);
   });
 
-  it("has a French translation for every message", () => {
-    const french = catalog("fr");
-    expect(french.length).toBeGreaterThan(900);
-    expect(french.filter((entry) => entry.text === "")).toEqual([]);
+  it.each(["fr", "de"])("has a %s translation for every message", (locale) => {
+    const translated = catalog(locale);
+    expect(translated.length).toBeGreaterThan(900);
+    expect(translated.filter((entry) => entry.text === "")).toEqual([]);
+    for (const entry of translated) {
+      expect(placeholderNames(entry.text), entry.id).toEqual(
+        placeholderNames(entry.id),
+      );
+      if (!entry.id.includes(", plural,")) continue;
+      expect(entry.text, entry.id).toMatch(/\bone \{.*\bother \{/);
+    }
   });
 
   it("counts one thing in the singular", () => {
@@ -64,10 +71,12 @@ describe("i18n", () => {
 
   it("takes the first browser language the app speaks", () => {
     expect(browserLocale(["fr-FR", "en-US"])).toBe("fr");
-    expect(browserLocale(["de-DE", "fr-CA", "en"])).toBe("fr");
+    expect(browserLocale(["de-DE", "fr-CA", "en"])).toBe("de");
+    expect(browserLocale(["de-AT"])).toBe("de");
     expect(browserLocale(["en-GB"])).toBe("en");
     // None spoken: the instance's default decides.
-    expect(browserLocale(["de-DE", "es"])).toBeNull();
+    expect(browserLocale(["it", "ja"])).toBeNull();
+    expect(browserLocale(["xx"])).toBeNull();
     expect(browserLocale([])).toBeNull();
     // A tag that only begins like a language is not that language.
     expect(browserLocale(["fry", "enx"])).toBeNull();

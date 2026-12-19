@@ -289,6 +289,7 @@ administration PATCH /settings takes.banner?: string|null
 administration PATCH /settings takes.defaultLocale?: string
 administration PATCH /settings takes.defaultLocale? = fr
 administration PATCH /settings takes.defaultLocale? = en
+administration PATCH /settings takes.defaultLocale? = de
 administration PATCH /settings takes.attachmentMaxBytes?: null|integer
 administration PATCH /settings takes.releaseCheck?: boolean
 administration PATCH /settings takes.alertBackupHours?: number|integer

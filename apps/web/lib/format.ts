@@ -272,6 +272,7 @@ export function formatAgo(
 const DAY_MARK: Record<Locale, string> = {
   en: "d",
   fr: "j",
+  de: "T",
 };
 
 function formatDuration(

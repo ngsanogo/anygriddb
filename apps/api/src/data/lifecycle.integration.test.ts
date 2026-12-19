@@ -8,6 +8,7 @@ import {
   BASE_TEMPLATES,
   type ColumnDefinition,
   findTemplate,
+  LOCALES,
   localizeTemplate,
   madeNames,
 } from "@anygriddb/core";
@@ -851,9 +852,9 @@ describe("jobs, trash, and authors", () => {
     });
 
     it.each(BASE_TEMPLATES.map((template) => [template.id, template] as const))(
-      "makes %s whole in English and in French: rows, links, fields, views",
+      "makes %s whole in each language: rows, links, fields, views",
       async (id, template) => {
-        for (const locale of ["en", "fr"] as const) {
+        for (const locale of LOCALES) {
           const baseId = (
             await insertBase(db, owner, { name: `${id} ${locale}` })
           ).id;

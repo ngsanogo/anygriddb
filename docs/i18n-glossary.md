@@ -1,7 +1,7 @@
 # UI glossary (English source)
 
 Use these terms in `` t`…` `` / `` msg`…` `` so English stays consistent.
-French translations live in `apps/web/locales/fr/messages.po`.
+French translations live in `apps/web/locales/fr/messages.po`. German, Spanish, and Portuguese are kept complete in the repository, the same way French is.
 
 | Concept           | English                                                  | Notes                                                                                                                            |
 | ----------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -43,3 +43,70 @@ French translations live in `apps/web/locales/fr/messages.po`.
 - English plurals with `plural` / ICU `one` / `other` (and `=0` when needed).
 - Do not invent French formula aliases; function names stay `LEN`, `IF`, …
 - French: the typographic apostrophe (’), and a non-breaking space before `:` `;` `?` `!` and inside « ». The catalog check refuses the straight apostrophe and an ordinary space there.
+
+## German, Spanish, and Portuguese
+
+Formal address (Sie, usted, and no “você”), Portuguese of Portugal, labels in
+the infinitive. Quotation marks are „…“ in German and «…» in the other two,
+with no space inside.
+
+| English                            | German                                          | Spanish                                           | Portuguese (Portugal)                               |
+| ---------------------------------- | ----------------------------------------------- | ------------------------------------------------- | --------------------------------------------------- |
+| base                               | Basis (pl. Basen)                               | base                                              | base                                                |
+| workspace                          | Arbeitsbereich                                  | espacio                                           | espaço                                              |
+| table                              | Tabelle                                         | tabla                                             | tabela                                              |
+| field                              | Feld                                            | campo                                             | campo                                               |
+| column (SQL or source only)        | Spalte                                          | columna                                           | coluna                                              |
+| row                                | Zeile                                           | fila                                              | linha                                               |
+| cell                               | Zelle                                           | celda                                             | célula                                              |
+| view                               | Ansicht                                         | vista                                             | vista                                               |
+| grid (view)                        | Raster                                          | cuadrícula                                        | grelha                                              |
+| kanban / gallery / calendar / form | Kanban / Galerie / Kalender / Formular          | kanban / galería / calendario / formulario        | kanban / galeria / calendário / formulário          |
+| dashboard / widget                 | Dashboard / Widget                              | panel / widget                                    | painel / widget                                     |
+| pivot table                        | Pivot-Tabelle                                   | tabla dinámica                                    | tabela dinâmica                                     |
+| card                               | Karte                                           | tarjeta                                           | cartão                                              |
+| to share; a share                  | teilen; Freigabe                                | compartir; enlace compartido                      | partilhar; partilha                                 |
+| link (URL), public link            | Link, öffentlicher Link                         | enlace, enlace público                            | link, link público                                  |
+| link field, linked row             | Verknüpfungsfeld, verknüpfte Zeile              | campo de vínculo, fila vinculada                  | campo de ligação, linha ligada                      |
+| connection                         | Verbindung                                      | conexión                                          | ligação                                             |
+| automation                         | Automatisierung                                 | automatización                                    | automatização                                       |
+| webhook, token, API                | Webhook, Token, API                             | webhook, token, API                               | webhook, token, API                                 |
+| source (client database)           | Quelle                                          | fuente                                            | fonte                                               |
+| sync / copy                        | Synchronisierung / Kopie                        | sincronización / copia                            | sincronização / cópia                               |
+| trash                              | Papierkorb                                      | papelera                                          | lixo                                                |
+| restore point / to restore         | Wiederherstellungspunkt / wiederherstellen      | punto de restauración / restaurar                 | ponto de restauro / restaurar                       |
+| backup                             | Sicherung                                       | copia de seguridad                                | cópia de segurança                                  |
+| workbook / sheet                   | Arbeitsmappe / Blatt                            | libro / hoja                                      | livro / folha                                       |
+| instance                           | Instanz                                         | instancia                                         | instância                                           |
+| account / person                   | Konto / Person                                  | cuenta / persona                                  | conta / pessoa                                      |
+| team / group / member              | Team / Gruppe / Mitglied                        | equipo / grupo / miembro                          | equipa / grupo / membro                             |
+| role                               | Rolle                                           | rol                                               | papel                                               |
+| owner, editor, commenter, viewer   | Eigentümer, Bearbeiter, Kommentator, Betrachter | propietario, editor, comentarista, observador     | proprietário, editor, comentador, observador        |
+| contributor, validator, reader     | Mitwirkender, Prüfer, Leser                     | contribuidor, validador, lector                   | contribuidor, validador, leitor                     |
+| administrator                      | Administrator                                   | administrador                                     | administrador                                       |
+| collaborator (field of people)     | Mitarbeiter                                     | colaborador                                       | colaborador                                         |
+| sign in / sign out / a sign-in     | anmelden / abmelden / Anmeldung                 | iniciar sesión / cerrar sesión / inicio de sesión | iniciar sessão / terminar sessão / início de sessão |
+| password                           | Passwort                                        | contraseña                                        | palavra-passe                                       |
+| second factor / passkey            | zweiter Faktor / Passkey                        | segundo factor / llave de acceso                  | segundo fator / chave de acesso                     |
+| recovery code                      | Wiederherstellungscode                          | código de recuperación                            | código de recuperação                               |
+| identity provider / single sign-on | Identitätsanbieter / Single Sign-on             | proveedor de identidad / inicio de sesión único   | fornecedor de identidade / início de sessão único   |
+| to lock / locked                   | sperren / gesperrt                              | bloquear / bloqueado                              | bloquear / bloqueado                                |
+| to seal / sealed row               | versiegeln / versiegelte Zeile                  | sellar / fila sellada                             | selar / linha selada                                |
+| signature / to sign                | Signatur / signieren                            | firma / firmar                                    | assinatura / assinar                                |
+| status, step (of a circuit)        | Status, Schritt                                 | estado, paso                                      | estado, passo                                       |
+| circuit (of statuses)              | Ablauf                                          | circuito                                          | circuito                                            |
+| change trail                       | Änderungsprotokoll                              | registro de cambios                               | registo de alterações                               |
+| access review                      | Zugriffsprüfung                                 | revisión de accesos                               | revisão de acessos                                  |
+| attribute, rule, right             | Attribut, Regel, Recht                          | atributo, regla, derecho                          | atributo, regra, direito                            |
+| notice, notification, digest       | Hinweis, Benachrichtigung, Zusammenfassung      | aviso, notificación, resumen                      | aviso, notificação, resumo                          |
+| mail / email address               | E-Mail / E-Mail-Adresse                         | correo / dirección de correo                      | e-mail / endereço de e-mail                         |
+| file, attachment                   | Datei, Anhang                                   | archivo, adjunto                                  | ficheiro, anexo                                     |
+| filter, sort, group                | Filter, Sortierung, Gruppierung                 | filtro, orden, agrupación                         | filtro, ordenação, agrupamento                      |
+| formula, rollup, lookup            | Formel, Rollup, Nachschlagefeld                 | fórmula, agregación, búsqueda                     | fórmula, agregação, consulta                        |
+| select field, option               | Auswahlfeld, Option                             | campo de selección, opción                        | campo de seleção, opção                             |
+| settings                           | Einstellungen                                   | ajustes                                           | definições                                          |
+| Administration, Health             | Administration, Zustand                         | Administración, Salud                             | Administração, Saúde                                |
+| job, queue                         | Auftrag, Warteschlange                          | tarea, cola                                       | tarefa, fila                                        |
+| act as                             | handeln als                                     | actuar como                                       | agir como                                           |
+| save / cancel / delete / remove    | speichern / abbrechen / löschen / entfernen     | guardar / cancelar / eliminar / quitar            | guardar / cancelar / eliminar / remover             |
+| required / unique / read-only      | erforderlich / eindeutig / schreibgeschützt     | obligatorio / único / solo lectura                | obrigatório / único / só de leitura                 |

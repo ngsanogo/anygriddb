@@ -1,6 +1,6 @@
 # 0041 — English is the Lingui source language
 
-- Status: Accepted
+- Status: Accepted; amended by 0216
 - Date: 2026-11-09
 - Supersedes: the “source strings are French” clause of [0013](0013-lingui-and-error-codes.md)
 

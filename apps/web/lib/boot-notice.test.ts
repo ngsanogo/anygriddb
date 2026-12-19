@@ -22,6 +22,7 @@ describe("the page before the app has drawn", () => {
     for (const [language, action] of [
       ["en", "reload the page"],
       ["fr", "rechargez la page"],
+      ["de", "laden Sie die Seite neu"],
     ]) {
       const said = new RegExp(
         `<p lang="${language}">[\\s\\S]*?<a href="">${action}</a>[\\s\\S]*?</p>`,
@@ -91,14 +92,16 @@ describe("the page's language, said before the app", () => {
   it("is the one the person picked, or the browser's first the app speaks", () => {
     expect(language({ picked: "fr", languages: ["en-GB"] })).toBe("fr");
     expect(language({ picked: "en", languages: ["fr-FR"] })).toBe("en");
-    expect(language({ languages: ["de-DE", "fr-CA", "en-US"] })).toBe("fr");
+    expect(language({ languages: ["de-DE", "fr-CA", "en-US"] })).toBe("de");
+    expect(language({ languages: ["de-AT"] })).toBe("de");
     expect(language({ languages: ["en-US", "fr-FR"] })).toBe("en");
     expect(language({ languages: [], fallback: "fr" })).toBe("fr");
   });
 
   it("is English for a language the app does not speak, and whatever storage does", () => {
-    expect(language({ languages: ["de-DE", "es"] })).toBe("en");
-    expect(language({ picked: "de", languages: ["it"] })).toBe("en");
+    expect(language({ languages: ["it", "ja"] })).toBe("en");
+    expect(language({ picked: "xx", languages: ["it"] })).toBe("en");
+    expect(language({ picked: "de", languages: ["it"] })).toBe("de");
     // Storage that refuses to be read leaves the browser's languages.
     expect(language({ blocked: true, languages: ["fr-FR"] })).toBe("fr");
     expect(language({ blocked: true, languages: [] })).toBe("en");

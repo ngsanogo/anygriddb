@@ -47,9 +47,13 @@ describe("an instant, written for a person", () => {
   it("never follows a language the app does not speak into its habits", () => {
     // Month first and a clock of 12 hours, as `en-US` writes them, would
     // make the same instant read as another day.
+    expect(intlLocale("en")).toBe("en-GB");
+    expect(intlLocale("fr")).toBe("fr-FR");
+    expect(intlLocale("de")).toBe("de-DE");
     expect(intlLocale("en-US")).toBe("en-GB");
-    expect(intlLocale("de")).toBe("en-GB");
+    expect(intlLocale("xx")).toBe("en-GB");
     expect(formatDay(new Date(2026, 3, 3), "en-US")).toBe("03/04/2026");
+    expect(formatDay(new Date(2026, 3, 3), "xx")).toBe("03/04/2026");
   });
 });
 
