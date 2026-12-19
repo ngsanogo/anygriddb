@@ -45,12 +45,15 @@ export function AdminTable({
   children,
   className,
   tableClassName,
+  label,
   ...region
 }: {
   children: ReactNode;
   className?: string;
   tableClassName?: string;
-} & HTMLAttributes<HTMLDivElement>) {
+  /** Names the scrolling region, reached from the keyboard. */
+  label: string;
+} & Omit<HTMLAttributes<HTMLDivElement>, "aria-label">) {
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(
     () =>
@@ -61,8 +64,12 @@ export function AdminTable({
     <div
       {...region}
       ref={scroller}
+      role="region"
+      aria-label={label}
+      tabIndex={0} // NOSONAR: a table wider than the frame scrolls by keyboard
       className={cn(
-        "max-h-[calc(100dvh-14rem)] overflow-auto rounded-sm border border-border",
+        "max-h-[calc(100dvh-14rem)] min-w-0 overflow-auto rounded-sm border border-border",
+        "focus-visible:outline-2 focus-visible:outline-ring",
         className,
       )}
     >

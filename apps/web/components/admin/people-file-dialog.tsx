@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogFooter,
   Spinner,
+  TableScroll,
 } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -173,7 +174,11 @@ export function PeopleFileDialog({
               <p aria-live="polite">
                 {t`${{ name: file.name }}: ${ready} of ${{ total: preview.lines.length }} lines in order.`}
               </p>
-              <div className="max-h-72 overflow-auto rounded-sm border border-border">
+              <TableScroll
+                label={t`Add people from a file`}
+                both
+                className="max-h-72 rounded-sm border border-border"
+              >
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-muted text-left text-xs">
                     <tr>
@@ -220,7 +225,7 @@ export function PeopleFileDialog({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
             </>
           ) : null}
         </div>

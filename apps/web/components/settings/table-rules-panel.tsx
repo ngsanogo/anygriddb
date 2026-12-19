@@ -5,6 +5,7 @@ import {
   Select,
   SkeletonRows,
   SkeletonText,
+  TableScroll,
 } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -621,7 +622,10 @@ function MemberPreview(props: {
               {t`No row is visible to this member.`}
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-sm border border-border bg-card">
+            <TableScroll
+              label={t`The first rows as ${{ name }} reads them`}
+              className="rounded-sm border border-border bg-card"
+            >
               <table
                 className="w-full text-left text-xs"
                 aria-label={t`The first rows as ${{ name }} reads them`}
@@ -654,6 +658,7 @@ function MemberPreview(props: {
                               locale={locale}
                               people={props.people}
                               inColumn={false}
+                              oneLine
                             />
                           </span>
                         </td>
@@ -662,7 +667,7 @@ function MemberPreview(props: {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           )}
           {visible > rows.length && rows.length > 0 ? (
             <p className="text-xs text-muted-foreground">

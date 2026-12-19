@@ -10,6 +10,7 @@ import {
   Loading,
   Select,
   SkeletonRows,
+  TableScroll,
   Tooltip,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -108,7 +109,7 @@ function DeliveriesDialog(props: { webhookId: string; onClose: () => void }) {
         {deliveries.isError && !deliveries.data ? (
           <LoadFailed error={deliveries.error} part />
         ) : null}
-        <div className="max-h-[56vh] overflow-auto">
+        <TableScroll label={t`Delivery log`} both className="max-h-[56vh]">
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-muted text-left">
               <tr>
@@ -163,7 +164,7 @@ function DeliveriesDialog(props: { webhookId: string; onClose: () => void }) {
               {t`No deliveries yet.`}
             </p>
           ) : null}
-        </div>
+        </TableScroll>
         <Refusal text={refusal.text} />
         <DialogFooter>
           <Button onClick={props.onClose}>{t`Close`}</Button>

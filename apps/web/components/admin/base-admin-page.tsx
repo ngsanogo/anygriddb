@@ -1,4 +1,4 @@
-import { Button, Loading, SkeletonSections } from "@anygriddb/ui";
+import { Button, Loading, SkeletonSections, TableScroll } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -114,7 +114,10 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
             <p className="text-sm text-muted-foreground">
               {t`Last activity is the newest change or export in one of the base's tables. Reading leaves no trace, unless a table records who opens it.`}
             </p>
-            <div className="overflow-x-auto rounded-sm border border-border">
+            <TableScroll
+              label={t`Tables`}
+              className="rounded-sm border border-border"
+            >
               <table className="w-full text-sm">
                 <thead className="bg-muted text-left text-xs">
                   <tr>
@@ -165,7 +168,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           </>
         )}
       </section>

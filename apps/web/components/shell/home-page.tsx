@@ -1,4 +1,4 @@
-import { Button, Loading, SkeletonRows, SkeletonText } from "@anygriddb/ui";
+import { Button } from "@anygriddb/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, ShieldAlert, Table2 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -13,7 +13,7 @@ import { useShortcuts } from "../../lib/shortcuts";
 import { useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { useRoleLabel } from "../settings/role-label";
 import { LoadFailed } from "./load-failed";
-import { EmptyState, NotebookPage } from "./notebook-page";
+import { EmptyState, NotebookPage, NotebookWait } from "./notebook-page";
 import {
   NOTIFICATION_ICONS,
   useDescribeNotification,
@@ -215,12 +215,7 @@ export function HomePage() {
     if (catalog.isError) {
       return <LoadFailed error={catalog.error} />;
     }
-    return (
-      <Loading className="flex-1 overflow-hidden p-6 md:p-10">
-        <SkeletonText lines={2} className="max-w-xl" />
-        <SkeletonRows rows={4} columns={3} className="mt-10 max-w-4xl" />
-      </Loading>
-    );
+    return <NotebookWait />;
   }
   return (
     <div className="flex-1 overflow-y-auto">

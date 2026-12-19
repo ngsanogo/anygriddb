@@ -46,9 +46,11 @@ export function AdminShell() {
   }
   if (sections.length === 0) {
     return (
-      <p className="p-6 text-sm text-muted-foreground">
-        {t`This page is for instance administrators.`}
-      </p>
+      <NotebookPage title={t`Administration`}>
+        <p className="text-sm text-muted-foreground">
+          {t`This page is for instance administrators.`}
+        </p>
+      </NotebookPage>
     );
   }
   // A source manager has no first page: its part is the sources.

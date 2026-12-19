@@ -1,4 +1,4 @@
-import { Checkbox } from "@anygriddb/ui";
+import { Checkbox, Loading, SkeletonRows, TableScroll } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { toast } from "sonner";
@@ -41,9 +41,11 @@ export function NotificationPreferences() {
         {preferences.isError && !preferences.data ? (
           <LoadFailed error={preferences.error} part />
         ) : !preferences.data ? (
-          <p className="text-sm text-muted-foreground">{t`Loading…`}</p>
+          <Loading>
+            <SkeletonRows rows={4} columns={3} />
+          </Loading>
         ) : (
-          <div className="overflow-x-auto">
+          <TableScroll label={t`Notifications`}>
             <table className="w-full min-w-[36rem] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs text-muted-foreground">
@@ -101,7 +103,7 @@ export function NotificationPreferences() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         )}
       </RuledSection>
       {/* An unread list is no empty one: it waits for its read. */}

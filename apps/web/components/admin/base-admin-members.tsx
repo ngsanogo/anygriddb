@@ -4,6 +4,7 @@ import {
   Loading,
   Select,
   SkeletonText,
+  TableScroll,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
@@ -121,7 +122,10 @@ export function BaseAdminMembers({
       <h3 id="base-members" className="text-sm font-semibold">
         {t`Members`}
       </h3>
-      <div className="overflow-x-auto rounded-sm border border-border">
+      <TableScroll
+        label={t`Members`}
+        className="rounded-sm border border-border"
+      >
         <table className="w-full text-sm">
           <thead className="bg-muted text-left text-xs">
             <tr>
@@ -212,7 +216,7 @@ export function BaseAdminMembers({
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
 
       {canChange && !picking ? (
         <Button

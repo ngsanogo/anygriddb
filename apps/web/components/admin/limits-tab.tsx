@@ -549,12 +549,7 @@ export function LimitsTab() {
             title={families.rate.title}
             description={families.rate.description}
           >
-            <AdminTable
-              role="region"
-              aria-label={families.rate.title}
-              tabIndex={0}
-              className="focus-visible:outline-2 focus-visible:outline-ring"
-            >
+            <AdminTable label={families.rate.title}>
               <AdminTableHead>
                 <tr>
                   <th className="px-3 py-2 text-left">{t`Requests`}</th>
@@ -596,12 +591,7 @@ export function LimitsTab() {
             title={families[family].title}
             description={families[family].description}
           >
-            <AdminTable
-              role="region"
-              aria-label={families[family].title}
-              tabIndex={0}
-              className="focus-visible:outline-2 focus-visible:outline-ring"
-            >
+            <AdminTable label={families[family].title}>
               <AdminTableHead>
                 <tr>
                   <th className="px-3 py-2 text-left">{t`Limit`}</th>

@@ -5,6 +5,7 @@ import {
   Loading,
   SkeletonRows,
   SkeletonText,
+  TableScroll,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, RefreshCw, XCircle } from "lucide-react";
@@ -522,14 +523,7 @@ function SourceLoadSection({
         </p>
       ) : null}
       {load && load.sources.length > 0 ? (
-        // Wider than a phone: the table scrolls, by keyboard too, and holds
-        // nothing else that takes it.
-        <div
-          className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
-          role="region"
-          aria-label={t`Load by source`}
-          tabIndex={0} // NOSONAR: a table wider than the screen scrolls by keyboard
-        >
+        <TableScroll label={t`Load by source`}>
           <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-border text-xs text-muted-foreground">
@@ -565,7 +559,7 @@ function SourceLoadSection({
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       ) : null}
       <p className="mt-2 text-xs text-muted-foreground">
         {t`Slow means one second or more. Figures come from every process writing to the database, not from Prometheus.`}

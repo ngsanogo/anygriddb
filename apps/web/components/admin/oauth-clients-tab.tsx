@@ -5,6 +5,7 @@ import {
   Label,
   Loading,
   SkeletonRows,
+  TableScroll,
   Textarea,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -104,47 +105,49 @@ export function OauthClientsTab() {
             {t`No application yet. Register one below.`}
           </p>
         ) : (
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-border text-muted-foreground">
-                <th className="px-2 py-1.5 font-medium">{t`Name`}</th>
-                <th className="px-2 py-1.5 font-medium">{t`Client id`}</th>
-                <th className="px-2 py-1.5 font-medium">{t`Redirect URIs`}</th>
-                <th className="px-2 py-1.5 font-medium">{t`Created`}</th>
-                <th className="px-2 py-1.5" />
-              </tr>
-            </thead>
-            <tbody>
-              {live.map((client) => (
-                <tr key={client.id} className="border-t border-border">
-                  <td className="px-2 py-1.5 font-medium">{client.name}</td>
-                  <td className="px-2 py-1.5 font-mono text-micro break-all">
-                    {client.clientId}
-                  </td>
-                  <td className="px-2 py-1.5 break-all">
-                    {client.redirectUris.map((uri) => (
-                      <span key={uri} className="block">
-                        {uri}
-                      </span>
-                    ))}
-                  </td>
-                  <td className="px-2 py-1.5">{date(client.createdAt)}</td>
-                  <td className="px-2 py-1.5 text-right">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label={t`Revoke ${{ name: client.name }}`}
-                      onClick={() =>
-                        setRevoking({ id: client.id, name: client.name })
-                      }
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden />
-                    </Button>
-                  </td>
+          <TableScroll label={t`Applications`}>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-border text-muted-foreground">
+                  <th className="px-2 py-1.5 font-medium">{t`Name`}</th>
+                  <th className="px-2 py-1.5 font-medium">{t`Client id`}</th>
+                  <th className="px-2 py-1.5 font-medium">{t`Redirect URIs`}</th>
+                  <th className="px-2 py-1.5 font-medium">{t`Created`}</th>
+                  <th className="px-2 py-1.5" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {live.map((client) => (
+                  <tr key={client.id} className="border-t border-border">
+                    <td className="px-2 py-1.5 font-medium">{client.name}</td>
+                    <td className="px-2 py-1.5 font-mono text-micro break-all">
+                      {client.clientId}
+                    </td>
+                    <td className="px-2 py-1.5 break-all">
+                      {client.redirectUris.map((uri) => (
+                        <span key={uri} className="block">
+                          {uri}
+                        </span>
+                      ))}
+                    </td>
+                    <td className="px-2 py-1.5">{date(client.createdAt)}</td>
+                    <td className="px-2 py-1.5 text-right">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={t`Revoke ${{ name: client.name }}`}
+                        onClick={() =>
+                          setRevoking({ id: client.id, name: client.name })
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         )}
 
         <form

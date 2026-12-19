@@ -337,6 +337,7 @@ function LineFields({
               locale={table.locale}
               people={table.people}
               inColumn={false}
+              oneLine
               unticked
               error={error}
             />

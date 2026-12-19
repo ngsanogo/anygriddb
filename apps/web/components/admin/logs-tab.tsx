@@ -210,13 +210,7 @@ export function LogsTab({
       ) : null}
       {page && !invalid ? (
         <>
-          <AdminTable
-            role="region"
-            aria-label={t`Recent lines`}
-            tabIndex={0}
-            className="focus-visible:outline-2 focus-visible:outline-ring"
-            tableClassName="text-xs"
-          >
+          <AdminTable label={t`Recent lines`} tableClassName="text-xs">
             <AdminTableHead>
               <tr>
                 {header("time", t`Time`)}

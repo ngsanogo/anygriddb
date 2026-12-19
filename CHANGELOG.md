@@ -32,6 +32,13 @@ first.
 - The command palette finds a row from home and from any screen, in the
   tables the person may read, not only in the base on screen. Choosing
   it opens the row.
+- A notebook page keeps the same column while it loads, so its title does
+  not jump when the page arrives.
+- On a card, the choices, people, files and links of a field go on to the
+  next line instead of being cut to one letter, and a text runs to three
+  lines before it is cut.
+- A table wider than its place scrolls in its own frame, by keyboard too,
+  and the page does not.
 - A search or a filter on a link, and an insert of many rows with links,
   take less time on a large table.
 - Rows inserted together are all linked, or none is. The history of a row

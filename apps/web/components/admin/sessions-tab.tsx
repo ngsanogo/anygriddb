@@ -121,7 +121,7 @@ export function SessionsTab() {
       ) : null}
       {list.length > 0 ? (
         <>
-          <AdminTable>
+          <AdminTable label={t`Sessions`}>
             <AdminTableHead>
               <tr>
                 {columns.header("account", t`Account`, "px-3 py-2")}

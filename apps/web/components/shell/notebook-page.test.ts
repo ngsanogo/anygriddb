@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { EmptyState, NotebookPage, RuledSection } from "./notebook-page";
+import {
+  EmptyState,
+  NotebookPage,
+  NotebookWait,
+  notebookFrame,
+  RuledSection,
+} from "./notebook-page";
 
 describe("notebook page", () => {
   it("renders a ruled section with its title", () => {
@@ -40,5 +46,12 @@ describe("notebook page", () => {
     );
     expect(html).toContain("Administration");
     expect(html).toContain("text-display");
+  });
+
+  it("keeps a loading page in the same column as the page", () => {
+    expect(notebookFrame()).toContain("max-w-4xl");
+    expect(notebookFrame("wide")).toContain("max-w-6xl");
+    const html = renderToStaticMarkup(createElement(NotebookWait));
+    expect(html).toContain('role="status"');
   });
 });

@@ -21,6 +21,7 @@ import {
   Select,
   SkeletonRows,
   Spinner,
+  TableScroll,
 } from "@anygriddb/ui";
 import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -274,7 +275,7 @@ export function SourcesTab() {
       ) : null}
       {allSources.length > 0 ? (
         <>
-          <AdminTable>
+          <AdminTable label={t`Sources`}>
             <AdminTableHead className="text-muted-foreground">
               <tr>
                 {columns.header("name", t`Name`, "px-3 py-2")}
@@ -1177,31 +1178,33 @@ function SourceColumns({ columns }: { columns: SourceTableItem["columns"] }) {
     (column) => column.name,
   );
   return (
-    <table className="w-full border-t border-border text-xs">
-      <thead className="bg-muted text-left text-muted-foreground">
-        <tr>
-          {sorting.header("name", t`Column`, "px-3 py-1")}
-          {sorting.header("type", t`Source type`, "px-3 py-1")}
-          {sorting.header("field", t`Field`, "px-3 py-1")}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((column) => (
-          <tr key={column.name} className="border-t border-border">
-            <td className="px-3 py-1 font-mono">{column.name}</td>
-            <td className="px-3 py-1 font-mono text-muted-foreground">
-              {column.type}
-            </td>
-            <td className="px-3 py-1">
-              {t(
-                FIELD_LABELS[column.field.fieldType] ??
-                  raw(column.field.fieldType),
-              )}
-              {column.field.readOnly ? ` · ${t`read-only`}` : ""}
-            </td>
+    <TableScroll label={t`Columns`}>
+      <table className="w-full border-t border-border text-xs">
+        <thead className="bg-muted text-left text-muted-foreground">
+          <tr>
+            {sorting.header("name", t`Column`, "px-3 py-1")}
+            {sorting.header("type", t`Source type`, "px-3 py-1")}
+            {sorting.header("field", t`Field`, "px-3 py-1")}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((column) => (
+            <tr key={column.name} className="border-t border-border">
+              <td className="px-3 py-1 font-mono">{column.name}</td>
+              <td className="px-3 py-1 font-mono text-muted-foreground">
+                {column.type}
+              </td>
+              <td className="px-3 py-1">
+                {t(
+                  FIELD_LABELS[column.field.fieldType] ??
+                    raw(column.field.fieldType),
+                )}
+                {column.field.readOnly ? ` · ${t`read-only`}` : ""}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableScroll>
   );
 }

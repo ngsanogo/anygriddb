@@ -5,6 +5,7 @@
  * most 24 px with a rounded data end, 2 px lines, a 2 px surface gap
  * between stacked segments); every value is also in a table view.
  */
+import { TableScroll } from "@anygriddb/ui";
 import { BarChart, LineChart } from "echarts/charts";
 import {
   AriaComponent,
@@ -316,7 +317,11 @@ export function ChartView(props: {
       )}
       <div ref={ref} className={asTable ? "hidden" : "min-h-0 flex-1"} />
       {asTable ? (
-        <div className="min-h-0 flex-1 overflow-auto text-xs">
+        <TableScroll
+          label={props.title}
+          both
+          className="min-h-0 flex-1 text-xs"
+        >
           <table className="w-full text-left tabular-nums">
             <thead className="sticky top-0 bg-card">
               <tr>
@@ -359,7 +364,7 @@ export function ChartView(props: {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       ) : null}
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <button

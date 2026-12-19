@@ -11,6 +11,7 @@ import {
   Select,
   Spinner,
   Steps,
+  TableScroll,
   getLocalTimeZone,
 } from "@anygriddb/ui";
 import { FileUp } from "lucide-react";
@@ -553,7 +554,11 @@ export function ImportPage(props: {
             </p>
           ))}
           {result.replacedLines.length > 0 ? (
-            <div className="max-h-40 overflow-auto rounded border border-border">
+            <TableScroll
+              label={t`Lines replaced by a later line`}
+              both
+              className="max-h-40 rounded border border-border"
+            >
               <table className="w-full text-xs">
                 <caption className="sr-only">{t`Lines replaced by a later line`}</caption>
                 <thead className="bg-muted text-left">
@@ -573,10 +578,14 @@ export function ImportPage(props: {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           ) : null}
           {result.errors.length > 0 ? (
-            <div className="max-h-64 overflow-auto rounded border border-border">
+            <TableScroll
+              label={t`Result`}
+              both
+              className="max-h-64 rounded border border-border"
+            >
               <table className="w-full text-xs">
                 <thead className="bg-muted text-left">
                   <tr>
@@ -610,7 +619,7 @@ export function ImportPage(props: {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           ) : null}
           <div className="flex flex-wrap justify-end gap-2">
             <Button
@@ -741,7 +750,10 @@ export function ImportPage(props: {
               />
             </div>
           ) : null}
-          <div className="overflow-x-auto rounded-sm border border-border">
+          <TableScroll
+            label={t`Fields`}
+            className="rounded-sm border border-border"
+          >
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-muted text-left">
                 <tr>
@@ -856,7 +868,7 @@ export function ImportPage(props: {
                 })}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
           <Refusal text={refusal.text} />
           <div className="flex flex-wrap justify-end gap-2">
             <Button
@@ -878,7 +890,10 @@ export function ImportPage(props: {
           <p className="text-muted-foreground">
             {t`The file's first rows, each value as the file holds it, under the field it goes to.`}
           </p>
-          <div className="overflow-x-auto rounded-sm border border-border">
+          <TableScroll
+            label={t`The first rows of the file`}
+            className="rounded-sm border border-border"
+          >
             <table className="w-full text-xs">
               <caption className="sr-only">{t`The first rows of the file`}</caption>
               <thead className="bg-muted text-left">
@@ -909,7 +924,7 @@ export function ImportPage(props: {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
           {asksDecimal ? (
             <div className="flex flex-col gap-1">
               <Label htmlFor="import-decimal">

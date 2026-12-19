@@ -232,7 +232,7 @@ export function ChangesTrail({
       {log.isError && !invalid ? <LoadFailed error={log.error} part /> : null}
       {invalid ? null : (
         <>
-          <AdminTable tableClassName="text-xs">
+          <AdminTable label={t`Changes`} tableClassName="text-xs">
             <AdminTableHead>
               <tr>
                 <SortHeader

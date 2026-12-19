@@ -5,7 +5,7 @@
  * them to components as props, so components do not depend on the router.
  */
 import { SIGN_ON_REFUSALS } from "@anygriddb/core";
-import { Loading, SkeletonText } from "@anygriddb/ui";
+import { Loading, Skeleton, SkeletonText } from "@anygriddb/ui";
 import {
   createRootRoute,
   createRoute,
@@ -36,6 +36,7 @@ import { useRememberedSearch } from "../lib/remembered-search";
 import { AuthPage } from "../components/auth/auth-page";
 import { InBase } from "../components/shell/in-base";
 import { NotFound } from "../components/shell/not-found";
+import { notebookFrame } from "../components/shell/notebook-page";
 import { PageCrashed } from "../components/shell/page-crashed";
 import { reportFailure } from "../lib/report-failure";
 
@@ -296,8 +297,11 @@ const PublicBase = page(() =>
  */
 function Pending() {
   return (
-    <Loading waited className="flex-1 overflow-hidden p-6 md:p-10">
-      <SkeletonText lines={4} className="max-w-xl" />
+    <Loading waited className="flex-1 overflow-hidden">
+      <div className={notebookFrame()}>
+        <Skeleton className="h-8 w-56" />
+        <SkeletonText lines={2} className="mt-2 max-w-xl" />
+      </div>
     </Loading>
   );
 }

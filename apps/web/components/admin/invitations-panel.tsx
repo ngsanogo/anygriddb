@@ -72,7 +72,7 @@ export function InvitationsPanel() {
           </p>
         ) : (
           <>
-            <AdminTable tableClassName="text-xs">
+            <AdminTable label={t`Pending invitations`} tableClassName="text-xs">
               <AdminTableHead>
                 <tr>
                   {columns.header("email", t`Email`, "px-2 py-1.5")}
