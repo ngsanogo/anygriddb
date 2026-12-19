@@ -530,12 +530,12 @@ msgstr "{0, plural, one {# punto} other {# puntos}}"
 msgid "{0, plural, one {# role of a group that has left the base or been deleted since, or of a role that changed, left out} other {# roles of groups that have left the base or been deleted since, or of roles that changed, left out}}"
 msgstr "{0, plural, one {# rol de un grupo que ha dejado la base o se ha eliminado desde entonces, o de un rol que ha cambiado, no incluido} other {# roles de grupos que han dejado la base o se han eliminado desde entonces, o de roles que han cambiado, no incluidos}}"
 
-#. placeholder {0}: rowIds.length
+#. placeholder {0}: deleted.length
 #: components/table/use-row-writes.ts
 msgid "{0, plural, one {# row deleted from the client's database} other {# rows deleted from the client's database}}"
 msgstr "{0, plural, one {# fila eliminada de la base de datos del cliente} other {# filas eliminadas de la base de datos del cliente}}"
 
-#. placeholder {0}: rowIds.length
+#. placeholder {0}: deleted.length
 #: components/table/use-row-writes.ts
 msgid "{0, plural, one {# row deleted} other {# rows deleted}}"
 msgstr "{0, plural, one {# fila eliminada} other {# filas eliminadas}}"
@@ -545,7 +545,7 @@ msgstr "{0, plural, one {# fila eliminada} other {# filas eliminadas}}"
 msgid "{0, plural, one {# row no longer linked} other {# rows no longer linked}}"
 msgstr "{0, plural, one {# fila ya no está vinculada} other {# filas ya no están vinculadas}}"
 
-#. placeholder {0}: picked.size
+#. placeholder {0}: outcome.written
 #: components/table/row-trash-dialog.tsx
 msgid "{0, plural, one {# row restored} other {# rows restored}}"
 msgstr "{0, plural, one {# fila restaurada} other {# filas restauradas}}"
@@ -648,6 +648,16 @@ msgstr "{0, plural, one {# webhook} other {# webhooks}}"
 msgid "{0, plural, one {≈ # row} other {≈ # rows}}"
 msgstr "{0, plural, one {≈ # fila} other {≈ # filas}}"
 
+#. placeholder {0}: props.count
+#: components/grid/grid-menu.tsx
+msgid "{0, plural, one {Delete # row} other {Delete # rows}}"
+msgstr "{0, plural, one {Eliminar # fila} other {Eliminar # filas}}"
+
+#. placeholder {0}: props.count
+#: components/grid/grid-menu.tsx
+msgid "{0, plural, one {Duplicate # row} other {Duplicate # rows}}"
+msgstr "{0, plural, one {Duplicar # fila} other {Duplicar # filas}}"
+
 #. placeholder {0}: props.comments
 #: components/grid/grid-rows.tsx
 msgid "{0, plural, one {Expand row, # comment} other {Expand row, # comments}}"
@@ -657,6 +667,11 @@ msgstr "{0, plural, one {Ampliar la fila, # comentario} other {Ampliar la fila, 
 #: components/shell/new-base-page.tsx
 msgid "{0, plural, one {Give the member their role back, if they have an account here} other {Give their role back to the # members who have an account here}}"
 msgstr "{0, plural, one {Devolver su rol al miembro, si tiene una cuenta aquí} other {Devolver su rol a los # miembros que tienen una cuenta aquí}}"
+
+#. placeholder {0}: picked.size
+#: components/table/row-trash-dialog.tsx
+msgid "{0, plural, one {Restore # row} other {Restore # rows}}"
+msgstr "{0, plural, one {Restaurar # fila} other {Restaurar # filas}}"
 
 #. placeholder {0}: resultNumber(job, "rows")
 #: components/shell/jobs-menu.tsx
@@ -991,6 +1006,10 @@ msgstr "{lockedCount, plural, one {cuenta bloqueada} other {cuentas bloqueadas}}
 msgid "{lost, plural, one {# value out of {total} cannot be converted and will be cleared. Save anyway?} other {# values out of {total} cannot be converted and will be cleared. Save anyway?}}"
 msgstr "{lost, plural, one {# valor de {total} no se puede convertir y se borrará. ¿Guardar de todos modos?} other {# valores de {total} no se pueden convertir y se borrarán. ¿Guardar de todos modos?}}"
 
+#: components/grid/use-range-edits.ts
+msgid "{MAX_RANGE_ROWS, plural, one {Select # row at most. To take more out, export the view.} other {Select # rows at most. To take more out, export the view.}}"
+msgstr "{MAX_RANGE_ROWS, plural, one {Seleccione # fila como máximo. Para sacar más, exporte la vista.} other {Seleccione # filas como máximo. Para sacar más, exporte la vista.}}"
+
 #: lib/errors.ts
 msgid "{message}: {detail}"
 msgstr "{message}: {detail}"
@@ -1200,6 +1219,10 @@ msgstr "{pending, plural, one {invitación pendiente} other {invitaciones pendie
 msgid "{position} of {total}"
 msgstr "{position} de {total}"
 
+#: components/grid/selection-summary.tsx
+msgid "{read} rows read of {rows}"
+msgstr "{read} filas leídas de {rows}"
+
 #: components/admin/people-file-dialog.tsx
 msgid "{ready, plural, one {Add # person} other {Add # people}}"
 msgstr "{ready, plural, one {Añadir # persona} other {Añadir # personas}}"
@@ -1340,6 +1363,10 @@ msgstr "{widgets, plural, one {# widget que lee la tabla de una fuente o una vis
 #: components/admin/account-export.tsx
 msgid "{writes} writes, {comments} comments, {events} account events. Cell values and comment texts stay out of the file."
 msgstr "{writes} escrituras, {comments} comentarios, {events} eventos de la cuenta. Los valores de las celdas y los textos de los comentarios no se incluyen en el archivo."
+
+#: components/table/use-row-writes.ts
+msgid "{written, plural, one {Done for the first row, not for the others.} other {Done for the first # rows, not for the others.}}"
+msgstr "{written, plural, one {Hecho en la primera fila, no en las demás.} other {Hecho en las primeras # filas, no en las demás.}}"
 
 #: components/table/use-row-writes.ts
 msgid "{written, plural, one {The first row was saved, the others were not.} other {The first # rows were saved, the others were not.}}"
@@ -5234,6 +5261,10 @@ msgid "Could not load the account data."
 msgstr "No se han podido cargar los datos de la cuenta."
 
 #: components/grid/use-range-edits.ts
+msgid "Could not load the rows selected"
+msgstr "No se pudieron cargar las filas seleccionadas"
+
+#: components/grid/use-range-edits.ts
 msgid "Could not load the rows to fill"
 msgstr "No se han podido cargar las filas que rellenar"
 
@@ -5676,6 +5707,7 @@ msgstr "Eliminar la carpeta"
 msgid "Delete permanently"
 msgstr "Eliminar definitivamente"
 
+#: components/grid/grid-menu.tsx
 #: components/record/record-panel.tsx
 #: components/table/automations-page.tsx
 msgid "Delete row"
@@ -5683,7 +5715,6 @@ msgstr "Eliminar la fila"
 
 #: components/admin/permission-labels.ts
 #: components/admin/sources-tab.tsx
-#: components/grid/grid-menu.tsx
 msgid "Delete rows"
 msgstr "Eliminar filas"
 
@@ -6084,7 +6115,6 @@ msgid "Dual approval"
 msgstr "Doble aprobación"
 
 #: components/grid/grid-checked-bar.tsx
-#: components/grid/grid-menu.tsx
 #: components/table/view-tabs.tsx
 msgid "Duplicate"
 msgstr "Duplicar"
@@ -6097,6 +6127,7 @@ msgstr "Duplicar la base"
 msgid "Duplicate field"
 msgstr "Duplicar el campo"
 
+#: components/grid/grid-menu.tsx
 #: components/record/record-panel.tsx
 msgid "Duplicate row"
 msgstr "Duplicar la fila"
@@ -13166,6 +13197,10 @@ msgid "Rows a page reads"
 msgstr "Filas que lee una página"
 
 #: components/admin/limits-tab.tsx
+msgid "Rows a selection copies, clears or deletes at once"
+msgstr "Filas que una selección copia, vacía o elimina de una vez"
+
+#: components/admin/limits-tab.tsx
 msgid "Rows a series typed in figures reaches"
 msgstr "Filas que alcanza una serie escrita en cifras"
 
@@ -13708,6 +13743,10 @@ msgstr "Seleccionar {name}"
 msgid "Select all"
 msgstr "Seleccionar todo"
 
+#: components/table/row-trash-dialog.tsx
+msgid "Select all {count} rows"
+msgstr "Seleccionar las {count} filas"
+
 #: components/admin/accounts-tab.tsx
 msgid "Select every account of this page"
 msgstr "Seleccionar todas las cuentas de esta página"
@@ -13719,6 +13758,10 @@ msgstr "Seleccionar las filas cargadas"
 #: components/grid/grid-rows.tsx
 msgid "Select row {index}"
 msgstr "Seleccionar la fila {index}"
+
+#: components/table/row-trash-dialog.tsx
+msgid "Select the {count} rows shown"
+msgstr "Seleccionar las {count} filas mostradas"
 
 #: components/admin/support-tab.tsx
 msgid "Selected accounts"
@@ -16528,6 +16571,10 @@ msgstr "Estos campos dejarán de calcularse: {fields}."
 #: components/settings/table-rules-panel.tsx
 msgid "These permissions bind each member of the group who holds nothing more on this table. A role of their own, or another group's, adds to them. To see the table as one of them reads it, choose them under People."
 msgstr "Estos permisos se aplican a cada miembro del grupo que no tiene nada más en esta tabla. Un rol propio, o el de otro grupo, se suma a ellos. Para ver la tabla como la lee uno de ellos, elíjalo en Personas."
+
+#: components/grid/use-range-edits.ts
+msgid "These rows are ready now: copy them again."
+msgstr "Estas filas ya están listas: cópielas de nuevo."
 
 #: components/admin/account-handoff.tsx
 msgid "These stay with {name}: {successor} has no role to manage their tables. They stop working when {name}'s account is disabled. Give {successor} a role on those bases, then hand over again."

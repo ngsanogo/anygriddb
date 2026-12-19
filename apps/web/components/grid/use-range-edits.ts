@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { ClipboardEvent } from "react";
 import { toast } from "sonner";
 import { readingIn } from "../../lib/cell-reading";
+import { copyText } from "../../lib/clipboard";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { useTable, type CellValue } from "../table/table-context";
 import { copyBuffer } from "./copy-buffer";
@@ -17,9 +18,13 @@ import {
   clearUpdates,
   fillDownUpdates,
   fillSeriesUpdates,
+  MAX_RANGE_ROWS,
   MAX_SERIES_ROWS,
 } from "./grid-edits";
 import type { GridSelection, Range } from "./selection";
+
+/** How many rows of a long selection are read at once, ten pages. */
+const READ_AT_ONCE = 1_000;
 
 /**
  * What a range of the grid does to its cells: clear them, fill them down
@@ -65,10 +70,49 @@ export function useRangeEdits(input: {
       rowAt(from + offset),
     );
 
+  /**
+   * How many rows the selection covers, read or not: those deleted under it
+   * since it was made are no longer of it.
+   */
+  function selectedCount(): number {
+    const range = selection.getRange();
+    return range
+      ? Math.max(Math.min(range.r2, rowCount - 1) - range.r1 + 1, 0)
+      : 0;
+  }
+
+  /**
+   * Every row of the selection, those not read yet read first: what is done
+   * to a selection is done to all of it. Null when it holds more rows than
+   * the grid reads at once, or when they cannot be read, which it says.
+   */
+  async function readSelected(): Promise<RowItem[] | null> {
+    const range = selection.getRange();
+    if (!range) return [];
+    if (selectedCount() > MAX_RANGE_ROWS) {
+      toast.error(
+        plural(MAX_RANGE_ROWS, {
+          one: "Select # row at most. To take more out, export the view.",
+          other: "Select # rows at most. To take more out, export the view.",
+        }),
+      );
+      return null;
+    }
+    for (let from = range.r1; from <= range.r2; from += READ_AT_ONCE) {
+      const to = Math.min(from + READ_AT_ONCE - 1, range.r2);
+      if (await waitFor(from, to)) continue;
+      toast.error(t`Could not load the rows selected`);
+      return null;
+    }
+    return rowsBetween(range.r1, range.r2).filter((row) => row !== undefined);
+  }
+
   async function clearRange() {
     const range = selection.getRange();
     if (!range || !canEdit) return;
-    const updates = clearUpdates(selectedRows(), columnsOf(range));
+    const selected = await readSelected();
+    if (!selected) return;
+    const updates = clearUpdates(selected, columnsOf(range));
     if (updates.length > 0) await table.updateCells(updates);
   }
 
@@ -116,10 +160,10 @@ export function useRangeEdits(input: {
     return Math.min(Math.max(rowCount - 1 - range.r2, 0), MAX_SERIES_ROWS);
   }
 
-  /** The range's text, its stored cells kept for a paste in this tab. */
-  function copyRange(range: Range): string {
+  /** The text of these rows, their stored cells kept for a paste in this tab. */
+  function textOf(rows: RowItem[], range: Range): string {
     const { text, cells } = copiedCells(
-      selectedRows(),
+      rows,
       columnsOf(range),
       table.locale,
       table.people,
@@ -128,16 +172,38 @@ export function useRangeEdits(input: {
     return text;
   }
 
+  function sayCopied(rows: number, range: Range) {
+    const cells = rows * (range.c2 - range.c1 + 1);
+    toast.success(
+      plural(cells, { one: "# cell copied", other: "# cells copied" }),
+    );
+  }
+
+  /** Copies the selection, once every row of it is read. */
+  async function copyRange() {
+    const range = selection.getRange();
+    if (!range) return;
+    const selected = await readSelected();
+    if (!selected) return;
+    if (await copyText(textOf(selected, range))) {
+      sayCopied(selected.length, range);
+    } else {
+      // Some browsers let a page copy only as the key is pressed.
+      toast.warning(t`These rows are ready now: copy them again.`);
+    }
+  }
+
   function onCopy(event: ClipboardEvent<HTMLDivElement>) {
     const range = selection.getRange();
     if (selection.getState().editing || !range) return;
     event.preventDefault();
-    const text = copyRange(range);
-    event.clipboardData.setData("text/plain", text);
-    const cells = (range.r2 - range.r1 + 1) * (range.c2 - range.c1 + 1);
-    toast.success(
-      plural(cells, { one: "# cell copied", other: "# cells copied" }),
-    );
+    const read = selectedRows();
+    if (read.length < selectedCount()) {
+      void copyRange();
+      return;
+    }
+    event.clipboardData.setData("text/plain", textOf(read, range));
+    sayCopied(read.length, range);
   }
 
   /** The rows a paste writes, from its first: none when one cannot be read. */
@@ -211,6 +277,8 @@ export function useRangeEdits(input: {
 
   return {
     selectedRows,
+    selectedCount,
+    readSelected,
     clearRange,
     fillDown,
     applyFill,

@@ -294,6 +294,7 @@ export const LIMITS = {
   "formula.lookup_hops": fixed("levels", 15, "request"),
   "conversion.options_added": fixed("items", 200, "request"),
   "grid.series_rows": fixed("rows", 1000, "request"),
+  "grid.range_rows": fixed("rows", 10_000, "request"),
   "cell.place_chars": fixed("characters", 64, "cell"),
   "account.attribute_values": fixed("items", 20, "account"),
   "field.mask_chars": fixed("characters", 100, "cell"),

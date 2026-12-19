@@ -111,6 +111,14 @@ export function GridHeader(props: {
         key={column.name}
         role="columnheader"
         aria-colindex={index + 2}
+        // The field's own menu, where the row's would act on a row far from
+        // the pointer.
+        onContextMenu={(event) => {
+          event.preventDefault();
+          event.currentTarget
+            .querySelector<HTMLElement>("button[aria-haspopup]")
+            ?.click();
+        }}
         draggable
         onDragStart={(event) => {
           dragged.current = column.name;

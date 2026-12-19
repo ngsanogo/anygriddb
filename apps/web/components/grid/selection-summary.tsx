@@ -25,9 +25,11 @@ export function SelectionSummaryBar({
   const range = selection.getRange();
   if (!range || (range.r1 === range.r2 && range.c1 === range.c2)) return null;
   const cells: Array<{ value: unknown; numeric: boolean }> = [];
+  let read = 0;
   for (let r = range.r1; r <= range.r2; r += 1) {
     const row = rowAt(r);
     if (!row) continue;
+    read += 1;
     for (let c = range.c1; c <= range.c2; c += 1) {
       const column = columns[c];
       if (!column) continue;
@@ -38,11 +40,16 @@ export function SelectionSummaryBar({
     }
   }
   const summary = summarizeSelection(cells);
+  const selected = range.r2 - range.r1 + 1;
   // One column keeps its number format: currency, percent, decimals.
   const format =
     range.c1 === range.c2 ? columns[range.c1]?.config.number : undefined;
   const show = (value: string | number) => formatNumber(value, locale, format);
+  // A total of the rows read is not the selection's: it says so first.
   const parts = [
+    ...(read < selected
+      ? [t`${{ read: show(read) }} rows read of ${{ rows: show(selected) }}`]
+      : []),
     t`Filled: ${{ filled: summary.filled }} of ${{ cells: summary.cells }}`,
   ];
   if (summary.sum !== undefined && summary.numbers > 0) {

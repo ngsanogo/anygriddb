@@ -444,7 +444,7 @@ export const deleteRowsInputSchema = z.object({
 
 export const restoreRowsInputSchema = z.object({
   tableId: z.uuid(),
-  rowIds: z.array(rowIdSchema).min(1).max(100),
+  rowIds: z.array(rowIdSchema).min(1).max(MAX_BATCH_ROWS),
   reason: reasonSchema.optional(),
 });
 

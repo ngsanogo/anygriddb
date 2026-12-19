@@ -18,7 +18,6 @@ import {
   useState,
 } from "react";
 import { toast } from "sonner";
-import { useCopy } from "../../lib/clipboard";
 import { useErrorText } from "../../lib/errors";
 import type { Presence } from "../../lib/realtime";
 import { placeBetween, type RowPlace } from "../../lib/row-place";
@@ -101,8 +100,9 @@ type GridProps = {
   /** Adds a row and names it; nothing when it is filled apart first. */
   onAddRow: () => Promise<string | undefined>;
   onInsertRows: (rows: Array<Record<string, CellValue>>) => Promise<void>;
-  onDeleteRows: (rowIds: string[]) => Promise<void>;
-  onDuplicateRows: (rowIds: string[]) => Promise<void>;
+  /** Both give the rows it was done to: a refusal midway leaves the others. */
+  onDeleteRows: (rowIds: string[]) => Promise<string[]>;
+  onDuplicateRows: (rowIds: string[]) => Promise<string[]>;
   /** A new row just above or just below another; unset where rows have no order of their own. */
   onInsertBeside?: (place: RowPlace) => Promise<string | undefined>;
   /**
@@ -141,7 +141,6 @@ const EMPTY_ROW_ID = "00000000-0000-4000-8000-000000000000";
 export function GridView(props: GridProps) {
   const { t } = useLingui();
   const errorText = useErrorText();
-  const copy = useCopy();
   const canAdd = props.canAdd ?? props.canEdit;
   const canDelete = props.canDelete ?? props.canEdit;
   const table = useTable();
@@ -169,6 +168,13 @@ export function GridView(props: GridProps) {
   const addingRow = useSubmitGuard();
   const gridId = useId();
   const [checked, setChecked] = useState<Set<string>>(new Set());
+  // Ticks are of the rows on the sheet: another search or filter lets go of
+  // them, or "Delete" would act on rows no longer in sight.
+  const [tickedIn, setTickedIn] = useState(rows.reading);
+  if (tickedIn !== rows.reading) {
+    setTickedIn(rows.reading);
+    if (checked.size > 0) setChecked(new Set());
+  }
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const rowHeight = ROW_HEIGHTS[props.rowHeight];
   const grouped = props.groupBy.length > 0;
@@ -399,6 +405,8 @@ export function GridView(props: GridProps) {
   });
   const {
     selectedRows,
+    selectedCount,
+    readSelected,
     clearRange,
     fillDown,
     applyFill,
@@ -578,8 +586,35 @@ export function GridView(props: GridProps) {
     ];
   }
 
-  const rowsOfSelection = () =>
-    checked.size > 0 ? [...checked] : selectedRows().map((row) => row.id);
+  /**
+   * The rows the menu acts on: the ticked ones when it was opened on them,
+   * else those under it, read or not.
+   */
+  const tickedUnder = () => {
+    const under = selectedRows();
+    return under.length > 0 &&
+      under.length === selectedCount() &&
+      under.every((row) => checked.has(row.id))
+      ? [...checked]
+      : undefined;
+  };
+  const onMenuRows = async (act: (rowIds: string[]) => Promise<void>) => {
+    const rowIds =
+      tickedUnder() ?? (await readSelected())?.map((row) => row.id);
+    if (rowIds && rowIds.length > 0) await act(rowIds);
+  };
+  // Rows refused stay ticked, to try again.
+  const duplicate = async (rowIds: string[]) => {
+    untick(await props.onDuplicateRows(rowIds));
+  };
+  const remove = async (rowIds: string[]) => {
+    untick(await props.onDeleteRows(rowIds));
+  };
+  const untick = (rowIds: readonly string[]) =>
+    setChecked((current) => {
+      const gone = new Set(rowIds);
+      return new Set([...current].filter((id) => !gone.has(id)));
+    });
 
   if (rows.error) {
     return (
@@ -600,22 +635,8 @@ export function GridView(props: GridProps) {
         <CheckedRowsBar
           count={checked.size}
           onDeselect={() => setChecked(new Set())}
-          onDuplicate={
-            canAdd
-              ? () =>
-                  void props
-                    .onDuplicateRows([...checked])
-                    .then(() => setChecked(new Set()))
-              : undefined
-          }
-          onDelete={
-            canDelete
-              ? () =>
-                  void props
-                    .onDeleteRows([...checked])
-                    .then(() => setChecked(new Set()))
-              : undefined
-          }
+          onDuplicate={canAdd ? () => void duplicate([...checked]) : undefined}
+          onDelete={canDelete ? () => void remove([...checked]) : undefined}
         />
       ) : null}
       <ContextMenu>
@@ -798,12 +819,10 @@ export function GridView(props: GridProps) {
             }
             seriesRoom={seriesRoom}
             onContinueSeries={props.canEdit ? setSeriesRoomAsked : undefined}
-            onCopy={() => {
-              const range = selection.getRange();
-              if (range) copy(copyRange(range));
-            }}
-            onDuplicate={() => void props.onDuplicateRows(rowsOfSelection())}
-            onDelete={() => void props.onDeleteRows(rowsOfSelection())}
+            onCopy={() => void copyRange()}
+            count={tickedUnder()?.length ?? selectedCount()}
+            onDuplicate={() => void onMenuRows(duplicate)}
+            onDelete={() => void onMenuRows(remove)}
           />
         </ContextMenuContent>
       </ContextMenu>

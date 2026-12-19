@@ -178,6 +178,9 @@ export type PartsWritten =
   | { written: number; refused: false }
   | { written: number; refused: true; cause: unknown };
 
+/** A long list of rows is written this many at a time: what a request takes. */
+export const WRITE_BATCH = 500;
+
 /**
  * Writes `items` in parts of `size`, one request after the other, and
  * says how many were written: all of them, or those before the part that

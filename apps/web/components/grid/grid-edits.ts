@@ -6,6 +6,8 @@ import { fillValues, isEditableColumn } from "./grid-clipboard";
 
 /** How many rows a series typed in figures reaches: each page is a read. */
 export const MAX_SERIES_ROWS = ceilingOf("grid.series_rows");
+/** How many rows a copy, a clear, or a delete of a selection reads at most. */
+export const MAX_RANGE_ROWS = ceilingOf("grid.range_rows");
 
 /** What a row holds in a field, as a write takes it. */
 function held(row: RowItem, column: CatalogColumn): CellValue {

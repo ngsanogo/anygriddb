@@ -97,6 +97,8 @@ type Snapshot = {
 type ViewFilterFault = "unreadable" | "gone" | "changed";
 
 export type RowsState = Snapshot & {
+  /** What was asked: another search, filter, or sort is another reading. */
+  reading: string;
   rowAt: (index: number) => RowItem | undefined;
   ensure: (start: number, end: number) => void;
   refresh: () => void;
@@ -272,7 +274,16 @@ export class RowPages {
           ? this.snapshot.totalEstimated
           : result.totalEstimated;
       const end = page * this.pageSize + result.rows.length;
-      if (result.rows.length < this.pageSize) {
+      if (page > 0 && result.rows.length === 0) {
+        // Past the end: the table stops before this page, at its edge only
+        // when the page before it is full. Rows deleted leave several such
+        // pages, and the last to answer does not say where the end is.
+        this.pages.delete(page);
+        total = Math.min(total, end);
+        if (this.pages.get(page - 1)?.length === this.pageSize) {
+          estimated = false;
+        }
+      } else if (result.rows.length < this.pageSize) {
         // A short page is the end of the table: the total is known.
         total = end;
         estimated = false;
@@ -642,6 +653,7 @@ export function useRows(
       ...snapshot,
       rowAt: store.rowAt,
       ensure: store.ensure,
+      reading: store.key,
       waitFor: store.waitFor,
       refresh: store.refresh,
       loadedRows: store.loadedRows,

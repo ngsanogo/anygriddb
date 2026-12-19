@@ -832,7 +832,11 @@ test.describe("a table's rows", () => {
     const trash = page.getByRole("dialog", { name: "Row trash" });
     await expect(trash.getByRole("listitem")).toHaveCount(2);
     expect(await accessibilityViolations(page)).toEqual([]);
-    await trash.getByRole("checkbox").first().check();
+    await trash.getByRole("checkbox", { name: "Select all 2 rows" }).check();
+    await expect(
+      trash.getByRole("button", { name: "Restore 2 rows" }),
+    ).toBeEnabled();
+    await trash.getByRole("listitem").last().getByRole("checkbox").uncheck();
     await trash.getByRole("button", { name: "Restore" }).click();
     await expect(
       page.getByText("1 row restored", { exact: true }),
@@ -887,7 +891,7 @@ test.describe("a table's rows", () => {
     const confirm = reason.getByRole("button", { name: "Confirm" });
     const deleteSecond = async (because: string) => {
       await names.nth(1).click({ button: "right" });
-      await page.getByRole("menuitem", { name: "Delete rows" }).click();
+      await page.getByRole("menuitem", { name: "Delete row" }).click();
       await why.fill(because);
       await confirm.click();
       await expect(names).toHaveCount(4);
@@ -920,7 +924,7 @@ test.describe("a table's rows", () => {
     await deleteSecond("Third time");
     await page.getByRole("button", { name: "Data", exact: true }).click();
     await page.getByRole("menuitem", { name: "Row trash" }).click();
-    await trash.getByRole("checkbox").first().check();
+    await trash.getByRole("listitem").first().getByRole("checkbox").check();
     await trash.getByRole("button", { name: "Restore" }).click();
     await why.fill("Back from the trash");
     await confirm.click();
@@ -1166,7 +1170,7 @@ test.describe("the grid", () => {
     await panel.getByRole("button", { name: "Close" }).click();
     await names.first().click({ button: "right" });
     await page
-      .getByRole("menuitem", { name: "Duplicate", exact: true })
+      .getByRole("menuitem", { name: "Duplicate row", exact: true })
       .click();
     await expect(names).toHaveCount(8);
     await expect(names.nth(1)).toHaveText("Two");

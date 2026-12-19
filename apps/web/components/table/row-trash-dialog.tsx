@@ -14,6 +14,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { sayLinksLeft, sayValuesCleared } from "./restored-links";
+import { WRITE_BATCH, writeInParts } from "./row-writes";
 import type { ReasonAnswer } from "./use-reason";
 import { useWhen } from "../../lib/i18n";
 import { Refusal, useRefusal } from "../shell/dialogs";
@@ -63,22 +64,31 @@ export function RowTrashDialog({
     try {
       const reason = await askReason();
       if (reason === false) return;
-      const { linksNotRestored, valuesCleared } =
-        await trpc.rows.restore.mutate({
+      const rowIds = [...picked];
+      let links = 0;
+      let values = 0;
+      const outcome = await writeInParts(rowIds, WRITE_BATCH, async (part) => {
+        const back = await trpc.rows.restore.mutate({
           tableId,
-          rowIds: [...picked],
+          rowIds: part,
           reason,
         });
-      sayLinksLeft(linksNotRestored);
-      sayValuesCleared(valuesCleared);
-      toast.success(
-        plural(picked.size, {
-          one: "# row restored",
-          other: "# rows restored",
-        }),
-      );
-      setPicked(new Set());
-      onRestored();
+        links += back.linksNotRestored;
+        values += back.valuesCleared;
+      });
+      sayLinksLeft(links);
+      sayValuesCleared(values);
+      if (outcome.written > 0) {
+        toast.success(
+          plural(outcome.written, {
+            one: "# row restored",
+            other: "# rows restored",
+          }),
+        );
+        setPicked(new Set(rowIds.slice(outcome.written)));
+        onRestored();
+      }
+      if (outcome.refused) refusal.say(outcome.cause);
       await queryClient.invalidateQueries({
         queryKey: api.rows.trash.queryKey({ tableId, limit: pageSize }),
       });
@@ -102,6 +112,23 @@ export function RowTrashDialog({
           </Loading>
         ) : null}
         {trash.error ? <LoadFailed error={trash.error} part /> : null}
+        {listed.length > 1 ? (
+          <label className="flex items-center gap-2 border-b border-strong-border pb-1.5 text-sm">
+            <Checkbox
+              checked={listed.every((item) => picked.has(item.rowId))}
+              onChange={(event) =>
+                setPicked(
+                  event.target.checked
+                    ? new Set(listed.map((item) => item.rowId))
+                    : new Set(),
+                )
+              }
+            />
+            {trash.hasNextPage
+              ? t`Select the ${{ count: listed.length }} rows shown`
+              : t`Select all ${{ count: listed.length }} rows`}
+          </label>
+        ) : null}
         <ul className="flex max-h-80 flex-col divide-y divide-border overflow-y-auto">
           {listed.map((item) => (
             <li key={item.rowId} className="py-1.5 text-sm">
@@ -157,7 +184,12 @@ export function RowTrashDialog({
               });
             }}
           >
-            {t`Restore`}
+            {picked.size > 1
+              ? plural(picked.size, {
+                  one: "Restore # row",
+                  other: "Restore # rows",
+                })
+              : t`Restore`}
           </Button>
         </DialogFooter>
       </DialogContent>
