@@ -86,6 +86,9 @@ ended() {
     report succeeded
   else
     if [[ -n "$out" ]]; then rm -rf -- "$out"; fi
+    # The bash of macOS (3.2) says 0 here when a setting was missing: what
+    # runs this on a schedule would take it for a backup made.
+    if [[ "$status" -eq 0 ]]; then status=1; fi
     echo "This run stopped before its end: nothing is kept of it." >&2
     report failed
   fi

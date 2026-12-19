@@ -30,6 +30,9 @@ first.
 - A view's tool left open as the window narrows, a tablet turned for one,
   closes with the bar that folds. It opened by itself the next time the
   view's settings were shown.
+- A backup, a restore or the move to PostgreSQL 18 stopped by a missing
+  setting ends as a failure (status 1) under the bash of macOS. It said so
+  in words and ended with 0, which a scheduled task takes for a backup made.
 
 ## 0.29.8 - 2026-12-19
 

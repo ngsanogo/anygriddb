@@ -84,7 +84,9 @@ docker rm -f "$helper" >/dev/null 2>&1 || true
 docker run -d --name "$helper" --network none \
   -v "$old:/var/lib/postgresql/data" \
   -e POSTGRES_PASSWORD=unused docker.io/library/postgres:17 >/dev/null
-trap 'docker rm -f "$helper" >/dev/null 2>&1 || true' EXIT
+# Until the dump is written, an end is a failure: the bash of macOS (3.2)
+# says 0 here when a value was missing.
+trap 'status=$?; docker rm -f "$helper" >/dev/null 2>&1 || true; exit "$((status ? status : 1))"' EXIT
 for _ in $(seq 1 60); do
   if docker exec "$helper" pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1; then break; fi
   sleep 1

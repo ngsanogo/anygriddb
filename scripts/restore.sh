@@ -333,6 +333,8 @@ finish() {
   local status=$?
   trap - EXIT HUP INT TERM
   set +e
+  # The bash of macOS (3.2) says 0 here when a value was missing.
+  if [[ "$stage" != "done" ]] && [[ "$status" -eq 0 ]]; then status=1; fi
   docker volume rm -f "$proof_volume" >/dev/null 2>&1
   if [[ -n "${db_admin:-}" ]]; then forget_dump; fi
   case "$stage" in
