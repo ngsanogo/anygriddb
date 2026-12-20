@@ -550,7 +550,7 @@ function SourceTables(props: { source: Source }) {
   const picked = [...chosen.values()].filter(
     (table) => target !== undefined && !exposureIn(table),
   );
-  const number = new Intl.NumberFormat(i18n.locale);
+  const number = new Intl.NumberFormat(intlLocale(i18n.locale));
 
   async function expose() {
     if (!target || picked.length === 0) return;

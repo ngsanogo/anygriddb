@@ -3,7 +3,7 @@
  * language; English is the source. A language the person picked wins, then
  * the browser's when the app speaks it, then the instance's default.
  */
-import { isLocale, type Locale } from "@anygriddb/core";
+import { intlTag, isLocale, type Locale } from "@anygriddb/core";
 import { i18n } from "@lingui/core";
 import { formatClock, formatDay, formatInstant } from "./format";
 import { I18nProvider as LinguiProvider } from "@lingui/react";
@@ -70,7 +70,9 @@ export async function activateLocale(locale: Locale): Promise<void> {
   const { messages } = (await import(`../locales/${locale}/messages.po`)) as {
     messages: Record<string, string>;
   };
-  i18n.loadAndActivate({ locale, messages });
+  // Plurals and the numbers in a message follow the tag, as every other
+  // number does: "pt" alone is Brazil's, where zero is singular.
+  i18n.loadAndActivate({ locale, locales: intlTag(locale), messages });
   document.documentElement.lang = locale;
 }
 

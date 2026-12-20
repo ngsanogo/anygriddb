@@ -27,6 +27,7 @@ import {
   isIsoDateTime,
 } from "./iso-date";
 import { isJsonDocument, JSON_MAX_DEPTH, parseJsonDocument } from "./json-text";
+import type { Locale } from "./locales";
 import { holdsUnwritableText } from "./plain-text";
 import {
   type DayOrder,
@@ -242,19 +243,32 @@ export function assertCellValue(column: CellColumn, value: unknown): void {
   throw new AppError(rule?.refusedAs ?? "invalid_cell", column.name);
 }
 
+/** Yes and no as people write them in each language the app speaks. */
+const YES_NO: Record<
+  Locale,
+  { yes: readonly string[]; no: readonly string[] }
+> = {
+  en: {
+    yes: ["true", "yes", "y", "checked", "on"],
+    no: ["false", "no", "n", "unchecked", "off"],
+  },
+  fr: { yes: ["oui", "vrai"], no: ["non", "faux"] },
+  de: { yes: ["ja", "wahr"], no: ["nein", "falsch"] },
+  es: { yes: ["sí", "si", "verdadero"], no: ["no", "falso"] },
+  pt: { yes: ["sim", "verdadeiro"], no: ["não", "nao", "falso"] },
+};
 const TRUE_WORDS = new Set([
-  ...["true", "yes", "y", "1", "x", "✓", "✔", "checked", "on"],
-  ...["oui", "vrai", "ja", "wahr", "sí", "si", "verdadero"],
-  ...["sim", "verdadeiro"],
+  ...["1", "x", "✓", "✔"],
+  ...Object.values(YES_NO).flatMap((words) => words.yes),
 ]);
 const FALSE_WORDS = new Set([
-  ...["false", "no", "n", "0", "", "unchecked", "off"],
-  ...["non", "faux", "nein", "falsch", "falso", "não", "nao"],
+  ...["0", ""],
+  ...Object.values(YES_NO).flatMap((words) => words.no),
 ]);
 
 /**
- * What a text says of a checkbox, in English, French, German, Spanish, or
- * Portuguese; nothing when it says neither.
+ * What a text says of a checkbox, in any language the app speaks; nothing
+ * when it says neither.
  */
 export function readYesNo(text: string): boolean | undefined {
   const word = text.trim().toLowerCase();

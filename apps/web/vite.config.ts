@@ -72,7 +72,9 @@ export default defineConfig({
       plugins: ["@lingui/babel-plugin-lingui-macro"],
       presets: [reactCompilerPreset()],
     }),
-    lingui(),
+    // A translation that cannot be compiled stops the build: it would
+    // otherwise be shown as it is written, braces and all.
+    lingui({ failOnCompileError: true }),
     tailwindcss(),
     compressedCopies(),
   ],

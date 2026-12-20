@@ -8,21 +8,23 @@ import { sources } from "./source-files.test-helpers";
 // `intlLocale` gives for the app's language (`lib/format.ts`). A call
 // that names no tag, or hands Intl the app's language as it is, follows
 // the browser or `en-US`: month first, a clock of 12 hours. Nothing but
-// reading the sources tells them apart.
+// reading the sources tells them apart. The same holds of a number, a
+// list and a delay: "pt" alone writes 12.345 as Brazil does, beside the
+// 12 345 of Portugal in the next cell.
 
 const WEB = fileURLToPath(new URL("..", import.meta.url));
 const FOLDERS = ["app", "components", "lib"];
 /** Where the tag is decided, and a cell's own format (ISO, US) chosen. */
 const SPARED = new Set(["lib/format.ts"]);
 
-/** The calls of a source that leave a date's format to someone else. */
+/** The calls of a source that leave a format to someone else. */
 function leftToTheBrowser(source: string): string[] {
   const calls =
     source.match(
-      /(?:toLocale(?:Date|Time)?String|new Intl\.DateTimeFormat)\(\s*[^\s,)]*/g,
+      /(?:toLocale(?:Date|Time)?String|new Intl\.(?:DateTime|Number|List|RelativeTime)Format)\(\s*[^\s,)]*/g,
     ) ?? [];
   return calls.filter(
-    (call) => !/\(\s*(?:intlLocale\(|intl$|"sv-SE"$)/.test(call),
+    (call) => !/\(\s*(?:intlLocale\(|intl$|tag$|"sv-SE"$)/.test(call),
   );
 }
 
@@ -69,9 +71,11 @@ describe("leftToTheBrowser", () => {
           "new Date(value).toLocaleTimeString([], { hour: '2-digit' })",
           "new Date(value).toLocaleDateString(i18n.locale)",
           "new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })",
+          "new Intl.NumberFormat(i18n.locale)",
+          "new Intl.ListFormat(locale, { type: 'conjunction' })",
         ].join("\n"),
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(6);
   });
 
   it("lets through the app's tag, and a day written for a file's name", () => {
@@ -81,6 +85,7 @@ describe("leftToTheBrowser", () => {
           "new Date(value).toLocaleString(intlLocale(locale), { dateStyle: 'long' })",
           "new Intl.DateTimeFormat(\n  intlLocale(i18n.locale),\n  options,\n)",
           "new Intl.DateTimeFormat(intl, { month: 'long' })",
+          "new Intl.NumberFormat(tag, options)",
           'new Date().toLocaleDateString("sv-SE")',
           "Intl.DateTimeFormat().resolvedOptions().timeZone",
         ].join("\n"),
@@ -89,7 +94,7 @@ describe("leftToTheBrowser", () => {
   });
 });
 
-it("no screen leaves a date's format to the browser", () => {
+it("no screen leaves the format of a date or a number to the browser", () => {
   const found = FOLDERS.flatMap((folder) =>
     sources(join(WEB, folder))
       .filter((file) => !SPARED.has(relative(WEB, file)))
