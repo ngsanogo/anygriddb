@@ -82,7 +82,8 @@ describe("a view printed", () => {
 
   it("prints its rows whole, in its groups' and its sort's order, with its footer's totals, kept on the trail", async () => {
     const printed = await world.owner.call().rows.print({ tableId, viewId });
-    expect(printed.fields).toEqual(["title", "team", FIELD]);
+    // The primary field first, as the grid has it.
+    expect(printed.fields).toEqual(["team", "title", FIELD]);
     expect(printed.groupBy).toEqual([{ column: "team", direction: "asc" }]);
     // Where each group starts, as the grid places its headers.
     expect(printed.groups).toEqual([
@@ -137,7 +138,7 @@ describe("a view printed", () => {
         },
       },
     });
-    expect(printed.fields).toEqual(["title", "team"]);
+    expect(printed.fields).toEqual(["team", "title"]);
     expect(printed.totals).toEqual([]);
     // The page holds no group: its rows are in its own order alone.
     expect(printed.groupBy).toEqual([]);
@@ -227,7 +228,7 @@ describe("a view printed", () => {
     const shown = await viewer.rows.read({ tableId, viewId, limit: 100 });
     expect(titles(printed.rows)).toEqual(["Ana"]);
     expect(titles(printed.rows)).toEqual(titles(shown.rows));
-    expect(printed.fields).toEqual(["title", "team"]);
+    expect(printed.fields).toEqual(["team", "title"]);
     expect(printed.groupBy).toEqual([byTeam]);
     expect(printed.groups).toEqual([
       { keys: ["South"], depth: 1, count: 1, start: 0 },

@@ -1,24 +1,12 @@
-/**
- * Columns in the view's field order, then any column the order omits. The
- * primary field comes first whatever the order: it names the row, so it
- * stays in view (frozen by default) as the grid scrolls.
- */
+import { inViewOrder } from "@anygriddb/core";
+
+/** Columns in the view's field order, the primary first (`inViewOrder`). */
 export function orderColumns<T extends { name: string; isPrimary?: boolean }>(
   columns: readonly T[],
   fieldOrder: readonly string[] | undefined,
 ): T[] {
-  const order = fieldOrder ?? [];
-  const byName = new Map(columns.map((column) => [column.name, column]));
-  const list = [
-    ...order
-      .map((name) => byName.get(name))
-      .filter((column): column is T => Boolean(column)),
-    ...columns.filter((column) => !order.includes(column.name)),
-  ];
-  const primary = list.find((column) => column.isPrimary);
-  return primary
-    ? [primary, ...list.filter((column) => column !== primary)]
-    : list;
+  const primary = columns.find((column) => column.isPrimary);
+  return inViewOrder(columns, fieldOrder, primary?.name);
 }
 
 /**
