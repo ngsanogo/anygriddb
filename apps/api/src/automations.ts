@@ -66,6 +66,7 @@ import {
   type RowRecord,
 } from "./data/rows.js";
 import { sendMail, type SmtpConfig } from "./mail.js";
+import { type MessageStyle, messageValues, worded } from "./message-values.js";
 import { notify, type NotifyDeps } from "./notifications.js";
 import { withPulse } from "./notify/pulse.js";
 import { postOutbound, type requestOutbound } from "./outbound/index.js";
@@ -1161,6 +1162,10 @@ type Run = {
   values: Record<string, string>;
   /** The names of its files, by field (`fileNames`). */
   files: Readonly<Record<string, string>>;
+  /** The same, as a message says them (`messageValues`). */
+  shown: Record<string, string>;
+  /** How its messages are written. */
+  style: MessageStyle;
   people: ReadonlyMap<string, string>;
   resolveUser: (text: string) => string | undefined;
   /** What its writes say: the automation, its name, one level deeper. */
@@ -1177,11 +1182,13 @@ type Frame = {
   row: RowRecord | null;
   values: Record<string, string>;
   files: Readonly<Record<string, string>>;
+  shown: Record<string, string>;
 };
 
 /** A message's text, for whoever reads it: files by their names. */
-function worded(template: string, frame: Frame): string {
-  return renderTemplate(template, { ...frame.values, ...frame.files });
+function message(template: string, frame: Frame): string {
+  const stored = { ...frame.values, ...frame.files };
+  return worded(template, stored, { ...stored, ...frame.shown });
 }
 
 /**
@@ -1388,6 +1395,9 @@ async function openRun(
     collaborators.map((person) => [person.id, person.displayName]),
   );
   const [files] = await fileNames(deps.db, readEngine, row ? [row] : []);
+  const before = request.deleted
+    ? await deletedRow(deps.db, readEngine, request.deleted.auditId)
+    : {};
   const values = {
     ...templateValues(
       readEngine,
@@ -1402,13 +1412,19 @@ async function openRun(
     ...(request.deleted
       ? {
           record_id: request.rowId ?? "",
-          ...(await deletedValues(
-            deps.db,
-            readEngine,
-            request.deleted.auditId,
-          )),
+          ...deletedValues(readEngine, before),
         }
       : {}),
+    ...(request.extra ?? {}),
+  };
+  const style = {
+    locale: (await readMailVoice(deps.db)).locale,
+    timeZone:
+      parsed.trigger.type === "schedule" ? parsed.trigger.timeZone : null,
+  };
+  const shown = {
+    ...messageValues(readEngine, row ?? before, people, style),
+    ...(files ?? {}),
     ...(request.extra ?? {}),
   };
   // No one asked in a language: the instance's default names it.
@@ -1429,6 +1445,8 @@ async function openRun(
       row,
       values,
       files: files ?? {},
+      shown,
+      style,
       people,
       resolveUser: (text) => {
         const folded = text.trim().toLowerCase();
@@ -1455,6 +1473,7 @@ async function runActions(run: Run): Promise<string | null> {
     row: run.row,
     values: run.values,
     files: run.files,
+    shown: run.shown,
   };
   for (const [index, action] of run.actions.entries()) {
     const path = String(index + 1);
@@ -1562,6 +1581,11 @@ async function runForEach(
         }),
       },
       files: { ...run.files, ...files[place] },
+      shown: {
+        ...run.shown,
+        ...messageValues(reading, item, run.people, run.style),
+        ...files[place],
+      },
     };
     const failed = await runSteps(
       run,
@@ -1699,7 +1723,9 @@ async function runScriptStep(
     (error) => scriptRefusal(deps, error),
   );
   // What it returned is there for the actions after it.
-  Object.assign(frame.values, scriptTemplateValues(result.output));
+  const output = scriptTemplateValues(result.output);
+  Object.assign(frame.values, output);
+  Object.assign(frame.shown, output);
   return result.logs;
 }
 
@@ -1799,10 +1825,10 @@ async function sendEmailStep(
     { sender, signature: null },
     {
       to: recipients.join(", "),
-      subject: worded(action.subject, frame)
+      subject: message(action.subject, frame)
         .replace(/[\r\n]+/g, " ")
         .slice(0, 200),
-      text: worded(action.body, frame),
+      text: message(action.body, frame),
     },
   );
 }
@@ -1840,13 +1866,13 @@ async function sendChatStep(
   action: StepOf<"send_slack" | "send_teams">,
   frame: Frame,
 ): Promise<void> {
-  const message = worded(action.message, frame);
+  const text = message(action.message, frame);
   const body =
     action.type === "send_slack"
-      ? writeSlackMessage(message)
+      ? writeSlackMessage(text)
       : writeTeamsMessage(
-          message,
-          action.title ? worded(action.title, frame) : undefined,
+          text,
+          action.title ? message(action.title, frame) : undefined,
         );
   await postFromAutomation(run.automation.id, action.url, body, true);
 }
@@ -1877,7 +1903,7 @@ async function notifyStep(
       data: {
         automationId: automation.id,
         name: automation.name,
-        message: worded(action.message, frame).slice(0, 300),
+        message: message(action.message, frame).slice(0, 300),
       },
     })),
   );
@@ -1890,16 +1916,16 @@ async function deleteRecordStep(run: Run, frame: Frame): Promise<void> {
 }
 
 /**
- * A deleted row's values as the trail kept them (`old_value`), by field,
- * as text: a row of AnyGridDB's own tables. A client's row gives none. The
- * trail holds every field: one hidden from the engine's reader, or shown
- * to them on some rows only (ADR 0144), gives nothing.
+ * A deleted row as the trail kept it (`old_value`), by field: a row of
+ * AnyGridDB's own tables. A client's row gives none. The trail holds every
+ * field: one hidden from the engine's reader, or shown to them on some rows
+ * only (ADR 0144), gives nothing.
  */
-async function deletedValues(
+async function deletedRow(
   db: Database,
   engine: EngineCatalog,
   auditId: string | undefined,
-): Promise<Record<string, string>> {
+): Promise<Record<string, unknown>> {
   if (!auditId || engine.table.external) return {};
   const entry = await db
     .selectFrom("auditEvents")
@@ -1909,16 +1935,26 @@ async function deletedValues(
   const old = entry?.oldValue;
   if (!old || typeof old !== "object") return {};
   const before = old as Record<string, unknown>;
-  const values: Record<string, string> = {};
   const { access } = engine;
+  return Object.fromEntries(
+    engine.table.columns.flatMap(({ name }) =>
+      !Object.hasOwn(before, name) ||
+      access?.hidden(engine.table.id, name) ||
+      access?.shownOn?.(engine.table.id, name)
+        ? []
+        : [[name, ownValue(before, name)]],
+    ),
+  );
+}
+
+/** The values of a deleted row (`deletedRow`), as text. */
+function deletedValues(
+  engine: EngineCatalog,
+  before: Readonly<Record<string, unknown>>,
+): Record<string, string> {
+  const values: Record<string, string> = {};
   for (const column of engine.table.columns) {
     if (!Object.hasOwn(before, column.name)) continue;
-    if (
-      access?.hidden(engine.table.id, column.name) ||
-      access?.shownOn?.(engine.table.id, column.name)
-    ) {
-      continue;
-    }
     const value = ownValue(before, column.name);
     // The trail holds a document as the object or the list it is.
     values[column.name] =

@@ -1,0 +1,130 @@
+import type { EngineCatalog } from "@anygriddb/core";
+import { describe, expect, it } from "vitest";
+import { messageValues, worded } from "./message-values.js";
+
+const field = (
+  name: string,
+  fieldType: string,
+  config: Record<string, unknown> = {},
+) => ({ id: name, name, label: name, fieldType, config, relation: null });
+
+const table = {
+  id: "t1",
+  physicalName: "t_orders",
+  columns: [
+    field("amount", "number", {
+      number: { style: "currency", currency: "EUR", precision: 2 },
+    }),
+    field("paid", "boolean"),
+    field("due", "date", { date: { format: "relative" } }),
+    field("sent", "datetime"),
+    field("met", "datetime", { date: { timeZone: "Asia/Tokyo" } }),
+    field("spent", "duration", { durationFormat: "h:mm" }),
+    field("owner", "user"),
+    field("title", "text"),
+  ],
+};
+const engine = {
+  table,
+  tables: new Map([["t1", table]]),
+} as unknown as EngineCatalog;
+
+const row = {
+  amount: "1250.5",
+  paid: true,
+  due: "2026-12-07",
+  sent: "2026-12-07T13:45:00.000Z",
+  met: "2026-12-07T13:45:00.000Z",
+  spent: 5400,
+  owner: ["u1"],
+  title: "Order 1",
+};
+const people = new Map([["u1", "Ada"]]);
+const plain = (values: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [
+      key,
+      value.replace(/\s/g, " "),
+    ]),
+  );
+
+describe("messageValues", () => {
+  it("says each value as the app shows it, in the instance's language", () => {
+    const at = new Date("2026-12-07T08:00:00Z");
+    expect(
+      plain(
+        messageValues(
+          engine,
+          row,
+          people,
+          { locale: "en", timeZone: null },
+          at,
+        ),
+      ),
+    ).toEqual({
+      now: "7 December 2026 at 08:00 UTC",
+      amount: "€1,250.50",
+      paid: "Yes",
+      // The day itself: "today" would not be, once the message is read.
+      due: "7 December 2026",
+      sent: "07/12/2026, 13:45 UTC",
+      met: "07/12/2026, 22:45",
+      spent: "1:30",
+      owner: "Ada",
+      title: "Order 1",
+    });
+    expect(
+      plain(
+        messageValues(
+          engine,
+          { ...row, paid: false },
+          people,
+          { locale: "fr", timeZone: "Europe/Paris" },
+          at,
+        ),
+      ),
+    ).toMatchObject({
+      now: "7 décembre 2026 à 09:00",
+      amount: "1 250,50 €",
+      paid: "Non",
+      due: "7 décembre 2026",
+      sent: "07/12/2026 14:45",
+      met: "07/12/2026 22:45",
+    });
+  });
+
+  it("says nothing of a row that is not there, nor of a field it lacks", () => {
+    const style = { locale: "en", timeZone: null } as const;
+    expect(Object.keys(messageValues(engine, null, people, style))).toEqual([
+      "now",
+    ]);
+    expect(messageValues(engine, { amount: null }, people, style)).toEqual({
+      now: expect.any(String),
+      amount: "",
+    });
+  });
+});
+
+describe("worded", () => {
+  const stored = { number: "12345", day: "2026-12-07" };
+  const shown = { number: "12,345", day: "07/12/2026" };
+
+  it("writes a text for a person, and an address as it must be", () => {
+    expect(
+      worded(
+        "Order {{number}}: https://shop.example.org/o/{{ number }}?d={{day}} due {{day}}.",
+        stored,
+        shown,
+      ),
+    ).toBe(
+      "Order 12,345: https://shop.example.org/o/12345?d=2026-12-07 due 07/12/2026.",
+    );
+    expect(worded("{{number}}", stored, shown)).toBe("12,345");
+  });
+
+  it("leaves nothing for a key it does not know", () => {
+    expect(worded("a{{gone}}b https://x.example/{{gone}}", stored, shown)).toBe(
+      "ab https://x.example/",
+    );
+  });
+});
