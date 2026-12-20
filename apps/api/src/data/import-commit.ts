@@ -71,6 +71,7 @@ const shapeSchema = z.object({
   delimiter: z.enum([",", ";", "\t"]).optional(),
   headerLine: z.int().min(0),
   total: z.int().min(0),
+  sheet: z.int().min(0).optional(),
   encoding: z.literal("windows-1252").optional(),
 });
 
@@ -137,6 +138,21 @@ export async function loadStagedImport(
     size: row.size,
     shape: shape.data,
   };
+}
+
+/** Keeps how a file waiting for its import is to be read from now on. */
+export async function reshapeStagedImport(
+  db: Database,
+  staged: StagedImport,
+  shape: SheetShape,
+): Promise<void> {
+  await db
+    .updateTable("stagedUploads")
+    .set({ meta: shape })
+    .where("id", "=", staged.id)
+    .where("userId", "=", staged.userId)
+    .where("kind", "=", "import")
+    .execute();
 }
 
 /** Copies the staged file to `path`, for its job to read. */

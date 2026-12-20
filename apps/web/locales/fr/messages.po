@@ -115,6 +115,10 @@ msgstr "« {field} » : ce nombre se lit de deux façons. Écrivez-le sans s�
 msgid "“{field}”: with a comma for decimals, a point here reads two ways. Write it 1234 or 1,234"
 msgstr "« {field} » : avec la virgule comme séparateur décimal, ce point se lit de deux façons. Écrivez-le 1234 ou 1,234"
 
+#: components/table/import-page.tsx
+msgid "“{name}” cannot be imported: the sheet is empty, or has more than 200 columns."
+msgstr "« {name} » ne peut pas être importée : la feuille est vide, ou a plus de 200 colonnes."
+
 #: lib/file-refusal.ts
 msgid "“{name}” could not be kept: the storage an administrator allows is full"
 msgstr "« {name} » n’a pas pu être gardé : le stockage qu’un administrateur permet est plein"
@@ -14234,6 +14238,10 @@ msgstr "Parts du total"
 msgid "Sharing"
 msgstr "Partage"
 
+#: components/table/import-page.tsx
+msgid "Sheet"
+msgstr "Feuille"
+
 #: components/shell/new-base-page.tsx
 msgid "Sheets to keep"
 msgstr "Feuilles à garder"
@@ -15912,6 +15920,10 @@ msgstr "Les premières de cet ordre. Vide : jusqu’à {most}."
 #: components/fields/formula-docs.ts
 msgid "The first part of the text that matches the regular expression."
 msgstr "Le premier passage du texte qui suit l’expression régulière."
+
+#: components/table/import-page.tsx
+msgid "The first row names the columns"
+msgstr "La première ligne nomme les colonnes"
 
 #: components/settings/table-rules-panel.tsx
 msgid "The first rows as {name} reads them"

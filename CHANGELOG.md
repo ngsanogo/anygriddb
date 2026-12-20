@@ -60,6 +60,11 @@ first.
   `invalid_query` and the list of those it takes. It left it aside: a filter
   misspelt answered every record of the table. A client that adds one of its
   own to the address, against a cache for instance, has to stop.
+- An import of a workbook names the sheet it reads, and takes another. It
+  read the one the file holds first, often not the first tab, and did not
+  say so: it now starts with the first tab shown that holds something.
+- An import is told when the first row is data: the columns are then named by
+  their place.
 - Options shown as radios are gone through with the arrows, and Enter keeps
   the one they stopped at.
 
@@ -160,6 +165,9 @@ first.
   says how many rows it kept, and opens its table.
 - A column of dates and times without a time zone, or with one of them at
   midnight, is guessed as a date and time. It was a text, or lost its times.
+- A CSV file that begins with empty lines, or with the `sep=;` line some
+  spreadsheets write, is read from its header. The first was refused, the
+  second took that line for the columns' names.
 
 ## 0.29.10 - 2026-12-20
 

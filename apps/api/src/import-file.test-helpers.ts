@@ -5,6 +5,7 @@ import { crc32, deflateRawSync } from "node:zlib";
 import type { ImportFormat } from "@anygriddb/core";
 import {
   type ImportPreview,
+  type ReadChoice,
   readImportFile,
   scanImportFile,
   type SheetRow,
@@ -30,7 +31,7 @@ export async function onDisk<T>(
 export function readImport(
   format: ImportFormat,
   bytes: Buffer | string,
-  options: { maxRows?: number; batch?: number } = {},
+  options: { maxRows?: number; batch?: number; choice?: ReadChoice } = {},
 ): Promise<{ shape: SheetShape; preview: ImportPreview; rows: SheetRow[] }> {
   const maxRows = options.maxRows ?? 1_000_000;
   return onDisk(bytes, async (path) => {
@@ -39,6 +40,8 @@ export function readImport(
       path,
       maxRows,
       "Field",
+      undefined,
+      options.choice,
     );
     const rows: SheetRow[] = [];
     for await (const batch of readImportFile(
