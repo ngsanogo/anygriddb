@@ -9,6 +9,7 @@ import {
   type InstanceSettings,
   type Permission,
   ceilingOf,
+  type SignInDetail,
 } from "@anygriddb/core";
 import { recordAuthEvent } from "./auth-events.js";
 import { factorColumns, type Factors, factorsIn } from "./factors.js";
@@ -209,7 +210,7 @@ type NewTokenScope = TokenSwitches & {
   /** When set, the token came from an OAuth grant (ADR 0094). */
   oauthClientId?: string;
   /** Sign-in trail detail; defaults to a Settings token. */
-  detail?: string;
+  detail?: SignInDetail;
 };
 
 type NewToken = { id: string; token: string; expiresAt: string };

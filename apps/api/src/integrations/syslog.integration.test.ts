@@ -200,8 +200,14 @@ describe("sign-in events to a syslog collector", () => {
     const { port } = closed.address() as AddressInfo;
     await new Promise<void>((resolve) => closed.close(() => resolve()));
     env.SYSLOG = { ...collector, host: "127.0.0.1", port };
-    await recordAuthEvent(db, { action: "account_locked", detail: "first" });
-    await recordAuthEvent(db, { action: "account_unlocked", detail: "second" });
+    await recordAuthEvent(db, {
+      action: "account_locked",
+      detail: "account_locked",
+    });
+    await recordAuthEvent(db, {
+      action: "account_unlocked",
+      detail: "admin_unlock",
+    });
     let refused: unknown;
     for (let tries = 0; tries < 100 && refused === undefined; tries += 1) {
       refused = await feed().then(
@@ -222,8 +228,8 @@ describe("sign-in events to a syslog collector", () => {
     await feedUntil(() => received.length >= 2);
     await feed();
     expect(messages().map((message) => message.detail)).toEqual([
-      "first",
-      "second",
+      "account_locked",
+      "admin_unlock",
     ]);
   });
 
@@ -232,13 +238,21 @@ describe("sign-in events to a syslog collector", () => {
     delete env.SYSLOG;
     await feed();
     expect(await places()).toEqual([]);
-    await recordAuthEvent(db, { action: "account_locked", detail: "unnamed" });
+    await recordAuthEvent(db, {
+      action: "account_locked",
+      detail: "maintenance",
+    });
     // Named again: it starts from then.
     env.SYSLOG = collector;
     await feed();
-    await recordAuthEvent(db, { action: "account_locked", detail: "named" });
+    await recordAuthEvent(db, {
+      action: "account_locked",
+      detail: "admin_unlock",
+    });
     await feedUntil(() => received.length > 0);
-    expect(messages().map((message) => message.detail)).toEqual(["named"]);
+    expect(messages().map((message) => message.detail)).toEqual([
+      "admin_unlock",
+    ]);
     delete env.SYSLOG;
     await feed();
   });

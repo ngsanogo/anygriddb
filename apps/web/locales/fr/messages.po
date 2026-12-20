@@ -2343,7 +2343,7 @@ msgstr "Une source est de nouveau joignable"
 msgid "A source is unreachable"
 msgstr "Une source est injoignable"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "A source without TLS"
 msgstr "Une source sans TLS"
 
@@ -2554,7 +2554,6 @@ msgid "Account deleted"
 msgstr "Compte supprimé"
 
 #: components/admin/auth-labels.ts
-#: components/admin/sign-in-trail.tsx
 msgid "Account disabled"
 msgstr "Ce compte est désactivé"
 
@@ -2562,12 +2561,11 @@ msgstr "Ce compte est désactivé"
 msgid "Account events"
 msgstr "Événements de compte"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Account linked to another identity"
 msgstr "Compte lié à une autre identité"
 
 #: components/admin/auth-labels.ts
-#: components/admin/sign-in-trail.tsx
 msgid "Account locked"
 msgstr "Compte verrouillé"
 
@@ -2578,19 +2576,19 @@ msgstr "Compte verrouillé"
 msgid "Account manager"
 msgstr "Gestionnaire des comptes"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Account manager role ended"
 msgstr "Rôle de gestionnaire des comptes terminé"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Account manager role given until a day"
 msgstr "Rôle de gestionnaire des comptes donné jusqu’à un jour"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Account manager role given with no end"
 msgstr "Rôle de gestionnaire des comptes donné sans fin"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Account manager role taken away"
 msgstr "Rôle de gestionnaire des comptes retiré"
 
@@ -3043,7 +3041,7 @@ msgstr "Adresse copiée"
 msgid "Address of the API"
 msgstr "Adresse de l’API"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Address outside the sign-up domains"
 msgstr "Adresse hors des domaines autorisés"
 
@@ -3129,7 +3127,7 @@ msgstr "Les administrateurs seulement"
 msgid "After {value} days without activity"
 msgstr "Après {value} jours sans activité"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "After a time without activity"
 msgstr "Après une période sans activité"
 
@@ -3157,23 +3155,23 @@ msgstr "Airtable n’a pas répondu : réessayez plus tard"
 msgid "Airtable refuses this token: it needs data.records:read and schema.bases:read on this base"
 msgstr "Airtable refuse ce jeton : il lui faut les droits data.records:read et schema.bases:read sur cette base"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Alert: backup late"
 msgstr "Alerte : sauvegarde en retard"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Alert: certificate close to expiry"
 msgstr "Alerte : certificat bientôt expiré"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Alert: failures piling up"
 msgstr "Alerte : échecs qui s’accumulent"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Alert: source out of reach"
 msgstr "Alerte : source injoignable"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Alert: storage nearly full"
 msgstr "Alerte : stockage presque plein"
 
@@ -3209,7 +3207,7 @@ msgstr "Toutes les lignes gardées"
 msgid "All shortcuts"
 msgstr "Tous les raccourcis"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "All their sessions"
 msgstr "Toutes ses sessions"
 
@@ -3395,7 +3393,7 @@ msgstr "Une application demande à une personne l’accès à des bases qu’ell
 msgid "An application's code"
 msgstr "Code d’une application"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "An application's code or renewal used twice"
 msgstr "Code ou renouvellement d’une application utilisé deux fois"
 
@@ -3513,8 +3511,8 @@ msgstr "Un fichier XLSX contient un million de lignes environ au plus : exporte
 msgid "and"
 msgstr "et"
 
+#: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Announcement"
 msgstr "Annonce"
 
@@ -3661,7 +3659,7 @@ msgstr "Jeton d’API"
 msgid "API token created"
 msgstr "Jeton d’API créé"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "API token lifetime"
 msgstr "Durée de vie des jetons d’API"
 
@@ -3686,6 +3684,14 @@ msgstr "Jetons d’API révoqués pour {name}"
 #: components/admin/accesses-tab.tsx
 msgid "Application"
 msgstr "Application"
+
+#: components/admin/auth-labels.ts
+msgid "Application registered"
+msgstr "Application enregistrée"
+
+#: components/admin/auth-labels.ts
+msgid "Application removed"
+msgstr "Application retirée"
 
 #: components/admin/admin-sections.ts
 #: components/admin/oauth-clients-tab.tsx
@@ -3726,7 +3732,7 @@ msgstr "En PEM, ou tel que les métadonnées du fournisseur le donnent. Pendant 
 msgid "as actor"
 msgstr "comme auteur"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "As an administrator"
 msgstr "En tant qu’administrateur"
 
@@ -3754,7 +3760,7 @@ msgstr "Demandez à un administrateur de réinitialiser votre mot de passe"
 msgid "Ask for AnyGridDB's own second factor too"
 msgstr "Demander aussi le second facteur d’AnyGridDB"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Asked by the person"
 msgstr "Demandé par la personne"
 
@@ -3834,19 +3840,19 @@ msgstr "Attributs d’une personne"
 msgid "Auditor"
 msgstr "Auditeur"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Auditor role ended"
 msgstr "Rôle d’auditeur terminé"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Auditor role given until a day"
 msgstr "Rôle d’auditeur donné jusqu’à un jour"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Auditor role given with no end"
 msgstr "Rôle d’auditeur donné sans fin"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Auditor role taken away"
 msgstr "Rôle d’auditeur retiré"
 
@@ -3980,6 +3986,10 @@ msgstr "Code de secours"
 msgid "Backup codes, shown only once."
 msgstr "Codes de secours, affichés une seule fois."
 
+#: components/admin/auth-labels.ts
+msgid "Backup encryption key"
+msgstr "Clé de chiffrement des sauvegardes"
+
 #: components/admin/alerts-section.tsx
 msgid "Backup failed"
 msgstr "Sauvegarde en échec"
@@ -3992,9 +4002,17 @@ msgstr "Sauvegarde en retard"
 msgid "Backup report"
 msgstr "Rapport de sauvegarde"
 
+#: components/admin/auth-labels.ts
+msgid "Backup schedule"
+msgstr "Planification des sauvegardes"
+
 #: components/admin/backups-section.tsx
 msgid "Backups"
 msgstr "Sauvegardes"
+
+#: components/admin/auth-labels.ts
+msgid "Backups kept for"
+msgstr "Durée de conservation des sauvegardes"
 
 #: components/fields/field-settings.tsx
 msgid "Barcode"
@@ -4247,7 +4265,7 @@ msgstr "Texte du bouton"
 msgid "By"
 msgstr "Par"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "By an administrator"
 msgstr "Par un administrateur"
 
@@ -4262,6 +4280,14 @@ msgstr "Sur invitation à une base"
 #: components/table/view-tools.tsx
 msgid "By rules"
 msgstr "Par règles"
+
+#: components/admin/auth-labels.ts
+msgid "By the administrator"
+msgstr "Par l’administrateur"
+
+#: components/admin/auth-labels.ts
+msgid "By the identity provider"
+msgstr "Par le fournisseur d’identité"
 
 #: components/admin/limits-tab.tsx
 msgid "bytes"
@@ -4301,7 +4327,7 @@ msgstr "Appelle une adresse au démarrage d’une tâche, une autre quand elle r
 msgid "Calls the push address of an Uptime Kuma monitor when a job ends: up when it succeeds, down when it fails."
 msgstr "Appelle l’adresse push d’un moniteur Uptime Kuma à la fin d’une tâche : up si elle réussit, down si elle échoue."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Came back too late, or from another browser"
 msgstr "Revenu trop tard, ou d’un autre navigateur"
 
@@ -4354,7 +4380,7 @@ msgstr "Annuler l’import"
 msgid "Cancelled"
 msgstr "Annulée"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Cancelled or not allowed at the provider"
 msgstr "Annulé ou non autorisé chez le fournisseur"
 
@@ -4471,7 +4497,7 @@ msgstr "Change Tracking n’est pas activé sur cette table, ou le compte n’a 
 msgid "Change trail"
 msgstr "Journal des modifications"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Change trail kept for"
 msgstr "Durée de conservation du journal des modifications"
 
@@ -4479,7 +4505,7 @@ msgstr "Durée de conservation du journal des modifications"
 msgid "Change trail purge"
 msgstr "Purge du journal des modifications"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Change trail sent to the collectors"
 msgstr "Journal des modifications envoyé aux collecteurs"
 
@@ -4550,7 +4576,7 @@ msgstr "Les canaux entendent les échecs au fil de l’eau. Les battements inter
 msgid "Channels may call a private network"
 msgstr "Les canaux peuvent appeler un réseau privé"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Channels on a private network"
 msgstr "Canaux sur un réseau privé"
 
@@ -4712,7 +4738,7 @@ msgstr "Choisissez le dernier jour de la revue."
 msgid "Choose, for each kind of notice, where you want to hear it. Some security notices cannot leave email."
 msgstr "Choisissez, pour chaque type d’avis, où vous voulez l’entendre. Certains avis de sécurité ne peuvent pas quitter l’e-mail."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Chosen accounts"
 msgstr "Comptes choisis"
 
@@ -5693,12 +5719,12 @@ msgstr "Refuser"
 msgid "Default"
 msgstr "Par défaut"
 
+#: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Default language"
 msgstr "Langue par défaut"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Default notifications"
 msgstr "Notifications par défaut"
 
@@ -6042,8 +6068,8 @@ msgstr "Désactiver"
 msgid "Disable {name}'s account?"
 msgstr "Désactiver le compte de {name} ?"
 
+#: components/admin/auth-labels.ts
 #: components/admin/security-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Disable accounts nobody uses"
 msgstr "Désactiver les comptes inutilisés"
 
@@ -6093,7 +6119,7 @@ msgstr "Condition d’affichage de {field} : {count}"
 
 #: components/admin/account-actions.tsx
 #: components/admin/accounts-tab.tsx
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 #: components/auth/auth-page.tsx
 #: components/auth/confirm-signup-page.tsx
 #: components/settings/profile-form.tsx
@@ -6367,9 +6393,9 @@ msgstr "Éditeurs"
 
 #: components/admin/account-actions.tsx
 #: components/admin/accounts-tab.tsx
+#: components/admin/auth-labels.ts
 #: components/admin/invitations-panel.tsx
 #: components/admin/notify-common.tsx
-#: components/admin/sign-in-trail.tsx
 #: components/auth/auth-page.tsx
 #: components/fields/field-meta.tsx
 #: components/settings/profile-form.tsx
@@ -6377,8 +6403,8 @@ msgstr "Éditeurs"
 msgid "Email"
 msgstr "Email"
 
+#: components/admin/auth-labels.ts
 #: components/admin/integrations-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Email (SMTP)"
 msgstr "Email (SMTP)"
 
@@ -6495,7 +6521,7 @@ msgstr "Activez un second facteur pour pouvoir créer et administrer des bases."
 msgid "Enable a second factor, then create a base. A base holds tables: one AnyGridDB keeps in PostgreSQL, or one of a database an administrator connected."
 msgstr "Activez un second facteur, puis créez une base. Une base regroupe des tables : celles qu’AnyGridDB garde dans PostgreSQL, ou celles d’une base de données connectée par un administrateur."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Enabled again"
 msgstr "Réactivé"
 
@@ -6664,11 +6690,10 @@ msgstr "Échap"
 msgid "European (31/12/2026)"
 msgstr "Européen (31/12/2026)"
 
-#: components/admin/notification-defaults-section.tsx
 #: components/admin/notify-channels.tsx
 #: components/admin/sign-in-trail.tsx
 #: components/admin/support-tab.tsx
-#: components/settings/notification-preferences.tsx
+#: components/settings/channel-choices.tsx
 #: components/settings/webhooks-panel.tsx
 msgid "Event"
 msgstr "Événement"
@@ -6700,7 +6725,7 @@ msgstr "Chaque compte, ses rôles sur les bases et dans l’Administration, la f
 msgid "Every account's values go with it, and a rule that names it keeps no row from then on."
 msgstr "Les valeurs de chaque compte partent avec lui, et une règle qui le nomme ne garde plus aucune ligne."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Every active account"
 msgstr "Tous les comptes actifs"
 
@@ -6783,7 +6808,7 @@ msgstr "Chaque table a besoin d’un champ principal. Choisissez un autre champ 
 msgid "Every token of every account stops working now, yours too: scripts, integrations, and AI clients that use one are refused. They cannot be brought back."
 msgstr "Tous les jetons de tous les comptes cessent de fonctionner maintenant, les vôtres aussi : les scripts, intégrations et clients d’IA qui en utilisent un sont refusés. Ils ne peuvent pas être rétablis."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Every token of the instance"
 msgstr "Tous les jetons de l’instance"
 
@@ -6808,7 +6833,7 @@ msgstr "Tout le monde, sauf les administrateurs, est déconnecté maintenant et 
 msgid "Everyone can sign in again."
 msgstr "Tout le monde peut de nouveau se connecter."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Everyone else"
 msgstr "Tous les autres"
 
@@ -6987,7 +7012,7 @@ msgstr "Échec"
 msgid "Failed ({error})"
 msgstr "Échec ({error})"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Failed attempts before locking"
 msgstr "Échecs avant verrouillage"
 
@@ -7384,13 +7409,21 @@ msgstr "Pendant"
 msgid "For 30 minutes you see and do what they can. Every change is recorded under your name, as you acting as them. They are told."
 msgstr "Pendant 30 minutes, vous voyez et faites ce qu’elles peuvent. Chaque modification est enregistrée sous votre nom, en agissant en leur nom. Elles en sont informées."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "For a change in Administration"
 msgstr "Pour un changement dans l’Administration"
 
 #: components/admin/integrations-tab.tsx
 msgid "For a provider that does not say whether an address is verified: without it, such an address makes no account and reaches none. An address it says is not verified is always refused. Leave it off if people can change their address at the provider without proving it."
 msgstr "Pour un fournisseur qui ne dit pas si une adresse est vérifiée : sans cette option, une telle adresse ne crée aucun compte et n’en atteint aucun. Une adresse qu’il dit non vérifiée est toujours refusée. Laissez l’option désactivée si l’on peut changer son adresse chez le fournisseur sans la prouver."
+
+#: components/admin/auth-labels.ts
+msgid "For an application"
+msgstr "Pour une application"
+
+#: components/admin/auth-labels.ts
+msgid "For an application, renewed"
+msgstr "Pour une application, renouvelé"
 
 #: components/admin/settings-tab.tsx
 msgid "For an upgrade or a restore. Turning it on signs everyone else out; their API tokens stop working until it is off."
@@ -7752,19 +7785,19 @@ msgstr "Vous donner ce rôle ?"
 msgid "Given in each base's settings, by whoever manages its members, and changed there."
 msgstr "Donnés dans les réglages de chaque base, par qui en gère les membres, et changés là."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Given the account manager role"
 msgstr "Rôle de gestionnaire des comptes donné"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Given the auditor role"
 msgstr "Rôle d’auditeur donné"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Given the source manager role"
 msgstr "Rôle de gestionnaire des sources donné"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Given the support role"
 msgstr "Rôle de support donné"
 
@@ -8940,6 +8973,10 @@ msgstr "Grande"
 msgid "Largest attachment"
 msgstr "Pièce jointe maximale"
 
+#: components/admin/auth-labels.ts
+msgid "Largest file in a cell"
+msgstr "Plus gros fichier d’une cellule"
+
 #: components/fields/field-settings.tsx
 msgid "Largest value"
 msgstr "Plus grande valeur"
@@ -9134,7 +9171,7 @@ msgid "Limit interactive sign-in (password, single sign-on, passkeys) to these c
 msgstr "Limitez la connexion interactive (mot de passe, authentification unique, clés d’accès) à ces adresses client. Vide = toutes. Les jetons d’API, le SCIM et les métriques ne sont pas concernés. Derrière un proxy, réglez ANYGRIDDB_TRUSTED_PROXIES pour l’adresse réelle."
 
 #: components/admin/admin-sections.ts
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Limits and usage"
 msgstr "Limites et usage"
 
@@ -9194,7 +9231,7 @@ msgstr "Lien copié : l’e-mail n’est pas parti. {0}"
 msgid "Link for {name}"
 msgstr "Lien pour {name}"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Link from an administrator"
 msgstr "Lien d’un administrateur"
 
@@ -9337,7 +9374,7 @@ msgstr "Verrouiller un compte après"
 msgid "Lock and sign rows"
 msgstr "Verrouiller et signer les lignes"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Lock duration"
 msgstr "Durée du verrouillage"
 
@@ -9398,8 +9435,8 @@ msgstr "Logarithme, en base 10 par défaut."
 msgid "Logic"
 msgstr "Logique"
 
+#: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Logo"
 msgstr "Logo"
 
@@ -9427,6 +9464,10 @@ msgstr "Durée maximale ({life})"
 msgid "Longitude"
 msgstr "Longitude"
 
+#: components/admin/auth-labels.ts
+msgid "Look for new versions"
+msgstr "Recherche de nouvelles versions"
+
 #: components/fields/field-meta.tsx
 msgid "Lookup"
 msgstr "Recherche"
@@ -9444,7 +9485,7 @@ msgstr "Authentificateur perdu ? Utilisez un code de secours"
 msgid "Lower my role"
 msgstr "Baisser mon rôle"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Made an administrator"
 msgstr "Nommé administrateur"
 
@@ -9465,8 +9506,8 @@ msgstr "Email et authentification"
 msgid "Mail is not configured"
 msgstr "L’e-mail n’est pas configuré"
 
+#: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Maintenance"
 msgstr "Maintenance"
 
@@ -9536,12 +9577,12 @@ msgstr "Carte"
 msgid "Map at least one field to continue."
 msgstr "Faites correspondre au moins un champ pour continuer."
 
+#: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Map tiles"
 msgstr "Tuiles de carte"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Map tiles' credit"
 msgstr "Crédit des tuiles de carte"
 
@@ -9977,7 +10018,7 @@ msgstr "Nom de l’état {n}"
 msgid "Name of step {n}"
 msgstr "Nom de l’étape {n}"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Name of the instance"
 msgstr "Nom de l’instance"
 
@@ -10026,7 +10067,7 @@ msgstr "Restreignez ce que la vue montre avec un filtre, ou cherchez une valeur.
 msgid "Natural logarithm; blank for 0 or less."
 msgstr "Logarithme népérien ; vide pour 0 ou moins."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Network address not allowed"
 msgstr "Adresse réseau non autorisée"
 
@@ -10509,7 +10550,7 @@ msgstr "Aucune ligne ne correspond à cette recherche."
 msgid "No link yet."
 msgstr "Aucun lien pour l’instant."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "No longer an administrator"
 msgstr "N’est plus administrateur"
 
@@ -10788,7 +10829,7 @@ msgstr "Aucun : l’adresse d’une requête est celle de son client"
 msgid "Normal"
 msgstr "Normale"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Not accepted"
 msgstr "Non accepté"
 
@@ -10874,18 +10915,18 @@ msgstr "Non suivis"
 msgid "Note (optional)"
 msgstr "Note (facultative)"
 
+#: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Note in invitations, in English"
 msgstr "Note dans les invitations, en anglais"
 
+#: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Note in invitations, in French"
 msgstr "Note dans les invitations, en français"
 
+#: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Note on the sign-in pages"
 msgstr "Note sur les pages de connexion"
 
@@ -10979,6 +11020,7 @@ msgstr "Avis aux comptes par heure"
 msgid "Notification channel ({kind})"
 msgstr "Canal de notification ({kind})"
 
+#: components/admin/auth-labels.ts
 #: components/admin/limits-tab.tsx
 #: components/admin/support-tab.tsx
 msgid "Notification channels"
@@ -11173,7 +11215,7 @@ msgstr "Une par ligne, telle que l’application l’envoie. HTTPS, ou http sur 
 msgid "One row read, created, changed, or deleted."
 msgstr "Une ligne lue, créée, modifiée ou supprimée."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "One session"
 msgstr "Une session"
 
@@ -11398,8 +11440,8 @@ msgstr "Ouverture"
 msgid "Opened {opened}, ends {ends}"
 msgstr "Ouverte le {opened}, se termine le {ends}"
 
+#: components/admin/auth-labels.ts
 #: components/admin/integrations-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "OpenID Connect"
 msgstr "OpenID Connect"
 
@@ -11634,7 +11676,7 @@ msgstr "Mot de passe"
 msgid "Password (optional)"
 msgstr "Mot de passe (facultatif)"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Password access ended for single sign-on"
 msgstr "Accès par mot de passe fermés pour l’authentification unique"
 
@@ -11650,7 +11692,7 @@ msgstr "Mot de passe changé"
 msgid "Password changed. Your other sessions ended."
 msgstr "Mot de passe changé. Vos autres sessions ont pris fin."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Password length"
 msgstr "Longueur des mots de passe"
 
@@ -11663,7 +11705,7 @@ msgstr "Protégé par mot de passe"
 msgid "Password reset"
 msgstr "Mot de passe réinitialisé"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Password resets"
 msgstr "Réinitialisation des mots de passe"
 
@@ -12061,7 +12103,7 @@ msgstr "Adresse publique"
 msgid "Public link"
 msgstr "Lien public"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Public links"
 msgstr "Liens publics"
 
@@ -12424,9 +12466,14 @@ msgstr "actualisée toutes les"
 msgid "refreshes"
 msgstr "rafraîchissements"
 
+#: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
 msgid "Refused file extensions"
 msgstr "Extensions de fichier refusées"
+
+#: components/admin/auth-labels.ts
+msgid "Refused kinds of files"
+msgstr "Types de fichiers refusés"
 
 #: components/admin/settings-tab.tsx
 msgid "Refused whatever their name"
@@ -12854,7 +12901,7 @@ msgstr "Rendre obligatoire dans chaque ligne"
 msgid "Required"
 msgstr "Obligatoire"
 
-#: components/settings/notification-preferences.tsx
+#: components/settings/channel-choices.tsx
 msgid "Required on email"
 msgstr "Obligatoire par e-mail"
 
@@ -12936,7 +12983,7 @@ msgstr "Point de restauration créé"
 msgid "Restore points"
 msgstr "Points de restauration"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Restore points kept for"
 msgstr "Durée de conservation des points de restauration"
 
@@ -13498,8 +13545,8 @@ msgstr "s"
 msgid "Same as primary when empty"
 msgstr "Identique au primaire si vide"
 
+#: components/admin/auth-labels.ts
 #: components/admin/integrations-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "SAML"
 msgstr "SAML"
 
@@ -13676,8 +13723,8 @@ msgstr "Les scripts sont désactivés sur cette instance : un administrateur le
 msgid "Scripts are turned off on this instance: choose another action."
 msgstr "Les scripts sont désactivés sur cette instance : choisissez une autre action."
 
+#: components/admin/auth-labels.ts
 #: components/admin/security-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Scripts in automations"
 msgstr "Scripts dans les automatisations"
 
@@ -13775,7 +13822,7 @@ msgstr "Double facteur"
 msgid "Second factor added"
 msgstr "Second facteur ajouté"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Second factor after single sign-on"
 msgstr "Second facteur après le SSO"
 
@@ -14003,8 +14050,8 @@ msgstr "Envoyer vers Teams"
 msgid "Send to the collectors"
 msgstr "Envoyer aux collecteurs"
 
+#: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Sender name"
 msgstr "Nom de l’expéditeur"
 
@@ -14086,11 +14133,11 @@ msgstr "Nom du service"
 msgid "Session ended"
 msgstr "Session terminée"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Session idle timeout"
 msgstr "Expiration des sessions inactives"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Session lifetime"
 msgstr "Durée de vie des sessions"
 
@@ -14337,8 +14384,8 @@ msgstr "Côte à côte"
 msgid "Side schema"
 msgstr "Schéma latéral"
 
+#: components/admin/auth-labels.ts
 #: components/admin/integrations-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "SIEM webhook"
 msgstr "Webhook SIEM"
 
@@ -14413,8 +14460,8 @@ msgstr "Signez cette étape dans l’application : un jeton ne peut pas signer"
 msgid "Sign-in address"
 msgstr "Adresse de connexion"
 
+#: components/admin/auth-labels.ts
 #: components/admin/security-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Sign-in addresses"
 msgstr "Adresses de connexion"
 
@@ -14442,7 +14489,7 @@ msgstr "Journal des connexions"
 msgid "Sign-in trail purged"
 msgstr "Journal des connexions purgé"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Sign-in trail retention"
 msgstr "Conservation du journal des connexions"
 
@@ -14475,12 +14522,12 @@ msgstr "Les connexions, les échecs et ce que les administrateurs ont modifié, 
 msgid "Sign-up"
 msgstr "Inscription"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Sign-up closed"
 msgstr "Inscription fermée"
 
+#: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Sign-up domains"
 msgstr "Domaines autorisés à l’inscription"
 
@@ -14504,8 +14551,8 @@ msgstr "Les inscriptions ne sont pas ouvertes pour cette adresse"
 msgid "Sign-up is open only to your organization's addresses"
 msgstr "L’inscription n’est ouverte qu’aux adresses de votre organisation"
 
+#: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Sign-ups"
 msgstr "Inscriptions"
 
@@ -14518,13 +14565,13 @@ msgstr "Inscriptions en attente pour une adresse"
 msgid "Signature"
 msgstr "Signature"
 
+#: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Signature, in English"
 msgstr "Signature, en anglais"
 
+#: components/admin/auth-labels.ts
 #: components/admin/identity-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Signature, in French"
 msgstr "Signature, en français"
 
@@ -14556,7 +14603,7 @@ msgstr "connecté, appareils, déconnexion"
 msgid "Signed out"
 msgstr "Déconnexion"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Signed out at the identity provider"
 msgstr "Déconnecté chez le fournisseur d’identité"
 
@@ -14799,19 +14846,19 @@ msgstr "Code source"
 msgid "Source manager"
 msgstr "Gestionnaire des sources"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Source manager role ended"
 msgstr "Rôle de gestionnaire des sources terminé"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Source manager role given until a day"
 msgstr "Rôle de gestionnaire des sources donné jusqu’à un jour"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Source manager role given with no end"
 msgstr "Rôle de gestionnaire des sources donné sans fin"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Source manager role taken away"
 msgstr "Rôle de gestionnaire des sources retiré"
 
@@ -15164,19 +15211,19 @@ msgstr "Fournisseurs"
 msgid "Support"
 msgstr "Support"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Support role ended"
 msgstr "Rôle de support terminé"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Support role given until a day"
 msgstr "Rôle de support donné jusqu’à un jour"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Support role given with no end"
 msgstr "Rôle de support donné sans fin"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Support role taken away"
 msgstr "Rôle de support retiré"
 
@@ -15220,6 +15267,7 @@ msgstr "Table synchronisée"
 msgid "Synced tables still show their copies (oldest from {date}); refresh is paused."
 msgstr "Les tables synchronisées affichent encore leurs copies (la plus ancienne du {date}) ; le rafraîchissement est en pause."
 
+#: components/admin/auth-labels.ts
 #: components/admin/integrations-tab.tsx
 msgid "Syslog collector"
 msgstr "Collecteur syslog"
@@ -15392,8 +15440,8 @@ msgstr "Équipes"
 msgid "teams, members"
 msgstr "équipes, membres"
 
+#: components/admin/auth-labels.ts
 #: components/admin/security-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Tell administrators"
 msgstr "Prévenir les administrateurs"
 
@@ -15881,7 +15929,7 @@ msgstr "Les {shown} premiers lieux sur {total}"
 msgid "The first {shown} of {total} rows"
 msgstr "Les {shown} premières lignes sur {total}"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "The first account needs the install token"
 msgstr "Le premier compte demande le jeton d’installation"
 
@@ -16267,19 +16315,19 @@ msgstr "La personne, avec un lien envoyé par email"
 msgid "The proof Administration asks for"
 msgstr "Preuve que demande l’administration"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "The provider did not answer"
 msgstr "Le fournisseur n’a pas répondu"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "The provider does not say the address is verified"
 msgstr "Le fournisseur ne dit pas que l’adresse est vérifiée"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "The provider refuses this application"
 msgstr "Le fournisseur refuse cette application"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "The provider's answer could not be verified"
 msgstr "La réponse du fournisseur n’a pas pu être vérifiée"
 
@@ -16682,7 +16730,7 @@ msgstr "Son application d’authentification, ses clés d’accès et ses codes 
 msgid "Their file takes no address: mcp-remote, which needs Node.js, connects them to this instance."
 msgstr "Leur fichier ne prend pas d’adresse : mcp-remote, qui demande Node.js, les relie à cette instance."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Their own API token"
 msgstr "Son propre jeton d’API"
 
@@ -17592,6 +17640,10 @@ msgstr "Heure"
 msgid "Time limit per query (seconds)"
 msgstr "Délai par requête (secondes)"
 
+#: components/admin/auth-labels.ts
+msgid "Time over"
+msgstr "Temps écoulé"
+
 #: components/admin/source-page.tsx
 msgid "Time zone"
 msgstr "Fuseau horaire"
@@ -17644,11 +17696,11 @@ msgstr "À revoir"
 msgid "To bring a base you own here, open its settings and choose this workspace."
 msgstr "Pour amener ici une base dont vous êtes propriétaire, ouvrez ses réglages et choisissez cet espace."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "To change a second factor"
 msgstr "Pour changer un second facteur"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "To change their password"
 msgstr "Pour changer son mot de passe"
 
@@ -17660,7 +17712,7 @@ msgstr "Pour créer le compte de {email}, choisissez son nom affiché et son mot
 msgid "To create the account of {email}, enter the password you chose when signing up."
 msgstr "Pour créer le compte de {email}, saisissez le mot de passe choisi à l’inscription."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "To delete their account"
 msgstr "Pour supprimer son compte"
 
@@ -17676,7 +17728,7 @@ msgstr "À donner au fournisseur"
 msgid "To nest rows under one another, add a link to a row of this table."
 msgstr "Pour imbriquer les lignes les unes sous les autres, ajoutez un lien vers une ligne de cette table."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "To sign"
 msgstr "Pour signer"
 
@@ -17741,7 +17793,7 @@ msgstr "Trop long pour cette instance. Nombre de jours maximal"
 msgid "Too long to draw as a QR code"
 msgstr "Trop long pour être dessiné en QR code"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Too many attempts"
 msgstr "Trop de tentatives"
 
@@ -17828,7 +17880,7 @@ msgstr "Journaux"
 msgid "Trash"
 msgstr "Corbeille"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Trash kept for"
 msgstr "Durée de conservation de la corbeille"
 
@@ -18636,7 +18688,7 @@ msgstr "Ce que les conditions du serveur de tuiles demandent d’afficher, comme
 msgid "What the token may do"
 msgstr "Ce que le jeton peut faire"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "What they owned handed to someone who stays"
 msgstr "Ce qu’il possédait transmis à une personne qui reste"
 
@@ -18766,13 +18818,13 @@ msgstr "Les champs que cette vue affiche ou que son formulaire demande ne peuven
 msgid "While only administrators may, the tokens others made stop working, and work again if you change your mind."
 msgstr "Tant que seuls les administrateurs le peuvent, les jetons créés par les autres ne fonctionnent plus, et refonctionnent si vous changez d’avis."
 
+#: components/admin/auth-labels.ts
 #: components/admin/security-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Who can create API tokens"
 msgstr "Qui peut créer des jetons d’API"
 
+#: components/admin/auth-labels.ts
 #: components/admin/security-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Who can create bases"
 msgstr "Qui peut créer des bases"
 
@@ -18804,13 +18856,13 @@ msgstr "Qui a modifié la ligne en dernier"
 msgid "Who may create what, whom owners may invite, and what happens to accounts nobody uses."
 msgstr "Qui peut créer quoi, qui les propriétaires peuvent inviter, et ce que deviennent les comptes inutilisés."
 
+#: components/admin/auth-labels.ts
 #: components/admin/security-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Who may sign in with a password"
 msgstr "Qui peut se connecter avec un mot de passe"
 
+#: components/admin/auth-labels.ts
 #: components/admin/security-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Who needs a second factor"
 msgstr "Qui doit avoir un second facteur"
 
@@ -18834,8 +18886,8 @@ msgstr "Qui gère cette table en fixe les règles : aucune règle ne le restrei
 msgid "Whole table"
 msgstr "Toute la table"
 
+#: components/admin/auth-labels.ts
 #: components/admin/security-tab.tsx
-#: components/admin/sign-in-trail.tsx
 msgid "Whom owners can invite"
 msgstr "Qui les propriétaires peuvent inviter"
 
@@ -18976,7 +19028,7 @@ msgstr "Écrit une ligne dans le journal de l’exécution."
 msgid "Writes allowed in this base"
 msgstr "Écritures autorisées dans cette base"
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Wrong email or password"
 msgstr "Email ou mot de passe incorrect"
 
@@ -18993,7 +19045,7 @@ msgstr "Mot de passe ou code incorrect"
 msgid "Wrong passwords and wrong second-factor codes count, per account, whatever the address they come from. A success starts the count over. The person is told by email."
 msgstr "Les mauvais mots de passe et les mauvais codes de second facteur comptent, par compte, quelle que soit l’adresse d’où ils viennent. Une réussite remet le compteur à zéro. La personne est prévenue par email."
 
-#: components/admin/sign-in-trail.tsx
+#: components/admin/auth-labels.ts
 msgid "Wrong second factor"
 msgstr "Second facteur incorrect"
 

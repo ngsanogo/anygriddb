@@ -157,6 +157,10 @@ function WorkspaceChoice(props: {
   );
 }
 
+/** The base an import made, once it has. */
+const baseOf = (job: { result: Record<string, unknown> | null } | undefined) =>
+  typeof job?.result?.baseId === "string" ? job.result.baseId : undefined;
+
 function NewBaseForm(props: {
   step: NewBaseStep | undefined;
   from: Source;
@@ -351,6 +355,19 @@ function NewBaseForm(props: {
     }
   }
 
+  /** Follows an import queued until its base is there, and opens it. */
+  async function follow(
+    jobId: string,
+    said: Parameters<typeof track>[1],
+  ): Promise<void> {
+    leave.release();
+    setQueued(true);
+    const baseId = baseOf(await track(jobId, said));
+    await invalidate();
+    if (baseId) open(baseId);
+    else setQueued(false);
+  }
+
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     const ready = needs.met([
@@ -373,22 +390,10 @@ function NewBaseForm(props: {
           name: name.trim(),
           workspaceId: props.workspaceId,
         });
-        leave.release();
-        setQueued(true);
-        const job = await track(jobId, {
+        await follow(jobId, {
           label: t`Import from Airtable`,
           onDone: () => ({ message: t`Base imported from Airtable` }),
         });
-        const baseId =
-          typeof job?.result?.baseId === "string"
-            ? job.result.baseId
-            : undefined;
-        await invalidate();
-        if (!baseId) {
-          setQueued(false);
-          return;
-        }
-        open(baseId);
         return;
       }
       if (source === "spreadsheet" && workbook) {
@@ -399,9 +404,7 @@ function NewBaseForm(props: {
           workspaceId: props.workspaceId,
           timeZone: getLocalTimeZone(),
         });
-        leave.release();
-        setQueued(true);
-        const job = await track(jobId, {
+        await follow(jobId, {
           label: t`Spreadsheet import`,
           onDone: (finished) => {
             const failed = workbookFailures(finished.result);
@@ -416,34 +419,19 @@ function NewBaseForm(props: {
             return { message: t`Base created` };
           },
         });
-        const baseId =
-          typeof job?.result?.baseId === "string"
-            ? job.result.baseId
-            : undefined;
-        await invalidate();
-        if (!baseId) {
-          setQueued(false);
-          return;
-        }
-        open(baseId);
         return;
       }
-      if (staged) {
+      if (source === "backup" && staged) {
         const { jobId } = await trpc.catalog.importSnapshot.mutate({
           snapshotId: staged.snapshotId,
           name: name.trim(),
           restoreMembers,
           workspaceId: props.workspaceId,
         });
-        leave.release();
-        setQueued(true);
-        const job = await track(jobId, {
+        await follow(jobId, {
           label: t`Base import`,
           onDone: (finished) => {
-            const baseId =
-              typeof finished.result?.baseId === "string"
-                ? finished.result.baseId
-                : undefined;
+            const baseId = baseOf(finished);
             // What did not come over is said, not left to be found.
             const gaps = snapshotGaps(finished.result);
             if (gaps.length > 0) toast.warning(gaps.join(" · "));
@@ -466,16 +454,6 @@ function NewBaseForm(props: {
               : { message: t`Base created` };
           },
         });
-        const baseId =
-          typeof job?.result?.baseId === "string"
-            ? job.result.baseId
-            : undefined;
-        await invalidate();
-        if (!baseId) {
-          setQueued(false);
-          return;
-        }
-        open(baseId);
         return;
       }
       const created = await trpc.catalog.createBase.mutate({

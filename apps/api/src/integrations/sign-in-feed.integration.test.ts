@@ -5,6 +5,7 @@
  * holds back neither the other nor the trail; an event of a transaction
  * still open is waited for, never passed over.
  */
+import type { SignInAction } from "@anygriddb/core";
 import { randomBytes } from "node:crypto";
 import { migrateDb, type Database } from "@anygriddb/db";
 import { sql } from "kysely";
@@ -68,6 +69,17 @@ async function feedUntil(
   return thrown;
 }
 
+/** An event told apart from the others by a made-up detail. */
+const marked = (
+  db: Database,
+  action: SignInAction,
+  detail: string,
+  method?: "command",
+) =>
+  recordAuthEvent(db, { action, detail, method } as Parameters<
+    typeof recordAuthEvent
+  >[1]);
+
 describe("the sign-in trail at its collectors", () => {
   let db: Database;
   let pool: pg.Pool;
@@ -106,15 +118,11 @@ describe("the sign-in trail at its collectors", () => {
   });
 
   it("sends each collector the events it watches, in the order they were written, each with its id", async () => {
-    await recordAuthEvent(db, { action: "login_failure", detail: "one" });
-    await recordAuthEvent(db, { action: "login_success", detail: "unseen" });
+    await marked(db, "login_failure", "one");
+    await marked(db, "login_success", "unseen");
     // The link the command that lets an operator back in gives (ADR 0082).
-    await recordAuthEvent(db, {
-      action: "password_reset_requested",
-      method: "command",
-      detail: "reset",
-    });
-    await recordAuthEvent(db, { action: "account_locked", detail: "two" });
+    await marked(db, "password_reset_requested", "reset", "command");
+    await marked(db, "account_locked", "two");
     await feedUntil(
       run,
       () => sink.got.siem.length >= 3 && sink.got.syslog.length >= 3,
@@ -136,7 +144,7 @@ describe("the sign-in trail at its collectors", () => {
         "insert into auth_events (action, detail) values ('account_locked', 'slow')",
       );
       // Written after, ended first.
-      await recordAuthEvent(db, { action: "account_unlocked", detail: "fast" });
+      await marked(db, "account_unlocked", "fast");
       for (let tries = 0; tries < 5; tries += 1) {
         await run();
         await new Promise((resolve) => setTimeout(resolve, 100));
@@ -160,8 +168,8 @@ describe("the sign-in trail at its collectors", () => {
     sink.got.siem.length = 0;
     sink.got.syslog.length = 0;
     sink.down.add("siem");
-    await recordAuthEvent(db, { action: "account_locked", detail: "a" });
-    await recordAuthEvent(db, { action: "account_unlocked", detail: "b" });
+    await marked(db, "account_locked", "a");
+    await marked(db, "account_unlocked", "b");
     const thrown = await feedUntil(run, () => sink.got.syslog.length >= 2);
     expect(thrown).toMatchObject({ message: "siem is down" });
     expect(sink.details("syslog")).toEqual(["a", "b"]);
@@ -196,9 +204,9 @@ describe("the sign-in trail at its collectors", () => {
     const { rows } = await sql<{ collector: string }>`select collector
       from sign_in_feeds order by collector`.execute(owner);
     expect(rows.map((row) => row.collector)).toEqual(["syslog"]);
-    await recordAuthEvent(db, { action: "account_locked", detail: "unnamed" });
+    await marked(db, "account_locked", "unnamed");
     await run();
-    await recordAuthEvent(db, { action: "account_locked", detail: "named" });
+    await marked(db, "account_locked", "named");
     await feedUntil(run, () => sink.got.siem.length >= 1);
     await run();
     expect(sink.details("siem")).toEqual(["named"]);
@@ -286,7 +294,7 @@ describe("the sign-in trail's collectors after the upgrade", () => {
         from graphile_worker.jobs
        where task_identifier in ('siem_event', 'syslog_event')`.execute(db);
       expect(tasks[0]?.count).toBe("0");
-      await recordAuthEvent(db, { action: "account_locked", detail: "after" });
+      await marked(db, "account_locked", "after");
       const run = () =>
         feedSignIns({
           db,
