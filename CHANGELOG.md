@@ -18,6 +18,16 @@ first.
 - Two notification channels ticked one after the other are both kept, as are
   two refused kinds of files: the second could undo the first. The channels the
   instance gives by default say so when they cannot be read.
+- A value put back from a row's history into a field converted since is read as
+  the conversion reads it. It emptied a multiple select, or a field of people
+  or files; what the field cannot hold is now refused, the cell left as it is.
+- A field kept in AnyGridDB beside a live client table filters a view as any
+  other field does, with every operator of its type. "Is today" on a date, "is
+  not ticked" on a checkbox never touched, or "is 12.50" on a number holding
+  12.5 found no row.
+- A field kept in AnyGridDB beside a live client table follows its row: the
+  row's deletion records it, and putting the row back brings it back, where it
+  came back empty. A row added with one is no longer said to be unverified.
 - What an account may do on a base, open in Administration, is read again when
   one of its roles changes there.
 - The REST API's description says what `view` does on a list of records: its
