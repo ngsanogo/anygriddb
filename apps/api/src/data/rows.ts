@@ -45,6 +45,7 @@ import {
   withExactNumbers,
   type FilterGroup,
   ownValue,
+  rowHidden,
 } from "@anygriddb/core";
 import { type RawBuilder, sql } from "kysely";
 import { reachersOf } from "./attributions.js";
@@ -56,7 +57,10 @@ import {
 } from "@anygriddb/db";
 import { noteExactTotal } from "../observability.js";
 import { rowsBytes, rowsWithin, type ReadBudget } from "../read-budget.js";
-import { applyControlPlaneReadSpec } from "../sources/control-plane-read-filter.js";
+import {
+  applyControlPlaneReadSpec,
+  type ShownAmong,
+} from "../sources/control-plane-read-filter.js";
 import { loadEnrichmentValues } from "../sources/enrichment-values.js";
 import type { SummaryEvent } from "../queue/jobs.js";
 import {
@@ -570,7 +574,8 @@ async function mergeControlPlane(
     if (!bag) return row;
     const next: RowRecord = { ...row };
     for (const column of control) {
-      if (Object.hasOwn(bag, column.id)) {
+      // A field shown on some rows reads empty on the others (ADR 0144).
+      if (Object.hasOwn(bag, column.id) && !rowHidden(row, column.name)) {
         next[column.name] = bag[column.id];
       }
     }
@@ -601,7 +606,12 @@ async function readExternalPage(
   totalEstimated: boolean;
   groups: GroupRow[];
 }> {
-  const clientSpec = await applyControlPlaneReadSpec(db, engine, spec);
+  const clientSpec = await applyControlPlaneReadSpec(
+    db,
+    engine,
+    spec,
+    shownAmong(db, engine),
+  );
   if (clientSpec === null) {
     return {
       rows: [],
@@ -858,6 +868,12 @@ function keptBy(engine: EngineCatalog, rule: FilterGroup): EngineCatalog {
   };
 }
 
+/** Of a page's rows, those `rule` keeps: what a kept field's filter asks. */
+export function shownAmong(db: Database, engine: EngineCatalog): ShownAmong {
+  return (rule, rowIds) =>
+    rowsInScope(db, keptBy(engine, rule), rowIds, "rows.read");
+}
+
 /**
  * The rules a write of these fields asks of its rows (ADR 0144), each once:
  * a field is written only on the rows of the attributions that let it be.
@@ -1102,7 +1118,12 @@ export async function aggregateRows(
   items: readonly AggregateItem[],
 ): Promise<unknown[]> {
   const clientSpec = engine.table.external
-    ? await applyControlPlaneReadSpec(db, engine, { ...spec, limit: 1 })
+    ? await applyControlPlaneReadSpec(
+        db,
+        engine,
+        { ...spec, limit: 1 },
+        shownAmong(db, engine),
+      )
     : { ...spec, limit: 1 };
   if (clientSpec === null) {
     return items.map(() => null);

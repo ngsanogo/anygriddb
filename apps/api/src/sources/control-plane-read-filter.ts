@@ -131,13 +131,26 @@ export function unionRowIds(
 }
 
 /**
+ * Of these rows, those a rule keeps: where the reader sees a field their
+ * rules show on some rows only (ADR 0144). Read from the client, whose
+ * columns the rule may name.
+ */
+export type ShownAmong = (
+  rule: FilterGroup,
+  rowIds: readonly string[],
+) => Promise<readonly string[]>;
+
+/**
  * Rewrite a live external read so control-plane filters become `rowIds`
  * and/or `excludeRowIds`. Returns null when the resolved key set is empty.
+ * A kept field reads as the reader's rules leave it: empty where they hide
+ * it, as a field of the client's own does.
  */
 export async function applyControlPlaneReadSpec(
   db: Database,
   engine: EngineCatalog,
   spec: ReadSpec,
+  shownAmong: ShownAmong,
 ): Promise<ReadSpec | null> {
   const byName = controlPlaneByName(engine);
   if (byName.size === 0 || !spec.filter) return spec;
@@ -153,26 +166,38 @@ export async function applyControlPlaneReadSpec(
   let include: string[] | undefined;
   let exclude: string[] = [...(spec.excludeRowIds ?? [])];
 
+  const tableId = engine.table.id;
   for (const condition of removed) {
     const column = byName.get(condition.column);
-    const asked =
-      column &&
-      buildKeptRows({
-        tableId: engine.table.id,
-        column,
-        condition,
-        limit: MAX_READ_LIMIT + 1,
-        timeZone: spec.timeZone,
-        me: spec.me,
-        check: spec.filterCheck,
-      });
+    if (!column) continue;
+    const asked = buildKeptRows({
+      tableId,
+      column,
+      condition,
+      limit: MAX_READ_LIMIT + 1,
+      timeZone: spec.timeZone,
+      me: spec.me,
+      check: spec.filterCheck,
+    });
     if (!asked) continue;
     const { leavesOut, ...statement } = asked;
+    // Hidden from the reader, it is empty on every row: each answers as a
+    // row with nothing kept, all of them or none.
+    if (engine.access?.hidden(tableId, column.name)) {
+      if (leavesOut) continue;
+      return null;
+    }
     const rows = await runStatement<{ row_id: string }>(db, statement);
     if (rows.length > MAX_READ_LIMIT) {
       throw new AppError("control_plane_filter_broad");
     }
-    const found = rows.map((row) => row.row_id);
+    let found = rows.map((row) => row.row_id);
+    // Shown on some rows only: on the others it is empty too, so what it
+    // keeps chooses (or leaves out) only the rows where the reader sees it.
+    const shown = engine.access?.shownOn?.(tableId, column.name);
+    if (shown && found.length > 0) {
+      found = [...(await shownAmong(shown, found))];
+    }
     if (leavesOut) {
       exclude = unionRowIds(exclude, found);
       if (exclude.length > MAX_READ_LIMIT) {

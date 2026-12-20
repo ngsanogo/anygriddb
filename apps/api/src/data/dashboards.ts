@@ -44,6 +44,7 @@ import {
   readPage,
   readTransaction,
   safeTimeZone,
+  shownAmong,
 } from "./rows.js";
 import { applyControlPlaneReadSpec } from "../sources/control-plane-read-filter.js";
 import { loadView } from "./views.js";
@@ -459,7 +460,7 @@ async function widgetScope(
     limit: 1,
   };
   return engine.table.external
-    ? applyControlPlaneReadSpec(db, engine, viewed)
+    ? applyControlPlaneReadSpec(db, engine, viewed, shownAmong(db, engine))
     : viewed;
 }
 
