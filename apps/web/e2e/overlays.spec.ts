@@ -536,7 +536,21 @@ test.describe("a narrow screen", () => {
     ).toBeVisible();
     expect(await fields.boundingBox()).toEqual(whole);
     expect(await accessibilityViolations(page)).toEqual([]);
+    // Each field is saved when it is left: nothing is lost by closing, but
+    // what is still being typed.
+    const button = fields.getByLabel("Submit button label");
+    await button.fill("Send it");
+    await button.press("Tab");
     await page.keyboard.press("Escape");
+    await expect(fields).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Send it" })).toBeVisible();
+    await page.getByRole("button", { name: "Form fields" }).click();
+    await button.fill("Send it now");
+    await page.keyboard.press("Escape");
+    const question = page.getByRole("alertdialog", {
+      name: "Discard what you typed?",
+    });
+    await question.getByRole("button", { name: "Discard" }).click();
     await expect(fields).toHaveCount(0);
 
     const open = page.getByRole("button", { name: "Open the navigation" });

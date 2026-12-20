@@ -887,6 +887,26 @@ test.describe("a table's rows", () => {
     await page.keyboard.press(" ");
     await panel.getByRole("tab", { name: "History" }).click();
     await expect(panel.getByText("Reason: Recount")).toBeVisible();
+    // Past its table, the notice has no reason to ask for: it gives the text.
+    await panel.getByRole("button", { name: "Close" }).click();
+    await amounts.first().click();
+    await page.keyboard.type("26");
+    await page.keyboard.press("Enter");
+    await reason.getByRole("button", { name: "Cancel" }).click();
+    await expect(unsaved).toContainText("What you typed: 26");
+    const here = page.url();
+    await page.getByRole("link", { name: "AnyGridDB" }).click();
+    await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
+    await expect(
+      unsaved.getByRole("button", { name: "Give a reason" }),
+    ).toHaveCount(0);
+    await unsaved.getByRole("button", { name: "Copy" }).click();
+    await page.goBack();
+    await expect(page).toHaveURL(here);
+    await expect(amounts.first()).toHaveText("25");
+    await names.first().click();
+    await page.keyboard.press(" ");
+    await panel.getByRole("tab", { name: "History" }).click();
     // A field's name and its colon, as the reader's language writes them.
     await expect(panel.getByText("Amount:", { exact: true })).toBeVisible();
     await panel.getByRole("button", { name: "Close" }).click();

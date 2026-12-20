@@ -77,6 +77,24 @@ export function useRowWrites(input: {
   const again = useRef<(given: CellUpdate[]) => Promise<boolean>>(() =>
     Promise.resolve(false),
   );
+  // The notices of those changes, with what was typed: past this table
+  // nothing asks for the reason any more, and they give the text to copy.
+  const unsaved = useRef(new Map<string | number, string>());
+  const leaveUnsaved = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    leaveUnsaved.current = () => {
+      for (const [id, text] of unsaved.current) {
+        toast.info(t`Not saved: this field asks for a reason.`, {
+          id,
+          description: t`What you typed: ${text}`,
+          duration: Number.POSITIVE_INFINITY,
+          action: { label: t`Copy`, onClick: () => copy(text) },
+        });
+      }
+      unsaved.current.clear();
+    };
+  }, [copy, t]);
+  useEffect(() => () => leaveUnsaved.current(), [tableId]);
   /**
    * The rows as they are held now: an action that first read the rows it
    * needs (a long selection, a fill) is undone to what those held, which the
@@ -272,14 +290,19 @@ export function useRowWrites(input: {
         // is nowhere else.
         const text = typedText(updates);
         if (text !== undefined) {
-          toast.info(t`Not saved: this field asks for a reason.`, {
+          const id = toast.info(t`Not saved: this field asks for a reason.`, {
             description: t`What you typed: ${text}`,
             duration: Number.POSITIVE_INFINITY,
+            onDismiss: () => unsaved.current.delete(id),
             action: {
               label: t`Give a reason`,
-              onClick: () => void again.current(given),
+              onClick: () => {
+                unsaved.current.delete(id);
+                void again.current(given);
+              },
             },
           });
+          unsaved.current.set(id, text);
         }
         return false;
       }

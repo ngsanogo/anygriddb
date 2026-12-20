@@ -108,6 +108,7 @@ export function Dialog(props: {
 function DialogBody(props: {
   label: ReactNode;
   onFocus: (target: EventTarget) => void;
+  onBlur: (target: EventTarget) => void;
   children: ReactNode;
 }) {
   const body = useRef<HTMLDivElement>(null);
@@ -143,6 +144,9 @@ function DialogBody(props: {
         onFocusCapture={(event) => {
           props.onFocus(event.target);
         }}
+        onBlurCapture={(event) => {
+          props.onBlur(event.target);
+        }}
       >
         {props.children}
       </div>
@@ -157,23 +161,27 @@ function DialogBody(props: {
 const FULL_ON_PHONE =
   "max-md:inset-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:rounded-none max-md:border-0";
 
-/** Meets a field the person comes to, where its text would be lost. */
-function meetField(typed: TypedText, target: EventTarget): void {
-  if (
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLInputElement
-  ) {
-    const role = target.getAttribute("role");
-    const searches = role === "combobox" || role === "searchbox";
-    if (isTypedField(target.type, searches)) typed.meet(target);
-  }
+type TextElement = HTMLInputElement | HTMLTextAreaElement;
+
+/** The field someone came to or left, where its text could be lost. */
+function typedIn(target: EventTarget): TextElement | undefined {
+  // A text area may suggest people to name: what is written there is work.
+  if (target instanceof HTMLTextAreaElement) return target;
+  if (!(target instanceof HTMLInputElement)) return undefined;
+  const role = target.getAttribute("role");
+  const searches =
+    role === "combobox" ||
+    role === "searchbox" ||
+    target.hasAttribute("aria-autocomplete");
+  return isTypedField(target.type, searches) ? target : undefined;
 }
 
 /**
  * The dialog's frame. Its content mounts on open and unmounts on close.
  * While a field holds what was typed and not sent, a click beside the
  * dialog leaves it open, and Escape or its cross ask first. `disposable`
- * is for one whose text is no work to lose, such as a name to confirm.
+ * is for one whose text is no work to lose, such as a name to confirm;
+ * `savedAsLeft` for one that saves each field when the person leaves it.
  */
 export function DialogContent({
   className,
@@ -183,6 +191,7 @@ export function DialogContent({
   wide,
   fullOnPhone,
   disposable,
+  savedAsLeft,
 }: {
   className?: string;
   children?: ReactNode;
@@ -191,6 +200,7 @@ export function DialogContent({
   wide?: boolean;
   fullOnPhone?: boolean;
   disposable?: boolean;
+  savedAsLeft?: boolean;
 }) {
   const state = use(DialogState);
   const text = useUiText();
@@ -254,7 +264,12 @@ export function DialogContent({
             <DialogBody
               label={title}
               onFocus={(target) => {
-                meetField(typed, target);
+                const field = typedIn(target);
+                if (field) typed.meet(field);
+              }}
+              onBlur={(target) => {
+                const field = savedAsLeft && typedIn(target);
+                if (field) typed.settle(field);
               }}
             >
               {children}

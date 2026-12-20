@@ -35,6 +35,11 @@ export class TypedText {
     if (!this.met.has(field)) this.met.set(field, field.value);
   }
 
+  /** A field saved as it is: what it holds now is what it held. */
+  settle(field: TypedField): void {
+    if (this.met.has(field)) this.met.set(field, field.value);
+  }
+
   /** Whether a field still there holds other text than it did. */
   held(): boolean {
     for (const [field, before] of this.met) {

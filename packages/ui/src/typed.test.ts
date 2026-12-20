@@ -27,6 +27,23 @@ describe("what was typed in a dialog", () => {
     expect(typed.held()).toBe(false);
   });
 
+  it("is not held once saved, until it changes again", () => {
+    const typed = new TypedText();
+    const name = field("Old");
+    typed.meet(name);
+    name.value = "New";
+    typed.settle(name);
+    expect(typed.held()).toBe(false);
+    name.value = "Newer";
+    expect(typed.held()).toBe(true);
+    // A field never met, such as a search, stays out of it.
+    const search = field("north");
+    typed.settle(search);
+    search.value = "south";
+    name.value = "New";
+    expect(typed.held()).toBe(false);
+  });
+
   it("counts neither a search, a password, nor a box", () => {
     expect(isTypedField("text", false)).toBe(true);
     expect(isTypedField("textarea", false)).toBe(true);
