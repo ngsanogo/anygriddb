@@ -2705,7 +2705,7 @@ msgid "Accounts changed at once"
 msgstr "Contas alteradas de uma vez"
 
 #: components/admin/account-handoff.tsx
-#: components/admin/base-admin-members.tsx
+#: components/admin/give-role.tsx
 msgid "Accounts of the instance"
 msgstr "Contas da instância"
 
@@ -4232,9 +4232,8 @@ msgstr "As bases escrevem-se «Nome da base:papel», sendo o papel proprietário
 msgid "Bases live here. A role on a base is what lets someone open it."
 msgstr "As bases estão aqui. É um papel numa base que permite a alguém abri-la."
 
-#: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
-#: components/admin/group-page.tsx
+#: components/admin/give-role.tsx
 #: components/admin/reviews-tab.tsx
 msgid "Bases of the instance"
 msgstr "Bases da instância"
@@ -4404,11 +4403,10 @@ msgid "Came back too late, or from another browser"
 msgstr "Regressou demasiado tarde ou a partir de outro navegador"
 
 #: components/admin/account-attributes.tsx
-#: components/admin/account-bases.tsx
 #: components/admin/account-handoff.tsx
 #: components/admin/account-page.tsx
 #: components/admin/accounts-tab.tsx
-#: components/admin/base-admin-members.tsx
+#: components/admin/give-role.tsx
 #: components/admin/group-page.tsx
 #: components/admin/groups-tab.tsx
 #: components/admin/limits-tab.tsx
@@ -7401,9 +7399,8 @@ msgstr "Filtrar as linhas"
 msgid "Filter: {filter}"
 msgstr "Filtro: {filter}"
 
-#: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
-#: components/admin/group-page.tsx
+#: components/admin/give-role.tsx
 #: components/admin/reviews-tab.tsx
 msgid "Find a base"
 msgstr "Procurar uma base"
@@ -7420,7 +7417,7 @@ msgstr "Procurar uma definição"
 msgid "Find a table by its schema or name"
 msgstr "Procurar uma tabela pelo esquema ou pelo nome"
 
-#: components/admin/base-admin-members.tsx
+#: components/admin/give-role.tsx
 #: components/admin/group-page.tsx
 msgid "Find an account"
 msgstr "Procurar uma conta"
@@ -7718,12 +7715,11 @@ msgstr "Atribuir a um grupo um papel em {table}"
 msgid "Give a reason to import."
 msgstr "Indique um motivo para importar."
 
-#: components/admin/account-bases.tsx
-#: components/admin/group-page.tsx
+#: components/admin/give-role.tsx
 msgid "Give a role on a base"
 msgstr "Atribuir um papel numa base"
 
-#: components/admin/base-admin-members.tsx
+#: components/admin/give-role.tsx
 msgid "Give a role to someone"
 msgstr "Atribuir um papel a alguém"
 
@@ -7810,8 +7806,7 @@ msgid "Give the HTTPS address it calls."
 msgstr "Indique o endereço HTTPS que chama."
 
 #: components/admin/account-actions.tsx
-#: components/admin/account-bases.tsx
-#: components/admin/base-admin-members.tsx
+#: components/admin/give-role.tsx
 msgid "Give the role"
 msgstr "Atribuir o papel"
 
@@ -13235,7 +13230,6 @@ msgid "Rights at the end of this day"
 msgstr "Direitos no fim deste dia"
 
 #: components/admin/base-admin-members.tsx
-#: components/admin/group-page.tsx
 #: components/admin/invitations-panel.tsx
 #: components/admin/trails.tsx
 #: components/settings/base-settings.tsx
@@ -13244,6 +13238,7 @@ msgid "Role"
 msgstr "Papel"
 
 #: components/admin/base-admin-members.tsx
+#: components/admin/give-role.tsx
 msgid "Role for {name}"
 msgstr "Papel de {name}"
 
@@ -13273,6 +13268,7 @@ msgstr "Papel do grupo em {table}"
 
 #: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
+#: components/admin/give-role.tsx
 #: components/admin/group-page.tsx
 msgid "Role on {base}"
 msgstr "Papel em {base}"

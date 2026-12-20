@@ -1028,10 +1028,17 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       page.getByRole("button", { name: "Add a member" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Give a role on a base" }).click();
-    await page.getByLabel("Role", { exact: true }).selectOption("editor");
     await page.getByLabel("Find a base").fill(baseName);
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    // Found, it is not given yet: the keyboard goes on to the role, which
+    // is chosen, then given.
+    const groupRole = page.getByLabel(`Role on ${baseName}`, { exact: true });
+    await expect(groupRole).toBeFocused();
+    await groupRole.selectOption("editor");
     const groupGiven = answered(page, "admin.groups.setBaseRole");
-    await page.getByRole("option", { name: baseName }).click();
+    await page.getByRole("button", { name: "Give the role" }).click();
     await groupGiven;
     expect(await accessibilityViolations(page)).toEqual([]);
 
