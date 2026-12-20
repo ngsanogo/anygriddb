@@ -46,6 +46,12 @@ const stored = (
   config: {},
 });
 
+/** What the rows linked through `partners` hold in their field `target`. */
+const partners = (name: string, target: string): EngineColumn => ({
+  ...stored(name, "lookup"),
+  config: { relation: "partners", target },
+});
+
 const target: EngineTable = {
   id: targetId,
   storage: "native",
@@ -96,26 +102,11 @@ const table: EngineTable = {
         junction: `j_filtered_${suffix}`,
       },
     },
-    {
-      ...stored("partner_names", "lookup"),
-      config: { relation: "partners", target: "name" },
-    },
-    {
-      ...stored("partner_scores", "lookup"),
-      config: { relation: "partners", target: "score" },
-    },
-    {
-      ...stored("partner_births", "lookup"),
-      config: { relation: "partners", target: "born" },
-    },
-    {
-      ...stored("partner_active", "lookup"),
-      config: { relation: "partners", target: "active" },
-    },
-    {
-      ...stored("partner_met", "lookup"),
-      config: { relation: "partners", target: "met" },
-    },
+    partners("partner_names", "name"),
+    partners("partner_scores", "score"),
+    partners("partner_births", "born"),
+    partners("partner_active", "active"),
+    partners("partner_met", "met"),
     {
       ...stored("double", "formula"),
       config: {
