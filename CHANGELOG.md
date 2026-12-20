@@ -8,6 +8,22 @@ first.
 
 ## Unreleased
 
+## 0.30.0 - 2026-12-20
+
+**If a program calls the REST API with a query parameter of its own**, against
+a cache for instance, take it out: a parameter the API does not know is now
+refused with `invalid_query`, which lists those it takes.
+
+**If a rule reads the sign-in events for disabled accounts**, have it watch
+`account_disabled`: `session_revoked` with `admin_disable` is now written only
+where a session was open.
+
+**If you kept workbooks exported before this version to import them again**,
+export them anew when they hold times: those were in UTC, and a workbook's
+times are now read as local ones.
+
+Nothing else to do before or after the upgrade.
+
 ### Changed
 
 - The share dialog says what a visitor sees: the rows of a grid, cards for
