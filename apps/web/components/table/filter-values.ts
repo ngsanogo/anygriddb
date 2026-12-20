@@ -178,7 +178,7 @@ function canonical(value: unknown): string {
     const record = value as Record<string, unknown>;
     const keys = Object.keys(record)
       .filter((key) => record[key] !== undefined)
-      .sort();
+      .sort((a, b) => a.localeCompare(b));
     return `{${keys
       .map((key) => `${JSON.stringify(key)}:${canonical(record[key])}`)
       .join(",")}}`;
