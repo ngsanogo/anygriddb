@@ -6,10 +6,9 @@
  */
 import { ownValue } from "./own-value";
 import { z } from "zod";
-import { type CellValue } from "./cell-values";
+import { restoredCell } from "./cell-conversion";
+import type { CellColumn, CellValue } from "./cell-values";
 import { numberToDecimal, toDecimalString } from "./decimal";
-import { AppError } from "./errors";
-import type { FieldType } from "./field-types";
 import { columnNameSchema } from "./names";
 import { rowIdSchema } from "./schemas";
 
@@ -263,48 +262,31 @@ export function withExactNumbers(payload: unknown, texts: unknown): unknown {
 }
 
 /**
- * A cell as the trail's JSON kept it, in the shape a write accepts.
- * A JSON document is stored as JSON and travels as text. A number travels
- * as its decimal text.
+ * A cell as the trail's JSON kept it, in the field as it is now: null when it
+ * was empty, undefined when the field, converted since, does not hold it
+ * (`restoredCell`). A JSON document travels as its text.
  */
-export function cellFromAudit(fieldType: FieldType, value: unknown): CellValue {
+export function cellFromAudit(
+  column: CellColumn,
+  value: unknown,
+): CellValue | undefined {
   if (value === null || value === undefined) return null;
-  if (fieldType === "json") {
-    if (typeof value === "string") return value;
-    return JSON.stringify(value);
+  // A document's text is put back to the letter.
+  if (column.fieldType === "json") {
+    return typeof value === "string" ? value : JSON.stringify(value);
   }
-  if (fieldType === "number") {
-    if (typeof value === "number" && Number.isFinite(value)) {
-      const decimal = numberToDecimal(value);
-      if (decimal !== undefined) return decimal;
-    }
-    if (typeof value === "string") return value;
+  if (typeof value === "boolean" || typeof value === "string") {
+    return restoredCell(column, value);
   }
-  if (fieldType === "rating" || fieldType === "duration") {
-    if (typeof value === "number" && Number.isFinite(value)) return value;
-    if (typeof value === "string" && value !== "") {
-      const parsed = Number(value);
-      if (Number.isFinite(parsed)) return parsed;
-    }
+  if (typeof value === "number") {
+    return restoredCell(column, numberToDecimal(value) ?? String(value));
   }
-  if (fieldType === "boolean") {
-    if (typeof value === "boolean") return value;
-  }
-  if (
-    fieldType === "multi_select" ||
-    fieldType === "user" ||
-    fieldType === "attachment"
-  ) {
-    if (
-      Array.isArray(value) &&
-      value.every((item) => typeof item === "string")
-    ) {
-      return value;
-    }
-    return null;
-  }
-  if (typeof value === "string") return value;
-  throw new AppError("revert_unavailable");
+  return restoredCell(
+    column,
+    Array.isArray(value) && value.every((item) => typeof item === "string")
+      ? value
+      : JSON.stringify(value),
+  );
 }
 
 const seenSchema = z
