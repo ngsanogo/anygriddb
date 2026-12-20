@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- **A view some members are limited to is changed, deleted, restored or put
+  back as it was by a person who manages the table's members, never through
+  an API token**, whatever its scope: what such a view shows is those members'
+  rule, which no token changes. A script that changed one has its call refused
+  (`view_limits`); one that changes another view is not concerned.
+
 ### Fixed
 
 - A filter typed just after another was applied keeps what was typed. The

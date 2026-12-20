@@ -224,6 +224,8 @@ export async function viewAuthor(
   table: { id: string; baseId: string },
   view: ViewRow,
   role: Grant,
+  /** Whether they manage the members, as a person (`grantedToPerson`). */
+  managesMembers: boolean,
 ): Promise<ViewAuthor> {
   const form = view.viewType === "form";
   const rules = readerAccess(
@@ -240,7 +242,7 @@ export async function viewAuthor(
       LINK_PERMISSIONS[form ? "form" : "view"].every((asked) =>
         granted(role, asked),
       ),
-    managesMembers: granted(role, "members.manage"),
+    managesMembers,
   };
 }
 
