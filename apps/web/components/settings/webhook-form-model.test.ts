@@ -1,9 +1,11 @@
+import type { FilterGroup } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
 import {
   draftHeaders,
   type Hook,
   webhookChanges,
   webhookDraft,
+  webhookTyped,
 } from "./webhook-form-model";
 
 const fields = new Set(["name", "status"]);
@@ -116,5 +118,38 @@ describe("webhookChanges", () => {
       headers: { "X-Team": "ops" },
     });
     expect(draftHeaders({ ...typed, kind: "smtp" })).toBeUndefined();
+  });
+});
+
+describe("webhookTyped", () => {
+  const opened = webhookDraft(saved, fields);
+
+  it("holds nothing of a form left as it opened", () => {
+    expect(webhookTyped(saved, opened, opened)).toBe(false);
+    expect(
+      webhookTyped(saved, opened, { ...opened, events: ["update", "insert"] }),
+    ).toBe(false);
+    const blank = webhookDraft(null, fields);
+    expect(webhookTyped(null, blank, { ...blank, name: " " })).toBe(false);
+  });
+
+  it("holds nothing of a condition whose field went, until one is typed", () => {
+    const left = webhookDraft(saved, new Set(["name"]));
+    const filter: FilterGroup = {
+      conjunction: "and",
+      conditions: [{ column: "name", op: "is", value: "Chair" }],
+    };
+    expect(webhookTyped(saved, left, left)).toBe(false);
+    expect(webhookTyped(saved, left, { ...left, filter })).toBe(true);
+  });
+
+  it("holds what was typed in a new one, and what changed in another", () => {
+    const blank = webhookDraft(null, fields);
+    expect(
+      webhookTyped(null, blank, { ...blank, target: "https://a.example" }),
+    ).toBe(true);
+    expect(webhookTyped(saved, opened, { ...opened, keepHeaders: false })).toBe(
+      true,
+    );
   });
 });

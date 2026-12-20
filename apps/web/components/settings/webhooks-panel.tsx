@@ -23,6 +23,7 @@ import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { countConditions, FilterBuilder } from "../table/filter-builder";
 import { Earlier } from "../history/earlier";
 import { ConfirmDialog, Refusal, useRefusal } from "../shell/dialogs";
+import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -38,6 +39,7 @@ import {
   webhookChanges,
   webhookDraft,
   type WebhookDraft,
+  webhookTyped,
 } from "./webhook-form-model";
 
 function useEventLabel() {
@@ -225,9 +227,11 @@ function WebhookForm(props: {
   const refusal = useRefusal();
   const { hook } = props;
   const instance = useQuery(api.auth.instance.queryOptions());
-  const [draft, setDraft] = useState(() =>
+  const [opened] = useState(() =>
     webhookDraft(hook, new Set(props.columns.map((column) => column.name))),
   );
+  const [draft, setDraft] = useState(opened);
+  const leave = useLeaveGuard(webhookTyped(hook, opened, draft));
   const change = (part: Partial<WebhookDraft>) =>
     setDraft((current) => ({ ...current, ...part }));
   // Said only once read: until then, or if that read fails, the server
@@ -281,6 +285,7 @@ function WebhookForm(props: {
         void save();
       }}
     >
+      {leave.guard}
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1">
           <Label htmlFor={id("name")}>{t`Name`}</Label>

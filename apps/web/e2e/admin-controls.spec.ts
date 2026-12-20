@@ -2100,6 +2100,60 @@ async function makeAdministrator(email: string): Promise<void> {
   await control.query(MAKE_ADMINISTRATOR, [email]).finally(() => control.end());
 }
 
+// What is typed on a page of Administration, or in a webhook's form, is
+// asked about before the page is left; a page with nothing typed is not.
+test("a page that holds something typed asks before it is left", async ({
+  page,
+}) => {
+  const { email } = await signUpWithTable(page, "Half Typed");
+  await makeAdministrator(email);
+  const base = /\/b\/[^/]+/.exec(page.url())?.[0] ?? "";
+  const asked = page.getByRole("dialog", { name: "Leave without saving?" });
+  const leave = async () => {
+    await asked.getByRole("button", { name: "Leave", exact: true }).click();
+    await expect(asked).toBeHidden();
+  };
+
+  await page.goto("/admin");
+  await openAdmin(page, "People", "Roles");
+  // A form opened and left as it was is nothing to keep.
+  await page.getByRole("button", { name: "New role" }).click();
+  await openAdmin(page, "People", "Attributes");
+  await expect(page.getByLabel("New attribute")).toBeVisible();
+  await openAdmin(page, "People", "Roles");
+  await page.getByRole("button", { name: "New role" }).click();
+  const name = page.getByLabel("Name", { exact: true });
+  await name.fill("Half a role");
+  await openAdmin(page, "People", "Attributes");
+  await asked.getByRole("button", { name: "Cancel" }).click();
+  await expect(name).toHaveValue("Half a role");
+  await openAdmin(page, "People", "Attributes");
+  await leave();
+
+  await page.getByLabel("New attribute").fill("Half a ward");
+  await openAdmin(page, "Security");
+  await leave();
+
+  const ranges = page.getByLabel("Allowed CIDR ranges");
+  const before = await ranges.inputValue();
+  await ranges.fill(`${before}\n192.0.2.0/24`);
+  await openAdmin(page, "People", "Roles");
+  await leave();
+
+  await openBaseSettings(page, base);
+  await page.getByRole("button", { name: "New webhook" }).first().click();
+  const target = page
+    .getByRole("form", { name: "New webhook" })
+    .getByLabel("Target", { exact: true });
+  await target.fill("https://hooks.example.org/in");
+  await page
+    .getByRole("navigation", { name: "Bases" })
+    .getByRole("link", { name: "Samples", exact: true })
+    .click();
+  await asked.getByRole("button", { name: "Cancel" }).click();
+  await expect(target).toHaveValue("https://hooks.example.org/in");
+});
+
 test("an administrator makes a role, and whoever holds it does what it gives", async ({
   page,
   browser,

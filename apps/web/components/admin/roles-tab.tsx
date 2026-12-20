@@ -18,11 +18,11 @@ import { useNeeds } from "../../lib/form-needs";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { useRoleLabel } from "../settings/role-label";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
+import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { usePermissionFamilies } from "./permission-labels";
-
-type Draft = { id: string | null; name: string; permissions: Permission[] };
+import { type RoleDraft, roleTyped } from "./role-draft";
 
 /**
  * The roles a base gives (ROADMAP #111, ADR 0128): the four as the packs
@@ -38,12 +38,20 @@ export function RolesTab() {
   const roleLabel = useRoleLabel();
   const families = usePermissionFamilies();
   const roles = useQuery(api.admin.roles.list.queryOptions());
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<RoleDraft | null>(null);
+  const [opened, setOpened] = useState<RoleDraft | null>(null);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(
     null,
   );
   const [busy, setBusy] = useState(false);
   const needs = useNeeds();
+  const leave = useLeaveGuard(
+    draft !== null && opened !== null && roleTyped(opened, draft),
+  );
+  const open = (role: RoleDraft) => {
+    setOpened(role);
+    setDraft(role);
+  };
 
   if (roles.isError) {
     return <LoadFailed error={roles.error} />;
@@ -67,7 +75,7 @@ export function RolesTab() {
    * changed, so one made from it is changed instead.
    */
   const duplicate = (name: string, permissions: readonly Permission[]) =>
-    setDraft({
+    open({
       id: null,
       name: t`${{ name }} (copy)`,
       permissions: [...permissions],
@@ -84,7 +92,7 @@ export function RolesTab() {
     ]);
   }
 
-  async function save(current: Draft) {
+  async function save(current: RoleDraft) {
     setBusy(true);
     try {
       const input = {
@@ -107,6 +115,7 @@ export function RolesTab() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4 text-sm">
+      {leave.guard}
       <RuledSection
         title={t`Roles`}
         description={t`What a role gives someone on a base or a table. The roles below come with every instance and never change. Make others from the same permissions, or duplicate one, then give them as these are, from a base's settings or from here.`}
@@ -145,7 +154,7 @@ export function RolesTab() {
               size="sm"
               disabled={busy}
               onClick={() =>
-                setDraft({ id: null, name: "", permissions: ["rows.read"] })
+                open({ id: null, name: "", permissions: ["rows.read"] })
               }
             >
               <Plus className="h-4 w-4" aria-hidden />
@@ -274,7 +283,7 @@ export function RolesTab() {
                   aria-label={t`Change the role ${{ name: role.name }}`}
                   disabled={busy || draft !== null}
                   onClick={() =>
-                    setDraft({
+                    open({
                       id: role.id,
                       name: role.name,
                       permissions: role.permissions,

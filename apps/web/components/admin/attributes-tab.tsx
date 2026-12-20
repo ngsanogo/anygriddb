@@ -16,6 +16,7 @@ import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
+import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import {
@@ -47,6 +48,7 @@ export function AttributesTab() {
     holders: number;
   } | null>(null);
   const needs = useNeeds();
+  const leave = useLeaveGuard(label.trim() !== "" || scimField !== "");
 
   if (listed.isError) {
     return <LoadFailed error={listed.error} />;
@@ -172,6 +174,7 @@ export function AttributesTab() {
             void add();
           }}
         >
+          {leave.guard}
           <div className="flex min-w-56 flex-1 flex-col gap-1">
             <Label htmlFor="attribute-label">{t`New attribute`}</Label>
             <Input
