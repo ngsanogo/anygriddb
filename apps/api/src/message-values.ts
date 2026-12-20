@@ -119,12 +119,20 @@ export function messageValues(
   return values;
 }
 
-/** An address in a text, the keys it holds included. */
-const ADDRESS = /https?:\/\/(?:\{\{\s*[A-Za-z0-9_]{1,63}\s*\}\}|[^\s{])+/g;
+const KEY = /\{\{\s*([A-Za-z0-9_]{1,63})\s*\}\}/g;
+/** What opens an address in a word: its scheme, or the `www.` people type. */
+const OPENS = /:\/\/|\bmailto:|\btel:|\bwww\./i;
+
+/** Whether `text` ends in an address, one it opens or one it carries on. */
+function endsInAddress(text: string, already: boolean): boolean {
+  const word = text.split(/\s/).at(-1) ?? "";
+  return (already && word.length === text.length) || OPENS.test(word);
+}
 
 /**
  * A message's text: its keys as a person reads them, but in an address,
- * which a number with its thousands apart would lead elsewhere.
+ * which a number with its thousands apart would lead elsewhere. A key may
+ * hold the address's beginning: `{{site}}/orders/{{number}}`.
  */
 export function worded(
   template: string,
@@ -133,10 +141,13 @@ export function worded(
 ): string {
   let text = "";
   let from = 0;
-  for (const match of template.matchAll(ADDRESS)) {
-    text += renderTemplate(template.slice(from, match.index), shown);
-    text += renderTemplate(match[0], stored);
+  let address = false;
+  for (const match of template.matchAll(KEY)) {
+    const before = template.slice(from, match.index);
+    address = endsInAddress(before, address);
+    text += before + renderTemplate(match[0], address ? stored : shown);
+    address ||= endsInAddress(ownValue(stored, match[1] ?? "") ?? "", false);
     from = match.index + match[0].length;
   }
-  return text + renderTemplate(template.slice(from), shown);
+  return text + template.slice(from);
 }

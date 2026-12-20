@@ -122,6 +122,32 @@ describe("worded", () => {
     expect(worded("{{number}}", stored, shown)).toBe("12,345");
   });
 
+  it("knows an address that a key begins, or that has no scheme of the web", () => {
+    const site = { site: "https://shop.example.org", note: "see below" };
+    const cases: Array<[template: string, text: string]> = [
+      ["{{site}}/o/{{number}}", "https://shop.example.org/o/12345"],
+      [
+        "[Order {{number}}]({{site}}/o/{{number}}?q={{note}}&d={{day}}) {{day}}",
+        "[Order 12,345](https://shop.example.org/o/12345?q=see below&d=2026-12-07) 07/12/2026",
+      ],
+      ["www.example.org/o/{{number}}", "www.example.org/o/12345"],
+      [
+        "mailto:a@example.org?subject={{number}}",
+        "mailto:a@example.org?subject=12345",
+      ],
+      // Only beside an address: a word after it is a text again.
+      [
+        "{{site}}\n{{number}} {{note}}/{{number}}",
+        "https://shop.example.org\n12,345 see below/12,345",
+      ],
+    ];
+    for (const [template, text] of cases) {
+      expect(
+        worded(template, { ...stored, ...site }, { ...shown, ...site }),
+      ).toBe(text);
+    }
+  });
+
   it("leaves nothing for a key it does not know", () => {
     expect(worded("a{{gone}}b https://x.example/{{gone}}", stored, shown)).toBe(
       "ab https://x.example/",

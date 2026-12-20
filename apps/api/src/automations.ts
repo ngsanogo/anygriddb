@@ -1570,19 +1570,20 @@ async function runForEach(
   const files = await fileNames(deps.db, reading, rows);
   for (const [place, item] of rows.entries()) {
     // Each action is about the loop's row; the trigger's own keys stay.
+    const stored = templateValues(reading, item, run.people, held, {
+      table: scope.table.name,
+      recordUrl: `${deps.webOrigin}/b/${scope.table.baseId}/t/${scope.table.id}?row=${encodeURIComponent(item.id)}`,
+    });
     const frame: Frame = {
       scope,
       row: item,
-      values: {
-        ...run.values,
-        ...templateValues(reading, item, run.people, held, {
-          table: scope.table.name,
-          recordUrl: `${deps.webOrigin}/b/${scope.table.baseId}/t/${scope.table.id}?row=${encodeURIComponent(item.id)}`,
-        }),
-      },
+      values: { ...run.values, ...stored },
       files: { ...run.files, ...files[place] },
       shown: {
         ...run.shown,
+        // The loop's own table and record, whatever a field of the trigger's
+        // is called.
+        ...stored,
         ...messageValues(reading, item, run.people, run.style),
         ...files[place],
       },

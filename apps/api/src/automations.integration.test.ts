@@ -532,6 +532,64 @@ describe("automations run by the queue", () => {
     }
   });
 
+  it("names the loop's own row, whatever the trigger's fields are called", async () => {
+    const home = await findLiveTable(db, tasksId);
+    if (!home) throw new Error("no table");
+    const ordersId = (
+      await insertTable(db, owner, {
+        baseId: home.baseId,
+        name: "Orders",
+        columns: ["name", "table", "record_id", "record_url"].map((name) => ({
+          name,
+          label: name,
+          fieldType: "text" as const,
+        })),
+      })
+    ).id;
+    const said = "named {{table}} {{record_id}} {{name}} {{record_url}}";
+    const saved = await saveAutomation(db, {
+      tableId: ordersId,
+      createdBy: owner,
+      name: "Lines",
+      enabled: true,
+      trigger: { type: "row_created" },
+      actions: [
+        {
+          type: "for_each",
+          tableId: tasksId,
+          limit: 1,
+          actions: [
+            { type: "notify", users: [owner], message: said },
+            { type: "create_record", tableId: logId, values: { note: said } },
+          ],
+        },
+      ],
+    });
+    const trigger = { table: "T12", record_id: "ord-1", record_url: "here" };
+    await createRows(
+      { db, bus, log: () => undefined },
+      await scope(ordersId),
+      [{ values: { name: "Order", ...trigger } }],
+      meta,
+    );
+    await work();
+    const notes = (await rowsOf(logId))
+      .map(({ note }) => String(note))
+      .filter((note) => note.startsWith("named"));
+    expect(notes).toEqual([
+      expect.stringMatching(/^named Tasks [0-9a-f-]{36} \w+ https?:\/\/\S+$/),
+    ]);
+    const told = await db
+      .selectFrom("notifications")
+      .select("data")
+      .where("userId", "=", owner)
+      .orderBy("createdAt", "desc")
+      .limit(1)
+      .executeTakeFirstOrThrow();
+    expect(told.data).toMatchObject({ message: notes[0] });
+    await setAutomationEnabled(db, owner, saved.id, false);
+  });
+
   it("loops over the rows a filter keeps, from a webhook call", async () => {
     await createRows(
       { db, bus, log: () => undefined },
