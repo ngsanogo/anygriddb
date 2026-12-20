@@ -115,21 +115,25 @@ msgstr "«{field}»: este número pode ler-se de duas formas. Escreva-o sem sepa
 msgid "“{field}”: with a comma for decimals, a point here reads two ways. Write it 1234 or 1,234"
 msgstr "«{field}»: com vírgula decimal, um ponto pode ler-se aqui de duas formas. Escreva 1234 ou 1,234"
 
-#: components/views/form-files.tsx
+#: lib/file-refusal.ts
 msgid "“{name}” could not be kept: the storage an administrator allows is full"
 msgstr "Não foi possível conservar «{name}»: o armazenamento permitido por um administrador está cheio"
 
-#: components/views/form-files.tsx
+#: lib/file-refusal.ts
 msgid "“{name}” could not be sent"
 msgstr "Não foi possível enviar «{name}»"
 
-#: components/views/form-files.tsx
+#: lib/file-refusal.ts
 msgid "“{name}” could not be sent right now. Try again in a moment."
 msgstr "Não é possível enviar «{name}» neste momento. Tente de novo dentro de instantes."
 
-#: components/views/form-files.tsx
+#: lib/file-refusal.ts
 msgid "“{name}” is too large"
 msgstr "«{name}» é demasiado grande"
+
+#: lib/file-refusal.ts
+msgid "“{name}” was not kept. {reason}"
+msgstr "«{name}» não foi guardado. {reason}"
 
 #: components/fields/formula-docs.ts
 msgid "()"
@@ -1828,6 +1832,10 @@ msgstr "Um ficheiro dessa versão já não está armazenado"
 #: components/admin/limits-tab.tsx
 msgid "A file in a cell"
 msgstr "Um ficheiro numa célula"
+
+#: components/record/record-panel.tsx
+msgid "a file no longer kept"
+msgstr "um ficheiro que já não é guardado"
 
 #: components/admin/limits-tab.tsx
 msgid "A file of people"
@@ -4325,9 +4333,7 @@ msgstr "Regressou demasiado tarde ou a partir de outro navegador"
 #: components/table/color-rules-editor.tsx
 #: components/table/format-rules-editor.tsx
 #: components/table/new-row-dialog.tsx
-#: components/table/use-row-writes.ts
 #: lib/jobs.tsx
-#: lib/trash.tsx
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -6552,8 +6558,8 @@ msgid "Ends {when}"
 msgstr "Termina em {when}"
 
 #: components/admin/sessions-tab.tsx
-msgid "Ends at the latest"
-msgstr "Termina o mais tardar"
+msgid "Ends if idle"
+msgstr "Fim sem atividade"
 
 #: components/table/filter-builder.tsx
 msgid "ends with"
@@ -7164,7 +7170,6 @@ msgstr "Armazenamento de ficheiros"
 msgid "File sweep"
 msgstr "Limpeza de ficheiros"
 
-#: components/fields/cell-editor.tsx
 #: lib/errors.ts
 msgid "File too large"
 msgstr "Ficheiro demasiado grande"
@@ -11943,6 +11948,10 @@ msgstr "Período anterior"
 msgid "Previous row"
 msgstr "Linha anterior"
 
+#: components/fields/formula-editor.tsx
+msgid "Price"
+msgstr "Preço"
+
 #: components/fields/field-editor.tsx
 #: components/grid/grid-header.tsx
 #: components/views/gallery-view.tsx
@@ -12139,6 +12148,10 @@ msgstr "Código QR"
 #: components/fields/code-image.tsx
 msgid "QR code of {value}"
 msgstr "Código QR de {value}"
+
+#: components/fields/formula-editor.tsx
+msgid "Quantity"
+msgstr "Quantidade"
 
 #: components/dashboards/widget-form.tsx
 #: components/views/timeline-view.tsx
@@ -17733,12 +17746,12 @@ msgid "Too many files are being read right now. Try again in a moment."
 msgstr "Estão a ser lidos demasiados ficheiros neste momento. Tente de novo dentro de instantes."
 
 #: components/fields/cell-editor.tsx
-#: components/views/form-files.tsx
 #: lib/errors.ts
+#: lib/file-refusal.ts
 msgid "Too many files are being sent right now. Try again in a moment."
 msgstr "Estão a ser enviados demasiados ficheiros neste momento. Tente de novo dentro de instantes."
 
-#: components/views/form-files.tsx
+#: lib/file-refusal.ts
 msgid "Too many files were sent in a short time. Wait a minute, then try again."
 msgstr "Foram enviados demasiados ficheiros em pouco tempo. Aguarde um minuto e tente de novo."
 
@@ -18031,7 +18044,9 @@ msgid "Under the name, for everyone who opens the sign-in pages, before they sig
 msgstr "Por baixo do nome, para quem abre as páginas de início de sessão, antes de iniciar sessão: a quem se destina a instância, a quem pedir uma conta."
 
 #: components/dashboards/dashboard-board.tsx
+#: components/table/use-row-writes.ts
 #: components/table/view-toolbar.tsx
+#: lib/trash.tsx
 msgid "Undo"
 msgstr "Anular"
 
@@ -18198,10 +18213,6 @@ msgstr "Atualizar a linha"
 #: components/table/import-page.tsx
 msgid "Update when “{name}” matches"
 msgstr "Atualizar quando «{name}» corresponder"
-
-#: components/fields/cell-editor.tsx
-msgid "Upload refused"
-msgstr "Envio recusado"
 
 #: components/fields/field-meta.tsx
 #: components/fields/field-settings.tsx

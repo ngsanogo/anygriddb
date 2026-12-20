@@ -69,7 +69,7 @@ export function useTrashActions() {
       toast.success(message, {
         description: t`It stays in the trash for ${{ days }} days.`,
         action: {
-          label: t`Cancel`,
+          label: t`Undo`,
           onClick: () => void restore(kind, id),
         },
       });

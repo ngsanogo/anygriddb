@@ -52,6 +52,7 @@ import {
 } from "../../lib/cell-reading";
 import { attachmentList, isLinkArray } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
+import { useFileRefusal } from "../../lib/file-refusal";
 import { useFormatBytes } from "../../lib/format-bytes";
 import {
   FileRefused,
@@ -1096,6 +1097,7 @@ function AttachmentEditor({ column, row, onDone }: EditorProps) {
   const { t } = useLingui();
   const formatBytes = useFormatBytes();
   const errorText = useErrorText();
+  const refusal = useFileRefusal("cell");
   const { updateCells, table } = useTable();
   const current = row[column.name as keyof RowItem];
   const files = useMemo(() => attachmentList(current), [current]);
@@ -1128,15 +1130,7 @@ function AttachmentEditor({ column, row, onDone }: EditorProps) {
           added.push((await sendFile(tableFileUrl(table.id), file)).key);
         } catch (cause) {
           if (!(cause instanceof FileRefused)) throw cause;
-          toast.error(
-            cause.reason === "full" || cause.reason === "unavailable"
-              ? errorText(cause)
-              : cause.reason === "too_large"
-                ? t`File too large`
-                : cause.reason === "busy"
-                  ? t`Too many files are being sent right now. Try again in a moment.`
-                  : t`Upload refused`,
-          );
+          toast.error(refusal(cause, file.name));
         }
       }
       if (added.length > 0) {

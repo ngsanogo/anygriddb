@@ -496,7 +496,7 @@ export function useRowWrites(input: {
           }),
           {
             action: {
-              label: t`Cancel`,
+              label: t`Undo`,
               onClick: () => {
                 void (async () => {
                   const back = await ask(everyField);

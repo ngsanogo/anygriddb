@@ -313,6 +313,13 @@ async function withSignatures(
   );
 }
 
+/** The fields a change held before or after it, when it is one of a row. */
+function valuesOf(side: unknown): Array<Record<string, unknown>> {
+  return typeof side === "object" && side !== null && !Array.isArray(side)
+    ? [side as Record<string, unknown>]
+    : [];
+}
+
 export const rowsRouter = t.router({
   read: asking({ asks: ["rows.read"], also: ["data.export"] })
     .input(rowsReadInputSchema)
@@ -749,6 +756,15 @@ export const rowsRouter = t.router({
           hidden,
           ctx.readBudget,
           { cursor: input.cursor },
+        );
+        // A file by its name, as the row itself says it.
+        await enrichAttachments(
+          ctx.db,
+          fieldsHolding(engine, "files"),
+          page.events.flatMap((event) => [
+            ...valuesOf(event.oldValue),
+            ...valuesOf(event.newValue),
+          ]),
         );
         return {
           events: page.events.map((event) => ({

@@ -12,6 +12,7 @@ import {
   intlLocale,
   isLinkArray,
   toWriteValue,
+  formatSpan,
 } from "./format";
 
 const NOW = Date.parse("2026-03-17T12:00:00Z");
@@ -472,5 +473,18 @@ describe("a value as it is written back", () => {
     expect(isLinkArray([{ id: "1" }])).toBe(false);
     expect(isLinkArray([null])).toBe(false);
     expect(isLinkArray("A")).toBe(false);
+  });
+});
+
+describe("a length of time said whole", () => {
+  it("takes the longest unit without a rest, in the reader's language", () => {
+    expect(formatSpan(86_400_000, "en")).toBe("1 day");
+    expect(formatSpan(43_200_000, "en")).toBe("12 hours");
+    expect(formatSpan(90_000, "en")).toBe("90 seconds");
+    expect(formatSpan(250, "en")).toBe("250 milliseconds");
+    expect(formatSpan(1500, "en")).toBe("1,500 milliseconds");
+    expect(formatSpan(0, "en")).toBe("0 milliseconds");
+    expect(formatSpan(600_000, "fr").replace(/\s/gu, " ")).toBe("10 minutes");
+    expect(formatSpan(259_200_000, "de").replace(/\s/gu, " ")).toBe("3 Tage");
   });
 });

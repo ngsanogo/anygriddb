@@ -1,0 +1,43 @@
+import { useLingui } from "@lingui/react/macro";
+import { useCallback } from "react";
+import { isErrorCode } from "@anygriddb/core";
+import { useErrorText } from "./errors";
+import { FileRefused } from "./send-file";
+
+/**
+ * Why a file was not kept, with its name: several are sent together, and a
+ * refusal that names none leaves a person to find which is missing. A
+ * cell says which storage is full; a form, which a visitor may be
+ * answering, does not.
+ */
+export function useFileRefusal(place: "cell" | "form") {
+  const { t } = useLingui();
+  const errorText = useErrorText();
+  return useCallback(
+    (cause: unknown, name: string): string => {
+      const refused = cause instanceof FileRefused ? cause : undefined;
+      if (
+        isErrorCode(refused?.code) &&
+        (refused.reason === "refused" ||
+          (refused.reason === "full" && place === "cell"))
+      ) {
+        return t`“${{ name }}” was not kept. ${{ reason: errorText(refused) }}`;
+      }
+      switch (refused?.reason) {
+        case "too_large":
+          return t`“${{ name }}” is too large`;
+        case "full":
+          return t`“${{ name }}” could not be kept: the storage an administrator allows is full`;
+        case "unavailable":
+          return t`“${{ name }}” could not be sent right now. Try again in a moment.`;
+        case "busy":
+          return t`Too many files are being sent right now. Try again in a moment.`;
+        case "too_many":
+          return t`Too many files were sent in a short time. Wait a minute, then try again.`;
+        default:
+          return t`“${{ name }}” could not be sent`;
+      }
+    },
+    [t, errorText, place],
+  );
+}

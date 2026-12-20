@@ -317,6 +317,30 @@ export function formatDuration(
   return `${hours}:${two(minutes)}`;
 }
 
+const SPANS = [
+  ["day", 86_400_000],
+  ["hour", 3_600_000],
+  ["minute", 60_000],
+  ["second", 1000],
+  ["millisecond", 1],
+] as const;
+
+/**
+ * A length of time said whole, in the longest unit that takes it without a
+ * rest: "24 hours" would be "1 day", and 90,000 ms are "90 seconds".
+ */
+export function formatSpan(milliseconds: number, language: string): string {
+  const [unit, length] =
+    SPANS.find(
+      ([, size]) => milliseconds >= size && milliseconds % size === 0,
+    ) ?? (["millisecond", 1] as const);
+  return new Intl.NumberFormat(intlLocale(language), {
+    style: "unit",
+    unit,
+    unitDisplay: "long",
+  }).format(milliseconds / length);
+}
+
 type LinkValue = { id: string; label: string };
 
 export function isLinkArray(value: unknown): value is LinkValue[] {

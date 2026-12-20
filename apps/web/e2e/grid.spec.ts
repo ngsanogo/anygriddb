@@ -674,6 +674,26 @@ test.describe("a number field that refuses negatives, then empties", () => {
     const plans = page.locator('[role="gridcell"][data-column="plan"]');
     await expect(plans).toHaveCount(4);
     await expect(plans.nth(3)).toContainText("plan.txt");
+    // A file the instance does not take is named, with the reason.
+    const refuse = (route: Route) =>
+      route.fulfill({
+        status: 400,
+        json: { code: "attachment_type_refused", error: "Not allowed" },
+      });
+    await page.route("**/api/attachments?**", refuse);
+    await plans.nth(3).dblclick();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "tool.bin",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("01"),
+    });
+    await expect(
+      page.getByText(
+        "“tool.bin” was not kept. That file type is not allowed on this instance.",
+      ),
+    ).toBeVisible();
+    await page.unroute("**/api/attachments?**", refuse);
+    await page.keyboard.press("Escape");
 
     // A reason asked for every change is said in the header's name, as a
     // value required is, and not by its sign alone.
@@ -2170,7 +2190,10 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
       page.getByText("600 rows deleted", { exact: true }),
     ).toBeVisible();
     await expect(nameCells(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await page
+      .getByRole("region", { name: /^Notifications/ })
+      .getByRole("button", { name: "Undo", exact: true })
+      .click();
     await expect(total).toHaveAttribute("aria-rowcount", "602");
     await expect(nameCell(page)).toHaveText("Row 1");
 

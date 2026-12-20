@@ -54,6 +54,8 @@ first.
   with a new secret and its log lost, even to set again a condition the list
   said was broken. On another host, its header is asked for again.
 - The row trash restores every row shown at once.
+- The limits page says how long something lasts in days, hours, or minutes,
+  where it wrote 86,400,000 milliseconds.
 - The REST API refuses a query parameter it does not know, with
   `invalid_query` and the list of those it takes. It left it aside: a filter
   misspelt answered every record of the table. A client that adds one of its
@@ -131,6 +133,10 @@ first.
 - Choosing a trigger without a row, such as a schedule, keeps an automation's
   actions, and says which need a row. It replaced them with empty ones.
 - A button that no active automation answers says so when it is pressed.
+- A file a cell refuses is named, with the reason: a type the instance does
+  not take was "Upload refused". A row's history names its files too, where it
+  wrote the keys they are stored under.
+- The notice that follows a delete says "Undo" on its button, not "Cancel".
 - "Earlier" on an automation, a view, a widget or a webhook names what
   changed, where it wrote out the whole of it as JSON.
 - The guided tour no longer opens over the first row someone adds, where it

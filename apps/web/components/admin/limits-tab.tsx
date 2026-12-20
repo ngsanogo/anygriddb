@@ -10,7 +10,7 @@ import { Button, Input, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { intlLocale } from "../../lib/format";
+import { formatSpan, intlLocale } from "../../lib/format";
 import { useFormatBytes } from "../../lib/format-bytes";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { useLeaveGuard } from "../shell/leave-guard";
@@ -439,7 +439,11 @@ export function LimitsTab() {
       ? t`No quota`
       : row.unit === "bytes"
         ? formatBytes(value)
-        : `${number.format(value)} ${units[row.unit]}`;
+        : row.unit === "milliseconds"
+          ? formatSpan(value, i18n.locale)
+          : row.unit === "seconds"
+            ? formatSpan(value * 1000, i18n.locale)
+            : `${number.format(value)} ${units[row.unit]}`;
   // What is used now: a base's or an account's most, then how many hold
   // the limit; storage is counted in bytes.
   const usage = (row: LimitRow, used: { most: number; past: number }) => {

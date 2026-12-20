@@ -210,6 +210,37 @@ describe("people, where they are shown", () => {
     );
   });
 
+  it("names a file in its row's history, and leaves the key of one deleted for good", async () => {
+    const { owner, db, ownerId } = world;
+    const gone = await storeAttachment(
+      db,
+      new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-"))),
+      {
+        tableId: stages,
+        userId: ownerId,
+        filename: "sketch.txt",
+        bytes: Buffer.from("Here"),
+      },
+    );
+    const { id } = await owner.call().rows.insert({
+      tableId: stages,
+      values: { title: "Files", plans: [gone.key] },
+    });
+    const names = async () => {
+      const { events } = await owner
+        .call()
+        .rows.audit({ tableId: stages, recordId: id });
+      return events.map((event) => event.newValue);
+    };
+    expect(await names()).toMatchObject([
+      { plans: [{ key: gone.key, filename: "sketch.txt" }] },
+    ]);
+    await db.deleteFrom("attachments").where("key", "=", gone.key).execute();
+    expect(await names()).toMatchObject([
+      { plans: [{ key: gone.key, filename: gone.key }] },
+    ]);
+  });
+
   it("gives nobody's name, nobody's account and no file's key to whoever opens a link", async () => {
     const { owner, ownerId, viewerId, baseId } = world;
     const call = owner.call();
