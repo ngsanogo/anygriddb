@@ -196,11 +196,32 @@ export function fuzzVerdict(reports) {
   };
 }
 
+const mib = (bytes) => Math.round(bytes / 1024 / 1024);
+
+/**
+ * What held the memory of a load run, from its samples, one a second: at the
+ * highest of them, and whether the processes' own grew. `undefined` without
+ * a sample.
+ */
+export function memoryHeld(samples) {
+  if (samples.length === 0) return undefined;
+  const highest = samples.reduce((high, line) =>
+    line[0] > high[0] ? line : high,
+  );
+  const mean = (lines) =>
+    mib(lines.reduce((sum, [, own]) => sum + own, 0) / lines.length);
+  const [whole, own, files] = highest;
+  return {
+    memoryHighest: `${String(mib(whole))} MiB after ${String(samples.indexOf(highest) + 1)} s: ${String(mib(own))} the processes', ${String(mib(files))} files read`,
+    memoryOfProcesses: `${String(mean(samples.slice(0, 60)))} MiB the first minute, ${String(mean(samples.slice(-60)))} the last`,
+  };
+}
+
 /**
  * A load run against its thresholds: the server errors the instance
  * counted, the clients' error rate, the p95 of the API's reads and
  * writes, the share of the pace asked of the API that it kept, and the
- * application's memory at its peak.
+ * application's memory at its peak, with what held it.
  */
 export function loadVerdict(report, thresholds) {
   const { load } = report;
@@ -225,9 +246,8 @@ export function loadVerdict(report, thresholds) {
     writeP50Ms: Math.round(load.write.latency.p50 ?? 0),
     readP50Ms: Math.round(load.read.latency.p50 ?? 0),
     memoryPeakMiB:
-      report.memoryPeakBytes == null
-        ? null
-        : Math.round(report.memoryPeakBytes / 1024 / 1024),
+      report.memoryPeakBytes == null ? null : mib(report.memoryPeakBytes),
+    ...memoryHeld(report.memorySamples ?? []),
   };
   const checks = {
     "no server error": measured.serverErrors === 0,
