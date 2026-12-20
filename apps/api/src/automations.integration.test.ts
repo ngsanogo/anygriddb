@@ -232,7 +232,7 @@ describe("automations run by the queue", () => {
     await setAutomationEnabled(db, owner, saved.id, false);
   });
 
-  it("names a row's files in a message, and copies them by their keys", async () => {
+  it("says a row's values as the app shows them, and copies them as they are kept", async () => {
     const home = await findLiveTable(db, tasksId);
     if (!home) throw new Error("no table");
     const papersId = (
@@ -243,6 +243,8 @@ describe("automations run by the queue", () => {
           { name: "name", label: "Name", fieldType: "text" },
           { name: "files", label: "Files", fieldType: "attachment" },
           { name: "copy", label: "Copy", fieldType: "attachment" },
+          { name: "cost", label: "Cost", fieldType: "number" },
+          { name: "kept", label: "Kept", fieldType: "text" },
         ],
       })
     ).id;
@@ -252,7 +254,8 @@ describe("automations run by the queue", () => {
       filename: "plan.txt",
       bytes: Buffer.from("North is up"),
     });
-    const message = "{{name}}: {{files}}";
+    const message =
+      "{{name}}: {{files}}, {{cost}} (https://papers.example.org/{{cost}})";
     const saved = await saveAutomation(db, {
       tableId: papersId,
       createdBy: owner,
@@ -260,7 +263,10 @@ describe("automations run by the queue", () => {
       enabled: true,
       trigger: { type: "row_created" },
       actions: [
-        { type: "update_record", values: { copy: "{{files}}" } },
+        {
+          type: "update_record",
+          values: { copy: "{{files}}", kept: "{{cost}}" },
+        },
         { type: "notify", users: [owner], message },
         {
           type: "for_each",
@@ -273,13 +279,13 @@ describe("automations run by the queue", () => {
     await createRows(
       { db, bus, log: () => undefined },
       await scope(papersId),
-      [{ values: { name: "Site", files: [file.key] } }],
+      [{ values: { name: "Site", files: [file.key], cost: "12345.5" } }],
       meta,
     );
     await work();
     expect((await stepsOf(saved.id))[0]).toMatchObject({ status: "success" });
     expect(await rowsOf(papersId)).toMatchObject([
-      { name: "Site", files: [file.key], copy: [file.key] },
+      { name: "Site", files: [file.key], copy: [file.key], kept: "12345.5" },
     ]);
     const told = await db
       .selectFrom("notifications")
@@ -289,7 +295,12 @@ describe("automations run by the queue", () => {
       .execute();
     expect(
       told.map(({ data }) => (data as { message?: string }).message),
-    ).toEqual(["Site: plan.txt", "Site: plan.txt"]);
+    ).toEqual(
+      Array.from(
+        { length: 2 },
+        () => "Site: plan.txt, 12,345.5 (https://papers.example.org/12345.5)",
+      ),
+    );
     await setAutomationEnabled(db, owner, saved.id, false);
   });
 
@@ -519,6 +530,64 @@ describe("automations run by the queue", () => {
     for (const id of [everyField, byRow, byField]) {
       await setAutomationEnabled(db, owner, id, false);
     }
+  });
+
+  it("names the loop's own row, whatever the trigger's fields are called", async () => {
+    const home = await findLiveTable(db, tasksId);
+    if (!home) throw new Error("no table");
+    const ordersId = (
+      await insertTable(db, owner, {
+        baseId: home.baseId,
+        name: "Orders",
+        columns: ["name", "table", "record_id", "record_url"].map((name) => ({
+          name,
+          label: name,
+          fieldType: "text" as const,
+        })),
+      })
+    ).id;
+    const said = "named {{table}} {{record_id}} {{name}} {{record_url}}";
+    const saved = await saveAutomation(db, {
+      tableId: ordersId,
+      createdBy: owner,
+      name: "Lines",
+      enabled: true,
+      trigger: { type: "row_created" },
+      actions: [
+        {
+          type: "for_each",
+          tableId: tasksId,
+          limit: 1,
+          actions: [
+            { type: "notify", users: [owner], message: said },
+            { type: "create_record", tableId: logId, values: { note: said } },
+          ],
+        },
+      ],
+    });
+    const trigger = { table: "T12", record_id: "ord-1", record_url: "here" };
+    await createRows(
+      { db, bus, log: () => undefined },
+      await scope(ordersId),
+      [{ values: { name: "Order", ...trigger } }],
+      meta,
+    );
+    await work();
+    const notes = (await rowsOf(logId))
+      .map(({ note }) => String(note))
+      .filter((note) => note.startsWith("named"));
+    expect(notes).toEqual([
+      expect.stringMatching(/^named Tasks [0-9a-f-]{36} \w+ https?:\/\/\S+$/),
+    ]);
+    const told = await db
+      .selectFrom("notifications")
+      .select("data")
+      .where("userId", "=", owner)
+      .orderBy("createdAt", "desc")
+      .limit(1)
+      .executeTakeFirstOrThrow();
+    expect(told.data).toMatchObject({ message: notes[0] });
+    await setAutomationEnabled(db, owner, saved.id, false);
   });
 
   it("loops over the rows a filter keeps, from a webhook call", async () => {

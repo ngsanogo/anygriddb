@@ -109,6 +109,19 @@ export {
   wallMillis,
 } from "./typed-text";
 
+export {
+  attachmentList,
+  type AttachmentValue,
+  cellDisplay,
+  formatDate,
+  formatDuration,
+  formatNumber,
+  isLinkArray,
+  type LinkValue,
+  type NumberFormat,
+  peopleNames,
+  type ShownColumn,
+} from "./cell-display";
 export { jsonCellText, prettyJson } from "./json-text";
 export { sameAsSeen, sameFieldValue } from "./seen-cell";
 

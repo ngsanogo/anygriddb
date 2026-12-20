@@ -1,0 +1,153 @@
+/**
+ * What a message says of a row: each field as the app shows it, in the
+ * instance's language, for a person who reads it elsewhere. A value a step
+ * writes, a script reads or a webhook sends stays as it is stored
+ * (`templateValues`).
+ */
+import {
+  cellDisplay,
+  describeColumns,
+  type EngineCatalog,
+  formatDate,
+  type HeldKeys,
+  heldIn,
+  type Locale,
+  ownValue,
+  renderTemplate,
+  type ShownColumn,
+} from "@anygriddb/core";
+import { moment, phrase } from "./mail-i18n.js";
+
+/** How a message is written: its language, and the zone of its instants. */
+export type MessageStyle = {
+  locale: Locale;
+  /** The zone its automation keeps time in; without one, UTC, said. */
+  timeZone: string | null;
+};
+
+/** An instant of a message; `timeZone` is the one its field is shown in. */
+function instantText(
+  value: string,
+  format: ShownColumn["config"]["date"],
+  { locale, timeZone }: MessageStyle,
+): string {
+  const zone = format?.timeZone ?? timeZone;
+  const text = formatDate(
+    value,
+    locale,
+    { ...format, ...absolute(format), timeZone: zone ?? "UTC" },
+    true,
+  );
+  // Nobody can tell the hour of a message without its zone.
+  return zone ? text : `${text} UTC`;
+}
+
+/** "Tomorrow" is not the same day once the message is read. */
+function absolute(format: ShownColumn["config"]["date"]) {
+  return format?.format === "relative" ? { format: "long" as const } : {};
+}
+
+function said(
+  value: unknown,
+  column: ShownColumn,
+  people: ReadonlyMap<string, { displayName: string }>,
+  style: MessageStyle,
+): string {
+  const { locale } = style;
+  if (typeof value === "boolean") {
+    return value
+      ? phrase(locale, { en: "Yes", fr: "Oui", de: "Ja", es: "Sí", pt: "Sim" })
+      : phrase(locale, {
+          en: "No",
+          fr: "Non",
+          de: "Nein",
+          es: "No",
+          pt: "Não",
+        });
+  }
+  const { date } = column.config;
+  if (column.kind === "datetime" && typeof value === "string") {
+    return instantText(value, date, style);
+  }
+  const shown = date
+    ? {
+        ...column,
+        config: { ...column.config, date: { ...date, ...absolute(date) } },
+      }
+    : column;
+  return cellDisplay(value, shown, locale, people);
+}
+
+/** Each field `row` holds, as a message says it, and when it was sent. */
+export function messageValues(
+  engine: EngineCatalog,
+  row: Readonly<Record<string, unknown>> | null,
+  people: ReadonlyMap<string, string>,
+  style: MessageStyle,
+  now = new Date(),
+): Record<string, string> {
+  const values: Record<string, string> = {
+    now: style.timeZone
+      ? instantText(now.toISOString(), { format: "long" }, style)
+      : moment(style.locale, now),
+  };
+  if (!row) return values;
+  const named = new Map(
+    [...people].map(([id, displayName]) => [id, { displayName }]),
+  );
+  const described = new Map(
+    describeColumns(engine).map((column) => [column.name, column]),
+  );
+  for (const column of engine.table.columns) {
+    if (!Object.hasOwn(row, column.name)) continue;
+    const reads = described.get(column.name);
+    const holds: HeldKeys | null = heldIn(engine, column)?.keys ?? null;
+    values[column.name] = said(
+      ownValue(row, column.name),
+      {
+        fieldType: column.fieldType,
+        kind: reads?.kind ?? "text",
+        config: column.config,
+        holds,
+        duration: reads?.duration ?? null,
+        elem: reads?.elem ?? null,
+      },
+      named,
+      style,
+    );
+  }
+  return values;
+}
+
+const KEY = /\{\{\s*([A-Za-z0-9_]{1,63})\s*\}\}/g;
+/** What opens an address in a word: its scheme, or the `www.` people type. */
+const OPENS = /:\/\/|\bmailto:|\btel:|\bwww\./i;
+
+/** Whether `text` ends in an address, one it opens or one it carries on. */
+function endsInAddress(text: string, already: boolean): boolean {
+  const word = text.split(/\s/).at(-1) ?? "";
+  return (already && word.length === text.length) || OPENS.test(word);
+}
+
+/**
+ * A message's text: its keys as a person reads them, but in an address,
+ * which a number with its thousands apart would lead elsewhere. A key may
+ * hold the address's beginning: `{{site}}/orders/{{number}}`.
+ */
+export function worded(
+  template: string,
+  stored: Readonly<Record<string, string>>,
+  shown: Readonly<Record<string, string>>,
+): string {
+  let text = "";
+  let from = 0;
+  let address = false;
+  for (const match of template.matchAll(KEY)) {
+    const before = template.slice(from, match.index);
+    address = endsInAddress(before, address);
+    text += before + renderTemplate(match[0], address ? stored : shown);
+    address ||= endsInAddress(ownValue(stored, match[1] ?? "") ?? "", false);
+    from = match.index + match[0].length;
+  }
+  return text + template.slice(from);
+}
