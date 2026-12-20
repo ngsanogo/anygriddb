@@ -26,6 +26,7 @@ import {
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { refusedFileCells } from "../attachments.js";
+import { chunks } from "../chunks.js";
 import type { FileStore } from "../files/index.js";
 import { z } from "zod";
 import type { SheetRow, SheetShape } from "../import-file.js";
@@ -39,6 +40,7 @@ import {
   keysOutOfReach,
   updateNativeBatch,
 } from "../services/rows.js";
+import { valueTaken } from "./pg-error.js";
 import { addColumn, updateColumn } from "./schema-ops.js";
 import { closedStates } from "./status-circuits.js";
 import type { SummaryEvent } from "../queue/jobs.js";
@@ -795,10 +797,22 @@ export async function importIntoTable(
       detail: column.label,
     });
   };
-  const refuseLine = (item: { line: number }, code: LineRefusal) => {
+  const refuseLine = (item: { line: number }, refusal: AppError) => {
     failed += 1;
-    note({ line: item.line, column: "", value: "", message: "Refused", code });
+    note({
+      line: item.line,
+      column: refusal.detail ?? "",
+      value: "",
+      message: "Refused",
+      code: refusal.code,
+      ...(refusal.detail ? { detail: refusal.detail } : {}),
+    });
   };
+  /** A write whose refusal names the field another row's value is in. */
+  const taken = (write: Promise<string[]>) =>
+    write.catch((error: unknown) => {
+      throw valueTaken(writer.table, error);
+    });
   const context: WriteContext = {
     userId: input.userId,
     tableId: table.id,
@@ -1153,10 +1167,7 @@ export async function importIntoTable(
           batchContext(inserted + updated + count).events as {
             summary: SummaryEvent;
           },
-        report: (error) => {
-          failed += 1;
-          note(error);
-        },
+        refuse: refuseLine,
         onWritten: (more) => {
           input.onWritten?.({
             inserted: inserted + more.inserted,
@@ -1168,24 +1179,27 @@ export async function importIntoTable(
       updated += written.updated;
       ids = written.ids;
     } else {
-      ids = await writeWithinRule(
+      ids = await writeKeepingRest(
         inserts,
+        halves,
         async (part) => {
           // The whole batch's write, or its last row's, ends the batch;
           // a row written alone before it ends at its own line.
           const end = part.at(-1);
           const line = !end || end === inserts.at(-1) ? lastLine : end.line;
           const kept = inserted + part.length;
-          const written = await insertNativeBatch(
-            db,
-            writer,
-            {
-              ...batchContext(inserted + updated + part.length),
-              ...(noted
-                ? { also: (tx: AuditTx) => noted(tx, stateAt(line, kept)) }
-                : {}),
-            },
-            part.map((item) => item.values),
+          const written = await taken(
+            insertNativeBatch(
+              db,
+              writer,
+              {
+                ...batchContext(inserted + updated + part.length),
+                ...(noted
+                  ? { also: (tx: AuditTx) => noted(tx, stateAt(line, kept)) }
+                  : {}),
+              },
+              part.map((item) => item.values),
+            ),
           );
           inserted += written.length;
           input.onWritten?.({ inserted, updated });
@@ -1193,22 +1207,25 @@ export async function importIntoTable(
         },
         refuseLine,
       );
-      await writeWithinRule(
+      await writeKeepingRest(
         updates,
+        halves,
         async (part) => {
-          const written = await updateNativeBatch(
-            db,
-            writer,
-            {
-              ...batchContext(inserted + updated + part.length),
-              ...(noted
-                ? {
-                    also: (tx: AuditTx) =>
-                      noted(tx, stateAt(lastLine, inserted)),
-                  }
-                : {}),
-            },
-            part.map(({ rowId, values }) => ({ rowId, values })),
+          const written = await taken(
+            updateNativeBatch(
+              db,
+              writer,
+              {
+                ...batchContext(inserted + updated + part.length),
+                ...(noted
+                  ? {
+                      also: (tx: AuditTx) =>
+                        noted(tx, stateAt(lastLine, inserted)),
+                    }
+                  : {}),
+              },
+              part.map(({ rowId, values }) => ({ rowId, values })),
+            ),
           );
           updated += written.length;
           input.onWritten?.({ inserted, updated });
@@ -1242,47 +1259,48 @@ export async function importIntoTable(
   };
 }
 
-/** What refuses one line of a batch, and not the whole import. */
-type LineRefusal = "row_outside_rule" | "no_row";
+/** What is said of one row of a batch, and stops no import. */
+const ROW_REFUSALS =
+  /^(source_value_|source_write_refused|source_conflict|source_row_missing|invalid_cell|no_row|row_locked|row_outside_rule|value_duplicate)/;
+
+/** One row of a thousand is found in some ten writes, not a thousand. */
+function halves<Item>(part: readonly Item[]): Array<readonly Item[]> {
+  const middle = Math.ceil(part.length / 2);
+  return [part.slice(0, middle), part.slice(middle)];
+}
 
 /**
- * Writes a batch in one transaction. When a row rule refuses it, or a row
- * it changes was deleted since its key was found, nothing of it was kept:
- * its rows are written again one by one, so the lines refused are named
- * and the others kept. Returns each row's id, or undefined where it was
- * refused.
+ * Writes a batch, `write` keeping all of a part or none of it. A part
+ * refused for one of its rows (a value another row holds, a row rule, a row
+ * deleted or locked since its key was found) is written again in the parts
+ * `split` makes of it, in order, so the lines refused are named and the
+ * others kept; any other refusal stops the import. Returns each row's id,
+ * or undefined where it was refused.
  */
-async function writeWithinRule<Item>(
+async function writeKeepingRest<Item>(
   items: readonly Item[],
+  split: (part: readonly Item[]) => Array<readonly Item[]>,
   write: (part: readonly Item[]) => Promise<string[]>,
-  refuse: (item: Item, code: LineRefusal) => void,
+  refuse: (item: Item, refusal: AppError) => void,
 ): Promise<Array<string | undefined>> {
-  if (items.length === 0) return [];
+  const [first] = items;
+  if (first === undefined) return [];
   try {
     return await write(items);
   } catch (error) {
-    if (!lineRefusal(error)) throw error;
-  }
-  const ids: Array<string | undefined> = [];
-  for (const item of items) {
-    try {
-      const [id] = await write([item]);
-      ids.push(id);
-    } catch (error) {
-      const code = lineRefusal(error);
-      if (!code) throw error;
-      refuse(item, code);
-      ids.push(undefined);
+    if (!(error instanceof AppError) || !ROW_REFUSALS.test(error.code)) {
+      throw error;
+    }
+    if (items.length === 1) {
+      refuse(first, error);
+      return [undefined];
     }
   }
+  const ids: Array<string | undefined> = [];
+  for (const part of split(items)) {
+    ids.push(...(await writeKeepingRest(part, split, write, refuse)));
+  }
   return ids;
-}
-
-function lineRefusal(error: unknown): LineRefusal | undefined {
-  return error instanceof AppError &&
-    (error.code === "row_outside_rule" || error.code === "no_row")
-    ? error.code
-    : undefined;
 }
 
 /** A client's foreign keys, imported as the key each one holds. */
@@ -1313,17 +1331,12 @@ async function sealedRows(
   return new Set(rows.map((row) => row.rowId));
 }
 
-/** Rows rejected one by one: what the client refused is about the row. */
-const ROW_REFUSALS =
-  /^(source_value_|source_write_refused|invalid_cell|row_locked|row_outside_rule|source_conflict|source_row_missing)/;
-
 /**
  * Writes a batch of an import to a client's table (ADR 0028), through the
- * compared, recorded write path, `CLIENT_BATCH` rows a transaction. A
- * part the client refuses is written again row by row, so the refused
- * lines are named and the others kept; a refusal that is not about a row
- * (writes off, the source down) stops the import. Returns the id of each
- * insert, or undefined where it was refused.
+ * compared, recorded write path, `CLIENT_BATCH` rows a transaction. A part
+ * refused for one of its rows is written again row by row: each attempt
+ * leaves its trace in the rows' trail. Returns the id of each insert, or
+ * undefined where it was refused.
  */
 async function importIntoClientTable(
   db: Database,
@@ -1336,7 +1349,7 @@ async function importIntoClientTable(
       line: number;
     }>;
     summary: (count: number) => { summary: SummaryEvent };
-    report: (error: ImportError) => void;
+    refuse: (item: { line: number }, refusal: AppError) => void;
     /** Called once rows are committed, with this batch's count so far. */
     onWritten: (written: { inserted: number; updated: number }) => void;
   },
@@ -1350,77 +1363,43 @@ async function importIntoClientTable(
   const ids: Array<string | undefined> = [];
   const context = (count: number): ExternalWriteContext => ({
     ...input.context,
-    summary: input.summary(count).summary,
+    summary: input.summary(inserted + updated + count).summary,
   });
-  const refused = (line: number, error: AppError) =>
-    input.report({
-      line,
-      column: error.detail ?? "",
-      value: "",
-      message: "Refused",
-      code: error.code,
-      ...(error.detail ? { detail: error.detail } : {}),
-    });
-  const rowLevel = (error: unknown): error is AppError =>
-    error instanceof AppError && ROW_REFUSALS.test(error.code);
-  for (let index = 0; index < input.inserts.length; index += CLIENT_BATCH) {
-    const part = input.inserts.slice(index, index + CLIENT_BATCH);
-    try {
-      const written = await insertExternalRows(
-        db,
-        context(inserted + updated + part.length),
-        part.map((item) => item.values),
-      );
-      inserted += written.length;
-      ids.push(...written);
-      input.onWritten({ inserted, updated });
-    } catch (error) {
-      if (!rowLevel(error)) throw error;
-      for (const item of part) {
-        try {
-          const [id] = await insertExternalRows(
-            db,
-            context(inserted + updated + 1),
-            [item.values],
-          );
-          inserted += 1;
-          ids.push(id);
-          input.onWritten({ inserted, updated });
-        } catch (cause) {
-          if (!rowLevel(cause)) throw cause;
-          refused(item.line, cause);
-          ids.push(undefined);
-        }
-      }
-    }
-  }
-  for (let index = 0; index < input.updates.length; index += CLIENT_BATCH) {
-    const part = input.updates.slice(index, index + CLIENT_BATCH);
-    try {
-      updated += (
-        await updateExternalRows(
+  const rowByRow = <Item>(part: readonly Item[]) => part.map((item) => [item]);
+  for (const part of chunks(input.inserts, CLIENT_BATCH)) {
+    const written = await writeKeepingRest(
+      part,
+      rowByRow,
+      async (rows) => {
+        const made = await insertExternalRows(
           db,
-          context(inserted + updated + part.length),
-          part.map(({ rowId, values }) => ({ rowId, values })),
-        )
-      ).length;
-      input.onWritten({ inserted, updated });
-    } catch (error) {
-      if (!rowLevel(error)) throw error;
-      for (const item of part) {
-        try {
-          updated += (
-            await updateExternalRows(db, context(inserted + updated + 1), [
-              { rowId: item.rowId, values: item.values },
-            ])
-          ).length;
-          input.onWritten({ inserted, updated });
-        } catch (cause) {
-          if (!rowLevel(cause)) throw cause;
-          refused(item.line, cause);
-        }
-      }
-    }
+          context(rows.length),
+          rows.map((item) => item.values),
+        );
+        inserted += made.length;
+        input.onWritten({ inserted, updated });
+        return made;
+      },
+      input.refuse,
+    );
+    ids.push(...written);
+  }
+  for (const part of chunks(input.updates, CLIENT_BATCH)) {
+    await writeKeepingRest(
+      part,
+      rowByRow,
+      async (rows) => {
+        const changed = await updateExternalRows(
+          db,
+          context(rows.length),
+          rows.map(({ rowId, values }) => ({ rowId, values })),
+        );
+        updated += changed.length;
+        input.onWritten({ inserted, updated });
+        return changed;
+      },
+      input.refuse,
+    );
   }
   return { inserted, updated, ids };
 }

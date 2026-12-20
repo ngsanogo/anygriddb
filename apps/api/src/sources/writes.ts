@@ -53,6 +53,7 @@ import {
   TASKS,
 } from "../queue/jobs.js";
 import { assertRowsStayInRule, readByIds } from "../data/rows.js";
+import { chunks } from "../chunks.js";
 import { lostToCodePage } from "./kept-text.js";
 import { rowsWithin, type ReadBudget } from "../read-budget.js";
 import { HISTORY_PAGE } from "../trail-cursor.js";
@@ -102,14 +103,6 @@ type Action = "insert" | "update" | "delete";
 
 /** Rows locked and read at a time. */
 const CHUNK = 100;
-
-function chunks<T>(items: readonly T[]): T[][] {
-  const list: T[][] = [];
-  for (let start = 0; start < items.length; start += CHUNK) {
-    list.push(items.slice(start, start + CHUNK));
-  }
-  return list;
-}
 
 /** A synced table is a copy (ADR 0034): it is changed in its source. */
 function assertLive(context: ExternalWriteContext): void {
@@ -255,7 +248,7 @@ async function readRows(
   fields: readonly string[],
 ): Promise<Map<string, Record<string, unknown>>> {
   const found = new Map<string, Record<string, unknown>>();
-  for (const chunk of chunks(ids)) {
+  for (const chunk of chunks(ids, CHUNK)) {
     const rows = await run(
       buildReadRows(context.engine, {
         rowIds: chunk,
@@ -371,7 +364,7 @@ async function recordIntents(
   sourceId: string,
   intents: readonly Intent[],
 ): Promise<void> {
-  for (const chunk of chunks(intents)) {
+  for (const chunk of chunks(intents, CHUNK)) {
     await db
       .insertInto("externalWrites")
       .values(
@@ -400,7 +393,7 @@ async function recordSteps(
   db: Pick<Database, "insertInto">,
   steps: ReadonlyArray<{ writeId: string; step: Step; detail: unknown }>,
 ): Promise<void> {
-  for (const chunk of chunks(steps)) {
+  for (const chunk of chunks(steps, CHUNK)) {
     await db
       .insertInto("externalWriteSteps")
       .values(
@@ -528,7 +521,7 @@ async function readMarks(
 ): Promise<ReadonlyMap<string, string>> {
   const marks = new Map<string, string>();
   if (!watched) return marks;
-  for (const chunk of chunks(ids)) {
+  for (const chunk of chunks(ids, CHUNK)) {
     for (const row of await run(buildWatchMarks(table, watched, chunk))) {
       marks.set(String(row.id), String(row.m));
     }
@@ -763,7 +756,7 @@ export async function updateExternalRows(
         sourceId,
         intents,
         async (run, change) => {
-          for (const chunk of chunks(ids)) {
+          for (const chunk of chunks(ids, CHUNK)) {
             if (sideOnly) {
               const ensure = buildSideEnsure(table, chunk);
               if (ensure) await change(ensure);
@@ -973,7 +966,7 @@ export async function deleteExternalRows(
   const statements = ids.map((id) => buildExternalDelete(table, id));
   const intents: Intent[] = [];
   await written(db, context, sourceId, intents, async (run, change) => {
-    for (const chunk of chunks(ids)) {
+    for (const chunk of chunks(ids, CHUNK)) {
       await run(buildExternalLock(table, chunk));
     }
     const current = await readRows(context, run, ids, fields);
@@ -1193,7 +1186,7 @@ export async function settleExternalWrites(
         primary: true,
       });
       rows = new Map();
-      for (const chunk of chunks(ids)) {
+      for (const chunk of chunks(ids, CHUNK)) {
         for (const row of await readByIds(db, engine, chunk, "UTC")) {
           rows.set(row.id, row);
         }

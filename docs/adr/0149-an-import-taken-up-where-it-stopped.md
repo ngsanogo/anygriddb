@@ -26,8 +26,8 @@ which lines of the file were in, and to import the rest by hand.
    kept** in the transaction that writes them: the last line done, the
    rows added, and what it refused and reported of those lines. A batch
    that fails takes its note with it, so the note says exactly what is
-   in. A row written alone, when a rule refuses its batch, notes its own
-   line.
+   in. A part written alone, when one row of its batch is refused, notes
+   its own last line.
 3. **Tried again, it goes on after the lines it kept**, and its report
    counts each line once. **One by key is taken up from its start**:
    each line finds the row an earlier attempt wrote, and changes it

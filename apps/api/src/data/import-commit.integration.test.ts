@@ -23,6 +23,7 @@ import {
   rowsSource,
   type ImportSource,
 } from "./import-commit.js";
+import { transitionRow } from "./rows.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -50,12 +51,12 @@ describe("an import read as it is written", () => {
     await close?.();
   });
 
-  async function table(name: string) {
+  async function table(name: string, unique = false) {
     const { id } = await insertTable(db, owner, {
       baseId,
       name,
       columns: [
-        { label: "Code", fieldType: "text" },
+        { label: "Code", fieldType: "text", unique },
         { label: "Qty", fieldType: "number" },
         {
           label: "Stage",
@@ -444,6 +445,86 @@ describe("an import read as it is written", () => {
     expect(
       (await stored(target, ["code", "qty"])).map((row) => String(row.qty)),
     ).toEqual(Array.from({ length: 19 }, () => "2"));
+  });
+
+  it("refuses the lines whose value another row holds, and writes the others", async () => {
+    const target = await table("Once", true);
+    await importFile(target, "csv", "Code,Qty\nu7,0\n", { mapping: CODE_QTY });
+    // u7 is the table's already; line 902 gives again what line 3 gave.
+    const lines = Array.from({ length: 1_200 }, (_, index) =>
+      index === 900 ? "u1,2" : `u${String(index)},1`,
+    );
+    let writes = 0;
+    const result = await onDisk(
+      `Code,Qty\n${lines.join("\n")}\n`,
+      async (path) =>
+        importIntoTable(db, {
+          userId: owner,
+          table: target,
+          source: await fileSource(path, 500)(),
+          mapping: CODE_QTY,
+          addOptions: true,
+          canManage: true,
+          eventKey: `import:once-${suffix}`,
+          onWritten: () => {
+            writes += 1;
+          },
+        }),
+    );
+    expect(result).toMatchObject({ inserted: 1_198, failed: 2 });
+    expect(result.errors).toMatchObject([
+      { line: 9, column: "Code", code: "value_duplicate" },
+      { line: 902, column: "Code", code: "value_duplicate" },
+    ]);
+    expect(await stored(target, ["code"])).toHaveLength(1_199);
+    // A line is found by halves: some ten writes each, not five hundred.
+    expect(writes).toBeLessThan(30);
+
+    // A line that changes a row is held to it too: 0 is u7's quantity.
+    const byQty = await importFile(target, "csv", "Code,Qty\nu2,0\nfresh,3\n", {
+      mapping: CODE_QTY,
+      upsertSource: 1,
+    });
+    expect(byQty).toMatchObject({ inserted: 1, updated: 0, failed: 1 });
+    expect(byQty.errors).toMatchObject([
+      { line: 2, column: "Code", code: "value_duplicate" },
+    ]);
+  });
+
+  it("refuses the line of a row locked while it imports, and writes the others", async () => {
+    const target = await table("Locked meanwhile");
+    const csv = (qty: number) =>
+      `Code,Qty\n${Array.from({ length: 20 }, (_, index) => `l${String(index)},${String(qty)}`).join("\n")}\n`;
+    await importFile(target, "csv", csv(1), { mapping: CODE_QTY });
+    const result = await onDisk(csv(2), async (path) =>
+      importIntoTable(db, {
+        userId: owner,
+        table: target,
+        source: await fileSource(path, 500)(),
+        mapping: CODE_QTY,
+        upsertSource: 0,
+        addOptions: true,
+        canManage: true,
+        eventKey: `import:locked-${suffix}`,
+        onProgress: async (done) => {
+          if (done > 0) return;
+          const row = (await stored(target, ["id", "code"])).find(
+            ({ code }) => code === "l5",
+          );
+          for (const transitionKey of ["submit", "lock"]) {
+            await transitionRow(db, {
+              userId: owner,
+              role: "owner",
+              table: target,
+              rowId: String(row?.id),
+              transitionKey,
+            });
+          }
+        },
+      }),
+    );
+    expect(result).toMatchObject({ inserted: 0, updated: 19, failed: 1 });
+    expect(result.errors).toMatchObject([{ line: 7, code: "row_locked" }]);
   });
 
   it("refuses a NUL on its line and writes every other row", async () => {

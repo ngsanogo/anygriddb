@@ -35,9 +35,12 @@ describe("an import taken up where it stopped", () => {
   let close: (() => Promise<void>) | undefined;
   let owner = "";
   let table: TableRow;
+  let baseId = "";
   let jobId = "";
 
   const run = (options: {
+    table?: TableRow;
+    source?: ReturnType<typeof rowsSource>;
     resume?: ImportCheckpoint;
     checkpoint: (
       tx: AuditTx | Database,
@@ -73,12 +76,27 @@ describe("an import taken up where it stopped", () => {
       .executeTakeFirstOrThrow();
     return (job.checkpoint as { lines: ImportCheckpoint }).lines;
   };
-  const titles = async () =>
+  const titles = async (from = table) =>
     (
       await sql<{ title: string }>`select title from ${sql.table(
-        table.physicalName,
+        from.physicalName,
       )}`.execute(db)
     ).rows.map((row) => row.title);
+  const books = async (name: string, unique: boolean) => {
+    const { id } = await insertTable(db, owner, {
+      baseId,
+      name,
+      columns: [
+        { name: "title", label: "Title", fieldType: "text", unique },
+        { name: "n", label: "N", fieldType: "number" },
+      ],
+    });
+    return db
+      .selectFrom("dataTables")
+      .selectAll()
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+  };
 
   beforeAll(async () => {
     const created = await createTestDatabase("import_resume");
@@ -91,20 +109,8 @@ describe("an import taken up where it stopped", () => {
         .returning("id")
         .executeTakeFirstOrThrow()
     ).id;
-    const baseId = (await insertBase(db, owner, { name: "Library" })).id;
-    const { id } = await insertTable(db, owner, {
-      baseId,
-      name: "Books",
-      columns: [
-        { name: "title", label: "Title", fieldType: "text" },
-        { name: "n", label: "N", fieldType: "number" },
-      ],
-    });
-    table = await db
-      .selectFrom("dataTables")
-      .selectAll()
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
+    baseId = (await insertBase(db, owner, { name: "Library" })).id;
+    table = await books("Books", false);
     jobId = (
       await db
         .insertInto("jobs")
@@ -148,5 +154,50 @@ describe("an import taken up where it stopped", () => {
     expect(result.failed).toBe(refused.length);
     expect(result.errors.map((error) => error.line)).toEqual(refused);
     expect((await noted()).line).toBe(LINES + 1);
+  });
+
+  it("goes on from the part it kept of a batch a value already taken refused", async () => {
+    const once = await books("Books kept once", true);
+    // Lines 12 and 622 give a title an earlier line gave.
+    const taken = [12, 622];
+    const lines = Array.from({ length: 1_000 }, (_, index) => [
+      taken.includes(index + 2) ? "B-1" : `B-${String(index + 1)}`,
+      "1",
+    ]);
+    const source = rowsSource(["Title", "N"], lines);
+    // It stops in the second batch, once a part of it is kept.
+    await expect(
+      run({
+        table: once,
+        source,
+        checkpoint: async (tx, state) => {
+          await note(tx, state);
+          if (state.line > 800) throw new Error("the instance stopped");
+        },
+      }),
+    ).rejects.toThrow("the instance stopped");
+    const stood = await noted();
+    expect(stood.line).toBeGreaterThan(622);
+    expect(stood.line).toBeLessThan(1_001);
+    expect(stood.errors.map((error) => error.line)).toEqual(taken);
+    expect(await titles(once)).toHaveLength(stood.inserted);
+
+    const result = await run({
+      table: once,
+      source: rowsSource(["Title", "N"], lines),
+      resume: stood,
+      checkpoint: note,
+    });
+    expect(result).toMatchObject({ inserted: 998, failed: 2 });
+    expect(result.errors).toMatchObject(
+      taken.map((line) => ({
+        line,
+        column: "Title",
+        code: "value_duplicate",
+      })),
+    );
+    const kept = await titles(once);
+    expect(kept).toHaveLength(998);
+    expect(new Set(kept).size).toBe(998);
   });
 });
