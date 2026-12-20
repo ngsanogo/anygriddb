@@ -126,7 +126,7 @@ export function SessionsTab() {
               <tr>
                 {columns.header("account", t`Account`, "px-3 py-2")}
                 {columns.header("signedIn", t`Signed in`, "px-3 py-2")}
-                {columns.header("ends", t`Ends at the latest`, "px-3 py-2")}
+                {columns.header("ends", t`Ends if idle`, "px-3 py-2")}
                 <th className="px-3 py-2">
                   <span className="sr-only">{t`Actions`}</span>
                 </th>

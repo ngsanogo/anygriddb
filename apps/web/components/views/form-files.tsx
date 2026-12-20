@@ -5,7 +5,8 @@ import { useLingui } from "@lingui/react/macro";
 import { Paperclip, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useFormatBytes } from "../../lib/format-bytes";
-import { FileRefused, filesThatFit, type SentFile } from "../../lib/send-file";
+import { useFileRefusal } from "../../lib/file-refusal";
+import { filesThatFit, type SentFile } from "../../lib/send-file";
 
 /**
  * An attachment field of a form: files are sent one by one as they are
@@ -34,24 +35,7 @@ export function FormFiles({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-
-  function refusal(cause: unknown, name: string): string {
-    const reason = cause instanceof FileRefused ? cause.reason : "refused";
-    switch (reason) {
-      case "too_large":
-        return t`“${{ name }}” is too large`;
-      case "full":
-        return t`“${{ name }}” could not be kept: the storage an administrator allows is full`;
-      case "unavailable":
-        return t`“${{ name }}” could not be sent right now. Try again in a moment.`;
-      case "busy":
-        return t`Too many files are being sent right now. Try again in a moment.`;
-      case "too_many":
-        return t`Too many files were sent in a short time. Wait a minute, then try again.`;
-      default:
-        return t`“${{ name }}” could not be sent`;
-    }
-  }
+  const refusal = useFileRefusal("form");
 
   async function add(list: FileList) {
     const { fit, left } = filesThatFit([...list], files.length);

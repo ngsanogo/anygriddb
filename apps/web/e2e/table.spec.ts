@@ -782,7 +782,10 @@ test.describe("a table's rows", () => {
     await expect(
       page.getByText("1 row deleted", { exact: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page
+      .getByRole("region", { name: /^Notifications/ })
+      .getByRole("button", { name: "Undo", exact: true })
+      .click();
     await expect(names).toHaveText(["Bravo", "Alpha", "Alpha", "Charlie"]);
 
     // A row's link opens the table with the row's panel.
@@ -900,7 +903,7 @@ test.describe("a table's rows", () => {
     await page
       .locator("[data-sonner-toast]")
       .filter({ hasText: "1 row deleted" })
-      .getByRole("button", { name: "Cancel" })
+      .getByRole("button", { name: "Undo" })
       .first()
       .click();
     await why.fill("Needed after all");

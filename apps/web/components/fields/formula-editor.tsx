@@ -186,7 +186,7 @@ export default function FormulaEditor(props: {
 }) {
   const errorText = useErrorText();
   const limitText = useLimitText();
-  const { i18n } = useLingui();
+  const { i18n, t } = useLingui();
   const host = useRef<HTMLDivElement>(null);
   const statusId = useId();
   const limitsId = useId();
@@ -346,7 +346,7 @@ export default function FormulaEditor(props: {
               .filter(Boolean)
               .join(" "),
           }),
-          placeholder("{Prix} * {Quantité}"),
+          placeholder(`{${t`Price`}} * {${t`Quantity`}}`),
           sendText(echoes, (text) => changed(text)),
           theme,
         ],

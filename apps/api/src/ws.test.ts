@@ -120,6 +120,11 @@ describe("GridHub ordering", () => {
     socket.emit("message", JSON.stringify({ type: "unsubscribe", channel }));
     socket.emit("message", JSON.stringify({ type: "subscribe", channel }));
     await new Promise((resolve) => setTimeout(resolve, 80));
+    // Both subscriptions answered, however long a busy machine takes.
+    const subscribed = JSON.stringify({ type: "subscribed", channel });
+    await vi.waitFor(() => {
+      expect(sent.filter((text) => text === subscribed)).toHaveLength(2);
+    });
     deliver(`grid:${channel}`, JSON.stringify({ type: "stale", channel }));
     expect(sent.at(-1)).toBe(JSON.stringify({ type: "stale", channel }));
   });

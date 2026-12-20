@@ -645,6 +645,7 @@ function History({ row }: { row: RowItem }) {
       column.fieldType === "relation_many_to_many"
         ? linkedTitles(value, row[key as keyof RowItem])
         : undefined;
+    const kept = column.fieldType === "attachment" ? attachmentList(value) : [];
     const text = links
       ? [
           ...links.titles,
@@ -654,7 +655,14 @@ function History({ row }: { row: RowItem }) {
               ]
             : []),
         ].join(", ") || "∅"
-      : cellDisplay(value, column, locale, table.people) || "∅";
+      : kept.length > 0
+        ? kept
+            .map(({ key: stored, filename }) =>
+              // Deleted for good since, its name with it.
+              filename === stored ? t`a file no longer kept` : filename,
+            )
+            .join(", ")
+        : cellDisplay(value, column, locale, table.people) || "∅";
     return text.length > 280 ? `${text.slice(0, 280)}…` : text;
   };
   // Whether one field of a change can be put back alone.

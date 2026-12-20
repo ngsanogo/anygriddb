@@ -119,21 +119,25 @@ msgstr "“{field}”: with a comma for decimals, a point here reads two ways. W
 msgid "“{name}” cannot be imported: the sheet is empty, or has more than 200 columns."
 msgstr "“{name}” cannot be imported: the sheet is empty, or has more than 200 columns."
 
-#: components/views/form-files.tsx
+#: lib/file-refusal.ts
 msgid "“{name}” could not be kept: the storage an administrator allows is full"
 msgstr "“{name}” could not be kept: the storage an administrator allows is full"
 
-#: components/views/form-files.tsx
+#: lib/file-refusal.ts
 msgid "“{name}” could not be sent"
 msgstr "“{name}” could not be sent"
 
-#: components/views/form-files.tsx
+#: lib/file-refusal.ts
 msgid "“{name}” could not be sent right now. Try again in a moment."
 msgstr "“{name}” could not be sent right now. Try again in a moment."
 
-#: components/views/form-files.tsx
+#: lib/file-refusal.ts
 msgid "“{name}” is too large"
 msgstr "“{name}” is too large"
+
+#: lib/file-refusal.ts
+msgid "“{name}” was not kept. {reason}"
+msgstr "“{name}” was not kept. {reason}"
 
 #: components/fields/formula-docs.ts
 msgid "()"
@@ -1832,6 +1836,10 @@ msgstr "A file from that version is no longer stored"
 #: components/admin/limits-tab.tsx
 msgid "A file in a cell"
 msgstr "A file in a cell"
+
+#: components/record/record-panel.tsx
+msgid "a file no longer kept"
+msgstr "a file no longer kept"
 
 #: components/admin/limits-tab.tsx
 msgid "A file of people"
@@ -4329,9 +4337,7 @@ msgstr "Came back too late, or from another browser"
 #: components/table/color-rules-editor.tsx
 #: components/table/format-rules-editor.tsx
 #: components/table/new-row-dialog.tsx
-#: components/table/use-row-writes.ts
 #: lib/jobs.tsx
-#: lib/trash.tsx
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -6556,8 +6562,8 @@ msgid "Ends {when}"
 msgstr "Ends {when}"
 
 #: components/admin/sessions-tab.tsx
-msgid "Ends at the latest"
-msgstr "Ends at the latest"
+msgid "Ends if idle"
+msgstr "Ends if idle"
 
 #: components/table/filter-builder.tsx
 msgid "ends with"
@@ -7168,7 +7174,6 @@ msgstr "File storage"
 msgid "File sweep"
 msgstr "File sweep"
 
-#: components/fields/cell-editor.tsx
 #: lib/errors.ts
 msgid "File too large"
 msgstr "File too large"
@@ -11947,6 +11952,10 @@ msgstr "Previous period"
 msgid "Previous row"
 msgstr "Previous row"
 
+#: components/fields/formula-editor.tsx
+msgid "Price"
+msgstr "Price"
+
 #: components/fields/field-editor.tsx
 #: components/grid/grid-header.tsx
 #: components/views/gallery-view.tsx
@@ -12143,6 +12152,10 @@ msgstr "QR code"
 #: components/fields/code-image.tsx
 msgid "QR code of {value}"
 msgstr "QR code of {value}"
+
+#: components/fields/formula-editor.tsx
+msgid "Quantity"
+msgstr "Quantity"
 
 #: components/dashboards/widget-form.tsx
 #: components/views/timeline-view.tsx
@@ -17745,12 +17758,12 @@ msgid "Too many files are being read right now. Try again in a moment."
 msgstr "Too many files are being read right now. Try again in a moment."
 
 #: components/fields/cell-editor.tsx
-#: components/views/form-files.tsx
 #: lib/errors.ts
+#: lib/file-refusal.ts
 msgid "Too many files are being sent right now. Try again in a moment."
 msgstr "Too many files are being sent right now. Try again in a moment."
 
-#: components/views/form-files.tsx
+#: lib/file-refusal.ts
 msgid "Too many files were sent in a short time. Wait a minute, then try again."
 msgstr "Too many files were sent in a short time. Wait a minute, then try again."
 
@@ -18043,7 +18056,9 @@ msgid "Under the name, for everyone who opens the sign-in pages, before they sig
 msgstr "Under the name, for everyone who opens the sign-in pages, before they sign in: who the instance is for, whom to ask for an account."
 
 #: components/dashboards/dashboard-board.tsx
+#: components/table/use-row-writes.ts
 #: components/table/view-toolbar.tsx
+#: lib/trash.tsx
 msgid "Undo"
 msgstr "Undo"
 
@@ -18210,10 +18225,6 @@ msgstr "Update the row"
 #: components/table/import-page.tsx
 msgid "Update when “{name}” matches"
 msgstr "Update when “{name}” matches"
-
-#: components/fields/cell-editor.tsx
-msgid "Upload refused"
-msgstr "Upload refused"
 
 #: components/fields/field-meta.tsx
 #: components/fields/field-settings.tsx
