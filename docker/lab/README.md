@@ -28,15 +28,16 @@ starts both too ([below](#automated-tests)).
 
 ## Quick start
 
+From the repo root. `up.sh` writes `.env` and the certificates the engines
+start with, which `docker compose up` alone does not:
+
 ```bash
-cd docker/lab
-cp .env.example .env
-docker compose up -d
-docker compose --profile mssql --profile oracle up -d   # optional engines
-../../scripts/lab/seed.sh                    # what the sample suites read
-../../scripts/lab/seed.sh --lab              # and DVD Rental, World, Employees
-../../scripts/lab/seed.sh --adventureworks   # SQL Server only, ~210 MB download
-../../scripts/lab/seed.sh --wideworldimporters   # SQL Server only, ~120 MB
+./scripts/lab/up.sh                      # PostgreSQL, MySQL, MariaDB
+./scripts/lab/up.sh --mssql --oracle     # and the optional engines
+./scripts/lab/seed.sh                    # what the sample suites read
+./scripts/lab/seed.sh --lab              # and DVD Rental, World, Employees
+./scripts/lab/seed.sh --adventureworks   # SQL Server only, ~210 MB download
+./scripts/lab/seed.sh --wideworldimporters   # SQL Server only, ~120 MB
 ```
 
 Restore one SQL Server backup at a time (`--adventureworks`,
@@ -46,13 +47,6 @@ exhaust the memory the lab gives SQL Server.
 `seed.sh` first runs `scripts/lab/fetch-seeds.sh`, which downloads each
 dataset from its pinned upstream version into `seeds/` (not committed)
 and checks its SHA-256; a file that changed upstream stops the script.
-
-Or from the repo root:
-
-```bash
-./scripts/lab/up.sh
-./scripts/lab/seed.sh --all
-```
 
 ## Ports
 
