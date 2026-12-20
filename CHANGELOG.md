@@ -39,8 +39,6 @@ first.
   instance gives by default say so when they cannot be read.
 - What an account may do on a base, open in Administration, is read again when
   one of its roles changes there.
-- A row with more than 100 links in one field can be duplicated. The request
-  was refused.
 - The REST API's description says what `view` does on a list of records: its
   filter and its sort apply, and not its fields, which `fields` names.
 - The usage chart of Administration names the right days west of Greenwich,
@@ -51,6 +49,8 @@ first.
   hidden on that row, or held by the row's state, nor does a kanban a card,
   unless its rows are ordered by hand. A card refused by another stack keeps
   its place among the rows: it changed its order there.
+- A row with more than 100 links in one field can be duplicated. The request
+  was refused.
 
 ## 0.30.0 - 2026-12-20
 
