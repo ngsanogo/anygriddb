@@ -338,16 +338,10 @@ function SmtpSection() {
         title={t`Clear saved email?`}
         description={t`The instance falls back to environment variables, if any.`}
         confirmLabel={t`Clear`}
-        onConfirm={() =>
-          void (async () => {
-            try {
-              await trpc.admin.smtp.clear.mutate();
-              await refresh();
-            } catch (cause) {
-              toast.error(errorText(cause));
-            }
-          })()
-        }
+        onConfirm={async () => {
+          await trpc.admin.smtp.clear.mutate();
+          await refresh();
+        }}
       />
     </RuledSection>
   );
@@ -627,16 +621,10 @@ function OidcSection() {
         title={t`Clear saved OIDC?`}
         description={t`The instance falls back to environment variables, if any.`}
         confirmLabel={t`Clear`}
-        onConfirm={() =>
-          void (async () => {
-            try {
-              await trpc.admin.oidc.clear.mutate();
-              await refresh();
-            } catch (cause) {
-              toast.error(errorText(cause));
-            }
-          })()
-        }
+        onConfirm={async () => {
+          await trpc.admin.oidc.clear.mutate();
+          await refresh();
+        }}
       />
     </RuledSection>
   );
@@ -872,16 +860,10 @@ function SamlSection() {
         title={t`Clear saved SAML?`}
         description={t`The instance falls back to environment variables, if any.`}
         confirmLabel={t`Clear`}
-        onConfirm={() =>
-          void (async () => {
-            try {
-              await trpc.admin.saml.clear.mutate();
-              await refresh();
-            } catch (cause) {
-              toast.error(errorText(cause));
-            }
-          })()
-        }
+        onConfirm={async () => {
+          await trpc.admin.saml.clear.mutate();
+          await refresh();
+        }}
       />
     </RuledSection>
   );
@@ -1074,14 +1056,12 @@ function SyslogSection() {
         title={t`Remove the saved collector?`}
         description={t`Events stop going to it. One the instance's environment names stays in force.`}
         confirmLabel={t`Remove`}
-        onConfirm={() =>
-          void run(async () => {
-            await trpc.admin.syslog.clear.mutate();
-            setHost(null);
-            setPort(null);
-            await refresh();
-          })
-        }
+        onConfirm={async () => {
+          await trpc.admin.syslog.clear.mutate();
+          setHost(null);
+          setPort(null);
+          await refresh();
+        }}
       />
     </RuledSection>
   );
@@ -1219,16 +1199,10 @@ function SiemSection() {
         title={t`Clear SIEM webhook?`}
         description={t`No further auth events are posted until you configure it again.`}
         confirmLabel={t`Clear`}
-        onConfirm={() =>
-          void (async () => {
-            try {
-              await trpc.admin.siem.clear.mutate();
-              await refresh();
-            } catch (cause) {
-              toast.error(errorText(cause));
-            }
-          })()
-        }
+        onConfirm={async () => {
+          await trpc.admin.siem.clear.mutate();
+          await refresh();
+        }}
       />
     </RuledSection>
   );

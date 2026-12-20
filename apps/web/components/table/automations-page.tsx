@@ -2017,14 +2017,13 @@ export function AutomationsPage(props: {
           title={t`Delete the automation “${{ name: removing.name }}”?`}
           description={t`It stops at once. Its steps, the secrets it keeps, and the record of its runs go with it: a deleted automation cannot be brought back.`}
           confirmLabel={t`Delete`}
-          onConfirm={() =>
-            act(async () => {
-              await trpc.automations.delete.mutate({
-                automationId: removing.id,
-              });
-              if (removing.id === props.automationId) await at();
-            })
-          }
+          onConfirm={async () => {
+            await trpc.automations.delete.mutate({
+              automationId: removing.id,
+            });
+            if (removing.id === props.automationId) await at();
+            await refresh();
+          }}
         />
       ) : null}
     </div>

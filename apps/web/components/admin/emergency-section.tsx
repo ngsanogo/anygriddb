@@ -4,7 +4,6 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { RuledSection } from "../shell/notebook-page";
 import { ConfirmDialog } from "../shell/dialogs";
@@ -18,7 +17,6 @@ type Switch = "sessions" | "links" | "tokens";
  */
 export function EmergencySection() {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const settings = useQuery(api.admin.settings.queryOptions());
@@ -26,20 +24,15 @@ export function EmergencySection() {
   const linksOff = settings.data?.publicLinks === "off";
 
   /** `null` when the person gave the proof up: nothing was done. */
-  async function run(action: () => Promise<string | null>) {
-    try {
-      const done = await action();
-      if (done === null) return;
-      toast.success(done);
-      await Promise.all(
-        [api.admin.settings, api.admin.sessions, api.auth.instance].map(
-          (procedure) =>
-            queryClient.invalidateQueries({ queryKey: procedure.queryKey() }),
-        ),
-      );
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
+  /** Runs a switch, which answers what it did; its dialog says a refusal. */
+  async function run(action: () => Promise<string>) {
+    toast.success(await action());
+    await Promise.all(
+      [api.admin.settings, api.admin.sessions, api.auth.instance].map(
+        (procedure) =>
+          queryClient.invalidateQueries({ queryKey: procedure.queryKey() }),
+      ),
+    );
   }
 
   const rows: Array<{

@@ -129,7 +129,6 @@ export function AccountsTab({
   const manages =
     isAdmin || session.data?.instanceRoles.includes("account_manager") === true;
   const readsAll = useReadsAll();
-  const errorText = useErrorText();
   const [adding, setAdding] = useState(false);
   const [fromFile, setFromFile] = useState(false);
   const [text, setText] = useState(search.q ?? "");
@@ -190,21 +189,16 @@ export function AccountsTab({
       return next;
     });
   async function disableChosen(): Promise<void> {
-    try {
-      const { disabled, refused } = await trpc.admin.disableAccounts.mutate({
-        userIds: chosen,
-      });
-      setTicked(new Set());
-      setDisabling(false);
-      await list.refetch();
-      // The list says which are disabled; only what was refused is told.
-      if (refused > 0) {
-        toast.warning(
-          t`${disabled} disabled; ${refused} could not be: read the list again.`,
-        );
-      }
-    } catch (cause) {
-      toast.error(errorText(cause));
+    const { disabled, refused } = await trpc.admin.disableAccounts.mutate({
+      userIds: chosen,
+    });
+    setTicked(new Set());
+    await list.refetch();
+    // The list says which are disabled; only what was refused is told.
+    if (refused > 0) {
+      toast.warning(
+        t`${disabled} disabled; ${refused} could not be: read the list again.`,
+      );
     }
   }
   const actions = useAccountActions({ mails: list.data?.smtpReady ?? false });

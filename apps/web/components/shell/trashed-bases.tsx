@@ -3,15 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Database, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useTrackJob } from "../../lib/jobs";
 import { useTrashActions, useTrashDays } from "../../lib/trash";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
-import { ConfirmDialog } from "./dialogs";
+import { ConfirmDialog, Refused } from "./dialogs";
 import { LoadFailed } from "./load-failed";
 import { useLingui } from "@lingui/react/macro";
-import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
 
 type Entry = RouterOutputs["catalog"]["trashedBases"]["items"][number];
@@ -21,7 +19,6 @@ export function TrashedBases() {
   const { t } = useLingui();
   const when = useWhen();
   const days = useTrashDays();
-  const errorText = useErrorText();
   const api = useTRPC();
   const navigate = useNavigate();
   const { restore, refresh } = useTrashActions();
@@ -49,18 +46,15 @@ export function TrashedBases() {
   if (items.length === 0) return null;
 
   async function purge(entry: Entry, dropSchema?: string) {
-    let jobId: string | null;
-    try {
-      ({ jobId } = await trpc.catalog.purgeTrash.mutate({
-        baseId: entry.id,
-        items: [{ kind: "base", id: entry.id }],
-        ...(dropSchema ? { dropSchema } : {}),
-      }));
-    } catch (cause) {
-      toast.error(errorText(cause));
-      return;
-    }
-    if (!jobId) return;
+    const { jobId } = await trpc.catalog.purgeTrash.mutate({
+      baseId: entry.id,
+      items: [{ kind: "base", id: entry.id }],
+      ...(dropSchema ? { dropSchema } : {}),
+    });
+    if (jobId) void follow(entry, jobId);
+  }
+
+  async function follow(entry: Entry, jobId: string) {
     await trackJob(jobId, {
       label: t`Deleting ${{ name: entry.name }} permanently…`,
       onDone: () => ({ message: t`Base deleted permanently` }),
@@ -134,15 +128,11 @@ export function TrashedBases() {
           onConfirm={() => {
             const typed = schemaName.trim();
             if (typed && typed !== purging.homeSchema) {
-              toast.error(
+              throw new Refused(
                 t`That is not the schema's name, so the base was not deleted.`,
               );
-              return false;
             }
-            void purge(
-              purging,
-              typed && typed === purging.homeSchema ? typed : undefined,
-            );
+            return purge(purging, typed || undefined);
           }}
         >
           {session.data?.isAdmin && purging.homeSchema ? (
