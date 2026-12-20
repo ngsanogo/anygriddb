@@ -602,6 +602,8 @@ export function isErrorCode(value: unknown): value is ErrorCode {
 export class AppError extends Error {
   readonly code: ErrorCode;
   readonly detail: string | undefined;
+  /** The record of a batch it refuses, by its place from 0 (`eachRecord`). */
+  record: number | undefined;
 
   /** `new AppError(code)`, `(code, detail)`, `(code, { cause })`, or all three. */
   constructor(
@@ -705,18 +707,43 @@ export function signOnRefusal(error: unknown): SignOnRefusal {
   return SIGN_ON_REFUSALS.find((code) => code === error.code) ?? "sso_refused";
 }
 
-/** What a client receives about a failure: its code, detail, and message. */
+/**
+ * Runs `check` on each record of a batch, so that a refusal says which one
+ * it is about. One that already says keeps its answer.
+ */
+export function eachRecord<Item, Result>(
+  records: readonly Item[],
+  check: (record: Item, index: number) => Result,
+): Result[] {
+  return records.map((record, index) => {
+    try {
+      return check(record, index);
+    } catch (error) {
+      if (error instanceof AppError) error.record ??= index;
+      throw error;
+    }
+  });
+}
+
+/**
+ * What a client receives about a failure: its code, detail, message, and the
+ * record of a batch it is about.
+ */
 export type PublicError = {
   code: ErrorCode;
   detail?: string;
+  record?: number;
   message: string;
 };
 
 export function publicError(error: unknown): PublicError {
   if (error instanceof AppError) {
-    return error.detail === undefined
-      ? { code: error.code, message: error.message }
-      : { code: error.code, detail: error.detail, message: error.message };
+    return {
+      code: error.code,
+      ...(error.detail === undefined ? {} : { detail: error.detail }),
+      ...(error.record === undefined ? {} : { record: error.record }),
+      message: error.message,
+    };
   }
   return { code: "internal_error", message: "Internal error" };
 }
