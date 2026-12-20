@@ -100,6 +100,12 @@ otherwise in yours. In the hour that comes twice when clocks go back, the
 second passage is written as a text with its offset, `2026-10-25 02:30 +01:00`,
 so that it comes back as it was.
 
+A cell of a workbook brings what it shows: a time alone, `8:30` or `26:15`,
+is a duration; `20%` is 20, as when it is typed; a code keeps its zeros,
+`01000`; a formula brings the result the file holds. An exported workbook
+shows durations, percentages and amounts as the grid does, in cells that
+still add up. CSV and JSON carry the stored value, a duration in seconds.
+
 ## A database you already run
 
 AnyGridDB can show the tables of a PostgreSQL, MySQL, MariaDB, SQL Server,

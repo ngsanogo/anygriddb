@@ -29,8 +29,10 @@ import {
 import { READ_PLACES } from "./import-isolated.js";
 import { uploadSlots } from "./upload-slots.js";
 import { withAudit } from "./data/audit-context.js";
+import { insertComputed } from "./data/computed.js";
 import { loadEngine } from "./data/engine.js";
 import { insertRows } from "./data/rows.js";
+import { addRelation, setLinks } from "./data/relations.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import { readSettings, writeSettings } from "./settings.js";
 import { createTestDatabase } from "./test-database.js";
@@ -54,11 +56,14 @@ describe("an export under a search", () => {
       .executeTakeFirstOrThrow();
   }
 
-  async function write(tableId: string, rows: Array<Record<string, string>>) {
+  async function write(
+    tableId: string,
+    rows: Array<Record<string, string | number>>,
+  ) {
     const { engine, rows: catalog } = await loadEngine(db, tableId, () => true);
     const physical = catalog.tables.find((item) => item.id === tableId);
     if (!physical) throw new Error("no table");
-    await insertRows(
+    return insertRows(
       db,
       engine,
       {
@@ -183,6 +188,106 @@ describe("an export under a search", () => {
     // The team the page hides is not in the file, and its rows come in
     // the page's own order.
     expect(lines).toEqual(["Title", "Cy", "Ann"]);
+  });
+
+  it("writes a workbook's cells as the grid shows them, a rollup's durations too", async () => {
+    const teams = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Teams",
+        columns: [{ name: "name", label: "Name", fieldType: "text" }],
+      })
+    ).id;
+    const shifts = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Shifts",
+        columns: [
+          { name: "worked", label: "Worked", fieldType: "duration" },
+          {
+            name: "share",
+            label: "Share",
+            fieldType: "number",
+            config: { number: { style: "percent", precision: 1 } },
+          },
+        ],
+      })
+    ).id;
+    await addRelation(db, owner, {
+      tableId: shifts,
+      name: "team",
+      label: "Team",
+      kind: "one_to_many",
+      targetTableId: teams,
+      twoWay: true,
+      inverseLabel: "Shifts",
+      inverseName: "shifts",
+    });
+    await insertComputed(
+      db,
+      owner,
+      {
+        tableId: teams,
+        name: "total",
+        label: "Total",
+        relation: "shifts",
+        target: "worked",
+        fn: "sum",
+      },
+      () => true,
+    );
+    const [north = ""] = await write(teams, [{ name: "North" }]);
+    const made = await write(shifts, [
+      { worked: 5400, share: "12.5" },
+      { worked: 86_400, share: "7" },
+    ]);
+    const { engine } = await loadEngine(db, shifts, () => true);
+    const team = engine.table.columns.find((field) => field.name === "team");
+    if (!team) throw new Error("no link");
+    for (const rowId of made) {
+      await setLinks(db, engine, {
+        userId: owner,
+        tableId: shifts,
+        physicalName: engine.table.physicalName,
+        column: team,
+        rowId,
+        targetIds: [north],
+        reason: null,
+      });
+    }
+
+    /** A column's cells in the table's workbook: what each holds and shows. */
+    async function cells(tableId: string, label: string) {
+      const path = join(folder, `${randomBytes(4).toString("hex")}.xlsx`);
+      await exportTable(
+        { db },
+        { userId: owner, bindings: await loadBindings(db, owner) },
+        await table(tableId),
+        { format: "xlsx" },
+        { path, maxRows: 100 },
+      );
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.readFile(path);
+      const sheet = workbook.worksheets[0];
+      const headers = sheet?.getRow(1).values as unknown[];
+      const column = sheet?.getColumn(headers.indexOf(label));
+      const found: Array<[unknown, string]> = [];
+      column?.eachCell(({ value, numFmt }, line) => {
+        if (line > 1) found.push([value, numFmt]);
+      });
+      return found;
+    }
+    const elapsed = (seconds: number) =>
+      new Date(Date.UTC(1899, 11, 30) + seconds * 1000);
+    expect(await cells(shifts, "Worked")).toEqual([
+      [elapsed(5400), "[h]:mm"],
+      [elapsed(86_400), "[h]:mm"],
+    ]);
+    expect(await cells(shifts, "Share")).toEqual([
+      [0.125, "#,##0.0%"],
+      [0.07, "#,##0.0%"],
+    ]);
+    expect(await cells(teams, "Total")).toEqual([[elapsed(91_800), "[h]:mm"]]);
   });
 
   it("makes a file of no row when nothing is found", async () => {

@@ -328,6 +328,134 @@ describe("exportWriter", () => {
     expect(workbook.worksheets[0]?.getCell("A2").value).toBe("12");
   });
 
+  /** A field's one value in a workbook, as its cell holds and shows it. */
+  async function cellOf(
+    field: Parameters<typeof exportWriter>[3][number],
+    value: unknown,
+  ) {
+    const bytes = await writtenOne("xlsx", [field], { [field.name]: value });
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(bytes as unknown as ArrayBuffer);
+    const cell = workbook.worksheets[0]?.getCell("A2");
+    const read = cellsOf((await readImport("xlsx", bytes)).rows);
+    return { value: cell?.value, shows: cell?.numFmt, imports: read[0]?.[0] };
+  }
+
+  it("writes a duration as hours, which import back to the thousandth", async () => {
+    const worked = { ...column("n", "N", "duration"), kind: "number" as const };
+    const long = { ...worked, config: { durationFormat: "h:mm:ss" as const } };
+    expect(await cellOf(worked, 5400)).toMatchObject({
+      shows: "[h]:mm",
+      imports: "1:30",
+    });
+    expect(await cellOf(worked, 363_600)).toMatchObject({ imports: "101:00" });
+    // The grid shows 1:30 of it, and a CSV saved from the sheet would too.
+    expect(await cellOf(worked, 5425)).toMatchObject({
+      shows: "[h]:mm:ss",
+      imports: "1:30:25",
+    });
+    expect(await cellOf(long, 94_500)).toMatchObject({
+      shows: "[h]:mm:ss",
+      imports: "26:15",
+    });
+    expect(await cellOf(worked, 5400.5)).toMatchObject({
+      shows: "[h]:mm:ss.000",
+      imports: "1:30:00.500",
+    });
+    // What a rollup adds up comes as a decimal's text.
+    const total = { ...column("n", "N", "rollup"), kind: "number" as const };
+    expect(await cellOf({ ...total, duration: "h:mm" }, "94500.25")).toEqual({
+      value: expect.any(Date) as Date,
+      shows: "[h]:mm",
+      imports: "26:15",
+    });
+  });
+
+  it("writes a mean as a number, its digits past a sheet's rounded", async () => {
+    const mean = (config: object, duration?: string) => ({
+      ...column("n", "N", "rollup"),
+      kind: "number" as const,
+      config,
+      ...(duration ? { duration } : {}),
+    });
+    const text = "5400.33333333333333333333";
+    expect(await cellOf(mean({}, "h:mm"), text)).toEqual({
+      value: expect.any(Date) as Date,
+      shows: "[h]:mm",
+      imports: "1:30",
+    });
+    const percent = { number: { style: "percent" } };
+    expect(await cellOf(mean(percent), "33.33333333333333333333")).toEqual({
+      value: expect.closeTo(1 / 3, 14) as number,
+      shows: "#,##0.0#########%",
+      imports: "33.333333333333336",
+    });
+    const small = "-0.1234567890123456";
+    expect((await cellOf(mean({}), small)).value).toBe(Number(small));
+    // A sum of whole numbers is exact, or stays a text.
+    expect((await cellOf(mean({}), "1234567890123456")).value).toBe(
+      "1234567890123456",
+    );
+    expect((await cellOf(mean({}), "1234567890123456.5")).value).toBe(
+      "1234567890123456.5",
+    );
+  });
+
+  it("writes a percentage as one, which imports back digit for digit", async () => {
+    const share = (number: object) => ({
+      ...column("n", "N", "number"),
+      kind: "number" as const,
+      config: { number: { style: "percent" as const, ...number } },
+    });
+    for (const text of ["7", "12.5", "-0.35", "100", "0", "33.3333333333333"]) {
+      const cell = await cellOf(share({}), text);
+      // As the grid shows it: `7%`, and `12.5%`.
+      expect(cell).toMatchObject({
+        shows: Number.isInteger(Number(text)) ? "#,##0%" : "#,##0.0#########%",
+        imports: text,
+      });
+      expect(cell.value).toBe(Number(text) === 0 ? 0 : Number(`${text}e-2`));
+    }
+    expect(await cellOf(share({ precision: 0 }), "20.00")).toEqual({
+      value: 0.2,
+      shows: "#,##0%",
+      imports: "20",
+    });
+  });
+
+  it("writes an amount with its currency, and a number with its decimals", async () => {
+    const amount = (number: object) => ({
+      ...column("n", "N", "number"),
+      kind: "number" as const,
+      config: { number },
+    });
+    const shows = async (number: object) =>
+      (await cellOf(amount(number), "1250.5")).shows;
+    const currency = { style: "currency" };
+    expect(await shows(currency)).toBe("#,##0.00########\\ [$€]");
+    expect(await shows({ ...currency, currency: "USD", precision: 2 })).toBe(
+      "#,##0.00\\ [$US$]",
+    );
+    expect(await shows({ ...currency, currency: "JPY" })).toBe(
+      "#,##0.0#########\\ [$JP¥]",
+    );
+    const yen = amount({ ...currency, currency: "JPY" });
+    expect((await cellOf(yen, "1250")).shows).toBe("#,##0\\ [$JP¥]");
+    expect(await shows({ precision: 3, thousands: false })).toBe("0.000");
+    // The value stays whole under what its format shows of it.
+    expect(
+      await cellOf(
+        amount({ ...currency, currency: "CHF", precision: 0 }),
+        "1.25",
+      ),
+    ).toEqual({ value: 1.25, shows: "#,##0\\ [$CHF]", imports: "1.25" });
+    // A field that asks for nothing, and a number a sheet would round.
+    expect(await shows({})).toBeUndefined();
+    expect(await cellOf(amount(currency), "1234567890123456.5")).toMatchObject({
+      imports: "1234567890123456.5",
+    });
+  });
+
   it("writes a workbook that imports back", async () => {
     const bytes = await written("xlsx", [rows.slice(0, 1), rows.slice(1)]);
     const read = await readImport("xlsx", bytes);

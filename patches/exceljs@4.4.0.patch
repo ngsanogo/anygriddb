@@ -1,3 +1,17 @@
+diff --git a/lib/doc/cell.js b/lib/doc/cell.js
+index 251dded279c49e9289e235fc68da3ec3b575f877..e7f774d3fe378bd121bc41f7b3445208006e214f 100644
+--- a/lib/doc/cell.js
++++ b/lib/doc/cell.js
+@@ -750,7 +750,8 @@ class FormulaValue {
+     const copy = {};
+     const cp = name => {
+       const value = model[name];
+-      if (value) {
++      // A formula's result may be 0 or FALSE.
++      if (value !== undefined) {
+         copy[name] = value;
+       }
+     };
 diff --git a/lib/stream/xlsx/workbook-reader.js b/lib/stream/xlsx/workbook-reader.js
 index 0d3afd62a54ebc566ac430a0741c9d51f8b12888..d1b14f3e011d0b8899af1cf9f9cbdd4dabcc146f 100644
 --- a/lib/stream/xlsx/workbook-reader.js
@@ -91,6 +105,140 @@ index 0d3afd62a54ebc566ac430a0741c9d51f8b12888..d1b14f3e011d0b8899af1cf9f9cbdd4d
      }
    }
  
+diff --git a/lib/stream/xlsx/worksheet-reader.js b/lib/stream/xlsx/worksheet-reader.js
+index 8cecd5c17743d1806768d805e1608ddde1879216..33afce3605a4db31e8383413b3b3d5b27dbc6d2a 100644
+--- a/lib/stream/xlsx/worksheet-reader.js
++++ b/lib/stream/xlsx/worksheet-reader.js
+@@ -9,6 +9,33 @@ const Dimensions = require('../../doc/range');
+ const Row = require('../../doc/row');
+ const Column = require('../../doc/column');
+ 
++/**
++ * What a cell holds, by the type its file gives it: a formula's result as any
++ * other value. A number stays one, whatever its format shows of it.
++ */
++function typedValue(type, text, sharedStrings) {
++  switch (type) {
++    case 's': {
++      const index = parseInt(text, 10);
++      return sharedStrings ? sharedStrings[index] : {sharedString: index};
++    }
++    case 'inlineStr':
++    case 'str':
++      return utils.xmlDecode(text);
++    case 'e':
++      return {error: text};
++    case 'b':
++      return parseInt(text, 10) !== 0;
++    case 'd': {
++      // Written as ISO 8601 has it. No zone: what the cell shows.
++      const date = new Date(/T[^Z+-]+$/.test(text) ? `${text}Z` : text);
++      return Number.isNaN(date.getTime()) ? text : date;
++    }
++    default:
++      return parseFloat(text);
++  }
++}
++
+ class WorksheetReader extends EventEmitter {
+   constructor({workbook, id, iterator, options}) {
+     super();
+@@ -141,7 +168,7 @@ class WorksheetReader extends EventEmitter {
+     }
+ 
+     // references
+-    const {sharedStrings, styles, properties} = this.workbook;
++    const {sharedStrings, styles} = this.workbook;
+ 
+     // xml position
+     let inCols = false;
+@@ -215,11 +242,16 @@ class WorksheetReader extends EventEmitter {
+                 }
+                 break;
+               case 'is':
+-              case 't':
+                 if (c) {
+                   current = c.v = {text: ''};
+                 }
+                 break;
++              case 't':
++                // A text in several formats comes as several of these.
++                if (c) {
++                  current = c.v = c.v || {text: ''};
++                }
++                break;
+               case 'mergeCell':
+                 break;
+               default:
+@@ -280,63 +312,20 @@ class WorksheetReader extends EventEmitter {
+                 if (row && c) {
+                   const address = colCache.decodeAddress(c.ref);
+                   const cell = row.getCell(address.col);
+-                  if (c.s) {
+-                    const style = styles.getStyleModel(c.s);
+-                    if (style) {
+-                      cell.style = style;
+-                    }
+-                  }
++                  // Its own style alone: a cell that names none has the first,
++                  // whatever its row's is.
++                  cell.style = (c.s && styles.getStyleModel(c.s)) || {};
+ 
+                   if (c.f) {
+                     const cellValue = {
+                       formula: c.f.text,
+                     };
+                     if (c.v) {
+-                      if (c.t === 'str') {
+-                        cellValue.result = utils.xmlDecode(c.v.text);
+-                      } else {
+-                        cellValue.result = parseFloat(c.v.text);
+-                      }
++                      cellValue.result = typedValue(c.t, c.v.text, sharedStrings);
+                     }
+                     cell.value = cellValue;
+                   } else if (c.v) {
+-                    switch (c.t) {
+-                      case 's': {
+-                        const index = parseInt(c.v.text, 10);
+-                        if (sharedStrings) {
+-                          cell.value = sharedStrings[index];
+-                        } else {
+-                          cell.value = {
+-                            sharedString: index,
+-                          };
+-                        }
+-                        break;
+-                      }
+-
+-                      case 'inlineStr':
+-                      case 'str':
+-                        cell.value = utils.xmlDecode(c.v.text);
+-                        break;
+-
+-                      case 'e':
+-                        cell.value = {error: c.v.text};
+-                        break;
+-
+-                      case 'b':
+-                        cell.value = parseInt(c.v.text, 10) !== 0;
+-                        break;
+-
+-                      default:
+-                        if (utils.isDateFmt(cell.numFmt)) {
+-                          cell.value = utils.excelToDate(
+-                            parseFloat(c.v.text),
+-                            properties.model && properties.model.date1904
+-                          );
+-                        } else {
+-                          cell.value = parseFloat(c.v.text);
+-                        }
+-                        break;
+-                    }
++                    cell.value = typedValue(c.t, c.v.text, sharedStrings);
+                   }
+                   if (hyperlinks) {
+                     const hyperlink = hyperlinks[c.ref];
 diff --git a/lib/utils/iterate-stream.js b/lib/utils/iterate-stream.js
 index 08b974e9a1425d85a96f30eb7869920ed8644b80..b07d82fec46f11cf7f4804e8361636ede99b0f77 100644
 --- a/lib/utils/iterate-stream.js
@@ -105,3 +253,30 @@ index 08b974e9a1425d85a96f30eb7869920ed8644b80..b07d82fec46f11cf7f4804e8361636ed
      ended = true;
      resolveStreamEndedPromise();
    });
+diff --git a/lib/xlsx/xform/book/workbook-properties-xform.js b/lib/xlsx/xform/book/workbook-properties-xform.js
+index c7c16d740b2cd419d0c5c7baedf4c88a840117f1..4f7c5c8cdaec4892b82fce23f96a918f48343c53 100644
+--- a/lib/xlsx/xform/book/workbook-properties-xform.js
++++ b/lib/xlsx/xform/book/workbook-properties-xform.js
+@@ -12,7 +12,7 @@ class WorksheetPropertiesXform extends BaseXform {
+   parseOpen(node) {
+     if (node.name === 'workbookPr') {
+       this.model = {
+-        date1904: node.attributes.date1904 === '1',
++        date1904: ['1', 'true'].includes(node.attributes.date1904),
+       };
+       return true;
+     }
+diff --git a/lib/xlsx/xform/style/numfmt-xform.js b/lib/xlsx/xform/style/numfmt-xform.js
+index 710feb47834918a6ec509fce235efad02689bf8c..b96ae22c742ce86a47cd825eb879c4fc17ae8e6a 100644
+--- a/lib/xlsx/xform/style/numfmt-xform.js
++++ b/lib/xlsx/xform/style/numfmt-xform.js
+@@ -37,7 +37,8 @@ class NumFmtXform extends BaseXform {
+       case 'numFmt':
+         this.model = {
+           id: parseInt(node.attributes.numFmtId, 10),
+-          formatCode: node.attributes.formatCode.replace(/[\\](.)/g, '$1'),
++          // As written: a letter after a backslash is a text, no symbol.
++          formatCode: node.attributes.formatCode,
+         };
+         return true;
+       default:
