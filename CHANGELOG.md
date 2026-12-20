@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A base's activity names, in an edit, only the fields its reader sees on every
+  row. A field a rule shows them on some rows only was named on the others
+  too, with when it changed, and counted in a burst of edits. The row's own
+  history, which leaves it out where it is hidden, tells the rest.
+
 ## 0.31.0 - 2026-12-21
 
 **If a script calls the import routes**, have it read the new codes of a
