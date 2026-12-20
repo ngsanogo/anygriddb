@@ -15,6 +15,7 @@ import {
   type FieldType,
 } from "@anygriddb/core";
 import { randomBytes } from "node:crypto";
+import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { withAudit, type AuditTx } from "../data/audit-context.js";
 import { uniqueLabel } from "../data/relations.js";
@@ -562,8 +563,8 @@ type RefreshResult = {
  * column's type, list of values, and rights, under the same name, so views
  * and formulas keep it; a field whose column is gone goes to the trash, as
  * it would break every read. The primary key follows too: without one,
- * writes stop. A table it links to that lost a column is brought in line
- * with it: a field here may read that column.
+ * writes stop. A table it reads through its links that lost a column is
+ * brought in line with it: a field here may read that column.
  */
 export async function refreshExposedTable(
   deps: SourceDeps,
@@ -581,19 +582,88 @@ export async function refreshExposedTable(
 }
 
 /**
- * The tables of the same source that a table's fields link to, and that
- * have a field whose column the client's table no longer has. One that is
- * gone whole is left: no refresh brings it back.
+ * The tables a table's reads reach: those its links name, from either side,
+ * and, through them, those the lookups and the rollups there read in turn.
+ */
+async function reachedFrom(db: Database, tableId: string): Promise<string[]> {
+  const { baseId } = await db
+    .selectFrom("dataTables")
+    .select("baseId")
+    .where("id", "=", tableId)
+    .executeTakeFirstOrThrow();
+  const columns = await db
+    .selectFrom("dataColumns as c")
+    .innerJoin("dataTables as t", "t.id", "c.tableId")
+    .leftJoin("relations as r", (join) =>
+      join.on((eb) =>
+        eb.or([
+          eb("r.fromColumnId", "=", eb.ref("c.id")),
+          eb("r.inverseColumnId", "=", eb.ref("c.id")),
+        ]),
+      ),
+    )
+    .leftJoin("dataColumns as link", "link.id", "r.fromColumnId")
+    .select((eb) => [
+      "c.tableId",
+      "c.name",
+      "c.config",
+      eb
+        .case()
+        .when("r.fromColumnId", "=", eb.ref("c.id"))
+        .then(eb.ref("r.toTableId"))
+        .else(eb.ref("link.tableId"))
+        .end()
+        .as("leadsTo"),
+    ])
+    .where("t.baseId", "=", baseId)
+    .where("t.deletedAt", "is", null)
+    .where("c.deletedAt", "is", null)
+    .where((eb) =>
+      eb.or([
+        eb("r.id", "is not", null),
+        eb("c.fieldType", "in", ["lookup", "rollup"]),
+      ]),
+    )
+    .execute();
+  const leads = new Map(
+    columns.flatMap(({ tableId: own, name, leadsTo }) =>
+      leadsTo ? [[`${own}:${name}`, leadsTo] as const] : [],
+    ),
+  );
+  // The links a lookup or a rollup goes by, and those it reads at their end.
+  const read = new Set<string>();
+  for (const { tableId: own, config } of columns) {
+    const { relation, target } = config as Partial<Record<string, unknown>>;
+    if (typeof relation !== "string") continue;
+    read.add(`${own}:${relation}`);
+    const there = leads.get(`${own}:${relation}`);
+    if (there && typeof target === "string") read.add(`${there}:${target}`);
+  }
+  const reached = new Set([tableId]);
+  // A table added as it goes is gone through in its turn.
+  for (const from of reached) {
+    for (const [link, to] of leads) {
+      if (!link.startsWith(`${from}:`)) continue;
+      if (from === tableId || read.has(link)) reached.add(to);
+    }
+  }
+  reached.delete(tableId);
+  return [...reached];
+}
+
+/**
+ * The tables of the same source that a table's reads reach, and that have a
+ * field whose column the client's table no longer has. One that is gone
+ * whole is left: no refresh brings it back.
  */
 async function linkedWithout(
   deps: SourceDeps,
   tableId: string,
 ): Promise<string[]> {
+  const reached = await reachedFrom(deps.db, tableId);
+  if (reached.length === 0) return [];
   const fields = await deps.db
-    .selectFrom("relations as r")
-    .innerJoin("dataColumns as link", "link.id", "r.fromColumnId")
-    .innerJoin("dataTables as own", "own.id", "link.tableId")
-    .innerJoin("dataTables as t", "t.id", "r.toTableId")
+    .selectFrom("dataTables as t")
     .innerJoin("dataColumns as c", "c.tableId", "t.id")
     .select([
       "t.id",
@@ -604,13 +674,12 @@ async function linkedWithout(
       "t.physicalName as table",
       "c.physicalName",
     ])
-    .distinct()
-    .where("link.tableId", "=", tableId)
-    .where("link.deletedAt", "is", null)
-    .where("t.id", "!=", tableId)
+    .where("t.id", "in", reached)
     .where("t.storage", "=", "external")
     .where("t.deletedAt", "is", null)
-    .whereRef("t.sourceId", "=", "own.sourceId")
+    .where("t.sourceId", "=", (eb) =>
+      eb.selectFrom("dataTables").select("sourceId").where("id", "=", tableId),
+    )
     .where("c.deletedAt", "is", null)
     .where("c.externalType", "is not", null)
     .where("c.externalSide", "=", false)

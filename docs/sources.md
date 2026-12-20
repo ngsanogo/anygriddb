@@ -387,7 +387,7 @@ grid that says the table changed. A new column becomes a field, and a link
 when the table its foreign key names is exposed. A column whose type changed
 changes its field; the lists of an enumeration or a check constraint follow.
 A dropped column's field goes to the trash, in the table and in those it
-links to. A new primary key is followed; without one, the table becomes
+reads through its links, however far. A new primary key is followed; without one, the table becomes
 read-only.
 
 A table dropped or renamed there, or that the source's account may no longer
