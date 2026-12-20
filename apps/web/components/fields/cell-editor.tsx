@@ -750,6 +750,7 @@ function SelectEditor({
   column,
   row,
   multiple,
+  initialText,
   onDone,
 }: EditorProps & { multiple: boolean }) {
   const { t } = useLingui();
@@ -885,6 +886,7 @@ function SelectEditor({
         listLabel={column.label}
         inputValue={query}
         onInputChange={setQuery}
+        typed={initialText}
         filter
         options={options}
         selectionMode={multiple ? "multiple" : "single"}
@@ -896,7 +898,7 @@ function SelectEditor({
   );
 }
 
-function UserEditor({ column, row, onDone }: EditorProps) {
+function UserEditor({ column, row, initialText, onDone }: EditorProps) {
   const { t } = useLingui();
   const { updateCells, people, peopleFailed } = useTable();
   const [query, setQuery] = useState("");
@@ -940,6 +942,7 @@ function UserEditor({ column, row, onDone }: EditorProps) {
         listLabel={column.label}
         inputValue={query}
         onInputChange={setQuery}
+        typed={initialText}
         filter
         options={options}
         selectionMode={multiple ? "multiple" : "single"}
@@ -958,7 +961,7 @@ function UserEditor({ column, row, onDone }: EditorProps) {
 /** The option that creates a row from what was typed. */
 const CREATE = "\u0000create";
 
-function LinkEditor({ column, row, onDone }: EditorProps) {
+function LinkEditor({ column, row, initialText, onDone }: EditorProps) {
   const { t } = useLingui();
   const { locale } = useLocale();
   const api = useTRPC();
@@ -1068,6 +1071,7 @@ function LinkEditor({ column, row, onDone }: EditorProps) {
         listLabel={column.label}
         inputValue={query}
         onInputChange={setQuery}
+        typed={initialText}
         options={options}
         selectionMode={single ? "single" : "multiple"}
         selected={picked.map((link) => link.id)}

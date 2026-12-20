@@ -190,8 +190,8 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     const deleted = page
       .getByRole("region", { name: "Deleted bases" })
       .getByRole("listitem")
-      .filter({ hasText: "by Admin Controls" });
-    await expect(deleted).toHaveCount(1);
+      .filter({ hasText: ownBaseName });
+    await expect(deleted).toContainText("by Admin Controls");
     expect(await accessibilityViolations(page)).toEqual([]);
     const backFromTrash = answered(page, "admin.baseOverview.restore");
     await deleted.getByRole("button", { name: "Restore" }).click();

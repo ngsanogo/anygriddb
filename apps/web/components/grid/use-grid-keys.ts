@@ -3,7 +3,7 @@ import type { KeyboardEvent, RefObject } from "react";
 import { toast } from "sonner";
 import { focusOutside } from "../../lib/tab-out";
 import type { CatalogColumn, RowItem } from "../../lib/types";
-import { editingOf, opensPanel } from "../fields/field-editing";
+import { editingOf } from "../fields/field-editing";
 import { rowLets } from "../record/row-status-model";
 import { useTable } from "../table/table-context";
 import { isEditableColumn, isEditableLink } from "./grid-clipboard";
@@ -81,7 +81,7 @@ export function useGridKeys(input: {
         rowId: row.id,
         column: column.name,
         cell,
-        text: opensPanel(column.fieldType) ? undefined : text,
+        text,
       },
     });
   }
@@ -132,16 +132,9 @@ export function useGridKeys(input: {
         }
         return;
       case "edit":
-        // The search of a panel of choices holds the focus once this key is
-        // read, and the browser writes the key in it: the first letter of a
-        // search counts as the others do. Everywhere else the editor opens
-        // on what was typed.
-        if (
-          action.text === undefined ||
-          !opensPanel(columns[active.c]?.fieldType ?? "")
-        ) {
-          event.preventDefault();
-        }
+        // The editor opens on what was typed, a panel's search included: not
+        // every browser writes the key in the field that has just opened.
+        event.preventDefault();
         startEdit(active, action.text);
         return;
       case "open": {
