@@ -428,19 +428,23 @@ describe("a formula with no stored value", () => {
 
 /**
  * A workbook of one sheet, its cells written as a spreadsheet writes them:
- * a row of names, then `rows`, the column's letter and its row left out.
+ * a row of names, then `rows`, the column's letter and its row left out. A
+ * cell takes its column's format, but with the number of one of its own.
  */
 function sheetBytes(
   formats: readonly string[],
   names: readonly string[],
-  rows: ReadonlyArray<ReadonlyArray<readonly [type: string, inside: string]>>,
-  from1904 = false,
+  rows: ReadonlyArray<
+    ReadonlyArray<readonly [type: string, inside: string, style?: string]>
+  >,
+  written: { date1904?: string; row?: string; tail?: string } = {},
 ): Buffer {
   const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
   const doc =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
   const letter = (index: number) => String.fromCharCode(65 + index);
-  const escaped = (text: string) => text.replaceAll('"', "&quot;");
+  const escaped = (text: string) =>
+    text.replaceAll('"', "&quot;").replaceAll("<", "&lt;");
   const header = names
     .map(
       (n, i) => `<c r="${letter(i)}1" t="inlineStr"><is><t>${n}</t></is></c>`,
@@ -449,11 +453,12 @@ function sheetBytes(
   const body = rows
     .map((cells, at) => {
       const line = String(at + 2);
-      const written = cells.map(
-        ([type, inside], i) =>
-          `<c r="${letter(i)}${line}" s="${String(i + 1)}" t="${type}">${inside}</c>`,
+      const all = cells.map(
+        ([type, inside, style], i) =>
+          `<c r="${letter(i)}${line}" ${style ?? `s="${String(i + 1)}"`} t="${type}">${inside}</c>`,
       );
-      return `<row r="${line}">${written.join("")}</row>`;
+      const tail = written.tail ? `<c r="${written.tail}${line}" s="1"/>` : "";
+      return `<row r="${line}" ${written.row ?? ""}>${all.join("")}${tail}</row>`;
     })
     .join("");
   return archiveOf([
@@ -463,7 +468,7 @@ function sheetBytes(
     ],
     [
       "xl/workbook.xml",
-      `<workbook xmlns="${main}" xmlns:r="${doc}"><workbookPr${from1904 ? ' date1904="1"' : ""}/><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      `<workbook xmlns="${main}" xmlns:r="${doc}"><workbookPr date1904="${written.date1904 ?? "0"}"/><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     ],
     [
       "xl/styles.xml",
@@ -517,16 +522,19 @@ describe("what a workbook's cells show", () => {
   });
 
   it("reads them alike in a workbook that counts its days from 1904", async () => {
-    const { rows } = await readImport(
-      "xlsx",
-      sheetBytes(
-        ["h:mm", "[h]:mm", "dd/mm/yyyy"],
-        ["Start", "Total", "Day"],
-        [[n("0.354166666666667"), n("1.09375"), n("44623")]],
-        true,
-      ),
-    );
-    expect(cellsOf(rows)).toEqual([["08:30", "26:15", "2026-03-04"]]);
+    // Written either way, by one program or another.
+    for (const date1904 of ["1", "true"]) {
+      const { rows } = await readImport(
+        "xlsx",
+        sheetBytes(
+          ["h:mm", "[h]:mm", "dd/mm/yyyy"],
+          ["Start", "Total", "Day"],
+          [[n("0.354166666666667"), n("1.09375"), n("44623")]],
+          { date1904 },
+        ),
+      );
+      expect(cellsOf(rows)).toEqual([["08:30", "26:15", "2026-03-04"]]);
+    }
   });
 
   it("keeps the day of a time whose format leaves it out, and proposes no duration", async () => {
@@ -591,30 +599,213 @@ describe("what a workbook's cells show", () => {
       ),
     );
     expect(cellsOf(rows)).toEqual([
-      ["01000", "01 23 45 67 89", "8", "7", "12", "12.5"],
-      ["75011", "331 23 45 67 89", "0", "1", "3", "0"],
+      ["01000", "01 23 45 67 89", "8", "7", "F-0012", "12.5"],
+      ["75011", "331 23 45 67 89", "0", "1", "F-0003", "0"],
     ]);
     expect(preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
       "text",
       "text",
       "number",
       "number",
-      "number",
+      "text",
       "number",
     ]);
   });
 
-  it("takes a currency's letters for no hour", async () => {
+  it("keeps what a code writes between its digits, under a colour or a language", async () => {
+    const codes = [
+      "000\\-00\\-0000",
+      '"("000") "000-0000_)',
+      "[Blue]00000",
+      "[$-40C]00000",
+      "0#",
+    ];
+    const quantities = [
+      '00" h"',
+      "[$€-2]\\ 00",
+      '"$"00',
+      "00.0",
+      "0,000",
+      "# ?/?",
+    ];
     const { preview, rows } = await readImport(
       "xlsx",
       sheetBytes(
-        ["#,##0.00 CHF", "0 HUF", "[$PHP] 0.0", "mm:ss.0"],
-        ["Price", "Cost", "Fee", "Lap"],
-        [[n("12.5"), n("300"), n("7"), n("0.00237268518518519")]],
+        [...codes, ...quantities],
+        [...codes, ...quantities].map((_, at) => `F${String(at)}`),
+        [
+          [12345678, 12345678, 120, 120, 5, 8, 8, 8, 8, 8, 8]
+            .map(String)
+            .map(n),
+        ],
       ),
     );
-    expect(cellsOf(rows)).toEqual([["12.5", "300", "7", "00:03:25"]]);
+    expect(cellsOf(rows)).toEqual([
+      [
+        "012-34-5678",
+        "(001) 234-5678",
+        "00120",
+        "00120",
+        "05",
+        ...quantities.map(() => "8"),
+      ],
+    ]);
     expect(preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
+      ...codes.map(() => "text"),
+      ...quantities.map(() => "number"),
+    ]);
+  });
+
+  it("reads a number by the section of its format that shows it", async () => {
+    const formats = [
+      "[<=1]0%;#,##0",
+      '[=0]"-";0.0%',
+      '[=0]"";h:mm',
+      '[h]:mm;;"-"',
+      "0.0%;[Red]-0.0%;0",
+      "[<1]0%;[<10]0.0;00000",
+      "dd/mm/yyyy;@",
+    ];
+    const { preview, rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        formats,
+        ["Share", "Rate", "Start", "Total", "Change", "Three", "Day"],
+        [
+          [
+            "0.5",
+            "0.2",
+            "0.354166666666667",
+            "1.09375",
+            "-0.125",
+            "0.5",
+            "46085",
+          ],
+          ["5", "0", "0", "0", "0", "5.5", "46086"],
+          ["1", "1", "0.5", "0.5", "0.125", "120", "46087"],
+        ].map((row) => row.map(n)),
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([
+      ["50", "20", "08:30", "26:15", "-12.5", "50", "2026-03-04"],
+      ["5", "0", "00:00", "0:00", "0", "5.5", "2026-03-05"],
+      ["100", "100", "12:00", "12:00", "12.5", "00120", "2026-03-06"],
+    ]);
+    expect(preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
+      "number",
+      "number",
+      "duration",
+      "duration",
+      "number",
+      "text",
+      "date",
+    ]);
+  });
+
+  it("proposes no duration where a time is under zero", async () => {
+    const { preview, rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        ["[h]:mm"],
+        ["Balance"],
+        [[n("0.0625")], [n("-0.0625")], [n("-0.0000000001")]],
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([["1:30"], ["-1:30"], ["0:00"]]);
+    expect(preview.inferred[0]?.fieldType).toBe("text");
+  });
+
+  it("gives a cell its own format, never its row's", async () => {
+    const { rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        ["0%", "h:mm"],
+        ["Share", "Start", "Plain", "First"],
+        [
+          [
+            n("0.2"),
+            n("0.5"),
+            ["n", "<v>5</v>", ""],
+            ["n", "<v>6</v>", 's="0"'],
+          ],
+        ],
+        { row: 's="1" customFormat="1"' },
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([["20", "12:00", "5", "6"]]);
+  });
+
+  it("reads a date written as one, and a text in several formats", async () => {
+    const day = (text: string) => ["d", `<v>${text}</v>`] as const;
+    const { rows, preview } = await readImport(
+      "xlsx",
+      sheetBytes(
+        ["dd/mm/yyyy", "dd/mm/yyyy\\ hh:mm", "General", "General"],
+        ["Day", "Seen", "At", "Name"],
+        [
+          [
+            day("2026-03-04"),
+            day("2026-03-04T08:30:00"),
+            day("08:30:00"),
+            ["inlineStr", "<is><r><t>ab</t></r><r><t>cd</t></r></is>"],
+          ],
+          [
+            day("2026-03-05T00:00:00"),
+            ["d", "<f>B2+1</f><v>2026-03-05T08:30:00Z</v>"],
+            day("later"),
+            ["inlineStr", "<is><t>ef</t></is>"],
+          ],
+        ],
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([
+      ["2026-03-04", "2026-03-04 08:30", "08:30:00", "abcd"],
+      ["2026-03-05", "2026-03-05 08:30", "later", "ef"],
+    ]);
+    expect(preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
+      "date",
+      "datetime",
+      "text",
+      "text",
+    ]);
+  });
+
+  it("keeps a number past the last day a sheet counts, whatever its format", async () => {
+    const { rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        ["dd/mm/yyyy", "hh:mm", "[h]:mm", "dd/mm/yyyy"],
+        ["Day", "Start", "Total", "Last"],
+        [[n("20260304"), n("20260304"), n("1e+300"), n("2958465")]],
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([
+      ["20260304", "20260304", "1e+300", "9999-12-31"],
+    ]);
+  });
+
+  it("leaves out a cell that has a format and nothing in it", async () => {
+    // The last column a sheet has, far past those an import takes.
+    const { shape, rows } = await readImport(
+      "xlsx",
+      sheetBytes(["0%"], ["Share"], [[n("0.2")], [n("1")]], { tail: "XFD" }),
+    );
+    expect(shape.headers).toEqual(["Share"]);
+    expect(cellsOf(rows)).toEqual([["20"], ["100"]]);
+  });
+
+  it("takes a currency's letters for no hour, no month and no day", async () => {
+    const { preview, rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        ["#,##0.00 CHF", "0 HUF", "[$PHP] 0.0", "#,##0.00 MAD", "mm:ss.0"],
+        ["Price", "Cost", "Fee", "Rent", "Lap"],
+        [[n("12.5"), n("300"), n("7"), n("450"), n("0.00237268518518519")]],
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([["12.5", "300", "7", "450", "00:03:25"]]);
+    expect(preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
+      "number",
       "number",
       "number",
       "number",

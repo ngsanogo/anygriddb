@@ -18,7 +18,7 @@ overrides:
   semver@>=7.0.0 <7.8.6: 7.8.6
 
 patchedDependencies:
-  exceljs@4.4.0: 90dc652e027c889f12063540b46464909eab80ea14ddf090051498568d202d94
+  exceljs@4.4.0: 900c6158a102cfdb10a192feba568830660e5f274451f8cf49b8b76693a815a8
   mysql2@3.25.0: 7c35115c35e1c11204e7d2d50aa087a6e317e37ddc9e8ca3446f6c88f651e3bd
   unzipper@0.12.5: 7030156d24eb69deb46c2aec681689df0d9705504ce5773e6c594d264ca3fa36
 
@@ -133,7 +133,7 @@ importers:
         version: 0.3.1
       exceljs:
         specifier: 4.4.0
-        version: 4.4.0(patch_hash=90dc652e027c889f12063540b46464909eab80ea14ddf090051498568d202d94)
+        version: 4.4.0(patch_hash=900c6158a102cfdb10a192feba568830660e5f274451f8cf49b8b76693a815a8)
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -8867,7 +8867,7 @@ snapshots:
 
   events@3.3.0: {}
 
-  exceljs@4.4.0(patch_hash=90dc652e027c889f12063540b46464909eab80ea14ddf090051498568d202d94):
+  exceljs@4.4.0(patch_hash=900c6158a102cfdb10a192feba568830660e5f274451f8cf49b8b76693a815a8):
     dependencies:
       archiver: 5.3.2
       dayjs: 1.11.23

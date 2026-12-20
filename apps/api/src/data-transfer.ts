@@ -293,6 +293,25 @@ function excelNumber(text: string): number | undefined {
     : undefined;
 }
 
+/** The fields a number is worked out for: its last digits are no one's. */
+const WORKED_OUT = new Set(["formula", "rollup"]);
+
+/**
+ * The number a cell holds of a field's, nothing when it keeps the text. A
+ * mean comes with more digits than a sheet keeps, and is rounded as it would
+ * round it; a whole number never is.
+ */
+function heldNumber(
+  column: ExportedColumn,
+  value: ReturnType<typeof exportValue>,
+): number | undefined {
+  if (typeof value === "number") return value;
+  if (typeof value !== "string" || column.kind !== "number") return undefined;
+  const rounds =
+    WORKED_OUT.has(column.fieldType) && /^-?\d{1,15}\.\d+$/.test(value);
+  return excelNumber(value) ?? (rounds ? Number(value) : undefined);
+}
+
 /** What the product stamps on a row: the moment, not a value someone keeps. */
 const STAMPED = new Set(["created_time", "last_modified_time"]);
 
@@ -328,14 +347,10 @@ function excelValue(
         return repeatedWallText(time, zone) ?? new Date(wallMillis(time, zone));
       }
     }
-    if (column.kind === "number") {
-      const number = excelNumber(value);
-      if (number === undefined) return excelString(value);
-      return numbers ? numbers.cell(number) : number;
-    }
-    return excelString(value);
   }
-  return typeof value === "number" && numbers ? numbers.cell(value) : value;
+  const number = heldNumber(column, value);
+  if (number !== undefined) return numbers ? numbers.cell(number) : number;
+  return typeof value === "string" ? excelString(value) : value;
 }
 
 /** Worksheet names allow 31 characters and none of `[]:*?/\`. */
@@ -412,8 +427,10 @@ export function exportWriter(
             ),
           );
           for (const [at, cell] of cells.entries()) {
-            if (typeof cell !== "number") continue;
-            const finer = numbers[at]?.finer?.(cell);
+            const column = columns[at];
+            const number = column && heldNumber(column, cell);
+            if (number === undefined) continue;
+            const finer = numbers[at]?.finer?.(number);
             if (finer) line.getCell(at + 1).numFmt = finer;
           }
           line.commit();

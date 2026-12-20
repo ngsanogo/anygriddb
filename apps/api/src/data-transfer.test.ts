@@ -371,6 +371,36 @@ describe("exportWriter", () => {
     });
   });
 
+  it("writes a mean as a number, its digits past a sheet's rounded", async () => {
+    const mean = (config: object, duration?: string) => ({
+      ...column("n", "N", "rollup"),
+      kind: "number" as const,
+      config,
+      ...(duration ? { duration } : {}),
+    });
+    const text = "5400.33333333333333333333";
+    expect(await cellOf(mean({}, "h:mm"), text)).toEqual({
+      value: expect.any(Date) as Date,
+      shows: "[h]:mm",
+      imports: "1:30",
+    });
+    const percent = { number: { style: "percent" } };
+    expect(await cellOf(mean(percent), "33.33333333333333333333")).toEqual({
+      value: expect.closeTo(1 / 3, 14) as number,
+      shows: "#,##0.0#########%",
+      imports: "33.333333333333336",
+    });
+    const small = "-0.1234567890123456";
+    expect((await cellOf(mean({}), small)).value).toBe(Number(small));
+    // A sum of whole numbers is exact, or stays a text.
+    expect((await cellOf(mean({}), "1234567890123456")).value).toBe(
+      "1234567890123456",
+    );
+    expect((await cellOf(mean({}), "1234567890123456.5")).value).toBe(
+      "1234567890123456.5",
+    );
+  });
+
   it("writes a percentage as one, which imports back digit for digit", async () => {
     const share = (number: object) => ({
       ...column("n", "N", "number"),
@@ -379,7 +409,11 @@ describe("exportWriter", () => {
     });
     for (const text of ["7", "12.5", "-0.35", "100", "0", "33.3333333333333"]) {
       const cell = await cellOf(share({}), text);
-      expect(cell).toMatchObject({ shows: "#,##0.0#########%", imports: text });
+      // As the grid shows it: `7%`, and `12.5%`.
+      expect(cell).toMatchObject({
+        shows: Number.isInteger(Number(text)) ? "#,##0%" : "#,##0.0#########%",
+        imports: text,
+      });
       expect(cell.value).toBe(Number(text) === 0 ? 0 : Number(`${text}e-2`));
     }
     expect(await cellOf(share({ precision: 0 }), "20.00")).toEqual({
@@ -403,8 +437,10 @@ describe("exportWriter", () => {
       "#,##0.00\\ [$US$]",
     );
     expect(await shows({ ...currency, currency: "JPY" })).toBe(
-      "#,##0\\ [$JP¥]",
+      "#,##0.0#########\\ [$JP¥]",
     );
+    const yen = amount({ ...currency, currency: "JPY" });
+    expect((await cellOf(yen, "1250")).shows).toBe("#,##0\\ [$JP¥]");
     expect(await shows({ precision: 3, thousands: false })).toBe("0.000");
     // The value stays whole under what its format shows of it.
     expect(

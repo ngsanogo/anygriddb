@@ -27,7 +27,7 @@ import {
   ownValue,
 } from "@anygriddb/core";
 import ExcelJS from "exceljs";
-import { ShownNumbers } from "./workbook-format.js";
+import { dateText, ShownNumbers } from "./workbook-format.js";
 
 export const IMPORT_LIMITS = {
   /** Text formats, read as they arrive. */
@@ -622,22 +622,10 @@ function jsonKeys(records: ReadonlyArray<Record<string, unknown>>): string[] {
 /** A character a workbook's XML cannot hold, as the format escapes it. */
 const EXCEL_ESCAPE = /_x([0-9A-Fa-f]{4})_/g;
 
-/**
- * Text of one ExcelJS cell value. A workbook's dates have no zone: a day is
- * a day, and a time is what the cell shows (`2026-07-01 14:30`), read where
- * its field or its reader is, as a CSV's is.
- */
+/** Text of one ExcelJS cell value. */
 export function excelText(value: unknown): string {
   if (value === null || value === undefined) return "";
-  if (value instanceof Date) {
-    if (Number.isNaN(value.getTime())) return "";
-    const iso = value.toISOString();
-    if (iso.endsWith("T00:00:00.000Z")) return iso.slice(0, 10);
-    return iso
-      .replace("T", " ")
-      .replace(/(?::00)?\.000Z$/, "")
-      .replace("Z", "");
-  }
+  if (value instanceof Date) return dateText(value);
   if (typeof value === "string") {
     return value.replace(EXCEL_ESCAPE, (_, hex: string) =>
       String.fromCharCode(Number.parseInt(hex, 16)),
@@ -715,27 +703,29 @@ function countsFrom1904(sheet: object): boolean {
 }
 
 /**
- * The rows of one worksheet, numbered as the sheet numbers them. A time
- * alone and a code come as their cell shows them: the number under them
- * would read as a day of 1899, and lose the code's zeros.
+ * The rows of one worksheet, numbered as the sheet numbers them, up to their
+ * last cell that holds something. A date, a time alone, a percentage and a
+ * code come as their cell shows them: under it is a number of days, a
+ * fraction, or digits without their zeros.
  */
 async function* sheetRecords(
   sheet: AsyncIterable<ExcelJS.Row>,
 ): AsyncGenerator<RawRecord> {
   const shown = new ShownNumbers(countsFrom1904(sheet));
   for await (const row of sheet) {
-    if (row.cellCount > IMPORT_LIMITS.maxColumns + SPARE_CELLS) {
-      throw new AppError("invalid_import");
-    }
-    const cells = Array.from({ length: row.cellCount }, () => "");
+    const cells: string[] = [];
     const clocks: number[] = [];
     let formulas = 0;
     let emptyFormulas = 0;
     row.eachCell((cell, column) => {
+      if (column > IMPORT_LIMITS.maxColumns + SPARE_CELLS) {
+        throw new AppError("invalid_import");
+      }
+      while (cells.length < column - 1) cells.push("");
       const { value } = cell;
       const held = isFormula(value) ? value.result : value;
       const read = shown.read(held, cell.numFmt);
-      cells[column - 1] = clip(read?.text ?? excelText(held));
+      cells.push(clip(read?.text ?? excelText(held)));
       if (read?.clock) clocks.push(column - 1);
       if (isFormula(value)) formulas += 1;
       if (isEmptyFormula(value)) emptyFormulas += 1;

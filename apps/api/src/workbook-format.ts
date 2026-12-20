@@ -6,6 +6,8 @@ import type { EngineColumn } from "@anygriddb/core";
 
 /** What a number format shows of the number in its cell, beside a number. */
 type Shown =
+  /** A day, with its time or not: `dd/mm/yyyy hh:mm`. */
+  | { as: "date" }
   /** A time of day, or hours past a day's: `08:30`, `26:15`. */
   | { as: "clock"; fraction: boolean }
   /** Hours counted whole, however many days they make: `[h]:mm`. */
@@ -13,7 +15,19 @@ type Shown =
   /** A hundred times the number: 0.2 is `20%`. */
   | { as: "percent" }
   /** Digits to a fixed count, as a code has and no quantity: `00000`. */
-  | { as: "code"; pattern: string };
+  | { as: "code"; pieces: readonly Piece[] }
+  /** The number itself, whatever unit is beside it: `0.00 CHF`. */
+  | { as: "number" };
+
+/** A piece of a format: a text it writes as it is, or a symbol it reads. */
+type Piece = { text: string; literal: boolean };
+
+/** What one section of a format shows, and the numbers it says it is for. */
+type Section = {
+  when?: { sign: string; limit: number };
+  /** Nothing where it writes a text in the number's place: `"-"`. */
+  shown: Shown | undefined;
+};
 
 const DAY_MS = 86_400_000;
 const DAY_SECONDS = 86_400;
@@ -25,25 +39,134 @@ const FROM_1904 = Date.UTC(1904, 0, 1);
  * up to there, and past it the time of a day whose date its format leaves out.
  */
 const YEAR = 366;
+/** The days from 1900 to the end of 9999, past which no cell shows a date. */
+const LAST_DAY = 2_958_465;
 
-function shownBy(format: string): Shown | undefined {
-  const [first = ""] = format.split(";", 1);
-  const pattern = first.replaceAll(/" +"|\\ /g, " ");
-  if (/^0[0# ]*[0#]$/.test(pattern)) return { as: "code", pattern };
-  // What it writes as it is (`"h"`, `\h`), and the room it leaves (`_)`).
-  const [symbols = ""] = format
-    .replaceAll(/"[^"]*"|\\.|_.|\*./g, "")
-    .toLowerCase()
-    .split(";", 1);
+/**
+ * A format's pieces: a text in quotes or after a backslash, the room or the
+ * fill it asks for (`_)`, `* `), what brackets hold, and any other character.
+ */
+const PIECES = /"([^"]*)"|\\(.)|[_*].|\[([^[\]]*)\]|./gsu;
+const CONDITION = /^(<=|>=|<>|<|>|=) *(-?\d+(?:\.\d+)?)$/;
+const ELAPSED = /^(?:h+|m+|s+)$/i;
+
+function shownBy(pieces: readonly Piece[]): Shown | undefined {
+  const symbols = pieces
+    .map(({ text, literal }) => (literal ? "" : text))
+    .join("");
+  if (symbols.includes("general")) return { as: "number" };
   // A second's fraction, where it shows one: `mm:ss.0`.
   const fraction = /s\]?\.0/.test(symbols);
-  if (/\[(h+|m+|s+)\]/.test(symbols)) return { as: "elapsed", fraction };
-  // A place for a digit, but a second's tenths, is a number's: `0.00 CHF`.
-  const plain = symbols.replaceAll(/\[[^[\]]*\]|am\/pm|a\/p|\.0+/g, "");
-  if (/[hs]/.test(plain) && !/[ydbeg0#?]/.test(plain)) {
+  if (/\[[hms]+\]/.test(symbols)) return { as: "elapsed", fraction };
+  // A place for a digit, but a second's fraction, is a number's: `0.00 CHF`.
+  const plain = symbols.replaceAll(/am\/pm|a\/p|(?<=s)\.0+/g, "");
+  if (/[0#?@]/.test(plain)) {
+    if (plain.includes("%")) return { as: "percent" };
+    return isCode(pieces, plain) ? { as: "code", pieces } : { as: "number" };
+  }
+  if (/[hs]/.test(plain) && !/[ydbeg]|mmm/.test(plain)) {
     return { as: "clock", fraction };
   }
-  return plain.includes("%") ? { as: "percent" } : undefined;
+  return /[ymdhsbeg]/.test(plain) ? { as: "date" } : undefined;
+}
+
+/**
+ * Whether a format gives its digits a fixed count: two places at least, the
+ * first a `0`, with nothing a quantity has (a decimal, a currency, a unit
+ * after them). What it writes before and between them is the code's.
+ */
+function isCode(pieces: readonly Piece[], symbols: string): boolean {
+  if (!/^[-() ]*0[-() ]*[0#][-() 0#]*$/.test(symbols)) return false;
+  const last = pieces.map(isPlace).lastIndexOf(true);
+  return pieces.every(
+    ({ text, literal }, at) =>
+      !literal ||
+      (at > last ? /^[-() ./]*$/.test(text) : !/\p{Sc}/u.test(text)),
+  );
+}
+
+function isPlace({ text, literal }: Piece): boolean {
+  return !literal && (text === "0" || text === "#");
+}
+
+/** The sections a format has for numbers: three at most, and a text's after. */
+function sectionsOf(format: string): Section[] {
+  const sections: Array<{ when?: Section["when"]; pieces: Piece[] }> = [];
+  let section: (typeof sections)[number] = { pieces: [] };
+  sections.push(section);
+  for (const [whole, quoted, escaped, held] of format.matchAll(PIECES)) {
+    if (whole === ";") {
+      section = { pieces: [] };
+      sections.push(section);
+      continue;
+    }
+    const text = quoted ?? escaped;
+    if (text !== undefined) section.pieces.push({ text, literal: true });
+    else if (held !== undefined) {
+      const asked = CONDITION.exec(held);
+      if (asked) {
+        section.when = { sign: asked[1] ?? "", limit: Number(asked[2]) };
+      } else if (ELAPSED.test(held)) {
+        section.pieces.push({ text: whole.toLowerCase(), literal: false });
+      } else if (held.startsWith("$")) {
+        // A currency's sign, and the language it is written for: `[$€-407]`.
+        const [sign = ""] = held.slice(1).split("-", 1);
+        section.pieces.push({ text: sign, literal: true });
+      }
+    } else if (whole.length === 1 || !/^[_*]/.test(whole)) {
+      section.pieces.push({ text: whole.toLowerCase(), literal: false });
+    }
+  }
+  return sections
+    .filter(
+      ({ pieces }, at) =>
+        at < 3 &&
+        (at === 0 ||
+          !pieces.some(({ text, literal }) => !literal && text === "@")),
+    )
+    .map(({ when, pieces }) => ({
+      ...(when ? { when } : {}),
+      shown: shownBy(pieces),
+    }));
+}
+
+function meets(value: number, { sign, limit }: NonNullable<Section["when"]>) {
+  switch (sign) {
+    case "<":
+      return value < limit;
+    case "<=":
+      return value <= limit;
+    case ">":
+      return value > limit;
+    case ">=":
+      return value >= limit;
+    case "=":
+      return value === limit;
+    default:
+      return value !== limit;
+  }
+}
+
+/**
+ * What a format shows of a number: what the first section it meets does. With
+ * no condition of their own, the first is for a positive number, the second
+ * for a negative one, and the last for all others. One that writes a text in
+ * a number's place (`"-"` for 0) says nothing of it: the others do.
+ */
+function shownOf(
+  sections: readonly Section[],
+  value: number,
+): Shown | undefined {
+  const last = sections.length - 1;
+  const section = sections.find(({ when }, at) => {
+    if (when) return meets(value, when);
+    if (at === last) return true;
+    if (at === 1) return value < 0;
+    return last === 1 ? value >= 0 : value > 0;
+  });
+  return (
+    section && (section.shown ?? sections.find(({ shown }) => shown)?.shown)
+  );
 }
 
 /**
@@ -55,19 +178,27 @@ function shifted(value: number, places: number): number {
   return Number(`${digits}e${String(Number(exponent) + places)}`);
 }
 
-/** A whole number in its format's places, from the last: `01 23 45 67 89`. */
-function codeText(value: number, pattern: string): string {
-  let left = String(value);
+/**
+ * A whole number in its format's places, filled from the last, with what is
+ * written before and between them: `01 23 45 67 89`, `012-34-5678`. A `0`
+ * with no digit left writes one, and the digits left come at the first place.
+ */
+function codeText(value: number, pieces: readonly Piece[]): string {
+  const first = pieces.findIndex(isPlace);
+  let left = value === 0 ? "" : String(value);
   let text = "";
-  for (let at = pattern.length - 1; at >= 0; at -= 1) {
-    const place = pattern[at];
-    if (place === " ") text = ` ${text}`;
-    else if (left !== "") {
-      text = `${left.slice(-1)}${text}`;
+  for (let at = pieces.length - 1; at >= 0; at -= 1) {
+    const piece = pieces[at];
+    if (!piece) continue;
+    if (!isPlace(piece)) text = `${piece.text}${text}`;
+    else if (at === first) text = `${left || "0"}${text}`;
+    else {
+      const digit = left.slice(-1) || (piece.text === "0" ? "0" : "");
+      text = `${digit}${text}`;
       left = left.slice(0, -1);
-    } else if (place === "0") text = `0${text}`;
+    }
   }
-  return `${left}${text}`;
+  return text.trim();
 }
 
 function clockText(
@@ -76,7 +207,8 @@ function clockText(
   fraction: boolean,
 ): string {
   const finest = fraction ? 1000 : 1;
-  const parts = Math.round(Math.abs(days) * DAY_SECONDS * finest);
+  const exact = Math.round(Math.abs(days) * DAY_MS);
+  const parts = fraction ? exact : Math.round(exact / 1000);
   const seconds = Math.floor(parts / finest);
   const millis = parts % finest;
   const two = (part: number) => String(part).padStart(2, "0");
@@ -88,12 +220,27 @@ function clockText(
       : seconds % 60 > 0
         ? `:${two(seconds % 60)}`
         : "";
-  return `${days < 0 ? "-" : ""}${hours}:${minutes}${rest}`;
+  return `${days < 0 && parts > 0 ? "-" : ""}${hours}:${minutes}${rest}`;
+}
+
+/**
+ * The text of a workbook's date. It has no zone: a day is a day, and a time
+ * is what the cell shows (`2026-07-01 14:30`), read where its field or its
+ * reader is, as a CSV's is.
+ */
+export function dateText(date: Date): string {
+  if (Number.isNaN(date.getTime())) return "";
+  const iso = date.toISOString();
+  if (iso.endsWith("T00:00:00.000Z")) return iso.slice(0, 10);
+  return iso
+    .replace("T", " ")
+    .replace(/(?::00)?\.000Z$/, "")
+    .replace("Z", "");
 }
 
 /** Reads what one worksheet's number formats show. */
 export class ShownNumbers {
-  private readonly formats = new Map<string, Shown | undefined>();
+  private readonly formats = new Map<string, readonly Section[]>();
   private readonly start: number;
 
   /** `from1904`: the workbook counts its days from 1904. */
@@ -102,43 +249,52 @@ export class ShownNumbers {
   }
 
   /**
-   * The text of a number, or of the date it was read as, where its format
-   * shows a time alone, a percentage or a code; nothing where the value says
-   * it by itself.
+   * The text of a number its format shows as a date, a time alone, a
+   * percentage or a code, and whether a duration keeps it; nothing where the
+   * value says it by itself, or is no day a sheet counts (`20260304`).
    */
   read(
     value: unknown,
     format: string | undefined,
   ): { text: string; clock: boolean } | undefined {
-    if (!format || !(typeof value === "number" || value instanceof Date)) {
+    if (!format || typeof value !== "number" || !Number.isFinite(value)) {
       return undefined;
     }
-    if (!this.formats.has(format)) this.formats.set(format, shownBy(format));
-    const shown = this.formats.get(format);
-    if (!shown) return undefined;
-    if (shown.as === "code") {
-      return typeof value === "number" &&
-        Number.isSafeInteger(value) &&
-        value >= 0
-        ? { text: codeText(value, shown.pattern), clock: false }
-        : undefined;
+    let sections = this.formats.get(format);
+    if (!sections) {
+      sections = sectionsOf(format);
+      this.formats.set(format, sections);
     }
-    if (shown.as === "percent") {
-      // As one typed, pasted, or read from a CSV file: `20%` is 20.
-      return typeof value === "number" && Number.isFinite(value)
-        ? { text: String(shifted(value, 2)), clock: false }
-        : undefined;
+    const shown = shownOf(sections, value);
+    switch (shown?.as) {
+      case "code":
+        return Number.isSafeInteger(value) && value >= 0
+          ? { text: codeText(value, shown.pieces), clock: false }
+          : undefined;
+      case "percent":
+        // As one typed, pasted, or read from a CSV file: `20%` is 20.
+        return { text: String(shifted(value, 2)), clock: false };
+      case "date":
+      case "clock":
+      case "elapsed": {
+        if (Math.abs(value) > LAST_DAY) return undefined;
+        if (shown.as === "date") return this.day(value);
+        const alone = shown.as === "clock";
+        if (alone && Math.abs(value) >= YEAR) return this.day(value);
+        return {
+          text: clockText(value, alone ? 2 : 1, shown.fraction),
+          // No duration is under zero: the sign would be refused.
+          clock: value >= 0,
+        };
+      }
+      default:
+        return undefined;
     }
-    const days =
-      typeof value === "number"
-        ? value
-        : (value.getTime() - this.start) / DAY_MS;
-    if (!Number.isFinite(days)) return undefined;
-    if (shown.as === "clock" && Math.abs(days) >= YEAR) return undefined;
-    return {
-      text: clockText(days, shown.as === "clock" ? 2 : 1, shown.fraction),
-      clock: true,
-    };
+  }
+
+  private day(days: number): { text: string; clock: boolean } {
+    const time = this.start + Math.round(days * DAY_MS);
+    return { text: dateText(new Date(time)), clock: false };
   }
 }
 
@@ -203,21 +359,34 @@ export function writtenNumbers(
   const whole = asked.thousands === false ? "0" : "#,##0";
   /** The decimals asked for; else those the grid shows, `least` always. */
   const places = (least: number) => {
-    // Without one always there, `#` alone would leave `12.` of a whole number.
     if ((precision ?? least) === 0) return whole;
     return precision === undefined
       ? `${whole}.${"0".repeat(least)}${"#".repeat(10 - least)}`
       : `${whole}.${"0".repeat(precision)}`;
   };
+  const written = (
+    least: number,
+    unit: string,
+    cell: WrittenNumbers["cell"],
+  ): WrittenNumbers => ({
+    format: `${places(least)}${unit}`,
+    cell,
+    // `#` alone would leave `12.` of a whole number: a place always there
+    // is for the others only.
+    ...(precision === undefined && least === 0
+      ? {
+          finer: (value: number) =>
+            Number.isInteger(value) ? undefined : `${places(1)}${unit}`,
+        }
+      : {}),
+  });
   if (asked.style === "percent") {
-    return { format: `${places(1)}%`, cell: (value) => shifted(value, -2) };
+    return written(0, "%", (value) => shifted(value, -2));
   }
   const same = (value: number) => value;
   if (asked.style === "currency") {
     const { sign, decimals } = currencyOf(asked.currency ?? "EUR");
-    return { format: `${places(decimals)}\\ [$${sign}]`, cell: same };
+    return written(decimals, `\\ [$${sign}]`, same);
   }
-  return precision === undefined
-    ? undefined
-    : { format: places(precision), cell: same };
+  return precision === undefined ? undefined : written(precision, "", same);
 }
