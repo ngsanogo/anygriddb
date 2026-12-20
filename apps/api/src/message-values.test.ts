@@ -93,6 +93,49 @@ describe("messageValues", () => {
     });
   });
 
+  it("says what a lookup brings as the field it reads shows it", () => {
+    const linked = {
+      ...table,
+      storage: "native",
+      primaryColumn: "title",
+      columns: [
+        ...table.columns,
+        {
+          ...field("parent", "relation_one_to_many"),
+          relation: {
+            kind: "one_to_many",
+            direction: "forward",
+            targetTableId: "t1",
+            fkColumn: "parent",
+          },
+        },
+        field("their_amount", "lookup", {
+          relation: "parent",
+          target: "amount",
+        }),
+        field("their_time", "lookup", { relation: "parent", target: "spent" }),
+        field("their_title", "lookup", { relation: "parent", target: "title" }),
+      ],
+    };
+    const catalog = {
+      table: linked,
+      tables: new Map([["t1", linked]]),
+      readable: () => true,
+    } as unknown as EngineCatalog;
+    expect(
+      messageValues(
+        catalog,
+        { their_amount: ["1250.5"], their_time: [5400], their_title: ["12"] },
+        people,
+        { locale: "en", timeZone: null },
+      ),
+    ).toMatchObject({
+      their_amount: "€1,250.50",
+      their_time: "1:30",
+      their_title: "12",
+    });
+  });
+
   it("says nothing of a row that is not there, nor of a field it lacks", () => {
     const style = { locale: "en", timeZone: null } as const;
     expect(Object.keys(messageValues(engine, null, people, style))).toEqual([

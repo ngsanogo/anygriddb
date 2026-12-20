@@ -101,6 +101,19 @@ describe("formatAggregate", () => {
     expect(formatAggregate("12600", "max", brought, "en")).toBe("3:30");
   });
 
+  it("writes the numbers a lookup or a rollup brings in its target's format", () => {
+    const brought = {
+      kind: "number",
+      config: {},
+      numberFormat: { style: "currency", currency: "EUR" },
+    } as const;
+    expect(formatAggregate("1234.5", "sum", brought, "en")).toBe("€1,234.50");
+    expect(formatAggregate(3, "count_filled", brought, "en")).toBe("3");
+    // Its own format, where it has one, is the one it shows.
+    const own = { ...brought, config: { number: { precision: 0 } } } as const;
+    expect(formatAggregate("1234.5", "sum", own, "en")).toBe("1,235");
+  });
+
   it("writes a number without its field, and a dash for no value", () => {
     expect(formatAggregate("1234.5", "sum", undefined, "en")).toBe("1,234.5");
     expect(formatAggregate(null, "sum", euros, "en")).toBe("—");

@@ -235,6 +235,31 @@ describe("the text of a cell", () => {
     expect(text(["3600", "soon"], { duration: "h:mm" })).toBe("3600, soon");
   });
 
+  it("writes a lookup's numbers in its target's format, unless it has one", () => {
+    const euros = { style: "currency", currency: "EUR" };
+    expect(
+      text([1250.5, "80"], {
+        kind: "array",
+        elem: "number",
+        numberFormat: euros,
+      }),
+    ).toBe("€1,250.50, €80.00");
+    expect(
+      text("20", { kind: "number", numberFormat: { style: "percent" } }),
+    ).toBe("20 %");
+    // Its own format, set through the API, is the one it asked for.
+    expect(
+      text(1250.5, {
+        kind: "number",
+        config: { number: { precision: 0 } },
+        numberFormat: euros,
+      }),
+    ).toBe("1,251");
+    expect(text(1250.5, { kind: "number", numberFormat: null })).toBe(
+      "1,250.5",
+    );
+  });
+
   it("writes a document, a place, and files", () => {
     expect(text({ a: 1 }, { fieldType: "json" })).toBe('{"a": 1}');
     expect(text("48.85,2.35", { fieldType: "place" })).toBe("48.85, 2.35");

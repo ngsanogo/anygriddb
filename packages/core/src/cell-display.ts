@@ -215,6 +215,8 @@ export type ShownColumn = {
   holds: "people" | "files" | null;
   /** The format of the durations a lookup or a rollup brings. */
   duration: string | null;
+  /** The format of the numbers a lookup or a rollup brings: its target's. */
+  numberFormat: NumberFormat | null;
   /** The kind of each item of a list. */
   elem: string | null;
 };
@@ -235,6 +237,7 @@ export function cellDisplay(
     durationFormat?: string;
   };
   const kind = column.kind;
+  const number = config.number ?? column.numberFormat ?? undefined;
   if (isLinkArray(value)) {
     return value.map((item) => item.label).join(", ");
   }
@@ -282,7 +285,7 @@ export function cellDisplay(
           typeof item === "number" ||
           (column.elem === "number" && isDecimalString(item))
         )
-          return formatNumber(item, locale, config.number);
+          return formatNumber(item, locale, number);
         if (typeof item === "string" && column.elem === "date")
           return formatDate(item, locale, config.date);
         return item === null ? "" : String(item);
@@ -294,11 +297,7 @@ export function cellDisplay(
     typeof value === "number" ||
     (kind === "number" && isDecimalString(value))
   ) {
-    return formatNumber(
-      value,
-      locale,
-      kind === "number" ? config.number : undefined,
-    );
+    return formatNumber(value, locale, kind === "number" ? number : undefined);
   }
   if (typeof value === "boolean") {
     return value ? "✓" : "";

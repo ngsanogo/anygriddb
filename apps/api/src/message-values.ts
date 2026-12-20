@@ -110,6 +110,7 @@ export function messageValues(
         config: column.config,
         holds,
         duration: reads?.duration ?? null,
+        numberFormat: reads?.numberFormat ?? null,
         elem: reads?.elem ?? null,
       },
       named,

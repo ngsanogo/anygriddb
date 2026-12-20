@@ -71,13 +71,19 @@ const VALUE_AGGREGATES = new Set([
 
 /** What writing an aggregate asks of the field it was taken over. */
 type MeasuredColumn = Pick<CatalogColumn, "kind" | "config"> &
-  Partial<Pick<CatalogColumn, "fieldType" | "duration">>;
+  Partial<Pick<CatalogColumn, "fieldType" | "duration" | "numberFormat">>;
 
-/** The format a field's numbers are written in, if it sets one. */
+/**
+ * The format a field's numbers are written in, if it has one: its own, or
+ * the one a lookup or a rollup brings from its target.
+ */
 export function numberFormatOf(
-  column: Pick<CatalogColumn, "config"> | undefined,
+  column:
+    | (Pick<CatalogColumn, "config"> &
+        Partial<Pick<CatalogColumn, "numberFormat">>)
+    | undefined,
 ): NumberFormat | undefined {
-  return column?.config.number;
+  return column?.config.number ?? column?.numberFormat ?? undefined;
 }
 
 /**

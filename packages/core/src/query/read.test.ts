@@ -1895,6 +1895,77 @@ describe("count, groups, aggregates", () => {
   });
 });
 
+describe("the numbers a lookup or a rollup brings", () => {
+  const base = catalogFor();
+  const euros = { style: "currency" as const, currency: "EUR" };
+  const computed = (
+    name: string,
+    config: Record<string, unknown>,
+    fieldType: "lookup" | "rollup" = "rollup",
+  ) => ({
+    id: name,
+    name,
+    label: name,
+    fieldType,
+    config: { relation: "client", target: "budget", ...config },
+  });
+  const catalog = {
+    ...base,
+    table: {
+      ...base.table,
+      columns: [
+        ...base.table.columns,
+        computed("budgets", {}, "lookup"),
+        computed("total", { fn: "sum" }),
+        computed("each_once", { fn: "array_unique" }),
+        computed("how_many", { fn: "count" }),
+        computed("spread", { fn: "variance" }),
+        computed("rounded", { fn: "sum", number: { precision: 0 } }),
+        computed("cities", { target: "city" }, "lookup"),
+      ],
+    },
+    tables: new Map([
+      ...base.tables,
+      [
+        CLIENTS_ID,
+        {
+          ...clients,
+          columns: [
+            ...clients.columns,
+            {
+              id: "c4",
+              name: "budget",
+              label: "Budget",
+              fieldType: "number" as const,
+              config: { number: euros },
+            },
+          ],
+        },
+      ],
+    ]),
+  };
+  const formats = Object.fromEntries(
+    describeColumns(catalog).map((column) => [
+      column.name,
+      column.numberFormat,
+    ]),
+  );
+
+  it("shows them in its target's format when they keep its unit", () => {
+    expect(formats.budgets).toEqual(euros);
+    expect(formats.total).toEqual(euros);
+    expect(formats.each_once).toEqual(euros);
+  });
+
+  it("leaves a count, a variance, a format of its own and a text alone", () => {
+    expect(formats.how_many).toBeUndefined();
+    expect(formats.spread).toBeUndefined();
+    expect(formats.rounded).toBeUndefined();
+    expect(formats.cities).toBeUndefined();
+    expect(formats.client).toBeUndefined();
+  });
+});
+
 describe("the row's id as a field (ADR 0063)", () => {
   const ref = {
     id: "o99",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { selectOptionNames } from "../field-config";
+import { selectOptionNames, type ColumnConfig } from "../field-config";
 import {
   isComputedType,
   isRelationType,
@@ -20,6 +20,7 @@ import {
   compileColumn,
   compileOwnColumn,
   computedDuration,
+  computedNumberFormat,
   heldIn,
   forgetLinkedSince,
   linkedRowsSql,
@@ -162,6 +163,8 @@ type ProjectedColumn = ColumnRef & {
   errorSql?: string;
   /** A lookup's or a rollup's values are durations, shown in this format. */
   duration?: string;
+  /** A lookup's or a rollup's numbers are shown in its target's format. */
+  numberFormat?: ColumnConfig["number"];
   /**
    * The column of `q` that is 1 on the rows where the reader does not see
    * this field, which another of their attributions shows (ADR 0144).
@@ -439,6 +442,7 @@ function projectColumn(
         ? `(case when ${errorSql} is null then ${typed.sql} end)`
         : typed.sql;
     const duration = computedDuration(ctx, table, column);
+    const numberFormat = computedNumberFormat(ctx, table, column);
     const base: ProjectedColumn = {
       name: column.name,
       kind: isComputedType(column.fieldType)
@@ -454,6 +458,7 @@ function projectColumn(
       ...(limits.size > 0 ? { limits: [...limits.values()] } : {}),
       ...(errorSql ? { errorSql } : {}),
       ...(duration ? { duration } : {}),
+      ...(numberFormat ? { numberFormat } : {}),
       ...(linked && linked.reads > reads ? { linked: true as const } : {}),
       ...(typed.kind === "null" ? { blank: true as const } : {}),
     };
@@ -2029,6 +2034,8 @@ export function describeColumns(catalog: EngineCatalog): Array<{
   cause?: { code: ErrorCode; detail?: string };
   limits?: SourceLimit[];
   duration?: string;
+  /** The format of the numbers a lookup or a rollup brings: its target's. */
+  numberFormat?: ColumnConfig["number"];
   /** Set when rows cannot be grouped by the field. */
   noGroup?: true;
   /** Set when its engine cannot sort it or compare its whole value. */
@@ -2043,6 +2050,7 @@ export function describeColumns(catalog: EngineCatalog): Array<{
     ...(ref.cause ? { cause: ref.cause } : {}),
     ...(ref.limits ? { limits: ref.limits } : {}),
     ...(ref.duration ? { duration: ref.duration } : {}),
+    ...(ref.numberFormat ? { numberFormat: ref.numberFormat } : {}),
     ...(groupable(ref, prepared.d) && !ref.noCompare
       ? {}
       : { noGroup: true as const }),
