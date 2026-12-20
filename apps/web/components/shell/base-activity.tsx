@@ -45,6 +45,8 @@ export function BaseActivity({ baseId }: { baseId: string }) {
         return t`${{ name }} added ${{ rows }} to ${{ table }}`;
       case "row_changed":
         return t`${{ name }} changed ${{ rows }} in ${{ table }}`;
+      case "row_moved":
+        return t`${{ name }} moved ${{ rows }} in ${{ table }}`;
       case "row_deleted":
         return t`${{ name }} deleted ${{ rows }} from ${{ table }}`;
       case "row_submitted":

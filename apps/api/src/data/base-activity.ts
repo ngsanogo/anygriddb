@@ -19,7 +19,7 @@ import {
   ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
-import { sql } from "kysely";
+import { type RawBuilder, sql } from "kysely";
 import { keyColumnNames, readerAccess, readerEngine } from "./acl.js";
 import { changedKeys } from "./audit-keys.js";
 import { loadCatalogRows, type CatalogRows } from "./engine.js";
@@ -46,6 +46,9 @@ const ACTIONS = [...Object.keys(ROW_KINDS), "catalog", "open"];
  * number: an import's rows would otherwise fill a thousand pages.
  */
 const TOLD_APART = 5;
+
+/** The edits of one row in a minute whose fields its one line names. */
+const FIELDS_OF = 50;
 
 /** Events a page may count before it stops short of its limit. */
 const COUNTED_EVENTS = 200_000;
@@ -237,51 +240,85 @@ async function newestEvents(
   return rows;
 }
 
+/** An event that stands for a burst: how many it is, and of how many rows. */
+type Counted = TrailEvent & { total: number; rows: number };
+
 /**
  * A whole minute of the trail, however much was written in it: what one
  * person did of a kind in a table is counted, and read itself only when it
- * is told apart, a burst by its newest event alone. An edit counts when it
- * changed a field of `seen`, what the reader sees of each table.
+ * is told apart, a burst by its oldest event alone, or by some of its edits
+ * when they are all of one row. An edit counts when it changed a field of
+ * `seen`, what the reader sees of each table, or else moved its row.
  */
 async function minuteEvents(
   db: Database,
-  tableIds: readonly string[],
   minute: string,
   seen: Readonly<Record<string, readonly string[]>>,
-): Promise<Array<TrailEvent & { total: number }>> {
+): Promise<Counted[]> {
+  const changed = (name: RawBuilder<unknown>) =>
+    sql`coalesce(a.old_value -> ${name}, 'null')
+      is distinct from coalesce(a.new_value -> ${name}, 'null')`;
+  // Never folded into what reads it: it would be worked out again each time.
+  const told = sql`
+    cross join lateral (
+      select case
+        when a.action <> 'update' then a.action::text
+        when exists (
+          select 1 from unnest(s.names) as field(name)
+          where ${changed(sql`field.name`)}
+        ) then 'changed'
+        when ${changed(sql`'ag_position'`)} then 'moved'
+      end as kind
+      offset 0
+    ) k`;
   const within = sql`
     a.occurred_at >= ${minute}::timestamptz
     and a.occurred_at < ${minute}::timestamptz + interval '1 minute'
-    and ${TOLD}
-    and (a.action <> 'update' or exists (
-      select 1
-      from jsonb_array_elements_text(
-        ${JSON.stringify(seen)}::jsonb -> a.table_id::text
-      ) as field(name)
-      where coalesce(a.old_value -> field.name, 'null')
-        is distinct from coalesce(a.new_value -> field.name, 'null')
-    ))`;
-  const { rows } = await sql<TrailEvent & { total: number }>`
-    with done as (
-      select a.table_id, a.user_id, a.action,
-        count(*)::int as total, max(a.occurred_at) as last
-      from audit_events a
-      where a.table_id = any(${tableIds}::uuid[]) and ${within}
-      group by a.table_id, a.user_id, a.action
+    and ${TOLD}`;
+  const { rows } = await sql<Counted>`
+    with seen as materialized (
+      select key::uuid as table_id,
+        array(select jsonb_array_elements_text(value)) as names
+      from jsonb_each(${JSON.stringify(seen)}::jsonb)
+    ),
+    -- By row first, then by kind: counting distinct rows would sort them.
+    by_row as (
+      select a.table_id, a.user_id, a.action, k.kind, a.record_id,
+        count(*) as total, min(a.occurred_at) as first
+      from seen s
+      join audit_events a on a.table_id = s.table_id
+      ${told}
+      where ${within} and k.kind is not null
+      group by a.table_id, a.user_id, a.action, k.kind, a.record_id
+    ),
+    done as (
+      select table_id, user_id, action, kind, sum(total)::int as total,
+        count(*)::int as rows, min(first) as first
+      from by_row
+      group by table_id, user_id, action, kind
     )
-    select e.*, d.total
+    select e.*, d.total, d.rows
     from done d
+    join seen s on s.table_id = d.table_id
     cross join lateral (
       select ${AS_READ}
-      from audit_events a
+      from (
+        select a.id, a.occurred_at
+        from audit_events a
+        where a.table_id = d.table_id and a.user_id = d.user_id
+          and a.action = d.action and a.occurred_at >= d.first and ${within}
+        order by a.occurred_at, a.id
+      ) o
+      join audit_events a on a.id = o.id
+      ${told}
       left join users u on u.id = a.user_id
-      where a.table_id = d.table_id and a.user_id = d.user_id
-        and a.action = d.action and a.occurred_at <= d.last and ${within}
-      order by a.occurred_at desc, a.id desc
+      where k.kind = d.kind
+      order by o.occurred_at, o.id
       limit case
-        when d.action = 'catalog' then null
-        when d.total > ${TOLD_APART} then 1
-        else d.total
+        when d.action in ('catalog', 'open') then null
+        when d.total <= ${TOLD_APART} then d.total
+        when d.rows = 1 then ${FIELDS_OF}
+        else 1
       end
     ) e
   `.execute(db);
@@ -294,49 +331,56 @@ type Line = { cursor: string; told: Described };
 /**
  * The events as the page tells them, newest first: each on its line, or a
  * burst (what one person did of a kind in a table and a minute, past
- * `TOLD_APART`) on one, at its newest event. `total` is how many an event
- * stands for, when it was counted apart.
+ * `TOLD_APART`) on one, with the number of its rows; one row edited many
+ * times keeps its name, and the fields those edits changed.
+ *
+ * A burst stands at its oldest event: it keeps its place while it grows, and
+ * events told apart on one page, then part of a burst when the next is read,
+ * are told again there rather than lost.
  */
 function linesOf(
-  events: ReadonlyArray<TrailEvent & { total?: number }>,
+  events: ReadonlyArray<TrailEvent | Counted>,
   tell: (event: TrailEvent) => Described | null,
 ): Line[] {
-  const groups = new Map<string, { lines: Line[]; total: number }>();
+  type Group = { lines: Line[]; rows: Set<string | null>; counted?: Counted };
+  const groups = new Map<string, Group>();
+  const alone: Line[] = [];
   for (const event of events) {
     const told = tell(event);
     if (!told) continue;
     const line = { cursor: cursorOf(event), told };
     // A field or a table's change is told by its name: always apart.
     if (!ownValue(ROW_KINDS, event.action)) {
-      groups.set(line.cursor, { lines: [line], total: 1 });
+      alone.push(line);
       continue;
     }
-    const key = [minuteOf(event.at), event.tableId, event.userId, event.action];
-    const group = groups.get(key.join()) ?? { lines: [], total: 0 };
+    const key = [minuteOf(event.at), event.tableId, event.userId, told.kind];
+    const group = groups.get(key.join()) ?? { lines: [], rows: new Set() };
     group.lines.push(line);
-    group.total = event.total ?? group.lines.length;
+    group.rows.add(event.recordId);
+    if ("total" in event) group.counted = event;
     groups.set(key.join(), group);
   }
-  return [...groups.values()]
-    .flatMap(({ lines, total }) => {
-      const [newest] = lines;
-      if (!newest || total <= TOLD_APART) return lines;
-      const { kind } = newest.told;
-      return [
-        {
-          ...newest,
-          told: {
-            ...newest.told,
-            // Among many edits, some may only have moved a row.
-            kind: kind === "row_moved" ? ("row_changed" as const) : kind,
-            count: total,
-            rowId: null,
-            fields: [],
-          },
-        },
-      ];
-    })
-    .sort((a, b) => compareCodeUnits(b.cursor, a.cursor));
+  const bursts = [...groups.values()].flatMap(({ lines, rows, counted }) => {
+    const total = counted?.total ?? lines.length;
+    const oldestFirst = [...lines].sort((a, b) =>
+      compareCodeUnits(a.cursor, b.cursor),
+    );
+    const [oldest] = oldestFirst;
+    if (!oldest || total <= TOLD_APART) return lines;
+    const count = counted?.rows ?? rows.size;
+    const fields = oldestFirst
+      .slice(0, FIELDS_OF)
+      .flatMap(({ told }) => told.fields);
+    const told =
+      count > 1
+        ? { ...oldest.told, count, rowId: null, fields: [] }
+        : { ...oldest.told, fields: [...new Set(fields)] };
+    return [{ ...oldest, told }];
+  });
+  return [...alone, ...bursts].sort((a, b) =>
+    compareCodeUnits(b.cursor, a.cursor),
+  );
 }
 
 /** After every event of a minute's start, and before all that came earlier. */
@@ -382,8 +426,7 @@ export async function baseActivity(
   if (tables.length === 0) return { events: [], next: null };
 
   const seen: Record<string, string[]> = Object.fromEntries(
-    // A row moved by hand is told, whatever the fields seen.
-    tables.map((id) => [id, ["ag_position"]]),
+    tables.map((id) => [id, []]),
   );
   for (const { tableId, name } of catalog.columns) {
     if (!access?.hidden(tableId, name)) ownValue(seen, tableId)?.push(name);
@@ -415,7 +458,7 @@ export async function baseActivity(
       ),
     );
     if (!cut || lines.length > limit) break;
-    const minute = await minuteEvents(db, tables, cut, seen);
+    const minute = await minuteEvents(db, cut, seen);
     counted += minute.reduce((sum, event) => sum + event.total, 0);
     take(linesOf(minute, tell));
     until = cut;

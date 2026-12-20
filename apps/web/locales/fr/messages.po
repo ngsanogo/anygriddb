@@ -1212,6 +1212,10 @@ msgid "{name} moved “{row}” in {table}"
 msgstr "{name} a déplacé « {row} » dans {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} moved {rows} in {table}"
+msgstr "{name} a déplacé {rows} dans {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} moved a row in {table}"
 msgstr "{name} a déplacé une ligne dans {table}"
 
