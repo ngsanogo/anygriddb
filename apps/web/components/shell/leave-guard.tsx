@@ -5,6 +5,22 @@ import { ConfirmDialog } from "./dialogs";
 import { leavesPage } from "./leave-guard-model";
 
 /**
+ * Whether the person just said they leave. A page may hold several forms,
+ * each with its guard, asked one after another: one answer is theirs all.
+ */
+let agreed = false;
+
+function agreeToLeave(): void {
+  agreed = true;
+  // The other guards are asked before any timer runs.
+  setTimeout(() => {
+    agreed = false;
+  }, 0);
+}
+
+const leaveAgreed = () => agreed;
+
+/**
  * Asks before a page that holds what was not saved is left: by a link, by
  * the browser's back, or by closing the tab. A move between the page's
  * own steps is not leaving it. `release` lets the page go once what it
@@ -15,7 +31,10 @@ export function useLeaveGuard(dirty: boolean) {
   const released = useRef(false);
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) =>
-      dirty && !released.current && leavesPage(current.pathname, next.pathname),
+      dirty &&
+      !released.current &&
+      !leaveAgreed() &&
+      leavesPage(current.pathname, next.pathname),
     enableBeforeUnload: () => dirty && !released.current,
     withResolver: true,
   });
@@ -30,7 +49,10 @@ export function useLeaveGuard(dirty: boolean) {
         title={t`Leave without saving?`}
         description={t`What you changed on this page is not saved, and is lost if you leave it.`}
         confirmLabel={t`Leave`}
-        onConfirm={() => blocker.proceed()}
+        onConfirm={() => {
+          agreeToLeave();
+          blocker.proceed();
+        }}
       />
     ) : null;
   return {
