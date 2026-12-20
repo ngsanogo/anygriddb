@@ -96,7 +96,9 @@ a base, one table for each sheet.
 
 A workbook's times have no time zone. They are written as the grid shows
 them, and read the same way: in the field's own time zone if it has one,
-otherwise in yours.
+otherwise in yours. In the hour that comes twice when clocks go back, the
+second passage is written as a text with its offset, `2026-10-25 02:30 +01:00`,
+so that it comes back as it was.
 
 ## A database you already run
 

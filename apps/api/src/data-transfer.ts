@@ -34,6 +34,7 @@ import {
   takingOut,
   trimEndRun,
   ownValue,
+  repeatedWallText,
   wallMillis,
 } from "@anygriddb/core";
 import { granted, holds } from "./access/declaration.js";
@@ -316,14 +317,11 @@ function excelValue(
       (STAMPED.has(column.fieldType) || !isFinerThanMillis(value))
     ) {
       const time = Date.parse(value);
-      // A sheet's cells have no zone: they hold what the grid shows.
+      // A sheet's cells have no zone: they hold what the grid shows, and
+      // its offset too where the same time had come before.
       if (Number.isFinite(time)) {
-        return new Date(
-          wallMillis(
-            time,
-            fieldZone(column.config, timeZone ? { timeZone } : {}),
-          ),
-        );
+        const zone = fieldZone(column.config, timeZone ? { timeZone } : {});
+        return repeatedWallText(time, zone) ?? new Date(wallMillis(time, zone));
       }
     }
     if (column.kind === "number") {
