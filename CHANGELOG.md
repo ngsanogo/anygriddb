@@ -8,12 +8,20 @@ first.
 
 ## Unreleased
 
-### Fixed
+### Security
 
 - A base's activity names, in an edit, only the fields its reader sees on every
   row. A field a rule shows them on some rows only was named on the others
   too, with when it changed, and counted in a burst of edits. The row's own
   history, which leaves it out where it is hidden, tells the rest.
+
+### Changed
+
+- **A view some members are limited to is changed, deleted, restored or put
+  back as it was by a person who manages the table's members, never through
+  an API token**, whatever its scope: what such a view shows is those members'
+  rule, which no token changes. A script that changed one has its call refused
+  (`view_limits`); one that changes another view is not concerned.
 
 ## 0.31.0 - 2026-12-21
 
