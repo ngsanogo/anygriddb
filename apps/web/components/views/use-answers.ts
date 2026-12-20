@@ -1,0 +1,104 @@
+import type { Locale } from "@anygriddb/core";
+import { useState } from "react";
+import { readingIn } from "../../lib/cell-reading";
+import type { SentFile } from "../../lib/send-file";
+import type { CatalogColumn } from "../../lib/types";
+import { type FormAnswer, readFormAnswers } from "./form-answers";
+import { focusFormField, useAnswerProblemText } from "./form-field";
+
+/** A field a form asks, as it asks it. */
+export type AskedField = {
+  column: CatalogColumn;
+  label: string;
+  description?: string | null;
+  required: boolean;
+};
+
+const NONE: ReadonlySet<string> = new Set();
+
+function without(
+  problems: Readonly<Record<string, string>>,
+  name: string,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(problems).filter(([field]) => field !== name),
+  );
+}
+
+/**
+ * The answers of a form while a person fills it: what each field holds, the
+ * files it sent, and what was wrong with it when the form was last sent. A
+ * public form, the form view and the dialog of a new row hold theirs here,
+ * and draw them with `AnswerFields`.
+ */
+export function useAnswers(options: {
+  /** What a link or the page filled already, not in the reader's language. */
+  given: Readonly<Record<string, FormAnswer>>;
+  /** The fields a link fills and hides: sent, and not drawn. */
+  hidden?: ReadonlySet<string>;
+  locale: Locale;
+  /** A link to one row, whose answer is that row's id as it is. */
+  oneRow?: (column: CatalogColumn) => boolean;
+  /** Told of each change, as what the form says at its foot is then old. */
+  onAnswer?: () => void;
+}) {
+  const { given, locale, oneRow, onAnswer } = options;
+  const hidden = options.hidden ?? NONE;
+  const [values, setValues] = useState<Record<string, FormAnswer>>(given);
+  // The files each attachment field sent, shown by name; the answer names
+  // their keys.
+  const [files, setFiles] = useState<Record<string, SentFile[]>>({});
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const problemText = useAnswerProblemText();
+  // A changed answer clears what the last send said about it.
+  const answer = (name: string, value: FormAnswer) => {
+    onAnswer?.();
+    setValues((current) => ({ ...current, [name]: value }));
+    setProblems((current) => without(current, name));
+  };
+  return {
+    values,
+    files,
+    problems,
+    answer,
+    answerFiles: (name: string, sent: SentFile[]) => {
+      setFiles((current) => ({ ...current, [name]: sent }));
+      answer(
+        name,
+        sent.map((file) => file.key),
+      );
+    },
+    /**
+     * The answers as their fields write them, or undefined when one is
+     * missing or refused: each is said under its field, and the keyboard
+     * goes to the first. One that is not drawn is said by `unseen`.
+     */
+    read: (
+      asked: readonly AskedField[],
+      unseen: (text: string) => void = () => undefined,
+    ): Record<string, unknown> | undefined => {
+      const read = readFormAnswers(asked, values, {
+        reading: readingIn(locale),
+        given,
+        ...(oneRow ? { oneRow } : {}),
+      });
+      const drawn = read.problems.filter((item) => !hidden.has(item.column));
+      const undrawn = read.problems.find((item) => hidden.has(item.column));
+      setProblems(
+        Object.fromEntries(
+          drawn.map((item) => [item.column, problemText(item)]),
+        ),
+      );
+      if (undrawn) unseen(problemText(undrawn));
+      if (drawn[0]) focusFormField(drawn[0].column);
+      return read.problems.length > 0 ? undefined : read.values;
+    },
+    /** Back to what it opened with, once it is sent. */
+    clear: () => {
+      setValues(given);
+      setFiles({});
+    },
+  };
+}
+
+export type Answers = ReturnType<typeof useAnswers>;

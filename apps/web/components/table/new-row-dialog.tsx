@@ -1,6 +1,5 @@
 import { ownValue } from "@anygriddb/core";
-import { readingIn } from "../../lib/cell-reading";
-import { sendFile, tableFileUrl, type SentFile } from "../../lib/send-file";
+import { sendFile, tableFileUrl } from "../../lib/send-file";
 import {
   Button,
   Dialog,
@@ -18,21 +17,11 @@ import { useErrorText } from "../../lib/errors";
 import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn } from "../../lib/types";
 import { isComputedField, isLinkField } from "../fields/field-meta";
-import { blankAnswer, editingOf, type Editing } from "../fields/field-editing";
-import { readFormAnswers } from "../views/form-answers";
-import {
-  FormField,
-  FormProblems,
-  focusFormField,
-  describedBy,
-  formFieldIds,
-  useAnswerProblemText,
-} from "../views/form-field";
-import { FormFiles } from "../views/form-files";
-import { FieldInput } from "../views/form-view";
+import { editingOf, type Editing } from "../fields/field-editing";
 import { useTable } from "./table-context";
-
-type Draft = string | string[] | boolean;
+import { AnswerFields } from "../views/answer-fields";
+import type { FormAnswer } from "../views/form-answers";
+import { useAnswers } from "../views/use-answers";
 
 /**
  * What the dialog asks: what is typed, picked on a calendar, among stars
@@ -165,7 +154,7 @@ function LinkInput(props: {
 
 /** What a card or a day already knows of the row, as the inputs hold it. */
 function draftsOf(initial: Readonly<Record<string, unknown>>) {
-  const drafts: Record<string, Draft> = {};
+  const drafts: Record<string, FormAnswer> = {};
   for (const [name, value] of Object.entries(initial)) {
     if (
       typeof value === "string" ||
@@ -197,56 +186,29 @@ export function NewRowDialog(props: {
 }) {
   const { t } = useLingui();
   const { people, peopleFailed, locale, table } = useTable();
-  const fields = newRowFields(props.columns, props.external);
-  const [values, setValues] = useState<Record<string, Draft>>(() =>
-    draftsOf(props.initial ?? {}),
-  );
-  // The files each file field sent, shown by name; the row names their keys.
-  const [files, setFiles] = useState<Record<string, SentFile[]>>({});
+  const asked = newRowFields(props.columns, props.external).map((column) => ({
+    column,
+    label: column.label,
+    required: column.required,
+  }));
+  const answers = useAnswers({
+    // What the page gave the row is not in the reader's language.
+    given: draftsOf(props.initial ?? {}),
+    locale,
+    oneRow: isForwardLink,
+  });
   const [busy, setBusy] = useState(false);
-
-  // What is wrong with each answer, by its field, once the form was sent.
-  const [problems, setProblems] = useState<Record<string, string>>({});
-  const problemText = useAnswerProblemText();
-  const answer = (name: string, value: Draft) => {
-    setValues((current) => ({ ...current, [name]: value }));
-    setProblems(({ [name]: _gone, ...rest }) => rest);
-  };
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    const read = readFormAnswers(
-      fields.map((column) => ({
-        column,
-        label: column.label,
-        required: column.required,
-      })),
-      values,
-      {
-        reading: readingIn(locale),
-        // What the page gave the row is not in the reader's language.
-        given: props.initial ?? {},
-        oneRow: isForwardLink,
-      },
-    );
-    setProblems(
-      Object.fromEntries(
-        read.problems.map((problem) => [problem.column, problemText(problem)]),
-      ),
-    );
-    const first = read.problems[0];
-    if (first) {
-      focusFormField(first.column);
-      return;
-    }
-    const out = read.values;
+    const out = answers.read(asked);
+    if (!out) return;
     setBusy(true);
     try {
       const id = await props.onCreate(out);
       if (id) {
         // The row appears in the grid: that is the confirmation.
-        setValues({});
-        setFiles({});
+        answers.clear();
         props.onClose();
       }
     } finally {
@@ -271,60 +233,22 @@ export function NewRowDialog(props: {
         }
       >
         <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
-          {fields.map((column) => (
-            <FormField
-              key={column.name}
-              name={column.name}
-              label={column.label}
-              required={column.required}
-              error={ownValue(problems, column.name)}
-            >
-              {isForwardLink(column) ? (
+          <AnswerFields
+            asked={asked}
+            answers={answers}
+            people={people}
+            peopleFailed={peopleFailed}
+            send={(_column, file) => sendFile(tableFileUrl(table.id), file)}
+            control={(column) =>
+              isForwardLink(column) ? (
                 <LinkInput
                   column={column}
-                  value={String(ownValue(values, column.name) ?? "")}
-                  onChange={(id) => answer(column.name, id)}
+                  value={String(ownValue(answers.values, column.name) ?? "")}
+                  onChange={(id) => answers.answer(column.name, id)}
                 />
-              ) : column.fieldType === "attachment" ? (
-                <FormFiles
-                  id={formFieldIds(column.name).id}
-                  labelId={formFieldIds(column.name).label}
-                  descriptionId={describedBy(
-                    column.name,
-                    false,
-                    Boolean(ownValue(problems, column.name)),
-                  )}
-                  required={column.required}
-                  files={ownValue(files, column.name) ?? []}
-                  onChange={(sent) => {
-                    setFiles((current) => ({
-                      ...current,
-                      [column.name]: sent,
-                    }));
-                    answer(
-                      column.name,
-                      sent.map((file) => file.key),
-                    );
-                  }}
-                  send={(file) => sendFile(tableFileUrl(table.id), file)}
-                />
-              ) : (
-                <FieldInput
-                  column={column}
-                  required={column.required}
-                  invalid={Boolean(ownValue(problems, column.name))}
-                  value={
-                    ownValue(values, column.name) ??
-                    blankAnswer(column.fieldType)
-                  }
-                  onChange={(value) => answer(column.name, value)}
-                  people={people}
-                  peopleFailed={peopleFailed}
-                />
-              )}
-            </FormField>
-          ))}
-          <FormProblems count={Object.keys(problems).length} />
+              ) : null
+            }
+          />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={props.onClose}>
               {t`Cancel`}

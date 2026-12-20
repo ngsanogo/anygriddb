@@ -1,12 +1,10 @@
 import {
   type FilterGroup,
-  type FilterKind,
   formWindowNeverOpens,
   heldConditionFields,
   misplacedConditionFields,
   visibleFormFields,
   withRequiredFormFields,
-  ownValue,
 } from "@anygriddb/core";
 import {
   Button,
@@ -20,11 +18,9 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  Select,
   Textarea,
 } from "@anygriddb/ui";
 import {
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Filter,
@@ -34,18 +30,7 @@ import {
 import { useMemo, useState, type ReactNode, type SubmitEvent } from "react";
 import { useNarrowScreen } from "../../lib/narrow-screen";
 import { formRedirectAfterSubmit, isRedirectAddress } from "./form-redirect";
-import { readFormAnswers } from "./form-answers";
-import {
-  describedBy,
-  FormField,
-  formFieldIds,
-  FormProblems,
-  focusFormField,
-  useAnswerProblemText,
-} from "./form-field";
-import { FormDate } from "./form-date";
-import { FormFiles } from "./form-files";
-import { sendFile, tableFileUrl, type SentFile } from "../../lib/send-file";
+import { sendFile, tableFileUrl } from "../../lib/send-file";
 import {
   dateFieldLocale,
   editZone,
@@ -53,39 +38,25 @@ import {
   startingPoint,
   toDateValue,
 } from "../../lib/dates";
-import { readingIn } from "../../lib/cell-reading";
 import { useLocale } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
 import { useLeaveGuard } from "../shell/leave-guard";
 import { countConditions, FilterBuilder } from "../table/filter-builder";
 import { toast } from "sonner";
 import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
-import { optionsOf } from "../fields/cell-value";
-import {
-  booleanAppearance,
-  singleSelectAppearance,
-} from "../fields/field-appearance";
-import { RatingControl } from "../fields/rating-control";
-import { blankAnswer, editingOf, type Editing } from "../fields/field-editing";
+import { editingOf, type Editing } from "../fields/field-editing";
 import { isEditableColumn } from "../grid/grid-clipboard";
 import { useTable } from "../table/table-context";
 import { formPrefill } from "./form-prefill";
 import type { ViewProps } from "./view-common";
 import { useLingui } from "@lingui/react/macro";
+import { AnswerFields, AnswerSaved } from "./answer-fields";
+import { FORM_TIME_ZONE, formKinds } from "./form-answers";
+import { useAnswers } from "./use-answers";
 
 /** A form as its view keeps it, and one of the fields it asks. */
 export type FormConfig = NonNullable<ViewConfig["form"]>;
 type FormFieldConfig = NonNullable<FormConfig["fields"]>[number];
-
-/** The browser's time zone: conditions on relative dates read in it. */
-export const FORM_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-/** Each column's filter kind, as the form's conditions read it. */
-export function formKinds(
-  columns: readonly CatalogColumn[],
-): Map<string, FilterKind> {
-  return new Map(columns.map((column) => [column.name, column.kind]));
-}
 
 /** What a form asks: what a person types, picks, ticks, or sends. */
 const ANSWERED: ReadonlySet<Editing["by"]> = new Set([
@@ -98,312 +69,7 @@ const ANSWERED: ReadonlySet<Editing["by"]> = new Set([
   "files",
 ]);
 
-const answers = (fieldType: string) => ANSWERED.has(editingOf(fieldType).by);
-
-/**
- * One answer of a form. It is named by its label and described by its
- * description (`formFieldIds`), and says when it is required.
- */
-export function FieldInput({
-  column,
-  value,
-  onChange,
-  people,
-  peopleFailed = false,
-  required = false,
-  described = false,
-  invalid = false,
-  disabled = false,
-}: {
-  column: CatalogColumn;
-  value: string | string[] | boolean;
-  onChange: (value: string | string[] | boolean) => void;
-  people: ReadonlyMap<string, Collaborator>;
-  /** The people could not be read: the field says so, not an empty list. */
-  peopleFailed?: boolean;
-  required?: boolean;
-  /** Whether a description is shown under the label. */
-  described?: boolean;
-  /** Whether what it holds is missing or refused, said under it. */
-  invalid?: boolean;
-  /** Shown, and not changed: a fieldset does not close a date or a rating. */
-  disabled?: boolean;
-}) {
-  const { t } = useLingui();
-  const ids = formFieldIds(column.name);
-  const id = ids.id;
-  const aria = {
-    "aria-required": required || undefined,
-    "aria-invalid": invalid || undefined,
-    "aria-describedby": describedBy(column.name, described, invalid),
-  };
-  const editing = editingOf(column.fieldType);
-  switch (editing.by) {
-    case "typing":
-      return editing.lines === "many" ? (
-        <Textarea
-          id={id}
-          {...aria}
-          value={String(value)}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.value)}
-          className={editing.code ? "font-mono text-xs" : undefined}
-          spellCheck={editing.code ? false : undefined}
-        />
-      ) : (
-        <Input
-          id={id}
-          {...aria}
-          type={editing.input}
-          inputMode={editing.digits ? "decimal" : undefined}
-          value={String(value)}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      );
-    case "checkbox": {
-      const appearance = booleanAppearance(column);
-      if (appearance === "yes_no") {
-        return (
-          <Select
-            id={id}
-            {...aria}
-            disabled={disabled}
-            value={value === true ? "yes" : value === false ? "no" : ""}
-            onChange={(event) => {
-              const next = event.target.value;
-              onChange(next === "yes" ? true : next === "no" ? false : "");
-            }}
-          >
-            <option value="">—</option>
-            <option value="yes">{t`Yes`}</option>
-            <option value="no">{t`No`}</option>
-          </Select>
-        );
-      }
-      if (appearance === "switch") {
-        const on = value === true;
-        return (
-          <button
-            id={id}
-            type="button"
-            role="switch"
-            aria-checked={on}
-            aria-labelledby={ids.label}
-            aria-describedby={aria["aria-describedby"]}
-            aria-required={required || undefined}
-            disabled={disabled}
-            className={cn(
-              "contrast-edge inline-flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition-colors",
-              on ? "bg-primary" : "bg-muted",
-            )}
-            onClick={() => onChange(!on)}
-          >
-            <span
-              className={cn(
-                "h-5 w-5 rounded-full bg-card shadow-sm transition-transform",
-                on
-                  ? "translate-x-5"
-                  : "translate-x-0 forced-colors:bg-[CanvasText]",
-              )}
-              aria-hidden
-            />
-          </button>
-        );
-      }
-      return (
-        <Checkbox
-          id={id}
-          aria-describedby={aria["aria-describedby"]}
-          aria-invalid={aria["aria-invalid"]}
-          checked={value === true}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.checked)}
-        />
-      );
-    }
-    case "options":
-      if (editing.multiple) {
-        const list = Array.isArray(value) ? value : [];
-        return (
-          <div
-            id={id}
-            role="group"
-            aria-labelledby={ids.label}
-            {...aria}
-            className="flex flex-wrap gap-3"
-          >
-            {optionsOf(column).map((option) => (
-              <label
-                key={option.name}
-                className="flex items-center gap-1.5 text-sm"
-              >
-                <Checkbox
-                  checked={list.includes(option.name)}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    onChange(
-                      event.target.checked
-                        ? [...list, option.name]
-                        : list.filter((item) => item !== option.name),
-                    )
-                  }
-                />
-                {option.name}
-              </label>
-            ))}
-          </div>
-        );
-      }
-      if (singleSelectAppearance(column) === "radio") {
-        return (
-          <div
-            id={id}
-            role="radiogroup"
-            aria-labelledby={ids.label}
-            {...aria}
-            className="flex flex-col gap-2"
-          >
-            {optionsOf(column).map((option) => (
-              <label
-                key={option.name}
-                className="flex items-center gap-2 text-sm"
-              >
-                <input
-                  type="radio"
-                  name={id}
-                  checked={value === option.name}
-                  disabled={disabled}
-                  className="accent-primary"
-                  onChange={() => onChange(option.name)}
-                />
-                {option.name}
-              </label>
-            ))}
-          </div>
-        );
-      }
-      return (
-        <Select
-          id={id}
-          {...aria}
-          disabled={disabled}
-          value={String(value)}
-          onChange={(event) => onChange(event.target.value)}
-        >
-          <option value="">—</option>
-          {optionsOf(column).map((option) => (
-            <option key={option.name}>{option.name}</option>
-          ))}
-        </Select>
-      );
-    case "rating": {
-      const rating =
-        value === "" || typeof value === "boolean" ? null : Number(value);
-      return (
-        <RatingControl
-          id={id}
-          column={column}
-          value={Number.isFinite(rating) ? rating : null}
-          interactive={!disabled}
-          aria-labelledby={ids.label}
-          aria-describedby={aria["aria-describedby"]}
-          aria-required={required || undefined}
-          onChange={(next) => onChange(next === null ? "" : String(next))}
-        />
-      );
-    }
-    case "people": {
-      const multiple =
-        (column.config as { multiple?: boolean }).multiple === true;
-      const picked = Array.isArray(value)
-        ? value
-        : value
-          ? [String(value)]
-          : [];
-      if (peopleFailed) {
-        return (
-          <p id={id} className="text-sm text-muted-foreground" {...aria}>
-            {t`The people of this base could not be read.`}
-          </p>
-        );
-      }
-      if (multiple) {
-        return (
-          <div
-            id={id}
-            role="group"
-            aria-labelledby={ids.label}
-            {...aria}
-            className="flex flex-col gap-2"
-          >
-            {[...people.values()].map((person) => {
-              const checked = picked.includes(person.id);
-              return (
-                <label
-                  key={person.id}
-                  className="flex items-center gap-2 text-sm"
-                >
-                  <Checkbox
-                    checked={checked}
-                    disabled={disabled}
-                    onChange={(event) =>
-                      onChange(
-                        event.target.checked
-                          ? [...picked, person.id]
-                          : picked.filter((item) => item !== person.id),
-                      )
-                    }
-                  />
-                  {person.displayName}
-                </label>
-              );
-            })}
-          </div>
-        );
-      }
-      return (
-        <Select
-          id={id}
-          {...aria}
-          disabled={disabled}
-          value={picked[0] ?? ""}
-          onChange={(event) =>
-            onChange(event.target.value ? [event.target.value] : [])
-          }
-        >
-          <option value="">—</option>
-          {[...people.values()].map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.displayName}
-            </option>
-          ))}
-        </Select>
-      );
-    }
-    case "date":
-      return (
-        <FormDate
-          id={id}
-          labelId={ids.label}
-          describedBy={aria["aria-describedby"]}
-          required={required}
-          invalid={invalid}
-          disabled={disabled}
-          column={column}
-          value={typeof value === "string" ? value : ""}
-          onChange={onChange}
-        />
-      );
-    // Files are sent by `FormFiles`, rows linked by a new row's own
-    // input; nobody gives the others a value.
-    case "files":
-    case "links":
-    case "button":
-    case "none":
-      return null;
-  }
-}
+const isAnswered = (fieldType: string) => ANSWERED.has(editingOf(fieldType).by);
 
 export function FormView(props: ViewProps) {
   const { t } = useLingui();
@@ -411,7 +77,7 @@ export function FormView(props: ViewProps) {
   const canDesign = props.canDesign === true;
   const form = props.config.form ?? {};
   const candidates = props.allColumns.filter(
-    (column) => isEditableColumn(column) && answers(column.fieldType),
+    (column) => isEditableColumn(column) && isAnswered(column.fieldType),
   );
   // A field the table requires is on the form, required, unconditioned.
   const fields: FormFieldConfig[] = withRequiredFormFields(
@@ -430,15 +96,17 @@ export function FormView(props: ViewProps) {
       ),
     ),
   );
-  const [values, setValues] = useState<
-    Record<string, string | string[] | boolean>
-  >(() => prefill.values);
+  const answers = useAnswers({
+    given: prefill.values,
+    hidden: prefill.hidden,
+    locale: table.locale,
+  });
   const session = useSession();
   const me = session.data?.id;
   const kinds = useMemo(() => formKinds(props.allColumns), [props.allColumns]);
   // Fields hidden by their condition are not shown, required, or sent.
   const visible = new Set(
-    visibleFormFields(fields, values, {
+    visibleFormFields(fields, answers.values, {
       kinds,
       timeZone: FORM_TIME_ZONE,
       ...(me ? { me } : {}),
@@ -448,18 +116,24 @@ export function FormView(props: ViewProps) {
     .filter((field) => visible.has(field.column))
     .flatMap((field) => {
       const column = candidates.find((item) => item.name === field.column);
-      return column ? [{ field, column }] : [];
+      return column
+        ? [
+            {
+              column,
+              label: field.label || column.label,
+              description: field.description || column.description,
+              required: field.required === true,
+            },
+          ]
+        : [];
     });
   const misplaced = misplacedConditionFields(fields);
   const held = heldConditionFields(fields);
-  // The files each attachment field sent, shown by name; the answer names
-  // their keys (`values`).
-  const [sent, setSent] = useState<Record<string, SentFile[]>>({});
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   // An answer begun and not sent: leaving the form asks first.
   const leave = useLeaveGuard(
-    !done && JSON.stringify(values) !== JSON.stringify(prefill.values),
+    !done && JSON.stringify(answers.values) !== JSON.stringify(prefill.values),
   );
   const [badRedirect, setBadRedirect] = useState(false);
   const patchForm = (next: Partial<FormConfig>) =>
@@ -468,41 +142,11 @@ export function FormView(props: ViewProps) {
   const narrow = useNarrowScreen();
   const [fieldsOpen, setFieldsOpen] = useState(false);
 
-  // What is wrong with each answer, by its field, once the form was sent.
-  const [problems, setProblems] = useState<Record<string, string>>({});
-  const problemText = useAnswerProblemText();
-  const answer = (name: string, value: string | string[] | boolean) => {
-    setValues((current) => ({ ...current, [name]: value }));
-    setProblems(({ [name]: _gone, ...rest }) => rest);
-  };
-
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    const read = readFormAnswers(
-      shown.map(({ field, column }) => ({
-        column,
-        label: field.label || column.label,
-        required: field.required === true,
-      })),
-      values,
-      { reading: readingIn(table.locale), given: prefill.values },
-    );
     // A field the link fills and hides is not drawn: it is said apart.
-    const drawn = read.problems.filter(
-      (problem) => !prefill.hidden.has(problem.column),
-    );
-    const hidden = read.problems.find((problem) =>
-      prefill.hidden.has(problem.column),
-    );
-    setProblems(
-      Object.fromEntries(
-        drawn.map((problem) => [problem.column, problemText(problem)]),
-      ),
-    );
-    if (hidden) toast.error(problemText(hidden));
-    if (drawn[0]) focusFormField(drawn[0].column);
-    if (read.problems.length > 0) return;
-    const out = read.values;
+    const out = answers.read(shown, (text) => toast.error(text));
+    if (!out) return;
     setBusy(true);
     try {
       const id = await props.onCreate(out);
@@ -511,8 +155,7 @@ export function FormView(props: ViewProps) {
         if (formRedirectAfterSubmit(form.redirectUrl)) return;
         leave.hold();
         setDone(true);
-        setValues(prefill.values);
-        setSent({});
+        answers.clear();
       }
     } finally {
       setBusy(false);
@@ -570,22 +213,11 @@ export function FormView(props: ViewProps) {
             </p>
           ) : null}
           {done ? (
-            <div
-              role="status"
-              tabIndex={-1}
-              ref={(node) => node?.focus()}
-              className="mt-6 flex flex-col items-center gap-3 py-6 text-center"
-            >
-              <CheckCircle2 className="h-10 w-10 text-primary" aria-hidden />
-              <p>
-                {form.successMessage || t`Thank you, your response was saved.`}
-              </p>
-              {form.allowAnother !== false ? (
-                <Button variant="outline" onClick={() => setDone(false)}>
-                  {t`Submit another response`}
-                </Button>
-              ) : null}
-            </div>
+            <AnswerSaved
+              form={form}
+              className="mt-6 py-6"
+              onAnother={() => setDone(false)}
+            />
           ) : (
             <form
               className="mt-6 flex flex-col gap-4"
@@ -601,64 +233,19 @@ export function FormView(props: ViewProps) {
                 disabled={!props.canEdit}
                 className="flex min-w-0 flex-col gap-4 border-0 p-0"
               >
-                {shown
-                  .filter(({ column }) => !prefill.hidden.has(column.name))
-                  .map(({ field, column }) => (
-                    <FormField
-                      key={column.name}
-                      name={column.name}
-                      label={field.label || column.label}
-                      description={field.description || column.description}
-                      required={Boolean(field.required)}
-                      labelClassName="text-sm text-foreground"
-                      error={ownValue(problems, column.name)}
-                    >
-                      {column.fieldType === "attachment" ? (
-                        <FormFiles
-                          id={formFieldIds(column.name).id}
-                          labelId={formFieldIds(column.name).label}
-                          descriptionId={describedBy(
-                            column.name,
-                            Boolean(field.description || column.description),
-                            Boolean(ownValue(problems, column.name)),
-                          )}
-                          required={field.required === true}
-                          files={ownValue(sent, column.name) ?? []}
-                          onChange={(files) => {
-                            setSent((current) => ({
-                              ...current,
-                              [column.name]: files,
-                            }));
-                            answer(
-                              column.name,
-                              files.map((file) => file.key),
-                            );
-                          }}
-                          send={(file) =>
-                            sendFile(tableFileUrl(table.table.id), file)
-                          }
-                        />
-                      ) : (
-                        <FieldInput
-                          column={column}
-                          required={field.required === true}
-                          described={Boolean(
-                            field.description || column.description,
-                          )}
-                          invalid={Boolean(ownValue(problems, column.name))}
-                          disabled={!props.canEdit}
-                          value={
-                            ownValue(values, column.name) ??
-                            blankAnswer(column.fieldType)
-                          }
-                          onChange={(value) => answer(column.name, value)}
-                          people={table.people}
-                          peopleFailed={table.peopleFailed}
-                        />
-                      )}
-                    </FormField>
-                  ))}
-                <FormProblems count={Object.keys(problems).length} />
+                <AnswerFields
+                  asked={shown.filter(
+                    ({ column }) => !prefill.hidden.has(column.name),
+                  )}
+                  answers={answers}
+                  people={table.people}
+                  peopleFailed={table.peopleFailed}
+                  disabled={!props.canEdit}
+                  labelClassName="text-sm text-foreground"
+                  send={(_column, file) =>
+                    sendFile(tableFileUrl(table.table.id), file)
+                  }
+                />
                 <Button
                   type="submit"
                   disabled={busy || !props.canEdit}
