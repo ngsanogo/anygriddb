@@ -3,8 +3,8 @@
  * and when, in the tables, fields, and rows each member may see. A table
  * where a row rule keeps some rows from them is left out, as the home
  * page leaves out its last change: its events could tell of those rows.
- * A field they may not see is left out of an edit, and an edit of such
- * fields alone is not told. Field names only: values stay in each row's
+ * A field they may not see, or see on some rows only, is left out of an
+ * edit, and an edit of such fields alone is not told. Field names only: values stay in each row's
  * history, behind its rights.
  */
 import {
@@ -52,6 +52,22 @@ const FIELDS_OF = 50;
 
 /** Events a page may count before it stops short of its limit. */
 const COUNTED_EVENTS = 200_000;
+
+/**
+ * Whether an edit of a field is named to the reader: not when it is hidden
+ * from them, nor when they see it on some rows only (ADR 0144), since the
+ * row it changed on may be one where it is hidden.
+ */
+function namedInEdits(
+  access: EngineAccess | undefined,
+  tableId: string,
+  name: string,
+): boolean {
+  return (
+    !access?.hidden(tableId, name) &&
+    access?.shownOn?.(tableId, name) === undefined
+  );
+}
 
 /** A trail event as the page reads it, its instant to the microsecond. */
 type TrailEvent = {
@@ -107,6 +123,7 @@ function describe(
     before: null,
   };
   const hidden = (name: string) => access?.hidden(table.id, name) ?? false;
+  const unnamed = (name: string) => !namedInEdits(access, table.id, name);
   const rowKind = ROW_KINDS[event.action];
   if (rowKind) {
     const own = new Map(
@@ -120,7 +137,7 @@ function describe(
     const keys = changedKeys(event.oldValue, event.newValue);
     const fields = keys.flatMap((key) => {
       const label = own.get(key);
-      return label !== undefined && !hidden(key) ? [label] : [];
+      return label !== undefined && !unnamed(key) ? [label] : [];
     });
     if (fields.length > 0) {
       return { ...base, kind: "row_changed", rowId: event.recordId, fields };
@@ -429,7 +446,9 @@ export async function baseActivity(
     tables.map((id) => [id, []]),
   );
   for (const { tableId, name } of catalog.columns) {
-    if (!access?.hidden(tableId, name)) ownValue(seen, tableId)?.push(name);
+    if (namedInEdits(access, tableId, name)) {
+      ownValue(seen, tableId)?.push(name);
+    }
   }
   const tell = (event: TrailEvent) => describe(event, catalog, access);
 
