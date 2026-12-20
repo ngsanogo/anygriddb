@@ -537,7 +537,7 @@ export const adminBaseProcedures = {
             text: invitationMailBody(voice, {
               inviterName: renewed.inviterName ?? admin.displayName,
               link,
-              expiresDate: renewed.expiresAt.toISOString().slice(0, 10),
+              expiresAt: renewed.expiresAt,
             }),
           });
         } catch (error) {

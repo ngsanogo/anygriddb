@@ -420,7 +420,6 @@ export const catalogAccessProcedures = {
             readMailVoice(ctx.db),
           ]);
           const link = `${ctx.env.PUBLIC_URL}/invite/${created.token}`;
-          const expiresDate = created.expiresAt.toISOString().slice(0, 10);
           try {
             await sendMail(smtp, voice, {
               to: input.email,
@@ -428,7 +427,7 @@ export const catalogAccessProcedures = {
               text: invitationMailBody(voice, {
                 inviterName: user.displayName,
                 link,
-                expiresDate,
+                expiresAt: created.expiresAt,
               }),
             });
             mailed = true;

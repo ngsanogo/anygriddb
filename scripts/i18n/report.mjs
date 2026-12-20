@@ -4,6 +4,7 @@
  * language ships only when complete. French typography is checked for French
  * alone.
  */
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parsePoFile } from "./parse-po.mjs";
@@ -14,8 +15,13 @@ const root = path.resolve(
 );
 const localesDir = path.join(root, "apps/web/locales");
 const enPo = path.join(localesDir, "en/messages.po");
-/** Languages kept complete beside the English source. */
-const TRANSLATED = ["fr", "de", "es", "pt"];
+/**
+ * Languages kept complete beside the English source: every catalog there
+ * is. `lingui extract` makes one for each of `LOCALES`, just before this.
+ */
+const TRANSLATED = readdirSync(localesDir).filter(
+  (locale) => locale !== "en" && !locale.startsWith("."),
+);
 
 function extractPlaceholders(text) {
   const names = [];

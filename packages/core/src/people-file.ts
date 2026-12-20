@@ -4,11 +4,11 @@
  * the page and the server agree on it; what needs the database (an address
  * already taken, a base's name) is the server's to say.
  */
-import { ownValue } from "./own-value";
 import { ceilingOf } from "./limits";
 import { z } from "zod";
 import { DelimitedReader, detectDelimiter } from "./csv";
 import { AppError } from "./errors";
+import type { Locale } from "./locales";
 import { labelSchema } from "./names";
 import type { Role } from "./rbac";
 
@@ -46,16 +46,25 @@ type PeopleFileLine = {
   problem: PeopleFileProblem | null;
 };
 
-const EMAIL_HEADERS = new Set(["email", "e-mail", "correo"]);
+/** What each language the app speaks calls the file's three columns. */
+const HEADERS: Record<Locale, { email: string; name: string; bases: string }> =
+  {
+    en: { email: "email", name: "name", bases: "bases" },
+    fr: { email: "email", name: "nom", bases: "bases" },
+    de: { email: "e-mail", name: "name", bases: "basen" },
+    es: { email: "correo", name: "nombre", bases: "bases" },
+    pt: { email: "e-mail", name: "nome", bases: "bases" },
+  };
+const EMAIL_HEADERS = new Set(
+  Object.values(HEADERS).map((words) => words.email),
+);
 const NAME_HEADERS = new Set([
-  "name",
-  "nom",
-  "nombre",
-  "nome",
-  "displayname",
-  "display name",
+  ...Object.values(HEADERS).map((words) => words.name),
+  ...["displayname", "display name"],
 ]);
-const BASES_HEADERS = new Set(["bases", "basen"]);
+const BASES_HEADERS = new Set(
+  Object.values(HEADERS).map((words) => words.bases),
+);
 
 const emailSchema = z.email().max(254);
 
@@ -63,33 +72,48 @@ function column(header: readonly string[], names: Set<string>): number {
   return header.findIndex((cell) => names.has(cell.trim().toLowerCase()));
 }
 
-/**
- * A role as the file may write it, in English, French, German, Spanish,
- * or Portuguese.
- */
-const ROLE_WORDS: Readonly<Record<string, Role>> = {
-  owner: "owner",
-  editor: "editor",
-  commenter: "commenter",
-  viewer: "viewer",
-  propriétaire: "owner",
-  proprietaire: "owner",
-  éditeur: "editor",
-  editeur: "editor",
-  commentateur: "commenter",
-  lecteur: "viewer",
-  eigentümer: "owner",
-  eigentuemer: "owner",
-  bearbeiter: "editor",
-  kommentator: "commenter",
-  betrachter: "viewer",
-  propietario: "owner",
-  comentarista: "commenter",
-  observador: "viewer",
-  proprietário: "owner",
-  proprietario: "owner",
-  comentador: "commenter",
+type FileRole = Extract<Role, "owner" | "editor" | "commenter" | "viewer">;
+
+/** The roles a file may give, as each language the app speaks writes them. */
+const ROLE_NAMES: Record<Locale, Record<FileRole, readonly string[]>> = {
+  en: {
+    owner: ["owner"],
+    editor: ["editor"],
+    commenter: ["commenter"],
+    viewer: ["viewer"],
+  },
+  fr: {
+    owner: ["propriétaire", "proprietaire"],
+    editor: ["éditeur", "editeur"],
+    commenter: ["commentateur"],
+    viewer: ["lecteur"],
+  },
+  de: {
+    owner: ["eigentümer", "eigentuemer"],
+    editor: ["bearbeiter"],
+    commenter: ["kommentator"],
+    viewer: ["betrachter"],
+  },
+  es: {
+    owner: ["propietario"],
+    editor: ["editor"],
+    commenter: ["comentarista"],
+    viewer: ["observador"],
+  },
+  pt: {
+    owner: ["proprietário", "proprietario"],
+    editor: ["editor"],
+    commenter: ["comentador"],
+    viewer: ["observador"],
+  },
 };
+const ROLE_OF = new Map<string, FileRole>(
+  Object.values(ROLE_NAMES).flatMap((roles) =>
+    (Object.keys(roles) as FileRole[]).flatMap((role) =>
+      roles[role].map((name): [string, FileRole] => [name, role]),
+    ),
+  ),
+);
 
 /**
  * `Sales:editor; Stock:viewer`. The role is the word after the last
@@ -103,8 +127,7 @@ function readBases(cell: string): PeopleFileLine["bases"] | null {
     if (!written) continue;
     const colon = written.lastIndexOf(":");
     const base = written.slice(0, Math.max(colon, 0)).trim();
-    const role = ownValue(
-      ROLE_WORDS,
+    const role = ROLE_OF.get(
       written
         .slice(colon + 1)
         .trim()

@@ -1,3 +1,4 @@
+import { LOCALES, type Locale } from "@anygriddb/core";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
@@ -19,13 +20,14 @@ describe("the page before the app has drawn", () => {
 
   it("holds a word and a way to reload, in each language, that need no script", () => {
     expect(root).toBeDefined();
-    for (const [language, action] of [
-      ["en", "reload the page"],
-      ["fr", "rechargez la page"],
-      ["de", "laden Sie die Seite neu"],
-      ["es", "vuelva a cargar la página"],
-      ["pt", "volte a carregar a página"],
-    ]) {
+    const reload: Record<Locale, string> = {
+      en: "reload the page",
+      fr: "rechargez la page",
+      de: "laden Sie die Seite neu",
+      es: "vuelva a cargar la página",
+      pt: "volte a carregar a página",
+    };
+    for (const [language, action] of Object.entries(reload)) {
       const said = new RegExp(
         `<p lang="${language}">[\\s\\S]*?<a href="">${action}</a>[\\s\\S]*?</p>`,
       ).exec(root ?? "");
@@ -43,7 +45,23 @@ describe("the page before the app has drawn", () => {
     );
     expect(style).toMatch(/@keyframes boot-late[\s\S]*visibility:\s*visible/);
     // One language at a time: English unless the page says another.
-    expect(style).toMatch(/:root\[lang="fr"\] #boot \[lang="en"\]/);
+    const rules = [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+      ([, selectors = "", said = ""]) => ({
+        selectors: selectors.split(",").map((selector) => selector.trim()),
+        shown: /display:\s*block/.test(said),
+        hidden: /display:\s*none/.test(said),
+      }),
+    );
+    const named = (kind: "shown" | "hidden", selector: string) =>
+      rules.some((rule) => rule[kind] && rule.selectors.includes(selector));
+    for (const language of LOCALES) {
+      if (language === "en") continue;
+      const own = `#boot [lang="${language}"]`;
+      const page = `:root[lang="${language}"]`;
+      expect(named("hidden", own), language).toBe(true);
+      expect(named("shown", `${page} ${own}`), language).toBe(true);
+      expect(named("hidden", `${page} #boot [lang="en"]`), language).toBe(true);
+    }
     expect(style).not.toMatch(/var\(--|@import|url\(/);
   });
 
@@ -90,6 +108,11 @@ describe("the page's language, said before the app", () => {
     });
     return document.documentElement.lang;
   }
+
+  it.each(LOCALES)("knows %s as the app does", (locale) => {
+    expect(language({ picked: locale, languages: ["it"] })).toBe(locale);
+    expect(language({ languages: ["it", locale] })).toBe(locale);
+  });
 
   it("is the one the person picked, or the browser's first the app speaks", () => {
     expect(language({ picked: "fr", languages: ["en-GB"] })).toBe("fr");

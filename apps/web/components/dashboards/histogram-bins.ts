@@ -7,15 +7,16 @@
 export function binLabels(
   bounds: { lo: number; hi: number },
   bins: number,
-  locale: string,
+  /** The tag numbers are written in (`intlLocale`). */
+  tag: string,
 ): string[] {
   const { lo, hi } = bounds;
   if (bins <= 1 || lo === hi) {
-    return [new Intl.NumberFormat(locale).format(lo)];
+    return [new Intl.NumberFormat(tag).format(lo)];
   }
   const width = (hi - lo) / bins;
   const decimals = Math.min(6, Math.max(0, Math.ceil(-Math.log10(width)) + 1));
-  const number = new Intl.NumberFormat(locale, {
+  const number = new Intl.NumberFormat(tag, {
     maximumFractionDigits: decimals,
   });
   return Array.from(

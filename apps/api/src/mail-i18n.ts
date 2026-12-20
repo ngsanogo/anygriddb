@@ -275,18 +275,19 @@ export function invitationMailBody(
   input: {
     inviterName: string;
     link: string;
-    expiresDate: string;
+    expiresAt: Date;
   },
 ): string {
   // The instance's own note sits between who invites and the link: the
   // link and its expiry are there whatever the note says.
   const note = voice.invitationNote ? `${voice.invitationNote}\n\n` : "";
+  const expires = moment(voice.locale, input.expiresAt);
   return phrase(voice.locale, {
-    en: `${input.inviterName} invited you to ${voice.name}.\n\n${note}${input.link}\n\nThe link expires on ${input.expiresDate}.`,
-    fr: `${input.inviterName} vous invite sur ${voice.name}.\n\n${note}${input.link}\n\nLe lien expire le ${input.expiresDate}.`,
-    de: `${input.inviterName} lädt Sie zu ${voice.name} ein.\n\n${note}${input.link}\n\nDer Link läuft am ${input.expiresDate} ab.`,
-    es: `${input.inviterName} le invita a ${voice.name}.\n\n${note}${input.link}\n\nEl enlace caduca el ${input.expiresDate}.`,
-    pt: `${input.inviterName} convida-o para ${voice.name}.\n\n${note}${input.link}\n\nO link expira em ${input.expiresDate}.`,
+    en: `${input.inviterName} invited you to ${voice.name}.\n\n${note}${input.link}\n\nThe link expires on ${expires}.`,
+    fr: `${input.inviterName} vous invite sur ${voice.name}.\n\n${note}${input.link}\n\nLe lien expire le ${expires}.`,
+    de: `${input.inviterName} lädt Sie zu ${voice.name} ein.\n\n${note}${input.link}\n\nDer Link läuft am ${expires} ab.`,
+    es: `${input.inviterName} le invita a ${voice.name}.\n\n${note}${input.link}\n\nEl enlace caduca el ${expires}.`,
+    pt: `${input.inviterName} convida-o para ${voice.name}.\n\n${note}${input.link}\n\nO link expira em ${expires}.`,
   });
 }
 
@@ -621,135 +622,119 @@ export function securityMailSubject(
   return `${voice.name}${subjectSeparator(voice.locale)}${subjects[voice.locale][notice.kind]}`;
 }
 
+/** What each security mail ends with, but those that need no alarm. */
+const IF_NOT_YOU: Record<MailLocale, string> = {
+  en: "If it was not you, tell your administrator at once.",
+  fr: "Si ce n’était pas vous, prévenez votre administrateur sans attendre.",
+  de: "Wenn Sie das nicht waren, informieren Sie umgehend Ihren Administrator.",
+  es: "Si no ha sido usted, avise a su administrador de inmediato.",
+  pt: "Se não foi o próprio, avise já o administrador.",
+};
+
+const ADDED_FACTORS: Record<
+  MailLocale,
+  Record<Extract<SecurityNotice, { kind: "factor_added" }>["method"], string>
+> = {
+  en: {
+    totp: "an authenticator app",
+    webauthn: "a passkey",
+    email: "a code by email",
+  },
+  fr: {
+    totp: "une application d’authentification",
+    webauthn: "une clé d’accès",
+    email: "un code par email",
+  },
+  de: {
+    totp: "eine Authentifizierungs-App",
+    webauthn: "ein Passkey",
+    email: "ein Code per E-Mail",
+  },
+  es: {
+    totp: "una aplicación de autenticación",
+    webauthn: "una llave de acceso",
+    email: "un código por correo",
+  },
+  pt: {
+    totp: "uma aplicação de autenticação",
+    webauthn: "uma chave de acesso",
+    email: "um código por e-mail",
+  },
+};
+
 export function securityMailBody(
   voice: MailVoice,
   notice: SecurityNotice,
 ): string {
-  if (voice.locale === "fr") {
-    const warn =
-      "Si ce n’était pas vous, prévenez votre administrateur sans attendre.";
-    switch (notice.kind) {
-      case "locked":
-        return `Après ${String(notice.failures)} essais de connexion manqués, votre compte ${voice.name} est verrouillé ${notice.until ? `jusqu’au ${moment(voice.locale, notice.until)}` : "jusqu’à ce qu’un administrateur le déverrouille"}.\n\nSi ce n’était pas vous, quelqu’un essaie peut-être votre mot de passe : prévenez votre administrateur.`;
-      case "password_changed":
-        return `Le mot de passe de votre compte ${voice.name} vient de changer, et vos autres sessions ont pris fin.\n\n${warn}`;
-      case "factors_removed":
-        return `Un administrateur a retiré les seconds facteurs de votre compte ${voice.name} (application d’authentification, clés d’accès, codes de secours). Configurez-en un à votre prochaine connexion.\n\n${warn}`;
-      case "factor_added":
-        return `Un second facteur vient d’être ajouté à votre compte ${voice.name}\u00a0: ${
-          {
-            totp: "une application d’authentification",
-            webauthn: "une clé d’accès",
-            email: "un code par email",
-          }[notice.method]
-        }.\n\n${warn}`;
-      case "sso_linked":
-        return `Votre compte ${voice.name} vient d’être lié à une identité de votre fournisseur d’authentification\u00a0: celle-ci ouvre désormais ce compte.\n\n${warn}`;
-      case "inactive_soon":
-        return `Votre compte ${voice.name} n’a pas servi depuis longtemps. Sans connexion d’ici le ${moment(voice.locale, notice.disableAt)}, il sera désactivé, comme tout compte inutilisé pendant ${String(notice.days)} jours sur cette instance.\n\nPour le garder, connectez-vous simplement.`;
-      case "inactive_disabled":
-        return `Votre compte ${voice.name} n’a pas servi depuis ${String(notice.days)} jours\u00a0: il est désactivé, et ses jetons d’API ne fonctionnent plus. Ses données restent en place.\n\nPour le retrouver, demandez à un administrateur de le réactiver.`;
-    }
-  }
-  if (voice.locale === "de") {
-    const warn =
-      "Wenn Sie das nicht waren, informieren Sie umgehend Ihren Administrator.";
-    const until = notice.kind === "locked" ? notice.until : null;
-    switch (notice.kind) {
-      case "locked":
-        return `Nach ${String(notice.failures)} fehlgeschlagenen Anmeldeversuchen ist Ihr Konto bei ${voice.name} gesperrt, ${until ? `bis zum ${moment(voice.locale, until)}` : "bis ein Administrator es entsperrt"}.\n\nWenn Sie das nicht waren, versucht möglicherweise jemand, Ihr Passwort zu erraten: Informieren Sie Ihren Administrator.`;
-      case "password_changed":
-        return `Das Passwort Ihres Kontos bei ${voice.name} wurde gerade geändert, und Ihre anderen Sitzungen wurden beendet.\n\n${warn}`;
-      case "factors_removed":
-        return `Ein Administrator hat die zweiten Faktoren Ihres Kontos bei ${voice.name} entfernt (Authentifizierungs-App, Passkeys, Wiederherstellungscodes). Richten Sie bei der nächsten Anmeldung wieder einen ein.\n\n${warn}`;
-      case "factor_added":
-        return `Ihrem Konto bei ${voice.name} wurde gerade ein zweiter Faktor hinzugefügt: ${
-          {
-            totp: "eine Authentifizierungs-App",
-            webauthn: "ein Passkey",
-            email: "ein Code per E-Mail",
-          }[notice.method]
-        }.\n\n${warn}`;
-      case "sso_linked":
-        return `Ihr Konto bei ${voice.name} wurde gerade mit einer Identität Ihres Identitätsanbieters verknüpft, die nun dieses Konto öffnet.\n\n${warn}`;
-      case "inactive_soon":
-        return `Ihr Konto bei ${voice.name} wurde lange nicht verwendet. Wenn Sie sich nicht bis zum ${moment(voice.locale, notice.disableAt)} anmelden, wird es deaktiviert, wie jedes Konto, das auf dieser Instanz ${String(notice.days)} Tage ungenutzt bleibt.\n\nUm es zu behalten, melden Sie sich einfach an.`;
-      case "inactive_disabled":
-        return `Ihr Konto bei ${voice.name} wurde ${String(notice.days)} Tage nicht verwendet: Es ist deaktiviert, und seine API-Token funktionieren nicht mehr. Die Daten bleiben erhalten.\n\nUm es zurückzubekommen, bitten Sie einen Administrator, es wieder zu aktivieren.`;
-    }
-  }
-  if (voice.locale === "es") {
-    const warn = "Si no ha sido usted, avise a su administrador de inmediato.";
-    switch (notice.kind) {
-      case "locked":
-        return `Tras ${String(notice.failures)} intentos de inicio de sesión fallidos, su cuenta de ${voice.name} está bloqueada ${notice.until ? `hasta el ${moment(voice.locale, notice.until)}` : "hasta que un administrador la desbloquee"}.\n\nSi no ha sido usted, puede que alguien esté probando su contraseña: avise a su administrador.`;
-      case "password_changed":
-        return `La contraseña de su cuenta de ${voice.name} acaba de cambiar, y sus otras sesiones han terminado.\n\n${warn}`;
-      case "factors_removed":
-        return `Un administrador ha quitado los segundos factores de su cuenta de ${voice.name} (aplicación de autenticación, llaves de acceso, códigos de recuperación). Configure uno de nuevo en su próximo inicio de sesión.\n\n${warn}`;
-      case "factor_added":
-        return `Se acaba de añadir un segundo factor a su cuenta de ${voice.name}: ${
-          {
-            totp: "una aplicación de autenticación",
-            webauthn: "una llave de acceso",
-            email: "un código por correo",
-          }[notice.method]
-        }.\n\n${warn}`;
-      case "sso_linked":
-        return `Su cuenta de ${voice.name} acaba de vincularse a una identidad de su proveedor de identidad, que ahora abre esta cuenta.\n\n${warn}`;
-      case "inactive_soon":
-        return `Su cuenta de ${voice.name} lleva mucho tiempo sin usarse. Si no inicia sesión antes del ${moment(voice.locale, notice.disableAt)}, se desactivará, como cualquier cuenta sin uso durante ${String(notice.days)} días en esta instancia.\n\nPara conservarla, inicie sesión.`;
-      case "inactive_disabled":
-        return `Su cuenta de ${voice.name} no se ha usado durante ${String(notice.days)} días: está desactivada y sus tokens de API dejan de funcionar. Los datos se conservan.\n\nPara recuperarla, pida a un administrador que la active de nuevo.`;
-    }
-  }
-  if (voice.locale === "pt") {
-    const warn = "Se não foi o próprio, avise já o administrador.";
-    switch (notice.kind) {
-      case "locked":
-        return `Após ${String(notice.failures)} tentativas de início de sessão falhadas, a sua conta em ${voice.name} está bloqueada ${notice.until ? `até ${moment(voice.locale, notice.until)}` : "até um administrador a desbloquear"}.\n\nSe não foi o próprio, alguém pode estar a tentar adivinhar a palavra-passe: avise o administrador.`;
-      case "password_changed":
-        return `A palavra-passe da sua conta em ${voice.name} acabou de ser alterada e as outras sessões terminaram.\n\n${warn}`;
-      case "factors_removed":
-        return `Um administrador removeu os segundos fatores da sua conta em ${voice.name} (aplicação de autenticação, chaves de acesso, códigos de recuperação). Configure um de novo no próximo início de sessão.\n\n${warn}`;
-      case "factor_added":
-        return `Acabou de ser adicionado um segundo fator à sua conta em ${voice.name}: ${
-          {
-            totp: "uma aplicação de autenticação",
-            webauthn: "uma chave de acesso",
-            email: "um código por e-mail",
-          }[notice.method]
-        }.\n\n${warn}`;
-      case "sso_linked":
-        return `A sua conta em ${voice.name} acabou de ser ligada a uma identidade do seu fornecedor de identidade, que passa a abrir esta conta.\n\n${warn}`;
-      case "inactive_soon":
-        return `A sua conta em ${voice.name} não é usada há muito tempo. Se não iniciar sessão até ${moment(voice.locale, notice.disableAt)}, será desativada, como qualquer conta sem uso durante ${String(notice.days)} dias nesta instância.\n\nPara a manter, inicie sessão.`;
-      case "inactive_disabled":
-        return `A sua conta em ${voice.name} não foi usada durante ${String(notice.days)} dias: está desativada e os tokens de API deixam de funcionar. Os dados mantêm-se.\n\nPara a recuperar, peça a um administrador que a volte a ativar.`;
-    }
-  }
-  const warn = "If it was not you, tell your administrator at once.";
+  const { locale, name } = voice;
+  const warn = IF_NOT_YOU[locale];
   switch (notice.kind) {
-    case "locked":
-      return `After ${String(notice.failures)} failed sign-in attempts, your ${voice.name} account is locked ${notice.until ? `until ${moment(voice.locale, notice.until)}` : "until an administrator unlocks it"}.\n\nIf it was not you, someone may be trying your password: tell your administrator.`;
+    case "locked": {
+      const failures = String(notice.failures);
+      const until = notice.until ? moment(locale, notice.until) : null;
+      return phrase(locale, {
+        en: `After ${failures} failed sign-in attempts, your ${name} account is locked ${until ? `until ${until}` : "until an administrator unlocks it"}.\n\nIf it was not you, someone may be trying your password: tell your administrator.`,
+        fr: `Après ${failures} essais de connexion manqués, votre compte ${name} est verrouillé ${until ? `jusqu’au ${until}` : "jusqu’à ce qu’un administrateur le déverrouille"}.\n\nSi ce n’était pas vous, quelqu’un essaie peut-être votre mot de passe : prévenez votre administrateur.`,
+        de: `Nach ${failures} fehlgeschlagenen Anmeldeversuchen ist Ihr Konto bei ${name} gesperrt, ${until ? `bis zum ${until}` : "bis ein Administrator es entsperrt"}.\n\nWenn Sie das nicht waren, versucht möglicherweise jemand, Ihr Passwort zu erraten: Informieren Sie Ihren Administrator.`,
+        es: `Tras ${failures} intentos de inicio de sesión fallidos, su cuenta de ${name} está bloqueada ${until ? `hasta el ${until}` : "hasta que un administrador la desbloquee"}.\n\nSi no ha sido usted, puede que alguien esté probando su contraseña: avise a su administrador.`,
+        pt: `Após ${failures} tentativas de início de sessão falhadas, a sua conta em ${name} está bloqueada ${until ? `até ${until}` : "até um administrador a desbloquear"}.\n\nSe não foi o próprio, alguém pode estar a tentar adivinhar a palavra-passe: avise o administrador.`,
+      });
+    }
     case "password_changed":
-      return `The password of your ${voice.name} account was just changed, and your other sessions ended.\n\n${warn}`;
+      return phrase(locale, {
+        en: `The password of your ${name} account was just changed, and your other sessions ended.\n\n${warn}`,
+        fr: `Le mot de passe de votre compte ${name} vient de changer, et vos autres sessions ont pris fin.\n\n${warn}`,
+        de: `Das Passwort Ihres Kontos bei ${name} wurde gerade geändert, und Ihre anderen Sitzungen wurden beendet.\n\n${warn}`,
+        es: `La contraseña de su cuenta de ${name} acaba de cambiar, y sus otras sesiones han terminado.\n\n${warn}`,
+        pt: `A palavra-passe da sua conta em ${name} acabou de ser alterada e as outras sessões terminaram.\n\n${warn}`,
+      });
     case "factors_removed":
-      return `An administrator removed the second factors of your ${voice.name} account (authenticator app, passkeys, backup codes). Set one up again at your next sign-in.\n\n${warn}`;
-    case "factor_added":
-      return `A second factor was just added to your ${voice.name} account: ${
-        {
-          totp: "an authenticator app",
-          webauthn: "a passkey",
-          email: "a code by email",
-        }[notice.method]
-      }.\n\n${warn}`;
+      return phrase(locale, {
+        en: `An administrator removed the second factors of your ${name} account (authenticator app, passkeys, backup codes). Set one up again at your next sign-in.\n\n${warn}`,
+        fr: `Un administrateur a retiré les seconds facteurs de votre compte ${name} (application d’authentification, clés d’accès, codes de secours). Configurez-en un à votre prochaine connexion.\n\n${warn}`,
+        de: `Ein Administrator hat die zweiten Faktoren Ihres Kontos bei ${name} entfernt (Authentifizierungs-App, Passkeys, Wiederherstellungscodes). Richten Sie bei der nächsten Anmeldung wieder einen ein.\n\n${warn}`,
+        es: `Un administrador ha quitado los segundos factores de su cuenta de ${name} (aplicación de autenticación, llaves de acceso, códigos de recuperación). Configure uno de nuevo en su próximo inicio de sesión.\n\n${warn}`,
+        pt: `Um administrador removeu os segundos fatores da sua conta em ${name} (aplicação de autenticação, chaves de acesso, códigos de recuperação). Configure um de novo no próximo início de sessão.\n\n${warn}`,
+      });
+    case "factor_added": {
+      const method = ADDED_FACTORS[locale][notice.method];
+      return phrase(locale, {
+        en: `A second factor was just added to your ${name} account: ${method}.\n\n${warn}`,
+        fr: `Un second facteur vient d’être ajouté à votre compte ${name}\u00a0: ${method}.\n\n${warn}`,
+        de: `Ihrem Konto bei ${name} wurde gerade ein zweiter Faktor hinzugefügt: ${method}.\n\n${warn}`,
+        es: `Se acaba de añadir un segundo factor a su cuenta de ${name}: ${method}.\n\n${warn}`,
+        pt: `Acabou de ser adicionado um segundo fator à sua conta em ${name}: ${method}.\n\n${warn}`,
+      });
+    }
     case "sso_linked":
-      return `Your ${voice.name} account was just linked to an identity at your sign-on provider, which now opens this account.\n\n${warn}`;
-    case "inactive_soon":
-      return `Your ${voice.name} account has not been used for a long time. Unless you sign in by ${moment(voice.locale, notice.disableAt)}, it will be disabled, as any account unused for ${String(notice.days)} days is on this instance.\n\nTo keep it, just sign in.`;
-    case "inactive_disabled":
-      return `Your ${voice.name} account was not used for ${String(notice.days)} days: it is disabled, and its API tokens stop working. Its data stays.\n\nTo get it back, ask an administrator to enable it again.`;
+      return phrase(locale, {
+        en: `Your ${name} account was just linked to an identity at your sign-on provider, which now opens this account.\n\n${warn}`,
+        fr: `Votre compte ${name} vient d’être lié à une identité de votre fournisseur d’authentification\u00a0: celle-ci ouvre désormais ce compte.\n\n${warn}`,
+        de: `Ihr Konto bei ${name} wurde gerade mit einer Identität Ihres Identitätsanbieters verknüpft, die nun dieses Konto öffnet.\n\n${warn}`,
+        es: `Su cuenta de ${name} acaba de vincularse a una identidad de su proveedor de identidad, que ahora abre esta cuenta.\n\n${warn}`,
+        pt: `A sua conta em ${name} acabou de ser ligada a uma identidade do seu fornecedor de identidade, que passa a abrir esta conta.\n\n${warn}`,
+      });
+    case "inactive_soon": {
+      const by = moment(locale, notice.disableAt);
+      const days = String(notice.days);
+      return phrase(locale, {
+        en: `Your ${name} account has not been used for a long time. Unless you sign in by ${by}, it will be disabled, as any account unused for ${days} days is on this instance.\n\nTo keep it, just sign in.`,
+        fr: `Votre compte ${name} n’a pas servi depuis longtemps. Sans connexion d’ici le ${by}, il sera désactivé, comme tout compte inutilisé pendant ${days} jours sur cette instance.\n\nPour le garder, connectez-vous simplement.`,
+        de: `Ihr Konto bei ${name} wurde lange nicht verwendet. Wenn Sie sich nicht bis zum ${by} anmelden, wird es deaktiviert, wie jedes Konto, das auf dieser Instanz ${days} Tage ungenutzt bleibt.\n\nUm es zu behalten, melden Sie sich einfach an.`,
+        es: `Su cuenta de ${name} lleva mucho tiempo sin usarse. Si no inicia sesión antes del ${by}, se desactivará, como cualquier cuenta sin uso durante ${days} días en esta instancia.\n\nPara conservarla, inicie sesión.`,
+        pt: `A sua conta em ${name} não é usada há muito tempo. Se não iniciar sessão até ${by}, será desativada, como qualquer conta sem uso durante ${days} dias nesta instância.\n\nPara a manter, inicie sessão.`,
+      });
+    }
+    case "inactive_disabled": {
+      const days = String(notice.days);
+      return phrase(locale, {
+        en: `Your ${name} account was not used for ${days} days: it is disabled, and its API tokens stop working. Its data stays.\n\nTo get it back, ask an administrator to enable it again.`,
+        fr: `Votre compte ${name} n’a pas servi depuis ${days} jours\u00a0: il est désactivé, et ses jetons d’API ne fonctionnent plus. Ses données restent en place.\n\nPour le retrouver, demandez à un administrateur de le réactiver.`,
+        de: `Ihr Konto bei ${name} wurde ${days} Tage nicht verwendet: Es ist deaktiviert, und seine API-Token funktionieren nicht mehr. Die Daten bleiben erhalten.\n\nUm es zurückzubekommen, bitten Sie einen Administrator, es wieder zu aktivieren.`,
+        es: `Su cuenta de ${name} no se ha usado durante ${days} días: está desactivada y sus tokens de API dejan de funcionar. Los datos se conservan.\n\nPara recuperarla, pida a un administrador que la active de nuevo.`,
+        pt: `A sua conta em ${name} não foi usada durante ${days} dias: está desativada e os tokens de API deixam de funcionar. Os dados mantêm-se.\n\nPara a recuperar, peça a um administrador que a volte a ativar.`,
+      });
+    }
   }
 }
 

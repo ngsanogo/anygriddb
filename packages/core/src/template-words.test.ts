@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseFormula } from "./formula";
+import { LOCALES } from "./locales";
 import { localizeTemplate } from "./template-words";
 import { BASE_TEMPLATES, type BaseTemplate } from "./templates";
 
@@ -89,7 +90,7 @@ const kept = (word: string, locale: "fr" | "de" | "es" | "pt") =>
 describe("localizeTemplate", () => {
   it.each(
     BASE_TEMPLATES.flatMap((template) =>
-      (["fr", "de", "es", "pt"] as const).map(
+      LOCALES.filter((locale) => locale !== "en").map(
         (locale) => [template.id, locale, template] as const,
       ),
     ),
