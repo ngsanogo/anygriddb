@@ -2395,6 +2395,10 @@ msgstr "A table already has this name"
 msgid "A table that lives in an external source is not duplicated. Add another table there."
 msgstr "A table that lives in an external source is not duplicated. Add another table there."
 
+#: lib/errors.ts
+msgid "A table this page reads is no longer in the client's database, or the source's account may no longer read it"
+msgstr "A table this page reads is no longer in the client's database, or the source's account may no longer read it"
+
 #: components/admin/limits-tab.tsx
 msgid "A table's opening, written once"
 msgstr "A table's opening, written once"
@@ -3359,6 +3363,10 @@ msgstr "An administrator acting as someone"
 #: components/admin/account-actions.tsx
 msgid "An administrator already can"
 msgstr "An administrator already can"
+
+#: components/grid/rows-error.tsx
+msgid "An administrator can put it right: tell them."
+msgstr "An administrator can put it right: tell them."
 
 #: components/settings/profile-form.tsx
 msgid "An administrator changes the address."

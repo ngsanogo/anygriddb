@@ -2395,6 +2395,10 @@ msgstr "Eine Tabelle hat bereits diesen Namen"
 msgid "A table that lives in an external source is not duplicated. Add another table there."
 msgstr "Eine Tabelle in einer externen Quelle wird nicht dupliziert. Fügen Sie dort eine weitere Tabelle hinzu."
 
+#: lib/errors.ts
+msgid "A table this page reads is no longer in the client's database, or the source's account may no longer read it"
+msgstr "Eine Tabelle, die diese Seite liest, ist nicht mehr in der Datenbank des Kunden, oder das Konto der Quelle darf sie nicht mehr lesen"
+
 #: components/admin/limits-tab.tsx
 msgid "A table's opening, written once"
 msgstr "Öffnen einer Tabelle, einmal festgehalten"
@@ -3359,6 +3363,10 @@ msgstr "Administrator, der als jemand anderes handelt"
 #: components/admin/account-actions.tsx
 msgid "An administrator already can"
 msgstr "Ein Administrator kann das bereits"
+
+#: components/grid/rows-error.tsx
+msgid "An administrator can put it right: tell them."
+msgstr "Ein Administrator kann das beheben: Geben Sie Bescheid."
 
 #: components/settings/profile-form.tsx
 msgid "An administrator changes the address."

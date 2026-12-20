@@ -39,8 +39,15 @@ export function tableSql(table: EngineTable): string {
  * columns AnyGridDB reads, then the side's, under their own names, so every
  * other part of a read sees one table. A row without side values reads
  * them as null.
+ *
+ * `read` is the SQL that reads the rows as `alias`, where the caller has it:
+ * the client's columns it does not name are left out, so that one dropped
+ * there stops only what reads it.
  */
-export function readTableSql(table: EngineTable): string {
+export function readTableSql(
+  table: EngineTable,
+  read?: { alias: string; sql: string },
+): string {
   const external = table.external;
   const sideColumns = table.columns.flatMap((column) =>
     column.physical?.side ? [column.physical.name] : [],
@@ -59,7 +66,11 @@ export function readTableSql(table: EngineTable): string {
       column.physical &&
       !column.physical.side &&
       !column.physical.missing &&
-      !column.physical.controlPlane
+      !column.physical.controlPlane &&
+      (!read ||
+        read.sql.includes(
+          `${read.alias}.${quoteExternalIdent(column.physical.name)}`,
+        ))
     ) {
       own.add(column.physical.name);
     }
