@@ -8,6 +8,116 @@ first.
 
 ## Unreleased
 
+**If a script calls the import routes**, have it read the new codes of a
+refused file (`import_line_too_long`, for instance): `invalid_import` now only
+stands for a file that no reader makes out. The status is still 400.
+
+**If a program reads the values an automation puts in a mail or a message**,
+have the automation call a webhook instead: those values are now written for
+people, and a webhook still carries them as they are stored.
+
+**If you import workbooks that hold percentages**, look at the number fields
+they fill: `20%` now comes in as 20, as when it is typed or read from a CSV
+file. It came in as 0.2.
+
+**If a program reads exported workbooks**, have it read durations as fractions
+of a day and percentages as fractions of one, as any spreadsheet writes them:
+they were a number of seconds, and 20 for 20%. CSV and JSON do not change.
+
+Nothing else to do before or after the upgrade.
+
+### Added
+
+- A field turned into a list proposes its own values as the options, to
+  colour, move or delete before anything changes. Every value that was not typed
+  again was cleared. A field of more than 200 different values proposes none,
+  and says so.
+
+### Changed
+
+- An automation's mails and messages write a row's values as the app shows
+  them, in the instance's language: €1,250.50, 1:30, Yes, and 07/12/2026,
+  13:45 UTC, instead of 1250.5, 5400, true, and 2026-12-07T13:45:00.000Z. An
+  instant is in its field's zone, else in the schedule's, else in UTC, and
+  then says so. An address keeps the stored value, whether it begins with
+  `https://`, `www.`, `mailto:` or a field; so do written rows, scripts and
+  webhooks.
+- A dialog asks before it loses what was typed in it. A click beside it leaves
+  it open, and Escape or its cross ask first. A change given up at the question
+  of its reason says that it was not saved, and gives back what was typed, to
+  copy once its table is left. A search asks nothing, nor does a dialog that
+  saves each field as it is left, but for what is still being typed.
+- The forms of Administration that lost what was typed to a click on another
+  page ask first, as the others do: a role, an attribute, a person's
+  attributes, the sign-in addresses, a notice to everyone, the key backups are
+  encrypted to; a base's webhook too.
+- Taking a group's role on a base or a table, someone out of a group or a team,
+  or an invitation back asks first, and says what is lost. One click did it, for
+  everyone in the group; only one person's role asked.
+- A base's activity tells a burst of writes on one line: past five changes of
+  a kind by one person in a table within a minute, with the number of rows. An
+  import of 50,000 rows filled a thousand pages. One row edited many times is
+  one line, with its name and the fields changed, and rows moved by hand say
+  so.
+- The REST API and the assistants' tools say which record of a batch is
+  refused: `record`, its place in what was sent, from 0. The field alone was
+  named, and the records had to be tried one by one.
+
+### Fixed
+
+- An application that asks a person for access (OAuth) connects whatever its
+  library drew. A PKCE verifier with a dot or a tilde, which the standard
+  allows, was refused: with some libraries, two connections in three failed. It
+  also gets back a `state` that is a number or JSON, which was lost.
+- A directory (SCIM) that changes a person's address is heard whichever way it
+  names it, `emails[primary eq true].value` among them. The change was let go
+  and answered as done: if your directory writes it so, have it send its
+  accounts again.
+- The API, the assistants' tools, the app's own calls and `/metrics` read a
+  token after `bearer` as after `Bearer`. A program that wrote it so was refused.
+- A link to a row of a client's table opens that row whatever its key: several
+  columns, a decimal such as `1.10`, a number of seventeen digits. "Copy row
+  link" in the grid and an automation's `record_url` keep a key that holds `&`
+  or `#` whole.
+- An exported workbook shows what the grid shows: 1:30 for a duration, which was
+  5400, a real percentage, an amount with its currency, the decimals asked for.
+- A percentage of an Excel workbook comes in as it shows, 20 for `20%`. It came
+  in a hundred times smaller than from the same sheet saved as CSV.
+- On a group's page of Administration, a click on a base gave the whole group a
+  role there at once, "Viewer" unless it had been changed first. The base is
+  chosen, then the role, then "Give the role" gives it, as on a person's page.
+- A confirmation the server refuses says so above its buttons, and stays open.
+  Eighteen of them closed as if it were done, with a message for a few seconds
+  in the corner: turning public links off, revoking every token, deleting an
+  account or a base, among others.
+- A colour rule on a lookup of checkboxes paints the rows the same condition
+  keeps as a filter. "Has any of true" painted none, "has none of true" all.
+- A column dropped in a client's table stops only the tables that read it. It
+  stopped each table linked to that one, and refreshing their fields did not
+  help. Refreshing a table's fields refreshes the tables it reads through its
+  links, however far. A table dropped, renamed, or no longer allowed to the source's account
+  has its own answer, `source_table_missing`, in place of
+  `source_schema_changed`.
+- A refused import says why, and which line is at fault: a cell too many, a
+  quotation mark never closed, an older Excel file, another encoding, too many
+  columns. One sentence, false for most, stood for them all.
+- An Excel workbook comes in as its cells show it. A time alone, 8:30 or
+  26:15, came in as a day of 1899 that a Duration field refused; a formula
+  whose result is 0 or FALSE, empty; one that gives a date, as a bare number;
+  a postcode, without its first zero; a text half in bold, without its
+  beginning. A column of times is proposed as a Duration. Two kinds of files
+  some programs write had their dates wrong: those that count days from 1904,
+  and those that write `2026-03-04` where others write a number.
+- A heading of an Administration list sorts the whole list, not the fifty
+  lines of the page shown. The accounts' sort is in the page's address, as
+  their filters are.
+- "Test the connection" says when the schema kept for AnyGridDB is missing from
+  the client's database, or closed to the source's account. It said Connected,
+  and the fields added later were refused.
+- A port, a time zone or a limit out of bounds says what the field takes, in
+  place of "Invalid input: port".
+- The names and types of an import's fields can be read on a phone.
+
 ## 0.30.0 - 2026-12-20
 
 **If a program calls the REST API with a query parameter of its own**, against
