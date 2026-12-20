@@ -868,9 +868,12 @@ test.describe("a table's rows", () => {
     await reason.getByRole("button", { name: "Cancel" }).click();
     await expect(reason).toBeHidden();
     await expect(amounts.first()).toHaveText("20");
-    await amounts.first().click();
-    await page.keyboard.type("25");
-    await page.keyboard.press("Enter");
+    // What was typed is given back, to be saved with a reason after all.
+    const unsaved = page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: "this field asks for a reason" });
+    await expect(unsaved).toContainText("What you typed: 25");
+    await unsaved.getByRole("button", { name: "Give a reason" }).click();
     await reason
       .getByLabel("This field needs a reason, kept in the audit trail.")
       .fill("Recount");

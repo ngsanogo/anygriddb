@@ -23,7 +23,13 @@ function UiTexts({ children }: { children: ReactNode }) {
   const { locale } = useLocale();
   return (
     <AriaLocaleProvider locale={intlLocale(locale)}>
-      <UiTextProvider close={t`Close`} loading={t`Loading`}>
+      <UiTextProvider
+        close={t`Close`}
+        loading={t`Loading`}
+        discardAsk={t`Discard what you typed?`}
+        discard={t`Discard`}
+        keepEditing={t`Keep editing`}
+      >
         {children}
       </UiTextProvider>
     </AriaLocaleProvider>

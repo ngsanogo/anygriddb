@@ -73,6 +73,10 @@ export function useRowWrites(input: {
   const resend = useRef<
     (lost: CellUpdate[], reason: string | undefined) => Promise<boolean>
   >(() => Promise.resolve(false));
+  // Asks again for the reason of a change given up without one.
+  const again = useRef<(given: CellUpdate[]) => Promise<boolean>>(() =>
+    Promise.resolve(false),
+  );
   /**
    * The rows as they are held now: an action that first read the rows it
    * needs (a long selection, a fill) is undone to what those held, which the
@@ -263,11 +267,29 @@ export function useRowWrites(input: {
       if (given.length === 0) return true;
       const updates = writeValues(given, columns);
       const reason = await ask(touchedFields(updates));
-      if (reason === false) return false;
+      if (reason === false) {
+        // The question closed, the cell is as it was: what was typed there
+        // is nowhere else.
+        const text = typedText(updates);
+        if (text !== undefined) {
+          toast.info(t`Not saved: this field asks for a reason.`, {
+            description: t`What you typed: ${text}`,
+            duration: Number.POSITIVE_INFINITY,
+            action: {
+              label: t`Give a reason`,
+              onClick: () => void again.current(given),
+            },
+          });
+        }
+        return false;
+      }
       return keepCells(updates, given, reason);
     },
-    [ask, columns, keepCells],
+    [ask, columns, keepCells, t],
   );
+  useEffect(() => {
+    again.current = updateCells;
+  }, [updateCells]);
 
   /** Sets a link cell's rows; says whether the server took them. */
   const saveLinks = useCallback(

@@ -128,6 +128,60 @@ test("menus, submenus, a context menu, and a popover work from the keyboard", as
   expect(blocked).toEqual([]);
 });
 
+// What was typed in a dialog is not lost to a stray key or click: a click
+// beside it does nothing, Escape asks, and one with nothing typed closes.
+test("a dialog left with text in it asks before it loses it", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Careful User");
+  const dialog = page.getByRole("dialog", { name: "New field" });
+  const question = page.getByRole("alertdialog", {
+    name: "Discard what you typed?",
+  });
+  const open = () =>
+    page.getByRole("button", { name: "Add a field", exact: true }).click();
+
+  await open();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  await open();
+  const name = dialog.getByLabel("Field name");
+  await name.fill("Margin");
+  await page.mouse.click(4, 4);
+  await expect(dialog).toBeVisible();
+  await expect(question).toBeHidden();
+  // Escape asks, and once more keeps the text.
+  await page.keyboard.press("Escape");
+  await expect(question).toBeVisible();
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(question).toBeHidden();
+  await expect(name).toHaveValue("Margin");
+  // Taken back, there is nothing to ask.
+  await name.fill("");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  await open();
+  await name.fill("Margin");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await question.getByRole("button", { name: "Discard" }).click();
+  await expect(question).toBeHidden();
+  await expect(dialog).toBeHidden();
+  await open();
+  await expect(name).toHaveValue("");
+  await page.keyboard.press("Escape");
+
+  // A search holds nothing to lose.
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Go to…" });
+  await palette.getByRole("combobox").fill("Careful");
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+});
+
 // A page read at 400 % is a window of 320 by 256 (WCAG 1.4.10): nothing a
 // person uses lies past its edge, and the rows have more than what is left
 // under the bars.
