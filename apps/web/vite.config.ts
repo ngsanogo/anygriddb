@@ -122,7 +122,9 @@ export default defineConfig({
         // files beside the bundler's own few lines, the libraries apart
         // from the app's own code, which changes with every version; what
         // several pages share goes by who shares it, the parts under
-        // 30 kB with their nearest.
+        // 30 kB with their nearest. What draws a field and fills a form is
+        // named apart: a visitor's page needs little else, and its parts
+        // went with the app's own navigation.
         codeSplitting: {
           groups: [
             {
@@ -132,6 +134,11 @@ export default defineConfig({
               priority: 2,
             },
             { name: "app", tags: ["$initial"], priority: 1 },
+            {
+              name: "fields",
+              test: /[\\/]components[\\/](?:views[\\/]answer-fields|fields[\\/]cell-value|public[\\/]share-access|sort-header)\.tsx$/,
+              priority: 0.5,
+            },
             {
               name: "shared",
               minShareCount: 2,
