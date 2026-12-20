@@ -187,6 +187,28 @@ describe("a request its caller got wrong", () => {
       (await call("GET", `/tables/${tableId}/records?limit=10&offset=0`))
         .statusCode,
     ).toBe(200);
+    // A parameter it does not take: left aside, a filter misspelt would
+    // answer every record, and a delete would go on without a word.
+    for (const url of [
+      `/tables/${tableId}/records?filters=%7B%7D`,
+      `/tables/${tableId}/records?limit=5&Limit=1`,
+      `${record}?fields=name`,
+    ]) {
+      const refused = await call("GET", url);
+      expect(await refusal(Promise.resolve(refused))).toEqual([
+        400,
+        "invalid_query",
+      ]);
+      const { detail } = refused.json<{ detail: string }>();
+      expect(detail).toMatch(/^the parameters are .*fieldKey/);
+      expect(detail).not.toContain("filters");
+    }
+    expect(
+      await refusal(
+        call("DELETE", `/tables/${tableId}/records?records=${id}&dryRun=true`),
+      ),
+    ).toEqual([400, "invalid_query"]);
+    expect((await call("GET", record)).statusCode).toBe(200);
     // What it can read, it answers.
     const read = await call("GET", `${record}?fieldKey=label`);
     expect(read.statusCode, read.body).toBe(200);

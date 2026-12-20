@@ -47,6 +47,10 @@ first.
   with a new secret and its log lost, even to set again a condition the list
   said was broken. On another host, its header is asked for again.
 - The row trash restores every row shown at once.
+- The REST API refuses a query parameter it does not know, with
+  `invalid_query` and the list of those it takes. It left it aside: a filter
+  misspelt answered every record of the table. A client that adds one of its
+  own to the address, against a cache for instance, has to stop.
 - Options shown as radios are gone through with the arrows, and Enter keeps
   the one they stopped at.
 

@@ -29,6 +29,7 @@ import {
   openApiDocument,
   type PublicApiDeps,
   recordIds,
+  readQuery,
   recordQuerySchema,
   transitionRecord,
   updateRecords,
@@ -70,6 +71,7 @@ function read<Schema extends z.ZodType>(
 
 const baseParams = z.object({ baseId: z.uuid() });
 const tableParams = z.object({ tableId: z.uuid() });
+const deleteQuery = z.object({ records: z.unknown() });
 
 function errorBody(body: PublicError) {
   return {
@@ -188,11 +190,7 @@ export function registerRestApi(app: FastifyInstance, deps: Deps): void {
           request.params,
           "invalid_record_id",
         );
-        const { fieldKey } = read(
-          recordQuerySchema,
-          request.query,
-          "invalid_query",
-        );
+        const { fieldKey } = readQuery(recordQuerySchema, request.query);
         return getRecord(shared, actor, tableId, recordId, fieldKey);
       }),
   );
@@ -253,7 +251,7 @@ export function registerRestApi(app: FastifyInstance, deps: Deps): void {
         // Named twice, the parameter is a list and no longer a text.
         const raw = read(
           z.string().default(""),
-          (request.query as { records?: unknown }).records,
+          readQuery(deleteQuery, request.query).records,
           "invalid_record_id",
         );
         const ids = recordIds(raw);

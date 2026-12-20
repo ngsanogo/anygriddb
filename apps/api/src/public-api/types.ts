@@ -1,4 +1,9 @@
-import { ceilingOf, filterNote } from "@anygriddb/core";
+import {
+  AppError,
+  ceilingOf,
+  filterNote,
+  invalidInputFromZod,
+} from "@anygriddb/core";
 import type { Binding } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import type { KeyRing } from "../auth/key-ring.js";
@@ -95,6 +100,26 @@ export const listQuerySchema = z.object({
 
 /** What one record takes in its query. */
 export const recordQuerySchema = listQuerySchema.pick({ fieldKey: true });
+
+/**
+ * What a query says. A parameter it does not take is refused, as a body's
+ * and a tool's are: left aside, a filter misspelt answers every record.
+ * The refusal lists what is taken, and repeats nothing of what was sent.
+ */
+export function readQuery<Schema extends z.ZodObject>(
+  schema: Schema,
+  value: unknown,
+): z.output<Schema> {
+  const parsed = schema.strict().safeParse(value);
+  if (parsed.success) return parsed.data as z.output<Schema>;
+  if (parsed.error.issues[0]?.code === "unrecognized_keys") {
+    throw new AppError(
+      "invalid_query",
+      `the parameters are ${Object.keys(schema.shape).join(", ")}`,
+    );
+  }
+  throw invalidInputFromZod(parsed.error, "invalid_query");
+}
 
 export type PublicApiDeps = {
   db: Database;

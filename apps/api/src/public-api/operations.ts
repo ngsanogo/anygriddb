@@ -65,6 +65,7 @@ import {
 import {
   type Actor,
   listQuerySchema,
+  readQuery,
   MAX_RECORDS,
   type PublicApiDeps,
 } from "./types.js";
@@ -606,16 +607,15 @@ export async function listRecords(
   tableId: string,
   queryInput: unknown,
 ) {
-  const query = listQuerySchema.safeParse(queryInput);
-  if (!query.success) throw invalidInputFromZod(query.error, "invalid_query");
+  const query = readQuery(listQuerySchema, queryInput);
   const table = await tableFor(deps, actor, tableId, "rows.read");
   const { engine } = await engineFor(deps, actor, table);
-  const { fromKey } = keyMap(engine, query.data.fieldKey);
+  const { fromKey } = keyMap(engine, query.fieldKey);
   const me = rulesOwner(actor.user.id);
   let viewConfig = normalizeViewConfig({});
   let kept: ViewScope = {};
-  if (query.data.view) {
-    const view = await loadView(deps.db, query.data.view);
+  if (query.view) {
+    const view = await loadView(deps.db, query.view);
     if (
       view.tableId !== table.id ||
       (view.ownerId && view.ownerId !== actor.user.id)
@@ -627,7 +627,7 @@ export async function listRecords(
     );
     kept = viewScope(engine, { id: view.id, config: viewConfig }, me);
   }
-  const fields = query.data.fields
+  const fields = query.fields
     ?.split(",")
     .map((key) => key.trim())
     .filter(Boolean)
@@ -636,14 +636,10 @@ export async function listRecords(
       if (!name) throw new AppError("unknown_column", key);
       return name;
     });
-  const asked = readFilter(
-    engine,
-    query.data.filter,
-    rulesOwner(actor.user.id),
-  );
-  const sort = parseSort(query.data.sort, fromKey) ?? viewConfig.sort;
-  const { limit } = query.data;
-  const from = startOf(query.data, deps.keys);
+  const asked = readFilter(engine, query.filter, rulesOwner(actor.user.id));
+  const sort = parseSort(query.sort, fromKey) ?? viewConfig.sort;
+  const { limit } = query;
+  const from = startOf(query, deps.keys);
   // In the table's own order a page starts after the last record given. A
   // sort's order, a client's copy and its view without a key go by a count.
   const external = engine.table.external;
@@ -660,25 +656,25 @@ export async function listRecords(
       ...kept,
       filter: andFilters(kept.filter, asked),
       sort,
-      search: query.data.search,
+      search: query.search,
       fields,
       ...(from.after === undefined
         ? { offset: from.given }
         : { after: from.after }),
       place: inTableOrder && !external,
       limit,
-      timeZone: safeTimeZone(query.data.timeZone),
+      timeZone: safeTimeZone(query.timeZone),
       me: rulesOwner(actor.user.id),
     },
     {
       total: true,
-      countUpTo: query.data.exactTotal ? Infinity : COUNTED_UP_TO,
+      countUpTo: query.exactTotal ? Infinity : COUNTED_UP_TO,
       budget: actor.readBudget,
     },
   ).catch((error: unknown) => {
     // A place that is not one of this table's, as its order refuses it,
     // or a count no page gave: the cursor is refused, not an offset.
-    throw query.data.after !== undefined &&
+    throw query.after !== undefined &&
       error instanceof AppError &&
       (error.code === "invalid_offset" || error.code === "invalid_row_id")
       ? new AppError("invalid_query", "after")
@@ -699,7 +695,7 @@ export async function listRecords(
     (page.totalEstimated || given < total);
   return {
     records: page.rows.map((row) =>
-      presentRecord(row, engine, query.data.fieldKey, fields),
+      presentRecord(row, engine, query.fieldKey, fields),
     ),
     total,
     totalEstimated: page.totalEstimated,
