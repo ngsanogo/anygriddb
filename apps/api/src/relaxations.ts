@@ -8,10 +8,11 @@ import {
   relaxationKeySchema,
   type RelaxationKey,
   type RelaxationTarget,
+  type SignInMethod,
 } from "@anygriddb/core";
 import type { Database, DB } from "@anygriddb/db";
 import type { ExpressionBuilder } from "kysely";
-import { recordAuthEvent, type AuthMethod } from "./auth/auth-events.js";
+import { recordAuthEvent } from "./auth/auth-events.js";
 
 /** Whether `key` is relaxed: for the instance, or for the source named. */
 export async function relaxationAllows(
@@ -52,7 +53,7 @@ export function plaintextColumn(eb: ExpressionBuilder<DB, "sources">) {
 type RelaxationActor = {
   id: string;
   ip?: string | undefined;
-  method?: AuthMethod;
+  method?: SignInMethod;
 };
 
 /**

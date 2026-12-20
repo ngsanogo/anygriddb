@@ -12,11 +12,13 @@ import {
 import {
   LOCALES,
   LOCALE_ENDONYMS,
+  type InstanceSettings,
   type InstanceSettingsPatch,
   type Locale,
 } from "@anygriddb/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { inTurn, withChoice } from "../../lib/in-turn";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
@@ -36,6 +38,7 @@ export function SettingsTab() {
   const [domains, setDomains] = useState<string | null>(null);
   const [maintenance, setMaintenance] = useState<boolean | null>(null);
   const saving = useSaving();
+  const [run] = useState(inTurn);
   const leave = useLeaveGuard(
     typedOver(
       [banner, settings.data?.banner],
@@ -53,6 +56,21 @@ export function SettingsTab() {
       );
     });
   }
+  /** Refuses a kind of files, or takes it, beside the others as saved. */
+  const refuse = (
+    kind: InstanceSettings["attachmentRefusedKinds"][number],
+    refused: boolean,
+  ) =>
+    run(() => {
+      const saved = queryClient.getQueryData(api.admin.settings.queryKey());
+      return save("files", {
+        attachmentRefusedKinds: withChoice(
+          saved?.attachmentRefusedKinds ?? [],
+          kind,
+          refused,
+        ),
+      });
+    });
   if (settings.isError) {
     return <LoadFailed error={settings.error} />;
   }
@@ -326,14 +344,7 @@ export function SettingsTab() {
             <label key={kind} className="flex items-center gap-2 text-sm">
               <Checkbox
                 checked={settings.data.attachmentRefusedKinds.includes(kind)}
-                onChange={(event) => {
-                  const current = settings.data.attachmentRefusedKinds;
-                  void save("files", {
-                    attachmentRefusedKinds: event.target.checked
-                      ? [...current, kind]
-                      : current.filter((item) => item !== kind),
-                  });
-                }}
+                onChange={(event) => void refuse(kind, event.target.checked)}
               />
               {label}
             </label>

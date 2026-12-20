@@ -8,6 +8,8 @@ import {
   revokeApiTokenInputSchema,
   instanceCallers,
   type Locale,
+  type SignInDetail,
+  type SignInMethod,
 } from "@anygriddb/core";
 import { previewOauthClient } from "../oauth/clients.js";
 import { issueAuthorizationCode } from "../oauth/flow.js";
@@ -51,11 +53,7 @@ import {
   failLoginChallenge,
   findLoginChallenge,
 } from "../auth/challenge.js";
-import {
-  recordAuthEvent,
-  type AuthDetail,
-  type AuthMethod,
-} from "../auth/auth-events.js";
+import { recordAuthEvent } from "../auth/auth-events.js";
 import { proveOwnErasure, sessionStartedAt } from "../auth/erase-proof.js";
 import {
   clearFailures,
@@ -227,9 +225,9 @@ async function assertFactorChange(
 /** A refused sign-in: logged, and kept in the sign-in trail (ADR 0042). */
 async function signInFailed(
   ctx: Context,
-  method: AuthMethod,
+  method: SignInMethod,
   userId: string | null,
-  detail: AuthDetail,
+  detail: SignInDetail,
 ): Promise<void> {
   ctx.req.log.warn("authentication failed");
   await recordAuthEvent(ctx.db, {
@@ -307,7 +305,7 @@ async function factorAdded(
 async function refuseLocked(
   ctx: Context,
   account: LockedAccount,
-  method: AuthMethod,
+  method: SignInMethod,
   answer: "account_locked" | "password_sign_in_disabled",
 ): Promise<void> {
   const lock = await currentLock(
@@ -353,7 +351,7 @@ async function openSession(
 async function issueSession(
   ctx: Context,
   userId: string,
-  method: AuthMethod,
+  method: SignInMethod,
   /** The provider a second step finishes the sign-in of; none for a password. */
   signOn?: SignOn | null,
 ): Promise<void> {

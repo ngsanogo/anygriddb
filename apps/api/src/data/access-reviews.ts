@@ -12,6 +12,7 @@ import {
   effectiveTableRole,
   type Given,
   type Grant,
+  type InstanceCaller,
   mayGive,
   type MadeRole,
   type ReviewLinesInput,
@@ -794,12 +795,13 @@ async function removeRole(
     throw new AppError("invalid_owner");
   }
   if (line.scope === "instance" && line.instanceRole) {
+    const role = line.instanceRole as InstanceCaller;
     await recordAuthEvent(tx, {
       action: "account_updated",
       userId: line.userId,
       actorId,
       method: "admin",
-      detail: `${line.instanceRole}_revoked`,
+      detail: role === "administrator" ? "admin_revoked" : `${role}_revoked`,
     });
   }
 }

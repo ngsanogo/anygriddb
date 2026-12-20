@@ -8,6 +8,23 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- The sign-in trail has words for every event's detail, in each language:
+  some, such as a backup's settings or an application's tokens, showed the
+  name the trail keeps. A review that takes an administrator's role away writes
+  `admin_revoked`, as Administration does, where it wrote
+  `administrator_revoked`.
+- Two notification channels ticked one after the other are both kept, as are
+  two refused kinds of files: the second could undo the first. The channels the
+  instance gives by default say so when they cannot be read.
+- What an account may do on a base, open in Administration, is read again when
+  one of its roles changes there.
+- The REST API's description says what `view` does on a list of records: its
+  filter and its sort apply, and not its fields, which `fields` names.
+- The usage chart of Administration names the right days west of Greenwich,
+  where it said the day before.
+
 ## 0.30.0 - 2026-12-20
 
 **If a program calls the REST API with a query parameter of its own**, against

@@ -85,7 +85,8 @@ export async function setInstanceRoleEnd(
   actorId: string,
   input: { userId: string; role: InstanceCaller; endsAt: Date | null },
 ): Promise<void> {
-  if (input.role === "administrator") {
+  const { role } = input;
+  if (role === "administrator") {
     throw new AppError("administrator_never_ends");
   }
   if (input.endsAt && input.endsAt.getTime() <= Date.now()) {
@@ -97,7 +98,7 @@ export async function setInstanceRoleEnd(
       .select(["id", "endsAt"])
       .where("userId", "=", input.userId)
       .where("scope", "=", "instance")
-      .where("instanceRole", "=", input.role)
+      .where("instanceRole", "=", role)
       .where((eb) =>
         eb.or([eb("endsAt", "is", null), eb("endsAt", ">", new Date())]),
       )
@@ -119,7 +120,7 @@ export async function setInstanceRoleEnd(
       userId: input.userId,
       actorId,
       method: "admin",
-      detail: `${input.role}_${input.endsAt ? "until" : "no_end"}`,
+      detail: `${role}_${input.endsAt ? "until" : "no_end"}`,
     });
   });
 }
@@ -155,11 +156,16 @@ export async function endRoles(db: Database): Promise<number> {
           .where("endsAt", "<=", new Date())
           .executeTakeFirst();
         if (gone.numDeletedRows === 0n || role.instanceRole === null) return;
+        // An administrator's is never given an end.
+        const ofAdministration = role.instanceRole as Exclude<
+          InstanceCaller,
+          "administrator"
+        >;
         await recordAuthEvent(tx, {
           action: "account_updated",
           userId: role.userId,
           actorId: role.givenBy,
-          detail: `${role.instanceRole}_ended`,
+          detail: `${ofAdministration}_ended`,
         });
       },
     );

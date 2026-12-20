@@ -26,7 +26,14 @@ export { isRedirectAddress, redirectAddresses } from "./oauth-redirect";
 
 export { OUTBOUND_FAILURES } from "./outbound-failures";
 
-export { CHANGE_ACTIONS, SIGN_IN_ACTIONS } from "./trail-actions";
+export {
+  CHANGE_ACTIONS,
+  SIGN_IN_ACTIONS,
+  type ProofPurpose,
+  type SignInAction,
+  type SignInDetail,
+  type SignInMethod,
+} from "./trail-actions";
 
 export { COMPARING_OPERATORS } from "./query/filter-sql";
 

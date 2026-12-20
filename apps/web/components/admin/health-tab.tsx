@@ -396,11 +396,13 @@ function UsageSection({
     ...last.map((point) => point.accountsActive30d),
   );
   const maxBases = Math.max(1, ...last.map((point) => point.basesActive30d));
-  const dayLabel = (day: string) =>
-    new Date(`${day}T00:00:00Z`).toLocaleDateString(intlLocale(locale), {
-      month: "short",
-      day: "numeric",
-    });
+  // A day of the server's, whatever the hour where it is read.
+  const days = new Intl.DateTimeFormat(intlLocale(locale), {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  const dayLabel = (day: string) => days.format(new Date(`${day}T00:00:00Z`));
   return (
     <RuledSection title={t`Usage`} className="text-sm">
       <dl className="grid grid-cols-[16rem_1fr] gap-y-1">

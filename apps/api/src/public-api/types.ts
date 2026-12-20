@@ -60,7 +60,9 @@ export const listQuerySchema = z.object({
   view: z
     .uuid()
     .optional()
-    .describe("A view of the table: its filter, its sort and its fields apply"),
+    .describe(
+      "A view of the table: its filter and its sort apply. Name the fields you want in `fields`: every one you may read comes otherwise, those the view hides included",
+    ),
   sort: z
     .string()
     .min(1)

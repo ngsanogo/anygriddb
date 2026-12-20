@@ -6,112 +6,14 @@
  * address, kept six months to a year as the instance says.
  */
 import { isIP } from "node:net";
-import type { InstanceSettings, SignOnRefusal } from "@anygriddb/core";
+import type {
+  InstanceSettings,
+  SignInDetail,
+  SignInMethod,
+} from "@anygriddb/core";
 import type { AuthAction, Database, Tx } from "@anygriddb/db";
 import { sql } from "kysely";
 import { loggedError } from "../logged-error.js";
-
-export type AuthMethod =
-  | "password"
-  | "totp"
-  | "backup"
-  | "webauthn"
-  | "email"
-  | "oidc"
-  | "saml"
-  | "signup"
-  | "admin"
-  /** With a token of the administration API (ADR 0086). */
-  | "admin_token"
-  | "scim"
-  /** What the operator ran on the instance's own command line. */
-  | "command"
-  /** What the instance's environment sets, read when it starts. */
-  | "environment";
-
-/** What a signed-in person gave a proof again for (`proof_failed`). */
-export type ProofPurpose =
-  | "signature"
-  | "administration"
-  | "second_factor"
-  | "own_password"
-  | "own_account";
-
-export type AuthDetail =
-  | ProofPurpose
-  /** Why a single sign-on was refused: what its sign-in page said. */
-  | SignOnRefusal
-  | "invalid_credentials"
-  | "mfa_failed"
-  | "admin_disable"
-  | "admin_erase"
-  /** What an administrator corrected on an account (`account_updated`). */
-  | "display_name"
-  | "email"
-  /** A role of Administration given or taken away (`account_updated`). */
-  | "admin_granted"
-  | "admin_revoked"
-  /** A disabled account enabled again (`account_updated`). */
-  | "enabled"
-  /** What a leaving person owned and made, handed to another (ROADMAP #21). */
-  | "handed_over"
-  | "support_granted"
-  | "support_revoked"
-  | "auditor_granted"
-  | "auditor_revoked"
-  | "account_manager_granted"
-  | "account_manager_revoked"
-  | "source_manager_granted"
-  | "source_manager_revoked"
-  /**
-   * A role of Administration given until a day, with no end again, or
-   * removed by its end (ADR 0147).
-   */
-  | `${"support" | "auditor" | "account_manager" | "source_manager"}_${"until" | "no_end" | "ended"}`
-  | "admin_revoke_session"
-  | "admin_revoke_user"
-  | "admin_revoke_all"
-  /** Every API token of the instance, revoked in an emergency. */
-  | "every_token"
-  | "maintenance"
-  | "account_locked"
-  | "admin_unlock"
-  | "self_service"
-  /** One API token created or revoked by its owner. */
-  | "self_service_token"
-  /**
-   * An application's grant ended because its code or one of its refresh
-   * tokens was given a second time (`tokens_revoked`).
-   */
-  | "oauth_replay"
-  /** Sessions or tokens ended because the identity provider changed the account. */
-  | "scim"
-  /** Sessions the identity provider said had ended there. */
-  | "provider_logout"
-  /** Password sessions and tokens ended as sign-in moved to the provider. */
-  | "sso_only"
-  | "admin_reset"
-  | "reset_link"
-  /** Disabled after the instance's delay without activity (ADR 0044). */
-  | "inactive"
-  /** A setting that changed (`settings_changed`): its key. */
-  | keyof InstanceSettings
-  /** The instance's logo, set or removed (ADR 0072). */
-  | "logo"
-  /** An integration saved or cleared from Administration (ADR 0050). */
-  | "smtp"
-  | "oidc"
-  | "saml"
-  | "siem"
-  /** A notification channel saved, changed, or removed (ADR 0092). */
-  | "notify"
-  /** The instance's default channels of a person's notices (ADR 0123). */
-  | "notification_defaults"
-  /** Operator mail recipients (ADR 0052): all active, or a chosen list. */
-  | "all_active"
-  | "selected"
-  /** An account created as an instance administrator (`account_created`). */
-  | "as_admin";
 
 /** Only an address is kept: anything else a proxy sent is dropped. */
 function clientAddress(raw: string | null | undefined): string | null {
@@ -119,16 +21,20 @@ function clientAddress(raw: string | null | undefined): string | null {
 }
 
 type AuthEvent = {
-  action: AuthAction;
   /** The account concerned, when known. */
   userId?: string | null;
   /** The administrator who acted on it. */
   actorId?: string | null;
-  method?: AuthMethod | null;
-  /** A stable code, or the reason an administrator typed while acting as someone. */
-  detail?: string | null;
+  method?: SignInMethod | null;
   ip?: string | null;
-};
+} & (
+  | {
+      action: Exclude<AuthAction, "acting_as_started">;
+      detail?: SignInDetail | null;
+    }
+  /** The reason the administrator typed. */
+  | { action: "acting_as_started"; detail: string }
+);
 
 /** An account's event the channels will not hear of: said, never thrown. */
 function unqueued(error: unknown, message: string): void {

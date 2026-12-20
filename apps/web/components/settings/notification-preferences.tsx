@@ -1,12 +1,9 @@
-import { Checkbox, Loading, SkeletonRows, TableScroll } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { toast } from "sonner";
-import { PERSON_CHANNELS } from "@anygriddb/core";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { useErrorText } from "../../lib/errors";
-import { usePersonEventLabels } from "./person-event-labels";
-import { LoadFailed } from "../shell/load-failed";
+import { ChannelChoices } from "./channel-choices";
 import { RuledSection } from "../shell/notebook-page";
 
 /**
@@ -17,9 +14,8 @@ export function NotificationPreferences() {
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
+  const queryKey = api.notifications.preferences.queryKey();
   const preferences = useQuery(api.notifications.preferences.queryOptions());
-
-  const { events: labels, channels: channelLabel } = usePersonEventLabels();
 
   async function run(action: () => Promise<void>) {
     try {
@@ -29,7 +25,6 @@ export function NotificationPreferences() {
     }
   }
 
-  const events = preferences.data?.events ?? [];
   const mutes = preferences.data?.mutes ?? [];
 
   return (
@@ -38,73 +33,15 @@ export function NotificationPreferences() {
         title={t`Notifications`}
         description={t`Choose, for each kind of notice, where you want to hear it. Some security notices cannot leave email.`}
       >
-        {preferences.isError && !preferences.data ? (
-          <LoadFailed error={preferences.error} part />
-        ) : !preferences.data ? (
-          <Loading>
-            <SkeletonRows rows={4} columns={3} />
-          </Loading>
-        ) : (
-          <TableScroll label={t`Notifications`}>
-            <table className="w-full min-w-[36rem] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                  <th className="py-2 pr-3 font-medium">{t`Event`}</th>
-                  {PERSON_CHANNELS.map((channel) => (
-                    <th key={channel} className="px-2 py-2 font-medium">
-                      {channelLabel[channel]}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {events.map((event) => (
-                  <tr key={event.id} className="border-b border-border/60">
-                    <td className="py-2 pr-3 align-middle">
-                      {labels[event.id]}
-                      {event.required.length > 0 ? (
-                        <span className="mt-0.5 block text-xs text-muted-foreground">
-                          {t`Required on email`}
-                        </span>
-                      ) : null}
-                    </td>
-                    {PERSON_CHANNELS.map((channel) => {
-                      const checked = event.channels.includes(channel);
-                      const locked = event.required.includes(channel);
-                      return (
-                        <td key={channel} className="px-2 py-2 align-middle">
-                          <Checkbox
-                            aria-label={`${labels[event.id]} — ${channelLabel[channel]}`}
-                            checked={checked}
-                            disabled={locked}
-                            onChange={(change) => {
-                              const on = change.target.checked;
-                              const next = on
-                                ? [...new Set([...event.channels, channel])]
-                                : event.channels.filter(
-                                    (item) => item !== channel,
-                                  );
-                              void run(async () => {
-                                await trpc.notifications.setPreference.mutate({
-                                  event: event.id,
-                                  channels: next,
-                                });
-                                await queryClient.invalidateQueries({
-                                  queryKey:
-                                    api.notifications.preferences.queryKey(),
-                                });
-                              });
-                            }}
-                          />
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
-        )}
+        <ChannelChoices
+          label={t`Notifications`}
+          read={preferences}
+          known={() => queryClient.getQueryData(queryKey)?.events}
+          save={async (event, channels) => {
+            await trpc.notifications.setPreference.mutate({ event, channels });
+            await queryClient.invalidateQueries({ queryKey });
+          }}
+        />
       </RuledSection>
       {/* An unread list is no empty one: it waits for its read. */}
       {preferences.data ? (
@@ -141,9 +78,7 @@ export function NotificationPreferences() {
                         await trpc.notifications.removeMute.mutate({
                           id: mute.id,
                         });
-                        await queryClient.invalidateQueries({
-                          queryKey: api.notifications.preferences.queryKey(),
-                        });
+                        await queryClient.invalidateQueries({ queryKey });
                       })
                     }
                   >
