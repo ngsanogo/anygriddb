@@ -1,6 +1,7 @@
 import { rowHidden } from "@anygriddb/core";
 import type { CatalogColumn, RowItem } from "../../lib/types";
-import { isEditableColumn, isEditableLink } from "../grid/grid-clipboard";
+import { isEditableColumn } from "../grid/grid-clipboard";
+import { isEditableLink } from "../grid/grid-links";
 import { rowLets } from "../record/row-status-model";
 import type { TableContextValue } from "./table-context";
 

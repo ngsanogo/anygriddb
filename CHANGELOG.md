@@ -8,8 +8,17 @@ first.
 
 ## Unreleased
 
+### Added
+
+- A range's links are copied, pasted, filled down (Ctrl+D) and continued with
+  its other cells, in one step to undo. A link whose rows go with one row only
+  is left out, since the copy would take them, and the page says which links it
+  left and why.
+
 ### Changed
 
+- Delete empties a range's links with its other cells. It did nothing on them,
+  without a word.
 - An invitation sent by email says when its link expires as every other mail
   says an instant, in its reader's language: "1 December 2026 at 10:15 UTC",
   where it wrote `2026-12-01`.
@@ -63,6 +72,8 @@ first.
   hidden on that row, or held by the row's state, nor does a kanban a card,
   unless its rows are ordered by hand. A card refused by another stack keeps
   its place among the rows: it changed its order there.
+- A row with more than 100 links in one field can be duplicated. The request
+  was refused.
 
 ## 0.30.0 - 2026-12-20
 

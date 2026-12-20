@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   copiedCells,
   fillValues,
-  isEditableLink,
   parseClipboard,
   pasteWarnings,
   planPaste,
@@ -297,12 +296,52 @@ describe("grid clipboard", () => {
     expect(text).not.toContain("object");
   });
 
-  it("changes a link only where the reader may", () => {
-    const link = (access?: string) =>
-      isEditableLink({ relation: { table: "t2" }, access } as never);
-    expect(link()).toBe(true);
-    expect(link("read")).toBe(false);
-    expect(isEditableLink({ relation: null } as never)).toBe(false);
+  it("pastes the rows of a copied link, and no text into one", () => {
+    const client = {
+      name: "client",
+      label: "Client",
+      fieldType: "relation_one_to_many",
+      config: {},
+      kind: "relation",
+      error: null,
+      relation: {
+        kind: "one_to_many",
+        direction: "forward",
+        targetTableId: "clients",
+      },
+    } as never;
+    const ada = { id: "c1", label: "Ada" };
+    const { text, cells } = copiedCells(
+      [
+        { id: "r1", client: [ada] },
+        { id: "r2", client: [] },
+      ] as never[],
+      [client],
+      "en",
+      new Map(),
+    );
+    const paste = (exact: typeof cells | null, canInsert = true) =>
+      planPaste({
+        matrix: [["Ada"], [""]],
+        exact,
+        canInsert,
+        rows: [{ id: "r3", client: [{ id: "c2", label: "Bob" }] }] as never[],
+        columns: [client],
+        startRow: 0,
+        startColumn: 0,
+        resolveUser: () => undefined,
+      });
+    expect(text).toBe("Ada\n");
+    expect(paste(cells)).toMatchObject({
+      updates: [{ rowId: "r3", values: { client: [ada] } }],
+      inserts: [{ client: [] }],
+      refusals: [],
+    });
+    expect(paste(null)).toMatchObject({
+      updates: [],
+      inserts: [],
+      refusals: [{ link: "inCell", count: 1, raw: "Ada" }],
+    });
   });
 });
 

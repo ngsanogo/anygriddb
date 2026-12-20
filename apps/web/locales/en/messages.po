@@ -55,6 +55,10 @@ msgstr "“{field}” is calculated and takes no value"
 msgid "“{field}” is required"
 msgstr "“{field}” is required"
 
+#: components/grid/use-range-edits.ts
+msgid "“{field}” links to another table than the cell copied"
+msgstr "“{field}” links to another table than the cell copied"
+
 #: lib/cell-reading.ts
 msgid "“{field}” takes {bounds}"
 msgstr "“{field}” takes {bounds}"
@@ -99,9 +103,17 @@ msgstr "“{field}” takes a yes or a no"
 msgid "“{field}” takes an email address, such as {example}"
 msgstr "“{field}” takes an email address, such as {example}"
 
+#: components/grid/use-range-edits.ts
+msgid "“{field}” takes one row only"
+msgstr "“{field}” takes one row only"
+
 #: lib/cell-reading.ts
 msgid "“{field}” takes the form {mask}"
 msgstr "“{field}” takes the form {mask}"
+
+#: components/grid/use-range-edits.ts
+msgid "“{field}”: each row it names goes with one row only, and a copy would take them from it"
+msgstr "“{field}”: each row it names goes with one row only, and a copy would take them from it"
 
 #: lib/cell-reading.ts
 msgid "“{field}”: this date reads two ways. Write it YYYY-MM-DD, or set the field's date format"
@@ -1049,6 +1061,10 @@ msgstr "{lockedCount, plural, one {locked account} other {locked accounts}}"
 #: components/fields/field-editor.tsx
 msgid "{lost, plural, one {# value out of {total} cannot be converted and will be cleared. Save anyway?} other {# values out of {total} cannot be converted and will be cleared. Save anyway?}}"
 msgstr "{lost, plural, one {# value out of {total} cannot be converted and will be cleared. Save anyway?} other {# values out of {total} cannot be converted and will be cleared. Save anyway?}}"
+
+#: components/grid/use-range-edits.ts
+msgid "{MAX_LINKS_WRITTEN, plural, one {“{field}” names more than # row here: change it in the cell} other {“{field}” names more than # rows here: change it in the cell}}"
+msgstr "{MAX_LINKS_WRITTEN, plural, one {“{field}” names more than # row here: change it in the cell} other {“{field}” names more than # rows here: change it in the cell}}"
 
 #: components/grid/use-range-edits.ts
 msgid "{MAX_RANGE_ROWS, plural, one {Select # row at most. To take more out, export the view.} other {Select # rows at most. To take more out, export the view.}}"
@@ -14746,6 +14762,10 @@ msgstr "Smallest value"
 #: components/admin/effective-rights.tsx
 msgid "Some fields only"
 msgstr "Some fields only"
+
+#: components/grid/use-range-edits.ts
+msgid "Some links were left as they were"
+msgstr "Some links were left as they were"
 
 #: lib/errors.ts
 msgid "Some members are limited to this view: only someone who manages the table's members can change its filter or its hidden fields, delete it or restore it"

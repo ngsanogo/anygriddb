@@ -790,6 +790,26 @@ test.describe("undo with the panel open", () => {
     await expect(bob).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Escape");
     await expect(cell(page, "related")).toContainText("Bob");
+
+    // A link is copied down a range and emptied with the range's other
+    // cells, each in one step that Ctrl Z takes back.
+    const related = page.locator('[role="gridcell"][data-column="related"]');
+    await related.first().click();
+    await page.keyboard.press("Shift+ArrowDown");
+    saved = savedValues(page);
+    await page.keyboard.press("Control+d");
+    expect(await saved).toMatch(/"related":\["[^"]+"\]/);
+    await expect(related.nth(1)).toContainText("Bob");
+    saved = savedValues(page);
+    await page.keyboard.press("Delete");
+    expect(await saved).toContain('"related":[]');
+    await expect(related.first()).toHaveText("");
+    await expect(related.nth(1)).toHaveText("");
+    saved = savedValues(page);
+    await page.keyboard.press("Control+z");
+    expect(await saved).toMatch(/"related":\["[^"]+"\]/);
+    await expect(related.first()).toContainText("Bob");
+    await expect(related.nth(1)).toContainText("Bob");
     // A cell that holds several things is named by them, one after
     // another, and shows the same words: its chips, read as text, ran
     // together ("RedGreen"), which its name does not hold.

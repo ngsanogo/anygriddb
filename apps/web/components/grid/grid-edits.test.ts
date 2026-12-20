@@ -15,22 +15,100 @@ const rows = [
   { id: "r4", name: "Four", amount: "40", total: 40 },
 ] as unknown as RowItem[];
 
+const relation = (kind: string, direction: string) => ({
+  kind,
+  direction,
+  targetTableId: "t2",
+});
+const client = {
+  name: "client",
+  fieldType: "relation_one_to_many",
+  kind: "relation",
+  relation: relation("one_to_many", "forward"),
+} as unknown as CatalogColumn;
+const lines = {
+  name: "lines",
+  fieldType: "relation_one_to_many",
+  kind: "relation",
+  relation: relation("one_to_many", "inverse"),
+} as unknown as CatalogColumn;
+const to = (...ids: string[]) => ids.map((id) => ({ id, label: `Row ${id}` }));
+const orders = [
+  { id: "r1", client: to("c1"), lines: to("l1", "l2") },
+  { id: "r2", client: [], lines: to("l3") },
+  { id: "r3", client: to("c3"), lines: [] },
+] as unknown as RowItem[];
+
+describe("the links of a range", () => {
+  it("are emptied with the rest, a client's link back aside", () => {
+    expect(clearUpdates(orders.slice(0, 1), [client, lines])).toEqual({
+      updates: [{ rowId: "r1", values: { client: [], lines: [] } }],
+      kept: new Map(),
+    });
+    expect(clearUpdates(orders, [client, lines], true)).toEqual({
+      updates: ["r1", "r2", "r3"].map((rowId) => ({
+        rowId,
+        values: { client: [] },
+      })),
+      kept: new Map([[lines, "inCell"]]),
+    });
+  });
+
+  it("are filled down, but for rows that go with one row only", () => {
+    const { updates, kept } = fillDownUpdates(orders, [client, lines]);
+    expect(updates).toEqual([
+      { rowId: "r2", values: { client: to("c1") } },
+      { rowId: "r3", values: { client: to("c1") } },
+    ]);
+    expect(kept).toEqual(new Map([[lines, "exclusive"]]));
+  });
+
+  it("repeat under a range as they follow each other in it", () => {
+    expect(
+      fillSeriesUpdates(orders.slice(0, 2), [orders[2], undefined], [client])
+        .updates,
+    ).toEqual([{ rowId: "r3", values: { client: to("c1") } }]);
+    expect(
+      fillSeriesUpdates([], orders, [client]).updates,
+      "nothing to repeat",
+    ).toEqual([]);
+  });
+
+  it("stay where an undo could not write them back", () => {
+    const crowd = [
+      {
+        id: "r1",
+        client: to(...Array.from({ length: 501 }, (_, n) => `x${String(n)}`)),
+      },
+    ] as unknown as RowItem[];
+    expect(clearUpdates(crowd, [client])).toEqual({
+      updates: [],
+      kept: new Map([[client, "many"]]),
+    });
+  });
+});
+
 describe("clearUpdates", () => {
   it("empties the fields a person fills, in every row of the range", () => {
-    expect(clearUpdates(rows.slice(0, 2), columns)).toEqual([
+    expect(clearUpdates(rows.slice(0, 2), columns).updates).toEqual([
       { rowId: "r1", values: { name: null, amount: null } },
       { rowId: "r2", values: { name: null, amount: null } },
     ]);
   });
 
   it("writes nothing when the range holds only computed fields", () => {
-    expect(clearUpdates(rows, columns.slice(2))).toEqual([]);
+    expect(clearUpdates(rows, columns.slice(2))).toEqual({
+      updates: [],
+      kept: new Map(),
+    });
   });
 });
 
 describe("fillDownUpdates", () => {
   it("copies the first row's values to the rows under it", () => {
-    expect(fillDownUpdates(rows.slice(0, 3), columns.slice(0, 1))).toEqual([
+    expect(
+      fillDownUpdates(rows.slice(0, 3), columns.slice(0, 1)).updates,
+    ).toEqual([
       { rowId: "r2", values: { name: "One" } },
       { rowId: "r3", values: { name: "One" } },
     ]);
@@ -38,25 +116,27 @@ describe("fillDownUpdates", () => {
 
   it("skips a row not read yet, and copies nothing without a first row", () => {
     expect(
-      fillDownUpdates([rows[0], undefined, rows[2]], columns.slice(0, 1)),
+      fillDownUpdates([rows[0], undefined, rows[2]], columns.slice(0, 1))
+        .updates,
     ).toEqual([{ rowId: "r3", values: { name: "One" } }]);
-    expect(fillDownUpdates([undefined, rows[1]], columns)).toEqual([]);
+    expect(fillDownUpdates([undefined, rows[1]], columns).updates).toEqual([]);
   });
 });
 
 describe("fillSeriesUpdates", () => {
   it("carries a series of numbers on, and repeats texts", () => {
-    expect(fillSeriesUpdates(rows.slice(0, 2), rows.slice(2), columns)).toEqual(
-      [
-        { rowId: "r3", values: { name: "One", amount: "3" } },
-        { rowId: "r4", values: { name: "Two", amount: "4" } },
-      ],
-    );
+    expect(
+      fillSeriesUpdates(rows.slice(0, 2), rows.slice(2), columns).updates,
+    ).toEqual([
+      { rowId: "r3", values: { name: "One", amount: "3" } },
+      { rowId: "r4", values: { name: "Two", amount: "4" } },
+    ]);
   });
 
   it("skips a row not read yet, keeping the series' place", () => {
     expect(
-      fillSeriesUpdates(rows.slice(0, 2), [undefined, rows[3]], columns),
+      fillSeriesUpdates(rows.slice(0, 2), [undefined, rows[3]], columns)
+        .updates,
     ).toEqual([{ rowId: "r4", values: { name: "Two", amount: "4" } }]);
   });
 });

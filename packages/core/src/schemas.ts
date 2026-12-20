@@ -389,7 +389,17 @@ export const rowsAggregateInputSchema = z.object({
   timeZone: timeZoneInputSchema.optional(),
 });
 
-const rowValuesSchema = z.record(columnNameSchema, cellValueSchema);
+/** How many links one write names, whichever way it says them. */
+export const MAX_LINKS_WRITTEN = ceilingOf("write.links_per_cell");
+
+/**
+ * The values of a row, by field: a link's are the ids of its rows, more of
+ * them than a list of options may hold.
+ */
+const rowValuesSchema = z.record(
+  columnNameSchema,
+  z.union([cellValueSchema, z.array(rowIdSchema).max(MAX_LINKS_WRITTEN)]),
+);
 
 /**
  * Just before a row of AnyGridDB's own, or just after it, in the table's
@@ -465,9 +475,6 @@ export const addRelationInputSchema = z.object({
   twoWay: z.boolean().optional(),
   inverseLabel: columnLabelSchema.optional(),
 });
-
-/** How many links one write names, whichever way it says them. */
-export const MAX_LINKS_WRITTEN = ceilingOf("write.links_per_cell");
 
 export const setLinksInputSchema = z
   .object({

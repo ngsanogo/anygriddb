@@ -1,5 +1,6 @@
 import type { FormatStyle, Locale } from "@anygriddb/core";
 import { createContext, useContext } from "react";
+import type { LinkValue } from "../../lib/format";
 import type {
   CatalogColumn,
   CatalogTable,
@@ -32,7 +33,7 @@ export type TableContextValue = {
   updateCells: (
     updates: Array<{
       rowId: string;
-      values: Record<string, CellValue>;
+      values: Record<string, CellValue | LinkValue[]>;
       seen?: Record<string, CellValue>;
     }>,
   ) => Promise<boolean>;

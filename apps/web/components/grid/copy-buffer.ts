@@ -5,8 +5,15 @@
  * takes them only when the clipboard still holds it word for word.
  */
 
-/** A cell as it was copied: the kind of its field, and its stored value. */
-export type CopiedCell = { fieldType: string; value: unknown };
+/**
+ * A cell as it was copied: the kind of its field, its stored value, and the
+ * table its rows are of when it is a link.
+ */
+export type CopiedCell = {
+  fieldType: string;
+  value: unknown;
+  linkedTable?: string;
+};
 
 /** A clipboard may rewrite line endings and add a last one. */
 function sameText(text: string): string {

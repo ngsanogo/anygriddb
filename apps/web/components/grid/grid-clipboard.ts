@@ -14,8 +14,10 @@ import type { Reading } from "../../lib/cell-reading";
 import { cellDisplay } from "../../lib/format";
 import type { CatalogColumn, Collaborator, RowItem } from "../../lib/types";
 import { isComputedField, isLinkField } from "../fields/field-meta";
+import type { HeldValue } from "../table/row-writes";
 import type { CellValue } from "../table/table-context";
 import type { CopiedCell } from "./copy-buffer";
+import { linkedRows, pastedLinks, type LinkRefusal } from "./grid-links";
 
 export function isEditableColumn(column: CatalogColumn): boolean {
   return (
@@ -24,11 +26,6 @@ export function isEditableColumn(column: CatalogColumn): boolean {
     !column.error &&
     column.access !== "read"
   );
-}
-
-/** A link the reader may change: field rules can make it read-only. */
-export function isEditableLink(column: CatalogColumn): boolean {
-  return Boolean(column.relation) && column.access !== "read";
 }
 
 /**
@@ -117,6 +114,9 @@ export function copiedCells(
       columns.map((column) => ({
         fieldType: column.fieldType,
         value: row[column.name as keyof RowItem],
+        ...(column.relation
+          ? { linkedTable: column.relation.targetTableId }
+          : {}),
       })),
     ),
   };
@@ -196,6 +196,8 @@ export type PasteRefusal = {
   column: CatalogColumn;
   /** Why the value was refused; nothing when the field takes no paste at all. */
   refused: CellRefusal | undefined;
+  /** Why a link did not take the rows copied. */
+  link?: LinkRefusal | undefined;
   count: number;
   /** The line of the first one, from where the paste starts, and its text. */
   line: number;
@@ -203,8 +205,8 @@ export type PasteRefusal = {
 };
 
 export type PastePlan = {
-  updates: Array<{ rowId: string; values: Record<string, CellValue> }>;
-  inserts: Array<Record<string, CellValue>>;
+  updates: Array<{ rowId: string; values: Record<string, HeldValue> }>;
+  inserts: Array<Record<string, HeldValue>>;
   /** The values no cell took, by field and reason, as they were met. */
   refusals: PasteRefusal[];
   /** Values with no cell to land in: past the last field or the last row. */
@@ -216,7 +218,8 @@ export type PastePlan = {
  * A single value fills the whole selected range. Cells that do not fit
  * their column type are left as they are, the reason kept, and values that
  * have no cell to land in are counted. `exact` holds the cells of the copy that wrote this
- * text, if it came from a grid: a field of the same type takes their value.
+ * text, if it came from a grid: a field of the same type takes their value,
+ * and a link the rows of a link to the same table.
  */
 export function planPaste(input: {
   matrix: string[][];
@@ -229,6 +232,8 @@ export function planPaste(input: {
   exact?: readonly (readonly CopiedCell[])[] | null;
   /** Whether rows past the last one may be added. */
   canInsert?: boolean;
+  /** The table is a client's (`linkRefusal`). */
+  external?: boolean;
   /** The reader's language and time zone: what the pasted text means. */
   reading?: Reading;
 }): PastePlan {
@@ -249,11 +254,12 @@ export function planPaste(input: {
     line: number,
     raw: string,
     refused?: CellRefusal,
+    link?: LinkRefusal,
   ) => {
-    const key = `${refused?.code ?? ""} ${column.name}`;
+    const key = `${refused?.code ?? link ?? ""} ${column.name}`;
     const said = refusals.get(key);
     if (said) said.count += 1;
-    else refusals.set(key, { column, refused, count: 1, line, raw });
+    else refusals.set(key, { column, refused, link, count: 1, line, raw });
   };
   let unplaced = 0;
   for (let r = 0; r < height; r += 1) {
@@ -263,7 +269,7 @@ export function planPaste(input: {
       unplaced += (source ?? []).filter((raw) => raw !== "").length;
       continue;
     }
-    const values: Record<string, CellValue> = {};
+    const values: Record<string, HeldValue> = {};
     for (let c = 0; c < width; c += 1) {
       const column = columns[startColumn + c];
       const raw = single ? (source?.[0] ?? "") : (source?.[c] ?? "");
@@ -271,14 +277,23 @@ export function planPaste(input: {
         if (raw !== "") unplaced += 1;
         continue;
       }
+      const cell = single ? exact?.[0]?.[0] : exact?.[r]?.[c];
+      if (isLinkField(column.fieldType)) {
+        const links = pastedLinks(
+          cell,
+          column,
+          linkedRows(target, column),
+          input.external ?? false,
+        );
+        if (typeof links !== "string") values[column.name] = links;
+        else if (raw !== "") refuse(column, r, raw, undefined, links);
+        continue;
+      }
       if (!isEditableColumn(column)) {
         if (raw !== "") refuse(column, r, raw);
         continue;
       }
-      const copied = exactValue(
-        single ? exact?.[0]?.[0] : exact?.[r]?.[c],
-        column,
-      );
+      const copied = exactValue(cell, column);
       if (copied !== undefined) {
         values[column.name] = copied;
         continue;

@@ -1,8 +1,10 @@
 import { ceilingOf } from "@anygriddb/core";
 import type { CatalogColumn, RowItem } from "../../lib/types";
-import type { CellUpdate } from "../table/row-writes";
+import type { LinkValue } from "../../lib/format";
+import type { CellUpdate, HeldValue } from "../table/row-writes";
 import type { CellValue } from "../table/table-context";
 import { fillValues, isEditableColumn } from "./grid-clipboard";
+import { linkedRows, linkRefusal, type LinkRefusal } from "./grid-links";
 
 /** How many rows a series typed in figures reaches: each page is a read. */
 export const MAX_SERIES_ROWS = ceilingOf("grid.series_rows");
@@ -14,6 +16,46 @@ function held(row: RowItem, column: CatalogColumn): CellValue {
   return (row[column.name as keyof RowItem] ?? null) as CellValue;
 }
 
+/** What a range's gesture writes, and the links it leaves as they are. */
+export type RangeEdit = {
+  updates: CellUpdate[];
+  /** Each field with a link left as it was, and why the first one was. */
+  kept: ReadonlyMap<CatalogColumn, LinkRefusal>;
+};
+
+/**
+ * Writes each row of a range: `valueAt` gives a field's new value there, and
+ * `linksAt` a link's new rows. A link that cannot take them keeps its own.
+ * `external`: the table is a client's (`linkRefusal`).
+ */
+function editRange(
+  rows: ReadonlyArray<RowItem | undefined>,
+  columns: readonly CatalogColumn[],
+  external: boolean,
+  valueAt: (column: CatalogColumn, offset: number) => CellValue,
+  linksAt: (column: CatalogColumn, offset: number) => LinkValue[],
+): RangeEdit {
+  const fields = columns.filter(isEditableColumn);
+  const links = columns.filter(({ relation }) => relation);
+  const kept = new Map<CatalogColumn, LinkRefusal>();
+  const updates = rows.flatMap((row, offset) => {
+    if (!row) return [];
+    const values: Record<string, HeldValue> = {};
+    for (const column of fields) values[column.name] = valueAt(column, offset);
+    for (const column of links) {
+      const before = linkedRows(row, column);
+      const after = linksAt(column, offset);
+      const refusal = linkRefusal(column, before, after, external);
+      if (refusal === null) values[column.name] = after;
+      // A cell that would not change has nothing to say.
+      else if (before.length + after.length > 0 && !kept.has(column))
+        kept.set(column, refusal);
+    }
+    return Object.keys(values).length > 0 ? [{ rowId: row.id, values }] : [];
+  });
+  return { updates, kept };
+}
+
 /**
  * Empties a range: every field of it a person fills, in each of its rows.
  * Nothing when the range holds no such field.
@@ -21,13 +63,15 @@ function held(row: RowItem, column: CatalogColumn): CellValue {
 export function clearUpdates(
   rows: readonly RowItem[],
   columns: readonly CatalogColumn[],
-): CellUpdate[] {
-  const targets = columns.filter(isEditableColumn);
-  if (targets.length === 0) return [];
-  return rows.map((row) => ({
-    rowId: row.id,
-    values: Object.fromEntries(targets.map((column) => [column.name, null])),
-  }));
+  external = false,
+): RangeEdit {
+  return editRange(
+    rows,
+    columns,
+    external,
+    () => null,
+    () => [],
+  );
 }
 
 /**
@@ -37,36 +81,30 @@ export function clearUpdates(
 export function fillDownUpdates(
   rows: ReadonlyArray<RowItem | undefined>,
   columns: readonly CatalogColumn[],
-): CellUpdate[] {
+  external = false,
+): RangeEdit {
   const [source, ...below] = rows;
-  if (!source) return [];
-  const targets = columns.filter(isEditableColumn);
-  return below.flatMap((row) =>
-    row
-      ? [
-          {
-            rowId: row.id,
-            values: Object.fromEntries(
-              targets.map((column) => [column.name, held(source, column)]),
-            ),
-          },
-        ]
-      : [],
+  return editRange(
+    source ? below : [],
+    columns,
+    external,
+    (column) => (source ? held(source, column) : null),
+    (column) => linkedRows(source, column),
   );
 }
 
 /**
  * Carries a range on over the rows under it: each field continues the
- * series its cells begin (`fillValues`), or repeats them.
+ * series its cells begin (`fillValues`), or repeats them, as a link does.
  */
 export function fillSeriesUpdates(
   source: readonly RowItem[],
   below: ReadonlyArray<RowItem | undefined>,
   columns: readonly CatalogColumn[],
-): CellUpdate[] {
-  const targets = columns.filter(isEditableColumn);
+  external = false,
+): RangeEdit {
   const series = new Map(
-    targets.map((column) => [
+    columns.filter(isEditableColumn).map((column) => [
       column.name,
       fillValues(
         source.map((row) => held(row, column)),
@@ -74,19 +112,11 @@ export function fillSeriesUpdates(
       ),
     ]),
   );
-  return below.flatMap((row, offset) =>
-    row
-      ? [
-          {
-            rowId: row.id,
-            values: Object.fromEntries(
-              targets.map((column) => [
-                column.name,
-                series.get(column.name)?.[offset] ?? null,
-              ]),
-            ),
-          },
-        ]
-      : [],
+  return editRange(
+    source.length > 0 ? below : [],
+    columns,
+    external,
+    (column, offset) => series.get(column.name)?.[offset] ?? null,
+    (column, offset) => linkedRows(source[offset % source.length], column),
   );
 }
