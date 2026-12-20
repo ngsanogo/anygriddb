@@ -5,8 +5,10 @@
  * cell value, a secret, or a password. The delegated accesses themselves
  * are listed in `accesses.ts`.
  */
+import type { AdminListSort } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
-import { sql } from "kysely";
+import { type RawBuilder, sql } from "kysely";
+import { hostSql, listOrder, sortText } from "./list-order.js";
 import { liveBase, liveTable, liveView } from "./live.js";
 import { lastActivity } from "./table-activity.js";
 
@@ -37,6 +39,12 @@ function hostOf(target: string): string | null {
   }
 }
 
+type HooksPage = {
+  limit: number;
+  offset?: number;
+  sort?: AdminListSort<"hooks"> | undefined;
+};
+
 /**
  * Every outgoing webhook and automation of a live table of a live base:
  * whether it is on, where a webhook sends (its host), and how it fails.
@@ -45,8 +53,8 @@ function hostOf(target: string): string | null {
 export async function listInstanceHooks(
   db: Database,
   input: {
-    webhooks: { limit: number; offset?: number };
-    automations: { limit: number; offset?: number };
+    webhooks: HooksPage;
+    automations: HooksPage;
   },
 ): Promise<{
   webhooks: InstanceHook[];
@@ -94,7 +102,19 @@ export async function listInstanceHooks(
         ])
         .where(liveTable("t"))
         .where(liveBase("b"))
-        .orderBy("w.createdAt", "desc")
+        .orderBy(
+          listOrder(
+            input.webhooks.sort,
+            {
+              name: sortText("w.name"),
+              table: sortText("t.name"),
+              owner: sortText("u.display_name"),
+              state: sql`w.active`,
+              where: hostSql("w.target"),
+            },
+            sql`w.created_at desc, w.id desc`,
+          ),
+        )
         .offset(webhooksOffset)
         .limit(input.webhooks.limit)
         .execute(),
@@ -122,7 +142,19 @@ export async function listInstanceHooks(
         ])
         .where(liveTable("t"))
         .where(liveBase("b"))
-        .orderBy("a.createdAt", "desc")
+        .orderBy(
+          listOrder(
+            input.automations.sort,
+            {
+              name: sortText("a.name"),
+              table: sortText("t.name"),
+              owner: sortText("u.display_name"),
+              state: sql`a.enabled`,
+              where: sql`a.last_run_at`,
+            },
+            sql`a.created_at desc, a.id desc`,
+          ),
+        )
         .offset(automationsOffset)
         .limit(input.automations.limit)
         .execute(),
@@ -187,11 +219,27 @@ type BaseOverview = {
  */
 const LIVE_OWNER = sql<boolean>`exists (select 1 from attributions r left join group_members gm on gm.group_id = r.group_id join users u on u.id = coalesce(r.user_id, gm.user_id) where r.scope = 'base' and r.scope_id = b.id and r.role = 'owner' and (r.ends_at is null or r.ends_at > now()) and u.disabled_at is null)`;
 
+/** What base `b` weighs, one column at a time, as the list shows it. */
+const BASE_WEIGHTS: Record<
+  AdminListSort<"bases">["key"],
+  RawBuilder<unknown>
+> = {
+  name: sql`lower(b.name)`,
+  owners: sql`(select string_agg(o.name, ', ' order by o.name) from (select lower(u.display_name) as name from attributions r join users u on u.id = r.user_id where r.scope = 'base' and r.scope_id = b.id and r.role = 'owner' order by 1 limit 3) o)`,
+  members: sql`(select count(distinct coalesce(r.user_id, gm.user_id)) from attributions r left join group_members gm on gm.group_id = r.group_id where r.scope = 'base' and r.scope_id = b.id)`,
+  tables: sql`(select count(*) from data_tables t where t.base_id = b.id and t.deleted_at is null)`,
+  rows: sql`(select coalesce(sum(greatest(c.reltuples, 0)), 0) from data_tables t join pg_class c on c.oid = to_regclass(quote_ident(t.physical_name)) where t.base_id = b.id and t.deleted_at is null and t.source_id is null)`,
+  files: sql`(select coalesce(sum(a.size), 0) from attachments a join data_tables t on t.id = a.table_id where t.base_id = b.id and a.released_at is null)`,
+  outbound: sql`(select count(*) from delegated_accesses s join views v on v.id = s.view_id join data_tables t on t.id = v.table_id where t.base_id = b.id and s.kind in ('link', 'feed') and s.revoked_at is null and ${liveView("v")} and ${liveTable("t")})`,
+  activity: sql`(select max(${lastActivity("t")}) from data_tables t where t.base_id = b.id and t.deleted_at is null)`,
+};
+
 /**
  * Every live base of the instance with what an administrator weighs it
  * by, metadata only. Row counts come from the statistics, never from a
  * count. The page of bases is read first; their weights are aggregated
- * once for those ids, not with a subquery per base.
+ * once for those ids, not with a subquery per base. Sorted by a weight, that
+ * one is worked out for every base first.
  */
 export async function listBaseOverview(
   db: Database,
@@ -202,6 +250,7 @@ export async function listBaseOverview(
     baseId?: string;
     /** Only the bases no active account owns. */
     ownerless?: boolean;
+    sort?: AdminListSort<"bases"> | undefined;
   },
 ): Promise<{ bases: BaseOverview[]; total: number }> {
   const offset = input.offset ?? 0;
@@ -227,8 +276,7 @@ export async function listBaseOverview(
   const total = Number(counted?.value ?? 0);
   const page = await filtered()
     .select(["b.id", "b.name", "b.createdAt", LIVE_OWNER.as("hasLiveOwner")])
-    .orderBy("b.name", "asc")
-    .orderBy("b.id", "asc")
+    .orderBy(listOrder(input.sort, BASE_WEIGHTS, sql`b.name, b.id`))
     .offset(offset)
     .limit(input.limit)
     .execute();

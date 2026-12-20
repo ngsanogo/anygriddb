@@ -171,6 +171,17 @@ export function registerScim(
         const schemas = scimSchemas(baseUrl);
         return send(reply, 200, scimList(schemas, schemas.length, 1));
       });
+      // Each at the address it gives as its own.
+      for (const [path, all] of [
+        ["/ResourceTypes/:id", scimResourceTypes(baseUrl)],
+        ["/Schemas/:id", scimSchemas(baseUrl)],
+      ] as const) {
+        scope.get<{ Params: Params }>(path, (request, reply) => {
+          const found = all.find(({ id }) => id === request.params.id);
+          if (!found) throw new ScimError(404, "Resource not found");
+          return send(reply, 200, found);
+        });
+      }
 
       scope.get<{ Querystring: Query }>("/Users", async (request, reply) => {
         const page = scimPage(request.query);

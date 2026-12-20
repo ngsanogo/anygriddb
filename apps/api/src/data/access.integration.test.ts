@@ -37,7 +37,8 @@ import {
 } from "./rows.js";
 import { importBaseSnapshot } from "./base-snapshot.js";
 import { snapshotOf } from "./snapshot.test-helpers.js";
-import { importIntoTable, rowsSource } from "./import-commit.js";
+import { importIntoTable } from "./import-commit.js";
+import { rowsSource } from "./import-request.js";
 import { addColumn, insertBase, insertTable } from "./schema-ops.js";
 
 const suffix = randomBytes(6).toString("hex");

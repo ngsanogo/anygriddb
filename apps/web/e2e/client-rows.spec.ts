@@ -78,7 +78,12 @@ test("a client's rows: locked, signed, told when changed elsewhere, in a circuit
       insert into orders values
         (1, 'Ada', 'won', 1200.00), (2, 'Bob', 'won', 300.50),
         (3, 'Cy', 'lost', 80.00), (4, 'Di', 'open', 45.25);
-      grant select, update on orders to ${account};
+      create table parcels (
+        order_id int, box varchar(10), content varchar(40),
+        primary key (order_id, box)
+      );
+      insert into parcels values (1, 'A&1', 'Pencils'), (1, 'B#2', 'Rulers');
+      grant select, update on orders, parcels to ${account};
     `);
 
     // An administrator declares the source and shows the table in a base.
@@ -108,7 +113,10 @@ test("a client's rows: locked, signed, told when changed elsewhere, in a circuit
       await call(page, "admin.sources.expose", {
         sourceId: source.id,
         baseId,
-        tables: [{ schema: "public", name: "orders" }],
+        tables: [
+          { schema: "public", name: "orders" },
+          { schema: "public", name: "parcels" },
+        ],
       }),
     ) as { tableIds: string[] };
     const tableId = exposed.tableIds[0] ?? "";
@@ -120,6 +128,15 @@ test("a client's rows: locked, signed, told when changed elsewhere, in a circuit
         delete: false,
       }),
     );
+
+    // A link to a row whose key is two columns, as a message carries it.
+    const parcel = encodeURIComponent('[1, "B#2"]');
+    await page.goto(
+      `/b/${baseId ?? ""}/t/${exposed.tableIds[1] ?? ""}?row=${parcel}`,
+    );
+    await expect(
+      page.getByRole("complementary", { name: "Row details" }),
+    ).toContainText("Rulers");
 
     // Statuses (ADR 0033): submitted, then locked from the row's panel.
     await page.goto(`/b/${baseId ?? ""}/t/${tableId}?row=1`);

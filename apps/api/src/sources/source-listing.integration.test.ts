@@ -204,7 +204,7 @@ describe("a source of more than 2,000 tables", () => {
     expect(await runWatch({ db, bus, log: () => undefined }, pastId)).toBe(5);
   });
 
-  it("still says a table that is really gone has changed", async () => {
+  it("says of a table that is really gone that it is no longer there", async () => {
     const { tableIds } = await exposeTables(deps(), actor, {
       sourceId,
       baseId,
@@ -219,7 +219,7 @@ describe("a source of more than 2,000 tables", () => {
           error instanceof AppError ? error.code : String(error),
       );
     expect(await code(refreshExposedTable(deps(), actor, tableId))).toBe(
-      "source_schema_changed",
+      "source_table_missing",
     );
     expect(
       await code(
@@ -230,7 +230,7 @@ describe("a source of more than 2,000 tables", () => {
           delete: false,
         }),
       ),
-    ).toBe("source_schema_changed");
+    ).toBe("source_table_missing");
     expect(
       await code(
         setTableWatch(deps(), actor, {
@@ -240,7 +240,7 @@ describe("a source of more than 2,000 tables", () => {
           intervalSeconds: 5,
         }),
       ),
-    ).toBe("source_schema_changed");
+    ).toBe("source_table_missing");
     expect(
       await code(
         exposeTables(deps(), actor, {

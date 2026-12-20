@@ -36,7 +36,8 @@ https://grid.example.org/oauth/authorize
   &state=<a value the application checks on return>
 ```
 
-The verifier is 43 to 128 characters the application keeps to itself.
+The verifier is 43 to 128 characters (letters, digits, `-`, `.`, `_`, `~`)
+the application keeps to itself.
 The person signs in, chooses the bases, and whether the application may
 only read. They are sent back to `redirect_uri` with `code` and `state`,
 or with `error=access_denied`. The address must be one of those

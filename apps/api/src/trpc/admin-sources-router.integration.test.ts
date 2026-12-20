@@ -489,7 +489,7 @@ describe("a client database, as Administration declares it", () => {
         await code(
           callIn(admin).admin.sources.refreshTable({ tableId: notes }),
         ),
-      ).toBe("source_schema_changed");
+      ).toBe("source_table_missing");
     } finally {
       await client?.query(`grant select on notes to ${reader}`);
     }

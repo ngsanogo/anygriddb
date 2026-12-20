@@ -19,10 +19,14 @@ export function RowsError(props: {
   const { t } = useLingui();
   const errorText = useErrorText();
   const session = useSession();
+  const { code } = reasonOf(props.error);
+  const isAdmin = session.data?.isAdmin === true;
   const changed =
-    reasonOf(props.error).code === "source_schema_changed" &&
-    session.data?.isAdmin === true &&
-    props.tableId !== undefined;
+    code === "source_schema_changed" && isAdmin && props.tableId !== undefined;
+  // What only an administrator puts right: trying again changes nothing.
+  const theirs =
+    !isAdmin &&
+    (code === "source_schema_changed" || code === "source_table_missing");
   return (
     <div
       role="alert"
@@ -32,6 +36,11 @@ export function RowsError(props: {
       <p className="max-w-md text-sm">
         {t`The rows could not be read: ${{ reason: errorText(props.error) }}`}
       </p>
+      {theirs ? (
+        <p className="max-w-md text-sm text-muted-foreground">
+          {t`An administrator can put it right: tell them.`}
+        </p>
+      ) : null}
       <div className="flex gap-2">
         {changed && props.tableId ? (
           <RefreshFields

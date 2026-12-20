@@ -42,6 +42,7 @@ function toolError(error: unknown): {
           error: body.message,
           code: body.code,
           ...(body.detail === undefined ? {} : { detail: body.detail }),
+          ...(body.record === undefined ? {} : { record: body.record }),
         }),
       },
     ],

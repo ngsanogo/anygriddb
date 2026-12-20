@@ -247,6 +247,14 @@ describe("a condition on a value of each kind", () => {
     expect(read(kind, op, value, left)).toBe(false);
   });
 
+  it("reads the checkboxes and the numbers a link's rows hold by their text", () => {
+    expect(read("array", "has_any_of", ["true"], [false, true])).toBe(true);
+    expect(read("array", "has_any_of", ["true"], [false, null])).toBe(false);
+    expect(read("array", "has_none_of", ["true"], [true])).toBe(false);
+    expect(read("array", "contains", "TRU", [true])).toBe(true);
+    expect(read("array", "has_any_of", ["7.5"], [7.5, "5"])).toBe(true);
+  });
+
   it("reads the rows a field links to by their ids, and by a part of their labels", () => {
     const acme = { id: "a1", label: "Acme" };
     const beta = { id: "b1", label: "Beta 50%" };

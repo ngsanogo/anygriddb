@@ -76,8 +76,6 @@ export function SourcesTab() {
   const queryClient = useQueryClient();
   const settings = useQuery(api.admin.sources.settings.queryOptions());
   const list = useQuery(api.admin.sources.list.queryOptions());
-  const [pageSize, setPageSize] = useAdminPageSize();
-  const { page, setPage, offset, limit } = useAdminPage(pageSize);
   const columns = useColumnSort<
     | "name"
     | "address"
@@ -87,11 +85,13 @@ export function SourcesTab() {
     | "replica"
     | "checked"
   >();
+  const [pageSize, setPageSize] = useAdminPageSize();
+  const { page, setPage, offset, limit } = useAdminPage(pageSize, columns.key);
   const [removing, setRemoving] = useState<Source | null>(null);
   const [browsing, setBrowsing] = useState<Source | null>(null);
   const allSources = list.data ?? [];
   const pageSources = sortRows(
-    allSources.slice(offset, offset + limit),
+    allSources,
     columns.sort,
     (source, key) => {
       if (key === "name") return source.name;
@@ -105,7 +105,7 @@ export function SourcesTab() {
       return source.checkedAt;
     },
     (source) => source.id,
-  );
+  ).slice(offset, offset + limit);
   const refresh = () =>
     queryClient.invalidateQueries({
       queryKey: api.admin.sources.list.queryKey(),
@@ -421,6 +421,7 @@ export function SourcesTab() {
         onOpenChange={(open) => !open && setBrowsing(null)}
       >
         <DialogContent
+          savedAsLeft
           title={t`Tables of ${{ name: browsing?.name ?? "" }}`}
           description={t`What the source's account may read, and how each column will show. Tick the tables to show in a base: their rows stay with the client.`}
           wide
@@ -608,6 +609,7 @@ function SourceTables(props: { source: Source }) {
           </Label>
           <Input
             id="source-table-search"
+            type="search"
             className="max-w-xs"
             maxLength={128}
             placeholder={t`Schema or table name`}

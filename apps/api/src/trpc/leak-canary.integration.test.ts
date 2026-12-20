@@ -15,12 +15,14 @@
  * reaches.
  */
 import { randomBytes } from "node:crypto";
+import { PERMISSIONS } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { TRPCError } from "@trpc/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiToken } from "../auth/tokens.js";
 import { startReview } from "../data/access-reviews.js";
 import { withAudit } from "../data/audit-context.js";
+import { createMadeRole } from "../data/made-roles.js";
 import { setMemberRole } from "../data/members.js";
 import { giveOnTableOnly } from "../data/sharing.test-helpers.js";
 import { writeSettings } from "../settings.js";
@@ -242,6 +244,10 @@ describe("no way in gives a caller what is hidden from them", () => {
   };
   /** The reader's API token. */
   let token = "";
+  /** The rules the reader is under. */
+  let underRules: Parameters<
+    ReturnType<typeof as>["catalog"]["setTableAcl"]
+  >[0];
 
   const as = (who: keyof typeof ids) => {
     const page = pages.get(who);
@@ -737,7 +743,7 @@ describe("no way in gives a caller what is hidden from them", () => {
     // The reader: a viewer of the table, under a row rule and field rules.
     await giveOnTableOnly(db, ids.owner, w.table, ids.insider, "viewer");
     const openRows = filterOf("dept", "is", "open");
-    await owner.catalog.setTableAcl({
+    underRules = {
       tableId: w.table,
       userId: ids.insider,
       rowFilter: filterOf("dept", "is_not", "vault"),
@@ -758,7 +764,8 @@ describe("no way in gives a caller what is hidden from them", () => {
         { column: f.hiddenNumber, access: "hide" },
         { column: f.hiddenDay, access: "hide" },
       ],
-    });
+    };
+    await owner.catalog.setTableAcl(underRules);
 
     // The outsider's own base.
     w.ownBase = (await as("outsider").catalog.createBase({ name: "Own" })).id;
@@ -975,4 +982,43 @@ describe("no way in gives a caller what is hidden from them", () => {
       "Delta",
     ]);
   }, 600_000);
+
+  it("tells no more to someone under the same rules who may do all else", async () => {
+    // Every permission but those that lift the rules or are a base's.
+    const { id: role } = await createMadeRole(db, ids.owner, {
+      name: "Keeper of the table",
+      permissions: PERMISSIONS.filter(
+        (permission) => !/^(members|base)\./.test(permission),
+      ),
+    });
+    await as("owner").catalog.setTableRole({
+      tableId: w.table ?? "",
+      userId: ids.insider,
+      role,
+    });
+    await as("owner").catalog.setTableAcl(underRules);
+    const page = pages.get("insider");
+    if (!page) throw new Error("the reader is not signed in");
+    const leaks: string[] = [];
+    const codes = new Map<string, string>();
+    const asked = walkRouter().filter(
+      (walked) => walked.type === "query" && !notCalled(walked),
+    );
+    for (const [about, aim] of aims().slice(1, 3)) {
+      for (const column of [aim.column, "amount", "salary", f.hiddenNumber]) {
+        for (const walked of asked) {
+          const input = inputFor(walked, { ...aim, column });
+          const { code, body } = await told(ask(page, walked.path, input));
+          codes.set(`${walked.path} ${column}`, code);
+          for (const found of leaksIn(body, JSON.stringify(input ?? null))) {
+            leaks.push(
+              `${walked.path} [${about}; ${column}; ${code}] ${found.at}: ${found.what}`,
+            );
+          }
+        }
+      }
+    }
+    expect([...new Set(leaks)]).toEqual([]);
+    expect(codes.get("catalog.previewConversion amount")).toBe("ok");
+  }, 300_000);
 });

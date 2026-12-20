@@ -120,6 +120,18 @@ describe("SCIM 2.0", () => {
     expect(config.type).toContain(SCIM);
     expect(config.body.patch).toEqual({ supported: true });
     expect((await call("GET", "/Nope")).status).toBe(404);
+    // Each schema and kind of resource answers at the address it gives.
+    for (const list of ["/Schemas", "/ResourceTypes"]) {
+      const { Resources: all } = (await call("GET", list)).body as {
+        Resources: Array<{ id: string; meta: { location: string } }>;
+      };
+      expect(all.length).toBeGreaterThan(1);
+      for (const one of all) {
+        const path = one.meta.location.split("/scim/v2")[1] ?? "";
+        expect((await call("GET", path)).body).toEqual(one);
+      }
+      expect((await call("GET", `${list}/Nope`)).status).toBe(404);
+    }
     expect(
       (await call("GET", '/Users?filter=title eq "x"')).body.scimType,
     ).toBe("invalidFilter");

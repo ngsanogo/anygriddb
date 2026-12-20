@@ -130,6 +130,37 @@ describe("the structure of a base", () => {
       expect(rows.map((row) => row[copy.name])).toEqual(["10", "25.5", null]);
     });
 
+    it("is hidden in the views that hide its original, and on their links", async () => {
+      const tableId = await table();
+      const call = () => world.owner.call();
+      const view = async (name: string, hiddenFields: string[]) =>
+        (
+          await call().catalog.createView({
+            tableId,
+            name,
+            viewType: "grid",
+            config: { hiddenFields },
+          })
+        ).id;
+      const narrow = await view("Narrow", ["amount", "code"]);
+      const open = await view("Open", ["code"]);
+      const { token } = await call().catalog.createShare({ viewId: narrow });
+      const copy = await call().catalog.duplicateColumn({
+        tableId,
+        name: "amount",
+      });
+      const { views } = await call().catalog.views({ tableId });
+      const hiddenIn = (id: string) =>
+        views.find((item) => item.id === id)?.config.hiddenFields;
+      expect(hiddenIn(narrow)).toEqual(["amount", "code", copy.name]);
+      expect(hiddenIn(open)).toEqual(["code"]);
+      const shown = await plainBrowsers(() => world.db)()
+        .call()
+        .share.rows({ token });
+      expect(shown.rows).toHaveLength(3);
+      expect(JSON.stringify(shown)).not.toContain("25.5");
+    });
+
     it("is refused for a field that does not hold values of its own, or is not there", async () => {
       const tableId = await table();
       for (const name of ["made", "nothing"]) {

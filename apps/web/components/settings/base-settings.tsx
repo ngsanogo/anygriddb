@@ -571,10 +571,13 @@ function BaseMutes({
 
 function PendingInvitations({ baseId }: { baseId: string }) {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const roleLabel = useRoleLabel();
+  const [revoking, setRevoking] = useState<{
+    id: string;
+    email: string;
+  } | null>(null);
   const pending = useQuery(api.catalog.invitations.queryOptions({ baseId }));
   const list = pending.data?.invitations ?? [];
   if (pending.isError && !pending.data) {
@@ -597,25 +600,34 @@ function PendingInvitations({ baseId }: { baseId: string }) {
               size="xs"
               variant="ghost"
               aria-label={t`Revoke the invitation to ${{ email: invitation.email }}`}
-              onClick={async () => {
-                try {
-                  await trpc.catalog.revokeInvitation.mutate({
-                    baseId,
-                    invitationId: invitation.id,
-                  });
-                } catch (cause) {
-                  toast.error(errorText(cause));
-                }
-                await queryClient.invalidateQueries({
-                  queryKey: api.catalog.invitations.queryKey({ baseId }),
-                });
-              }}
+              onClick={() =>
+                setRevoking({ id: invitation.id, email: invitation.email })
+              }
             >
               {t`Revoke`}
             </Button>
           </li>
         ))}
       </ul>
+      {revoking ? (
+        <ConfirmDialog
+          open
+          danger
+          onOpenChange={(open) => !open && setRevoking(null)}
+          title={t`Revoke the invitation to ${{ email: revoking.email }}?`}
+          description={t`Its link stops working at once. You can invite them again.`}
+          confirmLabel={t`Revoke`}
+          onConfirm={async () => {
+            await trpc.catalog.revokeInvitation.mutate({
+              baseId,
+              invitationId: revoking.id,
+            });
+            await queryClient.invalidateQueries({
+              queryKey: api.catalog.invitations.queryKey({ baseId }),
+            });
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -644,6 +656,9 @@ function TableAccess({
   const groupRoles = useQuery(api.catalog.groupRoles.queryOptions({ baseId }));
   const [groupId, setGroupId] = useState("");
   const [groupRole, setGroupRole] = useState<string>("viewer");
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(
+    null,
+  );
   const reach = access.data ?? { people: [], groups: [] };
   const given = new Set(reach.groups.map((group) => group.groupId));
   const available = (groupRoles.data?.groups ?? []).filter(
@@ -660,13 +675,17 @@ function TableAccess({
       }),
     ]);
 
+  type Subject = { userId: string } | { groupId: string };
+  async function changeRole(subject: Subject, role: string | null) {
+    await trpc.catalog.setTableRole.mutate({ tableId, ...subject, role });
+    await refreshAccess();
+  }
   async function setRole(
-    subject: { userId: string } | { groupId: string },
+    subject: Subject,
     role: string | null,
   ): Promise<boolean> {
     try {
-      await trpc.catalog.setTableRole.mutate({ tableId, ...subject, role });
-      await refreshAccess();
+      await changeRole(subject, role);
       return true;
     } catch (cause) {
       toast.error(errorText(cause));
@@ -772,7 +791,9 @@ function TableAccess({
               size="icon"
               variant="ghost"
               aria-label={t`Remove the group ${{ group: group.displayName }} from ${{ table: name }}`}
-              onClick={() => void setRole({ groupId: group.groupId }, null)}
+              onClick={() =>
+                setRemoving({ id: group.groupId, name: group.displayName })
+              }
             >
               <Trash2 className="h-4 w-4" aria-hidden />
             </Button>
@@ -819,6 +840,17 @@ function TableAccess({
             {t`Add the group`}
           </Button>
         </form>
+      ) : null}
+      {removing ? (
+        <ConfirmDialog
+          open
+          danger
+          onOpenChange={(open) => !open && setRemoving(null)}
+          title={t`Remove the group ${{ group: removing.name }} from ${{ table: name }}?`}
+          description={t`Its members lose at once the role it gives them there. Their other roles stay.`}
+          confirmLabel={t`Remove`}
+          onConfirm={() => changeRole({ groupId: removing.id }, null)}
+        />
       ) : null}
       <TableRulesPanel
         baseId={baseId}

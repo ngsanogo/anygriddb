@@ -40,7 +40,8 @@ import { keyRing } from "../auth/key-ring.js";
 import { chartSeries, histogramSeries, lastValue } from "../data/dashboards.js";
 import { type PivotConfig, type PivotTable, readPivot } from "../data/pivot.js";
 import { readAll } from "../data/data-ops.js";
-import { importIntoTable, rowsSource } from "../data/import-commit.js";
+import { importIntoTable } from "../data/import-commit.js";
+import { rowsSource } from "../data/import-request.js";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import oracledb from "oracledb";
@@ -73,7 +74,7 @@ import {
   updateRows,
 } from "../services/rows.js";
 import { revertRow } from "../services/revert-row.js";
-import { exposeTables, setTableWrites } from "./expose.js";
+import { exposeTables, refreshExposedTable, setTableWrites } from "./expose.js";
 import { loadTableCircuit, saveTableCircuit } from "../data/status-circuits.js";
 import { setSourcePools, sourcePools, SourcePools } from "./pools.js";
 import {
@@ -90,6 +91,7 @@ import {
   createSource,
   listSourceTables,
   namedSourceTables,
+  testSourceChange,
   updateSource,
 } from "./sources.js";
 import type { SourceSettings } from "./types.js";
@@ -2702,11 +2704,30 @@ describe("conformance of formulas across engines", () => {
           ),
         ),
       );
+      // A connection is tried with the schema named, which says whether a
+      // field can go there. MySQL and MariaDB do not tell an account
+      // without a right on a database whether it exists.
+      const sideOf = async (sideSchema: string) =>
+        (await testSourceChange(deps, { id: sourceId, sideSchema })).side;
+      const hides = engine === "mysql" || engine === "mariadb";
+      expect(await sideOf("no_such_schema")).toBe(
+        hides ? "source_side_denied" : "source_side_missing",
+      );
+      expect(
+        await sideOf(
+          engine === "oracle"
+            ? "SYSTEM"
+            : engine === "sqlserver"
+              ? "dbo"
+              : engine === "postgres"
+                ? "pg_catalog"
+                : "mysql",
+        ),
+      ).toBe("source_side_denied");
       // On Oracle, a schema is an account: AnyGridDB's fields go in its own.
-      await updateSource(deps, actorId, {
-        id: sourceId,
-        sideSchema: engine === "oracle" ? "READER" : "ag_side",
-      });
+      const sideSchema = engine === "oracle" ? "READER" : "ag_side";
+      expect(await sideOf(sideSchema)).toBeUndefined();
+      await updateSource(deps, actorId, { id: sourceId, sideSchema });
       // A field stays where it was made: naming a side schema moves none.
       trace.push(await remarks());
       const statut = await addColumn(db, actorId, teamsTable.id, {
@@ -2952,17 +2973,57 @@ describe("conformance of formulas across engines", () => {
         },
         () => true,
       );
-      const cases = await readPage(
-        db,
-        (await loadEngine(db, casesId, () => true)).engine,
-        {
-          limit: 3,
-          timeZone: "UTC",
-          sort: [{ column: "f_id", direction: "asc" }],
-        },
-        { total: false },
+      const pageOf = async (tableId: string) =>
+        (
+          await readPage(
+            db,
+            (await loadEngine(db, tableId, () => true)).engine,
+            {
+              limit: 3,
+              timeZone: "UTC",
+              sort: [{ column: "f_id", direction: "asc" }],
+            },
+            { total: false },
+          )
+        ).rows;
+      trace.push((await pageOf(casesId)).map((row) => row[looked.name]));
+      // A column the client drops stops what reads it, and nothing else:
+      // the cases' page goes on while nothing there names it.
+      await outside(engine, "alter table teams add spare int");
+      await refreshExposedTable(deps, actorId, teamsTable.id);
+      const spare = (
+        await loadEngine(db, teamsTable.id, () => true)
+      ).engine.table.columns.find(
+        (column) => column.physical?.name.toLowerCase() === "spare",
       );
-      trace.push(cases.rows.map((row) => row[looked.name]));
+      await outside(engine, "alter table teams drop column spare");
+      trace.push(
+        (await pageOf(casesId)).map((row) => row[looked.name]),
+        await failure(pageOf(teamsTable.id)),
+      );
+      const spared = await insertComputed(
+        db,
+        actorId,
+        {
+          tableId: casesId,
+          label: "Réserve équipe",
+          relation: relation?.name ?? "",
+          target: spare?.name ?? "",
+        },
+        () => true,
+      );
+      trace.push(await failure(pageOf(casesId)));
+      // The cases' own refresh puts right the table they link to.
+      const refreshed = await refreshExposedTable(deps, actorId, casesId);
+      trace.push(
+        refreshed.added.length,
+        refreshed.removed.length,
+        (await pageOf(casesId)).map((row) => [
+          row[looked.name],
+          row[spared.name],
+        ]),
+        await failure(pageOf(teamsTable.id)),
+      );
       traces.set(engine, trace);
     }
     const reference = traces.get("postgres");
@@ -2993,6 +3054,17 @@ describe("conformance of formulas across engines", () => {
       "ok",
       "invalid_cell",
       [["2", '{"n": [1, 2], "adresse": {"ville": "Lyon"}}', "Lyon"]],
+      "ok",
+    ]);
+    const looked = reference?.[18] as unknown[];
+    expect(looked).toHaveLength(3);
+    expect(reference?.slice(19)).toEqual([
+      looked,
+      "source_schema_changed",
+      "source_schema_changed",
+      0,
+      1,
+      looked.map((value) => [value, []]),
       "ok",
     ]);
     for (const engine of ["mysql", "mariadb", "sqlserver", "oracle"] as const) {
@@ -8007,4 +8079,31 @@ describe("conformance of formulas across engines", () => {
     );
     await playEveryField("oracle", raw);
   }, 300_000);
+
+  // The last: it drops a table the others read.
+  it("says a table is no longer there, which no refresh brings back", async () => {
+    const deps = { db, key, settings };
+    const gone = await insertBase(db, actorId, { name: "Gone" });
+    for (const [engine, { sourceId, schema }] of declared) {
+      const {
+        tableIds: [tableId = ""],
+      } = await exposeTables(deps, actorId, {
+        sourceId,
+        baseId: gone.id,
+        tables: [{ schema, name: "pairs" }],
+      });
+      const { engine: pairs } = await loadEngine(db, tableId, () => true);
+      const read = () =>
+        readPage(db, pairs, { limit: 1, timeZone: "UTC" }, { total: false });
+      await read();
+      await outside(engine, "drop table pairs");
+      await expect(read(), engine).rejects.toMatchObject({
+        code: "source_table_missing",
+      });
+      await expect(
+        refreshExposedTable(deps, actorId, tableId),
+        engine,
+      ).rejects.toMatchObject({ code: "source_table_missing" });
+    }
+  }, 120_000);
 });

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import type { Database, JobRow } from "@anygriddb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { stageImport } from "./data/import-commit.js";
+import { stageImport } from "./data/import-staging.js";
 import { loadEngine } from "./data/engine.js";
 import { makeRestorePoint } from "./data/restore-points.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";

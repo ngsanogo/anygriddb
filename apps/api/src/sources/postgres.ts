@@ -1,7 +1,7 @@
 import { AppError } from "@anygriddb/core";
 import pg from "pg";
 import { addressRefused, connectionError } from "./connection-error.js";
-import type { SourceCheck, SourceConnection } from "./types.js";
+import type { CheckOptions, SourceCheck, SourceConnection } from "./types.js";
 
 /**
  * Signs in to a PostgreSQL source the way every read does, and reads in one
@@ -69,11 +69,20 @@ export async function readPostgres<T>(
 
 export function checkPostgres(
   source: SourceConnection,
-  options: { allowPlaintext: boolean },
+  options: CheckOptions,
 ): Promise<SourceCheck> {
-  return readPostgres(source, options, (_client, serverVersion) =>
-    Promise.resolve({ serverVersion }),
-  );
+  return readPostgres(source, options, async (client, serverVersion) => {
+    if (!options.sideSchema) return { serverVersion };
+    const { rows } = await client.query<{ creates: boolean }>(
+      `select has_schema_privilege(oid, 'CREATE') as creates
+         from pg_namespace where nspname = $1`,
+      [options.sideSchema],
+    );
+    if (!rows[0]) return { serverVersion, side: "source_side_missing" };
+    return rows[0].creates
+      ? { serverVersion }
+      : { serverVersion, side: "source_side_denied" };
+  });
 }
 
 /** What went wrong, as an administrator can fix it; never the raw text. */

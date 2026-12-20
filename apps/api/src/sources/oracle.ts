@@ -8,7 +8,7 @@ import oracledb, { type Connection } from "oracledb";
 import { issueClient, type Issued } from "../tls/certificate.js";
 import { helloFailure } from "../outbound/source-hello.js";
 import { connectionError } from "./connection-error.js";
-import type { SourceCheck, SourceConnection } from "./types.js";
+import type { CheckOptions, SourceCheck, SourceConnection } from "./types.js";
 
 /** Oracle 19c or later: the JSON functions and OFFSET … FETCH reads use. */
 const MINIMUM_MAJOR = 19;
@@ -193,11 +193,35 @@ export async function connectOracle(
 
 export async function checkOracle(
   source: SourceConnection,
-  options: { allowPlaintext: boolean },
+  options: CheckOptions,
 ): Promise<SourceCheck> {
   const { connection, serverVersion } = await connectOracle(source, options);
-  await connection.close();
-  return { serverVersion };
+  try {
+    if (!options.sideSchema) return { serverVersion };
+    // A schema is an account: its own asks for CREATE TABLE, another's for
+    // the right to make one anywhere.
+    const [row] = await oracleQuery(
+      connection,
+      `select
+         (select count(*) from all_users where username = :1) as "found",
+         (select count(*) from session_privs
+           where privilege = 'CREATE ANY TABLE'
+              or (privilege = 'CREATE TABLE'
+                  and sys_context('USERENV', 'SESSION_USER') = :2)) as "creates"
+       from dual`,
+      [options.sideSchema, options.sideSchema],
+    );
+    if (Number(rowValue(row, "found") ?? 0) === 0) {
+      return { serverVersion, side: "source_side_missing" };
+    }
+    return Number(rowValue(row, "creates") ?? 0) > 0
+      ? { serverVersion }
+      : { serverVersion, side: "source_side_denied" };
+  } catch (error) {
+    throw oracleSourceError(error);
+  } finally {
+    await connection.close().catch(() => undefined);
+  }
 }
 
 /** The number of an ORA- error, 0 for any other. */

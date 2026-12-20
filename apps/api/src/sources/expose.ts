@@ -15,6 +15,7 @@ import {
   type FieldType,
 } from "@anygriddb/core";
 import { randomBytes } from "node:crypto";
+import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { withAudit, type AuditTx } from "../data/audit-context.js";
 import { uniqueLabel } from "../data/relations.js";
@@ -348,7 +349,7 @@ export async function setTableWrites(
   const [found] = await namedSourceTables(deps, table.sourceId, [
     { schema: table.externalSchema, name: table.externalName },
   ]);
-  if (!found) throw new AppError("source_schema_changed");
+  if (!found) throw new AppError("source_table_missing");
   if (wanted && found.primaryKey.length === 0) {
     throw new AppError("external_table_no_key");
   }
@@ -562,9 +563,163 @@ type RefreshResult = {
  * column's type, list of values, and rights, under the same name, so views
  * and formulas keep it; a field whose column is gone goes to the trash, as
  * it would break every read. The primary key follows too: without one,
- * writes stop.
+ * writes stop. A table it reads through its links that lost a column is
+ * brought in line with it: a field here may read that column.
  */
 export async function refreshExposedTable(
+  deps: SourceDeps,
+  actorId: string,
+  tableId: string,
+): Promise<RefreshResult> {
+  const result = await refreshOne(deps, actorId, tableId);
+  for (const linked of await linkedWithout(deps, tableId)) {
+    const { added, changed, removed } = await refreshOne(deps, actorId, linked);
+    result.added.push(...added);
+    result.changed.push(...changed);
+    result.removed.push(...removed);
+  }
+  return result;
+}
+
+/**
+ * The tables a table's reads reach: those its links name, from either side,
+ * and, through them, those the lookups and the rollups there read in turn.
+ */
+async function reachedFrom(db: Database, tableId: string): Promise<string[]> {
+  const { baseId } = await db
+    .selectFrom("dataTables")
+    .select("baseId")
+    .where("id", "=", tableId)
+    .executeTakeFirstOrThrow();
+  const columns = await db
+    .selectFrom("dataColumns as c")
+    .innerJoin("dataTables as t", "t.id", "c.tableId")
+    .leftJoin("relations as r", (join) =>
+      join.on((eb) =>
+        eb.or([
+          eb("r.fromColumnId", "=", eb.ref("c.id")),
+          eb("r.inverseColumnId", "=", eb.ref("c.id")),
+        ]),
+      ),
+    )
+    .leftJoin("dataColumns as link", "link.id", "r.fromColumnId")
+    .select((eb) => [
+      "c.tableId",
+      "c.name",
+      "c.config",
+      eb
+        .case()
+        .when("r.fromColumnId", "=", eb.ref("c.id"))
+        .then(eb.ref("r.toTableId"))
+        .else(eb.ref("link.tableId"))
+        .end()
+        .as("leadsTo"),
+    ])
+    .where("t.baseId", "=", baseId)
+    .where("t.deletedAt", "is", null)
+    .where("c.deletedAt", "is", null)
+    .where((eb) =>
+      eb.or([
+        eb("r.id", "is not", null),
+        eb("c.fieldType", "in", ["lookup", "rollup"]),
+      ]),
+    )
+    .execute();
+  const leads = new Map(
+    columns.flatMap(({ tableId: own, name, leadsTo }) =>
+      leadsTo ? [[`${own}:${name}`, leadsTo] as const] : [],
+    ),
+  );
+  // The links a lookup or a rollup goes by, and those it reads at their end.
+  const read = new Set<string>();
+  for (const { tableId: own, config } of columns) {
+    const { relation, target } = config as Partial<Record<string, unknown>>;
+    if (typeof relation !== "string") continue;
+    read.add(`${own}:${relation}`);
+    const there = leads.get(`${own}:${relation}`);
+    if (there && typeof target === "string") read.add(`${there}:${target}`);
+  }
+  const reached = new Set([tableId]);
+  // A table added as it goes is gone through in its turn.
+  for (const from of reached) {
+    for (const [link, to] of leads) {
+      if (!link.startsWith(`${from}:`)) continue;
+      if (from === tableId || read.has(link)) reached.add(to);
+    }
+  }
+  reached.delete(tableId);
+  return [...reached];
+}
+
+/**
+ * The tables of the same source that a table's reads reach, and that have a
+ * field whose column the client's table no longer has. One that is gone
+ * whole is left: no refresh brings it back.
+ */
+async function linkedWithout(
+  deps: SourceDeps,
+  tableId: string,
+): Promise<string[]> {
+  const reached = await reachedFrom(deps.db, tableId);
+  if (reached.length === 0) return [];
+  const fields = await deps.db
+    .selectFrom("dataTables as t")
+    .innerJoin("dataColumns as c", "c.tableId", "t.id")
+    .select([
+      "t.id",
+      "t.sourceId",
+      "t.externalSchema",
+      "t.externalName",
+      "t.storage",
+      "t.physicalName as table",
+      "c.physicalName",
+    ])
+    .where("t.id", "in", reached)
+    .where("t.storage", "=", "external")
+    .where("t.deletedAt", "is", null)
+    .where("t.sourceId", "=", (eb) =>
+      eb.selectFrom("dataTables").select("sourceId").where("id", "=", tableId),
+    )
+    .where("c.deletedAt", "is", null)
+    .where("c.externalType", "is not", null)
+    .where("c.externalSide", "=", false)
+    .execute();
+  const names = new Map<string, TableName & { sourceId: string }>();
+  for (const field of fields) {
+    // Nobody but AnyGridDB changes the columns of a table it keeps there.
+    if (isHomeTable({ storage: field.storage, physicalName: field.table })) {
+      continue;
+    }
+    if (field.sourceId && field.externalSchema && field.externalName) {
+      names.set(field.id, {
+        sourceId: field.sourceId,
+        schema: field.externalSchema,
+        name: field.externalName,
+      });
+    }
+  }
+  const [first] = names.values();
+  if (!first) return [];
+  const held = new Map(
+    (await namedSourceTables(deps, first.sourceId, [...names.values()])).map(
+      (table) => [
+        keyOf(table),
+        new Set(table.columns.map((column) => column.name)),
+      ],
+    ),
+  );
+  return [...names].flatMap(([id, name]) => {
+    const columns = held.get(keyOf(name));
+    return columns &&
+      fields.some(
+        (field) => field.id === id && !columns.has(field.physicalName),
+      )
+      ? [id]
+      : [];
+  });
+}
+
+async function refreshOne(
   deps: SourceDeps,
   actorId: string,
   tableId: string,
@@ -598,7 +753,7 @@ export async function refreshExposedTable(
   const client = found.get(
     keyOf({ schema: table.externalSchema, name: table.externalName }),
   );
-  if (!client) throw new AppError("source_schema_changed");
+  if (!client) throw new AppError("source_table_missing");
   const result: RefreshResult = {
     baseId: table.baseId,
     added: [],

@@ -626,7 +626,7 @@ function FormFieldsPanel(props: {
   if (props.narrow) {
     return (
       <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-        <DialogContent title={t`Form fields`} fullOnPhone>
+        <DialogContent savedAsLeft title={t`Form fields`} fullOnPhone>
           {props.children}
         </DialogContent>
       </Dialog>

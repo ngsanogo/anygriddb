@@ -4,7 +4,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 const CHALLENGE = /^[A-Za-z0-9_-]{43,128}$/;
-const VERIFIER = /^[A-Za-z0-9_-]{43,128}$/;
+/** RFC 7636, section 4.1: a dot and a tilde too, which some libraries draw. */
+const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 
 /** Whether a code_challenge is well formed for S256. */
 export function isCodeChallenge(value: string): boolean {

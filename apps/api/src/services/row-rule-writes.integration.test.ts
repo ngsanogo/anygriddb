@@ -4,14 +4,17 @@
  * one out, and a refused write leaves nothing behind (ADR 0112).
  */
 import { loadBindings } from "../auth/access.js";
+import { setTableAcl } from "../data/acl.js";
+import { withAudit } from "../data/audit-context.js";
 import { setMemberRole } from "../data/members.js";
 import { setTableRole } from "../data/sharing.js";
 import { randomBytes } from "node:crypto";
 import { runStatement, type Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { narrowOn } from "../data/rules.test-helpers.js";
-import { importIntoTable, rowsSource } from "../data/import-commit.js";
-import { listTrash } from "../data/rows.js";
+import { importIntoTable } from "../data/import-commit.js";
+import { rowsSource } from "../data/import-request.js";
+import { listTrash, readPage } from "../data/rows.js";
 import { addRelation } from "../data/relations.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
@@ -428,6 +431,190 @@ describe("a row rule on what is written", () => {
     it("still creates a row inside the rule with its link", async () => {
       const [rowId] = await create("EU", [target]);
       expect(rowId).toBeTruthy();
+    });
+  });
+
+  describe("an import by someone who may read more rows than they write", () => {
+    // A viewer of the whole base, in a group that edits one region of a
+    // table: every row is read, only those of that region are written.
+    let reader = "";
+    let region = "";
+    let group = "";
+    const IN_EUROPE = {
+      conjunction: "and" as const,
+      conditions: [{ column: "region", op: "is" as const, value: "EU" }],
+    };
+
+    /** A table of two rows, one in Europe, its group's rule on it. */
+    const ruled = async (
+      name: string,
+      rule: Pick<Parameters<typeof setTableAcl>[2], "rowFilter" | "columns">,
+    ) => {
+      const { id } = await insertTable(db, owner, {
+        baseId,
+        name,
+        columns: [
+          { name: "title", label: "Title", fieldType: "text" },
+          { name: "region", label: "Region", fieldType: "text" },
+          { name: "note", label: "Note", fieldType: "text" },
+        ],
+      });
+      await setTableRole(
+        db,
+        owner,
+        { id, baseId },
+        { groupId: group },
+        "editor",
+      );
+      await setTableAcl(db, owner, { tableId: id, groupId: group, ...rule });
+      await createRows(
+        deps(),
+        await scopeOf(id, owner),
+        [
+          { values: { title: "mine", region: "EU" } },
+          { values: { title: "theirs", region: "US" } },
+        ],
+        META,
+      );
+      return id;
+    };
+    const importByTitle = async (
+      id: string,
+      mapped: readonly string[],
+      rows: ReadonlyArray<readonly string[]>,
+    ) => {
+      const scope = await scopeOf(id, reader);
+      return importIntoTable(db, {
+        userId: reader,
+        table: scope.table,
+        source: rowsSource(mapped, rows),
+        mapping: mapped.map((column, source) => ({ source, column })),
+        upsertSource: 0,
+        addOptions: false,
+        canManage: false,
+        eventKey: `test:${randomBytes(4).toString("hex")}`,
+        rowScope: scope.engine,
+      });
+    };
+    /** What an edit of the row titled `title` answers the same person. */
+    const edit = async (
+      id: string,
+      title: string,
+      values: Record<string, string>,
+    ) => {
+      const scope = await scopeOf(id, reader);
+      const page = await readPage(
+        db,
+        scope.engine,
+        { limit: 10 },
+        { total: false },
+      );
+      const row = page.rows.find((item) => item.title === title);
+      expect(row, "read").toBeDefined();
+      return updateRows(
+        deps(),
+        scope,
+        [{ rowId: row?.id ?? "", values }],
+        META,
+      );
+    };
+    const held = async (id: string) =>
+      runStatement(db, {
+        text: `select title, region, note from "${await physical(id)}" order by title`,
+        values: [],
+      });
+
+    beforeAll(async () => {
+      reader = (
+        await db
+          .insertInto("users")
+          .values({
+            email: `reader-${suffix}@example.org`,
+            displayName: "Reader",
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).id;
+      await setMemberRole(db, owner, {
+        baseId,
+        userId: reader,
+        role: "viewer",
+      });
+      group = await withAudit(
+        db,
+        { userId: owner, source: "test" },
+        async (tx) => {
+          const { id } = await tx
+            .insertInto("groups")
+            .values({ displayName: `Europe ${suffix}` })
+            .returning("id")
+            .executeTakeFirstOrThrow();
+          await tx
+            .insertInto("groupMembers")
+            .values({ groupId: id, userId: reader })
+            .execute();
+          return id;
+        },
+      );
+      region = await ruled("By region", { rowFilter: IN_EUROPE, columns: [] });
+    });
+
+    it("refuses on its line the row an edit is refused", async () => {
+      await expect(edit(region, "theirs", { region: "EU" })).rejects.toThrow(
+        expect.objectContaining({ code: "access_denied" }),
+      );
+      const result = await importByTitle(
+        region,
+        ["title", "region", "note"],
+        [
+          ["mine", "EU", "changed"],
+          ["theirs", "EU", "changed"],
+        ],
+      );
+      expect(result).toMatchObject({ inserted: 0, updated: 1, failed: 1 });
+      expect(result.errors).toEqual([
+        expect.objectContaining({ line: 3, code: "access_denied" }),
+      ]);
+      expect(await held(region)).toEqual([
+        { title: "mine", region: "EU", note: "changed" },
+        { title: "theirs", region: "US", note: null },
+      ]);
+    });
+
+    it("refuses a field on the rows where it may not be written", async () => {
+      const fields = await ruled("By field", {
+        rowFilter: null,
+        columns: [
+          { column: "title", access: "write" },
+          { column: "region", access: "write" },
+          { column: "note", access: "write", rows: IN_EUROPE },
+        ],
+      });
+      await expect(
+        edit(fields, "theirs", { region: "EU", note: "changed" }),
+      ).rejects.toThrow(expect.objectContaining({ code: "access_denied" }));
+      // Moving the row to where the field may be written gives no right to
+      // it, and the line beside is kept.
+      const result = await importByTitle(
+        fields,
+        ["title", "region", "note"],
+        [
+          ["theirs", "EU", "changed"],
+          ["mine", "EU", "changed"],
+        ],
+      );
+      expect(result.errors).toEqual([
+        expect.objectContaining({ line: 2, code: "access_denied" }),
+      ]);
+      expect(result).toMatchObject({ inserted: 0, updated: 1, failed: 1 });
+      expect(await held(fields)).toEqual([
+        { title: "mine", region: "EU", note: "changed" },
+        { title: "theirs", region: "US", note: null },
+      ]);
+      // Another field of the same row is theirs to write.
+      expect(
+        await importByTitle(fields, ["title", "region"], [["theirs", "CH"]]),
+      ).toMatchObject({ updated: 1, failed: 0 });
     });
   });
 

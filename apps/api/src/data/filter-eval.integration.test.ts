@@ -46,6 +46,12 @@ const stored = (
   config: {},
 });
 
+/** What the rows linked through `partners` hold in their field `target`. */
+const partners = (name: string, target: string): EngineColumn => ({
+  ...stored(name, "lookup"),
+  config: { relation: "partners", target },
+});
+
 const target: EngineTable = {
   id: targetId,
   storage: "native",
@@ -55,6 +61,8 @@ const target: EngineTable = {
     stored("name", "text"),
     stored("score", "number"),
     stored("born", "date"),
+    stored("active", "boolean"),
+    stored("met", "datetime"),
   ],
 };
 
@@ -94,18 +102,11 @@ const table: EngineTable = {
         junction: `j_filtered_${suffix}`,
       },
     },
-    {
-      ...stored("partner_names", "lookup"),
-      config: { relation: "partners", target: "name" },
-    },
-    {
-      ...stored("partner_scores", "lookup"),
-      config: { relation: "partners", target: "score" },
-    },
-    {
-      ...stored("partner_births", "lookup"),
-      config: { relation: "partners", target: "born" },
-    },
+    partners("partner_names", "name"),
+    partners("partner_scores", "score"),
+    partners("partner_births", "born"),
+    partners("partner_active", "active"),
+    partners("partner_met", "met"),
     {
       ...stored("double", "formula"),
       config: {
@@ -199,7 +200,20 @@ const VALUES: Record<string, FilterValue[]> = {
   users: IDS,
   user: IDS,
   links: [...IDS, "Acme", "acme", "cm", "%", "eta"],
-  array: [...TEXTS, "5", "7.5", "2026", "2026-02-28", ["5"], ["7.5", "1"]],
+  array: [
+    ...TEXTS,
+    "5",
+    "7.5",
+    "2026",
+    "2026-02-28",
+    ["5"],
+    ["7.5", "1"],
+    "true",
+    "f",
+    ["true"],
+    ["true", "false"],
+    "08:30:15.25",
+  ],
 };
 
 describe("a filter read in the application keeps the rows PostgreSQL keeps", () => {
@@ -275,9 +289,9 @@ describe("a filter read in the application keeps the rows PostgreSQL keeps", () 
     }
     await write(
       targetId,
-      `insert into "${target.physicalName}" (id, name, score, born) values
-        ('${ACME}', 'Acme', 5, '2026-02-28'),
-        ('${BETA}', 'BETA 50%', 7.5, null)`,
+      `insert into "${target.physicalName}" (id, name, score, born, active, met) values
+        ('${ACME}', 'Acme', 5, '2026-02-28', true, '2026-02-28T11:00:00Z'),
+        ('${BETA}', 'BETA 50%', 7.5, null, false, '2026-01-05T08:30:15.25Z')`,
     );
     await write(
       tableId,

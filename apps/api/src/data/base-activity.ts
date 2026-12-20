@@ -12,13 +12,14 @@ import {
   type ActivityKind,
   type Binding,
   cellText,
+  compareCodeUnits,
   effectiveTableRole,
   type EngineAccess,
   roleGrants,
   ownValue,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
-import { sql } from "kysely";
+import { type RawBuilder, sql } from "kysely";
 import { keyColumnNames, readerAccess, readerEngine } from "./acl.js";
 import { changedKeys } from "./audit-keys.js";
 import { loadCatalogRows, type CatalogRows } from "./engine.js";
@@ -38,6 +39,19 @@ const ROW_KINDS: Readonly<Record<string, ActivityKind>> = {
 };
 
 const ACTIONS = [...Object.keys(ROW_KINDS), "catalog", "open"];
+
+/**
+ * How many events of one kind one person may make in a table and a minute
+ * and still be told each on its line. Past it they are one, with their
+ * number: an import's rows would otherwise fill a thousand pages.
+ */
+const TOLD_APART = 5;
+
+/** The edits of one row in a minute whose fields its one line names. */
+const FIELDS_OF = 50;
+
+/** Events a page may count before it stops short of its limit. */
+const COUNTED_EVENTS = 200_000;
 
 /** A trail event as the page reads it, its instant to the microsecond. */
 type TrailEvent = {
@@ -84,6 +98,7 @@ function describe(
     id: event.id,
     at: new Date(event.at).toISOString(),
     by: { id: event.userId, name: event.userName ?? "" },
+    count: 1,
     tableId: table.id,
     table: table.name,
     rowId: null,
@@ -153,10 +168,231 @@ function describe(
   return null;
 }
 
+/** The minute an instant is in, written as the trail's instants are. */
+function minuteOf(at: string): string {
+  return `${at.slice(0, 16)}:00.000000Z`;
+}
+
+/** The minute after the one an instant is in. */
+function minuteAfter(at: string): string {
+  const next = new Date(Date.parse(minuteOf(at)) + 60_000);
+  return minuteOf(next.toISOString());
+}
+
+/** What every read of the trail here keeps of it. */
+const TOLD = sql`
+  a.action::text = any(${ACTIONS}::text[])
+  -- A table's fields made with it are told by its creation: a table's own
+  -- row is the one that names its base.
+  and not (
+    a.action = 'catalog' and a.old_value is null
+    and a.new_value ? 'field_type'
+    and exists (
+      select 1 from audit_events m
+      where m.table_id = a.table_id
+        and m.occurred_at = a.occurred_at
+        and m.action = 'catalog' and m.old_value is null
+        and m.new_value ? 'base_id'
+    )
+  )`;
+
+/** An event as `TrailEvent` names it, from `audit_events a` and its author. */
+const AS_READ = sql`
+  a.id,
+  to_char(a.occurred_at at time zone 'UTC',
+    'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at,
+  a.user_id as "userId", u.display_name as "userName",
+  a.action::text as action, a.table_id as "tableId",
+  a.record_id as "recordId", a.old_value as "oldValue",
+  a.new_value as "newValue"`;
+
 /**
- * A page of the base's activity for the reader, newest first: up to
- * `limit` events, read from the trail at most three times that many, each
- * table's newest by its own index. `next` names the event to go on from.
+ * The newest events before an instant, newest first: by id and instant,
+ * each table's by its own index; then their payloads, for those only.
+ */
+async function newestEvents(
+  db: Database,
+  tableIds: readonly string[],
+  until: string | undefined,
+  limit: number,
+): Promise<TrailEvent[]> {
+  const before = until ? sql`and a.occurred_at < ${until}::timestamptz` : sql``;
+  const { rows } = await sql<TrailEvent>`
+    with page as (
+      select e.id, e.occurred_at
+      from unnest(${tableIds}::uuid[]) as t(id)
+      cross join lateral (
+        select a.id, a.occurred_at
+        from audit_events a
+        where a.table_id = t.id and ${TOLD} ${before}
+        order by a.occurred_at desc, a.id desc
+        limit ${limit}
+      ) e
+      order by e.occurred_at desc, e.id desc
+      limit ${limit}
+    )
+    select ${AS_READ}
+    from page p
+    join audit_events a on a.id = p.id
+    left join users u on u.id = a.user_id
+    order by p.occurred_at desc, p.id desc
+  `.execute(db);
+  return rows;
+}
+
+/** An event that stands for a burst: how many it is, and of how many rows. */
+type Counted = TrailEvent & { total: number; rows: number };
+
+/**
+ * A whole minute of the trail, however much was written in it: what one
+ * person did of a kind in a table is counted, and read itself only when it
+ * is told apart, a burst by its oldest event alone, or by some of its edits
+ * when they are all of one row. An edit counts when it changed a field of
+ * `seen`, what the reader sees of each table, or else moved its row.
+ */
+async function minuteEvents(
+  db: Database,
+  minute: string,
+  seen: Readonly<Record<string, readonly string[]>>,
+): Promise<Counted[]> {
+  const changed = (name: RawBuilder<unknown>) =>
+    sql`coalesce(a.old_value -> ${name}, 'null')
+      is distinct from coalesce(a.new_value -> ${name}, 'null')`;
+  // Never folded into what reads it: it would be worked out again each time.
+  const told = sql`
+    cross join lateral (
+      select case
+        when a.action <> 'update' then a.action::text
+        when exists (
+          select 1 from unnest(s.names) as field(name)
+          where ${changed(sql`field.name`)}
+        ) then 'changed'
+        when ${changed(sql`'ag_position'`)} then 'moved'
+      end as kind
+      offset 0
+    ) k`;
+  const within = sql`
+    a.occurred_at >= ${minute}::timestamptz
+    and a.occurred_at < ${minute}::timestamptz + interval '1 minute'
+    and ${TOLD}`;
+  const { rows } = await sql<Counted>`
+    with seen as materialized (
+      select key::uuid as table_id,
+        array(select jsonb_array_elements_text(value)) as names
+      from jsonb_each(${JSON.stringify(seen)}::jsonb)
+    ),
+    -- By row first, then by kind: counting distinct rows would sort them.
+    by_row as (
+      select a.table_id, a.user_id, a.action, k.kind, a.record_id,
+        count(*) as total, min(a.occurred_at) as first
+      from seen s
+      join audit_events a on a.table_id = s.table_id
+      ${told}
+      where ${within} and k.kind is not null
+      group by a.table_id, a.user_id, a.action, k.kind, a.record_id
+    ),
+    done as (
+      select table_id, user_id, action, kind, sum(total)::int as total,
+        count(*)::int as rows, min(first) as first
+      from by_row
+      group by table_id, user_id, action, kind
+    )
+    select e.*, d.total, d.rows
+    from done d
+    join seen s on s.table_id = d.table_id
+    cross join lateral (
+      select ${AS_READ}
+      from (
+        select a.id, a.occurred_at
+        from audit_events a
+        where a.table_id = d.table_id and a.user_id = d.user_id
+          and a.action = d.action and a.occurred_at >= d.first and ${within}
+        order by a.occurred_at, a.id
+      ) o
+      join audit_events a on a.id = o.id
+      ${told}
+      left join users u on u.id = a.user_id
+      where k.kind = d.kind
+      order by o.occurred_at, o.id
+      limit case
+        when d.action in ('catalog', 'open') then null
+        when d.total <= ${TOLD_APART} then d.total
+        when d.rows = 1 then ${FIELDS_OF}
+        else 1
+      end
+    ) e
+  `.execute(db);
+  return rows;
+}
+
+/** A line of the page, and where it stands in it. */
+type Line = { cursor: string; told: Described };
+
+/**
+ * The events as the page tells them, newest first: each on its line, or a
+ * burst (what one person did of a kind in a table and a minute, past
+ * `TOLD_APART`) on one, with the number of its rows; one row edited many
+ * times keeps its name, and the fields those edits changed.
+ *
+ * A burst stands at its oldest event: it keeps its place while it grows, and
+ * events told apart on one page, then part of a burst when the next is read,
+ * are told again there rather than lost.
+ */
+function linesOf(
+  events: ReadonlyArray<TrailEvent | Counted>,
+  tell: (event: TrailEvent) => Described | null,
+): Line[] {
+  type Group = { lines: Line[]; rows: Set<string | null>; counted?: Counted };
+  const groups = new Map<string, Group>();
+  const alone: Line[] = [];
+  for (const event of events) {
+    const told = tell(event);
+    if (!told) continue;
+    const line = { cursor: cursorOf(event), told };
+    // A field or a table's change is told by its name: always apart.
+    if (!ownValue(ROW_KINDS, event.action)) {
+      alone.push(line);
+      continue;
+    }
+    const key = [minuteOf(event.at), event.tableId, event.userId, told.kind];
+    const group = groups.get(key.join()) ?? { lines: [], rows: new Set() };
+    group.lines.push(line);
+    group.rows.add(event.recordId);
+    if ("total" in event) group.counted = event;
+    groups.set(key.join(), group);
+  }
+  const bursts = [...groups.values()].flatMap(({ lines, rows, counted }) => {
+    const total = counted?.total ?? lines.length;
+    const oldestFirst = [...lines].sort((a, b) =>
+      compareCodeUnits(a.cursor, b.cursor),
+    );
+    const [oldest] = oldestFirst;
+    if (!oldest || total <= TOLD_APART) return lines;
+    const count = counted?.rows ?? rows.size;
+    const fields = oldestFirst
+      .slice(0, FIELDS_OF)
+      .flatMap(({ told }) => told.fields);
+    const told =
+      count > 1
+        ? { ...oldest.told, count, rowId: null, fields: [] }
+        : { ...oldest.told, fields: [...new Set(fields)] };
+    return [{ ...oldest, told }];
+  });
+  return [...alone, ...bursts].sort((a, b) =>
+    compareCodeUnits(b.cursor, a.cursor),
+  );
+}
+
+/** After every event of a minute's start, and before all that came earlier. */
+const NO_EVENT = "00000000-0000-0000-0000-000000000000";
+
+/**
+ * A page of the base's activity for the reader, newest first: up to `limit`
+ * lines. Read as whole minutes, a few times at most: the newest events, then
+ * the minute they were cut in, counted. An import of a large file or the
+ * deletion of many rows is one line a minute, and a page that met several
+ * stops short of its limit rather than count on. `next` says where to go on
+ * from: the same minute is read again, less what was told of it.
  */
 export async function baseActivity(
   db: Database,
@@ -184,71 +420,65 @@ export async function baseActivity(
     readable,
     keyColumnNames(readable, catalog.columns),
   );
-  const tables = readable.filter((table) => !access?.rowFilter(table.id));
+  const tables = readable
+    .filter((table) => !access?.rowFilter(table.id))
+    .map((table) => table.id);
   if (tables.length === 0) return { events: [], next: null };
 
-  const scan = input.limit * 3;
-  const [beforeAt, beforeId] = input.before?.split("_") ?? [];
-  const after =
-    beforeAt && beforeId
-      ? sql`and (a.occurred_at, a.id) < (${beforeAt}::timestamptz, ${beforeId}::uuid)`
-      : sql``;
-  // The page's events by id and instant first, each table's newest read
-  // by its own index; then their payloads, for those events only.
-  const { rows } = await sql<TrailEvent>`
-    with page as (
-      select e.id, e.occurred_at
-      from unnest(${tables.map((table) => table.id)}::uuid[]) as t(id)
-      cross join lateral (
-        select a.id, a.occurred_at
-        from audit_events a
-        where a.table_id = t.id
-          and a.action::text = any(${ACTIONS}::text[])
-          ${after}
-          -- A table's fields made with it are told by its creation: a
-          -- table's own row is the one that names its base.
-          and not (
-            a.action = 'catalog' and a.old_value is null
-            and a.new_value ? 'field_type'
-            and exists (
-              select 1 from audit_events m
-              where m.table_id = a.table_id
-                and m.occurred_at = a.occurred_at
-                and m.action = 'catalog' and m.old_value is null
-                and m.new_value ? 'base_id'
-            )
-          )
-        order by a.occurred_at desc, a.id desc
-        limit ${scan}
-      ) e
-      order by e.occurred_at desc, e.id desc
-      limit ${scan}
-    )
-    select a.id,
-      to_char(a.occurred_at at time zone 'UTC',
-        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at,
-      a.user_id as "userId", u.display_name as "userName",
-      a.action::text as action, a.table_id as "tableId",
-      a.record_id as "recordId", a.old_value as "oldValue",
-      a.new_value as "newValue"
-    from page p
-    join audit_events a on a.id = p.id
-    left join users u on u.id = a.user_id
-    order by p.occurred_at desc, p.id desc
-  `.execute(db);
-
-  const described: Described[] = [];
-  let last: TrailEvent | undefined;
-  for (const row of rows) {
-    last = row;
-    const event = describe(row, catalog, access);
-    if (event) described.push(event);
-    if (described.length === input.limit) break;
+  const seen: Record<string, string[]> = Object.fromEntries(
+    tables.map((id) => [id, []]),
+  );
+  for (const { tableId, name } of catalog.columns) {
+    if (!access?.hidden(tableId, name)) ownValue(seen, tableId)?.push(name);
   }
-  const more = described.length === input.limit || rows.length === scan;
+  const tell = (event: TrailEvent) => describe(event, catalog, access);
+
+  const { before, limit } = input;
+  const [from, fromId] = before?.split("_") ?? [];
+  let until =
+    from === undefined || fromId === NO_EVENT ? from : minuteAfter(from);
+  const lines: Line[] = [];
+  const take = (read: readonly Line[]) =>
+    lines.push(...read.filter(({ cursor }) => !before || cursor < before));
+  let more = true;
+  let counted = 0;
+  for (
+    let reads = 0;
+    more && lines.length <= limit && reads < 5 && counted < COUNTED_EVENTS;
+    reads += 1
+  ) {
+    const events = await newestEvents(db, tables, until, limit * 3);
+    const oldest = events.at(-1);
+    more = events.length === limit * 3;
+    const cut = more && oldest ? minuteOf(oldest.at) : undefined;
+    take(
+      linesOf(
+        events.filter((event) => minuteOf(event.at) !== cut),
+        tell,
+      ),
+    );
+    if (!cut || lines.length > limit) break;
+    const minute = await minuteEvents(db, cut, seen);
+    counted += minute.reduce((sum, event) => sum + event.total, 0);
+    take(linesOf(minute, tell));
+    until = cut;
+  }
+  const page = lines.slice(0, limit);
+  const last = page.at(-1);
+  let next: string | null = null;
+  if (lines.length > limit && last) {
+    next = last.cursor;
+  } else if (more && until) {
+    const older = await newestEvents(db, tables, until, 1);
+    if (older.length > 0) next = `${until}_${NO_EVENT}`;
+  }
   return {
-    events: await withRowNames(db, reader, described),
-    next: more && last ? cursorOf(last) : null,
+    events: await withRowNames(
+      db,
+      reader,
+      page.map(({ told }) => told),
+    ),
+    next,
   };
 }
 
