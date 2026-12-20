@@ -1,8 +1,8 @@
 import type { InstanceCaller } from "@anygriddb/core";
 import { useLingui } from "@lingui/react/macro";
-import { useQueryClient } from "@tanstack/react-query";
-import { trpc, useTRPC } from "../../lib/trpc";
+import { trpc } from "../../lib/trpc";
 import { RoleEnd, RoleEndText } from "../settings/role-end";
+import { useRefreshAccount } from "./refresh-account";
 
 /**
  * The roles of Administration an account holds, each with its end (ADR
@@ -23,8 +23,7 @@ export function AccountInstanceRoles({
   canChange: boolean;
 }) {
   const { t } = useLingui();
-  const api = useTRPC();
-  const queryClient = useQueryClient();
+  const refresh = useRefreshAccount();
   if (held.length === 0) return null;
   const names: Record<InstanceCaller, string> = {
     administrator: t`Administrator`,
@@ -33,8 +32,6 @@ export function AccountInstanceRoles({
     account_manager: t`Account manager`,
     source_manager: t`Source manager`,
   };
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: api.admin.account.queryKey() });
   return (
     <section className="flex flex-col gap-1.5 text-sm">
       <h3 className="text-xs font-medium text-muted-foreground">
