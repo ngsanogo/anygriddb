@@ -16,7 +16,6 @@ import {
   effectiveTableRole,
   type EngineCatalog,
   type EngineColumn,
-  indexName,
   MAX_READ_LIMIT,
   placeTarget,
   resolveChangeReason,
@@ -38,7 +37,7 @@ import { announceRows, type AnnounceDeps } from "../data/announce.js";
 import type { CatalogRows, TableRow } from "../data/engine.js";
 import { liveBase, liveTable } from "../data/live.js";
 import { withAudit, type AuditTx } from "../data/audit-context.js";
-import { violatedUnique } from "../data/pg-error.js";
+import { valueTaken } from "../data/pg-error.js";
 import { setLinks } from "../data/relations.js";
 import { linkMapOf, lockShownOn, type LinkMap } from "../data/row-links.js";
 import {
@@ -925,7 +924,7 @@ export async function createRows(
     rows.map((row) => row.values),
     place,
   ).catch((error: unknown) => {
-    throw valueTaken(scope, error);
+    throw valueTaken(scope.engine.table, error);
   });
   const extra = deferRule
     ? await linkNewRows(deps, scope, rows, ids, checked, reason, meta)
@@ -1045,23 +1044,6 @@ async function assertNewRowsInRule(
 }
 
 /**
- * A value another row already holds, in a field that keeps each value
- * once: said as that, naming the field. PostgreSQL names an index, which
- * tells a person nothing, and the other transports' own message speaks of
- * making a field unique.
- */
-function valueTaken(scope: RowScope, error: unknown): unknown {
-  const index = violatedUnique(error);
-  if (!index) return error;
-  const column = scope.engine.table.columns.find(
-    (item) => indexName(scope.table.physicalName, item.name, "uq") === index,
-  );
-  return column
-    ? new AppError("value_duplicate", column.label, { cause: error })
-    : error;
-}
-
-/**
  * A number written with an exponent, as a grid may show one, stored as the
  * decimal it is: past the digits a value may have, the limit is said.
  */
@@ -1134,7 +1116,7 @@ export async function updateRows(
       ...(update.storedNow ? { storedNow: update.storedNow } : {}),
     })),
   ).catch((error: unknown) => {
-    throw valueTaken(scope, error);
+    throw valueTaken(scope.engine.table, error);
   });
   const extra: string[] = [];
   for (const update of updates) {

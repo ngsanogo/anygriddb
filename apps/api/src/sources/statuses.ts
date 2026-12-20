@@ -45,6 +45,7 @@ import { sql } from "kysely";
 import { loadEngine, type TableRow } from "../data/engine.js";
 import { liveBase, liveTable } from "../data/live.js";
 import { readByIds, type RowRecord } from "../data/rows.js";
+import { chunks } from "../chunks.js";
 import { rowsWithin, type ReadBudget } from "../read-budget.js";
 import { HISTORY_PAGE } from "../trail-cursor.js";
 import { addJob, TASKS, type SqlExecutor } from "../queue/jobs.js";
@@ -92,14 +93,6 @@ type StoredDrift = {
 
 function storedDrift(value: unknown): StoredDrift | null {
   return value && typeof value === "object" ? value : null;
-}
-
-function chunks<T>(items: readonly T[], size = CHUNK): T[][] {
-  const list: T[][] = [];
-  for (let start = 0; start < items.length; start += size) {
-    list.push(items.slice(start, start + size));
-  }
-  return list;
 }
 
 type StateRules = Pick<
@@ -351,7 +344,7 @@ async function readEarlierFormat(
   const fields = sealedFields(stored.table).map((column) => column.name);
   const readAll = async (engine: EngineCatalog, format: SealFormat) => {
     const found: Reading = new Map();
-    for (const chunk of chunks(rowIds)) {
+    for (const chunk of chunks(rowIds, CHUNK)) {
       const read = await readByIds(
         db,
         readingOf(engine, format),
@@ -990,7 +983,10 @@ export async function checkSeals(
       const fields = sealedFields(engine.table).map((column) => column.name);
       const reading = readingOf(engine, SEAL_FORMAT);
       current = new Map();
-      for (const chunk of chunks(sealedNow.map((row) => row.rowId))) {
+      for (const chunk of chunks(
+        sealedNow.map((row) => row.rowId),
+        CHUNK,
+      )) {
         const read = await readByIds(deps.db, reading, chunk, "UTC", fields);
         for (const row of read) current.set(row.id, sealRow(engine.table, row));
       }

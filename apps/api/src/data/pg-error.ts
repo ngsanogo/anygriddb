@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError, indexName, type EngineTable } from "@anygriddb/core";
 import { DatabaseUnreachable } from "@anygriddb/db";
 
 /**
@@ -49,6 +49,23 @@ function constraintName(error: unknown): string | undefined {
 /** The index or constraint a unique violation names, when it is one. */
 export function violatedUnique(error: unknown): string | undefined {
   return postgresCode(error) === "23505" ? constraintName(error) : undefined;
+}
+
+/**
+ * A value another row of `table` already holds, in a field that keeps each
+ * value once: said as that, naming the field. PostgreSQL names an index,
+ * which tells a person nothing, and the other transports' own message
+ * speaks of making a field unique. Any other error is given back as it is.
+ */
+export function valueTaken(table: EngineTable, error: unknown): unknown {
+  const index = violatedUnique(error);
+  if (!index) return error;
+  const column = table.columns.find(
+    (item) => indexName(table.physicalName, item.name, "uq") === index,
+  );
+  return column
+    ? new AppError("value_duplicate", column.label, { cause: error })
+    : error;
 }
 
 /**

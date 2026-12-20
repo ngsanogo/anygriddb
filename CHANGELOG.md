@@ -44,6 +44,12 @@ first.
   came back empty. A row added with one is no longer said to be unverified.
 - What an account may do on a base, open in Administration, is read again when
   one of its roles changes there.
+- An import into one of AnyGridDB's own tables refuses the one line whose value
+  another row holds, in a field of unique values, or whose row was locked
+  meanwhile, names it in its report and writes the others. It stopped there,
+  its 500 lines lost, as it never did into a client's table. Refused lines cost
+  a few writes each instead of a write for every line of their batch: 10,000
+  lines with 20 refused take 2 seconds where they took 21.
 - The REST API's description says what `view` does on a list of records: its
   filter and its sort apply, and not its fields, which `fields` names.
 - A rollup takes the smallest or the largest of checkboxes: whether all are
