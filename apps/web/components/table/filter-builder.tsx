@@ -99,13 +99,6 @@ const STATE_OPERATORS: ReadonlySet<FilterOperator> = new Set([
 ]);
 
 export function operatorsFor(column: CatalogColumn): FilterOperator[] {
-  // Control-plane enrichment (ADR 0046): only equality and emptiness
-  // resolve in PostgreSQL before the client read.
-  if (column.controlPlane) {
-    return column.kind === "boolean"
-      ? (["is"] as FilterOperator[])
-      : (["is", "is_not", "is_empty", "is_not_empty"] as FilterOperator[]);
-  }
   const ops = filterOperatorsFor(column.kind);
   if (column.kind === "links") return ops.filter((op) => !SET_OPS.has(op));
   // Long text its database holds apart: a pattern reads it, "is" cannot.

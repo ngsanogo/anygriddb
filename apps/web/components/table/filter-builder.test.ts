@@ -27,23 +27,12 @@ function column(
 }
 
 describe("operatorsFor", () => {
-  it("limits control-plane text fields to equality and emptiness", () => {
-    expect(
-      operatorsFor(column({ name: "note", kind: "text", controlPlane: true })),
-    ).toEqual(["is", "is_not", "is_empty", "is_not_empty"]);
-  });
-
-  it("limits control-plane booleans to is", () => {
-    expect(
-      operatorsFor(
-        column({
-          name: "flag",
-          kind: "boolean",
-          fieldType: "boolean",
-          controlPlane: true,
-        }),
-      ),
-    ).toEqual(["is"]);
+  it("offers a field kept beside a client's table what any other has", () => {
+    for (const kind of ["text", "number", "boolean", "date"] as const) {
+      expect(
+        operatorsFor(column({ name: "kept", kind, controlPlane: true })),
+      ).toEqual(operatorsFor(column({ name: "kept", kind })));
+    }
   });
 
   it("keeps the usual text operators for client columns", () => {

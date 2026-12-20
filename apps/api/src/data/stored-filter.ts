@@ -54,7 +54,7 @@ export function assertStoredFilter(
   if (!filter) return;
   try {
     // Fields kept in AnyGridDB filter a client's rows apart (ADR 0046).
-    const own = clientFilter(engine, filter);
+    const own = clientFilter(engine, filter, { check: "values", me });
     if (own) checkFilter(engine, own, "values", me);
   } catch (error) {
     if (error instanceof AppError && UNREAD.has(error.code)) {

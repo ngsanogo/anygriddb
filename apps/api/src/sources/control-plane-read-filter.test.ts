@@ -1,27 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineCatalog, EngineTable } from "@anygriddb/core";
 
-const enrichmentKeysMatching = vi.hoisted(() =>
+const runStatement = vi.hoisted(() =>
   vi.fn<
     (
       db: unknown,
-      tableId: string,
-      fieldId: string,
-      match: { op: string; value?: unknown },
-      limit: number,
-    ) => Promise<string[]>
+      statement: { text: string; values: unknown[] },
+    ) => Promise<Array<{ row_id: string }>>
   >(),
 );
 
-vi.mock("./enrichment-values.js", () => ({
-  enrichmentKeysMatching,
+vi.mock(import("@anygriddb/db"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  runStatement: runStatement as never,
 }));
 
 import {
   applyControlPlaneReadSpec,
-  enrichmentExclusionSource,
-  enrichmentMatchFromCondition,
-  enrichmentMatchIsExclusion,
+  clientFilter,
   intersectRowIds,
   stripControlPlaneFilter,
   unionRowIds,
@@ -113,41 +109,39 @@ describe("stripControlPlaneFilter", () => {
   });
 });
 
-describe("enrichmentMatchFromCondition", () => {
-  it("maps equality and emptiness ops", () => {
-    expect(
-      enrichmentMatchFromCondition(
-        { column: "note", op: "is", value: "x" },
-        "field-1",
-      ),
-    ).toEqual({ fieldId: "field-1", match: { op: "eq", value: "x" } });
-    expect(
-      enrichmentMatchFromCondition(
-        { column: "note", op: "is_not", value: "x" },
-        "field-1",
-      ),
-    ).toEqual({ fieldId: "field-1", match: { op: "not_eq", value: "x" } });
-    expect(
-      enrichmentMatchFromCondition(
-        { column: "note", op: "is_empty" },
-        "field-1",
-      ),
-    ).toEqual({ fieldId: "field-1", match: { op: "blank" } });
-    expect(
-      enrichmentMatchFromCondition(
-        { column: "note", op: "is_not_empty" },
-        "field-1",
-      ),
-    ).toEqual({ fieldId: "field-1", match: { op: "not_blank" } });
+describe("clientFilter", () => {
+  const filter = (op: string, value?: unknown) =>
+    ({
+      conjunction: "and",
+      conditions: [
+        { column: "name", op: "is", value: "Ada" },
+        { column: "note", op, value },
+      ],
+    }) as never;
+
+  it("leaves a kept field's condition to its own read, once checked", () => {
+    expect(clientFilter(externalCatalog(), filter("contains", "vip"))).toEqual({
+      conjunction: "and",
+      conditions: [{ column: "name", op: "is", value: "Ada" }],
+    });
   });
 
-  it("rejects unsupported ops", () => {
+  it("refuses a comparison the field has not, or a value it cannot hold", () => {
+    expect(() => clientFilter(externalCatalog(), filter("gt", 3))).toThrow(
+      expect.objectContaining({ code: "invalid_filter" }),
+    );
     expect(() =>
-      enrichmentMatchFromCondition(
-        { column: "note", op: "contains", value: "x" },
-        "field-1",
-      ),
-    ).toThrow(/kept in AnyGridDB/);
+      clientFilter(externalCatalog(), filter("is", true), { check: "values" }),
+    ).toThrow(expect.objectContaining({ code: "invalid_filter" }));
+  });
+
+  it("only leaves it out where the browser colours the rows", () => {
+    expect(
+      clientFilter(externalCatalog(), filter("gt", 3), { check: false }),
+    ).toEqual({
+      conjunction: "and",
+      conditions: [{ column: "name", op: "is", value: "Ada" }],
+    });
   });
 });
 
@@ -163,34 +157,11 @@ describe("intersectRowIds / unionRowIds", () => {
   });
 });
 
-describe("enrichmentMatchIsExclusion", () => {
-  it("marks blank and not_eq as exclusion", () => {
-    expect(enrichmentMatchIsExclusion({ op: "blank" })).toBe(true);
-    expect(enrichmentMatchIsExclusion({ op: "not_eq", value: "x" })).toBe(true);
-    expect(enrichmentMatchIsExclusion({ op: "eq", value: "x" })).toBe(false);
-    expect(enrichmentMatchIsExclusion({ op: "not_blank" })).toBe(false);
-  });
-
-  it("maps exclusion matches to their positive opposite", () => {
-    expect(enrichmentExclusionSource({ op: "blank" })).toEqual({
-      op: "not_blank",
-    });
-    expect(enrichmentExclusionSource({ op: "not_eq", value: "vip" })).toEqual({
-      op: "eq",
-      value: "vip",
-    });
-    expect(enrichmentExclusionSource({ op: "eq", value: "vip" })).toEqual({
-      op: "eq",
-      value: "vip",
-    });
-  });
-});
-
 describe("applyControlPlaneReadSpec", () => {
   const db = {} as never;
 
   beforeEach(() => {
-    enrichmentKeysMatching.mockReset();
+    runStatement.mockReset();
   });
 
   it("leaves a spec without control-plane filters alone", async () => {
@@ -205,11 +176,11 @@ describe("applyControlPlaneReadSpec", () => {
     await expect(applyControlPlaneReadSpec(db, engine, spec)).resolves.toBe(
       spec,
     );
-    expect(enrichmentKeysMatching).not.toHaveBeenCalled();
+    expect(runStatement).not.toHaveBeenCalled();
   });
 
   it("resolves inclusion filters to rowIds and strips the leaf", async () => {
-    enrichmentKeysMatching.mockResolvedValueOnce(["r1", "r2"]);
+    runStatement.mockResolvedValueOnce([{ row_id: "r1" }, { row_id: "r2" }]);
     const next = await applyControlPlaneReadSpec(db, externalCatalog(), {
       limit: 50,
       filter: {
@@ -220,12 +191,8 @@ describe("applyControlPlaneReadSpec", () => {
         ],
       },
     });
-    expect(enrichmentKeysMatching).toHaveBeenCalledWith(
-      db,
-      "t-ext",
-      NOTE_ID,
-      { op: "eq", value: "vip" },
-      expect.any(Number),
+    expect(runStatement.mock.calls[0]?.[1].values).toEqual(
+      expect.arrayContaining([NOTE_ID, "t-ext"]),
     );
     expect(next).toEqual({
       limit: 50,
@@ -238,7 +205,7 @@ describe("applyControlPlaneReadSpec", () => {
   });
 
   it("resolves is_empty via excludeRowIds of non-blank bags", async () => {
-    enrichmentKeysMatching.mockResolvedValueOnce(["filled"]);
+    runStatement.mockResolvedValueOnce([{ row_id: "filled" }]);
     const next = await applyControlPlaneReadSpec(db, externalCatalog(), {
       limit: 50,
       filter: {
@@ -246,12 +213,8 @@ describe("applyControlPlaneReadSpec", () => {
         conditions: [{ column: "note", op: "is_empty" }],
       },
     });
-    expect(enrichmentKeysMatching).toHaveBeenCalledWith(
-      db,
-      "t-ext",
-      NOTE_ID,
-      { op: "not_blank" },
-      expect.any(Number),
+    expect(runStatement.mock.calls[0]?.[1].values).toEqual(
+      expect.arrayContaining([NOTE_ID, "t-ext"]),
     );
     expect(next).toEqual({
       limit: 50,
@@ -260,7 +223,7 @@ describe("applyControlPlaneReadSpec", () => {
   });
 
   it("resolves is_not via excludeRowIds of the matching value", async () => {
-    enrichmentKeysMatching.mockResolvedValueOnce(["vip-row"]);
+    runStatement.mockResolvedValueOnce([{ row_id: "vip-row" }]);
     const next = await applyControlPlaneReadSpec(db, externalCatalog(), {
       limit: 50,
       filter: {
@@ -268,12 +231,8 @@ describe("applyControlPlaneReadSpec", () => {
         conditions: [{ column: "note", op: "is_not", value: "vip" }],
       },
     });
-    expect(enrichmentKeysMatching).toHaveBeenCalledWith(
-      db,
-      "t-ext",
-      NOTE_ID,
-      { op: "eq", value: "vip" },
-      expect.any(Number),
+    expect(runStatement.mock.calls[0]?.[1].values).toEqual(
+      expect.arrayContaining([NOTE_ID, "t-ext"]),
     );
     expect(next).toEqual({
       limit: 50,
@@ -282,7 +241,7 @@ describe("applyControlPlaneReadSpec", () => {
   });
 
   it("returns null when inclusion matches nothing", async () => {
-    enrichmentKeysMatching.mockResolvedValueOnce([]);
+    runStatement.mockResolvedValueOnce([]);
     await expect(
       applyControlPlaneReadSpec(db, externalCatalog(), {
         limit: 50,

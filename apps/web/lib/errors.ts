@@ -366,7 +366,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   source_text_too_long: msg`This text is too long for the client's database to compute`,
   not_comparable: msg`This field holds long text its database cannot sort, group, or compare`,
   control_plane_sort: msg`This field is kept in AnyGridDB: it cannot sort or group a live client table`,
-  control_plane_filter: msg`This field is kept in AnyGridDB: on a live client table it filters only a view, with AND, by equality or emptiness`,
+  control_plane_filter: msg`This field is kept in AnyGridDB: on a live client table it filters only a view, with conditions joined by AND`,
   control_plane_formula: msg`This field is kept in AnyGridDB: formulas, lookups, and rollups cannot read it`,
   control_plane_filter_broad: msg`This filter on a field kept in AnyGridDB matches more than 1,000 rows: narrow it`,
   source_side_in_use: msg`Fields are kept in this side schema: it cannot change while they exist`,

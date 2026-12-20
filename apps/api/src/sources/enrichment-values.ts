@@ -2,18 +2,9 @@
  * Control-plane enrichment values (ADR 0046): fields AnyGridDB adds when
  * the source has no side schema. One JSON bag per client row.
  */
-import { AppError, type EngineColumn } from "@anygriddb/core";
+import type { EngineColumn } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
-
-function cellText(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") {
-    return String(value);
-  }
-  return JSON.stringify(value);
-}
 
 /** Values keyed by field id for the given row ids. */
 export async function loadEnrichmentValues(
@@ -105,42 +96,4 @@ export async function upsertEnrichmentValues(
       }),
     )
     .execute();
-}
-
-/**
- * Row ids whose control-plane bag matches equality or blank on `fieldId`,
- * found in PostgreSQL to constrain a client read (ADR 0046). Text compares
- * without case, as a filter on any other text field does. More than
- * `limit` matching rows is refused: a client read takes at most that many
- * ids, and a filter is never silently cut.
- */
-export async function enrichmentKeysMatching(
-  db: Database,
-  tableId: string,
-  fieldId: string,
-  match: { op: "eq" | "not_eq" | "blank" | "not_blank"; value?: unknown },
-  limit: number,
-): Promise<string[]> {
-  const cell = sql`"values" -> ${fieldId}::text`;
-  const text = sql`"values" ->> ${fieldId}::text`;
-  const blank = sql<boolean>`(${cell} is null or jsonb_typeof(${cell}) = 'null' or ${text} = '' or ${cell} = '[]'::jsonb)`;
-  const wanted = cellText(match.value);
-  const predicate =
-    match.op === "blank"
-      ? blank
-      : match.op === "not_blank"
-        ? sql<boolean>`not ${blank}`
-        : match.op === "eq"
-          ? sql<boolean>`lower(${text}) = lower(${wanted})`
-          : sql<boolean>`(${text} is null or lower(${text}) <> lower(${wanted}))`;
-  const rows = await db
-    .selectFrom("externalEnrichmentValues")
-    .select("rowId")
-    .where("tableId", "=", tableId)
-    .where(predicate)
-    .orderBy("rowId")
-    .limit(limit + 1)
-    .execute();
-  if (rows.length > limit) throw new AppError("control_plane_filter_broad");
-  return rows.map((row) => row.rowId);
 }

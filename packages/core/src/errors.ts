@@ -550,7 +550,7 @@ export const ERRORS = {
   ],
   control_plane_filter: [
     BAD,
-    "This field is kept in AnyGridDB: on a live client table it filters only a view, with AND, by equality or emptiness",
+    "This field is kept in AnyGridDB: on a live client table it filters only a view, with conditions joined by AND",
   ],
   control_plane_formula: [
     BAD,
