@@ -15,6 +15,19 @@ first.
   too, with when it changed, and counted in a burst of edits. The row's own
   history, which leaves it out where it is hidden, tells the rest.
 
+- An automation's webhook whose body is written as JSON writes each value it
+  names as a value of that JSON: a text in quotes keeps its quotes and
+  backslashes as characters, and a value outside quotes is put in as it is
+  when it is one whole JSON value (a number, true, a list), a quoted text
+  otherwise, null when empty.
+  What a row held, or what a webhook that starts the automation brought, was
+  put in as typed, and could add keys to the body sent. A body that is not a
+  JSON object or list, `{{body}}` alone among them, is filled as before.
+- A message to Slack, or to a service that takes Slack's, writes each value
+  it names with its `&`, `<` and `>` as Slack asks: what a row holds no
+  longer becomes a link, or a call to the whole channel. The message's own
+  words keep theirs.
+
 ### Changed
 
 - **A view some members are limited to is changed, deleted, restored or put

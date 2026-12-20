@@ -16,7 +16,7 @@ import type { Database } from "@anygriddb/db";
 import type { TaskList } from "graphile-worker";
 import { runJobs } from "./queue/run-once.test-helpers.js";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { storeAttachment } from "./attachments.js";
 import { loadBindings } from "./auth/access.js";
 import {
@@ -43,6 +43,26 @@ import {
   updateRows,
 } from "./services/rows.js";
 import { applicationPool, createTestDatabase } from "./test-database.js";
+
+/** What an action posts, kept here: its receiver's name is public. */
+const posted = vi.hoisted((): Array<{ url: string; body: string }> => []);
+
+vi.mock("./outbound/index.js", async (original) => {
+  const actual = await original<typeof import("./outbound/index.js")>();
+  const resolve = () =>
+    Promise.resolve([{ address: "203.0.113.10", family: 4 }]);
+  return {
+    ...actual,
+    assertOutboundTarget: (
+      target: string,
+      options: Parameters<typeof actual.assertOutboundTarget>[1],
+    ) => actual.assertOutboundTarget(target, { ...options, resolve }),
+    postOutbound: (url: string, body: string) => {
+      posted.push({ url, body });
+      return Promise.resolve(200);
+    },
+  };
+});
 
 const suffix = randomBytes(6).toString("hex");
 const key = randomBytes(32);
@@ -821,6 +841,44 @@ describe("automations run by the queue", () => {
     await expect(asked("{{name}} is {{statut}}")).rejects.toMatchObject({
       code: "unknown_text_key",
       detail: "{{statut}}",
+    });
+  });
+
+  it("sends what a row holds as a value, in a webhook's JSON and in Slack", async () => {
+    const hook = "https://hooks.example.org/orders";
+    const slack = "https://hooks.example.org/services/T/B/x";
+    await automation("Outputs", { type: "row_created" }, [
+      {
+        type: "call_webhook",
+        url: hook,
+        body: '{"name": "{{name}}", "points": {{points}}, "status": {{status}}}',
+      },
+      { type: "send_slack", url: slack, message: "<{{note}}|Order> {{name}}" },
+    ]);
+    await createRows(
+      { db, bus, log: () => undefined },
+      await scope(tasksId),
+      [
+        {
+          values: {
+            name: 'A", "role": "admin',
+            status: '1, "role": "admin"',
+            note: "https://shop.example.org/?a=1&b=2",
+            points: 3,
+          },
+        },
+      ],
+      meta,
+    );
+    await work();
+    const to = (url: string) => posted.find((post) => post.url === url)?.body;
+    expect(JSON.parse(to(hook) ?? "")).toEqual({
+      name: 'A", "role": "admin',
+      points: 3,
+      status: '1, "role": "admin"',
+    });
+    expect(JSON.parse(to(slack) ?? "")).toEqual({
+      text: '<https://shop.example.org/?a=1&amp;b=2|Order> A", "role": "admin',
     });
   });
 });

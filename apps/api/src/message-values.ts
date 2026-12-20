@@ -132,12 +132,15 @@ function endsInAddress(text: string, already: boolean): boolean {
 /**
  * A message's text: its keys as a person reads them, but in an address,
  * which a number with its thousands apart would lead elsewhere. A key may
- * hold the address's beginning: `{{site}}/orders/{{number}}`.
+ * hold the address's beginning: `{{site}}/orders/{{number}}`. Each value
+ * goes through `escape`, where the message is read by a service that
+ * gives some characters a meaning.
  */
 export function worded(
   template: string,
   stored: Readonly<Record<string, string>>,
   shown: Readonly<Record<string, string>>,
+  escape: (value: string) => string = (value) => value,
 ): string {
   let text = "";
   let from = 0;
@@ -145,7 +148,7 @@ export function worded(
   for (const match of template.matchAll(KEY)) {
     const before = template.slice(from, match.index);
     address = endsInAddress(before, address);
-    text += before + renderTemplate(match[0], address ? stored : shown);
+    text += before + escape(renderTemplate(match[0], address ? stored : shown));
     address ||= endsInAddress(ownValue(stored, match[1] ?? "") ?? "", false);
     from = match.index + match[0].length;
   }
