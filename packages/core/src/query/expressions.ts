@@ -1393,6 +1393,21 @@ export function computedNumberFormat(
   return shown && shown !== column ? shown.config.number : undefined;
 }
 
+/**
+ * The format a lookup or a rollup that sets none shows its dates in: its
+ * target's, when its values are the target's own (the earliest, the
+ * latest, each one once), its zone included.
+ */
+export function computedDateFormat(
+  ctx: ExprContext,
+  table: EngineTable,
+  column: EngineColumn,
+): ColumnConfig["date"] {
+  if (column.config.date) return undefined;
+  const shown = shownField(ctx, table, column, VALUE_KEEPING)?.column;
+  return shown && shown !== column ? shown.config.date : undefined;
+}
+
 /** What a field's values stand for, and the table that keeps them. */
 export type Held = { keys: HeldKeys; table: string };
 

@@ -1966,6 +1966,68 @@ describe("the numbers a lookup or a rollup brings", () => {
   });
 });
 
+describe("the dates a lookup or a rollup brings", () => {
+  const base = catalogFor();
+  const long = { format: "long" as const, timeZone: "Asia/Tokyo" };
+  const computed = (
+    name: string,
+    config: Record<string, unknown>,
+    fieldType: "lookup" | "rollup" = "lookup",
+  ) => ({
+    id: name,
+    name,
+    label: name,
+    fieldType,
+    config: { relation: "client", target: "since", ...config },
+  });
+  const catalog = {
+    ...base,
+    table: {
+      ...base.table,
+      columns: [
+        ...base.table.columns,
+        computed("since_each", {}),
+        computed("first", { fn: "min" }, "rollup"),
+        computed("how_many", { fn: "count" }, "rollup"),
+        computed("own", { date: { format: "iso" } }),
+      ],
+    },
+    tables: new Map([
+      ...base.tables,
+      [
+        CLIENTS_ID,
+        {
+          ...clients,
+          columns: [
+            ...clients.columns,
+            {
+              id: "c5",
+              name: "since",
+              label: "Since",
+              fieldType: "datetime" as const,
+              config: { date: long },
+            },
+          ],
+        },
+      ],
+    ]),
+  };
+  const formats = Object.fromEntries(
+    describeColumns(catalog).map((column) => [column.name, column.dateFormat]),
+  );
+
+  it("shows them as its target does, its zone included", () => {
+    expect(formats.since_each).toEqual(long);
+    expect(formats.first).toEqual(long);
+  });
+
+  it("leaves a count, and a format of its own, alone", () => {
+    expect(formats.how_many).toBeUndefined();
+    expect(formats.own).toBeUndefined();
+    expect(formats.client_city).toBeUndefined();
+  });
+});
+
 describe("the row's id as a field (ADR 0063)", () => {
   const ref = {
     id: "o99",

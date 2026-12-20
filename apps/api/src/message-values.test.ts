@@ -115,6 +115,13 @@ describe("messageValues", () => {
         }),
         field("their_time", "lookup", { relation: "parent", target: "spent" }),
         field("their_title", "lookup", { relation: "parent", target: "title" }),
+        field("their_due", "lookup", { relation: "parent", target: "due" }),
+        field("their_meeting", "lookup", { relation: "parent", target: "met" }),
+        field("their_paid", "lookup", { relation: "parent", target: "paid" }),
+        field("their_sending", "lookup", {
+          relation: "parent",
+          target: "sent",
+        }),
       ],
     };
     const catalog = {
@@ -125,7 +132,15 @@ describe("messageValues", () => {
     expect(
       messageValues(
         catalog,
-        { their_amount: ["1250.5"], their_time: [5400], their_title: ["12"] },
+        {
+          their_amount: ["1250.5"],
+          their_time: [5400],
+          their_title: ["12"],
+          their_due: ["2026-12-07"],
+          their_meeting: ["2026-12-07T13:45:00.000Z", null],
+          their_sending: ["2026-12-07T13:45:00.000Z"],
+          their_paid: [true, false],
+        },
         people,
         { locale: "en", timeZone: null },
       ),
@@ -133,6 +148,11 @@ describe("messageValues", () => {
       their_amount: "€1,250.50",
       their_time: "1:30",
       their_title: "12",
+      // A day, not "today", and an instant where its field keeps it.
+      their_due: "7 December 2026",
+      their_meeting: "07/12/2026, 22:45",
+      their_sending: "07/12/2026, 13:45 UTC",
+      their_paid: "Yes, No",
     });
   });
 

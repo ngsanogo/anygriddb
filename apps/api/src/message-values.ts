@@ -47,6 +47,12 @@ function absolute(format: ShownColumn["config"]["date"]) {
   return format?.format === "relative" ? { format: "long" as const } : {};
 }
 
+function yesOrNo(value: boolean, locale: Locale): string {
+  return value
+    ? phrase(locale, { en: "Yes", fr: "Oui", de: "Ja", es: "Sí", pt: "Sim" })
+    : phrase(locale, { en: "No", fr: "Non", de: "Nein", es: "No", pt: "Não" });
+}
+
 function said(
   value: unknown,
   column: ShownColumn,
@@ -54,20 +60,24 @@ function said(
   style: MessageStyle,
 ): string {
   const { locale } = style;
-  if (typeof value === "boolean") {
+  if (typeof value === "boolean") return yesOrNo(value, locale);
+  // The boxes a lookup brings, each said as the field's own is.
+  if (column.elem === "boolean" && Array.isArray(value)) {
     return value
-      ? phrase(locale, { en: "Yes", fr: "Oui", de: "Ja", es: "Sí", pt: "Sim" })
-      : phrase(locale, {
-          en: "No",
-          fr: "Non",
-          de: "Nein",
-          es: "No",
-          pt: "Não",
-        });
+      .filter((item): item is boolean => typeof item === "boolean")
+      .map((item) => yesOrNo(item, locale))
+      .join(", ");
   }
-  const { date } = column.config;
+  const date = column.config.date ?? column.dateFormat ?? undefined;
   if (column.kind === "datetime" && typeof value === "string") {
     return instantText(value, date, style);
+  }
+  // The instants a lookup brings, each with its zone.
+  if (column.elem === "datetime" && Array.isArray(value)) {
+    return value
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => instantText(item, date, style))
+      .join(", ");
   }
   const shown = date
     ? {
@@ -111,6 +121,7 @@ export function messageValues(
         holds,
         duration: reads?.duration ?? null,
         numberFormat: reads?.numberFormat ?? null,
+        dateFormat: reads?.dateFormat ?? null,
         elem: reads?.elem ?? null,
       },
       named,

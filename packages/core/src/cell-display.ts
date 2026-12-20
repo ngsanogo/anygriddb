@@ -217,6 +217,8 @@ export type ShownColumn = {
   duration: string | null;
   /** The format of the numbers a lookup or a rollup brings: its target's. */
   numberFormat: NumberFormat | null;
+  /** The format of the dates a lookup or a rollup brings: its target's. */
+  dateFormat: ColumnConfig["date"] | null;
   /** The kind of each item of a list. */
   elem: string | null;
 };
@@ -238,6 +240,7 @@ export function cellDisplay(
   };
   const kind = column.kind;
   const number = config.number ?? column.numberFormat ?? undefined;
+  const date = config.date ?? column.dateFormat ?? undefined;
   if (isLinkArray(value)) {
     return value.map((item) => item.label).join(", ");
   }
@@ -287,7 +290,11 @@ export function cellDisplay(
         )
           return formatNumber(item, locale, number);
         if (typeof item === "string" && column.elem === "date")
-          return formatDate(item, locale, config.date);
+          return formatDate(item, locale, date);
+        if (typeof item === "string" && column.elem === "datetime")
+          return formatDate(item, locale, date, true);
+        // A box, as its field writes it: ticked, or nothing.
+        if (typeof item === "boolean") return item ? "✓" : "";
         return item === null ? "" : String(item);
       })
       .filter((item) => item !== "")
@@ -303,10 +310,10 @@ export function cellDisplay(
     return value ? "✓" : "";
   }
   if (typeof value === "string" && kind === "date") {
-    return formatDate(value, locale, config.date);
+    return formatDate(value, locale, date);
   }
   if (typeof value === "string" && kind === "datetime") {
-    return formatDate(value, locale, config.date, true);
+    return formatDate(value, locale, date, true);
   }
   return cellText(value);
 }
