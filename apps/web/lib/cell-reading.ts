@@ -154,6 +154,18 @@ export function useRefusedText(): (
             break;
         }
       }
+      if (fieldType === "single_select" || fieldType === "multi_select") {
+        return t`“${{ field: label }}” has no such option`;
+      }
+      if (fieldType === "rating") {
+        return t`“${{ field: label }}” takes a whole number, such as 3`;
+      }
+      if (fieldType === "boolean") {
+        return t`“${{ field: label }}” takes a yes or a no`;
+      }
+      if (fieldType === "user") {
+        return t`“${{ field: label }}” takes a person of this base`;
+      }
       return t`Invalid value for ${{ field: label }}`;
     },
     [t, i18n],

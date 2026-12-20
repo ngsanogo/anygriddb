@@ -116,6 +116,11 @@ first.
 - Copying, clearing, or deleting a long selection takes all of it, up to
   10,000 rows. Only the rows already read were taken, and the notice counted
   the others too.
+- A paste says which values were refused: the row, the text, and why, with a
+  value the field takes. It said how many, for a few seconds, and the cell
+  kept what it held before. The notice stays until it is closed.
+- A duplicated row keeps its links. They were left out without a word. A link
+  whose rows each go with one row only stays with the row copied.
 - Undoing a fill puts back what every row held. Rows further down, read for
   the fill itself, were emptied instead.
 - A delete that leaves fewer pages than were read no longer leaves empty

@@ -6,9 +6,10 @@ import {
   parseDelimited,
   keysIn,
   readCellValue,
+  type CellRefusal,
   type Locale,
 } from "@anygriddb/core";
-import { plural } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import type { Reading } from "../../lib/cell-reading";
 import { cellDisplay } from "../../lib/format";
 import type { CatalogColumn, Collaborator, RowItem } from "../../lib/types";
@@ -190,23 +191,31 @@ function clipboardCells(text: string): string[][] {
   }
 }
 
+/** Pasted values a field did not take for one reason, the first of them shown. */
+export type PasteRefusal = {
+  column: CatalogColumn;
+  /** Why the value was refused; nothing when the field takes no paste at all. */
+  refused: CellRefusal | undefined;
+  count: number;
+  /** The line of the first one, from where the paste starts, and its text. */
+  line: number;
+  raw: string;
+};
+
 export type PastePlan = {
   updates: Array<{ rowId: string; values: Record<string, CellValue> }>;
   inserts: Array<Record<string, CellValue>>;
-  skipped: number;
+  /** The values no cell took, by field and reason, as they were met. */
+  refusals: PasteRefusal[];
   /** Values with no cell to land in: past the last field or the last row. */
   unplaced: number;
-  /** Of those skipped, the dates that read two ways. */
-  ambiguousDates: number;
-  /** Of those skipped, the numbers like `1.234` under a decimal comma. */
-  ambiguousPoints: number;
 };
 
 /**
  * Maps a pasted matrix onto rows and columns starting at the active cell.
  * A single value fills the whole selected range. Cells that do not fit
- * their column type are skipped and counted, and so are values that have
- * no cell to land in. `exact` holds the cells of the copy that wrote this
+ * their column type are left as they are, the reason kept, and values that
+ * have no cell to land in are counted. `exact` holds the cells of the copy that wrote this
  * text, if it came from a grid: a field of the same type takes their value.
  */
 export function planPaste(input: {
@@ -234,10 +243,19 @@ export function planPaste(input: {
   // Each line of the paste lands on a row of its own.
   const updates: PastePlan["updates"] = [];
   const inserts: PastePlan["inserts"] = [];
-  let skipped = 0;
+  const refusals = new Map<string, PasteRefusal>();
+  const refuse = (
+    column: CatalogColumn,
+    line: number,
+    raw: string,
+    refused?: CellRefusal,
+  ) => {
+    const key = `${refused?.code ?? ""} ${column.name}`;
+    const said = refusals.get(key);
+    if (said) said.count += 1;
+    else refusals.set(key, { column, refused, count: 1, line, raw });
+  };
   let unplaced = 0;
-  let ambiguousDates = 0;
-  let ambiguousPoints = 0;
   for (let r = 0; r < height; r += 1) {
     const source = single ? matrix[0] : matrix[r];
     const target = rows[startRow + r];
@@ -254,7 +272,7 @@ export function planPaste(input: {
         continue;
       }
       if (!isEditableColumn(column)) {
-        if (raw !== "") skipped += 1;
+        if (raw !== "") refuse(column, r, raw);
         continue;
       }
       const copied = exactValue(
@@ -277,9 +295,7 @@ export function planPaste(input: {
         { resolveUser: input.resolveUser, ...input.reading },
       );
       if ("refused" in reading) {
-        skipped += 1;
-        if (reading.refused.code === "ambiguous_date") ambiguousDates += 1;
-        if (reading.refused.code === "ambiguous_point") ambiguousPoints += 1;
+        refuse(column, r, raw, reading.refused);
         continue;
       }
       values[column.name] = reading.value;
@@ -288,14 +304,7 @@ export function planPaste(input: {
     if (target) updates.push({ rowId: target.id, values });
     else inserts.push(values);
   }
-  return {
-    updates,
-    inserts,
-    skipped,
-    unplaced,
-    ambiguousDates,
-    ambiguousPoints,
-  };
+  return { updates, inserts, refusals: [...refusals.values()], unplaced };
 }
 
 /** Values for a fill handle drag: repeats the source, or extends a numeric series. */
@@ -332,46 +341,73 @@ export function fillValues(
   );
 }
 
+/** How many reasons a notice gives; past them, it says how many more. */
+const REASONS_SAID = 4;
+
+/** A pasted text as a notice quotes it: one line, and not a whole page. */
+function quoted(raw: string): string {
+  const line = raw.trim().replace(/\s+/g, " ");
+  return line.length > 40 ? `${line.slice(0, 39)}…` : line;
+}
+
 /**
- * What a paste could not do, one sentence each: the cells it skipped,
- * the dates and numbers that read two ways, the values it had no place
- * for. Nothing when every value landed.
+ * What a paste could not do, one notice each: the values that were refused,
+ * where the first of each kind was and why, and those it had no place for.
+ * Nothing when every value landed. `firstRow` is the number the grid gives
+ * the paste's first row.
  */
-export function pasteWarnings(plan: PastePlan): string[] {
-  const said: string[] = [];
-  if (plan.skipped > 0) {
-    said.push(
-      plural(plan.skipped, {
-        one: "# cell skipped: incompatible value or computed field",
-        other: "# cells skipped: incompatible value or computed field",
-      }),
-    );
-  }
-  if (plan.ambiguousDates > 0) {
-    said.push(
-      plural(plan.ambiguousDates, {
-        one: "# date reads two ways: write it YYYY-MM-DD, or set the field's date format",
-        other:
-          "# dates read two ways: write them YYYY-MM-DD, or set the field's date format",
-      }),
-    );
-  }
-  if (plan.ambiguousPoints > 0) {
-    said.push(
-      plural(plan.ambiguousPoints, {
-        one: "# number reads two ways with a comma for decimals: write it 1234 or 1,234",
-        other:
-          "# numbers read two ways with a comma for decimals: write them 1234 or 1,234",
-      }),
-    );
+export function pasteWarnings(
+  plan: PastePlan,
+  firstRow: number,
+  why: (refusal: PasteRefusal) => string,
+): Array<{ said: string; reasons: string[]; stays: boolean }> {
+  const notices: ReturnType<typeof pasteWarnings> = [];
+  const { refusals } = plan;
+  if (refusals.length > 0) {
+    const reasons = refusals.slice(0, REASONS_SAID).map((refusal) => {
+      const reason = why(refusal);
+      const row = String(firstRow + refusal.line);
+      const value = quoted(refusal.raw);
+      const others = refusal.count - 1;
+      return others === 0
+        ? t`Row ${row}, “${value}”: ${reason}`
+        : plural(others, {
+            one: `Row ${row}, “${value}”, and # more: ${reason}`,
+            other: `Row ${row}, “${value}”, and # more: ${reason}`,
+          });
+    });
+    if (refusals.length > REASONS_SAID) {
+      reasons.push(
+        plural(refusals.length - REASONS_SAID, {
+          one: "and # other reason",
+          other: "and # other reasons",
+        }),
+      );
+    }
+    notices.push({
+      said: plural(
+        refusals.reduce((sum, refusal) => sum + refusal.count, 0),
+        {
+          one: "# pasted value was refused: its cell was left as it was",
+          other:
+            "# pasted values were refused: their cells were left as they were",
+        },
+      ),
+      reasons,
+      // A calculated field takes nothing, as whoever copies a whole row
+      // expects. A value the person meant to write is theirs to correct.
+      stays: refusals.some(({ column }) => !isComputedField(column.fieldType)),
+    });
   }
   if (plan.unplaced > 0) {
-    said.push(
-      plural(plan.unplaced, {
+    notices.push({
+      said: plural(plan.unplaced, {
         one: "# pasted value has no place in this view and was not added",
         other: "# pasted values have no place in this view and were not added",
       }),
-    );
+      reasons: [],
+      stays: false,
+    });
   }
-  return said;
+  return notices;
 }
