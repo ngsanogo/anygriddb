@@ -476,9 +476,11 @@ export function KanbanView(props: ViewProps) {
       return;
     }
     if (row && (row[stack.name as keyof RowItem] ?? "") !== target) {
-      await table.updateCells([
+      const kept = await table.updateCells([
         { rowId, values: { [stack.name]: target || null } },
       ]);
+      // Refused, it stays where it was, its place among the rows too.
+      if (!kept) return;
     }
     await onMoveRows([rowId], to, back);
   }
