@@ -76,30 +76,41 @@ type TriggerType = AutomationTrigger["type"];
 type ActionType = AutomationAction["type"];
 type StepType = AutomationStep["type"];
 
-const TRIGGERS: TriggerType[] = [
-  "row_created",
-  "row_updated",
-  "row_deleted",
-  "enters_filter",
-  "step_taken",
-  "form_submitted",
-  "schedule",
-  "button",
-  "webhook",
-];
+/**
+ * The kinds a list offers, in this order: a kind the server takes and this
+ * list lacks does not compile.
+ */
+function offered<Kind extends string>(kinds: Record<Kind, true>): Kind[] {
+  return Object.keys(kinds) as Kind[];
+}
+
+const TRIGGERS = offered<TriggerType>({
+  row_created: true,
+  row_updated: true,
+  row_deleted: true,
+  enters_filter: true,
+  step_taken: true,
+  form_submitted: true,
+  schedule: true,
+  button: true,
+  webhook: true,
+});
 /** What a branch or a loop holds: actions that hold no other. */
-const STEPS: StepType[] = [
-  "update_record",
-  "delete_record",
-  "create_record",
-  "send_email",
-  "call_webhook",
-  "send_slack",
-  "send_teams",
-  "notify",
-  "run_script",
+const STEPS = offered<StepType>({
+  update_record: true,
+  delete_record: true,
+  create_record: true,
+  send_email: true,
+  call_webhook: true,
+  send_slack: true,
+  send_teams: true,
+  notify: true,
+  run_script: true,
+});
+const ACTIONS: ActionType[] = [
+  ...STEPS,
+  ...offered<Exclude<ActionType, StepType>>({ branch: true, for_each: true }),
 ];
-const ACTIONS: ActionType[] = [...STEPS, "branch", "for_each"];
 /** Triggers a manager may run by hand: those that wait for no row. */
 const RUN_BY_HAND = new Set<TriggerType>(["schedule", "webhook"]);
 /** What a new script starts as: its row's id, handed to the actions after it. */

@@ -19,6 +19,7 @@ import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog, Refused } from "../shell/dialogs";
 import { AccountHandoff } from "./account-handoff";
+import { useRefreshAccount } from "./refresh-account";
 
 /** What an account action needs to know of the account it acts on. */
 export type AccountTarget = {
@@ -112,6 +113,7 @@ export function useAccountActions({
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
+  const refreshAccount = useRefreshAccount();
   const session = useSession();
   const copy = useCopy();
   const viewerIsAdmin = session.data?.isAdmin === true;
@@ -244,8 +246,7 @@ export function useAccountActions({
 
   async function refresh(target: AccountTarget, action: AccountAction) {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: api.admin.users.queryKey() }),
-      queryClient.invalidateQueries({ queryKey: api.admin.account.queryKey() }),
+      refreshAccount(),
       queryClient.invalidateQueries({
         queryKey: api.admin.authAudit.queryKey(),
       }),

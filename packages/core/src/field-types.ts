@@ -114,6 +114,8 @@ export type FieldTypeDefinition = {
   storedValueKind: ValueKind | null;
   primaryEligible: boolean;
   requiredAllowed: boolean;
+  /** Its field may keep each value once: one short value a cell. */
+  uniqueAllowed: boolean;
   comparedAs: ComparedAs;
 };
 
@@ -122,7 +124,10 @@ function writable(
   kind: ValueKind,
   comparedAs: ComparedAs,
   extras: Partial<
-    Pick<FieldTypeDefinition, "primaryEligible" | "requiredAllowed">
+    Pick<
+      FieldTypeDefinition,
+      "primaryEligible" | "requiredAllowed" | "uniqueAllowed"
+    >
   > = {},
 ): FieldTypeDefinition {
   return {
@@ -130,6 +135,7 @@ function writable(
     storedValueKind: kind,
     primaryEligible: extras.primaryEligible ?? false,
     requiredAllowed: extras.requiredAllowed ?? true,
+    uniqueAllowed: extras.uniqueAllowed ?? false,
     comparedAs,
   };
 }
@@ -140,6 +146,7 @@ function system(column: string, kind: ValueKind): FieldTypeDefinition {
     storedValueKind: kind,
     primaryEligible: column === "ag_seq" || column === "id",
     requiredAllowed: false,
+    uniqueAllowed: false,
     comparedAs: "value",
   };
 }
@@ -152,34 +159,42 @@ function system(column: string, kind: ValueKind): FieldTypeDefinition {
 export const FIELD_DEFINITIONS = {
   text: writable("text", "text", "text", {
     primaryEligible: true,
+    uniqueAllowed: true,
   }),
   long_text: writable("text", "text", "text", {
     primaryEligible: true,
   }),
   number: writable("numeric", "number", "value", {
     primaryEligible: true,
+    uniqueAllowed: true,
   }),
   boolean: writable("boolean", "boolean", "checkbox", {
     requiredAllowed: false,
   }),
   date: writable("date", "date", "instant", {
     primaryEligible: true,
+    uniqueAllowed: true,
   }),
   datetime: writable("timestamptz", "datetime", "instant", {
     primaryEligible: true,
+    uniqueAllowed: true,
   }),
   single_select: writable("text", "text", "text", {
     primaryEligible: true,
+    uniqueAllowed: true,
   }),
   multi_select: writable("text[]", "options", "value"),
   email: writable("text", "text", "text", {
     primaryEligible: true,
+    uniqueAllowed: true,
   }),
   url: writable("text", "text", "text", {
     primaryEligible: true,
+    uniqueAllowed: true,
   }),
   phone: writable("text", "text", "text", {
     primaryEligible: true,
+    uniqueAllowed: true,
   }),
   color: writable("text", "text", "text"),
   place: writable("text", "text", "text"),
@@ -194,6 +209,7 @@ export const FIELD_DEFINITIONS = {
     storedValueKind: "links",
     primaryEligible: false,
     requiredAllowed: false,
+    uniqueAllowed: false,
     comparedAs: "value",
   },
   relation_many_to_many: {
@@ -201,6 +217,7 @@ export const FIELD_DEFINITIONS = {
     storedValueKind: "links",
     primaryEligible: false,
     requiredAllowed: false,
+    uniqueAllowed: false,
     comparedAs: "value",
   },
   formula: {
@@ -208,6 +225,7 @@ export const FIELD_DEFINITIONS = {
     storedValueKind: null,
     primaryEligible: true,
     requiredAllowed: false,
+    uniqueAllowed: false,
     comparedAs: "value",
   },
   lookup: {
@@ -215,6 +233,7 @@ export const FIELD_DEFINITIONS = {
     storedValueKind: null,
     primaryEligible: false,
     requiredAllowed: false,
+    uniqueAllowed: false,
     comparedAs: "value",
   },
   rollup: {
@@ -222,6 +241,7 @@ export const FIELD_DEFINITIONS = {
     storedValueKind: null,
     primaryEligible: false,
     requiredAllowed: false,
+    uniqueAllowed: false,
     comparedAs: "value",
   },
   created_time: system("ag_created_at", "datetime"),
@@ -239,6 +259,7 @@ export const FIELD_DEFINITIONS = {
     storedValueKind: "text",
     primaryEligible: false,
     requiredAllowed: false,
+    uniqueAllowed: false,
     comparedAs: "value",
   },
 } satisfies Record<FieldType, FieldTypeDefinition>;
@@ -315,6 +336,11 @@ export function isWritableType(
  */
 export function canBeRequired(fieldType: FieldType): boolean {
   return definitionOf(fieldType)?.requiredAllowed === true;
+}
+
+/** Whether a field of this type may keep each value once. */
+export function canBeUnique(fieldType: FieldType): boolean {
+  return definitionOf(fieldType)?.uniqueAllowed === true;
 }
 
 export function isSystemType(fieldType: FieldType): fieldType is SystemType {

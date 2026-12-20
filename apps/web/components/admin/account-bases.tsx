@@ -6,12 +6,11 @@ import {
   SkeletonText,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
-import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
-import { trpc, useTRPC } from "../../lib/trpc";
+import { trpc } from "../../lib/trpc";
 import type { Given } from "../../lib/types";
 import { givenValue, useRoleLabel } from "../settings/role-label";
 import { RoleEnd, RoleEndText } from "../settings/role-end";
@@ -20,6 +19,7 @@ import { ConfirmDialog } from "../shell/dialogs";
 import { useGiveBaseRole } from "./give-base-role";
 import { BaseName, useBaseChoices, type BaseChoice } from "./base-choices";
 import { EffectiveRights } from "./effective-rights";
+import { useRefreshAccount } from "./refresh-account";
 
 type Membership = {
   id: string;
@@ -50,8 +50,6 @@ export function AccountBases({
 }) {
   const { t } = useLingui();
   const errorText = useErrorText();
-  const api = useTRPC();
-  const queryClient = useQueryClient();
   const roleLabel = useRoleLabel();
   const [removing, setRemoving] = useState<Membership | null>(null);
   const [picking, setPicking] = useState(false);
@@ -67,11 +65,7 @@ export function AccountBases({
   );
   const options = choices.options.filter((option) => !own.has(option.id));
 
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: api.admin.account.queryKey() }),
-      queryClient.invalidateQueries({ queryKey: api.admin.users.queryKey() }),
-    ]);
+  const refresh = useRefreshAccount();
   async function setOn(baseId: string, next: string): Promise<boolean> {
     setBusy(true);
     try {

@@ -9,6 +9,7 @@ import {
   repeatedWallText,
   wallMillis,
 } from "./typed-text";
+import { INTL_LOCALE } from "./locales";
 
 describe("readNumberText", () => {
   it("reads `1,234` by the mark it is given, and not without one", () => {
@@ -81,7 +82,7 @@ describe("readDayText", () => {
   });
 
   it("gives every language the twelve months, long and short", () => {
-    for (const tag of ["en-GB", "fr-FR", "de-DE", "es-ES", "pt-PT"]) {
+    for (const tag of Object.values(INTL_LOCALE)) {
       for (const month of ["long", "short"] as const) {
         const write = new Intl.DateTimeFormat(tag, { month, timeZone: "UTC" });
         for (let at = 0; at < 12; at += 1) {

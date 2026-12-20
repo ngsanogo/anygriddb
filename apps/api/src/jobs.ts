@@ -860,31 +860,35 @@ export async function jobFileReadableBy(
 }
 
 /**
- * Kinds whose run is safe to start again from nothing: an export rewrites
- * its file, a restore point keeps its file only once its line is written,
- * a copy or a restore removes the table or base it had begun when it fails
- * or is stopped, and a conversion leaves its field as it was until its
- * last step. An import is apart: it is taken up again only where it says
- * so (`jobCanRetry`).
+ * Whether a failed job of each kind may be started again. `from_nothing`:
+ * an export rewrites its file, a restore point keeps its file only once its
+ * line is written, a copy or a restore removes the table or base it had
+ * begun when it fails or is stopped, and a conversion leaves its field as it
+ * was until its last step. `makes_base`: so too, and it makes a new base.
+ * `where_it_says`: only where its runner noted it can be. `never`: its
+ * author asks for it again.
  */
-const RETRYABLE_KINDS: ReadonlySet<JobKind> = new Set([
-  "export",
-  "export_snapshot",
-  "duplicate_table",
-  "duplicate_base",
-  "restore_point",
-  "restore_base",
-  "convert_column",
-]);
-
-/** Of the kinds started again, those that make a new base. */
-const BASE_MAKING_KINDS: ReadonlySet<JobKind> = new Set([
-  "duplicate_base",
-  "restore_base",
-]);
+const STARTED_AGAIN: Record<
+  JobKind,
+  "from_nothing" | "makes_base" | "where_it_says" | "never"
+> = {
+  import: "where_it_says",
+  export: "from_nothing",
+  duplicate_table: "from_nothing",
+  trash_purge: "never",
+  export_snapshot: "from_nothing",
+  import_snapshot: "never",
+  import_airtable: "never",
+  duplicate_base: "makes_base",
+  restore_point: "from_nothing",
+  restore_base: "makes_base",
+  import_workbook: "never",
+  account_export: "never",
+  convert_column: "from_nothing",
+};
 
 export function jobMakesBase(job: Pick<JobRow, "kind">): boolean {
-  return BASE_MAKING_KINDS.has(job.kind);
+  return STARTED_AGAIN[job.kind] === "makes_base";
 }
 
 /**
@@ -898,8 +902,10 @@ export function jobCanRetry(
   job: Pick<JobRow, "kind" | "status"> & Partial<Pick<JobRow, "checkpoint">>,
 ): boolean {
   if (job.status !== "failed") return false;
-  if (job.kind === "import") return job.checkpoint?.resumable === true;
-  return RETRYABLE_KINDS.has(job.kind);
+  const again = STARTED_AGAIN[job.kind];
+  return again === "where_it_says"
+    ? job.checkpoint?.resumable === true
+    : again !== "never";
 }
 
 /**

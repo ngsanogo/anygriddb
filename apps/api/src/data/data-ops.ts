@@ -141,7 +141,8 @@ function creatable(fieldType: FieldType): ColumnDefinition["fieldType"] {
   return found;
 }
 
-function definitionOf(column: ColumnRow): ColumnDefinition {
+/** A field as it is made again elsewhere: in a copy, or from a snapshot. */
+export function definitionOf(column: ColumnRow): ColumnDefinition {
   const config = { ...(column.config ?? {}) };
   const expr = config.expr as FormulaExpr | undefined;
   delete config.expr;

@@ -1,5 +1,5 @@
 import { isWritableType } from "@anygriddb/core";
-import type { CatalogColumn } from "../../lib/types";
+import type { CatalogColumn, ViewConfig } from "../../lib/types";
 
 /**
  * What a field can do for a view beyond being shown. A field AnyGridDB
@@ -64,7 +64,7 @@ export function canDateBy(column: CatalogColumn): boolean {
  * rows can be grouped by it, else the table's first list that can stack.
  */
 export function stackField(
-  config: { stackColumn?: unknown },
+  config: Pick<ViewConfig, "stackColumn">,
   columns: readonly CatalogColumn[],
 ): CatalogColumn | undefined {
   const named = columns.find((column) => column.name === config.stackColumn);
@@ -76,7 +76,7 @@ export function stackField(
  * names while it can, else the table's first day or moment that can.
  */
 export function startField(
-  config: { startColumn?: unknown },
+  config: Pick<ViewConfig, "startColumn">,
   columns: readonly CatalogColumn[],
 ): CatalogColumn | undefined {
   const dated = columns.filter(canDateBy);
@@ -85,7 +85,7 @@ export function startField(
 
 /** Where a timeline's bars end: the field its view names, while it can. */
 export function endField(
-  config: { endColumn?: unknown },
+  config: Pick<ViewConfig, "endColumn">,
   columns: readonly CatalogColumn[],
 ): CatalogColumn | undefined {
   return columns

@@ -568,57 +568,180 @@ export function filterNamesGone(
     : false;
 }
 
-/** Column names a view config references, for validating against the catalog. */
-export function viewConfigColumns(config: ViewConfig): string[] {
-  const names = new Set<string>();
-  const add = (name: string | undefined): void => {
-    if (name) names.add(name);
+/** How one setting of a view names fields. */
+type FieldNaming<Value> = {
+  names(value: Value): Iterable<string>;
+  /** The setting without those fields; undefined once it says nothing. */
+  without(value: Value, gone: ReadonlySet<string>): Value | undefined;
+  /** It says how a field shows, where it is there, and needs none to be. */
+  display?: true;
+};
+
+const oneField: FieldNaming<string> = {
+  names: (name) => (name === "" ? [] : [name]),
+  without: (name, gone) => (gone.has(name) ? undefined : name),
+};
+
+const fieldList: FieldNaming<string[]> = {
+  names: (list) => list,
+  without: (list, gone) => list.filter((name) => !gone.has(name)),
+};
+
+function eachOnAField<Item extends { column: string }>(): FieldNaming<Item[]> {
+  return {
+    names: (items) => items.map((item) => item.column),
+    without: (items, gone) => items.filter((item) => !gone.has(item.column)),
   };
-  const addFilter = (group: FilterGroup | undefined): void => {
-    for (const node of group?.conditions ?? []) {
-      if ("conjunction" in node) {
-        addFilter(node);
-      } else {
-        names.add(node.column);
-      }
-    }
-  };
-  addFilter(config.filter);
-  for (const sort of config.sort ?? []) add(sort.column);
-  for (const group of config.groupBy ?? []) add(group.column);
-  for (const rule of config.color?.rules ?? []) addFilter(rule.filter);
-  add(config.color?.column);
-  for (const rule of config.format ?? []) {
-    for (const name of formatRuleColumns(rule)) add(name);
-  }
-  for (const name of [
-    config.stackColumn,
-    config.coverColumn,
-    config.titleColumn,
-    config.startColumn,
-    config.endColumn,
-    config.colorColumn,
-    config.placeColumn,
-    config.latitudeColumn,
-    config.longitudeColumn,
-    config.parentColumn,
-    config.dependencyColumn,
-  ]) {
-    add(name);
-  }
-  for (const name of config.cardFields ?? []) add(name);
-  for (const field of config.form?.fields ?? []) {
-    add(field.column);
-    addFilter(field.showIf);
-  }
-  return [...names];
 }
 
-function stripFilter(
-  group: FilterGroup | undefined,
-  name: string,
-): FilterGroup | undefined {
-  return group && filterKeeping(group, (column) => column !== name);
+function byField<Value>(): FieldNaming<Record<string, Value>> {
+  return {
+    names: (entries) => Object.keys(entries),
+    without: (entries, gone) =>
+      Object.fromEntries(
+        Object.entries(entries).filter(([name]) => !gone.has(name)),
+      ),
+    display: true,
+  };
+}
+
+/**
+ * Which fields each setting names. A setting added to `shape` says it here,
+ * or the compiler refuses it: what checks a view against its table, takes a
+ * field out of it, or hides one from a reader goes by this table alone.
+ */
+const FIELD_NAMING: {
+  [K in keyof Shape]: FieldNaming<z.infer<Shape[K]>> | null;
+} = {
+  filter: {
+    names: filterColumnNames,
+    without: (filter, gone) => {
+      const left = filterKeeping(filter, (name) => !gone.has(name));
+      const [only, ...others] = left.conditions;
+      if (!only) return undefined;
+      // A group that holds one group alone reads as that group.
+      return others.length === 0 && "conjunction" in only ? only : left;
+    },
+  },
+  filtersDisabled: null,
+  sort: eachOnAField(),
+  groupBy: eachOnAField(),
+  search: null,
+  fieldOrder: { ...fieldList, display: true },
+  hiddenFields: { ...fieldList, display: true },
+  columnWidths: byField(),
+  frozenColumns: null,
+  rowHeight: null,
+  aggregations: byField(),
+  color: {
+    names: (color) => [
+      ...(color.rules ?? []).flatMap((rule) => filterColumnNames(rule.filter)),
+      ...(color.column ? [color.column] : []),
+    ],
+    without: (color, gone) => ({
+      ...color,
+      ...(color.column && gone.has(color.column)
+        ? { column: undefined, mode: "none" as const }
+        : {}),
+      rules: color.rules
+        ?.map((rule) => ({
+          ...rule,
+          filter: filterKeeping(rule.filter, (name) => !gone.has(name)),
+        }))
+        .filter((rule) => rule.filter.conditions.length > 0),
+    }),
+  },
+  format: {
+    names: (rules) => rules.flatMap((rule) => [...formatRuleColumns(rule)]),
+    without: (rules, gone) => {
+      const kept = rules.filter((rule) =>
+        formatRuleColumns(rule).every((name) => !gone.has(name)),
+      );
+      return kept.length > 0 ? kept : undefined;
+    },
+  },
+  stackColumn: oneField,
+  hideEmptyStacks: null,
+  coverColumn: oneField,
+  coverFit: null,
+  titleColumn: oneField,
+  cardFields: fieldList,
+  startColumn: oneField,
+  endColumn: oneField,
+  colorColumn: oneField,
+  timelineScale: null,
+  collapsedStacks: null,
+  description: null,
+  placeColumn: oneField,
+  latitudeColumn: oneField,
+  longitudeColumn: oneField,
+  parentColumn: oneField,
+  dependencyColumn: oneField,
+  form: {
+    names: (form) =>
+      (form.fields ?? []).flatMap((field) => [
+        field.column,
+        ...(field.showIf ? filterColumnNames(field.showIf) : []),
+      ]),
+    without: (form, gone) => ({
+      ...form,
+      fields: form.fields
+        ?.filter((field) => !gone.has(field.column))
+        .map((field) => ({
+          ...field,
+          // A condition on a field deleted for good stays: it hides its
+          // field until it is set again (`visibleFormFields`).
+          showIf:
+            field.showIf &&
+            filterKeeping(
+              field.showIf,
+              (name) => name === REMOVED_FIELD || !gone.has(name),
+            ),
+        })),
+    }),
+  },
+};
+
+/** Each setting a view holds that names fields, with how it names them. */
+function namingSettings(
+  config: ViewConfig,
+): Array<{ key: keyof Shape; value: unknown; naming: FieldNaming<unknown> }> {
+  return (
+    Object.entries(FIELD_NAMING) as Array<
+      [keyof Shape, FieldNaming<unknown> | null]
+    >
+  ).flatMap(([key, naming]) => {
+    const value: unknown = config[key];
+    return naming && value !== undefined ? [{ key, value, naming }] : [];
+  });
+}
+
+/**
+ * The fields a view reads or is arranged by, for validating against the
+ * catalog: an order, a width or a footer may name one that is gone.
+ */
+export function viewConfigColumns(config: ViewConfig): string[] {
+  return [
+    ...new Set(
+      namingSettings(config).flatMap(({ value, naming }) =>
+        naming.display ? [] : [...naming.names(value)],
+      ),
+    ),
+  ];
+}
+
+/** A view configuration without any reference to the fields `gone`. */
+function withoutFields(
+  config: ViewConfig,
+  gone: ReadonlySet<string>,
+): ViewConfig {
+  const next: Record<string, unknown> = { ...config };
+  for (const { key, value, naming } of namingSettings(config)) {
+    const left = naming.without(value, gone);
+    if (left === undefined) Reflect.deleteProperty(next, key);
+    else next[key] = left;
+  }
+  return normalizeViewConfig(next);
 }
 
 /** Removes every reference to a deleted column from a view configuration. */
@@ -626,86 +749,7 @@ export function stripColumnFromConfig(
   config: ViewConfig,
   name: string,
 ): ViewConfig {
-  const next: ViewConfig = { ...config };
-  next.filter = stripFilter(config.filter, name);
-  if (next.filter && next.filter.conditions.length === 0) delete next.filter;
-  // A group that holds one group alone reads as that group.
-  const only =
-    next.filter?.conditions.length === 1 && next.filter.conditions[0];
-  if (only && "conjunction" in only) next.filter = only;
-  if (config.sort)
-    next.sort = config.sort.filter((sort) => sort.column !== name);
-  if (config.groupBy)
-    next.groupBy = config.groupBy.filter((group) => group.column !== name);
-  if (config.fieldOrder)
-    next.fieldOrder = config.fieldOrder.filter((item) => item !== name);
-  if (config.hiddenFields)
-    next.hiddenFields = config.hiddenFields.filter((item) => item !== name);
-  if (config.cardFields)
-    next.cardFields = config.cardFields.filter((item) => item !== name);
-  if (config.columnWidths) {
-    next.columnWidths = Object.fromEntries(
-      Object.entries(config.columnWidths).filter(([key]) => key !== name),
-    );
-  }
-  if (config.aggregations) {
-    next.aggregations = Object.fromEntries(
-      Object.entries(config.aggregations).filter(([key]) => key !== name),
-    );
-  }
-  if (config.color) {
-    next.color = {
-      ...config.color,
-      ...(config.color.column === name
-        ? { column: undefined, mode: "none" as const }
-        : {}),
-      rules: config.color.rules
-        ?.map((rule) => ({ ...rule, filter: stripFilter(rule.filter, name) }))
-        .filter(
-          (rule): rule is { filter: FilterGroup; color: typeof rule.color } =>
-            Boolean(rule.filter?.conditions.length),
-        ),
-    };
-  }
-  if (config.format) {
-    const kept = config.format.filter(
-      (rule) => !formatRuleColumns(rule).includes(name),
-    );
-    if (kept.length > 0) next.format = kept;
-    else delete next.format;
-  }
-  for (const key of [
-    "stackColumn",
-    "coverColumn",
-    "titleColumn",
-    "startColumn",
-    "endColumn",
-    "colorColumn",
-    "placeColumn",
-    "latitudeColumn",
-    "longitudeColumn",
-    "parentColumn",
-    "dependencyColumn",
-  ] as const) {
-    if (next[key] === name) Reflect.deleteProperty(next, key);
-  }
-  if (config.form?.fields) {
-    next.form = {
-      ...config.form,
-      fields: config.form.fields
-        .filter((field) => field.column !== name)
-        .map((field) => ({
-          ...field,
-          // A condition on a field deleted for good stays: it hides its
-          // field until it is set again (`visibleFormFields`).
-          showIf:
-            name === REMOVED_FIELD
-              ? field.showIf
-              : stripFilter(field.showIf, name),
-        })),
-    };
-  }
-  return normalizeViewConfig(next);
+  return withoutFields(config, new Set([name]));
 }
 
 /**
@@ -721,41 +765,49 @@ export function forgetColumnInConfig(
   config: ViewConfig,
   name: string,
 ): ViewConfig {
-  const { filter, ...others } = config;
-  const painted = rulesWithout(config.format, name);
-  const rest = painted ? { ...others, format: painted } : others;
-  const fields = rest.form?.fields;
-  const marked: ViewConfig =
-    rest.form && fields
-      ? {
-          ...rest,
-          form: {
-            ...rest.form,
-            fields: fields.map((field) =>
-              field.showIf
-                ? {
-                    ...field,
-                    showIf: filterRenaming(field.showIf, name, REMOVED_FIELD),
-                  }
-                : field,
-            ),
-          },
-        }
-      : rest;
-  const next = stripColumnFromConfig(marked, name);
-  return filter
-    ? { ...next, filter: filterRenaming(filter, name, REMOVED_FIELD) }
-    : next;
+  return forgetFields(config, new Set([name]));
 }
 
-/** Format rules that no longer paint `name`; one that painted it alone goes. */
+function forgetFields(
+  config: ViewConfig,
+  gone: ReadonlySet<string>,
+): ViewConfig {
+  const marked = (filter: FilterGroup) =>
+    [...gone].reduce(
+      (next, name) => filterRenaming(next, name, REMOVED_FIELD),
+      filter,
+    );
+  const { filter, ...rest } = config;
+  const next = withoutFields(
+    {
+      ...rest,
+      ...(rest.format ? { format: rulesWithout(rest.format, gone) } : {}),
+      ...(rest.form?.fields
+        ? {
+            form: {
+              ...rest.form,
+              fields: rest.form.fields.map((field) =>
+                field.showIf
+                  ? { ...field, showIf: marked(field.showIf) }
+                  : field,
+              ),
+            },
+          }
+        : {}),
+    },
+    gone,
+  );
+  return filter ? { ...next, filter: marked(filter) } : next;
+}
+
+/** Format rules that no longer paint `gone`; one that painted only them goes. */
 function rulesWithout(
-  rules: readonly FormatRule[] | undefined,
-  name: string,
-): FormatRule[] | undefined {
-  return rules?.flatMap((rule) => {
+  rules: readonly FormatRule[],
+  gone: ReadonlySet<string>,
+): FormatRule[] {
+  return rules.flatMap((rule) => {
     if (rule.fields === "row") return [rule];
-    const fields = rule.fields.filter((field) => field !== name);
+    const fields = rule.fields.filter((field) => !gone.has(field));
     return fields.length > 0 ? [{ ...rule, fields }] : [];
   });
 }
@@ -785,13 +837,10 @@ export function viewConfigWithin(
   config: ViewConfig,
   known: ReadonlySet<string>,
 ): ViewConfig {
-  let next = config;
-  for (const name of namedFields(config)) {
-    if (!known.has(name) && name !== REMOVED_FIELD) {
-      next = forgetColumnInConfig(next, name);
-    }
-  }
-  return next;
+  const gone = [...namedFields(config)].filter(
+    (name) => !known.has(name) && name !== REMOVED_FIELD,
+  );
+  return gone.length > 0 ? forgetFields(config, new Set(gone)) : config;
 }
 
 /**
@@ -803,11 +852,8 @@ export function pruneViewConfig(
   config: ViewConfig,
   known: ReadonlySet<string>,
 ): ViewConfig {
-  let next = config;
-  for (const name of namedFields(config)) {
-    if (!known.has(name)) next = stripColumnFromConfig(next, name);
-  }
-  return next;
+  const gone = [...namedFields(config)].filter((name) => !known.has(name));
+  return gone.length > 0 ? withoutFields(config, new Set(gone)) : config;
 }
 
 /**
@@ -854,13 +900,11 @@ export function viewConfigShown(
 
 /** Every field a view's settings name, those of display included. */
 function namedFields(config: ViewConfig): Set<string> {
-  return new Set([
-    ...viewConfigColumns(config),
-    ...(config.fieldOrder ?? []),
-    ...(config.hiddenFields ?? []),
-    ...Object.keys(config.columnWidths ?? {}),
-    ...Object.keys(config.aggregations ?? {}),
-  ]);
+  return new Set(
+    namingSettings(config).flatMap(({ value, naming }) => [
+      ...naming.names(value),
+    ]),
+  );
 }
 
 /**

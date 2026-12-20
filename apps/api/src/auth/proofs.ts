@@ -8,12 +8,12 @@
  * lock and is on the sign-in trail. A right one clears nothing: only a
  * sign-in does, which proves every factor the account has.
  */
-import { AppError } from "@anygriddb/core";
+import { AppError, type ProofPurpose } from "@anygriddb/core";
 import { actingUserId } from "../data/acting-context.js";
 import { readGateSettings } from "../settings.js";
 import type { Context } from "../trpc/context.js";
 import { verifyPassword } from "./argon2.js";
-import { type ProofPurpose, recordAuthEvent } from "./auth-events.js";
+import { recordAuthEvent } from "./auth-events.js";
 import { inTurn } from "./guess-turns.js";
 import { alertLock } from "./lock-alerts.js";
 import { countFailure, lockOf } from "./lockout.js";

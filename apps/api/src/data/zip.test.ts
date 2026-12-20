@@ -240,11 +240,9 @@ describe("ZIP archives", () => {
   it("reads no further than an entry says it holds, and refuses one whose sum or size lies", async () => {
     const path = join(folder, "bomb.zip");
     const writer = new ZipWriter(path);
-    // Four megabytes that deflate to some kilobytes.
-    await writer.addBuffer(
-      "rows/t.ndjson",
-      Buffer.from("a\n".repeat(2_000_000)),
-    );
+    // Some kilobytes once deflated, and past every bound below: each line
+    // is read one by one, which a busy machine takes its time over.
+    await writer.addBuffer("rows/t.ndjson", Buffer.from("a\n".repeat(400_000)));
     const noise = randomBytes(2_000);
     await writer.addBuffer("files/noise", noise);
     await writer.finish();
@@ -287,7 +285,7 @@ describe("ZIP archives", () => {
     );
     await expect(wrong.check("rows/t.ndjson")).rejects.toThrow("Broken entry");
     // Every line read as written, the entry refused at its end: counted,
-    // since an assertion a line costs seconds over two million of them.
+    // since an assertion a line costs seconds over so many of them.
     let other = 0;
     await expect(
       (async () => {

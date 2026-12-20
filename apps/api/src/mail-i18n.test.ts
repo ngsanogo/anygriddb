@@ -1,4 +1,4 @@
-import { INSTANCE_DEFAULTS } from "@anygriddb/core";
+import { INSTANCE_DEFAULTS, LOCALES } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
 import { EN, FR } from "./mail.test-helpers.js";
 import {
@@ -77,11 +77,11 @@ describe("invitationMail", () => {
     const body = invitationMailBody(EN, {
       inviterName: "Ada",
       link: "https://app.example/invite/token",
-      expiresDate: "2026-12-01",
+      expiresAt: new Date("2026-12-01T10:15:00Z"),
     });
     expect(body).toContain("Ada");
     expect(body).toContain("https://app.example/invite/token");
-    expect(body).toContain("2026-12-01");
+    expect(body).toContain("expires on 1 December 2026 at 10:15 UTC");
   });
 });
 
@@ -110,6 +110,31 @@ describe("security mails", () => {
     expect(securityMailBody(FR, { ...notice, until: null })).toContain(
       "jusqu’à ce qu’un administrateur le déverrouille",
     );
+  });
+
+  it("says each of them in every language the app speaks, its own words", () => {
+    const notices = [
+      { kind: "locked", failures: 10, until },
+      { kind: "locked", failures: 10, until: null },
+      { kind: "password_changed" },
+      { kind: "factors_removed" },
+      { kind: "factor_added", method: "totp" },
+      { kind: "factor_added", method: "webauthn" },
+      { kind: "factor_added", method: "email" },
+      { kind: "sso_linked" },
+      { kind: "inactive_soon", disableAt: until, days: 90 },
+      { kind: "inactive_disabled", days: 90 },
+    ] as const;
+    for (const notice of notices) {
+      const said = LOCALES.map((locale) => {
+        const voice = mailVoice(INSTANCE_DEFAULTS, locale);
+        const body = securityMailBody(voice, notice);
+        expect(body, locale).toContain("AnyGridDB");
+        expect(body, locale).not.toMatch(/undefined|null|\$\{/);
+        return body;
+      });
+      expect(new Set(said).size, notice.kind).toBe(LOCALES.length);
+    }
   });
 
   it("warns of a changed password and removed factors", () => {
@@ -242,10 +267,10 @@ describe("the instance's voice (ADR 0072)", () => {
     const body = invitationMailBody(mailVoice(settings), {
       inviterName: "Ada",
       link: "https://app.example/invite/token",
-      expiresDate: "2026-12-01",
+      expiresAt: new Date("2026-12-12T10:15:00Z"),
     });
     expect(body).toBe(
-      "Ada vous invite sur Registre.\n\nRéservé au personnel de l’étude.\n\nhttps://app.example/invite/token\n\nLe lien expire le 2026-12-01.",
+      "Ada vous invite sur Registre.\n\nRéservé au personnel de l’étude.\n\nhttps://app.example/invite/token\n\nLe lien expire le 12 décembre 2026 à 10:15 UTC.",
     );
   });
 });

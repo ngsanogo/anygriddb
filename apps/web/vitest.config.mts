@@ -1,9 +1,14 @@
+import { lingui } from "@lingui/vite-plugin";
 import babel from "@rolldown/plugin-babel";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  // Modules under test use Lingui's macros: compile them as the app does.
-  plugins: [babel({ plugins: ["@lingui/babel-plugin-lingui-macro"] })],
+  // Modules under test use Lingui's macros, and its catalogs: compile them
+  // as the app does.
+  plugins: [
+    babel({ plugins: ["@lingui/babel-plugin-lingui-macro"] }),
+    lingui({ failOnCompileError: true }),
+  ],
   oxc: { jsx: { runtime: "automatic" } },
   test: {
     environment: "node",

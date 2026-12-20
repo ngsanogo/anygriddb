@@ -221,7 +221,7 @@ function DrawnChart(props: ChartProps) {
           ? binLabels(
               props.data.bounds,
               props.data.categories.length,
-              i18n.locale,
+              intlLocale(i18n.locale),
             )
           : props.data.categories.map((key) =>
               keyLabel(key, props.data.keyTypes.category, props.data.period),

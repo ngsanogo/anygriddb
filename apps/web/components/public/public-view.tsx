@@ -1,5 +1,4 @@
 import {
-  type FilterGroup,
   formWindowNeverOpens,
   rowError,
   rowFormat,
@@ -16,7 +15,7 @@ import {
   SkeletonRows,
 } from "@anygriddb/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useEffect, useState, type SubmitEvent } from "react";
 import { trpc, useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
@@ -25,19 +24,9 @@ import { formatClass } from "../table/cell-format";
 import { drawnFields } from "../views/card-fields";
 import { formPrefill } from "../views/form-prefill";
 import { formRedirectAfterSubmit } from "../views/form-redirect";
-import { FormFiles } from "../views/form-files";
-import { formFileUrl, sendFile, type SentFile } from "../../lib/send-file";
-import { readFormAnswers } from "../views/form-answers";
-import {
-  describedBy,
-  FormField,
-  formFieldIds,
-  FormProblems,
-  focusFormField,
-  useAnswerProblemText,
-} from "../views/form-field";
-import { FieldInput, FORM_TIME_ZONE, formKinds } from "../views/form-view";
-import { blankAnswer, editingOf } from "../fields/field-editing";
+import { formFileUrl, sendFile } from "../../lib/send-file";
+import type { FormConfig } from "../views/form-view";
+import { editingOf } from "../fields/field-editing";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
@@ -46,33 +35,15 @@ import { AboutButton } from "../shell/about-dialog";
 import { SortHeader } from "../sort-header";
 import { LoadFailed } from "../shell/load-failed";
 import { ShareOpened, useShareAccess } from "./share-access";
-import { readingIn } from "../../lib/cell-reading";
 import { useLocale } from "../../lib/i18n";
 import { intlLocale } from "../../lib/format";
 import { useNarrowScreen } from "../../lib/narrow-screen";
+import { AnswerFields, AnswerSaved } from "../views/answer-fields";
+import { FORM_TIME_ZONE, formKinds } from "../views/form-answers";
+import { useAnswers } from "../views/use-answers";
 
 const NO_PEOPLE: ReadonlyMap<string, Collaborator> = new Map();
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-type FormField = {
-  column: string;
-  label?: string;
-  description?: string;
-  required?: boolean;
-  hidden?: boolean;
-  showIf?: FilterGroup;
-};
-type FormConfig = {
-  title?: string;
-  description?: string;
-  submitLabel?: string;
-  successMessage?: string;
-  redirectUrl?: string;
-  allowAnother?: boolean;
-  openFrom?: string;
-  openUntil?: string;
-  fields?: FormField[];
-};
 
 /**
  * What a form says in place of its fields outside the time it takes
@@ -140,26 +111,18 @@ function PublicForm({
       ),
     ),
   );
-  const [values, setValues] = useState<
-    Record<string, string | string[] | boolean>
-  >(() => prefill.values);
-  // The files each attachment field sent, shown by name; the answer names
-  // their keys (`values`).
-  const [sent, setSent] = useState<Record<string, SentFile[]>>({});
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const fieldOf = (name: string) =>
     form.fields?.find((field) => field.column === name);
-  // A changed answer clears what the last submit said about the answers.
-  // What is wrong with each answer, by its field, once the form was sent.
-  const [problems, setProblems] = useState<Record<string, string>>({});
-  const problemText = useAnswerProblemText();
-  const answer = (name: string, value: string | string[] | boolean) => {
-    setError("");
-    setValues((current) => ({ ...current, [name]: value }));
-    setProblems(({ [name]: _gone, ...rest }) => rest);
-  };
+  const answers = useAnswers({
+    given: prefill.values,
+    hidden: prefill.hidden,
+    locale,
+    // What the last try said is old.
+    onAnswer: () => setError(""),
+  });
   // Fields hidden by their condition are not shown, required, or sent;
   // the server decides the same way.
   const visible = new Set(
@@ -167,44 +130,31 @@ function PublicForm({
       form.fields?.length
         ? form.fields
         : columns.map((column) => ({ column: column.name })),
-      values,
+      answers.values,
       { kinds: formKinds(columns), timeZone: FORM_TIME_ZONE },
     ),
   );
   // Nobody's people are shown to a stranger: a link asks for none.
-  const usable = columns.filter(
-    (column) =>
-      editingOf(column.fieldType).by !== "people" && visible.has(column.name),
-  );
+  const usable = columns
+    .filter(
+      (column) =>
+        editingOf(column.fieldType).by !== "people" && visible.has(column.name),
+    )
+    .map((column) => {
+      const field = fieldOf(column.name);
+      return {
+        column,
+        label: field?.label || column.label,
+        description: field?.description || column.description,
+        required: field?.required === true,
+      };
+    });
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     setError("");
-    const read = readFormAnswers(
-      usable.map((column) => ({
-        column,
-        label: fieldOf(column.name)?.label || column.label,
-        required: fieldOf(column.name)?.required === true,
-      })),
-      values,
-      // What a link filled is not in the reader's language.
-      { reading: readingIn(locale), given: prefill.values },
-    );
     // A field the link fills and hides is not drawn: it is said at the foot.
-    const drawn = read.problems.filter(
-      (problem) => !prefill.hidden.has(problem.column),
-    );
-    const hidden = read.problems.find((problem) =>
-      prefill.hidden.has(problem.column),
-    );
-    setProblems(
-      Object.fromEntries(
-        drawn.map((problem) => [problem.column, problemText(problem)]),
-      ),
-    );
-    if (hidden) setError(problemText(hidden));
-    if (drawn[0]) focusFormField(drawn[0].column);
-    if (read.problems.length > 0) return;
-    const out = read.values;
+    const out = answers.read(usable, setError);
+    if (!out) return;
     setBusy(true);
     try {
       await trpc.share.submit.mutate({
@@ -215,31 +165,21 @@ function PublicForm({
       });
       if (formRedirectAfterSubmit(form.redirectUrl)) return;
       setDone(true);
-      setValues(prefill.values);
-      setSent({});
+      answers.clear();
     } catch (cause) {
       setError(errorText(cause));
     } finally {
       setBusy(false);
     }
   }
-  const drawn = usable.filter((column) => !prefill.hidden.has(column.name));
+  const drawn = usable.filter(({ column }) => !prefill.hidden.has(column.name));
   if (done) {
     return (
-      <div
-        role="status"
-        tabIndex={-1}
-        ref={(node) => node?.focus()}
-        className="flex flex-col items-center gap-3 py-10 text-center"
-      >
-        <CheckCircle2 className="h-10 w-10 text-primary" aria-hidden />
-        <p>{form.successMessage || t`Thank you, your response was saved.`}</p>
-        {form.allowAnother !== false ? (
-          <Button variant="outline" onClick={() => setDone(false)}>
-            {t`Submit another response`}
-          </Button>
-        ) : null}
-      </div>
+      <AnswerSaved
+        form={form}
+        className="py-10"
+        onAnother={() => setDone(false)}
+      />
     );
   }
   if (drawn.length === 0 && prefill.hidden.size === 0) {
@@ -251,64 +191,19 @@ function PublicForm({
   }
   return (
     <form className="mt-6 flex flex-col gap-4" noValidate onSubmit={submit}>
-      {drawn.map((column) => {
-        const field = fieldOf(column.name);
-        return (
-          <FormField
-            key={column.name}
-            name={column.name}
-            label={field?.label || column.label}
-            description={field?.description || column.description}
-            required={Boolean(field?.required)}
-            labelClassName="text-sm text-foreground"
-            error={ownValue(problems, column.name)}
-          >
-            {column.fieldType === "attachment" ? (
-              <FormFiles
-                id={formFieldIds(column.name).id}
-                labelId={formFieldIds(column.name).label}
-                descriptionId={describedBy(
-                  column.name,
-                  Boolean(field?.description || column.description),
-                  Boolean(ownValue(problems, column.name)),
-                )}
-                required={field?.required === true}
-                files={ownValue(sent, column.name) ?? []}
-                onChange={(files) => {
-                  setSent((current) => ({
-                    ...current,
-                    [column.name]: files,
-                  }));
-                  answer(
-                    column.name,
-                    files.map((file) => file.key),
-                  );
-                }}
-                send={(file) =>
-                  sendFile(
-                    formFileUrl(token, column.name),
-                    file,
-                    access ? { "x-share-access": access } : undefined,
-                  )
-                }
-              />
-            ) : (
-              <FieldInput
-                column={column}
-                required={field?.required === true}
-                described={Boolean(field?.description || column.description)}
-                invalid={Boolean(ownValue(problems, column.name))}
-                people={NO_PEOPLE}
-                value={
-                  ownValue(values, column.name) ?? blankAnswer(column.fieldType)
-                }
-                onChange={(value) => answer(column.name, value)}
-              />
-            )}
-          </FormField>
-        );
-      })}
-      <FormProblems count={Object.keys(problems).length} />
+      <AnswerFields
+        asked={drawn}
+        answers={answers}
+        people={NO_PEOPLE}
+        labelClassName="text-sm text-foreground"
+        send={(column, file) =>
+          sendFile(
+            formFileUrl(token, column.name),
+            file,
+            access ? { "x-share-access": access } : undefined,
+          )
+        }
+      />
       {error ? (
         <p role="alert" className="text-sm text-danger">
           {error}
@@ -700,11 +595,7 @@ export function PublicView({ token }: { token: string }) {
       {(data, access) => {
         const columns = data.columns as unknown as CatalogColumn[];
         const viewType = data.view.viewType;
-        const config = data.view.config as {
-          form?: FormConfig;
-          titleColumn?: string;
-          cardFields?: string[];
-        };
+        const { config } = data.view;
         return (
           <main className="flex h-screen flex-col">
             <header className="flex items-center gap-2 border-b border-border bg-card px-4 py-3">

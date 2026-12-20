@@ -16,6 +16,7 @@ import type {
 import { LoadFailed } from "../shell/load-failed";
 import { EmptyState, NotebookPage } from "../shell/notebook-page";
 import { NotShared } from "../shell/not-shared";
+import { fieldTakesChanges } from "./cell-lets";
 import { tableRights } from "./table-rights";
 
 /** What a page of a table that is not one of its views reads of it. */
@@ -72,7 +73,7 @@ export function TablePage(props: {
   const rights = tableRights({
     role,
     external: table.external,
-    hasSide: table.columns.some((column) => column.side),
+    takesChanges: table.columns.some(fieldTakesChanges),
     sorted: false,
   });
   const back = (

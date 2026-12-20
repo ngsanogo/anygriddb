@@ -10,6 +10,7 @@ import {
   isIsoDateTime,
   utcMillis,
 } from "./iso-date";
+import type { Locale } from "./locales";
 
 /** What separates a number's decimals where the text was written. */
 export type DecimalMark = "." | ",";
@@ -121,32 +122,44 @@ export function isAmbiguousPoint(text: string): boolean {
   return text.includes(".") && ONE_GROUP_BY_POINT.test(signedBody(text).body);
 }
 
+/**
+ * The months as people write them in each language the app speaks, without
+ * their accents: the name, then its short forms. One entry a month.
+ */
+const MONTH_NAMES: Record<Locale, readonly string[]> = {
+  en: [
+    ...["january jan", "february feb", "march mar", "april apr"],
+    ...["may", "june jun", "july jul", "august aug"],
+    ...["september sep sept", "october oct", "november nov", "december dec"],
+  ],
+  fr: [
+    ...["janvier janv", "fevrier fevr fev", "mars", "avril avr"],
+    ...["mai", "juin", "juillet juil", "aout"],
+    ...["septembre sept", "octobre oct", "novembre nov", "decembre dec"],
+  ],
+  de: [
+    ...["januar jan", "februar feb", "marz mar mrz", "april apr"],
+    ...["mai", "juni jun", "juli jul", "august aug"],
+    ...["september sep sept", "oktober okt", "november nov", "dezember dez"],
+  ],
+  es: [
+    ...["enero ene", "febrero feb", "marzo mar", "abril abr"],
+    ...["mayo may", "junio jun", "julio jul", "agosto ago"],
+    ...["septiembre setiembre sep sept", "octubre oct", "noviembre nov"],
+    ...["diciembre dic"],
+  ],
+  pt: [
+    ...["janeiro jan", "fevereiro fev", "marco mar", "abril abr"],
+    ...["maio mai", "junho jun", "julho jul", "agosto ago"],
+    ...["setembro set", "outubro out", "novembro nov", "dezembro dez"],
+  ],
+};
+
 const MONTHS = new Map<string, number>(
-  (
-    [
-      // English, French, German, Spanish, Portuguese, without their accents.
-      ["january jan", "janvier janv", "januar", "enero ene", "janeiro"],
-      ["february feb", "fevrier fevr fev", "februar", "febrero", "fevereiro"],
-      ["march mar", "mars", "marz mrz", "marzo", "marco"],
-      ["april apr", "avril avr", "abril abr"],
-      ["may", "mai", "mayo", "maio"],
-      ["june jun", "juin", "juni", "junio", "junho"],
-      ["july jul", "juillet juil", "juli", "julio", "julho"],
-      ["august aug", "aout", "agosto ago"],
-      [
-        "september sep sept",
-        "septembre",
-        "septiembre setiembre",
-        "setembro set",
-      ],
-      ["october oct", "octobre", "oktober okt", "octubre", "outubro out"],
-      ["november nov", "novembre", "noviembre", "novembro"],
-      ["december dec", "decembre", "dezember dez", "diciembre dic", "dezembro"],
-    ] as const
-  ).flatMap((names, index) =>
-    names
-      .flatMap((language) => language.split(" "))
-      .map((name): [string, number] => [name, index + 1]),
+  Object.values(MONTH_NAMES).flatMap((months) =>
+    months.flatMap((names, index) =>
+      names.split(" ").map((name): [string, number] => [name, index + 1]),
+    ),
   ),
 );
 
@@ -180,7 +193,7 @@ function bothReadings(numbers: RegExpExecArray): {
 
 /**
  * The day a text writes, with a year of four digits: in numbers, or with
- * the month's name in English, French, German, Spanish, or Portuguese.
+ * the month's name in any language the app speaks.
  * `order` is what the field or the reader declares, and is followed.
  * Without one, a text with a single valid reading has that one, and
  * `03/04/2026`, which has two, has none.

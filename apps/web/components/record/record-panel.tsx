@@ -63,8 +63,7 @@ import { CellValueView, UntickedBox } from "../fields/cell-value";
 import { formatClass } from "../table/cell-format";
 import { booleanAppearance } from "../fields/field-appearance";
 import { FieldIcon } from "../fields/field-meta";
-import { isEditableColumn } from "../grid/grid-clipboard";
-import { isEditableLink } from "../grid/grid-links";
+import { cellLets } from "../table/cell-lets";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { useTable } from "../table/table-context";
@@ -75,7 +74,7 @@ import { usePanelFocus } from "./panel-focus";
 import { panelDrawing } from "./panel-value";
 import { printAlone } from "../../lib/print-alone";
 import { RowStatus, useSubmitRow, useSubmitRowLabel } from "./row-status";
-import { canSubmitRow, rowLets } from "./row-status-model";
+import { canSubmitRow } from "./row-status-model";
 import { useTableCircuit } from "./use-table-circuit";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
@@ -144,10 +143,6 @@ function FieldRow({
   const files = column.holds === "files" ? attachmentList(value) : [];
   // A field the reader sees on other rows and not on this one (ADR 0144).
   const hiddenHere = rowHidden(row, column.name);
-  const canEditField =
-    editable &&
-    !hiddenHere &&
-    (isEditableColumn(column) || isEditableLink(column));
   // A checkbox is ticked by a click on it, and opens no editor.
   const ticks = editingOf(column.fieldType).by === "checkbox";
   const toggle = () =>
@@ -187,13 +182,13 @@ function FieldRow({
           asTitle
             ? "text-title leading-tight font-semibold break-words"
             : "text-sm",
-          canEditField && "cursor-text hover:border-border",
+          editable && "cursor-text hover:border-border",
           !editing && formatClass(table.formatOf?.(row, column.name)),
           editing && !opensPanel(column.fieldType) && "h-9",
           takesLines(column.fieldType) && editing && "h-40",
         )}
         onClick={() => {
-          if (!canEditField || editing) return;
+          if (!editable || editing) return;
           if (ticks) {
             toggle();
             return;
@@ -201,7 +196,7 @@ function FieldRow({
           setEditing(true);
         }}
       >
-        {canEditField && !editing ? (
+        {editable && !editing ? (
           ticks ? (
             <button
               ref={editButton}
@@ -928,20 +923,9 @@ export function RecordPanel({
   const hidden = table.table.columns.filter(
     (column) => !visible.has(column.name),
   );
-  const external = table.table.external !== null;
-  // What the row's state lets change (ADR 0124, 0137).
-  const unlocked = (column: CatalogColumn) =>
-    rowLets(row, table.states, { fields: [column.name] });
-  // A client's row is edited only where an administrator enabled it.
-  const editable =
-    grants(table.role, "rows.write") &&
-    (table.table.external?.writes.update ?? true);
-  // A client's inverse link writes the other table (ADR 0006): it takes
-  // changes when that table does, whatever this one allows.
+  const mayWrite = grants(table.role, "rows.write");
   const editableField = (column: CatalogColumn) =>
-    unlocked(column) &&
-    (editable ||
-      (external && grants(table.role, "rows.write") && isEditableLink(column)));
+    mayWrite && cellLets(row, column, table.states);
   const panel = (
     <aside
       ref={panelRef}
@@ -1162,7 +1146,7 @@ export function RecordPanel({
               role="tabpanel"
               aria-labelledby={historyTabId}
             >
-              {external ? (
+              {table.table.external ? (
                 <p className="mb-3 text-xs text-muted-foreground">
                   {t`Only changes made in AnyGridDB show here: those of other applications stay in the client's database.`}
                 </p>

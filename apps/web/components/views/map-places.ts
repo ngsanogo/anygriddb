@@ -1,5 +1,5 @@
 import type { FilterGroup } from "@anygriddb/core";
-import type { CatalogColumn } from "../../lib/types";
+import type { CatalogColumn, ViewConfig } from "../../lib/types";
 import { ceilingOf } from "@anygriddb/core";
 
 /** A map shows the places of this many rows at most, and says so past it. */
@@ -23,16 +23,17 @@ export type MapPlaces = {
  * numbers. Otherwise two number fields, chosen or found by name.
  */
 export function placeColumns(
-  config: Record<string, unknown>,
+  config: Pick<
+    ViewConfig,
+    "placeColumn" | "latitudeColumn" | "longitudeColumn"
+  >,
   columns: readonly CatalogColumn[],
 ): MapPlaces {
   const places = columns.filter((column) => column.fieldType === "place");
   const numbers = columns.filter((column) => column.kind === "number");
-  const chosen = (key: string) =>
-    typeof config[key] === "string" ? config[key] : undefined;
   const place =
-    places.find((column) => column.name === chosen("placeColumn"))?.name ??
-    (chosen("latitudeColumn") || chosen("longitudeColumn")
+    places.find((column) => column.name === config.placeColumn)?.name ??
+    (config.latitudeColumn || config.longitudeColumn
       ? undefined
       : places[0]?.name);
   if (place) {
@@ -49,10 +50,10 @@ export function placeColumns(
     numbers,
     place: undefined,
     latitude:
-      chosen("latitudeColumn") ??
+      config.latitudeColumn ??
       numbers.find((column) => /lat/i.test(column.name))?.name,
     longitude:
-      chosen("longitudeColumn") ??
+      config.longitudeColumn ??
       numbers.find((column) => /lon|lng/i.test(column.name))?.name,
   };
 }

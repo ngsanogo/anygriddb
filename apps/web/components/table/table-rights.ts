@@ -24,18 +24,18 @@ export function canEditView(
 /**
  * What a person may do on a table's page, from their role and the table.
  * A client's table is read where it lives, and written only as an
- * administrator enabled it: editing, adding and deleting apart. Fields
- * AnyGridDB added to it are edited even when the client's own are
- * read-only (ADR 0032). The row trash and automations stay with
- * AnyGridDB's own tables. An import writes a client's table only as its
+ * administrator enabled it: editing, adding and deleting apart. A field
+ * AnyGridDB keeps beside it, or a link another table holds, is edited even
+ * when the client's own are read-only (ADR 0006, 0032): its fields say so.
+ * The row trash and automations stay with AnyGridDB's own tables. An import writes a client's table only as its
  * inserts or its updates are enabled.
  */
 export function tableRights(input: {
   role: Grant | null;
   /** A client's table, as far as what an administrator enabled on it. */
   external: Pick<NonNullable<CatalogTable["external"]>, "writes"> | null;
-  /** Whether the table has fields AnyGridDB keeps beside a client's. */
-  hasSide: boolean;
+  /** Whether one of its fields takes changes (`fieldTakesChanges`). */
+  takesChanges: boolean;
   /** Whether the view puts its rows in an order of its own. */
   sorted: boolean;
 }) {
@@ -44,8 +44,7 @@ export function tableRights(input: {
     grants(input.role, permission);
   const own = external === null;
   return {
-    writable:
-      may("rows.write") && (own || external.writes.update || input.hasSide),
+    writable: may("rows.write") && (own || input.takesChanges),
     canAdd: may("rows.write") && (own || external.writes.insert),
     canDelete: may("rows.delete") && (own || external.writes.delete),
     /** Fields, the status circuit (a client's rows have states when a key names them, ADR 0137). */

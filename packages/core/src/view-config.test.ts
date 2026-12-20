@@ -600,6 +600,58 @@ describe("pruneViewConfig", () => {
     expect(pruned.filter?.conditions).toHaveLength(1);
   });
 
+  it("takes several fields out at once as it does one after the other", () => {
+    const config = normalizeViewConfig({
+      filter: {
+        conjunction: "and",
+        conditions: [
+          { column: "a", op: "is", value: "1" },
+          {
+            conjunction: "or",
+            conditions: [
+              { column: "b", op: "is", value: "2" },
+              { column: "c", op: "is", value: "3" },
+            ],
+          },
+        ],
+      },
+      sort: [
+        { column: "a", direction: "asc" },
+        { column: "c", direction: "desc" },
+      ],
+      fieldOrder: ["a", "b", "c"],
+      columnWidths: { a: 100, c: 200 },
+      color: { mode: "select", column: "b" },
+      stackColumn: "a",
+      form: {
+        fields: [
+          {
+            column: "c",
+            showIf: {
+              conjunction: "and",
+              conditions: [{ column: "a", op: "is", value: "1" }],
+            },
+          },
+          { column: "b" },
+        ],
+      },
+    });
+    const left = pruneViewConfig(config, new Set(["c"]));
+    expect(left).toEqual(
+      stripColumnFromConfig(stripColumnFromConfig(config, "a"), "b"),
+    );
+    expect(viewConfigColumns(left)).toEqual(["c"]);
+    expect(left).toMatchObject({
+      filter: {
+        conjunction: "or",
+        conditions: [{ column: "c", op: "is", value: "3" }],
+      },
+      fieldOrder: ["c"],
+      columnWidths: { c: 200 },
+      color: { mode: "none" },
+    });
+  });
+
   it("leaves a config that only names known columns as it was", () => {
     const pruned = pruneViewConfig(config, new Set(["nom", "statut", "gone"]));
     expect(pruned).toEqual(config);

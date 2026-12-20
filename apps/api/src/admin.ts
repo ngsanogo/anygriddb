@@ -6,6 +6,7 @@ import {
   AppError,
   emailDomainAllowed,
   type InstanceCaller,
+  type SignInDetail,
   type InstanceRole,
   labelSchema,
   lockState,
@@ -894,7 +895,7 @@ async function changeInstanceRole(
   db: Database,
   actorId: string,
   input: { userId: string; role: InstanceCaller; held: boolean },
-  detail: string,
+  detail: SignInDetail,
   first?: (tx: AuditTx) => Promise<void>,
 ): Promise<void> {
   if (input.userId === ERASED_USER_ID) {

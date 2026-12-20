@@ -22,14 +22,14 @@ describe("canEditView", () => {
 });
 
 describe("tableRights", () => {
-  const own = { external: null, hasSide: false, sorted: false };
+  const own = { external: null, takesChanges: true, sorted: false };
   const client = (
     writes: Partial<Record<"update" | "insert" | "delete", boolean>>,
   ) => ({
     external: {
       writes: { update: false, insert: false, delete: false, ...writes },
     },
-    hasSide: false,
+    takesChanges: false,
     sorted: false,
   });
   const made = (...permissions: Permission[]) => ({
@@ -89,12 +89,14 @@ describe("tableRights", () => {
     ).toMatchObject({ writable: false, canAdd: false, canDelete: true });
   });
 
-  it("edits the fields AnyGridDB keeps beside a client's read-only ones", () => {
+  it("edits a client's read-only table where one of its fields takes changes", () => {
     expect(
-      tableRights({ role: "editor", ...client({}), hasSide: true }).writable,
+      tableRights({ role: "editor", ...client({}), takesChanges: true })
+        .writable,
     ).toBe(true);
     expect(
-      tableRights({ role: "viewer", ...client({}), hasSide: true }).writable,
+      tableRights({ role: "viewer", ...client({}), takesChanges: true })
+        .writable,
     ).toBe(false);
   });
 

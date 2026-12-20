@@ -14,14 +14,12 @@ import {
   type CellValue,
   type CircuitDefinition,
   type ColumnDefinition,
-  CREATABLE_TYPES,
   dashboardWidgetConfigSchema,
   deriveColumnName,
   type EngineCatalog,
   FAR_ROW_NUMBER,
   type FieldType,
   filterWithin,
-  type FormulaExpr,
   type KeptRowStamp,
   type LinkSelection,
   type MadeNames,
@@ -102,7 +100,7 @@ import {
 } from "./circuit-copy.js";
 import { createDashboard, listDashboards, upsertWidget } from "./dashboards.js";
 import { ERASED_USER_ID } from "./erasure.js";
-import { MAX_COPY_ROWS, toCell } from "./data-ops.js";
+import { definitionOf, MAX_COPY_ROWS, toCell } from "./data-ops.js";
 import {
   columnConfig,
   loadEngine,
@@ -172,30 +170,6 @@ function writeContext(
     baseId: table.baseId,
     reason: null,
     source: "snapshot",
-  };
-}
-
-function creatable(fieldType: FieldType): ColumnDefinition["fieldType"] {
-  const found = CREATABLE_TYPES.find((type) => type === fieldType);
-  if (!found) throw new AppError("invalid_column");
-  return found;
-}
-
-function definitionOf(column: ColumnRow): ColumnDefinition {
-  const config = { ...(column.config ?? {}) };
-  const expr = config.expr as FormulaExpr | undefined;
-  delete config.expr;
-  delete config.inverseOf;
-  return {
-    name: column.name,
-    label: column.label,
-    fieldType: creatable(column.fieldType),
-    description: column.description ?? undefined,
-    requireReason: column.requireReason,
-    required: column.required,
-    unique: column.isUnique,
-    config,
-    formula: column.fieldType === "formula" ? expr : undefined,
   };
 }
 

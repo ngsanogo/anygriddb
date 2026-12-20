@@ -1,12 +1,22 @@
+import {
+  ownValue,
+  type SignInAction,
+  type SignInDetail,
+  type SignInMethod,
+} from "@anygriddb/core";
 import { useLingui } from "@lingui/react/macro";
 
+/** Its words, or the value an older version wrote and that has none. */
+const said = (words: Readonly<Record<string, string>>, value: string) =>
+  ownValue(words, value) ?? value;
+
 /**
- * The words for what the sign-in trail records: its actions and how a
- * person proved who they were. Shared by the trail and an account's page.
+ * The words for what the sign-in trail records: its actions, how a person
+ * proved who they were, and what else was kept of the event. Shared by the trail and an account's page.
  */
 export function useAuthLabels() {
   const { t } = useLingui();
-  const actions: Record<string, string> = {
+  const actions: Record<SignInAction, string> = {
     account_created: t`Account created`,
     login_success: t`Signed in`,
     login_failure: t`Sign-in refused`,
@@ -37,7 +47,7 @@ export function useAuthLabels() {
     operator_mail_sent: t`Notice emailed`,
     trail_purged: t`Sign-in trail purged`,
   };
-  const methods: Record<string, string> = {
+  const methods: Record<SignInMethod, string> = {
     password: t`Password`,
     totp: t`Authenticator code`,
     backup: t`Backup code`,
@@ -52,8 +62,153 @@ export function useAuthLabels() {
     command: t`Command line`,
     environment: t`Environment`,
   };
+  // What has no words does not compile: a setting or a role added joins them.
+  const details: Record<SignInDetail, string> = {
+    invalid_credentials: t`Wrong email or password`,
+    account_disabled: t`Account disabled`,
+    instance_maintenance: t`Maintenance`,
+    // Why a single sign-on was refused: what its sign-in page said.
+    challenge_expired: t`Came back too late, or from another browser`,
+    install_token_required: t`The first account needs the install token`,
+    rate_limited: t`Too many attempts`,
+    sign_in_address_denied: t`Network address not allowed`,
+    signup_closed: t`Sign-up closed`,
+    signup_domain_not_allowed: t`Address outside the sign-up domains`,
+    sso_account_linked: t`Account linked to another identity`,
+    sso_address_unproved: t`The provider does not say the address is verified`,
+    sso_answer_invalid: t`The provider's answer could not be verified`,
+    sso_cancelled: t`Cancelled or not allowed at the provider`,
+    sso_client_refused: t`The provider refuses this application`,
+    sso_refused: t`Not accepted`,
+    sso_unavailable: t`The provider did not answer`,
+    mfa_failed: t`Wrong second factor`,
+    // What a refused proof was given for (proof_failed).
+    signature: t`To sign`,
+    administration: t`For a change in Administration`,
+    second_factor: t`To change a second factor`,
+    own_password: t`To change their password`,
+    own_account: t`To delete their account`,
+    admin_disable: t`Account disabled`,
+    admin_erase: t`By an administrator`,
+    // What an administrator corrected (account_updated).
+    display_name: t`Display name`,
+    email: t`Email`,
+    admin_granted: t`Made an administrator`,
+    admin_revoked: t`No longer an administrator`,
+    enabled: t`Enabled again`,
+    handed_over: t`What they owned handed to someone who stays`,
+    support_granted: t`Given the support role`,
+    support_revoked: t`Support role taken away`,
+    auditor_granted: t`Given the auditor role`,
+    auditor_revoked: t`Auditor role taken away`,
+    account_manager_granted: t`Given the account manager role`,
+    account_manager_revoked: t`Account manager role taken away`,
+    source_manager_granted: t`Given the source manager role`,
+    source_manager_revoked: t`Source manager role taken away`,
+    // A role of Administration until a day (ADR 0147).
+    support_until: t`Support role given until a day`,
+    support_no_end: t`Support role given with no end`,
+    support_ended: t`Support role ended`,
+    auditor_until: t`Auditor role given until a day`,
+    auditor_no_end: t`Auditor role given with no end`,
+    auditor_ended: t`Auditor role ended`,
+    account_manager_until: t`Account manager role given until a day`,
+    account_manager_no_end: t`Account manager role given with no end`,
+    account_manager_ended: t`Account manager role ended`,
+    source_manager_until: t`Source manager role given until a day`,
+    source_manager_no_end: t`Source manager role given with no end`,
+    source_manager_ended: t`Source manager role ended`,
+    all_active: t`Every active account`,
+    selected: t`Chosen accounts`,
+    as_admin: t`As an administrator`,
+    admin_revoke_session: t`One session`,
+    admin_revoke_user: t`All their sessions`,
+    admin_revoke_all: t`Everyone else`,
+    every_token: t`Every token of the instance`,
+    notification_defaults: t`Default notifications`,
+    maintenance: t`Maintenance`,
+    account_locked: t`Account locked`,
+    admin_unlock: t`By an administrator`,
+    self_service: t`Asked by the person`,
+    self_service_token: t`Their own API token`,
+    oauth_replay: t`An application's code or renewal used twice`,
+    provider_logout: t`Signed out at the identity provider`,
+    sso_only: t`Password access ended for single sign-on`,
+    admin_reset: t`Link from an administrator`,
+    reset_link: t`By an administrator`,
+    // Requirements relaxed or back to strict (ADR 0140).
+    "source.plaintext": t`A source without TLS`,
+    "notify.private_networks": t`Channels on a private network`,
+    // Settings that changed (settings_changed).
+    signup: t`Sign-ups`,
+    defaultLocale: t`Default language`,
+    banner: t`Announcement`,
+    mfaScope: t`Who needs a second factor`,
+    ssoMfa: t`Second factor after single sign-on`,
+    ssoOnly: t`Who may sign in with a password`,
+    signInAllowlist: t`Sign-in addresses`,
+    lockoutThreshold: t`Failed attempts before locking`,
+    lockoutMinutes: t`Lock duration`,
+    sessionIdleMinutes: t`Session idle timeout`,
+    sessionMaxHours: t`Session lifetime`,
+    passwordMinLength: t`Password length`,
+    passwordReset: t`Password resets`,
+    tokenMaxDays: t`API token lifetime`,
+    publicLinks: t`Public links`,
+    automationScripts: t`Scripts in automations`,
+    trailToCollector: t`Change trail sent to the collectors`,
+    signupDomains: t`Sign-up domains`,
+    authRetentionDays: t`Sign-in trail retention`,
+    invitations: t`Whom owners can invite`,
+    baseCreation: t`Who can create bases`,
+    apiTokens: t`Who can create API tokens`,
+    inactiveDays: t`Disable accounts nobody uses`,
+    limits: t`Limits and usage`,
+    lockAlerts: t`Tell administrators`,
+    auditRetentionDays: t`Change trail kept for`,
+    trashDays: t`Trash kept for`,
+    restorePointDays: t`Restore points kept for`,
+    alertBackupHours: t`Alert: backup late`,
+    alertStoragePercent: t`Alert: storage nearly full`,
+    alertCertificateDays: t`Alert: certificate close to expiry`,
+    alertSources: t`Alert: source out of reach`,
+    alertFailures: t`Alert: failures piling up`,
+    mapTileUrl: t`Map tiles`,
+    mapTileCredit: t`Map tiles' credit`,
+    instanceName: t`Name of the instance`,
+    signInMessage: t`Note on the sign-in pages`,
+    logo: t`Logo`,
+    mailSenderName: t`Sender name`,
+    mailSignatureEn: t`Signature, in English`,
+    mailSignatureFr: t`Signature, in French`,
+    mailInvitationEn: t`Note in invitations, in English`,
+    mailInvitationFr: t`Note in invitations, in French`,
+    inactive: t`After a time without activity`,
+    smtp: t`Email (SMTP)`,
+    oidc: t`OpenID Connect`,
+    saml: t`SAML`,
+    siem: t`SIEM webhook`,
+    releaseCheck: t`Look for new versions`,
+    attachmentMaxBytes: t`Largest file in a cell`,
+    attachmentRefusedExtensions: t`Refused file extensions`,
+    attachmentRefusedKinds: t`Refused kinds of files`,
+    backupSchedule: t`Backup schedule`,
+    backupKeepDays: t`Backups kept for`,
+    backupRecipient: t`Backup encryption key`,
+    notify: t`Notification channels`,
+    syslog: t`Syslog collector`,
+    scim: t`By the identity provider`,
+    oauth_grant: t`For an application`,
+    oauth_refresh: t`For an application, renewed`,
+    oauth_client: t`Application registered`,
+    oauth_client_revoked: t`Application removed`,
+    stopped: t`By the administrator`,
+    expired: t`Time over`,
+  };
   return {
-    action: (value: string) => actions[value] ?? value,
-    method: (value: string | null) => (value ? (methods[value] ?? value) : "—"),
+    action: (value: string) => said(actions, value),
+    method: (value: string | null) => (value ? said(methods, value) : "—"),
+    /** What an event says besides its action. */
+    detail: (value: string) => said(details, value),
   };
 }

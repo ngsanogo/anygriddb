@@ -17,6 +17,7 @@
  * network coming back, or the tab shown again, reconnects at once. After
  * `downAfterMs` without an open link, the page says so.
  */
+import type { JobKind, JobStatus } from "@anygriddb/core";
 
 export type ServerMessage =
   | {
@@ -33,21 +34,8 @@ export type ServerMessage =
       type: "job";
       channel: string;
       jobId: string;
-      kind:
-        | "import"
-        | "export"
-        | "duplicate_table"
-        | "trash_purge"
-        | "export_snapshot"
-        | "import_snapshot"
-        | "import_airtable"
-        | "duplicate_base"
-        | "restore_point"
-        | "restore_base"
-        | "import_workbook"
-        | "account_export"
-        | "convert_column";
-      status: "queued" | "running" | "done" | "failed" | "cancelled";
+      kind: JobKind;
+      status: JobStatus;
       done: number;
       total: number | null;
     }

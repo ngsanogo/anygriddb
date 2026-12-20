@@ -19,11 +19,38 @@ first.
 
 - Delete empties a range's links with its other cells. It did nothing on them,
   without a word.
+- An invitation sent by email says when its link expires as every other mail
+  says an instant, in its reader's language: "1 December 2026 at 10:15 UTC",
+  where it wrote `2026-12-01`.
 
 ### Fixed
 
+- In Portuguese, a message counts and writes its numbers as Portugal does:
+  "0 linhas" and "12 345", where it said "0 linha" and "12.345" as Brazil
+  does, beside cells that were right. So do a histogram's bins and the count
+  of a source's rows.
+- The sign-in trail has words for every event's detail, in each language:
+  some, such as a backup's settings or an application's tokens, showed the
+  name the trail keeps. A review that takes an administrator's role away writes
+  `admin_revoked`, as Administration does, where it wrote
+  `administrator_revoked`.
+- Two notification channels ticked one after the other are both kept, as are
+  two refused kinds of files: the second could undo the first. The channels the
+  instance gives by default say so when they cannot be read.
+- What an account may do on a base, open in Administration, is read again when
+  one of its roles changes there.
 - A row with more than 100 links in one field can be duplicated. The request
   was refused.
+- The REST API's description says what `view` does on a list of records: its
+  filter and its sort apply, and not its fields, which `fields` names.
+- The usage chart of Administration names the right days west of Greenwich,
+  where it said the day before.
+- A field kept beside a client's table that is only read is edited from the
+  row's panel too, not only from the grid. A calendar and a timeline no longer
+  let a row be dragged when the date it would change is read-only for you,
+  hidden on that row, or held by the row's state, nor does a kanban a card,
+  unless its rows are ordered by hand. A card refused by another stack keeps
+  its place among the rows: it changed its order there.
 
 ## 0.30.0 - 2026-12-20
 
