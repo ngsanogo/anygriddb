@@ -8,7 +8,7 @@
  * of its own (axe's scrollable-region-focusable).
  */
 import { Check } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   Autocomplete,
   Input as AriaInput,
@@ -41,6 +41,8 @@ type ListPickerProps = {
   listLabel: string;
   inputValue: string;
   onInputChange: (text: string) => void;
+  /** What was typed to open the list: the search starts with it. */
+  typed?: string | undefined;
   /** Filters the options by what is typed; off when the caller did. */
   filter?: boolean;
   options: readonly PickerOption[];
@@ -54,9 +56,27 @@ type ListPickerProps = {
   className?: string;
 };
 
+/**
+ * Writes a text in a field as a key pressed there would. What listens to the
+ * field hears it typed: the list marks its first match for Enter.
+ */
+function typeIn(field: HTMLInputElement, text: string) {
+  const key = { inputType: "insertText", data: text, bubbles: true };
+  field.focus({ preventScroll: true });
+  field.dispatchEvent(
+    new InputEvent("beforeinput", { ...key, cancelable: true }),
+  );
+  field.setRangeText(text, 0, field.value.length, "end");
+  field.dispatchEvent(new InputEvent("input", key));
+}
+
 export function ListPicker(props: ListPickerProps) {
   const { contains } = useFilter({ sensitivity: "base" });
-  const { selected, onToggle } = props;
+  const { selected, onToggle, typed } = props;
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (typed && search.current) typeIn(search.current, typed);
+  }, [typed]);
   const change = (keys: Selection) => {
     if (keys === "all") return;
     const next = new Set([...keys].map(String));
@@ -81,6 +101,7 @@ export function ListPicker(props: ListPickerProps) {
           className="sticky top-0 z-lifted flex bg-card"
         >
           <AriaInput
+            ref={search}
             placeholder={props.label}
             className="h-9 w-full border-b border-border bg-transparent px-3 text-sm outline-none"
           />

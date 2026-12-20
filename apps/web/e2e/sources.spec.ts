@@ -577,13 +577,6 @@ test("a source of many tables is searched, and what was ticked is kept", async (
     ] as const) {
       await connection.getByLabel(label, { exact: true }).fill(value);
     }
-    await connection
-      .getByRole("checkbox", { name: /Allow an unencrypted connection/ })
-      .click();
-    await page
-      .getByRole("dialog", { name: "Connect without encryption?" })
-      .getByRole("button", { name: "Connect without encryption" })
-      .click();
     await connection.getByRole("button", { name: "Save" }).click();
     await proveItIsYou(page);
     await page
