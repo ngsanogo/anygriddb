@@ -16,4 +16,14 @@ describe("PKCE S256", () => {
     expect(verifyPkce("b".repeat(43), challenge)).toBe(false);
     expect(verifyPkce("short", challenge)).toBe(false);
   });
+
+  it("takes every character a verifier may hold, and no other", () => {
+    const verifier =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+    expect(verifyPkce(verifier, codeChallengeS256(verifier))).toBe(true);
+    for (const other of [" ", "+", "/", "=", "%", "é", "\n"]) {
+      const refused = `${"a".repeat(43)}${other}`;
+      expect(verifyPkce(refused, codeChallengeS256(refused))).toBe(false);
+    }
+  });
 });
