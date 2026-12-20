@@ -39,6 +39,7 @@ import {
 } from "@anygriddb/core";
 import { demand } from "../access/declaration.js";
 import { runStatement, type Database } from "@anygriddb/db";
+import { sql } from "kysely";
 import { runRows, withAudit, type AuditTx } from "./audit-context.js";
 import {
   circuitToCopy,
@@ -881,6 +882,33 @@ export async function duplicateTable(
 }
 
 /**
+ * Hides a field's copy in every view that hides the field, those in the
+ * trash too: a view, its public link, and a role limited to it keep to
+ * themselves what its copy would otherwise show.
+ */
+async function hideCopy(
+  db: Database,
+  userId: string,
+  tableId: string,
+  name: string,
+  copy: string,
+): Promise<void> {
+  await withAudit(db, { userId, tableId, source: "web" }, async (tx) => {
+    const hidden = sql`config -> 'hiddenFields'`;
+    await tx
+      .updateTable("views")
+      .set({
+        config: sql`jsonb_set(config, '{hiddenFields}', ${hidden} || to_jsonb(${copy}::text))`,
+      })
+      .where("tableId", "=", tableId)
+      .where(
+        sql<boolean>`${hidden} @> to_jsonb(${name}::text) and jsonb_typeof(${hidden}) = 'array'`,
+      )
+      .execute();
+  });
+}
+
+/**
  * Adds a copy of a stored or formula column right after it. Stored values
  * are copied with audited updates; rows in a state that does not take the
  * new field keep an empty cell and are counted in `skipped`.
@@ -938,6 +966,8 @@ export async function duplicateColumn(
     },
     column.position + 1,
   );
+  // Before it holds a value.
+  await hideCopy(db, userId, table.id, column.name, created.name);
   let skipped = 0;
   if (!isWritableType(column.fieldType)) {
     return { name: created.name, skipped };

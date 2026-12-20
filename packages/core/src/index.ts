@@ -464,6 +464,7 @@ export {
   roleGrantsAll,
   rolePermissions,
   roleRank,
+  readsWhole,
   tableRules,
   takingOut,
   type Binding,
