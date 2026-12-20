@@ -20,7 +20,7 @@ import {
 import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTrackJob } from "../../lib/jobs";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import type { CatalogTable, Collaborator } from "../../lib/types";
@@ -36,8 +36,12 @@ import {
   type FieldDraft,
   type FieldEditorTarget,
   fieldRequest,
+  isListType,
+  listToFill,
+  optionsNamed,
   SIDE_TYPES,
   typesOffered,
+  withProposed,
 } from "./field-draft";
 import { formulaScope, FormulaSettings } from "./field-formula-settings";
 import { LookupSettings, NewLinkSettings } from "./field-link-settings";
@@ -51,6 +55,7 @@ import {
   missingProps,
   NumberSettings,
   TextRulesSettings,
+  type OptionsProposal,
   OptionsSettings,
   PeopleSettings,
   RatingSettings,
@@ -138,10 +143,47 @@ export function FieldEditor({
     fieldType === "formula" &&
     (!draft.formula.trim() ||
       checkFormulaTyped(draft.formula, scope.refs, scope.typeContext) !== null);
+  // The options read from the field's values, for the person to trim.
+  const [proposed, setProposed] = useState<FieldDraft["options"] | null>(null);
+  const [proposal, setProposal] = useState<OptionsProposal>("none");
+  const typesChosen = useRef(0);
   // Once a save was refused here, each part still missing says so.
   const [tried, setTried] = useState(false);
   const problems = new Set(tried ? draftProblems(draft, isNew) : []);
   const settings = { draft, set, problems };
+
+  /**
+   * Takes the type chosen. A field that becomes a list starts with the
+   * options its values make, unless some were named already.
+   */
+  async function chooseType(next: string) {
+    typesChosen.current += 1;
+    const chosen = typesChosen.current;
+    const list = listToFill(draft, editing, next, proposed);
+    set({ fieldType: next, ...(list ? { options: [] } : {}) });
+    setProposal(list ? "reading" : "none");
+    if (!list || !editing) return;
+    let read: RouterOutputs["catalog"]["conversionOptions"];
+    try {
+      read = await trpc.catalog.conversionOptions.query({
+        tableId: table.id,
+        name: editing.name,
+        fieldType: list,
+      });
+    } catch {
+      // The options are named by hand, as for a new field.
+      if (typesChosen.current === chosen) setProposal("none");
+      return;
+    }
+    // Another type was chosen meanwhile.
+    if (typesChosen.current !== chosen) return;
+    const options = optionsNamed(read.names);
+    setDraft((current) => withProposed(current, options));
+    setProposed(options);
+    setProposal(
+      read.tooMany ? "tooMany" : options.length > 0 ? "read" : "none",
+    );
+  }
 
   /**
    * Whether a change of type must be confirmed first: it would lose or
@@ -326,12 +368,12 @@ export function FieldEditor({
                   id="field-type"
                   value={fieldType}
                   types={typesOffered(editing, table)}
-                  onChange={(next) => set({ fieldType: next })}
+                  onChange={(next) => void chooseType(next)}
                 />
               </div>
 
-              {fieldType === "single_select" || fieldType === "multi_select" ? (
-                <OptionsSettings {...settings} />
+              {isListType(fieldType) ? (
+                <OptionsSettings {...settings} proposal={proposal} />
               ) : null}
               {CODE_FIELD_TYPES.has(fieldType) ? (
                 <CodeSettings {...settings} />

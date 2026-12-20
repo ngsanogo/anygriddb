@@ -343,6 +343,13 @@ test.describe("the field dialog", () => {
     // A type changed where a value cannot follow says how many are lost,
     // and asks before it clears them.
     await edit("Notes");
+    // A field that becomes a list starts with its own values as options.
+    await pickFieldType(page, dialog, "Single select");
+    await expect(
+      dialog.getByText("These options are the field's values."),
+    ).toBeVisible();
+    await expect(dialog.getByLabel("Option name")).toHaveCount(2);
+    expect(await accessibilityViolations(page)).toEqual([]);
     await pickFieldType(page, dialog, "Number");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog.getByRole("alert")).toContainText(

@@ -300,6 +300,13 @@ export const previewConversionInputSchema = z.object({
   timeZone: timeZoneInputSchema.optional(),
 });
 
+/** The options a field's values would make, asked before it becomes a list. */
+export const conversionOptionsInputSchema = z.object({
+  tableId: z.uuid(),
+  name: columnNameSchema,
+  fieldType: z.enum(["single_select", "multi_select"]),
+});
+
 /** How many rows one search of a base may return. */
 export const FIND_HITS = ceilingOf("find.hits");
 

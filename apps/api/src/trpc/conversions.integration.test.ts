@@ -558,6 +558,47 @@ describe("a field converted", () => {
       expect(await stored(physical, "l")).toEqual(["short", null, null]);
     });
 
+    it("proposes the options a field's values make, and none past what a list holds", async () => {
+      const propose = (
+        tableId: string,
+        name: string,
+        fieldType: "single_select" | "multi_select",
+      ) => owner.call().catalog.conversionOptions({ tableId, name, fieldType });
+      const { id } = await tableWith(
+        [field("v", "text"), field("many", "text"), field("blank", "text")],
+        Array.from({ length: 201 }, (_, index) => ({
+          v: ["Open", "Closed, for good", " Open "][index % 3],
+          many: `value ${String(index)}`,
+        })),
+      );
+      expect(await propose(id, "v", "single_select")).toEqual({
+        names: ["Closed, for good", "Open"],
+        tooMany: false,
+      });
+      expect(await propose(id, "v", "multi_select")).toEqual({
+        names: ["Closed", "for good", "Open"],
+        tooMany: false,
+      });
+      expect(await propose(id, "many", "single_select")).toEqual({
+        names: [],
+        tooMany: true,
+      });
+      expect(await propose(id, "blank", "single_select")).toEqual({
+        names: [],
+        tooMany: false,
+      });
+      expect(await errorCode(propose(id, "gone", "single_select"))).toBe(
+        "unknown_column",
+      );
+      // What it proposes loses nothing.
+      const { names } = await propose(id, "v", "single_select");
+      expect(
+        await preview(id, "v", "single_select", {
+          config: { options: options(...names) },
+        }),
+      ).toMatchObject({ lost: 0 });
+    });
+
     it("keeps no cell outside the options when a text holds too many values", async () => {
       const values = Array.from({ length: 300 }, (_, index) => ({
         v: `value ${String(index).padStart(4, "0")}`,
@@ -1519,6 +1560,14 @@ describe("a field converted", () => {
             ...(config ? { config } : {}),
           }),
         );
+      const proposed = (tableId: string) =>
+        keeper.call().catalog.conversionOptions({
+          tableId,
+          name: "v",
+          fieldType: "single_select",
+        });
+      expect(await proposed(id)).toEqual({ names: [], tooMany: false });
+      expect((await proposed(await ruled())).names).toEqual(["seen", "unseen"]);
       expect(await toList()).toBe("access_denied");
       expect(await toList({ options: options("seen") })).toBe("ok");
     });

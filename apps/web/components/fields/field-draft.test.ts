@@ -1,4 +1,4 @@
-import type { FieldType } from "@anygriddb/core";
+import { type FieldType, OPTION_COLORS } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn, CatalogTable } from "../../lib/types";
 import {
@@ -11,10 +11,13 @@ import {
   draftProblems,
   fieldRequest,
   formulaConfigOf,
+  listToFill,
   misnamedOptions,
   moveOption,
+  optionsNamed,
   typesOffered,
   type FieldDraft,
+  withProposed,
 } from "./field-draft";
 
 function column(partial: Partial<CatalogColumn>): CatalogColumn {
@@ -529,6 +532,53 @@ describe("convertsValues", () => {
         column({ fieldType: "relation_many_to_many" }),
       ),
     ).toBe(false);
+  });
+});
+
+describe("a field that becomes a list", () => {
+  const text = column({ fieldType: "text" });
+
+  it("takes its options from its values when none is named", () => {
+    expect(listToFill(fresh(), text, "single_select", null)).toBe(
+      "single_select",
+    );
+    const read = optionsNamed(["Open", "Closed"]);
+    expect(read.map(({ name, color }) => [name, color])).toEqual([
+      ["Open", OPTION_COLORS[0]],
+      ["Closed", OPTION_COLORS[1]],
+    ]);
+    const filled = withProposed(fresh({ options: [] }), read);
+    expect(filled.options).toBe(read);
+    // Left as they came, they are read again for the other kind of list.
+    expect(listToFill(filled, text, "multi_select", read)).toBe("multi_select");
+  });
+
+  it("keeps the options a person named or trimmed", () => {
+    const read = optionsNamed(["Open", "Closed"]);
+    const trimmed = fresh({ options: read.slice(0, 1) });
+    expect(listToFill(trimmed, text, "multi_select", read)).toBeNull();
+    const typed = [
+      { name: "Late", color: "red" },
+      { name: "Open", color: "red" },
+    ];
+    expect(
+      withProposed(fresh({ options: typed }), read).options.map(
+        (option) => option.name,
+      ),
+    ).toEqual(["Open", "Closed", "Late"]);
+  });
+
+  it("asks nothing of a new field, a list already, or a type without options", () => {
+    expect(listToFill(fresh(), null, "single_select", null)).toBeNull();
+    expect(
+      listToFill(
+        fresh(),
+        column({ fieldType: "single_select" }),
+        "single_select",
+        null,
+      ),
+    ).toBeNull();
+    expect(listToFill(fresh(), text, "number", null)).toBeNull();
   });
 });
 
