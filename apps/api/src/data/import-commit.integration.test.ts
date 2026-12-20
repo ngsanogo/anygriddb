@@ -17,6 +17,7 @@ import { readImportFile, scanImportFile } from "../import-file.js";
 import { onDisk } from "../import-file.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import { withAudit } from "./audit-context.js";
+import type { TableRow } from "./engine.js";
 import {
   importIntoTable,
   newTableColumns,
@@ -410,12 +411,19 @@ describe("an import read as it is written", () => {
     ).toEqual(expected);
   });
 
-  it("refuses the line of a row deleted while it imports, and writes the others", async () => {
-    const target = await table("Gone");
+  /**
+   * Twenty rows, imported again by their key with another quantity, while
+   * `meanwhile` does something to the sixth once the keys are read: its
+   * line is the file's seventh, the header being line 1.
+   */
+  async function importedWhile(
+    name: string,
+    meanwhile: (target: TableRow) => Promise<unknown>,
+  ) {
+    const target = await table(name);
     const csv = (qty: number) =>
-      `Code,Qty\n${Array.from({ length: 20 }, (_, index) => `g${String(index)},${String(qty)}`).join("\n")}\n`;
+      `Code,Qty\n${Array.from({ length: 20 }, (_, index) => `k${String(index)},${String(qty)}`).join("\n")}\n`;
     await importFile(target, "csv", csv(1), { mapping: CODE_QTY });
-    // The keys are read; then someone deletes one of the rows they found.
     const result = await onDisk(csv(2), async (path) =>
       importIntoTable(db, {
         userId: owner,
@@ -425,23 +433,25 @@ describe("an import read as it is written", () => {
         upsertSource: 0,
         addOptions: true,
         canManage: true,
-        eventKey: `import:gone-${suffix}`,
+        eventKey: `import:${name}-${suffix}`,
         onProgress: async (done) => {
-          if (done > 0) return;
-          await withAudit(
-            db,
-            { userId: owner, tableId: target.id, source: "test" },
-            (tx) =>
-              sql`delete from ${sql.table(target.physicalName)} where code = 'g5'`.execute(
-                tx,
-              ),
-          );
+          if (done === 0) await meanwhile(target);
         },
       }),
     );
     expect(result).toMatchObject({ inserted: 0, updated: 19, failed: 1 });
-    // The header is line 1: g5 is on line 7.
-    expect(result.errors).toMatchObject([{ line: 7, code: "no_row" }]);
+    return { target, errors: result.errors };
+  }
+
+  it("refuses the line of a row deleted while it imports, and writes the others", async () => {
+    const { target, errors } = await importedWhile("Gone", (gone) =>
+      withAudit(db, { userId: owner, tableId: gone.id, source: "test" }, (tx) =>
+        sql`delete from ${sql.table(gone.physicalName)} where code = 'k5'`.execute(
+          tx,
+        ),
+      ),
+    );
+    expect(errors).toMatchObject([{ line: 7, code: "no_row" }]);
     expect(
       (await stored(target, ["code", "qty"])).map((row) => String(row.qty)),
     ).toEqual(Array.from({ length: 19 }, () => "2"));
@@ -492,39 +502,21 @@ describe("an import read as it is written", () => {
   });
 
   it("refuses the line of a row locked while it imports, and writes the others", async () => {
-    const target = await table("Locked meanwhile");
-    const csv = (qty: number) =>
-      `Code,Qty\n${Array.from({ length: 20 }, (_, index) => `l${String(index)},${String(qty)}`).join("\n")}\n`;
-    await importFile(target, "csv", csv(1), { mapping: CODE_QTY });
-    const result = await onDisk(csv(2), async (path) =>
-      importIntoTable(db, {
-        userId: owner,
-        table: target,
-        source: await fileSource(path, 500)(),
-        mapping: CODE_QTY,
-        upsertSource: 0,
-        addOptions: true,
-        canManage: true,
-        eventKey: `import:locked-${suffix}`,
-        onProgress: async (done) => {
-          if (done > 0) return;
-          const row = (await stored(target, ["id", "code"])).find(
-            ({ code }) => code === "l5",
-          );
-          for (const transitionKey of ["submit", "lock"]) {
-            await transitionRow(db, {
-              userId: owner,
-              role: "owner",
-              table: target,
-              rowId: String(row?.id),
-              transitionKey,
-            });
-          }
-        },
-      }),
-    );
-    expect(result).toMatchObject({ inserted: 0, updated: 19, failed: 1 });
-    expect(result.errors).toMatchObject([{ line: 7, code: "row_locked" }]);
+    const { errors } = await importedWhile("Locked", async (target) => {
+      const row = (await stored(target, ["id", "code"])).find(
+        ({ code }) => code === "k5",
+      );
+      for (const transitionKey of ["submit", "lock"]) {
+        await transitionRow(db, {
+          userId: owner,
+          role: "owner",
+          table: target,
+          rowId: String(row?.id),
+          transitionKey,
+        });
+      }
+    });
+    expect(errors).toMatchObject([{ line: 7, code: "row_locked" }]);
   });
 
   it("refuses a NUL on its line and writes every other row", async () => {
