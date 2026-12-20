@@ -6,7 +6,7 @@
  */
 import { ownValue } from "./own-value";
 import { z } from "zod";
-import { restoredCell } from "./cell-conversion";
+import { convertCell, restoredCell } from "./cell-conversion";
 import type { CellColumn, CellValue } from "./cell-values";
 import { numberToDecimal, toDecimalString } from "./decimal";
 import { columnNameSchema } from "./names";
@@ -276,7 +276,15 @@ export function cellFromAudit(
     return typeof value === "string" ? value : JSON.stringify(value);
   }
   if (typeof value === "boolean" || typeof value === "string") {
-    return restoredCell(column, value);
+    // A text names options as the conversion reads them; one that names none
+    // is left to the write, which says so.
+    const options =
+      typeof value === "string" &&
+      (column.fieldType === "single_select" ||
+        column.fieldType === "multi_select")
+        ? convertCell("text", column, value)
+        : undefined;
+    return options ?? restoredCell(column, value);
   }
   if (typeof value === "number") {
     return restoredCell(column, numberToDecimal(value) ?? String(value));

@@ -254,6 +254,24 @@ describe("cellFromAudit", () => {
     expect(back("text", "4")).toBe("4");
   });
 
+  it("names a select's options from a text as the conversion does", () => {
+    const options = { options: [{ name: "Red" }, { name: "Blue" }] };
+    const colours = options as ColumnConfig;
+    expect(back("multi_select", "Red, Blue", colours)).toEqual(["Red", "Blue"]);
+    expect(back("multi_select", "red", colours)).toEqual(["Red"]);
+    expect(back("single_select", "red", colours)).toBe("Red");
+    // An option lost since is left as it was: the write says it is unknown.
+    expect(back("single_select", "Green", colours)).toBe("Green");
+    expect(back("multi_select", ["Green"], colours)).toEqual(["Green"]);
+  });
+
+  it("keeps the decimals of a second its column keeps", () => {
+    const seven = "2026-01-02T03:04:05.1234567+00:00";
+    const column = { name: "at", fieldType: "datetime" as const, config: {} };
+    expect(cellFromAudit({ ...column, instantDigits: 7 }, seven)).toBe(seven);
+    expect(cellFromAudit(column, seven)).toBeUndefined();
+  });
+
   it("reads what the field held before it was converted", () => {
     expect(back("multi_select", "a")).toEqual(["a"]);
     expect(back("text", 12.5)).toBe("12.5");
