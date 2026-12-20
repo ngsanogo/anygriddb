@@ -471,6 +471,7 @@ export const ERRORS = {
   source_in_use: [409, "Source in use"],
   source_password_required: [BAD, "Source password required at its address"],
   source_schema_changed: [BAD, "Source table changed"],
+  source_table_missing: [BAD, "Source table missing"],
   source_query_failed: [BAD, "Source query failed"],
   source_query_too_complex: [BAD, "Source query too complex"],
   external_table_read_only: [BAD, "External table is read-only"],

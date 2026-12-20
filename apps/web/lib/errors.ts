@@ -325,6 +325,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   source_in_use: msg`Tables of this source are in a base, or in its trash: delete them first`,
   source_password_required: msg`Type the password again: a saved password goes only to the address, the engine and the encryption it was given for`,
   source_schema_changed: msg`The client's table changed: refresh its fields`,
+  source_table_missing: msg`A table this page reads is no longer in the client's database, or the source's account may no longer read it`,
   source_query_failed: msg`The client's database refused the query`,
   source_query_too_complex: msg`SQL Server finds this read too complex: the table has too many computed fields for one query. This is a SQL Server limit.`,
   external_table_read_only: msg`Changes are not allowed on this table: an administrator can enable them in its source`,
