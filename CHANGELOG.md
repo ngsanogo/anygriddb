@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.31.0 - 2026-12-21
+
 **If a script calls the import routes**, have it read the new codes of a
 refused file (`import_line_too_long`, for instance): `invalid_import` now only
 stands for a file that no reader makes out. The status is still 400.
