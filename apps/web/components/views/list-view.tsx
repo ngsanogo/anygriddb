@@ -46,10 +46,7 @@ export function ListView(props: ViewProps) {
   const { t } = useLingui();
   const { locale } = useLocale();
   const table = useTable();
-  const titleName =
-    typeof props.config.titleColumn === "string"
-      ? props.config.titleColumn
-      : undefined;
+  const titleName = props.config.titleColumn;
   const title = useRowTitle(titleName);
   const titleFormat = useTitleFormat(titleName);
   const parents = parentColumns(props.allColumns, table.table.id);
@@ -57,9 +54,7 @@ export function ListView(props: ViewProps) {
   // What a row is under shows by where it is drawn.
   const exclude = parent ? [parent] : [];
   const fields = cardColumns(props.config, props.columns, exclude);
-  const cardFields = Array.isArray(props.config.cardFields)
-    ? (props.config.cardFields as string[])
-    : undefined;
+  const cardFields = props.config.cardFields;
   const titleChoices = props.columns.filter(
     (column) => column.fieldType !== "attachment",
   );

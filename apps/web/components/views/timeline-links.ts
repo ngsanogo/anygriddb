@@ -1,5 +1,5 @@
 import { isLinkArray } from "../../lib/format";
-import type { CatalogColumn, RowItem } from "../../lib/types";
+import type { CatalogColumn, RowItem, ViewConfig } from "../../lib/types";
 
 /** A day, in milliseconds. */
 const DAY = 86_400_000;
@@ -28,7 +28,7 @@ export function dependencyColumns(
  * else of two rows.
  */
 export function dependencyColumn(
-  config: Record<string, unknown>,
+  config: Pick<ViewConfig, "dependencyColumn">,
   candidates: readonly CatalogColumn[],
 ): string | undefined {
   return candidates.find((column) => column.name === config.dependencyColumn)

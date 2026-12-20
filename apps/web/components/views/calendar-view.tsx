@@ -17,8 +17,9 @@ import { useTRPC } from "../../lib/trpc";
 import type { RowsQuery } from "../grid/use-rows";
 import { LoadFailed } from "../shell/load-failed";
 import type { FilterGroup } from "@anygriddb/core";
-import type { CatalogColumn, RowItem, ViewConfig } from "../../lib/types";
+import type { CatalogColumn, RowItem } from "../../lib/types";
 import { canDateBy, startField } from "../table/field-roles";
+import { cellLets } from "../table/cell-lets";
 import { useTable } from "../table/table-context";
 import {
   ColumnPicker,
@@ -242,7 +243,7 @@ function ChosenDay(props: {
   title: (row: RowItem) => string;
   timeOf: (row: RowItem) => string;
   titleFormat: (row: RowItem) => string;
-  draggable: boolean;
+  movable: (row: RowItem) => boolean;
   tintOf: ((row: RowItem) => string | undefined) | undefined;
   onCreate: (() => void) | undefined;
 }) {
@@ -266,7 +267,7 @@ function ChosenDay(props: {
                 row={row}
                 label={props.title(row)}
                 time={props.timeOf(row)}
-                draggable={props.draggable}
+                draggable={props.movable(row)}
                 tint={props.tintOf?.(row)}
                 format={props.titleFormat(row)}
               />
@@ -478,10 +479,7 @@ export function CalendarView(
   // A phone's day is too narrow to name its rows: it counts them, and the
   // chosen day lists them under the month.
   const narrow = useNarrowScreen();
-  const titleColumn =
-    typeof props.config.titleColumn === "string"
-      ? props.config.titleColumn
-      : undefined;
+  const titleColumn = props.config.titleColumn;
   const title = useRowTitle(titleColumn);
   const titleFormat = useTitleFormat(titleColumn);
   const dated = props.allColumns.filter(canDateBy);
@@ -509,6 +507,9 @@ export function CalendarView(
   const editable =
     props.canEdit &&
     (start.fieldType === "date" || start.fieldType === "datetime");
+  // A day takes the rows whose date the reader may change.
+  const movable = (row: RowItem) =>
+    editable && cellLets(row, start, table.states);
   const addable =
     props.canAdd &&
     (start.fieldType === "date" || start.fieldType === "datetime");
@@ -518,7 +519,7 @@ export function CalendarView(
     const day = dayOf(row[start.name as keyof RowItem], withTime);
     if (day) byDay.set(day, [...(byDay.get(day) ?? []), row]);
   }
-  const ordered = ((props.config as ViewConfig).sort?.length ?? 0) > 0;
+  const ordered = (props.config.sort?.length ?? 0) > 0;
   const rowsOf = (day: string) => {
     const read = byDay.get(day) ?? [];
     return withTime && !ordered ? inDayOrder(read, start.name) : read;
@@ -693,7 +694,7 @@ export function CalendarView(
                   row={row}
                   label={title(row)}
                   time={timeOf(row)}
-                  draggable={editable}
+                  draggable={movable(row)}
                   tint={props.tintOf?.(row)}
                   format={titleFormat(row)}
                 />
@@ -727,7 +728,7 @@ export function CalendarView(
           title={title}
           timeOf={timeOf}
           titleFormat={titleFormat}
-          draggable={editable}
+          movable={movable}
           tintOf={props.tintOf}
           onCreate={createOn(tabStop)}
         />

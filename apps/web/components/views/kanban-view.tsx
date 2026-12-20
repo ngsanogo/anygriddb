@@ -21,9 +21,10 @@ import { placeBetween, type RowPlace } from "../../lib/row-place";
 import { grants, type CatalogColumn, type RowItem } from "../../lib/types";
 import { optionsOf } from "../fields/cell-value";
 import { canStackBy, stackField } from "../table/field-roles";
+import { cellLets } from "../table/cell-lets";
 import { useTable } from "../table/table-context";
 import { kanbanStacks, stackPlaces, stateStacks } from "./kanban-stacks";
-import { allowedTransitions, statusSealed } from "../record/row-status-model";
+import { allowedTransitions, rowLets } from "../record/row-status-model";
 import { useTakeStep } from "../record/take-step";
 import { useTableCircuit } from "../record/use-table-circuit";
 import { LoadFailed } from "../shell/load-failed";
@@ -364,22 +365,13 @@ export function KanbanView(props: ViewProps) {
   const stack = stackField(props.config, props.allColumns);
   const exclude = stack ? [stack.name] : [];
   const fields = cardColumns(props.config, props.columns, exclude);
-  const cardFields = Array.isArray(props.config.cardFields)
-    ? (props.config.cardFields as string[])
-    : undefined;
-  const titleName =
-    typeof props.config.titleColumn === "string"
-      ? props.config.titleColumn
-      : undefined;
+  const cardFields = props.config.cardFields;
+  const titleName = props.config.titleColumn;
   const titleChoices = props.columns.filter(
     (column) => column.fieldType !== "attachment",
   );
   const hideEmpty = props.config.hideEmptyStacks === true;
-  const folded = new Set(
-    Array.isArray(props.config.collapsedStacks)
-      ? (props.config.collapsedStacks as string[])
-      : [],
-  );
+  const folded = new Set(props.config.collapsedStacks);
   function toggle(id: string) {
     const next = new Set(folded);
     if (next.has(id)) next.delete(id);
@@ -561,10 +553,12 @@ export function KanbanView(props: ViewProps) {
             fields={fields}
             canEdit={byState ? mayStep : props.canEdit}
             // A sealed row's values stay; its state still moves by a step.
+            // Its place among the cards is the row's, not the field's.
             movable={(row) =>
               byState ||
-              typeof row.ag_status !== "string" ||
-              !statusSealed(circuit, row.ag_status)
+              cellLets(row, stack, table.states) ||
+              (onMoveRows !== undefined &&
+                rowLets(row, table.states, { fields: [] }))
             }
             collapsed={folded.has(item.id)}
             titleColumn={titleName}

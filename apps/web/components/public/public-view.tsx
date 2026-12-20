@@ -1,5 +1,4 @@
 import {
-  type FilterGroup,
   formWindowNeverOpens,
   rowError,
   rowFormat,
@@ -36,7 +35,12 @@ import {
   focusFormField,
   useAnswerProblemText,
 } from "../views/form-field";
-import { FieldInput, FORM_TIME_ZONE, formKinds } from "../views/form-view";
+import {
+  FieldInput,
+  FORM_TIME_ZONE,
+  formKinds,
+  type FormConfig,
+} from "../views/form-view";
 import { blankAnswer, editingOf } from "../fields/field-editing";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -53,26 +57,6 @@ import { useNarrowScreen } from "../../lib/narrow-screen";
 
 const NO_PEOPLE: ReadonlyMap<string, Collaborator> = new Map();
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-type FormField = {
-  column: string;
-  label?: string;
-  description?: string;
-  required?: boolean;
-  hidden?: boolean;
-  showIf?: FilterGroup;
-};
-type FormConfig = {
-  title?: string;
-  description?: string;
-  submitLabel?: string;
-  successMessage?: string;
-  redirectUrl?: string;
-  allowAnother?: boolean;
-  openFrom?: string;
-  openUntil?: string;
-  fields?: FormField[];
-};
 
 /**
  * What a form says in place of its fields outside the time it takes
@@ -700,11 +684,7 @@ export function PublicView({ token }: { token: string }) {
       {(data, access) => {
         const columns = data.columns as unknown as CatalogColumn[];
         const viewType = data.view.viewType;
-        const config = data.view.config as {
-          form?: FormConfig;
-          titleColumn?: string;
-          cardFields?: string[];
-        };
+        const { config } = data.view;
         return (
           <main className="flex h-screen flex-col">
             <header className="flex items-center gap-2 border-b border-border bg-card px-4 py-3">

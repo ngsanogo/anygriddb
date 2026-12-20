@@ -59,7 +59,7 @@ import { useSession } from "../../lib/session";
 import { useLeaveGuard } from "../shell/leave-guard";
 import { countConditions, FilterBuilder } from "../table/filter-builder";
 import { toast } from "sonner";
-import type { CatalogColumn, Collaborator } from "../../lib/types";
+import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
 import { optionsOf } from "../fields/cell-value";
 import {
   booleanAppearance,
@@ -73,15 +73,9 @@ import { formPrefill } from "./form-prefill";
 import type { ViewProps } from "./view-common";
 import { useLingui } from "@lingui/react/macro";
 
-type FormField = {
-  column: string;
-  label?: string;
-  description?: string;
-  required?: boolean;
-  hidden?: boolean;
-  /** Shown only when earlier answers match (`visibleFormFields`). */
-  showIf?: FilterGroup;
-};
+/** A form as its view keeps it, and one of the fields it asks. */
+export type FormConfig = NonNullable<ViewConfig["form"]>;
+type FormFieldConfig = NonNullable<FormConfig["fields"]>[number];
 
 /** The browser's time zone: conditions on relative dates read in it. */
 export const FORM_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -92,17 +86,6 @@ export function formKinds(
 ): Map<string, FilterKind> {
   return new Map(columns.map((column) => [column.name, column.kind]));
 }
-type FormConfig = {
-  title?: string;
-  description?: string;
-  submitLabel?: string;
-  successMessage?: string;
-  redirectUrl?: string;
-  allowAnother?: boolean;
-  openFrom?: string;
-  openUntil?: string;
-  fields?: FormField[];
-};
 
 /** What a form asks: what a person types, picks, ticks, or sends. */
 const ANSWERED: ReadonlySet<Editing["by"]> = new Set([
@@ -426,12 +409,12 @@ export function FormView(props: ViewProps) {
   const { t } = useLingui();
   const table = useTable();
   const canDesign = props.canDesign === true;
-  const form = (props.config.form ?? {}) as FormConfig;
+  const form = props.config.form ?? {};
   const candidates = props.allColumns.filter(
     (column) => isEditableColumn(column) && answers(column.fieldType),
   );
   // A field the table requires is on the form, required, unconditioned.
-  const fields: FormField[] = withRequiredFormFields(
+  const fields: FormFieldConfig[] = withRequiredFormFields(
     form.fields,
     candidates.map((column) => column.name),
     candidates.filter((column) => column.required).map((column) => column.name),
@@ -723,7 +706,7 @@ export function FormView(props: ViewProps) {
                   );
                   return found ? [found] : [];
                 });
-              const update = (next: Partial<FormField>) => {
+              const update = (next: Partial<FormFieldConfig>) => {
                 const base = fields.some((item) => item.column === column.name)
                   ? fields
                   : [...fields, { column: column.name, hidden: true }];
