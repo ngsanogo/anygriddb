@@ -902,13 +902,28 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(page.getByText("2 accounts", { exact: true })).toBeVisible();
     await page.getByLabel("Select every account of this page").check();
     await page.getByRole("button", { name: "Disable 2 accounts" }).click();
-    await page
-      .getByRole("dialog", { name: "Disable 2 accounts?" })
+    // While the list is read again, nothing is ticked any more: the question
+    // still says what was asked.
+    const list = /admin\.users\b/;
+    const reading = Promise.withResolvers<void>();
+    await page.route(list, async (route) => {
+      await reading.promise;
+      await route.continue();
+    });
+    const asked = page.waitForRequest(list);
+    const question = page.getByRole("dialog", { name: /^Disable/ });
+    await question
       .getByRole("button", { name: "Disable", exact: true })
       .click();
+    await asked;
+    await expect(question).toHaveAccessibleName("Disable 2 accounts?");
     await expect(
-      page.getByRole("dialog", { name: "Disable 2 accounts?" }),
-    ).toBeHidden();
+      page.getByRole("button", { name: "Disable 2 accounts" }),
+    ).toHaveCount(0);
+    await expect(question).toHaveAccessibleName("Disable 2 accounts?");
+    reading.resolve();
+    await expect(question).toBeHidden();
+    await page.unroute(list);
     // The list was on active accounts: they left it, and are among the
     // disabled, where nothing is left to tick.
     await page.getByLabel("Status").selectOption("disabled");

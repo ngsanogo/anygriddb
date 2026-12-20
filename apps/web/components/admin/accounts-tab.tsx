@@ -162,7 +162,10 @@ export function AccountsTab({
   // Several accounts ticked, to disable together (ROADMAP #36). Only the
   // accounts on screen count: a tick does not outlive the page it was on.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  // The question and its answer are about the accounts ticked when it was
+  // asked, whatever the list behind says since.
   const [disabling, setDisabling] = useState(false);
+  const [asked, setAsked] = useState<readonly string[]>([]);
   const tickable = (list.data?.users ?? [])
     .filter(
       (user) =>
@@ -190,7 +193,7 @@ export function AccountsTab({
     });
   async function disableChosen(): Promise<void> {
     const { disabled, refused } = await trpc.admin.disableAccounts.mutate({
-      userIds: chosen,
+      userIds: [...asked],
     });
     setTicked(new Set());
     await list.refetch();
@@ -245,7 +248,13 @@ export function AccountsTab({
         {manages ? (
           <div className="flex flex-wrap items-center justify-end gap-2">
             {chosenCount > 0 ? (
-              <Button variant="danger" onClick={() => setDisabling(true)}>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setAsked(chosen);
+                  setDisabling(true);
+                }}
+              >
                 {plural(chosenCount, {
                   one: "Disable # account",
                   other: "Disable # accounts",
@@ -544,10 +553,13 @@ export function AccountsTab({
         open={disabling}
         onOpenChange={setDisabling}
         danger
-        title={plural(chosenCount, {
-          one: "Disable # account?",
-          other: "Disable # accounts?",
-        })}
+        title={plural(
+          { chosenCount: asked.length },
+          {
+            one: "Disable # account?",
+            other: "Disable # accounts?",
+          },
+        )}
         description={t`They are signed out at once and their API tokens stop working, until each is enabled again from its row. Nothing they made is deleted.`}
         confirmLabel={t`Disable`}
         onConfirm={disableChosen}
