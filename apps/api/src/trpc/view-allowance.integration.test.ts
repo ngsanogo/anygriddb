@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
 import { sqlArray } from "../auth/delegated.js";
 import { keyRing } from "../auth/key-ring.js";
+import { createSession, SESSION_COOKIE } from "../auth/session.js";
 import { createApiToken } from "../auth/tokens.js";
 import { withAudit } from "../data/audit-context.js";
 import { effectiveAccess } from "../admin-access.js";
@@ -36,12 +37,17 @@ import { errorCode, plainBrowsers } from "./caller.test-helpers.js";
 const suffix = randomBytes(6).toString("hex");
 const today = new Date().toISOString().slice(0, 10);
 
+/** Stands for the owner's own session where a helper takes a token. */
+const OWNER_SESSION = "session";
+
 describe("a member limited to some views", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
   let rest: FastifyInstance | undefined;
   const browsers = plainBrowsers(() => db);
   const page = browsers();
+  // The owner, signed in: who manages the members, as a person.
+  const signedIn = browsers();
   let owner = "";
   let nina = "";
   let ed = "";
@@ -131,6 +137,7 @@ describe("a member limited to some views", () => {
     ).id;
     edToken = (await createApiToken(db, ed, "ed", { days: 1 })).token;
     ownerToken = (await createApiToken(db, owner, "owner", { days: 1 })).token;
+    signedIn.jar[SESSION_COOKIE] = (await createSession(db, owner)).token;
     ninaToken = (await createApiToken(db, nina, "nina", { days: 1 })).token;
     await writeSettings(db, owner, { mfaScope: "admins" });
     baseId = (await insertBase(db, owner, { name: "Ward" })).id;
@@ -520,7 +527,7 @@ describe("a member limited to some views", () => {
   it("keeps in a list the view that waits in the trash, and says no word of the views unasked", async () => {
     const later = await sharedView("Later", { filter: ofTeam("South") });
     await limitNina([northId, later]);
-    await as(ownerToken).catalog.deleteView({ viewId: later });
+    await signedIn.call().catalog.deleteView({ viewId: later });
     expect(await read()).toEqual(["Ada North"]);
     await limitNina([northId, later]);
     expect(await listed()).toEqual([northId, later]);
@@ -531,7 +538,7 @@ describe("a member limited to some views", () => {
       columns: [],
     });
     expect(await listed()).toEqual([northId, later]);
-    await as(ownerToken).catalog.restore({ kind: "view", id: later });
+    await signedIn.call().catalog.restore({ kind: "view", id: later });
     expect(await read()).toEqual(["Ada North", "Bob"]);
 
     await limitNina([northId]);
@@ -543,11 +550,13 @@ describe("a member limited to some views", () => {
     const limit = await sharedView("Limit", { filter: ofTeam("North") });
     const free = await sharedView("Free", { filter: ofTeam("North") });
     await limitNina([limit]);
+    const caller = (token: string) =>
+      token === OWNER_SESSION ? signedIn.call() : as(token);
     const change = (
       token: string,
       viewId: string,
       config: Record<string, unknown>,
-    ) => errorCode(as(token).catalog.updateView({ viewId, config }));
+    ) => errorCode(caller(token).catalog.updateView({ viewId, config }));
     const wider = { filter: ofTeam("South") };
     for (const config of [
       wider,
@@ -566,17 +575,41 @@ describe("a member limited to some views", () => {
     ).toBe("ok");
     expect(await change(edToken, free, wider)).toBe("ok");
     const remove = (token: string, viewId: string) =>
-      errorCode(as(token).catalog.deleteView({ viewId }));
+      errorCode(caller(token).catalog.deleteView({ viewId }));
     const restore = (token: string, id: string) =>
-      errorCode(as(token).catalog.restore({ kind: "view", id }));
+      errorCode(caller(token).catalog.restore({ kind: "view", id }));
     expect(await remove(edToken, limit)).toBe("view_limits");
     expect(await remove(edToken, free)).toBe("ok");
     expect(await restore(edToken, free)).toBe("ok");
-    expect(await remove(ownerToken, limit)).toBe("ok");
+    // A token never changes a member's rule, whoever made it (ADR 0151).
+    expect(await remove(ownerToken, limit)).toBe("view_limits");
+    expect(await remove(OWNER_SESSION, limit)).toBe("ok");
     expect(await restore(edToken, limit)).toBe("view_limits");
-    expect(await restore(ownerToken, limit)).toBe("ok");
-    expect(await change(ownerToken, limit, wider)).toBe("ok");
+    expect(await restore(ownerToken, limit)).toBe("view_limits");
+    expect(await restore(OWNER_SESSION, limit)).toBe("ok");
+    expect(await change(ownerToken, limit, wider)).toBe("view_limits");
+    expect(await read()).toEqual(["Ada North"]);
+    expect(await change(OWNER_SESSION, limit, wider)).toBe("ok");
     expect(await read()).toEqual(["Bob"]);
+    // Put back as it was, by the same rule.
+    const earlier = { kind: "view" as const, id: limit };
+    const { events } = await signedIn.call().catalog.earlier(earlier);
+    const eventId = events[0]?.id ?? "";
+    const { views } = await signedIn.call().catalog.views({ tableId });
+    const seen = { config: views.find((view) => view.id === limit)?.config };
+    const revert = (token: string) =>
+      errorCode(
+        caller(token).catalog.revert({
+          ...earlier,
+          eventId,
+          field: "config",
+          seen,
+        }),
+      );
+    expect(await revert(ownerToken)).toBe("view_limits");
+    expect(await read()).toEqual(["Bob"]);
+    expect(await revert(OWNER_SESSION)).toBe("ok");
+    expect(await read()).toEqual(["Ada North"]);
   });
 
   it("is said where an administrator reads what someone reaches", async () => {

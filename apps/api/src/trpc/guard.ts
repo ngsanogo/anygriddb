@@ -10,7 +10,13 @@ import {
   roleGrants,
   tokenMay,
 } from "@anygriddb/core";
-import { demand, demandAll, holds, noteDemand } from "../access/declaration.js";
+import {
+  demand,
+  demandAll,
+  granted,
+  holds,
+  noteDemand,
+} from "../access/declaration.js";
 import {
   assertEnrolled,
   loadBindings,
@@ -182,6 +188,21 @@ function refuseToken(ctx: Context, permission: Permission): void {
   if (ctx.tokenScope && !tokenMay(permission)) {
     throw new AppError("access_denied");
   }
+}
+
+/**
+ * Whether the role a guard returned gives the caller a permission that
+ * only a person acts with (`PERSON_ONLY`): never through a token, whatever
+ * the role (ADR 0151). For what a procedure decides after its guard.
+ */
+export function grantedToPerson(
+  ctx: Context,
+  role: Grant | null,
+  permission: Permission,
+): boolean {
+  return (
+    granted(role, permission) && !(ctx.tokenScope && !tokenMay(permission))
+  );
 }
 
 /**
