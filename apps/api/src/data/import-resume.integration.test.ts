@@ -12,11 +12,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import type { AuditTx } from "./audit-context.js";
 import type { TableRow } from "./engine.js";
-import {
-  importIntoTable,
-  rowsSource,
-  type ImportCheckpoint,
-} from "./import-commit.js";
+import { importIntoTable } from "./import-commit.js";
+import { type ImportCheckpoint } from "./import-report.js";
+import { rowsSource } from "./import-request.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 
 const suffix = randomBytes(6).toString("hex");

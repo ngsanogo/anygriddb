@@ -1028,10 +1028,17 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       page.getByRole("button", { name: "Add a member" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Give a role on a base" }).click();
-    await page.getByLabel("Role", { exact: true }).selectOption("editor");
     await page.getByLabel("Find a base").fill(baseName);
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    // Found, it is not given yet: the keyboard goes on to the role, which
+    // is chosen, then given.
+    const groupRole = page.getByLabel(`Role on ${baseName}`, { exact: true });
+    await expect(groupRole).toBeFocused();
+    await groupRole.selectOption("editor");
     const groupGiven = answered(page, "admin.groups.setBaseRole");
-    await page.getByRole("option", { name: baseName }).click();
+    await page.getByRole("button", { name: "Give the role" }).click();
     await groupGiven;
     expect(await accessibilityViolations(page)).toEqual([]);
 
@@ -1077,9 +1084,17 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     // taken back, a role on Samples given in the base's settings, which
     // its rule narrows for every member, and its page says so.
     await page.goto(groupPage);
-    const taken = answered(page, "admin.groups.setBaseRole");
     await page.getByRole("button", { name: `Remove from ${baseName}` }).click();
+    // It reaches everyone in the group: asked first, as for one person.
+    const taking = page.getByRole("dialog", {
+      name: `Remove Team ${stamp} from ${baseName}?`,
+    });
+    await expect(taking).toContainText("Its members lose at once the role");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    const taken = answered(page, "admin.groups.setBaseRole");
+    await taking.getByRole("button", { name: "Remove", exact: true }).click();
     await taken;
+    await expect(taking).toBeHidden();
     const {
       rows: [adminBase],
     } = await control.query<{ id: string }>(
@@ -2309,6 +2324,12 @@ test("an administrator starts an access review, and a base's owner removes a rol
   await openAdmin(page, "People", "Access reviews");
   await page.getByRole("button", { name: "Start a review" }).click();
   const starting = page.getByRole("dialog", { name: "Start a review" });
+  // What was looked for in a list is no text to lose: the dialog closes.
+  await starting.getByLabel("The bases chosen").check();
+  await starting.getByLabel("Find a base").fill("No such base");
+  await page.keyboard.press("Escape");
+  await expect(starting).toBeHidden();
+  await page.getByRole("button", { name: "Start a review" }).click();
   await starting.getByLabel("Name", { exact: true }).fill(`Q4 ${stamp}`);
   await starting.getByRole("spinbutton").first().focus();
   await page.keyboard.type("31122030");

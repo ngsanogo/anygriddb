@@ -175,7 +175,7 @@ export async function setTableWatch(
     const [found] = await namedSourceTables(deps, table.sourceId, [
       { schema: table.externalSchema, name: table.externalName },
     ]);
-    if (!found) throw new AppError("source_schema_changed");
+    if (!found) throw new AppError("source_table_missing");
     if (found.primaryKey.length === 0) {
       throw new AppError("external_table_no_key");
     }

@@ -480,6 +480,7 @@ export function linkedRowsSql(ctx: ExprContext, linked: LinkedRows): string[] {
       own,
       set.target,
       far,
+      [],
     );
     const ids = `select ${keySql(set.target, far)} from ${readTableSql(linked.table)} ${own}, ${source.from} where ${source.where} and ${own}."id" in (select "id" from ${quoteIdent(linked.page)})`;
     const columns = [
@@ -898,28 +899,29 @@ function unify(ctx: ExprContext, branches: readonly Typed[]): Typed[] {
 /* Links                                                               */
 /* ------------------------------------------------------------------ */
 
-/** FROM and WHERE that list the rows a link column points to. */
+/**
+ * FROM and WHERE that list the rows a link column points to. `reads` is the
+ * rest of the SQL that reads them as `alias` (`readTableSql`).
+ */
 function linkSource(
   relation: EngineRelation,
   own: EngineTable,
   ownAlias: string,
   target: EngineTable,
   alias: string,
+  reads: readonly string[],
 ): { from: string; where: string } {
-  const targetTable = `${readTableSql(target)} ${alias}`;
+  const targetTable = (where = "") =>
+    `${readTableSql(target, { alias, sql: [where, ...reads].join(" ") })} ${alias}`;
   if (relation.kind === "one_to_many") {
     if (!relation.fkColumn) {
       throw new AppError("invalid_relation");
     }
-    return relation.direction === "forward"
-      ? {
-          from: targetTable,
-          where: `${keySql(target, alias)} = ${storedColumnSql(own, ownAlias, relation.fkColumn)}`,
-        }
-      : {
-          from: targetTable,
-          where: `${storedColumnSql(target, alias, relation.fkColumn)} = ${keySql(own, ownAlias)}`,
-        };
+    const where =
+      relation.direction === "forward"
+        ? `${keySql(target, alias)} = ${storedColumnSql(own, ownAlias, relation.fkColumn)}`
+        : `${storedColumnSql(target, alias, relation.fkColumn)} = ${keySql(own, ownAlias)}`;
+    return { from: targetTable(where), where };
   }
   // Junction tables hold AnyGridDB's own many-to-many links only.
   if (!relation.junction || own.external || target.external) {
@@ -929,7 +931,7 @@ function linkSource(
   const near = relation.direction === "forward" ? "left_id" : "right_id";
   const far = relation.direction === "forward" ? "right_id" : "left_id";
   return {
-    from: `${quoteIdent(relation.junction)} ${junction} join ${targetTable} on ${alias}."id" = ${junction}."${far}"`,
+    from: `${quoteIdent(relation.junction)} ${junction} join ${targetTable()} on ${alias}."id" = ${junction}."${far}"`,
     where: `${junction}."${near}" = ${ownAlias}."id"`,
   };
 }
@@ -988,17 +990,25 @@ export function linksJsonSql(
     return ctx.d.emptyLinks();
   }
   const inner = nextAlias(ctx);
-  const source = linkSource(column.relation, table, alias, target, inner);
   const label = labelSql(ctx, target, inner, [
     ...stack,
     `${table.id}:${column.name}`,
   ]);
+  const id = idSql(target, inner, ctx.params);
+  const scope = scopeAnd(ctx, target, inner);
+  const order = stableOrderSql(target, inner, ctx.params);
+  const source = linkSource(column.relation, table, alias, target, inner, [
+    id,
+    label,
+    scope,
+    ...order,
+  ]);
   const links = ctx.d.linksAgg({
-    id: idSql(target, inner, ctx.params),
+    id,
     label,
     from: source.from,
-    where: `${source.where}${scopeAnd(ctx, target, inner)}`,
-    order: stableOrderSql(target, inner, ctx.params),
+    where: `${source.where}${scope}`,
+    order,
   });
   const shown = ctx.shown?.(table, column, alias);
   return shown
@@ -1031,8 +1041,13 @@ export function linksMatchSql(
   const match = (test: (inner: string) => string): string => {
     const inner = nextAlias(ctx);
     const own = row === "q" ? nextAlias(ctx) : alias;
-    const source = linkSource(relation, table, own, target, inner);
-    const linked = `exists (select 1 from ${source.from} where ${source.where}${scopeAnd(ctx, target, inner)} and ${test(inner)})`;
+    const scope = scopeAnd(ctx, target, inner);
+    const matches = test(inner);
+    const source = linkSource(relation, table, own, target, inner, [
+      scope,
+      matches,
+    ]);
+    const linked = `exists (select 1 from ${source.from} where ${source.where}${scope} and ${matches})`;
     const shown = ctx.shown?.(table, column, own);
     const holds = shown ? `(${shown} and ${linked})` : linked;
     if (row !== "q") return holds;
@@ -1239,13 +1254,19 @@ function compileVisibleColumn(
         return emptyArray("text", ctx.d);
       }
       const inner = nextAlias(ctx);
-      const source = linkSource(column.relation, table, alias, target, inner);
       const label = labelSql(ctx, target, inner, next);
+      const scope = scopeAnd(ctx, target, inner);
+      const order = stableOrderSql(target, inner, ctx.params);
+      const source = linkSource(column.relation, table, alias, target, inner, [
+        label,
+        scope,
+        ...order,
+      ]);
       const rows = {
         element: label,
         from: source.from,
-        where: `${source.where}${scopeAnd(ctx, target, inner)}`,
-        order: stableOrderSql(target, inner, ctx.params),
+        where: `${source.where}${scope}`,
+        order,
       };
       return {
         sql: ctx.d.listAgg({ ...rows, kind: "text" }),
@@ -1436,7 +1457,6 @@ function compileComputed(
   );
   const rows = linked?.rows ?? target;
   const inner = nextAlias(ctx);
-  const source = linkSource(relationColumn.relation, table, alias, rows, inner);
   const value = linked
     ? linked.value(inner)
     : compileColumn(ctx, target, inner, targetColumn, stack);
@@ -1444,14 +1464,28 @@ function compileComputed(
   const kept = linked
     ? linked.kept(inner)
     : `${scopeAnd(ctx, target, inner)}${linkedFilterAnd(ctx, target, inner, column.config.filter, stack)}`;
+  const places = stableOrderSql(rows, inner, ctx.params);
+  const source = linkSource(
+    relationColumn.relation,
+    table,
+    alias,
+    rows,
+    inner,
+    [
+      value.sql,
+      (value.kind === "array" && value.joined) || "",
+      kept,
+      ...places,
+    ],
+  );
   if (ctx.d.name !== "postgres") {
     return computedWithoutArrays(ctx, fn, value, {
       from: source.from,
       where: `${source.where}${kept}`,
-      order: stableOrderSql(target, inner, ctx.params),
+      order: places,
     });
   }
-  const order = `order by ${stableOrderSql(rows, inner, ctx.params).join(", ")}`;
+  const order = `order by ${places.join(", ")}`;
   const where = `where ${source.where}${kept}`;
   const scope = `from ${source.from} ${where}`;
   // Each linked row's values, one row each: written whole, never by a

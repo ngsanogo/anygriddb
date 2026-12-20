@@ -18,7 +18,8 @@ import {
   fileIndexesMissing,
 } from "./data/file-indexes.js";
 import { readerEngine } from "./data/acl.js";
-import { importIntoTable, rowsSource } from "./data/import-commit.js";
+import { importIntoTable } from "./data/import-commit.js";
+import { rowsSource } from "./data/import-request.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import type { Env } from "./env.js";
 import { DiskStore } from "./files/index.js";

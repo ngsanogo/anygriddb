@@ -424,6 +424,11 @@ function dateCondition(
   }
 }
 
+/** A list's value as the SQL compares it: a checkbox's is `true` or `false`. */
+function listedText(item: unknown): string | null {
+  return typeof item === "boolean" ? String(item) : textOf(item);
+}
+
 function listCondition(
   op: FilterCondition["op"],
   x: unknown,
@@ -431,7 +436,7 @@ function listCondition(
   me: string | undefined,
 ): boolean | null {
   const have = Array.isArray(x)
-    ? x.filter((item): item is string => typeof item === "string")
+    ? x.flatMap((item: unknown) => listedText(item) ?? [])
     : typeof x === "string" && x !== ""
       ? [x]
       : [];

@@ -28,7 +28,7 @@ import { RoleOptions } from "../settings/role-options";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { AccountName, useAccountChoices } from "./account-choices";
-import { useBaseChoices } from "./base-choices";
+import { GiveRoleOnBase } from "./give-role";
 
 /**
  * One group's page in Administration (ROADMAP #27): members, bases where
@@ -49,15 +49,16 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [deleting, setDeleting] = useState(false);
+  /** A member, or a base, about to be taken from the group. */
+  const [removing, setRemoving] = useState<
+    | { kind: "member"; id: string; name: string }
+    | { kind: "base"; id: string; name: string }
+    | null
+  >(null);
   const [pickingMember, setPickingMember] = useState(false);
   const [memberTyped, setMemberTyped] = useState("");
-  const [pickingBase, setPickingBase] = useState(false);
-  const [baseTyped, setBaseTyped] = useState("");
-  /** One of the four by its key, or a made role by its id. */
-  const [baseRole, setBaseRole] = useState<string>("viewer");
   const needs = useNeeds();
   const members = useAccountChoices(memberTyped, pickingMember);
-  const bases = useBaseChoices(baseTyped, pickingBase);
 
   const back = (
     <Link
@@ -99,9 +100,6 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
   ];
   const memberOptions = members.options.filter(
     (option) => !memberIds.has(option.id),
-  );
-  const baseOptions = bases.options.filter(
-    (option) => !roleBaseIds.has(option.id),
   );
 
   const refresh = () =>
@@ -260,12 +258,11 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                     aria-label={t`Remove ${{ name: member.displayName }}`}
                     disabled={busy}
                     onClick={() =>
-                      void run(() =>
-                        trpc.admin.groups.removeMember.mutate({
-                          groupId,
-                          userId: member.userId,
-                        }),
-                      )
+                      setRemoving({
+                        kind: "member",
+                        id: member.userId,
+                        name: member.displayName,
+                      })
                     }
                   >
                     <X className="h-4 w-4" aria-hidden />
@@ -397,13 +394,11 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                       aria-label={t`Remove from ${{ base: row.baseName }}`}
                       disabled={busy}
                       onClick={() =>
-                        void run(() =>
-                          trpc.admin.groups.setBaseRole.mutate({
-                            groupId,
-                            baseId: row.baseId,
-                            role: null,
-                          }),
-                        )
+                        setRemoving({
+                          kind: "base",
+                          id: row.baseId,
+                          name: row.baseName,
+                        })
                       }
                     >
                       <X className="h-4 w-4" aria-hidden />
@@ -413,76 +408,20 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
               ))}
             </ul>
           )}
-          {!isAdmin ? null : !pickingBase ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="self-start"
-              onClick={() => setPickingBase(true)}
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden />
-              {t`Give a role on a base`}
-            </Button>
-          ) : (
-            <div className="flex flex-col gap-2 rounded-sm border border-border p-2">
-              <ListPicker
-                label={t`Find a base`}
-                listLabel={t`Bases of the instance`}
-                inputValue={baseTyped}
-                onInputChange={setBaseTyped}
-                options={baseOptions}
-                selectionMode="single"
-                selected={[]}
-                onToggle={(id) => {
-                  const chosen = bases.found.find((base) => base.id === id);
-                  if (!chosen) return;
-                  void run(() =>
-                    trpc.admin.groups.setBaseRole.mutate({
-                      groupId,
-                      baseId: chosen.id,
-                      role: baseRole,
-                    }),
-                  ).then((ok) => {
-                    if (!ok) return;
-                    setPickingBase(false);
-                    setBaseTyped("");
-                    setBaseRole("viewer");
-                  });
-                }}
-                className="max-h-48"
-                empty={
-                  bases.loading ? (
-                    <Loading>
-                      <SkeletonText lines={2} />
-                    </Loading>
-                  ) : (
-                    bases.empty
-                  )
-                }
-              />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Select
-                  aria-label={t`Role`}
-                  className="w-36"
-                  value={baseRole}
-                  onChange={(event) => setBaseRole(event.target.value)}
-                >
-                  <RoleOptions />
-                </Select>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setPickingBase(false);
-                    setBaseTyped("");
-                    setBaseRole("viewer");
-                  }}
-                >
-                  {t`Cancel`}
-                </Button>
-              </div>
-            </div>
-          )}
+          {isAdmin ? (
+            <GiveRoleOnBase
+              held={roleBaseIds}
+              give={(baseId, role) =>
+                run(() =>
+                  trpc.admin.groups.setBaseRole.mutate({
+                    groupId,
+                    baseId,
+                    role,
+                  }),
+                )
+              }
+            />
+          ) : null}
         </section>
       </ReadOnly>
 
@@ -519,6 +458,41 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
         </section>
       ) : null}
 
+      {removing?.kind === "member" ? (
+        <ConfirmDialog
+          open
+          danger
+          onOpenChange={(open) => !open && setRemoving(null)}
+          title={t`Remove ${{ name: removing.name }} from ${{ base: group.displayName }}?`}
+          description={t`They lose at once the roles it gives them on bases and tables. Their other roles stay.`}
+          confirmLabel={t`Remove`}
+          onConfirm={async () => {
+            await trpc.admin.groups.removeMember.mutate({
+              groupId,
+              userId: removing.id,
+            });
+            await refresh();
+          }}
+        />
+      ) : null}
+      {removing?.kind === "base" ? (
+        <ConfirmDialog
+          open
+          danger
+          onOpenChange={(open) => !open && setRemoving(null)}
+          title={t`Remove ${{ name: group.displayName }} from ${{ base: removing.name }}?`}
+          description={t`Its members lose at once the role it gives them there. Their other roles stay.`}
+          confirmLabel={t`Remove`}
+          onConfirm={async () => {
+            await trpc.admin.groups.setBaseRole.mutate({
+              groupId,
+              baseId: removing.id,
+              role: null,
+            });
+            await refresh();
+          }}
+        />
+      ) : null}
       {deleting ? (
         <ConfirmDialog
           open

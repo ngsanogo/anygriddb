@@ -115,7 +115,7 @@ type PromptProps = {
 export function PromptDialog(props: PromptProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent title={props.title}>
+      <DialogContent disposable={!props.multiline} title={props.title}>
         {/* Mounted while open only: each opening starts from `initial`. */}
         <PromptForm {...props} />
       </DialogContent>
@@ -209,7 +209,11 @@ export function ConfirmDialog(props: {
   }
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent title={props.title} description={props.description}>
+      <DialogContent
+        disposable
+        title={props.title}
+        description={props.description}
+      >
         <form noValidate onSubmit={(event) => void confirm(event)}>
           {props.children}
           <Refusal text={refusal} className="mt-0 mb-3" />

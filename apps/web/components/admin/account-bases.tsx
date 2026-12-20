@@ -1,12 +1,6 @@
-import {
-  Button,
-  ListPicker,
-  Loading,
-  Select,
-  SkeletonText,
-} from "@anygriddb/ui";
+import { Button, Select } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
-import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronRight, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
@@ -17,7 +11,7 @@ import { RoleEnd, RoleEndText } from "../settings/role-end";
 import { RoleOptions } from "../settings/role-options";
 import { ConfirmDialog } from "../shell/dialogs";
 import { useGiveBaseRole } from "./give-base-role";
-import { BaseName, useBaseChoices, type BaseChoice } from "./base-choices";
+import { GiveRoleOnBase } from "./give-role";
 import { EffectiveRights } from "./effective-rights";
 import { useRefreshAccount } from "./refresh-account";
 
@@ -52,18 +46,12 @@ export function AccountBases({
   const errorText = useErrorText();
   const roleLabel = useRoleLabel();
   const [removing, setRemoving] = useState<Membership | null>(null);
-  const [picking, setPicking] = useState(false);
-  const [typed, setTyped] = useState("");
-  const [chosen, setChosen] = useState<BaseChoice | null>(null);
-  const [role, setRole] = useState<string>("viewer");
   const [busy, setBusy] = useState(false);
   const [openRights, setOpenRights] = useState<string | null>(null);
-  const choices = useBaseChoices(typed, picking);
   const giving = useGiveBaseRole();
   const own = new Set(
     bases.filter((base) => base.viaGroup === null).map((base) => base.id),
   );
-  const options = choices.options.filter((option) => !own.has(option.id));
 
   const refresh = useRefreshAccount();
   async function setOn(baseId: string, next: string): Promise<boolean> {
@@ -79,13 +67,6 @@ export function AccountBases({
       setBusy(false);
     }
   }
-  const closePicker = () => {
-    setPicking(false);
-    setChosen(null);
-    setTyped("");
-    setRole("viewer");
-  };
-
   return (
     <section className="flex flex-col gap-1.5 text-sm">
       <h3 className="text-xs font-medium text-muted-foreground">
@@ -184,81 +165,7 @@ export function AccountBases({
         </ul>
       )}
 
-      {canChange && !picking ? (
-        <Button
-          size="sm"
-          variant="outline"
-          className="mt-1 self-start"
-          onClick={() => setPicking(true)}
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden />
-          {t`Give a role on a base`}
-        </Button>
-      ) : null}
-      {canChange && picking ? (
-        <div className="mt-1 flex flex-col gap-2 rounded-sm border border-border p-2">
-          {chosen ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-1">
-                <BaseName
-                  name={chosen.name}
-                  owners={chosen.owners.join(", ")}
-                />
-              </span>
-              <Select
-                aria-label={t`Role on ${{ base: chosen.name }}`}
-                className="w-36"
-                value={role}
-                onChange={(event) => setRole(event.target.value)}
-              >
-                <RoleOptions />
-              </Select>
-            </div>
-          ) : (
-            <ListPicker
-              label={t`Find a base`}
-              listLabel={t`Bases of the instance`}
-              inputValue={typed}
-              onInputChange={setTyped}
-              options={options}
-              selectionMode="single"
-              selected={[]}
-              onToggle={(id) =>
-                setChosen(choices.found.find((base) => base.id === id) ?? null)
-              }
-              className="max-h-48"
-              empty={
-                choices.loading ? (
-                  <Loading>
-                    <SkeletonText lines={2} />
-                  </Loading>
-                ) : (
-                  choices.empty
-                )
-              }
-            />
-          )}
-          <div className="flex justify-end gap-1">
-            <Button size="sm" variant="ghost" onClick={closePicker}>
-              {t`Cancel`}
-            </Button>
-            {chosen ? (
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  void setOn(chosen.id, role).then((done) => {
-                    if (!done) return;
-                    closePicker();
-                  })
-                }
-              >
-                {t`Give the role`}
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+      {canChange ? <GiveRoleOnBase held={own} give={setOn} /> : null}
 
       {removing ? (
         <ConfirmDialog

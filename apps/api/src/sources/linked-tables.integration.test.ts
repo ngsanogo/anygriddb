@@ -4,7 +4,10 @@
  * client's column keeps its name whatever the table next to it is called.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { insertComputed } from "../data/computed.js";
+import { loadEngine } from "../data/engine.js";
 import { insertBase } from "../data/schema-ops.js";
+import { readPage } from "../data/rows.js";
 import {
   clientSource,
   type ClientSource,
@@ -27,6 +30,13 @@ describe("a client's tables and their links", () => {
            customer_id int references customers,
            billing_id int references addresses,
            shipping_id int references addresses)`,
+        "create table orgs (id int primary key, name text, city text)",
+        `create table teams (
+           id int primary key, name text, org_id int references orgs)`,
+        "create table cases (id int primary key, team_id int references teams)",
+        "insert into orgs values (1, 'North', 'Lille')",
+        "insert into teams values (1, 'Red', 1)",
+        "insert into cases values (1, 1)",
         `grant select on all tables in schema public to ${role}`,
       ],
     });
@@ -110,5 +120,65 @@ describe("a client's tables and their links", () => {
     } finally {
       await source.client.query("alter table addresses drop column orders");
     }
+  });
+
+  it("puts right a table two links away, that a lookup of a lookup reads", async () => {
+    const { db, actor, deps, client } = source;
+    const baseId = (await insertBase(db, actor, { name: "Chain" })).id;
+    const { tableIds } = await exposeTables(deps, actor, {
+      sourceId: source.sourceId,
+      baseId,
+      tables: ["orgs", "teams", "cases"].map((name) => ({
+        schema: "public",
+        name,
+      })),
+    });
+    const [orgsId = "", teamsId = "", casesId = ""] = tableIds;
+    const engineOf = async (tableId: string) =>
+      (await loadEngine(db, tableId, () => true)).engine;
+    const nameOf = async (tableId: string, label: string) =>
+      (await engineOf(tableId)).table.columns.find(
+        (column) => column.label === label,
+      )?.name ?? "";
+    const look = async (tableId: string, link: string, target: string) =>
+      insertComputed(
+        db,
+        actor,
+        {
+          tableId,
+          label: "City",
+          relation: await nameOf(tableId, link),
+          target,
+        },
+        () => true,
+      );
+    const read = async (tableId: string) =>
+      (
+        await readPage(
+          db,
+          await engineOf(tableId),
+          { limit: 1, timeZone: "UTC" },
+          { total: false },
+        )
+      ).rows[0];
+    const ofTeam = await look(teamsId, "org_id", await nameOf(orgsId, "city"));
+    const ofCase = await look(casesId, "team_id", ofTeam.name);
+    expect((await read(casesId))?.[ofCase.name]).toEqual(["Lille"]);
+    await client.query("alter table orgs drop column city");
+    await expect(read(casesId)).rejects.toMatchObject({
+      code: "source_schema_changed",
+    });
+    expect(await refreshExposedTable(deps, actor, casesId)).toMatchObject({
+      added: [],
+      removed: ["city"],
+    });
+    expect((await read(casesId))?.[ofCase.name]).toEqual([]);
+    // From the other end too: the teams' list of cases is a link as well.
+    await client.query("alter table cases add column spare int");
+    await refreshExposedTable(deps, actor, casesId);
+    await client.query("alter table cases drop column spare");
+    expect(await refreshExposedTable(deps, actor, teamsId)).toMatchObject({
+      removed: ["spare"],
+    });
   });
 });

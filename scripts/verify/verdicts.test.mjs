@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   fuzzVerdict,
   loadVerdict,
+  memoryHeld,
   parseRules,
   tlsVerdict,
   zapDecision,
@@ -255,6 +256,37 @@ describe("loadVerdict", () => {
     const verdict = loadVerdict(report(), thresholds);
     assert.equal(verdict.pass, true);
     assert.equal(verdict.measured.apiP95Ms, 120);
+  });
+
+  it("says what held the memory, and holds its peak alone to the threshold", () => {
+    const mib = 1024 * 1024;
+    const memorySamples = [
+      ...Array.from({ length: 60 }, () => [300 * mib, 250 * mib, 40 * mib]),
+      [390 * mib, 260 * mib, 120 * mib],
+      ...Array.from({ length: 60 }, () => [320 * mib, 270 * mib, 40 * mib]),
+    ];
+    const held = loadVerdict(report({ memorySamples }), thresholds);
+    assert.equal(held.pass, true);
+    assert.equal(
+      held.measured.memoryHighest,
+      "390 MiB after 61 s: 260 the processes', 120 files read",
+    );
+    assert.equal(
+      held.measured.memoryOfProcesses,
+      "250 MiB the first minute, 270 the last",
+    );
+    assert.equal(
+      loadVerdict(
+        report({ memorySamples, memoryPeakBytes: 1100 * mib }),
+        thresholds,
+      ).pass,
+      false,
+    );
+    assert.equal(memoryHeld([]), undefined);
+    assert.equal(
+      "memoryHighest" in loadVerdict(report(), thresholds).measured,
+      false,
+    );
   });
 
   it("fails one server error", () => {

@@ -153,7 +153,9 @@ function postgresReadError(error: unknown, log: Log): AppError {
       ? String(error.code)
       : undefined;
   // undefined_table, undefined_column: the schema moved under the catalog.
-  if (code === "42P01" || code === "42703")
+  if (code === "42P01")
+    return new AppError("source_table_missing", { cause: error });
+  if (code === "42703")
     return new AppError("source_schema_changed", { cause: error });
   if (code === "22003") {
     return new AppError("source_number_overflow", { cause: error });
@@ -176,7 +178,9 @@ function mysqlReadError(error: unknown, log: Log): AppError {
     error && typeof error === "object" && "code" in error
       ? String(error.code)
       : undefined;
-  if (code === "ER_NO_SUCH_TABLE" || code === "ER_BAD_FIELD_ERROR")
+  if (code === "ER_NO_SUCH_TABLE")
+    return new AppError("source_table_missing", { cause: error });
+  if (code === "ER_BAD_FIELD_ERROR")
     return new AppError("source_schema_changed", { cause: error });
   if (code === "ER_DATA_OUT_OF_RANGE") {
     return new AppError("source_number_overflow", { cause: error });
@@ -529,7 +533,9 @@ function sqlServerReadError(raised: unknown, log: Log): AppError {
       ? Number(error.number)
       : undefined;
   // 208: invalid object name; 207: invalid column name.
-  if (number === 208 || number === 207)
+  if (number === 208)
+    return new AppError("source_table_missing", { cause: error });
+  if (number === 207)
     return new AppError("source_schema_changed", { cause: error });
   // 8632: an expression services limit; 8623: the query processor ran
   // out of internal resources. Both mean a query too complex to compile.
@@ -692,7 +698,10 @@ function oracleReadError(raised: unknown, log: Log): AppError {
   if (raised instanceof AppError) return raised;
   const number = oracleErrorNumber(raised);
   // 942: no such table or view; 904: no such column.
-  if (number === 942 || number === 904) {
+  if (number === 942) {
+    return new AppError("source_table_missing", { cause: raised });
+  }
+  if (number === 904) {
     return new AppError("source_schema_changed", { cause: raised });
   }
   // 1426: numeric overflow; 1438, 1455: a value past its column's type.

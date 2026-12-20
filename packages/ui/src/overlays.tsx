@@ -7,6 +7,8 @@
 import { asksForMenu } from "./menu-key";
 import { needsTabStop } from "./scroll-stop";
 import { useUiText } from "./text";
+import { isTypedField, TypedText } from "./typed";
+import { Button } from "./button";
 import { GripVertical, X } from "lucide-react";
 import {
   Children,
@@ -103,7 +105,12 @@ export function Dialog(props: {
  * A dialog's body. What overflows with nothing in it to focus takes Tab
  * itself, so that the arrows can read it to its end (WCAG 2.1.1).
  */
-function DialogBody(props: { label: ReactNode; children: ReactNode }) {
+function DialogBody(props: {
+  label: ReactNode;
+  onFocus: (target: EventTarget) => void;
+  onBlur: (target: EventTarget) => void;
+  children: ReactNode;
+}) {
   const body = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [tabStop, setTabStop] = useState(false);
@@ -132,12 +139,21 @@ function DialogBody(props: { label: ReactNode; children: ReactNode }) {
           }
         : {})}
     >
-      <div ref={content}>{props.children}</div>
+      <div
+        ref={content}
+        onFocusCapture={(event) => {
+          props.onFocus(event.target);
+        }}
+        onBlurCapture={(event) => {
+          props.onBlur(event.target);
+        }}
+      >
+        {props.children}
+      </div>
     </div>
   );
 }
 
-/** The dialog's frame. Its content mounts on open and unmounts on close. */
 /**
  * Where a phone's screen is too small for a dialog in a frame, one that
  * holds a long form covers it, as the record panel does (`fullOnPhone`).
@@ -145,6 +161,28 @@ function DialogBody(props: { label: ReactNode; children: ReactNode }) {
 const FULL_ON_PHONE =
   "max-md:inset-0 max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:rounded-none max-md:border-0";
 
+type TextElement = HTMLInputElement | HTMLTextAreaElement;
+
+/** The field someone came to or left, where its text could be lost. */
+function typedIn(target: EventTarget): TextElement | undefined {
+  // A text area may suggest people to name: what is written there is work.
+  if (target instanceof HTMLTextAreaElement) return target;
+  if (!(target instanceof HTMLInputElement)) return undefined;
+  const role = target.getAttribute("role");
+  const searches =
+    role === "combobox" ||
+    role === "searchbox" ||
+    target.hasAttribute("aria-autocomplete");
+  return isTypedField(target.type, searches) ? target : undefined;
+}
+
+/**
+ * The dialog's frame. Its content mounts on open and unmounts on close.
+ * While a field holds what was typed and not sent, a click beside the
+ * dialog leaves it open, and Escape or its cross ask first. `disposable`
+ * is for one whose text is no work to lose, such as a name to confirm;
+ * `savedAsLeft` for one that saves each field when the person leaves it.
+ */
 export function DialogContent({
   className,
   children,
@@ -152,6 +190,8 @@ export function DialogContent({
   description,
   wide,
   fullOnPhone,
+  disposable,
+  savedAsLeft,
 }: {
   className?: string;
   children?: ReactNode;
@@ -159,51 +199,135 @@ export function DialogContent({
   description?: ReactNode;
   wide?: boolean;
   fullOnPhone?: boolean;
+  disposable?: boolean;
+  savedAsLeft?: boolean;
 }) {
   const state = use(DialogState);
   const text = useUiText();
   const descriptionId = useId();
+  const [typed] = useState(() => new TypedText());
+  const [asking, setAsking] = useState(false);
   if (!state) throw new Error("DialogContent must be inside a Dialog");
+  const holds = () => !disposable && typed.held();
+  return (
+    <>
+      <ModalOverlay
+        isOpen={state.open}
+        onOpenChange={(open) => {
+          if (!open && holds()) setAsking(true);
+          else state.onOpenChange(open);
+        }}
+        isDismissable
+        shouldCloseOnInteractOutside={() => !holds()}
+        // Pressed beside a dialog that stays, the mouse takes no focus from
+        // the field: Escape would no longer reach the dialog.
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) event.preventDefault();
+        }}
+        className="fixed inset-0 z-dialog bg-black/40"
+      >
+        <Modal
+          className={cn(
+            surface,
+            "fixed top-[8vh] left-1/2 flex max-h-[84vh] w-[calc(100vw-2rem)] -translate-x-1/2 flex-col",
+            wide ? "max-w-3xl" : "max-w-lg",
+            fullOnPhone && FULL_ON_PHONE,
+            className,
+          )}
+        >
+          <AriaDialog
+            className="flex min-h-0 flex-1 flex-col outline-none"
+            aria-describedby={description ? descriptionId : undefined}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+              <div className="flex flex-col gap-1">
+                <Heading slot="title" className="text-base font-semibold">
+                  {title}
+                </Heading>
+                {description ? (
+                  <p
+                    id={descriptionId}
+                    className="text-sm text-muted-foreground"
+                  >
+                    {description}
+                  </p>
+                ) : null}
+              </div>
+              <AriaButton
+                slot="close"
+                className="rounded p-1 text-muted-foreground hover:bg-muted data-[focus-visible]:outline-2 data-[focus-visible]:outline-ring"
+                aria-label={text.close}
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </AriaButton>
+            </div>
+            <DialogBody
+              label={title}
+              onFocus={(target) => {
+                const field = typedIn(target);
+                if (field) typed.meet(field);
+              }}
+              onBlur={(target) => {
+                const field = savedAsLeft && typedIn(target);
+                if (field) typed.settle(field);
+              }}
+            >
+              {children}
+            </DialogBody>
+          </AriaDialog>
+        </Modal>
+      </ModalOverlay>
+      <DiscardQuestion
+        open={asking}
+        onKeep={() => {
+          setAsking(false);
+        }}
+        onDiscard={() => {
+          setAsking(false);
+          state.onOpenChange(false);
+        }}
+      />
+    </>
+  );
+}
+
+/** Asked over a dialog left with text in it: Escape again keeps the text. */
+function DiscardQuestion(props: {
+  open: boolean;
+  onKeep: () => void;
+  onDiscard: () => void;
+}) {
+  const text = useUiText();
   return (
     <ModalOverlay
-      isOpen={state.open}
-      onOpenChange={state.onOpenChange}
-      isDismissable
+      isOpen={props.open}
+      onOpenChange={(open) => {
+        if (!open) props.onKeep();
+      }}
       className="fixed inset-0 z-dialog bg-black/40"
     >
       <Modal
         className={cn(
           surface,
-          "fixed top-[8vh] left-1/2 flex max-h-[84vh] w-[calc(100vw-2rem)] -translate-x-1/2 flex-col",
-          wide ? "max-w-3xl" : "max-w-lg",
-          fullOnPhone && FULL_ON_PHONE,
-          className,
+          "fixed top-[20vh] left-1/2 w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2",
         )}
       >
-        <AriaDialog
-          className="flex min-h-0 flex-1 flex-col outline-none"
-          aria-describedby={description ? descriptionId : undefined}
-        >
-          <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
-            <div className="flex flex-col gap-1">
-              <Heading slot="title" className="text-base font-semibold">
-                {title}
-              </Heading>
-              {description ? (
-                <p id={descriptionId} className="text-sm text-muted-foreground">
-                  {description}
-                </p>
-              ) : null}
-            </div>
-            <AriaButton
-              slot="close"
-              className="rounded p-1 text-muted-foreground hover:bg-muted data-[focus-visible]:outline-2 data-[focus-visible]:outline-ring"
-              aria-label={text.close}
+        <AriaDialog role="alertdialog" className="px-5 py-4 outline-none">
+          <Heading slot="title" className="text-base font-semibold">
+            {text.discardAsk}
+          </Heading>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              autoFocus // NOSONAR: the answer that loses nothing comes first
+              onClick={props.onKeep}
             >
-              <X className="h-4 w-4" aria-hidden />
-            </AriaButton>
-          </div>
-          <DialogBody label={title}>{children}</DialogBody>
+              {text.keepEditing}
+            </Button>
+            <Button variant="danger" onClick={props.onDiscard}>
+              {text.discard}
+            </Button>
+          </DialogFooter>
         </AriaDialog>
       </Modal>
     </ModalOverlay>

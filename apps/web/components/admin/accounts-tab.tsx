@@ -28,11 +28,10 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
-import { sortRows } from "../../lib/sort-rows";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { useWhen } from "../../lib/i18n";
-import { useColumnSort } from "../sort-header";
+import { SortHeader } from "../sort-header";
 import { ConfirmDialog, Refusal, useRefusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import {
@@ -43,6 +42,7 @@ import {
 import {
   filtered,
   nextSearch,
+  sortSearch,
   usersQuery,
   type AccountsSearch,
 } from "./accounts-search";
@@ -92,18 +92,6 @@ function accountTarget(user: {
   };
 }
 
-function statusSortValue(user: {
-  disabledAt: string | null;
-  lock: { until: string | null } | null;
-  provisioned: boolean;
-  deprovisioned: boolean;
-}): string {
-  if (user.disabledAt) return "disabled";
-  if (user.lock) return "locked";
-  if (user.provisioned) return user.deprovisioned ? "removed" : "managed";
-  return "active";
-}
-
 /**
  * Accounts (ROADMAP #18, #67): add a person, find anyone by name, status,
  * administration, second factor, or origin, sort by a column, open an
@@ -143,22 +131,21 @@ export function AccountsTab({
     ...api.admin.users.queryOptions(query),
     placeholderData: keepPreviousData,
   });
-  const columns = useColumnSort<
-    "name" | "email" | "created" | "lastSeen" | "mfa" | "bases" | "status"
-  >();
-  const users = sortRows(
-    list.data?.users ?? [],
-    columns.sort,
-    (user, key) => {
-      if (key === "name") return user.displayName;
-      if (key === "email") return user.email;
-      if (key === "created") return user.createdAt;
-      if (key === "lastSeen") return user.lastSeen;
-      if (key === "mfa") return user.mfa;
-      if (key === "bases") return user.bases;
-      return statusSortValue(user);
-    },
-    (user) => user.id,
+  const users = list.data?.users ?? [];
+  /** A heading that sorts the whole list, and keeps it in the address. */
+  const header = (
+    key: NonNullable<AccountsSearch["sort"]>,
+    label: string,
+    align?: "right",
+  ) => (
+    <SortHeader
+      label={label}
+      active={query.sort === key}
+      descending={query.sort === key && query.direction === "desc"}
+      onSort={() => onSearch((current) => sortSearch(current, key))}
+      className="px-3 py-2"
+      align={align}
+    />
   );
   // Several accounts ticked, to disable together (ROADMAP #36). Only the
   // accounts on screen count: a tick does not outlive the page it was on.
@@ -401,13 +388,13 @@ export function AccountsTab({
                   />
                 </th>
               ) : null}
-              {columns.header("name", t`Account`, "px-3 py-2")}
-              {columns.header("email", t`Email`, "px-3 py-2")}
-              {columns.header("created", t`Created`, "px-3 py-2")}
-              {columns.header("lastSeen", t`Last sign-in`, "px-3 py-2")}
-              {columns.header("mfa", t`Second factor`, "px-3 py-2")}
-              {columns.header("bases", t`Bases`, "px-3 py-2", "right")}
-              {columns.header("status", t`Status`, "px-3 py-2")}
+              {header("name", t`Account`)}
+              {header("email", t`Email`)}
+              {header("created", t`Created`)}
+              {header("lastSeen", t`Last sign-in`)}
+              {header("mfa", t`Second factor`)}
+              {header("bases", t`Bases`, "right")}
+              {header("status", t`Status`)}
               <ActionsHead />
             </tr>
           </AdminTableHead>

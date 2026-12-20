@@ -3,6 +3,7 @@
  * what leaves the instance, and an administrator's own way in.
  */
 import {
+  adminListSortSchema,
   AppError,
   baseRoleEndInputSchema,
   givenRoleSchema,
@@ -194,6 +195,7 @@ export const adminBaseProcedures = {
           offset: z.int().min(0).max(1_000_000).default(0),
           /** Revoked ones too. */
           revoked: z.boolean().default(false),
+          sort: adminListSortSchema("accesses"),
         }),
       )
       .query(({ ctx, input }) =>
@@ -208,6 +210,8 @@ export const adminBaseProcedures = {
           limit: z.int().min(1).max(100).default(50),
           webhooksOffset: z.int().min(0).max(1_000_000).default(0),
           automationsOffset: z.int().min(0).max(1_000_000).default(0),
+          webhooksSort: adminListSortSchema("hooks"),
+          automationsSort: adminListSortSchema("hooks"),
         }),
       )
       .query(({ ctx, input }) =>
@@ -215,8 +219,16 @@ export const adminBaseProcedures = {
           await requireInstance(ctx);
           const page = { limit: input.limit };
           return listInstanceHooks(ctx.db, {
-            webhooks: { ...page, offset: input.webhooksOffset },
-            automations: { ...page, offset: input.automationsOffset },
+            webhooks: {
+              ...page,
+              offset: input.webhooksOffset,
+              sort: input.webhooksSort,
+            },
+            automations: {
+              ...page,
+              offset: input.automationsOffset,
+              sort: input.automationsSort,
+            },
           });
         }),
       ),
@@ -340,6 +352,7 @@ export const adminBaseProcedures = {
           ownerless: z.boolean().optional(),
           limit: z.int().min(1).max(100).default(50),
           offset: z.int().min(0).max(1_000_000).default(0),
+          sort: adminListSortSchema("bases"),
         }),
       )
       .query(({ ctx, input }) =>
@@ -350,6 +363,7 @@ export const adminBaseProcedures = {
             ownerless: input.ownerless,
             limit: input.limit,
             offset: input.offset,
+            sort: input.sort,
           });
         }),
       ),

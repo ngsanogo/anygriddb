@@ -64,11 +64,8 @@ import { listExternalTrash } from "../sources/writes.js";
 import { readClientHistory } from "../sources/row-history.js";
 import { attachExternalStatuses, type Drift } from "../sources/statuses.js";
 import { loadEngine, type CatalogRows } from "../data/engine.js";
-import {
-  keepStagedImport,
-  loadStagedImport,
-  newTableColumns,
-} from "../data/import-commit.js";
+import { newTableColumns } from "../data/import-options.js";
+import { keepStagedImport, loadStagedImport } from "../data/import-staging.js";
 import { insertTable } from "../data/schema-ops.js";
 import { linkCandidates } from "../data/relations.js";
 import {

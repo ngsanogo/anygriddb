@@ -97,7 +97,13 @@ describe("DelimitedReader", () => {
     ]);
     const open = new DelimitedReader({ delimiter: "," });
     open.push('a,"never closed\n');
+    expect(open.openRecord).toBe(1);
     expect(() => open.end()).toThrow(/Invalid csv/);
+    const later = new DelimitedReader({ delimiter: "," });
+    later.push('a\n"b\n');
+    expect(later.openRecord).toBe(2);
+    later.push('c"\n');
+    expect(later.openRecord).toBeUndefined();
     const wide = new DelimitedReader({ delimiter: ",", maxCells: 2 });
     expect(() => wide.push("a,b,c\n")).toThrow(/Invalid csv/);
   });

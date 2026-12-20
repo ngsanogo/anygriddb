@@ -10,6 +10,11 @@ const END_OF_DIRECTORY = 0x06054b50;
 const DIRECTORY_ENTRY = 0x02014b50;
 /** The end record is 22 bytes, plus a comment of up to 65,535. */
 const END_SEARCH = 22 + 0xffff;
+/**
+ * How the container before the zip one starts: an `.xls` renamed, or an
+ * `.xlsx` with a password, which is put in one.
+ */
+const OLDER_CONTAINER = Buffer.from("d0cf11e0a1b11ae1", "hex");
 
 export type ZipLimits = {
   maxEntries: number;
@@ -99,6 +104,9 @@ export async function assertZipFileWithinLimits(
   try {
     const { size: length } = await handle.stat();
     if (length < 22) throw new AppError("invalid_import");
+    const start = Buffer.alloc(OLDER_CONTAINER.length);
+    await handle.read(start, 0, start.length, 0);
+    if (start.equals(OLDER_CONTAINER)) throw new AppError("import_old_excel");
     const tail = Buffer.alloc(Math.min(length, END_SEARCH));
     await handle.read(tail, 0, tail.length, length - tail.length);
     const directory = directoryOf(tail, length, limits);

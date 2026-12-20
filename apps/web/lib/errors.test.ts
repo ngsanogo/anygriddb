@@ -1,3 +1,4 @@
+import { sourceInputSchema } from "@anygriddb/core";
 import { TRPCClientError } from "@trpc/client";
 import { describe, expect, it } from "vitest";
 import { errorSaid, hasReason, refusedAs, unreached } from "./errors";
@@ -150,6 +151,51 @@ describe("what a failure says", () => {
       "Formula too long",
       undefined,
     ]);
+  });
+
+  it("says what an input takes, by its bounds, and names one it does not know", () => {
+    const input = (detail: string) =>
+      said({ data: { reason: { code: "invalid_input", detail } } });
+    expect(input("port")).toEqual([
+      "Port: a whole number from 1 to 65535",
+      undefined,
+    ]);
+    expect(input("trigger.timeZone")).toEqual([
+      "Unknown time zone: choose one of the list, such as Europe/Paris",
+      undefined,
+    ]);
+    expect(input("columns.0.label")).toEqual([
+      "Invalid input",
+      "columns.0.label",
+    ]);
+    expect(input("constructor")).toEqual(["Invalid input", "constructor"]);
+
+    // The bounds said are the schema's.
+    const source = {
+      name: "ERP",
+      engine: "postgres",
+      host: "db.example.org",
+      port: 5432,
+      database: "erp",
+      username: "reader",
+      password: "secret",
+    };
+    const taken = (patch: Record<string, unknown>) =>
+      sourceInputSchema.safeParse({ ...source, ...patch }).success;
+    for (const [field, least, most, scale] of [
+      ["port", 1, 65_535, 1],
+      ["replicaPort", 1, 65_535, 1],
+      ["connectionLimit", 1, 50, 1],
+      ["queryTimeoutMs", 1, 300, 1_000],
+    ] as const) {
+      expect(input(field)[0]).toContain(
+        `from ${String(least)} to ${String(most)}`,
+      );
+      expect(taken({ [field]: least * scale })).toBe(true);
+      expect(taken({ [field]: most * scale })).toBe(true);
+      expect(taken({ [field]: least * scale - 1 })).toBe(false);
+      expect(taken({ [field]: most * scale + 1 })).toBe(false);
+    }
   });
 
   it("reads a job's reason, and a route's body", () => {

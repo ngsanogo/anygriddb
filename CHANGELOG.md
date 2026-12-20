@@ -22,7 +22,29 @@ where a session was open.
 export them anew when they hold times: those were in UTC, and a workbook's
 times are now read as local ones.
 
+**If a field was copied in a table that has a public link**, look at what the
+link shows: the copy of a field its view hides was not hidden with it.
+
 Nothing else to do before or after the upgrade.
+
+### Security
+
+- **An import by key changes a row only where its person may change it by
+  hand.** Someone who reads a whole table and edits some of its rows, through
+  two roles, has a line that names another row refused on its number, and so
+  is a field that a rule lets them write on some rows only. Every version
+  before this one wrote it. Instances that give no rule on rows or fields are
+  not concerned.
+- **What a change of a field's type would do shows values only to someone who
+  reads that field on every row.** Anyone else whose role lets them change
+  fields is told how many values change, and names the options of a list
+  instead of having them taken from the values. Every version before this one
+  showed some of them. Instances that give no rule on rows or fields are not
+  concerned.
+- **The copy of a field is hidden in the views that hide the field**, on their
+  public links, and from a role limited to them. It showed there with its
+  values. Fields copied before this version stay as they are: where a table
+  has a public link, look at what the link shows.
 
 ### Added
 

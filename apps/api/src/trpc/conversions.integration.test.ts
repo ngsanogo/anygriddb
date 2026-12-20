@@ -19,10 +19,12 @@ import { runStatement, type Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
+import { setTableAcl } from "../data/acl.js";
 import { withAudit } from "../data/audit-context.js";
 import { loadEngine } from "../data/engine.js";
 import { insertRows, updateRows } from "../data/rows.js";
 import { previewConversion } from "../data/schema-ops.js";
+import { giveOnTableOnly } from "../data/sharing.test-helpers.js";
 import type { Env } from "../env.js";
 import { DiskStore } from "../files/index.js";
 import { jobRunners } from "../job-runners.js";
@@ -41,6 +43,7 @@ import {
   browserFactory,
   enrollTotp,
   errorCode,
+  signUpProved,
 } from "./caller.test-helpers.js";
 
 const suffix = randomBytes(6).toString("hex");
@@ -762,7 +765,11 @@ describe("a field converted", () => {
       const table = await findLiveTable(db, target.id);
       if (!table) throw new Error("no table");
       const seen = await previewConversion(db, table, "n", "text", {
-        viewer: { userId: ownerId, canRead: (id) => id === target.id },
+        viewer: {
+          userId: ownerId,
+          canRead: (id) => id === target.id,
+          readsWhole: true,
+        },
       });
       expect(seen.views.map((view) => view.id)).not.toContain(kept.id);
       expect(seen.fields).toEqual([]);
@@ -1429,6 +1436,91 @@ describe("a field converted", () => {
         updates: [{ rowId: ids[0] ?? "", values: { v: "13" } }],
       });
       expect(await stored(physical, "v")).toEqual(["13"]);
+    });
+  });
+
+  describe("by someone who changes the fields and does not read it all", () => {
+    const keeper = browser();
+    let keeperId = "";
+    let role = "";
+    const NORTH = {
+      conjunction: "and" as const,
+      conditions: [{ column: "region", op: "is" as const, value: "North" }],
+    };
+
+    beforeAll(async () => {
+      await owner.call().admin.stepUp({ password: PASSWORD });
+      role = (
+        await owner.call().admin.roles.create({
+          name: "Field keeper",
+          permissions: ["rows.read", "schema.manage"],
+        })
+      ).id;
+      keeperId = await signUpProved(keeper, db, {
+        email: `keeper-${suffix}@example.org`,
+        displayName: "Kay Keeper",
+        password: PASSWORD,
+      });
+    });
+
+    /** Two rows, one the rule keeps, and the keeper's role on their table. */
+    const ruled = async (
+      rule?: Pick<Parameters<typeof setTableAcl>[2], "rowFilter" | "columns">,
+    ) => {
+      const { id } = await tableWith(
+        [field("region", "text"), field("v", "text")],
+        [
+          { region: "North", v: "seen" },
+          { region: "South", v: "unseen" },
+        ],
+      );
+      await giveOnTableOnly(db, ownerId, id, keeperId, "viewer");
+      await owner
+        .call()
+        .catalog.setTableRole({ tableId: id, userId: keeperId, role });
+      if (rule) {
+        await setTableAcl(db, ownerId, {
+          tableId: id,
+          userId: keeperId,
+          ...rule,
+        });
+      }
+      return id;
+    };
+    const preview = (tableId: string) =>
+      keeper
+        .call()
+        .catalog.previewConversion({ tableId, name: "v", fieldType: "number" });
+
+    it("counts what would be lost and shows none of it", async () => {
+      const rows = await ruled({ rowFilter: NORTH, columns: [] });
+      expect(await preview(rows)).toMatchObject({ lost: 2, samples: [] });
+      const fields = await ruled({
+        rowFilter: null,
+        columns: [
+          { column: "title", access: "read" },
+          { column: "v", access: "read", rows: NORTH },
+        ],
+      });
+      expect(await preview(fields)).toMatchObject({ lost: 2, samples: [] });
+      // Whoever reads every row sees them.
+      const whole = await ruled();
+      expect((await preview(whole)).samples).toHaveLength(2);
+    });
+
+    it("names the options of a list, which the values would tell", async () => {
+      const id = await ruled({ rowFilter: NORTH, columns: [] });
+      const toList = (config?: Record<string, unknown>) =>
+        errorCode(
+          keeper.call().catalog.updateColumn({
+            tableId: id,
+            name: "v",
+            fieldType: "single_select",
+            ...(config ? { config } : {}),
+          }),
+        );
+      expect(await toList()).toBe("access_denied");
+      expect(await toList({ options: options("seen") })).toBe("ok");
     });
   });
 });

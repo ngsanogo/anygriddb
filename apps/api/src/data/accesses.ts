@@ -8,7 +8,7 @@
  * the decision reads that at each use; this page says it, and the trails
  * say why (an account disabled, a role taken away, a base in the trash).
  */
-import { AppError } from "@anygriddb/core";
+import { type AdminListSort, AppError } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { revokeAdminToken } from "../auth/admin-tokens.js";
@@ -17,6 +17,7 @@ import { revokeApiToken } from "../auth/tokens.js";
 import { revokeScimToken } from "../scim/tokens.js";
 import { readGateSettings } from "../settings.js";
 import { withAudit } from "./audit-context.js";
+import { listOrder, sortText } from "./list-order.js";
 
 type AccessState = "live" | "ended" | "revoked" | "suspended";
 
@@ -52,8 +53,8 @@ export type ListedAccess = {
 };
 
 /**
- * One page of the accesses, newest first: every kind, or those of one
- * base; revoked ones only when asked.
+ * One page of the accesses, newest first or as `sort` says: every kind, or
+ * those of one base; revoked ones only when asked.
  */
 export async function listAccesses(
   db: Database,
@@ -62,6 +63,7 @@ export async function listAccesses(
     offset?: number;
     baseId?: string;
     revoked?: boolean;
+    sort?: AdminListSort<"accesses"> | undefined;
   },
 ): Promise<{ accesses: ListedAccess[]; total: number }> {
   const settings = await readGateSettings(db);
@@ -122,8 +124,20 @@ export async function listAccesses(
         sql<boolean>`a.password_hash is not null`.as("protected"),
         state.as("state"),
       ])
-      .orderBy("a.createdAt", "desc")
-      .orderBy("a.id", "desc")
+      .orderBy(
+        listOrder(
+          input.sort,
+          {
+            what: sql`a.kind::text`,
+            // The nearest thing it reaches, as the page names it.
+            reach: sql`lower(coalesce(m.name, v.name, b.name))`,
+            author: sortText("u.display_name"),
+            created: sql`a.created_at`,
+            state,
+          },
+          sql`a.created_at desc, a.id desc`,
+        ),
+      )
       .offset(input.offset ?? 0)
       .limit(input.limit)
       .execute(),
