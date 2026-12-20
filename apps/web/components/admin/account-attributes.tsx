@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { PromptDialog } from "../shell/dialogs";
+import { useLeaveGuard } from "../shell/leave-guard";
 import { SavedHere, useSaving } from "../shell/save-state";
 import { useScimFieldLabel } from "./attributes";
 
@@ -51,8 +52,7 @@ export function AccountAttributes(props: {
   } | null>(null);
 
   const attributes = catalogue.data?.attributes ?? [];
-  if (attributes.length === 0 || !held.data) return null;
-  const values = held.data.values;
+  const values = held.data?.values ?? {};
   const textOf = (key: string) =>
     ownValue(draft, key) ?? (ownValue(values, key) ?? []).join("\n");
   const changed = Object.keys(draft).filter(
@@ -60,6 +60,8 @@ export function AccountAttributes(props: {
       valuesOf(ownValue(draft, key) ?? "").join("\n") !==
       (ownValue(values, key) ?? []).join("\n"),
   );
+  const leave = useLeaveGuard(props.canChange && changed.length > 0);
+  if (attributes.length === 0 || !held.data) return null;
 
   async function save() {
     const own = props.userId === session.data?.id;
@@ -90,6 +92,7 @@ export function AccountAttributes(props: {
       className="flex flex-col gap-2 text-sm"
       aria-labelledby="account-attributes"
     >
+      {leave.guard}
       <h3
         id="account-attributes"
         className="text-xs font-medium text-muted-foreground"

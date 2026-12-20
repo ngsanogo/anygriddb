@@ -125,3 +125,26 @@ export function webhookChanges(hook: Hook, draft: WebhookDraft) {
           : {}),
   };
 }
+
+/**
+ * Whether a form holds what was typed and not sent: anything of a new
+ * webhook's, and of one to change what it did not open with. A condition on
+ * a field that went is left out as it opens, which nobody typed.
+ */
+export function webhookTyped(
+  hook: Hook | null,
+  opened: WebhookDraft,
+  draft: WebhookDraft,
+): boolean {
+  if (!hook) {
+    return (
+      [draft.name, draft.target, draft.headerName, draft.headerValue].some(
+        (text) => text.trim() !== "",
+      ) || countConditions(draft.filter) > 0
+    );
+  }
+  return (
+    JSON.stringify(webhookChanges(hook, draft)) !==
+    JSON.stringify(webhookChanges(hook, opened))
+  );
+}

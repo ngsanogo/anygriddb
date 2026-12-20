@@ -25,6 +25,7 @@ import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
 import { RuledSection } from "../shell/notebook-page";
+import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
@@ -59,6 +60,11 @@ export function SupportTab() {
   );
   const [confirmSend, setConfirmSend] = useState(false);
   const [busyMail, setBusyMail] = useState(false);
+  const leave = useLeaveGuard(
+    subject.trim() !== "" ||
+      body.trim() !== "" ||
+      (mode === "ids" && selected.size > 0),
+  );
   const [pageSize, setPageSize] = useAdminPageSize();
   const jobsPage = useAdminPage(pageSize);
   const deliveriesPage = useAdminPage(pageSize);
@@ -172,6 +178,7 @@ export function SupportTab() {
     })[value];
   return (
     <div className="flex flex-col gap-4">
+      {leave.guard}
       <RuledSection
         title={t`For whoever helps you`}
         description={t`The bundle holds the version, health checks, counts, and which features are set up: no data, no address, no secret. Who has access is exported from Security.`}

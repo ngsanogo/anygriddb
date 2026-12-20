@@ -14,6 +14,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { intlLocale } from "../../lib/format";
 import { ConfirmDialog } from "../shell/dialogs";
+import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { SavedHere, useSaving } from "../shell/save-state";
@@ -124,6 +125,14 @@ function TrailCopyStatus() {
   );
 }
 
+/** The ranges of a list, one a line or between commas. */
+function rangesIn(text: string): string[] {
+  return text
+    .split(/[\n,]+/)
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
 function SecurityTab() {
   const { t } = useLingui();
   const api = useTRPC();
@@ -131,6 +140,10 @@ function SecurityTab() {
   const settings = useQuery(api.admin.settings.queryOptions());
   const [allowlistDraft, setAllowlistDraft] = useState<string | null>(null);
   const [offerEnd, setOfferEnd] = useState(false);
+  const allowed = settings.data?.signInAllowlist ?? [];
+  const typedRanges =
+    allowlistDraft === null ? allowed : rangesIn(allowlistDraft);
+  const leave = useLeaveGuard(typedRanges.join("\n") !== allowed.join("\n"));
   async function endPasswordAccess(): Promise<boolean> {
     const ended = await trpc.admin.endPasswordAccess.mutate();
     toast.success(
@@ -179,6 +192,7 @@ function SecurityTab() {
     value === 1 ? t`1 day` : t`${{ value }} days`;
   return (
     <div className="flex max-w-2xl flex-col gap-4">
+      {leave.guard}
       {offerEnd ? (
         <ConfirmDialog
           open
@@ -402,17 +416,11 @@ function SecurityTab() {
             type="button"
             size="sm"
             className="self-start"
-            onClick={() => {
-              const entries = (
-                allowlistDraft ?? data.signInAllowlist.join("\n")
-              )
-                .split(/[\n,]+/)
-                .map((entry) => entry.trim())
-                .filter((entry) => entry.length > 0);
-              void save("section-5", { signInAllowlist: entries }).then(
+            onClick={() =>
+              void save("section-5", { signInAllowlist: typedRanges }).then(
                 (saved) => saved && setAllowlistDraft(null),
-              );
-            }}
+              )
+            }
           >
             {t`Save allowlist`}
           </Button>

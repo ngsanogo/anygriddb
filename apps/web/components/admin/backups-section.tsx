@@ -13,6 +13,7 @@ import { type ReactNode, useId, useState } from "react";
 import { intlLocale } from "../../lib/format";
 import { useFormatBytes } from "../../lib/format-bytes";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
+import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { SavedHere, useSaving } from "../shell/save-state";
@@ -325,6 +326,8 @@ function RecipientChoice({
   const [typed, setTyped] = useState(recipient ?? "");
   const value = typed.trim();
   const wrong = value !== "" && !isAgeRecipient(value);
+  const changed = fixed === null && value !== (recipient ?? "");
+  const leave = useLeaveGuard(changed);
   return (
     <li>
       <form
@@ -334,6 +337,7 @@ function RecipientChoice({
           if (!wrong) onSave({ backupRecipient: value || null });
         }}
       >
+        {leave.guard}
         <label htmlFor={`${ids}-key`}>{t`Encrypt them to this age key`}</label>
         <div className="flex flex-wrap gap-2">
           <Input
@@ -350,11 +354,7 @@ function RecipientChoice({
               setTyped(event.target.value);
             }}
           />
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={fixed !== null || wrong || value === (recipient ?? "")}
-          >
+          <Button type="submit" variant="outline" disabled={wrong || !changed}>
             {t`Save`}
           </Button>
         </div>
