@@ -77,9 +77,18 @@ test("a workspace is kept from its own page", async ({ page }) => {
     label: "Workspace Keeper",
   });
   await main.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(
-    main.getByRole("button", { name: "Take Workspace Keeper out of Night" }),
-  ).toBeVisible();
+  // Taken out only once it is said again, and what goes with it read.
+  const takeOut = main.getByRole("button", {
+    name: "Take Workspace Keeper out of Night",
+  });
+  await takeOut.click();
+  await expect(dialog).toContainText("They lose at once the roles it gives");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(takeOut).toBeVisible();
+  await takeOut.click();
+  await dialog.getByRole("button", { name: "Take out", exact: true }).click();
+  await expect(main.getByText("Nobody is in it yet.")).toBeVisible();
   await main.getByRole("button", { name: "Rename the team Night" }).click();
   await dialog.getByLabel("Name of the team").fill("Day");
   await dialog.getByRole("button", { name: "Save" }).click();

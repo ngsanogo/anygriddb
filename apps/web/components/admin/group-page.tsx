@@ -49,6 +49,12 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [deleting, setDeleting] = useState(false);
+  /** A member, or a base, about to be taken from the group. */
+  const [removing, setRemoving] = useState<
+    | { kind: "member"; id: string; name: string }
+    | { kind: "base"; id: string; name: string }
+    | null
+  >(null);
   const [pickingMember, setPickingMember] = useState(false);
   const [memberTyped, setMemberTyped] = useState("");
   const needs = useNeeds();
@@ -252,12 +258,11 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                     aria-label={t`Remove ${{ name: member.displayName }}`}
                     disabled={busy}
                     onClick={() =>
-                      void run(() =>
-                        trpc.admin.groups.removeMember.mutate({
-                          groupId,
-                          userId: member.userId,
-                        }),
-                      )
+                      setRemoving({
+                        kind: "member",
+                        id: member.userId,
+                        name: member.displayName,
+                      })
                     }
                   >
                     <X className="h-4 w-4" aria-hidden />
@@ -389,13 +394,11 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
                       aria-label={t`Remove from ${{ base: row.baseName }}`}
                       disabled={busy}
                       onClick={() =>
-                        void run(() =>
-                          trpc.admin.groups.setBaseRole.mutate({
-                            groupId,
-                            baseId: row.baseId,
-                            role: null,
-                          }),
-                        )
+                        setRemoving({
+                          kind: "base",
+                          id: row.baseId,
+                          name: row.baseName,
+                        })
                       }
                     >
                       <X className="h-4 w-4" aria-hidden />
@@ -455,6 +458,41 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
         </section>
       ) : null}
 
+      {removing?.kind === "member" ? (
+        <ConfirmDialog
+          open
+          danger
+          onOpenChange={(open) => !open && setRemoving(null)}
+          title={t`Remove ${{ name: removing.name }} from ${{ base: group.displayName }}?`}
+          description={t`They lose at once the roles it gives them on bases and tables. Their other roles stay.`}
+          confirmLabel={t`Remove`}
+          onConfirm={async () => {
+            await trpc.admin.groups.removeMember.mutate({
+              groupId,
+              userId: removing.id,
+            });
+            await refresh();
+          }}
+        />
+      ) : null}
+      {removing?.kind === "base" ? (
+        <ConfirmDialog
+          open
+          danger
+          onOpenChange={(open) => !open && setRemoving(null)}
+          title={t`Remove ${{ name: group.displayName }} from ${{ base: removing.name }}?`}
+          description={t`Its members lose at once the role it gives them there. Their other roles stay.`}
+          confirmLabel={t`Remove`}
+          onConfirm={async () => {
+            await trpc.admin.groups.setBaseRole.mutate({
+              groupId,
+              baseId: removing.id,
+              role: null,
+            });
+            await refresh();
+          }}
+        />
+      ) : null}
       {deleting ? (
         <ConfirmDialog
           open

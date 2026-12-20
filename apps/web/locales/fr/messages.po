@@ -8827,6 +8827,10 @@ msgstr "Sa condition porte sur un champ placé après lui : elle est ignorée."
 msgid "Its condition reads a field that was deleted: it is hidden until its condition is set again."
 msgstr "Sa condition porte sur un champ supprimé : il reste masqué tant qu’elle n’est pas définie à nouveau."
 
+#: components/settings/base-settings.tsx
+msgid "Its link stops working at once. You can invite them again."
+msgstr "Son lien cesse aussitôt de fonctionner. Vous pourrez inviter cette personne à nouveau."
+
 #: components/views/form-view.tsx
 msgid "Its link takes answers from"
 msgstr "Son lien prend des réponses à partir du"
@@ -8834,6 +8838,12 @@ msgstr "Son lien prend des réponses à partir du"
 #: components/views/form-view.tsx
 msgid "Its link takes answers until"
 msgstr "Son lien prend des réponses jusqu’au"
+
+#: components/admin/group-page.tsx
+#: components/settings/base-settings.tsx
+#: components/settings/group-roles.tsx
+msgid "Its members lose at once the role it gives them there. Their other roles stay."
+msgstr "Ses membres perdent aussitôt le rôle qu’il leur y donne. Leurs autres rôles restent."
 
 #: components/shell/workspace-teams.tsx
 msgid "Its members lose at once the roles it gave them on bases and tables. The roles of their own stay."
@@ -12631,6 +12641,7 @@ msgstr "Recharger la page"
 #: components/admin/account-bases.tsx
 #: components/admin/attributes-tab.tsx
 #: components/admin/base-admin-members.tsx
+#: components/admin/group-page.tsx
 #: components/admin/integrations-tab.tsx
 #: components/admin/notify-channels.tsx
 #: components/admin/notify-common.tsx
@@ -12639,6 +12650,7 @@ msgstr "Recharger la page"
 #: components/fields/cell-editor.tsx
 #: components/reviews/review-lines.tsx
 #: components/settings/base-settings.tsx
+#: components/settings/group-roles.tsx
 #: components/settings/notification-preferences.tsx
 #: components/shell/workspace-members.tsx
 #: components/table/automations-page.tsx
@@ -12661,6 +12673,7 @@ msgstr "Retirer {name}"
 
 #: components/admin/account-bases.tsx
 #: components/admin/base-admin-members.tsx
+#: components/admin/group-page.tsx
 #: components/settings/base-settings.tsx
 msgid "Remove {name} from {base}?"
 msgstr "Retirer {name} de {base} ?"
@@ -12746,9 +12759,17 @@ msgstr "Retirer le filtre"
 msgid "Remove the group {group} from {table}"
 msgstr "Retirer le groupe {group} de {table}"
 
+#: components/settings/base-settings.tsx
+msgid "Remove the group {group} from {table}?"
+msgstr "Retirer le groupe {group} de {table} ?"
+
 #: components/settings/group-roles.tsx
 msgid "Remove the group {name}"
 msgstr "Retirer le groupe {name}"
+
+#: components/settings/group-roles.tsx
+msgid "Remove the group {name}?"
+msgstr "Retirer le groupe {name} ?"
 
 #: components/admin/identity-tab.tsx
 msgid "Remove the logo"
@@ -13185,6 +13206,10 @@ msgstr "Révoquer l’adresse du calendrier"
 #: components/settings/base-settings.tsx
 msgid "Revoke the invitation to {email}"
 msgstr "Révoquer l’invitation de {email}"
+
+#: components/settings/base-settings.tsx
+msgid "Revoke the invitation to {email}?"
+msgstr "Révoquer l’invitation de {email} ?"
 
 #: components/settings/base-links.tsx
 #: components/table/share-dialog.tsx
@@ -15498,9 +15523,17 @@ msgstr "Les tables, dossiers, champs, circuits d’état et vues verrouillées."
 msgid "Take {name} out of {team}"
 msgstr "Retirer {name} de {team}"
 
+#: components/shell/workspace-teams.tsx
+msgid "Take {name} out of {team}?"
+msgstr "Retirer {name} de {team} ?"
+
 #: components/admin/permission-labels.ts
 msgid "Take a circuit's steps"
 msgstr "Franchir les étapes d’un circuit"
+
+#: components/shell/workspace-teams.tsx
+msgid "Take out"
+msgstr "Retirer"
 
 #: components/admin/permission-labels.ts
 msgid "Take the steps of a table's circuit that name this role, or the role of owners or editors it stands for. Validating needs no right to edit or lock."
@@ -16939,6 +16972,11 @@ msgstr "Cette personne garde son rôle sur chaque table que la base contient auj
 #: components/shell/workspace-members.tsx
 msgid "They leave its teams, and lose at once what a team gave them. The roles of their own on its bases stay."
 msgstr "La personne quitte ses équipes et perd aussitôt ce qu’une équipe lui donnait. Ses propres rôles sur les bases de l’espace restent."
+
+#: components/admin/group-page.tsx
+#: components/shell/workspace-teams.tsx
+msgid "They lose at once the roles it gives them on bases and tables. Their other roles stay."
+msgstr "Cette personne perd aussitôt les rôles reçus ainsi sur les bases et les tables. Ses autres rôles restent."
 
 #: components/admin/account-bases.tsx
 #: components/admin/base-admin-members.tsx

@@ -1084,9 +1084,17 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     // taken back, a role on Samples given in the base's settings, which
     // its rule narrows for every member, and its page says so.
     await page.goto(groupPage);
-    const taken = answered(page, "admin.groups.setBaseRole");
     await page.getByRole("button", { name: `Remove from ${baseName}` }).click();
+    // It reaches everyone in the group: asked first, as for one person.
+    const taking = page.getByRole("dialog", {
+      name: `Remove Team ${stamp} from ${baseName}?`,
+    });
+    await expect(taking).toContainText("Its members lose at once the role");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    const taken = answered(page, "admin.groups.setBaseRole");
+    await taking.getByRole("button", { name: "Remove", exact: true }).click();
     await taken;
+    await expect(taking).toBeHidden();
     const {
       rows: [adminBase],
     } = await control.query<{ id: string }>(
