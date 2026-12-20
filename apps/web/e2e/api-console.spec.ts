@@ -114,13 +114,18 @@ test("an application's consent says what its token reaches in each base", async 
     await page.route(`${callback}**`, (route) =>
       route.fulfill({ contentType: "text/plain", body: "back" }),
     );
+    // What an application's library sends, its state one that reads as a
+    // number no browser holds.
+    const state = "90071992547409931";
     const search = new URLSearchParams({
+      response_type: "code",
       client_id: clientId,
       redirect_uri: callback,
       code_challenge: "c".repeat(43),
-      state: stamp,
+      code_challenge_method: "S256",
+      state,
     });
-    await page.goto(`/oauth/consent?${search.toString()}`);
+    await page.goto(`/oauth/authorize?${search.toString()}`);
     const lab = page.getByRole("checkbox", { name: "Lab" });
     await expect(lab).toHaveAccessibleDescription("The whole base");
     const shared = page.getByRole("checkbox", { name: "Desk" });
@@ -131,7 +136,7 @@ test("an application's consent says what its token reaches in each base", async 
     await page.waitForURL(/^http:\/\/127\.0\.0\.1:65530\/callback\?/);
     const back = new URL(page.url());
     expect(back.searchParams.get("code")).toMatch(/^ago_/);
-    expect(back.searchParams.get("state")).toBe(stamp);
+    expect(back.searchParams.get("state")).toBe(state);
     expect(blocked).toEqual([]);
   } finally {
     await control.end();
