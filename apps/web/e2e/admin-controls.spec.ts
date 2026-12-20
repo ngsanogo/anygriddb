@@ -281,7 +281,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await acting.getByLabel("Reason").fill("They cannot find their base");
     await acting.getByRole("button", { name: "Act as this person" }).click();
     await expect(
-      page.getByText(`You are acting as Member ${stamp}`, { exact: false }),
+      page.getByText(`You are acting as Member ${stamp} until`),
     ).toBeVisible();
     await expect(bases.getByRole("link", { name: "Lab" })).toHaveCount(0);
     await page.getByRole("button", { name: "Stop", exact: true }).click();

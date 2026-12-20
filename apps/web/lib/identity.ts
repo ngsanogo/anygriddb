@@ -6,9 +6,10 @@ import { useTRPC } from "./trpc";
 
 /**
  * What follows a session that changes whose eyes it has: an administrator
- * starts acting as someone, or stops. Who asks is read again, the home page
- * opens, and everything read until then is forgotten: the bases of one
- * person were listed to the other.
+ * starts acting as someone, or stops. The home page opens, who asks is read
+ * again, and everything read until then is forgotten: the bases of one
+ * person were listed to the other. The page goes first: one of
+ * administration would say that it is closed, for a moment, on its way out.
  */
 export function useChangedIdentity(): () => Promise<void> {
   const api = useTRPC();
@@ -16,9 +17,9 @@ export function useChangedIdentity(): () => Promise<void> {
   const navigate = useNavigate();
   return async () => {
     const session = sessionRead(api);
-    await queryClient.refetchQueries({ queryKey: session.queryKey });
     copyBuffer.clear();
     await navigate({ to: "/" });
+    await queryClient.refetchQueries({ queryKey: session.queryKey });
     const kept = JSON.stringify(session.queryKey);
     await queryClient.resetQueries({
       predicate: (query) => JSON.stringify(query.queryKey) !== kept,
