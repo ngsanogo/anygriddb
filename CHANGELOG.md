@@ -16,10 +16,6 @@ first.
 - A workbook holds numbers as numbers, so that a sheet adds them up. One of
   more than 15 digits stays a text, which a spreadsheet would round.
 - A base's export downloads once it is ready, as a view's does.
-- A webhook is changed where it is listed: its name, address, events,
-  watched fields, condition and header. It had to be deleted and made again,
-  with a new secret and its log lost, even to set again a condition the list
-  said was broken. On another host, its header is asked for again.
 - A row added in the grid, at its end or beside another, takes the cursor:
   what is typed next is written in it, without a click. Down from the last
   row goes to the line that adds one, and Up comes back.
@@ -31,6 +27,10 @@ first.
 - A row's menu acts on the rows it is opened on, and says how many:
   "Delete 3 rows". Rows ticked elsewhere are left alone, and a search or a
   filter lets go of them. On a field's name, the menu is the field's.
+- A webhook is changed where it is listed: its name, address, events,
+  watched fields, condition and header. It had to be deleted and made again,
+  with a new secret and its log lost, even to set again a condition the list
+  said was broken. On another host, its header is asked for again.
 - The row trash restores every row shown at once.
 - Options shown as radios are gone through with the arrows, and Enter keeps
   the one they stopped at.
