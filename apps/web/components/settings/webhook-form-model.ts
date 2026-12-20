@@ -85,14 +85,19 @@ export function draftHeaders(
     : undefined;
 }
 
+/** Whether two lists hold the same names, in whatever order. */
+function sameNames(left: readonly string[], right: readonly string[]) {
+  return (
+    left.length === right.length && left.every((name) => right.includes(name))
+  );
+}
+
 /**
  * What a draft changes in its webhook. Nothing else is sent: whoever says
  * what a webhook sends, and where, is who it reads the rows as from then
  * on, and a new name alone makes nobody that.
  */
 export function webhookChanges(hook: Hook, draft: WebhookDraft) {
-  const same = (left: unknown, right: unknown) =>
-    JSON.stringify(left) === JSON.stringify(right);
   const filter = countConditions(draft.filter) > 0 ? draft.filter : null;
   const watch = draft.events.includes("update") ? draft.watch : [];
   const headers = draftHeaders(draft);
@@ -101,13 +106,13 @@ export function webhookChanges(hook: Hook, draft: WebhookDraft) {
     ...(draft.target.trim() === hook.target
       ? {}
       : { target: draft.target.trim() }),
-    ...(same([...draft.events].sort(), [...hook.events].sort())
-      ? {}
-      : { events: draft.events }),
-    ...(same([...watch].sort(), [...(hook.watchColumns ?? [])].sort())
+    ...(sameNames(draft.events, hook.events) ? {} : { events: draft.events }),
+    ...(sameNames(watch, hook.watchColumns ?? [])
       ? {}
       : { watchColumns: watch.length > 0 ? watch : null }),
-    ...(same(filter, hook.filter ?? null) ? {} : { filter }),
+    ...(JSON.stringify(filter) === JSON.stringify(hook.filter ?? null)
+      ? {}
+      : { filter }),
     ...(draft.includeValues === hook.includeValues
       ? {}
       : { includeValues: draft.includeValues }),

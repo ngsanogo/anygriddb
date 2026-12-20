@@ -73,6 +73,12 @@ describe("webhookChanges", () => {
     expect(webhookChanges(saved, draft)).toEqual({});
   });
 
+  it("sends nothing of events ticked in another order", () => {
+    expect(
+      webhookChanges(saved, { ...draft, events: ["update", "insert"] }),
+    ).toEqual({});
+  });
+
   it("sends a new name alone, which changes nobody's rights", () => {
     expect(webhookChanges(saved, { ...draft, name: " Sales " })).toEqual({
       name: "Sales",
