@@ -91,6 +91,7 @@ import {
   createSource,
   listSourceTables,
   namedSourceTables,
+  testSourceChange,
   updateSource,
 } from "./sources.js";
 import type { SourceSettings } from "./types.js";
@@ -2703,11 +2704,30 @@ describe("conformance of formulas across engines", () => {
           ),
         ),
       );
+      // A connection is tried with the schema named, which says whether a
+      // field can go there. MySQL and MariaDB do not tell an account
+      // without a right on a database whether it exists.
+      const sideOf = async (sideSchema: string) =>
+        (await testSourceChange(deps, { id: sourceId, sideSchema })).side;
+      const hides = engine === "mysql" || engine === "mariadb";
+      expect(await sideOf("no_such_schema")).toBe(
+        hides ? "source_side_denied" : "source_side_missing",
+      );
+      expect(
+        await sideOf(
+          engine === "oracle"
+            ? "SYSTEM"
+            : engine === "sqlserver"
+              ? "dbo"
+              : engine === "postgres"
+                ? "pg_catalog"
+                : "mysql",
+        ),
+      ).toBe("source_side_denied");
       // On Oracle, a schema is an account: AnyGridDB's fields go in its own.
-      await updateSource(deps, actorId, {
-        id: sourceId,
-        sideSchema: engine === "oracle" ? "READER" : "ag_side",
-      });
+      const sideSchema = engine === "oracle" ? "READER" : "ag_side";
+      expect(await sideOf(sideSchema)).toBeUndefined();
+      await updateSource(deps, actorId, { id: sourceId, sideSchema });
       // A field stays where it was made: naming a side schema moves none.
       trace.push(await remarks());
       const statut = await addColumn(db, actorId, teamsTable.id, {

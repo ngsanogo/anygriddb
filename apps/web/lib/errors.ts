@@ -419,6 +419,21 @@ const SAID_WITH: Partial<Record<ErrorCode, MessageDescriptor>> = {
   import_too_many_sheets: msg`This workbook has too many sheets: ${{ detail: "" }} at most`,
 };
 
+/**
+ * What an input takes, by the name it has in the call: a refusal of its
+ * shape only names it, and "port" says neither which field nor its bounds.
+ * A test holds the bounds to the schemas'.
+ */
+const SAID_OF_INPUT: Readonly<Record<string, MessageDescriptor>> = {
+  port: msg`Port: a whole number from 1 to 65535`,
+  replicaPort: msg`Replica port: a whole number from 1 to 65535`,
+  connectionLimit: msg`Connections at most: a whole number from 1 to 50`,
+  queryTimeoutMs: msg`Time limit per query: from 1 to 300 seconds`,
+  timeZone: msg`Unknown time zone: choose one of the list, such as Europe/Paris`,
+  sideSchema: msg`The name of the schema takes letters without accents, digits and underscores, and does not start with a digit`,
+  issuer: msg`Issuer URL: a whole address, such as https://id.example.org`,
+};
+
 type Reason = { code: ErrorCode; detail?: string };
 
 function asReason(value: unknown): Reason | undefined {
@@ -527,6 +542,14 @@ export function errorSaid(
   }
   if (unreached(cause)) return { message: UNREACHED };
   const reason = reasonOf(cause);
+  if (reason.code === "invalid_input" && reason.detail !== undefined) {
+    // The last step of its path: `trigger.timeZone`.
+    const field = reason.detail.slice(reason.detail.lastIndexOf(".") + 1);
+    const takes = Object.hasOwn(SAID_OF_INPUT, field)
+      ? SAID_OF_INPUT[field]
+      : undefined;
+    if (takes) return { message: takes };
+  }
   const sentence = SAID_WITH[reason.code];
   if (sentence && reason.detail !== undefined) {
     return { message: { ...sentence, values: { detail: reason.detail } } };

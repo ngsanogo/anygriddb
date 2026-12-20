@@ -1,6 +1,11 @@
 import { AppError, cutAt } from "@anygriddb/core";
 import mysql from "mysql2/promise";
-import type { SourceCheck, SourceConnection } from "./types.js";
+import type {
+  CheckOptions,
+  SideRefusal,
+  SourceCheck,
+  SourceConnection,
+} from "./types.js";
 import { ANSWER_GRACE_MS, unanswered } from "./answer-limit.js";
 import {
   addressRefused,
@@ -228,11 +233,43 @@ async function grantsOf(
 
 export async function checkMysql(
   source: SourceConnection,
-  options: { allowPlaintext: boolean },
+  options: CheckOptions,
 ): Promise<SourceCheck> {
   const { connection, serverVersion } = await connectMysql(source, options);
-  await connection.end().catch(() => undefined);
-  return { serverVersion };
+  try {
+    const side = options.sideSchema
+      ? await sideRefusal(connection, options.sideSchema)
+      : undefined;
+    return { serverVersion, ...(side ? { side } : {}) };
+  } catch (error) {
+    throw mysqlSourceError(error);
+  } finally {
+    await connection.end().catch(() => undefined);
+  }
+}
+
+/**
+ * Enters the side schema, a database here. The server tells an account with
+ * no right on it nothing of whether it exists (1044), as it will when a
+ * field is added. The right to create a table there is not looked for: it
+ * may come from a role or a pattern of names.
+ */
+async function sideRefusal(
+  connection: mysql.Connection,
+  schema: string,
+): Promise<SideRefusal | undefined> {
+  try {
+    await connection.query(`use ${mysql.escapeId(schema)}`);
+    return undefined;
+  } catch (error) {
+    const errno =
+      error && typeof error === "object" && "errno" in error
+        ? Number(error.errno)
+        : 0;
+    if (errno === 1049) return "source_side_missing";
+    if (errno === 1044) return "source_side_denied";
+    throw error;
+  }
 }
 
 /** What went wrong, as an administrator can fix it; never the raw text. */

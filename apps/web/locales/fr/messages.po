@@ -5240,6 +5240,10 @@ msgstr "Connexions externes"
 msgid "Connections at most"
 msgstr "Connexions au plus"
 
+#: lib/errors.ts
+msgid "Connections at most: a whole number from 1 to 50"
+msgstr "Connexions au plus : un nombre entier de 1 à 50"
+
 #: components/admin/relaxations-tab.tsx
 msgid "Connects without TLS"
 msgstr "Se connecte sans TLS"
@@ -8726,6 +8730,10 @@ msgstr "Suivi des incidents"
 msgid "Issuer URL"
 msgstr "URL de l’émetteur"
 
+#: lib/errors.ts
+msgid "Issuer URL: a whole address, such as https://id.example.org"
+msgstr "URL de l’émetteur : une adresse entière, comme https://id.example.org"
+
 #: components/shell/about-dialog.tsx
 msgid "It comes with no warranty, to the extent the law allows."
 msgstr "Il est fourni sans garantie, dans la mesure permise par la loi."
@@ -12011,6 +12019,10 @@ msgstr "Politique"
 msgid "Port"
 msgstr "Port"
 
+#: lib/errors.ts
+msgid "Port: a whole number from 1 to 65535"
+msgstr "Port : un nombre entier de 1 à 65535"
+
 #: lib/known-text.ts
 msgid "Positions"
 msgstr "Postes"
@@ -12926,6 +12938,10 @@ msgstr "Mot de passe de la réplique"
 #: components/admin/source-page.tsx
 msgid "Replica port"
 msgstr "Port de la réplique"
+
+#: lib/errors.ts
+msgid "Replica port: a whole number from 1 to 65535"
+msgstr "Port de la réplique : un nombre entier de 1 à 65535"
 
 #: components/record/record-panel.tsx
 msgid "Reply"
@@ -16328,6 +16344,10 @@ msgstr "Le nom manque, ou contient un signe qu’un nom ne peut pas porter"
 msgid "The name of a base, a table, a view, or a person"
 msgstr "Nom d’une base, d’une table, d’une vue ou d’une personne"
 
+#: lib/errors.ts
+msgid "The name of the schema takes letters without accents, digits and underscores, and does not start with a digit"
+msgstr "Le nom du schéma prend des lettres sans accent, des chiffres et des tirets bas, et ne commence pas par un chiffre"
+
 #: components/admin/account-actions.tsx
 msgid "The name others see and the address they sign in with. A new address ends the reset links sent to the old one."
 msgstr "Le nom que les autres voient et l’adresse de connexion. Une nouvelle adresse annule les liens de réinitialisation envoyés à l’ancienne."
@@ -17770,6 +17790,10 @@ msgstr "Heure"
 msgid "Time limit per query (seconds)"
 msgstr "Délai par requête (secondes)"
 
+#: lib/errors.ts
+msgid "Time limit per query: from 1 to 300 seconds"
+msgstr "Délai par requête : de 1 à 300 secondes"
+
 #: components/admin/auth-labels.ts
 msgid "Time over"
 msgstr "Temps écoulé"
@@ -18297,6 +18321,10 @@ msgstr "Import expiré : déposez le fichier à nouveau"
 #: lib/errors.ts
 msgid "Unknown template"
 msgstr "Modèle inconnu"
+
+#: lib/errors.ts
+msgid "Unknown time zone: choose one of the list, such as Europe/Paris"
+msgstr "Fuseau horaire inconnu : choisissez-en un dans la liste, comme Europe/Paris"
 
 #: components/fields/link-selection.tsx
 msgid "Unknown view"
