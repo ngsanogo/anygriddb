@@ -4,6 +4,7 @@
  */
 import { holds } from "../access/declaration.js";
 import {
+  adminListSortSchema,
   AppError,
   INSTANCE_ROLES,
   instanceRoleEndInputSchema,
@@ -516,6 +517,7 @@ export const adminAccountProcedures = {
       z.object({
         limit: z.int().min(1).max(100).default(50),
         offset: z.int().min(0).max(1_000_000).default(0),
+        sort: adminListSortSchema("sessions"),
       }),
     )
     .query(({ ctx, input }) =>

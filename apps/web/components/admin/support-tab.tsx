@@ -9,7 +9,12 @@ import {
   Textarea,
   useReadOnly,
 } from "@anygriddb/ui";
-import { JOB_STATUSES, type JobKind, type JobStatus } from "@anygriddb/core";
+import {
+  type AdminListSort,
+  JOB_STATUSES,
+  type JobKind,
+  type JobStatus,
+} from "@anygriddb/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -20,7 +25,6 @@ import { datedName, downloadJson } from "../../lib/download";
 import { useErrorText } from "../../lib/errors";
 import { useJobErrorText } from "../../lib/jobs";
 import { trpc, useTRPC } from "../../lib/trpc";
-import { sortRows } from "../../lib/sort-rows";
 import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
@@ -59,14 +63,17 @@ export function SupportTab() {
   );
   const [confirmSend, setConfirmSend] = useState(false);
   const [busyMail, setBusyMail] = useState(false);
+  const jobSort = useColumnSort<AdminListSort<"jobs">["key"]>();
+  const deliverySort = useColumnSort<AdminListSort<"deliveries">["key"]>();
   const [pageSize, setPageSize] = useAdminPageSize();
-  const jobsPage = useAdminPage(pageSize);
-  const deliveriesPage = useAdminPage(pageSize);
+  const jobsPage = useAdminPage(pageSize, jobSort.key);
+  const deliveriesPage = useAdminPage(pageSize, deliverySort.key);
   const jobs = useQuery({
     ...api.admin.jobs.queryOptions({
       status: status || undefined,
       limit: pageSize,
       offset: jobsPage.offset,
+      sort: jobSort.asked,
     }),
     placeholderData: (previous) => previous,
   });
@@ -75,39 +82,12 @@ export function SupportTab() {
       limit: pageSize,
       offset: deliveriesPage.offset,
       origin: origin || undefined,
+      sort: deliverySort.asked,
     }),
     placeholderData: (previous) => previous,
   });
-  const jobSort = useColumnSort<
-    "started" | "person" | "kind" | "table" | "status"
-  >();
-  const deliverySort = useColumnSort<
-    "date" | "destination" | "event" | "attempts" | "error"
-  >();
-  const jobRows = sortRows(
-    jobs.data?.jobs ?? [],
-    jobSort.sort,
-    (job, key) => {
-      if (key === "started") return job.createdAt;
-      if (key === "person") return job.userName;
-      if (key === "kind") return job.kind;
-      if (key === "table") return job.tableName;
-      return job.status;
-    },
-    (job) => job.id,
-  );
-  const deliveryRows = sortRows(
-    deliveries.data?.deliveries ?? [],
-    deliverySort.sort,
-    (delivery, key) => {
-      if (key === "date") return delivery.createdAt;
-      if (key === "destination") return delivery.name ?? delivery.host;
-      if (key === "event") return delivery.event;
-      if (key === "attempts") return delivery.attempts;
-      return delivery.error;
-    },
-    (delivery) => delivery.id,
-  );
+  const jobRows = jobs.data?.jobs ?? [];
+  const deliveryRows = deliveries.data?.deliveries ?? [];
   const smtp = useQuery(api.admin.smtp.get.queryOptions());
   const accounts = useQuery({
     ...api.admin.users.queryOptions({

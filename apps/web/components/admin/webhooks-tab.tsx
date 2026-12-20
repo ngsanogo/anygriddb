@@ -1,3 +1,4 @@
+import type { AdminListSort } from "@anygriddb/core";
 import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
@@ -6,7 +7,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
-import { sortRows } from "../../lib/sort-rows";
 import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
@@ -27,46 +27,24 @@ export function WebhooksTab() {
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
+  const webhookSort = useColumnSort<AdminListSort<"hooks">["key"]>();
+  const automationSort = useColumnSort<AdminListSort<"hooks">["key"]>();
   const [pageSize, setPageSize] = useAdminPageSize();
-  const webhooksPage = useAdminPage(pageSize);
-  const automationsPage = useAdminPage(pageSize);
+  const webhooksPage = useAdminPage(pageSize, webhookSort.key);
+  const automationsPage = useAdminPage(pageSize, automationSort.key);
   const access = useQuery({
     ...api.admin.access.hooks.queryOptions({
       limit: pageSize,
       webhooksOffset: webhooksPage.offset,
       automationsOffset: automationsPage.offset,
+      webhooksSort: webhookSort.asked,
+      automationsSort: automationSort.asked,
     }),
     placeholderData: (previous) => previous,
   });
   const [stopping, setStopping] = useState<Hook | null>(null);
-  const webhookSort = useColumnSort<
-    "name" | "table" | "owner" | "state" | "where"
-  >();
-  const automationSort = useColumnSort<
-    "name" | "table" | "owner" | "state" | "where"
-  >();
-  const hookValue = (
-    hook: Hook,
-    key: "name" | "table" | "owner" | "state" | "where",
-  ) => {
-    if (key === "name") return hook.name;
-    if (key === "table") return hook.table;
-    if (key === "owner") return hook.owner;
-    if (key === "state") return hook.on ? 1 : 0;
-    return hook.kind === "webhook" ? hook.host : hook.lastRunAt;
-  };
-  const webhooks = sortRows(
-    access.data?.webhooks ?? [],
-    webhookSort.sort,
-    hookValue,
-    (hook) => hook.id,
-  );
-  const automations = sortRows(
-    access.data?.automations ?? [],
-    automationSort.sort,
-    hookValue,
-    (hook) => hook.id,
-  );
+  const webhooks = access.data?.webhooks ?? [];
+  const automations = access.data?.automations ?? [];
   async function run(action: () => Promise<unknown>) {
     try {
       await action();

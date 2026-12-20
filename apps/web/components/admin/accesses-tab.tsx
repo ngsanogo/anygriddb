@@ -1,10 +1,10 @@
+import type { AdminListSort } from "@anygriddb/core";
 import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
-import { sortRows } from "../../lib/sort-rows";
 import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
@@ -25,16 +25,18 @@ export function AccessesTab() {
   const date = useWhen().instant;
   const api = useTRPC();
   const queryClient = useQueryClient();
+  const columns = useColumnSort<AdminListSort<"accesses">["key"]>();
   const [pageSize, setPageSize] = useAdminPageSize();
-  const { page, setPage, offset, limit } = useAdminPage(pageSize);
+  const { page, setPage, offset, limit } = useAdminPage(pageSize, columns.key);
   const listed = useQuery({
-    ...api.admin.access.list.queryOptions({ limit, offset }),
+    ...api.admin.access.list.queryOptions({
+      limit,
+      offset,
+      sort: columns.asked,
+    }),
     placeholderData: (previous) => previous,
   });
   const [revoking, setRevoking] = useState<Access | null>(null);
-  const columns = useColumnSort<
-    "what" | "reach" | "author" | "created" | "state"
-  >();
   const kindLabel = (kind: Access["kind"]): string =>
     ({
       api_token: t`API token`,
@@ -68,18 +70,7 @@ export function AccessesTab() {
       revoked: t`Revoked`,
       suspended: t`Suspended: acts on nothing while its author or what it reaches may not`,
     })[access.state];
-  const accesses = sortRows(
-    listed.data?.accesses ?? [],
-    columns.sort,
-    (access, key) => {
-      if (key === "what") return access.kind;
-      if (key === "reach") return reachLabel(access);
-      if (key === "author") return access.author;
-      if (key === "created") return access.createdAt;
-      return access.state;
-    },
-    (access) => access.id,
-  );
+  const accesses = listed.data?.accesses ?? [];
   const total = listed.data?.total ?? 0;
   return (
     <div className="flex flex-col gap-3">
