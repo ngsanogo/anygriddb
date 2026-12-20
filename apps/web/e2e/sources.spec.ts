@@ -369,6 +369,28 @@ test("an administrator shows a client's tables in a base, read where they live",
       fieldType: "single_select",
       options: ["Calm", "Loud"],
     });
+    // The client's own fields are only read there; the one kept beside them
+    // is filled in, from the row's panel as from the grid.
+    const customers = new URL(page.url());
+    customers.searchParams.set("row", "1");
+    await page.goto(customers.toString());
+    const details = page.getByRole("complementary", { name: "Row details" });
+    const editMood = details.getByRole("button", { name: "Edit Mood" });
+    await expect(details).toContainText("Ada");
+    await expect(
+      details.getByRole("button", { name: "Edit name" }),
+    ).toHaveCount(0);
+    await editMood.focus();
+    const kept = page.waitForResponse(
+      (response) => response.url().includes("rows.updateMany") && response.ok(),
+    );
+    await page.keyboard.press("Enter");
+    await page.getByRole("option", { name: "Calm" }).click();
+    await kept;
+    await expect(
+      grid.getByRole("gridcell", { name: "Mood: Calm" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
     await newView("Kanban");
     await expect(
       page.getByText(

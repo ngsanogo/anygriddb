@@ -1,12 +1,12 @@
+import { rowHidden } from "@anygriddb/core";
 import { useLingui } from "@lingui/react/macro";
 import type { KeyboardEvent, RefObject } from "react";
 import { toast } from "sonner";
 import { focusOutside } from "../../lib/tab-out";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { editingOf } from "../fields/field-editing";
-import { rowLets } from "../record/row-status-model";
+import { cellLets, fieldTakesChanges } from "../table/cell-lets";
 import { useTable } from "../table/table-context";
-import { isEditableColumn, isEditableLink } from "./grid-clipboard";
 import type { EditDirection } from "./grid-cell";
 import { gridKeyAction, togglesCheckbox } from "./grid-keys";
 import type { Cell, GridSelection, Range } from "./selection";
@@ -59,10 +59,11 @@ export function useGridKeys(input: {
       !column ||
       !row ||
       !input.canEdit ||
-      (!isEditableColumn(column) && !isEditableLink(column))
+      !fieldTakesChanges(column) ||
+      rowHidden(row, column.name)
     )
       return;
-    if (!rowLets(row, table.states, { fields: [column.name] })) {
+    if (!cellLets(row, column, table.states)) {
       toast.error(t`Row locked`);
       return;
     }

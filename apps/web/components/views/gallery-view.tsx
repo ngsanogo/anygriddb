@@ -109,24 +109,16 @@ const ADD_CARD = "__add__";
 export function GalleryView(props: ViewProps) {
   const { t } = useLingui();
   const table = useTable();
-  const titleName =
-    typeof props.config.titleColumn === "string"
-      ? props.config.titleColumn
-      : undefined;
+  const titleName = props.config.titleColumn;
   const title = useRowTitle(titleName);
   const titleFormat = useTitleFormat(titleName);
   const attachments = props.allColumns.filter(
     (column) => column.fieldType === "attachment",
   );
-  const cover =
-    typeof props.config.coverColumn === "string"
-      ? props.config.coverColumn
-      : undefined;
+  const cover = props.config.coverColumn;
   const exclude = cover ? [cover] : [];
   const fields = cardColumns(props.config, props.columns, exclude);
-  const cardFields = Array.isArray(props.config.cardFields)
-    ? (props.config.cardFields as string[])
-    : undefined;
+  const cardFields = props.config.cardFields;
   const titleChoices = props.columns.filter(
     (column) => column.fieldType !== "attachment",
   );

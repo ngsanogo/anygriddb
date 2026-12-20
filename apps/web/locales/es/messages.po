@@ -10269,7 +10269,7 @@ msgstr "el año que viene"
 #: components/admin/security-tab.tsx
 #: components/dashboards/key-label.ts
 #: components/fields/cell-value.tsx
-#: components/views/form-view.tsx
+#: components/views/field-input.tsx
 msgid "No"
 msgstr "No"
 
@@ -15128,8 +15128,7 @@ msgctxt "a step of a circuit"
 msgid "Submit"
 msgstr "Enviar"
 
-#: components/public/public-view.tsx
-#: components/views/form-view.tsx
+#: components/views/answer-fields.tsx
 msgid "Submit another response"
 msgstr "Enviar otra respuesta"
 
@@ -15518,8 +15517,7 @@ msgstr "textos recortados a sus primeros 20 000 caracteres"
 msgid "Texts read the row's id and, for an AnyGridDB table, its values from before the deletion."
 msgstr "Los textos leen el ID de la fila y, en una tabla de AnyGridDB, sus valores anteriores a la eliminación."
 
-#: components/public/public-view.tsx
-#: components/views/form-view.tsx
+#: components/views/answer-fields.tsx
 msgid "Thank you, your response was saved."
 msgstr "Gracias, su respuesta se ha guardado."
 
@@ -16295,7 +16293,7 @@ msgid "the past year"
 msgstr "el último año"
 
 #: components/fields/cell-editor.tsx
-#: components/views/form-view.tsx
+#: components/views/field-input.tsx
 msgid "The people of this base could not be read."
 msgstr "No se han podido leer las personas de esta base."
 
@@ -19063,7 +19061,7 @@ msgstr "Amarillo"
 #: components/dashboards/key-label.ts
 #: components/fields/cell-value.tsx
 #: components/settings/api-docs.tsx
-#: components/views/form-view.tsx
+#: components/views/field-input.tsx
 msgid "Yes"
 msgstr "Sí"
 

@@ -91,10 +91,7 @@ export function MapView(props: ViewProps) {
   // projection.
   const tileUrl = instance.data?.mapTileUrl ?? null;
   const tileCredit = instance.data?.mapTileCredit ?? null;
-  const titleColumn =
-    typeof props.config.titleColumn === "string"
-      ? props.config.titleColumn
-      : undefined;
+  const titleColumn = props.config.titleColumn;
   const title = useRowTitle(titleColumn);
   const titleFormat = useTitleFormat(titleColumn);
   const found = placeColumns(props.config, props.allColumns);

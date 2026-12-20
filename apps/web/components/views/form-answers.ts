@@ -4,7 +4,12 @@
  * the foot of the form. The public form, the form view, and the dialog of a
  * new row read theirs here.
  */
-import { readCellValue, type CellRefusal, ownValue } from "@anygriddb/core";
+import {
+  readCellValue,
+  type CellRefusal,
+  type FilterKind,
+  ownValue,
+} from "@anygriddb/core";
 import { readingGiven, type Reading } from "../../lib/cell-reading";
 import { dateFormatOf, editZone, formInstant } from "../../lib/dates";
 import type { CatalogColumn } from "../../lib/types";
@@ -103,4 +108,14 @@ export function readFormAnswers(
     out[column.name] = reading.value;
   }
   return { values: out, problems };
+}
+
+/** The browser's time zone: conditions on relative dates read in it. */
+export const FORM_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** Each column's filter kind, as the form's conditions read it. */
+export function formKinds(
+  columns: readonly CatalogColumn[],
+): Map<string, FilterKind> {
+  return new Map(columns.map((column) => [column.name, column.kind]));
 }

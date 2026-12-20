@@ -1,5 +1,5 @@
 import { isLinkArray } from "../../lib/format";
-import type { CatalogColumn, RowItem } from "../../lib/types";
+import type { CatalogColumn, RowItem, ViewConfig } from "../../lib/types";
 import { ceilingOf } from "@anygriddb/core";
 
 /** A list nests the rows it has read, this many at most, and says so past it. */
@@ -27,7 +27,7 @@ export function parentColumns(
  * Empty, the view asked for no nesting.
  */
 export function parentColumn(
-  config: Record<string, unknown>,
+  config: Pick<ViewConfig, "parentColumn">,
   parents: readonly CatalogColumn[],
 ): string | undefined {
   if (config.parentColumn === "") return undefined;

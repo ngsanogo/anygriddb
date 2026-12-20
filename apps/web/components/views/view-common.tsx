@@ -13,7 +13,7 @@ import { LayoutList, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { cellDisplay } from "../../lib/format";
 import type { RowPlace } from "../../lib/row-place";
-import type { CatalogColumn, RowItem } from "../../lib/types";
+import type { CatalogColumn, RowItem, ViewConfig } from "../../lib/types";
 import { CellValueView } from "../fields/cell-value";
 import { drawnFields } from "./card-fields";
 import { EmptyState } from "../shell/notebook-page";
@@ -41,7 +41,7 @@ export type ViewProps = {
   ensure: (start: number, end: number) => void;
   columns: readonly CatalogColumn[];
   allColumns: readonly CatalogColumn[];
-  config: Record<string, unknown>;
+  config: ViewConfig;
   canEdit: boolean;
   /** Whether the person may add a row: a card, a line, a day. */
   canAdd: boolean;
@@ -256,21 +256,17 @@ export function CardFields({
 }
 
 export function cardColumns(
-  config: Record<string, unknown>,
+  config: ViewConfig,
   columns: readonly CatalogColumn[],
   exclude: readonly string[],
 ) {
-  const chosen = Array.isArray(config.cardFields)
-    ? (config.cardFields as string[])
-    : undefined;
-  const list = chosen
-    ? chosen
+  return config.cardFields
+    ? config.cardFields
         .map((name) => columns.find((column) => column.name === name))
         .filter((column): column is CatalogColumn => Boolean(column))
     : columns
         .filter((column) => !column.isPrimary && !exclude.includes(column.name))
         .slice(0, 4);
-  return list;
 }
 
 /** Pick which fields appear on kanban/gallery cards. */

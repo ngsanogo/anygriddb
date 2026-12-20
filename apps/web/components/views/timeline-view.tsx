@@ -5,9 +5,10 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useWhen } from "../../lib/i18n";
 import { useNarrowScreen } from "../../lib/narrow-screen";
-import type { CatalogColumn, RowItem, ViewConfig } from "../../lib/types";
+import type { CatalogColumn, RowItem } from "../../lib/types";
 
 import { canDateBy, endField, startField } from "../table/field-roles";
+import { cellLets } from "../table/cell-lets";
 import { useTable, type CellValue } from "../table/table-context";
 import { thisMonth } from "./calendar-view";
 import {
@@ -89,7 +90,7 @@ export function TimelineView(
   const dependency = dependencyColumn(props.config, links);
   const startColumn = startField(props.config, props.allColumns);
   const endColumn = endField(props.config, props.allColumns);
-  const view = props.config as ViewConfig;
+  const view = props.config;
   const filtered =
     view.filtersDisabled !== true && (view.filter?.conditions.length ?? 0) > 0;
   const scale = timelineScale(props.config.timelineScale);
@@ -244,10 +245,7 @@ function TimelineLines(
   const { startColumn, endColumn, dependency, scale, period } = props;
   const startName = startColumn.name;
   const endName = endColumn?.name;
-  const titleColumn =
-    typeof props.config.titleColumn === "string"
-      ? props.config.titleColumn
-      : undefined;
+  const titleColumn = props.config.titleColumn;
   const title = useRowTitle(titleColumn);
   const titleFormat = useTitleFormat(titleColumn);
   // Today, as of when the view opened: the axis does not move as it renders.
@@ -262,6 +260,12 @@ function TimelineLines(
   const endMoves =
     startMoves && endName !== startName ? barField(endColumn) : undefined;
   const drag = startMoves ? { start: startMoves, end: endMoves } : undefined;
+  // A bar stays put where the reader may not change every date it would.
+  const dates = [startColumn, endMoves ? endColumn : undefined];
+  const dragOf = (row: RowItem) =>
+    dates.every((date) => !date || cellLets(row, date, table.states))
+      ? drag
+      : undefined;
   // The axis as it shows: its width stretches a short period to fill it,
   // and its own scrollbar takes height the names must scroll by too, or
   // the two panes stop short of the last line.
@@ -502,7 +506,7 @@ function TimelineLines(
                     perDay={perDay}
                     tint={props.tintOf?.(row)}
                     onOpen={() => table.openRecord(row.id)}
-                    drag={drag}
+                    drag={dragOf(row)}
                     onMove={async (values, seen) => {
                       await table.updateCells([
                         { rowId: row.id, values, seen },

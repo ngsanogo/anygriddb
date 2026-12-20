@@ -23,6 +23,7 @@ import { ProductTour } from "../shell/product-tour";
 import { RowCards } from "../views/row-cards";
 import type { ViewProps } from "../views/view-common";
 import { DEFAULT_FROZEN, orderColumns, visibleColumns } from "./column-layout";
+import { fieldTakesChanges } from "./cell-lets";
 import { EmptyTableHint } from "./empty-table-hint";
 import { emptyTableHint, type EmptyStartPlace } from "./empty-table-hint-model";
 import { stackField } from "./field-roles";
@@ -158,8 +159,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const rights = tableRights({
     role,
     external,
-    // Each field says whether AnyGridDB keeps it beside a client's.
-    hasSide: table?.columns.some((column) => column.side) ?? false,
+    takesChanges: table?.columns.some(fieldTakesChanges) ?? false,
     sorted: (config.sort?.length ?? 0) > 0,
   });
   const { writable, canAdd, canDelete, byHand } = rights;

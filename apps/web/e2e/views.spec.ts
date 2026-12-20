@@ -279,6 +279,39 @@ test.describe("a kanban, a gallery, and a calendar", () => {
       .toEqual(["Bravo", "Charlie", "Delta"]);
     await expect.poll(() => cardsOf("To do")).toEqual(["Alpha"]);
 
+    // A stack that asks why a card comes in, and is not told, refuses it:
+    // the card keeps its place among the table's rows too.
+    const status = { tableId: tableIdOf(page), name: "status" };
+    await send(page, "catalog.updateColumn", {
+      ...status,
+      requireReason: true,
+    });
+    await page.reload();
+    const ordered: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("rows.move")) ordered.push(request.url());
+    });
+    const why = page.getByRole("dialog", { name: "Reason for the change" });
+    await carry(page, card("Alpha"), card("Bravo"), { x: 40, y: 6 });
+    await expect(why).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(why).toBeHidden();
+    await expect.poll(() => cardsOf("To do")).toEqual(["Alpha"]);
+    expect(ordered).toEqual([]);
+    // Told why, it comes in, above the card it was dropped on.
+    await carry(page, card("Alpha"), card("Bravo"), { x: 40, y: 6 });
+    await why.getByRole("textbox").fill("Started today");
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => cardsOf("In progress"))
+      .toEqual(["Alpha", "Bravo", "Charlie", "Delta"]);
+    expect(ordered).toHaveLength(1);
+    await send(page, "catalog.updateColumn", {
+      ...status,
+      requireReason: false,
+    });
+    await page.reload();
+
     // A gallery's card opens its row by a click in its middle, and from
     // the keyboard, and stays where it is.
     await newView(page, "Gallery");
