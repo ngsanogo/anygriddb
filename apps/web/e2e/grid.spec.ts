@@ -1240,6 +1240,33 @@ test.describe("a workbook", () => {
     await expect(nameCell(page)).toContainText("Alpha");
     expect(blocked).toEqual([]);
   });
+
+  test("an import is told that the first row is data", async ({ page }) => {
+    await signUpWithTable(page, "Hedda Headless");
+    await page.getByRole("button", { name: "Import a file" }).click();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "names.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("sep=;\r\nAlpha;12\r\nBeta;7\r\n"),
+    });
+    const named = page.getByRole("checkbox", {
+      name: "The first row names the columns",
+    });
+    await expect(named).toBeChecked();
+    await expect(page.getByText("names.csv: 1 row found.")).toBeVisible();
+    await named.click();
+    await expect(page.getByText("names.csv: 2 rows found.")).toBeVisible();
+    await expect(named).not.toBeChecked();
+    await expect(named).toBeFocused();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await page
+      .getByRole("combobox", { name: "Destination of Field 1" })
+      .selectOption({ label: "Name" });
+    await page.getByRole("button", { name: "See the preview" }).click();
+    await page.getByRole("button", { name: /^Import/ }).click();
+    await page.getByRole("button", { name: "Open the table" }).click();
+    await expect(nameCell(page)).toContainText("Alpha");
+  });
 });
 
 // A gallery, a timeline, and a kanban's stacks read their rows as they

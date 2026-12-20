@@ -17,6 +17,7 @@ import {
   IMPORT_LIMITS,
   type ImportPreview,
   type Inflation,
+  type ReadChoice,
   type SheetRow,
   type SheetShape,
   type WorkbookSheet,
@@ -140,6 +141,7 @@ export type ReaderTask =
       maxRows: number;
       blank: string;
       inflated: Inflation;
+      choice: ReadChoice;
     }
   | {
       mode: "workbook";
@@ -323,7 +325,12 @@ function previewOf(value: unknown): ImportPreview | undefined {
   const bare = whole(raw.bare ?? 0, 1_000_000_000);
   const longest = counts(raw.longest ?? []);
   const guarded = counts(raw.guarded ?? []);
+  // A workbook's worksheets; any other file has none.
+  const sheets = raw.sheets === undefined ? [] : texts(raw.sheets, 10_000);
+  const sheet = raw.sheet === undefined ? "" : raw.sheet;
   if (
+    !sheets ||
+    typeof sheet !== "string" ||
     encoding === undefined ||
     ambiguousNumbers === undefined ||
     ambiguousPoints === undefined ||
@@ -348,6 +355,7 @@ function previewOf(value: unknown): ImportPreview | undefined {
     guarded,
     bare,
     emptyFormulas,
+    ...(sheets.length > 0 ? { sheet, sheets } : {}),
   };
 }
 
@@ -642,6 +650,7 @@ export async function scanImportFileIsolated(
   maxRows: number,
   blank: string,
   limits?: ParseLimits,
+  choice: ReadChoice = {},
 ): Promise<{ shape: SheetShape; preview: ImportPreview }> {
   const held = { ...PARSE_LIMITS, timeMs: PARSE_LIMITS.scanMs, ...limits };
   const { timeMs, zip } = held;
@@ -656,6 +665,7 @@ export async function scanImportFileIsolated(
         maxRows,
         blank,
         inflated: inflationOf(zip),
+        choice,
       },
       held,
     );

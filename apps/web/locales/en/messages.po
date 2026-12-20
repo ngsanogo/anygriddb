@@ -115,6 +115,10 @@ msgstr "“{field}”: this number reads two ways. Write it without a thousands 
 msgid "“{field}”: with a comma for decimals, a point here reads two ways. Write it 1234 or 1,234"
 msgstr "“{field}”: with a comma for decimals, a point here reads two ways. Write it 1234 or 1,234"
 
+#: components/table/import-page.tsx
+msgid "“{name}” cannot be imported: the sheet is empty, or has more than 200 columns."
+msgstr "“{name}” cannot be imported: the sheet is empty, or has more than 200 columns."
+
 #: components/views/form-files.tsx
 msgid "“{name}” could not be kept: the storage an administrator allows is full"
 msgstr "“{name}” could not be kept: the storage an administrator allows is full"
@@ -14221,6 +14225,10 @@ msgstr "Shares of the total"
 msgid "Sharing"
 msgstr "Sharing"
 
+#: components/table/import-page.tsx
+msgid "Sheet"
+msgstr "Sheet"
+
 #: components/shell/new-base-page.tsx
 msgid "Sheets to keep"
 msgstr "Sheets to keep"
@@ -15899,6 +15907,10 @@ msgstr "The first of that order. Empty: up to {most}."
 #: components/fields/formula-docs.ts
 msgid "The first part of the text that matches the regular expression."
 msgstr "The first part of the text that matches the regular expression."
+
+#: components/table/import-page.tsx
+msgid "The first row names the columns"
+msgstr "The first row names the columns"
 
 #: components/settings/table-rules-panel.tsx
 msgid "The first rows as {name} reads them"

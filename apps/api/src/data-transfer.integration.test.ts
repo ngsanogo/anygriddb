@@ -485,6 +485,42 @@ describe("an import from a link", () => {
     expect(String(answer.json().importId)).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("reads a staged file again as a person says it is, for them alone", async () => {
+    const staged = await link(tokens.editor, { url: `${origin}/clients.csv` });
+    const { importId } = staged.json<{ importId: string }>();
+    const again = (token: string, payload: Record<string, unknown>) =>
+      app.inject({
+        method: "POST",
+        url: `/api/import/again?tableId=${clients}`,
+        headers: { authorization: `Bearer ${token}` },
+        payload,
+      });
+    const read = await again(tokens.editor, { importId, noHeader: true });
+    expect(read.statusCode).toBe(200);
+    expect(read.json()).toMatchObject({
+      importId,
+      filename: "clients.csv",
+      total: 3,
+    });
+    const kept = await db
+      .selectFrom("stagedUploads")
+      .select("meta")
+      .where("id", "=", importId)
+      .executeTakeFirstOrThrow();
+    expect(kept.meta).toMatchObject({ headerLine: 0, total: 3 });
+    expect((await again(tokens.viewer, { importId })).statusCode).toBe(403);
+    expect((await again(tokens.editor, { importId: "x" })).statusCode).toBe(
+      400,
+    );
+    const other = await again(tokens.editor, {
+      importId: "00000000-0000-4000-8000-000000000000",
+    });
+    expect([other.statusCode, other.json().code]).toEqual([
+      404,
+      "unknown_import",
+    ]);
+  });
+
   it("asks nothing of the address for someone who may not import", async () => {
     const before = asked.length;
     const answer = await link(tokens.viewer, { url: `${origin}/clients.csv` });

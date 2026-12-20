@@ -25,6 +25,7 @@ import {
   fieldsHolding,
   fieldZone,
   type FilterKind,
+  type ImportFormat,
   keysIn,
   roleFor,
   snapshotSummary,
@@ -52,7 +53,12 @@ import { requestActor } from "./auth/access.js";
 import { SESSION_COOKIE } from "./auth/session.js";
 import { MAX_COPY_ROWS, readAll } from "./data/data-ops.js";
 import type { TableRow } from "./data/engine.js";
-import { stageImport } from "./data/import-commit.js";
+import {
+  copyStagedImport,
+  loadStagedImport,
+  reshapeStagedImport,
+  stageImport,
+} from "./data/import-commit.js";
 import { listCollaborators, readPage, type RowRecord } from "./data/rows.js";
 import { viewReading } from "./data/view-read.js";
 import {
@@ -60,6 +66,7 @@ import {
   IMPORT_LIMITS,
   linkedFilename,
   maxImportBytes,
+  type ReadChoice,
 } from "./import-file.js";
 import { downloadOutbound, type OutboundReach } from "./outbound/index.js";
 import { type LinkWant, shareFileAddress } from "./share-address.js";
@@ -615,6 +622,15 @@ const previewQuery = z.union([
 
 const linkBody = z.object({ url: z.string().min(1).max(2_000) }).strict();
 
+/** A file already staged, and how a person says it is to be read. */
+const againBody = z
+  .object({
+    importId: z.uuid(),
+    sheet: z.string().min(1).max(200).optional(),
+    noHeader: z.boolean().default(false),
+  })
+  .strict();
+
 /**
  * Whether the actor may import into what the query names: rows into a
  * table need the right to import there; a new table needs it on the base,
@@ -633,6 +649,40 @@ async function mayImportInto(
   return granted(role, "schema.manage") && granted(role, "data.import");
 }
 
+/** Answers a first pass that failed: what a person may be told, else 500. */
+function denyPreview(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  error: unknown,
+) {
+  if (error instanceof AppError) {
+    if (error.code === "invalid_import" || error.code === "import_too_large") {
+      return deny(reply, 400, error.code);
+    }
+    if (error.code === "unknown_import") return deny(reply, 404, error.code);
+    if (error.code === "imports_busy") return denyBusy(reply, "imports_busy");
+  }
+  logFault(request, error, "import preview failed");
+  return deny(reply, 500);
+}
+
+/** One first pass over a file, in a worker, under the instance's ceilings. */
+async function scanFor(
+  deps: Deps,
+  request: FastifyRequest,
+  file: { format: ImportFormat; path: string },
+  choice: ReadChoice = {},
+) {
+  return scanImportFileIsolated(
+    file.format,
+    file.path,
+    await importCeiling(deps.db, deps.rowsFixed),
+    (await madeNamesFor(deps.db, request.headers["accept-language"])).field,
+    undefined,
+    choice,
+  );
+}
+
 /**
  * Reads a file received for an import once, in a worker, for its columns,
  * its count and a sample, stages it as it came, and answers the preview.
@@ -649,12 +699,7 @@ async function answerPreview(
   try {
     const format = detectImportFormat(file.filename);
     if (file.size > maxImportBytes(format)) return await deny(reply, 413);
-    const scanned = await scanImportFileIsolated(
-      format,
-      file.path,
-      await importCeiling(deps.db, deps.rowsFixed),
-      (await madeNamesFor(deps.db, request.headers["accept-language"])).field,
-    );
+    const scanned = await scanFor(deps, request, { format, path: file.path });
     const importId = await stageImport(deps.db, deps.files, {
       userId,
       filename: file.filename,
@@ -669,17 +714,7 @@ async function answerPreview(
       ...scanned.preview,
     });
   } catch (error) {
-    if (
-      error instanceof AppError &&
-      (error.code === "invalid_import" || error.code === "import_too_large")
-    ) {
-      return await deny(reply, 400, error.code);
-    }
-    if (error instanceof AppError && error.code === "imports_busy") {
-      return await denyBusy(reply, "imports_busy");
-    }
-    logFault(request, error, "import preview failed");
-    return await deny(reply, 500);
+    return await denyPreview(request, reply, error);
   }
 }
 
@@ -903,6 +938,51 @@ export function registerDataTransferRoutes(
           path,
           ...file,
         });
+      } finally {
+        await folder.remove();
+      }
+    },
+  );
+
+  /**
+   * Reads a staged file again as a person says it is: another worksheet of
+   * a workbook, or no header on top. It answers as the first preview did,
+   * under the same rights, and the import then reads the file that way.
+   */
+  app.post(
+    "/api/import/again",
+    declaredRoute({ asks: ["data.import"], also: ["schema.manage"] }),
+    async (request, reply) => {
+      const query = previewQuery.safeParse(request.query);
+      const body = againBody.safeParse(request.body);
+      if (!query.success || !body.success) return deny(reply, 400);
+      const actor = await actorOf(deps.db, request);
+      if (!actor) return deny(reply, 401);
+      if (!(await mayImportInto(deps.db, actor, query.data))) {
+        return deny(reply, 403);
+      }
+      const { importId, sheet, noHeader } = body.data;
+      const folder = await localFolder("import");
+      try {
+        const path = join(folder.path, "upload");
+        const staged = await loadStagedImport(deps.db, importId, actor.user.id);
+        const { format } = staged.shape;
+        await copyStagedImport(deps.db, deps.files, staged, path);
+        const scanned = await scanFor(
+          deps,
+          request,
+          { format, path },
+          { sheet, noHeader },
+        );
+        await reshapeStagedImport(deps.db, staged, scanned.shape);
+        return await reply.send({
+          importId,
+          filename: staged.filename,
+          format,
+          ...scanned.preview,
+        });
+      } catch (error) {
+        return await denyPreview(request, reply, error);
       } finally {
         await folder.remove();
       }
