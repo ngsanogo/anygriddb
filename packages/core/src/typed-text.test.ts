@@ -4,7 +4,10 @@ import {
   isAmbiguousNumber,
   isAmbiguousPoint,
   readDayText,
+  readInstantText,
   readNumberText,
+  repeatedWallText,
+  wallMillis,
 } from "./typed-text";
 
 describe("readNumberText", () => {
@@ -105,5 +108,46 @@ describe("readDayText", () => {
     expect(isAmbiguousDate(" 03/04/2026")).toBe(true);
     expect(isAmbiguousDate("13/04/2026")).toBe(false);
     expect(isAmbiguousDate("04/04/2026")).toBe(false);
+  });
+});
+
+describe("a time a zone's clocks show twice", () => {
+  const text = (at: string, zone: string) =>
+    repeatedWallText(Date.parse(at), zone);
+
+  it("is written with its offset the second time only", () => {
+    const paris = "Europe/Paris";
+    expect(text("2026-10-25T00:30:00Z", paris)).toBeUndefined();
+    expect(text("2026-10-25T01:30:00Z", paris)).toBe("2026-10-25 02:30 +01:00");
+    expect(text("2026-10-25T02:00:00Z", paris)).toBeUndefined();
+    expect(text("2026-03-29T01:00:00Z", paris)).toBeUndefined();
+    expect(text("2026-07-01T12:30:00Z", paris)).toBeUndefined();
+    expect(text("2026-10-25T01:30:00Z", "UTC")).toBeUndefined();
+    expect(text("2026-11-01T06:15:20.500Z", "America/New_York")).toBe(
+      "2026-11-01 01:15:20.500 -05:00",
+    );
+    // Clocks that go back by half an hour.
+    expect(text("2026-04-04T15:15:00Z", "Australia/Lord_Howe")).toBe(
+      "2026-04-05 01:45 +10:30",
+    );
+  });
+
+  it("comes back as the instant it was, every quarter of an hour around it", () => {
+    for (const [timeZone, day] of [
+      ["Europe/Paris", "2026-10-25"],
+      ["Europe/Paris", "2026-03-29"],
+      ["America/New_York", "2026-11-01"],
+      ["Australia/Lord_Howe", "2026-04-05"],
+    ] as const) {
+      const start = Date.parse(`${day}T00:00:00Z`) - 86_400_000;
+      for (let quarter = 0; quarter < 192; quarter += 1) {
+        const at = start + quarter * 900_000;
+        const written =
+          repeatedWallText(at, timeZone) ??
+          new Date(wallMillis(at, timeZone)).toISOString().slice(0, 19);
+        const read = readInstantText(written, { timeZone });
+        expect(Date.parse(read ?? ""), `${timeZone} ${written}`).toBe(at);
+      }
+    }
   });
 });

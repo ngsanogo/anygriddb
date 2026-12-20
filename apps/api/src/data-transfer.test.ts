@@ -275,6 +275,23 @@ describe("exportWriter", () => {
     ]);
   });
 
+  it("writes with its offset a time the clocks had shown already", async () => {
+    const twice = [
+      { ...column("first", "First", "datetime") },
+      { ...column("second", "Second", "datetime") },
+    ];
+    const bytes = await writtenOne(
+      "xlsx",
+      twice,
+      { first: "2026-10-25T00:30:00.000Z", second: "2026-10-25T01:30:00.000Z" },
+      "Europe/Paris",
+    );
+    const read = await readImport("xlsx", bytes);
+    expect(cellsOf(read.rows)).toEqual([
+      ["2026-10-25 02:30", "2026-10-25 02:30 +01:00"],
+    ]);
+  });
+
   it("writes when a row was made as a date, whatever its microseconds", async () => {
     const made = column("made", "Made", "created_time");
     const bytes = await writtenOne(

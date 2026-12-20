@@ -96,6 +96,7 @@ export {
   isAmbiguousDate,
   isAmbiguousNumber,
   isAmbiguousPoint,
+  repeatedWallText,
   wallMillis,
 } from "./typed-text";
 
