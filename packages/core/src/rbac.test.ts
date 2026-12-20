@@ -14,6 +14,7 @@ import {
   mayGive,
   PERMISSIONS,
   type Permission,
+  readsWhole,
   roleFor,
   roleGrants,
   roleGrantsAll,
@@ -579,6 +580,37 @@ describe("tableRules", () => {
       { role: "viewer", scope: "table", scopeId: "other", rows: mine },
     ];
     expect(tableRules(bindings, "t", "b")).toBeUndefined();
+  });
+
+  it("says who reads a field on every row", () => {
+    const table = { id: "t", baseId: "b" };
+    const under = (rule: Partial<Binding>): Binding[] => [
+      { role: "viewer", scope: "table", scopeId: "t", ...rule },
+    ];
+    expect(readsWhole(under({}), table, "amount")).toBe(true);
+    const fields = { amount: "read", secret: "hide" } as const;
+    expect(readsWhole(under({ fields }), table, "amount")).toBe(true);
+    // Hidden, named by no rule, or read on some rows only.
+    expect(readsWhole(under({ fields }), table, "secret")).toBe(false);
+    expect(readsWhole(under({ fields }), table, "other")).toBe(false);
+    expect(readsWhole(under({ rows: mine }), table, "amount")).toBe(false);
+    // A second role that reads it all lifts the rule.
+    expect(
+      readsWhole(
+        [
+          ...under({ rows: mine }),
+          { role: "viewer", scope: "base", scopeId: "b" },
+        ],
+        table,
+        "amount",
+      ),
+    ).toBe(true);
+    // Nothing on this table, or a role that does not read.
+    expect(readsWhole([], table, "amount")).toBe(false);
+    const role = { id: "r", name: "Shape", permissions: ["schema.manage"] };
+    expect(readsWhole(under({ role: role as MadeRole }), table, "amount")).toBe(
+      false,
+    );
   });
 
   it("narrows only the attribution a rule comes with", () => {
