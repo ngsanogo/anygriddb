@@ -28,7 +28,7 @@ import { RoleOptions } from "../settings/role-options";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { AccountName, useAccountChoices } from "./account-choices";
-import { useBaseChoices } from "./base-choices";
+import { GiveRoleOnBase } from "./give-role";
 
 /**
  * One group's page in Administration (ROADMAP #27): members, bases where
@@ -51,13 +51,8 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
   const [deleting, setDeleting] = useState(false);
   const [pickingMember, setPickingMember] = useState(false);
   const [memberTyped, setMemberTyped] = useState("");
-  const [pickingBase, setPickingBase] = useState(false);
-  const [baseTyped, setBaseTyped] = useState("");
-  /** One of the four by its key, or a made role by its id. */
-  const [baseRole, setBaseRole] = useState<string>("viewer");
   const needs = useNeeds();
   const members = useAccountChoices(memberTyped, pickingMember);
-  const bases = useBaseChoices(baseTyped, pickingBase);
 
   const back = (
     <Link
@@ -99,9 +94,6 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
   ];
   const memberOptions = members.options.filter(
     (option) => !memberIds.has(option.id),
-  );
-  const baseOptions = bases.options.filter(
-    (option) => !roleBaseIds.has(option.id),
   );
 
   const refresh = () =>
@@ -413,76 +405,20 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
               ))}
             </ul>
           )}
-          {!isAdmin ? null : !pickingBase ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="self-start"
-              onClick={() => setPickingBase(true)}
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden />
-              {t`Give a role on a base`}
-            </Button>
-          ) : (
-            <div className="flex flex-col gap-2 rounded-sm border border-border p-2">
-              <ListPicker
-                label={t`Find a base`}
-                listLabel={t`Bases of the instance`}
-                inputValue={baseTyped}
-                onInputChange={setBaseTyped}
-                options={baseOptions}
-                selectionMode="single"
-                selected={[]}
-                onToggle={(id) => {
-                  const chosen = bases.found.find((base) => base.id === id);
-                  if (!chosen) return;
-                  void run(() =>
-                    trpc.admin.groups.setBaseRole.mutate({
-                      groupId,
-                      baseId: chosen.id,
-                      role: baseRole,
-                    }),
-                  ).then((ok) => {
-                    if (!ok) return;
-                    setPickingBase(false);
-                    setBaseTyped("");
-                    setBaseRole("viewer");
-                  });
-                }}
-                className="max-h-48"
-                empty={
-                  bases.loading ? (
-                    <Loading>
-                      <SkeletonText lines={2} />
-                    </Loading>
-                  ) : (
-                    bases.empty
-                  )
-                }
-              />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Select
-                  aria-label={t`Role`}
-                  className="w-36"
-                  value={baseRole}
-                  onChange={(event) => setBaseRole(event.target.value)}
-                >
-                  <RoleOptions />
-                </Select>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setPickingBase(false);
-                    setBaseTyped("");
-                    setBaseRole("viewer");
-                  }}
-                >
-                  {t`Cancel`}
-                </Button>
-              </div>
-            </div>
-          )}
+          {isAdmin ? (
+            <GiveRoleOnBase
+              held={roleBaseIds}
+              give={(baseId, role) =>
+                run(() =>
+                  trpc.admin.groups.setBaseRole.mutate({
+                    groupId,
+                    baseId,
+                    role,
+                  }),
+                )
+              }
+            />
+          ) : null}
         </section>
       </ReadOnly>
 

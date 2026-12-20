@@ -1,15 +1,8 @@
-import {
-  Button,
-  ListPicker,
-  Loading,
-  Select,
-  SkeletonText,
-  TableScroll,
-} from "@anygriddb/ui";
+import { Button, Select, TableScroll } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Plus, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
@@ -21,11 +14,7 @@ import { RoleEnd, RoleEndText } from "../settings/role-end";
 import { RoleOptions } from "../settings/role-options";
 import { ConfirmDialog } from "../shell/dialogs";
 import { useGiveBaseRole } from "./give-base-role";
-import {
-  AccountName,
-  useAccountChoices,
-  type AccountChoice,
-} from "./account-choices";
+import { GiveRoleToAccount } from "./give-role";
 import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
 
@@ -67,12 +56,7 @@ export function BaseAdminMembers({
   const roleLabel = useRoleLabel();
   const canChange = session.data?.isAdmin === true;
   const [removing, setRemoving] = useState<Member | null>(null);
-  const [picking, setPicking] = useState(false);
-  const [typed, setTyped] = useState("");
-  const [chosen, setChosen] = useState<AccountChoice | null>(null);
-  const [role, setRole] = useState<string>("viewer");
   const [busy, setBusy] = useState(false);
-  const choices = useAccountChoices(typed, picking);
   const giving = useGiveBaseRole();
   const columns = useColumnSort<"account" | "role">();
   const ordered = sortRows(
@@ -89,7 +73,6 @@ export function BaseAdminMembers({
   const already = new Set(
     members.filter((member) => member.direct).map((member) => member.userId),
   );
-  const options = choices.options.filter((option) => !already.has(option.id));
 
   const refresh = () =>
     queryClient.invalidateQueries({
@@ -109,13 +92,6 @@ export function BaseAdminMembers({
       setBusy(false);
     }
   }
-
-  const closePicker = () => {
-    setPicking(false);
-    setChosen(null);
-    setTyped("");
-    setRole("viewer");
-  };
 
   return (
     <section className="flex flex-col gap-2" aria-labelledby="base-members">
@@ -218,80 +194,7 @@ export function BaseAdminMembers({
         </table>
       </TableScroll>
 
-      {canChange && !picking ? (
-        <Button
-          size="sm"
-          variant="outline"
-          className="self-start"
-          onClick={() => setPicking(true)}
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden />
-          {t`Give a role to someone`}
-        </Button>
-      ) : null}
-      {canChange && picking ? (
-        <div className="flex flex-col gap-2 rounded-sm border border-border p-2">
-          {chosen ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-1">
-                <AccountName name={chosen.displayName} email={chosen.email} />
-              </span>
-              <Select
-                aria-label={t`Role for ${{ name: chosen.displayName }}`}
-                className="w-36"
-                value={role}
-                onChange={(event) => setRole(event.target.value)}
-              >
-                <RoleOptions />
-              </Select>
-            </div>
-          ) : (
-            <ListPicker
-              label={t`Find an account`}
-              listLabel={t`Accounts of the instance`}
-              inputValue={typed}
-              onInputChange={setTyped}
-              options={options}
-              selectionMode="single"
-              selected={[]}
-              onToggle={(id) =>
-                setChosen(
-                  choices.found.find((account) => account.id === id) ?? null,
-                )
-              }
-              className="max-h-48"
-              empty={
-                choices.loading ? (
-                  <Loading>
-                    <SkeletonText lines={2} />
-                  </Loading>
-                ) : (
-                  choices.empty
-                )
-              }
-            />
-          )}
-          <div className="flex justify-end gap-1">
-            <Button size="sm" variant="ghost" onClick={closePicker}>
-              {t`Cancel`}
-            </Button>
-            {chosen ? (
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  void setOn(chosen.id, role).then((done) => {
-                    if (!done) return;
-                    closePicker();
-                  })
-                }
-              >
-                {t`Give the role`}
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+      {canChange ? <GiveRoleToAccount held={already} give={setOn} /> : null}
 
       {removing ? (
         <ConfirmDialog
