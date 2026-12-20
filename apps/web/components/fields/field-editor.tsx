@@ -1,8 +1,10 @@
 import {
   canBeRequired,
+  canBeUnique,
   checkFormulaTyped,
   type FieldType,
   isPrimaryType,
+  isWritableType,
 } from "@anygriddb/core";
 import {
   Button,
@@ -27,7 +29,6 @@ import { CODE_FIELD_TYPES } from "./field-appearance";
 import {
   conversionAsksFirst,
   conversionTimeZone,
-  CONVERTIBLE,
   convertsValues,
   DRAFT_SPOT_CONTROLS,
   draftOf,
@@ -37,7 +38,6 @@ import {
   fieldRequest,
   SIDE_TYPES,
   typesOffered,
-  UNIQUE_TYPES,
 } from "./field-draft";
 import { formulaScope, FormulaSettings } from "./field-formula-settings";
 import { LookupSettings, NewLinkSettings } from "./field-link-settings";
@@ -379,7 +379,7 @@ export function FieldEditor({
               ) : null}
             </div>
             <div className="flex min-w-0 flex-col gap-3">
-              {UNIQUE_TYPES.has(fieldType) && !external ? (
+              {canBeUnique(fieldType as FieldType) && !external ? (
                 <label className="flex items-center gap-2 text-sm">
                   <Checkbox
                     checked={draft.unique}
@@ -425,9 +425,7 @@ export function FieldEditor({
                   ) : null}
                 </div>
               ) : null}
-              {CONVERTIBLE.has(fieldType) ||
-              fieldType === "user" ||
-              fieldType === "attachment" ? (
+              {isWritableType(fieldType as FieldType) ? (
                 <label className="flex items-center gap-2 text-sm">
                   <Checkbox
                     checked={draft.requireReason}

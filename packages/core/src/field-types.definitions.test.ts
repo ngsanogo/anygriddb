@@ -7,6 +7,7 @@ import {
   SYSTEM_COLUMN,
   WRITABLE_TYPES,
   canBeRequired,
+  canBeUnique,
   comparedAs,
   hasPhysicalColumn,
   isComputedType,
@@ -44,6 +45,7 @@ describe("FIELD_DEFINITIONS", () => {
       );
       expect(isPrimaryType(type), type).toBe(def.primaryEligible);
       expect(canBeRequired(type), type).toBe(def.requiredAllowed);
+      expect(canBeUnique(type), type).toBe(def.uniqueAllowed);
       expect(hasPhysicalColumn(type), type).toBe(
         def.physical.role === "writable" || def.physical.role === "relation_fk",
       );
@@ -57,6 +59,19 @@ describe("FIELD_DEFINITIONS", () => {
     expect([...PRIMARY_TYPES].sort()).toEqual(
       FIELD_TYPES.filter((type) => isPrimaryType(type)).sort(),
     );
+  });
+
+  it("keeps each value once in a field of one short value alone", () => {
+    expect(FIELD_TYPES.filter((type) => canBeUnique(type)).sort()).toEqual([
+      "date",
+      "datetime",
+      "email",
+      "number",
+      "phone",
+      "single_select",
+      "text",
+      "url",
+    ]);
   });
 
   it("keeps system column names and physical SQL types as before", () => {

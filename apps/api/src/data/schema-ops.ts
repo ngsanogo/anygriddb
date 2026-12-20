@@ -38,6 +38,7 @@ import {
   isTimeZone,
   isWritableType,
   canBeRequired,
+  canBeUnique,
   automationActionSchema,
   automationTriggerSchema,
   filterColumnNames,
@@ -86,17 +87,6 @@ import { assertSelectionConfig } from "./link-selection.js";
 import { postgresCode } from "./pg-error.js";
 import { queueSortIndexes } from "./sort-indexes.js";
 import { placesMoved } from "./whole-order.js";
-
-const UNIQUE_TYPES: ReadonlySet<FieldType> = new Set([
-  "text",
-  "email",
-  "url",
-  "phone",
-  "number",
-  "date",
-  "datetime",
-  "single_select",
-]);
 
 function physicalTableName(): string {
   return `t_${randomBytes(16).toString("hex")}`;
@@ -179,7 +169,7 @@ function planColumn(
   }
   const config = parseColumnConfig(definition.fieldType, raw);
   const unique = definition.unique === true;
-  if (unique && !UNIQUE_TYPES.has(definition.fieldType)) {
+  if (unique && !canBeUnique(definition.fieldType)) {
     throw new AppError("invalid_column");
   }
   return {
@@ -1394,10 +1384,8 @@ export async function planColumnUpdate(
   }
   const unique =
     input.unique ??
-    (converting
-      ? column.isUnique && UNIQUE_TYPES.has(fieldType)
-      : column.isUnique);
-  if (unique && !UNIQUE_TYPES.has(fieldType)) {
+    (converting ? column.isUnique && canBeUnique(fieldType) : column.isUnique);
+  if (unique && !canBeUnique(fieldType)) {
     throw new AppError("invalid_column");
   }
   // A rollup's function must suit its target, as when it was added.

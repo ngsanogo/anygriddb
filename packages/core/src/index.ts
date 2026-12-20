@@ -162,6 +162,7 @@ export {
   isSystemType,
   isWritableType,
   canBeRequired,
+  canBeUnique,
   storedValueKind,
   type FieldType,
   type FieldTypeDefinition,
