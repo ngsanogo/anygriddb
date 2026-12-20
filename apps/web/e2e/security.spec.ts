@@ -8,6 +8,7 @@ import {
   answered,
   enableTotp,
   findAccount,
+  loseWrites,
   mailedLink,
   mailedMessage,
   MAKE_ADMINISTRATOR,
@@ -450,11 +451,25 @@ test("an administrator revokes every token and turns public links off", async ({
     const linksOff = page.getByRole("button", {
       name: "Turn public links off",
     });
+    // Refused, or cut on its way, it says so where it was asked and stays
+    // open; asked again later, it says nothing of the time before.
+    const asked = page.getByRole("dialog", { name: "Turn public links off?" });
+    const turnOff = asked.getByRole("button", {
+      name: "Turn off",
+      exact: true,
+    });
+    const through = await loseWrites(page, /^admin\.updateSettings$/);
     await linksOff.click();
-    await page
-      .getByRole("dialog", { name: "Turn public links off?" })
-      .getByRole("button", { name: "Turn off", exact: true })
-      .click();
+    await turnOff.click();
+    await expect(asked.getByRole("alert")).toBeVisible();
+    await expect(turnOff).toBeEnabled();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await asked.getByRole("button", { name: "Cancel" }).click();
+    await through();
+    await linksOff.click();
+    await expect(turnOff).toBeVisible();
+    await expect(asked.getByRole("alert")).toHaveCount(0);
+    await turnOff.click();
     await expect(page.getByText("Public links are off").first()).toBeVisible();
     await expect(linksOff).toBeDisabled();
     await expect(

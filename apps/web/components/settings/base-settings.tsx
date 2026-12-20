@@ -123,12 +123,15 @@ export function BaseSettings({ baseId }: { baseId: string }) {
     }
   }
 
+  async function change(action: () => Promise<unknown>) {
+    await action();
+    await queryClient.invalidateQueries({
+      queryKey: api.catalog.members.queryKey({ baseId }),
+    });
+  }
   async function run(action: () => Promise<unknown>) {
     try {
-      await action();
-      await queryClient.invalidateQueries({
-        queryKey: api.catalog.members.queryKey({ baseId }),
-      });
+      await change(action);
     } catch (cause) {
       toast.error(errorText(cause));
     }
@@ -483,7 +486,7 @@ export function BaseSettings({ baseId }: { baseId: string }) {
           description={t`They lose their own role on the base and its tables at once, with the permissions set for them on each table, and their open pages reload. A role a group gives them stays.`}
           confirmLabel={t`Remove`}
           onConfirm={() =>
-            run(() =>
+            change(() =>
               trpc.catalog.revoke.mutate({ baseId, userId: removing.userId }),
             )
           }

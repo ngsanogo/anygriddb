@@ -48,12 +48,15 @@ export function InvitationsPanel() {
     },
     (invitation) => invitation.id,
   ).slice(offset, offset + limit);
+  async function change(action: () => Promise<unknown>) {
+    await action();
+    await queryClient.invalidateQueries({
+      queryKey: api.admin.invitations.queryKey(),
+    });
+  }
   async function run(action: () => Promise<unknown>) {
     try {
-      await action();
-      await queryClient.invalidateQueries({
-        queryKey: api.admin.invitations.queryKey(),
-      });
+      await change(action);
     } catch (cause) {
       toast.error(errorText(cause));
     }
@@ -173,7 +176,7 @@ export function InvitationsPanel() {
           description={t`The link stops working. The base's owners can invite this person again.`}
           confirmLabel={t`Withdraw`}
           onConfirm={() =>
-            run(() =>
+            change(() =>
               trpc.admin.withdrawInvitation.mutate({
                 invitationId: withdraw.id,
               }),

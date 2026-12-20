@@ -372,14 +372,12 @@ export function AccountSettings() {
           title={t`Revoke ${{ name: revoking.name }}?`}
           description={t`Whatever uses this token is refused from now on. A token is not made again: you can make another.`}
           confirmLabel={t`Revoke`}
-          onConfirm={() =>
-            run(async () => {
-              await trpc.auth.revokeToken.mutate({ tokenId: revoking.id });
-              await queryClient.invalidateQueries({
-                queryKey: api.auth.tokens.queryKey(),
-              });
-            })
-          }
+          onConfirm={async () => {
+            await trpc.auth.revokeToken.mutate({ tokenId: revoking.id });
+            await queryClient.invalidateQueries({
+              queryKey: api.auth.tokens.queryKey(),
+            });
+          }}
         />
       ) : null}
       <ConfirmDialog
@@ -389,16 +387,14 @@ export function AccountSettings() {
         title={t`Permanently delete your account?`}
         description={t`This cannot be undone. Your email and factors are removed. Comments stay under “Erased account”. Row values in bases are not wiped.`}
         confirmLabel={t`Delete`}
-        onConfirm={() =>
-          run(async () => {
-            await trpc.auth.erase.mutate({
-              ...(user.hasPassword ? { password: erasePassword } : {}),
-              ...(eraseAsksCode ? { factorCode: eraseCode } : {}),
-            });
-            queryClient.clear();
-            await navigate({ to: "/login", replace: true });
-          })
-        }
+        onConfirm={async () => {
+          await trpc.auth.erase.mutate({
+            ...(user.hasPassword ? { password: erasePassword } : {}),
+            ...(eraseAsksCode ? { factorCode: eraseCode } : {}),
+          });
+          queryClient.clear();
+          await navigate({ to: "/login", replace: true });
+        }}
       />
     </NotebookPage>
   );

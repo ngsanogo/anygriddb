@@ -570,12 +570,9 @@ export function SupportTab() {
               setSubject("");
               setBody("");
               setSelected(new Map());
-              setConfirmSend(false);
               await queryClient.invalidateQueries({
                 queryKey: api.admin.operatorMailPreview.queryKey(),
               });
-            } catch (cause) {
-              toast.error(errorText(cause));
             } finally {
               setBusyMail(false);
             }

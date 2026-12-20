@@ -4,8 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { toast } from "sonner";
-import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
@@ -24,7 +22,6 @@ type Hook = RouterOutputs["admin"]["access"]["hooks"]["webhooks"][number];
 export function WebhooksTab() {
   const { t } = useLingui();
   const date = useWhen().instant;
-  const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const webhookSort = useColumnSort<AdminListSort<"hooks">["key"]>();
@@ -45,16 +42,6 @@ export function WebhooksTab() {
   const [stopping, setStopping] = useState<Hook | null>(null);
   const webhooks = access.data?.webhooks ?? [];
   const automations = access.data?.automations ?? [];
-  async function run(action: () => Promise<unknown>) {
-    try {
-      await action();
-      await queryClient.invalidateQueries({
-        queryKey: api.admin.access.hooks.queryKey(),
-      });
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
-  }
   const head = "px-3 py-2";
   const cell = "px-3 py-2 text-xs";
   return (
@@ -185,14 +172,15 @@ export function WebhooksTab() {
           title={t`Switch off ${{ name: stopping.name }}?`}
           description={t`It stops running now and keeps its settings: someone who manages its base can switch it on again.`}
           confirmLabel={t`Switch off`}
-          onConfirm={() =>
-            run(() =>
-              trpc.admin.access.switchOff.mutate({
-                kind: stopping.kind,
-                id: stopping.id,
-              }),
-            )
-          }
+          onConfirm={async () => {
+            await trpc.admin.access.switchOff.mutate({
+              kind: stopping.kind,
+              id: stopping.id,
+            });
+            await queryClient.invalidateQueries({
+              queryKey: api.admin.access.hooks.queryKey(),
+            });
+          }}
         />
       ) : null}
     </div>

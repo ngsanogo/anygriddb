@@ -45,13 +45,16 @@ export function SessionsTab() {
     ...api.admin.settings.queryOptions(),
     enabled: readsSettings,
   });
-  async function run(action: () => Promise<unknown>, done?: string) {
+  async function end(action: () => Promise<unknown>, done: string) {
+    await action();
+    await queryClient.invalidateQueries({
+      queryKey: api.admin.sessions.queryKey(),
+    });
+    toast.success(done);
+  }
+  async function run(action: () => Promise<unknown>, done: string) {
     try {
-      await action();
-      await queryClient.invalidateQueries({
-        queryKey: api.admin.sessions.queryKey(),
-      });
-      if (done) toast.success(done);
+      await end(action, done);
     } catch (cause) {
       toast.error(errorText(cause));
     }
@@ -200,7 +203,7 @@ export function SessionsTab() {
           }
           confirmLabel={t`Sign out`}
           onConfirm={() =>
-            run(
+            end(
               () => trpc.admin.endOtherSessions.mutate(),
               t`Everyone else is signed out`,
             )

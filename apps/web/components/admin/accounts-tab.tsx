@@ -117,7 +117,6 @@ export function AccountsTab({
   const manages =
     isAdmin || session.data?.instanceRoles.includes("account_manager") === true;
   const readsAll = useReadsAll();
-  const errorText = useErrorText();
   const [adding, setAdding] = useState(false);
   const [fromFile, setFromFile] = useState(false);
   const [text, setText] = useState(search.q ?? "");
@@ -150,7 +149,10 @@ export function AccountsTab({
   // Several accounts ticked, to disable together (ROADMAP #36). Only the
   // accounts on screen count: a tick does not outlive the page it was on.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  // The question and its answer are about the accounts ticked when it was
+  // asked, whatever the list behind says since.
   const [disabling, setDisabling] = useState(false);
+  const [asked, setAsked] = useState<readonly string[]>([]);
   const tickable = (list.data?.users ?? [])
     .filter(
       (user) =>
@@ -177,21 +179,16 @@ export function AccountsTab({
       return next;
     });
   async function disableChosen(): Promise<void> {
-    try {
-      const { disabled, refused } = await trpc.admin.disableAccounts.mutate({
-        userIds: chosen,
-      });
-      setTicked(new Set());
-      setDisabling(false);
-      await list.refetch();
-      // The list says which are disabled; only what was refused is told.
-      if (refused > 0) {
-        toast.warning(
-          t`${disabled} disabled; ${refused} could not be: read the list again.`,
-        );
-      }
-    } catch (cause) {
-      toast.error(errorText(cause));
+    const { disabled, refused } = await trpc.admin.disableAccounts.mutate({
+      userIds: [...asked],
+    });
+    setTicked(new Set());
+    await list.refetch();
+    // The list says which are disabled; only what was refused is told.
+    if (refused > 0) {
+      toast.warning(
+        t`${disabled} disabled; ${refused} could not be: read the list again.`,
+      );
     }
   }
   const actions = useAccountActions({ mails: list.data?.smtpReady ?? false });
@@ -238,7 +235,13 @@ export function AccountsTab({
         {manages ? (
           <div className="flex flex-wrap items-center justify-end gap-2">
             {chosenCount > 0 ? (
-              <Button variant="danger" onClick={() => setDisabling(true)}>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setAsked(chosen);
+                  setDisabling(true);
+                }}
+              >
                 {plural(chosenCount, {
                   one: "Disable # account",
                   other: "Disable # accounts",
@@ -537,10 +540,13 @@ export function AccountsTab({
         open={disabling}
         onOpenChange={setDisabling}
         danger
-        title={plural(chosenCount, {
-          one: "Disable # account?",
-          other: "Disable # accounts?",
-        })}
+        title={plural(
+          { chosenCount: asked.length },
+          {
+            one: "Disable # account?",
+            other: "Disable # accounts?",
+          },
+        )}
         description={t`They are signed out at once and their API tokens stop working, until each is enabled again from its row. Nothing they made is deleted.`}
         confirmLabel={t`Disable`}
         onConfirm={disableChosen}
