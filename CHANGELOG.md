@@ -8,8 +8,18 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- An invitation sent by email says when its link expires as every other mail
+  says an instant, in its reader's language: "1 December 2026 at 10:15 UTC",
+  where it wrote `2026-12-01`.
+
 ### Fixed
 
+- In Portuguese, a message counts and writes its numbers as Portugal does:
+  "0 linhas" and "12 345", where it said "0 linha" and "12.345" as Brazil
+  does, beside cells that were right. So do a histogram's bins and the count
+  of a source's rows.
 - The sign-in trail has words for every event's detail, in each language:
   some, such as a backup's settings or an application's tokens, showed the
   name the trail keeps. A review that takes an administrator's role away writes
