@@ -9,6 +9,7 @@ import {
   AppError,
   type Binding,
   columnFromAddInput,
+  conversionOptionsInputSchema,
   deleteColumnInputSchema,
   duplicateColumnInputSchema,
   previewConversionInputSchema,
@@ -25,6 +26,7 @@ import {
   addColumn,
   planLongConversion,
   previewConversion,
+  proposedOptions,
   setPrimaryColumn,
   updateColumn,
 } from "../data/schema-ops.js";
@@ -163,6 +165,21 @@ export const catalogFieldProcedures = {
             readsWhole: readsField(ctx, bindings, table, input.name),
           },
         });
+      }),
+    ),
+  conversionOptions: asking({ asks: ["schema.manage"] })
+    .input(conversionOptionsInputSchema)
+    .query(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const { bindings, table } = await guardTable(
+          ctx,
+          input.tableId,
+          "schema.manage",
+        );
+        // Options are the field's own values: told to who reads them all.
+        return readsField(ctx, bindings, table, input.name)
+          ? proposedOptions(ctx.db, table, input.name, input.fieldType)
+          : { names: [], tooMany: false };
       }),
     ),
   deleteColumn: asking({ asks: ["schema.manage"] })

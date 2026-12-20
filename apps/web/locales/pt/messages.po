@@ -12332,6 +12332,10 @@ msgstr "Leitura de um fornecedor de identidade"
 msgid "Reading the base"
 msgstr "Leitura da base"
 
+#: components/fields/field-settings.tsx
+msgid "Reading the field's values…"
+msgstr "A ler os valores do campo…"
+
 #: components/admin/limits-tab.tsx
 msgid "Reads and writes a script asks"
 msgstr "Leituras e escritas que um script pede"
@@ -15875,6 +15879,10 @@ msgstr "O valor falso."
 msgid "The field goes to the base's trash for {days} days with its values."
 msgstr "O campo vai para o lixo da base durante {days} dias com os seus valores."
 
+#: components/fields/field-settings.tsx
+msgid "The field holds more than {count} different values, too many for a list. Name the options to keep: the other values will be cleared."
+msgstr "O campo contém mais de {count} valores diferentes, demasiados para uma lista. Indique as opções a manter: os outros valores serão apagados."
+
 #: components/grid/use-held-edit.ts
 msgid "The field you were editing is gone. Nothing was saved."
 msgstr "O campo que estava a editar já não existe. Nada foi guardado."
@@ -16787,6 +16795,10 @@ msgstr "Estas são as linhas recentes deste processo, da mais nova para a mais a
 #: components/fields/field-editor.tsx
 msgid "These fields will stop computing: {fields}."
 msgstr "Estes campos deixarão de ser calculados: {fields}."
+
+#: components/fields/field-settings.tsx
+msgid "These options are the field's values. Delete an option to clear the cells that hold it."
+msgstr "Estas opções são os valores do campo. Elimine uma opção para apagar o valor das células que a contêm."
 
 #: components/settings/table-rules-panel.tsx
 msgid "These permissions bind each member of the group who holds nothing more on this table. A role of their own, or another group's, adds to them. To see the table as one of them reads it, choose them under People."

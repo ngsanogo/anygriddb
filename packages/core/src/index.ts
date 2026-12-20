@@ -546,6 +546,7 @@ export {
   listCommentsInputSchema,
   listViewsInputSchema,
   listWebhooksInputSchema,
+  conversionOptionsInputSchema,
   previewConversionInputSchema,
   reorderTablesInputSchema,
   reorderViewsInputSchema,

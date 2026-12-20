@@ -157,6 +157,7 @@ const NAMES_A_FIELD = new Set([
   "catalog.updateColumn",
   "catalog.duplicateColumn",
   "catalog.previewConversion",
+  "catalog.conversionOptions",
   "catalog.deleteColumn",
   "catalog.setPrimaryColumn",
 ]);
@@ -1005,7 +1006,13 @@ describe("no way in gives a caller what is hidden from them", () => {
       (walked) => walked.type === "query" && !notCalled(walked),
     );
     for (const [about, aim] of aims().slice(1, 3)) {
-      for (const column of [aim.column, "amount", "salary", f.hiddenNumber]) {
+      for (const column of [
+        aim.column,
+        "amount",
+        "remark",
+        "salary",
+        f.hiddenNumber,
+      ]) {
         for (const walked of asked) {
           const input = inputFor(walked, { ...aim, column });
           const { code, body } = await told(ask(page, walked.path, input));
@@ -1020,5 +1027,6 @@ describe("no way in gives a caller what is hidden from them", () => {
     }
     expect([...new Set(leaks)]).toEqual([]);
     expect(codes.get("catalog.previewConversion amount")).toBe("ok");
+    expect(codes.get("catalog.conversionOptions remark")).toBe("ok");
   }, 300_000);
 });

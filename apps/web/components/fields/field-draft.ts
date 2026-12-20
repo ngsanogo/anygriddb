@@ -17,6 +17,7 @@ import {
   isTimeZone,
   type LinkSelection,
   MULTI_SELECT_APPEARANCES,
+  OPTION_COLORS,
   type ROLLUP_FNS,
   SIDE_FIELD_TYPES,
   SINGLE_SELECT_APPEARANCES,
@@ -532,6 +533,53 @@ export function convertsValues(
     editing !== null &&
     isConvertible(editing.fieldType, draft.fieldType as FieldType)
   );
+}
+
+/** The types whose values are chosen among options. */
+export type ListType = "single_select" | "multi_select";
+
+export function isListType(fieldType: string): fieldType is ListType {
+  return fieldType === "single_select" || fieldType === "multi_select";
+}
+
+/** New options of these names, each in the next colour. */
+export function optionsNamed(names: readonly string[]): FieldOption[] {
+  return names.map((name, index) => ({
+    name,
+    color: OPTION_COLORS[index % OPTION_COLORS.length] ?? "gray",
+    id: crypto.randomUUID(),
+  }));
+}
+
+/** The options read from the values, then those typed while they were read. */
+export function withProposed(
+  draft: FieldDraft,
+  options: FieldOption[],
+): FieldDraft {
+  const named = new Set(options.map((option) => option.name));
+  const typed = draft.options.filter((option) => !named.has(option.name));
+  return {
+    ...draft,
+    options: typed.length > 0 ? [...options, ...typed] : options,
+  };
+}
+
+/**
+ * The list a field is being made into, when its options are still to be
+ * read from its values: none is named yet, or those named are the ones
+ * read for the other kind of list, left as they came.
+ */
+export function listToFill(
+  draft: FieldDraft,
+  editing: CatalogColumn | null,
+  fieldType: string,
+  proposed: readonly FieldOption[] | null,
+): ListType | null {
+  return isListType(fieldType) &&
+    convertsValues({ ...draft, fieldType }, editing) &&
+    (draft.options.length === 0 || draft.options === proposed)
+    ? fieldType
+    : null;
 }
 
 /**

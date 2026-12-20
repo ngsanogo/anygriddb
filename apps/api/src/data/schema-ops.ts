@@ -1134,6 +1134,7 @@ async function conversionOptions(
   table: TableRow,
   column: ColumnRow,
   fieldType: FieldType,
+  limit: number = MAX_OPTIONS,
 ): Promise<string[]> {
   const result = await runStatement(
     db,
@@ -1142,12 +1143,41 @@ async function conversionOptions(
       column: column.name,
       from: column.fieldType,
       to: fieldType,
-      limit: MAX_OPTIONS,
+      limit,
     }),
   );
   return result.flatMap((row) =>
     typeof row.value === "string" ? [row.value] : [],
   );
+}
+
+/**
+ * The options a field's values would make if it became a list, for the
+ * person to trim before anything changes. A field of more values than a
+ * list holds options gives none: no part of them is the one to keep.
+ */
+export async function proposedOptions(
+  db: Database,
+  table: TableRow,
+  name: string,
+  fieldType: "single_select" | "multi_select",
+): Promise<{ names: string[]; tooMany: boolean }> {
+  const rows = await loadBaseRows(db, table.baseId);
+  const column = ownColumns(rows, table.id).find((item) => item.name === name);
+  if (!column) throw new AppError("unknown_column", name);
+  if (!isConvertible(column.fieldType, fieldType)) {
+    throw new AppError("invalid_conversion");
+  }
+  const names = await conversionOptions(
+    db,
+    table,
+    column,
+    fieldType,
+    MAX_OPTIONS + 1,
+  );
+  return names.length > MAX_OPTIONS
+    ? { names: [], tooMany: true }
+    : { names, tooMany: false };
 }
 
 /** The settings of the type a field is converted to, its options settled. */

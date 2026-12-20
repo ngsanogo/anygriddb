@@ -1,5 +1,6 @@
 import {
   BOOLEAN_APPEARANCES,
+  ceilingOf,
   MAX_MASK_LENGTH,
   MULTI_SELECT_APPEARANCES,
   OPTION_COLORS,
@@ -7,6 +8,7 @@ import {
   SINGLE_SELECT_APPEARANCES,
 } from "@anygriddb/core";
 import { Button, Checkbox, Input, Label, Select, Tooltip } from "@anygriddb/ui";
+import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -204,11 +206,42 @@ function OptionsEditor({
   );
 }
 
+/** The most options a field's values make. */
+const MAX_FIELD_OPTIONS = ceilingOf("conversion.options_added");
+
+/**
+ * Where the options of a field that becomes a list stand: being read from
+ * its values, read, or too many for a list.
+ */
+export type OptionsProposal = "none" | "reading" | "read" | "tooMany";
+
+/** Says where the options proposed come from, and what deleting one does. */
+function ProposalNote({ proposal }: { proposal: OptionsProposal }) {
+  const { t } = useLingui();
+  return (
+    <p role="status" className="text-xs text-muted-foreground empty:hidden">
+      {proposal === "reading"
+        ? t`Reading the field's values…`
+        : proposal === "read"
+          ? t`These options are the field's values. Delete an option to clear the cells that hold it.`
+          : proposal === "tooMany"
+            ? t`The field holds more than ${ph({ count: MAX_FIELD_OPTIONS })} different values, too many for a list. Name the options to keep: the other values will be cleared.`
+            : null}
+    </p>
+  );
+}
+
 /** A list of options, and how a cell draws the ones it holds. */
-export function OptionsSettings({ draft, set, problems }: SettingsProps) {
+export function OptionsSettings({
+  draft,
+  set,
+  problems,
+  proposal,
+}: SettingsProps & { proposal: OptionsProposal }) {
   const { t } = useLingui();
   return (
     <>
+      <ProposalNote proposal={proposal} />
       <OptionsEditor
         options={draft.options}
         onChange={(options) => set({ options })}
