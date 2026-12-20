@@ -1,5 +1,9 @@
 import { expect, test } from "./journey";
-import { accessibilityViolations, signUpWithTable } from "./setup.ts";
+import {
+  accessibilityViolations,
+  openBaseSettings,
+  signUpWithTable,
+} from "./setup.ts";
 
 // A workspace made for a first base has no name (ADR 0209): the
 // navigation calls it "Workspace" until its owner names it from its page,
@@ -89,7 +93,8 @@ test("a workspace is kept from its own page", async ({ page }) => {
   const deletion = main.getByRole("button", { name: "Delete the workspace" });
   await expect(deletion).toBeDisabled();
   await main.getByRole("link", { name: "Trips" }).click();
-  await page.goto(`${new URL(page.url()).pathname}/settings`);
+  await expect(page).toHaveURL(/\/b\//);
+  await openBaseSettings(page, new URL(page.url()).pathname);
   await main.getByRole("button", { name: "Move the base" }).click();
   await dialog.getByRole("button", { name: "Move the base" }).click();
   await expect(dialog).toHaveCount(0);
