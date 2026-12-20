@@ -46,6 +46,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
+import { rowLink } from "../../lib/address-search";
 import { useCopy } from "../../lib/clipboard";
 import { attachmentList, cellDisplay, formatInstant } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
@@ -974,10 +975,7 @@ export function RecordPanel({
             variant="ghost"
             aria-label={t`Copy row link`}
             onClick={() =>
-              copy(
-                `${window.location.origin}${window.location.pathname}?row=${encodeURIComponent(row.id)}`,
-                t`Link copied`,
-              )
+              copy(rowLink(window.location, row.id), t`Link copied`)
             }
           >
             <LinkIcon className="h-4 w-4" aria-hidden />

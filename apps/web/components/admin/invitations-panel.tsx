@@ -32,12 +32,12 @@ export function InvitationsPanel() {
     email: string;
   } | null>(null);
   const invitations = useQuery(api.admin.invitations.queryOptions());
-  const [pageSize, setPageSize] = useAdminPageSize();
-  const { page, setPage, offset, limit } = useAdminPage(pageSize);
   const columns = useColumnSort<"email" | "base" | "role" | "by" | "expires">();
+  const [pageSize, setPageSize] = useAdminPageSize();
+  const { page, setPage, offset, limit } = useAdminPage(pageSize, columns.key);
   const all = invitations.data?.invitations ?? [];
   const pageItems = sortRows(
-    all.slice(offset, offset + limit),
+    all,
     columns.sort,
     (invitation, key) => {
       if (key === "email") return invitation.email;
@@ -47,7 +47,7 @@ export function InvitationsPanel() {
       return invitation.expiresAt;
     },
     (invitation) => invitation.id,
-  );
+  ).slice(offset, offset + limit);
   async function run(action: () => Promise<unknown>) {
     try {
       await action();

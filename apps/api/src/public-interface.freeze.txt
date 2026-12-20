@@ -557,6 +557,7 @@ refusal: object
 refusal.error: string
 refusal.code: string
 refusal.detail?: string
+refusal.record?: integer
 refusal invalid_credentials 401
 refusal invalid_code 401
 refusal webauthn_rejected 401
@@ -762,6 +763,16 @@ refusal invalid_csv 400
 refusal people_file_columns 400
 refusal people_file_too_long 400
 refusal invalid_import 400
+refusal import_format_unknown 400
+refusal import_old_excel 400
+refusal import_file_empty 400
+refusal import_encoding 400
+refusal import_quote_open 400
+refusal import_too_many_columns 400
+refusal import_line_too_long 400
+refusal import_json_invalid 400
+refusal import_json_shape 400
+refusal import_too_many_sheets 400
 refusal invalid_mapping 400
 refusal unknown_import 400
 refusal import_file_gone 400
@@ -861,6 +872,7 @@ refusal source_admin_account 400
 refusal source_in_use 409
 refusal source_password_required 400
 refusal source_schema_changed 400
+refusal source_table_missing 400
 refusal source_query_failed 400
 refusal source_query_too_complex 400
 refusal external_table_read_only 400

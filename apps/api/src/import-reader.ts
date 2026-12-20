@@ -6,7 +6,12 @@
  * rows, it sends a batch, then waits to be asked for the next (ADR 0064).
  */
 import { AppError } from "@anygriddb/core";
-import { readImportFile, scanImportFile, scanWorkbook } from "./import-file.js";
+import {
+  isFileRefusal,
+  readImportFile,
+  scanImportFile,
+  scanWorkbook,
+} from "./import-file.js";
 import type { ReaderReply, ReaderTask } from "./import-isolated.js";
 
 function post(reply: ReaderReply): void {
@@ -14,13 +19,9 @@ function post(reply: ReaderReply): void {
 }
 
 function refusal(error: unknown): ReaderReply {
-  return {
-    kind: "error",
-    code:
-      error instanceof AppError && error.code === "import_too_large"
-        ? "import_too_large"
-        : "invalid_import",
-  };
+  return error instanceof AppError && isFileRefusal(error.code)
+    ? { kind: "error", code: error.code, detail: error.detail }
+    : { kind: "error", code: "invalid_import" };
 }
 
 /** What the API process says next: the task first, then each "next". */

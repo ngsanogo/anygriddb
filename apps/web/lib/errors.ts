@@ -224,7 +224,17 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   invalid_csv: msg`Invalid CSV file: check the headers and values`,
   people_file_columns: msg`The first line of the file must name the columns email and name`,
   people_file_too_long: msg`This file is too long: at most 200 people in one file`,
-  invalid_import: msg`Unreadable file: use a CSV, TSV, JSON, or Excel file with a header row`,
+  invalid_import: msg`This file could not be read: it may be damaged or cut short. Open it, save it again as CSV or Excel (.xlsx), then try again`,
+  import_format_unknown: msg`This kind of file is not imported: use a CSV, TSV, JSON, or Excel (.xlsx) file`,
+  import_old_excel: msg`This Excel file is of the older format (.xls), or has a password. Save it as .xlsx, without a password`,
+  import_file_empty: msg`Nothing to import: this file holds no header row`,
+  import_encoding: msg`The text of this file is not in an encoding read here. Save it as “CSV UTF-8”`,
+  import_quote_open: msg`A quotation mark is opened in this file and never closed`,
+  import_too_many_columns: msg`This file has too many columns`,
+  import_line_too_long: msg`A line of this file has more cells than there are columns`,
+  import_json_invalid: msg`This JSON file is badly written or cut short`,
+  import_json_shape: msg`This JSON file is not a list of records: give a list of objects, alone or under “records” or “rows”`,
+  import_too_many_sheets: msg`This workbook has too many sheets`,
   invalid_mapping: msg`Invalid column mapping`,
   unknown_import: msg`Import expired: drop the file again`,
   import_file_gone: msg`The file of this import is no longer kept. Drop it again, without the lines this import had already added, if any`,
@@ -325,6 +335,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   source_in_use: msg`Tables of this source are in a base, or in its trash: delete them first`,
   source_password_required: msg`Type the password again: a saved password goes only to the address, the engine and the encryption it was given for`,
   source_schema_changed: msg`The client's table changed: refresh its fields`,
+  source_table_missing: msg`A table this page reads is no longer in the client's database, or the source's account may no longer read it`,
   source_query_failed: msg`The client's database refused the query`,
   source_query_too_complex: msg`SQL Server finds this read too complex: the table has too many computed fields for one query. This is a SQL Server limit.`,
   external_table_read_only: msg`Changes are not allowed on this table: an administrator can enable them in its source`,
@@ -402,6 +413,25 @@ const WITH_DETAIL = msg`${{ message: "" }}: ${{ detail: "" }}`;
 const SAID_WITH: Partial<Record<ErrorCode, MessageDescriptor>> = {
   formula_too_large: msg`Formula too long once the fields it reads are written out in it, most of all ${{ detail: "" }}`,
   unknown_text_key: msg`A text puts in ${{ detail: "" }}, which nothing gives. Use the names listed under the actions.`,
+  import_quote_open: msg`Line ${{ detail: "" }}: a quotation mark is opened and never closed`,
+  import_too_many_columns: msg`This file has too many columns: ${{ detail: "" }} at most`,
+  import_line_too_long: msg`Line ${{ detail: "" }} has more cells than there are columns. Put a text that holds the separator between quotation marks`,
+  import_too_many_sheets: msg`This workbook has too many sheets: ${{ detail: "" }} at most`,
+};
+
+/**
+ * What an input takes, by the name it has in the call: a refusal of its
+ * shape only names it, and "port" says neither which field nor its bounds.
+ * A test holds the bounds to the schemas'.
+ */
+const SAID_OF_INPUT: Readonly<Record<string, MessageDescriptor>> = {
+  port: msg`Port: a whole number from 1 to 65535`,
+  replicaPort: msg`Replica port: a whole number from 1 to 65535`,
+  connectionLimit: msg`Connections at most: a whole number from 1 to 50`,
+  queryTimeoutMs: msg`Time limit per query: from 1 to 300 seconds`,
+  timeZone: msg`Unknown time zone: choose one of the list, such as Europe/Paris`,
+  sideSchema: msg`The name of the schema takes letters without accents, digits and underscores, and does not start with a digit`,
+  issuer: msg`Issuer URL: a whole address, such as https://id.example.org`,
 };
 
 type Reason = { code: ErrorCode; detail?: string };
@@ -512,6 +542,14 @@ export function errorSaid(
   }
   if (unreached(cause)) return { message: UNREACHED };
   const reason = reasonOf(cause);
+  if (reason.code === "invalid_input" && reason.detail !== undefined) {
+    // The last step of its path: `trigger.timeZone`.
+    const field = reason.detail.slice(reason.detail.lastIndexOf(".") + 1);
+    const takes = Object.hasOwn(SAID_OF_INPUT, field)
+      ? SAID_OF_INPUT[field]
+      : undefined;
+    if (takes) return { message: takes };
+  }
   const sentence = SAID_WITH[reason.code];
   if (sentence && reason.detail !== undefined) {
     return { message: { ...sentence, values: { detail: reason.detail } } };

@@ -19,6 +19,18 @@ export type SourceCheck = {
   serverVersion: string;
   /** Set when a read replica was probed with the same save/test. */
   replicaServerVersion?: string | null;
+  /** Why no field can be added in the schema kept for AnyGridDB, if so. */
+  side?: SideRefusal;
+};
+
+/** What keeps a side schema from taking side tables (ADR 0032). */
+export type SideRefusal = "source_side_missing" | "source_side_denied";
+
+/** How a connection is tried. */
+export type CheckOptions = {
+  allowPlaintext: boolean;
+  /** The side schema to look for; none is looked for without it. */
+  sideSchema?: string | null | undefined;
 };
 
 /** The operator's rules for sources (ADR 0026, 0139). */

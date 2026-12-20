@@ -16,6 +16,7 @@ import {
 import type { Publisher } from "./realtime/bus.js";
 import { liveBase, liveColumn, liveTable } from "./data/live.js";
 import { attributionsOf } from "./data/attributions.js";
+import { rowAddress } from "./data/row-address.js";
 import { loadBindings } from "./auth/access.js";
 import type { SmtpConfig } from "./mail.js";
 
@@ -117,13 +118,11 @@ export async function notify(
         item.kind === "automation_failed" ? item.data?.automationId : undefined;
       const link =
         table &&
-        `${deps.webOrigin}/b/${table.baseId}/t/${table.id}${
-          automation
-            ? `/automations/${automation}`
-            : item.rowId
-              ? `?row=${encodeURIComponent(item.rowId)}`
-              : ""
-        }`;
+        (item.rowId && !automation
+          ? rowAddress(deps.webOrigin, table, item.rowId)
+          : `${deps.webOrigin}/b/${table.baseId}/t/${table.id}${
+              automation ? `/automations/${automation}` : ""
+            }`);
       return {
         userId: item.userId,
         event: item.kind,

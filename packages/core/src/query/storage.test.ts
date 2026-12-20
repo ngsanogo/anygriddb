@@ -81,6 +81,23 @@ describe("where a table's rows are read", () => {
     expect(readTableSql(client({ key: ["a", "b"], side }, columns))).toBe(
       `(select t."a", t."b", t."total", s."note" from "public"."orders" t left join "ag"."orders_side" s on s."a" = t."a" and s."b" = t."b")`,
     );
+    // Read by SQL that names one of them: that one, and the key.
+    expect(
+      readTableSql(client({ key: ["a", "b"], side }, columns), {
+        alias: "o",
+        sql: `coalesce(o."total", 0), p."label", o."note"`,
+      }),
+    ).toBe(
+      `(select t."a", t."b", t."total", s."note" from "public"."orders" t left join "ag"."orders_side" s on s."a" = t."a" and s."b" = t."b")`,
+    );
+    expect(
+      readTableSql(client({ key: ["a", "b"], side }, columns), {
+        alias: "o",
+        sql: `o."note", p."total"`,
+      }),
+    ).toBe(
+      `(select t."a", t."b", s."note" from "public"."orders" t left join "ag"."orders_side" s on s."a" = t."a" and s."b" = t."b")`,
+    );
     // Without a key, without a side field, or without a side table: the
     // client's table alone.
     expect(readTableSql(client({ key: [], side }, columns))).toBe(

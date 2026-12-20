@@ -18,12 +18,9 @@ import { onDisk } from "../import-file.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import { withAudit } from "./audit-context.js";
 import type { TableRow } from "./engine.js";
-import {
-  importIntoTable,
-  newTableColumns,
-  rowsSource,
-  type ImportSource,
-} from "./import-commit.js";
+import { importIntoTable } from "./import-commit.js";
+import { newTableColumns } from "./import-options.js";
+import { rowsSource, type ImportSource } from "./import-request.js";
 import { transitionRow } from "./rows.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 

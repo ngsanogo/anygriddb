@@ -881,6 +881,10 @@ msgstr "{count, plural, one {# ligação não foi reposta: a linha do outro lado
 msgid "{count, plural, one {# role} other {# roles}}"
 msgstr "{count, plural, one {# papel} other {# papéis}}"
 
+#: components/shell/base-activity.tsx
+msgid "{count, plural, one {# row} other {# rows}}"
+msgstr "{count, plural, one {# linha} other {# linhas}}"
+
 #: components/admin/sources-tab.tsx
 msgid "{count, plural, one {# table added to {base}} other {# tables added to {base}}}"
 msgstr "{count, plural, one {# tabela adicionada a {base}} other {# tabelas adicionadas a {base}}}"
@@ -1099,6 +1103,10 @@ msgid "{name} added “{row}” to {table}"
 msgstr "{name} adicionou «{row}» a {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} added {rows} to {table}"
+msgstr "{name} adicionou {rows} a {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} added a row to {table}"
 msgstr "{name} adicionou uma linha a {table}"
 
@@ -1144,6 +1152,10 @@ msgid "{name} changed {fields} of a row in {table}"
 msgstr "{name} alterou {fields} de uma linha em {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} changed {rows} in {table}"
+msgstr "{name} alterou {rows} em {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} changed the field {field} in {table}"
 msgstr "{name} alterou o campo {field} em {table}"
 
@@ -1154,6 +1166,10 @@ msgstr "{name} criou a tabela {table}"
 #: components/shell/base-activity.tsx
 msgid "{name} deleted “{row}” from {table}"
 msgstr "{name} eliminou «{row}» de {table}"
+
+#: components/shell/base-activity.tsx
+msgid "{name} deleted {rows} from {table}"
+msgstr "{name} eliminou {rows} de {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} deleted a row from {table}"
@@ -1184,12 +1200,20 @@ msgid "{name} locked “{row}” in {table}"
 msgstr "{name} bloqueou «{row}» em {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} locked {rows} in {table}"
+msgstr "{name} bloqueou {rows} em {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} locked a row in {table}"
 msgstr "{name} bloqueou uma linha em {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} moved “{row}” in {table}"
 msgstr "{name} moveu «{row}» em {table}"
+
+#: components/shell/base-activity.tsx
+msgid "{name} moved {rows} in {table}"
+msgstr "{name} moveu {rows} em {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} moved a row in {table}"
@@ -1224,6 +1248,10 @@ msgid "{name} signed “{row}” in {table}"
 msgstr "{name} assinou «{row}» em {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} signed {rows} in {table}"
+msgstr "{name} assinou {rows} em {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} signed a row in {table}"
 msgstr "{name} assinou uma linha em {table}"
 
@@ -1232,12 +1260,20 @@ msgid "{name} submitted “{row}” for review in {table}"
 msgstr "{name} submeteu «{row}» para revisão em {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} submitted {rows} for review in {table}"
+msgstr "{name} submeteu {rows} para revisão em {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} submitted a row for review in {table}"
 msgstr "{name} submeteu uma linha para revisão em {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} unlocked “{row}” in {table}"
 msgstr "{name} desbloqueou «{row}» em {table}"
+
+#: components/shell/base-activity.tsx
+msgid "{name} unlocked {rows} in {table}"
+msgstr "{name} desbloqueou {rows} em {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} unlocked a row in {table}"
@@ -1779,6 +1815,10 @@ msgstr "Os primeiros bytes de uma ligação"
 msgid "A CSV or text file imported"
 msgstr "Um ficheiro CSV ou de texto importado"
 
+#: components/shell/new-base-page.tsx
+msgid "A CSV or text file makes a table, not a base: create an empty base, then import the file into it."
+msgstr "Um ficheiro CSV ou de texto dá uma tabela, não uma base: crie uma base vazia e importe o ficheiro para ela."
+
 #: components/admin/notify-common.tsx
 msgid "A database migration failed"
 msgstr "Uma migração da base de dados falhou"
@@ -1953,6 +1993,10 @@ msgstr "Uma linha que um script escreve no log"
 msgid "A line of a snapshot"
 msgstr "Uma linha de um instantâneo"
 
+#: lib/errors.ts
+msgid "A line of this file has more cells than there are columns"
+msgstr "Uma linha deste ficheiro tem mais células do que as colunas que há"
+
 #: components/admin/limits-tab.tsx
 msgid "A line to the syslog collector"
 msgstr "Uma linha para o coletor syslog"
@@ -2073,6 +2117,10 @@ msgstr "A idade do token de fim de sessão de um fornecedor"
 #: components/table/import-page.tsx
 msgid "A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read once: the table does not follow it."
 msgstr "Um endereço HTTPS público que transfira o ficheiro. Também funciona um link de partilha do Google Sheets (a folha que mostra), Google Drive, Dropbox, SharePoint, GitHub ou GitLab, desde que o ficheiro esteja partilhado com quem tenha o link. É lido uma única vez: a tabela não o acompanha."
+
+#: lib/errors.ts
+msgid "A quotation mark is opened in this file and never closed"
+msgstr "Neste ficheiro abre-se uma aspa que nunca se fecha"
 
 #: lib/errors.ts
 msgid "A reason is required"
@@ -2395,6 +2443,10 @@ msgstr "Já existe uma tabela com este nome"
 msgid "A table that lives in an external source is not duplicated. Add another table there."
 msgstr "Uma tabela que está numa fonte externa não se duplica. Adicione lá outra tabela."
 
+#: lib/errors.ts
+msgid "A table this page reads is no longer in the client's database, or the source's account may no longer read it"
+msgstr "Uma tabela lida por esta página já não está na base de dados do cliente, ou a conta da fonte já não a pode ler"
+
 #: components/admin/limits-tab.tsx
 msgid "A table's opening, written once"
 msgstr "A abertura de uma tabela, escrita uma só vez"
@@ -2653,7 +2705,7 @@ msgid "Accounts changed at once"
 msgstr "Contas alteradas de uma vez"
 
 #: components/admin/account-handoff.tsx
-#: components/admin/base-admin-members.tsx
+#: components/admin/give-role.tsx
 msgid "Accounts of the instance"
 msgstr "Contas da instância"
 
@@ -3359,6 +3411,10 @@ msgstr "Um administrador a agir como outra pessoa"
 #: components/admin/account-actions.tsx
 msgid "An administrator already can"
 msgstr "Um administrador já pode"
+
+#: components/grid/rows-error.tsx
+msgid "An administrator can put it right: tell them."
+msgstr "Um administrador pode resolver isto: avise-o."
 
 #: components/settings/profile-form.tsx
 msgid "An administrator changes the address."
@@ -4176,9 +4232,8 @@ msgstr "As bases escrevem-se «Nome da base:papel», sendo o papel proprietário
 msgid "Bases live here. A role on a base is what lets someone open it."
 msgstr "As bases estão aqui. É um papel numa base que permite a alguém abri-la."
 
-#: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
-#: components/admin/group-page.tsx
+#: components/admin/give-role.tsx
 #: components/admin/reviews-tab.tsx
 msgid "Bases of the instance"
 msgstr "Bases da instância"
@@ -4348,11 +4403,10 @@ msgid "Came back too late, or from another browser"
 msgstr "Regressou demasiado tarde ou a partir de outro navegador"
 
 #: components/admin/account-attributes.tsx
-#: components/admin/account-bases.tsx
 #: components/admin/account-handoff.tsx
 #: components/admin/account-page.tsx
 #: components/admin/accounts-tab.tsx
-#: components/admin/base-admin-members.tsx
+#: components/admin/give-role.tsx
 #: components/admin/group-page.tsx
 #: components/admin/groups-tab.tsx
 #: components/admin/limits-tab.tsx
@@ -5183,6 +5237,10 @@ msgstr "Ligações"
 #: components/admin/source-page.tsx
 msgid "Connections at most"
 msgstr "Máximo de ligações"
+
+#: lib/errors.ts
+msgid "Connections at most: a whole number from 1 to 50"
+msgstr "Máximo de ligações: um número inteiro de 1 a 50"
 
 #: components/admin/relaxations-tab.tsx
 msgid "Connects without TLS"
@@ -7341,9 +7399,8 @@ msgstr "Filtrar as linhas"
 msgid "Filter: {filter}"
 msgstr "Filtro: {filter}"
 
-#: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
-#: components/admin/group-page.tsx
+#: components/admin/give-role.tsx
 #: components/admin/reviews-tab.tsx
 msgid "Find a base"
 msgstr "Procurar uma base"
@@ -7360,7 +7417,7 @@ msgstr "Procurar uma definição"
 msgid "Find a table by its schema or name"
 msgstr "Procurar uma tabela pelo esquema ou pelo nome"
 
-#: components/admin/base-admin-members.tsx
+#: components/admin/give-role.tsx
 #: components/admin/group-page.tsx
 msgid "Find an account"
 msgstr "Procurar uma conta"
@@ -7658,12 +7715,11 @@ msgstr "Atribuir a um grupo um papel em {table}"
 msgid "Give a reason to import."
 msgstr "Indique um motivo para importar."
 
-#: components/admin/account-bases.tsx
-#: components/admin/group-page.tsx
+#: components/admin/give-role.tsx
 msgid "Give a role on a base"
 msgstr "Atribuir um papel numa base"
 
-#: components/admin/base-admin-members.tsx
+#: components/admin/give-role.tsx
 msgid "Give a role to someone"
 msgstr "Atribuir um papel a alguém"
 
@@ -7750,8 +7806,7 @@ msgid "Give the HTTPS address it calls."
 msgstr "Indique o endereço HTTPS que chama."
 
 #: components/admin/account-actions.tsx
-#: components/admin/account-bases.tsx
-#: components/admin/base-admin-members.tsx
+#: components/admin/give-role.tsx
 msgid "Give the role"
 msgstr "Atribuir o papel"
 
@@ -8670,6 +8725,10 @@ msgstr "Gestão de ocorrências"
 msgid "Issuer URL"
 msgstr "URL do emissor"
 
+#: lib/errors.ts
+msgid "Issuer URL: a whole address, such as https://id.example.org"
+msgstr "URL do emissor: um endereço completo, como https://id.example.org"
+
 #: components/shell/about-dialog.tsx
 msgid "It comes with no warranty, to the extent the law allows."
 msgstr "É fornecido sem qualquer garantia, na medida em que a lei o permita."
@@ -8768,6 +8827,10 @@ msgstr "A sua condição lê um campo colocado depois dele: é ignorada."
 msgid "Its condition reads a field that was deleted: it is hidden until its condition is set again."
 msgstr "A sua condição lê um campo que foi eliminado: fica oculto até a condição ser definida de novo."
 
+#: components/settings/base-settings.tsx
+msgid "Its link stops working at once. You can invite them again."
+msgstr "O link deixa de funcionar de imediato. Pode voltar a convidar esta pessoa."
+
 #: components/views/form-view.tsx
 msgid "Its link takes answers from"
 msgstr "O seu link aceita respostas a partir de"
@@ -8775,6 +8838,12 @@ msgstr "O seu link aceita respostas a partir de"
 #: components/views/form-view.tsx
 msgid "Its link takes answers until"
 msgstr "O seu link aceita respostas até"
+
+#: components/admin/group-page.tsx
+#: components/settings/base-settings.tsx
+#: components/settings/group-roles.tsx
+msgid "Its members lose at once the role it gives them there. Their other roles stay."
+msgstr "Os seus membros perdem de imediato o papel que este lhes dá aí. Os seus outros papéis mantêm-se."
 
 #: components/shell/workspace-teams.tsx
 msgid "Its members lose at once the roles it gave them on bases and tables. The roles of their own stay."
@@ -9194,6 +9263,14 @@ msgstr "Limites e utilização"
 #: components/dashboards/widget-form.tsx
 msgid "Line"
 msgstr "Linha"
+
+#: lib/errors.ts
+msgid "Line {detail} has more cells than there are columns. Put a text that holds the separator between quotation marks"
+msgstr "A linha {detail} tem mais células do que as colunas que há. Ponha entre aspas um texto que contenha o separador"
+
+#: lib/errors.ts
+msgid "Line {detail}: a quotation mark is opened and never closed"
+msgstr "Linha {detail}: abre-se uma aspa que nunca se fecha"
 
 #: components/admin/limits-tab.tsx
 msgid "Lines a script logs"
@@ -10999,6 +11076,10 @@ msgstr "Nada requer a sua atenção."
 msgid "Nothing of this base can be read from outside it."
 msgstr "Nada desta base pode ser lido a partir do exterior."
 
+#: components/shell/base-activity.tsx
+msgid "Nothing older."
+msgstr "Nada mais antigo."
+
 #: components/admin/accesses-tab.tsx
 msgid "Nothing reaches this instance without a session."
 msgstr "Nada chega a esta instância sem uma sessão."
@@ -11006,6 +11087,10 @@ msgstr "Nada chega a esta instância sem uma sessão."
 #: components/admin/account-handoff.tsx
 msgid "Nothing to hand over: no base owned alone, no automation, no webhook, no API token."
 msgstr "Nada a transferir: nenhuma base com um só proprietário, nenhuma automatização, nenhum webhook, nenhum token de API."
+
+#: lib/errors.ts
+msgid "Nothing to import: this file holds no header row"
+msgstr "Nada a importar: este ficheiro não tem linha de cabeçalho"
 
 #: components/shell/base-activity.tsx
 msgid "Nothing yet."
@@ -11939,6 +12024,10 @@ msgstr "Política"
 msgid "Port"
 msgstr "Porta"
 
+#: lib/errors.ts
+msgid "Port: a whole number from 1 to 65535"
+msgstr "Porta: um número inteiro de 1 a 65535"
+
 #: lib/known-text.ts
 msgid "Positions"
 msgstr "Cargos"
@@ -12552,6 +12641,7 @@ msgstr "Recarregar a página"
 #: components/admin/account-bases.tsx
 #: components/admin/attributes-tab.tsx
 #: components/admin/base-admin-members.tsx
+#: components/admin/group-page.tsx
 #: components/admin/integrations-tab.tsx
 #: components/admin/notify-channels.tsx
 #: components/admin/notify-common.tsx
@@ -12560,6 +12650,7 @@ msgstr "Recarregar a página"
 #: components/fields/cell-editor.tsx
 #: components/reviews/review-lines.tsx
 #: components/settings/base-settings.tsx
+#: components/settings/group-roles.tsx
 #: components/settings/notification-preferences.tsx
 #: components/shell/workspace-members.tsx
 #: components/table/automations-page.tsx
@@ -12582,6 +12673,7 @@ msgstr "Remover {name}"
 
 #: components/admin/account-bases.tsx
 #: components/admin/base-admin-members.tsx
+#: components/admin/group-page.tsx
 #: components/settings/base-settings.tsx
 msgid "Remove {name} from {base}?"
 msgstr "Remover {name} de {base}?"
@@ -12667,9 +12759,17 @@ msgstr "Remover o filtro"
 msgid "Remove the group {group} from {table}"
 msgstr "Remover o grupo {group} de {table}"
 
+#: components/settings/base-settings.tsx
+msgid "Remove the group {group} from {table}?"
+msgstr "Remover o grupo {group} de {table}?"
+
 #: components/settings/group-roles.tsx
 msgid "Remove the group {name}"
 msgstr "Remover o grupo {name}"
+
+#: components/settings/group-roles.tsx
+msgid "Remove the group {name}?"
+msgstr "Remover o grupo {name}?"
 
 #: components/admin/identity-tab.tsx
 msgid "Remove the logo"
@@ -12854,6 +12954,10 @@ msgstr "Palavra-passe da réplica"
 #: components/admin/source-page.tsx
 msgid "Replica port"
 msgstr "Porta da réplica"
+
+#: lib/errors.ts
+msgid "Replica port: a whole number from 1 to 65535"
+msgstr "Porta da réplica: um número inteiro de 1 a 65535"
 
 #: components/record/record-panel.tsx
 msgid "Reply"
@@ -13103,6 +13207,10 @@ msgstr "Revogar o endereço do calendário"
 msgid "Revoke the invitation to {email}"
 msgstr "Revogar o convite para {email}"
 
+#: components/settings/base-settings.tsx
+msgid "Revoke the invitation to {email}?"
+msgstr "Revogar o convite para {email}?"
+
 #: components/settings/base-links.tsx
 #: components/table/share-dialog.tsx
 msgid "Revoke the link created by {name}"
@@ -13147,7 +13255,6 @@ msgid "Rights at the end of this day"
 msgstr "Direitos no fim deste dia"
 
 #: components/admin/base-admin-members.tsx
-#: components/admin/group-page.tsx
 #: components/admin/invitations-panel.tsx
 #: components/admin/trails.tsx
 #: components/settings/base-settings.tsx
@@ -13156,6 +13263,7 @@ msgid "Role"
 msgstr "Papel"
 
 #: components/admin/base-admin-members.tsx
+#: components/admin/give-role.tsx
 msgid "Role for {name}"
 msgstr "Papel de {name}"
 
@@ -13185,6 +13293,7 @@ msgstr "Papel do grupo em {table}"
 
 #: components/admin/account-bases.tsx
 #: components/admin/accounts-tab.tsx
+#: components/admin/give-role.tsx
 #: components/admin/group-page.tsx
 msgid "Role on {base}"
 msgstr "Papel em {base}"
@@ -15414,9 +15523,17 @@ msgstr "Tabelas, pastas, campos, circuitos de estados e vistas bloqueadas."
 msgid "Take {name} out of {team}"
 msgstr "Retirar {name} de {team}"
 
+#: components/shell/workspace-teams.tsx
+msgid "Take {name} out of {team}?"
+msgstr "Retirar {name} de {team}?"
+
 #: components/admin/permission-labels.ts
 msgid "Take a circuit's steps"
 msgstr "Dar os passos de um circuito"
+
+#: components/shell/workspace-teams.tsx
+msgid "Take out"
+msgstr "Retirar"
 
 #: components/admin/permission-labels.ts
 msgid "Take the steps of a table's circuit that name this role, or the role of owners or editors it stands for. Validating needs no right to edit or lock."
@@ -16256,6 +16373,10 @@ msgstr "Falta o nome ou este contém um sinal que um nome não pode ter"
 msgid "The name of a base, a table, a view, or a person"
 msgstr "O nome de uma base, de uma tabela, de uma vista ou de uma pessoa"
 
+#: lib/errors.ts
+msgid "The name of the schema takes letters without accents, digits and underscores, and does not start with a digit"
+msgstr "O nome do esquema aceita letras sem acentos, algarismos e sublinhados, e não começa por um algarismo"
+
 #: components/admin/account-actions.tsx
 msgid "The name others see and the address they sign in with. A new address ends the reset links sent to the old one."
 msgstr "O nome que os outros veem e o endereço com que a pessoa inicia sessão. Um novo endereço anula os links de reposição enviados para o antigo."
@@ -16617,6 +16738,10 @@ msgstr "O texto em minúsculas."
 msgid "The text in upper case."
 msgstr "O texto em maiúsculas."
 
+#: lib/errors.ts
+msgid "The text of this file is not in an encoding read here. Save it as “CSV UTF-8”"
+msgstr "O texto deste ficheiro não está numa codificação que se leia aqui. Guarde-o como «CSV UTF-8»"
+
 #: components/fields/formula-docs.ts
 msgid "The text without leading and trailing spaces."
 msgstr "O texto sem espaços no início e no fim."
@@ -16847,6 +16972,11 @@ msgstr "A pessoa mantém o seu papel em cada tabela que a base tem agora e deixa
 #: components/shell/workspace-members.tsx
 msgid "They leave its teams, and lose at once what a team gave them. The roles of their own on its bases stay."
 msgstr "A pessoa sai das equipas do espaço e perde de imediato o que uma equipa lhe dava. Os seus próprios papéis nas bases do espaço mantêm-se."
+
+#: components/admin/group-page.tsx
+#: components/shell/workspace-teams.tsx
+msgid "They lose at once the roles it gives them on bases and tables. Their other roles stay."
+msgstr "Esta pessoa perde de imediato os papéis que assim tinha em bases e tabelas. Os seus outros papéis mantêm-se."
 
 #: components/admin/account-bases.tsx
 #: components/admin/base-admin-members.tsx
@@ -17087,6 +17217,10 @@ msgid "This engine is not supported yet"
 msgstr "Este motor ainda não é suportado"
 
 #: lib/errors.ts
+msgid "This Excel file is of the older format (.xls), or has a password. Save it as .xlsx, without a password"
+msgstr "Este ficheiro Excel está no formato antigo (.xls) ou tem uma palavra-passe. Guarde-o como .xlsx, sem palavra-passe"
+
+#: lib/errors.ts
 msgid "This field appears twice"
 msgstr "Este campo aparece duas vezes"
 
@@ -17131,8 +17265,20 @@ msgid "This figure is too large for the client's database to compute"
 msgstr "Este número é demasiado grande para a base de dados do cliente o calcular"
 
 #: lib/errors.ts
+msgid "This file could not be read: it may be damaged or cut short. Open it, save it again as CSV or Excel (.xlsx), then try again"
+msgstr "Não foi possível ler este ficheiro: talvez esteja danificado ou incompleto. Abra-o, guarde-o de novo como CSV ou Excel (.xlsx) e tente outra vez"
+
+#: lib/errors.ts
 msgid "This file has more rows than this instance imports at once: split it first"
 msgstr "Este ficheiro tem mais linhas do que esta instância importa de uma vez: divida-o primeiro"
+
+#: lib/errors.ts
+msgid "This file has too many columns"
+msgstr "Este ficheiro tem demasiadas colunas"
+
+#: lib/errors.ts
+msgid "This file has too many columns: {detail} at most"
+msgstr "Este ficheiro tem demasiadas colunas: {detail} no máximo"
 
 #: components/table/import-page.tsx
 msgid "This file is not in UTF-8: it is read as Windows-1252. Check its accents in the examples above."
@@ -17263,8 +17409,20 @@ msgid "This job cannot be retried"
 msgstr "Não é possível tentar de novo esta tarefa"
 
 #: lib/errors.ts
+msgid "This JSON file is badly written or cut short"
+msgstr "Este ficheiro JSON está mal escrito ou incompleto"
+
+#: lib/errors.ts
+msgid "This JSON file is not a list of records: give a list of objects, alone or under “records” or “rows”"
+msgstr "Este ficheiro JSON não é uma lista de registos: dê uma lista de objetos, sozinha ou em «records» ou «rows»"
+
+#: lib/errors.ts
 msgid "This kind of field is not a column of a table that lives in an external source. Multiple select, duration, collaborator, attachment, links, lookups, rollups, and the row's own times, authors, and number stay out."
 msgstr "Este tipo de campo não é uma coluna de uma tabela que está numa fonte externa. Ficam de fora a seleção múltipla, a duração, o colaborador, o anexo, as ligações, as consultas, as agregações e as datas, os autores e o número da própria linha."
+
+#: lib/errors.ts
+msgid "This kind of file is not imported: use a CSV, TSV, JSON, or Excel (.xlsx) file"
+msgstr "Este tipo de ficheiro não se importa: use um ficheiro CSV, TSV, JSON ou Excel (.xlsx)"
 
 #: components/public/share-access.tsx
 msgid "This link does not exist, has expired, or was revoked."
@@ -17600,6 +17758,14 @@ msgstr "Este webhook escreve agora para outro anfitrião: introduza de novo o ca
 msgid "this week"
 msgstr "esta semana"
 
+#: lib/errors.ts
+msgid "This workbook has too many sheets"
+msgstr "Este livro tem demasiadas folhas"
+
+#: lib/errors.ts
+msgid "This workbook has too many sheets: {detail} at most"
+msgstr "Este livro tem demasiadas folhas: {detail} no máximo"
+
 #: components/table/filter-builder.tsx
 msgid "this year"
 msgstr "este ano"
@@ -17657,6 +17823,10 @@ msgstr "Hora"
 #: components/admin/source-page.tsx
 msgid "Time limit per query (seconds)"
 msgstr "Tempo limite por consulta SQL (segundos)"
+
+#: lib/errors.ts
+msgid "Time limit per query: from 1 to 300 seconds"
+msgstr "Tempo limite por consulta SQL: de 1 a 300 segundos"
 
 #: components/admin/auth-labels.ts
 msgid "Time over"
@@ -18186,6 +18356,10 @@ msgstr "Importação desconhecida"
 msgid "Unknown template"
 msgstr "Modelo desconhecido"
 
+#: lib/errors.ts
+msgid "Unknown time zone: choose one of the list, such as Europe/Paris"
+msgstr "Fuso horário desconhecido: escolha um da lista, como Europe/Paris"
+
 #: components/fields/link-selection.tsx
 msgid "Unknown view"
 msgstr "Vista desconhecida"
@@ -18243,10 +18417,6 @@ msgstr "Não lida"
 #: lib/errors.ts
 msgid "Unreadable base file"
 msgstr "Ficheiro de base ilegível"
-
-#: lib/errors.ts
-msgid "Unreadable file: use a CSV, TSV, JSON, or Excel file with a header row"
-msgstr "Ficheiro ilegível: use um ficheiro CSV, TSV, JSON ou Excel com uma linha de cabeçalho"
 
 #: components/admin/effective-rights.tsx
 msgid "until {date}"

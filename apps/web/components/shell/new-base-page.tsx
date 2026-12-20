@@ -314,7 +314,13 @@ function NewBaseForm(props: {
   /** A dropped or chosen file, read as what it says it is. */
   function take(file: File) {
     if (/\.xlsx$/i.test(file.name)) void uploadWorkbook(file);
-    else void upload(file);
+    else if (/\.xls$/i.test(file.name)) {
+      refusal.show(errorText({ code: "import_old_excel" }));
+    } else if (/\.(?:csv|tsv|tab|txt)$/i.test(file.name)) {
+      refusal.show(
+        t`A CSV or text file makes a table, not a base: create an empty base, then import the file into it.`,
+      );
+    } else void upload(file);
   }
 
   async function upload(file: File) {

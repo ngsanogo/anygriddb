@@ -17,7 +17,8 @@ import { createTestDatabase } from "../test-database.js";
 import { withAudit } from "./audit-context.js";
 import { duplicateColumn, MAX_COPY_ROWS, readAll } from "./data-ops.js";
 import { loadEngine } from "./engine.js";
-import { importIntoTable, rowsSource } from "./import-commit.js";
+import { importIntoTable } from "./import-commit.js";
+import { rowsSource } from "./import-request.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 
 const suffix = randomBytes(6).toString("hex");

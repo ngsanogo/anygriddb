@@ -29,6 +29,7 @@ import type { ReadBudget } from "../read-budget.js";
 import { readerEngine } from "./acl.js";
 import { withAudit } from "./audit-context.js";
 import { liveBase } from "./live.js";
+import { rowAddress } from "./row-address.js";
 import { readPage } from "./rows.js";
 import { type ViewScope, viewScope } from "./stored-filter.js";
 
@@ -275,7 +276,11 @@ export async function calendarFeedDocument(
             : row.id,
         start: from,
         ...(to ? { end: to } : {}),
-        url: `${publicUrl}/b/${view.baseId}/t/${view.tableId}?row=${encodeURIComponent(row.id)}`,
+        url: rowAddress(
+          publicUrl,
+          { id: view.tableId, baseId: view.baseId },
+          row.id,
+        ),
       });
     }
     if (read.rows.length < PAGE) break;

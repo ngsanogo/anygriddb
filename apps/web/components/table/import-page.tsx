@@ -730,7 +730,7 @@ export function ImportPage(props: {
                             />
                             <Input
                               aria-label={t`Field name`}
-                              className="h-7 text-xs"
+                              className="h-7 min-w-36 text-xs"
                               value={choice.label}
                               maxLength={100}
                               disabled={choice.target !== "new"}
@@ -742,7 +742,7 @@ export function ImportPage(props: {
                         ) : (
                           <Select
                             aria-label={t`Destination of ${{ name: header }}`}
-                            className="h-7 text-xs"
+                            className="h-7 min-w-36 text-xs"
                             value={choice.target}
                             onChange={(event) =>
                               update(index, { target: event.target.value })
@@ -771,7 +771,7 @@ export function ImportPage(props: {
                         {choice.target === "new" ? (
                           <Select
                             aria-label={t`Type of ${{ name: header }}`}
-                            className="h-7 text-xs"
+                            className="h-7 min-w-32 text-xs"
                             value={choice.fieldType}
                             onChange={(event) =>
                               update(index, { fieldType: event.target.value })

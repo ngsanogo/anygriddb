@@ -55,11 +55,18 @@ export class DelimitedReader {
   /** A CR ended the last piece: an LF that opens the next belongs to it. */
   private crAtEnd = false;
   private started = false;
+  /** Records handed back so far. */
+  private given = 0;
 
   constructor(options: DelimitedReaderOptions) {
     this.delimiter = options.delimiter.charCodeAt(0);
     this.maxCell = options.maxCell ?? Number.POSITIVE_INFINITY;
     this.maxCells = options.maxCells ?? Number.POSITIVE_INFINITY;
+  }
+
+  /** The record whose quoted cell is still open, counted from 1, if any. */
+  get openRecord(): number | undefined {
+    return this.quoted ? this.given + 1 : undefined;
   }
 
   /** Reads the next piece of text; returns the records it completed. */
@@ -116,6 +123,7 @@ export class DelimitedReader {
       } else if (code === LF || code === CR) {
         this.endCell();
         records.push(this.row);
+        this.given += 1;
         this.row = [];
         index += 1;
         if (code === CR) {

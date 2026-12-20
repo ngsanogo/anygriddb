@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { Database, JobRow } from "@anygriddb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { stageImport } from "./data/import-commit.js";
+import { stageImport } from "./data/import-staging.js";
 import { dropStagedUpload, purgeStagedUploads } from "./data/staged-uploads.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
 import { DiskStore } from "./files/index.js";

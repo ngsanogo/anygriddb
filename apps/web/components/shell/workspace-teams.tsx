@@ -154,6 +154,9 @@ function TeamMembers(props: {
   const { workspace, team, change } = props;
   const owner = workspace.role === "owner";
   const [picked, setPicked] = useState("");
+  const [leaving, setLeaving] = useState<{ id: string; name: string } | null>(
+    null,
+  );
   const outside = workspace.members.filter(
     (member) => !team.members.includes(member.id),
   );
@@ -181,12 +184,7 @@ function TeamMembers(props: {
                     className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm hover:bg-card focus-visible:outline-2 focus-visible:outline-ring"
                     aria-label={t`Take ${{ name: member.displayName }} out of ${{ team: team.name }}`}
                     onClick={() =>
-                      void run(() =>
-                        trpc.catalog.removeTeamMember.mutate({
-                          ...seat,
-                          userId: member.id,
-                        }),
-                      )
+                      setLeaving({ id: member.id, name: member.displayName })
                     }
                   >
                     <X className="h-3.5 w-3.5" aria-hidden />
@@ -228,6 +226,24 @@ function TeamMembers(props: {
             {t`Add`}
           </Button>
         </form>
+      ) : null}
+      {leaving ? (
+        <ConfirmDialog
+          open
+          danger
+          onOpenChange={(open) => !open && setLeaving(null)}
+          title={t`Take ${{ name: leaving.name }} out of ${{ team: team.name }}?`}
+          description={t`They lose at once the roles it gives them on bases and tables. Their other roles stay.`}
+          confirmLabel={t`Take out`}
+          onConfirm={() =>
+            change(() =>
+              trpc.catalog.removeTeamMember.mutate({
+                ...seat,
+                userId: leaving.id,
+              }),
+            )
+          }
+        />
       ) : null}
     </>
   );

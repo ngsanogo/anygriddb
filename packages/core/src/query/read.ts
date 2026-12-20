@@ -646,7 +646,8 @@ function rulePredicate(
         (projected) => `${projected.sql} as ${quoteIdent(projected.name)}`,
       ),
     ];
-    return `${idSql(table, alias, params)} in (select q."id" from (select ${select.join(", ")} from ${readTableSql(table)} r) q where ${where})`;
+    const fields = select.join(", ");
+    return `${idSql(table, alias, params)} in (select q."id" from (select ${fields} from ${readTableSql(table, { alias: "r", sql: fields })} r) q where ${where})`;
   };
   // A dry run on throwaway parameters: a rule that fails must not leave
   // half its bound values (or the time zone) in the statement.

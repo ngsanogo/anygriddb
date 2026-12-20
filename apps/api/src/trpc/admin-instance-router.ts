@@ -4,6 +4,7 @@
  */
 import {
   ALERT_CHOICES,
+  adminListSortSchema,
   AppError,
   instanceLogoInputSchema,
   instanceSettingsPatchSchema,
@@ -404,6 +405,7 @@ export const adminInstanceProcedures = {
         status: z.enum(JOB_STATUSES).optional(),
         limit: z.int().min(1).max(100).default(50),
         offset: z.int().min(0).max(1_000_000).default(0),
+        sort: adminListSortSchema("jobs"),
       }),
     )
     .query(({ ctx, input }) =>
@@ -438,6 +440,7 @@ export const adminInstanceProcedures = {
         limit: z.int().min(1).max(100).default(50),
         offset: z.int().min(0).max(1_000_000).default(0),
         origin: z.enum(["webhook", "integration"]).optional(),
+        sort: adminListSortSchema("deliveries"),
       }),
     )
     .query(({ ctx, input }) =>

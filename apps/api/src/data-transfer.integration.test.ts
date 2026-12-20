@@ -497,6 +497,7 @@ describe("an import from a link", () => {
         [200, { "content-type": "text/plain" }, "Name\nInitech\nGlobex\n"],
       ],
       ["/empty.csv", [200, { "content-type": "text/csv" }, ""]],
+      ["/long.csv", [200, { "content-type": "text/csv" }, "a,b\n1,2\n1,2,3\n"]],
       ["/empty.xlsx", [200, { "content-type": "text/csv" }, ""]],
       ["/share", [302, { location: "/sign-in" }, ""]],
       ["/sign-in", [200, { "content-type": "text/html" }, "<form></form>"]],
@@ -716,7 +717,10 @@ describe("an import from a link", () => {
     const csv = await workbookLink(tokens.editor, {
       url: `${origin}/clients.csv`,
     });
-    expect([csv.statusCode, csv.json().code]).toEqual([400, "invalid_import"]);
+    expect([csv.statusCode, csv.json().code]).toEqual([
+      400,
+      "import_format_unknown",
+    ]);
     const before = asked.length;
     const kept = await workbookLink(tokens.kept, {
       url: `${origin}/clients.csv`,
@@ -758,16 +762,28 @@ describe("an import from a link", () => {
     }
   });
 
-  it("calls an empty file unreadable, not too large", async () => {
+  it("says that an empty file holds nothing, not that it is too large", async () => {
     for (const answer of [
       await link(tokens.editor, { url: `${origin}/empty.csv` }),
       await workbookLink(tokens.editor, { url: `${origin}/empty.xlsx` }),
     ]) {
       expect([answer.statusCode, answer.json().code]).toEqual([
         400,
-        "invalid_import",
+        "import_file_empty",
       ]);
     }
+  });
+
+  it("says which line of a file is at fault", async () => {
+    const answer = await link(tokens.editor, { url: `${origin}/long.csv` });
+    expect([answer.statusCode, answer.json()]).toEqual([
+      400,
+      {
+        code: "import_line_too_long",
+        detail: "3",
+        error: "Line with more cells than columns: 3",
+      },
+    ]);
   });
 
   it("keeps a published sheet's older address, which needs no share by link", async () => {

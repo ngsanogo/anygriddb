@@ -147,6 +147,12 @@ export const API_ERROR = {
       type: "string",
       description: "What the error is about, such as a field name",
     },
+    record: {
+      type: "integer",
+      minimum: 0,
+      description:
+        "The record of `records` the error is about, by its place from 0, where it is about one",
+    },
   },
 };
 

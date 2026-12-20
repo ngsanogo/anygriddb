@@ -397,14 +397,17 @@ const textValue = (value: unknown, path: string): string => {
   throw invalid(`${path} takes a text`);
 };
 
+/**
+ * The paths of the address AnyGridDB keeps: the work one or the main one, as
+ * a client chooses to say it (RFC 7644, section 3.5.2), whole or its value.
+ */
+const MAIN_EMAIL =
+  /^emails(?:\[ ?(?:type eq "work"|primary eq "?true"?)(?: and (?:type eq "work"|primary eq "?true"?))* ?\])?(?:\.value)?$/;
+
 /** What an account cannot be without. */
-const REQUIRED_USER_PATHS = new Set([
-  "active",
-  "username",
-  "emails",
-  "emails.value",
-  'emails[type eq "work"].value',
-]);
+function isRequiredPath(path: string): boolean {
+  return path === "active" || path === "username" || MAIN_EMAIL.test(path);
+}
 
 /** Applies a user PatchOp's operations, in order, to what the account is. */
 export function patchScimUser(
@@ -452,10 +455,24 @@ export function patchScimUser(
       if (path === "externalid") next.externalId = null;
       else if (path === "name.givenname") names.given = null;
       else if (path === "name.familyname") names.family = null;
-      else if (REQUIRED_USER_PATHS.has(path)) {
+      else if (isRequiredPath(path)) {
         throw invalid(`${rawPath} cannot be removed`, "mutability");
       }
       // Other attributes are not kept: nothing to remove.
+      return;
+    }
+    if (MAIN_EMAIL.test(path)) {
+      const emails = patchedEmails(value);
+      const main = mainEmail(emails);
+      // An address added beside the account's own, another of its kinds:
+      // AnyGridDB keeps one, and it stays. One the path chose is the one.
+      const chosen = path.includes("[");
+      if (op === "add" && !chosen && !main && emails[0]?.type !== undefined) {
+        return;
+      }
+      const email = (main ?? emails[0])?.value.trim().toLowerCase();
+      if (!email || !isEmail(email)) throw invalid("Invalid email");
+      next.email = email;
       return;
     }
     switch (path) {
@@ -489,19 +506,6 @@ export function patchScimUser(
         if (typeof name.formatted === "string") names.display = name.formatted;
         if (typeof name.givenName === "string") names.given = name.givenName;
         if (typeof name.familyName === "string") names.family = name.familyName;
-        return;
-      }
-      case "emails":
-      case "emails.value":
-      case 'emails[type eq "work"].value': {
-        const emails = patchedEmails(value);
-        const main = mainEmail(emails);
-        // An address added beside the account's own, another of its
-        // kinds: AnyGridDB keeps one, and it stays.
-        if (op === "add" && !main && emails[0]?.type !== undefined) return;
-        const email = (main ?? emails[0])?.value.trim().toLowerCase();
-        if (!email || !isEmail(email)) throw invalid("Invalid email");
-        next.email = email;
         return;
       }
       default:

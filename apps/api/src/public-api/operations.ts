@@ -3,6 +3,7 @@ import {
   type Permission,
   andFilters,
   AppError,
+  eachRecord,
   type CellValue,
   cellValueSchema,
   readCellValue,
@@ -308,7 +309,7 @@ async function prepareWrites(
     return people.find((person) => person.displayName.toLowerCase() === folded)
       ?.id;
   };
-  return body.records.map((record) => {
+  return eachRecord(body.records, (record) => {
     const values: Record<string, CellValue> = {};
     const links: Array<{ column: string; ids: string[] }> = [];
     for (const [key, raw] of Object.entries(record.fields)) {
