@@ -19,6 +19,7 @@ import {
 import { AppError, type SettableLimitId } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
+import { bearerToken } from "./auth/bearer.js";
 import { BUILD } from "./build-info.js";
 import {
   collectDefaultMetrics,
@@ -788,8 +789,9 @@ export function metricsAllowed(
   token: string | undefined,
   header: string | undefined,
 ): boolean {
-  if (!token || !header?.startsWith("Bearer ")) return false;
-  const given = Buffer.from(header.slice("Bearer ".length));
+  const sent = bearerToken(header);
+  if (!token || sent === undefined) return false;
+  const given = Buffer.from(sent);
   const wanted = Buffer.from(token);
   return given.length === wanted.length && timingSafeEqual(given, wanted);
 }

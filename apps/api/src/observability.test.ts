@@ -131,7 +131,9 @@ describe("metrics", () => {
     expect(metricsAllowed(token, `Bearer ${"x".repeat(40)}`)).toBe(false);
     expect(metricsAllowed(token, `Bearer ${token}x`)).toBe(false);
     expect(metricsAllowed(token, token)).toBe(false);
+    expect(metricsAllowed(token, `Basic ${token}`)).toBe(false);
     expect(metricsAllowed(token, `Bearer ${token}`)).toBe(true);
+    expect(metricsAllowed(token, `bearer ${token}`)).toBe(true);
   });
 
   it("reports the most requests seen waiting for the pool between two scrapes", async () => {

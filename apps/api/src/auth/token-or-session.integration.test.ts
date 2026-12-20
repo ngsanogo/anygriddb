@@ -56,12 +56,29 @@ describe("a token beside a session", () => {
     expect(actor?.scope?.readOnly).toBe(true);
   });
 
+  it("reads a token whatever the case of its scheme", async () => {
+    const made = await createApiToken(db, userId, "Lower", {
+      days: 1,
+      readOnly: true,
+    });
+    const actor = await requestActor(
+      db,
+      { authorization: `bearer ${made.token}` },
+      undefined,
+    );
+    expect(actor?.user.id).toBe(userId);
+    expect(actor?.scope?.readOnly).toBe(true);
+  });
+
   it("refuses a token that stopped, whatever session is beside it", async () => {
     const made = await createApiToken(db, userId, "Stopped", { days: 1 });
     await revokeApiToken(db, userId, made.id);
     for (const named of [made.token, "ag_unknown", "not-a-token"]) {
       expect(
         await requestActor(db, { authorization: `Bearer ${named}` }, cookie),
+      ).toBeNull();
+      expect(
+        await requestActor(db, { authorization: `bearer ${named}` }, cookie),
       ).toBeNull();
     }
   });

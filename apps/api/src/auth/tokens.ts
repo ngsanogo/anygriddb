@@ -12,6 +12,7 @@ import {
   type SignInDetail,
 } from "@anygriddb/core";
 import { recordAuthEvent } from "./auth-events.js";
+import { bearerToken } from "./bearer.js";
 import { factorColumns, type Factors, factorsIn } from "./factors.js";
 import { readGateSettings } from "../settings.js";
 import {
@@ -99,7 +100,7 @@ export async function dropAccountTokens(
 }
 
 export function namesApiToken(header: string | undefined): boolean {
-  return header?.startsWith("Bearer ") === true;
+  return bearerToken(header) !== undefined;
 }
 
 /**
@@ -145,11 +146,8 @@ export async function findApiToken(
   db: Database,
   header: string | undefined,
 ): Promise<{ user: SessionUser; scope: TokenScope; factors: Factors } | null> {
-  if (!header?.startsWith("Bearer ")) {
-    return null;
-  }
-  const token = header.slice("Bearer ".length).trim();
-  if (!API_TOKEN.test(token)) {
+  const token = bearerToken(header);
+  if (token === undefined || !API_TOKEN.test(token)) {
     return null;
   }
   // A shorter policy holds for tokens made before it, too; tokens kept
