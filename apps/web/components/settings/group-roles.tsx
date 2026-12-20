@@ -7,6 +7,7 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
+import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { HolderRow } from "./holder-row";
 import { givenValue } from "./role-label";
@@ -28,6 +29,9 @@ export function GroupRoles(props: { baseId: string }) {
   const [groupId, setGroupId] = useState("");
   /** One of the four by its key, or a made role by its id. */
   const [role, setRole] = useState<string>("viewer");
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(
+    null,
+  );
 
   const refresh = () =>
     Promise.all([
@@ -39,14 +43,17 @@ export function GroupRoles(props: { baseId: string }) {
       }),
     ]);
 
-  async function set(target: string, next: string | null) {
+  async function change(target: string, next: string | null) {
+    await trpc.catalog.setGroupRole.mutate({
+      baseId: props.baseId,
+      groupId: target,
+      role: next,
+    });
+    await refresh();
+  }
+  async function set(target: string, next: string) {
     try {
-      await trpc.catalog.setGroupRole.mutate({
-        baseId: props.baseId,
-        groupId: target,
-        role: next,
-      });
-      await refresh();
+      await change(target, next);
     } catch (cause) {
       toast.error(errorText(cause));
     }
@@ -115,7 +122,9 @@ export function GroupRoles(props: { baseId: string }) {
               size="icon"
               variant="ghost"
               aria-label={t`Remove the group ${{ name: item.displayName }}`}
-              onClick={() => void set(item.groupId, null)}
+              onClick={() =>
+                setRemoving({ id: item.groupId, name: item.displayName })
+              }
             >
               <Trash2 className="h-4 w-4" aria-hidden />
             </Button>
@@ -156,6 +165,17 @@ export function GroupRoles(props: { baseId: string }) {
           </Select>
           <Button type="submit">{t`Add the group`}</Button>
         </form>
+      ) : null}
+      {removing ? (
+        <ConfirmDialog
+          open
+          danger
+          onOpenChange={(open) => !open && setRemoving(null)}
+          title={t`Remove the group ${{ name: removing.name }}?`}
+          description={t`Its members lose at once the role it gives them there. Their other roles stay.`}
+          confirmLabel={t`Remove`}
+          onConfirm={() => change(removing.id, null)}
+        />
       ) : null}
     </div>
   );
