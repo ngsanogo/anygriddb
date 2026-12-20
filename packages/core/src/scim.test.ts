@@ -276,6 +276,57 @@ describe("patchScimUser", () => {
     ).toEqual({ ...ada, active: false, displayName: "Ada L." });
   });
 
+  it("changes the address however its path names the work or the main one", () => {
+    const value = "augusta@corp.example";
+    for (const path of [
+      "emails",
+      "emails.value",
+      'emails[type eq "work"].value',
+      "emails[primary eq true].value",
+      'emails[primary eq "True"].value',
+      'urn:ietf:params:scim:schemas:core:2.0:User:emails[ type eq "work" and primary eq true ].value',
+    ]) {
+      for (const op of ["replace", "add"]) {
+        expect(patchScimUser(ada, patch({ op, path, value })).email).toBe(
+          value,
+        );
+      }
+      expect(
+        scimType(() => patchScimUser(ada, patch({ op: "remove", path }))),
+      ).toBe("400 mutability");
+    }
+    // The address whole: the path chose it, whatever kind it says it is.
+    for (const path of ['emails[type eq "work"]', "emails[primary eq true]"]) {
+      const whole = { value, type: "other" };
+      expect(
+        patchScimUser(ada, patch({ op: "add", path, value: whole })).email,
+      ).toBe(value);
+    }
+  });
+
+  it("leaves the account's address when another of its kinds changes", () => {
+    for (const path of [
+      'emails[type eq "home"].value',
+      "emails[primary eq false].value",
+      'emails[type eq "home" and primary eq true].value',
+    ]) {
+      const value = "ada@home.example";
+      expect(
+        patchScimUser(ada, patch({ op: "replace", path, value })).email,
+      ).toBe(ada.email);
+    }
+    expect(
+      patchScimUser(
+        ada,
+        patch({
+          op: "add",
+          path: "emails",
+          value: [{ value: "ada@home.example", type: "home" }],
+        }),
+      ).email,
+    ).toBe(ada.email);
+  });
+
   it("refuses to remove what an account needs, and bad values", () => {
     expect(
       scimType(() =>
