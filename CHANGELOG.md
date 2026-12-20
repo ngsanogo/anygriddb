@@ -32,6 +32,9 @@ first.
   one of its roles changes there.
 - The REST API's description says what `view` does on a list of records: its
   filter and its sort apply, and not its fields, which `fields` names.
+- A rollup takes the smallest or the largest of checkboxes: whether all are
+  ticked, or one is. It was offered, and the table's page then failed on
+  PostgreSQL.
 - The usage chart of Administration names the right days west of Greenwich,
   where it said the day before.
 - A field kept beside a client's table that is only read is edited from the

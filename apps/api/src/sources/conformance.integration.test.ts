@@ -142,6 +142,9 @@ const COMPUTED: Array<[string, string, string | undefined, FilterGroup?]> = [
   ["R_min", "m", "min"],
   ["R_max", "n", "max"],
   ["R_min_s", "s", "min"],
+  // The smallest of checkboxes: whether all are ticked; the largest, one.
+  ["R_min_b", "b", "min"],
+  ["R_max_b", "b", "max"],
   ["R_concat", "s", "concatenate"],
   ["R_earliest", "d", "earliest"],
   ["R_latest", "ts", "latest"],
