@@ -9,6 +9,7 @@ import {
   automationTables,
   forgetFieldInAutomation,
   type TableFields,
+  unknownTextKeys,
   withoutScriptMarks,
 } from "./automation-fields";
 
@@ -581,5 +582,91 @@ describe("automationTables and withoutScriptMarks", () => {
       when: is("a", "b"),
       then: [{ type: "run_script", code: "x" }],
     });
+  });
+});
+
+describe("unknownTextKeys", () => {
+  const mail = (body: string): AutomationStep => ({
+    type: "send_email",
+    to: "{{email}}",
+    subject: "{{table}}",
+    body,
+  });
+  const own = tables({ live: ["email", "title"] }, { live: ["note"] });
+
+  it("finds nothing where each name is given", () => {
+    expect(
+      unknownTextKeys(
+        parts({ type: "row_created" }, [
+          mail("{{title}} {{ record_url }} {{record_id}} {{now}}"),
+        ]),
+        own,
+      ),
+    ).toEqual([]);
+    // A webhook's body, a script's values, and a loop's own row.
+    expect(
+      unknownTextKeys(
+        parts({ type: "webhook" }, [
+          { type: "run_script", code: "return { total: 1 };" },
+          mail("{{body}} {{body_order}} {{script_total}}"),
+          {
+            type: "for_each",
+            tableId: LOG,
+            limit: 5,
+            actions: [mail("{{note}} {{title}}")],
+          },
+        ]),
+        own,
+      ),
+    ).toEqual([]);
+  });
+
+  it("names what nothing gives, a field's label included", () => {
+    expect(
+      unknownTextKeys(
+        parts({ type: "row_created" }, [
+          mail("{{titel}} {{Full name}} {{body_order}} {{script_total}}"),
+          {
+            type: "branch",
+            when: is("title", "A"),
+            then: [{ type: "notify", users: [OWN], message: "{{note}}" }], // NOSONAR: a stored JSON key holding steps, never a function
+          },
+        ]),
+        own,
+      ),
+    ).toEqual(["titel", "Full name", "body_order", "script_total", "note"]);
+  });
+
+  it("leaves another system's braces in what is posted to it", () => {
+    const post = (body: string): AutomationAction => ({
+      type: "call_webhook",
+      url: HOOK,
+      body,
+    });
+    expect(
+      unknownTextKeys(
+        parts({ type: "row_created" }, [post("{{ user.name }} {{title}}")]),
+        own,
+      ),
+    ).toEqual([]);
+    expect(
+      unknownTextKeys(parts({ type: "row_created" }, [post("{{titel}}")]), own),
+    ).toEqual(["titel"]);
+  });
+
+  it("leaves a table it does not know to the run", () => {
+    expect(
+      unknownTextKeys(
+        parts({ type: "row_created" }, [
+          {
+            type: "for_each",
+            tableId: OTHER,
+            limit: 5,
+            actions: [mail("{{anything}}")],
+          },
+        ]),
+        own,
+      ),
+    ).toEqual([]);
   });
 });

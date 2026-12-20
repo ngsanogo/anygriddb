@@ -1,5 +1,6 @@
+import type { EarlierChange } from "@anygriddb/core";
 import { Button, Loading, SkeletonText } from "@anygriddb/ui";
-import { useLingui } from "@lingui/react/macro";
+import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -10,12 +11,10 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { formatInstant } from "../../lib/format";
 import { changeShown } from "./change-shown";
 
-type Change = {
-  field: string;
-  before: string;
-  after: string;
-  canRevert: boolean;
-};
+type Change = Pick<
+  EarlierChange,
+  "field" | "before" | "after" | "parts" | "partsLeft" | "canRevert"
+>;
 
 type EarlierEvent = {
   id: string;
@@ -27,6 +26,25 @@ type EarlierEvent = {
   changes: Change[];
   canRevertAll: boolean;
 };
+
+/** A value before and after; a new one, or one that went, alone. */
+function Shown(props: {
+  verb: EarlierEvent["verb"];
+  change: { before: string; after: string };
+}) {
+  const { before, after } = changeShown(props.verb, props.change);
+  return (
+    <>
+      {before !== undefined ? (
+        <span className="text-danger line-through">{before}</span>
+      ) : null}
+      {before !== undefined && after !== undefined ? " → " : null}
+      {after !== undefined ? (
+        <span className="text-primary">{after}</span>
+      ) : null}
+    </>
+  );
+}
 
 /** The same list on a row, a base, a view, a dashboard, and the rest. */
 function EarlierList(props: {
@@ -75,7 +93,6 @@ function EarlierList(props: {
           {event.changes.length > 0 ? (
             <ul className="mt-1 flex flex-col gap-1">
               {event.changes.map((change) => {
-                const { before, after } = changeShown(event.verb, change);
                 return (
                   <li
                     key={change.field}
@@ -84,13 +101,29 @@ function EarlierList(props: {
                     <span className="font-medium">
                       {t`${{ field: label(change.field) }}:`}
                     </span>{" "}
-                    {before !== undefined ? (
-                      <span className="text-danger line-through">{before}</span>
-                    ) : null}
-                    {before !== undefined && after !== undefined ? " → " : null}
-                    {after !== undefined ? (
-                      <span className="text-primary">{after}</span>
-                    ) : null}
+                    {change.parts?.length ? (
+                      <ul className="pl-3">
+                        {change.parts.map((part) => (
+                          <li key={part.path.join(".")}>
+                            <span className="text-muted-foreground">
+                              {part.path.join(" › ")}
+                            </span>{" "}
+                            <Shown verb={event.verb} change={part} />
+                          </li>
+                        ))}
+                        {change.partsLeft ? (
+                          <li className="text-muted-foreground">
+                            <Plural
+                              value={change.partsLeft}
+                              one="and # more"
+                              other="and # more"
+                            />
+                          </li>
+                        ) : null}
+                      </ul>
+                    ) : (
+                      <Shown verb={event.verb} change={change} />
+                    )}
                     {change.canRevert ? (
                       <Button
                         size="sm"

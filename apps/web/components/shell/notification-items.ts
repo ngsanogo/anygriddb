@@ -19,6 +19,7 @@ import {
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { formatClock, formatDay, intlLocale } from "../../lib/format";
+import { useErrorText } from "../../lib/errors";
 import { useLocale } from "../../lib/i18n";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { lastDayOf } from "../settings/role-end";
@@ -34,6 +35,7 @@ export const NOTIFICATION_ICONS = {
   reply: CornerDownRight,
   assigned: UserPlus,
   automation: Zap,
+  automation_failed: AlertTriangle,
   webhook_disabled: Webhook,
   row_changed: AlertTriangle,
   account_locked: LockKeyhole,
@@ -51,6 +53,7 @@ export function useDescribeNotification() {
   const { t } = useLingui();
   const { locale } = useLocale();
   const roleLabel = useRoleLabel();
+  const errorText = useErrorText();
   /** A role of Administration by its name. */
   const instanceRoleLabel = (role: string | undefined): string =>
     role === "support"
@@ -62,6 +65,31 @@ export function useDescribeNotification() {
           : role === "source_manager"
             ? t`Source manager`
             : (role ?? "—");
+  /** What an automation sends, or that its runs were dropped. */
+  const describeMessage = (item: NotificationItem, table: string) => {
+    if (item.data?.code === "runs_dropped") {
+      const name = item.data.name ?? t`Automation`;
+      const wait = longestWait(item.data.waitMinutes);
+      if (!wait) {
+        return t`${{ name }}: runs were dropped after waiting longer than allowed for their turn`;
+      }
+      let longest: string;
+      if ("days" in wait) {
+        const days = wait.days;
+        longest = plural(days, { one: "# day", other: "# days" });
+      } else if ("hours" in wait) {
+        const hours = wait.hours;
+        longest = plural(hours, { one: "# hour", other: "# hours" });
+      } else {
+        const minutes = wait.minutes;
+        longest = plural(minutes, { one: "# minute", other: "# minutes" });
+      }
+      return t`${{ name }}: runs were dropped after waiting more than ${{ longest }} for their turn`;
+    }
+    return item.data?.message
+      ? t`${{ name: item.data.name ?? t`Automation` }}: ${{ message: item.data.message }}`
+      : t`Automation in ${table}`;
+  };
   return (item: NotificationItem) => {
     const actor = item.actorName ?? t`Someone`;
     const table = item.tableName ?? "—";
@@ -72,29 +100,16 @@ export function useDescribeNotification() {
         return t`${actor} replied to your comment in ${table}`;
       case "assigned":
         return t`${actor} assigned you a row in ${table} (${{ field: item.data?.column ?? "—" }})`;
-      case "automation":
-        if (item.data?.code === "runs_dropped") {
+      case "automation_failed":
+        if (item.data?.code === "failed") {
           const name = item.data.name ?? t`Automation`;
-          const wait = longestWait(item.data.waitMinutes);
-          if (!wait) {
-            return t`${{ name }}: runs were dropped after waiting longer than allowed for their turn`;
-          }
-          let longest: string;
-          if ("days" in wait) {
-            const days = wait.days;
-            longest = plural(days, { one: "# day", other: "# days" });
-          } else if ("hours" in wait) {
-            const hours = wait.hours;
-            longest = plural(hours, { one: "# hour", other: "# hours" });
-          } else {
-            const minutes = wait.minutes;
-            longest = plural(minutes, { one: "# minute", other: "# minutes" });
-          }
-          return t`${{ name }}: runs were dropped after waiting more than ${{ longest }} for their turn`;
+          return item.data.error
+            ? t`${{ name }} failed in ${table}: ${{ error: errorText(item.data.error) }}`
+            : t`${{ name }} failed in ${table}`;
         }
-        return item.data?.message
-          ? t`${{ name: item.data.name ?? t`Automation` }}: ${{ message: item.data.message }}`
-          : t`Automation in ${table}`;
+        return describeMessage(item, table);
+      case "automation":
+        return describeMessage(item, table);
       case "webhook_disabled":
         return t`Webhook ${{ name: item.data?.name ?? "" }} on ${table} was turned off after repeated failures`;
       case "row_changed":
@@ -282,6 +297,22 @@ export function useOpenNotification() {
       return;
     }
     if (!item.baseId || !item.tableId) return;
+    if (item.kind === "automation_failed" && item.data?.automationId) {
+      // The list this page may hold is from before: the automation may be
+      // new to it, and has run since.
+      void queryClient.invalidateQueries({
+        queryKey: api.automations.list.queryKey({ tableId: item.tableId }),
+      });
+      void navigate({
+        to: "/b/$baseId/t/$tableId/automations/{-$automationId}",
+        params: {
+          baseId: item.baseId,
+          tableId: item.tableId,
+          automationId: item.data.automationId,
+        },
+      });
+      return;
+    }
     if (item.kind === "webhook_disabled") {
       void navigate({
         to: "/b/$baseId/settings",

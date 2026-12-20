@@ -130,12 +130,75 @@ export function sameDocument(left: unknown, right: unknown): boolean {
   return canonical(left ?? null) === canonical(right ?? null);
 }
 
+/** What changed inside a document, such as a view's configuration. */
+export type EarlierPart = {
+  /** Where it is: its keys, and places counted from 1. */
+  path: string[];
+  before: string;
+  after: string;
+};
+
 export type EarlierChange = {
   field: string;
   before: string;
   after: string;
+  /** For a document, only what differs, instead of the whole of it. */
+  parts?: EarlierPart[];
+  /** How many more differences `parts` leaves out. */
+  partsLeft?: number;
   canRevert: boolean;
 };
+
+/** How many differences of a document are named: enough to recognize it. */
+const SHOWN_PARTS = 8;
+
+type Leaf = { path: string[]; value: string };
+
+/** A document's values by where they are; what is empty is left out. */
+function leavesOf(
+  value: unknown,
+  path: string[] = [],
+  into = new Map<string, Leaf>(),
+): Map<string, Leaf> {
+  if (value === null || value === undefined || value === "") return into;
+  if (typeof value !== "object") {
+    into.set(JSON.stringify(path), { path, value: previewValue(value) });
+    return into;
+  }
+  const entries = Array.isArray(value)
+    ? value.map((item, index) => [String(index + 1), item] as const)
+    : Object.entries(value);
+  for (const [key, item] of entries) leavesOf(item, [...path, key], into);
+  return into;
+}
+
+/** What differs between two versions of a document; null for plain values. */
+function documentParts(
+  before: unknown,
+  after: unknown,
+): { parts: EarlierPart[]; partsLeft?: number } | null {
+  const isDocument = (value: unknown) =>
+    typeof value === "object" && value !== null;
+  if (!isDocument(before) && !isDocument(after)) return null;
+  const old = leavesOf(before);
+  const next = leavesOf(after);
+  const parts: EarlierPart[] = [];
+  for (const key of new Set([...old.keys(), ...next.keys()])) {
+    const was = old.get(key);
+    const is = next.get(key);
+    if (was?.value === is?.value) continue;
+    parts.push({
+      path: (was ?? is)?.path ?? [],
+      before: was?.value ?? "",
+      after: is?.value ?? "",
+    });
+  }
+  const left = parts.length - SHOWN_PARTS;
+  return {
+    parts: parts.slice(0, SHOWN_PARTS),
+    ...(left > 0 ? { partsLeft: left } : {}),
+  };
+}
 
 /**
  * The fields an update changed, and which of them can be put back now.
@@ -163,6 +226,7 @@ export function earlierChanges(input: {
       field,
       before: previewValue(before),
       after: previewValue(after),
+      ...documentParts(before, after),
       canRevert:
         !input.closed &&
         !coupled &&

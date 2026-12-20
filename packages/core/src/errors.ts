@@ -429,6 +429,10 @@ export const ERRORS = {
   syslog_unreachable: [BAD, "Syslog collector unreachable"],
   invalid_syslog_target: [BAD, "Syslog collector not allowed"],
   invalid_automation: [BAD, "Invalid automation"],
+  /** A text of an automation puts in a name that nothing gives. */
+  unknown_text_key: [BAD, "Unknown name in a text"],
+  /** A button pressed that no active automation answers. */
+  button_unused: [BAD, "No automation answers this button"],
   /** An automation with a script, while the instance runs none (ADR 0099). */
   scripts_disabled: [403, "Scripts disabled"],
   /** A script names a secret its automation does not keep (ADR 0101). */

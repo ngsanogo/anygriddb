@@ -63,6 +63,7 @@ export {
   revertRowInputSchema,
   sameDocument,
   type EarlierChange,
+  type EarlierPart,
   type RevertKind,
 } from "./revert";
 
@@ -321,6 +322,7 @@ export {
   automationFieldsGone,
   automationTables,
   forgetFieldInAutomation,
+  unknownTextKeys,
   withoutScriptMarks,
   type FieldsGone,
   type TableFields,

@@ -143,6 +143,7 @@ export type NotificationKind =
   | "admin_access"
   | "assigned"
   | "automation"
+  | "automation_failed"
   | "mention"
   | "owner_named"
   | "reply"
@@ -338,6 +339,7 @@ export interface Automations {
   createdAt: Generated<Timestamp>;
   createdBy: string | null;
   enabled: Generated<boolean>;
+  failureToldAt: Timestamp | null;
   id: Generated<string>;
   lastRunAt: Timestamp | null;
   name: string;

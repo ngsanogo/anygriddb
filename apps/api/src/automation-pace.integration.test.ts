@@ -335,7 +335,7 @@ describe("an automation past its limit of runs", () => {
     expect(told).toHaveLength(1);
     expect(told[0]).toMatchObject({
       userId: owner,
-      kind: "automation",
+      kind: "automation_failed",
       // The wait it passed, as Administration sets it: a day by default.
       data: { code: "runs_dropped", name: "Paced", waitMinutes: "1440" },
     });

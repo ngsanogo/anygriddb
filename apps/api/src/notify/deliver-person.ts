@@ -29,6 +29,7 @@ export type BellKind =
   | "reply"
   | "assigned"
   | "automation"
+  | "automation_failed"
   | "webhook_disabled"
   | "row_changed"
   | "role_given"

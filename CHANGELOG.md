@@ -16,6 +16,14 @@ first.
 - A workbook holds numbers as numbers, so that a sheet adds them up. One of
   more than 15 digits stays a text, which a spreadsheet would round.
 - A base's export downloads once it is ready, as a view's does.
+- An automation that fails tells whoever made it, in the bell and by the
+  channels chosen for "Automation you authored failed", once a day at most.
+  That choice covered something else until now, the messages an automation
+  sends by its "notify" action: they have a choice of their own, "Message
+  sent by an automation". Both start from what each person had chosen.
+- An automation whose texts put in a name that nothing gives, such as
+  `{{Full name}}` for a field named `full_name`, is refused when it is saved,
+  and the name is said. It sent its messages with a hole in them.
 - A row added in the grid, at its end or beside another, takes the cursor:
   what is typed next is written in it, without a click. Down from the last
   row goes to the line that adds one, and Up comes back.
@@ -59,6 +67,11 @@ first.
 - The first letter typed on a list, a person, or a link is part of the
   search. Searching for the choice a cell holds, and picking it, keeps it.
 - A cell's files, radios, and checklists open with the keyboard on them.
+- Choosing a trigger without a row, such as a schedule, keeps an automation's
+  actions, and says which need a row. It replaced them with empty ones.
+- A button that no active automation answers says so when it is pressed.
+- "Earlier" on an automation, a view, a widget or a webhook names what
+  changed, where it wrote out the whole of it as JSON.
 - The guided tour no longer opens over the first row someone adds, where it
   took what they were typing. It waits for a table that opens with rows.
 - A filter on a number reads it as a cell does: with the decimal mark of the

@@ -648,6 +648,11 @@ msgstr "{0, plural, one {# webhook} other {# webhooks}}"
 msgid "{0, plural, one {≈ # row} other {≈ # rows}}"
 msgstr "{0, plural, one {≈ # fila} other {≈ # filas}}"
 
+#. placeholder {0}: change.partsLeft
+#: components/history/earlier.tsx
+msgid "{0, plural, one {and # more} other {and # more}}"
+msgstr "{0, plural, one {y # más} other {y # más}}"
+
 #. placeholder {0}: props.count
 #: components/grid/grid-menu.tsx
 msgid "{0, plural, one {Delete # row} other {Delete # rows}}"
@@ -1102,6 +1107,14 @@ msgstr "{name} ha eliminado una fila de {table}"
 #: components/shell/base-activity.tsx
 msgid "{name} deleted the field {field} from {table}"
 msgstr "{name} ha eliminado el campo {field} de {table}"
+
+#: components/shell/notification-items.ts
+msgid "{name} failed in {table}"
+msgstr "{name} ha fallado en {table}"
+
+#: components/shell/notification-items.ts
+msgid "{name} failed in {table}: {error}"
+msgstr "{name} ha fallado en {table}: {error}"
 
 #: components/grid/grid-header.tsx
 msgid "{name} field menu"
@@ -2330,6 +2343,14 @@ msgstr "Una tabla que reside en una fuente externa no se duplica. Añada allí o
 #: components/admin/limits-tab.tsx
 msgid "A table's opening, written once"
 msgstr "Apertura de una tabla, escrita una sola vez"
+
+#: lib/errors.ts
+msgid "A text puts in {detail}, which nothing gives. Use the names listed under the actions."
+msgstr "Un texto incluye {detail}, que nada proporciona. Use los nombres indicados debajo de las acciones."
+
+#: lib/errors.ts
+msgid "A text puts in a name that nothing gives"
+msgstr "Un texto incluye un nombre que nada proporciona"
 
 #: components/views/timeline-view.tsx
 msgid "A timeline needs a date field that the client's database holds."
@@ -9571,6 +9592,10 @@ msgstr "Escribir a las cuentas"
 msgid "Message after submit"
 msgstr "Mensaje tras el envío"
 
+#: components/settings/person-event-labels.ts
+msgid "Message sent by an automation"
+msgstr "Mensaje enviado por una automatización"
+
 #: components/admin/limits-tab.tsx
 msgid "Messages before a connection is ready"
 msgstr "Mensajes antes de que una conexión esté lista"
@@ -10179,6 +10204,10 @@ msgstr "Ninguna cuenta coincide con esta selección"
 #: components/admin/base-admin-page.tsx
 msgid "No active account owns this base, itself or through a group: nobody can manage it. Give someone the owner role below."
 msgstr "Ninguna cuenta activa es propietaria de esta base, ni directamente ni a través de un grupo: nadie puede gestionarla. Dé a alguien el rol de propietario abajo."
+
+#: lib/errors.ts
+msgid "No active automation answers this button. Add one to this table, with the button as its trigger, or turn it back on."
+msgstr "Ninguna automatización activa responde a este botón. Añada una a esta tabla, con el botón como desencadenador, o vuelva a activarla."
 
 #: components/admin/bases-tab.tsx
 msgid "No active owner"
@@ -16689,6 +16718,10 @@ msgstr "Esta cuenta inicia sesión con el sistema de su organización: aquí no 
 #: lib/errors.ts
 msgid "This action is not available on a client's table yet"
 msgstr "Esta acción todavía no está disponible en la tabla de un cliente"
+
+#: components/table/automations-page.tsx
+msgid "This action needs a row, and this trigger gives none: choose another action, or another trigger."
+msgstr "Esta acción necesita una fila y este desencadenador no da ninguna: elija otra acción u otro desencadenador."
 
 #: components/admin/people-file-dialog.tsx
 msgid "This address already has an account"

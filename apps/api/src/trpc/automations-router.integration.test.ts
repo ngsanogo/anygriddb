@@ -287,7 +287,7 @@ describe("an automation run, listed, turned off, deleted, and pressed", () => {
     expect((await listed(tableId)).map((item) => item.enabled)).toEqual([
       false,
     ]);
-    expect(await errorCode(press())).toBe("invalid_automation");
+    expect(await errorCode(press())).toBe("button_unused");
     expect(await stateOf(tableId, rowId)).toBeNull();
 
     await owner
@@ -390,7 +390,7 @@ describe("an automation run, listed, turned off, deleted, and pressed", () => {
       await errorCode(
         editor.call().automations.pressButton({ tableId, rowId, column: lone }),
       ),
-    ).toBe("invalid_automation");
+    ).toBe("button_unused");
     expect(await stateOf(tableId, rowId)).toBeNull();
     expect(await runsOf(id)).toEqual([]);
   });

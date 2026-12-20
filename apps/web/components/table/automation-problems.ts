@@ -17,6 +17,7 @@ export type AutomationPart =
   | "message"
   | "users"
   | "code"
+  | "row"
   | "secretName"
   | "secretHost"
   | "secretValue"
@@ -29,6 +30,16 @@ export type AutomationPart =
  * `t` for the trigger; the name has none.
  */
 export type AutomationProblem = { at: string; part: AutomationPart };
+
+/** Actions about the trigger's row, which some triggers have not. */
+export const ROW_ACTIONS: ReadonlySet<AutomationAction["type"]> = new Set<
+  AutomationAction["type"]
+>(["update_record", "delete_record", "branch"]);
+
+/** Triggers that give the actions no row. */
+export const ROWLESS: ReadonlySet<AutomationTrigger["type"]> = new Set<
+  AutomationTrigger["type"]
+>(["schedule", "webhook", "row_deleted"]);
 
 /** The key of a problem, as the editor looks it up. */
 export function problemKey(at: string, part: AutomationPart): string {
@@ -155,6 +166,15 @@ export function automationProblems(
   }
   draft.actions.forEach((action, index) => {
     const at = `a${String(index)}`;
+    // Nothing else it lacks matters until it has a row to act on.
+    if (
+      draft.trigger &&
+      ROWLESS.has(draft.trigger.type) &&
+      ROW_ACTIONS.has(action.type)
+    ) {
+      found.push({ at, part: "row" });
+      return;
+    }
     const steps = (list: readonly AutomationStep[], where: string) =>
       list.flatMap((step, place) =>
         stepProblems(step, `${at}.${where}${String(place)}`, scripts),

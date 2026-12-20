@@ -293,6 +293,8 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   syslog_unreachable: msg`The syslog collector did not take the event: check its address, its port, and the certificate it presents`,
   invalid_syslog_target: msg`This address is not allowed for a collector. One of a private network stays blocked unless private networks are allowed, under Notifications.`,
   invalid_automation: msg`Invalid automation`,
+  unknown_text_key: msg`A text puts in a name that nothing gives`,
+  button_unused: msg`No active automation answers this button. Add one to this table, with the button as its trigger, or turn it back on.`,
   scripts_disabled: msg`Scripts in automations are turned off on this instance`,
   unknown_secret: msg`This automation keeps no secret of that name`,
   secret_for_another_host: msg`A secret is sent only to the host it is kept for`,
@@ -398,6 +400,7 @@ const WITH_DETAIL = msg`${{ message: "" }}: ${{ detail: "" }}`;
  */
 const SAID_WITH: Partial<Record<ErrorCode, MessageDescriptor>> = {
   formula_too_large: msg`Formula too long once the fields it reads are written out in it, most of all ${{ detail: "" }}`,
+  unknown_text_key: msg`A text puts in ${{ detail: "" }}, which nothing gives. Use the names listed under the actions.`,
 };
 
 type Reason = { code: ErrorCode; detail?: string };

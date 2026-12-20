@@ -58,6 +58,8 @@ import { useCopy } from "../../lib/clipboard";
 import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
 import {
+  ROWLESS,
+  ROW_ACTIONS,
   automationProblems,
   partControl,
   problemKey,
@@ -98,13 +100,6 @@ const STEPS: StepType[] = [
   "run_script",
 ];
 const ACTIONS: ActionType[] = [...STEPS, "branch", "for_each"];
-/** Actions about the trigger's row, which some triggers have not. */
-const ROW_ACTIONS = new Set<ActionType>([
-  "update_record",
-  "delete_record",
-  "branch",
-]);
-const ROWLESS = new Set<TriggerType>(["schedule", "webhook", "row_deleted"]);
 /** Triggers a manager may run by hand: those that wait for no row. */
 const RUN_BY_HAND = new Set<TriggerType>(["schedule", "webhook"]);
 /** What a new script starts as: its row's id, handed to the actions after it. */
@@ -154,6 +149,7 @@ function PartMissing(props: {
     message: t`Write the message.`,
     users: t`Choose at least one person to notify.`,
     code: t`Scripts are turned off on this instance: choose another action.`,
+    row: t`This action needs a row, and this trigger gives none: choose another action, or another trigger.`,
     secretName: t`A secret's name starts with a letter, holds only letters, digits and _, and is given once.`,
     secretHost: t`Give the host alone, such as api.example.com.`,
     secretValue: t`Give the secret's value.`,
@@ -414,10 +410,11 @@ function ActionPicker<Type extends ActionType>(props: {
   const { t } = useLingui();
   const labels = useLabels();
   const script = usePart(props.at, "code");
+  const row = usePart(props.at, "row");
   return (
     <Select
       aria-label={t`Action`}
-      {...script.props}
+      {...(row.missing ? row.props : script.props)}
       className={props.className}
       value={props.value}
       onChange={(event) => props.onChange(event.target.value as Type)}
@@ -1346,14 +1343,17 @@ function AutomationEditor(props: {
   );
   const rowless = ROWLESS.has(trigger.type);
   const scripts = useScriptsOn();
-  // Once a save was refused here, each part still missing says so.
+  // Once a save was refused here, each part still missing says so; what
+  // the trigger just chosen rules out, at once.
   const [tried, setTried] = useState(false);
   const found = automationProblems(
     { name, trigger, actions, secrets },
     scripts,
   );
   const problems = new Set(
-    tried ? found.map((problem) => problemKey(problem.at, problem.part)) : [],
+    found
+      .filter((problem) => tried || problem.part === "row")
+      .map((problem) => problemKey(problem.at, problem.part)),
   );
 
   function trySave() {
@@ -1460,19 +1460,6 @@ function AutomationEditor(props: {
       <div className="flex flex-col gap-3 text-sm">
         <NameField name={name} onChange={setName} />
         {props.initial ? <FieldsGoneNotice automation={props.initial} /> : null}
-        {props.initial ? (
-          <Earlier
-            kind="automation"
-            id={props.initial.id}
-            seen={() => ({
-              name: props.initial?.name,
-              enabled: props.initial?.enabled,
-              trigger: props.initial?.trigger,
-              actions: props.initial?.actions,
-            })}
-            onReverted={props.onReverted}
-          />
-        ) : null}
         <section className="flex flex-col gap-2 rounded-sm border border-border p-3">
           <Label htmlFor="automation-trigger">{t`When`}</Label>
           <Select
@@ -1485,16 +1472,6 @@ function AutomationEditor(props: {
                 table.columns,
               );
               setTrigger(next);
-              // A trigger without a row cannot keep actions about one.
-              if (ROWLESS.has(next.type)) {
-                setActions((current) =>
-                  current.map((action) =>
-                    ROW_ACTIONS.has(action.type)
-                      ? defaultAction("send_email", table.table.id)
-                      : action,
-                  ),
-                );
-              }
             }}
           >
             {TRIGGERS.filter((type) => type !== "button" || hasButton).map(
@@ -1530,7 +1507,8 @@ function AutomationEditor(props: {
               <ActionPicker
                 at={`a${String(index)}`}
                 types={ACTIONS.filter(
-                  (type) => !rowless || !ROW_ACTIONS.has(type),
+                  (type) =>
+                    !rowless || !ROW_ACTIONS.has(type) || type === action.type,
                 )}
                 value={action.type}
                 className="h-8 w-60 text-xs"
@@ -1558,6 +1536,7 @@ function AutomationEditor(props: {
               </Button>
             </div>
             <PartMissing at={`a${String(index)}`} part="code" />
+            <PartMissing at={`a${String(index)}`} part="row" />
             <ActionEditor
               at={`a${String(index)}`}
               action={action}
@@ -1630,6 +1609,19 @@ function AutomationEditor(props: {
             {t`Save`}
           </Button>
         </div>
+        {props.initial ? (
+          <Earlier
+            kind="automation"
+            id={props.initial.id}
+            seen={() => ({
+              name: props.initial?.name,
+              enabled: props.initial?.enabled,
+              trigger: props.initial?.trigger,
+              actions: props.initial?.actions,
+            })}
+            onReverted={props.onReverted}
+          />
+        ) : null}
       </div>
     </Problems>
   );
@@ -1857,6 +1849,10 @@ export function AutomationsPage(props: {
           />
         )}
       </>
+    ) : props.automationId && list.isFetching ? (
+      <Loading>
+        <SkeletonRows rows={3} columns={1} />
+      </Loading>
     ) : props.automationId && list.isSuccess ? (
       <EmptyState
         title={t`This automation is not there any more.`}

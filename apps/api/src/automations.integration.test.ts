@@ -680,4 +680,78 @@ describe("automations run by the queue", () => {
       await setAutomationEnabled(db, owner, saved.id, false);
     }
   });
+
+  it("tells its author that it failed, once a day, and nobody of a run by hand", async () => {
+    const told = () =>
+      db
+        .selectFrom("notifications")
+        .select(["userId", "tableId", "data"])
+        .where("kind", "=", "automation_failed")
+        .execute();
+    await db
+      .deleteFrom("notifications")
+      .where("kind", "=", "automation_failed")
+      .execute();
+    const saved = await automation("Failing", { type: "row_created" }, [
+      { type: "update_record", values: { points: "{{name}}" } },
+    ]);
+    const add = () =>
+      createRows(
+        { db, bus, log: () => undefined },
+        tasksScope,
+        [{ values: { name: "not a number" } }],
+        meta,
+      );
+    const tasksScope = await scope(tasksId);
+    await add();
+    await work();
+    await add();
+    await work();
+    expect((await stepsOf(saved.id)).map((run) => run.status)).toEqual([
+      "failed",
+      "failed",
+    ]);
+    const first = await told();
+    expect(first).toEqual([
+      {
+        userId: owner,
+        tableId: tasksId,
+        data: {
+          automationId: saved.id,
+          name: "Failing",
+          table: "Tasks",
+          code: "failed",
+          error: "Invalid value: points",
+        },
+      },
+    ]);
+
+    // A day later, it says so again.
+    await db
+      .updateTable("automations")
+      .set({ failureToldAt: new Date(Date.now() - 25 * 3_600_000) })
+      .where("id", "=", saved.id)
+      .execute();
+    await add();
+    await work();
+    expect(await told()).toHaveLength(2);
+    await setAutomationEnabled(db, owner, saved.id, false);
+  });
+
+  it("refuses a text that puts in a name nothing gives", async () => {
+    const table = await findLiveTable(db, tasksId);
+    if (!table) throw new Error("no table");
+    const asked = (body: string) =>
+      assertAutomation(db, table, {
+        trigger: { type: "row_created" },
+        actions: [
+          { type: "send_email", to: "ada@example.com", subject: "Row", body },
+        ],
+      });
+    await expect(asked("{{name}} at {{record_url}}")).resolves.toBeUndefined();
+    await expect(asked("{{name}} is {{statut}}")).rejects.toMatchObject({
+      code: "unknown_text_key",
+      detail: "{{statut}}",
+    });
+  });
 });
