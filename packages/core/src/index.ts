@@ -651,6 +651,8 @@ export {
   withRequiredFormFields,
 } from "./view-config";
 
+export { inViewOrder } from "./view-fields";
+
 export { evaluateFilter, type FilterEvalContext } from "./filter-eval";
 
 export {

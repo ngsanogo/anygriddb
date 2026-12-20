@@ -8,6 +8,7 @@ import {
   AppError,
   type EngineCatalog,
   type EngineColumn,
+  inViewOrder,
   normalizeViewConfig,
   type PageSettings,
   type ReadSpec,
@@ -21,20 +22,20 @@ import { safeTimeZone } from "./rows.js";
 import { appliedViewFilter, viewScope } from "./stored-filter.js";
 import { loadView } from "./views.js";
 
-/** Visible columns of a view, in its order; every column without a view. */
+/**
+ * Visible columns of a view, in its order; every column without a view. A
+ * field the view hides never leaves it, the primary included.
+ */
 export function viewColumns(
   engine: EngineCatalog,
   config: { fieldOrder?: string[]; hiddenFields?: string[] } | null,
 ): EngineColumn[] {
-  const all = engine.table.columns;
-  if (!config) return [...all];
-  const order = config.fieldOrder ?? [];
+  const { columns, primaryColumn } = engine.table;
+  if (!config) return [...columns];
   const hidden = new Set(config.hiddenFields ?? []);
-  const ranked = [
-    ...order.flatMap((name) => all.filter((column) => column.name === name)),
-    ...all.filter((column) => !order.includes(column.name)),
-  ];
-  return ranked.filter((column) => !hidden.has(column.name));
+  return inViewOrder(columns, config.fieldOrder, primaryColumn).filter(
+    (column) => !hidden.has(column.name),
+  );
 }
 
 /**

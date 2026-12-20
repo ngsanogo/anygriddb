@@ -177,23 +177,32 @@ export function publicColumns(
 }
 
 /**
- * The fields a public link shows, as anyone who opens it reads them: how
- * their values are drawn, and nothing of what they compute from.
+ * The fields a public link shows, in the order given, as anyone who opens
+ * it reads them: how their values are drawn, and nothing of what they
+ * compute from.
  */
 export function linkColumns(
   engine: EngineCatalog,
   rows: CatalogRows,
   fields: readonly string[],
 ) {
-  return publicColumns(engine, rows)
-    .filter((column) => fields.includes(column.name))
-    .map((column) => ({
-      ...column,
-      config: linkColumnConfig(column.config),
-      formulaSource: null,
-      formula: null,
-      computed: null,
-    }));
+  const byName = new Map(
+    publicColumns(engine, rows).map((column) => [column.name, column]),
+  );
+  return fields.flatMap((name) => {
+    const column = byName.get(name);
+    return column
+      ? [
+          {
+            ...column,
+            config: linkColumnConfig(column.config),
+            formulaSource: null,
+            formula: null,
+            computed: null,
+          },
+        ]
+      : [];
+  });
 }
 
 export function logPublish(ctx: Context): (error: unknown) => void {

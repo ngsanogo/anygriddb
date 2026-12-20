@@ -9,6 +9,7 @@ import {
   effectiveTableRole,
   type EngineCatalog,
   formWindow,
+  inViewOrder,
   LINK_PERMISSIONS,
   normalizeViewConfig,
   fieldsHolding,
@@ -26,10 +27,12 @@ import { liveTable } from "./live.js";
 import { writeColumns } from "./rows.js";
 import { resolveBaseShare, resolveShare } from "./sharing.js";
 
+/** The fields a link shows, in the order its view, or its form, has them. */
 function visibleFields(
   config: ViewConfig,
   viewType: string,
   names: readonly string[],
+  primary: string | undefined,
 ): string[] {
   if (viewType === "form") {
     const fields = config.form?.fields;
@@ -41,7 +44,11 @@ function visibleFields(
     return [...names];
   }
   const hidden = new Set(config.hiddenFields ?? []);
-  return names.filter((name) => !hidden.has(name));
+  return inViewOrder(
+    names.map((name) => ({ name })),
+    config.fieldOrder,
+    primary,
+  ).flatMap(({ name }) => (hidden.has(name) ? [] : [name]));
 }
 
 /**
@@ -120,7 +127,12 @@ export async function openShare(
           },
         }
       : normalized;
-  const fields = visibleFields(config, resolved.view.viewType, names);
+  const fields = visibleFields(
+    config,
+    resolved.view.viewType,
+    names,
+    engine.table.primaryColumn,
+  );
   return { ...resolved, engine, rows: loaded.rows, config, fields };
 }
 
