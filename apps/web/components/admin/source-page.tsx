@@ -28,6 +28,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
+import { useErrorText } from "../../lib/errors";
 import { ENGINE_NAMES } from "../../lib/limits";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
@@ -119,6 +120,7 @@ function SourceForm(props: {
 }) {
   const { t } = useLingui();
   const refusal = useRefusal();
+  const errorText = useErrorText();
   const existing = props.source;
   const [engine, setEngine] = useState<SourceEngine>(
     existing?.engine ?? "postgres",
@@ -245,6 +247,8 @@ function SourceForm(props: {
           ? t`Connected (primary ${{ version: result.serverVersion }}, replica ${{ replica: result.replicaServerVersion }})`
           : t`Connected (version ${{ version: result.serverVersion }})`,
       );
+      // It connects, and a field added there would be refused.
+      if (result.side) refusal.show(errorText({ code: result.side }));
     });
   }
 

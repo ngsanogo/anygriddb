@@ -5184,6 +5184,10 @@ msgstr "Connections"
 msgid "Connections at most"
 msgstr "Connections at most"
 
+#: lib/errors.ts
+msgid "Connections at most: a whole number from 1 to 50"
+msgstr "Connections at most: a whole number from 1 to 50"
+
 #: components/admin/relaxations-tab.tsx
 msgid "Connects without TLS"
 msgstr "Connects without TLS"
@@ -8670,6 +8674,10 @@ msgstr "Issue tracking"
 msgid "Issuer URL"
 msgstr "Issuer URL"
 
+#: lib/errors.ts
+msgid "Issuer URL: a whole address, such as https://id.example.org"
+msgstr "Issuer URL: a whole address, such as https://id.example.org"
+
 #: components/shell/about-dialog.tsx
 msgid "It comes with no warranty, to the extent the law allows."
 msgstr "It comes with no warranty, to the extent the law allows."
@@ -11939,6 +11947,10 @@ msgstr "Policy"
 msgid "Port"
 msgstr "Port"
 
+#: lib/errors.ts
+msgid "Port: a whole number from 1 to 65535"
+msgstr "Port: a whole number from 1 to 65535"
+
 #: lib/known-text.ts
 msgid "Positions"
 msgstr "Positions"
@@ -12854,6 +12866,10 @@ msgstr "Replica password"
 #: components/admin/source-page.tsx
 msgid "Replica port"
 msgstr "Replica port"
+
+#: lib/errors.ts
+msgid "Replica port: a whole number from 1 to 65535"
+msgstr "Replica port: a whole number from 1 to 65535"
 
 #: components/record/record-panel.tsx
 msgid "Reply"
@@ -16256,6 +16272,10 @@ msgstr "The name is missing, or holds a sign a name cannot"
 msgid "The name of a base, a table, a view, or a person"
 msgstr "The name of a base, a table, a view, or a person"
 
+#: lib/errors.ts
+msgid "The name of the schema takes letters without accents, digits and underscores, and does not start with a digit"
+msgstr "The name of the schema takes letters without accents, digits and underscores, and does not start with a digit"
+
 #: components/admin/account-actions.tsx
 msgid "The name others see and the address they sign in with. A new address ends the reset links sent to the old one."
 msgstr "The name others see and the address they sign in with. A new address ends the reset links sent to the old one."
@@ -17658,6 +17678,10 @@ msgstr "Time"
 msgid "Time limit per query (seconds)"
 msgstr "Time limit per query (seconds)"
 
+#: lib/errors.ts
+msgid "Time limit per query: from 1 to 300 seconds"
+msgstr "Time limit per query: from 1 to 300 seconds"
+
 #: components/admin/auth-labels.ts
 msgid "Time over"
 msgstr "Time over"
@@ -18185,6 +18209,10 @@ msgstr "Unknown import"
 #: lib/errors.ts
 msgid "Unknown template"
 msgstr "Unknown template"
+
+#: lib/errors.ts
+msgid "Unknown time zone: choose one of the list, such as Europe/Paris"
+msgstr "Unknown time zone: choose one of the list, such as Europe/Paris"
 
 #: components/fields/link-selection.tsx
 msgid "Unknown view"

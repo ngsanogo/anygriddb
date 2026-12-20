@@ -95,6 +95,8 @@ export async function listSources(db: Database) {
 export async function checkConnection(
   settings: SourceSettings,
   source: SourceConnection,
+  /** The side schema to look for there too (ADR 0032). */
+  sideSchema?: string | null,
 ): Promise<SourceCheck> {
   if (!settings.allows(source.host)) {
     throw new AppError("source_host_not_allowed", source.host);
@@ -102,6 +104,7 @@ export async function checkConnection(
   if (source.tlsCa) assertCertificates(source.tlsCa);
   const options = {
     allowPlaintext: connectionAllowsPlaintext(settings, source),
+    sideSchema,
   };
   switch (source.engine) {
     case "postgres":
@@ -157,19 +160,24 @@ export function replicaConnectionOf(
   };
 }
 
-/** Tries the primary, and the read replica when one is declared. */
+/**
+ * Tries the primary, and the read replica when one is declared. A side
+ * schema that is not ready is said and refuses nothing: its database's
+ * administrator may make it after the source is saved.
+ */
 export async function testSource(
   deps: SourceDeps,
   input: SourceInput,
 ): Promise<SourceCheck> {
-  const checked = await checkConnection(deps.settings, connectionOf(input));
+  const checked = await checkConnection(
+    deps.settings,
+    connectionOf(input),
+    input.sideSchema,
+  );
   const replica = replicaConnectionOf(input);
   if (!replica) return checked;
   const replicaChecked = await checkConnection(deps.settings, replica);
-  return {
-    serverVersion: checked.serverVersion,
-    replicaServerVersion: replicaChecked.serverVersion,
-  };
+  return { ...checked, replicaServerVersion: replicaChecked.serverVersion };
 }
 
 /**
@@ -676,7 +684,7 @@ export async function exposedIn(
 export async function recheckSource(deps: SourceDeps, id: string) {
   const row = await loadSource(deps.db, id);
   const primary = storedConnection(deps, row);
-  const checked = await checkConnection(deps.settings, primary);
+  const checked = await checkConnection(deps.settings, primary, row.sideSchema);
   const now = new Date();
   let replicaServerVersion: string | null = null;
   if (row.replicaHost && row.replicaPort) {
@@ -713,10 +721,7 @@ export async function recheckSource(deps: SourceDeps, id: string) {
     })
     .where("id", "=", id)
     .execute();
-  return {
-    serverVersion: checked.serverVersion,
-    replicaServerVersion,
-  };
+  return { ...checked, replicaServerVersion };
 }
 
 export async function deleteSource(

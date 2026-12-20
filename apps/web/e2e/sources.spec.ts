@@ -158,6 +158,25 @@ test("an administrator shows a client's tables in a base, read where they live",
     await name.fill(database);
     await tried.click();
     await expect(page.getByText(/^Connected \(version /)).toBeVisible();
+    // A bound passed is said, under the name the field has.
+    const most = connection.getByLabel("Connections at most", { exact: true });
+    const bound = await most.inputValue();
+    await most.fill("60");
+    await tried.click();
+    await expect(connection.getByRole("alert")).toHaveText(
+      "Connections at most: a whole number from 1 to 50",
+    );
+    await most.fill(bound);
+    // It connects, and the fields people add would have nowhere to go.
+    const side = connection.getByLabel("Schema kept for AnyGridDB (optional)");
+    await side.fill("no_such_schema");
+    await tried.click();
+    await expect(connection.getByRole("alert")).toHaveText(
+      "The schema kept for AnyGridDB does not exist in the client's database: its administrator must create it",
+    );
+    await side.fill("");
+    await tried.click();
+    await expect(connection.getByRole("alert")).toHaveCount(0);
     // A read replica is another address: no saved password goes there.
     await connection.getByLabel("Replica host").fill(server.hostname);
     await expect(connection.getByLabel("Replica password")).toBeVisible();

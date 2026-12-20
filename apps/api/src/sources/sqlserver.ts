@@ -1,7 +1,7 @@
 import { AppError } from "@anygriddb/core";
 import { Connection, Request, TYPES } from "tedious";
 import { codesOf, connectionError } from "./connection-error.js";
-import type { SourceCheck, SourceConnection } from "./types.js";
+import type { CheckOptions, SourceCheck, SourceConnection } from "./types.js";
 
 /** SQL Server 2017 (14) or later: STRING_AGG, TRIM, and CONCAT_WS. */
 const MINIMUM_MAJOR = 14;
@@ -156,11 +156,31 @@ export async function connectSqlServer(
 
 export async function checkSqlServer(
   source: SourceConnection,
-  options: { allowPlaintext: boolean },
+  options: CheckOptions,
 ): Promise<SourceCheck> {
   const { connection, serverVersion } = await connectSqlServer(source, options);
-  connection.close();
-  return { serverVersion };
+  try {
+    if (!options.sideSchema) return { serverVersion };
+    // A table is made by who may make one in the database, and alter the
+    // schema it goes in.
+    const [row] = await sqlServerQuery(
+      connection,
+      `select schema_id(@p1) as id,
+              has_perms_by_name(quotename(@p1), 'SCHEMA', 'ALTER') as alters,
+              has_perms_by_name(db_name(), 'DATABASE', 'CREATE TABLE') as creates`,
+      [options.sideSchema],
+    );
+    if (row?.id === null || row?.id === undefined) {
+      return { serverVersion, side: "source_side_missing" };
+    }
+    return Number(row.alters) === 1 && Number(row.creates) === 1
+      ? { serverVersion }
+      : { serverVersion, side: "source_side_denied" };
+  } catch (error) {
+    throw sqlServerSourceError(error);
+  } finally {
+    connection.close();
+  }
 }
 
 /**
