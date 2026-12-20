@@ -7,7 +7,7 @@
  */
 import { dropAccountTokens, revokeAccesses } from "./auth/tokens.js";
 import type { AuditAction, AuthAction, Database } from "@anygriddb/db";
-import { AppError } from "@anygriddb/core";
+import { type AdminListSort, AppError } from "@anygriddb/core";
 import { type ExpressionBuilder, sql as sqlTag } from "kysely";
 import { z } from "zod";
 import {
@@ -32,6 +32,7 @@ import {
   type TakenBases,
 } from "./data/erasure.js";
 import { soleOwnerBases } from "./data/base-owners.js";
+import { hostSql, listOrder, sortText } from "./data/list-order.js";
 import type { Env } from "./env.js";
 import type { FileStore } from "./files/index.js";
 import { resolveOidc } from "./integrations/oidc.js";
@@ -230,9 +231,13 @@ export function authEventsCsv(events: readonly AuthEventRow[]): string {
 
 export async function listSessions(
   db: Database,
-  input?: { limit: number; offset?: number },
+  input?: {
+    limit: number;
+    offset?: number;
+    sort?: AdminListSort<"sessions"> | undefined;
+  },
 ) {
-  const { limit = 500, offset = 0 } = input ?? {};
+  const { limit = 500, offset = 0, sort } = input ?? {};
   const now = new Date();
   const counted = await db
     .selectFrom("sessions as s")
@@ -255,7 +260,17 @@ export async function listSessions(
       "s.expiresAt",
     ])
     .where("s.expiresAt", ">", now)
-    .orderBy("s.createdAt", "desc")
+    .orderBy(
+      listOrder(
+        sort,
+        {
+          account: sortText("u.display_name"),
+          signedIn: sqlTag`s.created_at`,
+          ends: sqlTag`s.expires_at`,
+        },
+        sqlTag`s.created_at desc, s.id desc`,
+      ),
+    )
     .offset(offset)
     .limit(limit)
     .execute();
@@ -829,9 +844,14 @@ export async function accessReportCsv(db: Database): Promise<string> {
  */
 export async function listFailedDeliveries(
   db: Database,
-  input: { limit: number; offset?: number; origin?: DeliveryOrigin },
+  input: {
+    limit: number;
+    offset?: number;
+    origin?: DeliveryOrigin;
+    sort?: AdminListSort<"deliveries"> | undefined;
+  },
 ) {
-  const offset = input.offset ?? 0;
+  const { offset = 0, sort } = input;
   let failed = db
     .selectFrom("deliveries as d")
     .where("d.status", "=", "failed");
@@ -860,7 +880,20 @@ export async function listFailedDeliveries(
       "i.name as channelName",
       "i.provider",
     ])
-    .orderBy("d.createdAt", "desc")
+    .orderBy(
+      listOrder(
+        sort,
+        {
+          date: sqlTag`d.created_at`,
+          // As the page names it: a webhook without a name by its host.
+          destination: sqlTag`lower(coalesce(nullif(w.name, ''), i.name, ${hostSql("w.target")}))`,
+          event: sortText("d.event"),
+          attempts: sqlTag`d.attempts`,
+          error: sortText("d.error"),
+        },
+        sqlTag`d.created_at desc, d.id desc`,
+      ),
+    )
     .offset(offset)
     .limit(input.limit)
     .execute();

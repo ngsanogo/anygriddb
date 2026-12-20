@@ -48,7 +48,11 @@ export function SortHeader({
   );
 }
 
-/** The column a table is sorted by, remembered while the page is open. */
+/**
+ * The column a table is sorted by, remembered while the page is open. A list
+ * that comes a page at a time sends `asked` to the server, which orders all
+ * of it, and starts again at its first page when `key` changes.
+ */
 export function useColumnSort<Key extends string>() {
   const [sort, setSort] = useState<ColumnSort<Key> | null>(null);
   const toggle = (key: Key) => {
@@ -73,5 +77,11 @@ export function useColumnSort<Key extends string>() {
       align={align}
     />
   );
-  return { sort, header, toggle };
+  return {
+    sort,
+    asked: sort ?? undefined,
+    key: sort ? `${sort.key}:${sort.dir}` : "",
+    header,
+    toggle,
+  };
 }

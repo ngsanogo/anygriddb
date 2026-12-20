@@ -1,3 +1,4 @@
+import type { AdminListSort } from "@anygriddb/core";
 import { Button, Checkbox, Input, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,7 +10,6 @@ import { useErrorText } from "../../lib/errors";
 import { formatNumber } from "../../lib/format";
 import { useFormatBytes } from "../../lib/format-bytes";
 import { useLocale, useWhen } from "../../lib/i18n";
-import { sortRows } from "../../lib/sort-rows";
 import { useTrashDays } from "../../lib/trash";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { useColumnSort } from "../sort-header";
@@ -49,23 +49,14 @@ export function BasesTab(props: {
     : ownerlessLocal;
   const setOwnerlessOnly = props.onOwnerless ?? setOwnerlessLocal;
   const [pageSize, setPageSize] = useAdminPageSize();
-  const columns = useColumnSort<
-    | "name"
-    | "owners"
-    | "members"
-    | "tables"
-    | "rows"
-    | "files"
-    | "outbound"
-    | "activity"
-  >();
+  const columns = useColumnSort<AdminListSort<"bases">["key"]>();
   useEffect(() => {
     const timer = setTimeout(() => setAsked(search.trim()), 250);
     return () => clearTimeout(timer);
   }, [search]);
   const { page, setPage, offset, limit } = useAdminPage(
     pageSize,
-    `${asked}:${ownerlessOnly}`,
+    `${asked}:${ownerlessOnly}:${columns.key}`,
   );
   const bases = useQuery({
     ...api.admin.baseOverview.list.queryOptions({
@@ -73,6 +64,7 @@ export function BasesTab(props: {
       ownerless: ownerlessOnly || undefined,
       limit,
       offset,
+      sort: columns.asked,
     }),
     placeholderData: (previous) => previous,
   });
@@ -80,23 +72,7 @@ export function BasesTab(props: {
     ...api.admin.baseOverview.trashed.queryOptions(),
     enabled: readsAll,
   });
-  const list = sortRows(
-    bases.data?.bases ?? [],
-    columns.sort,
-    (base, key) => {
-      if (key === "name") return base.name;
-      if (key === "owners") return base.owners.join(", ");
-      if (key === "members") return base.members;
-      if (key === "tables") return base.tables;
-      if (key === "rows") return base.estimatedRows;
-      if (key === "files") return base.fileBytes;
-      if (key === "outbound") return base.outbound;
-      return base.lastActivityAt === null
-        ? null
-        : Date.parse(base.lastActivityAt);
-    },
-    (base) => base.id,
-  );
+  const list = bases.data?.bases ?? [];
   const total = bases.data?.total ?? 0;
   const trashItems = trashed.data?.items ?? [];
 

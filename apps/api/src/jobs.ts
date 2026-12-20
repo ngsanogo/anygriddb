@@ -1,6 +1,7 @@
 import { actingUserId } from "./data/acting-context.js";
 import { databaseFailure } from "./data/pg-error.js";
 import { abandonConversion } from "./data/conversion-job.js";
+import { listOrder, sortText } from "./data/list-order.js";
 import { removeBase, removeTable } from "./data/tables.js";
 import { readerRulesPrint } from "./data/acl.js";
 import {
@@ -13,6 +14,7 @@ import {
   JOB_LEASE_MS,
   jobInputSchemas,
   type JobKind,
+  type AdminListSort,
   type JobStatus,
   limitIn,
   progressDue,
@@ -1007,12 +1009,17 @@ async function cancelJobWhere(
 /** Every person's jobs, newest first, for the administration. */
 export async function listAllJobs(
   db: Database,
-  input: { status?: JobRow["status"]; limit: number; offset?: number },
+  input: {
+    status?: JobRow["status"];
+    limit: number;
+    offset?: number;
+    sort?: AdminListSort<"jobs"> | undefined;
+  },
 ): Promise<{
   jobs: Array<PublicJob & { userName: string | null }>;
   total: number;
 }> {
-  const offset = input.offset ?? 0;
+  const { offset = 0, sort } = input;
   const counted = await db
     .selectFrom("jobs")
     .select((eb) => eb.fn.countAll<string>().as("value"))
@@ -1027,7 +1034,19 @@ export async function listAllJobs(
     .$if(input.status !== undefined, (query) =>
       query.where("jobs.status", "=", input.status ?? "queued"),
     )
-    .orderBy("jobs.createdAt", "desc")
+    .orderBy(
+      listOrder(
+        sort,
+        {
+          started: sqlTag`jobs.created_at`,
+          person: sortText("users.display_name"),
+          kind: sqlTag`jobs.kind::text`,
+          table: sortText("data_tables.name"),
+          status: sqlTag`jobs.status::text`,
+        },
+        sqlTag`jobs.created_at desc, jobs.id desc`,
+      ),
+    )
     .offset(offset)
     .limit(input.limit)
     .execute();

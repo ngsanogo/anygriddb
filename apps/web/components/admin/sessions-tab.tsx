@@ -1,3 +1,4 @@
+import type { AdminListSort } from "@anygriddb/core";
 import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,7 +8,6 @@ import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
-import { sortRows } from "../../lib/sort-rows";
 import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
@@ -26,10 +26,11 @@ export function SessionsTab() {
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
+  const columns = useColumnSort<AdminListSort<"sessions">["key"]>();
   const [pageSize, setPageSize] = useAdminPageSize();
-  const { page, setPage, offset, limit } = useAdminPage(pageSize);
+  const { page, setPage, offset, limit } = useAdminPage(pageSize, columns.key);
   const sessions = useQuery({
-    ...api.admin.sessions.queryOptions({ limit, offset }),
+    ...api.admin.sessions.queryOptions({ limit, offset, sort: columns.asked }),
     refetchInterval: 30_000,
     placeholderData: (previous) => previous,
   });
@@ -44,7 +45,6 @@ export function SessionsTab() {
     ...api.admin.settings.queryOptions(),
     enabled: readsSettings,
   });
-  const columns = useColumnSort<"account" | "signedIn" | "ends">();
   async function run(action: () => Promise<unknown>, done?: string) {
     try {
       await action();
@@ -67,16 +67,7 @@ export function SessionsTab() {
   if (sessions.isError && !loaded) {
     return <LoadFailed error={sessions.error} />;
   }
-  const list = sortRows(
-    sessions.data?.sessions ?? [],
-    columns.sort,
-    (session, key) => {
-      if (key === "account") return session.displayName;
-      if (key === "signedIn") return session.createdAt;
-      return session.expiresAt;
-    },
-    (session) => session.id,
-  );
+  const list = sessions.data?.sessions ?? [];
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
