@@ -825,6 +825,10 @@ msgstr "{chosenCount, plural, one {Désactiver # compte} other {Désactiver # co
 msgid "{count, plural, one {# API token revoked} other {# API tokens revoked}}"
 msgstr "{count, plural, one {# jeton d’API révoqué} other {# jetons d’API révoqués}}"
 
+#: components/table/link-lives.tsx
+msgid "{count, plural, one {# day} other {# days}}"
+msgstr "{count, plural, one {# jour} other {# jours}}"
+
 #: components/table/restored-links.ts
 msgid "{count, plural, one {# link was not put back: the row on its other side is locked or signed.} other {# links were not put back: the rows on their other side are locked or signed.}}"
 msgstr "{count, plural, one {# lien n’a pas été remis : la ligne à son autre bout est verrouillée ou signée.} other {# liens n’ont pas été remis : les lignes à leur autre bout sont verrouillées ou signées.}}"
@@ -1439,8 +1443,6 @@ msgstr "≥"
 
 #: components/admin/health-tab.tsx
 #: components/admin/security-tab.tsx
-#: components/settings/base-links.tsx
-#: components/table/share-dialog.tsx
 msgid "1 day"
 msgstr "1 jour"
 
@@ -1491,8 +1493,6 @@ msgstr "3 ans"
 #: components/admin/alerts-section.tsx
 #: components/admin/backups-section.tsx
 #: components/admin/health-tab.tsx
-#: components/settings/base-links.tsx
-#: components/table/share-dialog.tsx
 msgid "30 days"
 msgstr "30 jours"
 
@@ -1519,8 +1519,6 @@ msgstr "6 mois"
 #: components/admin/alerts-section.tsx
 #: components/admin/backups-section.tsx
 #: components/admin/health-tab.tsx
-#: components/settings/base-links.tsx
-#: components/table/share-dialog.tsx
 msgid "7 days"
 msgstr "7 jours"
 
@@ -1529,8 +1527,6 @@ msgid "9 months"
 msgstr "9 mois"
 
 #: components/admin/backups-section.tsx
-#: components/settings/base-links.tsx
-#: components/table/share-dialog.tsx
 msgid "90 days"
 msgstr "90 jours"
 
@@ -3598,8 +3594,12 @@ msgid "Anyone with the link reads every table of the base, as you read them, and
 msgstr "Quiconque a le lien lit chaque table de la base, comme vous les lisez, et ne change rien. Les fichiers restent à l’écart."
 
 #: components/table/share-dialog.tsx
-msgid "Anyone with the link sees this view read-only, with your rights."
-msgstr "Toute personne qui a le lien voit cette vue en lecture seule, avec vos droits."
+msgid "Anyone with the link reads this view's rows as cards, with your rights, and changes nothing. Files stay out."
+msgstr "Toute personne qui a le lien lit les lignes de cette vue sous forme de cartes, avec vos droits, sans rien modifier. Les fichiers n’y sont pas."
+
+#: components/table/share-dialog.tsx
+msgid "Anyone with the link reads this view's rows, with your rights, and changes nothing. Files stay out."
+msgstr "Toute personne qui a le lien lit les lignes de cette vue, avec vos droits, sans rien modifier. Les fichiers n’y sont pas."
 
 #: components/shell/base-home.tsx
 #: components/shell/sidebar.tsx
@@ -6679,6 +6679,10 @@ msgstr "Toutes les colonnes sont vides."
 msgid "Every day"
 msgstr "Tous les jours"
 
+#: components/public/public-view.tsx
+msgid "Every field"
+msgstr "Tous les champs"
+
 #: components/admin/notify-common.tsx
 #: components/table/automations-page.tsx
 msgid "Every hour"
@@ -7574,6 +7578,7 @@ msgid "Give a subject."
 msgstr "Indiquez un objet."
 
 #: components/table/automations-page.tsx
+#: components/views/form-view.tsx
 msgid "Give an address that starts with https://."
 msgstr "Indiquez une adresse qui commence par https://."
 
@@ -9365,9 +9370,13 @@ msgstr "Long (31 décembre 2026)"
 msgid "Long text"
 msgstr "Texte long"
 
-#: components/table/share-dialog.tsx
+#: components/table/link-lives.tsx
 msgid "Longest allowed"
 msgstr "Durée maximale"
+
+#: components/table/link-lives.tsx
+msgid "Longest allowed ({life})"
+msgstr "Durée maximale ({life})"
 
 #: components/views/map-view.tsx
 msgid "Longitude"
@@ -9988,7 +9997,6 @@ msgstr "Échec réseau"
 #: components/admin/notify-channels.tsx
 #: components/admin/security-tab.tsx
 #: components/admin/webhooks-tab.tsx
-#: components/settings/base-links.tsx
 msgid "Never"
 msgstr "Jamais"
 
@@ -10799,6 +10807,10 @@ msgstr "Non précisé : refuser 1,234, et lire 1.234 avec un point décimal"
 #: components/table/import-page.tsx
 msgid "Not said: refuse these dates"
 msgstr "Non précisé : refuser ces dates"
+
+#: components/settings/table-rules-panel.tsx
+msgid "Not saved yet: {people}"
+msgstr "Pas encore enregistré : {people}"
 
 #: components/admin/attributes-tab.tsx
 msgid "Not sent (set here)"
@@ -12670,6 +12682,10 @@ msgstr "Remplacer et confirmer"
 msgid "Replace the authenticator app"
 msgstr "Remplacer l’application d’authentification"
 
+#: components/views/calendar-feed.tsx
+msgid "Replace this calendar address?"
+msgstr "Remplacer cette adresse de calendrier ?"
+
 #: components/table/import-report.tsx
 msgid "Replaced by row"
 msgstr "Remplacée par la ligne"
@@ -12975,6 +12991,10 @@ msgstr "Révoquer le jeton {name}"
 #: components/admin/account-actions.tsx
 msgid "Revoke their API tokens"
 msgstr "Révoquer ses jetons d’API"
+
+#: components/views/calendar-feed.tsx
+msgid "Revoke this calendar address?"
+msgstr "Révoquer cette adresse de calendrier ?"
 
 #: components/table/revoke-link.tsx
 msgid "Revoke this link?"
@@ -15416,6 +15436,10 @@ msgstr "Le compte ne peut lire aucune table : accordez-lui SELECT sur les table
 #: lib/errors.ts
 msgid "The account with your address is linked to another identity of your organization. Ask an administrator to unlink its single sign-on."
 msgstr "Le compte qui porte votre adresse est lié à une autre identité de votre organisation. Demandez à un administrateur de délier son authentification unique."
+
+#: components/views/calendar-feed.tsx
+msgid "The address given to your calendar application stops at once, and the calendars subscribed to it are no longer updated."
+msgstr "L’adresse donnée à votre application de calendrier cesse aussitôt de répondre, et les calendriers qui y sont abonnés ne sont plus mis à jour."
 
 #: components/table/automations-page.tsx
 msgid "The address of a Teams workflow that posts to a channel when it receives a webhook request."

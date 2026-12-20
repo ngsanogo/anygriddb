@@ -1,4 +1,4 @@
-import { applyViewConfigPatch } from "@anygriddb/core";
+import { applyViewConfigPatch, ownValue } from "@anygriddb/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -9,11 +9,14 @@ import { canEditView } from "./table-rights";
 import { saveQueue, withoutSaved } from "./view-patch";
 import type { ViewPatch } from "./view-toolbar";
 
+/** A view whose settings are as stored. */
+const NOTHING: ViewPatch = {};
+
 /**
  * A view's settings as the page shows them: what is stored, under what the
  * person changed and is not stored yet. A change shows at once and is
  * saved behind it; on a view the person may not change, it stays theirs
- * for as long as the page is open.
+ * for as long as the table is open, through the other views and back.
  */
 export function useViewSettings(input: {
   tableId: string;
@@ -25,13 +28,19 @@ export function useViewSettings(input: {
   const queryClient = useQueryClient();
   const errorText = useErrorText();
 
-  // Unsaved changes to the view shown; another view starts clean.
-  const [local, setLocal] = useState<ViewPatch>({});
-  const [patchedView, setPatchedView] = useState(view?.id);
-  if (patchedView !== view?.id) {
-    setPatchedView(view?.id);
-    setLocal({});
+  const editable = canEditView(view, role, true);
+
+  // Unsaved changes by view. One whose changes are stored starts clean
+  // when it is opened again; one that is only read keeps its reader's.
+  const [locals, setLocals] = useState<Readonly<Record<string, ViewPatch>>>({});
+  const [shown, setShown] = useState({ id: view?.id, editable });
+  if (shown.id !== view?.id || shown.editable !== editable) {
+    setShown({ id: view?.id, editable });
+    if (shown.id && shown.editable) {
+      setLocals({ ...locals, [shown.id]: NOTHING });
+    }
   }
+  const local = (view && ownValue(locals, view.id)) ?? NOTHING;
   const config: ViewConfig = useMemo(
     () =>
       applyViewConfigPatch(
@@ -40,7 +49,6 @@ export function useViewSettings(input: {
       ) as ViewConfig,
     [view?.config, local],
   );
-  const editable = canEditView(view, role, true);
 
   // A view's saves go one after another, and a setting is shown as kept
   // locally until its own save is stored: a quicker second change of the
@@ -49,16 +57,22 @@ export function useViewSettings(input: {
   const [queueSave] = useState(saveQueue);
   const patch = useCallback(
     async (change: ViewPatch) => {
-      setLocal((current) => ({ ...current, ...change }));
-      if (!view || !editable) return;
+      if (!view) return;
       const viewId = view.id;
+      const settle = (next: (current: ViewPatch) => ViewPatch) =>
+        setLocals((current) => ({
+          ...current,
+          [viewId]: next(ownValue(current, viewId) ?? NOTHING),
+        }));
+      settle((current) => ({ ...current, ...change }));
+      if (!editable) return;
       await queueSave(async () => {
         try {
           await trpc.catalog.updateView.mutate({ viewId, patch: change });
           await queryClient.invalidateQueries({
             queryKey: api.catalog.views.queryKey({ tableId }),
           });
-          setLocal((current) => withoutSaved(current, change));
+          settle((current) => withoutSaved(current, change));
         } catch (cause) {
           toast.error(errorText(cause));
         }

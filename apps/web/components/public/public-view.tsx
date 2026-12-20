@@ -15,7 +15,7 @@ import {
   Select,
   SkeletonRows,
 } from "@anygriddb/ui";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Search } from "lucide-react";
 import { useEffect, useState, type SubmitEvent } from "react";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -378,6 +378,9 @@ function CardsOrder(props: {
 /** No table: the disabled query of a view's link names none. */
 const NO_TABLE = "00000000-0000-0000-0000-000000000000";
 
+/** How many fields a card shows beside its title, until more are asked for. */
+const CARD_FIELDS = 5;
+
 /**
  * A link's rows, read-only: a view's, or, with `tableId`, one table of a
  * base's link (ROADMAP row 93).
@@ -410,6 +413,7 @@ export function PublicRows({
   // the app.
   const narrow = useNarrowScreen();
   const asCards = cards || narrow;
+  const [allFields, setAllFields] = useState(false);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   useEffect(() => {
@@ -425,9 +429,12 @@ export function PublicRows({
     timeZone: TIME_ZONE,
     sort: order ? [order] : undefined,
   };
+  // The rows shown stay while others are read: the next hundred, another
+  // order, what a search finds. The list went back to its top otherwise.
   const viewRows = useQuery({
     ...api.share.rows.queryOptions(page),
     enabled: !tableId,
+    placeholderData: keepPreviousData,
   });
   const baseRows = useQuery({
     ...api.share.baseRows.queryOptions({
@@ -435,6 +442,7 @@ export function PublicRows({
       tableId: tableId ?? NO_TABLE,
     }),
     enabled: Boolean(tableId),
+    placeholderData: keepPreviousData,
   });
   const rows = tableId ? baseRows : viewRows;
   const primary = columns.find((column) => column.isPrimary) ?? columns[0];
@@ -447,7 +455,13 @@ export function PublicRows({
         .map((name) => columns.find((column) => column.name === name))
         .filter((column): column is CatalogColumn => Boolean(column))
         .filter((column) => column !== titleField)
-    : columns.filter((column) => column !== titleField).slice(0, 5);
+    : columns
+        .filter((column) => column !== titleField)
+        .slice(0, allFields ? undefined : CARD_FIELDS);
+  // What a card leaves out, the visitor can ask for: nothing opens a row.
+  const more = cardFields?.length
+    ? 0
+    : columns.length - (titleField ? 1 : 0) - CARD_FIELDS;
   const list = rows.data?.rows ?? [];
   return (
     <div
@@ -478,6 +492,16 @@ export function PublicRows({
         ) : null}
         {asCards ? (
           <CardsOrder columns={columns} order={order} onOrder={setOrder} />
+        ) : null}
+        {asCards && more > 0 ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-pressed={allFields}
+            onClick={() => setAllFields((all) => !all)}
+          >
+            {t`Every field`}
+          </Button>
         ) : null}
       </div>
       {/* The rows scroll in a region of their own, which takes the
@@ -640,6 +664,7 @@ export function PublicRows({
             ) : (
               <Button
                 variant="outline"
+                aria-busy={rows.isPlaceholderData}
                 onClick={() =>
                   setLimit((current) => Math.min(1000, current + 100))
                 }

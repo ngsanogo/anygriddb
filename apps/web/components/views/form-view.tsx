@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState, type ReactNode, type SubmitEvent } from "react";
 import { useNarrowScreen } from "../../lib/narrow-screen";
-import { formRedirectAfterSubmit } from "./form-redirect";
+import { formRedirectAfterSubmit, isRedirectAddress } from "./form-redirect";
 import { readFormAnswers } from "./form-answers";
 import {
   describedBy,
@@ -56,6 +56,7 @@ import {
 import { readingIn } from "../../lib/cell-reading";
 import { useLocale } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
+import { useLeaveGuard } from "../shell/leave-guard";
 import { countConditions, FilterBuilder } from "../table/filter-builder";
 import { toast } from "sonner";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
@@ -473,6 +474,11 @@ export function FormView(props: ViewProps) {
   const [sent, setSent] = useState<Record<string, SentFile[]>>({});
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  // An answer begun and not sent: leaving the form asks first.
+  const leave = useLeaveGuard(
+    !done && JSON.stringify(values) !== JSON.stringify(prefill.values),
+  );
+  const [badRedirect, setBadRedirect] = useState(false);
   const patchForm = (next: Partial<FormConfig>) =>
     props.onPatch({ form: { ...form, ...next } });
   // On a phone the fields are set over the form, from a button above it.
@@ -518,7 +524,9 @@ export function FormView(props: ViewProps) {
     try {
       const id = await props.onCreate(out);
       if (id) {
+        leave.release();
         if (formRedirectAfterSubmit(form.redirectUrl)) return;
+        leave.hold();
         setDone(true);
         setValues(prefill.values);
         setSent({});
@@ -530,6 +538,7 @@ export function FormView(props: ViewProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+      {leave.guard}
       <div className="min-h-0 flex-1 overflow-y-auto bg-muted/40 p-6 max-md:p-3">
         {canDesign && narrow ? (
           <div className="mx-auto mb-3 flex max-w-xl justify-end">
@@ -549,6 +558,7 @@ export function FormView(props: ViewProps) {
             <input
               aria-label={t`Form title`}
               className="w-full rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring bg-transparent text-title font-semibold"
+              maxLength={200}
               defaultValue={form.title ?? ""}
               placeholder={t`Form title`}
               onBlur={(event) =>
@@ -563,6 +573,7 @@ export function FormView(props: ViewProps) {
             <textarea
               aria-label={t`Form description`}
               className="mt-2 w-full resize-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring bg-transparent text-sm text-muted-foreground"
+              maxLength={4_000}
               defaultValue={form.description ?? ""}
               placeholder={t`Description (optional)`}
               onBlur={(event) =>
@@ -712,7 +723,6 @@ export function FormView(props: ViewProps) {
                   );
                   return found ? [found] : [];
                 });
-              const conditions = countConditions(field?.showIf);
               const update = (next: Partial<FormField>) => {
                 const base = fields.some((item) => item.column === column.name)
                   ? fields
@@ -790,50 +800,19 @@ export function FormView(props: ViewProps) {
                         </label>
                         {!byTable &&
                         (earlier.length > 0 || held.has(column.name)) ? (
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <Button
-                                size="icon"
-                                variant={conditions > 0 ? "outline" : "ghost"}
-                                className="h-6 w-6"
-                                aria-label={
-                                  conditions > 0
-                                    ? t`Display condition of ${{ field: column.label }}: ${{ count: conditions }}`
-                                    : t`Show ${{ field: column.label }} on a condition`
-                                }
-                              >
-                                <Filter className="h-3.5 w-3.5" aria-hidden />
-                              </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[36rem] max-w-[95vw]">
-                              <p className="mb-2 text-xs text-muted-foreground">
-                                {t`Show “${{ field: column.label }}” only when earlier answers match:`}
-                              </p>
-                              <FilterBuilder
-                                group={
-                                  field?.showIf ?? {
-                                    conjunction: "and",
-                                    conditions: [],
-                                  }
-                                }
-                                columns={earlier}
-                                people={table.people}
-                                onChange={(group) =>
-                                  update({
-                                    showIf:
-                                      group.conditions.length > 0
-                                        ? group
-                                        : undefined,
-                                  })
-                                }
-                              />
-                            </PopoverContent>
-                          </Popover>
+                          <DisplayCondition
+                            label={column.label}
+                            showIf={field?.showIf}
+                            columns={earlier}
+                            people={table.people}
+                            onChange={(showIf) => update({ showIf })}
+                          />
                         ) : null}
                       </div>
                       <Input
                         aria-label={t`Label for ${{ field: column.label }}`}
                         className="h-7 text-xs"
+                        maxLength={200}
                         defaultValue={field?.label ?? ""}
                         placeholder={column.label}
                         onBlur={(event) => {
@@ -845,6 +824,7 @@ export function FormView(props: ViewProps) {
                       <Textarea
                         aria-label={t`Description for ${{ field: column.label }}`}
                         className="min-h-12 text-xs"
+                        maxLength={1_000}
                         defaultValue={field?.description ?? ""}
                         placeholder={t`Description (optional)`}
                         onBlur={(event) => {
@@ -873,9 +853,11 @@ export function FormView(props: ViewProps) {
             <Label htmlFor="form-submit-label">{t`Submit button label`}</Label>
             <Input
               id="form-submit-label"
+              maxLength={60}
               defaultValue={form.submitLabel ?? ""}
               placeholder={t`Submit`}
               onBlur={(event) =>
+                event.target.value !== (form.submitLabel ?? "") &&
                 patchForm({ submitLabel: event.target.value || undefined })
               }
             />
@@ -883,8 +865,10 @@ export function FormView(props: ViewProps) {
             <Textarea
               id="form-success"
               className="min-h-14"
+              maxLength={1_000}
               defaultValue={form.successMessage ?? ""}
               onBlur={(event) =>
+                event.target.value !== (form.successMessage ?? "") &&
                 patchForm({ successMessage: event.target.value || undefined })
               }
             />
@@ -894,11 +878,26 @@ export function FormView(props: ViewProps) {
               type="url"
               inputMode="url"
               placeholder="https://"
+              maxLength={2_000}
+              aria-invalid={badRedirect}
+              aria-describedby={badRedirect ? "form-redirect-bad" : undefined}
               defaultValue={form.redirectUrl ?? ""}
-              onBlur={(event) =>
-                patchForm({ redirectUrl: event.target.value || undefined })
-              }
+              onBlur={(event) => {
+                // Kept in its field until it is one: sent as it is, the
+                // server refuses it, and with it all that is set after.
+                const address = event.target.value.trim();
+                const bad = address !== "" && !isRedirectAddress(address);
+                setBadRedirect(bad);
+                if (!bad && address !== (form.redirectUrl ?? "")) {
+                  patchForm({ redirectUrl: address || undefined });
+                }
+              }}
             />
+            {badRedirect ? (
+              <p id="form-redirect-bad" className="text-xs text-danger">
+                {t`Give an address that starts with https://.`}
+              </p>
+            ) : null}
             <label className="flex items-center gap-2 text-sm">
               <Checkbox
                 checked={form.allowAnother !== false}
@@ -916,6 +915,66 @@ export function FormView(props: ViewProps) {
         </FormFieldsPanel>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * When a field of the form shows: set in a panel, and kept when it closes,
+ * once, rather than at each letter of a value.
+ */
+function DisplayCondition(props: {
+  label: string;
+  showIf: FilterGroup | undefined;
+  columns: readonly CatalogColumn[];
+  people: ReadonlyMap<string, Collaborator>;
+  onChange: (showIf: FilterGroup | undefined) => void;
+}) {
+  const { t } = useLingui();
+  const [draft, setDraft] = useState<FilterGroup | null>(null);
+  const count = countConditions(props.showIf);
+  return (
+    <Popover
+      open={draft !== null}
+      onOpenChange={(open) => {
+        if (open) {
+          setDraft(props.showIf ?? { conjunction: "and", conditions: [] });
+          return;
+        }
+        setDraft(null);
+        const next = draft && draft.conditions.length > 0 ? draft : undefined;
+        if (JSON.stringify(next) !== JSON.stringify(props.showIf)) {
+          props.onChange(next);
+        }
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          size="icon"
+          variant={count > 0 ? "outline" : "ghost"}
+          className="h-6 w-6"
+          aria-label={
+            count > 0
+              ? t`Display condition of ${{ field: props.label }}: ${{ count }}`
+              : t`Show ${{ field: props.label }} on a condition`
+          }
+        >
+          <Filter className="h-3.5 w-3.5" aria-hidden />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[36rem] max-w-[95vw]">
+        <p className="mb-2 text-xs text-muted-foreground">
+          {t`Show “${{ field: props.label }}” only when earlier answers match:`}
+        </p>
+        {draft ? (
+          <FilterBuilder
+            group={draft}
+            columns={props.columns}
+            people={props.people}
+            onChange={setDraft}
+          />
+        ) : null}
+      </PopoverContent>
+    </Popover>
   );
 }
 

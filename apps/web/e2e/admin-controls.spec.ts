@@ -484,9 +484,15 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
       page.getByRole("button", { name: "Remove the saved collector" }),
     ).toHaveCount(0);
     expect(await accessibilityViolations(page)).toEqual([]);
+    // The issuer and the collector typed are not saved: leaving them is
+    // asked, once for the two forms.
+    await openAdmin(page, "Connections", "Notifications");
+    await page
+      .getByRole("dialog", { name: "Leave without saving?" })
+      .getByRole("button", { name: "Leave", exact: true })
+      .click();
     // Private networks are relaxed once their consequence is confirmed,
     // listed with whatever else the instance relaxed, and taken back there.
-    await openAdmin(page, "Connections", "Notifications");
     const privateNetworks = page.getByRole("checkbox", {
       name: "Allow private networks",
     });

@@ -13,6 +13,7 @@ import { useState } from "react";
 import { intlLocale } from "../../lib/format";
 import { useFormatBytes } from "../../lib/format-bytes";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
+import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { SavedHere, useSaving } from "../shell/save-state";
@@ -413,6 +414,7 @@ export function LimitsTab() {
   const [draft, setDraft] = useState<LimitDraft>({});
   const [invalid, setInvalid] = useState<readonly SettableLimitId[]>([]);
   const marks = useSaving();
+  const leave = useLeaveGuard(Object.keys(draft).length > 0);
   const saving = marks.mark?.status === "saving";
   const names = useLimitNames();
   const families = useFamilyNames();
@@ -540,6 +542,7 @@ export function LimitsTab() {
   );
   return (
     <div className="flex max-w-4xl flex-col gap-4">
+      {leave.guard}
       <p className="text-sm text-muted-foreground">
         {t`Every limit the instance keeps to, where it is set, and what is used of it where the instance counts it. What is used is a count: it names no address and no account.`}
       </p>
