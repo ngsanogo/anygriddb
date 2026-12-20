@@ -31,9 +31,25 @@ msgstr "« {date} » n’existe pas."
 msgid "“{date}” needs its year in four digits."
 msgstr "« {date} » : l’année doit avoir quatre chiffres."
 
+#: components/grid/use-range-edits.ts
+msgid "“{field}” can only be read"
+msgstr "« {field} » se lit seulement"
+
+#: lib/cell-reading.ts
+msgid "“{field}” has no such option"
+msgstr "« {field} » n’a pas cette option"
+
 #: lib/cell-reading.ts
 msgid "“{field}” holds at most {limit} characters"
 msgstr "« {field} » contient au plus {limit} caractères"
+
+#: components/grid/use-range-edits.ts
+msgid "“{field}” is a link: choose its rows in the cell"
+msgstr "« {field} » est un lien : choisissez ses lignes dans la cellule"
+
+#: components/grid/use-range-edits.ts
+msgid "“{field}” is calculated and takes no value"
+msgstr "« {field} » est calculé et ne prend pas de valeur"
 
 #: components/views/form-field.tsx
 msgid "“{field}” is required"
@@ -64,8 +80,20 @@ msgid "“{field}” takes a number, such as {example}"
 msgstr "« {field} » prend un nombre, par exemple {example}"
 
 #: lib/cell-reading.ts
+msgid "“{field}” takes a person of this base"
+msgstr "« {field} » prend une personne de cette base"
+
+#: lib/cell-reading.ts
 msgid "“{field}” takes a web address, such as {example}"
 msgstr "« {field} » prend une adresse web, par exemple {example}"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes a whole number, such as 3"
+msgstr "« {field} » prend un nombre entier, par exemple 3"
+
+#: lib/cell-reading.ts
+msgid "“{field}” takes a yes or a no"
+msgstr "« {field} » prend un oui ou un non"
 
 #: lib/cell-reading.ts
 msgid "“{field}” takes an email address, such as {example}"
@@ -323,20 +351,10 @@ msgstr "{0, plural, one {# base hébergée dans une source} other {# bases hébe
 msgid "{0, plural, one {# base} other {# bases}}"
 msgstr "{0, plural, one {# base} other {# bases}}"
 
-#. placeholder {0}: plan.skipped
-#: components/grid/grid-clipboard.ts
-msgid "{0, plural, one {# cell skipped: incompatible value or computed field} other {# cells skipped: incompatible value or computed field}}"
-msgstr "{0, plural, one {# cellule ignorée : valeur incompatible ou champ calculé} other {# cellules ignorées : valeur incompatible ou champ calculé}}"
-
 #. placeholder {0}: preview.ambiguousDates
 #: components/table/import-page.tsx
 msgid "{0, plural, one {# date can be read in two ways, such as 03/04/2026. A field with its own date format follows it.} other {# dates can be read in two ways, such as 03/04/2026. A field with its own date format follows it.}}"
 msgstr "{0, plural, one {# date peut se lire de deux façons, comme 03/04/2026. Un champ qui a son propre format de date le suit.} other {# dates peuvent se lire de deux façons, comme 03/04/2026. Un champ qui a son propre format de date le suit.}}"
-
-#. placeholder {0}: plan.ambiguousDates
-#: components/grid/grid-clipboard.ts
-msgid "{0, plural, one {# date reads two ways: write it YYYY-MM-DD, or set the field's date format} other {# dates read two ways: write them YYYY-MM-DD, or set the field's date format}}"
-msgstr "{0, plural, one {# date se lit de deux façons : écrivez-la AAAA-MM-JJ, ou réglez le format de date du champ} other {# dates se lisent de deux façons : écrivez-les AAAA-MM-JJ, ou réglez le format de date du champ}}"
 
 #. placeholder {0}: blockedListed.length
 #: components/admin/sources-tab.tsx
@@ -493,11 +511,6 @@ msgstr "{0, plural, one {# ligne de plus n’est pas affichée.} other {# lignes
 msgid "{0, plural, one {# more series is not shown.} other {# more series are not shown.}}"
 msgstr "{0, plural, one {# série de plus n’est pas affichée.} other {# séries de plus ne sont pas affichées.}}"
 
-#. placeholder {0}: plan.ambiguousPoints
-#: components/grid/grid-clipboard.ts
-msgid "{0, plural, one {# number reads two ways with a comma for decimals: write it 1234 or 1,234} other {# numbers read two ways with a comma for decimals: write them 1234 or 1,234}}"
-msgstr "{0, plural, one {# nombre se lit de deux façons avec la virgule décimale : écrivez-le 1234 ou 1,234} other {# nombres se lisent de deux façons avec la virgule décimale : écrivez-les 1234 ou 1,234}}"
-
 #. placeholder {0}: workspace.otherBases
 #: components/shell/workspace-page.tsx
 msgid "{0, plural, one {# other base here is not open to you.} other {# other bases here are not open to you.}}"
@@ -507,6 +520,11 @@ msgstr "{0, plural, one {# autre base de cet espace ne vous est pas ouverte.} ot
 #: components/grid/grid-clipboard.ts
 msgid "{0, plural, one {# pasted value has no place in this view and was not added} other {# pasted values have no place in this view and were not added}}"
 msgstr "{0, plural, one {# valeur collée n’a pas de place dans cette vue et n’a pas été ajoutée} other {# valeurs collées n’ont pas de place dans cette vue et n’ont pas été ajoutées}}"
+
+#. placeholder {0}: refusals.reduce((sum, refusal) => sum + refusal.count, 0)
+#: components/grid/grid-clipboard.ts
+msgid "{0, plural, one {# pasted value was refused: its cell was left as it was} other {# pasted values were refused: their cells were left as they were}}"
+msgstr "{0, plural, one {# valeur collée a été refusée : sa cellule est restée telle quelle} other {# valeurs collées ont été refusées : leurs cellules sont restées telles quelles}}"
 
 #. placeholder {0}: report.peopleDropped
 #: lib/snapshot-report.ts
@@ -652,6 +670,11 @@ msgstr "{0, plural, one {≈ # ligne} other {≈ # lignes}}"
 #: components/history/earlier.tsx
 msgid "{0, plural, one {and # more} other {and # more}}"
 msgstr "{0, plural, one {et # autre} other {et # autres}}"
+
+#. placeholder {0}: refusals.length - REASONS_SAID
+#: components/grid/grid-clipboard.ts
+msgid "{0, plural, one {and # other reason} other {and # other reasons}}"
+msgstr "{0, plural, one {et # autre raison} other {et # autres raisons}}"
 
 #. placeholder {0}: props.count
 #: components/grid/grid-menu.tsx
@@ -1223,6 +1246,10 @@ msgstr "{name} : des exécutions ont été abandonnées après plus de {longest
 #: components/shell/notification-items.ts
 msgid "{name}'s account locked after failed sign-ins"
 msgstr "Compte de {name} verrouillé après des connexions manquées"
+
+#: components/grid/grid-clipboard.ts
+msgid "{others, plural, one {Row {row}, “{value}”, and # more: {reason}} other {Row {row}, “{value}”, and # more: {reason}}}"
+msgstr "{others, plural, one {Ligne {row}, « {value} », et # autre : {reason}} other {Ligne {row}, « {value} », et # autres : {reason}}}"
 
 #: components/admin/admin-overview.tsx
 msgid "{ownerlessCount, plural, one {base without an active owner} other {bases without an active owner}}"
@@ -13158,6 +13185,10 @@ msgstr "Ligne {line}, {field} : « {value} ». {problem}"
 #: components/record/record-panel.tsx
 msgid "Row {number}"
 msgstr "Ligne {number}"
+
+#: components/grid/grid-clipboard.ts
+msgid "Row {row}, “{value}”: {reason}"
+msgstr "Ligne {row}, « {value} » : {reason}"
 
 #: components/admin/trails.tsx
 msgid "Row and field rules"

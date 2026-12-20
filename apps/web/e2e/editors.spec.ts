@@ -887,6 +887,21 @@ test.describe("a list", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByLabel("Row details")).toContainText("Leek");
 
+    // A copy keeps the links of the row it copies: it nests beside it, and
+    // what is under the first one stays there.
+    await line("Apple").focus();
+    await page.keyboard.press("Enter");
+    const details = page.getByLabel("Row details");
+    await expect(details).toContainText("Apple");
+    await details.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Duplicate row" }).click();
+    await expect(line("Apple")).toHaveCount(2);
+    await expect(line("Apple").nth(0)).toHaveAttribute("aria-level", "2");
+    await expect(line("Apple").nth(1)).toHaveAttribute("aria-level", "2");
+    await expect(
+      tree.locator("[role=treeitem][aria-expanded]", { hasText: "Apple" }),
+    ).toHaveCount(1);
+
     expect(blocked).toEqual([]);
   });
 });

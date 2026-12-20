@@ -1,10 +1,11 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { ClipboardEvent } from "react";
+import { useRef, type ClipboardEvent } from "react";
 import { toast } from "sonner";
-import { readingIn } from "../../lib/cell-reading";
+import { readingIn, useRefusedText } from "../../lib/cell-reading";
 import { copyText } from "../../lib/clipboard";
 import type { CatalogColumn, RowItem } from "../../lib/types";
+import { isComputedField, isLinkField } from "../fields/field-meta";
 import { useTable, type CellValue } from "../table/table-context";
 import { copyBuffer } from "./copy-buffer";
 import {
@@ -13,6 +14,7 @@ import {
   parseClipboard,
   pasteWarnings,
   planPaste,
+  type PasteRefusal,
 } from "./grid-clipboard";
 import {
   clearUpdates,
@@ -48,6 +50,9 @@ export function useRangeEdits(input: {
 }) {
   const { t } = useLingui();
   const table = useTable();
+  const refusedText = useRefusedText();
+  /** The notice of the values a paste refused, which stays until closed. */
+  const refusalShown = useRef<string | number | null>(null);
   const { selection, columns, rowCount, rowAt, waitFor, canEdit } = input;
 
   function selectedRows(): RowItem[] {
@@ -222,6 +227,18 @@ export function useRangeEdits(input: {
     return loaded;
   }
 
+  /** Why a field did not take a pasted value. */
+  function whyRefused({ column, refused }: PasteRefusal): string {
+    const field = column.label;
+    if (refused) return refusedText(field, refused, column.fieldType);
+    if (isComputedField(column.fieldType)) {
+      return t`“${field}” is calculated and takes no value`;
+    }
+    return isLinkField(column.fieldType)
+      ? t`“${field}” is a link: choose its rows in the cell`
+      : t`“${field}” can only be read`;
+  }
+
   async function onPaste(event: ClipboardEvent<HTMLDivElement>) {
     const held = selection.getState();
     const { active, editing } = held;
@@ -264,7 +281,18 @@ export function useRangeEdits(input: {
     if (plan.inserts.length > 0) {
       await input.onInsertRows(plan.inserts);
     }
-    for (const warning of pasteWarnings(plan)) toast.warning(warning);
+    // What the paste before could not do gives way to this one's.
+    if (refusalShown.current !== null) toast.dismiss(refusalShown.current);
+    refusalShown.current = null;
+    for (const notice of pasteWarnings(plan, start.r + 1, whyRefused)) {
+      const shown = toast.warning(notice.said, {
+        ...(notice.reasons.length > 0
+          ? { description: notice.reasons.join("\n") }
+          : {}),
+        ...(notice.stays ? { duration: Infinity } : {}),
+      });
+      if (notice.stays) refusalShown.current = shown;
+    }
     // What was pasted becomes the selection.
     selection.updateIfStill(held, {
       anchor: start,

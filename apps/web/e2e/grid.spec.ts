@@ -2006,7 +2006,9 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await clip("x".repeat(4_001));
     await cellOf("name").click();
     await page.keyboard.press("ControlOrMeta+v");
-    await expect(page.getByText(/1 cell skipped/).first()).toBeVisible();
+    await expect(
+      page.getByText(/^Row 1, “x+…”: “Name” holds at most 4000 characters$/),
+    ).toBeVisible();
     expect((await rowById(page, tableId, rowId)).name).toBe("kept");
     await clip("x".repeat(4_000));
     await cellOf("name").click();
@@ -2017,14 +2019,16 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await clip("2.5");
     await cellOf("stars").click();
     await page.keyboard.press("ControlOrMeta+v");
-    await expect(page.getByText(/1 cell skipped/).first()).toBeVisible();
+    await expect(
+      page.getByText(/^Row 1, “2.5”: “stars” takes a whole number/),
+    ).toBeVisible();
     expect((await rowById(page, tableId, rowId)).stars ?? null).toBeNull();
 
     // English is written both ways: a date with two readings is refused.
     await clip("03/04/2026");
     await cellOf("day").click();
     await page.keyboard.press("ControlOrMeta+v");
-    await expect(page.getByText(/1 date reads two ways/).first()).toBeVisible();
+    await expect(page.getByText(/this date reads two ways/)).toBeVisible();
     expect((await rowById(page, tableId, rowId)).day ?? null).toBeNull();
     await clip("13/04/2026");
     await cellOf("day").click();
@@ -2050,7 +2054,8 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await clip("5.678");
     await cellOf("qty").click();
     await page.keyboard.press("ControlOrMeta+v");
-    await expect(page.getByText(/1 nombre se lit/).first()).toBeVisible();
+    const refusal = page.getByText(/^Ligne 1, «\s5\.678\s»\s: .*1234 ou 1,234/);
+    await expect(refusal).toBeVisible();
     expect((await rowById(page, tableId, rowId)).qty).toBe("1.234");
 
     // Typed, it is refused and said; the stored value opens with its comma.
@@ -2060,9 +2065,7 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await expect(editor).toHaveValue("1,234");
     await editor.fill("5.678");
     await page.keyboard.press("Enter");
-    await expect(
-      page.getByText(/Écrivez-le 1234 ou 1,234/).first(),
-    ).toBeVisible();
+    await expect(page.getByText(/Écrivez-le 1234 ou 1,234/)).toHaveCount(2);
     await page.keyboard.press("Escape");
     expect((await rowById(page, tableId, rowId)).qty).toBe("1.234");
 

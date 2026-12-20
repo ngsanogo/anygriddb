@@ -500,6 +500,11 @@
   }
 }
 
+/* A notice that gives reasons writes them one a line. */
+[data-sonner-toast] [data-description] {
+  white-space: pre-line;
+}
+
 /*
  * Toasts (sonner's rich colors) at WCAG AA contrast: its light defaults
  * sit between 3.1:1 and 4.4:1 on their backgrounds; these darker tones of

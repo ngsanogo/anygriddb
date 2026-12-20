@@ -1,7 +1,7 @@
 import { cellValueSchema, MAX_LINKS_WRITTEN } from "@anygriddb/core";
 import { toWriteValue } from "../../lib/format";
 import type { CatalogColumn, RowItem } from "../../lib/types";
-import { isEditableColumn } from "../grid/grid-clipboard";
+import { isEditableColumn, isEditableLink } from "../grid/grid-clipboard";
 import type { CellValue } from "./table-context";
 
 export type CellUpdate = {
@@ -141,23 +141,47 @@ export function linkChange(
   };
 }
 
-/** What a copy of each row holds: the values of its editable fields. */
+/**
+ * A link a copy of the row may hold too. One whose rows each go with one row
+ * only would be taken from the row copied.
+ */
+function isSharedLink(column: CatalogColumn): boolean {
+  const { relation } = column;
+  return (
+    relation !== null &&
+    isEditableLink(column) &&
+    !column.error &&
+    !(relation.kind === "one_to_many" && relation.direction === "inverse")
+  );
+}
+
+/**
+ * What a copy of each row holds: the values of its editable fields, and its
+ * links, but for one that names more rows than a write takes.
+ */
 export function rowCopies(
   rowIds: readonly string[],
   rowsById: ReadonlyMap<string, RowItem>,
   columns: readonly CatalogColumn[],
 ): Array<Record<string, CellValue>> {
   const editable = columns.filter((column) => isEditableColumn(column));
+  const shared = columns.filter((column) => isSharedLink(column));
   return rowIds.flatMap((id) => {
     const row = rowsById.get(id);
     if (!row) return [];
     return [
-      Object.fromEntries(
-        editable.map((column) => [
+      Object.fromEntries([
+        ...editable.map((column) => [
           column.name,
           (row[column.name as keyof RowItem] ?? null) as CellValue,
         ]),
-      ),
+        ...shared.flatMap((column) => {
+          const ids = linkedIds(row[column.name as keyof RowItem]);
+          return ids.length > 0 && ids.length <= MAX_LINKS_WRITTEN
+            ? [[column.name, ids]]
+            : [];
+        }),
+      ]) as Record<string, CellValue>,
     ];
   });
 }

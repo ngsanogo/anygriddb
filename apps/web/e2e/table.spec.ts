@@ -1075,8 +1075,9 @@ test.describe("the grid", () => {
     await expect(page.getByText("1 cell copied")).toBeVisible();
     await amounts.first().click();
     await page.keyboard.press("Control+v");
+    await expect(page.getByText(/1 pasted value was refused/)).toBeVisible();
     await expect(
-      page.getByText("1 cell skipped: incompatible value or computed field"),
+      page.getByText(/^Row 1, “.+”: “.+” takes a number, such as /),
     ).toBeVisible();
     await expect(amounts.first()).toHaveText("1");
 

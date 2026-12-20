@@ -54,7 +54,7 @@ describe("grid clipboard", () => {
       { rowId: "r2", values: { title: "b" } },
     ]);
     expect(plan.inserts).toEqual([{ title: "c", qty: "3" }]);
-    expect(plan.skipped).toBe(2);
+    expect(plan.refusals.map(({ raw }) => raw)).toHaveLength(2);
   });
 
   it("fills a single value across a range and extends number series", () => {
@@ -483,7 +483,7 @@ describe("what a copy keeps of its cells", () => {
     });
     // The text is read, and a file's name is no file: nothing is written.
     expect(plan.updates).toEqual([]);
-    expect(plan.skipped).toBe(1);
+    expect(plan.refusals).toMatchObject([{ count: 1, raw: "a.pdf" }]);
   });
   it("takes a copied checkbox as it was, and an empty cell as empty", () => {
     const done = {
@@ -583,7 +583,10 @@ describe("a paste read in the reader's language", () => {
   });
 
   it("counts it as skipped when nothing says what its comma is", () => {
-    expect(paste("1,234")).toMatchObject({ updates: [], skipped: 1 });
+    expect(paste("1,234")).toMatchObject({
+      updates: [],
+      refusals: [{ count: 1, raw: "1,234" }],
+    });
   });
 });
 
@@ -639,8 +642,7 @@ describe("a paste that reads two ways", () => {
   it("refuses 1.234 in French and says so, and keeps it in English", () => {
     expect(paste("1.234", 0, french)).toMatchObject({
       updates: [],
-      skipped: 1,
-      ambiguousPoints: 1,
+      refusals: [{ refused: { code: "ambiguous_point" }, count: 1 }],
     });
     expect(paste("1.234", 0, english).updates[0]?.values.qty).toBe("1.234");
     expect(paste("1.5", 0, french).updates[0]?.values.qty).toBe("1.5");
@@ -652,8 +654,7 @@ describe("a paste that reads two ways", () => {
     );
     expect(paste("03/04/2026", 1, english)).toMatchObject({
       updates: [],
-      skipped: 1,
-      ambiguousDates: 1,
+      refusals: [{ refused: { code: "ambiguous_date" }, count: 1 }],
     });
     expect(paste("13/04/2026", 1, english).updates[0]?.values.day).toBe(
       "2026-04-13",
@@ -666,47 +667,96 @@ describe("a paste that reads two ways", () => {
 
 describe("what a paste says it could not do", () => {
   i18n.activate("en");
-  const landed = {
-    updates: [],
-    inserts: [],
-    skipped: 0,
-    unplaced: 0,
-    ambiguousDates: 0,
-    ambiguousPoints: 0,
-  };
+  const field = (name: string, fieldType: string) =>
+    ({ name, label: name, fieldType, config: {}, error: null }) as never;
+  const landed = { updates: [], inserts: [], refusals: [], unplaced: 0 };
+  const why = () => "why";
 
   it("says nothing when every value landed", () => {
-    expect(pasteWarnings(landed)).toEqual([]);
+    expect(pasteWarnings(landed, 1, why)).toEqual([]);
   });
 
-  it("says each kind of value it left, with how many", () => {
-    const said = pasteWarnings({
-      ...landed,
-      skipped: 3,
-      ambiguousDates: 1,
-      unplaced: 2,
-    });
-    expect(said).toHaveLength(3);
-    expect(said[0]).toContain("3 cells skipped");
-    expect(said[1]).toContain("1 date reads two ways");
-    expect(said[2]).toContain("2 pasted values have no place");
-  });
-  it("says a number that reads two ways, apart from a date", () => {
-    const said = pasteWarnings({ ...landed, skipped: 1, ambiguousPoints: 2 });
-    expect(said).toHaveLength(2);
-    expect(said[1]).toContain("2 numbers read two ways");
-    const refused = planPaste({
-      matrix: [["many"]],
-      rows: [{ id: "r1" }] as never[],
-      columns: columns.slice(1, 2),
+  it("gathers the refused values by field and reason, the first one shown", () => {
+    const fields = [field("state", "single_select"), field("total", "formula")];
+    const plan = planPaste({
+      matrix: [
+        ["", "1"],
+        ["Urgent", "2"],
+        ["Late", "3"],
+      ],
+      rows: [{ id: "r1" }, { id: "r2" }, { id: "r3" }] as never[],
+      columns: fields,
       startRow: 0,
       startColumn: 0,
       resolveUser: () => undefined,
     });
-    expect(refused).toMatchObject({
-      skipped: 1,
-      ambiguousDates: 0,
-      ambiguousPoints: 0,
+    expect(plan.refusals).toEqual([
+      { column: fields[1], refused: undefined, count: 3, line: 0, raw: "1" },
+      {
+        column: fields[0],
+        refused: { code: "invalid_cell" },
+        count: 2,
+        line: 1,
+        raw: "Urgent",
+      },
+    ]);
+    // The grid numbers rows from 1, and the paste began on the 23rd.
+    expect(pasteWarnings(plan, 23, why)).toEqual([
+      {
+        said: "5 pasted values were refused: their cells were left as they were",
+        reasons: [
+          "Row 23, “1”, and 2 more: why",
+          "Row 24, “Urgent”, and 1 more: why",
+        ],
+        stays: true,
+      },
+    ]);
+  });
+
+  it("leaves by itself when only calculated fields took nothing", () => {
+    const [notice] = pasteWarnings(
+      {
+        ...landed,
+        refusals: [
+          {
+            column: field("total", "formula"),
+            refused: undefined,
+            count: 1,
+            line: 0,
+            raw: "3",
+          },
+        ],
+      },
+      1,
+      why,
+    );
+    expect(notice).toMatchObject({
+      stays: false,
+      reasons: ["Row 1, “3”: why"],
     });
+  });
+
+  it("quotes a long text short, and a few reasons of many", () => {
+    const refusals = Array.from({ length: 6 }, (_, index) => ({
+      column: field(`f${String(index)}`, "number"),
+      refused: { code: "invalid_cell" as const },
+      count: 1,
+      line: 0,
+      raw: `a\n${"b".repeat(80)}`,
+    }));
+    const [notice] = pasteWarnings({ ...landed, refusals }, 1, why);
+    expect(notice?.reasons).toHaveLength(5);
+    expect(notice?.reasons[0]).toBe(`Row 1, “a ${"b".repeat(37)}…”: why`);
+    expect(notice?.reasons[4]).toBe("and 2 other reasons");
+  });
+
+  it("counts apart the values it had no place for", () => {
+    expect(pasteWarnings({ ...landed, unplaced: 2 }, 1, why)).toEqual([
+      {
+        said: "2 pasted values have no place in this view and were not added",
+        reasons: [],
+        stays: false,
+      },
+    ]);
   });
 });

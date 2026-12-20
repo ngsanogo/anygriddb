@@ -161,6 +161,38 @@ describe("rowCopies", () => {
     ]);
   });
 
+  it("keeps the links a copy may share, and takes none from the row copied", () => {
+    const link = (name: string, relation: object, access = "write") => ({
+      name,
+      fieldType: "relation_many_to_many",
+      kind: "relation",
+      access,
+      relation,
+    });
+    const fields = [
+      link("client", { kind: "one_to_many", direction: "forward" }),
+      link("tags", { kind: "many_to_many", direction: "inverse" }),
+      // Each of these rows goes with one order: a copy would take them.
+      link("lines", { kind: "one_to_many", direction: "inverse" }),
+      link("seen", { kind: "many_to_many", direction: "forward" }, "read"),
+      link("none", { kind: "many_to_many", direction: "forward" }),
+      link("crowd", { kind: "many_to_many", direction: "forward" }),
+    ] as unknown as CatalogColumn[];
+    const to = (...ids: string[]) => ids.map((id) => ({ id, label: id }));
+    const order = {
+      id: "o1",
+      client: to("c1"),
+      tags: to("t1", "t2"),
+      lines: to("l1"),
+      seen: to("s1"),
+      none: [],
+      crowd: to(...Array.from({ length: 501 }, (_, n) => `x${String(n)}`)),
+    } as unknown as RowItem;
+    expect(rowCopies(["o1"], new Map([["o1", order]]), fields)).toEqual([
+      { client: ["c1"], tags: ["t1", "t2"] },
+    ]);
+  });
+
   it("skips a row that is not read", () => {
     expect(rowCopies(["r9"], rowsById, columns)).toEqual([]);
   });
