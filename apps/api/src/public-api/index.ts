@@ -22,5 +22,6 @@ export {
   HttpError,
   listQuerySchema,
   type PublicApiDeps,
+  readQuery,
   recordQuerySchema,
 } from "./types.js";
