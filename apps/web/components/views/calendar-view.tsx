@@ -204,7 +204,8 @@ function Event({
       )}
     >
       {time ? (
-        <span className="mr-1 font-medium tabular-nums">{time}</span>
+        // The space is read out, where a margin would join hour and title.
+        <span className="font-medium tabular-nums">{`${time} `}</span>
       ) : null}
       {label}
     </button>
