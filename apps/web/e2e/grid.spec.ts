@@ -466,7 +466,10 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
     .click();
   for (const session of ["Opening keynote", "Hands-on lab", "Closing panel"]) {
     await expect(
-      page.getByRole("button", { name: session, exact: true }),
+      // Each with the hour it starts at.
+      page.getByRole("button", {
+        name: new RegExp(`^\\d+:\\d\\d.* ${session}$`),
+      }),
     ).toBeVisible();
   }
   expect(await accessibilityViolations(page)).toEqual([]);

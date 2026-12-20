@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ENGINE_NAMES } from "../../lib/limits";
 import { sourcesOf } from "../../lib/sources";
 import type { CatalogBase } from "../../lib/types";
+import { tableAddress } from "../../lib/table-address";
 import { ENGINE_MARKS, EngineMark } from "../admin/engine-mark";
 
 /**
@@ -69,10 +70,7 @@ export function SidebarSources({ bases }: { bases: readonly CatalogBase[] }) {
                       <Tooltip content={table.stored}>
                         <Link
                           to="/b/$baseId/t/$tableId/{-$viewId}"
-                          params={{
-                            baseId: table.baseId,
-                            tableId: table.tableId,
-                          }}
+                          params={tableAddress(table.baseId, table.tableId)}
                           className={cn(
                             "flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm hover:bg-muted",
                             params.tableId === table.tableId &&

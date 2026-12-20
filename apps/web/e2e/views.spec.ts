@@ -1335,3 +1335,94 @@ test("a calendar's address is cut only once it is confirmed", async ({
   await expect(address).not.toHaveValue(first);
   expect((await page.request.get(first)).status()).toBe(404);
 });
+
+test.describe("a calendar of hours, and a list of many tables", () => {
+  test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.97" } });
+
+  test("a day reads in its order, the months go by from the keyboard, and the open table is in view", async ({
+    page,
+  }) => {
+    await signUpWithTable(page, "Hour Reader");
+    const tableId = tableIdOf(page);
+    await send(page, "catalog.addColumn", {
+      tableId,
+      name: "starts",
+      label: "Starts",
+      fieldType: "datetime",
+    });
+    // Written out of order, as an agenda fills.
+    const at = (hour: number) =>
+      new Date(
+        `${dayOfThisMonth(16)}T${String(hour).padStart(2, "0")}:30:00`,
+      ).toISOString();
+    await send(page, "rows.insertMany", {
+      tableId,
+      rows: [
+        { name: "Closing", starts: at(17) },
+        { name: "Lunch", starts: at(12) },
+        { name: "Opening", starts: at(9) },
+      ],
+    });
+    await expect(page.getByRole("gridcell", { name: "Lunch" })).toBeVisible();
+    await newView(page, "Calendar");
+    const month = new Intl.DateTimeFormat("en-GB", {
+      month: "long",
+      year: "numeric",
+    }).format(new Date());
+    const events = page
+      .getByRole("group", { name: new RegExp(`\\b16 ${month}$`) })
+      .getByRole("button");
+    await expect(events).toHaveText([
+      /^0?9:30.*Opening$/,
+      /^12:30.*Lunch$/,
+      /^(17:30|5:30).*Closing$/,
+    ]);
+    expect(await accessibilityViolations(page)).toEqual([]);
+
+    // The button pressed stays under the finger while the month is read:
+    // pressed twice, it goes two months on.
+    await page.route("**/trpc/**", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await route.continue();
+    });
+    const next = page.getByRole("button", { name: "Next month" });
+    await next.focus();
+    await page.keyboard.press("Enter");
+    await expect(next).toBeFocused();
+    await page.keyboard.press("Enter");
+    const now = new Date();
+    const later = new Intl.DateTimeFormat("en-GB", {
+      month: "long",
+      year: "numeric",
+    }).format(new Date(now.getFullYear(), now.getMonth() + 2, 1));
+    await expect(page.getByText(later, { exact: true })).toBeVisible();
+    await expect(next).toBeFocused();
+    await page.unrouteAll({ behavior: "wait" });
+
+    // A table opened by its address, far down the list, is shown in it.
+    const baseId = /\/b\/([^/]+)\//.exec(page.url())?.[1] ?? "";
+    for (let number = 1; number <= 40; number += 1) {
+      await send(page, "catalog.createTable", {
+        baseId,
+        name: `sheet_${String(number)}`,
+        columns: [{ name: "name", label: "Name", fieldType: "text" }],
+      });
+    }
+    const calendar = page.url().slice(-36);
+    const bases = page.getByRole("navigation", { name: "Bases" });
+    const last = bases.getByRole("link", { name: "sheet_40", exact: true });
+    await last.click();
+    // It opens on a view of its own, not on the one it was opened from.
+    await expect(page).not.toHaveURL(new RegExp(tableId));
+    await expect(page).toHaveURL(/\/t\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/);
+    await expect(page).not.toHaveURL(new RegExp(`${calendar}$`));
+    await page.reload();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    // A line already in view is left where it is.
+    const above = bases.getByRole("link", { name: "sheet_39", exact: true });
+    const before = await above.boundingBox();
+    await above.click();
+    await expect(above).toHaveAttribute("aria-current", "page");
+    expect((await above.boundingBox())?.y).toBe(before?.y);
+  });
+});

@@ -76,6 +76,14 @@ first.
 - A dashboard cuts days in the reader's time zone, as the grid does. It cut
   them in UTC: a sale late in the evening counted for another day. The
   preview of what a person sees in a table did the same.
+- A calendar of dates with a time writes each row's hour, and orders a day by
+  it, unless the view has a sort of its own.
+- Going from month to month in a calendar, or along a timeline, keeps the
+  buttons in place and the keyboard on the one pressed. The whole view gave
+  way to a waiting page at each step.
+- The navigation shows the line of the table open, however long the list.
+- A table opened from another one's page has an address of its own. It kept
+  the view of the table it was opened from.
 - A pivot table's total line stays over the lines that scroll under it.
 - In a row's panel, a field being edited and a comment being written stay
   with their row. They went on with the next row, and were saved there.

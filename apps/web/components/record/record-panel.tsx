@@ -81,6 +81,7 @@ import { useErrorText } from "../../lib/errors";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, plural } from "@lingui/core/macro";
 import { raw } from "../../lib/known-text";
+import { tableAddress } from "../../lib/table-address";
 
 const SKIP = new Set([
   "id",
@@ -135,7 +136,7 @@ function FieldRow({
     ? (link: { id: string }) =>
         void navigate({
           to: "/b/$baseId/t/$tableId/{-$viewId}",
-          params: { baseId: table.baseId, tableId: target.id },
+          params: tableAddress(table.baseId, target.id),
           search: { row: link.id },
         })
     : undefined;

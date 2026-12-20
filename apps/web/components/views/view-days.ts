@@ -1,3 +1,5 @@
+import type { RowItem } from "../../lib/types";
+
 /**
  * Days as the views that place rows by a date count them, where the
  * reader is: a calendar's month, a timeline's period.
@@ -68,4 +70,16 @@ export function dayToAdd(
   }
   const day = isoDay(today);
   return day >= shown.from && day <= shown.to ? day : shown.from;
+}
+
+/**
+ * A day's rows as a day goes, first hour first. A view with a sort of its
+ * own keeps it, and a field without hours has none to order by.
+ */
+export function inDayOrder(rows: readonly RowItem[], start: string): RowItem[] {
+  const at = (row: RowItem) => {
+    const value = row[start as keyof RowItem];
+    return typeof value === "string" ? Date.parse(value) : Number.NaN;
+  };
+  return [...rows].sort((left, right) => at(left) - at(right));
 }

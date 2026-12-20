@@ -14,7 +14,9 @@ import type { useViewRows } from "./use-view-rows";
  * A view that draws its rows as cards, days, a timeline, a form or a map:
  * every view but the grid, which reads its rows as it scrolls. Each waits
  * for its rows, and says why they could not be read. A form does not wait
- * for a page of rows it does not draw.
+ * for a page of rows it does not draw. A calendar and a timeline read
+ * others at each step through time: they keep their bar, with the button
+ * just pressed in it, and wait inside.
  */
 export function RowViews(props: {
   viewType: string;
@@ -31,6 +33,8 @@ export function RowViews(props: {
   const { view, read } = props;
   const { rows } = read;
   const form = props.viewType === "form";
+  const periods =
+    props.viewType === "calendar" || props.viewType === "timeline";
   if (!form && rows.error) {
     return (
       <RowsError
@@ -40,7 +44,7 @@ export function RowViews(props: {
       />
     );
   }
-  if (!form && rows.loading) {
+  if (!form && !periods && rows.loading) {
     return (
       <Loading className="flex-1 overflow-hidden p-3">
         <SkeletonRows rows={12} columns={6} />
@@ -62,6 +66,7 @@ export function RowViews(props: {
       body = (
         <CalendarView
           {...view}
+          loading={rows.loading}
           month={read.calendarMonth}
           onMonth={read.setCalendarMonth}
           pickedDay={read.pickedDay}
@@ -76,6 +81,7 @@ export function RowViews(props: {
       body = (
         <TimelineView
           {...view}
+          loading={rows.loading}
           focus={read.timelineFocus}
           onFocus={read.setTimelineFocus}
         />

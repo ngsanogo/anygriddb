@@ -88,6 +88,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { useKeyNames } from "../../lib/key-names";
 import { useSnapshotGaps } from "../../lib/snapshot-report";
+import { tableAddress } from "../../lib/table-address";
 
 type CatalogFolder = CatalogBase["folders"][number];
 
@@ -186,7 +187,7 @@ function SidebarTableRow(props: {
         <Table2 className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
         <Link
           to="/b/$baseId/t/$tableId/{-$viewId}"
-          params={{ baseId: base.id, tableId: table.id }}
+          params={tableAddress(base.id, table.id)}
           className="min-w-0 flex-1 truncate"
         >
           {table.name}
@@ -298,6 +299,29 @@ function PinButton(props: {
   );
 }
 
+/** Scrolls a list to the line of the page shown, if the list hides it. */
+function showCurrentLine(list: HTMLElement | null): void {
+  if (!list) return;
+  // The base is current too, and comes before its table.
+  const lines = [
+    ...list.querySelectorAll<HTMLAnchorElement>('a[aria-current="page"]'),
+  ];
+  const current = lines.at(-1);
+  if (!current) return;
+  const { top, bottom } = list.getBoundingClientRect();
+  // A pinned table has two lines: one in view is enough.
+  const seen = lines.some((line) => {
+    const box = line.getBoundingClientRect();
+    return (
+      line.href === current.href &&
+      box.height > 0 &&
+      box.top >= top &&
+      box.bottom <= bottom
+    );
+  });
+  if (!seen) current.scrollIntoView({ block: "center" });
+}
+
 export function Sidebar({
   user,
   mode,
@@ -349,6 +373,13 @@ export function Sidebar({
     // Opened over the page: focus moves into it, as into a dialog.
     if (mode === "open") aside.current?.querySelector("a")?.focus();
   }, [mode]);
+  // A page opened by its address, a link or the palette: its line is
+  // brought into view when the list hides it, and left alone otherwise.
+  const list = useRef<HTMLElement>(null);
+  const known = catalog.data !== undefined;
+  useEffect(() => {
+    if (known) showCurrentLine(list.current);
+  }, [known, params.baseId, params.tableId]);
   useChannel(params.baseId, {
     message: (message) => {
       if (message.type === "catalog") void invalidate();
@@ -456,7 +487,7 @@ export function Sidebar({
                   onClick: () =>
                     void navigate({
                       to: "/b/$baseId/t/$tableId/{-$viewId}",
-                      params: { baseId: base.id, tableId: copy },
+                      params: tableAddress(base.id, copy),
                     }),
                 }
               : undefined,
@@ -544,6 +575,7 @@ export function Sidebar({
         </button>
       ) : null}
       <nav
+        ref={list}
         className="flex-1 overflow-y-auto px-2 py-3"
         aria-label={t`Bases`}
         data-tour-anchor="sidebar"
@@ -582,10 +614,7 @@ export function Sidebar({
                       />
                       <Link
                         to="/b/$baseId/t/$tableId/{-$viewId}"
-                        params={{
-                          baseId: item.base.id,
-                          tableId: item.table.id,
-                        }}
+                        params={tableAddress(item.base.id, item.table.id)}
                         className="min-w-0 flex-1 truncate"
                       >
                         {item.table.name}
@@ -880,7 +909,7 @@ export function Sidebar({
             await invalidate();
             void navigate({
               to: "/b/$baseId/t/$tableId/{-$viewId}",
-              params: { baseId: dialog.base.id, tableId: created.id },
+              params: tableAddress(dialog.base.id, created.id),
             });
           }}
         />

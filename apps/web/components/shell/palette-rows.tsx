@@ -12,6 +12,7 @@ import { Search } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useCatalog } from "../../lib/session";
 import { useTRPC } from "../../lib/trpc";
+import { tableAddress } from "../../lib/table-address";
 
 /** What the server asks of a search: fewer characters match too much. */
 const SEARCH_CHARS = 2;
@@ -118,7 +119,7 @@ export function PaletteResults(props: {
                   props.go(() =>
                     navigate({
                       to: "/b/$baseId/t/$tableId/{-$viewId}",
-                      params: { baseId: hit.baseId, tableId: hit.tableId },
+                      params: tableAddress(hit.baseId, hit.tableId),
                       search: { row: hit.rowId },
                     }),
                   )

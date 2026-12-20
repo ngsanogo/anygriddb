@@ -1,5 +1,5 @@
 import { ownValue } from "@anygriddb/core";
-import { Button, cn, Select } from "@anygriddb/ui";
+import { Button, cn, Loading, Select, SkeletonRows } from "@anygriddb/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -73,6 +73,8 @@ function barField(column: CatalogColumn | undefined): BarField | undefined {
 
 export function TimelineView(
   props: ViewProps & {
+    /** The period's rows are being read: none is drawn, nor said missing. */
+    loading: boolean;
     /** A month inside the period shown. */
     focus: Date;
     onFocus: (focus: Date) => void;
@@ -81,92 +83,20 @@ export function TimelineView(
   const { t } = useLingui();
   const { locale } = useLocale();
   const table = useTable();
-  const titleColumn =
-    typeof props.config.titleColumn === "string"
-      ? props.config.titleColumn
-      : undefined;
-  const title = useRowTitle(titleColumn);
-  const titleFormat = useTitleFormat(titleColumn);
-  // Today, as of when the view opened: the axis does not move as it renders.
-  const [now] = useState(Date.now);
-  // The column of names beside the axis (its own pane: bars never sit under it).
-  const names = namesWidth(useNarrowScreen());
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const namesScrollRef = useRef<HTMLDivElement>(null);
   const dated = props.allColumns.filter(canDateBy);
   // The rows each row comes after, by a link the view chose (ROADMAP 10).
   const links = dependencyColumns(props.allColumns, table.table.id);
   const dependency = dependencyColumn(props.config, links);
   const startColumn = startField(props.config, props.allColumns);
   const endColumn = endField(props.config, props.allColumns);
-  const startName = startColumn?.name;
-  const endName = endColumn?.name;
   const view = props.config as ViewConfig;
   const filtered =
     view.filtersDisabled !== true && (view.filter?.conditions.length ?? 0) > 0;
-  // A bar moves when its start is a date the row holds; its edges move
-  // when its end is one too, another field than the start.
-  const startMoves = props.canEdit ? barField(startColumn) : undefined;
-  const endMoves =
-    startMoves && endName !== startName ? barField(endColumn) : undefined;
-  const drag = startMoves ? { start: startMoves, end: endMoves } : undefined;
   const scale = timelineScale(props.config.timelineScale);
   const period = timelinePeriod(props.focus, scale);
-  // The axis as it shows: its width stretches a short period to fill it,
-  // and its own scrollbar takes height the names must scroll by too, or
-  // the two panes stop short of the last line.
-  const [axisShown, setAxisShown] = useState({ width: 0, bar: 0 });
-  const perDay = dayWidth({
-    least: SCALE[scale],
-    days: period.days,
-    shown: axisShown.width,
-  });
-  // Every row of the period has its line, read as it comes into view.
-  // TanStack Virtual hands back a mutable instance, so the React Compiler
-  // leaves this component as written.
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const virtualizer = useVirtualizer({
-    count: startName ? props.total : 0,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW,
-    overscan: 10,
-  });
-  const lines = virtualizer.getVirtualItems();
-  const first = lines[0]?.index ?? 0;
-  const last = lines.at(-1)?.index ?? 0;
-  const { ensure } = props;
-  useEffect(() => {
-    if (lines.length > 0) ensure(first, last);
-  }, [ensure, first, last, lines.length]);
-  // A period opens on today when it holds it: once its rows are drawn,
-  // and again when the period or the scale changes.
-  const drawn = startName !== undefined && props.total > 0;
-  const periodStart = utcDay(period.first);
-  const todayIn = Math.round((utcDay(new Date(now)) - periodStart) / DAY);
-  useEffect(() => {
-    const axis = scrollRef.current;
-    if (!drawn || !axis) return;
-    axis.scrollLeft = openingScroll({
-      today: todayIn >= 0 && todayIn < period.days ? todayIn : null,
-      perDay,
-      shown: axis.clientWidth,
-    });
-  }, [drawn, periodStart, period.days, todayIn, perDay]);
-  useEffect(() => {
-    const axis = scrollRef.current;
-    if (!drawn || !axis) return;
-    const observer = new ResizeObserver(() =>
-      setAxisShown({
-        width: axis.clientWidth,
-        bar: axis.offsetHeight - axis.clientHeight,
-      }),
-    );
-    observer.observe(axis);
-    return () => observer.disconnect();
-  }, [drawn]);
   // Same setup prompt as the calendar and the kanban: the reason, and a
   // way to add the field when the person may change the schema.
-  if (!startName) {
+  if (!startColumn) {
     return props.allColumns.some(
       (column) => column.kind === "date" || column.kind === "datetime",
     ) ? (
@@ -201,6 +131,188 @@ export function TimelineView(
         : new Intl.DateTimeFormat(intl, { year: "numeric" }).format(
             period.first,
           );
+  const step = (direction: -1 | 1) =>
+    props.onFocus(shiftPeriod(props.focus, scale, direction));
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-1.5">
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={t`Previous period`}
+          onClick={() => step(-1)}
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden />
+        </Button>
+        <span className="min-w-40 text-center text-sm font-medium capitalize">
+          {periodLabel}
+        </span>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={t`Next period`}
+          onClick={() => step(1)}
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden />
+        </Button>
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => props.onFocus(thisMonth())}
+        >
+          {t`Today`}
+        </Button>
+        <ColumnPicker
+          label={t`Start`}
+          value={startColumn.name}
+          columns={dated}
+          onChange={(value) => props.onPatch({ startColumn: value })}
+        />
+        <ColumnPicker
+          label={t`End`}
+          value={endColumn?.name}
+          columns={dated}
+          allowNone
+          onChange={(value) => props.onPatch({ endColumn: value })}
+        />
+        {links.length > 0 ? (
+          <ColumnPicker
+            label={t`Comes after`}
+            value={dependency}
+            columns={links}
+            allowNone
+            onChange={(value) => props.onPatch({ dependencyColumn: value })}
+          />
+        ) : null}
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          {t`Scale`}
+          <Select
+            className="h-7 w-28 text-xs"
+            value={scale}
+            onChange={(event) =>
+              props.onPatch({
+                timelineScale: timelineScale(event.target.value),
+              })
+            }
+          >
+            <option value="day">{t`Month`}</option>
+            <option value="week">{t`Quarter`}</option>
+            <option value="month">{t`Year`}</option>
+          </Select>
+        </label>
+      </div>
+      {props.loading ? (
+        <Loading className="flex-1 overflow-hidden p-3">
+          <SkeletonRows rows={8} columns={4} />
+        </Loading>
+      ) : props.total === 0 ? (
+        <p className="p-6 text-sm text-muted-foreground">
+          {table.search.trim() !== "" || filtered
+            ? t`No row matches this view's filters or search.`
+            : t`No rows in this period.`}
+        </p>
+      ) : (
+        <TimelineLines
+          {...props}
+          startColumn={startColumn}
+          endColumn={endColumn}
+          dependency={dependency}
+          scale={scale}
+          period={period}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The lines of a period, under the bar that chooses it. They are drawn anew
+ * for each period, from the first: what was scrolled was the one before.
+ */
+function TimelineLines(
+  props: ViewProps & {
+    startColumn: CatalogColumn;
+    endColumn: CatalogColumn | undefined;
+    /** The link that says what a row comes after, if the view chose one. */
+    dependency: string | undefined;
+    scale: TimelineScale;
+    period: ReturnType<typeof timelinePeriod>;
+  },
+) {
+  const { locale } = useLocale();
+  const table = useTable();
+  const { startColumn, endColumn, dependency, scale, period } = props;
+  const startName = startColumn.name;
+  const endName = endColumn?.name;
+  const titleColumn =
+    typeof props.config.titleColumn === "string"
+      ? props.config.titleColumn
+      : undefined;
+  const title = useRowTitle(titleColumn);
+  const titleFormat = useTitleFormat(titleColumn);
+  // Today, as of when the view opened: the axis does not move as it renders.
+  const [now] = useState(Date.now);
+  // The column of names beside the axis (its own pane: bars never sit under it).
+  const names = namesWidth(useNarrowScreen());
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const namesScrollRef = useRef<HTMLDivElement>(null);
+  // A bar moves when its start is a date the row holds; its edges move
+  // when its end is one too, another field than the start.
+  const startMoves = props.canEdit ? barField(startColumn) : undefined;
+  const endMoves =
+    startMoves && endName !== startName ? barField(endColumn) : undefined;
+  const drag = startMoves ? { start: startMoves, end: endMoves } : undefined;
+  // The axis as it shows: its width stretches a short period to fill it,
+  // and its own scrollbar takes height the names must scroll by too, or
+  // the two panes stop short of the last line.
+  const [axisShown, setAxisShown] = useState({ width: 0, bar: 0 });
+  const perDay = dayWidth({
+    least: SCALE[scale],
+    days: period.days,
+    shown: axisShown.width,
+  });
+  // Every row of the period has its line, read as it comes into view.
+  // TanStack Virtual hands back a mutable instance, so the React Compiler
+  // leaves this component as written.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: props.total,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW,
+    overscan: 10,
+  });
+  const lines = virtualizer.getVirtualItems();
+  const first = lines[0]?.index ?? 0;
+  const last = lines.at(-1)?.index ?? 0;
+  const { ensure } = props;
+  useEffect(() => {
+    if (lines.length > 0) ensure(first, last);
+  }, [ensure, first, last, lines.length]);
+  // A period opens on today when it holds it.
+  const periodStart = utcDay(period.first);
+  const todayIn = Math.round((utcDay(new Date(now)) - periodStart) / DAY);
+  useEffect(() => {
+    const axis = scrollRef.current;
+    if (!axis) return;
+    axis.scrollLeft = openingScroll({
+      today: todayIn >= 0 && todayIn < period.days ? todayIn : null,
+      perDay,
+      shown: axis.clientWidth,
+    });
+  }, [periodStart, period.days, todayIn, perDay]);
+  useEffect(() => {
+    const axis = scrollRef.current;
+    if (!axis) return;
+    const observer = new ResizeObserver(() =>
+      setAxisShown({
+        width: axis.clientWidth,
+        bar: axis.offsetHeight - axis.clientHeight,
+      }),
+    );
+    observer.observe(axis);
+    return () => observer.disconnect();
+  }, []);
+  const intl = intlLocale(locale);
   const min = periodStart;
   const max = min + period.days * DAY;
   const width = period.days * perDay;
@@ -259,233 +371,150 @@ export function TimelineView(
       title(earlier.row),
     ]);
   }
-  const step = (direction: -1 | 1) =>
-    props.onFocus(shiftPeriod(props.focus, scale, direction));
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-1.5">
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={t`Previous period`}
-          onClick={() => step(-1)}
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden />
-        </Button>
-        <span className="min-w-40 text-center text-sm font-medium capitalize">
-          {periodLabel}
-        </span>
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={t`Next period`}
-          onClick={() => step(1)}
-        >
-          <ChevronRight className="h-4 w-4" aria-hidden />
-        </Button>
-        <Button
-          size="xs"
-          variant="outline"
-          onClick={() => props.onFocus(thisMonth())}
-        >
-          {t`Today`}
-        </Button>
-        <ColumnPicker
-          label={t`Start`}
-          value={startName}
-          columns={dated}
-          onChange={(value) => props.onPatch({ startColumn: value })}
-        />
-        <ColumnPicker
-          label={t`End`}
-          value={endName}
-          columns={dated}
-          allowNone
-          onChange={(value) => props.onPatch({ endColumn: value })}
-        />
-        {links.length > 0 ? (
-          <ColumnPicker
-            label={t`Comes after`}
-            value={dependency}
-            columns={links}
-            allowNone
-            onChange={(value) => props.onPatch({ dependencyColumn: value })}
-          />
-        ) : null}
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          {t`Scale`}
-          <Select
-            className="h-7 w-28 text-xs"
-            value={scale}
-            onChange={(event) =>
-              props.onPatch({
-                timelineScale: timelineScale(event.target.value),
-              })
-            }
-          >
-            <option value="day">{t`Month`}</option>
-            <option value="week">{t`Quarter`}</option>
-            <option value="month">{t`Year`}</option>
-          </Select>
-        </label>
-      </div>
-      {props.total === 0 ? (
-        <p className="p-6 text-sm text-muted-foreground">
-          {table.search.trim() !== "" || filtered
-            ? t`No row matches this view's filters or search.`
-            : t`No rows in this period.`}
-        </p>
-      ) : (
-        <div className={cn(VIEW_BODY, "flex overflow-hidden")}>
-          <div
-            ref={namesScrollRef}
-            className="shrink-0 overflow-x-hidden overflow-y-auto border-r border-border bg-card [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            style={{ width: names }}
-            onScroll={(event) => {
-              const axis = scrollRef.current;
-              if (axis && axis.scrollTop !== event.currentTarget.scrollTop) {
-                axis.scrollTop = event.currentTarget.scrollTop;
-              }
-            }}
-          >
-            <div
-              className="relative"
-              style={{ height: height + axisShown.bar }}
-            >
-              <div className="sticky top-0 z-sticky h-8 border-b border-border bg-card" />
-              {lines.map((line) => {
-                const row = props.rowAt(line.index);
-                return (
-                  <div
-                    key={line.key}
-                    className="absolute left-0 w-full"
-                    style={{ top: HEADER + line.start, height: ROW }}
-                  >
-                    {row ? (
-                      <button
-                        type="button"
-                        onClick={() => table.openRecord(row.id)}
-                        className={cn(
-                          "block h-full w-full truncate border-b border-border px-3 text-left text-sm hover:bg-muted",
-                          titleFormat(row),
-                        )}
-                      >
-                        {title(row)}
-                      </button>
-                    ) : (
-                      <span
-                        aria-hidden
-                        className="m-3 block h-3 w-2/3 animate-pulse rounded-sm bg-muted"
-                      />
+    <div className={cn(VIEW_BODY, "flex overflow-hidden")}>
+      <div
+        ref={namesScrollRef}
+        className="shrink-0 overflow-x-hidden overflow-y-auto border-r border-border bg-card [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ width: names }}
+        onScroll={(event) => {
+          const axis = scrollRef.current;
+          if (axis && axis.scrollTop !== event.currentTarget.scrollTop) {
+            axis.scrollTop = event.currentTarget.scrollTop;
+          }
+        }}
+      >
+        <div className="relative" style={{ height: height + axisShown.bar }}>
+          <div className="sticky top-0 z-sticky h-8 border-b border-border bg-card" />
+          {lines.map((line) => {
+            const row = props.rowAt(line.index);
+            return (
+              <div
+                key={line.key}
+                className="absolute left-0 w-full"
+                style={{ top: HEADER + line.start, height: ROW }}
+              >
+                {row ? (
+                  <button
+                    type="button"
+                    onClick={() => table.openRecord(row.id)}
+                    className={cn(
+                      "block h-full w-full truncate border-b border-border px-3 text-left text-sm hover:bg-muted",
+                      titleFormat(row),
                     )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-          <div
-            ref={scrollRef}
-            className="min-h-0 flex-1 overflow-auto"
-            onScroll={(event) => {
-              const namesPane = namesScrollRef.current;
-              if (
-                namesPane &&
-                namesPane.scrollTop !== event.currentTarget.scrollTop
-              ) {
-                namesPane.scrollTop = event.currentTarget.scrollTop;
-              }
-            }}
-          >
-            <div className="relative" style={{ width, height }}>
-              <div className="sticky top-0 z-sticky h-8 border-b border-border bg-muted">
-                {ticks.map((tick) => (
+                  >
+                    {title(row)}
+                  </button>
+                ) : (
                   <span
-                    key={tick.left}
-                    className="absolute top-1.5 border-l border-border text-xs text-muted-foreground capitalize"
-                    style={{ left: tick.left, width: tick.width }}
-                  >
-                    {/* A month longer than the screen keeps its name in sight. */}
-                    <span className="sticky left-0 inline-block pl-1">
-                      {tick.label}
-                    </span>
-                  </span>
-                ))}
+                    aria-hidden
+                    className="m-3 block h-3 w-2/3 animate-pulse rounded-sm bg-muted"
+                  />
+                )}
               </div>
-              {arrows.length > 0 ? (
-                <svg
-                  aria-hidden
-                  className="pointer-events-none absolute top-0 left-0 z-lifted overflow-visible"
-                  width={width}
-                  height={height}
-                >
-                  {arrows.map((arrow) => (
-                    <g key={arrow.key}>
-                      <path
-                        d={arrowPath(arrow)}
-                        fill="none"
-                        strokeWidth={arrow.early ? 2 : 1.5}
-                        className={
-                          arrow.early
-                            ? "stroke-danger"
-                            : "stroke-muted-foreground"
-                        }
-                      />
-                      <path
-                        d={arrowHead(arrow)}
-                        className={
-                          arrow.early ? "fill-danger" : "fill-muted-foreground"
-                        }
-                      />
-                    </g>
-                  ))}
-                </svg>
-              ) : null}
-              {today >= min && today < max ? (
-                <div
-                  className="absolute top-8 bottom-0 w-px bg-primary opacity-60"
-                  style={{ left: ((today - min) / DAY) * perDay }}
-                  aria-hidden
-                />
-              ) : null}
-              {lines.map((line) => {
-                const row = props.rowAt(line.index);
-                return (
-                  <div
-                    key={line.key}
-                    className="absolute left-0 w-full border-b border-border/60"
-                    style={{ top: HEADER + line.start, height: ROW }}
-                  >
-                    {row ? (
-                      <Bar
-                        row={row}
-                        label={title(row)}
-                        format={titleFormat(row)}
-                        after={predecessorsOf(row, dependency).map(
-                          (item) => item.label,
-                        )}
-                        early={earlyAfter.get(row.id) ?? []}
-                        startName={startName}
-                        endName={endName}
-                        min={min}
-                        max={max}
-                        perDay={perDay}
-                        tint={props.tintOf?.(row)}
-                        onOpen={() => table.openRecord(row.id)}
-                        drag={drag}
-                        onMove={async (values, seen) => {
-                          await table.updateCells([
-                            { rowId: row.id, values, seen },
-                          ]);
-                        }}
-                      />
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+            );
+          })}
         </div>
-      )}
+      </div>
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-auto"
+        onScroll={(event) => {
+          const namesPane = namesScrollRef.current;
+          if (
+            namesPane &&
+            namesPane.scrollTop !== event.currentTarget.scrollTop
+          ) {
+            namesPane.scrollTop = event.currentTarget.scrollTop;
+          }
+        }}
+      >
+        <div className="relative" style={{ width, height }}>
+          <div className="sticky top-0 z-sticky h-8 border-b border-border bg-muted">
+            {ticks.map((tick) => (
+              <span
+                key={tick.left}
+                className="absolute top-1.5 border-l border-border text-xs text-muted-foreground capitalize"
+                style={{ left: tick.left, width: tick.width }}
+              >
+                {/* A month longer than the screen keeps its name in sight. */}
+                <span className="sticky left-0 inline-block pl-1">
+                  {tick.label}
+                </span>
+              </span>
+            ))}
+          </div>
+          {arrows.length > 0 ? (
+            <svg
+              aria-hidden
+              className="pointer-events-none absolute top-0 left-0 z-lifted overflow-visible"
+              width={width}
+              height={height}
+            >
+              {arrows.map((arrow) => (
+                <g key={arrow.key}>
+                  <path
+                    d={arrowPath(arrow)}
+                    fill="none"
+                    strokeWidth={arrow.early ? 2 : 1.5}
+                    className={
+                      arrow.early ? "stroke-danger" : "stroke-muted-foreground"
+                    }
+                  />
+                  <path
+                    d={arrowHead(arrow)}
+                    className={
+                      arrow.early ? "fill-danger" : "fill-muted-foreground"
+                    }
+                  />
+                </g>
+              ))}
+            </svg>
+          ) : null}
+          {today >= min && today < max ? (
+            <div
+              className="absolute top-8 bottom-0 w-px bg-primary opacity-60"
+              style={{ left: ((today - min) / DAY) * perDay }}
+              aria-hidden
+            />
+          ) : null}
+          {lines.map((line) => {
+            const row = props.rowAt(line.index);
+            return (
+              <div
+                key={line.key}
+                className="absolute left-0 w-full border-b border-border/60"
+                style={{ top: HEADER + line.start, height: ROW }}
+              >
+                {row ? (
+                  <Bar
+                    row={row}
+                    label={title(row)}
+                    format={titleFormat(row)}
+                    after={predecessorsOf(row, dependency).map(
+                      (item) => item.label,
+                    )}
+                    early={earlyAfter.get(row.id) ?? []}
+                    startName={startName}
+                    endName={endName}
+                    min={min}
+                    max={max}
+                    perDay={perDay}
+                    tint={props.tintOf?.(row)}
+                    onOpen={() => table.openRecord(row.id)}
+                    drag={drag}
+                    onMove={async (values, seen) => {
+                      await table.updateCells([
+                        { rowId: row.id, values, seen },
+                      ]);
+                    }}
+                  />
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

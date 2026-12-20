@@ -21,6 +21,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useCatalog } from "../../lib/session";
 import { useTheme } from "../../lib/theme";
+import { tableAddress } from "../../lib/table-address";
 import { useLingui } from "@lingui/react/macro";
 import { useAdminSections } from "../admin/admin-sections";
 import { PaletteResults } from "./palette-rows";
@@ -130,7 +131,7 @@ export function CommandPalette() {
                       go(() =>
                         navigate({
                           to: "/b/$baseId/t/$tableId/{-$viewId}",
-                          params: { baseId: base.id, tableId: table.id },
+                          params: tableAddress(base.id, table.id),
                         }),
                       )
                     }
