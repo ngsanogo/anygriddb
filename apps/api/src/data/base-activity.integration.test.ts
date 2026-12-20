@@ -6,6 +6,7 @@
  */
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
 import { createTestDatabase } from "../test-database.js";
@@ -49,19 +50,96 @@ describe("a base's activity", () => {
       source: "test",
     };
     return {
-      insert: (values: Record<string, string>) =>
-        insertRows(db, engine, context, [values]),
+      insert: (...values: Array<Record<string, string>>) =>
+        insertRows(db, engine, context, values),
       update: (rowId: string, values: Record<string, string>) =>
         updateRows(db, engine, context, [{ rowId, values }]),
     };
   }
 
-  async function read(userId: string, before?: string, limit = 50) {
+  async function read(
+    userId: string,
+    before?: string,
+    limit = 50,
+    base = baseId,
+  ) {
     return baseActivity(
       db,
       { userId, bindings: await loadBindings(db, userId) },
-      { baseId, limit, ...(before ? { before } : {}) },
+      { baseId: base, limit, ...(before ? { before } : {}) },
     );
+  }
+
+  /**
+   * Edits as the trail keeps them, a tenth of a second apart from the start of a
+   * minute still to come: what is written here never falls on either side of one.
+   */
+  async function edited(
+    tableId: string,
+    start: { minute: number; tenth?: number },
+    rowIds: readonly string[],
+    values: (index: number) => [old: object, now: object],
+  ) {
+    const edits = rowIds.map((rowId, index) => {
+      const [old, now] = values(index);
+      return { rowId, old, now, tenth: (start.tenth ?? 0) + index };
+    });
+    await sql`
+      insert into audit_events
+        (occurred_at, user_id, action, table_id, record_id, old_value, new_value)
+      select date_trunc('minute', now()) + make_interval(
+          mins => ${start.minute}, secs => (e.value ->> 'tenth')::float / 10),
+        ${owner}::uuid, 'update', ${tableId}::uuid,
+        (e.value ->> 'rowId')::uuid, e.value -> 'old', e.value -> 'now'
+      from jsonb_array_elements(${JSON.stringify(edits)}::jsonb) as e(value)
+    `.execute(db);
+  }
+
+  /** A base of its own with a table of seven rows, named "Row 0" and on. */
+  async function sevenRows(name: string) {
+    const base = (await insertBase(db, owner, { name })).id;
+    const { id } = await insertTable(db, owner, {
+      baseId: base,
+      name,
+      columns: [
+        { name: "name", label: "Name", fieldType: "text" },
+        { name: "cost", label: "Cost", fieldType: "text" },
+      ],
+    });
+    const rows = await (
+      await write(id)
+    ).insert(
+      ...Array.from({ length: 7 }, (_, index) => ({ name: `Row ${index}` })),
+    );
+    return { base, id, rows };
+  }
+
+  /** A table made since, which Ada edits without seeing its cost. */
+  async function tableWithCost(name: string): Promise<string> {
+    const { id } = await insertTable(db, owner, {
+      baseId,
+      name,
+      columns: [
+        { name: "name", label: "Name", fieldType: "text" },
+        { name: "cost", label: "Cost", fieldType: "text" },
+      ],
+    });
+    await withAudit(db, { userId: owner }, (tx) =>
+      tx
+        .insertInto("attributions")
+        .values({ userId: ada, role: "editor", scope: "table", scopeId: id })
+        .execute(),
+    );
+    await narrowOn(db, owner, {
+      tableId: id,
+      userId: ada,
+      rowFilter: null,
+      columns: [
+        { column: "name", access: "write" },
+        { column: "cost", access: "hide" },
+      ],
+    });
+    return id;
   }
 
   beforeAll(async () => {
@@ -202,6 +280,164 @@ describe("a base's activity", () => {
       before = read2.next;
     }
     expect(pages).toEqual(all);
+  });
+
+  it("names one row edited many times in a minute, and what changed of it", async () => {
+    const { base, id, rows } = await sevenRows("Filled in");
+    const [only = ""] = rows;
+    await edited(id, { minute: 2 }, Array<string>(7).fill(only), (index) =>
+      index % 2
+        ? [
+            { name: "Row 0", cost: "1" },
+            { name: "Row 0", cost: String(index) },
+          ]
+        : [{ name: "Row 0" }, { name: `Row 0.${index}` }],
+    );
+    // Counted in the database for a page of one, read whole for the other.
+    for (const limit of [1, 100]) {
+      const { events } = await read(owner, undefined, limit, base);
+      expect(events[0]).toMatchObject({
+        kind: "row_changed",
+        count: 1,
+        rowId: only,
+        row: "Row 0",
+        fields: ["Name", "Cost"],
+      });
+    }
+  });
+
+  it("tells rows moved by hand apart from rows changed", async () => {
+    const { base, id, rows } = await sevenRows("Moved");
+    await edited(id, { minute: 2 }, rows, (index) => [
+      { name: `Row ${index}`, ag_position: index },
+      { name: `Row ${index}`, ag_position: index + 10 },
+    ]);
+    await edited(id, { minute: 2, tenth: 10 }, rows.slice(0, 1), () => [
+      { name: "Row 0" },
+      { name: "Row zero" },
+    ]);
+    for (const limit of [2, 100]) {
+      const { events } = await read(owner, undefined, limit, base);
+      expect(
+        events.slice(0, 2).map((event) => [event.kind, event.count]),
+      ).toEqual([
+        ["row_changed", 1],
+        ["row_moved", 7],
+      ]);
+    }
+  });
+
+  it("loses no edit when a minute turns into a burst between two pages", async () => {
+    const { base, id, rows } = await sevenRows("Growing");
+    const renamed = (index: number): [object, object] => [
+      { name: `Row ${index}` },
+      { name: `Line ${index}` },
+    ];
+    await edited(id, { minute: 2 }, rows.slice(0, 5), renamed);
+    const first = await read(owner, undefined, 2, base);
+    expect(first.events.map((event) => event.rowId)).toEqual([
+      rows[4],
+      rows[3],
+    ]);
+    await edited(id, { minute: 2, tenth: 5 }, rows.slice(5), renamed);
+    const second = await read(owner, first.next ?? "", 2, base);
+    expect(second.events.map((event) => [event.kind, event.count])).toEqual([
+      ["row_changed", 7],
+      ["row_added", 7],
+    ]);
+    // A burst already told is not told again for having grown.
+    const told = await read(owner, undefined, 1, base);
+    expect(told.events).toMatchObject([{ kind: "row_changed", count: 7 }]);
+    await edited(id, { minute: 2, tenth: 7 }, rows, renamed);
+    const after = await read(owner, told.next ?? "", 1, base);
+    expect(after.events).toMatchObject([{ kind: "row_added", count: 7 }]);
+  });
+
+  it("tells a burst on one line, with the number of rows the reader may know of", async () => {
+    const bulk = await tableWithCost("Bulk");
+    const rows = await write(bulk);
+    const made = await rows.insert(
+      ...Array.from({ length: 400 }, (_, index) => ({ name: `Row ${index}` })),
+    );
+    await addColumn(db, owner, bulk, { label: "Last", fieldType: "text" });
+    await edited(bulk, { minute: 2 }, made.slice(0, 300), (index) => [
+      { name: `Row ${index}`, cost: "0" },
+      { name: `Row ${index}`, cost: "1" },
+    ]);
+    await edited(bulk, { minute: 2, tenth: 300 }, made.slice(0, 7), () => [
+      { name: "Row" },
+      { name: "Same" },
+    ]);
+    await edited(bulk, { minute: 2, tenth: 310 }, made.slice(0, 5), () => [
+      { name: "Same" },
+      { name: "Other" },
+    ]);
+    const told = async (userId: string, limit: number) => {
+      const lines: Array<[string, number]> = [];
+      let before: string | undefined;
+      for (let page = 0; page < 60; page += 1) {
+        const { events, next } = await read(userId, before, limit);
+        expect(events.length).toBeLessThanOrEqual(limit);
+        for (const event of events) {
+          if (event.tableId !== bulk) continue;
+          lines.push([event.kind, event.count]);
+          // One row has its name and its link; many have neither.
+          expect(event.rowId === null).toBe(
+            event.count > 1 || !event.kind.startsWith("row_"),
+          );
+        }
+        if (!next) break;
+        before = next;
+      }
+      return lines;
+    };
+    // A page of 50 counts the minute; one of 200 holds it whole: both say
+    // the same, and so do pages of one line each.
+    for (const limit of [1, 50, 100]) {
+      expect(await told(owner, limit)).toEqual([
+        // However many times each was changed.
+        ["row_changed", 300],
+        ["field_added", 1],
+        ["row_added", 400],
+        ["table_added", 1],
+      ]);
+      // The 300 edits of the field kept from Ada are not told, nor counted.
+      expect(await told(ada, limit)).toEqual([
+        ["row_changed", 7],
+        ["row_added", 400],
+        ["table_added", 1],
+      ]);
+    }
+  });
+
+  it("goes on past what tells the reader nothing, and ends", async () => {
+    const quiet = await tableWithCost("Quiet");
+    const rows = await write(quiet);
+    const [only] = await rows.insert({ name: "Only" });
+    if (!only) throw new Error("no row");
+    // Twenty minutes of edits of the field kept from them, one a minute.
+    await sql`
+      insert into audit_events
+        (occurred_at, user_id, action, table_id, record_id, old_value, new_value)
+      select now() + make_interval(mins => i), ${owner}::uuid, 'update',
+        ${quiet}::uuid, ${only}::uuid,
+        jsonb_build_object('name', 'Only', 'cost', i::text),
+        jsonb_build_object('name', 'Only', 'cost', (i + 1)::text)
+      from generate_series(1, 20) as i`.execute(db);
+    const seen: string[] = [];
+    let before: string | undefined;
+    let pages = 0;
+    for (; pages < 60; pages += 1) {
+      const { events, next } = await read(ada, before, 1);
+      seen.push(...events.map((event) => event.id));
+      if (!next) break;
+      expect(next).not.toBe(before);
+      before = next;
+    }
+    expect(pages).toBeLessThan(60);
+    expect(seen).toEqual(
+      (await read(ada, undefined, 100)).events.map((event) => event.id),
+    );
   });
 
   it("tells a field sent to the trash, brought back and renamed, by its name then", async () => {

@@ -881,6 +881,10 @@ msgstr "{count, plural, one {# link was not put back: the row on its other side 
 msgid "{count, plural, one {# role} other {# roles}}"
 msgstr "{count, plural, one {# role} other {# roles}}"
 
+#: components/shell/base-activity.tsx
+msgid "{count, plural, one {# row} other {# rows}}"
+msgstr "{count, plural, one {# row} other {# rows}}"
+
 #: components/admin/sources-tab.tsx
 msgid "{count, plural, one {# table added to {base}} other {# tables added to {base}}}"
 msgstr "{count, plural, one {# table added to {base}} other {# tables added to {base}}}"
@@ -1099,6 +1103,10 @@ msgid "{name} added “{row}” to {table}"
 msgstr "{name} added “{row}” to {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} added {rows} to {table}"
+msgstr "{name} added {rows} to {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} added a row to {table}"
 msgstr "{name} added a row to {table}"
 
@@ -1144,6 +1152,10 @@ msgid "{name} changed {fields} of a row in {table}"
 msgstr "{name} changed {fields} of a row in {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} changed {rows} in {table}"
+msgstr "{name} changed {rows} in {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} changed the field {field} in {table}"
 msgstr "{name} changed the field {field} in {table}"
 
@@ -1154,6 +1166,10 @@ msgstr "{name} created the table {table}"
 #: components/shell/base-activity.tsx
 msgid "{name} deleted “{row}” from {table}"
 msgstr "{name} deleted “{row}” from {table}"
+
+#: components/shell/base-activity.tsx
+msgid "{name} deleted {rows} from {table}"
+msgstr "{name} deleted {rows} from {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} deleted a row from {table}"
@@ -1184,12 +1200,20 @@ msgid "{name} locked “{row}” in {table}"
 msgstr "{name} locked “{row}” in {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} locked {rows} in {table}"
+msgstr "{name} locked {rows} in {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} locked a row in {table}"
 msgstr "{name} locked a row in {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} moved “{row}” in {table}"
 msgstr "{name} moved “{row}” in {table}"
+
+#: components/shell/base-activity.tsx
+msgid "{name} moved {rows} in {table}"
+msgstr "{name} moved {rows} in {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} moved a row in {table}"
@@ -1224,6 +1248,10 @@ msgid "{name} signed “{row}” in {table}"
 msgstr "{name} signed “{row}” in {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} signed {rows} in {table}"
+msgstr "{name} signed {rows} in {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} signed a row in {table}"
 msgstr "{name} signed a row in {table}"
 
@@ -1232,12 +1260,20 @@ msgid "{name} submitted “{row}” for review in {table}"
 msgstr "{name} submitted “{row}” for review in {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} submitted {rows} for review in {table}"
+msgstr "{name} submitted {rows} for review in {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} submitted a row for review in {table}"
 msgstr "{name} submitted a row for review in {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} unlocked “{row}” in {table}"
 msgstr "{name} unlocked “{row}” in {table}"
+
+#: components/shell/base-activity.tsx
+msgid "{name} unlocked {rows} in {table}"
+msgstr "{name} unlocked {rows} in {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} unlocked a row in {table}"
@@ -11006,6 +11042,10 @@ msgstr "Nothing needs your attention."
 #: components/admin/base-admin-page.tsx
 msgid "Nothing of this base can be read from outside it."
 msgstr "Nothing of this base can be read from outside it."
+
+#: components/shell/base-activity.tsx
+msgid "Nothing older."
+msgstr "Nothing older."
 
 #: components/admin/accesses-tab.tsx
 msgid "Nothing reaches this instance without a session."
