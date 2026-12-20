@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   changesSearchSchema,
   nextChanges,
+  nextSignIns,
   signInSearchSchema,
   toggleChangesDir,
   toggleSignInDir,
@@ -34,6 +35,17 @@ describe("a trail's address", () => {
     });
     expect(signInSearchSchema.parse({ action: "purged" })).toEqual({});
     expect(signInSearchSchema.parse({ action: "nope" })).toEqual({});
+  });
+
+  it("keeps one account's events through the other filters, until all are asked for", () => {
+    const user = "01a20eab-d2d2-7a3f-8569-9dc74a139929";
+    expect(signInSearchSchema.parse({ user })).toEqual({ user });
+    expect(signInSearchSchema.parse({ user: "someone" })).toEqual({});
+    expect(nextSignIns({ user }, { action: "login_failure" })).toEqual({
+      user,
+      action: "login_failure",
+    });
+    expect(nextSignIns({ user }, { user: undefined })).toEqual({});
   });
 
   it("leaves newest-first out of the address, and turns it round", () => {

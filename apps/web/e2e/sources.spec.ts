@@ -208,6 +208,10 @@ test("an administrator shows a client's tables in a base, read where they live",
     await expect(grid.getByRole("gridcell", { name: /^amount: / })).toHaveCount(
       3,
     );
+    // Only read until an administrator allows more: said beside its name.
+    await expect(
+      page.getByRole("button", { name: /public\.invoices.*Read only/ }),
+    ).toBeVisible();
     // Exact numbers, as the client holds them (ADR 0023).
     await expect(
       grid.getByRole("gridcell", {
@@ -527,6 +531,82 @@ test("an administrator keeps a new base's tables in a client's database", async 
     await purge.getByRole("button", { name: "Delete permanently" }).click();
     await expect.poll(() => schemas(schema), { timeout: 30_000 }).toBe(0);
     expect(blocked).toEqual([]);
+  } finally {
+    await control.query(`drop database if exists ${database} with (force)`);
+    await control.query(`drop role if exists ${account}`);
+    await control.end();
+  }
+});
+
+test("a source of many tables is searched, and what was ticked is kept", async ({
+  page,
+}) => {
+  const stamp = uniqueStamp();
+  const database = `e2e_many_${stamp}`;
+  const account = `e2e_many_${stamp}`;
+  const password = "reader-password-e2e";
+  const server = new URL(controlUrl);
+  const control = new pg.Client({ connectionString: controlUrl });
+  await control.connect();
+  try {
+    await control.query(`create role ${account} login password '${password}'`);
+    await control.query(`create database ${database}`);
+    const manyUrl = new URL(controlUrl);
+    manyUrl.pathname = `/${database}`;
+    const many = new pg.Client({ connectionString: manyUrl.toString() });
+    await many.connect();
+    for (let n = 1; n <= 40; n += 1) {
+      const name = `sheet_${String(n).padStart(2, "0")}`;
+      await many.query(
+        `create table ${name} (id int primary key); grant select on ${name} to ${account}`,
+      );
+    }
+    await many.end();
+
+    const { email } = await signUpWithTable(page, "Admin Many");
+    await control.query(MAKE_ADMINISTRATOR, [email]);
+    await page.goto("/admin/sources/new");
+    const connection = page.getByRole("main");
+    for (const [label, value] of [
+      ["Name", `Many ${stamp}`],
+      ["Database", database],
+      ["Host", server.hostname],
+      ["Port", server.port],
+      ["Account", account],
+      ["Password", password],
+    ] as const) {
+      await connection.getByLabel(label, { exact: true }).fill(value);
+    }
+    await connection
+      .getByRole("checkbox", { name: /Allow an unencrypted connection/ })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Connect without encryption?" })
+      .getByRole("button", { name: "Connect without encryption" })
+      .click();
+    await connection.getByRole("button", { name: "Save" }).click();
+    await proveItIsYou(page);
+    await page
+      .getByRole("row", { name: new RegExp(`Many ${stamp}`) })
+      .getByRole("button", { name: "Tables" })
+      .click();
+    const dialog = page.getByRole("dialog");
+    // The button is in view over a list longer than the dialog.
+    const expose = dialog.getByRole("button", { name: /^Expose \d+ table/ });
+    await expect(expose).toBeInViewport({ ratio: 1 });
+    await dialog.getByLabel("Expose public.sheet_02").check();
+    const search = dialog.getByLabel("Find a table by its schema or name");
+    await search.fill("sheet_39");
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByLabel("Expose public.sheet_02")).toHaveCount(0);
+    await dialog.getByLabel("Expose public.sheet_39").check();
+    await expect(expose).toHaveText("Expose 2 tables");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await dialog.getByRole("button", { name: "Show the list" }).click();
+    await expect(dialog.getByLabel("Expose public.sheet_02")).toBeChecked();
+    await expose.click();
+    await expect(page.getByText("2 tables added to Lab")).toBeVisible();
+    await expect(dialog.getByLabel("Expose public.sheet_39")).toBeDisabled();
   } finally {
     await control.query(`drop database if exists ${database} with (force)`);
     await control.query(`drop role if exists ${account}`);

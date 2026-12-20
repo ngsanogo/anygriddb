@@ -147,18 +147,29 @@ export function AdminOverview() {
     );
     const queue = health.data?.queue;
     const failures =
-      (queue?.failedJobs24h ?? 0) +
-      (queue?.failedDeliveries24h ?? 0) +
-      (queue?.failedRuns24h ?? 0);
+      (queue?.failedJobs24h ?? 0) + (queue?.failedDeliveries24h ?? 0);
     card(
       failures,
       plural(failures, {
         one: "failure in the last 24 hours",
         other: "failures in the last 24 hours",
       }),
-      t`Background jobs, deliveries of webhooks and notification channels, or automation runs that did not go through.`,
+      t`Background jobs, or deliveries of webhooks and notification channels, that did not go through.`,
       <Link to="/admin/instance/support" className={open}>
         {t`See what failed`}
+      </Link>,
+    );
+    // Runs are listed with their automations, not with the jobs above.
+    const failedRuns = queue?.failedRuns24h ?? 0;
+    card(
+      failedRuns,
+      plural(failedRuns, {
+        one: "automation run failed in the last 24 hours",
+        other: "automation runs failed in the last 24 hours",
+      }),
+      t`Each automation's log says why. Whoever made it is told once a day.`,
+      <Link to="/admin/sharing/webhooks" className={open}>
+        {t`See the automations`}
       </Link>,
     );
     // Failures have their card above, whatever their number.

@@ -39,6 +39,9 @@ export function TableHeader({
   const api = useTRPC();
   const queryClient = useQueryClient();
   const tableId = table.id;
+  const writes = table.external?.writes;
+  const readOnly =
+    writes !== undefined && !writes.insert && !writes.update && !writes.delete;
   return (
     // On a phone the views have a line of their own, under the table's name:
     // beside it they were left the width of one icon, and none on a page
@@ -70,7 +73,13 @@ export function TableHeader({
         </div>
         {table.external ? (
           // A client's table (ADR 0006): its name in the database, always in view.
-          <Tooltip content={ENGINE_NAMES[table.external.engine]}>
+          <Tooltip
+            content={
+              readOnly
+                ? `${ENGINE_NAMES[table.external.engine]} · ${t`Changes are not allowed on this table: an administrator can enable them in its source`}`
+                : ENGINE_NAMES[table.external.engine]
+            }
+          >
             <button
               type="button"
               className="inline-flex h-[22px] max-w-56 items-center gap-1.5 rounded-md border border-border bg-background px-2 font-mono text-xs text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
@@ -83,6 +92,12 @@ export function TableHeader({
               <span className="truncate">
                 {table.external.schema}.{table.external.name}
               </span>
+              {/* Said where it is read: typing in a cell did nothing. */}
+              {readOnly ? (
+                <span className="shrink-0 font-sans font-medium">
+                  {t`Read only`}
+                </span>
+              ) : null}
             </button>
           </Tooltip>
         ) : null}

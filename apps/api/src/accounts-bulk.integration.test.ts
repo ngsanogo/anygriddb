@@ -337,8 +337,7 @@ describe("accounts by the dozen", () => {
       await db
         .selectFrom("authEvents")
         .select("userId")
-        .where("action", "=", "session_revoked")
-        .where("detail", "=", "admin_disable")
+        .where("action", "=", "account_disabled")
         .where("actorId", "=", adminId)
         .where(
           "userId",

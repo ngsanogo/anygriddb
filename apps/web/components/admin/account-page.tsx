@@ -18,6 +18,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, LockKeyhole, MoreHorizontal } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useNeeds } from "../../lib/form-needs";
+import { useChangedIdentity } from "../../lib/identity";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { useWhen } from "../../lib/i18n";
@@ -305,9 +306,10 @@ export function AccountAdminPage({ userId }: { userId: string }) {
         </ul>
         <Link
           to="/admin/trails/sign-ins"
+          search={{ user: account.id }}
           className="mt-1 w-fit text-xs text-primary hover:underline"
         >
-          {t`The whole sign-in trail`}
+          {t`Their whole sign-in trail`}
         </Link>
       </Part>
 
@@ -329,8 +331,7 @@ function ActAsDialog(props: {
   onClose: () => void;
 }) {
   const { t } = useLingui();
-  const session = useSession();
-  const navigate = useNavigate();
+  const changedIdentity = useChangedIdentity();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const needs = useNeeds();
@@ -371,10 +372,7 @@ function ActAsDialog(props: {
               setBusy(true);
               void trpc.admin.startActing
                 .mutate({ userId: props.account.id, reason })
-                .then(async () => {
-                  await session.refetch();
-                  await navigate({ to: "/" });
-                })
+                .then(changedIdentity)
                 .catch((cause: unknown) => refusal.say(cause))
                 .finally(() => setBusy(false));
             }}

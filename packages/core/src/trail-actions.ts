@@ -11,6 +11,7 @@ export const CHANGE_ACTIONS = [
   "lock",
   "unlock",
   "sign",
+  "transition",
   "catalog",
   "export",
   "open",

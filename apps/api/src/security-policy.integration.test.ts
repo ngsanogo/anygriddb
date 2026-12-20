@@ -1326,12 +1326,11 @@ describe("the security policy", () => {
       expect(
         await db
           .selectFrom("authEvents")
-          .select("detail")
-          .where("action", "=", "session_revoked")
+          .select("method")
+          .where("action", "=", "account_disabled")
           .where("actorId", "=", adminId)
-          .where("detail", "=", "admin_disable")
           .executeTakeFirst(),
-      ).toEqual({ detail: "admin_disable" });
+      ).toEqual({ method: "admin" });
     });
 
     it("hands the bases an erased account alone owned to the account the administrator names", async () => {

@@ -1,7 +1,6 @@
 import { Button, cn } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import {
   ChevronDown,
   ChevronUp,
@@ -14,6 +13,7 @@ import {
 } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import { useWhen } from "../../lib/i18n";
+import { useChangedIdentity } from "../../lib/identity";
 import { useConnectionDown, useReconnect } from "../../lib/realtime";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -49,7 +49,7 @@ function readDismissed(): string | null {
 export function Notices() {
   const { t } = useLingui();
   const session = useSession();
-  const navigate = useNavigate();
+  const changedIdentity = useChangedIdentity();
   const api = useTRPC();
   const instance = useQuery({
     ...api.auth.instance.queryOptions(),
@@ -90,10 +90,7 @@ export function Notices() {
             setStopping(true);
             void trpc.admin.stopActing
               .mutate()
-              .then(async () => {
-                await session.refetch();
-                await navigate({ to: "/" });
-              })
+              .then(changedIdentity)
               .finally(() => setStopping(false));
           }}
         >

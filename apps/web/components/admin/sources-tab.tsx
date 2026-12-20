@@ -462,6 +462,12 @@ function useSourceReread(sourceId: string): () => Promise<unknown> {
     );
 }
 
+/** A list this short is read whole: it has no search. */
+const SHORT_LIST = 10;
+
+/** A table ticked to be exposed, whether or not the list still shows it. */
+type ChosenTable = Pick<SourceTableItem, "schema" | "name" | "exposedIn">;
+
 /** What the source's account may read, as introspection found it. */
 function SourceTables(props: { source: Source }) {
   const { t, i18n } = useLingui();
@@ -499,7 +505,11 @@ function SourceTables(props: { source: Source }) {
   // The bases the administrator works in: exposed tables show there.
   const bases = useQuery(api.catalog.list.queryOptions());
   const [baseId, setBaseId] = useState("");
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  // Ticked tables by name, kept through a search: the others of a long list
+  // are looked for one after another.
+  const [chosen, setChosen] = useState<ReadonlyMap<string, ChosenTable>>(
+    new Map(),
+  );
   const [busy, setBusy] = useState(false);
   if (tables.isLoading)
     return (
@@ -523,7 +533,7 @@ function SourceTables(props: { source: Source }) {
   const keyOf = (table: { schema: string; name: string }) =>
     `${table.schema}.${table.name}`;
   // The list says it too, as of when the client's database was asked.
-  const exposedIn = (table: SourceTableItem) =>
+  const exposedIn = (table: ChosenTable) =>
     exposures.data
       ? (ownValue(exposures.data, keyOf(table)) ?? [])
       : table.exposedIn;
@@ -533,13 +543,12 @@ function SourceTables(props: { source: Source }) {
     .find((item) => owned.some((base) => base.id === item.baseId))?.baseId;
   const target =
     owned.find((base) => base.id === (baseId || exposedBase)) ?? owned[0];
-  const exposureIn = (table: SourceTableItem) =>
+  const exposureIn = (table: ChosenTable) =>
     target === undefined
       ? undefined
       : exposedIn(table).find((item) => item.baseId === target.id);
-  const picked = list.filter(
-    (table) =>
-      chosen.has(keyOf(table)) && target !== undefined && !exposureIn(table),
+  const picked = [...chosen.values()].filter(
+    (table) => target !== undefined && !exposureIn(table),
   );
   const number = new Intl.NumberFormat(i18n.locale);
 
@@ -564,7 +573,7 @@ function SourceTables(props: { source: Source }) {
           },
         ),
       );
-      setChosen(new Set());
+      setChosen(new Map());
       await reread();
     } catch (cause) {
       toast.error(errorText(cause));
@@ -574,15 +583,18 @@ function SourceTables(props: { source: Source }) {
   }
 
   function find(next: string) {
-    // What was ticked in another list is not in this one.
-    setChosen(new Set());
     setTyped(next);
     setSearch(next.trim());
   }
 
   return (
     <div className="flex flex-col gap-3">
-      {truncated || search ? (
+      {owned.length === 0 && bases.data ? (
+        <p role="status" className="text-sm text-warning">
+          {t`Create a base first: exposed tables show there.`}
+        </p>
+      ) : null}
+      {truncated || search || list.length > SHORT_LIST ? (
         <form
           role="search"
           className="flex flex-wrap items-center gap-2"
@@ -644,8 +656,8 @@ function SourceTables(props: { source: Source }) {
                 disabled={already || target === undefined}
                 checked={already || chosen.has(name)}
                 onChange={(event) => {
-                  const next = new Set(chosen);
-                  if (event.target.checked) next.add(name);
+                  const next = new Map(chosen);
+                  if (event.target.checked) next.set(name, table);
                   else next.delete(name);
                   setChosen(next);
                 }}
@@ -708,12 +720,10 @@ function SourceTables(props: { source: Source }) {
         <Loading>
           <SkeletonRows rows={1} />
         </Loading>
-      ) : owned.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t`Create a base first: exposed tables show there.`}
-        </p>
-      ) : (
-        <DialogFooter>
+      ) : owned.length === 0 ? null : (
+        // In view whatever the list's length: the button was under the last
+        // table of some hundreds.
+        <DialogFooter className="sticky -bottom-4 -mx-1 mt-0 border-t border-border bg-card px-1 py-3">
           <div className="flex flex-1 items-center gap-2">
             <Label htmlFor="expose-base">{t`Base`}</Label>
             <Select

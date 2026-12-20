@@ -17,6 +17,13 @@ first.
   a visitor had no way to read the others.
 - A calendar's address is replaced or revoked once it is confirmed: it stops
   at once for whoever subscribed to it.
+- The sign-in trail, and the collectors it is sent to, say who disabled an
+  account and who enabled it again: `account_disabled`, then
+  `account_updated` with `enabled`. Disabling was `session_revoked`, with or
+  without a session, and enabling was not written. A rule that watches
+  `session_revoked` with `admin_disable` should watch `account_disabled`.
+- The overview counts failed automation runs apart, with a link to the
+  automations.
 - A workbook holds times as the grid shows them, in the field's time zone or
   the reader's: both ways were in UTC, and said nothing. A file exported
   before this version, imported now, is read as local time: export it again.
@@ -65,6 +72,19 @@ first.
   and says why. The server refused it, and the message did not say which
   setting it was about. A field's display condition is saved once, when its
   panel closes, rather than at each letter.
+- An administrator who acts as someone sees that person's bases at once, and
+  their own again after. The bases read before the change stayed listed.
+- Enter answers "Confirm it is you", "Add a person", "Start a review" and
+  every confirmation with a field. A wrong password is said without naming
+  an email, and Escape closes the dialog behind again.
+- A disabled or locked account is said beside its name in the list of
+  accounts, where its column was out of sight. "Their whole sign-in trail"
+  opens that person's events, not everyone's.
+- A client's table nobody may write says "Read only" beside its name. Typing
+  in a cell did nothing, without a word.
+- Choosing a source's tables has a search whatever their number past ten,
+  and keeps what is ticked through it. Its button stays in view, and a
+  missing base is said first.
 - A date typed with its separators is the date that was typed: `5/1/2027`
   was saved as December of the year 27. A year in two digits is refused, and
   says so, instead of being saved as a year of the first century. Look for

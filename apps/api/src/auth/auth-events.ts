@@ -7,7 +7,7 @@
  */
 import { isIP } from "node:net";
 import type { InstanceSettings, SignOnRefusal } from "@anygriddb/core";
-import type { AuthAction, Database } from "@anygriddb/db";
+import type { AuthAction, Database, Tx } from "@anygriddb/db";
 import { sql } from "kysely";
 import { loggedError } from "../logged-error.js";
 
@@ -51,7 +51,7 @@ export type AuthDetail =
   /** A role of Administration given or taken away (`account_updated`). */
   | "admin_granted"
   | "admin_revoked"
-  /** A disabled account enabled again from the command line (ADR 0082). */
+  /** A disabled account enabled again (`account_updated`). */
   | "enabled"
   /** What a leaving person owned and made, handed to another (ROADMAP #21). */
   | "handed_over"
@@ -164,6 +164,31 @@ export async function recordAuthEvent(
     });
   }
   await askCollectors(db, event.action);
+}
+
+/**
+ * What an administrator who disables an account leaves: its sessions end,
+ * and the trail says who disabled it, then that sessions ended when some
+ * were open.
+ */
+export async function closeDisabled(
+  tx: Tx,
+  userId: string,
+  actorId: string,
+): Promise<void> {
+  const by = { userId, actorId, method: "admin" } as const;
+  await recordAuthEvent(tx, { ...by, action: "account_disabled" });
+  const ended = await tx
+    .deleteFrom("sessions")
+    .where("userId", "=", userId)
+    .executeTakeFirst();
+  if (ended.numDeletedRows > 0n) {
+    await recordAuthEvent(tx, {
+      ...by,
+      action: "session_revoked",
+      detail: "admin_disable",
+    });
+  }
 }
 
 /**

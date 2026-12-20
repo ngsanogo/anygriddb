@@ -23,6 +23,8 @@ export function parseChangesSearch(value: unknown): ChangesSearch {
 }
 
 export const signInSearchSchema = z.object({
+  /** The account the events are about: every one's when left out. */
+  user: z.uuid().optional().catch(undefined),
   action: z.enum(SIGN_IN_ACTIONS).optional().catch(undefined),
   from: instant,
   to: instant,
@@ -66,7 +68,10 @@ export function nextSignIns(
   patch: Partial<SignInSearch>,
 ): SignInSearch {
   const merged: SignInSearch = { ...current, ...patch };
-  return kept(merged, merged.action ? { action: merged.action } : {});
+  return kept(merged, {
+    ...(merged.user ? { user: merged.user } : {}),
+    ...(merged.action ? { action: merged.action } : {}),
+  });
 }
 
 /** The date column: newest first, then oldest first. */

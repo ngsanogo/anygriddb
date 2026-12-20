@@ -448,6 +448,18 @@ export function AccountsTab({
                             {t`Administrator`}
                           </span>
                         ) : null}
+                        {/* Beside the name: the status has a column of its
+                            own, out of sight until the list is scrolled. */}
+                        {user.disabledAt ? (
+                          <span className="shrink-0 rounded-full border border-danger/40 px-2 py-0.5 text-xs font-medium text-danger">
+                            {t`Disabled`}
+                          </span>
+                        ) : null}
+                        {user.lock ? (
+                          <span className="shrink-0 rounded-full border border-warning/40 px-2 py-0.5 text-xs font-medium text-warning">
+                            {t({ message: "Locked", context: "account" })}
+                          </span>
+                        ) : null}
                         {self ? (
                           <span className="text-xs text-muted-foreground md:hidden">
                             {t`You`}
@@ -474,15 +486,9 @@ export function AccountsTab({
                         <span className="px-2 text-xs text-muted-foreground max-md:hidden">
                           {t`You`}
                         </span>
-                      ) : (
-                        // On a phone the menu stays alone beside the name,
-                        // and holds these two as well: with them the
-                        // actions took the screen and cut the name.
-                        <span className="flex items-center gap-1 max-md:hidden">
-                          {actions.button("disable", target)}
-                          {actions.button("delete", target)}
-                        </span>
-                      )}
+                      ) : null}
+                      {/* The menu alone, which holds every action: two of
+                          them beside it covered the columns under them. */}
                       <DropdownMenu>
                         <DropdownMenuTrigger
                           aria-label={t`Actions for ${{ name: user.displayName }}`}
@@ -725,7 +731,17 @@ function AddPersonDialog({
           }
         >
           <div className="flex flex-col gap-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+            {/* Enter in either adds the person: the bases below have a
+                search of their own, where Enter takes a base. */}
+            <form
+              id="add-person"
+              noValidate
+              className="grid gap-3 sm:grid-cols-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void add();
+              }}
+            >
               <div className="flex flex-col gap-1">
                 <Label htmlFor="add-person-name">{t`Display name`}</Label>
                 <Input
@@ -749,7 +765,7 @@ function AddPersonDialog({
                   onChange={(event) => setEmail(event.target.value)}
                 />
               </div>
-            </div>
+            </form>
             {full ? (
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox
@@ -855,7 +871,7 @@ function AddPersonDialog({
             <Button variant="ghost" onClick={onClose}>
               {t`Cancel`}
             </Button>
-            <Button disabled={busy} onClick={() => void add()}>
+            <Button type="submit" form="add-person" disabled={busy}>
               {t`Add`}
             </Button>
           </DialogFooter>

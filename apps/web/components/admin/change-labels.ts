@@ -19,6 +19,7 @@ export function useChangeActionLabel(): (action: string) => string {
     open: t`Opened`,
     purge: t`Purge`,
     access: t`Base opened`,
+    transition: t`Step taken`,
   };
   return (action) => actions[action] ?? action;
 }

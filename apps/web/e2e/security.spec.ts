@@ -184,8 +184,8 @@ test("an administrator sets the lock, unlocks an account, and sends a reset link
       .click();
     await expect(page.getByText(`Link sent to ${memberEmail}`)).toBeVisible();
 
-    // On a phone a row keeps its menu alone beside the name, which shows
-    // whole: the two buttons beside it took the screen and cut the name.
+    // A row keeps its menu alone at its end: on a phone the name, beside
+    // it, shows whole.
     await page.setViewportSize({ width: 390, height: 844 });
     const named = row.getByRole("link", { name, exact: true });
     await expect(named).toBeInViewport({ ratio: 1 });
@@ -200,9 +200,6 @@ test("an administrator sets the lock, unlocks an account, and sends a reset link
         return link.scrollWidth <= link.clientWidth && link.contains(end);
       }),
     ).toBe(true);
-    await expect(
-      row.getByRole("button", { name: "Disable", exact: true }),
-    ).toBeHidden();
     await page.getByRole("button", { name: `Actions for ${name}` }).click();
     await expect(
       page.getByRole("menuitem", { name: "Disable", exact: true }),

@@ -279,8 +279,9 @@ function SignForm(props: {
       props.onOpenChange(false);
     } catch (error: unknown) {
       // A wrong password is tried again here; anything else ends the dialog.
+      // The account is known here: the sentence for signing in names an email.
       if (reasonOf(error).code === "invalid_credentials") {
-        refusal.say(error);
+        refusal.show(t`Wrong password or code`);
       } else {
         toast.error(errorText(error));
         props.onOpenChange(false);

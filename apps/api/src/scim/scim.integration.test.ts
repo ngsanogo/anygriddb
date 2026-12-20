@@ -254,6 +254,25 @@ describe("SCIM 2.0", () => {
       });
       expect(turned.body.active).toBe(active);
     }
+    // Off, on, off: the sign-in trail says each, with the provider's method.
+    expect(
+      await db
+        .selectFrom("authEvents")
+        .select(["action", "detail", "method"])
+        .where("userId", "=", ada)
+        .where((eb) =>
+          eb.or([
+            eb("action", "=", "account_disabled"),
+            eb("detail", "=", "enabled"),
+          ]),
+        )
+        .orderBy("id")
+        .execute(),
+    ).toEqual([
+      { action: "account_disabled", detail: null, method: "scim" },
+      { action: "account_updated", detail: "enabled", method: "scim" },
+      { action: "account_disabled", detail: null, method: "scim" },
+    ]);
 
     const replaced = await call("PUT", `/Users/${ada}`, {
       schemas: [USER],
