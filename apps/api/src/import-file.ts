@@ -82,7 +82,19 @@ export type SheetShape = {
   encoding?: "windows-1252";
 };
 
+/** What a person says of a file, where its first pass took it for granted. */
+export type ReadChoice = {
+  /** The worksheet to read, by its name; the first that holds something if none. */
+  sheet?: string;
+  /** The first row is data: the columns are named by their place. */
+  noHeader?: boolean;
+};
+
 export type ImportPreview = {
+  /** A workbook's worksheets that are shown, as its tabs order them. */
+  sheets?: string[];
+  /** The one this was read from. */
+  sheet?: string;
   headers: string[];
   sample: string[][];
   total: number;
@@ -375,7 +387,9 @@ async function* decodedText(
 
 /**
  * Every record of a text file, the header first, numbered from 1. The
- * delimiter is the one given, or the first line's.
+ * delimiter is the one given, the one a `sep=;` line names, as some
+ * spreadsheets write on top of a file, or that of the first line that holds
+ * something.
  */
 async function* textRecords(
   path: string,
@@ -387,9 +401,23 @@ async function* textRecords(
   let delimiter: "," | ";" | "\t" = known ?? (format === "tsv" ? "\t" : ",");
   let head = "";
   let line = 0;
+  /** The line that names the separator is still to come: it is no record. */
+  let separatorLine = false;
+  const isRecord = (cells: string[]): boolean => {
+    if (!separatorLine || isBlank(cells)) return true;
+    separatorLine = false;
+    return false;
+  };
   /** The reader, once the first line has said how the file is cut. */
   const begin = (text: string): DelimitedReader => {
-    if (!known && format === "csv") delimiter = detectDelimiter(text);
+    const bare = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+    const written = bare.replace(/^(?:[ \t]*[\r\n])+/, "");
+    const named = /^sep=([,;\t])[ \t]*(?:[\r\n]|$)/i.exec(written)?.[1];
+    separatorLine = named !== undefined;
+    if (!known && format === "csv") {
+      delimiter =
+        (named as typeof delimiter | undefined) ?? detectDelimiter(written);
+    }
     const created = new DelimitedReader({
       delimiter,
       maxCell: KEPT_CELL,
@@ -405,13 +433,14 @@ async function* textRecords(
         records = reader.push(chunk);
       } else {
         head += chunk;
-        if (!/[\r\n]/.test(head) && head.length < DELIMITER_PROBE) continue;
+        const whole = /[\r\n]/.test(head.trimStart());
+        if (!whole && head.length < DELIMITER_PROBE) continue;
         records = begin(head).push(head);
         head = "";
       }
       for (const cells of records) {
         line += 1;
-        yield { line, cells, delimiter };
+        if (isRecord(cells)) yield { line, cells, delimiter };
       }
     }
     let tail: string[][];
@@ -423,7 +452,7 @@ async function* textRecords(
     }
     for (const cells of tail) {
       line += 1;
-      yield { line, cells, delimiter };
+      if (isRecord(cells)) yield { line, cells, delimiter };
     }
   } catch (error) {
     if (error instanceof AppError && error.code === "invalid_csv") {
@@ -863,15 +892,31 @@ function scanResult(
 }
 
 /**
+ * The first row that holds something: the header, or data under columns
+ * without a name, which the second pass then reads too.
+ */
+function takeHeader(
+  found: Found,
+  record: RawRecord,
+  width: number,
+  noHeader = false,
+): void {
+  found.rawHeader = noHeader ? [] : record.cells;
+  found.headerLine = noHeader ? record.line - 1 : record.line;
+  found.width = width;
+}
+
+/**
  * One worksheet's first pass: its first row that holds something is its
- * header, the rows after it that hold something are its data. With
- * `guesses`, every data cell goes to its column's guess.
+ * header, the rows after it that hold something are its data. Without a
+ * header, that first row is data too. With `guesses`, every data cell goes
+ * to its column's guess.
  */
 async function scanSheet(
   records: AsyncIterable<RawRecord>,
   count: () => void,
   sampleSize: number,
-  guesses?: FieldGuess[],
+  { guesses, noHeader }: { guesses?: FieldGuess[]; noHeader?: boolean } = {},
 ): Promise<Found & { formulas: number }> {
   const found = { ...nothingFound(), formulas: 0 };
   for await (const record of records) {
@@ -879,10 +924,8 @@ async function scanSheet(
     const empty = record.emptyFormulas ?? 0;
     if (isBlank(record.cells) && (empty === 0 || !found.rawHeader)) continue;
     if (!found.rawHeader) {
-      found.rawHeader = record.cells;
-      found.headerLine = record.line;
-      found.width = usedWidth(record.cells);
-      continue;
+      takeHeader(found, record, usedWidth(record.cells), noHeader);
+      if (!noHeader) continue;
     }
     found.emptyFormulas += empty;
     found.width = Math.max(found.width, usedWidth(record.cells));
@@ -905,6 +948,108 @@ function rowCounter(maxRows: number): () => void {
   };
 }
 
+/** The worksheets a workbook shows, as its tabs order them. */
+function shownSheets(reader: object): string[] {
+  const { model, workbookRels } = reader as {
+    model?: {
+      sheets?: Array<{ name?: unknown; rId?: unknown; state?: unknown }>;
+    };
+    workbookRels?: Array<{ Id?: unknown; Target?: unknown }>;
+  };
+  // A tab may hold a chart alone, which has no row to read.
+  const ofRows = new Set(
+    (workbookRels ?? [])
+      .filter(({ Target }) => /^worksheets\//.test(String(Target)))
+      .map(({ Id }) => Id),
+  );
+  return (model?.sheets ?? []).flatMap(({ name, rId, state }) =>
+    typeof name === "string" &&
+    ofRows.has(rId) &&
+    state !== "hidden" &&
+    state !== "veryHidden"
+      ? [name]
+      : [],
+  );
+}
+
+type SheetRead = {
+  found: Found;
+  /** Its place in the file, from 0: what the second pass reads it by. */
+  place: number;
+  name: string;
+  shown: string[];
+};
+
+/**
+ * One worksheet's first pass, by its name, or the one picked among those
+ * shown: an archive holds its sheets in the order they were made, not in
+ * that of the tabs. The file's first is read when none is picked.
+ */
+async function scanNamedSheet(
+  path: string,
+  named: string | ((shown: string[]) => string | undefined),
+  count: () => void,
+  inflated: Inflation,
+  noHeader: boolean | undefined,
+): Promise<SheetRead | undefined> {
+  const stream = createReadStream(path);
+  try {
+    const reader = workbookReader(stream, inflated);
+    let place = 0;
+    for await (const worksheet of reader) {
+      const shown = shownSheets(reader);
+      const wanted = typeof named === "string" ? named : named(shown);
+      const { name } = aboutSheet(worksheet);
+      const records = sheetRecords(worksheet);
+      if (wanted === undefined || name === wanted) {
+        const found = await scanSheet(records, count, INFER_SAMPLE, {
+          noHeader,
+        });
+        return { found, place, name, shown };
+      }
+      while (!(await records.next()).done) {
+        // The reader moves on to the next sheet once this one is read.
+      }
+      place += 1;
+    }
+    return undefined;
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError("invalid_import", { cause: error });
+  } finally {
+    stream.destroy();
+  }
+}
+
+/**
+ * The worksheet a person chose, or the first tab that holds something: a
+ * workbook may open on an empty one.
+ */
+async function scanChosenSheet(
+  path: string,
+  count: () => void,
+  inflated: Inflation,
+  choice: ReadChoice,
+): Promise<SheetRead> {
+  const read = (named: Parameters<typeof scanNamedSheet>[1]) =>
+    scanNamedSheet(path, named, count, inflated, choice.noHeader);
+  if (choice.sheet !== undefined) {
+    const chosen = await read(choice.sheet);
+    if (!chosen) throw new AppError("invalid_import");
+    return chosen;
+  }
+  const first = await read((shown) => shown[0]);
+  if (first?.found.rawHeader) return first;
+  for (const name of first?.shown.slice(1) ?? []) {
+    const next = await read(name);
+    if (next?.found.rawHeader) return next;
+  }
+  // No tab names a sheet that holds something: the file's first, as it is.
+  const any = await read(() => undefined);
+  if (!any) throw new AppError("invalid_import");
+  return any;
+}
+
 /**
  * Reads the whole file once: its columns, how many rows it holds, and its
  * first rows. Refuses a file past `maxRows` as soon as it gets there. A
@@ -916,6 +1061,7 @@ export async function scanImportFile(
   maxRows: number,
   blank: string,
   inflated: Inflation = INFLATION,
+  choice: ReadChoice = {},
 ): Promise<{ shape: SheetShape; preview: ImportPreview }> {
   const count = rowCounter(maxRows);
   switch (format) {
@@ -926,30 +1072,29 @@ export async function scanImportFile(
       for await (const record of textRecords(path, format, found.encoding)) {
         found.delimiter = record.delimiter;
         if (!found.rawHeader) {
-          found.rawHeader = record.cells;
-          found.headerLine = record.line;
-          found.width = record.cells.length;
-          continue;
+          // As a workbook's, the lines left empty on top are no header.
+          if (isBlank(record.cells)) continue;
+          takeHeader(found, record, record.cells.length, choice.noHeader);
+          if (!choice.noHeader) continue;
         }
-        if (usedWidth(record.cells) > found.width) {
-          throw new AppError("invalid_import");
-        }
+        const used = usedWidth(record.cells);
+        // No header says how many columns there are: the widest row does.
+        if (choice.noHeader) found.width = Math.max(found.width, used);
+        if (used > found.width) throw new AppError("invalid_import");
         if (!isBlank(record.cells)) {
           keepRow(found, record.cells, count, INFER_SAMPLE);
         }
       }
       return scanResult(format, found, blank);
     }
-    case "xlsx":
-      return scanResult(
-        format,
-        await scanSheet(
-          workbookRecords(path, 0, inflated),
-          count,
-          INFER_SAMPLE,
-        ),
-        blank,
-      );
+    case "xlsx": {
+      const read = await scanChosenSheet(path, count, inflated, choice);
+      const { shape, preview } = scanResult(format, read.found, blank);
+      return {
+        shape: { ...shape, sheet: read.place },
+        preview: { ...preview, sheet: read.name, sheets: read.shown },
+      };
+    }
     case "json": {
       const records = await jsonRecords(path, maxRows);
       const keys = jsonKeys(records);
@@ -1007,7 +1152,7 @@ export async function scanWorkbook(
         sheetRecords(worksheet),
         count,
         WORKBOOK_SAMPLE,
-        guesses,
+        { guesses },
       );
       if (found.rawHeader) {
         if (sheets.length >= MAX_WORKBOOK_SHEETS) {

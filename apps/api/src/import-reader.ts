@@ -50,6 +50,7 @@ async function run(task: ReaderTask): Promise<void> {
       task.maxRows,
       task.blank,
       task.inflated,
+      task.choice,
     );
     post({ kind: "scan", shape, preview });
     return;

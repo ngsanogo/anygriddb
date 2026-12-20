@@ -31,7 +31,7 @@ import { FIELD_LABELS } from "../fields/field-meta";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { readingIn } from "../../lib/cell-reading";
-import { useErrorText } from "../../lib/errors";
+import { refusedAs, useErrorText } from "../../lib/errors";
 import { useLocale } from "../../lib/i18n";
 import { raw } from "../../lib/known-text";
 import { reach } from "../../lib/reach";
@@ -58,6 +58,9 @@ type Preview = {
   importId: string;
   filename: string;
   format: string;
+  /** A workbook's worksheets that are shown, and the one this was read from. */
+  sheets?: string[];
+  sheet?: string;
   headers: string[];
   sample: string[][];
   total: number;
@@ -129,6 +132,8 @@ export function ImportPage(props: {
   /** The table the import made, for a new one. */
   const [made, setMade] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  /** The first row is data, as the person said: no row names the columns. */
+  const [noHeader, setNoHeader] = useState(false);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [tableName, setTableName] = useState("");
   const [upsertSource, setUpsertSource] = useState("");
@@ -198,6 +203,7 @@ export function ImportPage(props: {
     shown.current = null;
     refusal.clear();
     setPreview(null);
+    setNoHeader(false);
     setChoices([]);
     setResult(null);
     setRunning(null);
@@ -235,11 +241,13 @@ export function ImportPage(props: {
   });
   useEffect(() => () => handOver.current(), []);
 
-  /** Sends a file, or the link to one, and shows what the server read. */
-  async function read(
-    path: "/api/import/preview" | "/api/import/link",
+  /** Sends a file, or the link to one, and gives what the server read. */
+  async function ask(
+    path: "/api/import/preview" | "/api/import/link" | "/api/import/again",
     init: RequestInit,
-  ) {
+    /** What an unreadable answer means here, when it is not the file's. */
+    unreadable?: string,
+  ): Promise<Preview | undefined> {
     refusal.clear();
     setBusy(true);
     try {
@@ -256,27 +264,64 @@ export function ImportPage(props: {
         refusal.show(
           response.status === 413
             ? t`File too large (256 MB, 64 MB for Excel, 20 MB for JSON).`
-            : errorText(json),
+            : unreadable !== undefined && refusedAs(json, "invalid_import")
+              ? unreadable
+              : errorText(json),
         );
-        return;
+        return undefined;
       }
-      const parsed = json as Preview;
-      setPreview(parsed);
-      props.onStep("fields");
-      // English is written both ways; the other languages put the day first.
-      setDayOrder(reading.dayOrder ?? "");
-      setChoices(
-        initialChoices(parsed, target.kind === "existing" ? writable : null),
-      );
-      // An export puts the apostrophe before every such text, so a file
-      // where none goes without came from one: its texts are given back.
-      setStripTextGuard(carriesGuard(parsed.format) && parsed.bare === 0);
-      setTableName(parsed.filename.replace(/\.[^.]+$/, "").slice(0, 100));
+      return json as Preview;
     } catch (cause) {
       refusal.say(cause);
+      return undefined;
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Shows what was read, each column sent where its name says. */
+  function show(parsed: Preview) {
+    setPreview(parsed);
+    setUpsertSource("");
+    setChoices(
+      initialChoices(parsed, target.kind === "existing" ? writable : null),
+    );
+    // An export puts the apostrophe before every such text, so a file
+    // where none goes without came from one: its texts are given back.
+    setStripTextGuard(carriesGuard(parsed.format) && parsed.bare === 0);
+  }
+
+  async function read(
+    path: "/api/import/preview" | "/api/import/link",
+    init: RequestInit,
+  ) {
+    const parsed = await ask(path, init);
+    if (!parsed) return;
+    show(parsed);
+    setNoHeader(false);
+    props.onStep("fields");
+    // English is written both ways; the other languages put the day first.
+    setDayOrder(reading.dayOrder ?? "");
+    setTableName(parsed.filename.replace(/\.[^.]+$/, "").slice(0, 100));
+  }
+
+  /** Reads the same file as the person says it is: a sheet, a header or none. */
+  async function readAgain(said: { sheet?: string; noHeader: boolean }) {
+    if (!preview || busy) return;
+    const parsed = await ask(
+      "/api/import/again",
+      {
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ importId: preview.importId, ...said }),
+      },
+      // The file was read once already: the sheet asked for is the reason.
+      said.sheet !== undefined && said.sheet !== preview.sheet
+        ? t`“${{ name: said.sheet }}” cannot be imported: the sheet is empty, or has more than 200 columns.`
+        : undefined,
+    );
+    if (!parsed) return;
+    show(parsed);
+    setNoHeader(said.noHeader);
   }
 
   function upload(file: File) {
@@ -596,6 +641,38 @@ export function ImportPage(props: {
           <p className="text-muted-foreground">
             {t`${{ file: preview.filename }}: ${plural(preview.total, { one: "# row found", other: "# rows found" })}.`}
           </p>
+          {(preview.sheets?.length ?? 0) > 1 ? (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="import-sheet">{t`Sheet`}</Label>
+              <Select
+                id="import-sheet"
+                value={preview.sheet}
+                onChange={(event) =>
+                  void readAgain({ sheet: event.target.value, noHeader })
+                }
+              >
+                {preview.sheets?.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
+          {preview.format === "json" ? null : (
+            <label className="flex items-center gap-2">
+              <Checkbox
+                checked={!noHeader}
+                onChange={(event) =>
+                  void readAgain({
+                    sheet: preview.sheet,
+                    noHeader: !event.target.checked,
+                  })
+                }
+              />
+              {t`The first row names the columns`}
+            </label>
+          )}
           {target.kind === "new" ? (
             <div className="flex flex-col gap-1">
               <Label htmlFor="import-table-name">{t`Table name`}</Label>

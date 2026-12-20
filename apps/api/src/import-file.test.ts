@@ -249,6 +249,50 @@ describe("the structure of a text file", () => {
     ]);
   });
 
+  it("passes over the lines left empty on top, and the one that names the separator", async () => {
+    for (const top of [
+      "\n\r\n",
+      "sep=;\r\n",
+      "\ufeffsep=;\n",
+      "\nSEP=;\n",
+      "\r\r",
+    ]) {
+      const read = await readImport("csv", `${top}nom;ville\nDupont;a,b,c\n`);
+      expect(read.shape.delimiter).toBe(";");
+      expect(read.shape.headers).toEqual(["nom", "ville"]);
+      expect(cellsOf(read.rows)).toEqual([["Dupont", "a,b,c"]]);
+    }
+  });
+
+  it("keeps a first column whose name begins as that line does", async () => {
+    const read = await readImport("csv", "sep=;,b\n1,2\n");
+    expect(read.shape.headers).toEqual(["sep=;", "b"]);
+  });
+
+  it("reads the first row as data when a person says it is", async () => {
+    const choice = { noHeader: true };
+    const read = await readImport("csv", "\nDupont,12\nMartin,7,Lyon\n", {
+      choice,
+    });
+    expect(read.shape.headers).toEqual(["Field 1", "Field 2", "Field 3"]);
+    expect(read.preview.total).toBe(2);
+    expect(read.preview.inferred[1]?.fieldType).toBe("number");
+    expect(read.rows).toEqual([
+      { line: 2, cells: ["Dupont", "12", ""] },
+      { line: 3, cells: ["Martin", "7", "Lyon"] },
+    ]);
+    const sheet = await readImport(
+      "xlsx",
+      await workbookBytes([[], ["Dupont", 12], ["Martin", 7]]),
+      { choice },
+    );
+    expect(sheet.shape.headers).toEqual(["Field 1", "Field 2"]);
+    expect(cellsOf(sheet.rows)).toEqual([
+      ["Dupont", "12"],
+      ["Martin", "7"],
+    ]);
+  });
+
   it("does not count a delimiter inside quotes", async () => {
     const read = await readImport("csv", '"a;b;c",d\n1,2\n');
     expect(read.shape.delimiter).toBe(",");
@@ -680,21 +724,61 @@ describe("a workbook that cannot be read to its end", () => {
   }
 });
 
-describe("a workbook made a base", () => {
-  async function bookBytes(
-    sheets: ReadonlyArray<{ name: string; rows: unknown[][]; hidden?: true }>,
-  ): Promise<Buffer> {
-    const workbook = new ExcelJS.Workbook();
-    for (const sheet of sheets) {
-      const added = workbook.addWorksheet(
-        sheet.name,
-        sheet.hidden ? { state: "hidden" } : {},
-      );
-      for (const row of sheet.rows) added.addRow(row);
-    }
-    return Buffer.from(await workbook.xlsx.writeBuffer());
+async function bookBytes(
+  sheets: ReadonlyArray<{ name: string; rows: unknown[][]; hidden?: true }>,
+): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  for (const sheet of sheets) {
+    const added = workbook.addWorksheet(
+      sheet.name,
+      sheet.hidden ? { state: "hidden" } : {},
+    );
+    for (const row of sheet.rows) added.addRow(row);
   }
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
 
+describe("the worksheet an import reads", () => {
+  const book = () =>
+    bookBytes([
+      { name: "Lists", rows: [["Code"], ["A"]], hidden: true },
+      { name: "Cover", rows: [] },
+      { name: "Clients", rows: [["Name"], ["Acme"], ["Globex"]] },
+      {
+        name: "Orders",
+        rows: [
+          ["Ref", "Total"],
+          ["R-1", 12],
+        ],
+      },
+    ]);
+
+  it("is the first tab shown that holds something, and the others are named", async () => {
+    const read = await readImport("xlsx", await book());
+    expect(read.preview.sheet).toBe("Clients");
+    expect(read.preview.sheets).toEqual(["Cover", "Clients", "Orders"]);
+    expect(cellsOf(read.rows)).toEqual([["Acme"], ["Globex"]]);
+  });
+
+  it("is the one a person chose, in both passes", async () => {
+    const read = await readImport("xlsx", await book(), {
+      choice: { sheet: "Orders" },
+    });
+    expect(read.preview.sheet).toBe("Orders");
+    expect(read.shape.headers).toEqual(["Ref", "Total"]);
+    expect(cellsOf(read.rows)).toEqual([["R-1", "12"]]);
+  });
+
+  it("refuses one the workbook does not hold, or one that is empty", async () => {
+    for (const sheet of ["Nowhere", "Cover"]) {
+      await expect(
+        readImport("xlsx", await book(), { choice: { sheet } }),
+      ).rejects.toThrow("Invalid import");
+    }
+  });
+});
+
+describe("a workbook made a base", () => {
   it("finds each sheet that holds a header, and the types all its rows fit", async () => {
     const clients: unknown[][] = Array.from({ length: 300 }, (_, index) => [
       `Client ${index}`,
