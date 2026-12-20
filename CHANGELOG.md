@@ -8,73 +8,6 @@ first.
 
 ## Unreleased
 
-### Added
-
-- A range's links are copied, pasted, filled down (Ctrl+D) and continued with
-  its other cells, in one step to undo. A link whose rows go with one row only
-  is left out, since the copy would take them, and the page says which links it
-  left and why.
-
-### Changed
-
-- Delete empties a range's links with its other cells. It did nothing on them,
-  without a word.
-- An invitation sent by email says when its link expires as every other mail
-  says an instant, in its reader's language: "1 December 2026 at 10:15 UTC",
-  where it wrote `2026-12-01`.
-
-### Fixed
-
-- In Portuguese, a message counts and writes its numbers as Portugal does:
-  "0 linhas" and "12 345", where it said "0 linha" and "12.345" as Brazil
-  does, beside cells that were right. So do a histogram's bins and the count
-  of a source's rows.
-- The sign-in trail has words for every event's detail, in each language:
-  some, such as a backup's settings or an application's tokens, showed the
-  name the trail keeps. A review that takes an administrator's role away writes
-  `admin_revoked`, as Administration does, where it wrote
-  `administrator_revoked`.
-- A public link, a public form, an export and a print give a view's fields in
-  the order the app shows them. A link had the table's order: a form could ask
-  a question before the one it depends on. An export and a print did not put
-  the primary field first.
-- Two notification channels ticked one after the other are both kept, as are
-  two refused kinds of files: the second could undo the first. The channels the
-  instance gives by default say so when they cannot be read.
-- A value put back from a row's history into a field converted since is read as
-  the conversion reads it. It emptied a multiple select, or a field of people
-  or files; what the field cannot hold is now refused, the cell left as it is.
-- A field kept in AnyGridDB beside a live client table filters a view as any
-  other field does, with every operator of its type. "Is today" on a date, "is
-  not ticked" on a checkbox never touched, or "is 12.50" on a number holding
-  12.5 found no row.
-- A field kept in AnyGridDB beside a live client table follows its row: the
-  row's deletion records it, and putting the row back brings it back, where it
-  came back empty. A row added with one is no longer said to be unverified.
-- What an account may do on a base, open in Administration, is read again when
-  one of its roles changes there.
-- An import into one of AnyGridDB's own tables refuses the one line whose value
-  another row holds, in a field of unique values, or whose row was locked
-  meanwhile, names it in its report and writes the others. It stopped there,
-  its 500 lines lost, as it never did into a client's table. Refused lines cost
-  a few writes each instead of a write for every line of their batch: 10,000
-  lines with 20 refused take 2 seconds where they took 21.
-- The REST API's description says what `view` does on a list of records: its
-  filter and its sort apply, and not its fields, which `fields` names.
-- A rollup takes the smallest or the largest of checkboxes: whether all are
-  ticked, or one is. It was offered, and the table's page then failed on
-  PostgreSQL.
-- The usage chart of Administration names the right days west of Greenwich,
-  where it said the day before.
-- A field kept beside a client's table that is only read is edited from the
-  row's panel too, not only from the grid. A calendar and a timeline no longer
-  let a row be dragged when the date it would change is read-only for you,
-  hidden on that row, or held by the row's state, nor does a kanban a card,
-  unless its rows are ordered by hand. A card refused by another stack keeps
-  its place among the rows: it changed its order there.
-- A row with more than 100 links in one field can be duplicated. The request
-  was refused.
-
 ## 0.30.0 - 2026-12-20
 
 **If a program calls the REST API with a query parameter of its own**, against
@@ -90,6 +23,13 @@ export them anew when they hold times: those were in UTC, and a workbook's
 times are now read as local ones.
 
 Nothing else to do before or after the upgrade.
+
+### Added
+
+- A range's links are copied, pasted, filled down (Ctrl+D) and continued with
+  its other cells, in one step to undo. A link whose rows go with one row only
+  is left out, since the copy would take them, and the page says which links it
+  left and why.
 
 ### Changed
 
@@ -152,6 +92,11 @@ Nothing else to do before or after the upgrade.
   their place.
 - Options shown as radios are gone through with the arrows, and Enter keeps
   the one they stopped at.
+- Delete empties a range's links with its other cells. It did nothing on them,
+  without a word.
+- An invitation sent by email says when its link expires as every other mail
+  says an instant, in its reader's language: "1 December 2026 at 10:15 UTC",
+  where it wrote `2026-12-01`.
 
 ### Fixed
 
@@ -253,6 +198,55 @@ Nothing else to do before or after the upgrade.
 - A CSV file that begins with empty lines, or with the `sep=;` line some
   spreadsheets write, is read from its header. The first was refused, the
   second took that line for the columns' names.
+- In Portuguese, a message counts and writes its numbers as Portugal does:
+  "0 linhas" and "12 345", where it said "0 linha" and "12.345" as Brazil
+  does, beside cells that were right. So do a histogram's bins and the count
+  of a source's rows.
+- The sign-in trail has words for every event's detail, in each language:
+  some, such as a backup's settings or an application's tokens, showed the
+  name the trail keeps. A review that takes an administrator's role away writes
+  `admin_revoked`, as Administration does, where it wrote
+  `administrator_revoked`.
+- A public link, a public form, an export and a print give a view's fields in
+  the order the app shows them. A link had the table's order: a form could ask
+  a question before the one it depends on. An export and a print did not put
+  the primary field first.
+- Two notification channels ticked one after the other are both kept, as are
+  two refused kinds of files: the second could undo the first. The channels the
+  instance gives by default say so when they cannot be read.
+- A value put back from a row's history into a field converted since is read as
+  the conversion reads it. It emptied a multiple select, or a field of people
+  or files; what the field cannot hold is now refused, the cell left as it is.
+- A field kept in AnyGridDB beside a live client table filters a view as any
+  other field does, with every operator of its type. "Is today" on a date, "is
+  not ticked" on a checkbox never touched, or "is 12.50" on a number holding
+  12.5 found no row.
+- A field kept in AnyGridDB beside a live client table follows its row: the
+  row's deletion records it, and putting the row back brings it back, where it
+  came back empty. A row added with one is no longer said to be unverified.
+- What an account may do on a base, open in Administration, is read again when
+  one of its roles changes there.
+- An import into one of AnyGridDB's own tables refuses the one line whose value
+  another row holds, in a field of unique values, or whose row was locked
+  meanwhile, names it in its report and writes the others. It stopped there,
+  its 500 lines lost, as it never did into a client's table. Refused lines cost
+  a few writes each instead of a write for every line of their batch: 10,000
+  lines with 20 refused take 2 seconds where they took 21.
+- The REST API's description says what `view` does on a list of records: its
+  filter and its sort apply, and not its fields, which `fields` names.
+- A rollup takes the smallest or the largest of checkboxes: whether all are
+  ticked, or one is. It was offered, and the table's page then failed on
+  PostgreSQL.
+- The usage chart of Administration names the right days west of Greenwich,
+  where it said the day before.
+- A field kept beside a client's table that is only read is edited from the
+  row's panel too, not only from the grid. A calendar and a timeline no longer
+  let a row be dragged when the date it would change is read-only for you,
+  hidden on that row, or held by the row's state, nor does a kanban a card,
+  unless its rows are ordered by hand. A card refused by another stack keeps
+  its place among the rows: it changed its order there.
+- A row with more than 100 links in one field can be duplicated. The request
+  was refused.
 
 ## 0.29.10 - 2026-12-20
 
