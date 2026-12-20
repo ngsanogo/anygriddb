@@ -1,17 +1,6 @@
-const RETRYABLE = new Set(["40P01", "40001"]);
+import { postgresCode } from "./pg-error.js";
 
-function postgresCode(error: unknown): string | undefined {
-  if (!error || typeof error !== "object") {
-    return undefined;
-  }
-  if ("code" in error && typeof error.code === "string") {
-    return error.code;
-  }
-  if ("cause" in error) {
-    return postgresCode(error.cause);
-  }
-  return undefined;
-}
+const RETRYABLE = new Set(["40P01", "40001"]);
 
 function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
