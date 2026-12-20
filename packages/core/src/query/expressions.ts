@@ -1538,6 +1538,14 @@ function compileComputed(
     }
     case "min":
     case "max": {
+      // No engine is sure to take the smallest of two booleans: it is
+      // whether all of them are ticked, and the largest whether one is.
+      if (kind === "boolean") {
+        return {
+          sql: `(select ${fn === "min" ? "bool_and" : "bool_or"}(${asBool(flatTyped, ctx.d)}) ${flat.from})`,
+          kind,
+        };
+      }
       // Text by code point, the same on every engine.
       const scalar =
         kind === "number"
@@ -1627,6 +1635,13 @@ function computedWithoutArrays(
       joined: joined(asText(ctx, value)),
     };
   }
+  // Booleans as 0 and 1: every one true is a minimum of 1.
+  const flags = (aggregate: "min" | "max"): Typed => ({
+    sql: d.bitOf(
+      `(select ${aggregate}(case when ${asBool(value, d)} then 1 else 0 end) ${scope})`,
+    ),
+    kind: "boolean",
+  });
   const { sql: number, digits } = sized(ctx, value);
   const kind = rollupKind(fn, value);
   // A count is an int on every engine.
@@ -1726,6 +1741,7 @@ function computedWithoutArrays(
     }
     case "min":
     case "max": {
+      if (kind === "boolean") return flags(fn);
       const scalar =
         kind === "number"
           ? number
@@ -1749,14 +1765,9 @@ function computedWithoutArrays(
       };
     }
     case "and":
+      return flags("min");
     case "or":
-      // Booleans as 0 and 1: every one true is a minimum of 1.
-      return {
-        sql: d.bitOf(
-          `(select ${fn === "and" ? "min" : "max"}(case when ${asBool(value, d)} then 1 else 0 end) ${scope})`,
-        ),
-        kind: "boolean",
-      };
+      return flags("max");
     case "concatenate":
       return { sql: joined(asText(ctx, value)), kind: "text" };
     case "array_unique": {
