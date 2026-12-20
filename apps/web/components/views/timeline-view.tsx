@@ -1,5 +1,5 @@
 import { ownValue } from "@anygriddb/core";
-import { Button, cn, Select } from "@anygriddb/ui";
+import { Button, cn, Loading, Select, SkeletonRows } from "@anygriddb/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -73,6 +73,8 @@ function barField(column: CatalogColumn | undefined): BarField | undefined {
 
 export function TimelineView(
   props: ViewProps & {
+    /** The period's rows are being read: none is drawn, nor said missing. */
+    loading: boolean;
     /** A month inside the period shown. */
     focus: Date;
     onFocus: (focus: Date) => void;
@@ -140,7 +142,7 @@ export function TimelineView(
   }, [ensure, first, last, lines.length]);
   // A period opens on today when it holds it: once its rows are drawn,
   // and again when the period or the scale changes.
-  const drawn = startName !== undefined && props.total > 0;
+  const drawn = startName !== undefined && props.total > 0 && !props.loading;
   const periodStart = utcDay(period.first);
   const todayIn = Math.round((utcDay(new Date(now)) - periodStart) / DAY);
   useEffect(() => {
@@ -329,7 +331,11 @@ export function TimelineView(
           </Select>
         </label>
       </div>
-      {props.total === 0 ? (
+      {props.loading ? (
+        <Loading className="flex-1 overflow-hidden p-3">
+          <SkeletonRows rows={8} columns={4} />
+        </Loading>
+      ) : props.total === 0 ? (
         <p className="p-6 text-sm text-muted-foreground">
           {table.search.trim() !== "" || filtered
             ? t`No row matches this view's filters or search.`

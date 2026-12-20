@@ -22,6 +22,7 @@ import { formatClock, formatDay, intlLocale } from "../../lib/format";
 import { useErrorText } from "../../lib/errors";
 import { useLocale } from "../../lib/i18n";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
+import { tableAddress } from "../../lib/table-address";
 import { lastDayOf } from "../settings/role-end";
 import { longestWait } from "./longest-wait";
 import { useRoleLabel } from "../settings/role-label";
@@ -322,7 +323,7 @@ export function useOpenNotification() {
     }
     void navigate({
       to: "/b/$baseId/t/$tableId/{-$viewId}",
-      params: { baseId: item.baseId, tableId: item.tableId },
+      params: tableAddress(item.baseId, item.tableId),
       search: { row: item.rowId ?? undefined },
     });
   };

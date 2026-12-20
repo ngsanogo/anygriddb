@@ -17,7 +17,7 @@ import { useTRPC } from "../../lib/trpc";
 import type { RowsQuery } from "../grid/use-rows";
 import { LoadFailed } from "../shell/load-failed";
 import type { FilterGroup } from "@anygriddb/core";
-import type { CatalogColumn, RowItem } from "../../lib/types";
+import type { CatalogColumn, RowItem, ViewConfig } from "../../lib/types";
 import { canDateBy, startField } from "../table/field-roles";
 import { useTable } from "../table/table-context";
 import {
@@ -34,6 +34,7 @@ import { formatNumber, intlLocale } from "../../lib/format";
 import {
   dayToAdd,
   dayValue,
+  inDayOrder,
   isoDay,
   monthDays,
   undrawnOnDay,
@@ -171,12 +172,15 @@ function dayOf(value: unknown, withTime: boolean): string | null {
 function Event({
   row,
   label,
+  time,
   draggable,
   tint,
   format,
 }: {
   row: RowItem;
   label: string;
+  /** The hour it starts at, for a field that keeps one. */
+  time: string;
   draggable: boolean;
   tint?: string;
   format: string;
@@ -199,6 +203,9 @@ function Event({
         format,
       )}
     >
+      {time ? (
+        <span className="mr-1 font-medium tabular-nums">{time}</span>
+      ) : null}
       {label}
     </button>
   );
@@ -232,6 +239,7 @@ function ChosenDay(props: {
   tableId: string;
   query: RowsQuery | undefined;
   title: (row: RowItem) => string;
+  timeOf: (row: RowItem) => string;
   titleFormat: (row: RowItem) => string;
   draggable: boolean;
   tintOf: ((row: RowItem) => string | undefined) | undefined;
@@ -256,6 +264,7 @@ function ChosenDay(props: {
               <Event
                 row={row}
                 label={props.title(row)}
+                time={props.timeOf(row)}
                 draggable={props.draggable}
                 tint={props.tintOf?.(row)}
                 format={props.titleFormat(row)}
@@ -447,6 +456,8 @@ export function calendarDayFilter(
 
 export function CalendarView(
   props: ViewProps & {
+    /** The month's rows are being read: its days wait for them. */
+    loading: boolean;
     month: Date;
     onMonth: (month: Date) => void;
     /** Day chosen for the toolbar's "Add a row", as a date field keeps it. */
@@ -506,6 +517,11 @@ export function CalendarView(
     const day = dayOf(row[start.name as keyof RowItem], withTime);
     if (day) byDay.set(day, [...(byDay.get(day) ?? []), row]);
   }
+  const ordered = ((props.config as ViewConfig).sort?.length ?? 0) > 0;
+  const rowsOf = (day: string) => {
+    const read = byDay.get(day) ?? [];
+    return withTime && !ordered ? inDayOrder(read, start.name) : read;
+  };
   const todayKey = isoDay(new Date());
   // The day "Add a row" would take is where the keyboard enters the month.
   const tabStop = dayToAdd(monthDays(month), new Date(), props.pickedDay);
@@ -550,7 +566,14 @@ export function CalendarView(
             .onCreate({ [start.name]: dayValue(day, withTime, null) })
             .then((id) => id && table.openRecord(id))
       : undefined;
-  const chosen = byDay.get(tabStop) ?? [];
+  const hour = new Intl.DateTimeFormat(intl, { timeStyle: "short" });
+  const timeOf = (row: RowItem) => {
+    const value = row[start.name as keyof RowItem];
+    return withTime && typeof value === "string"
+      ? hour.format(new Date(value))
+      : "";
+  };
+  const chosen = rowsOf(tabStop);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-1.5">
@@ -604,6 +627,11 @@ export function CalendarView(
             {t`The first ${{ shown: formatNumber(props.rows.length, locale) }} of ${{ total: formatNumber(props.total, locale) }} rows`}
           </span>
         ) : null}
+        {props.loading ? (
+          <Loading className="w-24">
+            <SkeletonText lines={1} />
+          </Loading>
+        ) : null}
         {props.viewId ? (
           <div className="ml-auto">
             <CalendarFeedButton viewId={props.viewId} />
@@ -626,6 +654,7 @@ export function CalendarView(
           week of the height left to it cut the events past its edge. */}
       <div
         ref={monthRef}
+        aria-busy={props.loading}
         className={cn(
           "grid auto-rows-[minmax(min-content,auto)] grid-cols-7 overflow-y-auto border-l border-rule",
           narrow ? "max-h-[50%] shrink-0" : "min-h-0 flex-1",
@@ -634,7 +663,7 @@ export function CalendarView(
         {days.map((date, index) => {
           const key = isoDay(date);
           const inMonth = date.getMonth() === month.getMonth();
-          const read = byDay.get(key) ?? [];
+          const read = rowsOf(key);
           return (
             <Day
               key={key}
@@ -662,6 +691,7 @@ export function CalendarView(
                   key={row.id}
                   row={row}
                   label={title(row)}
+                  time={timeOf(row)}
                   draggable={editable}
                   tint={props.tintOf?.(row)}
                   format={titleFormat(row)}
@@ -694,6 +724,7 @@ export function CalendarView(
           tableId={table.table.id}
           query={props.dayQuery?.(tabStop)}
           title={title}
+          timeOf={timeOf}
           titleFormat={titleFormat}
           draggable={editable}
           tintOf={props.tintOf}

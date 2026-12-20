@@ -43,6 +43,7 @@ import { LoadFailed } from "./load-failed";
 import { useSnapshotGaps } from "../../lib/snapshot-report";
 import { AirtableReport } from "./airtable-report";
 import { useWhen } from "../../lib/i18n";
+import { tableAddress } from "../../lib/table-address";
 import {
   ImportRefusals,
   importReport,
@@ -314,7 +315,7 @@ export function JobsMenu() {
     setOpen(false);
     void navigate({
       to: "/b/$baseId/t/$tableId/{-$viewId}",
-      params: { baseId: job.baseId, tableId: tableId },
+      params: tableAddress(job.baseId, tableId),
     });
   }
 

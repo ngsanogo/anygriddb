@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { RowItem } from "../../lib/types";
 import {
   dayToAdd,
   dayValue,
+  inDayOrder,
   isoDay,
   monthDays,
   undrawnOnDay,
@@ -95,5 +97,36 @@ describe("undrawnOnDay", () => {
     // No count from the database (a field that keeps a time): what was read.
     expect(undrawnOnDay(undefined, 4, 6)).toBe(0);
     expect(undrawnOnDay(undefined, 9, 6)).toBe(3);
+  });
+});
+
+describe("inDayOrder", () => {
+  const row = (id: string, at: unknown) =>
+    ({ id, version: 1, at }) as unknown as RowItem;
+
+  it("puts a day's rows from its first hour to its last", () => {
+    const read = [
+      row("closing", "2026-03-04T17:00:00+00:00"),
+      row("lunch", "2026-03-04T12:00:00Z"),
+      // An hour in another zone is compared as a moment, not as text.
+      row("opening", "2026-03-04T18:00:00+09:00"),
+    ];
+    expect(inDayOrder(read, "at").map((item) => item.id)).toEqual([
+      "opening",
+      "lunch",
+      "closing",
+    ]);
+    // What was read is left as it was.
+    expect(read[0]?.id).toBe("closing");
+  });
+
+  it("keeps the order read between rows of the same hour", () => {
+    const at = "2026-03-04T09:00:00Z";
+    const read = [row("b", at), row("a", at), row("c", at)];
+    expect(inDayOrder(read, "at").map((item) => item.id)).toEqual([
+      "b",
+      "a",
+      "c",
+    ]);
   });
 });
