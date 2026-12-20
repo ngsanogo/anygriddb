@@ -9,6 +9,7 @@ import {
   type RowEvent,
   stepBetween,
   touchesWatched,
+  webhookTargetFits,
   WEBHOOK_FAILURE_LIMIT,
   takingOut,
 } from "@anygriddb/core";
@@ -168,6 +169,28 @@ export async function createWebhook(
 }
 
 /**
+ * Refuses an address a webhook may not be moved to: one its channel does
+ * not take, one that is not public, or another host while it keeps headers
+ * entered for the one before. They often hold a key, which would leave for
+ * the new host unasked.
+ */
+async function assertMoves(
+  hook: Pick<WebhookRow, "kind" | "target" | "headersCiphertext">,
+  target: string,
+  headersEntered: boolean,
+): Promise<void> {
+  if (!webhookTargetFits(hook.kind, target)) {
+    throw new AppError("invalid_webhook");
+  }
+  if (hook.kind !== "http") return;
+  await assertPublicHttps(target);
+  const keeps = hook.headersCiphertext !== null && !headersEntered;
+  if (keeps && new URL(target).origin !== new URL(hook.target).origin) {
+    throw new AppError("webhook_headers_again");
+  }
+}
+
+/**
  * Changes a webhook. Whoever says what it sends, and where, is who it
  * sends as from then on, as whoever saves an automation is who it runs as:
  * it never takes out, on someone's word, what they could not themselves.
@@ -223,10 +246,16 @@ export async function updateWebhook(
   }
   const hook = await db
     .selectFrom("webhooks")
-    .select("tableId")
+    .select(["tableId", "kind", "target", "headersCiphertext"])
     .where("id", "=", webhookId)
     .executeTakeFirst();
   if (!hook) throw new AppError("no_row");
+  if (hook.kind === "smtp" && input.headers) {
+    throw new AppError("invalid_webhook");
+  }
+  if (input.target !== undefined && input.target !== hook.target) {
+    await assertMoves(hook, input.target, input.headers !== undefined);
+  }
   await withAudit(
     db,
     { userId: actorId, tableId: hook.tableId, source: input.source ?? "web" },

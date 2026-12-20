@@ -4284,6 +4284,7 @@ msgstr "Revenu trop tard, ou d’un autre navigateur"
 #: components/record/take-step.tsx
 #: components/settings/role-end.tsx
 #: components/settings/second-factor.tsx
+#: components/settings/webhooks-panel.tsx
 #: components/shell/dialogs.tsx
 #: components/shell/jobs-menu.tsx
 #: components/shell/new-base-page.tsx
@@ -4392,6 +4393,7 @@ msgid "Certificate verified against"
 msgstr "Certificat vérifié auprès de"
 
 #: components/admin/account-handoff.tsx
+#: components/settings/webhooks-panel.tsx
 msgid "Change"
 msgstr "Changer"
 
@@ -4415,6 +4417,10 @@ msgstr "Changer le mot de passe"
 #: components/admin/roles-tab.tsx
 msgid "Change the role {name}"
 msgstr "Modifier le rôle {name}"
+
+#: components/settings/webhooks-panel.tsx
+msgid "Change the webhook"
+msgstr "Modifier le webhook"
 
 #: lib/errors.ts
 msgid "Change Tracking is off on this table, or the account lacks VIEW CHANGE TRACKING"
@@ -8817,6 +8823,10 @@ msgstr "Conserver les événements"
 #: components/admin/security-tab.tsx
 msgid "Keep restore points for"
 msgstr "Garder les points de restauration"
+
+#: components/settings/webhooks-panel.tsx
+msgid "Keep the HTTP header it has"
+msgstr "Garder son en-tête HTTP actuel"
 
 #: components/reviews/review-lines.tsx
 msgid "Keep the role of {whose} on {where}"
@@ -13425,6 +13435,7 @@ msgstr "Samedi"
 #: components/settings/profile-form.tsx
 #: components/settings/role-end.tsx
 #: components/settings/table-rules-panel.tsx
+#: components/settings/webhooks-panel.tsx
 #: components/shell/dialogs.tsx
 #: components/table/automations-page.tsx
 #: components/table/circuit-editor.tsx
@@ -17405,6 +17416,10 @@ msgstr "Cette vue a plus de lignes que l’instance n’en exporte d’un coup 
 msgid "This view's filter can no longer be read: it shows no rows until a filter is saved again."
 msgstr "Le filtre de cette vue ne peut plus être lu : elle n’affiche aucune ligne tant qu’un filtre n’est pas enregistré à nouveau."
 
+#: lib/errors.ts
+msgid "This webhook now writes to another host: enter its HTTP header again, or take it off, so that it is not sent there unasked"
+msgstr "Ce webhook écrit maintenant à un autre hôte : saisissez à nouveau son en-tête HTTP, ou retirez-le, pour qu’il n’y soit pas envoyé sans votre accord"
+
 #: components/table/filter-builder.tsx
 msgid "this week"
 msgstr "cette semaine"
@@ -18456,6 +18471,10 @@ msgstr "Ce qu’il donnait alors n’est plus sur la piste des changements."
 #: components/table/automations-page.tsx
 msgid "What its scripts logged"
 msgstr "Ce que ses scripts ont écrit au journal"
+
+#: components/settings/webhooks-panel.tsx
+msgid "What named that field was taken out of the condition: set it again before saving, or every row is sent."
+msgstr "Ce qui nommait ce champ a été retiré de la condition : définissez-la à nouveau avant d’enregistrer, sinon toutes les lignes sont envoyées."
 
 #: components/admin/limits-tab.tsx
 msgid "What one call of a script carries"

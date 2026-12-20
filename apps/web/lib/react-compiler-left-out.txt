@@ -50,7 +50,6 @@ components/settings/api-console.tsx ApiConsole
 components/settings/base-links.tsx BaseLinks
 components/settings/base-settings.tsx BaseSettings
 components/settings/restore-points.tsx RestorePoints
-components/settings/webhooks-panel.tsx NewWebhookForm
 components/settings/webhooks-panel.tsx WebhooksPanel
 components/shell/new-base-page.tsx NewBaseForm
 components/shell/notebook-page.tsx NotebookPage

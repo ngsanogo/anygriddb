@@ -1,4 +1,3 @@
-import type { FilterGroup } from "@anygriddb/core";
 import {
   Button,
   Checkbox,
@@ -14,7 +13,7 @@ import {
   Tooltip,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, Plus, Send, Trash2 } from "lucide-react";
+import { History, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
@@ -32,9 +31,14 @@ import { useNeeds } from "../../lib/form-needs";
 import { useWhen } from "../../lib/i18n";
 import { WEBHOOKS_GUIDE_URL } from "../../lib/source-address";
 import { deliveryOutcome } from "./webhook-deliveries";
-
-const EVENTS = ["insert", "update", "delete", "status", "import"] as const;
-type HookEvent = (typeof EVENTS)[number];
+import {
+  draftHeaders,
+  HOOK_EVENTS,
+  type Hook,
+  webhookChanges,
+  webhookDraft,
+  type WebhookDraft,
+} from "./webhook-form-model";
 
 function useEventLabel() {
   const { t } = useLingui();
@@ -174,142 +178,155 @@ function DeliveriesDialog(props: { webhookId: string; onClose: () => void }) {
   );
 }
 
-function NewWebhookForm(props: {
+/** Makes a webhook, or sends what changed in one; answers a new one's secret. */
+async function sendWebhook(
+  tableId: string,
+  hook: Hook | null,
+  draft: WebhookDraft,
+): Promise<string> {
+  if (hook) {
+    const changes = webhookChanges(hook, draft);
+    if (Object.keys(changes).length > 0) {
+      await trpc.catalog.updateWebhook.mutate({
+        webhookId: hook.id,
+        ...changes,
+      });
+    }
+    return "";
+  }
+  const created = await trpc.catalog.createWebhook.mutate({
+    tableId,
+    name: draft.name.trim() || undefined,
+    kind: draft.kind,
+    target: draft.target.trim(),
+    events: draft.events,
+    watchColumns: draft.watch.length > 0 ? draft.watch : undefined,
+    filter: countConditions(draft.filter) > 0 ? draft.filter : undefined,
+    includeValues: draft.includeValues,
+    headers: draftHeaders(draft),
+  });
+  // A mail carries no signature: its secret would sign nothing.
+  return draft.kind === "http" ? created.secret : "";
+}
+
+/** A new webhook, or one to change: its channel then stays what it is. */
+function WebhookForm(props: {
   tableId: string;
+  hook: Hook | null;
   columns: readonly CatalogColumn[];
   people: ReadonlyMap<string, Collaborator>;
-  /** With the secret its calls are signed with; none for one by email. */
-  onCreated: (secret: string) => void;
+  /** With the secret a new one's calls are signed with; none by email. */
+  onSaved: (secret: string) => void;
+  onCancel: () => void;
 }) {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const eventLabel = useEventLabel();
   const api = useTRPC();
+  const refusal = useRefusal();
+  const { hook } = props;
   const instance = useQuery(api.auth.instance.queryOptions());
+  const [draft, setDraft] = useState(() =>
+    webhookDraft(hook, new Set(props.columns.map((column) => column.name))),
+  );
+  const change = (part: Partial<WebhookDraft>) =>
+    setDraft((current) => ({ ...current, ...part }));
   // Said only once read: until then, or if that read fails, the server
   // answers for itself.
-  const mailMissing = instance.data?.mailReady === false;
+  const mailMissing = !hook && instance.data?.mailReady === false;
   const noMail = t`Email is not set up on this instance: an administrator sets it up in Administration, Connections.`;
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<"http" | "smtp">("http");
-  const [target, setTarget] = useState("");
-  const [events, setEvents] = useState<HookEvent[]>([
-    "insert",
-    "update",
-    "delete",
-  ]);
-  const [watch, setWatch] = useState<string[]>([]);
-  const [filter, setFilter] = useState<FilterGroup>({
-    conjunction: "and",
-    conditions: [],
-  });
-  const [includeValues, setIncludeValues] = useState(false);
-  const [headerName, setHeaderName] = useState("");
-  const [headerValue, setHeaderValue] = useState("");
   const [busy, setBusy] = useState(false);
   const needs = useNeeds();
+  const id = (part: string) => `hook-${part}-${hook?.id ?? props.tableId}`;
+
+  async function save() {
+    refusal.clear();
+    const ready = needs.met([
+      {
+        missing: !draft.target.trim(),
+        say:
+          draft.kind === "http"
+            ? t`Give the HTTPS address it calls.`
+            : t`Give the address it writes to.`,
+        field: id("target"),
+      },
+      {
+        missing: draft.events.length === 0,
+        say: t`Tick at least one event.`,
+        field: id(`event-${HOOK_EVENTS[0]}`),
+      },
+      {
+        missing: draft.kind === "smtp" && mailMissing,
+        say: noMail,
+        field: id("kind"),
+      },
+    ]);
+    if (!ready) return;
+    setBusy(true);
+    try {
+      const secret = await sendWebhook(props.tableId, hook, draft);
+      setBusy(false);
+      props.onSaved(secret);
+    } catch (cause) {
+      setBusy(false);
+      refusal.say(cause);
+    }
+  }
+
   return (
     <form
+      aria-label={hook ? t`Change the webhook` : t`New webhook`}
       className="flex flex-col gap-3 rounded-sm border border-dashed border-border p-3"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
-        const ready = needs.met([
-          {
-            missing: !target.trim(),
-            say:
-              kind === "http"
-                ? t`Give the HTTPS address it calls.`
-                : t`Give the address it writes to.`,
-            field: `hook-target-${props.tableId}`,
-          },
-          {
-            missing: events.length === 0,
-            say: t`Tick at least one event.`,
-            field: `hook-event-${EVENTS[0]}-${props.tableId}`,
-          },
-        ]);
-        if (!ready) return;
-        if (kind === "smtp" && mailMissing) {
-          needs.met([
-            {
-              missing: true,
-              say: noMail,
-              field: `hook-kind-${props.tableId}`,
-            },
-          ]);
-          return;
-        }
-        setBusy(true);
-        try {
-          const created = await trpc.catalog.createWebhook.mutate({
-            tableId: props.tableId,
-            name: name.trim() || undefined,
-            kind,
-            target: target.trim(),
-            events,
-            watchColumns: watch.length > 0 ? watch : undefined,
-            filter: countConditions(filter) > 0 ? filter : undefined,
-            includeValues,
-            headers:
-              kind === "http" && headerName.trim()
-                ? { [headerName.trim()]: headerValue }
-                : undefined,
-          });
-          // A mail carries no signature: its secret would sign nothing.
-          props.onCreated(kind === "http" ? created.secret : "");
-          setName("");
-          setTarget("");
-          setWatch([]);
-          setFilter({ conjunction: "and", conditions: [] });
-          setHeaderName("");
-          setHeaderValue("");
-        } catch (cause) {
-          toast.error(errorText(cause));
-        } finally {
-          setBusy(false);
-        }
+        void save();
       }}
     >
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1">
-          <Label htmlFor={`hook-name-${props.tableId}`}>{t`Name`}</Label>
+          <Label htmlFor={id("name")}>{t`Name`}</Label>
           <Input
-            id={`hook-name-${props.tableId}`}
+            id={id("name")}
             className="w-40"
-            value={name}
+            value={draft.name}
             maxLength={100}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => change({ name: event.target.value })}
           />
         </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={`hook-kind-${props.tableId}`}>{t`Channel`}</Label>
-          <Select
-            id={`hook-kind-${props.tableId}`}
-            className="w-28"
-            value={kind}
-            onChange={(event) =>
-              setKind(event.target.value === "smtp" ? "smtp" : "http")
-            }
-          >
-            <option value="http">HTTPS</option>
-            <option value="smtp" disabled={mailMissing}>
-              {t`Email`}
-            </option>
-          </Select>
-          {mailMissing ? (
-            <p className="max-w-56 text-xs text-muted-foreground">{noMail}</p>
-          ) : null}
-        </div>
+        {hook ? null : (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={id("kind")}>{t`Channel`}</Label>
+            <Select
+              id={id("kind")}
+              className="w-28"
+              value={draft.kind}
+              onChange={(event) =>
+                change({
+                  kind: event.target.value === "smtp" ? "smtp" : "http",
+                })
+              }
+            >
+              <option value="http">HTTPS</option>
+              <option value="smtp" disabled={mailMissing}>
+                {t`Email`}
+              </option>
+            </Select>
+            {mailMissing ? (
+              <p className="max-w-56 text-xs text-muted-foreground">{noMail}</p>
+            ) : null}
+          </div>
+        )}
         <div className="flex min-w-56 flex-1 flex-col gap-1">
-          <Label htmlFor={`hook-target-${props.tableId}`}>{t`Target`}</Label>
+          <Label htmlFor={id("target")}>{t`Target`}</Label>
           <Input
-            id={`hook-target-${props.tableId}`}
-            aria-invalid={needs.invalid(`hook-target-${props.tableId}`)}
+            id={id("target")}
+            aria-invalid={needs.invalid(id("target"))}
             placeholder={
-              kind === "http" ? "https://example.com/hook" : "ops@example.com"
+              draft.kind === "http"
+                ? "https://example.com/hook"
+                : "ops@example.com"
             }
-            value={target}
-            onChange={(event) => setTarget(event.target.value)}
+            value={draft.target}
+            onChange={(event) => change({ target: event.target.value })}
           />
         </div>
       </div>
@@ -317,24 +334,24 @@ function NewWebhookForm(props: {
         <legend className="mb-1 text-xs font-medium text-muted-foreground">
           {t`Events`}
         </legend>
-        {EVENTS.map((item) => (
+        {HOOK_EVENTS.map((item) => (
           <label key={item} className="flex items-center gap-1">
             <Checkbox
-              id={`hook-event-${item}-${props.tableId}`}
-              checked={events.includes(item)}
-              onChange={(change) =>
-                setEvents((current) =>
-                  change.target.checked
-                    ? [...current, item]
-                    : current.filter((value) => value !== item),
-                )
+              id={id(`event-${item}`)}
+              checked={draft.events.includes(item)}
+              onChange={(event) =>
+                change({
+                  events: event.target.checked
+                    ? [...draft.events, item]
+                    : draft.events.filter((value) => value !== item),
+                })
               }
             />
             {eventLabel(item)}
           </label>
         ))}
       </fieldset>
-      {events.includes("update") ? (
+      {draft.events.includes("update") ? (
         <fieldset className="flex flex-wrap gap-3 text-xs">
           <legend className="mb-1 text-xs font-medium text-muted-foreground">
             {t`Watched fields (none checked: all)`}
@@ -342,13 +359,13 @@ function NewWebhookForm(props: {
           {props.columns.map((column) => (
             <label key={column.name} className="flex items-center gap-1">
               <Checkbox
-                checked={watch.includes(column.name)}
-                onChange={(change) =>
-                  setWatch((current) =>
-                    change.target.checked
-                      ? [...current, column.name]
-                      : current.filter((value) => value !== column.name),
-                  )
+                checked={draft.watch.includes(column.name)}
+                onChange={(event) =>
+                  change({
+                    watch: event.target.checked
+                      ? [...draft.watch, column.name]
+                      : draft.watch.filter((value) => value !== column.name),
+                  })
                 }
               />
               {column.label}
@@ -360,32 +377,44 @@ function NewWebhookForm(props: {
         <span className="text-xs font-medium text-muted-foreground">
           {t`Row condition (creations, updates, statuses)`}
         </span>
+        {hook?.filterBroken ? (
+          <p className="text-xs text-danger">
+            {t`What named that field was taken out of the condition: set it again before saving, or every row is sent.`}
+          </p>
+        ) : null}
         <FilterBuilder
-          group={filter}
+          group={draft.filter}
           columns={props.columns}
           people={props.people}
-          onChange={setFilter}
+          onChange={(filter) => change({ filter })}
         />
       </div>
       <label className="flex items-center gap-2 text-xs">
         <Checkbox
-          checked={includeValues}
-          onChange={(event) => setIncludeValues(event.target.checked)}
+          checked={draft.includeValues}
+          onChange={(event) => change({ includeValues: event.target.checked })}
         />
         {t`Include the row's values, read with your access`}
       </label>
-      {kind === "http" ? (
+      {hook?.hasHeaders ? (
+        <label className="flex items-center gap-2 text-xs">
+          <Checkbox
+            checked={draft.keepHeaders}
+            onChange={(event) => change({ keepHeaders: event.target.checked })}
+          />
+          {t`Keep the HTTP header it has`}
+        </label>
+      ) : null}
+      {draft.kind === "http" && !draft.keepHeaders ? (
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`hook-header-${props.tableId}`}>
-              {t`HTTP header`}
-            </Label>
+            <Label htmlFor={id("header")}>{t`HTTP header`}</Label>
             <Input
-              id={`hook-header-${props.tableId}`}
+              id={id("header")}
               className="w-44"
               placeholder="Authorization"
-              value={headerName}
-              onChange={(event) => setHeaderName(event.target.value)}
+              value={draft.headerName}
+              onChange={(event) => change({ headerName: event.target.value })}
             />
           </div>
           <Input
@@ -393,23 +422,26 @@ function NewWebhookForm(props: {
             className="min-w-48 flex-1"
             type="password"
             autoComplete="off"
-            value={headerValue}
-            onChange={(event) => setHeaderValue(event.target.value)}
+            value={draft.headerValue}
+            onChange={(event) => change({ headerValue: event.target.value })}
           />
         </div>
       ) : null}
-      <Refusal text={needs.said} className="mt-0" />
-      <div>
+      <Refusal text={needs.said ?? refusal.text} className="mt-0" />
+      <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={busy}>
-          <Plus className="h-4 w-4" aria-hidden />
-          {t`Add webhook`}
+          {hook ? null : <Plus className="h-4 w-4" aria-hidden />}
+          {hook ? t`Save` : t`Add webhook`}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={props.onCancel}>
+          {t`Cancel`}
         </Button>
       </div>
     </form>
   );
 }
 
-/** Webhooks of one table: list, switch, test, delivery log, and creation. */
+/** Webhooks of one table: list, switch, test, log, creation and change. */
 export function WebhooksPanel(props: {
   tableId: string;
   columns: readonly CatalogColumn[];
@@ -427,6 +459,7 @@ export function WebhooksPanel(props: {
   const [journal, setJournal] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [openEarlier, setOpenEarlier] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   // The webhook about to be deleted, once its deletion is confirmed.
   const [removing, setRemoving] = useState<{
     id: string;
@@ -524,6 +557,19 @@ export function WebhooksPanel(props: {
                   <Send className="h-4 w-4" aria-hidden />
                 </Button>
               </Tooltip>
+              <Tooltip content={t`Change`}>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={t`Change`}
+                  aria-expanded={editing === hook.id}
+                  onClick={() =>
+                    setEditing(editing === hook.id ? null : hook.id)
+                  }
+                >
+                  <Pencil className="h-4 w-4" aria-hidden />
+                </Button>
+              </Tooltip>
               <Tooltip content={t`Delivery log`}>
                 <Button
                   size="icon"
@@ -583,6 +629,19 @@ export function WebhooksPanel(props: {
                 })}
               </p>
             ) : null}
+            {editing === hook.id ? (
+              <WebhookForm
+                tableId={props.tableId}
+                hook={hook}
+                columns={props.columns}
+                people={props.people}
+                onSaved={() => {
+                  setEditing(null);
+                  void refresh();
+                }}
+                onCancel={() => setEditing(null)}
+              />
+            ) : null}
             {openEarlier === hook.id ? (
               <Earlier
                 kind="webhook"
@@ -603,15 +662,17 @@ export function WebhooksPanel(props: {
         ))}
       </ul>
       {adding ? (
-        <NewWebhookForm
+        <WebhookForm
           tableId={props.tableId}
+          hook={null}
           columns={props.columns}
           people={props.people}
-          onCreated={(value) => {
+          onSaved={(value) => {
             setSecret(value);
             setAdding(false);
             void refresh();
           }}
+          onCancel={() => setAdding(false)}
         />
       ) : (
         <div>

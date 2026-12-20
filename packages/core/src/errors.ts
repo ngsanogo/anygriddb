@@ -424,6 +424,8 @@ export const ERRORS = {
   invalid_outbound_target: [BAD, "Invalid outbound target"],
   notify_secret_again: [BAD, "Enter the channel's secret again"],
   notify_needs_mail: [BAD, "Mail is not configured"],
+  /** A webhook moved to another host, with headers entered for the last. */
+  webhook_headers_again: [BAD, "Enter the webhook's header again"],
   invalid_delivery: [BAD, "Invalid delivery"],
   /** The syslog collector refused, or did not answer, a test event. */
   syslog_unreachable: [BAD, "Syslog collector unreachable"],

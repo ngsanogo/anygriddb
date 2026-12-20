@@ -33,7 +33,7 @@ import {
 } from "./live.js";
 import { updateBase, updateColumn, updateTable } from "./schema-ops.js";
 import { updateView, type ViewAuthor } from "./views.js";
-import { assertPublicHttps, updateWebhook } from "../webhooks.js";
+import { updateWebhook } from "../webhooks.js";
 
 const SOURCE = "revert";
 
@@ -640,9 +640,6 @@ async function applyRevert(
       const target = fields.includes("target")
         ? requiredText(value("target"))
         : null;
-      if (target !== null && loaded.current.kind === "http") {
-        await assertPublicHttps(target);
-      }
       const events = fields.includes("events")
         ? stringList(value("events"))
         : undefined;

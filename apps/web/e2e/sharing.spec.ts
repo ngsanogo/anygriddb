@@ -972,6 +972,24 @@ test("a table's webhook is tested, delivers a new row, and is deleted once confi
   expect(await accessibilityViolations(page)).toEqual([]);
   await log.getByRole("button", { name: "Close" }).first().click();
 
+  // Changed in its place: its log, and what signs its calls, stay.
+  await hook.getByRole("button", { name: "Change", exact: true }).click();
+  const form = hook.getByRole("form", { name: "Change the webhook" });
+  await expect(form.getByLabel("Target")).toHaveValue(address);
+  expect(await accessibilityViolations(page)).toEqual([]);
+  const desk = `e2e-desk-${uniqueStamp()}@example.com`;
+  await form.getByLabel("Target").fill("not an address");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("alert")).toBeVisible();
+  await form.getByLabel("Target").fill(desk);
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toBeHidden();
+  await expect(hook.getByText(desk)).toBeVisible();
+  await hook.getByRole("button", { name: "Send a test" }).click();
+  expect((await mailedMessage(desk, "test")).subject).toContain(
+    "Orders to the desk",
+  );
+
   // Deleting it asks first, and says what goes with it.
   await hook.getByRole("button", { name: "Delete", exact: true }).click();
   const asking = page.getByRole("dialog", {
