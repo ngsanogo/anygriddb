@@ -779,7 +779,8 @@ For a token, that covers files, comments, row counts, a base's activity
 and the trash as well as rows; for an automation, its conditions.
 
 Within the reader's own reach on purpose: the grid's copy, a printed row, a
-field copied with its values (hidden under column rules until opened), the
+field copied with its values (hidden under column rules until opened, and in
+the views that hide the field), the
 application's API console, dashboards, a notification's mail.
 
 ## When no administrator can sign in

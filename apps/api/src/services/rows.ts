@@ -9,7 +9,10 @@
 import {
   AppError,
   canonicalScientific,
+  assertCellValue,
   assertRequiredValues,
+  eachRecord,
+  instantDigitsOf,
   type AuditRole,
   type Binding,
   type CellValue,
@@ -467,7 +470,7 @@ async function prepare<Row extends RowInput>(
   // value, and it may still name only a row its writer can see: the keys
   // of every row are asked of their table together.
   const keysGiven = new Map<string, Set<string>>();
-  for (const row of given) {
+  eachRecord(given, (row) => {
     for (const [name, value] of Object.entries(row.values)) {
       const column = scope.engine.table.columns.find(
         (item) => item.name === name,
@@ -485,7 +488,7 @@ async function prepare<Row extends RowInput>(
       keys.add(String(key));
       keysGiven.set(name, keys);
     }
-  }
+  });
   for (const [column, keys] of keysGiven) {
     await assertLinkAllowed(deps, scope, { column, targetIds: [...keys] });
   }
@@ -515,7 +518,30 @@ async function prepare<Row extends RowInput>(
   const rows = linksAsChanges(scope, given, existing, checked, shown);
   await assertKeysWritable(deps, scope, rows, checked);
   await assertAttachments(deps.db, scope, rows, existing, stagedShareId);
+  assertValues(scope, rows);
   return { rows, checked };
+}
+
+/**
+ * Each row's values against their fields, as the write checks them again:
+ * asked here, where a refusal can say which row of the batch it is about.
+ */
+function assertValues(scope: RowScope, rows: readonly RowInput[]): void {
+  const columns = new Map(
+    scope.engine.table.columns.map((column) => [column.name, column]),
+  );
+  eachRecord(rows, (row) => {
+    for (const [name, value] of Object.entries(row.values)) {
+      const column = columns.get(name);
+      if (!column || column.relation) continue;
+      assertCellValue(
+        column.physical
+          ? { ...column, instantDigits: instantDigitsOf(column.physical) }
+          : column,
+        value,
+      );
+    }
+  });
 }
 
 /** The links each row shows its writer, by row then by field. */
@@ -1056,7 +1082,7 @@ function withoutExponents<Row extends RowInput>(
       .filter((column) => column.fieldType === "number")
       .map((column) => [column.name, column.label]),
   );
-  return rows.map((row) => {
+  return eachRecord(rows, (row) => {
     let values = row.values;
     for (const [name, value] of Object.entries(row.values)) {
       const label = numbers.get(name);

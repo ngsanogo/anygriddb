@@ -13,6 +13,7 @@ import {
   ListOrdered,
   Trash2,
 } from "lucide-react";
+import { rowLink } from "../../lib/address-search";
 import { useCopy } from "../../lib/clipboard";
 import { placeBetween, type RowPlace } from "../../lib/row-place";
 import type { RowItem } from "../../lib/types";
@@ -70,10 +71,7 @@ export function GridMenuItems(props: {
       {row ? (
         <ContextMenuItem
           onSelect={() =>
-            copy(
-              `${window.location.origin}${window.location.pathname}?row=${row.id}`,
-              t`Link copied`,
-            )
+            copy(rowLink(window.location, row.id), t`Link copied`)
           }
         >
           <LinkIcon className="h-4 w-4" aria-hidden />

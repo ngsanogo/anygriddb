@@ -6,6 +6,7 @@ import {
   invalidInputFromZod,
   isErrorCode,
   namedRefusal,
+  eachRecord,
   publicError,
   SIGN_ON_REFUSALS,
   signOnRefusal,
@@ -143,6 +144,38 @@ describe("public errors, at their edges", () => {
       "rows.2.title",
     );
     expect(refused([{ path: ["rows", true, "title"] }]).detail).toBe("rows");
+  });
+
+  it("says which record of a batch a refusal is about, and only there", () => {
+    const refusedAt = (records: readonly number[]) => {
+      try {
+        eachRecord(records, (record) => {
+          if (record < 0) throw new AppError("invalid_cell", "n");
+          return record;
+        });
+      } catch (error) {
+        return publicError(error);
+      }
+      return undefined;
+    };
+    expect(refusedAt([1, 2, -3, -4])).toMatchObject({
+      code: "invalid_cell",
+      detail: "n",
+      record: 2,
+    });
+    expect(refusedAt([1, 2])).toBeUndefined();
+    expect(eachRecord([1, 2], (record, at) => record * 10 + at)).toEqual([
+      10, 21,
+    ]);
+    // The innermost batch is the one the caller sent.
+    const inner = new AppError("invalid_cell");
+    inner.record = 4;
+    expect(() =>
+      eachRecord([0], () => {
+        throw inner;
+      }),
+    ).toThrow(inner);
+    expect(publicError(inner).record).toBe(4);
   });
 
   it("sends no detail key for an error without one", () => {

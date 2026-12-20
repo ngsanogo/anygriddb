@@ -981,6 +981,57 @@ export async function rowsInScope(
   return rows.map((row) => row.id);
 }
 
+/**
+ * Of these writes, the rows their writer may not write so: outside the rows
+ * their rules let them change, or naming a field that no role of theirs
+ * lets them write on that row (ADR 0144). What `assertRowsInScope` and
+ * `assertFieldsInScope` refuse whole, for who answers row by row.
+ */
+export async function rowsNotWritable(
+  db: Database,
+  engine: EngineCatalog,
+  writes: ReadonlyArray<{ rowId: string; fields: readonly string[] }>,
+): Promise<Set<string>> {
+  if (!engine.access) return new Set();
+  const refused = new Set<string>();
+  const refuseOutside = async (
+    scoped: EngineCatalog,
+    rowIds: readonly string[],
+  ) => {
+    const inside = new Set<string>();
+    for (let start = 0; start < rowIds.length; start += MAX_READ_LIMIT) {
+      const chunk = rowIds.slice(start, start + MAX_READ_LIMIT);
+      for (const id of await rowsInScope(db, scoped, chunk, "rows.write")) {
+        inside.add(id);
+      }
+    }
+    for (const id of rowIds) if (!inside.has(id)) refused.add(id);
+  };
+  await refuseOutside(
+    engine,
+    writes.map((write) => write.rowId),
+  );
+  const named = new Set(writes.flatMap((write) => write.fields));
+  const byRule = new Map<string, { rule: FilterGroup; fields: Set<string> }>();
+  for (const field of named) {
+    for (const rule of fieldRules(engine, [field])) {
+      const key = JSON.stringify(rule);
+      const held = byRule.get(key) ?? { rule, fields: new Set<string>() };
+      held.fields.add(field);
+      byRule.set(key, held);
+    }
+  }
+  for (const { rule, fields } of byRule.values()) {
+    await refuseOutside(
+      keptBy(engine, rule),
+      writes.flatMap((write) =>
+        write.fields.some((field) => fields.has(field)) ? [write.rowId] : [],
+      ),
+    );
+  }
+  return refused;
+}
+
 /** Refuses what is said of a row the table does not hold. */
 export async function assertRowExists(
   db: Database,

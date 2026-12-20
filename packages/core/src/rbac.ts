@@ -787,6 +787,26 @@ export function tableRules(
 }
 
 /**
+ * Whether the bindings show a field on every row of its table: what is
+ * said of its values, and not only counted, is said to no one else.
+ */
+export function readsWhole(
+  bindings: readonly Binding[],
+  table: { id: string; baseId: string },
+  column: string,
+): boolean {
+  if (!can(bindings, "rows.read", "table", table.id, table.baseId)) {
+    return false;
+  }
+  const rules = tableRules(bindings, table.id, table.baseId);
+  return (
+    !rules ||
+    (rules.rows("rows.read") === undefined &&
+      rules.shownOn(column) === undefined)
+  );
+}
+
+/**
  * Whether the bindings give `permission`. For a table, pass its `baseId`
  * so the base role applies when the table has no override.
  */

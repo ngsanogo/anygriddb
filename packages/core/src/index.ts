@@ -5,6 +5,7 @@ export { isMask, MAX_MASK_LENGTH, maskPattern } from "./text-mask";
 
 export {
   AppError,
+  eachRecord,
   ERROR_CODES,
   ERRORS,
   invalidInputFromZod,
@@ -477,6 +478,7 @@ export {
   roleGrantsAll,
   rolePermissions,
   roleRank,
+  readsWhole,
   tableRules,
   takingOut,
   type Binding,

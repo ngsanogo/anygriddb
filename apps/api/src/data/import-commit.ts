@@ -13,7 +13,6 @@ import {
   isBlankCell,
   isFormulaGuarded,
   listItems,
-  MAX_READ_LIMIT,
   OPTION_COLORS,
   readCellValue,
   refusalDetail,
@@ -33,7 +32,12 @@ import type { SheetRow, SheetShape } from "../import-file.js";
 import { MAX_COPY_ROWS, readAll } from "./data-ops.js";
 import { loadEngine, type TableRow } from "./engine.js";
 import type { AuditTx } from "./audit-context.js";
-import { readPage, writeColumns, type WriteContext } from "./rows.js";
+import {
+  readPage,
+  rowsNotWritable,
+  writeColumns,
+  type WriteContext,
+} from "./rows.js";
 import {
   fileCellsOf,
   insertNativeBatch,
@@ -394,29 +398,6 @@ async function findOptions(
       }
     }
   }
-}
-
-/** The rows among `rowIds` that a row rule keeps out of `scope`. */
-async function outsideRowRule(
-  db: Database,
-  scope: EngineCatalog | undefined,
-  rowIds: readonly string[],
-): Promise<Set<string>> {
-  if (!scope?.access?.rowFilter(scope.table.id) || rowIds.length === 0) {
-    return new Set();
-  }
-  const inside = new Set<string>();
-  for (let start = 0; start < rowIds.length; start += MAX_READ_LIMIT) {
-    const chunk = rowIds.slice(start, start + MAX_READ_LIMIT);
-    const page = await readPage(
-      db,
-      scope,
-      { rowIds: chunk, limit: chunk.length, fields: [] },
-      { total: false },
-    );
-    for (const row of page.rows) inside.add(row.id);
-  }
-  return new Set(rowIds.filter((id) => !inside.has(id)));
 }
 
 type ImportError = {
@@ -1004,11 +985,17 @@ export async function importIntoTable(
           earlier: before ? [...before.earlier, before.line] : [],
         });
       }
-      const outside = await outsideRowRule(
-        db,
-        input.rowScope,
-        [...changes].flatMap(([id, change]) => (change.existing ? [id] : [])),
-      );
+      const outside = input.rowScope
+        ? await rowsNotWritable(
+            db,
+            input.rowScope,
+            [...changes].flatMap(([rowId, change]) =>
+              change.existing
+                ? [{ rowId, fields: Object.keys(change.values) }]
+                : [],
+            ),
+          )
+        : [];
       for (const id of outside) {
         const change = changes.get(id);
         changes.delete(id);

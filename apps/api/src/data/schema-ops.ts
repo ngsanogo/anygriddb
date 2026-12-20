@@ -1115,6 +1115,11 @@ export type ColumnUpdate = {
   optionRenames?: ReadonlyArray<{ from: string; to: string }>;
   /** Where a day and an instant meet: the zone of the person converting. */
   timeZone?: string;
+  /**
+   * False for someone who does not read the field on every row: a list's
+   * options are then named, never taken from values they would tell.
+   */
+  readsWhole?: boolean;
 };
 
 /** Past this many rows a conversion runs in the background, by batches. */
@@ -1152,6 +1157,7 @@ async function convertedConfig(
   column: ColumnRow,
   fieldType: FieldType,
   raw: Record<string, unknown>,
+  readsWhole = true,
 ): Promise<ColumnConfig> {
   const next = { ...raw };
   if (
@@ -1159,6 +1165,9 @@ async function convertedConfig(
     next.options === undefined
   ) {
     const fromCurrent = columnConfig(column).options ?? [];
+    if (fromCurrent.length === 0 && !readsWhole) {
+      throw new AppError("access_denied");
+    }
     const names =
       fromCurrent.length > 0
         ? []
@@ -1349,7 +1358,7 @@ export async function planColumnUpdate(
   }
   const renames = input.optionRenames ?? [];
   const settled = converting
-    ? await convertedConfig(db, table, column, fieldType, raw)
+    ? await convertedConfig(db, table, column, fieldType, raw, input.readsWhole)
     : parseColumnConfig(fieldType, {
         ...raw,
         ...((fieldType === "single_select" || fieldType === "multi_select") &&
@@ -1761,8 +1770,16 @@ export async function previewConversion(
   asked: {
     config?: Record<string, unknown>;
     timeZone?: string;
-    /** Who asks: another person's own views and unread tables stay unnamed. */
-    viewer: { userId: string; canRead: (tableId: string) => boolean };
+    /**
+     * Who asks: another person's own views and unread tables stay unnamed,
+     * and the values of a field they do not read on every row are counted,
+     * not shown.
+     */
+    viewer: {
+      userId: string;
+      canRead: (tableId: string) => boolean;
+      readsWhole: boolean;
+    };
   },
 ): Promise<{
   total: number;
@@ -1793,6 +1810,7 @@ export async function previewConversion(
     column,
     fieldType,
     asked.config ?? {},
+    asked.viewer.readsWhole,
   );
   const views = await db
     .selectFrom("views")
@@ -1846,6 +1864,7 @@ export async function previewConversion(
   );
   return {
     ...counted,
+    samples: asked.viewer.readsWhole ? counted.samples : [],
     sampled: counted.total >= PREVIEW_VALUES,
     timeZone: zone,
     background: await isLongConversion(db, table, column.fieldType, fieldType),

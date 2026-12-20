@@ -7,14 +7,17 @@ import {
   addRelationInputSchema,
   addRollupInputSchema,
   AppError,
+  type Binding,
   columnFromAddInput,
   deleteColumnInputSchema,
   duplicateColumnInputSchema,
   previewConversionInputSchema,
+  readsWhole,
   setPrimaryColumnInputSchema,
   updateColumnInputSchema,
 } from "@anygriddb/core";
 import { z } from "zod";
+import { readingBindings } from "../auth/access.js";
 import { insertComputed } from "../data/computed.js";
 import { duplicateColumn } from "../data/data-ops.js";
 import { addRelation } from "../data/relations.js";
@@ -46,6 +49,16 @@ async function tablesOfBase(
     .where("baseId", "=", baseId)
     .execute();
   return new Map(rows.map((row) => [row.id, row.baseId]));
+}
+
+/** Whether the caller is told a field's values: read on every row. */
+function readsField(
+  ctx: Context,
+  bindings: Binding[],
+  table: { id: string; baseId: string },
+  name: string,
+): boolean {
+  return readsWhole(readingBindings(ctx.tokenScope, bindings), table, name);
 }
 
 const reorderOptionsSchema = z.object({
@@ -85,24 +98,28 @@ export const catalogFieldProcedures = {
     .input(updateColumnInputSchema.extend(reorderOptionsSchema.shape))
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { user, table } = await guardTable(
+        const { user, bindings, table } = await guardTable(
           ctx,
           input.tableId,
           "schema.manage",
         );
+        const change = {
+          ...input,
+          readsWhole: readsField(ctx, bindings, table, input.name),
+        };
         // A long conversion goes to the background: its job says when it ends.
-        const long = await planLongConversion(ctx.db, table, input);
+        const long = await planLongConversion(ctx.db, table, change);
         if (long) {
           const job = await enqueueJob(queueDeps(ctx), {
             kind: "convert_column",
             userId: user.id,
             baseId: table.baseId,
             tableId: table.id,
-            input: { ...long, tableId: table.id },
+            input: { ...input, tableId: table.id },
           });
           return { ok: true as const, jobId: job.id };
         }
-        await updateColumn(ctx.db, user.id, table, input);
+        await updateColumn(ctx.db, user.id, table, change);
         await publishCatalog(ctx.bus, table.baseId, logPublish(ctx));
         return { ok: true as const, jobId: null };
       }),
@@ -143,6 +160,7 @@ export const catalogFieldProcedures = {
           viewer: {
             userId: user.id,
             canRead: readableTables(bindings, baseOf),
+            readsWhole: readsField(ctx, bindings, table, input.name),
           },
         });
       }),

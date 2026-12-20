@@ -58,6 +58,7 @@ import { ScriptFailure, ScriptRunner } from "./automation-scripts/sandbox.js";
 import { readerEngine } from "./data/acl.js";
 import { withAudit, type AuditTx } from "./data/audit-context.js";
 import { loadEngine, type TableRow } from "./data/engine.js";
+import { rowAddress } from "./data/row-address.js";
 import { loadTableCircuit } from "./data/status-circuits.js";
 import {
   listCollaborators,
@@ -1406,7 +1407,7 @@ async function openRun(
       fieldsHolding(readEngine, "people"),
       {
         table: own.table.name,
-        recordUrl: `${deps.webOrigin}/b/${own.table.baseId}/t/${own.table.id}?row=${request.rowId ?? ""}`,
+        recordUrl: rowAddress(deps.webOrigin, own.table, request.rowId ?? ""),
       },
     ),
     ...(request.deleted
@@ -1572,7 +1573,7 @@ async function runForEach(
     // Each action is about the loop's row; the trigger's own keys stay.
     const stored = templateValues(reading, item, run.people, held, {
       table: scope.table.name,
-      recordUrl: `${deps.webOrigin}/b/${scope.table.baseId}/t/${scope.table.id}?row=${encodeURIComponent(item.id)}`,
+      recordUrl: rowAddress(deps.webOrigin, scope.table, item.id),
     });
     const frame: Frame = {
       scope,

@@ -7,8 +7,10 @@
 # limit's. Then held to scripts/verify/load-thresholds.json: no server
 # error by the instance's own count, the clients' error rate, the API's
 # p95, the pace kept, and the application's memory at its peak (its
-# cgroup's). The thresholds are set from a run on a CI runner: another
-# machine gives its own (VERIFY_LOAD_THRESHOLDS, a file of the same shape).
+# cgroup's), said with what held it: its processes, or the files they read,
+# which the kernel gives back when asked. The thresholds are set from a run
+# on a CI runner: another machine gives its own (VERIFY_LOAD_THRESHOLDS, a
+# file of the same shape).
 #
 #   scripts/verify/load.sh                    # ten minutes
 #   VERIFY_LOAD_SECONDS=3600 scripts/verify/load.sh
@@ -34,6 +36,17 @@ rm -rf "$out"
 mkdir -p "$out"
 
 node "$here/fixture.mjs" limits rate.api=6000
+
+# One line a second, in bytes: the whole, the processes', the files'.
+"$here/stack.sh" compose exec -T app sh -c '
+  for _ in $(seq "$1"); do
+    echo "$(cat /sys/fs/cgroup/memory.current)" \
+      $(sed -n "s/^anon //p; s/^file //p" /sys/fs/cgroup/memory.stat)
+    sleep 1
+  done' memory "$seconds" >"$out/memory.txt" 2>/dev/null &
+sampler=$!
+trap 'kill "$sampler" 2>/dev/null || true' EXIT
+
 echo "Load: ${seconds} s, ${concurrency} clients, the API paced at ${rps} requests a second, against $VERIFY_URL"
 VPS_API_TOKEN="$VERIFY_API_TOKEN" VPS_TABLE_ID="$VERIFY_LOAD_TABLE_ID" \
   node "$root/scripts/vps/load.mjs" --base "$VERIFY_URL" --seconds "$seconds" \
@@ -48,12 +61,16 @@ peak="$("$here/stack.sh" compose exec -T app cat /sys/fs/cgroup/memory.peak 2>/d
 if ! [[ "$peak" =~ ^[0-9]+$ ]]; then peak=null; fi
 node --input-type=module -e '
   import { readFileSync, writeFileSync } from "node:fs";
-  const [file, rps, errors, peak] = process.argv.slice(1);
+  const [file, rps, errors, peak, samples] = process.argv.slice(1);
   const report = JSON.parse(readFileSync(file, "utf8"));
   report.apiRps = Number(rps);
   report.serverErrors = Number(errors);
   report.memoryPeakBytes = peak === "null" ? null : Number(peak);
+  report.memorySamples = readFileSync(samples, "utf8")
+    .split("\n")
+    .map((line) => line.split(" ").map(Number))
+    .filter((line) => line.length === 3 && line.every(Number.isFinite));
   writeFileSync(file, JSON.stringify(report, null, 2));
-' "$out/load.json" "$rps" "$errors" "$peak"
+' "$out/load.json" "$rps" "$errors" "$peak" "$out/memory.txt"
 
 node "$here/verdicts.mjs" load "$out/load.json" "$thresholds"
