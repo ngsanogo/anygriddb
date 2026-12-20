@@ -16797,8 +16797,8 @@ msgid "These fields will stop computing: {fields}."
 msgstr "Ces champs cesseront d’être calculés : {fields}."
 
 #: components/fields/field-settings.tsx
-msgid "These options are the field's values. Delete an option to clear the cells that hold it."
-msgstr "Ces options sont les valeurs du champ. Supprimez une option pour vider les cellules qui la contiennent."
+msgid "These options are the field's values. Deleting or renaming one here clears the cells that hold it: save the field first to rename it."
+msgstr "Ces options sont les valeurs du champ. En supprimer ou en renommer une ici vide les cellules qui la contiennent : enregistrez d’abord le champ pour la renommer."
 
 #: components/settings/table-rules-panel.tsx
 msgid "These permissions bind each member of the group who holds nothing more on this table. A role of their own, or another group's, adds to them. To see the table as one of them reads it, choose them under People."

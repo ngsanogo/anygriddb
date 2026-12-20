@@ -223,7 +223,7 @@ function ProposalNote({ proposal }: { proposal: OptionsProposal }) {
       {proposal === "reading"
         ? t`Reading the field's values…`
         : proposal === "read"
-          ? t`These options are the field's values. Delete an option to clear the cells that hold it.`
+          ? t`These options are the field's values. Deleting or renaming one here clears the cells that hold it: save the field first to rename it.`
           : proposal === "tooMany"
             ? t`The field holds more than ${ph({ count: MAX_FIELD_OPTIONS })} different values, too many for a list. Name the options to keep: the other values will be cleared.`
             : null}
