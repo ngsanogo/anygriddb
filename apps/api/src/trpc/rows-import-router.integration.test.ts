@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
-import { stageImport } from "../data/import-commit.js";
+import { stageImport } from "../data/import-staging.js";
 import type { Env } from "../env.js";
 import { DiskStore } from "../files/index.js";
 import { jobRunners } from "../job-runners.js";

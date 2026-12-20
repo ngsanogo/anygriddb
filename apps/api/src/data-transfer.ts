@@ -60,7 +60,7 @@ import {
   loadStagedImport,
   reshapeStagedImport,
   stageImport,
-} from "./data/import-commit.js";
+} from "./data/import-staging.js";
 import { listCollaborators, readPage, type RowRecord } from "./data/rows.js";
 import { viewReading } from "./data/view-read.js";
 import {

@@ -24,11 +24,9 @@ import { readImportFileIsolated } from "../import-isolated.js";
 import { findLiveTable } from "../services/rows.js";
 import type { AuditTx } from "./audit-context.js";
 import { loadEngine } from "./engine.js";
-import {
-  IMPORT_BATCH,
-  importIntoTable,
-  newTableColumns,
-} from "./import-commit.js";
+import { importIntoTable } from "./import-commit.js";
+import { newTableColumns } from "./import-options.js";
+import { IMPORT_BATCH } from "./import-request.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 import {
   copyStagedUpload,

@@ -1,0 +1,320 @@
+import {
+  cellText,
+  type CellValue,
+  isBlankCell,
+  ownValue,
+  readCellValue,
+  refusalDetail,
+} from "@anygriddb/core";
+import type { Database } from "@anygriddb/db";
+import { refusedFileCells } from "../attachments.js";
+import type { SheetRow } from "../import-file.js";
+import { fileCellsOf, keysOutOfReach } from "../services/rows.js";
+import type { ImportColumns } from "./import-columns.js";
+import { unguardedCell } from "./import-options.js";
+import type { ImportReport, KeyedLine, Refusal } from "./import-report.js";
+import type { ImportRequest } from "./import-request.js";
+import { rowsNotWritable } from "./rows.js";
+
+/** A line of the file, read as its columns hold it. */
+type ReadLine = { line: number; values: Record<string, CellValue> };
+/** A line that adds a row; `key`: what later lines find it by. */
+export type NewRow = ReadLine & { key?: string };
+/** A line that changes a row. */
+export type ChangedRow = ReadLine & { rowId: string };
+
+/** What a batch of lines writes. */
+export type ImportRows = {
+  inserts: NewRow[];
+  updates: ChangedRow[];
+  /** The keys it writes, each with the lines that wrote it. */
+  keyed: KeyedLine[];
+};
+
+/** A row found by its key; `existing`: it was there before the import. */
+export type KnownRow = { id: string; locked: boolean; existing: boolean };
+
+/** Reads each line's cells; a line with a bad one is refused, each named. */
+export function readLines(
+  input: ImportRequest,
+  columns: ImportColumns,
+  rows: readonly SheetRow[],
+  report: ImportReport,
+): ReadLine[] {
+  const { source } = input;
+  return rows.flatMap((row) => {
+    const values: Record<string, CellValue> = {};
+    const refusals: Refusal[] = [];
+    const refuse = (index: number, why: Partial<Refusal> = {}) => {
+      refusals.push({
+        column: source.headers[index] ?? "",
+        value: (row.cells[index] ?? "").slice(0, 80),
+        message: "Invalid value",
+        ...why,
+      });
+    };
+    for (const [index, name] of columns.targets) {
+      const column = columns.importable.get(name);
+      if (!column) continue;
+      if (row.unreadable?.includes(index)) {
+        refuse(index);
+        continue;
+      }
+      // A list of the file is read as its items, never split again.
+      const cell =
+        row.lists?.[index] ??
+        unguardedCell(
+          column,
+          row.cells[index] ?? "",
+          input.stripTextGuard === true,
+          source.guarded === true,
+        );
+      const reading = readCellValue(column, cell, {
+        ...(input.resolveUser ? { resolveUser: input.resolveUser } : {}),
+        ...(input.decimalMark ? { decimalMark: input.decimalMark } : {}),
+        ...(input.dayOrder ? { dayOrder: input.dayOrder } : {}),
+        ...(input.timeZone ? { timeZone: input.timeZone } : {}),
+      });
+      if ("refused" in reading) {
+        const { refused } = reading;
+        const detail = refusalDetail(refused);
+        refuse(index, {
+          ...(refused.code === "invalid_cell" ? {} : { code: refused.code }),
+          ...(detail === undefined ? {} : { detail }),
+        });
+        continue;
+      }
+      values[name] = reading.value;
+    }
+    for (const refusal of refusals) report.refuse(row.line, refusal);
+    return refusals.length > 0 ? [] : [{ line: row.line, values }];
+  });
+}
+
+/** Lines of a batch that write the same row: the last one wins. */
+type Merged = KeyedLine & { values: Record<string, CellValue> };
+
+function merge(before: Merged | undefined, key: string, item: ReadLine) {
+  return {
+    key,
+    line: item.line,
+    values: { ...before?.values, ...item.values },
+    earlier: before ? [...before.earlier, before.line] : [],
+  };
+}
+
+/**
+ * Finds the row each line's key names: the line changes it, or adds one
+ * when no row has that key. A key repeated in the file writes the same
+ * row, and the report names the lines the last one replaced. A row sealed,
+ * or that its importer may not change, refuses its line.
+ */
+export async function matchKeys(
+  db: Database,
+  input: ImportRequest,
+  known: ReadonlyMap<string, KnownRow>,
+  keyName: string,
+  lines: readonly ReadLine[],
+  report: ImportReport,
+): Promise<ImportRows> {
+  const keyHeader = input.source.headers[input.upsertSource ?? 0] ?? "";
+  const refuse = (line: number, key: string, why: Partial<Refusal>) => {
+    report.refuse(line, {
+      column: keyHeader,
+      value: key.slice(0, 80),
+      message: "Refused",
+      ...why,
+    });
+  };
+  const inserts: NewRow[] = [];
+  const added = new Map<string, Merged>();
+  const changes = new Map<string, Merged & { existing: boolean }>();
+  for (const item of lines) {
+    const key = cellText(ownValue(item.values, keyName)).trim();
+    const match = known.get(key);
+    if (key === "") {
+      inserts.push(item);
+    } else if (!match) {
+      added.set(key, merge(added.get(key), key, item));
+    } else if (match.locked) {
+      refuse(item.line, key, { message: "Row locked", code: "row_locked" });
+    } else {
+      changes.set(match.id, {
+        ...merge(changes.get(match.id), key, item),
+        existing: match.existing,
+      });
+    }
+  }
+  const outside = input.rowScope
+    ? await rowsNotWritable(
+        db,
+        input.rowScope,
+        [...changes].flatMap(([rowId, change]) =>
+          change.existing
+            ? [{ rowId, fields: Object.keys(change.values) }]
+            : [],
+        ),
+      )
+    : [];
+  for (const id of outside) {
+    const change = changes.get(id);
+    if (!change) continue;
+    changes.delete(id);
+    refuse(change.line, change.key, { code: "access_denied" });
+  }
+  return {
+    inserts: [
+      ...inserts,
+      ...[...added.values()].map(({ key, line, values }) => ({
+        key,
+        line,
+        values,
+      })),
+    ],
+    updates: [...changes].map(([rowId, { line, values }]) => ({
+      rowId,
+      line,
+      values,
+    })),
+    keyed: [...added.values(), ...changes.values()],
+  };
+}
+
+/** Leaves out the lines `why` gives a reason to refuse. */
+function refuseLines(
+  rows: ImportRows,
+  report: ImportReport,
+  why: (item: NewRow | ChangedRow) => Refusal | undefined,
+): ImportRows {
+  const allowed = (item: NewRow | ChangedRow) => {
+    const refusal = why(item);
+    if (refusal) report.refuse(item.line, refusal);
+    return !refusal;
+  };
+  return {
+    ...rows,
+    inserts: rows.inserts.filter(allowed),
+    updates: rows.updates.filter(allowed),
+  };
+}
+
+/** A required field: a new row fills it, a change never empties it. */
+function refuseBlanks(
+  columns: ImportColumns,
+  rows: ImportRows,
+  report: ImportReport,
+): ImportRows {
+  const required = columns.own.filter((column) => column.required);
+  return refuseLines(rows, report, (item) => {
+    const blank = required.find(
+      (column) =>
+        (!("rowId" in item) || Object.hasOwn(item.values, column.name)) &&
+        isBlankCell(ownValue(item.values, column.name)),
+    );
+    return (
+      blank && {
+        column: blank.label,
+        value: "",
+        message: "Refused",
+        code: "value_required",
+        detail: blank.label,
+      }
+    );
+  });
+}
+
+function labelOf(columns: ImportColumns, name: string): string {
+  return columns.own.find((column) => column.name === name)?.label ?? name;
+}
+
+/** An import names files as any write does: those its writer may name. */
+async function refuseFiles(
+  db: Database,
+  input: ImportRequest,
+  columns: ImportColumns,
+  rows: ImportRows,
+  report: ImportReport,
+): Promise<ImportRows> {
+  const { writer } = columns;
+  const refused = await refusedFileCells(
+    db,
+    writer,
+    input.userId,
+    [...rows.inserts, ...rows.updates].flatMap((item) =>
+      fileCellsOf(
+        writer,
+        item.values,
+        "rowId" in item ? item.rowId : undefined,
+      ).map((cell) => ({ ...cell, line: item.line })),
+    ),
+  );
+  const fields = new Map(refused.map((cell) => [cell.line, cell.field]));
+  return refuseLines(rows, report, (item) => {
+    const field = fields.get(item.line);
+    return field === undefined
+      ? undefined
+      : {
+          column: labelOf(columns, field),
+          value: "",
+          message: "Refused",
+          code: "invalid_attachment",
+        };
+  });
+}
+
+/**
+ * A client's key that names a row its importer may not read is refused on
+ * its line, whether that row is there or not.
+ */
+async function refuseKeys(
+  db: Database,
+  input: ImportRequest,
+  columns: ImportColumns,
+  rows: ImportRows,
+  report: ImportReport,
+): Promise<ImportRows> {
+  const lines = [...rows.inserts, ...rows.updates];
+  const refused = new Map<number, { field: string; key: string }>();
+  for (const column of columns.linked) {
+    const keys = lines.flatMap(({ line, values }) => {
+      const key = ownValue(values, column.name);
+      return typeof key === "string" && key !== "" ? [{ line, key }] : [];
+    });
+    const outside = await keysOutOfReach(
+      db,
+      columns.writer,
+      input.bindings ?? [],
+      column,
+      keys.map(({ key }) => key),
+    );
+    for (const { line, key } of keys) {
+      if (outside.has(key) && !refused.has(line)) {
+        refused.set(line, { field: column.name, key });
+      }
+    }
+  }
+  return refuseLines(rows, report, (item) => {
+    const refusal = refused.get(item.line);
+    return (
+      refusal && {
+        column: labelOf(columns, refusal.field),
+        value: refusal.key.slice(0, 80),
+        message: "Refused",
+        code: "access_denied",
+      }
+    );
+  });
+}
+
+/** The rows of a batch that may be written, the others refused by line. */
+export async function allowedRows(
+  db: Database,
+  input: ImportRequest,
+  columns: ImportColumns,
+  rows: ImportRows,
+  report: ImportReport,
+): Promise<ImportRows> {
+  const filled = refuseBlanks(columns, rows, report);
+  const reached = await refuseFiles(db, input, columns, filled, report);
+  return refuseKeys(db, input, columns, reached, report);
+}
