@@ -13,6 +13,7 @@ import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { budgetFor } from "../read-budget.js";
 import { requestActor } from "../auth/access.js";
+import { namesApiToken } from "../auth/tokens.js";
 import type { Actor, PublicApiDeps } from "../public-api/index.js";
 import type { KeyRing } from "../auth/key-ring.js";
 import type { Bus } from "../realtime/bus.js";
@@ -41,7 +42,7 @@ async function mcpActor(
   const header = Array.isArray(authorization)
     ? authorization[0]
     : authorization;
-  if (!header?.startsWith("Bearer ")) return null;
+  if (!namesApiToken(header)) return null;
   const actor = await requestActor(db, { authorization: header }, undefined);
   // A session cookie is never passed, so the actor is the token's.
   return actor?.scope ? actor : null;
