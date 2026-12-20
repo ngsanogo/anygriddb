@@ -8,6 +8,12 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A filter typed just after another was applied keeps what was typed. The
+  view, read again once the first was stored, put the filter back to it, and
+  Enter applied the first one again.
+
 ## 0.31.0 - 2026-12-21
 
 **If a script calls the import routes**, have it read the new codes of a

@@ -170,3 +170,43 @@ export function carriedValue(
     ? value
     : undefined;
 }
+
+/** A value as text, whatever order its keys were written in. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record)
+      .filter((key) => record[key] !== undefined)
+      .sort();
+    return `{${keys
+      .map((key) => `${JSON.stringify(key)}:${canonical(record[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+/**
+ * Whether two filters say the same, however each was read or built: the
+ * one a page applied and the one its view gives back once it is stored.
+ */
+export function sameFilter(
+  a: FilterGroup | undefined,
+  b: FilterGroup | undefined,
+): boolean {
+  return a === b || canonical(a ?? null) === canonical(b ?? null);
+}
+
+const NO_CONDITION: FilterGroup = { conjunction: "and", conditions: [] };
+
+/**
+ * The filter being written once its view's is read again: kept while the
+ * saved filter says the same, the saved one when it says something else.
+ */
+export function draftAfter(
+  draft: FilterGroup,
+  before: FilterGroup | undefined,
+  saved: FilterGroup | undefined,
+): FilterGroup {
+  return sameFilter(before, saved) ? draft : (saved ?? NO_CONDITION);
+}

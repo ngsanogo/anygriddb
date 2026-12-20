@@ -2121,7 +2121,10 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
 
     // A filter reads the comma as a cell does, and shows it. Kept as text,
     // it said it filtered and showed every row.
-    const filterOn = async (value: string) => {
+    const filterOn = async (
+      value: string,
+      whileTyped?: () => Promise<void>,
+    ) => {
       await page.getByRole("button", { name: /^(1 filtre|Filtrer)$/ }).click();
       const add = page.getByRole("button", { name: "Ajouter une condition" });
       const typed = page.getByRole("textbox", { name: "Valeur" });
@@ -2132,15 +2135,42 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
           .selectOption({ label: "qty" });
       }
       await typed.fill(value);
+      await whileTyped?.();
       await typed.press("Enter");
       await expect(add).toBeHidden();
       await expect(
         page.getByRole("group", { name: "Filtres actifs" }),
       ).toContainText(`qty est ${value}`);
     };
+    // The view, read again once the first filter is stored, comes back
+    // while the next one is typed: what is typed stays. It was put back to
+    // the filter just stored, and Enter applied that one again.
+    const viewRead = "**/trpc/catalog.views?**";
+    const heldReads: Request[] = [];
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(viewRead, async (route) => {
+      heldReads.push(route.request());
+      await released;
+      await route.continue();
+    });
     await filterOn("2,5");
     await expect(cellOf("qty")).toHaveCount(0);
-    await filterOn("1,234");
+    await filterOn("1,234", async () => {
+      await expect.poll(() => heldReads.length).toBeGreaterThan(0);
+      release();
+      await Promise.all(heldReads.map((read) => read.response()));
+      await page.unroute(viewRead);
+      // Two frames: the page has drawn what the view read brought.
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+    });
     await expect(cellOf("qty")).toContainText("1,234");
   });
 
