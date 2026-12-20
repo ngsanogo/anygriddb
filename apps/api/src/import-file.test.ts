@@ -92,6 +92,19 @@ describe("linkedFilename", () => {
     ).toBe("csv.csv");
   });
 
+  it("believes the type over a name that ends in .xls", () => {
+    const xlsx =
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    for (const [filename, contentType, name] of [
+      [undefined, "text/csv", "sales.csv"],
+      ["Sales 2026.xls", "text/csv", "Sales 2026.csv"],
+      ["Sales 2026.XLS", xlsx, "Sales 2026.xlsx"],
+    ] as const) {
+      const file = { url: `${at}/export/sales.xls`, filename, contentType };
+      expect(linkedFilename(file)).toBe(name);
+    }
+  });
+
   it("says a web page is one, whatever its address ends in", () => {
     expect(() =>
       linkedFilename({

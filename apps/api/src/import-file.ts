@@ -214,14 +214,15 @@ export function linkedFilename(file: {
   const last = lastPart(file.url);
   if (file.filename && knownExtension(file.filename)) return file.filename;
   if (last && knownExtension(last)) return last;
-  if (/\.xls$/i.test(file.filename ?? last ?? "")) {
-    throw new AppError("import_old_excel");
-  }
+  const name = file.filename ?? last ?? "";
   const format = file.contentType
     ? ownValue(LINKED_TYPES, file.contentType)
     : undefined;
-  if (!format) throw new AppError("invalid_import");
-  const stem = (file.filename ?? last ?? "").replace(/\.[^.]*$/, "");
+  if (!format) {
+    const old = /\.xls$/i.test(name);
+    throw new AppError(old ? "import_old_excel" : "invalid_import");
+  }
+  const stem = name.replace(/\.[^.]*$/, "");
   return `${stem || new URL(file.url).hostname}.${format}`;
 }
 
