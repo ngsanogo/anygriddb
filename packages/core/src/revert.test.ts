@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { ColumnConfig } from "./field-config";
+import type { FieldType } from "./field-types";
 import {
   asPayload,
   cellFromAudit,
@@ -226,32 +228,64 @@ describe("what an earlier change offers back", () => {
   });
 });
 
+const PERSON = "01970000-0000-7000-8000-000000000001";
+
 describe("cellFromAudit", () => {
-  it("turns a JSON document and a number back into cells", () => {
-    expect(cellFromAudit("json", { ok: true })).toBe('{"ok":true}');
-    expect(cellFromAudit("number", 12.5)).toBe("12.5");
-  });
+  const back = (
+    fieldType: FieldType,
+    value: unknown,
+    config: ColumnConfig = {},
+  ) => cellFromAudit({ name: "field", fieldType, config }, value);
 
   it("puts back each type as its writer takes it, and none as none", () => {
-    expect(cellFromAudit("json", null)).toBeNull();
-    expect(cellFromAudit("text", undefined)).toBeNull();
-    expect(cellFromAudit("json", '{"ok":true}')).toBe('{"ok":true}');
-    expect(cellFromAudit("number", "12.50")).toBe("12.50");
-    expect(cellFromAudit("rating", 4)).toBe(4);
-    expect(cellFromAudit("rating", "4")).toBe(4);
-    expect(cellFromAudit("duration", "90")).toBe(90);
-    expect(cellFromAudit("boolean", false)).toBe(false);
-    expect(cellFromAudit("multi_select", ["a", "b"])).toEqual(["a", "b"]);
-    expect(cellFromAudit("user", ["u-1"])).toEqual(["u-1"]);
-    expect(cellFromAudit("attachment", [1])).toBeNull();
-    expect(cellFromAudit("text", "Ada")).toBe("Ada");
-    expect(cellFromAudit("text", "4")).toBe("4");
+    expect(back("json", null)).toBeNull();
+    expect(back("text", undefined)).toBeNull();
+    expect(back("json", { ok: true })).toBe('{"ok":true}');
+    expect(back("json", '{"ok":true}')).toBe('{"ok":true}');
+    expect(back("number", 12.5)).toBe("12.5");
+    expect(back("number", "12.50")).toBe("12.50");
+    expect(back("rating", 4)).toBe(4);
+    expect(back("rating", "4")).toBe(4);
+    expect(back("duration", "90")).toBe(90);
+    expect(back("boolean", false)).toBe(false);
+    expect(back("multi_select", ["a", "b"])).toEqual(["a", "b"]);
+    expect(back("user", [PERSON])).toEqual([PERSON]);
+    expect(back("text", "Ada")).toBe("Ada");
+    expect(back("text", "4")).toBe("4");
   });
 
-  it("refuses a value that is not a cell", () => {
-    expect(() => cellFromAudit("text", { ok: true })).toThrow(
-      "This cannot be put back",
-    );
+  it("names a select's options from a text as the conversion does", () => {
+    const options = { options: [{ name: "Red" }, { name: "Blue" }] };
+    const colours = options as ColumnConfig;
+    expect(back("multi_select", "Red, Blue", colours)).toEqual(["Red", "Blue"]);
+    expect(back("multi_select", "red", colours)).toEqual(["Red"]);
+    expect(back("single_select", "red", colours)).toBe("Red");
+    // An option lost since is left as it was: the write says it is unknown.
+    expect(back("single_select", "Green", colours)).toBe("Green");
+    expect(back("multi_select", ["Green"], colours)).toEqual(["Green"]);
+  });
+
+  it("keeps the decimals of a second its column keeps", () => {
+    const seven = "2026-01-02T03:04:05.1234567+00:00";
+    const column = { name: "at", fieldType: "datetime" as const, config: {} };
+    expect(cellFromAudit({ ...column, instantDigits: 7 }, seven)).toBe(seven);
+    expect(cellFromAudit(column, seven)).toBeUndefined();
+  });
+
+  it("reads what the field held before it was converted", () => {
+    expect(back("multi_select", "a")).toEqual(["a"]);
+    expect(back("text", 12.5)).toBe("12.5");
+    expect(back("text", ["a", "b"])).toBe("a, b");
+    expect(back("boolean", "true")).toBe(true);
+    expect(back("number", "1200")).toBe("1200");
+  });
+
+  it("has no cell for what the field does not hold, never an empty one", () => {
+    expect(back("user", "Ada")).toBeUndefined();
+    expect(back("attachment", [1])).toBeUndefined();
+    expect(back("attachment", "a file")).toBeUndefined();
+    expect(back("number", "not a number")).toBeUndefined();
+    expect(back("date", "2026-12-01T10:00:00Z")).toBeUndefined();
   });
 });
 

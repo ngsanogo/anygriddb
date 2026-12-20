@@ -72,6 +72,7 @@ import {
   restoreRows,
   updateRows,
 } from "../services/rows.js";
+import { revertRow } from "../services/revert-row.js";
 import { exposeTables, setTableWrites } from "./expose.js";
 import { loadTableCircuit, saveTableCircuit } from "../data/status-circuits.js";
 import { setSourcePools, sourcePools, SourcePools } from "./pools.js";
@@ -5134,6 +5135,28 @@ describe("conformance of formulas across engines", () => {
     const [row] = await onServer.rows();
     expect(row?.[onServer.field("dt")]).toBe(seven);
     expect(row?.[onServer.field("dto")]).toBe(seven);
+    // Emptied, then put back from the row's history to its last decimal.
+    await updateRows(
+      services,
+      await onServer.scope(),
+      [{ rowId: "1", values: { [onServer.field("dt")]: null } }],
+      { source: "web" },
+    );
+    const scope = await onServer.scope();
+    const emptied = await db
+      .selectFrom("externalWrites")
+      .select("id")
+      .where("tableId", "=", scope.table.id)
+      .orderBy("requestedAt", "desc")
+      .limit(1)
+      .executeTakeFirstOrThrow();
+    await revertRow(services, scope, {
+      recordId: "1",
+      eventId: emptied.id,
+      field: onServer.field("dt"),
+      seen: { [onServer.field("dt")]: null },
+    });
+    expect((await onServer.rows())[0]?.[onServer.field("dt")]).toBe(seven);
     const eight = "2026-01-02T03:04:05.12345678+00:00";
     expect(
       await codeOf(

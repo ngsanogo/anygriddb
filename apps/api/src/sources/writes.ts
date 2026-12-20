@@ -844,6 +844,32 @@ export async function updateExternalRows(
   return ids;
 }
 
+/**
+ * Rows as a client's query gave them, with what AnyGridDB keeps of `fields`
+ * beside them (ADR 0046), which that query reads as empty.
+ */
+async function withKept(
+  db: Database,
+  context: ExternalWriteContext,
+  rows: ReadonlyMap<string, Record<string, unknown>>,
+  fields: readonly string[],
+): Promise<Map<string, Record<string, unknown>>> {
+  const names = new Set(fields);
+  const kept = context.engine.table.columns.filter(
+    (column) => column.physical?.controlPlane && names.has(column.name),
+  );
+  if (kept.length === 0) return new Map(rows);
+  const bags = await loadEnrichmentValues(db, context.table.id, [
+    ...rows.keys(),
+  ]);
+  return new Map(
+    [...rows].map(([id, row]) => [
+      id,
+      { ...row, ...enrichmentRow(bags.get(id), kept, names) },
+    ]),
+  );
+}
+
 /** Adds rows; returns their ids, as the client's keys name them. */
 export async function insertExternalRows(
   db: Database,
@@ -942,6 +968,7 @@ export async function insertExternalRows(
       patch: bag,
     });
   }
+  const read = await withKept(db, context, result.read, fields);
   await recordApplied(
     db,
     context,
@@ -950,7 +977,7 @@ export async function insertExternalRows(
       return {
         intent,
         rowId,
-        row: pick(result.read.get(rowId), fields),
+        row: pick(read.get(rowId), fields),
         mark: result.marks.get(rowId),
       };
     }),
@@ -976,7 +1003,12 @@ export async function deleteExternalRows(
     for (const chunk of chunks(ids)) {
       await run(buildExternalLock(table, chunk));
     }
-    const current = await readRows(context, run, ids, fields);
+    const current = await withKept(
+      db,
+      context,
+      await readRows(context, run, ids, fields),
+      fields,
+    );
     const planned = ids.map((id): Intent => {
       if (!current.has(id)) throw new AppError("source_row_missing");
       return {
@@ -1485,6 +1517,11 @@ export async function restoreExternalRows(
     for (const column of context.engine.table.columns) {
       if (!column.physical || !insertable.has(column.name)) continue;
       if (!Object.hasOwn(old, column.name)) continue;
+      // A kept field recorded empty clears nothing: a delete made by an
+      // older version did not see what was kept, which is still there.
+      if (column.physical.controlPlane && ownValue(old, column.name) === null) {
+        continue;
+      }
       values[column.name] = (
         column.relation
           ? linkKey(ownValue(old, column.name))

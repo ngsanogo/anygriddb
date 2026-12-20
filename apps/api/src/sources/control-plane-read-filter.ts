@@ -3,31 +3,29 @@
  * PostgreSQL, then constrain the client read. Client SQL must not keep those
  * conditions (they compile against null literals).
  *
- * Inclusion (`is`, `is_not_empty`) sets `rowIds`. Exclusion (`is_empty`,
- * `is_not`) sets `excludeRowIds` so rows without a bag still count as blank.
+ * A condition sets `rowIds`, or `excludeRowIds` when a row with nothing kept
+ * answers it (`buildKeptRows`).
  */
 import {
   AppError,
+  buildKeptRows,
   isFilterGroup,
   MAX_READ_LIMIT,
   type EngineCatalog,
+  type EngineColumn,
+  type FilterCheck,
   type FilterCondition,
   type FilterGroup,
   type ReadSpec,
 } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
-import { enrichmentKeysMatching } from "./enrichment-values.js";
+import { runStatement, type Database } from "@anygriddb/db";
 
-function controlPlaneByName(
-  engine: EngineCatalog,
-): Map<string, { id: string; name: string }> {
-  const out = new Map<string, { id: string; name: string }>();
-  for (const column of engine.table.columns) {
-    if (column.physical?.controlPlane === true) {
-      out.set(column.name, { id: column.id, name: column.name });
-    }
-  }
-  return out;
+function controlPlaneByName(engine: EngineCatalog): Map<string, EngineColumn> {
+  return new Map(
+    engine.table.columns.flatMap((column) =>
+      column.physical?.controlPlane === true ? [[column.name, column]] : [],
+    ),
+  );
 }
 
 /** True when any control-plane leaf sits under an OR group. */
@@ -81,53 +79,37 @@ export function stripControlPlaneFilter(
 
 /**
  * A view's filter as its client query compiles it: the leaves on fields
- * kept in AnyGridDB are checked (AND only, equality or emptiness), then
+ * kept in AnyGridDB are checked (AND only, as any other field's is), then
  * left out, since a read resolves them apart. Colour rules, evaluated in
- * the browser on the merged rows, only leave them out.
+ * the browser on the merged rows, only leave them out (`check` false).
  */
 export function clientFilter(
   engine: EngineCatalog,
   filter: FilterGroup | undefined,
-  options?: { check: boolean },
+  { check, me }: { check?: FilterCheck | false; me?: string | undefined } = {},
 ): FilterGroup | undefined {
-  const { check = true } = options ?? {};
   const byName = controlPlaneByName(engine);
   if (byName.size === 0 || !filter) return filter;
   const isCp = (name: string) => byName.has(name);
-  if (check && controlPlaneUnderOr(filter, isCp)) {
+  if (check !== false && controlPlaneUnderOr(filter, isCp)) {
     throw new AppError("control_plane_filter");
   }
   const { filter: rest, removed } = stripControlPlaneFilter(filter, isCp);
-  if (check) {
+  if (check !== false) {
     for (const condition of removed) {
-      enrichmentMatchFromCondition(condition, condition.column);
+      const column = byName.get(condition.column);
+      if (!column) continue;
+      buildKeptRows({
+        tableId: engine.table.id,
+        column,
+        condition,
+        limit: 1,
+        check,
+        me,
+      });
     }
   }
   return rest;
-}
-
-export function enrichmentMatchFromCondition(
-  condition: FilterCondition,
-  fieldId: string,
-): { fieldId: string; match: Parameters<typeof enrichmentKeysMatching>[3] } {
-  switch (condition.op) {
-    case "is":
-      return {
-        fieldId,
-        match: { op: "eq", value: condition.value },
-      };
-    case "is_not":
-      return {
-        fieldId,
-        match: { op: "not_eq", value: condition.value },
-      };
-    case "is_empty":
-      return { fieldId, match: { op: "blank" } };
-    case "is_not_empty":
-      return { fieldId, match: { op: "not_blank" } };
-    default:
-      throw new AppError("control_plane_filter");
-  }
 }
 
 export function intersectRowIds(
@@ -146,22 +128,6 @@ export function unionRowIds(
   const out = new Set(existing);
   for (const id of extra) out.add(id);
   return [...out];
-}
-
-/** Whether this match must be applied as exclusion of the positive set. */
-export function enrichmentMatchIsExclusion(
-  match: Parameters<typeof enrichmentKeysMatching>[3],
-): boolean {
-  return match.op === "blank" || match.op === "not_eq";
-}
-
-/** Positive opposite used to build an exclusion list. */
-export function enrichmentExclusionSource(
-  match: Parameters<typeof enrichmentKeysMatching>[3],
-): Parameters<typeof enrichmentKeysMatching>[3] {
-  if (match.op === "blank") return { op: "not_blank" };
-  if (match.op === "not_eq") return { op: "eq", value: match.value };
-  return match;
 }
 
 /**
@@ -189,32 +155,31 @@ export async function applyControlPlaneReadSpec(
 
   for (const condition of removed) {
     const column = byName.get(condition.column);
-    if (!column) continue;
-    const { fieldId, match } = enrichmentMatchFromCondition(
-      condition,
-      column.id,
-    );
-    if (enrichmentMatchIsExclusion(match)) {
-      const positive = await enrichmentKeysMatching(
-        db,
-        engine.table.id,
-        fieldId,
-        enrichmentExclusionSource(match),
-        MAX_READ_LIMIT,
-      );
-      exclude = unionRowIds(exclude, positive);
+    const asked =
+      column &&
+      buildKeptRows({
+        tableId: engine.table.id,
+        column,
+        condition,
+        limit: MAX_READ_LIMIT + 1,
+        timeZone: spec.timeZone,
+        me: spec.me,
+        check: spec.filterCheck,
+      });
+    if (!asked) continue;
+    const { leavesOut, ...statement } = asked;
+    const rows = await runStatement<{ row_id: string }>(db, statement);
+    if (rows.length > MAX_READ_LIMIT) {
+      throw new AppError("control_plane_filter_broad");
+    }
+    const found = rows.map((row) => row.row_id);
+    if (leavesOut) {
+      exclude = unionRowIds(exclude, found);
       if (exclude.length > MAX_READ_LIMIT) {
         throw new AppError("control_plane_filter_broad");
       }
       continue;
     }
-    const found = await enrichmentKeysMatching(
-      db,
-      engine.table.id,
-      fieldId,
-      match,
-      MAX_READ_LIMIT,
-    );
     include = include === undefined ? found : intersectRowIds(include, found);
     if (include.length === 0) return null;
   }

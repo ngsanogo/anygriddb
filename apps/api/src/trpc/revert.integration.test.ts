@@ -164,6 +164,63 @@ describe("putting a value back", () => {
     ).toBe("revert_stale");
   });
 
+  it("puts a value back into a field converted since, and never empties it", async () => {
+    const { catalog, rows } = owner.call();
+    const field = await catalog.addColumn({
+      tableId,
+      label: "Tags",
+      fieldType: "text",
+    });
+    const write = (value: unknown) =>
+      owner.call().rows.updateMany({
+        tableId,
+        updates: [{ rowId, values: { [field.name]: value as string } }],
+      });
+    await write("red");
+    await write("blue");
+    const changes = (await rows.audit({ tableId, recordId: rowId })).events;
+    const event = changes.find(
+      (item) =>
+        (item.oldValue as Record<string, unknown> | null)?.[field.name] ===
+        "red",
+    );
+    const putBack = async () =>
+      owner.call().rows.revert({
+        tableId,
+        recordId: rowId,
+        eventId: event?.id ?? "",
+        field: field.name,
+        seen: await row(),
+      });
+
+    await catalog.updateColumn({
+      tableId,
+      name: field.name,
+      fieldType: "multi_select",
+      config: { options: ["red", "blue"] },
+    });
+    expect((await row())[field.name]).toEqual(["blue"]);
+    await putBack();
+    expect((await row())[field.name]).toEqual(["red"]);
+
+    // A number has no place for it: it is refused, the cell as it was.
+    await catalog.updateColumn({
+      tableId,
+      name: field.name,
+      fieldType: "text",
+    });
+    await write("12");
+    await catalog.updateColumn({
+      tableId,
+      name: field.name,
+      fieldType: "number",
+    });
+    const before = (await row())[field.name];
+    expect(before).not.toBeNull();
+    expect(await errorCode(putBack())).toBe("revert_not_exact");
+    expect((await row())[field.name]).toBe(before);
+  });
+
   it("refuses a hidden field and a locked row", async () => {
     const added = await owner.call().catalog.addColumn({
       tableId,

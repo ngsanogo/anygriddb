@@ -22,9 +22,11 @@ schema quickly; people still need notes and scores on ERP rows.
 - **Reads** fetch the client's page, then merge control-plane values by
   row id, for the fields asked and visible to the reader (field rules).
 - **A view's filter** on those fields resolves matching keys in
-  PostgreSQL first, then constrains the client query: equality (text
-  without case) and emptiness, combined with AND, at most 1,000 matching
-  rows (`control_plane_filter_broad` past that, never a silent cut).
+  PostgreSQL first, then constrains the client query: conditions joined by
+  AND, at most 1,000 matching rows (`control_plane_filter_broad` past that,
+  never a silent cut). (Amended: equality and emptiness alone were taken,
+  read by rules of their own; the compiler of every other filter reads them
+  since, and a kept field takes each operator of its type.)
   **Sort and group** are refused (`control_plane_sort`). **Any other
   filter** (automations, webhooks, row rules, link choices) is refused
   (`control_plane_filter`) rather than compiled against an empty value.

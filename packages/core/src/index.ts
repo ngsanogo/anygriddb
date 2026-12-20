@@ -35,7 +35,8 @@ export {
   type SignInMethod,
 } from "./trail-actions";
 
-export { COMPARING_OPERATORS } from "./query/filter-sql";
+export { COMPARING_OPERATORS, type FilterCheck } from "./query/filter-sql";
+export { buildKeptRows } from "./query/kept-fields";
 
 export {
   embedOriginsInputSchema,

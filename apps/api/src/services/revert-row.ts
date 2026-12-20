@@ -6,6 +6,7 @@ import {
   AppError,
   type CellValue,
   cellFromAudit,
+  instantDigitsOf,
   isDecimalString,
   isWritableType,
   ownValue,
@@ -38,7 +39,7 @@ export async function revertRow(
     : await nativePast(deps.db, scope.table.id, input.recordId, input.eventId);
   const fields = fieldsOf(scope, past, input.field);
   if (fields.length === 0) throw new AppError("revert_unavailable");
-  const values: Record<string, ReturnType<typeof cellFromAudit>> = {};
+  const values: Record<string, CellValue> = {};
   const links: Array<{ column: string; targetIds: string[] }> = [];
   for (const field of fields) {
     if (field === "ag_updated_at") continue;
@@ -53,15 +54,20 @@ export async function revertRow(
     }
     if (!isWritableType(column.fieldType))
       throw new AppError("revert_unavailable");
-    const cell = cellFromAudit(column.fieldType, raw ?? null);
-    // Never a rounded value: what a write cannot hold is not put back.
+    const cell = cellFromAudit(
+      { ...column, instantDigits: instantDigitsOf(column.physical) },
+      raw,
+    );
+    // Never a rounded value, nor an empty one for a value the field, since
+    // converted, does not hold: what a write cannot hold is not put back.
     if (
       column.fieldType === "number" &&
-      typeof cell === "string" &&
-      !isDecimalString(cell)
+      (cell === undefined ||
+        (typeof cell === "string" && !isDecimalString(cell)))
     ) {
       throw new AppError("revert_not_exact", field);
     }
+    if (cell === undefined) throw new AppError("revert_unavailable");
     values[field] = cell;
   }
   if (input.field) {

@@ -17091,8 +17091,8 @@ msgid "This field is kept in AnyGridDB: it cannot sort or group a live client ta
 msgstr "Ce champ est conservé dans AnyGridDB : il ne peut pas trier ni grouper une table client lue en direct"
 
 #: lib/errors.ts
-msgid "This field is kept in AnyGridDB: on a live client table it filters only a view, with AND, by equality or emptiness"
-msgstr "Ce champ est conservé dans AnyGridDB : sur une table client lue en direct, il ne filtre qu’une vue, avec ET, par égalité ou par vide"
+msgid "This field is kept in AnyGridDB: on a live client table it filters only a view, with conditions joined by AND"
+msgstr "Ce champ est conservé dans AnyGridDB : sur une table client lue en direct, il ne filtre qu’une vue, avec des conditions reliées par ET"
 
 #: lib/errors.ts
 msgid "This field is read-only"
