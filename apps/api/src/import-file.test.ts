@@ -37,8 +37,14 @@ describe("detectImportFormat", () => {
   });
 
   it("rejects other files", () => {
-    expect(() => detectImportFormat("macro.xlsm")).toThrow("Invalid import");
-    expect(() => detectImportFormat("noextension")).toThrow("Invalid import");
+    for (const name of ["macro.xlsm", "noextension"]) {
+      expect(() => detectImportFormat(name)).toThrow(
+        expect.objectContaining({ code: "import_format_unknown" }),
+      );
+    }
+    expect(() => detectImportFormat("Sales.XLS")).toThrow(
+      expect.objectContaining({ code: "import_old_excel" }),
+    );
   });
 });
 
@@ -114,6 +120,13 @@ describe("linkedFilename", () => {
         expect.objectContaining({ code: "invalid_import" }),
       );
     }
+    expect(() =>
+      linkedFilename({
+        url: `${at}/sales.xls`,
+        filename: undefined,
+        contentType: "application/vnd.ms-excel",
+      }),
+    ).toThrow(expect.objectContaining({ code: "import_old_excel" }));
   });
 });
 
@@ -205,17 +218,17 @@ describe("the encoding of a text file", () => {
     ];
     for (const bytes of refused) {
       await expect(readImport("csv", bytes)).rejects.toMatchObject({
-        code: "invalid_import",
+        code: "import_encoding",
       });
     }
   });
 
   it("refuses a NUL in the header of any format", async () => {
     await expect(readImport("csv", "a\0b,c\n1,2\n")).rejects.toMatchObject({
-      code: "invalid_import",
+      code: "import_encoding",
     });
     await expect(readImport("json", '[{"a\\u0000b":1}]')).rejects.toMatchObject(
-      { code: "invalid_import" },
+      { code: "import_encoding" },
     );
   });
 
@@ -233,7 +246,7 @@ describe("the encoding of a text file", () => {
   it("refuses a JSON file that is not UTF-8", async () => {
     await expect(
       readImport("json", Buffer.from('[{"a":"H\xe9l"}]', "latin1")),
-    ).rejects.toMatchObject({ code: "invalid_import" });
+    ).rejects.toMatchObject({ code: "import_encoding" });
   });
 });
 
@@ -343,7 +356,7 @@ describe("the numbers of a JSON file", () => {
   it("takes neither a number nor a list as a record", async () => {
     for (const text of ["[1]", "[[1]]", '{"records":[12]}', "12"]) {
       await expect(readImport("json", text)).rejects.toMatchObject({
-        code: "invalid_import",
+        code: "import_json_shape",
       });
     }
   });
@@ -489,8 +502,13 @@ describe("reading an import file", () => {
   });
 
   it("refuses malformed JSON and non-object rows", async () => {
-    for (const text of ["{nope", "[1,2]", '{"a":1}']) {
-      await expect(readImport("json", text)).rejects.toThrow("Invalid import");
+    for (const [text, code] of [
+      ["{nope", "import_json_invalid"],
+      ['[{"a":1}', "import_json_invalid"],
+      ["[1,2]", "import_json_shape"],
+      ['{"data":[{"a":1}]}', "import_json_shape"],
+    ] as const) {
+      await expect(readImport("json", text)).rejects.toMatchObject({ code });
     }
   });
 
@@ -559,18 +577,52 @@ describe("reading an import file", () => {
     await expect(readImport("xlsx", "not a zip")).rejects.toThrow(
       "Invalid import",
     );
-    await expect(readImport("csv", "")).rejects.toThrow("Invalid import");
-    const wide = Array.from(
-      { length: IMPORT_LIMITS.maxColumns + 1 },
-      (_, i) => `c${i}`,
-    ).join(",");
-    await expect(readImport("csv", `${wide}\n`)).rejects.toThrow(
-      "Invalid import",
-    );
+    for (const text of ["", "\n \n"]) {
+      await expect(readImport("csv", text)).rejects.toMatchObject({
+        code: "import_file_empty",
+      });
+    }
+    const tooMany = {
+      code: "import_too_many_columns",
+      detail: String(IMPORT_LIMITS.maxColumns),
+    };
+    for (const columns of [1, 300]) {
+      const wide = Array.from(
+        { length: IMPORT_LIMITS.maxColumns + columns },
+        (_, i) => `c${i}`,
+      );
+      await expect(
+        readImport("csv", `${wide.join(",")}\n`),
+      ).rejects.toMatchObject(tooMany);
+      await expect(
+        readImport(
+          "json",
+          JSON.stringify([Object.fromEntries(wide.map((key) => [key, 1]))]),
+        ),
+      ).rejects.toMatchObject(tooMany);
+      await expect(
+        readImport("xlsx", await workbookBytes([wide, wide])),
+      ).rejects.toMatchObject(tooMany);
+    }
+  });
+
+  it("says which line of a text file is at fault", async () => {
     // A row wider than its header, with something in the extra cell.
-    await expect(readImport("csv", "a,b\n1,2,3\n")).rejects.toThrow(
-      "Invalid import",
-    );
+    await expect(readImport("csv", "a,b\n1,2\n1,2,3\n")).rejects.toMatchObject({
+      code: "import_line_too_long",
+      detail: "3",
+    });
+    const open = { code: "import_quote_open", detail: "3" };
+    await expect(
+      readImport("csv", 'a,b\n"1\n",2\n3,"x\n4,5\n'),
+    ).rejects.toMatchObject(open);
+    // The same in a file read in several pieces.
+    const long = `a,b\n1,2\n3,"${"x,y\n".repeat(400_000)}`;
+    await expect(readImport("csv", long)).rejects.toMatchObject(open);
+    await expect(readImport("csv", '"a,b')).rejects.toMatchObject({
+      code: "import_quote_open",
+      detail: "1",
+    });
   });
 
   it("stops at the row ceiling, and keeps a sample and inferred types", async () => {
@@ -799,14 +851,19 @@ describe("the worksheet an import reads", () => {
       { name: "One", rows: [] },
       { name: "Two", rows: [[" "]] },
     ]);
-    await expect(readImport("xlsx", empty)).rejects.toThrow("Invalid import");
+    await expect(readImport("xlsx", empty)).rejects.toMatchObject({
+      code: "import_file_empty",
+    });
   });
 
   it("refuses one the workbook does not hold, or one that is empty", async () => {
-    for (const sheet of ["Nowhere", "Cover"]) {
+    for (const [sheet, code] of [
+      ["Nowhere", "invalid_import"],
+      ["Cover", "import_file_empty"],
+    ] as const) {
       await expect(
         readImport("xlsx", await book(), { choice: { sheet } }),
-      ).rejects.toThrow("Invalid import");
+      ).rejects.toMatchObject({ code });
     }
   });
 });
@@ -872,7 +929,7 @@ describe("a workbook made a base", () => {
     const empty = await bookBytes([{ name: "Blank", rows: [] }]);
     await expect(
       onDisk(empty, (path) => scanWorkbook(path, 10, "Field")),
-    ).rejects.toThrow("Invalid import");
+    ).rejects.toMatchObject({ code: "import_file_empty" });
     await expect(
       onDisk("not a workbook", (path) => scanWorkbook(path, 10, "Field")),
     ).rejects.toThrow("Invalid import");

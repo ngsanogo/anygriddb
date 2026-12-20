@@ -1779,6 +1779,10 @@ msgstr "Primeros bytes de una conexión"
 msgid "A CSV or text file imported"
 msgstr "Un archivo CSV o de texto importado"
 
+#: components/shell/new-base-page.tsx
+msgid "A CSV or text file makes a table, not a base: create an empty base, then import the file into it."
+msgstr "Un archivo CSV o de texto da una tabla, no una base: cree una base vacía e importe el archivo en ella."
+
 #: components/admin/notify-common.tsx
 msgid "A database migration failed"
 msgstr "Una migración de la base de datos ha fallado"
@@ -1953,6 +1957,10 @@ msgstr "Línea que escribe un script en su registro"
 msgid "A line of a snapshot"
 msgstr "Línea de una instantánea"
 
+#: lib/errors.ts
+msgid "A line of this file has more cells than there are columns"
+msgstr "Una línea de este archivo tiene más celdas que columnas hay"
+
 #: components/admin/limits-tab.tsx
 msgid "A line to the syslog collector"
 msgstr "Línea al recolector syslog"
@@ -2073,6 +2081,10 @@ msgstr "Antigüedad de un token de cierre de sesión de un proveedor"
 #: components/table/import-page.tsx
 msgid "A public HTTPS address that downloads the file. A share link from Google Sheets (the sheet it shows), Google Drive, Dropbox, SharePoint, GitHub, or GitLab works too, once the file is shared with anyone who has the link. It is read once: the table does not follow it."
 msgstr "Una dirección HTTPS pública que descargue el archivo. También sirve un enlace para compartir de Google Sheets (la hoja que muestra), Google Drive, Dropbox, SharePoint, GitHub o GitLab, una vez que el archivo esté compartido con cualquiera que tenga el enlace. Se lee una sola vez: la tabla no lo sigue."
+
+#: lib/errors.ts
+msgid "A quotation mark is opened in this file and never closed"
+msgstr "En este archivo se abre una comilla que nunca se cierra"
 
 #: lib/errors.ts
 msgid "A reason is required"
@@ -9195,6 +9207,14 @@ msgstr "Límites y uso"
 msgid "Line"
 msgstr "Línea"
 
+#: lib/errors.ts
+msgid "Line {detail} has more cells than there are columns. Put a text that holds the separator between quotation marks"
+msgstr "La línea {detail} tiene más celdas que columnas hay. Ponga entre comillas un texto que contenga el separador"
+
+#: lib/errors.ts
+msgid "Line {detail}: a quotation mark is opened and never closed"
+msgstr "Línea {detail}: se abre una comilla que nunca se cierra"
+
 #: components/admin/limits-tab.tsx
 msgid "Lines a script logs"
 msgstr "Líneas que escribe un script en su registro"
@@ -11006,6 +11026,10 @@ msgstr "Nada llega a esta instancia sin una sesión."
 #: components/admin/account-handoff.tsx
 msgid "Nothing to hand over: no base owned alone, no automation, no webhook, no API token."
 msgstr "Nada que traspasar: ninguna base de la que sea el único propietario, ninguna automatización, ningún webhook, ningún token de API."
+
+#: lib/errors.ts
+msgid "Nothing to import: this file holds no header row"
+msgstr "Nada que importar: este archivo no tiene fila de encabezado"
 
 #: components/shell/base-activity.tsx
 msgid "Nothing yet."
@@ -16617,6 +16641,10 @@ msgstr "El texto en minúsculas."
 msgid "The text in upper case."
 msgstr "El texto en mayúsculas."
 
+#: lib/errors.ts
+msgid "The text of this file is not in an encoding read here. Save it as “CSV UTF-8”"
+msgstr "El texto de este archivo no está en una codificación que se lea aquí. Guárdelo como «CSV UTF-8»"
+
 #: components/fields/formula-docs.ts
 msgid "The text without leading and trailing spaces."
 msgstr "El texto sin espacios al principio ni al final."
@@ -17087,6 +17115,10 @@ msgid "This engine is not supported yet"
 msgstr "Este motor todavía no es compatible"
 
 #: lib/errors.ts
+msgid "This Excel file is of the older format (.xls), or has a password. Save it as .xlsx, without a password"
+msgstr "Este archivo de Excel tiene el formato antiguo (.xls) o una contraseña. Guárdelo como .xlsx, sin contraseña"
+
+#: lib/errors.ts
 msgid "This field appears twice"
 msgstr "Este campo aparece dos veces"
 
@@ -17131,8 +17163,20 @@ msgid "This figure is too large for the client's database to compute"
 msgstr "Esta cifra es demasiado grande para que la base de datos del cliente la calcule"
 
 #: lib/errors.ts
+msgid "This file could not be read: it may be damaged or cut short. Open it, save it again as CSV or Excel (.xlsx), then try again"
+msgstr "No se ha podido leer este archivo: quizá esté dañado o incompleto. Ábralo, guárdelo de nuevo como CSV o Excel (.xlsx) e inténtelo otra vez"
+
+#: lib/errors.ts
 msgid "This file has more rows than this instance imports at once: split it first"
 msgstr "Este archivo tiene más filas de las que esta instancia importa de una vez: divídalo antes"
+
+#: lib/errors.ts
+msgid "This file has too many columns"
+msgstr "Este archivo tiene demasiadas columnas"
+
+#: lib/errors.ts
+msgid "This file has too many columns: {detail} at most"
+msgstr "Este archivo tiene demasiadas columnas: {detail} como máximo"
 
 #: components/table/import-page.tsx
 msgid "This file is not in UTF-8: it is read as Windows-1252. Check its accents in the examples above."
@@ -17263,8 +17307,20 @@ msgid "This job cannot be retried"
 msgstr "Esta tarea no se puede reintentar"
 
 #: lib/errors.ts
+msgid "This JSON file is badly written or cut short"
+msgstr "Este archivo JSON está mal escrito o incompleto"
+
+#: lib/errors.ts
+msgid "This JSON file is not a list of records: give a list of objects, alone or under “records” or “rows”"
+msgstr "Este archivo JSON no es una lista de registros: dé una lista de objetos, sola o bajo «records» o «rows»"
+
+#: lib/errors.ts
 msgid "This kind of field is not a column of a table that lives in an external source. Multiple select, duration, collaborator, attachment, links, lookups, rollups, and the row's own times, authors, and number stay out."
 msgstr "Este tipo de campo no es una columna de una tabla que reside en una fuente externa. Quedan fuera la selección múltiple, la duración, el colaborador, el adjunto, los vínculos, las búsquedas, las agregaciones y las fechas, los autores y el número propios de la fila."
+
+#: lib/errors.ts
+msgid "This kind of file is not imported: use a CSV, TSV, JSON, or Excel (.xlsx) file"
+msgstr "Este tipo de archivo no se importa: use un archivo CSV, TSV, JSON o Excel (.xlsx)"
 
 #: components/public/share-access.tsx
 msgid "This link does not exist, has expired, or was revoked."
@@ -17599,6 +17655,14 @@ msgstr "Este webhook escribe ahora a otro host: introduzca de nuevo su cabecera 
 #: components/table/filter-builder.tsx
 msgid "this week"
 msgstr "esta semana"
+
+#: lib/errors.ts
+msgid "This workbook has too many sheets"
+msgstr "Este libro tiene demasiadas hojas"
+
+#: lib/errors.ts
+msgid "This workbook has too many sheets: {detail} at most"
+msgstr "Este libro tiene demasiadas hojas: {detail} como máximo"
 
 #: components/table/filter-builder.tsx
 msgid "this year"
@@ -18243,10 +18307,6 @@ msgstr "Sin leer"
 #: lib/errors.ts
 msgid "Unreadable base file"
 msgstr "Archivo de base ilegible"
-
-#: lib/errors.ts
-msgid "Unreadable file: use a CSV, TSV, JSON, or Excel file with a header row"
-msgstr "Archivo ilegible: use un archivo CSV, TSV, JSON o Excel con una fila de encabezados"
 
 #: components/admin/effective-rights.tsx
 msgid "until {date}"

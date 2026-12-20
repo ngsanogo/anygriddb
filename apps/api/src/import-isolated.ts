@@ -14,9 +14,11 @@ import {
 import { confinedArgs } from "./confined-process.js";
 import { folderPrefix } from "./files/local-folder.js";
 import {
+  type FileRefusal,
   IMPORT_LIMITS,
   type ImportPreview,
   type Inflation,
+  isFileRefusal,
   type ReadChoice,
   type SheetRow,
   type SheetShape,
@@ -447,10 +449,12 @@ export function readerReply(raw: unknown): ReaderReply | undefined {
   const kind = (raw as { kind?: unknown }).kind;
   if (kind === "ready" || kind === "done") return { kind };
   if (kind === "error") {
-    const code = (raw as { code?: unknown }).code;
-    return code === "invalid_import" || code === "import_too_large"
-      ? { kind, code }
-      : undefined;
+    const { code, detail } = raw as { code?: unknown; detail?: unknown };
+    if (!isFileRefusal(code)) return undefined;
+    // A line or a limit, never a word of the file's: a number, or nothing.
+    return typeof detail === "string" && /^\d{1,9}$/.test(detail)
+      ? { kind, code, detail }
+      : { kind, code };
   }
   if (kind === "scan") {
     const reply = raw as { shape?: unknown; preview?: unknown };
@@ -490,7 +494,7 @@ export type ReaderReply =
   | { kind: "workbook"; sheets: WorkbookSheet[] }
   | { kind: "batch"; rows: SheetRow[] }
   | { kind: "done" }
-  | { kind: "error"; code: "invalid_import" | "import_too_large" };
+  | { kind: "error"; code: FileRefusal; detail?: string | undefined };
 
 /** From sources (tsx, Vitest) the reader is TypeScript; in the bundle, not. */
 function readerEntry(): string {
@@ -636,7 +640,8 @@ class FileReader {
 }
 
 function refused(reply: ReaderReply): never {
-  throw new AppError(reply.kind === "error" ? reply.code : "invalid_import");
+  if (reply.kind !== "error") throw new AppError("invalid_import");
+  throw new AppError(reply.code, reply.detail);
 }
 
 /**

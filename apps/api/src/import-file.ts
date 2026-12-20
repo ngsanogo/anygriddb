@@ -11,6 +11,7 @@ import {
   AppError,
   DelimitedReader,
   detectDelimiter,
+  type ErrorCode,
   FieldGuess,
   holdsUnwritableText,
   type ImportFormat,
@@ -131,10 +132,39 @@ export function detectImportFormat(filename: string): ImportFormat {
   const extension = filename.toLowerCase().split(".").pop() ?? "";
   const format = ownValue(EXTENSIONS, extension);
   if (!format) {
-    throw new AppError("invalid_import");
+    throw new AppError(
+      extension === "xls" ? "import_old_excel" : "import_format_unknown",
+    );
   }
   return format;
 }
+
+/**
+ * Why a file is not imported, as a person can act on it. `invalid_import`
+ * is for what is left: a file cut short, or one no reader makes out.
+ */
+export const FILE_REFUSALS = [
+  "invalid_import",
+  "import_too_large",
+  "import_format_unknown",
+  "import_old_excel",
+  "import_file_empty",
+  "import_encoding",
+  "import_quote_open",
+  "import_too_many_columns",
+  "import_line_too_long",
+  "import_json_invalid",
+  "import_json_shape",
+  "import_too_many_sheets",
+] as const satisfies readonly ErrorCode[];
+export type FileRefusal = (typeof FILE_REFUSALS)[number];
+
+export function isFileRefusal(code: unknown): code is FileRefusal {
+  return (FILE_REFUSALS as readonly unknown[]).includes(code);
+}
+
+const tooManyColumns = () =>
+  new AppError("import_too_many_columns", String(IMPORT_LIMITS.maxColumns));
 
 /** The types a server may give a file an import takes, by its format. */
 const LINKED_TYPES: Record<string, ImportFormat> = {
@@ -184,6 +214,9 @@ export function linkedFilename(file: {
   const last = lastPart(file.url);
   if (file.filename && knownExtension(file.filename)) return file.filename;
   if (last && knownExtension(last)) return last;
+  if (/\.xls$/i.test(file.filename ?? last ?? "")) {
+    throw new AppError("import_old_excel");
+  }
   const format = file.contentType
     ? ownValue(LINKED_TYPES, file.contentType)
     : undefined;
@@ -349,7 +382,7 @@ async function textEncoding(path: string): Promise<TextEncoding> {
         first = false;
         const mark = chunk.length >= 2 ? chunk.readUInt16BE(0) : 0;
         if (mark === 0xfffe || mark === 0xfeff) {
-          throw new AppError("invalid_import");
+          throw new AppError("import_encoding");
         }
       }
       probe.push(chunk);
@@ -358,7 +391,7 @@ async function textEncoding(path: string): Promise<TextEncoding> {
     stream.destroy();
   }
   const encoding = probe.result();
-  if (!encoding) throw new AppError("invalid_import");
+  if (!encoding) throw new AppError("import_encoding");
   return encoding;
 }
 
@@ -456,7 +489,10 @@ async function* textRecords(
     }
   } catch (error) {
     if (error instanceof AppError && error.code === "invalid_csv") {
-      throw new AppError("invalid_import", { cause: error });
+      const open = reader?.openRecord;
+      throw open === undefined
+        ? tooManyColumns()
+        : new AppError("import_quote_open", String(open), { cause: error });
     }
     throw error;
   }
@@ -540,17 +576,20 @@ async function jsonRecords(
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     parsed = JSON.parse(text, keepNumberText);
   } catch (error) {
-    throw new AppError("invalid_import", { cause: error });
+    throw new AppError(
+      error instanceof SyntaxError ? "import_json_invalid" : "import_encoding",
+      { cause: error },
+    );
   }
   const list = Array.isArray(parsed)
     ? parsed
     : isJsonObject(parsed)
       ? (parsed.records ?? parsed.rows)
       : undefined;
-  if (!Array.isArray(list)) throw new AppError("invalid_import");
+  if (!Array.isArray(list)) throw new AppError("import_json_shape");
   if (list.length > maxRows) throw new AppError("import_too_large");
   return list.map((item: unknown) => {
-    if (!isJsonObject(item)) throw new AppError("invalid_import");
+    if (!isJsonObject(item)) throw new AppError("import_json_shape");
     // REST-style `{id, fields: {...}}` records import their fields; a
     // record with keys of its own keeps them all.
     return isJsonObject(item.fields) &&
@@ -607,9 +646,7 @@ function jsonKeys(records: ReadonlyArray<Record<string, unknown>>): string[] {
   for (const record of records) {
     for (const key of Object.keys(record)) {
       if (keys.has(key)) continue;
-      if (keys.size >= IMPORT_LIMITS.maxColumns) {
-        throw new AppError("invalid_import");
-      }
+      if (keys.size >= IMPORT_LIMITS.maxColumns) throw tooManyColumns();
       keys.add(key);
     }
   }
@@ -708,7 +745,7 @@ async function* sheetRecords(
   for await (const row of sheet) {
     const values = Array.isArray(row.values) ? row.values.slice(1) : [];
     if (values.length > IMPORT_LIMITS.maxColumns + SPARE_CELLS) {
-      throw new AppError("invalid_import");
+      throw tooManyColumns();
     }
     yield {
       line: row.number,
@@ -839,14 +876,13 @@ function scanResult(
   found: Found,
   blank: string,
 ): { shape: SheetShape; preview: ImportPreview } {
-  if (
-    !found.rawHeader ||
-    found.width === 0 ||
-    found.width > IMPORT_LIMITS.maxColumns ||
-    // A header nothing can keep: another encoding, or not text at all.
-    holdsUnwritableText(found.rawHeader)
-  ) {
-    throw new AppError("invalid_import");
+  if (!found.rawHeader || found.width === 0) {
+    throw new AppError("import_file_empty");
+  }
+  if (found.width > IMPORT_LIMITS.maxColumns) throw tooManyColumns();
+  // A header nothing can keep: another encoding, or not text at all.
+  if (holdsUnwritableText(found.rawHeader)) {
+    throw new AppError("import_encoding");
   }
   const headers = cleanHeaders(fit(found.rawHeader, found.width), blank);
   const rows = found.sample.map((cells) => fit(cells, found.width));
@@ -1115,7 +1151,9 @@ export async function scanImportFile(
         const used = usedWidth(record.cells);
         // No header says how many columns there are: the widest row does.
         if (choice.noHeader) found.width = Math.max(found.width, used);
-        if (used > found.width) throw new AppError("invalid_import");
+        if (used > found.width) {
+          throw new AppError("import_line_too_long", String(record.line));
+        }
         if (!isBlank(record.cells)) {
           keepRow(found, record.cells, count, INFER_SAMPLE);
         }
@@ -1191,7 +1229,10 @@ export async function scanWorkbook(
       );
       if (found.rawHeader) {
         if (sheets.length >= MAX_WORKBOOK_SHEETS) {
-          throw new AppError("invalid_import");
+          throw new AppError(
+            "import_too_many_sheets",
+            String(MAX_WORKBOOK_SHEETS),
+          );
         }
         const { shape, preview } = scanResult("xlsx", found, blank);
         sheets.push({
@@ -1218,7 +1259,7 @@ export async function scanWorkbook(
   } finally {
     stream.destroy();
   }
-  if (sheets.length === 0) throw new AppError("invalid_import");
+  if (sheets.length === 0) throw new AppError("import_file_empty");
   return sheets;
 }
 
@@ -1265,7 +1306,7 @@ export async function* readImportFile(
       )) {
         if (record.line <= shape.headerLine) continue;
         if (usedWidth(record.cells) > width) {
-          throw new AppError("invalid_import");
+          throw new AppError("import_line_too_long", String(record.line));
         }
         const full = take(record.line, record.cells);
         if (full) yield full;
@@ -1279,7 +1320,7 @@ export async function* readImportFile(
       )) {
         if (record.line <= shape.headerLine) continue;
         if (usedWidth(record.cells) > width) {
-          throw new AppError("invalid_import");
+          throw new AppError("import_line_too_long", String(record.line));
         }
         const full = take(
           record.line,
