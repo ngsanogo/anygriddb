@@ -86,6 +86,7 @@ import { recordExport } from "./data/export-audit.js";
 import type { FileStore } from "./files/index.js";
 import { publicErrorBody, logFault } from "./http.js";
 import { importCeiling, type RowsFixed } from "./row-ceilings.js";
+import { type WrittenNumbers, writtenNumbers } from "./workbook-format.js";
 
 type Deps = {
   db: Database;
@@ -208,6 +209,8 @@ type ExportedColumn = EngineColumn & {
   people?: boolean;
   /** What its values are, a computed field's included. */
   kind?: FilterKind;
+  /** The format of the durations a lookup or a rollup brings. */
+  duration?: string;
 };
 
 /**
@@ -305,6 +308,7 @@ function excelValue(
   column: ExportedColumn,
   value: ReturnType<typeof exportValue>,
   timeZone: string | undefined,
+  numbers: WrittenNumbers | undefined,
 ): string | number | boolean | Date | null {
   if (value === null) return null;
   if (Array.isArray(value)) return excelString(listText(value));
@@ -325,11 +329,13 @@ function excelValue(
       }
     }
     if (column.kind === "number") {
-      return excelNumber(value) ?? excelString(value);
+      const number = excelNumber(value);
+      if (number === undefined) return excelString(value);
+      return numbers ? numbers.cell(number) : number;
     }
     return excelString(value);
   }
-  return value;
+  return typeof value === "number" && numbers ? numbers.cell(value) : value;
 }
 
 /** Worksheet names allow 31 characters and none of `[]:*?/\`. */
@@ -383,28 +389,34 @@ export function exportWriter(
     const sheet = workbook.addWorksheet(sheetName(tableName), {
       views: [{ state: "frozen", ySplit: 1 }],
     });
-    sheet.columns = columns.map((column) => ({
+    const numbers = columns.map((column) => writtenNumbers(column));
+    const numFmts = columns.map((column, at) => {
+      if (isDayColumn(column)) return "yyyy-mm-dd";
+      if (isInstantColumn(column)) return "yyyy-mm-dd hh:mm";
+      return numbers[at]?.format;
+    });
+    sheet.columns = columns.map((column, at) => ({
       header: excelEscaped(column.label),
       key: column.name,
       width: Math.min(60, Math.max(10, column.label.length + 2)),
-      style: isDayColumn(column)
-        ? { numFmt: "yyyy-mm-dd" }
-        : isInstantColumn(column)
-          ? { numFmt: "yyyy-mm-dd hh:mm" }
-          : {},
+      style: numFmts[at] ? { numFmt: numFmts[at] } : {},
     }));
     sheet.getRow(1).font = { bold: true };
     return {
       add(rows) {
         for (const row of rows) {
           const cells = valuesOf(row);
-          sheet
-            .addRow(
-              columns.map((column, at) =>
-                excelValue(column, cells[at] ?? null, timeZone),
-              ),
-            )
-            .commit();
+          const line = sheet.addRow(
+            columns.map((column, at) =>
+              excelValue(column, cells[at] ?? null, timeZone, numbers[at]),
+            ),
+          );
+          for (const [at, cell] of cells.entries()) {
+            if (typeof cell !== "number") continue;
+            const finer = numbers[at]?.finer?.(cell);
+            if (finer) line.getCell(at + 1).numFmt = finer;
+          }
+          line.commit();
         }
         return Promise.resolve();
       },
@@ -571,18 +583,22 @@ export async function exportTable(
   );
   const files = fieldsHolding(engine, "files");
   const held = fieldsHolding(engine, "people");
-  const kinds = new Map(
-    describeColumns(engine).map((column) => [column.name, column.kind]),
+  const described = new Map(
+    describeColumns(engine).map((column) => [column.name, column]),
   );
   const writer = exportWriter(
     query.format,
     options.path,
     table.name,
-    columns.map((column) => ({
-      ...column,
-      people: held.has(column.name),
-      ...(kinds.has(column.name) ? { kind: kinds.get(column.name) } : {}),
-    })),
+    columns.map((column) => {
+      const { kind, duration } = described.get(column.name) ?? {};
+      return {
+        ...column,
+        people: held.has(column.name),
+        ...(kind ? { kind } : {}),
+        ...(duration ? { duration } : {}),
+      };
+    }),
     people,
     query.timeZone,
   );

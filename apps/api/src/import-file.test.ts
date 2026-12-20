@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
+import { coerceCellValue } from "@anygriddb/core";
 import ExcelJS from "exceljs";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -618,6 +619,56 @@ describe("what a workbook's cells show", () => {
       "number",
       "number",
       "duration",
+    ]);
+  });
+
+  it("reads a percentage as it shows, like one typed or in a CSV file", async () => {
+    const { preview, rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        ["0%", "0.00%", '0.0" %"', "0\\%", "0.0%;[Red]-0.0%"],
+        ["Share", "Rate", "Sign", "Escaped", "Change"],
+        [
+          // A hundred times 0.07 is not 7 in binary.
+          [n("0.2"), n("0.07"), n("12.5"), n("8"), n("-0.125")],
+          [n("1"), ["n", "<f>1/3</f><v>0.333333333333333</v>"], n("3"), n("9")],
+        ],
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([
+      ["20", "7", "12.5", "8", "-12.5"],
+      ["100", "33.3333333333333", "3", "9", ""],
+    ]);
+    expect(
+      preview.inferred.every(({ fieldType }) => fieldType === "number"),
+    ).toBe(true);
+    // The same sheet saved as a CSV file.
+    const csv = await readImport("csv", Buffer.from("Share\n20%\n100%\n"));
+    expect(
+      csv.rows.map(({ cells }) =>
+        coerceCellValue({ fieldType: "number", config: {} }, cells[0] ?? ""),
+      ),
+    ).toEqual(rows.map(({ cells }) => cells[0]));
+  });
+
+  it("shows a second's fraction where the format does", async () => {
+    const { rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        ["[h]:mm:ss.000", "mm:ss.0", "[h]:mm:ss", "[ss].00"],
+        ["Exact", "Lap", "Whole", "Seconds"],
+        [
+          [
+            n("0.0625057870370370"),
+            n("0.00237847222222222"),
+            n("0.0625057870370370"),
+            n("0.000017361111111111"),
+          ],
+        ],
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([
+      ["1:30:00.500", "00:03:25.500", "1:30:01", "0:00:01.500"],
     ]);
   });
 
