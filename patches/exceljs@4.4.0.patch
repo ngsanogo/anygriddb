@@ -1,3 +1,17 @@
+diff --git a/lib/doc/cell.js b/lib/doc/cell.js
+index 251dded..e7f774d 100644
+--- a/lib/doc/cell.js
++++ b/lib/doc/cell.js
+@@ -750,7 +750,8 @@ class FormulaValue {
+     const copy = {};
+     const cp = name => {
+       const value = model[name];
+-      if (value) {
++      // A formula's result may be 0 or FALSE.
++      if (value !== undefined) {
+         copy[name] = value;
+       }
+     };
 diff --git a/lib/stream/xlsx/workbook-reader.js b/lib/stream/xlsx/workbook-reader.js
 index 0d3afd62a54ebc566ac430a0741c9d51f8b12888..d1b14f3e011d0b8899af1cf9f9cbdd4dabcc146f 100644
 --- a/lib/stream/xlsx/workbook-reader.js
@@ -91,6 +105,29 @@ index 0d3afd62a54ebc566ac430a0741c9d51f8b12888..d1b14f3e011d0b8899af1cf9f9cbdd4d
      }
    }
  
+diff --git a/lib/stream/xlsx/worksheet-reader.js b/lib/stream/xlsx/worksheet-reader.js
+index 8cecd5c..6937080 100644
+--- a/lib/stream/xlsx/worksheet-reader.js
++++ b/lib/stream/xlsx/worksheet-reader.js
+@@ -292,8 +292,18 @@ class WorksheetReader extends EventEmitter {
+                       formula: c.f.text,
+                     };
+                     if (c.v) {
++                      // A result is typed as a value is, below.
+                       if (c.t === 'str') {
+                         cellValue.result = utils.xmlDecode(c.v.text);
++                      } else if (c.t === 'b') {
++                        cellValue.result = parseInt(c.v.text, 10) !== 0;
++                      } else if (c.t === 'e') {
++                        cellValue.result = {error: c.v.text};
++                      } else if (utils.isDateFmt(cell.numFmt)) {
++                        cellValue.result = utils.excelToDate(
++                          parseFloat(c.v.text),
++                          properties.model && properties.model.date1904
++                        );
+                       } else {
+                         cellValue.result = parseFloat(c.v.text);
+                       }
 diff --git a/lib/utils/iterate-stream.js b/lib/utils/iterate-stream.js
 index 08b974e9a1425d85a96f30eb7869920ed8644b80..b07d82fec46f11cf7f4804e8361636ede99b0f77 100644
 --- a/lib/utils/iterate-stream.js
@@ -105,3 +142,30 @@ index 08b974e9a1425d85a96f30eb7869920ed8644b80..b07d82fec46f11cf7f4804e8361636ed
      ended = true;
      resolveStreamEndedPromise();
    });
+diff --git a/lib/utils/utils.js b/lib/utils/utils.js
+index 84cd212..e2360d1 100644
+--- a/lib/utils/utils.js
++++ b/lib/utils/utils.js
+@@ -145,6 +145,8 @@ const utils = {
+     // must remove all chars inside quotes and []
+     fmt = fmt.replace(/\[[^\]]*]/g, '');
+     fmt = fmt.replace(/"[^"]*"/g, '');
++    // nor one written after a backslash: `0\h` is a number of hours
++    fmt = fmt.replace(/\\./g, '');
+     // then check for date formatting chars
+     const result = fmt.match(/[ymdhMsb]+/) !== null;
+     return result;
+diff --git a/lib/xlsx/xform/style/numfmt-xform.js b/lib/xlsx/xform/style/numfmt-xform.js
+index 710feb4..b96ae22 100644
+--- a/lib/xlsx/xform/style/numfmt-xform.js
++++ b/lib/xlsx/xform/style/numfmt-xform.js
+@@ -37,7 +37,8 @@ class NumFmtXform extends BaseXform {
+       case 'numFmt':
+         this.model = {
+           id: parseInt(node.attributes.numFmtId, 10),
+-          formatCode: node.attributes.formatCode.replace(/[\\](.)/g, '$1'),
++          // As written: a letter after a backslash is a text, no symbol.
++          formatCode: node.attributes.formatCode,
+         };
+         return true;
+       default:

@@ -27,6 +27,7 @@ import {
   ownValue,
 } from "@anygriddb/core";
 import ExcelJS from "exceljs";
+import { ShownNumbers } from "./workbook-format.js";
 
 export const IMPORT_LIMITS = {
   /** Text formats, read as they arrive. */
@@ -272,6 +273,8 @@ type RawRecord = {
   formulas?: number;
   /** Those with no stored value to bring. */
   emptyFormulas?: number;
+  /** The places of those shown as a time alone: `08:30`, `26:15`. */
+  clocks?: readonly number[];
 };
 
 /** Bytes Windows-1252 does not define: a file holding one is not in it. */
@@ -640,6 +643,8 @@ export function excelText(value: unknown): string {
       String.fromCharCode(Number.parseInt(hex, 16)),
     );
   }
+  // A value left empty, as a program leaves the formulas it writes.
+  if (Number.isNaN(value)) return "";
   if (typeof value === "number" || typeof value === "boolean") {
     return String(value);
   }
@@ -688,7 +693,7 @@ function workbookReader(
 }
 
 /** A cell that holds a formula, whose value is what an import takes. */
-function isFormula(value: unknown): boolean {
+function isFormula(value: unknown): value is { result?: unknown } {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -701,21 +706,41 @@ function isEmptyFormula(value: unknown): boolean {
   return isFormula(value) && excelText(value) === "";
 }
 
-/** The rows of one worksheet, numbered as the sheet numbers them. */
+/** Whether a worksheet's workbook counts its days from 1904. */
+function countsFrom1904(sheet: object): boolean {
+  const { workbook } = sheet as {
+    workbook?: { properties?: { model?: { date1904?: unknown } } };
+  };
+  return workbook?.properties?.model?.date1904 === true;
+}
+
+/**
+ * The rows of one worksheet, numbered as the sheet numbers them. A time
+ * alone and a code come as their cell shows them: the number under them
+ * would read as a day of 1899, and lose the code's zeros.
+ */
 async function* sheetRecords(
   sheet: AsyncIterable<ExcelJS.Row>,
 ): AsyncGenerator<RawRecord> {
+  const shown = new ShownNumbers(countsFrom1904(sheet));
   for await (const row of sheet) {
-    const values = Array.isArray(row.values) ? row.values.slice(1) : [];
-    if (values.length > IMPORT_LIMITS.maxColumns + SPARE_CELLS) {
+    if (row.cellCount > IMPORT_LIMITS.maxColumns + SPARE_CELLS) {
       throw new AppError("invalid_import");
     }
-    yield {
-      line: row.number,
-      cells: Array.from(values, (value) => clip(excelText(value))),
-      formulas: values.filter(isFormula).length,
-      emptyFormulas: values.filter(isEmptyFormula).length,
-    };
+    const cells = Array.from({ length: row.cellCount }, () => "");
+    const clocks: number[] = [];
+    let formulas = 0;
+    let emptyFormulas = 0;
+    row.eachCell((cell, column) => {
+      const { value } = cell;
+      const held = isFormula(value) ? value.result : value;
+      const read = shown.read(held, cell.numFmt);
+      cells[column - 1] = clip(read?.text ?? excelText(held));
+      if (read?.clock) clocks.push(column - 1);
+      if (isFormula(value)) formulas += 1;
+      if (isEmptyFormula(value)) emptyFormulas += 1;
+    });
+    yield { line: row.number, cells, formulas, emptyFormulas, clocks };
   }
 }
 
@@ -782,6 +807,9 @@ type Found = {
   /** Each column's first digits that are a code: `01000`, wherever it is. */
   codes: string[];
   emptyFormulas: number;
+  /** Each column's cells that hold something, and those shown as a time. */
+  filled: number[];
+  clocks: number[];
   encoding: TextEncoding;
 };
 
@@ -800,6 +828,8 @@ function nothingFound(): Found {
     bare: 0,
     codes: [],
     emptyFormulas: 0,
+    filled: [],
+    clocks: [],
     encoding: "utf-8",
   };
 }
@@ -815,6 +845,9 @@ function keepRow(
   found.total += 1;
   if (found.sample.length < sampleSize) found.sample.push(cells);
   for (const [index, cell] of cells.entries()) {
+    if (cell.trim() !== "") {
+      found.filled[index] = (found.filled[index] ?? 0) + 1;
+    }
     if (cell.length > (found.longest[index] ?? 0)) {
       found.longest[index] = cell.length;
     }
@@ -828,6 +861,12 @@ function keepRow(
       found.codes[index] = cell;
     }
   }
+}
+
+/** A column that holds times alone, which a duration keeps and adds up. */
+function holdsClocks(found: Found, index: number): boolean {
+  const clocks = found.clocks[index] ?? 0;
+  return clocks > 0 && clocks === found.filled[index];
 }
 
 /**
@@ -870,6 +909,7 @@ function scanResult(
       // code the sample stops before is read with it: in a number field
       // it would lose its zero, and no line would say so.
       inferred: headers.map((_, index) => {
+        if (holdsClocks(found, index)) return { fieldType: "duration" };
         const sampled = rows.map((cells) => cells[index] ?? "");
         const code = found.codes[index];
         return inferFieldType(
@@ -930,6 +970,9 @@ async function scanSheet(
     found.emptyFormulas += empty;
     found.width = Math.max(found.width, usedWidth(record.cells));
     keepRow(found, record.cells, count, sampleSize);
+    for (const index of record.clocks ?? []) {
+      found.clocks[index] = (found.clocks[index] ?? 0) + 1;
+    }
     if (guesses) {
       for (const [index, cell] of record.cells.entries()) {
         (guesses[index] ??= new FieldGuess()).add(cell);
@@ -1203,9 +1246,10 @@ export async function scanWorkbook(
           shape: { ...shape, sheet: index },
           preview: {
             ...preview,
-            inferred: shape.headers.map(
-              (_, column) =>
-                guesses[column]?.result() ?? { fieldType: "text" as const },
+            inferred: shape.headers.map((_, column) =>
+              holdsClocks(found, column)
+                ? { fieldType: "duration" }
+                : (guesses[column]?.result() ?? { fieldType: "text" }),
             ),
           },
         });

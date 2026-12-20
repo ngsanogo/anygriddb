@@ -425,6 +425,258 @@ describe("a formula with no stored value", () => {
   });
 });
 
+/**
+ * A workbook of one sheet, its cells written as a spreadsheet writes them:
+ * a row of names, then `rows`, the column's letter and its row left out.
+ */
+function sheetBytes(
+  formats: readonly string[],
+  names: readonly string[],
+  rows: ReadonlyArray<ReadonlyArray<readonly [type: string, inside: string]>>,
+  from1904 = false,
+): Buffer {
+  const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const doc =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const letter = (index: number) => String.fromCharCode(65 + index);
+  const escaped = (text: string) => text.replaceAll('"', "&quot;");
+  const header = names
+    .map(
+      (n, i) => `<c r="${letter(i)}1" t="inlineStr"><is><t>${n}</t></is></c>`,
+    )
+    .join("");
+  const body = rows
+    .map((cells, at) => {
+      const line = String(at + 2);
+      const written = cells.map(
+        ([type, inside], i) =>
+          `<c r="${letter(i)}${line}" s="${String(i + 1)}" t="${type}">${inside}</c>`,
+      );
+      return `<row r="${line}">${written.join("")}</row>`;
+    })
+    .join("");
+  return archiveOf([
+    [
+      "xl/_rels/workbook.xml.rels",
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${doc}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    ],
+    [
+      "xl/workbook.xml",
+      `<workbook xmlns="${main}" xmlns:r="${doc}"><workbookPr${from1904 ? ' date1904="1"' : ""}/><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    ],
+    [
+      "xl/styles.xml",
+      `<styleSheet xmlns="${main}"><numFmts>${formats.map((f, i) => `<numFmt numFmtId="${String(200 + i)}" formatCode="${escaped(f)}"/>`).join("")}</numFmts><cellXfs><xf numFmtId="0"/>${formats.map((_, i) => `<xf numFmtId="${String(200 + i)}" applyNumberFormat="1"/>`).join("")}</cellXfs></styleSheet>`,
+    ],
+    ["xl/sharedStrings.xml", `<sst xmlns="${main}"/>`],
+    [
+      "xl/worksheets/sheet1.xml",
+      `<worksheet xmlns="${main}"><sheetData><row r="1">${header}</row>${body}</sheetData></worksheet>`,
+    ],
+  ]);
+}
+
+describe("what a workbook's cells show", () => {
+  const n = (value: string) => ["n", `<v>${value}</v>`] as const;
+
+  it("reads a time alone and hours added up, and proposes a duration", async () => {
+    // 2026-03-04, and the same day at 8:30.
+    const bytes = sheetBytes(
+      ["hh:mm", "[h]:mm:ss", "mm:ss", "h:mm\\ AM/PM", "dd/mm/yyyy\\ hh:mm"],
+      ["Start", "Total", "Lap", "End", "Seen"],
+      [
+        [
+          n("0.354166666666667"),
+          n("1.09375"),
+          n("0.00237268518518519"),
+          n("0.71875"),
+          n("46085.3541666667"),
+        ],
+        [
+          n("0"),
+          n("4.20833333333333"),
+          n("0.0416666666666667"),
+          n("0.5"),
+          n("46085"),
+        ],
+      ],
+    );
+    const { preview, rows } = await readImport("xlsx", bytes);
+    expect(cellsOf(rows)).toEqual([
+      ["08:30", "26:15", "00:03:25", "17:15", "2026-03-04 08:30"],
+      ["00:00", "101:00", "01:00", "12:00", "2026-03-04"],
+    ]);
+    expect(preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
+      "duration",
+      "duration",
+      "duration",
+      "duration",
+      "datetime",
+    ]);
+  });
+
+  it("reads them alike in a workbook that counts its days from 1904", async () => {
+    const { rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        ["h:mm", "[h]:mm", "dd/mm/yyyy"],
+        ["Start", "Total", "Day"],
+        [[n("0.354166666666667"), n("1.09375"), n("44623")]],
+        true,
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([["08:30", "26:15", "2026-03-04"]]);
+  });
+
+  it("keeps the day of a time whose format leaves it out, and proposes no duration", async () => {
+    const { preview, rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        ["hh:mm", "hh:mm"],
+        ["Seen", "Mixed"],
+        [
+          [n("46085.3541666667"), n("0.5")],
+          [n("46086.75"), ["inlineStr", "<is><t>away</t></is>"]],
+        ],
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([
+      ["2026-03-04 08:30", "12:00"],
+      ["2026-03-05 18:00", "away"],
+    ]);
+    expect(preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
+      "datetime",
+      "text",
+    ]);
+  });
+
+  it("leaves a formula a program wrote with no value empty, and counts it", async () => {
+    const { preview, rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        ["0.00", "[h]:mm", "dd/mm/yyyy", "General"],
+        ["Sum", "Worked", "Due", "Name"],
+        [
+          [
+            ["n", "<f>1+1</f><v/>"],
+            ["n", "<f>A1*3</f><v></v>"],
+            ["n", "<f>B1+30</f><v/>"],
+            ["inlineStr", "<is><t>Ada</t></is>"],
+          ],
+        ],
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([["", "", "", "Ada"]]);
+    expect(preview.emptyFormulas).toBe(3);
+  });
+
+  it("keeps the zeros of a code, and takes a unit for no date", async () => {
+    const { preview, rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        [
+          "00000",
+          '0#" "##\\ ##\\ ##\\ ##',
+          "0\\h",
+          '0" h"',
+          '"F-"0000',
+          "0.00",
+        ],
+        ["Postcode", "Phone", "Hours", "Rest", "Invoice", "Price"],
+        [
+          [n("1000"), n("123456789"), n("8"), n("7"), n("12"), n("12.5")],
+          [n("75011"), n("33123456789"), n("0"), n("1"), n("3"), n("0")],
+        ],
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([
+      ["01000", "01 23 45 67 89", "8", "7", "12", "12.5"],
+      ["75011", "331 23 45 67 89", "0", "1", "3", "0"],
+    ]);
+    expect(preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
+      "text",
+      "text",
+      "number",
+      "number",
+      "number",
+      "number",
+    ]);
+  });
+
+  it("takes a currency's letters for no hour", async () => {
+    const { preview, rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        ["#,##0.00 CHF", "0 HUF", "[$PHP] 0.0", "mm:ss.0"],
+        ["Price", "Cost", "Fee", "Lap"],
+        [[n("12.5"), n("300"), n("7"), n("0.00237268518518519")]],
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([["12.5", "300", "7", "00:03:25"]]);
+    expect(preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
+      "number",
+      "number",
+      "number",
+      "duration",
+    ]);
+  });
+
+  it("types a formula's result as it types a value", async () => {
+    const { preview, rows } = await readImport(
+      "xlsx",
+      sheetBytes(
+        ["0", "dd/mm/yyyy", "[h]:mm", "General", "General"],
+        ["Left", "Due", "Worked", "Late", "Broken"],
+        [
+          [
+            ["n", '<f t="shared" ref="A2:A3" si="0">B2-B2</f><v>0</v>'],
+            ["n", "<f>B1+30</f><v>46115</v>"],
+            ["n", "<f>C1*3</f><v>1.09375</v>"],
+            ["b", "<f>A2&gt;1</f><v>0</v>"],
+            ["e", "<f>1/0</f><v>#DIV/0!</v>"],
+          ],
+          [
+            // A formula filled down names the first one's, and no text.
+            ["n", '<f t="shared" si="0"/><v>5</v>'],
+            ["n", "<f>B2+30</f><v>46145</v>"],
+            ["n", "<f>C2*3</f><v>0</v>"],
+            ["b", "<f>A3&gt;1</f><v>1</v>"],
+            ["e", "<f>NA()</f><v>#N/A</v>"],
+          ],
+        ],
+      ),
+    );
+    expect(cellsOf(rows)).toEqual([
+      ["0", "2026-04-03", "26:15", "false", ""],
+      ["5", "2026-05-03", "0:00", "true", ""],
+    ]);
+    expect(preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
+      "number",
+      "date",
+      "duration",
+      "boolean",
+      "text",
+    ]);
+    // Only the two errors have no value to bring.
+    expect(preview.emptyFormulas).toBe(2);
+  });
+
+  it("proposes the same types for the tables of a new base", async () => {
+    const bytes = sheetBytes(
+      ["hh:mm", "00000"],
+      ["Start", "Postcode"],
+      [[n("0.354166666666667"), n("1000")]],
+    );
+    const [sheet] = await onDisk(bytes, (path) =>
+      scanWorkbook(path, 100, "Field"),
+    );
+    expect(sheet?.preview.inferred.map(({ fieldType }) => fieldType)).toEqual([
+      "duration",
+      "text",
+    ]);
+  });
+});
+
 describe("the escapes of a workbook", () => {
   it("reads the characters XML cannot hold", () => {
     expect(excelText("c_x0001_d")).toBe("c\u0001d");
