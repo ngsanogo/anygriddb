@@ -457,7 +457,7 @@ export const rowsRouter = t.router({
         return printed;
       }),
     ),
-  insert: asking({ asks: ["rows.write"] })
+  insert: asking({ asks: ["rows.write"], also: ["rows.read"] })
     .input(insertRowInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
@@ -479,7 +479,7 @@ export const rowsRouter = t.router({
         return { id };
       }),
     ),
-  insertMany: asking({ asks: ["rows.write"] })
+  insertMany: asking({ asks: ["rows.write"], also: ["rows.read"] })
     .input(insertRowsInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
@@ -515,7 +515,7 @@ export const rowsRouter = t.router({
         return { ids };
       }),
     ),
-  updateMany: asking({ asks: ["rows.write"] })
+  updateMany: asking({ asks: ["rows.write"], also: ["rows.read"] })
     .input(updateRowsInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {

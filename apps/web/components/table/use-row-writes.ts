@@ -17,6 +17,7 @@ import {
   linkChange,
   linkedIds,
   rowCopies,
+  sentValues,
   touchedFields,
   typedText,
   valuesBefore,
@@ -123,7 +124,8 @@ export function useRowWrites(input: {
       // The server compares what the person saw with what the row holds
       // now, and refuses the change if a value moved (ADR 0028, ADR 0103).
       const sent = updates.map((update, index) => ({
-        ...update,
+        rowId: update.rowId,
+        values: sentValues(update.values),
         expected: seen[index] ?? {},
       }));
       const writeAll = () =>

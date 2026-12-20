@@ -12,7 +12,8 @@ import { ButtonCell } from "../fields/button-cell";
 import { CellEditor } from "../fields/cell-editor";
 import { CellValueView } from "../fields/cell-value";
 import { useTable } from "../table/table-context";
-import { isEditableColumn, isEditableLink } from "./grid-clipboard";
+import { isEditableColumn } from "./grid-clipboard";
+import { isEditableLink } from "./grid-links";
 import {
   ACTIVE,
   CORNER,

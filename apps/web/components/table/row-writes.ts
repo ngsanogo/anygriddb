@@ -1,12 +1,20 @@
 import { cellValueSchema, MAX_LINKS_WRITTEN } from "@anygriddb/core";
-import { toWriteValue } from "../../lib/format";
+import { isLinkArray, type LinkValue, toWriteValue } from "../../lib/format";
 import type { CatalogColumn, RowItem } from "../../lib/types";
-import { isEditableColumn, isEditableLink } from "../grid/grid-clipboard";
+import { isLinkField } from "../fields/field-meta";
+import { isEditableColumn } from "../grid/grid-clipboard";
+import { isSharedLink } from "../grid/grid-links";
 import type { CellValue } from "./table-context";
+
+/**
+ * A cell's value as a change holds it: a link's rows with their labels, to
+ * show them at once. The server is sent their ids (`sentValues`).
+ */
+export type HeldValue = CellValue | LinkValue[];
 
 export type CellUpdate = {
   rowId: string;
-  values: Record<string, CellValue>;
+  values: Record<string, HeldValue>;
   /**
    * What the person saw in these fields when they began the change, where
    * that is not what the page holds now: an editor left open while the row
@@ -28,10 +36,26 @@ export function writeValues(
     values: Object.fromEntries(
       Object.entries(update.values).map(([key, value]) => [
         key,
-        toWriteValue(types.get(key) ?? "text", value),
+        isLinkField(types.get(key) ?? "text")
+          ? isLinkArray(value)
+            ? value
+            : []
+          : toWriteValue(types.get(key) ?? "text", value),
       ]),
     ),
   }));
+}
+
+/** The values a request carries: a link names its rows by their ids. */
+export function sentValues(
+  values: Readonly<Record<string, HeldValue>>,
+): Record<string, CellValue> {
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [
+      key,
+      isLinkArray(value) ? value.map((item) => item.id) : value,
+    ]),
+  );
 }
 
 /** The fields a batch of updates changes, each named once. */
@@ -80,7 +104,8 @@ export function valuesBefore(
  * What the person saw in the fields each update changes: what its editor
  * showed when it opened, else what the page held when they acted. Each
  * value travels as its field's type writes it, a document as its text. A
- * value too long to travel is left out: its field is then not compared.
+ * value too long to travel is left out, and so are a link's rows, which
+ * the server does not compare: their field is then not compared.
  */
 export function valuesSeen(
   given: readonly CellUpdate[],
@@ -97,6 +122,7 @@ export function valuesSeen(
     };
     return Object.fromEntries(
       Object.entries(seen).flatMap(([key, value]) => {
+        if (isLinkField(types.get(key) ?? "text")) return [];
         const sent = cellValueSchema.safeParse(
           asSeen(types.get(key) ?? "text", value),
         );
@@ -139,20 +165,6 @@ export function linkChange(
     add: after.filter((id) => !had.has(id)),
     remove: before.filter((id) => !wanted.has(id)),
   };
-}
-
-/**
- * A link a copy of the row may hold too. One whose rows each go with one row
- * only would be taken from the row copied.
- */
-function isSharedLink(column: CatalogColumn): boolean {
-  const { relation } = column;
-  return (
-    relation !== null &&
-    isEditableLink(column) &&
-    !column.error &&
-    !(relation.kind === "one_to_many" && relation.direction === "inverse")
-  );
 }
 
 /**

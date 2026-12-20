@@ -341,7 +341,8 @@ export function formatSpan(milliseconds: number, language: string): string {
   }).format(milliseconds / length);
 }
 
-type LinkValue = { id: string; label: string };
+/** A row a link cell names, as a read gives it. */
+export type LinkValue = { id: string; label: string };
 
 export function isLinkArray(value: unknown): value is LinkValue[] {
   return (

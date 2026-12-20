@@ -1,11 +1,10 @@
 import { ownValue } from "@anygriddb/core";
-import type { CellUpdate } from "./row-writes";
-import type { CellValue } from "./table-context";
+import type { CellUpdate, HeldValue } from "./row-writes";
 
-type Save = { wrote: CellValue; state: "sending" | "saved" | "failed" };
+type Save = { wrote: HeldValue; state: "sending" | "saved" | "failed" };
 
 /** A cell some save still writes: what it showed first, and each save. */
-type Cell = { before: CellValue; saves: Save[] };
+type Cell = { before: HeldValue; saves: Save[] };
 
 const keyOf = (rowId: string, field: string) => `${rowId}\u0000${field}`;
 
@@ -48,7 +47,7 @@ export class CellSaves {
       });
       const back: CellUpdate[] = [];
       saves.forEach((row, index) => {
-        const values: Record<string, CellValue> = {};
+        const values: Record<string, HeldValue> = {};
         for (const { key, field } of row) {
           const cell = this.cells.get(key);
           if (!cell) continue;
@@ -65,7 +64,7 @@ export class CellSaves {
   }
 
   /** What a cell holds as far as the page knows. */
-  private held(cell: Cell): CellValue {
+  private held(cell: Cell): HeldValue {
     const last = cell.saves.findLast((save) => save.state !== "failed");
     return last ? last.wrote : cell.before;
   }

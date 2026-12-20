@@ -1,3 +1,4 @@
+import { MAX_LINKS_WRITTEN } from "@anygriddb/core";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useRef, type ClipboardEvent } from "react";
@@ -5,7 +6,8 @@ import { toast } from "sonner";
 import { readingIn, useRefusedText } from "../../lib/cell-reading";
 import { copyText } from "../../lib/clipboard";
 import type { CatalogColumn, RowItem } from "../../lib/types";
-import { isComputedField, isLinkField } from "../fields/field-meta";
+import { isComputedField } from "../fields/field-meta";
+import { sentValues } from "../table/row-writes";
 import { useTable, type CellValue } from "../table/table-context";
 import { copyBuffer } from "./copy-buffer";
 import {
@@ -22,7 +24,9 @@ import {
   fillSeriesUpdates,
   MAX_RANGE_ROWS,
   MAX_SERIES_ROWS,
+  type RangeEdit,
 } from "./grid-edits";
+import { isSharedLink, type LinkRefusal } from "./grid-links";
 import type { GridSelection, Range } from "./selection";
 
 /** How many rows of a long selection are read at once, ten pages. */
@@ -54,6 +58,7 @@ export function useRangeEdits(input: {
   /** The notice of the values a paste refused, which stays until closed. */
   const refusalShown = useRef<string | number | null>(null);
   const { selection, columns, rowCount, rowAt, waitFor, canEdit } = input;
+  const external = table.table.external !== null;
 
   function selectedRows(): RowItem[] {
     const range = selection.getRange();
@@ -112,13 +117,44 @@ export function useRangeEdits(input: {
     return rowsBetween(range.r1, range.r2).filter((row) => row !== undefined);
   }
 
+  /** Why a link keeps the rows it names. */
+  function whyKept(field: string, refusal: LinkRefusal): string {
+    switch (refusal) {
+      case "readOnly":
+        return t`“${field}” can only be read`;
+      case "exclusive":
+        return t`“${field}”: each row it names goes with one row only, and a copy would take them from it`;
+      case "many":
+        return plural(MAX_LINKS_WRITTEN, {
+          one: `“${field}” names more than # row here: change it in the cell`,
+          other: `“${field}” names more than # rows here: change it in the cell`,
+        });
+      case "one":
+        return t`“${field}” takes one row only`;
+      case "elsewhere":
+        return t`“${field}” links to another table than the cell copied`;
+      case "inCell":
+        return t`“${field}” is a link: choose its rows in the cell`;
+    }
+  }
+
+  /** Writes what a gesture makes of a range, and says which links it left. */
+  async function writeEdit({ updates, kept }: RangeEdit) {
+    if (updates.length > 0 && !(await table.updateCells(updates))) return;
+    if (kept.size === 0) return;
+    toast.warning(t`Some links were left as they were`, {
+      description: [...kept]
+        .map(([column, refusal]) => whyKept(column.label, refusal))
+        .join("\n"),
+    });
+  }
+
   async function clearRange() {
     const range = selection.getRange();
     if (!range || !canEdit) return;
     const selected = await readSelected();
     if (!selected) return;
-    const updates = clearUpdates(selected, columnsOf(range));
-    if (updates.length > 0) await table.updateCells(updates);
+    await writeEdit(clearUpdates(selected, columnsOf(range), external));
   }
 
   async function fillDown(target: Range) {
@@ -127,11 +163,13 @@ export function useRangeEdits(input: {
       toast.error(t`Could not load the rows to fill`);
       return;
     }
-    const updates = fillDownUpdates(
-      rowsBetween(target.r1, target.r2),
-      columnsOf(target),
+    await writeEdit(
+      fillDownUpdates(
+        rowsBetween(target.r1, target.r2),
+        columnsOf(target),
+        external,
+      ),
     );
-    if (updates.length > 0) await table.updateCells(updates);
   }
 
   async function applyFill(to: number) {
@@ -145,12 +183,14 @@ export function useRangeEdits(input: {
       toast.error(t`Could not load the rows to fill`);
       return;
     }
-    const updates = fillSeriesUpdates(
-      selectedRows(),
-      rowsBetween(range.r2 + 1, range.r2 + count),
-      columnsOf(range),
+    await writeEdit(
+      fillSeriesUpdates(
+        selectedRows(),
+        rowsBetween(range.r2 + 1, range.r2 + count),
+        columnsOf(range),
+        external,
+      ),
     );
-    if (updates.length > 0) await table.updateCells(updates);
     // The range grows over what it filled.
     selection.updateIfStill(held, {
       anchor: { r: range.r1, c: range.c1 },
@@ -161,7 +201,9 @@ export function useRangeEdits(input: {
   /** How many rows under the selection a series can reach. */
   function seriesRoom() {
     const range = selection.getRange();
-    if (!range || !columnsOf(range).some(isEditableColumn)) return 0;
+    const fillable = (column: CatalogColumn) =>
+      isEditableColumn(column) || isSharedLink(column);
+    if (!range || !columnsOf(range).some(fillable)) return 0;
     return Math.min(Math.max(rowCount - 1 - range.r2, 0), MAX_SERIES_ROWS);
   }
 
@@ -228,14 +270,12 @@ export function useRangeEdits(input: {
   }
 
   /** Why a field did not take a pasted value. */
-  function whyRefused({ column, refused }: PasteRefusal): string {
+  function whyRefused({ column, refused, link }: PasteRefusal): string {
     const field = column.label;
+    if (link) return whyKept(field, link);
     if (refused) return refusedText(field, refused, column.fieldType);
-    if (isComputedField(column.fieldType)) {
-      return t`“${field}” is calculated and takes no value`;
-    }
-    return isLinkField(column.fieldType)
-      ? t`“${field}” is a link: choose its rows in the cell`
+    return isComputedField(column.fieldType)
+      ? t`“${field}” is calculated and takes no value`
       : t`“${field}” can only be read`;
   }
 
@@ -261,6 +301,7 @@ export function useRangeEdits(input: {
       exact,
       reading: readingIn(table.locale),
       canInsert: input.canInsert,
+      external,
       rows: loadedRows,
       columns,
       startRow: 0,
@@ -279,7 +320,7 @@ export function useRangeEdits(input: {
       plan.updates.length === 0 || (await table.updateCells(plan.updates));
     if (!saved) return;
     if (plan.inserts.length > 0) {
-      await input.onInsertRows(plan.inserts);
+      await input.onInsertRows(plan.inserts.map(sentValues));
     }
     // What the paste before could not do gives way to this one's.
     if (refusalShown.current !== null) toast.dismiss(refusalShown.current);

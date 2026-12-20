@@ -8,6 +8,23 @@ first.
 
 ## Unreleased
 
+### Added
+
+- A range's links are copied, pasted, filled down (Ctrl+D) and continued with
+  its other cells, in one step to undo. A link whose rows go with one row only
+  is left out, since the copy would take them, and the page says which links it
+  left and why.
+
+### Changed
+
+- Delete empties a range's links with its other cells. It did nothing on them,
+  without a word.
+
+### Fixed
+
+- A row with more than 100 links in one field can be duplicated. The request
+  was refused.
+
 ## 0.30.0 - 2026-12-20
 
 **If a program calls the REST API with a query parameter of its own**, against
