@@ -118,7 +118,8 @@ that is not one is answered with the shape it should have, a field with the
 operators it takes, a step with those that are open.
 
 A tool that fails answers HTTP 200 with `isError: true` and a JSON text:
-`code`, `error` and, where there is more to say, `detail`. A tool the token
+`code`, `error` and, where there is more to say, `detail`. A batch refused for
+one of its records says which in `record`, its place from 0. A tool the token
 is not offered is a JSON-RPC error, `-32602`.
 
 | Answer                | What it means                                                                                                                             |

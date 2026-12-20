@@ -305,6 +305,52 @@ describe("a request its caller got wrong", () => {
     expect(read.json<{ fields: { name: string } }>().fields.name).toBe("kept");
   });
 
+  it("says which record of a batch it refuses", async () => {
+    const kept = await create("batch");
+    const about = async (
+      method: "POST" | "PATCH",
+      records: ReadonlyArray<Record<string, unknown>>,
+      rest: Record<string, unknown> = {},
+    ) => {
+      const answer = await call(method, `/tables/${tableId}/records`, {
+        body: { records, ...rest },
+      });
+      const { code, detail, record } = answer.json<{
+        code?: string;
+        detail?: string;
+        record?: number;
+      }>();
+      return [answer.statusCode, code, detail, record];
+    };
+    const good = { fields: { name: "good" } };
+    // A value its field does not take, an unknown field, a list for a text.
+    expect(await about("POST", [good, good, { fields: { name: 12 } }])).toEqual(
+      [400, "invalid_cell", "name", 2],
+    );
+    expect(await about("POST", [good, { fields: { nope: "x" } }])).toEqual([
+      400,
+      "unknown_column",
+      "nope",
+      1,
+    ]);
+    expect(
+      await about("PATCH", [
+        { id: kept, fields: { name: "fine" } },
+        { id: kept, fields: { name: ["a"] } },
+      ]),
+    ).toEqual([400, "invalid_cell", "name", 1]);
+    // What is about no record in particular names none.
+    expect(await about("POST", [])).toEqual([
+      400,
+      "invalid_body",
+      "records",
+      undefined,
+    ]);
+    // Refused whole: the good ones were not written, nor the first change.
+    const read = await call("GET", `/tables/${tableId}/records/${kept}`);
+    expect(read.json<{ fields: { name: string } }>().fields.name).toBe("batch");
+  });
+
   it("says that a read ran past its time, and not that the server failed", async () => {
     const { engine } = await loadEngine(db, tableId, () => true);
     const stopped = readTransaction(db, engine, async (run) => {

@@ -80,6 +80,7 @@ function errorBody(body: PublicError) {
     error: body.message,
     code: body.code,
     ...(body.detail === undefined ? {} : { detail: body.detail }),
+    ...(body.record === undefined ? {} : { record: body.record }),
   };
 }
 

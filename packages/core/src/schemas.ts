@@ -30,7 +30,7 @@ import {
   viewConfigSchema,
   viewTypeSchema,
 } from "./view-config";
-import { AppError } from "./errors";
+import { AppError, eachRecord } from "./errors";
 
 const fieldTypeSchema = z.enum(FIELD_TYPES);
 
@@ -806,14 +806,14 @@ export function assertRequiredValues(
 ): void {
   const required = columns.filter((column) => column.required);
   if (required.length === 0) return;
-  for (const values of rows) {
+  eachRecord(rows, (values) => {
     for (const column of required) {
       if (mode === "update" && !Object.hasOwn(values, column.name)) continue;
       if (isBlankCell(ownValue(values, column.name))) {
         throw new AppError("value_required", column.label);
       }
     }
-  }
+  });
 }
 
 export const listViewsInputSchema = z.object({ tableId: z.uuid() });
