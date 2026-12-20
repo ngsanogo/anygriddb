@@ -93,7 +93,11 @@ export function CommandPalette() {
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent title={t`Go to…`} className="[&>div:last-child]:p-0">
+      <DialogContent
+        disposable
+        title={t`Go to…`}
+        className="[&>div:last-child]:p-0"
+      >
         <Command loop>
           <CommandInput
             placeholder={t`Table, base, row, or action`}

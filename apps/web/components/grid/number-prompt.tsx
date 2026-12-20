@@ -30,7 +30,7 @@ export function NumberPrompt(props: {
         if (!open) props.onClose();
       }}
     >
-      <DialogContent title={props.title}>
+      <DialogContent disposable title={props.title}>
         <NumberForm {...props} />
       </DialogContent>
     </Dialog>

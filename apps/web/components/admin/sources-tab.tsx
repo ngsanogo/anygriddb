@@ -421,6 +421,7 @@ export function SourcesTab() {
         onOpenChange={(open) => !open && setBrowsing(null)}
       >
         <DialogContent
+          savedAsLeft
           title={t`Tables of ${{ name: browsing?.name ?? "" }}`}
           description={t`What the source's account may read, and how each column will show. Tick the tables to show in a base: their rows stay with the client.`}
           wide
@@ -608,6 +609,7 @@ function SourceTables(props: { source: Source }) {
           </Label>
           <Input
             id="source-table-search"
+            type="search"
             className="max-w-xs"
             maxLength={128}
             placeholder={t`Schema or table name`}

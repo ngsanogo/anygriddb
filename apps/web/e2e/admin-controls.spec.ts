@@ -2270,6 +2270,12 @@ test("an administrator starts an access review, and a base's owner removes a rol
   await openAdmin(page, "People", "Access reviews");
   await page.getByRole("button", { name: "Start a review" }).click();
   const starting = page.getByRole("dialog", { name: "Start a review" });
+  // What was looked for in a list is no text to lose: the dialog closes.
+  await starting.getByLabel("The bases chosen").check();
+  await starting.getByLabel("Find a base").fill("No such base");
+  await page.keyboard.press("Escape");
+  await expect(starting).toBeHidden();
+  await page.getByRole("button", { name: "Start a review" }).click();
   await starting.getByLabel("Name", { exact: true }).fill(`Q4 ${stamp}`);
   await starting.getByRole("spinbutton").first().focus();
   await page.keyboard.type("31122030");

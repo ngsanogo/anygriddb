@@ -6167,6 +6167,14 @@ msgstr "Desativada em {date}"
 msgid "Disabled on {date}, unused"
 msgstr "Desativada em {date}, por falta de uso"
 
+#: app/providers.tsx
+msgid "Discard"
+msgstr "Descartar"
+
+#: app/providers.tsx
+msgid "Discard what you typed?"
+msgstr "Descartar o que escreveu?"
+
 #: components/admin/health-tab.tsx
 msgid "Disk"
 msgstr "Disco"
@@ -7711,6 +7719,10 @@ msgstr "Atribuir um papel a um grupo"
 msgid "Give a group a role on {table}"
 msgstr "Atribuir a um grupo um papel em {table}"
 
+#: components/table/use-row-writes.ts
+msgid "Give a reason"
+msgstr "Indicar um motivo"
+
 #: components/table/import-page.tsx
 msgid "Give a reason to import."
 msgstr "Indique um motivo para importar."
@@ -8983,6 +8995,10 @@ msgstr "Conservar os elementos eliminados durante"
 #: components/admin/backups-section.tsx
 msgid "Keep each one for"
 msgstr "Manter cada uma durante"
+
+#: app/providers.tsx
+msgid "Keep editing"
+msgstr "Continuar a escrever"
 
 #: components/admin/security-tab.tsx
 msgid "Keep events for"
@@ -10990,6 +11006,10 @@ msgstr "Não indicado: recusar estas datas"
 #: components/settings/table-rules-panel.tsx
 msgid "Not saved yet: {people}"
 msgstr "Ainda não guardado: {people}"
+
+#: components/table/use-row-writes.ts
+msgid "Not saved: this field asks for a reason."
+msgstr "Não guardado: este campo pede um motivo."
 
 #: components/admin/attributes-tab.tsx
 msgid "Not sent (set here)"

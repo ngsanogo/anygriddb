@@ -121,6 +121,7 @@ function useStepUp() {
         }}
       >
         <DialogContent
+          disposable
           title={t`Confirm it is you`}
           description={t`A change made in Administration asks for your password or second factor again. The proof stays valid for five minutes.`}
         >

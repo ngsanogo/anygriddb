@@ -6167,6 +6167,14 @@ msgstr "Deaktiviert am {date}"
 msgid "Disabled on {date}, unused"
 msgstr "Deaktiviert am {date}, unbenutzt"
 
+#: app/providers.tsx
+msgid "Discard"
+msgstr "Verwerfen"
+
+#: app/providers.tsx
+msgid "Discard what you typed?"
+msgstr "Ihre Eingaben verwerfen?"
+
 #: components/admin/health-tab.tsx
 msgid "Disk"
 msgstr "Festplatte"
@@ -7711,6 +7719,10 @@ msgstr "Einer Gruppe eine Rolle geben"
 msgid "Give a group a role on {table}"
 msgstr "Einer Gruppe eine Rolle in {table} geben"
 
+#: components/table/use-row-writes.ts
+msgid "Give a reason"
+msgstr "Begründung angeben"
+
 #: components/table/import-page.tsx
 msgid "Give a reason to import."
 msgstr "Geben Sie einen Grund für den Import an."
@@ -8983,6 +8995,10 @@ msgstr "Gelöschte Elemente aufbewahren für"
 #: components/admin/backups-section.tsx
 msgid "Keep each one for"
 msgstr "Jede aufbewahren für"
+
+#: app/providers.tsx
+msgid "Keep editing"
+msgstr "Weiter bearbeiten"
 
 #: components/admin/security-tab.tsx
 msgid "Keep events for"
@@ -10990,6 +11006,10 @@ msgstr "Nicht angegeben: diese Datumswerte ablehnen"
 #: components/settings/table-rules-panel.tsx
 msgid "Not saved yet: {people}"
 msgstr "Noch nicht gespeichert: {people}"
+
+#: components/table/use-row-writes.ts
+msgid "Not saved: this field asks for a reason."
+msgstr "Nicht gespeichert: Dieses Feld verlangt eine Begründung."
 
 #: components/admin/attributes-tab.tsx
 msgid "Not sent (set here)"

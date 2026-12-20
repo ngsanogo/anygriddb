@@ -641,6 +641,10 @@ test("a source of many tables is searched, and what was ticked is kept", async (
     await expose.click();
     await expect(page.getByText("2 tables added to Lab")).toBeVisible();
     await expect(dialog.getByLabel("Expose public.sheet_39")).toBeDisabled();
+    // A search is no text to lose: the dialog closes without asking.
+    await search.fill("sheet_38");
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toHaveCount(0);
   } finally {
     await control.query(`drop database if exists ${database} with (force)`);
     await control.query(`drop role if exists ${account}`);
