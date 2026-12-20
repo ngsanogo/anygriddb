@@ -15,6 +15,10 @@ first.
   name the trail keeps. A review that takes an administrator's role away writes
   `admin_revoked`, as Administration does, where it wrote
   `administrator_revoked`.
+- A public link, a public form, an export and a print give a view's fields in
+  the order the app shows them. A link had the table's order: a form could ask
+  a question before the one it depends on. An export and a print did not put
+  the primary field first.
 - Two notification channels ticked one after the other are both kept, as are
   two refused kinds of files: the second could undo the first. The channels the
   instance gives by default say so when they cannot be read.
