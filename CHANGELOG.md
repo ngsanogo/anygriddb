@@ -10,6 +10,13 @@ first.
 
 ### Changed
 
+- The share dialog says what a visitor sees: the rows of a grid, cards for
+  another view, and no file. A link made with no expiry chosen says how long
+  it lives, the longest the instance allows.
+- A public link's cards show five fields, and have a button for every field:
+  a visitor had no way to read the others.
+- A calendar's address is replaced or revoked once it is confirmed: it stops
+  at once for whoever subscribed to it.
 - A workbook holds times as the grid shows them, in the field's time zone or
   the reader's: both ways were in UTC, and said nothing. A file exported
   before this version, imported now, is read as local time: export it again.
@@ -33,6 +40,19 @@ first.
 
 ### Fixed
 
+- Leaving a page asks first when a form's answer, a person's permissions on
+  a table, a base's description, or an administration form holds something
+  that is not saved. It was lost without a word.
+- The permissions set for a person are kept while another is looked at, and
+  the panel says for whom some are not saved.
+- A sort or a filter put on a view one may only read is kept when another
+  view is opened and left. It was gone on the way back.
+- "Show more" on a public link adds the next rows under those read. The list
+  emptied and went back to its top.
+- The form builder keeps a redirect address that is not HTTPS in its field
+  and says why. The server refused it, and the message did not say which
+  setting it was about. A field's display condition is saved once, when its
+  panel closes, rather than at each letter.
 - A date typed with its separators is the date that was typed: `5/1/2027`
   was saved as December of the year 27. A year in two digits is refused, and
   says so, instead of being saved as a year of the first century. Look for

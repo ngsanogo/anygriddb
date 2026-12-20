@@ -20,6 +20,8 @@ import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
+import { useLeaveGuard } from "../shell/leave-guard";
+import { typedOver } from "../shell/leave-guard-model";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { SavedHere, useSaving } from "../shell/save-state";
@@ -126,6 +128,16 @@ function SmtpSection() {
   const [clearAsk, setClearAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const saving = useSaving();
+  const leave = useLeaveGuard(
+    typedOver(
+      [host, smtp.data?.host],
+      [port, smtp.data?.port ?? 587],
+      [username, smtp.data?.username],
+      [fromAddress, smtp.data?.fromAddress],
+      [certificate, smtp.data?.tlsCa],
+      [password, ""],
+    ),
+  );
 
   async function refresh() {
     await Promise.all(
@@ -215,6 +227,7 @@ function SmtpSection() {
       title={t`Email (SMTP)`}
       description={sourceLabel(smtp.data.source)}
     >
+      {leave.guard}
       {smtp.data.source === "env" ? (
         <HeldByEnvironment
           saved={smtp.data.configured}
@@ -355,6 +368,15 @@ function OidcSection() {
   const [clearAsk, setClearAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const saving = useSaving();
+  const leave = useLeaveGuard(
+    typedOver(
+      [issuer, oidc.data?.issuer],
+      [clientId, oidc.data?.clientId],
+      [clientSecret, ""],
+      [trustsAddresses, oidc.data?.trustsAddresses],
+      [certificate, oidc.data?.tlsCa],
+    ),
+  );
 
   async function refresh() {
     await Promise.all(
@@ -399,6 +421,7 @@ function OidcSection() {
       title={t`OpenID Connect`}
       description={sourceLabel(oidc.data.source)}
     >
+      {leave.guard}
       {oidc.data.source === "env" ? (
         <HeldByEnvironment
           saved={oidc.data.configured}
@@ -633,6 +656,14 @@ function SamlSection() {
   const [clearAsk, setClearAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const saving = useSaving();
+  const leave = useLeaveGuard(
+    typedOver(
+      [entryPoint, saml.data?.entryPoint],
+      [issuer, saml.data?.issuer ?? saml.data?.suggestedIssuer],
+      [idpCert, ""],
+      [trustsAddresses, saml.data?.trustsAddresses],
+    ),
+  );
 
   async function refresh() {
     await Promise.all(
@@ -677,6 +708,7 @@ function SamlSection() {
       title={t`SAML`}
       description={sourceLabel(saml.data.source)}
     >
+      {leave.guard}
       {saml.data.source === "env" ? (
         <HeldByEnvironment
           saved={saml.data.configured}
@@ -871,6 +903,14 @@ function SyslogSection() {
   const [clearAsk, setClearAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const saving = useSaving();
+  const stored = syslog.data?.configured ? syslog.data : null;
+  const leave = useLeaveGuard(
+    typedOver(
+      [host, stored?.host],
+      [port, stored?.port ?? 6514],
+      [authority, ""],
+    ),
+  );
 
   if (syslog.isError) {
     return <LoadFailed error={syslog.error} />;
@@ -937,6 +977,7 @@ function SyslogSection() {
       title={t`Syslog collector`}
       description={t`The same events, as syslog over TLS, to a collector of your network.`}
     >
+      {leave.guard}
       {data.configured && held ? (
         <HeldByEnvironment
           saved={data.saved}
@@ -1057,6 +1098,7 @@ function SiemSection() {
   const [clearAsk, setClearAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const saving = useSaving();
+  const leave = useLeaveGuard(typedOver([url, siem.data?.url], [secret, ""]));
 
   async function refresh() {
     await queryClient.invalidateQueries({
@@ -1082,6 +1124,7 @@ function SiemSection() {
       title={t`SIEM webhook`}
       description={t`Optional HTTPS endpoint that receives selected sign-in and administration events. The body never includes an email, password, or token. An address of a private network is refused unless private networks are allowed, under Notifications.`}
     >
+      {leave.guard}
       <form
         className="flex max-w-lg flex-col gap-3"
         onSubmit={(event) => {

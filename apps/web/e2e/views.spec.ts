@@ -1250,3 +1250,88 @@ test.describe("an empty view", () => {
     expect(blocked).toEqual([]);
   });
 });
+
+test("a form says which setting it refuses and keeps the others, and asks before an answer is left", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Form Builder");
+  await newView(page, "Form");
+  const redirect = page.getByLabel("Redirect after submit");
+  const submit = page.getByLabel("Submit button label");
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("catalog.updateView")) {
+      writes.push(request.postData() ?? "");
+    }
+  });
+  // An address the server refuses stays in its field, and is said there:
+  // what is set next was refused with it.
+  await redirect.fill("example.org/thanks");
+  await submit.click();
+  await expect(
+    page.getByText("Give an address that starts with https://."),
+  ).toBeVisible();
+  await expect(redirect).toHaveAttribute("aria-invalid", "true");
+  expect(await accessibilityViolations(page)).toEqual([]);
+  expect(writes).toEqual([]);
+  await submit.fill("Send it");
+  await redirect.click();
+  await expect.poll(() => writes.length).toBe(1);
+  await redirect.fill("");
+  await submit.click();
+  await expect(
+    page.getByText("Give an address that starts with https://."),
+  ).toBeHidden();
+  await page.reload();
+  await expect(submit).toHaveValue("Send it");
+  await expect(page.getByRole("button", { name: "Send it" })).toBeVisible();
+
+  // An answer begun is not lost by a look at another view.
+  const form = page.locator("form").filter({ hasText: "Send it" });
+  await form.getByRole("textbox").first().fill("Half an answer");
+  const grid = page
+    .getByRole("navigation", { name: "Views" })
+    .getByRole("link", { name: "Grid" });
+  await grid.click();
+  const asking = page.getByRole("dialog", { name: "Leave without saving?" });
+  await asking.getByRole("button", { name: "Cancel" }).click();
+  await expect(form.getByRole("textbox").first()).toHaveValue("Half an answer");
+  await form.getByRole("button", { name: "Send it" }).click();
+  await expect(
+    page.getByText("Thank you, your response was saved."),
+  ).toBeVisible();
+  await grid.click();
+  await expect(asking).toBeHidden();
+  await expect(
+    page.getByRole("gridcell", { name: "Half an answer" }),
+  ).toBeVisible();
+});
+
+test("a calendar's address is cut only once it is confirmed", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Feed Keeper");
+  await fourRows(page);
+  await newView(page, "Calendar");
+  await page.getByRole("button", { name: "Subscribe" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Subscribe to this calendar",
+  });
+  const address = dialog.getByLabel("Calendar address");
+  await dialog.getByRole("button", { name: "Create the address" }).click();
+  await expect(address).toHaveValue(/^https:\/\//);
+  const first = await address.inputValue();
+  expect((await page.request.get(first)).status()).toBe(200);
+  await dialog.getByRole("button", { name: "New address" }).click();
+  const asking = page.getByRole("dialog", {
+    name: "Replace this calendar address?",
+  });
+  expect(await accessibilityViolations(page)).toEqual([]);
+  await asking.getByRole("button", { name: "Cancel" }).click();
+  expect((await page.request.get(first)).status()).toBe(200);
+  await dialog.getByRole("button", { name: "New address" }).click();
+  await asking.getByRole("button", { name: "New address" }).click();
+  await expect(asking).toBeHidden();
+  await expect(address).not.toHaveValue(first);
+  expect((await page.request.get(first)).status()).toBe(404);
+});

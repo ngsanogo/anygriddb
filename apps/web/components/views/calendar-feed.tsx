@@ -13,7 +13,7 @@ import { useState } from "react";
 import { useCopy } from "../../lib/clipboard";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { formatInstant } from "../../lib/format";
-import { Refusal, useRefusal } from "../shell/dialogs";
+import { ConfirmDialog, Refusal, useRefusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 
 /**
@@ -30,6 +30,8 @@ export function CalendarFeedButton({ viewId }: { viewId: string }) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** What would cut the address calendars read: asked first. */
+  const [asking, setAsking] = useState<"renew" | "revoke" | null>(null);
   const feed = useQuery({
     ...api.catalog.calendarFeed.queryOptions({ viewId }),
     enabled: open,
@@ -49,6 +51,14 @@ export function CalendarFeedButton({ viewId }: { viewId: string }) {
     } finally {
       setBusy(false);
     }
+  }
+  async function renew() {
+    const created = await trpc.catalog.renewCalendarFeed.mutate({ viewId });
+    setUrl(created.url);
+  }
+  async function revoke() {
+    await trpc.catalog.revokeCalendarFeed.mutate({ viewId });
+    setUrl(null);
   }
   const current = feed.data?.feed;
   const when = (date: Date | string | null | undefined) =>
@@ -117,32 +127,43 @@ export function CalendarFeedButton({ viewId }: { viewId: string }) {
               <Button
                 variant="danger"
                 disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await trpc.catalog.revokeCalendarFeed.mutate({ viewId });
-                    setUrl(null);
-                  })
-                }
+                onClick={() => setAsking("revoke")}
               >
                 {t`Revoke the calendar address`}
               </Button>
             ) : null}
             <Button
+              variant={current ? "outline" : "default"}
               disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  const created = await trpc.catalog.renewCalendarFeed.mutate({
-                    viewId,
-                  });
-                  setUrl(created.url);
-                })
-              }
+              onClick={() => {
+                if (current) setAsking("renew");
+                else void run(renew);
+              }}
             >
               {current ? t`New address` : t`Create the address`}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={asking !== null}
+        danger
+        onOpenChange={(next) => !next && setAsking(null)}
+        title={
+          asking === "renew"
+            ? t`Replace this calendar address?`
+            : t`Revoke this calendar address?`
+        }
+        description={t`The address given to your calendar application stops at once, and the calendars subscribed to it are no longer updated.`}
+        confirmLabel={
+          asking === "renew" ? t`New address` : t`Revoke the calendar address`
+        }
+        onConfirm={async () => {
+          if (asking === "renew") await renew();
+          else await revoke();
+          await refresh();
+        }}
+      />
     </>
   );
 }

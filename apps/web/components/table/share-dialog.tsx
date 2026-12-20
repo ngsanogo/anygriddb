@@ -19,6 +19,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
 import { useSubmitGuard } from "../../lib/submit-guard";
+import { LinkLives } from "./link-lives";
 import { RevokeLink } from "./revoke-link";
 import { LoadFailed } from "../shell/load-failed";
 
@@ -70,7 +71,9 @@ export function ShareDialog({
         description={
           view.viewType === "form"
             ? t`Anyone with the link can submit a response, recorded under your name.`
-            : t`Anyone with the link sees this view read-only, with your rights.`
+            : view.viewType === "grid"
+              ? t`Anyone with the link reads this view's rows, with your rights, and changes nothing. Files stay out.`
+              : t`Anyone with the link reads this view's rows as cards, with your rights, and changes nothing. Files stay out.`
         }
       >
         {links === "off" ? (
@@ -129,11 +132,7 @@ export function ShareDialog({
                 value={days}
                 onChange={(event) => setDays(event.target.value)}
               >
-                <option value="">{t`Longest allowed`}</option>
-                <option value="1">{t`1 day`}</option>
-                <option value="7">{t`7 days`}</option>
-                <option value="30">{t`30 days`}</option>
-                <option value="90">{t`90 days`}</option>
+                <LinkLives />
               </Select>
             </div>
           </div>

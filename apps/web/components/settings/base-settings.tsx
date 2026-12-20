@@ -25,6 +25,7 @@ import {
   type Permission,
 } from "../../lib/types";
 import { ConfirmDialog } from "../shell/dialogs";
+import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { SavedHere, useSaving } from "../shell/save-state";
 import { NotebookPage, RuledSection } from "../shell/notebook-page";
@@ -84,6 +85,9 @@ export function BaseSettings({ baseId }: { baseId: string }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>("editor");
   const [description, setDescription] = useState<string | null>(null);
+  const leave = useLeaveGuard(
+    description !== null && description !== (base?.description ?? ""),
+  );
   const [inviteLink, setInviteLink] = useState("");
   const [exporting, setExporting] = useState(false);
   // The member about to be taken out of the base, once that is confirmed.
@@ -133,6 +137,7 @@ export function BaseSettings({ baseId }: { baseId: string }) {
   if (!base) return null;
   return (
     <NotebookPage title={t`${{ name: base.name }} settings`}>
+      {leave.guard}
       <RuledSection title={t`Description`}>
         <Textarea
           aria-label={t`Description`}

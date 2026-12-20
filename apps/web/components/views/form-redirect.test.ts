@@ -1,5 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formRedirectAfterSubmit } from "./form-redirect";
+import { formRedirectAfterSubmit, isRedirectAddress } from "./form-redirect";
+
+describe("isRedirectAddress", () => {
+  it("takes an HTTPS address, and nothing the server refuses", () => {
+    expect(isRedirectAddress("https://example.com/thanks")).toBe(true);
+    for (const refused of [
+      "example.com/thanks",
+      "http://example.com",
+      "https://",
+      "javascript:alert(1)",
+    ]) {
+      expect(isRedirectAddress(refused), refused).toBe(false);
+    }
+  });
+});
 
 describe("formRedirectAfterSubmit", () => {
   afterEach(() => {

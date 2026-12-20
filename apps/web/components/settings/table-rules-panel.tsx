@@ -19,6 +19,7 @@ import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { CellValueView } from "../fields/cell-value";
 import { ConfirmDialog, Refused } from "../shell/dialogs";
+import { useLeaveGuard } from "../shell/leave-guard";
 import { SavedHere, useSaving } from "../shell/save-state";
 import { LoadFailed } from "../shell/load-failed";
 import { FilterBuilder } from "../table/filter-builder";
@@ -41,7 +42,6 @@ type Reach = RouterOutputs["catalog"]["tableAccess"];
 
 /** What was changed for one person or group and is not saved yet. */
 type Draft = {
-  key: string;
   rowFilter?: FilterGroup | null;
   access?: Record<string, FieldAccess>;
   /** The rows each field holds on, when not every row of the rule's. */
@@ -49,6 +49,15 @@ type Draft = {
   /** Null: every shared view. */
   viewIds?: readonly string[] | null;
 };
+
+type Drafts = Readonly<Record<string, Draft>>;
+
+/** The drafts left once one is saved, or its rule taken off. */
+function withoutDraft(drafts: Drafts, key: string): Drafts {
+  return Object.fromEntries(
+    Object.entries(drafts).filter(([of]) => of !== key),
+  );
+}
 
 /** Rows of the table a preview shows. */
 const PREVIEW_ROWS = 5;
@@ -86,7 +95,13 @@ export function TableRulesPanel(props: {
   const [chosen, setChosen] = useState("");
   const key = subjectShown(subjects, chosen);
   const subject = subjects.find((item) => item.key === key);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  // What is set and not saved, for each person or group: choosing another
+  // to look at loses none of it, and leaving the page asks first.
+  const [drafts, setDrafts] = useState<Drafts>({});
+  const settle = (of: string) =>
+    setDrafts((current) => withoutDraft(current, of));
+  const unsaved = Object.keys(drafts);
+  const leave = useLeaveGuard(unsaved.length > 0);
   const [viewing, setViewing] = useState(false);
   // Giving a role table by table is asked first: nobody undoes it alone.
   const [splitting, setSplitting] = useState(false);
@@ -108,7 +123,7 @@ export function TableRulesPanel(props: {
 
   const groups = subjects.filter((item) => item.kind === "group");
   const stored = rules.data?.rules.find((rule) => subjectKey(rule) === key);
-  const own = draft?.key === key ? draft : null;
+  const own = ownValue(drafts, key) ?? null;
   const access =
     own?.access ??
     storedAccess(
@@ -125,13 +140,16 @@ export function TableRulesPanel(props: {
   );
   const fieldRows: Record<string, FilterGroup | null> =
     own?.fieldRows ?? storedFieldRows(stored);
-  const edit = (patch: Omit<Draft, "key">) =>
-    setDraft({ ...own, ...patch, key });
+  const edit = (patch: Draft) =>
+    setDrafts((current) => ({ ...current, [key]: { ...own, ...patch } }));
+  const waiting = subjects.filter(
+    (item) => item.key !== key && unsaved.includes(item.key),
+  );
   const name = subject.displayName;
   const isGroup = subject.kind === "group";
 
   async function refresh() {
-    setDraft(null);
+    settle(key);
     await Promise.all([
       queryClient.invalidateQueries({
         queryKey: api.catalog.tableAcl.queryKey({ tableId: props.tableId }),
@@ -223,6 +241,7 @@ export function TableRulesPanel(props: {
       aria-label={t`Permissions on ${{ table: props.tableName }}`}
       className="flex flex-col gap-3 rounded-sm border border-border p-3"
     >
+      {leave.guard}
       <div className="flex flex-wrap items-center gap-2">
         <Shield className="h-4 w-4 text-muted-foreground" aria-hidden />
         <span className="text-sm font-medium">{t`Permissions of`}</span>
@@ -232,7 +251,6 @@ export function TableRulesPanel(props: {
           value={key}
           onChange={(event) => {
             setChosen(event.target.value);
-            setDraft(null);
             setViewing(false);
           }}
         >
@@ -260,6 +278,11 @@ export function TableRulesPanel(props: {
           </Button>
         )}
       </div>
+      {waiting.length > 0 ? (
+        <p role="status" className="text-xs text-warning">
+          {t`Not saved yet: ${{ people: waiting.map((item) => item.displayName).join(", ") }}`}
+        </p>
+      ) : null}
       {rules.isLoading ? (
         <Loading>
           <SkeletonRows />

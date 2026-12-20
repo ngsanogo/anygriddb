@@ -17,6 +17,7 @@ import { useWhen } from "../../lib/i18n";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { RuledSection } from "../shell/notebook-page";
 import { LoadFailed } from "../shell/load-failed";
+import { LinkLives } from "../table/link-lives";
 import { RevokeLink } from "../table/revoke-link";
 
 /**
@@ -93,15 +94,11 @@ export function BaseLinks({ baseId }: { baseId: string }) {
             <Label htmlFor="base-link-days">{t`Expiry`}</Label>
             <Select
               id="base-link-days"
-              className="w-36"
+              className="w-56"
               value={days}
               onChange={(event) => setDays(event.target.value)}
             >
-              <option value="">{t`Never`}</option>
-              <option value="1">{t`1 day`}</option>
-              <option value="7">{t`7 days`}</option>
-              <option value="30">{t`30 days`}</option>
-              <option value="90">{t`90 days`}</option>
+              <LinkLives />
             </Select>
           </div>
           <Button type="submit" size="sm" variant="outline">

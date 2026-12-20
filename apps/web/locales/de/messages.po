@@ -820,6 +820,10 @@ msgstr "{chosenCount, plural, one {# Konto deaktivieren} other {# Konten deaktiv
 msgid "{count, plural, one {# API token revoked} other {# API tokens revoked}}"
 msgstr "{count, plural, one {# API-Token widerrufen} other {# API-Tokens widerrufen}}"
 
+#: components/table/link-lives.tsx
+msgid "{count, plural, one {# day} other {# days}}"
+msgstr "{count, plural, one {# Tag} other {# Tage}}"
+
 #: components/table/restored-links.ts
 msgid "{count, plural, one {# link was not put back: the row on its other side is locked or signed.} other {# links were not put back: the rows on their other side are locked or signed.}}"
 msgstr "{count, plural, one {# Verknüpfung wurde nicht wiederhergestellt: Die Zeile auf der anderen Seite ist gesperrt oder signiert.} other {# Verknüpfungen wurden nicht wiederhergestellt: Die Zeilen auf der anderen Seite sind gesperrt oder signiert.}}"
@@ -1426,8 +1430,6 @@ msgstr "≥"
 
 #: components/admin/health-tab.tsx
 #: components/admin/security-tab.tsx
-#: components/settings/base-links.tsx
-#: components/table/share-dialog.tsx
 msgid "1 day"
 msgstr "1 Tag"
 
@@ -1478,8 +1480,6 @@ msgstr "3 Jahre"
 #: components/admin/alerts-section.tsx
 #: components/admin/backups-section.tsx
 #: components/admin/health-tab.tsx
-#: components/settings/base-links.tsx
-#: components/table/share-dialog.tsx
 msgid "30 days"
 msgstr "30 Tage"
 
@@ -1506,8 +1506,6 @@ msgstr "6 Monate"
 #: components/admin/alerts-section.tsx
 #: components/admin/backups-section.tsx
 #: components/admin/health-tab.tsx
-#: components/settings/base-links.tsx
-#: components/table/share-dialog.tsx
 msgid "7 days"
 msgstr "7 Tage"
 
@@ -1516,8 +1514,6 @@ msgid "9 months"
 msgstr "9 Monate"
 
 #: components/admin/backups-section.tsx
-#: components/settings/base-links.tsx
-#: components/table/share-dialog.tsx
 msgid "90 days"
 msgstr "90 Tage"
 
@@ -3577,8 +3573,12 @@ msgid "Anyone with the link reads every table of the base, as you read them, and
 msgstr "Alle mit dem Link lesen jede Tabelle der Basis so, wie Sie sie lesen, und ändern nichts. Dateien sind ausgenommen."
 
 #: components/table/share-dialog.tsx
-msgid "Anyone with the link sees this view read-only, with your rights."
-msgstr "Alle mit dem Link sehen diese Ansicht schreibgeschützt, mit Ihren Berechtigungen."
+msgid "Anyone with the link reads this view's rows as cards, with your rights, and changes nothing. Files stay out."
+msgstr "Wer den Link hat, liest die Zeilen dieser Ansicht als Karten, mit Ihren Rechten, und ändert nichts. Dateien bleiben außen vor."
+
+#: components/table/share-dialog.tsx
+msgid "Anyone with the link reads this view's rows, with your rights, and changes nothing. Files stay out."
+msgstr "Wer den Link hat, liest die Zeilen dieser Ansicht mit Ihren Rechten und ändert nichts. Dateien bleiben außen vor."
 
 #: components/shell/base-home.tsx
 #: components/shell/sidebar.tsx
@@ -6652,6 +6652,10 @@ msgstr "Jede Spalte ist leer."
 msgid "Every day"
 msgstr "Täglich"
 
+#: components/public/public-view.tsx
+msgid "Every field"
+msgstr "Alle Felder"
+
 #: components/admin/notify-common.tsx
 #: components/table/automations-page.tsx
 msgid "Every hour"
@@ -7547,6 +7551,7 @@ msgid "Give a subject."
 msgstr "Geben Sie einen Betreff an."
 
 #: components/table/automations-page.tsx
+#: components/views/form-view.tsx
 msgid "Give an address that starts with https://."
 msgstr "Geben Sie eine Adresse an, die mit https:// beginnt."
 
@@ -9334,9 +9339,13 @@ msgstr "Lang (31. Dezember 2026)"
 msgid "Long text"
 msgstr "Langer Text"
 
-#: components/table/share-dialog.tsx
+#: components/table/link-lives.tsx
 msgid "Longest allowed"
 msgstr "Längste erlaubte Dauer"
+
+#: components/table/link-lives.tsx
+msgid "Longest allowed ({life})"
+msgstr "Längste erlaubte Dauer ({life})"
 
 #: components/views/map-view.tsx
 msgid "Longitude"
@@ -9953,7 +9962,6 @@ msgstr "Netzwerkfehler"
 #: components/admin/notify-channels.tsx
 #: components/admin/security-tab.tsx
 #: components/admin/webhooks-tab.tsx
-#: components/settings/base-links.tsx
 msgid "Never"
 msgstr "Nie"
 
@@ -10760,6 +10768,10 @@ msgstr "Nicht angegeben: 1,234 ablehnen und 1.234 mit Dezimalpunkt lesen"
 #: components/table/import-page.tsx
 msgid "Not said: refuse these dates"
 msgstr "Nicht angegeben: diese Datumswerte ablehnen"
+
+#: components/settings/table-rules-panel.tsx
+msgid "Not saved yet: {people}"
+msgstr "Noch nicht gespeichert: {people}"
 
 #: components/admin/attributes-tab.tsx
 msgid "Not sent (set here)"
@@ -12631,6 +12643,10 @@ msgstr "Ersetzen und bestätigen"
 msgid "Replace the authenticator app"
 msgstr "Authentifizierungs-App ersetzen"
 
+#: components/views/calendar-feed.tsx
+msgid "Replace this calendar address?"
+msgstr "Diese Kalenderadresse ersetzen?"
+
 #: components/table/import-report.tsx
 msgid "Replaced by row"
 msgstr "Ersetzt durch Zeile"
@@ -12936,6 +12952,10 @@ msgstr "Token {name} widerrufen"
 #: components/admin/account-actions.tsx
 msgid "Revoke their API tokens"
 msgstr "API-Tokens widerrufen"
+
+#: components/views/calendar-feed.tsx
+msgid "Revoke this calendar address?"
+msgstr "Diese Kalenderadresse widerrufen?"
 
 #: components/table/revoke-link.tsx
 msgid "Revoke this link?"
@@ -15376,6 +15396,10 @@ msgstr "Das Konto darf keine Tabelle lesen: Gewähren Sie ihm SELECT für die ei
 #: lib/errors.ts
 msgid "The account with your address is linked to another identity of your organization. Ask an administrator to unlink its single sign-on."
 msgstr "Das Konto mit Ihrer Adresse ist mit einer anderen Identität Ihrer Organisation verknüpft. Bitten Sie einen Administrator, es vom Single Sign-on zu trennen."
+
+#: components/views/calendar-feed.tsx
+msgid "The address given to your calendar application stops at once, and the calendars subscribed to it are no longer updated."
+msgstr "Die Adresse, die Sie Ihrer Kalenderanwendung gegeben haben, funktioniert sofort nicht mehr, und die Kalender, die sie abonniert haben, werden nicht mehr aktualisiert."
 
 #: components/table/automations-page.tsx
 msgid "The address of a Teams workflow that posts to a channel when it receives a webhook request."

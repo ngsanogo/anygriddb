@@ -319,6 +319,13 @@ test("an owner invites an address, its account accepts, and reads what its permi
   await expect(
     preview.getByText("Changes not saved yet are not in this preview."),
   ).toBeVisible();
+  // Not saved yet, they are not lost by a click elsewhere.
+  await page.getByRole("link", { name: "Dashboards" }).click();
+  const leaving = page.getByRole("dialog", { name: "Leave without saving?" });
+  await leaving.getByRole("button", { name: "Cancel" }).click();
+  await expect(
+    rules.getByLabel("What this member may do with Unit price"),
+  ).toHaveValue("hide");
   expect(await accessibilityViolations(page)).toEqual([]);
   await rules.getByRole("button", { name: "Save", exact: true }).click();
   await expect(savedHere(rules)).toBeVisible();
@@ -344,6 +351,25 @@ test("an owner invites an address, its account accepts, and reads what its permi
   await expect(
     guest.getByRole("columnheader", { name: /Unit price/ }),
   ).toHaveCount(0);
+  // The order they read a view in is theirs, and is still there after a
+  // look at another view: it was gone on the way back.
+  const second = await page.request.post("/trpc/catalog.createView", {
+    data: { tableId, name: "Second", viewType: "grid" },
+  });
+  expect(second.ok(), await second.text()).toBe(true);
+  await guest.reload();
+  const firstRow = guest
+    .locator('[role="gridcell"][data-column="name"]')
+    .first();
+  await expect(firstRow).toHaveText("Chair");
+  await guest.getByRole("button", { name: "Name field menu" }).click();
+  await guest.getByRole("menuitem", { name: "Sort Z → A" }).click();
+  await expect(firstRow).toHaveText("Lamp");
+  const theirViews = guest.getByRole("navigation", { name: "Views" });
+  await theirViews.getByRole("link", { name: "Second" }).click();
+  await expect(firstRow).toHaveText("Chair");
+  await theirViews.getByRole("link", { name: "Grid" }).click();
+  await expect(firstRow).toHaveText("Lamp");
   // A view's earlier versions speak of every field: not offered to them.
   await guest.getByRole("button", { name: "View actions" }).click();
   await expect(guest.getByRole("menuitem", { name: "Rename" })).toBeVisible();
@@ -500,6 +526,11 @@ test("an owner shares a whole base read-only, and anyone with the link reads it"
 
   const base = /\/b\/[^/]+/.exec(page.url())?.[0] ?? "";
   await openBaseSettings(page, base);
+  // A link made with nothing chosen ends with the instance's longest life,
+  // and the list says how long that is.
+  await expect(
+    page.getByLabel("Expiry").getByRole("option", { selected: true }),
+  ).toHaveText(/^Longest allowed \(\d+ days\)$/);
   await page.getByRole("button", { name: "Make a read-only link" }).click();
   const shown = page.locator("code").filter({ hasText: "/s/b/" });
   await expect(shown).toBeVisible();
@@ -604,6 +635,33 @@ test("an owner shares a whole base read-only, and anyone with the link reads it"
   await expect(sortBy).toBeInViewport({ ratio: 1 });
   expect(await accessibilityViolations(reader)).toEqual([]);
   await reader.setViewportSize({ width: 1280, height: 720 });
+
+  // The next hundred rows join those read: the list neither empties nor
+  // goes back to its top.
+  const others = await page.request.post("/trpc/rows.insertMany", {
+    data: {
+      tableId,
+      rows: Array.from({ length: 80 }, (_, index) => ({
+        name: `Card ${String(index + 61)}`,
+      })),
+    },
+  });
+  expect(others.ok(), await others.text()).toBe(true);
+  await reader.goto(`/s/${token}`);
+  const last = cards.getByText("Card 90", { exact: true });
+  await last.scrollIntoViewIfNeeded();
+  const scrolled = () => cards.evaluate((region) => region.scrollTop);
+  await reader.route("**/trpc/share.rows**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.continue();
+  });
+  await reader.getByRole("button", { name: "Show more" }).click();
+  await expect(last).toBeVisible();
+  expect(await scrolled()).toBeGreaterThan(0);
+  await expect(cards.getByText("Card 140", { exact: true })).toBeAttached();
+  expect(await scrolled()).toBeGreaterThan(0);
+  await reader.unroute("**/trpc/share.rows**");
+  await reader.goto(link);
 
   // The server failing is not the link being gone: the page says that it
   // could not be loaded, and reads again once asked.

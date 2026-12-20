@@ -19,6 +19,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
+import { useLeaveGuard } from "../shell/leave-guard";
+import { typedOver } from "../shell/leave-guard-model";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { SavedHere, useSaving } from "../shell/save-state";
@@ -34,6 +36,12 @@ export function SettingsTab() {
   const [domains, setDomains] = useState<string | null>(null);
   const [maintenance, setMaintenance] = useState<boolean | null>(null);
   const saving = useSaving();
+  const leave = useLeaveGuard(
+    typedOver(
+      [banner, settings.data?.banner],
+      [domains, settings.data?.signupDomains.join(", ")],
+    ),
+  );
   /** Saves a change, said under the title of the section `at` names. */
   function save(at: string, patch: InstanceSettingsPatch) {
     return saving.save(at, async () => {
@@ -78,6 +86,7 @@ export function SettingsTab() {
     // Ruled sections, as Security and Connections are: a field's hint
     // right under it, its button after.
     <div className="flex max-w-3xl flex-col">
+      {leave.guard}
       <RuledSection
         status={<SavedHere saving={saving} at="maintenance" />}
         title={t`Maintenance`}
@@ -179,7 +188,7 @@ export function SettingsTab() {
                     .split(/[\s,;]+/)
                     .map((domain) => domain.trim())
                     .filter(Boolean),
-                }).then(() => setDomains(null))
+                }).then((saved) => saved && setDomains(null))
               }
             >
               {t`Save`}
@@ -418,6 +427,7 @@ function MapTilesSetting(props: {
   const [credit, setCredit] = useState(props.credit ?? "");
   const changed =
     url.trim() !== (props.url ?? "") || credit.trim() !== (props.credit ?? "");
+  const leave = useLeaveGuard(changed);
   return (
     <form
       className="flex flex-col gap-1"
@@ -429,6 +439,7 @@ function MapTilesSetting(props: {
         });
       }}
     >
+      {leave.guard}
       <Label htmlFor="setting-map-tiles">{t`Map tiles`}</Label>
       <Input
         id="setting-map-tiles"

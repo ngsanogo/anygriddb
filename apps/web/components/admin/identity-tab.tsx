@@ -24,6 +24,7 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { BrandMark } from "../brand/brand-mark";
 import { instanceLogoUrl } from "../brand/instance-mark";
 import { Refused } from "../shell/dialogs";
+import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { SavedHere, useSaving, type Saving } from "../shell/save-state";
 
@@ -147,6 +148,7 @@ function ScreensForm(props: {
   const changed =
     name.trim() !== (props.name ?? "") ||
     message.trim() !== (props.message ?? "");
+  const leave = useLeaveGuard(changed);
   return (
     <form
       className="flex flex-col gap-4"
@@ -158,6 +160,7 @@ function ScreensForm(props: {
         });
       }}
     >
+      {leave.guard}
       <Field
         id="identity-name"
         label={t`Name`}
@@ -317,6 +320,7 @@ function MailForm(props: {
     signatureFr.trim() !== (saved.mailSignatureFr ?? "") ||
     invitationEn.trim() !== (saved.mailInvitationEn ?? "") ||
     invitationFr.trim() !== (saved.mailInvitationFr ?? "");
+  const leave = useLeaveGuard(changed);
   return (
     <form
       className="flex flex-col gap-4"
@@ -331,6 +335,7 @@ function MailForm(props: {
         });
       }}
     >
+      {leave.guard}
       <Field
         id="identity-sender"
         label={t`Sender name`}
