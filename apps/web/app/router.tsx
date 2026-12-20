@@ -31,6 +31,11 @@ import {
   type ChangesSearch,
   type SignInSearch,
 } from "../components/admin/trail-search";
+import {
+  addressText,
+  parseSearch,
+  stringifySearch,
+} from "../lib/address-search";
 import { drawing, page } from "../lib/page-code";
 import { useRememberedSearch } from "../lib/remembered-search";
 import { AuthPage } from "../components/auth/auth-page";
@@ -727,13 +732,12 @@ const OauthConsentPage = page(() =>
 const oauthConsentRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/oauth/consent",
-  validateSearch: (search: Record<string, unknown>) => ({
-    client_id: typeof search.client_id === "string" ? search.client_id : "",
-    redirect_uri:
-      typeof search.redirect_uri === "string" ? search.redirect_uri : "",
-    code_challenge:
-      typeof search.code_challenge === "string" ? search.code_challenge : "",
-    state: typeof search.state === "string" ? search.state : undefined,
+  // Written by the application, and its `state` given back as it came.
+  validateSearch: z.object({
+    client_id: addressText.default(""),
+    redirect_uri: addressText.default(""),
+    code_challenge: addressText.default(""),
+    state: addressText.optional(),
   }),
   component: drawing([OauthConsentPage], function OauthConsent() {
     const search = oauthConsentRoute.useSearch();
@@ -845,14 +849,8 @@ const tableRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/b/$baseId/t/$tableId/{-$viewId}",
   validateSearch: z.object({
-    /**
-     * A record to open in the side panel, from a link or a notification.
-     * A client's key reads as a number in `?row=7`, as emails write it.
-     */
-    row: z
-      .union([z.string(), z.number().transform(String)])
-      .optional()
-      .catch(undefined),
+    /** A record to open in the side panel, from a link or a notification. */
+    row: addressText.optional(),
   }),
   component: drawing([TableWorkspace], function Table() {
     const { baseId, tableId, viewId } = tableRoute.useParams();
@@ -1037,6 +1035,8 @@ const routeTree = rootRoute.addChildren([
 
 export const router = createRouter({
   routeTree,
+  parseSearch,
+  stringifySearch,
   defaultPendingComponent: Pending,
   // A page's code loads with its route (`page`): the page before stays
   // for these first moments, as any wait draws nothing during them, and
