@@ -57,16 +57,18 @@ import {
 } from "./data/base-snapshot.js";
 import { assertMayCopyRows, duplicateTable } from "./data/data-ops.js";
 import type { TableRow } from "./data/engine.js";
+import { importIntoTable } from "./data/import-commit.js";
+import { type ImportCheckpoint } from "./data/import-report.js";
+import {
+  IMPORT_BATCH,
+  type ImportSource,
+  importKeyed,
+} from "./data/import-request.js";
 import {
   copyStagedImport,
   dropStagedImport,
-  IMPORT_BATCH,
-  type ImportCheckpoint,
-  type ImportSource,
-  importIntoTable,
-  importKeyed,
   loadStagedImport,
-} from "./data/import-commit.js";
+} from "./data/import-staging.js";
 import { liveBase } from "./data/live.js";
 import { assertFieldsWritable, listCollaborators } from "./data/rows.js";
 import {

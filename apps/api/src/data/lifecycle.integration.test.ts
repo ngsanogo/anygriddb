@@ -31,7 +31,7 @@ import {
   dropStagedImport,
   loadStagedImport,
   stageImport,
-} from "./import-commit.js";
+} from "./import-staging.js";
 import { purgeStagedUploads } from "./staged-uploads.js";
 import { insertRows, setRowStatus, signRow, updateRows } from "./rows.js";
 import { insertBase, insertTable } from "./schema-ops.js";

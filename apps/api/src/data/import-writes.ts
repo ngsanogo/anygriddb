@@ -1,0 +1,239 @@
+import { AppError } from "@anygriddb/core";
+import type { Database } from "@anygriddb/db";
+import { chunks } from "../chunks.js";
+import type { SummaryEvent } from "../queue/jobs.js";
+import { insertNativeBatch, updateNativeBatch } from "../services/rows.js";
+import {
+  type ExternalWriteContext,
+  insertExternalRows,
+  updateExternalRows,
+} from "../sources/writes.js";
+import type { AuditTx } from "./audit-context.js";
+import type { ImportColumns } from "./import-columns.js";
+import type { ImportCheckpoint, ImportReport } from "./import-report.js";
+import type { ImportRequest } from "./import-request.js";
+import type { ImportRows } from "./import-rows.js";
+import { valueTaken } from "./pg-error.js";
+import type { WriteContext } from "./rows.js";
+
+/** How long an import's event waits for the next batch to update it. */
+const IMPORT_EVENT_DELAY_MS = 30_000;
+/** Rows a client's database takes in one transaction during an import. */
+const CLIENT_BATCH = 100;
+
+/** What is said of one row of a batch, and stops no import. */
+const ROW_REFUSALS =
+  /^(source_value_|source_write_refused|source_conflict|source_row_missing|invalid_cell|no_row|row_locked|row_outside_rule|value_duplicate)/;
+
+/** One row of a thousand is found in some ten writes, not a thousand. */
+function halves<Item>(part: readonly Item[]): Array<readonly Item[]> {
+  const middle = Math.ceil(part.length / 2);
+  return [part.slice(0, middle), part.slice(middle)];
+}
+
+function rowByRow<Item>(part: readonly Item[]): Array<readonly Item[]> {
+  return part.map((item) => [item]);
+}
+
+/**
+ * Writes a batch, `write` keeping all of a part or none of it. A part
+ * refused for one of its rows (a value another row holds, a row rule, a row
+ * deleted or locked since its key was found) is written again in the parts
+ * `split` makes of it, in order, so the lines refused are named and the
+ * others kept; any other refusal stops the import. Returns each row's id,
+ * or undefined where it was refused.
+ */
+async function writeKeepingRest<Item extends { line: number }>(
+  items: readonly Item[],
+  split: (part: readonly Item[]) => Array<readonly Item[]>,
+  write: (part: readonly Item[]) => Promise<string[]>,
+  report: ImportReport,
+): Promise<Array<string | undefined>> {
+  const [first] = items;
+  if (first === undefined) return [];
+  try {
+    return await write(items);
+  } catch (error) {
+    if (!(error instanceof AppError) || !ROW_REFUSALS.test(error.code)) {
+      throw error;
+    }
+    if (items.length === 1) {
+      report.refuseWrite(first.line, error);
+      return [undefined];
+    }
+  }
+  const ids: Array<string | undefined> = [];
+  for (const part of split(items)) {
+    ids.push(...(await writeKeepingRest(part, split, write, report)));
+  }
+  return ids;
+}
+
+/**
+ * The import's one event, with its count once `more` rows are written.
+ * Each write commits on its own with it: a cancelled or interrupted import
+ * reports what it wrote.
+ */
+function eventAfter(
+  input: ImportRequest,
+  report: ImportReport,
+  more: number,
+): SummaryEvent {
+  return {
+    event: {
+      tableId: input.table.id,
+      event: "import",
+      count: report.inserted + report.updated + more,
+      actorId: input.userId,
+      source: "import",
+    },
+    key: input.eventKey,
+    delayMs: IMPORT_EVENT_DELAY_MS,
+  };
+}
+
+/** Counts rows once they are committed, and says how many so far. */
+function countWritten(
+  input: ImportRequest,
+  report: ImportReport,
+  written: { inserted?: number; updated?: number },
+): void {
+  report.inserted += written.inserted ?? 0;
+  report.updated += written.updated ?? 0;
+  input.onWritten?.({ inserted: report.inserted, updated: report.updated });
+}
+
+/**
+ * Writes a batch, up to `lastLine`, to AnyGridDB's own table. Returns the
+ * id of each row added, or undefined where it was refused.
+ */
+export async function writeToTable(
+  db: Database,
+  input: ImportRequest,
+  columns: ImportColumns,
+  rows: ImportRows,
+  lastLine: number,
+  report: ImportReport,
+): Promise<Array<string | undefined>> {
+  const { checkpoint, table } = input;
+  const { writer } = columns;
+  const context = (more: number, state: ImportCheckpoint): WriteContext => ({
+    userId: input.userId,
+    tableId: table.id,
+    physicalName: table.physicalName,
+    baseId: table.baseId,
+    reason: columns.reason,
+    source: "import",
+    events: { summary: eventAfter(input, report, more) },
+    ...(checkpoint ? { also: (tx: AuditTx) => checkpoint(tx, state) } : {}),
+  });
+  /** A write whose refusal names the field another row's value is in. */
+  const taken = (write: Promise<string[]>) =>
+    write.catch((error: unknown) => {
+      throw valueTaken(writer.table, error);
+    });
+  const ids = await writeKeepingRest(
+    rows.inserts,
+    halves,
+    async (part) => {
+      // The whole batch's write, or its last row's, ends the batch; a row
+      // written alone before it ends at its own line.
+      const end = part.at(-1);
+      const line = !end || end === rows.inserts.at(-1) ? lastLine : end.line;
+      const state = report.stateAt(line, report.inserted + part.length);
+      const written = await taken(
+        insertNativeBatch(
+          db,
+          writer,
+          context(part.length, state),
+          part.map((item) => item.values),
+        ),
+      );
+      countWritten(input, report, { inserted: written.length });
+      return written;
+    },
+    report,
+  );
+  await writeKeepingRest(
+    rows.updates,
+    halves,
+    async (part) => {
+      const state = report.stateAt(lastLine, report.inserted);
+      const written = await taken(
+        updateNativeBatch(
+          db,
+          writer,
+          context(part.length, state),
+          part.map(({ rowId, values }) => ({ rowId, values })),
+        ),
+      );
+      countWritten(input, report, { updated: written.length });
+      return written;
+    },
+    report,
+  );
+  return ids;
+}
+
+/**
+ * Writes a batch to a client's table (ADR 0028), through the compared,
+ * recorded write path, `CLIENT_BATCH` rows a transaction. A part refused
+ * for one of its rows is written again row by row: each attempt leaves its
+ * trace in the rows' trail. Returns the id of each row added, or undefined
+ * where it was refused.
+ */
+export async function writeToClientTable(
+  db: Database,
+  input: ImportRequest,
+  columns: ImportColumns,
+  rows: ImportRows,
+  lastLine: number,
+  report: ImportReport,
+): Promise<Array<string | undefined>> {
+  await input.checkpoint?.(db, report.stateAt(lastLine, report.inserted));
+  const context = (more: number): ExternalWriteContext => ({
+    userId: input.userId,
+    table: input.table,
+    engine: columns.writer,
+    catalog: columns.catalog,
+    reason: columns.reason,
+    source: "import",
+    depth: 0,
+    summary: eventAfter(input, report, more),
+  });
+  const ids: Array<string | undefined> = [];
+  for (const part of chunks(rows.inserts, CLIENT_BATCH)) {
+    const written = await writeKeepingRest(
+      part,
+      rowByRow,
+      async (items) => {
+        const made = await insertExternalRows(
+          db,
+          context(items.length),
+          items.map((item) => item.values),
+        );
+        countWritten(input, report, { inserted: made.length });
+        return made;
+      },
+      report,
+    );
+    ids.push(...written);
+  }
+  for (const part of chunks(rows.updates, CLIENT_BATCH)) {
+    await writeKeepingRest(
+      part,
+      rowByRow,
+      async (items) => {
+        const changed = await updateExternalRows(
+          db,
+          context(items.length),
+          items.map(({ rowId, values }) => ({ rowId, values })),
+        );
+        countWritten(input, report, { updated: changed.length });
+        return changed;
+      },
+      report,
+    );
+  }
+  return ids;
+}
