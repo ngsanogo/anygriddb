@@ -113,9 +113,10 @@ export function readQuery<Schema extends z.ZodObject>(
   const parsed = schema.strict().safeParse(value);
   if (parsed.success) return parsed.data as z.output<Schema>;
   if (parsed.error.issues[0]?.code === "unrecognized_keys") {
+    const taken = Object.keys(schema.shape).join(", ");
     throw new AppError(
       "invalid_query",
-      `the parameters are ${Object.keys(schema.shape).join(", ")}`,
+      taken === "" ? "it takes no parameter" : `the parameters are ${taken}`,
     );
   }
   throw invalidInputFromZod(parsed.error, "invalid_query");

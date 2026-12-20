@@ -43,6 +43,8 @@ Nothing else to do before or after the upgrade.
 - A workbook holds times as the grid shows them, in the field's time zone or
   the reader's: both ways were in UTC, and said nothing. A file exported
   before this version, imported now, is read as local time: export it again.
+  In the hour that comes twice in autumn, the second passage is a text with
+  its offset.
 - A workbook holds numbers as numbers, so that a sheet adds them up. One of
   more than 15 digits stays a text, which a spreadsheet would round.
 - A base's export downloads once it is ready, as a view's does.

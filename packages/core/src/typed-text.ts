@@ -296,6 +296,32 @@ export function wallMillis(at: number, timeZone: string): number {
   return at + zoneOffset(timeZone, at);
 }
 
+/**
+ * What a zone's clocks show at an instant they had shown already, with its
+ * offset: the second passage of the hour that comes back in autumn. Without
+ * it, the time would be read as the first. Undefined at any other instant.
+ */
+export function repeatedWallText(
+  at: number,
+  timeZone: string,
+): string | undefined {
+  const offset = zoneOffset(timeZone, at);
+  const wall = at + offset;
+  const before = zoneOffset(timeZone, wall - DAY_MS);
+  if (before <= offset || zoneOffset(timeZone, wall - before) !== before) {
+    return undefined;
+  }
+  // An offset of old that counts seconds has no such writing.
+  if (offset % 60_000 !== 0) return new Date(at).toISOString();
+  const minutes = Math.abs(offset) / 60_000;
+  const two = (value: number) => String(value).padStart(2, "0");
+  const clock = new Date(wall)
+    .toISOString()
+    .replace("T", " ")
+    .replace(/(?::00)?\.000Z$|Z$/, "");
+  return `${clock} ${offset < 0 ? "-" : "+"}${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+}
+
 function instantText(at: number, fraction: string): string | undefined {
   const text = new Date(at).toISOString();
   const written = `${text.slice(0, 19)}${fraction ? `.${fraction}` : ""}Z`;
