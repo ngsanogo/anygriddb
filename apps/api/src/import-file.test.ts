@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import ExcelJS from "exceljs";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -760,6 +761,30 @@ describe("the worksheet an import reads", () => {
     expect(cellsOf(read.rows)).toEqual([["Acme"], ["Globex"]]);
   });
 
+  it("is found in three readings of the file, however many tabs are empty", async () => {
+    const bytes = await bookBytes([
+      ...Array.from({ length: 40 }, (_, n) => ({ name: `Tab ${n}`, rows: [] })),
+      { name: "Blank", rows: [["  "], [null]] },
+      { name: "Last", rows: [["Name"], ["Acme"]] },
+      { name: "After", rows: [["Other"], ["x"]] },
+    ]);
+    const opened = vi.spyOn(fs, "createReadStream");
+    syncBuiltinESMExports();
+    try {
+      await onDisk(bytes, async (path) => {
+        const { preview } = await scanImportFile("xlsx", path, 1_000, "Field");
+        expect(preview.sheet).toBe("Last");
+        expect(preview.total).toBe(1);
+        // Its parts are kept apart while it is unzipped: they are not it.
+        const whole = opened.mock.calls.filter(([from]) => from === path);
+        expect(whole).toHaveLength(3);
+      });
+    } finally {
+      opened.mockRestore();
+      syncBuiltinESMExports();
+    }
+  });
+
   it("is the one a person chose, in both passes", async () => {
     const read = await readImport("xlsx", await book(), {
       choice: { sheet: "Orders" },
@@ -767,6 +792,14 @@ describe("the worksheet an import reads", () => {
     expect(read.preview.sheet).toBe("Orders");
     expect(read.shape.headers).toEqual(["Ref", "Total"]);
     expect(cellsOf(read.rows)).toEqual([["R-1", "12"]]);
+  });
+
+  it("is the file's first when no tab holds anything", async () => {
+    const empty = await bookBytes([
+      { name: "One", rows: [] },
+      { name: "Two", rows: [[" "]] },
+    ]);
+    await expect(readImport("xlsx", empty)).rejects.toThrow("Invalid import");
   });
 
   it("refuses one the workbook does not hold, or one that is empty", async () => {

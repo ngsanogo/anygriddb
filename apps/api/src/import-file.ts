@@ -1022,6 +1022,42 @@ async function scanNamedSheet(
 }
 
 /**
+ * The first tab that holds something, in one reading of the file however
+ * many are empty. It stops there once every tab before it was read.
+ */
+async function firstFullSheet(
+  path: string,
+  inflated: Inflation,
+): Promise<string | undefined> {
+  const stream = createReadStream(path);
+  try {
+    const reader = workbookReader(stream, inflated);
+    const full = new Map<string, boolean>();
+    let waiting: string[] | undefined;
+    for await (const worksheet of reader) {
+      waiting ??= shownSheets(reader);
+      let holds = false;
+      for await (const { values } of worksheet) {
+        holds ||=
+          Array.isArray(values) && !isBlank(values.slice(1).map(excelText));
+      }
+      full.set(aboutSheet(worksheet).name, holds);
+      const known = waiting.findIndex((name) => full.get(name) !== false);
+      if (known === -1) return undefined;
+      const next = waiting[known];
+      if (next !== undefined && full.get(next)) return next;
+      waiting = waiting.slice(known);
+    }
+    return undefined;
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError("invalid_import", { cause: error });
+  } finally {
+    stream.destroy();
+  }
+}
+
+/**
  * The worksheet a person chose, or the first tab that holds something: a
  * workbook may open on an empty one.
  */
@@ -1040,10 +1076,9 @@ async function scanChosenSheet(
   }
   const first = await read((shown) => shown[0]);
   if (first?.found.rawHeader) return first;
-  for (const name of first?.shown.slice(1) ?? []) {
-    const next = await read(name);
-    if (next?.found.rawHeader) return next;
-  }
+  const full = await firstFullSheet(path, inflated);
+  const next = full === undefined ? undefined : await read(full);
+  if (next) return next;
   // No tab names a sheet that holds something: the file's first, as it is.
   const any = await read(() => undefined);
   if (!any) throw new AppError("invalid_import");
