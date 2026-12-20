@@ -72,6 +72,8 @@ function read<Schema extends z.ZodType>(
 const baseParams = z.object({ baseId: z.uuid() });
 const tableParams = z.object({ tableId: z.uuid() });
 const deleteQuery = z.object({ records: z.unknown() });
+/** What says it all in its path and its body. */
+const noQuery = z.object({});
 
 function errorBody(body: PublicError) {
   return {
@@ -146,7 +148,10 @@ export function registerRestApi(app: FastifyInstance, deps: Deps): void {
     "/api/v1/bases",
     declaredRoute(OPERATION_ASKS.listBases),
     (request, reply) =>
-      run(request, reply, deps, (actor) => listBases(shared, actor)),
+      run(request, reply, deps, async (actor) => {
+        readQuery(noQuery, request.query);
+        return listBases(shared, actor);
+      }),
   );
 
   app.get(
@@ -155,6 +160,7 @@ export function registerRestApi(app: FastifyInstance, deps: Deps): void {
     (request, reply) =>
       run(request, reply, deps, async (actor) => {
         const { baseId } = read(baseParams, request.params);
+        readQuery(noQuery, request.query);
         return listTables(shared, actor, baseId);
       }),
   );
@@ -165,6 +171,7 @@ export function registerRestApi(app: FastifyInstance, deps: Deps): void {
     (request, reply) =>
       run(request, reply, deps, async (actor) => {
         const { baseId } = read(baseParams, request.params);
+        readQuery(noQuery, request.query);
         return openApiDocument(shared, actor, baseId);
       }),
   );
@@ -201,6 +208,7 @@ export function registerRestApi(app: FastifyInstance, deps: Deps): void {
     (request, reply) =>
       run(request, reply, deps, async (actor) => {
         const { tableId } = read(tableParams, request.params);
+        readQuery(noQuery, request.query);
         return createRecords(
           shared,
           actor,
@@ -217,6 +225,7 @@ export function registerRestApi(app: FastifyInstance, deps: Deps): void {
     (request, reply) =>
       run(request, reply, deps, async (actor) => {
         const { tableId } = read(tableParams, request.params);
+        readQuery(noQuery, request.query);
         return updateRecords(
           shared,
           actor,
@@ -238,6 +247,7 @@ export function registerRestApi(app: FastifyInstance, deps: Deps): void {
           request.params,
           "invalid_record_id",
         );
+        readQuery(noQuery, request.query);
         return transitionRecord(shared, actor, tableId, recordId, request.body);
       }),
   );

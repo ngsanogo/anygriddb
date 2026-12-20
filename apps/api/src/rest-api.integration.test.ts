@@ -25,6 +25,7 @@ describe("a request its caller got wrong", () => {
   let close: (() => Promise<void>) | undefined;
   let app: FastifyInstance;
   let token = "";
+  let baseId = "";
   let tableId = "";
 
   const call = (
@@ -72,6 +73,7 @@ describe("a request its caller got wrong", () => {
       .returning("id")
       .executeTakeFirstOrThrow();
     const base = await insertBase(db, owner.id, { name: "Refusals" });
+    baseId = base.id;
     tableId = (
       await insertTable(db, owner.id, {
         baseId: base.id,
@@ -209,6 +211,29 @@ describe("a request its caller got wrong", () => {
       ),
     ).toEqual([400, "invalid_query"]);
     expect((await call("GET", record)).statusCode).toBe(200);
+    // Those that take none say so, and a write that is refused wrote nothing.
+    const rows = async () =>
+      (await call("GET", `/tables/${tableId}/records`)).json<{
+        total: number;
+      }>().total;
+    const before = await rows();
+    const written = { records: [{ id, fields: {} }] };
+    for (const [method, url, body] of [
+      ["GET", "/bases"],
+      ["GET", `/bases/${baseId}/tables`],
+      ["GET", `/bases/${baseId}/openapi.json`],
+      ["POST", `/tables/${tableId}/records`, { records: [{ fields: {} }] }],
+      ["PATCH", `/tables/${tableId}/records`, written],
+      ["POST", `${record}/transition`, {}],
+    ] as const) {
+      const refused = await call(method, `${url}?dryRun=true`, { body });
+      expect(refused.statusCode, url).toBe(400);
+      expect(refused.json()).toMatchObject({
+        code: "invalid_query",
+        detail: "it takes no parameter",
+      });
+    }
+    expect(await rows()).toBe(before);
     // What it can read, it answers.
     const read = await call("GET", `${record}?fieldKey=label`);
     expect(read.statusCode, read.body).toBe(200);
