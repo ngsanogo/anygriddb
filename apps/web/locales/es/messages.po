@@ -881,6 +881,10 @@ msgstr "{count, plural, one {# vínculo no se ha restaurado: la fila del otro la
 msgid "{count, plural, one {# role} other {# roles}}"
 msgstr "{count, plural, one {# rol} other {# roles}}"
 
+#: components/shell/base-activity.tsx
+msgid "{count, plural, one {# row} other {# rows}}"
+msgstr "{count, plural, one {# fila} other {# filas}}"
+
 #: components/admin/sources-tab.tsx
 msgid "{count, plural, one {# table added to {base}} other {# tables added to {base}}}"
 msgstr "{count, plural, one {# tabla añadida a {base}} other {# tablas añadidas a {base}}}"
@@ -1099,6 +1103,10 @@ msgid "{name} added “{row}” to {table}"
 msgstr "{name} ha añadido «{row}» a {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} added {rows} to {table}"
+msgstr "{name} ha añadido {rows} a {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} added a row to {table}"
 msgstr "{name} ha añadido una fila a {table}"
 
@@ -1144,6 +1152,10 @@ msgid "{name} changed {fields} of a row in {table}"
 msgstr "{name} ha cambiado {fields} de una fila en {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} changed {rows} in {table}"
+msgstr "{name} ha modificado {rows} en {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} changed the field {field} in {table}"
 msgstr "{name} ha cambiado el campo {field} en {table}"
 
@@ -1154,6 +1166,10 @@ msgstr "{name} ha creado la tabla {table}"
 #: components/shell/base-activity.tsx
 msgid "{name} deleted “{row}” from {table}"
 msgstr "{name} ha eliminado «{row}» de {table}"
+
+#: components/shell/base-activity.tsx
+msgid "{name} deleted {rows} from {table}"
+msgstr "{name} ha eliminado {rows} de {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} deleted a row from {table}"
@@ -1182,6 +1198,10 @@ msgstr "Campos de {name}"
 #: components/shell/base-activity.tsx
 msgid "{name} locked “{row}” in {table}"
 msgstr "{name} ha bloqueado «{row}» en {table}"
+
+#: components/shell/base-activity.tsx
+msgid "{name} locked {rows} in {table}"
+msgstr "{name} ha bloqueado {rows} en {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} locked a row in {table}"
@@ -1224,6 +1244,10 @@ msgid "{name} signed “{row}” in {table}"
 msgstr "{name} ha firmado «{row}» en {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} signed {rows} in {table}"
+msgstr "{name} ha firmado {rows} en {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} signed a row in {table}"
 msgstr "{name} ha firmado una fila en {table}"
 
@@ -1232,12 +1256,20 @@ msgid "{name} submitted “{row}” for review in {table}"
 msgstr "{name} ha enviado «{row}» a revisión en {table}"
 
 #: components/shell/base-activity.tsx
+msgid "{name} submitted {rows} for review in {table}"
+msgstr "{name} ha enviado {rows} a revisión en {table}"
+
+#: components/shell/base-activity.tsx
 msgid "{name} submitted a row for review in {table}"
 msgstr "{name} ha enviado una fila a revisión en {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} unlocked “{row}” in {table}"
 msgstr "{name} ha desbloqueado «{row}» en {table}"
+
+#: components/shell/base-activity.tsx
+msgid "{name} unlocked {rows} in {table}"
+msgstr "{name} ha desbloqueado {rows} en {table}"
 
 #: components/shell/base-activity.tsx
 msgid "{name} unlocked a row in {table}"
@@ -10998,6 +11030,10 @@ msgstr "Nada requiere su atención."
 #: components/admin/base-admin-page.tsx
 msgid "Nothing of this base can be read from outside it."
 msgstr "Nada de esta base se puede leer desde fuera de ella."
+
+#: components/shell/base-activity.tsx
+msgid "Nothing older."
+msgstr "Nada más antiguo."
 
 #: components/admin/accesses-tab.tsx
 msgid "Nothing reaches this instance without a session."

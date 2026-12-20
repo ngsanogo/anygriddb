@@ -881,6 +881,10 @@ msgstr "{count, plural, one {# Verknüpfung wurde nicht wiederhergestellt: Die Z
 msgid "{count, plural, one {# role} other {# roles}}"
 msgstr "{count, plural, one {# Rolle} other {# Rollen}}"
 
+#: components/shell/base-activity.tsx
+msgid "{count, plural, one {# row} other {# rows}}"
+msgstr "{count, plural, one {# Zeile} other {# Zeilen}}"
+
 #: components/admin/sources-tab.tsx
 msgid "{count, plural, one {# table added to {base}} other {# tables added to {base}}}"
 msgstr "{count, plural, one {# Tabelle zu {base} hinzugefügt} other {# Tabellen zu {base} hinzugefügt}}"
@@ -1099,6 +1103,10 @@ msgid "{name} added “{row}” to {table}"
 msgstr "{name} hat „{row}“ in {table} hinzugefügt"
 
 #: components/shell/base-activity.tsx
+msgid "{name} added {rows} to {table}"
+msgstr "{name} hat {rows} in {table} hinzugefügt"
+
+#: components/shell/base-activity.tsx
 msgid "{name} added a row to {table}"
 msgstr "{name} hat eine Zeile in {table} hinzugefügt"
 
@@ -1144,6 +1152,10 @@ msgid "{name} changed {fields} of a row in {table}"
 msgstr "{name} hat {fields} einer Zeile in {table} geändert"
 
 #: components/shell/base-activity.tsx
+msgid "{name} changed {rows} in {table}"
+msgstr "{name} hat {rows} in {table} geändert"
+
+#: components/shell/base-activity.tsx
 msgid "{name} changed the field {field} in {table}"
 msgstr "{name} hat das Feld {field} in {table} geändert"
 
@@ -1154,6 +1166,10 @@ msgstr "{name} hat die Tabelle {table} erstellt"
 #: components/shell/base-activity.tsx
 msgid "{name} deleted “{row}” from {table}"
 msgstr "{name} hat „{row}“ aus {table} gelöscht"
+
+#: components/shell/base-activity.tsx
+msgid "{name} deleted {rows} from {table}"
+msgstr "{name} hat {rows} aus {table} gelöscht"
 
 #: components/shell/base-activity.tsx
 msgid "{name} deleted a row from {table}"
@@ -1182,6 +1198,10 @@ msgstr "Felder von {name}"
 #: components/shell/base-activity.tsx
 msgid "{name} locked “{row}” in {table}"
 msgstr "{name} hat „{row}“ in {table} gesperrt"
+
+#: components/shell/base-activity.tsx
+msgid "{name} locked {rows} in {table}"
+msgstr "{name} hat {rows} in {table} gesperrt"
 
 #: components/shell/base-activity.tsx
 msgid "{name} locked a row in {table}"
@@ -1224,6 +1244,10 @@ msgid "{name} signed “{row}” in {table}"
 msgstr "{name} hat „{row}“ in {table} signiert"
 
 #: components/shell/base-activity.tsx
+msgid "{name} signed {rows} in {table}"
+msgstr "{name} hat {rows} in {table} signiert"
+
+#: components/shell/base-activity.tsx
 msgid "{name} signed a row in {table}"
 msgstr "{name} hat eine Zeile in {table} signiert"
 
@@ -1232,12 +1256,20 @@ msgid "{name} submitted “{row}” for review in {table}"
 msgstr "{name} hat „{row}“ in {table} zur Prüfung eingereicht"
 
 #: components/shell/base-activity.tsx
+msgid "{name} submitted {rows} for review in {table}"
+msgstr "{name} hat {rows} in {table} zur Prüfung eingereicht"
+
+#: components/shell/base-activity.tsx
 msgid "{name} submitted a row for review in {table}"
 msgstr "{name} hat eine Zeile in {table} zur Prüfung eingereicht"
 
 #: components/shell/base-activity.tsx
 msgid "{name} unlocked “{row}” in {table}"
 msgstr "{name} hat „{row}“ in {table} entsperrt"
+
+#: components/shell/base-activity.tsx
+msgid "{name} unlocked {rows} in {table}"
+msgstr "{name} hat {rows} in {table} entsperrt"
 
 #: components/shell/base-activity.tsx
 msgid "{name} unlocked a row in {table}"
@@ -10998,6 +11030,10 @@ msgstr "Nichts erfordert Ihre Aufmerksamkeit."
 #: components/admin/base-admin-page.tsx
 msgid "Nothing of this base can be read from outside it."
 msgstr "Nichts aus dieser Basis kann von außen gelesen werden."
+
+#: components/shell/base-activity.tsx
+msgid "Nothing older."
+msgstr "Nichts Älteres."
 
 #: components/admin/accesses-tab.tsx
 msgid "Nothing reaches this instance without a session."

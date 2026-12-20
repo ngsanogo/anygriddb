@@ -45,6 +45,11 @@ export type ActivityEvent = {
   at: string;
   by: { id: string; name: string };
   kind: ActivityKind;
+  /**
+   * How many rows it tells: one, or those one person added, changed or
+   * deleted in the table within the same minute, when they are many.
+   */
+  count: number;
   tableId: string;
   table: string;
   /** The row an edit is about, and its primary field as the reader sees it now. */

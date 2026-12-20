@@ -1,5 +1,6 @@
 import type { ActivityEvent } from "@anygriddb/core";
 import { Avatar, Button, Loading, SkeletonRows } from "@anygriddb/ui";
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -32,11 +33,42 @@ export function BaseActivity({ baseId }: { baseId: string }) {
     type: "conjunction",
   });
 
+  /** What one person did to many rows of a table at once, as one sentence. */
+  function many(
+    { kind, count }: ActivityEvent,
+    name: string,
+    table: string,
+  ): string | undefined {
+    const rows = plural(count, { one: "# row", other: "# rows" });
+    switch (kind) {
+      case "row_added":
+        return t`${{ name }} added ${{ rows }} to ${{ table }}`;
+      case "row_changed":
+        return t`${{ name }} changed ${{ rows }} in ${{ table }}`;
+      case "row_deleted":
+        return t`${{ name }} deleted ${{ rows }} from ${{ table }}`;
+      case "row_submitted":
+        return t`${{ name }} submitted ${{ rows }} for review in ${{ table }}`;
+      case "row_locked":
+        return t`${{ name }} locked ${{ rows }} in ${{ table }}`;
+      case "row_unlocked":
+        return t`${{ name }} unlocked ${{ rows }} in ${{ table }}`;
+      case "row_signed":
+        return t`${{ name }} signed ${{ rows }} in ${{ table }}`;
+      default:
+        return undefined;
+    }
+  }
+
   /** The event as one sentence: who, what, and where. */
   function sentence(event: ActivityEvent): string {
     const name = event.by.name;
     const table = event.table;
     const row = event.row;
+    if (event.count > 1) {
+      const said = many(event, name, table);
+      if (said) return said;
+    }
     switch (event.kind) {
       case "row_added":
         return row
@@ -105,7 +137,10 @@ export function BaseActivity({ baseId }: { baseId: string }) {
         </Loading>
       ) : null}
       {activity.isError ? <LoadFailed error={activity.error} /> : null}
-      {activity.data && events.length === 0 ? (
+      {activity.data && events.length === 0 && before ? (
+        <EmptyState title={t`Nothing older.`} />
+      ) : null}
+      {activity.data && events.length === 0 && !before ? (
         <EmptyState
           title={t`Nothing yet.`}
           description={t`What people add, change, and delete in this base's tables shows here.`}

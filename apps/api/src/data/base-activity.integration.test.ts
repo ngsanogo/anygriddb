@@ -6,6 +6,7 @@
  */
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
 import { createTestDatabase } from "../test-database.js";
@@ -49,10 +50,17 @@ describe("a base's activity", () => {
       source: "test",
     };
     return {
-      insert: (values: Record<string, string>) =>
-        insertRows(db, engine, context, [values]),
+      insert: (...values: Array<Record<string, string>>) =>
+        insertRows(db, engine, context, values),
       update: (rowId: string, values: Record<string, string>) =>
         updateRows(db, engine, context, [{ rowId, values }]),
+      updateAll: (rowIds: string[], values: Record<string, string>) =>
+        updateRows(
+          db,
+          engine,
+          context,
+          rowIds.map((rowId) => ({ rowId, values })),
+        ),
     };
   }
 
@@ -62,6 +70,34 @@ describe("a base's activity", () => {
       { userId, bindings: await loadBindings(db, userId) },
       { baseId, limit, ...(before ? { before } : {}) },
     );
+  }
+
+  /** A table made since, which Ada edits without seeing its cost. */
+  async function tableWithCost(name: string): Promise<string> {
+    const { id } = await insertTable(db, owner, {
+      baseId,
+      name,
+      columns: [
+        { name: "name", label: "Name", fieldType: "text" },
+        { name: "cost", label: "Cost", fieldType: "text" },
+      ],
+    });
+    await withAudit(db, { userId: owner }, (tx) =>
+      tx
+        .insertInto("attributions")
+        .values({ userId: ada, role: "editor", scope: "table", scopeId: id })
+        .execute(),
+    );
+    await narrowOn(db, owner, {
+      tableId: id,
+      userId: ada,
+      rowFilter: null,
+      columns: [
+        { column: "name", access: "write" },
+        { column: "cost", access: "hide" },
+      ],
+    });
+    return id;
   }
 
   beforeAll(async () => {
@@ -202,6 +238,83 @@ describe("a base's activity", () => {
       before = read2.next;
     }
     expect(pages).toEqual(all);
+  });
+
+  it("tells a burst on one line, with the number of rows the reader may know of", async () => {
+    const bulk = await tableWithCost("Bulk");
+    const rows = await write(bulk);
+    const made = await rows.insert(
+      ...Array.from({ length: 400 }, (_, index) => ({ name: `Row ${index}` })),
+    );
+    await rows.updateAll(made.slice(0, 300), { cost: "1" });
+    await rows.updateAll(made.slice(0, 7), { name: "Same" });
+    await rows.updateAll(made.slice(0, 5), { name: "Other" });
+    await addColumn(db, owner, bulk, { label: "Last", fieldType: "text" });
+    const told = async (userId: string, limit: number) => {
+      const lines: Array<[string, number]> = [];
+      let before: string | undefined;
+      for (let page = 0; page < 60; page += 1) {
+        const { events, next } = await read(userId, before, limit);
+        expect(events.length).toBeLessThanOrEqual(limit);
+        for (const event of events) {
+          if (event.tableId !== bulk) continue;
+          lines.push([event.kind, event.count]);
+          // One row has its name and its link; many have neither.
+          expect(event.rowId === null).toBe(
+            event.count > 1 || !event.kind.startsWith("row_"),
+          );
+        }
+        if (!next) break;
+        before = next;
+      }
+      return lines;
+    };
+    // A page of 50 counts the minute; one of 200 holds it whole: both say
+    // the same, and so do pages of one line each.
+    for (const limit of [1, 50, 100]) {
+      expect(await told(owner, limit)).toEqual([
+        ["field_added", 1],
+        ["row_changed", 312],
+        ["row_added", 400],
+        ["table_added", 1],
+      ]);
+      // The 300 edits of the field kept from Ada are not told, nor counted.
+      expect(await told(ada, limit)).toEqual([
+        ["row_changed", 12],
+        ["row_added", 400],
+        ["table_added", 1],
+      ]);
+    }
+  });
+
+  it("goes on past what tells the reader nothing, and ends", async () => {
+    const quiet = await tableWithCost("Quiet");
+    const rows = await write(quiet);
+    const [only] = await rows.insert({ name: "Only" });
+    if (!only) throw new Error("no row");
+    // Twenty minutes of edits of the field kept from them, one a minute.
+    await sql`
+      insert into audit_events
+        (occurred_at, user_id, action, table_id, record_id, old_value, new_value)
+      select now() + make_interval(mins => i), ${owner}::uuid, 'update',
+        ${quiet}::uuid, ${only}::uuid,
+        jsonb_build_object('name', 'Only', 'cost', i::text),
+        jsonb_build_object('name', 'Only', 'cost', (i + 1)::text)
+      from generate_series(1, 20) as i`.execute(db);
+    const seen: string[] = [];
+    let before: string | undefined;
+    let pages = 0;
+    for (; pages < 60; pages += 1) {
+      const { events, next } = await read(ada, before, 1);
+      seen.push(...events.map((event) => event.id));
+      if (!next) break;
+      expect(next).not.toBe(before);
+      before = next;
+    }
+    expect(pages).toBeLessThan(60);
+    expect(seen).toEqual(
+      (await read(ada, undefined, 100)).events.map((event) => event.id),
+    );
   });
 
   it("tells a field sent to the trash, brought back and renamed, by its name then", async () => {
