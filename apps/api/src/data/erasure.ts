@@ -3,7 +3,7 @@ import { sql } from "kysely";
 import type { Database, Tx } from "@anygriddb/db";
 import { z } from "zod";
 import { AppError } from "@anygriddb/core";
-import { recordAuthEvent } from "../auth/auth-events.js";
+import { closeDisabled, recordAuthEvent } from "../auth/auth-events.js";
 import { assertKeepsPasswordAdmin } from "../auth/sso-only.js";
 import { dropFailedTasksOf } from "../queue/jobs.js";
 import { soleOwnerBases } from "./base-owners.js";
@@ -140,14 +140,7 @@ export async function eraseAccount(
           .set({ disabledAt: new Date(), disabledReason: "admin" })
           .where("id", "=", userId)
           .execute();
-        await tx.deleteFrom("sessions").where("userId", "=", userId).execute();
-        await recordAuthEvent(tx, {
-          action: "session_revoked",
-          userId,
-          actorId: admin.actorId,
-          method: "admin",
-          detail: "admin_disable",
-        });
+        await closeDisabled(tx, userId, admin.actorId);
         account.disabledAt = new Date();
       }
       const owned = await soleOwnerBases(tx, userId);

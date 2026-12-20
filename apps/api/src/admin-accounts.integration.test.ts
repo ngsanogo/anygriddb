@@ -227,6 +227,39 @@ describe("accounts in Administration", () => {
       }
     });
 
+    it("says who disabled an account and who enabled it again, once each", async () => {
+      const person = await member("Suspended");
+      const trail = () =>
+        db
+          .selectFrom("authEvents")
+          .select(["action", "detail", "method"])
+          .where("userId", "=", person.id)
+          .where("actorId", "=", adminId)
+          .orderBy("id")
+          .execute();
+      const set = (disabled: boolean) =>
+        admin.call().admin.setDisabled({ userId: person.id, disabled });
+      await set(true);
+      // Disabled already: nothing happened, and nothing is written.
+      await set(true);
+      await set(false);
+      await set(false);
+      const events = await trail();
+      expect(
+        events.filter((event) => event.action !== "session_revoked"),
+      ).toEqual([
+        { action: "account_disabled", detail: null, method: "admin" },
+        { action: "account_updated", detail: "enabled", method: "admin" },
+      ]);
+      // No session is said ended for someone who has none open.
+      await set(true);
+      expect(
+        (await trail()).filter((event) => event.action === "session_revoked"),
+      ).toHaveLength(
+        events.filter((event) => event.action === "session_revoked").length,
+      );
+    });
+
     it("gives roles on any live base, on the change trail, under the invitation domains", async () => {
       const owner = await member("Owner");
       const theirs = await insertBase(db, owner.id, {

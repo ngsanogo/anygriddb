@@ -912,6 +912,10 @@ msgid "{failed, plural, one {# row did not fit its field and was left out} other
 msgstr "{failed, plural, one {# ligne ne correspondait pas à son champ et a été laissée de côté} other {# lignes ne correspondaient pas à leurs champs et ont été laissées de côté}}"
 
 #: components/admin/admin-overview.tsx
+msgid "{failedRuns, plural, one {automation run failed in the last 24 hours} other {automation runs failed in the last 24 hours}}"
+msgstr "{failedRuns, plural, one {exécution d’automatisation en échec ces dernières 24 heures} other {exécutions d’automatisations en échec ces dernières 24 heures}}"
+
+#: components/admin/admin-overview.tsx
 msgid "{failingCount, plural, one {integration has stopped receiving events} other {integrations have stopped receiving events}}"
 msgstr "{failingCount, plural, one {intégration ne reçoit plus d’événements} other {intégrations ne reçoivent plus d’événements}}"
 
@@ -3912,8 +3916,8 @@ msgid "Back-channel logout URL"
 msgstr "URL de déconnexion par canal arrière"
 
 #: components/admin/admin-overview.tsx
-msgid "Background jobs, deliveries of webhooks and notification channels, or automation runs that did not go through."
-msgstr "Tâches de fond, envois des webhooks et des canaux de notification, ou exécutions d’automatisations qui n’ont pas abouti."
+msgid "Background jobs, or deliveries of webhooks and notification channels, that did not go through."
+msgstr "Des tâches de fond, ou des envois de webhooks et de canaux de notification, qui n’ont pas abouti."
 
 #: components/admin/backups-section.tsx
 msgid "Backing up…"
@@ -4475,6 +4479,7 @@ msgstr "Modifications"
 msgid "Changes a row's history shows at a time"
 msgstr "Modifications que l’historique d’une ligne affiche à la fois"
 
+#: components/table/table-header.tsx
 #: lib/errors.ts
 msgid "Changes are not allowed on this table: an administrator can enable them in its source"
 msgstr "Les modifications ne sont pas autorisées sur cette table : un administrateur peut les activer dans sa source"
@@ -6190,6 +6195,10 @@ msgstr "Durée"
 #: components/admin/limits-tab.tsx
 msgid "Each address may send this many requests of a kind a minute, counted across every process of the instance; one more is refused until the minute ends. An IPv6 address counts with the others of its /64 network. Raise one when many people share an address (an office behind one proxy), within its bounds."
 msgstr "Chaque adresse peut envoyer autant de requêtes d’un type par minute, comptées sur tous les processus de l’instance ; une de plus est refusée jusqu’à la fin de la minute. Une adresse IPv6 compte avec les autres de son réseau /64. Relevez-en une quand beaucoup de personnes partagent une adresse (un bureau derrière un même proxy), dans ses bornes."
+
+#: components/admin/admin-overview.tsx
+msgid "Each automation's log says why. Whoever made it is told once a day."
+msgstr "Le journal de chaque automatisation dit pourquoi. La personne qui l’a créée est prévenue une fois par jour."
 
 #: components/admin/security-tab.tsx
 msgid "Each choice starts at a value that suits most organizations. Change it to follow your own rules: the limits that protect accounts cannot be turned off."
@@ -11176,6 +11185,14 @@ msgstr "Seules les modifications faites dans AnyGridDB apparaissent ici : celle
 msgid "Only formulas, lookups, rollups, and buttons can be added on this table."
 msgstr "Seules les formules, recherches, agrégats et boutons peuvent être ajoutés sur cette table."
 
+#: components/admin/sign-in-trail.tsx
+msgid "Only the events of {name}."
+msgstr "Seulement les événements de {name}."
+
+#: components/admin/sign-in-trail.tsx
+msgid "Only the events of one account."
+msgstr "Seulement les événements d’un compte."
+
 #: components/admin/sources-tab.tsx
 msgid "Only the first {count} tables are listed: search by schema or name to reach the others."
 msgstr "Seules les {count} premières tables sont listées : cherchez par schéma ou par nom pour atteindre les autres."
@@ -12163,6 +12180,7 @@ msgstr "lecture seule"
 #: components/settings/account-settings.tsx
 #: components/settings/api-docs.tsx
 #: components/settings/table-rules-panel.tsx
+#: components/table/table-header.tsx
 msgid "Read only"
 msgstr "Lecture seule"
 
@@ -13767,6 +13785,10 @@ msgid "See the alerts"
 msgstr "Voir les alertes"
 
 #: components/admin/admin-overview.tsx
+msgid "See the automations"
+msgstr "Voir les automatisations"
+
+#: components/admin/admin-overview.tsx
 msgid "See the bases"
 msgstr "Voir les bases"
 
@@ -14205,6 +14227,10 @@ msgstr "Tout afficher"
 #: components/record/record-panel.tsx
 msgid "Show earlier changes"
 msgstr "Afficher les modifications antérieures"
+
+#: components/admin/sign-in-trail.tsx
+msgid "Show every account"
+msgstr "Afficher tous les comptes"
 
 #: components/shell/notices.tsx
 msgid "Show every notice"
@@ -14895,6 +14921,10 @@ msgstr "Circuit d’état"
 #: components/table/automations-page.tsx
 msgid "Step"
 msgstr "Étape"
+
+#: components/admin/change-labels.ts
+msgid "Step taken"
+msgstr "Étape franchie"
 
 #: components/shell/welcome-page.tsx
 #: components/table/circuit-editor.tsx
@@ -16572,10 +16602,6 @@ msgstr "L’entier juste en dessous : INT(-1.5) vaut -2."
 msgid "The whole row"
 msgstr "Toute la ligne"
 
-#: components/admin/account-page.tsx
-msgid "The whole sign-in trail"
-msgstr "Tout le journal des connexions"
-
 #: components/admin/security-tab.tsx
 msgid "The whole trail is sent first, its oldest change first, then each change within a minute."
 msgstr "Tout le journal part d’abord, de la modification la plus ancienne à la plus récente, puis chaque modification dans la minute."
@@ -16607,6 +16633,10 @@ msgstr "Son propre jeton d’API"
 #: components/admin/account-actions.tsx
 msgid "Their sessions end and their API tokens stop working. Their data and audit history are kept. When someone may come back, disable the account; delete it only when their identity must leave the instance."
 msgstr "Ses sessions se terminent et ses jetons d’API cessent de fonctionner. Ses données et son historique d’audit sont conservés. Quand quelqu’un peut revenir, désactivez le compte ; ne le supprimez que lorsque son identité doit quitter l’instance."
+
+#: components/admin/account-page.tsx
+msgid "Their whole sign-in trail"
+msgstr "Tout son journal des connexions"
 
 #: components/shell/user-menu.tsx
 msgid "Theme"
@@ -18899,6 +18929,11 @@ msgstr "Email ou mot de passe incorrect"
 #: components/public/share-access.tsx
 msgid "Wrong password"
 msgstr "Mot de passe incorrect"
+
+#: components/admin/step-up.tsx
+#: components/record/take-step.tsx
+msgid "Wrong password or code"
+msgstr "Mot de passe ou code incorrect"
 
 #: components/admin/security-tab.tsx
 msgid "Wrong passwords and wrong second-factor codes count, per account, whatever the address they come from. A success starts the count over. The person is told by email."

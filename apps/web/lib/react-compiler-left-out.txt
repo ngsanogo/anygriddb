@@ -26,7 +26,6 @@ components/admin/sources-tab.tsx SourcesTab
 components/admin/sources-tab.tsx TableSync
 components/admin/sources-tab.tsx TableWatch
 components/admin/sources-tab.tsx TableWrites
-components/admin/step-up.tsx useStepUp
 components/admin/support-tab.tsx SupportTab
 components/admin/trails.tsx ChangesTrail
 components/auth/auth-page.tsx AuthPage

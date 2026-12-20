@@ -205,7 +205,15 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
         description={t`It lists the roles held now in what it covers. Whoever has roles to answer is told now, and again three days before its last day.`}
       >
         <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
+          <form
+            id="start-review"
+            noValidate
+            className="flex flex-col gap-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void start();
+            }}
+          >
             <Label htmlFor="review-name">{t`Name`}</Label>
             <Input
               id="review-name"
@@ -219,7 +227,7 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
                 needs.clear();
               }}
             />
-          </div>
+          </form>
           <div className="flex flex-col gap-1">
             <Label id="review-day">{t`Last day`}</Label>
             <DatePicker
@@ -320,7 +328,7 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
           <Button variant="ghost" onClick={onClose}>
             {t`Cancel`}
           </Button>
-          <Button disabled={busy} onClick={() => void start()}>
+          <Button type="submit" form="start-review" disabled={busy}>
             {busy ? <Spinner /> : null}
             {t`Start the review`}
           </Button>

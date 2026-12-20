@@ -161,9 +161,11 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     // (ADR 0073), once for the five minutes that follow. A wrong password
     // is said inside it, which stays open for another try.
     const proof = page.getByRole("dialog", { name: "Confirm it is you" });
-    await proof.getByLabel("Password").fill("not-the-password");
-    await proof.getByRole("button", { name: "Confirm" }).click();
-    await expect(proof.getByRole("alert")).toBeVisible();
+    // The caret is in its field, and Enter answers it.
+    await expect(proof.getByLabel("Password")).toBeFocused();
+    await page.keyboard.type("not-the-password");
+    await page.keyboard.press("Enter");
+    await expect(proof.getByRole("alert")).toHaveText("Wrong password or code");
     await proveItIsYou(page);
     const given = page.getByRole("row", { name: new RegExp(memberEmail) });
     await expect(given.getByLabel(`Role for Member ${stamp}`)).toHaveValue(
@@ -269,8 +271,38 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(acting).toBeHidden();
     await actAs.click();
     await expect(acting.getByLabel("Reason")).toHaveValue("");
-    await acting.getByRole("button", { name: "Cancel" }).click();
-    await expect(acting).toBeHidden();
+    // What the administrator had read is forgotten: their bases were still
+    // listed to whom they act as, and the other way round.
+    const account = page.url();
+    const bases = page.getByRole("navigation", { name: "Bases" });
+    await page.evaluate(() => {
+      document.body.dataset.stayed = "yes";
+    });
+    await acting.getByLabel("Reason").fill("They cannot find their base");
+    await acting.getByRole("button", { name: "Act as this person" }).click();
+    await expect(
+      page.getByText(`You are acting as Member ${stamp} until`),
+    ).toBeVisible();
+    await expect(bases.getByRole("link", { name: "Lab" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(bases.getByRole("link", { name: /^Lab/ })).toBeVisible();
+    // The page was never loaded anew: it is not a reload that forgot.
+    expect(await page.evaluate(() => document.body.dataset.stayed)).toBe("yes");
+    await page.goto(account);
+
+    // Their sign-in trail holds their events alone, until all are asked for.
+    await page.getByRole("link", { name: "Their whole sign-in trail" }).click();
+    await expect(
+      page.getByText(`Only the events of Member ${stamp}.`),
+    ).toBeVisible();
+    const others = page.getByRole("row", { name: /Admin Controls/ });
+    await expect(
+      page.getByRole("row", { name: new RegExp(`Member ${stamp}`) }).first(),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Show every account" }).click();
+    await expect(page).not.toHaveURL(/user=/);
+    await expect(others.first()).toBeVisible();
+    await page.goto(account);
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     const editing = page.getByRole("dialog", {
       name: `Edit Member ${stamp}'s account`,
@@ -881,9 +913,12 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     // disabled, where nothing is left to tick.
     await page.getByLabel("Status").selectOption("disabled");
     await expect(page.getByText("2 accounts", { exact: true })).toBeVisible();
+    // Said beside the name, whatever the list has room for.
     await expect(
-      page.getByRole("row", { name: new RegExp(filedEmail) }),
-    ).toContainText("Disabled");
+      page
+        .getByRole("row", { name: new RegExp(filedEmail) })
+        .getByText("Disabled", { exact: true }),
+    ).toBeInViewport({ ratio: 1 });
     await expect(
       page.getByLabel("Select every account of this page"),
     ).toBeDisabled();
@@ -1165,11 +1200,17 @@ test("an administrator deletes a departed owner and names who takes the base", a
     await findAccount(page, leavingEmail);
     const row = page.getByRole("row", { name: new RegExp(leavingEmail) });
     // Delete is offered without disabling first.
-    await expect(row.getByRole("button", { name: "Delete" })).toBeVisible();
+    const deleting = page.getByRole("menuitem", { name: "Delete" });
+    const openMenu = () =>
+      row.getByRole("button", { name: /^Actions for / }).click();
+    await openMenu();
+    await expect(deleting).toBeVisible();
+    await page.keyboard.press("Escape");
     const lastSignIn = page.getByRole("button", { name: "Last sign-in" });
     await lastSignIn.focus();
     await expect.poll(() => lastSignIn.evaluate(uncovered)).toBe(true);
-    await row.getByRole("button", { name: "Delete" }).click();
+    await openMenu();
+    await deleting.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("No one else owns these bases: Lab.");
     expect(await accessibilityViolations(page)).toEqual([]);

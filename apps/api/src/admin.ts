@@ -32,7 +32,7 @@ import { basesReached, liveBase } from "./data/live.js";
 import { bindRole } from "./data/members.js";
 import { givenOf, MADE_COLUMNS, resolveGiven } from "./data/made-roles.js";
 import { assertMemberDomain } from "./data/sharing.js";
-import { recordAuthEvent } from "./auth/auth-events.js";
+import { closeDisabled, recordAuthEvent } from "./auth/auth-events.js";
 import {
   type AddressGiver,
   bringsAdmin,
@@ -318,7 +318,11 @@ export async function listUsers(
   return { users, total: total?.value ?? 0 };
 }
 
-/** Disabling an account also ends its sessions; its API tokens stop working. */
+/**
+ * Disabling an account also ends its sessions; its API tokens stop working.
+ * The sign-in trail says who disabled it, or enabled it again, and that
+ * sessions ended only where some were open.
+ */
 export async function setUserDisabled(
   db: Database,
   actorId: string,
@@ -330,7 +334,15 @@ export async function setUserDisabled(
   }
   await db.transaction().execute(async (tx) => {
     if (disabled) await assertKeepsPasswordAdmin(tx, userId);
-    const updated = await tx
+    const account = await tx
+      .selectFrom("users")
+      .select("disabledAt")
+      .where("id", "=", userId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!account) throw new AppError("unknown_account");
+    if (disabled === (account.disabledAt !== null)) return;
+    await tx
       .updateTable("users")
       .set(
         disabled
@@ -344,17 +356,16 @@ export async function setUserDisabled(
             },
       )
       .where("id", "=", userId)
-      .returning("id")
       .execute();
-    if (updated.length === 0) throw new AppError("unknown_account");
     if (disabled) {
-      await tx.deleteFrom("sessions").where("userId", "=", userId).execute();
+      await closeDisabled(tx, userId, actorId);
+    } else {
       await recordAuthEvent(tx, {
-        action: "session_revoked",
+        action: "account_updated",
         userId,
         actorId,
         method: "admin",
-        detail: "admin_disable",
+        detail: "enabled",
       });
     }
   });

@@ -85,6 +85,15 @@ export function useAction(): {
   };
 }
 
+/**
+ * A dialog's own submit. React hands it on to the form the dialog is
+ * written in, over the page between them: that form is not sent with it.
+ */
+function keepSubmit(event: SubmitEvent): void {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 type PromptProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -121,7 +130,7 @@ function PromptForm(props: PromptProps) {
   const { run, refusal } = useAction();
   const needs = useNeeds();
   async function submit(event: SubmitEvent) {
-    event.preventDefault();
+    keepSubmit(event);
     const filled = needs.met([
       {
         missing: !value.trim() && !props.optional,
@@ -183,34 +192,40 @@ export function ConfirmDialog(props: {
   danger?: boolean;
   /** Throws what it could not do; answers `false` once it said why itself. */
   onConfirm: () => unknown;
-  /** What to show between the description and the buttons. */
+  /** What to show between the description and the buttons: Enter in a field
+      of it confirms, as the button does. */
   children?: ReactNode;
 }) {
   const { t } = useLingui();
   const [busy, setBusy] = useState(false);
   const { run, refusal } = useAction();
+  async function confirm(event: SubmitEvent) {
+    keepSubmit(event);
+    if (busy) return;
+    setBusy(true);
+    const done = await run(props.onConfirm);
+    setBusy(false);
+    if (done) props.onOpenChange(false);
+  }
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent title={props.title} description={props.description}>
-        {props.children}
-        <Refusal text={refusal} className="mt-0 mb-3" />
-        <DialogFooter className="mt-0">
-          <Button variant="ghost" onClick={() => props.onOpenChange(false)}>
-            {t`Cancel`}
-          </Button>
-          <Button
-            variant={props.danger ? "danger" : "default"}
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              const done = await run(props.onConfirm);
-              setBusy(false);
-              if (done) props.onOpenChange(false);
-            }}
-          >
-            {props.confirmLabel}
-          </Button>
-        </DialogFooter>
+        <form noValidate onSubmit={(event) => void confirm(event)}>
+          {props.children}
+          <Refusal text={refusal} className="mt-0 mb-3" />
+          <DialogFooter className="mt-0">
+            <Button variant="ghost" onClick={() => props.onOpenChange(false)}>
+              {t`Cancel`}
+            </Button>
+            <Button
+              type="submit"
+              variant={props.danger ? "danger" : "default"}
+              disabled={busy}
+            >
+              {props.confirmLabel}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

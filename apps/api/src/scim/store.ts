@@ -327,6 +327,16 @@ async function saveAccount(
     .execute();
   await giveRoleOfAddress(tx, context, account.id, next.email);
   await provisionAttributes(tx, context.actorId, account.id, next.enterprise);
+  if (next.active === (account.disabledAt !== null)) {
+    await recordAuthEvent(tx, {
+      ...(next.active
+        ? { action: "account_updated", detail: "enabled" }
+        : { action: "account_disabled" }),
+      userId: account.id,
+      actorId: context.actorId,
+      method: "scim",
+    });
+  }
   // A new address ends sessions and API tokens, so a reset link for the
   // old address cannot be redirected, and a stolen token does not outlive
   // the change. A deactivated account is signed out the same way.
@@ -457,6 +467,14 @@ export async function deleteScimUser(context: ScimContext, id: string) {
       })
       .where("id", "=", account.id)
       .execute();
+    if (account.disabledAt === null) {
+      await recordAuthEvent(tx, {
+        action: "account_disabled",
+        userId: account.id,
+        actorId: context.actorId,
+        method: "scim",
+      });
+    }
     await tx.deleteFrom("sessions").where("userId", "=", account.id).execute();
     await recordAuthEvent(tx, {
       action: "session_revoked",

@@ -60,6 +60,7 @@ export function SignInTrail({
   const oldestFirst = (search.dir ?? "desc") === "asc";
   const trail = useQuery({
     ...api.admin.authAudit.queryOptions({
+      userId: search.user,
       action: search.action,
       from: search.from,
       to: search.to,
@@ -70,6 +71,9 @@ export function SignInTrail({
     enabled: !invalid,
     placeholderData: invalid ? undefined : (previous) => previous,
   });
+  const person = trail.data?.events.find(
+    (event) => event.userName !== null,
+  )?.userName;
   const labels = useAuthLabels();
   const actionLabel = (value: AuthAction) => labels.action(value);
   const methodLabel = labels.method;
@@ -207,6 +211,7 @@ export function SignInTrail({
   async function exportCsv() {
     try {
       const file = await trpc.admin.exportAuthAudit.mutate({
+        userId: search.user,
         action: search.action,
         from: search.from,
         to: search.to,
@@ -267,6 +272,23 @@ export function SignInTrail({
           ? t`Events are kept ${{ days: trail.data.retentionDays }} days, then deleted. ${{ total: trail.data.total }} events kept now. An email, a password, or a token is never stored.`
           : null}
       </p>
+      {search.user ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          {person
+            ? t`Only the events of ${{ name: person }}.`
+            : t`Only the events of one account.`}
+          <Button
+            reads
+            size="xs"
+            variant="outline"
+            onClick={() =>
+              onSearch((current) => nextSignIns(current, { user: undefined }))
+            }
+          >
+            {t`Show every account`}
+          </Button>
+        </p>
+      ) : null}
       {trail.isLoading && !invalid ? (
         <Loading>
           <SkeletonRows />
