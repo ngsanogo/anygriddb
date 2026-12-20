@@ -1,12 +1,14 @@
 import {
   BOOLEAN_APPEARANCES,
   canBeRequired,
+  canBeUnique,
   type ColumnConfig,
   compareDecimals,
   compareInstants,
   compareIsoDates,
   type FieldType,
   type FilterGroup,
+  isConvertible,
   isFieldType,
   isIsoDate,
   isIsoDateTime,
@@ -115,37 +117,6 @@ const COMPUTED_ON_CLIENT = new Set([
  * the source has a side schema (ADR 0032).
  */
 export const SIDE_TYPES = new Set(SIDE_FIELD_TYPES as readonly string[]);
-
-/** The types whose values can be made unique. */
-export const UNIQUE_TYPES = new Set([
-  "text",
-  "email",
-  "url",
-  "phone",
-  "number",
-  "date",
-  "datetime",
-  "single_select",
-]);
-/** The types a field is converted between, keeping the values that fit. */
-export const CONVERTIBLE = new Set([
-  "text",
-  "long_text",
-  "email",
-  "url",
-  "phone",
-  "color",
-  "place",
-  "json",
-  "single_select",
-  "multi_select",
-  "number",
-  "rating",
-  "duration",
-  "boolean",
-  "date",
-  "datetime",
-]);
 
 /** The dialog as it opens: a field's settings, or a new field's defaults. */
 export function draftOf(
@@ -258,10 +229,10 @@ export function typesOffered(
     }
     if (external) return type === editing.fieldType;
     if (editing.fieldType.startsWith("relation")) return type === "link";
-    // A computed field converts to nothing: none is in CONVERTIBLE.
+    // A computed field converts to nothing.
     return (
       type === editing.fieldType ||
-      (CONVERTIBLE.has(editing.fieldType) && CONVERTIBLE.has(type))
+      isConvertible(editing.fieldType, type as FieldType)
     );
   });
 }
@@ -559,10 +530,7 @@ export function convertsValues(
 ): boolean {
   return (
     editing !== null &&
-    draft.fieldType !== editing.fieldType &&
-    !editing.fieldType.startsWith("relation") &&
-    CONVERTIBLE.has(editing.fieldType) &&
-    CONVERTIBLE.has(draft.fieldType)
+    isConvertible(editing.fieldType, draft.fieldType as FieldType)
   );
 }
 
@@ -637,7 +605,7 @@ export function fieldRequest(
   const required =
     canBeRequired(type) && !external ? draft.required : undefined;
   const unique =
-    UNIQUE_TYPES.has(fieldType) && !external ? draft.unique : undefined;
+    canBeUnique(fieldType as FieldType) && !external ? draft.unique : undefined;
   const formula = fieldType === "formula";
   if (target.mode === "create") {
     if (fieldType === "link") {
