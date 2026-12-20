@@ -115,6 +115,7 @@ export {
   cellDisplay,
   formatDate,
   formatDuration,
+  yesOrNo,
   formatNumber,
   isLinkArray,
   type LinkValue,

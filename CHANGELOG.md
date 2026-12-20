@@ -12,13 +12,15 @@ first.
 
 - A lookup or a rollup shows what it brings as the field it reads shows it:
   euros as euros, a percentage with its sign, a date in its order, an instant
-  in its field's zone, a ticked box as one. A lookup of a price showed
-  1,250.5, of a percentage 20, of an instant `2026-12-07T13:45:00.000Z`, of a
-  box `true`; the durations alone were right. So do a row, a total, a chart,
-  an automation's messages and an exported workbook; a rollup of the
-  earliest, the latest or the distinct values too. A format the field sets
-  itself comes first. In a workbook a lookup's list writes its durations as
-  hours and its percentages with their sign: its durations were seconds
+  in its field's zone, and each box as Yes or No in the reader's language. A
+  lookup of a price showed 1,250.5, of a percentage 20, of an instant
+  `2026-12-07T13:45:00.000Z`, of boxes `true, false`; the durations alone
+  were right. So do a row, a total, a chart, an automation's messages, the
+  address a button opens and an exported workbook; a rollup of the earliest,
+  the latest or the distinct values too, and a mean or a spread, with the
+  decimals it has. A format the field sets itself comes first. In a workbook
+  an instant is at its field's hour, and a lookup's list writes its durations
+  as hours and its percentages with their sign: its durations were seconds
   there, 5400.
 - The figures of a selection count its rows as a number, and those of a
   column of durations are hours: a column of euros counted its rows in euros,

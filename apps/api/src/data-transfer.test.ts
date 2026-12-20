@@ -459,7 +459,7 @@ describe("exportWriter", () => {
   it("writes the numbers a lookup or a rollup brings as its target does", async () => {
     const brought = (
       fieldType: "lookup" | "rollup",
-      shown: { duration?: string; numberFormat?: object },
+      shown: { duration?: string; numberFormat?: object; dateFormat?: object },
       config: object = {},
     ) => ({
       ...column("n", "N", fieldType),
@@ -496,6 +496,20 @@ describe("exportWriter", () => {
     expect(
       await listed({ numberFormat: { style: "percent" } }, ["20", 12.5]),
     ).toBe("20%, 12.5%");
+    // The latest of instants, at the hour its field shows them.
+    const latest = {
+      ...brought("rollup", { dateFormat: { timeZone: "Asia/Tokyo" } }),
+      kind: "datetime" as const,
+    };
+    const tokyo = await writtenOne(
+      "xlsx",
+      [latest],
+      { n: "2026-12-07T13:45:00.000Z" },
+      "Europe/Paris",
+    );
+    expect(cellsOf((await readImport("xlsx", tokyo)).rows)).toEqual([
+      ["2026-12-07 22:45"],
+    ]);
     // An amount is written as it is kept, as in a CSV file.
     expect(await listed(euros, ["1250.5", 80])).toBe("1250.5, 80");
     expect(await listed({}, [5400])).toBe("5400");

@@ -316,11 +316,18 @@ describe("the text of a cell", () => {
     expect(text(["2026-04-03"], { kind: "array", elem: "text" })).toBe(
       "2026-04-03",
     );
-    // Boxes as their field writes them: ticked, or nothing.
+    // Each box said, the empty ones too, in the reader's language.
     expect(text([true, false, true], { kind: "array", elem: "boolean" })).toBe(
-      "✓, ✓",
+      "Yes, No, Yes",
     );
-    expect(text([false], { kind: "array", elem: "boolean" })).toBe("");
+    expect(
+      cellDisplay(
+        [false],
+        column({ kind: "array", elem: "boolean" }),
+        "fr",
+        people,
+      ),
+    ).toBe("Non");
   });
 
   it("writes a number in its field's format, and only a number field's", () => {

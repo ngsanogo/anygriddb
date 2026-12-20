@@ -217,6 +217,8 @@ type ExportedColumn = EngineColumn & {
   duration?: string;
   /** The format of the numbers a lookup or a rollup brings: its target's. */
   numberFormat?: ColumnConfig["number"];
+  /** The format of the dates a lookup or a rollup brings: its zone's. */
+  dateFormat?: ColumnConfig["date"];
 };
 
 /**
@@ -352,7 +354,12 @@ function excelValue(
       // A sheet's cells have no zone: they hold what the grid shows, and
       // its offset too where the same time had come before.
       if (Number.isFinite(time)) {
-        const zone = fieldZone(column.config, timeZone ? { timeZone } : {});
+        const zone = fieldZone(
+          column.dateFormat && !column.config.date
+            ? { ...column.config, date: column.dateFormat }
+            : column.config,
+          timeZone ? { timeZone } : {},
+        );
         return repeatedWallText(time, zone) ?? new Date(wallMillis(time, zone));
       }
     }
@@ -617,13 +624,15 @@ export async function exportTable(
     options.path,
     table.name,
     columns.map((column) => {
-      const { kind, duration, numberFormat } = described.get(column.name) ?? {};
+      const { kind, duration, numberFormat, dateFormat } =
+        described.get(column.name) ?? {};
       return {
         ...column,
         people: held.has(column.name),
         ...(kind ? { kind } : {}),
         ...(duration ? { duration } : {}),
         ...(numberFormat ? { numberFormat } : {}),
+        ...(dateFormat ? { dateFormat } : {}),
       };
     }),
     people,

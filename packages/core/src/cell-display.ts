@@ -185,6 +185,21 @@ export function formatDuration(
   return `${hours}:${two(minutes)}`;
 }
 
+/** A box, ticked or not, as each language says it. */
+const YES_NO: Record<Locale, readonly [yes: string, no: string]> = {
+  en: ["Yes", "No"],
+  fr: ["Oui", "Non"],
+  de: ["Ja", "Nein"],
+  es: ["Sí", "No"],
+  pt: ["Sim", "Não"],
+};
+
+/** A box's value said in a word: where no box is drawn, in a list or a message. */
+export function yesOrNo(value: boolean, locale: Locale): string {
+  const [yes, no] = YES_NO[locale];
+  return value ? yes : no;
+}
+
 /** A row a link cell names, as a read gives it. */
 export type LinkValue = { id: string; label: string };
 
@@ -293,8 +308,8 @@ export function cellDisplay(
           return formatDate(item, locale, date);
         if (typeof item === "string" && column.elem === "datetime")
           return formatDate(item, locale, date, true);
-        // A box, as its field writes it: ticked, or nothing.
-        if (typeof item === "boolean") return item ? "✓" : "";
+        // Each box said, the empty ones too.
+        if (typeof item === "boolean") return yesOrNo(item, locale);
         return item === null ? "" : String(item);
       })
       .filter((item) => item !== "")
