@@ -24,6 +24,12 @@ first.
   filter and its sort apply, and not its fields, which `fields` names.
 - The usage chart of Administration names the right days west of Greenwich,
   where it said the day before.
+- A field kept beside a client's table that is only read is edited from the
+  row's panel too, not only from the grid. A calendar and a timeline no longer
+  let a row be dragged when the date it would change is read-only for you,
+  hidden on that row, or held by the row's state, nor does a kanban a card,
+  unless its rows are ordered by hand. A card refused by another stack keeps
+  its place among the rows: it changed its order there.
 
 ## 0.30.0 - 2026-12-20
 
