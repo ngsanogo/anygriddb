@@ -372,14 +372,21 @@ export function hasScript(actions: readonly AutomationAction[]): boolean {
   });
 }
 
-/** Steps that send what they hold outside the instance. */
-const SENDS_OUT = new Set<AutomationStep["type"]>([
-  "send_email",
-  "call_webhook",
-  "send_slack",
-  "send_teams",
-  "run_script",
-]);
+/**
+ * Whether a step sends what it holds outside the instance. Each kind says
+ * so: one left out would let its author take out rows they may not export.
+ */
+const SENDS_OUT: Record<AutomationStep["type"], boolean> = {
+  update_record: false,
+  delete_record: false,
+  create_record: false,
+  send_email: true,
+  call_webhook: true,
+  send_slack: true,
+  send_teams: true,
+  notify: false,
+  run_script: true,
+};
 
 /**
  * The tables an automation takes values out of, if it does: a step that
@@ -396,7 +403,7 @@ export function tablesTakenOut(
   let out = false;
   const visit = (list: readonly AutomationStep[]) => {
     for (const step of list) {
-      if (SENDS_OUT.has(step.type)) out = true;
+      if (SENDS_OUT[step.type]) out = true;
       if (step.type === "create_record" && step.tableId !== tableId) {
         out = true;
       }
