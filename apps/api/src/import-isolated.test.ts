@@ -244,6 +244,23 @@ describe("isolated import reading", () => {
     },
   );
 
+  it("says why a file is refused, and which line is at fault", async () => {
+    const read = (format: "csv" | "xlsx", bytes: string | Buffer) =>
+      onDisk(bytes, (path) =>
+        scanImportFileIsolated(format, path, 100, "Field", BUNDLED),
+      );
+    await expect(read("csv", "a,b\n1,2\n1,2,3\n")).rejects.toMatchObject({
+      code: "import_line_too_long",
+      detail: "3",
+    });
+    // The container of an `.xls`, or of a workbook with a password.
+    const older = Buffer.alloc(1024);
+    older.write("d0cf11e0a1b11ae1", "hex");
+    await expect(read("xlsx", older)).rejects.toMatchObject({
+      code: "import_old_excel",
+    });
+  });
+
   it("stops a pass that runs out of time", async () => {
     const big = "a,b\n" + "x,y\n".repeat(400_000);
     await onDisk(big, async (path) => {
@@ -421,6 +438,18 @@ describe("a reply from the reader", () => {
       kind: "error",
       code: "import_too_large",
     });
+    const long = { kind: "error", code: "import_line_too_long" };
+    expect(readerReply({ ...long, detail: "12" })).toEqual({
+      ...long,
+      detail: "12",
+    });
+    // Its detail is a number, and nothing a file could have written.
+    for (const detail of ["<b>", "12 rows", "1".repeat(10), "", 12, {}]) {
+      expect(readerReply({ ...long, detail })).toEqual(long);
+    }
+    expect(
+      readerReply({ kind: "error", code: "access_denied" }),
+    ).toBeUndefined();
     const kept = readerReply({
       kind: "scan",
       shape,

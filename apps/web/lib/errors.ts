@@ -224,7 +224,17 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   invalid_csv: msg`Invalid CSV file: check the headers and values`,
   people_file_columns: msg`The first line of the file must name the columns email and name`,
   people_file_too_long: msg`This file is too long: at most 200 people in one file`,
-  invalid_import: msg`Unreadable file: use a CSV, TSV, JSON, or Excel file with a header row`,
+  invalid_import: msg`This file could not be read: it may be damaged or cut short. Open it, save it again as CSV or Excel (.xlsx), then try again`,
+  import_format_unknown: msg`This kind of file is not imported: use a CSV, TSV, JSON, or Excel (.xlsx) file`,
+  import_old_excel: msg`This Excel file is of the older format (.xls), or has a password. Save it as .xlsx, without a password`,
+  import_file_empty: msg`Nothing to import: this file holds no header row`,
+  import_encoding: msg`The text of this file is not in an encoding read here. Save it as “CSV UTF-8”`,
+  import_quote_open: msg`A quotation mark is opened in this file and never closed`,
+  import_too_many_columns: msg`This file has too many columns`,
+  import_line_too_long: msg`A line of this file has more cells than there are columns`,
+  import_json_invalid: msg`This JSON file is badly written or cut short`,
+  import_json_shape: msg`This JSON file is not a list of records: give a list of objects, alone or under “records” or “rows”`,
+  import_too_many_sheets: msg`This workbook has too many sheets`,
   invalid_mapping: msg`Invalid column mapping`,
   unknown_import: msg`Import expired: drop the file again`,
   import_file_gone: msg`The file of this import is no longer kept. Drop it again, without the lines this import had already added, if any`,
@@ -403,6 +413,10 @@ const WITH_DETAIL = msg`${{ message: "" }}: ${{ detail: "" }}`;
 const SAID_WITH: Partial<Record<ErrorCode, MessageDescriptor>> = {
   formula_too_large: msg`Formula too long once the fields it reads are written out in it, most of all ${{ detail: "" }}`,
   unknown_text_key: msg`A text puts in ${{ detail: "" }}, which nothing gives. Use the names listed under the actions.`,
+  import_quote_open: msg`Line ${{ detail: "" }}: a quotation mark is opened and never closed`,
+  import_too_many_columns: msg`This file has too many columns: ${{ detail: "" }} at most`,
+  import_line_too_long: msg`Line ${{ detail: "" }} has more cells than there are columns. Put a text that holds the separator between quotation marks`,
+  import_too_many_sheets: msg`This workbook has too many sheets: ${{ detail: "" }} at most`,
 };
 
 type Reason = { code: ErrorCode; detail?: string };

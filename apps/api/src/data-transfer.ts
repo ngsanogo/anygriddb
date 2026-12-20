@@ -34,6 +34,7 @@ import {
   takingOut,
   trimEndRun,
   ownValue,
+  publicError,
   repeatedWallText,
   wallMillis,
 } from "@anygriddb/core";
@@ -65,6 +66,7 @@ import { viewReading } from "./data/view-read.js";
 import {
   detectImportFormat,
   IMPORT_LIMITS,
+  isFileRefusal,
   linkedFilename,
   maxImportBytes,
   type ReadChoice,
@@ -84,7 +86,7 @@ import { jobFileReadableBy, loadOwnJob } from "./jobs.js";
 import { readerEngine } from "./data/acl.js";
 import { recordExport } from "./data/export-audit.js";
 import type { FileStore } from "./files/index.js";
-import { publicErrorBody, logFault } from "./http.js";
+import { errorBody, publicErrorBody, logFault } from "./http.js";
 import { importCeiling, type RowsFixed } from "./row-ceilings.js";
 
 type Deps = {
@@ -107,6 +109,7 @@ const LINK_REFUSALS: Partial<Record<ErrorCode, 400 | 413>> = {
   download_unreadable: 400,
   download_is_a_page: 400,
   invalid_import: 400,
+  import_old_excel: 400,
   download_too_large: 413,
 };
 
@@ -647,6 +650,11 @@ async function mayImportInto(
   return granted(role, "schema.manage") && granted(role, "data.import");
 }
 
+/** Answers why a file is not imported, with the line or the limit at fault. */
+function denyFile(reply: FastifyReply, error: AppError) {
+  return reply.code(400).send(errorBody(publicError(error)));
+}
+
 /** Answers a first pass that failed: what a person may be told, else 500. */
 function denyPreview(
   request: FastifyRequest,
@@ -654,9 +662,7 @@ function denyPreview(
   error: unknown,
 ) {
   if (error instanceof AppError) {
-    if (error.code === "invalid_import" || error.code === "import_too_large") {
-      return deny(reply, 400, error.code);
-    }
+    if (isFileRefusal(error.code)) return denyFile(reply, error);
     if (error.code === "unknown_import") return deny(reply, 404, error.code);
     if (error.code === "imports_busy") return denyBusy(reply, "imports_busy");
   }
@@ -692,8 +698,7 @@ async function answerPreview(
   userId: string,
   file: { path: string; filename: string; size: number },
 ) {
-  // An empty file has no header row to read: unreadable, not too large.
-  if (file.size === 0) return deny(reply, 400, "invalid_import");
+  if (file.size === 0) return deny(reply, 400, "import_file_empty");
   try {
     const format = detectImportFormat(file.filename);
     if (file.size > maxImportBytes(format)) return await deny(reply, 413);
@@ -742,10 +747,10 @@ async function answerWorkbook(
   userId: string,
   file: { path: string; filename: string; size: number },
 ) {
-  if (file.size === 0) return deny(reply, 400, "invalid_import");
+  if (file.size === 0) return deny(reply, 400, "import_file_empty");
   try {
     if (detectImportFormat(file.filename) !== "xlsx") {
-      return await deny(reply, 400, "invalid_import");
+      return await deny(reply, 400, "import_format_unknown");
     }
     const staged = await stageWorkbook(deps.db, deps.files, {
       userId,
@@ -772,11 +777,8 @@ async function answerWorkbook(
       })),
     });
   } catch (error) {
-    if (
-      error instanceof AppError &&
-      (error.code === "invalid_import" || error.code === "import_too_large")
-    ) {
-      return await deny(reply, 400, error.code);
+    if (error instanceof AppError && isFileRefusal(error.code)) {
+      return await denyFile(reply, error);
     }
     if (error instanceof AppError && error.code === "imports_busy") {
       return await denyBusy(reply, "imports_busy");

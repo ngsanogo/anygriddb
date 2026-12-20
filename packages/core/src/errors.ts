@@ -323,6 +323,16 @@ export const ERRORS = {
   /** A file of people that names more than one file may add. */
   people_file_too_long: [BAD, "People file too long"],
   invalid_import: [BAD, "Invalid import"],
+  import_format_unknown: [BAD, "File format not imported"],
+  import_old_excel: [BAD, "Excel file of the older format"],
+  import_file_empty: [BAD, "File with nothing to import"],
+  import_encoding: [BAD, "Text encoding not read"],
+  import_quote_open: [BAD, "Quotation mark never closed"],
+  import_too_many_columns: [BAD, "Too many columns to import"],
+  import_line_too_long: [BAD, "Line with more cells than columns"],
+  import_json_invalid: [BAD, "JSON badly written or cut short"],
+  import_json_shape: [BAD, "JSON that is no list of records"],
+  import_too_many_sheets: [BAD, "Too many sheets to import"],
   invalid_mapping: [BAD, "Invalid mapping"],
   unknown_import: [BAD, "Unknown import"],
   /** An import tried again whose file went: what it had added is in. */
