@@ -221,7 +221,6 @@ describe("operator mail", () => {
         subject: "Second notice",
         body: "Still fine.",
         userIds: [activeId, disabledId],
-        locale: "en",
       },
     );
     expect(result.sent).toBe(2);

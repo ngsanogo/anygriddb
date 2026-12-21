@@ -12,6 +12,7 @@ import {
 import type { Database } from "@anygriddb/db";
 import type { KeyRing } from "../auth/key-ring.js";
 import {
+  type MailVoice,
   notificationMailBody,
   notificationMailSubject,
   unsubscribeLine,
@@ -19,7 +20,7 @@ import {
 import { sendMail, smtpReady, type SmtpConfig } from "../mail.js";
 import type { Publisher } from "../realtime/bus.js";
 import { gridChannel } from "../realtime/channels.js";
-import { readMailVoice } from "../settings.js";
+import { readAccountVoices } from "../settings.js";
 import { channelsForMany, mutedKeys } from "./person-preferences.js";
 import { unsubscribeUrl } from "./unsubscribe.js";
 
@@ -54,8 +55,11 @@ export type PersonNotice = {
   data?: Record<string, string>;
   /** Link the immediate mail opens; digests use a settings page. */
   link?: string;
-  /** Subject/body for mails that are not a table notification. */
-  mail?: { subject: string; text: string };
+  /**
+   * Subject and body of a mail that is not a table notification, written
+   * in the voice of the person it goes to (ADR 0219).
+   */
+  mail?: (voice: MailVoice) => { subject: string; text: string };
 };
 
 export type DeliverDeps = {
@@ -119,6 +123,19 @@ export async function deliverPersonNotices(
     }
   }
   if (accepted.length === 0) return 0;
+  // Each reader's language, for what is written to them (ADR 0219): read
+  // only when something is.
+  const written = accepted.filter(
+    (notice) =>
+      notice.mail !== undefined || notice.channels.includes("email_immediate"),
+  );
+  const voiceOf =
+    written.length === 0
+      ? null
+      : await readAccountVoices(
+          deps.db,
+          written.map((notice) => notice.userId),
+        );
 
   const bell = accepted.filter(
     (notice) =>
@@ -158,7 +175,9 @@ export async function deliverPersonNotices(
       notice.mail || notice.data
         ? {
             ...notice.data,
-            ...(notice.mail ? { subject: notice.mail.subject } : {}),
+            ...(notice.mail && voiceOf
+              ? { subject: notice.mail(voiceOf(notice.userId)).subject }
+              : {}),
           }
         : null;
     const rows: Array<{
@@ -203,7 +222,6 @@ export async function deliverPersonNotices(
   );
   if (immediate.length === 0 || !smtpReady(deps.smtp)) return accepted.length;
 
-  const voice = await readMailVoice(deps.db);
   const emails = await deps.db
     .selectFrom("users")
     .select(["id", "email"])
@@ -213,7 +231,8 @@ export async function deliverPersonNotices(
 
   for (const notice of immediate) {
     const to = emailOf.get(notice.userId);
-    if (!to) continue;
+    if (!to || !voiceOf) continue;
+    const voice = voiceOf(notice.userId);
     // No way out offered for a notice the person cannot turn off.
     const unsub =
       deps.keys && channelIsOptional(notice.event, "email_immediate")
@@ -224,12 +243,13 @@ export async function deliverPersonNotices(
           })
         : undefined;
     if (notice.mail) {
+      const mail = notice.mail(voice);
       const text = unsub
-        ? `${notice.mail.text}\n\n${unsubscribeLine(voice.locale, unsub)}`
-        : notice.mail.text;
+        ? `${mail.text}\n\n${unsubscribeLine(voice.locale, unsub)}`
+        : mail.text;
       await sendMail(deps.smtp, voice, {
         to,
-        subject: notice.mail.subject,
+        subject: mail.subject,
         text,
       }).catch((error: unknown) =>
         deps.log(error, "notification email failed"),

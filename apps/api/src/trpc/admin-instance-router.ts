@@ -47,7 +47,7 @@ import {
 } from "../release-status.js";
 import { saveInstanceSettings } from "../instance-settings.js";
 import { limitsAndUsage } from "../limits-usage.js";
-import { readMailVoice, readSettings } from "../settings.js";
+import { readAccountVoice, readSettings } from "../settings.js";
 import {
   alertOptOuts,
   listBackups,
@@ -470,8 +470,9 @@ export const adminInstanceProcedures = {
       const { config: smtp } = await resolveSmtp(ctx.db, ctx.env);
       if (!smtpReady(smtp)) throw new AppError("smtp_not_configured");
       // Sent as every mail is: the test shows the sender name and the
-      // signature as people will receive them.
-      const voice = await readMailVoice(ctx.db);
+      // signature as people will receive them, in the administrator's
+      // own language.
+      const voice = await readAccountVoice(ctx.db, admin.id);
       try {
         await sendMail(smtp, voice, {
           to: admin.email,

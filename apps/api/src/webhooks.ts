@@ -26,7 +26,7 @@ import { loadEngine } from "./data/engine.js";
 import { assertStoredFilter } from "./data/stored-filter.js";
 import { webhookFilterRefusedCounted } from "./observability.js";
 import { readPage, type RowRecord } from "./data/rows.js";
-import { readMailVoice } from "./settings.js";
+import { readAccountVoice, readMailVoice } from "./settings.js";
 import {
   webhookDisabledMailBody,
   webhookDisabledMailSubject,
@@ -660,7 +660,7 @@ async function recordFailure(deps: HookDeps, hook: WebhookRow): Promise<void> {
     .where("id", "=", hook.createdBy)
     .executeTakeFirst();
   if (!creator) return;
-  const voice = await readMailVoice(deps.db);
+  const voice = await readAccountVoice(deps.db, hook.createdBy);
   const webhookName = hook.name || hook.target;
   await sendMail(deps.smtp, voice, {
     to: creator.email,

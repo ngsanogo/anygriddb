@@ -11,7 +11,6 @@ import {
   type DeliverDeps,
   type PersonNotice,
 } from "../notify/deliver-person.js";
-import { readMailVoice } from "../settings.js";
 import {
   administratorsToTell,
   managersToTell,
@@ -27,8 +26,7 @@ async function tell(
   when: AccessReviewNotice["when"],
   but: string | null,
 ): Promise<number> {
-  const [voice, managers, admins] = await Promise.all([
-    readMailVoice(deps.db),
+  const [managers, admins] = await Promise.all([
     managersToTell(deps.db, review.id, (ids) => attributionsOf(deps.db, ids)),
     administratorsToTell(deps.db, review.id, but),
   ]);
@@ -51,14 +49,15 @@ async function tell(
         when,
         to,
       },
-      mail: accessReviewMail(voice, {
-        review: review.name,
-        dueAt: review.dueAt,
-        count,
-        link,
-        when,
-        to,
-      }),
+      mail: (voice) =>
+        accessReviewMail(voice, {
+          review: review.name,
+          dueAt: review.dueAt,
+          count,
+          link,
+          when,
+          to,
+        }),
     });
   };
   // An administrator answers every line in Administration: told once,

@@ -164,14 +164,20 @@ describe("sign-up", () => {
     ).toBe("invalid_credentials");
     expect(await accountOf(email)).toBeUndefined();
 
+    // The account reads the app in the language of the page that made it.
     expect(
-      await other.call().auth.confirmSignup({ token, password: PASSWORD }),
+      await other
+        .call({ "accept-language": "de-AT,de;q=0.9" })
+        .auth.confirmSignup({ token, password: PASSWORD }),
     ).toEqual({ status: "session" });
     expect(await accountOf(email)).toMatchObject({
       displayName: "Ben",
       isAdmin: false,
     });
-    expect(await other.call().session.current()).toMatchObject({ email });
+    expect(await other.call().session.current()).toMatchObject({
+      email,
+      locale: "de",
+    });
     const opened = await db
       .selectFrom("authEvents as e")
       .innerJoin("users as u", "u.id", "e.userId")

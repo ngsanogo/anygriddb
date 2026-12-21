@@ -236,7 +236,7 @@ export function SettingsTab() {
             ))}
           </Select>
           <p className="text-xs text-muted-foreground">
-            {t`For mail, and for people whose browser asks for another language, until they pick their own language.`}
+            {t`For mail to someone whose language is not known yet, and for people whose browser asks for another language, until they pick their own language.`}
           </p>
         </div>
       </RuledSection>

@@ -4,16 +4,16 @@
  * enqueue time; the worker sends one message each and never logs an
  * address or the body.
  */
-import { AppError, ceilingOf, LOCALES } from "@anygriddb/core";
+import { AppError, ceilingOf } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { z } from "zod";
 import { recordAuthEvent } from "./auth/auth-events.js";
 import { ERASED_USER_ID } from "./data/erasure.js";
 import { resolveSmtp } from "./integrations/smtp.js";
 import { sendMail, smtpReady, type SmtpConfig } from "./mail.js";
-import { operatorMailText, resolveLocale } from "./mail-i18n.js";
+import { operatorMailText } from "./mail-i18n.js";
 import { addJob, TASKS } from "./queue/jobs.js";
-import { readMailVoice, readSettings } from "./settings.js";
+import { readAccountVoices } from "./settings.js";
 import type { Env } from "./env.js";
 
 export const MAX_OPERATOR_MAIL_RECIPIENTS = ceilingOf("notice.recipients");
@@ -51,7 +51,6 @@ export const operatorMailPayloadSchema = z.object({
   subject: z.string().min(1).max(MAX_OPERATOR_MAIL_SUBJECT),
   body: z.string().min(1).max(MAX_OPERATOR_MAIL_BODY),
   userIds: z.array(z.uuid()).min(1).max(MAX_OPERATOR_MAIL_RECIPIENTS),
-  locale: z.enum(LOCALES),
 });
 
 type OperatorMailPayload = z.infer<typeof operatorMailPayloadSchema>;
@@ -126,8 +125,6 @@ export async function queueOperatorMail(
     throw new AppError("too_many_recipients");
   }
 
-  const settings = await readSettings(deps.db);
-  const locale = resolveLocale(null, settings.defaultLocale);
   const detail =
     input.recipients.mode === "all_active" ? "all_active" : "selected";
   const payload: OperatorMailPayload = {
@@ -135,7 +132,6 @@ export async function queueOperatorMail(
     subject: input.subject,
     body: input.body,
     userIds: people.map((person) => person.id),
-    locale,
   };
 
   await deps.db.transaction().execute(async (tx) => {
@@ -172,11 +168,17 @@ export async function deliverOperatorMail(
     .where("id", "<>", ERASED_USER_ID)
     .where("id", "in", payload.userIds)
     .execute();
-  const voice = await readMailVoice(deps.db, payload.locale);
-  const text = operatorMailText(voice, payload.body);
+  // The administrator's words as written; the product's own around them,
+  // and the signature, in each reader's language (ADR 0219).
+  const voiceOf = await readAccountVoices(
+    deps.db,
+    people.map((person) => person.id),
+  );
   let sent = 0;
   let failed = 0;
   for (const person of people) {
+    const voice = voiceOf(person.id);
+    const text = operatorMailText(voice, payload.body);
     try {
       await sendMail(deps.smtp, voice, {
         to: person.email,

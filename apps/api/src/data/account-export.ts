@@ -852,6 +852,7 @@ export async function writeAccountDataFile(
       "scimGivenName",
       "scimFamilyName",
       "deprovisionedAt",
+      "locale",
     ])
     .where("id", "=", userId)
     .executeTakeFirstOrThrow();
@@ -971,6 +972,8 @@ export async function writeAccountDataFile(
         givenName: account.scimGivenName,
         familyName: account.scimFamilyName,
         deprovisioned: account.deprovisionedAt !== null,
+        // The language mail to it is written in (ADR 0219).
+        language: account.locale,
       },
       memberships: {
         administration: about.administration,

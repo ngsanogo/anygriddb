@@ -1284,6 +1284,7 @@ export interface Users {
   id: Generated<string>;
   inactivityWarnedAt: Timestamp | null;
   lastSignInAt: Timestamp | null;
+  locale: string | null;
   lockedAt: Timestamp | null;
   scimExternalId: string | null;
   scimFamilyName: string | null;

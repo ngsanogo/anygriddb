@@ -77,6 +77,51 @@ describe("renaming one's own account", () => {
     ).toHaveLength(1);
   });
 
+  it("keeps the language the person reads the app in, and tells nobody", async () => {
+    const lea = browser();
+    const id = await signUpProved(lea, db, {
+      email: `lea-${suffix}@example.org`,
+      displayName: "Léa",
+      password: PASSWORD,
+    });
+    // None until the app says it: mail is in the instance's default.
+    expect((await lea.call().session.current())?.locale).toBeNull();
+    await lea.call().auth.setLanguage({ locale: "fr" });
+    expect((await lea.call().session.current())?.locale).toBe("fr");
+    await lea.call().auth.setLanguage({ locale: "pt" });
+    expect(
+      await db
+        .selectFrom("users")
+        .select("locale")
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toEqual({ locale: "pt" });
+    expect(
+      await db
+        .selectFrom("authEvents")
+        .select("id")
+        .where("userId", "=", id)
+        .where("action", "=", "account_updated")
+        .execute(),
+    ).toEqual([]);
+  });
+
+  it("refuses a language the app does not speak", async () => {
+    const ian = browser();
+    await signUpProved(ian, db, {
+      email: `ian-${suffix}@example.org`,
+      displayName: "Ian",
+      password: PASSWORD,
+    });
+    expect(
+      await errorCode(ian.call().auth.setLanguage({ locale: "it" as "en" })),
+    ).toBe("BAD_REQUEST");
+    expect((await ian.call().session.current())?.locale).toBeNull();
+    expect(
+      await errorCode(browser().call().auth.setLanguage({ locale: "fr" })),
+    ).toBe("UNAUTHORIZED");
+  });
+
   it("refuses an empty name, and an account a provider keeps", async () => {
     const eve = browser();
     const id = await signUpProved(eve, db, {

@@ -10,7 +10,7 @@ import { trimEndRun, ceilingOf } from "@anygriddb/core";
 import { createHash, randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
-import { AppError } from "@anygriddb/core";
+import { AppError, type Locale } from "@anygriddb/core";
 import { isUniqueViolation } from "../data/schema-ops.js";
 import { giveOwnInstanceRole } from "./instance-roles.js";
 
@@ -114,13 +114,19 @@ export async function accountFromSignup(
     displayName: string;
     passwordHash: string;
     isAdmin: boolean;
+    /** The page's language at sign-up, mail's from then on (ADR 0219). */
+    locale: Locale | null;
   },
 ): Promise<string> {
   try {
     return await db.transaction().execute(async (tx) => {
       const inserted = await tx
         .insertInto("users")
-        .values({ email: input.email, displayName: input.displayName })
+        .values({
+          email: input.email,
+          displayName: input.displayName,
+          locale: input.locale,
+        })
         .returning("id")
         .executeTakeFirst();
       const id = inserted?.id;

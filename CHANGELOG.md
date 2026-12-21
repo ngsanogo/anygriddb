@@ -59,6 +59,11 @@ first.
   Administration · …", a view with its table and its base, a dashboard, the
   sign-in page), so tabs, bookmarks, the history and a screen reader tell one
   page from another.
+- Mail to someone is written in the language they read the app in: their
+  notices, digests, alerts, security mails, and the words around a notice
+  from the administrators. It follows from their next visit to the app;
+  until then, and for an invitation, it is in the instance's default
+  language, as before. The account's data export says the language.
 - Each page of Administration is titled by its own name ("Accounts",
   "Sessions"), under a link back to Administration, so a screen reader's list
   of headings names where one is. A heading is drawn by what it heads on every

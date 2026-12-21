@@ -3,7 +3,7 @@
  * address stays with an administrator, who corrects it (`admin.ts`): a new
  * one would need its mailbox proved first.
  */
-import { AppError } from "@anygriddb/core";
+import { AppError, type Locale } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { recordAuthEvent } from "./auth-events.js";
 
@@ -50,4 +50,22 @@ export async function renameOwnAccount(
     });
     return true;
   });
+}
+
+/**
+ * Keeps the language the person reads the app in (ADR 0219): what is
+ * mailed to them is written in it. Not a change of the account anyone is
+ * told about. Answers whether it changed.
+ */
+export async function setOwnLocale(
+  db: Database,
+  input: { userId: string; locale: Locale },
+): Promise<boolean> {
+  const changed = await db
+    .updateTable("users")
+    .set({ locale: input.locale })
+    .where("id", "=", input.userId)
+    .where((eb) => eb("locale", "is distinct from", input.locale))
+    .executeTakeFirst();
+  return changed.numUpdatedRows > 0n;
 }
