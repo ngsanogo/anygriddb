@@ -328,16 +328,20 @@ export function useRowWrites(input: {
       reason: string | undefined,
     ): Promise<boolean> => {
       try {
-        await trpc.rows.setLinks.mutate({
-          tableId,
-          rowId,
-          column,
-          ...linkChange(
-            linkedIds(rowsNow().get(rowId)?.[column as keyof RowItem]),
-            targetIds,
-          ),
-          reason,
-        });
+        // The whole list is sent: one sent before it and answered after
+        // would put back what it replaced.
+        await rowsInOrder.send([rowId], () =>
+          trpc.rows.setLinks.mutate({
+            tableId,
+            rowId,
+            column,
+            ...linkChange(
+              linkedIds(rowsNow().get(rowId)?.[column as keyof RowItem]),
+              targetIds,
+            ),
+            reason,
+          }),
+        );
         await rows.refetchIds([rowId]);
         return true;
       } catch (cause) {
@@ -345,7 +349,7 @@ export function useRowWrites(input: {
         return false;
       }
     },
-    [tableId, rows, rowsNow, errorText],
+    [tableId, rows, rowsNow, rowsInOrder, errorText],
   );
 
   /** A change of links undone or redone, with the reason it needs. */

@@ -1,9 +1,11 @@
 /**
  * The saves of a row, one after the other. A change sent while another of
- * its row is still unanswered waits for that one: the server compares it
- * with what the person saw (ADR 0103), which was the first change's value,
- * and would refuse it as changed by someone else had the second arrived
- * first. Saves of other rows go at once.
+ * its row is still unanswered waits for that one: the server compares a
+ * change of cells with what the person saw (ADR 0103), which was the first
+ * change's value, and would refuse it as changed by someone else had the
+ * second arrived first; a change of links sends the whole list, and the
+ * first arriving last would put back what the second replaced. Saves of
+ * other rows go at once.
  */
 export class RowsInOrder {
   private readonly last = new Map<string, Promise<unknown>>();
