@@ -6,7 +6,8 @@ import { randomBytes } from "node:crypto";
 import { keyRing } from "../auth/key-ring.js";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadBindings } from "../auth/access.js";
 import { withAudit } from "../data/audit-context.js";
 import { loadEngine } from "../data/engine.js";
@@ -199,6 +200,69 @@ describe("a table read page after page", () => {
     expect(
       numbers(await pages(tableId, { limit: "5", view: view.id })),
     ).toEqual(down);
+  });
+
+  it("counts on its first page, and again only when it may reach that count", async () => {
+    const { tableId, write } = await numbered("Read whole", 50);
+    const sent = vi.spyOn(pg.Client.prototype, "query");
+    const counts = () =>
+      sent.mock.calls.filter(([statement]) =>
+        /^select count\(\*\)/.test(
+          typeof statement === "string"
+            ? statement
+            : ((statement as { text?: string }).text ?? ""),
+        ),
+      ).length;
+    try {
+      const read = await pages(tableId, { limit: "10" });
+      expect(numbers(read)).toHaveLength(50);
+      expect(read.map((page) => page.total)).toEqual([50, 50, 50, 50, 50]);
+      expect(read.at(-1)?.next).toBeNull();
+      // The first page, and the fifth, which may reach the 50 counted.
+      expect(counts()).toBe(2);
+
+      // Records added meanwhile are read too: the page that reaches the
+      // count counts again, and the total says them.
+      sent.mockClear();
+      let added = false;
+      const grown = await pages(tableId, { limit: "20" }, async () => {
+        if (added) return;
+        added = true;
+        await write(
+          (table) =>
+            `insert into ${table} ("n") select generate_series(51, 60)`,
+        );
+      });
+      expect(numbers(grown)).toEqual(
+        Array.from({ length: 60 }, (_, index) => index + 1),
+      );
+      expect(grown.map((page) => page.total)).toEqual([50, 50, 60]);
+      expect(counts()).toBe(2);
+    } finally {
+      sent.mockRestore();
+    }
+  });
+
+  it("counts for itself a page asked otherwise than the page before", async () => {
+    const { tableId } = await numbered("Asked otherwise", 60);
+    const first = await listRecords(deps, actor, tableId, { limit: "10" });
+    expect(first.total).toBe(60);
+    // The rest of the query changed: what the first page counted is not
+    // this one's total.
+    const filter = JSON.stringify({
+      conjunction: "and",
+      conditions: [{ column: "n", op: "gt", value: 25 }],
+    });
+    const page = await listRecords(deps, actor, tableId, {
+      limit: "10",
+      filter,
+      after: first.next,
+    });
+    expect(numbers([page])).toEqual(
+      Array.from({ length: 10 }, (_, index) => index + 26),
+    );
+    // The 10 given before, and the 35 after them that the filter keeps.
+    expect(page.total).toBe(45);
   });
 
   it("refuses a place no page gave, or one of another order", async () => {

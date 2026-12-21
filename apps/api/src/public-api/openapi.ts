@@ -518,7 +518,8 @@ function tableSchemas(
       records: list(ref(`${name}Record`)),
       total: {
         type: "integer",
-        description: "The records the request matches, every page together",
+        description:
+          "The records the request matches, every page together. A page read from `after` keeps what the first counted, until it reaches that number and counts again; the last page says how many were given",
       },
       totalEstimated: {
         type: "boolean",

@@ -15,11 +15,29 @@ describe("where a list goes on from", () => {
       { given: 12, after: "1024.5:87" },
       { given: 3, after: "clé:à\nrallonge 🗝" },
       { given: 3, after: "x".repeat(1000) },
+      {
+        given: 20,
+        after: "1024.5:87",
+        counted: { total: 940, estimated: false, of: "0123456789abcdef" },
+      },
+      {
+        given: 20,
+        after: "a;b=c:d",
+        counted: { total: 1_200_000, estimated: true, of: "fedcba9876543210" },
+      },
+      { given: 0, counted: { total: 0, estimated: false, of: "0".repeat(16) } },
     ]) {
       const text = writeNextPage(place);
       expect(text).toMatch(/^[\w-]+$/);
       expect(readNextPage(text)).toEqual(place);
     }
+  });
+
+  it("carries no total too large for its text, which is then counted again", () => {
+    const counted = { total: 10 ** 12, estimated: true, of: "0".repeat(16) };
+    expect(readNextPage(writeNextPage({ given: 5, counted }))).toEqual({
+      given: 5,
+    });
   });
 
   it("refuses what no page gave", () => {
@@ -32,6 +50,12 @@ describe("where a list goes on from", () => {
       coded("5:"),
       coded("5:a\0b"),
       coded(`5:${"x".repeat(1001)}`),
+      coded("5;12=0123456789abcde"),
+      coded("5;12=0123456789ABCDEF"),
+      coded("5;-12=0123456789abcdef"),
+      coded("5;12~~=0123456789abcdef"),
+      coded("5;=0123456789abcdef:1"),
+      coded("5;12:1"),
       `${coded("1000")}=`,
       `${coded("1000")}\n`,
     ]) {

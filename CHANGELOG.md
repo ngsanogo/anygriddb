@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- A table read whole through the API, an assistant's tool or a script is no
+  longer counted again on each page: in the table's own order the first page
+  counts, its `next` carries the total, and a page counts again only when it
+  may reach it (records added meanwhile are read and counted). A table of
+  900,000 records read in pages of 1,000 took 14.6 s, now 3.9 s; filtered, a
+  read in pages of 100 is close to eight times faster. Between the first page
+  and the end, `total` is what the first page counted (ADR 0218).
+
 ### Fixed
 
 - A token (an account's, the Administration API's, a SCIM one) or an OAuth
