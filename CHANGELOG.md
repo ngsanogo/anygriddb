@@ -25,6 +25,11 @@ first.
 - The figures of a selection count its rows as a number, and those of a
   column of durations are hours: a column of euros counted its rows in euros,
   and durations were added up in seconds.
+- An export, or an account's export, whose file cannot be written (a disk
+  with no room left, its working folder gone) fails alone and says why: the
+  server stopped, with everyone's requests and jobs, when that came between
+  two pages, and a workbook's export could wait without end. A full disk is
+  said as the instance's lack of room.
 
 ## 0.31.0 - 2026-12-21
 

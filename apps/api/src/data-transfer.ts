@@ -1,6 +1,5 @@
 import { declaredRoute } from "./access/routes.js";
-import { once } from "node:events";
-import { createReadStream, createWriteStream, type WriteStream } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { Readable } from "node:stream";
@@ -83,6 +82,7 @@ import { madeNamesFor, readGateSettings } from "./settings.js";
 import { findLiveTable } from "./services/rows.js";
 import { stageSnapshotFile } from "./data/snapshot-stage.js";
 import { localFolder } from "./files/local-folder.js";
+import { openWrittenFile } from "./files/written-file.js";
 import { jobFileReadableBy, loadOwnJob } from "./jobs.js";
 import { readerEngine } from "./data/acl.js";
 import { recordExport } from "./data/export-audit.js";
@@ -389,10 +389,6 @@ type ExportWriter = {
   abandon(): void;
 };
 
-async function writeText(stream: WriteStream, text: string): Promise<void> {
-  if (!stream.write(text)) await once(stream, "drain");
-}
-
 /**
  * Writes an export to `path` as its rows come: CSV and JSON as text, an
  * XLSX workbook through the writer that streams, its times as they show in
@@ -411,8 +407,11 @@ export function exportWriter(
       exportValue(column, ownValue(row, column.name), people),
     );
   if (format === "xlsx") {
+    // The workbook writes to a file of ours: one it opened itself could
+    // fail where nothing listens, between two pages.
+    const file = openWrittenFile(path);
     const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
-      filename: path,
+      stream: file.stream,
       useStyles: true,
       useSharedStrings: false,
     });
@@ -434,7 +433,9 @@ export function exportWriter(
     }));
     sheet.getRow(1).font = { bold: true };
     return {
-      add(rows) {
+      async add(rows) {
+        // A file that failed since the last page fails this one.
+        await file.within(Promise.resolve());
         for (const row of rows) {
           const cells = valuesOf(row);
           const line = sheet.addRow(
@@ -451,26 +452,27 @@ export function exportWriter(
           }
           line.commit();
         }
-        return Promise.resolve();
       },
       async finish() {
         sheet.commit();
-        await workbook.commit();
+        // The workbook waits for a file that ends; one that failed never does.
+        await file.within(workbook.commit());
         return (await stat(path)).size;
       },
       abandon() {
-        // The workbook writes to its own stream; removing the folder ends it.
+        file.destroy();
       },
     };
   }
-  const stream = createWriteStream(path, { flags: "wx", mode: 0o600 });
+  const file = openWrittenFile(path);
   const headers = columns.map((column) => column.label);
   let written = 0;
   // The byte order mark lets spreadsheet programs read UTF-8.
-  let opening: Promise<void> | undefined = writeText(
-    stream,
+  let opening: Promise<void> | undefined = file.write(
     format === "csv" ? `\uFEFF${toCsv(headers, [])}` : "[",
   );
+  // Waited for by the first page, or the end: until then, not a failure.
+  opening.catch(() => undefined);
   return {
     async add(rows) {
       await opening;
@@ -478,8 +480,7 @@ export function exportWriter(
       if (rows.length === 0) return;
       const values = rows.map(valuesOf);
       if (format === "csv") {
-        await writeText(
-          stream,
+        await file.write(
           `\n${toCsvRows(
             headers,
             values.map((cells) =>
@@ -501,8 +502,7 @@ export function exportWriter(
         }));
         // As `JSON.stringify(all, null, 2)` would lay it out, one record
         // after another.
-        await writeText(
-          stream,
+        await file.write(
           records
             .map(
               (record, index) =>
@@ -524,14 +524,12 @@ export function exportWriter(
     },
     async finish() {
       await opening;
-      if (format === "json")
-        await writeText(stream, written === 0 ? "]" : "\n]");
-      stream.end();
-      await once(stream, "close");
+      if (format === "json") await file.write(written === 0 ? "]" : "\n]");
+      await file.end();
       return (await stat(path)).size;
     },
     abandon() {
-      stream.destroy();
+      file.destroy();
     },
   };
 }

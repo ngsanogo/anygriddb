@@ -171,6 +171,26 @@ describe("exportWriter", () => {
     expect(text).toBe(JSON.stringify(parsed, null, 2));
   });
 
+  it.each(["csv", "json", "xlsx"] as const)(
+    "fails a %s export whose file cannot be written, and only the export",
+    async (format) => {
+      // Its folder gone, as a disk that refuses the file: the export fails,
+      // where an error nobody listened for stopped the process.
+      const path = join(await folder, "gone", `out.${format}`);
+      const writer = exportWriter(format, path, "Clients", columns, people);
+      const wrote = (async () => {
+        await writer.add(rows);
+        // The next page is read meanwhile: the file fails while nothing of
+        // the export waits on it.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        await writer.add(rows);
+        return writer.finish();
+      })();
+      await expect(wrote).rejects.toMatchObject({ code: "ENOENT" });
+      writer.abandon();
+    },
+  );
+
   it("writes an empty file that still reads", async () => {
     expect((await written("json", [])).toString("utf8")).toBe("[]");
     expect((await written("csv", [])).toString("utf8")).toBe(

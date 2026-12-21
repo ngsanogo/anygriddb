@@ -33,7 +33,7 @@ const TEMP_MARK = ".tmp-";
 const KEPT = ".keep";
 
 /** The volume has no room left, or the quota of its owner is spent. */
-function outOfRoom(error: unknown): boolean {
+export function outOfRoom(error: unknown): boolean {
   return (
     typeof error === "object" &&
     error !== null &&
