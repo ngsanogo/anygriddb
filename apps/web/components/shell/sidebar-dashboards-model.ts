@@ -12,3 +12,16 @@ export function showsDashboards(base: {
 }): boolean {
   return base.current && (base.manage || base.count > 0);
 }
+
+/**
+ * Whether the navigation's tree still waits, on its first drawing: for the
+ * catalog, then for the dashboards of the page's base, whose names come
+ * under it and pushed its tables down when they came apart.
+ */
+export function treeWaits(read: {
+  catalog: boolean;
+  baseShown: boolean;
+  names: boolean;
+}): boolean {
+  return !read.catalog || (read.baseShown && !read.names);
+}

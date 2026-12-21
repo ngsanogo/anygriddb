@@ -177,27 +177,42 @@ export function BaseActivity({ baseId }: { baseId: string }) {
           ))}
         </ul>
       ) : null}
-      <div className="mt-3 flex gap-2">
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={cursors.length === 0}
-          onClick={() => setCursors((current) => current.slice(0, -1))}
-        >
-          {t`Newer`}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={!activity.data?.next}
-          onClick={() => {
-            const next = activity.data?.next;
-            if (next) setCursors((current) => [...current, next]);
-          }}
-        >
-          {t`Older`}
-        </Button>
-      </div>
+      {/* Drawn once the list is read, and only with somewhere to go: under
+          the wait, it was pushed down when the events came. */}
+      {pagerShown(activity.data, cursors.length) ? (
+        <div className="mt-3 flex gap-2">
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={cursors.length === 0}
+            onClick={() => setCursors((current) => current.slice(0, -1))}
+          >
+            {t`Newer`}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!activity.data?.next}
+            onClick={() => {
+              const next = activity.data?.next;
+              if (next) setCursors((current) => [...current, next]);
+            }}
+          >
+            {t`Older`}
+          </Button>
+        </div>
+      ) : null}
     </NotebookPage>
   );
+}
+
+/**
+ * Whether the activity offers newer and older pages: once its page is
+ * read, and only with somewhere to go.
+ */
+export function pagerShown(
+  page: { next: string | null } | undefined,
+  back: number,
+): boolean {
+  return page !== undefined && (back > 0 || page.next !== null);
 }

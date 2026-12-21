@@ -23,6 +23,13 @@ first.
   their table where its wait stood. A title typed as one long word breaks
   instead of widening the page, a page's buttons go under its title on a
   narrow screen, and a new workspace's page scrolls.
+- A table's rules for a person or a group are shown once they are read: the
+  editor showed every field as read and write meanwhile, and could save
+  that over them. A base's page, its activity, a webhook's deliveries, an
+  automation's runs and a public link's cards no longer move as they arrive:
+  what was opened in the base comes with its tables, the navigation draws a
+  base's dashboards with its tables, and a list draws its table, or its
+  pages, once there is something in it.
 - Warnings are drawn alike on every page, on their surface and with their
   border; the instance's health no longer gives four of them as bare red text.
 - The browser's tab names the page before the instance's name ("Sessions ·

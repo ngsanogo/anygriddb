@@ -53,6 +53,9 @@ export function BaseHome({ baseId }: { baseId: string }) {
   return (
     <NotebookPage
       title={base.name}
+      // What was opened here comes after the catalog: drawn apart, it
+      // pushed the tables down when it came.
+      together
       description={
         base.description ||
         plural(base.tables.length, {
