@@ -10,6 +10,11 @@ first.
 
 ### Fixed
 
+- The sweep of files no row names walks the store once, a batch at a time,
+  and deletes as it goes. It kept every unnamed file it met in memory until
+  the end of the walk: on a store another instance shares, whose files all
+  look unnamed, as many as that instance holds. It now reads the store's
+  marks first, from their own folder, and signs the store before it deletes.
 - What reads as a link is underlined, at rest and not only under the pointer
   (signing in, creating an account, the jobs' actions, a new base's other
   ways in, the notices' links), so it is told from the text around it by more

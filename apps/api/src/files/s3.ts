@@ -20,6 +20,7 @@ import {
   FILE_KEY,
   type FileEntry,
   type FileStore,
+  type KeyFolder,
   type StoredFile,
 } from "./store.js";
 import { Silence, touching, untilSilent } from "./silence.js";
@@ -208,7 +209,7 @@ export class S3Store implements FileStore {
     }
   }
 
-  async *list(): AsyncIterable<FileEntry> {
+  async *list(folder?: KeyFolder): AsyncIterable<FileEntry> {
     let token: string | undefined;
     do {
       let page;
@@ -217,6 +218,7 @@ export class S3Store implements FileStore {
           new ListObjectsV2Command({
             Bucket: this.config.bucket,
             ContinuationToken: token,
+            ...(folder ? { Prefix: folder } : {}),
           }),
           { abortSignal: AbortSignal.timeout(SILENCE_MS) },
         );

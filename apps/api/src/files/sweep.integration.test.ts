@@ -283,6 +283,46 @@ describe("the sweep of a store two databases use", () => {
     expect(await keys()).toContain(orphan);
   });
 
+  it("deletes a batch at a time while it walks the store, and reads only the marks first", async () => {
+    const orphans = await Promise.all(
+      Array.from({ length: 600 }, () => stored(noon(-3))),
+    );
+    await sweep(instance.db, night(0));
+    const listed = { whole: 0, marks: 0, atFirstDelete: -1 };
+    const watched = Object.assign(Object.create(files) as DiskStore, {
+      async *list(folder?: "marks/") {
+        for await (const entry of files.list(folder)) {
+          if (folder) {
+            expect(isMark(entry.key)).toBe(true);
+            listed.marks += 1;
+          } else {
+            listed.whole += 1;
+          }
+          yield entry;
+        }
+      },
+      delete: (key: string) => {
+        // The last mark goes as the store is signed, before the walk.
+        if (!isMark(key) && listed.atFirstDelete < 0) {
+          listed.atFirstDelete = listed.whole;
+        }
+        return files.delete(key);
+      },
+    });
+    const report = await sweepOrphanFiles(
+      { db: instance.db, files: watched },
+      { now: night(1), force: true, onError: () => undefined },
+    );
+    expect(report).toMatchObject({ checked: 600, removed: 600, kept: null });
+    expect(listed.marks).toBe(1);
+    expect(listed.whole).toBe(601);
+    // The first batch went before the walk reached the end of the store.
+    expect(listed.atFirstDelete).toBeGreaterThan(0);
+    expect(listed.atFirstDelete).toBeLessThan(listed.whole);
+    const left = new Set(await keys());
+    expect(orphans.filter((key) => left.has(key))).toEqual([]);
+  });
+
   it("keeps its mark out of the settings and of a copy of the store", async () => {
     await sweep(instance.db, night(0));
     expect(await readSettings(instance.db)).not.toHaveProperty("fileStoreMark");

@@ -17,6 +17,7 @@ import {
   FILE_KEY,
   type FileEntry,
   type FileStore,
+  type KeyFolder,
   type StoredFile,
 } from "./store.js";
 import { AppError } from "@anygriddb/core";
@@ -184,8 +185,9 @@ export class DiskStore implements FileStore {
     }
   }
 
-  async *list(): AsyncIterable<FileEntry> {
-    for await (const { path, name } of this.walk()) {
+  async *list(folder?: KeyFolder): AsyncIterable<FileEntry> {
+    const start = folder ? join(this.root, folder) : this.root;
+    for await (const { path, name } of this.walk(start)) {
       if (!FILE_KEY.test(name)) continue;
       try {
         const info = await stat(path);

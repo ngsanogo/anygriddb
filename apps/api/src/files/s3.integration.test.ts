@@ -14,14 +14,14 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "./disk.js";
 import { S3Store } from "./s3.js";
-import { readFile, type FileStore } from "./store.js";
+import { readFile, type FileStore, type KeyFolder } from "./store.js";
 import { copyFiles } from "./transfer.js";
 
 const job = "6f7d1c2a-3b4e-4f5a-8b9c-0d1e2f3a4b5c";
 
-async function keysOf(files: FileStore): Promise<string[]> {
+async function keysOf(files: FileStore, folder?: KeyFolder): Promise<string[]> {
   const keys: string[] = [];
-  for await (const entry of files.list()) keys.push(entry.key);
+  for await (const entry of files.list(folder)) keys.push(entry.key);
   return keys.sort();
 }
 
@@ -87,6 +87,11 @@ describe("S3 file store", () => {
       { key: exported, size: 8 },
     ]);
     expect(entries[0]?.modifiedAt).toBeInstanceOf(Date);
+    const mark = `marks/${job}`;
+    await files.put(mark, Buffer.from("signed"), "text/plain");
+    expect(await keysOf(files, "marks/")).toEqual([mark]);
+    expect(await keysOf(files)).toEqual([attachment, exported, mark].sort());
+    await files.delete(mark);
     await files.delete(attachment);
     await files.delete(exported);
     expect(await files.open(attachment)).toBeUndefined();

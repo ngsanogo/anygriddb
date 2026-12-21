@@ -14,6 +14,9 @@ import { AppError } from "@anygriddb/core";
 export const FILE_KEY =
   /^(?:att[A-Za-z0-9_-]{20,80}|(?:exports|staged|restore-points|marks)\/[0-9a-f-]{36})$/;
 
+/** A folder of keys, which a store lists apart. */
+export type KeyFolder = "marks/";
+
 /** A database's mark on the store (`marks.ts`), and no file of anyone's. */
 export function isMark(key: string): boolean {
   return key.startsWith("marks/");
@@ -52,9 +55,10 @@ export interface FileStore {
   delete(key: string): Promise<void>;
   /**
    * Every file the application wrote, for migrations and the orphan
-   * sweep. Anything else in the folder or the bucket is left out.
+   * sweep, or those of one folder of keys (`marks/`). Anything else in the
+   * folder or the bucket is left out.
    */
-  list(): AsyncIterable<FileEntry>;
+  list(folder?: KeyFolder): AsyncIterable<FileEntry>;
   /**
    * Removes what writes interrupted before `before` left behind, and
    * returns how many. Disk: temporary files. S3: nothing, since a failed
