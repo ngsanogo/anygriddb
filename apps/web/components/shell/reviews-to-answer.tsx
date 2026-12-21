@@ -1,4 +1,4 @@
-import { buttonVariants, getLocalTimeZone } from "@anygriddb/ui";
+import { buttonVariants, getLocalTimeZone, listHeading } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
@@ -21,9 +21,7 @@ export function ReviewsToAnswer() {
   if (mine.isError && !mine.data) {
     return (
       <section aria-label={t`Access reviews`} className="mt-10">
-        <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
-          {t`Access reviews`}
-        </h2>
+        <h2 className={listHeading()}>{t`Access reviews`}</h2>
         <div className="py-3">
           <LoadFailed error={mine.error} part />
         </div>
@@ -34,9 +32,7 @@ export function ReviewsToAnswer() {
   const zone = getLocalTimeZone();
   return (
     <section aria-label={t`Access reviews`} className="mt-10">
-      <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
-        {t`Access reviews`}
-      </h2>
+      <h2 className={listHeading()}>{t`Access reviews`}</h2>
       <ul>
         {reviews.map((review) => {
           const count = review.toAnswer;

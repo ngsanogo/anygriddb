@@ -1,5 +1,6 @@
 import { AccountAttributes } from "./account-attributes";
 import {
+  partHeading,
   Button,
   Dialog,
   DialogContent,
@@ -9,13 +10,14 @@ import {
   DropdownMenuTrigger,
   Label,
   Loading,
+  entityHeading,
   SkeletonSections,
   Textarea,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, LockKeyhole, MoreHorizontal } from "lucide-react";
+import { LockKeyhole, MoreHorizontal } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useNeeds } from "../../lib/form-needs";
 import { useChangedIdentity } from "../../lib/identity";
@@ -35,6 +37,7 @@ import { AccountExport } from "./account-export";
 import { AccountInstanceRoles } from "./account-instance-roles";
 import { useAuthLabels } from "./auth-labels";
 import { RightsAt } from "./rights-at";
+import { BackLink } from "../shell/back-link";
 
 /** The everyday actions, in view at the top of the page (ROADMAP #13). */
 const IN_VIEW: readonly AccountAction[] = [
@@ -67,15 +70,7 @@ export function AccountAdminPage({ userId }: { userId: string }) {
       }
     },
   });
-  const back = (
-    <Link
-      to="/admin/people/accounts"
-      className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeft className="h-4 w-4" aria-hidden />
-      {t`Accounts`}
-    </Link>
-  );
+  const back = <BackLink to="/admin/people/accounts">{t`Accounts`}</BackLink>;
   if (detail.isError) {
     return (
       <div className="flex flex-col gap-4">
@@ -124,10 +119,8 @@ export function AccountAdminPage({ userId }: { userId: string }) {
       {back}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-title font-semibold">
-            {account.displayName}
-          </h2>
-          <p className="truncate text-sm text-muted-foreground">
+          <h2 className={entityHeading()}>{account.displayName}</h2>
+          <p className="text-sm break-words text-muted-foreground">
             {account.email}
           </p>
           <p className="mt-1 flex flex-wrap gap-1 text-xs">
@@ -422,7 +415,7 @@ function Part({
 }) {
   return (
     <section className="flex flex-col gap-1.5 text-sm">
-      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+      <h3 className={partHeading()}>{title}</h3>
       {empty === null ? (
         children
       ) : (

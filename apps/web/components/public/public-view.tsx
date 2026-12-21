@@ -11,6 +11,7 @@ import {
   cn,
   Input,
   Loading,
+  entityHeading,
   Select,
   SkeletonRows,
 } from "@anygriddb/ui";
@@ -615,7 +616,7 @@ export function PublicView({ token }: { token: string }) {
             {viewType === "form" ? (
               <div className="flex-1 overflow-y-auto bg-muted/40 p-3 sm:p-6">
                 <div className="mx-auto max-w-xl rounded-sm border border-border bg-card p-4 sm:p-6">
-                  <h2 className="text-title font-semibold">
+                  <h2 className={entityHeading()}>
                     {config.form?.title || data.view.name}
                   </h2>
                   {config.form?.description ? (

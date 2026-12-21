@@ -1,5 +1,6 @@
 import { LINK_PERMISSIONS } from "@anygriddb/core";
 import {
+  partHeading,
   Avatar,
   Button,
   Input,
@@ -442,7 +443,7 @@ export function BaseSettings({ baseId }: { baseId: string }) {
           ) : (
             base.tables.map((table) => (
               <div key={table.id} className="flex flex-col gap-2">
-                <h3 className="text-sm font-medium">{table.name}</h3>
+                <h3 className={partHeading()}>{table.name}</h3>
                 <WebhooksPanel
                   tableId={table.id}
                   columns={table.columns}
@@ -703,7 +704,7 @@ function TableAccess({
   }
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-sm font-medium">{name}</h3>
+      <h3 className={partHeading()}>{name}</h3>
       <ul className="divide-y divide-border text-sm">
         {reach.people.map((person) => (
           <HolderRow

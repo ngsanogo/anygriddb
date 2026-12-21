@@ -1,4 +1,4 @@
-import { Button } from "@anygriddb/ui";
+import { Button, listHeading } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -34,9 +34,7 @@ export function PendingInvitations() {
   if (pending.isError && !pending.data) {
     return (
       <section aria-label={t`Invitations`} className="mt-10">
-        <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
-          {t`Invitations`}
-        </h2>
+        <h2 className={listHeading()}>{t`Invitations`}</h2>
         <div className="py-3">
           <LoadFailed error={pending.error} part />
         </div>
@@ -68,9 +66,7 @@ export function PendingInvitations() {
 
   return (
     <section aria-label={t`Invitations`} className="mt-10">
-      <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
-        {t`Invitations`}
-      </h2>
+      <h2 className={listHeading()}>{t`Invitations`}</h2>
       <ul>
         {invitations.map((invitation) => {
           const base = invitation.baseName;

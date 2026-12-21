@@ -1,8 +1,7 @@
 import { Button, getLocalTimeZone, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Download, Lock } from "lucide-react";
+import { Download, Lock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { datedName, downloadCsv } from "../../lib/download";
@@ -23,6 +22,7 @@ import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { useReviewProgress } from "./reviews-tab";
+import { BackLink } from "../shell/back-link";
 
 /**
  * One review in Administration (ADR 0150): where it stands, every line,
@@ -74,13 +74,7 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
     ]);
   return (
     <div className="flex max-w-4xl flex-col gap-4 text-sm">
-      <Link
-        to="/admin/people/reviews"
-        className="flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:underline"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-        {t`Access reviews`}
-      </Link>
+      <BackLink to="/admin/people/reviews">{t`Access reviews`}</BackLink>
       <RuledSection
         title={data.name}
         description={

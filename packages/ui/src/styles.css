@@ -179,8 +179,9 @@
 /*
  * Type, six steps and no other (docs/brand.md): `micro` for capitals and
  * counters, `xs` for what describes, `sm` for what is read, `base` for a
- * dialog's title, `title` for a record's or a section's, `display` for a
- * page's. scripts/check-conventions.mjs refuses a size outside them.
+ * dialog's title or a section's, `title` for an entity's name (a record,
+ * an account), `display` for a page's. The headings' recipes are in
+ * headings.ts. scripts/check-conventions.mjs refuses a size outside them.
  */
 @theme {
   --text-*: initial;

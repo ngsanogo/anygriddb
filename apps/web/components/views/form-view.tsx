@@ -7,6 +7,7 @@ import {
   withRequiredFormFields,
 } from "@anygriddb/core";
 import {
+  partHeading,
   Button,
   Checkbox,
   cn,
@@ -15,6 +16,7 @@ import {
   DialogContent,
   Input,
   Label,
+  entityHeading,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -193,7 +195,7 @@ export function FormView(props: ViewProps) {
               }
             />
           ) : (
-            <h2 className="text-title font-semibold">{form.title}</h2>
+            <h2 className={entityHeading()}>{form.title}</h2>
           )}
           {canDesign ? (
             <textarea
@@ -634,7 +636,7 @@ function FormFieldsPanel(props: {
   }
   return (
     <aside className="w-72 shrink-0 overflow-y-auto border-l border-border bg-card p-4">
-      <h3 className="mb-2 text-sm font-semibold">{t`Form fields`}</h3>
+      <h3 className={partHeading("mb-2")}>{t`Form fields`}</h3>
       {props.children}
     </aside>
   );

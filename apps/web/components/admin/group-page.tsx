@@ -1,9 +1,11 @@
 import {
+  partHeading,
   Button,
   Input,
   Label,
   ListPicker,
   Loading,
+  entityHeading,
   ReadOnly,
   Select,
   SkeletonSections,
@@ -14,7 +16,7 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
@@ -29,6 +31,7 @@ import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { AccountName, useAccountChoices } from "./account-choices";
 import { GiveRoleOnBase } from "./give-role";
+import { BackLink } from "../shell/back-link";
 
 /**
  * One group's page in Administration (ROADMAP #27): members, bases where
@@ -60,15 +63,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
   const needs = useNeeds();
   const members = useAccountChoices(memberTyped, pickingMember);
 
-  const back = (
-    <Link
-      to="/admin/people/groups"
-      className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeft className="h-4 w-4" aria-hidden />
-      {t`Groups`}
-    </Link>
-  );
+  const back = <BackLink to="/admin/people/groups">{t`Groups`}</BackLink>;
 
   if (detail.isError) {
     return (
@@ -131,9 +126,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
       {back}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-title font-semibold break-words">
-            {group.displayName}
-          </h2>
+          <h2 className={entityHeading()}>{group.displayName}</h2>
           <p className="text-sm text-muted-foreground">
             {local ? t`Local group` : t`Managed by your identity provider`}
             {group.description ? ` · ${group.description}` : null}
@@ -228,7 +221,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
       ) : null}
 
       <section className="flex flex-col gap-2" aria-labelledby="group-members">
-        <h3 id="group-members" className="text-sm font-semibold">
+        <h3 id="group-members" className={partHeading()}>
           {t`Members`}
         </h3>
         {group.members.length === 0 ? (
@@ -332,7 +325,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
           never an account manager's (ADR 0126). */}
       <ReadOnly when={!isAdmin}>
         <section className="flex flex-col gap-2" aria-labelledby="group-bases">
-          <h3 id="group-bases" className="text-sm font-semibold">
+          <h3 id="group-bases" className={partHeading()}>
             {t`Roles on bases`}
           </h3>
           {group.roles.length === 0 ? (
@@ -427,7 +420,7 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
 
       {group.tables.length > 0 ? (
         <section className="flex flex-col gap-2" aria-labelledby="group-tables">
-          <h3 id="group-tables" className="text-sm font-semibold">
+          <h3 id="group-tables" className={partHeading()}>
             {t`Roles on tables`}
           </h3>
           <p className="text-xs text-muted-foreground">

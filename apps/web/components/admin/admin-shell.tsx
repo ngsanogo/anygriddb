@@ -2,6 +2,7 @@ import { ReadOnly } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Navigate, Outlet, useRouterState } from "@tanstack/react-router";
 import { useSession } from "../../lib/session";
+import { BackLink } from "../shell/back-link";
 import { NotebookPage } from "../shell/notebook-page";
 import { AdminNav } from "./admin-nav";
 import { locate, useAdminSections } from "./admin-sections";
@@ -75,12 +76,26 @@ export function AdminShell() {
     (roles.includes("source_manager") && pathname.startsWith("/admin/sources"));
   const reading = auditor && !helping;
   const here = locate(sections, pathname);
+  // Each page is headed by its own name, as its tab and the rail name it,
+  // with Administration over it as the way back to the first page. Without
+  // a first page (a source manager's), the page heads itself alone.
+  const home = here === null || here.page.to === "/admin";
+  const overview = sections.some((section) => section.id === "overview");
   return (
     <NotebookPage
       width="wide"
-      title={t`Administration`}
+      title={home ? t`Administration` : here.page.label}
+      back={
+        !home && overview ? (
+          <BackLink to="/admin">{t`Administration`}</BackLink>
+        ) : undefined
+      }
       tab={[here?.page.label, t`Administration`]}
-      description={t`People, security, connections, sources, trails, and the instance itself.`}
+      description={
+        home
+          ? t`People, security, connections, sources, trails, and the instance itself.`
+          : undefined
+      }
     >
       <ProofGate />
       {auditor && !session.data.isSupport ? (

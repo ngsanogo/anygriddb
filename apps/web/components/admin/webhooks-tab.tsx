@@ -1,5 +1,5 @@
 import type { AdminListSort } from "@anygriddb/core";
-import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
+import { Button, Loading, sectionHeading, SkeletonRows } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -81,7 +81,7 @@ export function WebhooksTab() {
             className="flex flex-col gap-2"
             aria-labelledby={`access-${kind}`}
           >
-            <h2 id={`access-${kind}`} className="text-sm font-semibold">
+            <h2 id={`access-${kind}`} className={sectionHeading()}>
               {title}
             </h2>
             {access.data && list.length === 0 ? (

@@ -1,6 +1,7 @@
 import {
   cn,
   Loading,
+  sectionHeading,
   Skeleton,
   SkeletonRows,
   SkeletonText,
@@ -197,7 +198,7 @@ export function RuledSection({
     <section className={cn("@container border-b border-rule py-7", className)}>
       <div className="grid gap-x-10 gap-y-3 @xl:grid-cols-[12rem_minmax(0,1fr)]">
         <div>
-          <h2 className="text-base font-semibold">{title}</h2>
+          <h2 className={sectionHeading()}>{title}</h2>
           {description ? (
             <p className="mt-1 text-sm text-muted-foreground">{description}</p>
           ) : null}

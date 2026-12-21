@@ -1,3 +1,4 @@
+import { partHeading } from "@anygriddb/ui";
 import type { InstanceCaller } from "@anygriddb/core";
 import { useLingui } from "@lingui/react/macro";
 import { trpc } from "../../lib/trpc";
@@ -34,9 +35,7 @@ export function AccountInstanceRoles({
   };
   return (
     <section className="flex flex-col gap-1.5 text-sm">
-      <h3 className="text-xs font-medium text-muted-foreground">
-        {t`Roles of Administration`}
-      </h3>
+      <h3 className={partHeading()}>{t`Roles of Administration`}</h3>
       <ul className="divide-y divide-border rounded-sm border border-border">
         {held.map((role) => (
           <li

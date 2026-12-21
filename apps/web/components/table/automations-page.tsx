@@ -23,11 +23,12 @@ import {
   Input,
   Label,
   Loading,
+  sectionHeading,
   Select,
   SkeletonRows,
   Spinner,
-  Textarea,
   TableScroll,
+  Textarea,
   Tooltip,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1813,7 +1814,7 @@ export function AutomationsPage(props: {
   const pane =
     props.automationId === "new" ? (
       <>
-        <h2 className="text-base font-semibold">{t`New automation`}</h2>
+        <h2 className={sectionHeading()}>{t`New automation`}</h2>
         <AutomationEditor
           key="new"
           initial={null}
@@ -1827,7 +1828,7 @@ export function AutomationsPage(props: {
       </>
     ) : opened ? (
       <>
-        <h2 className="truncate text-base font-semibold">{opened.name}</h2>
+        <h2 className={sectionHeading("break-words")}>{opened.name}</h2>
         <nav
           aria-label={t`What to show of the automation`}
           className="flex gap-1 border-b border-rule"

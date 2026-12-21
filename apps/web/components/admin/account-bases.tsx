@@ -1,4 +1,4 @@
-import { Button, Select } from "@anygriddb/ui";
+import { partHeading, Button, Select } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
 import { useState } from "react";
@@ -69,9 +69,7 @@ export function AccountBases({
   }
   return (
     <section className="flex flex-col gap-1.5 text-sm">
-      <h3 className="text-xs font-medium text-muted-foreground">
-        {t`Bases and roles`}
-      </h3>
+      <h3 className={partHeading()}>{t`Bases and roles`}</h3>
       {bases.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           {canChange
