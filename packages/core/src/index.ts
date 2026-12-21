@@ -338,6 +338,7 @@ export {
   updateAutomationInputSchema,
   webhookTemplateValues,
   slackEscaped,
+  teamsEscaped,
   writeSlackMessage,
   writeTeamsMessage,
   type AutomationAction,

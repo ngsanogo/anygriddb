@@ -667,6 +667,16 @@ export function slackEscaped(value: string): string {
     .replaceAll(">", "&gt;");
 }
 
+/**
+ * A value in a Teams card, whose text reads Markdown: a word joiner after
+ * each `]` keeps what a row holds from naming an address behind words of
+ * its own (`[text](address)`, or by reference); an address written as it
+ * is still shows itself.
+ */
+export function teamsEscaped(value: string): string {
+  return value.replaceAll("]", "]\u2060");
+}
+
 /** The body Slack's incoming webhooks take: the text, and nothing else. */
 export function writeSlackMessage(message: string): string {
   return JSON.stringify({ text: message.slice(0, CHAT_TEXT_MAX) });

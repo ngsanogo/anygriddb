@@ -10,6 +10,13 @@ first.
 
 ### Security
 
+- **A message to Teams shows what a row holds as it is.** A Teams card reads
+  Markdown, and a value such as `[words](address)` became a link whose
+  address its words hid. Each value a message or its title names is now
+  written so that it names no address behind other words; an address
+  written in a value still shows itself, and the message's own links stay
+  links.
+
 - **A base's file is weighed before anything in it is unpacked.** What its
   archive holds, once unpacked, may reach 32 GiB in all, and the rows its
   tables declare may not pass the rows an import brings

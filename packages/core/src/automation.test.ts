@@ -12,6 +12,7 @@ import {
   scriptTemplateValues,
   secretNames,
   slackEscaped,
+  teamsEscaped,
   tablesTakenOut,
   templateKeys,
   webhookTemplateValues,
@@ -209,6 +210,24 @@ describe("slackEscaped", () => {
 
   it("leaves a plain value as it is", () => {
     expect(slackEscaped("Invoice 12, paid")).toBe("Invoice 12, paid");
+  });
+});
+
+describe("teamsEscaped", () => {
+  it("names no address behind a value's words, inline or by reference", () => {
+    expect(
+      teamsEscaped(
+        "[pay](https://x.example) [here][1]\n[1]: https://x.example",
+      ),
+    ).toBe(
+      "[pay]\u2060(https://x.example) [here]\u2060[1]\u2060\n[1]\u2060: https://x.example",
+    );
+  });
+
+  it("leaves a plain value as it is", () => {
+    expect(teamsEscaped("Invoice 12, paid (late)")).toBe(
+      "Invoice 12, paid (late)",
+    );
   });
 });
 

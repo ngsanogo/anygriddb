@@ -35,6 +35,7 @@ import {
   type RowEvent,
   scriptTemplateValues,
   slackEscaped,
+  teamsEscaped,
   tablesTakenOut,
   touchesWatched,
   webhookTemplateValues,
@@ -1967,8 +1968,8 @@ async function sendChatStep(
     action.type === "send_slack"
       ? writeSlackMessage(message(action.message, frame, slackEscaped))
       : writeTeamsMessage(
-          message(action.message, frame),
-          action.title ? message(action.title, frame) : undefined,
+          message(action.message, frame, teamsEscaped),
+          action.title ? message(action.title, frame, teamsEscaped) : undefined,
         );
   await postFromAutomation(run.automation.id, action.url, body, true);
 }
