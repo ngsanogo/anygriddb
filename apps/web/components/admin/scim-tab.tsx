@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { useCopy } from "../../lib/clipboard";
 import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
+import { useSubmitGuard } from "../../lib/submit-guard";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
@@ -35,6 +36,9 @@ export function ScimTab() {
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
+  // A secret made once per click: a second, made while the first was on
+  // its way, would live with a secret nobody was shown.
+  const creating = useSubmitGuard();
   const settings = useQuery(api.admin.scim.settings.queryOptions());
   const [name, setName] = useState("");
   const needs = useNeeds();
@@ -192,7 +196,7 @@ export function ScimTab() {
               },
             ]);
             if (!named) return;
-            void (async () => {
+            void creating.guard(async () => {
               try {
                 const created = await trpc.admin.scim.createToken.mutate({
                   name,
@@ -203,7 +207,7 @@ export function ScimTab() {
               } catch (cause) {
                 toast.error(errorText(cause));
               }
-            })();
+            });
           }}
         >
           <div className="flex min-w-60 flex-1 flex-col gap-1">
@@ -217,7 +221,9 @@ export function ScimTab() {
               onChange={(event) => setName(event.target.value)}
             />
           </div>
-          <Button type="submit">{t`Create a token`}</Button>
+          <Button type="submit" disabled={creating.busy}>
+            {t`Create a token`}
+          </Button>
           <Refusal text={needs.said} className="mt-0 basis-full" />
         </form>
       </RuledSection>

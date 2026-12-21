@@ -208,7 +208,8 @@ test("an API token is made, listed with the day it ends, and revoked once confir
   await form.getByRole("checkbox").first().uncheck();
   await page.getByLabel("Token name").fill("Nightly");
   await page.getByLabel("Days").fill("7");
-  await page.getByRole("button", { name: "Create", exact: true }).click();
+  // Clicked twice in a row, it makes one token: the list holds one Nightly.
+  await page.getByRole("button", { name: "Create", exact: true }).dblclick();
   const token = page.getByRole("listitem").filter({ hasText: "Nightly" });
   // A day, as every screen writes one: not the first ten characters of
   // an instant.

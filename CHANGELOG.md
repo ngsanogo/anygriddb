@@ -10,6 +10,9 @@ first.
 
 ### Fixed
 
+- A token (an account's, the Administration API's, a SCIM one) or an OAuth
+  application clicked twice in a row on its button is made once: the second,
+  made while the first was on its way, lived with a secret nobody was shown.
 - A form (a public form's link, a form view, the dialog of a new row) waits
   for the files on their way before it sends its answer: its button is off
   until they arrive. Sent before, the answer was saved without them, or
