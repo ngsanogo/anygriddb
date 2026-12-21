@@ -243,6 +243,7 @@ export {
   formatFormula,
   formulaField,
   FORMULA_FNS,
+  formulaChildren,
   type FormulaExpr,
   type FormulaFn,
   type FormulaRef,
