@@ -47,6 +47,9 @@ first.
   0.24.0 cannot be downloaded again: some still can. Keep the image your
   stack runs until the new version has started, as the guide says: those
   versions are not maintained, and their images may be withdrawn.
+- An automation's run on a row of a client database, left unfinished by a
+  process that stopped, is said in the automation's log, as one on a
+  row of AnyGridDB's own tables already was.
 - The browser's tab names the page before the instance's name ("Sessions ·
   Administration · …", a view with its table and its base, a dashboard, the
   sign-in page), so tabs, bookmarks, the history and a screen reader tell one

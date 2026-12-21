@@ -1,3 +1,4 @@
+import { rowEventSchema } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -14,14 +15,12 @@ const SETTLED = "1 minute";
 /** What a job, and an automation's run, say of a run its process left. */
 export const PROCESS_STOPPED = "Process stopped";
 
+// What a run's job carries of its event, read as the event is written: a
+// client table's row is named by its key, as text.
 const leftRun = z.object({
   automationId: z.uuid(),
-  event: z
-    .object({
-      rowId: z.uuid().optional(),
-      actorId: z.uuid().optional(),
-      depth: z.number().int().min(0).optional(),
-    })
+  event: rowEventSchema
+    .pick({ rowId: true, actorId: true, depth: true })
     .optional(),
 });
 
