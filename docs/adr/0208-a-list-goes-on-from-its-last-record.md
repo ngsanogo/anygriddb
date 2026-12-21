@@ -1,6 +1,6 @@
 # 0208 — A list of records goes on from its last record
 
-- Status: Accepted
+- Status: Accepted; amended by 0218
 - Date: 2026-12-14
 - Relates to: 0099 (scripts read records through the same list), 0200 (what
   stays compatible from 1.0), 0205 (the API's document)
@@ -31,7 +31,7 @@ had no way to do the same.
   place is good for the reading that gave it. One that is not the API's, or
   that another order gave, is refused (`invalid_query`), never read as a start.
 - `total` stays what the request matches: the records given so far and those
-  that remain. `offset` stays, to open a page by its number.
+  that remain (in the table's order, as the first page counted: 0218). `offset` stays, to open a page by its number.
 
 REST, the assistant's tool `list_records` and a script's `records.list` share
 the list, and take `after` alike.

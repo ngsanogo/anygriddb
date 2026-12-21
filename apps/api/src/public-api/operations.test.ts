@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   announcedTotal,
+  carriedTotal,
+  countedFor,
   createBodySchema,
   recordIds,
   updateBodySchema,
@@ -117,5 +119,61 @@ describe("the total a page announces", () => {
     expect(
       announcedTotal({ ...page, total: 5000, totalEstimated: true }, after),
     ).toBe(5000);
+  });
+});
+
+describe("the total a page keeps from the one before", () => {
+  const exact = { total: 1000, estimated: false, of: "0123456789abcdef" };
+
+  it("keeps the count through full pages, and says the last one exactly", () => {
+    expect(carriedTotal(exact, { given: 300, read: 100, limit: 100 })).toEqual({
+      total: 1000,
+      totalEstimated: false,
+    });
+    // Records went meanwhile: the short page is the end, whatever was counted.
+    expect(carriedTotal(exact, { given: 900, read: 40, limit: 100 })).toEqual({
+      total: 940,
+      totalEstimated: false,
+    });
+    expect(carriedTotal(exact, { given: 900, read: 0, limit: 100 })).toEqual({
+      total: 900,
+      totalEstimated: false,
+    });
+  });
+
+  it("leaves room for one more after a full page, when it is an estimate", () => {
+    const estimated = { ...exact, estimated: true };
+    expect(
+      carriedTotal(estimated, { given: 950, read: 100, limit: 100 }),
+    ).toEqual({ total: 1051, totalEstimated: true });
+    expect(
+      carriedTotal(estimated, { given: 300, read: 100, limit: 100 }),
+    ).toEqual({ total: 1000, totalEstimated: true });
+  });
+});
+
+describe("what a total is counted for", () => {
+  const query = { filter: '{"conditions":[]}', timeZone: "Europe/Paris" };
+
+  it("is the same for the same request by the same reader", () => {
+    expect(countedFor("table", "ada", query)).toBe(
+      countedFor("table", "ada", { ...query }),
+    );
+    expect(countedFor("table", "ada", query)).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it("differs for another reader, table, or anything that changes the count", () => {
+    const one = countedFor("table", "ada", query);
+    for (const other of [
+      countedFor("table", "bob", query),
+      countedFor("other", "ada", query),
+      countedFor("table", "ada", { ...query, filter: undefined }),
+      countedFor("table", "ada", { ...query, search: "pump" }),
+      countedFor("table", "ada", { ...query, view: "view" }),
+      countedFor("table", "ada", { ...query, timeZone: "UTC" }),
+      countedFor("table", "ada", { ...query, exactTotal: true }),
+    ]) {
+      expect(other).not.toBe(one);
+    }
   });
 });

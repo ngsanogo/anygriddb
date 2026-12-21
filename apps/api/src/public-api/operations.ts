@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { rulesOwner } from "../data/acting-context.js";
 import {
   type Permission,
@@ -56,7 +57,12 @@ import {
   type RowServiceDeps,
 } from "../services/rows.js";
 import { readFilter } from "./filter.js";
-import { openNextPage, sealNextPage, type NextPage } from "./next-page.js";
+import {
+  type Counted,
+  openNextPage,
+  sealNextPage,
+  type NextPage,
+} from "./next-page.js";
 import {
   buildOpenApi,
   EVERY_WRITE,
@@ -602,6 +608,55 @@ export function announcedTotal(
     : total;
 }
 
+/**
+ * The total a page announces from what a page before it counted, without
+ * counting again (ADR 0218). A short page gave the last record: what was
+ * given is the total. A full one keeps the count, and an estimate leaves
+ * room for one more, as `announcedTotal` does.
+ */
+export function carriedTotal(
+  counted: Counted,
+  page: { given: number; read: number; limit: number },
+): { total: number; totalEstimated: boolean } {
+  const seen = page.given + page.read;
+  if (page.read < page.limit) return { total: seen, totalEstimated: false };
+  return counted.estimated
+    ? { total: Math.max(counted.total, seen + 1), totalEstimated: true }
+    : { total: Math.max(counted.total, seen), totalEstimated: false };
+}
+
+/**
+ * What a total is counted for: the table, the reader, and what the request
+ * asks that changes the count. A page's text carries it beside the total,
+ * so that a page asked otherwise, or by someone else, counts for itself.
+ */
+export function countedFor(
+  tableId: string,
+  userId: string,
+  query: {
+    view?: string | undefined;
+    filter?: string | undefined;
+    search?: string | undefined;
+    timeZone?: string | undefined;
+    exactTotal?: boolean | undefined;
+  },
+): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        tableId,
+        userId,
+        query.view ?? null,
+        query.filter ?? null,
+        query.search ?? null,
+        query.timeZone ?? null,
+        query.exactTotal === true,
+      ]),
+    )
+    .digest("hex")
+    .slice(0, 16);
+}
+
 export async function listRecords(
   deps: PublicApiDeps,
   actor: Actor,
@@ -650,6 +705,16 @@ export async function listRecords(
   if (from.after !== undefined && !inTableOrder) {
     throw new AppError("invalid_query", "after");
   }
+  // A program that reads a table whole asks for page after page: counting
+  // every record that remains at each made the read square in the table's
+  // size. In the table's own order the first page counts, and a page after
+  // it counts again only when it may reach that count (ADR 0218).
+  const of = countedFor(table.id, actor.user.id, query);
+  const counted =
+    inTableOrder && from.counted?.of === of ? from.counted : undefined;
+  const counts =
+    counted === undefined ||
+    (!counted.estimated && from.given + limit >= counted.total);
   const page = await readPage(
     deps.db,
     engine,
@@ -668,7 +733,7 @@ export async function listRecords(
       me: rulesOwner(actor.user.id),
     },
     {
-      total: true,
+      total: counts,
       countUpTo: query.exactTotal ? Infinity : COUNTED_UP_TO,
       budget: actor.readBudget,
     },
@@ -683,29 +748,42 @@ export async function listRecords(
   });
   await enrichAttachments(deps.db, ownFiles(engine), page.rows);
   await attachExternalStatuses(deps.db, engine, page.rows);
-  const total = announcedTotal(page, {
-    offset: from.given,
-    limit,
-    after: from.after,
-  });
+  const { total, totalEstimated } =
+    counted !== undefined && !counts
+      ? carriedTotal(counted, {
+          given: from.given,
+          read: page.rows.length,
+          limit,
+        })
+      : {
+          total: announcedTotal(page, {
+            offset: from.given,
+            limit,
+            after: from.after,
+          }),
+          totalEstimated: page.totalEstimated,
+        };
   const given = from.given + page.rows.length;
   const last = page.rows.at(-1);
   const more =
     last !== undefined &&
     page.rows.length === limit &&
-    (page.totalEstimated || given < total);
+    (totalEstimated || given < total);
   return {
     records: page.rows.map((row) =>
       presentRecord(row, engine, query.fieldKey, fields),
     ),
     total,
-    totalEstimated: page.totalEstimated,
+    totalEstimated,
     offset: from.given,
     next: more
       ? sealNextPage(deps.keys, {
           given,
           ...(inTableOrder
-            ? { after: external ? last.id : rowAfter(last) }
+            ? {
+                after: external ? last.id : rowAfter(last),
+                counted: { total, estimated: totalEstimated, of },
+              }
             : {}),
         })
       : null,
