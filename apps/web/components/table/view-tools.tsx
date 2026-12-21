@@ -36,6 +36,7 @@ import {
 import {
   appliedFilter,
   countApplied,
+  draftAfter,
   shownFilterValue,
   unreadNumber,
 } from "./filter-values";
@@ -176,8 +177,10 @@ const NO_FILTER: FilterGroup = { conjunction: "and", conditions: [] };
 
 /**
  * The filter being written, before it is applied. It follows the saved
- * one when that changes (another tab, an undo), and goes back to it when
- * the filter closes without Apply (`FilterControl`).
+ * one when that says something else (another tab, an undo), and goes back
+ * to it when the filter closes without Apply (`FilterControl`). The filter
+ * just applied, given back by its view once stored, leaves what is being
+ * written as it is.
  */
 export function useFilterDraft(
   saved: FilterGroup | undefined,
@@ -186,7 +189,7 @@ export function useFilterDraft(
   const [draftOf, setDraftOf] = useState(saved);
   if (draftOf !== saved) {
     setDraftOf(saved);
-    setDraft(saved ?? NO_FILTER);
+    setDraft(draftAfter(draft, draftOf, saved));
   }
   return [draft, setDraft];
 }
