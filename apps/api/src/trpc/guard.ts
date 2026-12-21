@@ -2,7 +2,6 @@ import {
   AppError,
   type Binding,
   bindingGrants,
-  effectiveTableRole,
   type ErrorCode,
   type Grant,
   type Permission,
@@ -17,6 +16,7 @@ import {
   holds,
   noteDemand,
 } from "../access/declaration.js";
+import { openTable } from "../access/open-table.js";
 import {
   assertEnrolled,
   loadBindings,
@@ -30,7 +30,6 @@ import type { TableRow } from "../data/engine.js";
 import { sessionBindings } from "../data/emergency-access.js";
 import { liveBase } from "../data/live.js";
 import { rowsInScope } from "../data/rows.js";
-import { findLiveTable } from "../services/rows.js";
 import type { Context } from "./context.js";
 import { callFactors, requireUser, sharedLookup } from "./init.js";
 import { mapProcedureError } from "./map-error.js";
@@ -162,8 +161,13 @@ export async function guardTableRows(
   tableId: string,
   permission: Permission = "rows.read",
 ): Promise<TableAccess> {
-  const access = await guardTable(ctx, tableId, permission);
-  assertTokenMayExport(ctx, access.role);
+  const access = await reachTable(
+    ctx,
+    await authorize(ctx),
+    tableId,
+    permission,
+    { takesOut: Boolean(ctx.tokenScope) },
+  );
   return {
     ...access,
     bindings: readingBindings(ctx.tokenScope, access.bindings),
@@ -225,26 +229,37 @@ function refusal(error: unknown, absent: ErrorCode | undefined): unknown {
  * one that names nothing. Who holds a role there, without the one asked,
  * is refused as before: they may already see what the table holds.
  */
-export async function tableAccess(
+export function tableAccess(
   ctx: Context,
   actor: Actor,
   tableId: string,
   permission: Permission,
   absent?: ErrorCode,
 ): Promise<TableAccess> {
+  return reachTable(ctx, actor, tableId, permission, { absent });
+}
+
+/**
+ * `openTable` as a procedure answers it. A table that is not there (in the
+ * trash, or in a base in the trash) is refused as one the caller has no
+ * role on: another answer would tell someone with no right whether an id
+ * names anything.
+ */
+async function reachTable(
+  ctx: Context,
+  actor: Actor,
+  tableId: string,
+  permission: Permission,
+  options: { absent?: ErrorCode | undefined; takesOut?: boolean },
+): Promise<TableAccess> {
   refuseToken(ctx, permission);
-  // A table that is not there (in the trash, or in a base in the trash)
-  // is refused as one the caller has no role on: another answer would
-  // tell someone with no right whether an id names anything.
-  const table = await findLiveTable(ctx.db, tableId);
-  if (!table) throw new AppError(absent ?? "access_denied");
-  const role = effectiveTableRole(actor.bindings, table.id, table.baseId);
-  try {
-    demand(role, permission);
-  } catch (error) {
-    throw refusal(error, role === null ? absent : undefined);
-  }
-  return { ...actor, table, role };
+  const opened = await openTable(ctx.db, actor.bindings, tableId, permission, {
+    takesOut: options.takesOut === true,
+  });
+  if (opened === "absent")
+    throw new AppError(options.absent ?? "access_denied");
+  if (opened === "refused") throw new AppError("access_denied");
+  return { ...actor, ...opened };
 }
 
 /**

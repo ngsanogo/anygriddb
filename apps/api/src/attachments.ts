@@ -9,7 +9,6 @@ import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import multipart from "@fastify/multipart";
 import {
-  type Permission,
   AppError,
   ATTACHMENT_HEAD_BYTES,
   ATTACHMENT_KEY,
@@ -18,7 +17,6 @@ import {
   type Binding,
   buildReadFilesHeld,
   columnNameSchema,
-  effectiveTableRole,
   type EngineCatalog,
   type ErrorCode,
   isImageAttachmentMime,
@@ -27,7 +25,6 @@ import {
   resolveAttachmentMaxBytes,
   ownValue,
 } from "@anygriddb/core";
-import { granted } from "./access/declaration.js";
 import { type Database, runStatement } from "@anygriddb/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import sharp from "sharp";
@@ -38,7 +35,6 @@ import { type FileStore } from "./files/index.js";
 import { localFolder } from "./files/local-folder.js";
 import { sniffContentType } from "./storage.js";
 import { readerEngine } from "./data/acl.js";
-import { liveBase, liveTable } from "./data/live.js";
 import { fileFieldsIndexed } from "./data/file-indexes.js";
 import { filesShown } from "./data/rows.js";
 import { publicErrorBody, logFault } from "./http.js";
@@ -46,6 +42,7 @@ import { readGateSettings } from "./settings.js";
 import { cutIdleUpload, type UploadSlots } from "./upload-slots.js";
 import { acceptsFormFile, openShare } from "./data/open-share.js";
 import { stagedDeadline } from "./data/staged-attachments.js";
+import { openTable } from "./access/open-table.js";
 
 const THUMB_EDGE = 320;
 
@@ -506,27 +503,6 @@ export async function visibleToReader(
   return (await filesShown(deps.db, engine, [key])).has(key);
 }
 
-async function tableAccess(
-  db: Database,
-  bindings: readonly Binding[],
-  tableId: string,
-  permission: Permission,
-): Promise<boolean> {
-  const table = await db
-    .selectFrom("dataTables as t")
-    .innerJoin("bases as b", "b.id", "t.baseId")
-    .select(["t.id", "t.baseId"])
-    .where("t.id", "=", tableId)
-    .where(liveTable("t"))
-    .where(liveBase("b"))
-    .executeTakeFirst();
-  if (!table) return false;
-  return granted(
-    effectiveTableRole(bindings, table.id, table.baseId),
-    permission,
-  );
-}
-
 async function actorOf(db: Database, request: FastifyRequest) {
   try {
     return await requestActor(
@@ -665,15 +641,13 @@ export async function registerAttachmentRoutes(
       if (!query.success) return deny(reply, 400);
       const actor = await actorOf(deps.db, request);
       if (!actor) return deny(reply, 401);
-      if (
-        !(await tableAccess(
-          deps.db,
-          actor.bindings,
-          query.data.tableId,
-          "rows.write",
-        ))
-      )
-        return deny(reply, 403);
+      const opened = await openTable(
+        deps.db,
+        actor.bindings,
+        query.data.tableId,
+        "rows.write",
+      );
+      if (typeof opened === "string") return deny(reply, 403);
       return receiveAttachment(
         deps,
         request,
@@ -738,16 +712,15 @@ export async function registerAttachmentRoutes(
     );
     // A file waiting for a form's answer is no row's yet: nobody reads it.
     if (!meta || meta.staged) return deny(reply, 404);
-    if (
-      !(await tableAccess(deps.db, actor.bindings, meta.tableId, "rows.read"))
-    )
-      return deny(reply, 404);
-    // A file is part of its row: a token takes it out.
-    if (
-      actor.scope &&
-      !(await tableAccess(deps.db, actor.bindings, meta.tableId, "data.export"))
-    )
-      return deny(reply, 404);
+    const opened = await openTable(
+      deps.db,
+      actor.bindings,
+      meta.tableId,
+      "rows.read",
+      // A file is part of its row: a token takes it out.
+      { reads: true, takesOut: Boolean(actor.scope) },
+    );
+    if (typeof opened === "string") return deny(reply, 404);
     if (
       !(await visibleToReader(
         deps,

@@ -14,6 +14,7 @@ import { registerAttachmentRoutes, visibleToReader } from "../attachments.js";
 import { uploadSlots, type UploadSlots } from "../upload-slots.js";
 import { loadBindings } from "../auth/access.js";
 import { createApiToken } from "../auth/tokens.js";
+import { createSession, SESSION_COOKIE } from "../auth/session.js";
 import { writeSettings } from "../settings.js";
 import { clearTableAcl, readerEngine } from "./acl.js";
 import { narrowOn } from "./rules.test-helpers.js";
@@ -674,7 +675,7 @@ describe("field and row rules on PostgreSQL", () => {
     await clearTableAcl(database, owner, ordersId, { userId: editor });
   });
 
-  it("refuses an upload over the limit in force, the setting before the environment", async () => {
+  it("refuses an upload from whoever writes nothing there, and one over the limit in force", async () => {
     const app = Fastify();
     await app.register(cookie);
     // One slot, given back a moment after the answer has left, as it is
@@ -701,12 +702,12 @@ describe("field and row rules on PostgreSQL", () => {
     const { token } = await createApiToken(database, editor, "upload");
     const boundary = "----anygriddb-upload";
     const slotFree = () => expect.poll(() => uploads.busy).toBe(0);
-    const upload = async (size: number) => {
+    const send = async (size: number, who: Record<string, string>) => {
       const response = await app.inject({
         method: "POST",
         url: `/api/attachments?tableId=${ordersId}`,
         headers: {
-          authorization: `Bearer ${token}`,
+          ...who,
           "content-type": `multipart/form-data; boundary=${boundary}`,
         },
         payload: Buffer.concat([
@@ -719,7 +720,35 @@ describe("field and row rules on PostgreSQL", () => {
       });
       return response.statusCode;
     };
+    const upload = (size: number) =>
+      send(size, { authorization: `Bearer ${token}` });
+    // Someone who reads the table and writes nothing there sends no file.
+    const looker = (
+      await database
+        .insertInto("users")
+        .values({
+          email: `looker-${suffix}@example.com`,
+          displayName: "Looker",
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    await withAudit(database, { userId: owner, source: "web" }, (tx) =>
+      tx
+        .insertInto("attributions")
+        .values({
+          userId: looker,
+          role: "viewer",
+          scope: "base",
+          scopeId: baseId,
+        })
+        .execute(),
+    );
+    const looking = (await createSession(database, looker)).token;
     try {
+      expect(await send(1024, { cookie: `${SESSION_COOKIE}=${looking}` })).toBe(
+        403,
+      );
       expect(await upload(1024)).toBe(200);
       // Written as it arrived, then stored whole.
       const stored = await database
