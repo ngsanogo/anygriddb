@@ -26,7 +26,7 @@ import {
   shareTarget,
 } from "../data/sharing.js";
 import { resolveSmtp } from "../integrations/smtp.js";
-import { hiddenFrom } from "../data/acl.js";
+import { hiddenFrom, seesEveryField } from "../data/acl.js";
 import { loadEngine } from "../data/engine.js";
 import { loadView } from "../data/views.js";
 import {
@@ -37,6 +37,8 @@ import {
   listDeliveries,
   testWebhook,
   updateWebhook,
+  webhookSeenBy,
+  webhooksSeenBy,
   webhookTableId,
 } from "../webhooks.js";
 import { retryDelivery } from "../outbound/deliveries.js";
@@ -267,8 +269,21 @@ export const catalogSharingProcedures = {
     .input(listWebhooksInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
-        await guardTable(ctx, input.tableId, "webhooks.manage");
-        return { webhooks: await listWebhooks(ctx.db, input.tableId) };
+        const { user } = await guardTable(
+          ctx,
+          input.tableId,
+          "webhooks.manage",
+        );
+        const listed = await listWebhooks(ctx.db, input.tableId);
+        const whole = await webhooksSeenBy(ctx.db, user.id, input.tableId);
+        const webhooks = listed.filter(whole);
+        return {
+          webhooks,
+          // Those that name a field hidden from them: how many, and no more.
+          withheld: listed.length - webhooks.length,
+          // Whether their earlier versions are shown to them.
+          earlier: await seesEveryField(ctx.db, user.id, [input.tableId]),
+        };
       }),
     ),
   createWebhook: asking({ asks: ["data.export", "webhooks.manage"] })
@@ -302,6 +317,7 @@ export const catalogSharingProcedures = {
           "webhooks.manage",
           "no_row",
         );
+        await webhookSeenBy(ctx.db, user.id, input.webhookId);
         assertGrants(role, "data.export");
         await assertWebhookColumns(ctx, tableId, user.id, {
           filter: input.filter ?? undefined,
@@ -321,13 +337,14 @@ export const catalogSharingProcedures = {
     .input(webhookIdInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { role } = await tableAccess(
+        const { user, role } = await tableAccess(
           ctx,
           await authorize(ctx),
           await webhookTableId(ctx.db, input.webhookId),
           "webhooks.manage",
           "no_row",
         );
+        await webhookSeenBy(ctx.db, user.id, input.webhookId);
         assertGrants(role, "data.export");
         const { config: smtp } = await resolveSmtp(ctx.db, ctx.env);
         return testWebhook(
@@ -352,6 +369,7 @@ export const catalogSharingProcedures = {
           "webhooks.manage",
           "no_row",
         );
+        await webhookSeenBy(ctx.db, access.user.id, input.webhookId);
         const deliveries = await listDeliveries(
           ctx.db,
           input.webhookId,
@@ -379,13 +397,14 @@ export const catalogSharingProcedures = {
       handle(ctx, async () => {
         const actor = await authorize(ctx);
         const webhookId = await deliveryWebhookId(ctx.db, input.deliveryId);
-        await tableAccess(
+        const { user } = await tableAccess(
           ctx,
           actor,
           await webhookTableId(ctx.db, webhookId),
           "webhooks.manage",
           "no_row",
         );
+        await webhookSeenBy(ctx.db, user.id, webhookId);
         await retryDelivery(ctx.db, input.deliveryId, { webhookId });
         return { ok: true as const };
       }),
@@ -401,6 +420,7 @@ export const catalogSharingProcedures = {
           "webhooks.manage",
           "no_row",
         );
+        await webhookSeenBy(ctx.db, user.id, input.webhookId);
         await deleteWebhook(ctx.db, user.id, input.webhookId);
         return { ok: true as const };
       }),

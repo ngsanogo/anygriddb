@@ -447,7 +447,8 @@ describe("the names someone saves", () => {
           seen: { name: "Pay 2", enabled: false, trigger, actions },
         }),
       );
-    expect(await revert(planner)).toBe("unknown_text_key");
+    // An automation that names a field hidden from them is not there.
+    expect(await revert(planner)).toBe("no_row");
     expect(await revert(owner)).toBe("ok");
   });
 

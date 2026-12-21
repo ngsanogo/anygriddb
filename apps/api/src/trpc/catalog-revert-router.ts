@@ -7,6 +7,9 @@ import {
   revertCatalogInputSchema,
 } from "@anygriddb/core";
 import { loadBindings } from "../auth/access.js";
+import { automationSeenBy } from "../automations.js";
+import { seesEveryField, tablesOfBase } from "../data/acl.js";
+import { webhookSeenBy } from "../webhooks.js";
 import { assertRulesHold } from "../data/rule-reads.js";
 import { canEditView, viewAuthor } from "../data/views.js";
 import {
@@ -66,6 +69,16 @@ const CHANGE_ASKS = {
   webhook: "webhooks.manage",
 } as const satisfies Record<Exclude<RevertKind, "view">, Permission>;
 
+async function assertSeesEvery(
+  ctx: Context,
+  userId: string,
+  tableIds: readonly string[],
+): Promise<void> {
+  if (!(await seesEveryField(ctx.db, userId, tableIds))) {
+    throw new AppError("access_denied");
+  }
+}
+
 async function guarded(
   ctx: Context,
   kind: (typeof earlierInputSchema)["_output"]["kind"],
@@ -110,6 +123,21 @@ async function guarded(
       CHANGE_ASKS[kind],
       absent,
     );
+    // One they are not shown is not there for them. An earlier version is
+    // shown and put back whole, with every field it named: it is for those
+    // who see each of them, as a view's is. An automation may name any
+    // table of its base.
+    if (kind === "automation") {
+      await automationSeenBy(ctx.db, user.id, id);
+      await assertSeesEvery(
+        ctx,
+        user.id,
+        await tablesOfBase(ctx.db, loaded.baseId),
+      );
+    } else if (kind === "webhook") {
+      await webhookSeenBy(ctx.db, user.id, id);
+      await assertSeesEvery(ctx, user.id, [loaded.tableId]);
+    }
     return { userId: user.id, role, loaded };
   }
   const { user, role } = await baseAccess(

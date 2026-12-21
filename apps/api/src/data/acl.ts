@@ -560,10 +560,11 @@ export async function hiddenColumnNames(
 }
 
 /**
- * Whether a field of these tables is hidden from someone by their rules
- * now, as what they make reads it (`authorBindings`). To the names they
- * save, such a field is one its table does not have: what they made would
- * read it empty, and a refusal set apart would tell them it exists.
+ * Whether a field of these tables is hidden from someone now, as what they
+ * make reads it (`authorBindings`): their rules hide it, or they do not
+ * read its table's rows at all. To the names they save, such a field is
+ * one its table does not have: what they made would read it empty, and a
+ * refusal set apart would tell them it exists.
  */
 export async function hiddenFrom(
   db: Database,
@@ -576,15 +577,61 @@ export async function hiddenFrom(
     .select(["id", "baseId"])
     .where("id", "in", [...new Set(tableIds)])
     .execute();
+  const bindings = await authorBindings(db, userId);
+  const unread = new Set(
+    tables
+      .filter(
+        (table) =>
+          !roleGrants(
+            effectiveTableRole(bindings, table.id, table.baseId),
+            "rows.read",
+          ),
+      )
+      .map((table) => table.id),
+  );
   const access = readerAccess(
-    { userId, bindings: await authorBindings(db, userId) },
+    { userId, bindings },
     tables,
     await loadKeyColumnNames(
       db,
       tables.map((item) => item.id),
     ),
   );
-  return (tableId, name) => access?.hidden(tableId, name) === true;
+  return (tableId, name) =>
+    unread.has(tableId) || access?.hidden(tableId, name) === true;
+}
+
+/** Every table of a base, the trash's included. */
+export async function tablesOfBase(
+  db: Database,
+  baseId: string,
+): Promise<string[]> {
+  const tables = await db
+    .selectFrom("dataTables")
+    .select("id")
+    .where("baseId", "=", baseId)
+    .execute();
+  return tables.map((table) => table.id);
+}
+
+/**
+ * Whether none of these tables' fields is hidden from someone, in the
+ * trash or out of it: what an earlier version may name is any of them. An
+ * automation's are read so over its base, a webhook's over its table.
+ */
+export async function seesEveryField(
+  db: Database,
+  userId: string,
+  tableIds: readonly string[],
+): Promise<boolean> {
+  if (tableIds.length === 0) return true;
+  const hidden = await hiddenFrom(db, userId, tableIds);
+  const columns = await db
+    .selectFrom("dataColumns")
+    .select(["tableId", "name"])
+    .where("tableId", "in", [...new Set(tableIds)])
+    .execute();
+  return !columns.some((column) => hidden(column.tableId, column.name));
 }
 
 /**

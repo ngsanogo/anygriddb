@@ -9,9 +9,11 @@ import {
 import { z } from "zod";
 import {
   assertAutomation,
+  automationSeenBy,
   automationTableId,
   deleteAutomation,
   listAutomations,
+  readsWhole,
   listRuns,
   pressButton,
   runAutomation,
@@ -31,7 +33,7 @@ import {
   tableAccess,
 } from "./guard.js";
 import { asking, t } from "./init.js";
-import { readerEngine } from "../data/acl.js";
+import { readerEngine, seesEveryField, tablesOfBase } from "../data/acl.js";
 import type { TableRow } from "../data/engine.js";
 import { liveColumn, liveView } from "../data/live.js";
 import { assertRowsInScope } from "../data/rows.js";
@@ -106,17 +108,19 @@ function withAddress(
 }
 
 /**
- * An automation, for whoever may manage its table's automations; to
- * anyone with no role there, as an id that names nothing.
+ * An automation, for whoever may manage its table's automations and reads
+ * it whole; to anyone else, as an id that names nothing.
  */
 async function automationAccess(ctx: Context, automationId: string) {
-  return tableAccess(
+  const access = await tableAccess(
     ctx,
     await authorize(ctx),
     await automationTableId(ctx.db, automationId),
     "automations.manage",
     "no_row",
   );
+  await automationSeenBy(ctx.db, access.user.id, automationId);
+  return access;
 }
 
 export const automationsRouter = t.router({
@@ -124,8 +128,30 @@ export const automationsRouter = t.router({
     .input(z.object({ tableId: z.uuid() }))
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
-        await guardTable(ctx, input.tableId, "automations.manage");
-        return { automations: await listAutomations(ctx.db, input.tableId) };
+        const { user, table } = await guardTable(
+          ctx,
+          input.tableId,
+          "automations.manage",
+        );
+        const listed = await listAutomations(ctx.db, input.tableId);
+        const parts = (automation: (typeof listed)[number]) => ({
+          tableId: input.tableId,
+          trigger: automation.trigger,
+          actions: automation.actions,
+        });
+        const whole = await readsWhole(ctx.db, user.id, listed.map(parts));
+        const automations = listed.filter((item) => whole(parts(item)));
+        return {
+          automations,
+          // Those that name a field hidden from them: how many, and no more.
+          withheld: listed.length - automations.length,
+          // Whether their earlier versions are shown to them.
+          earlier: await seesEveryField(
+            ctx.db,
+            user.id,
+            await tablesOfBase(ctx.db, table.baseId),
+          ),
+        };
       }),
     ),
   create: asking({

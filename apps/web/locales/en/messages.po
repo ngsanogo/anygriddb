@@ -1470,6 +1470,14 @@ msgstr "{waiting, plural, one {More than # change not sent yet.} other {More tha
 msgid "{widgets, plural, one {# widget that reads a source's table or a personal view, left out of its dashboard} other {# widgets that read a source's table or a personal view, left out of their dashboards}}"
 msgstr "{widgets, plural, one {# widget that reads a source's table or a personal view, left out of its dashboard} other {# widgets that read a source's table or a personal view, left out of their dashboards}}"
 
+#: components/table/automations-page.tsx
+msgid "{withheld, plural, one {# automation names fields you do not see: someone who sees them manages it.} other {# automations name fields you do not see: someone who sees them manages them.}}"
+msgstr "{withheld, plural, one {# automation names fields you do not see: someone who sees them manages it.} other {# automations name fields you do not see: someone who sees them manages them.}}"
+
+#: components/settings/webhooks-panel.tsx
+msgid "{withheld, plural, one {# webhook names fields you do not see: someone who sees them manages it.} other {# webhooks name fields you do not see: someone who sees them manages them.}}"
+msgstr "{withheld, plural, one {# webhook names fields you do not see: someone who sees them manages it.} other {# webhooks name fields you do not see: someone who sees them manages them.}}"
+
 #: components/admin/account-export.tsx
 msgid "{writes} writes, {comments} comments, {events} account events. Cell values and comment texts stay out of the file."
 msgstr "{writes} writes, {comments} comments, {events} account events. Cell values and comment texts stay out of the file."
@@ -6806,6 +6814,10 @@ msgstr "Every active account"
 #: components/table/automations-page.tsx
 msgid "Every automation"
 msgstr "Every automation"
+
+#: components/table/automations-page.tsx
+msgid "Every automation of this table names fields you do not see."
+msgstr "Every automation of this table names fields you do not see."
 
 #: components/admin/reviews-tab.tsx
 msgid "Every base"

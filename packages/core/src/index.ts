@@ -349,6 +349,7 @@ export {
 export {
   automationFieldsGone,
   automationTables,
+  type AutomationParts,
   forgetFieldInAutomation,
   unknownTextKeys,
   withoutScriptMarks,

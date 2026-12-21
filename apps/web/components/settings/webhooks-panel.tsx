@@ -464,6 +464,8 @@ export function WebhooksPanel(props: {
   const hooks = useQuery(
     api.catalog.webhooks.queryOptions({ tableId: props.tableId }),
   );
+  // Those that name a field hidden from the reader: counted, never shown.
+  const withheld = hooks.data?.withheld ?? 0;
   const [secret, setSecret] = useState("");
   const [journal, setJournal] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -493,8 +495,19 @@ export function WebhooksPanel(props: {
           <SkeletonRows rows={2} />
         </Loading>
       ) : null}
-      {hooks.data && hooks.data.webhooks.length === 0 ? (
+      {hooks.data &&
+      hooks.data.webhooks.length === 0 &&
+      hooks.data.withheld === 0 ? (
         <p className="text-sm text-muted-foreground">{t`No webhook yet.`}</p>
+      ) : null}
+      {withheld > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {plural(withheld, {
+            one: "# webhook names fields you do not see: someone who sees them manages it.",
+            other:
+              "# webhooks name fields you do not see: someone who sees them manages them.",
+          })}
+        </p>
       ) : null}
       <ul className="divide-y divide-border text-sm">
         {(hooks.data?.webhooks ?? []).map((hook) => (
@@ -509,16 +522,18 @@ export function WebhooksPanel(props: {
                 ) : null}
                 <span className="text-muted-foreground">{hook.target}</span>
               </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 px-2 text-xs"
-                onClick={() =>
-                  setOpenEarlier(openEarlier === hook.id ? null : hook.id)
-                }
-              >
-                {t`Earlier`}
-              </Button>
+              {hooks.data?.earlier ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs"
+                  onClick={() =>
+                    setOpenEarlier(openEarlier === hook.id ? null : hook.id)
+                  }
+                >
+                  {t`Earlier`}
+                </Button>
+              ) : null}
               <label className="flex items-center gap-1 text-xs">
                 <Checkbox
                   checked={hook.active}
@@ -644,7 +659,7 @@ export function WebhooksPanel(props: {
                 onCancel={() => setEditing(null)}
               />
             ) : null}
-            {openEarlier === hook.id ? (
+            {openEarlier === hook.id && hooks.data?.earlier ? (
               <Earlier
                 kind="webhook"
                 id={hook.id}

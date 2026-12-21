@@ -46,6 +46,8 @@ import {
   ownValue,
   fieldsHolding,
   keysIn,
+  forgetFieldInAutomation,
+  type AutomationParts,
 } from "@anygriddb/core";
 import { granted } from "./access/declaration.js";
 import { enrichAttachments } from "./attachments.js";
@@ -476,6 +478,57 @@ export async function listAutomations(db: Database, tableId: string) {
       scriptFields: gone.script,
     };
   });
+}
+
+/**
+ * Whether someone reads an automation whole: one that names, in any place
+ * (a watched field, a condition, a field written, a text, a script), a
+ * field hidden from them (`hiddenFrom`) is kept from them altogether, as a
+ * list that showed it would name the field. Asked of the automations given
+ * at once.
+ */
+export async function readsWhole(
+  db: Database,
+  userId: string,
+  automations: readonly AutomationParts[],
+): Promise<(parts: AutomationParts) => boolean> {
+  const tables = [...new Set(automations.flatMap(automationTables))];
+  const hidden = await hiddenFrom(db, userId, tables);
+  const fields = await tableFields(db, tables);
+  const unseen = tables.flatMap((tableId) => {
+    const known = fields(tableId);
+    return known
+      ? [...known.live, ...known.trashed]
+          .filter((name) => hidden(tableId, name))
+          .map((name) => ({ tableId, name }))
+      : [];
+  });
+  return (parts) =>
+    !unseen.some(
+      ({ tableId, name }) =>
+        forgetFieldInAutomation(parts, tableId, name) !== null,
+    );
+}
+
+/** Refuses an automation its reader does not read whole, as one not there. */
+export async function automationSeenBy(
+  db: Database,
+  userId: string,
+  automationId: string,
+): Promise<void> {
+  const row = await db
+    .selectFrom("automations")
+    .selectAll()
+    .where("id", "=", automationId)
+    .executeTakeFirst();
+  const parts = row ? parseStored(row) : null;
+  if (!row || !parts) return;
+  const whole = await readsWhole(db, userId, [
+    { tableId: row.tableId, ...parts },
+  ]);
+  if (!whole({ tableId: row.tableId, ...parts })) {
+    throw new AppError("no_row");
+  }
 }
 
 export async function automationTableId(

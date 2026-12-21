@@ -1470,6 +1470,14 @@ msgstr "{waiting, plural, one {Mais de # alteração ainda não enviada.} other 
 msgid "{widgets, plural, one {# widget that reads a source's table or a personal view, left out of its dashboard} other {# widgets that read a source's table or a personal view, left out of their dashboards}}"
 msgstr "{widgets, plural, one {# widget que lê a tabela de uma fonte ou uma vista pessoal, deixado de fora do seu painel} other {# widgets que leem a tabela de uma fonte ou uma vista pessoal, deixados de fora dos seus painéis}}"
 
+#: components/table/automations-page.tsx
+msgid "{withheld, plural, one {# automation names fields you do not see: someone who sees them manages it.} other {# automations name fields you do not see: someone who sees them manages them.}}"
+msgstr "{withheld, plural, one {# automatização nomeia campos que não vê: gere-a alguém que os vê.} other {# automatizações nomeiam campos que não vê: gere-as alguém que os vê.}}"
+
+#: components/settings/webhooks-panel.tsx
+msgid "{withheld, plural, one {# webhook names fields you do not see: someone who sees them manages it.} other {# webhooks name fields you do not see: someone who sees them manages them.}}"
+msgstr "{withheld, plural, one {# webhook nomeia campos que não vê: gere-o alguém que os vê.} other {# webhooks nomeiam campos que não vê: gere-os alguém que os vê.}}"
+
 #: components/admin/account-export.tsx
 msgid "{writes} writes, {comments} comments, {events} account events. Cell values and comment texts stay out of the file."
 msgstr "{writes} escritas, {comments} comentários, {events} eventos da conta. Os valores das células e os textos dos comentários não entram no ficheiro."
@@ -6806,6 +6814,10 @@ msgstr "Todas as contas ativas"
 #: components/table/automations-page.tsx
 msgid "Every automation"
 msgstr "Todas as automatizações"
+
+#: components/table/automations-page.tsx
+msgid "Every automation of this table names fields you do not see."
+msgstr "Cada automatização desta tabela nomeia campos que não vê."
 
 #: components/admin/reviews-tab.tsx
 msgid "Every base"

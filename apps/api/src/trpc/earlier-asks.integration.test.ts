@@ -263,7 +263,7 @@ describe("an earlier version", () => {
 
   it("puts an automation back only for whoever may save it", async () => {
     // Who manages the automations of People and changes its fields, and
-    // holds no role on Payroll, where the automation writes.
+    // only reads Payroll, where the automation writes.
     const automator = await holder(
       "automator",
       [
@@ -274,6 +274,22 @@ describe("an earlier version", () => {
         "schema.manage",
       ],
       { scope: "table", scopeId: people },
+    );
+    const reader = await admin.call().admin.roles.create({
+      name: "Payroll reader",
+      permissions: ["rows.read"],
+    });
+    await withAudit(db, { userId: ownerId, source: "web" }, (tx) =>
+      tx
+        .insertInto("attributions")
+        .values({
+          userId: automator.userId,
+          madeRoleId: reader.id,
+          scope: "table",
+          scopeId: payroll,
+          givenBy: ownerId,
+        })
+        .execute(),
     );
     const { id, name } = made.get("automation") ?? { id: "", name: "" };
     const saved = await errorCode(
@@ -315,7 +331,7 @@ describe("an earlier version", () => {
     );
   });
 
-  it("puts back no webhook's filter on a field hidden from whoever puts it back", async () => {
+  it("shows no webhook's earlier filter to whoever a rule hides a field from", async () => {
     const watcher = await holder(
       "watcher",
       ["rows.read", "data.export", "webhooks.manage", "schema.manage"],
@@ -345,9 +361,26 @@ describe("an earlier version", () => {
       }),
     );
     expect(changed).toBe("invalid_webhook");
+    // An earlier version may name the field: it is for those who see each.
+    expect(await read(watcher.page, "webhook", id)).toBe("access_denied");
     expect(await putBack(watcher.page, "webhook", id, "filter", seen)).toBe(
-      changed,
+      "access_denied",
     );
+    // What is put back is held to what its change is: a field in the trash
+    // is one the table does not have.
+    await owner
+      .call()
+      .catalog.deleteColumn({ tableId: people, name: "salary" });
+    expect(await putBack(owner, "webhook", id, "filter", seen)).toBe(
+      "invalid_webhook",
+    );
+    const salary = await db
+      .selectFrom("dataColumns")
+      .select("id")
+      .where("tableId", "=", people)
+      .where("name", "=", "salary")
+      .executeTakeFirstOrThrow();
+    await owner.call().catalog.restore({ kind: "column", id: salary.id });
     expect(await putBack(owner, "webhook", id, "filter", seen)).toBe("ok");
   });
 });

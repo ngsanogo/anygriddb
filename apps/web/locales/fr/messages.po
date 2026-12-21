@@ -1470,6 +1470,14 @@ msgstr "{waiting, plural, one {Plus de # modification pas encore envoyée.} othe
 msgid "{widgets, plural, one {# widget that reads a source's table or a personal view, left out of its dashboard} other {# widgets that read a source's table or a personal view, left out of their dashboards}}"
 msgstr "{widgets, plural, one {# widget qui lit la table d’une source ou une vue personnelle, laissé hors de son tableau de bord} other {# widgets qui lisent la table d’une source ou une vue personnelle, laissés hors de leur tableau de bord}}"
 
+#: components/table/automations-page.tsx
+msgid "{withheld, plural, one {# automation names fields you do not see: someone who sees them manages it.} other {# automations name fields you do not see: someone who sees them manages them.}}"
+msgstr "{withheld, plural, one {# automatisation nomme des champs que vous ne voyez pas : quelqu’un qui les voit la gère.} other {# automatisations nomment des champs que vous ne voyez pas : quelqu’un qui les voit les gère.}}"
+
+#: components/settings/webhooks-panel.tsx
+msgid "{withheld, plural, one {# webhook names fields you do not see: someone who sees them manages it.} other {# webhooks name fields you do not see: someone who sees them manages them.}}"
+msgstr "{withheld, plural, one {# webhook nomme des champs que vous ne voyez pas : quelqu’un qui les voit le gère.} other {# webhooks nomment des champs que vous ne voyez pas : quelqu’un qui les voit les gère.}}"
+
 #: components/admin/account-export.tsx
 msgid "{writes} writes, {comments} comments, {events} account events. Cell values and comment texts stay out of the file."
 msgstr "{writes} écritures, {comments} commentaires, {events} événements de compte. Les valeurs des cellules et le texte des commentaires restent hors du fichier."
@@ -6806,6 +6814,10 @@ msgstr "Tous les comptes actifs"
 #: components/table/automations-page.tsx
 msgid "Every automation"
 msgstr "Toutes les automatisations"
+
+#: components/table/automations-page.tsx
+msgid "Every automation of this table names fields you do not see."
+msgstr "Chaque automatisation de cette table nomme des champs que vous ne voyez pas."
 
 #: components/admin/reviews-tab.tsx
 msgid "Every base"

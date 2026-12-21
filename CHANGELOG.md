@@ -38,6 +38,17 @@ first.
   conversion, or put back from an earlier version; whoever no rule keeps
   makes it, and the rules then read the new definition. A field's name,
   description and checks change as before.
+- **An automation or a webhook that names a field someone does not see is
+  kept from them.** Whoever managed a table's automations or webhooks was
+  shown each of them with every name it held, a field their rule hides from
+  them or a field of a table they do not read among them. Such an
+  automation or webhook is now left out of the list they read, which says
+  how many and no more, and answered as one that is not there when they
+  name it, to change, run, test, retry or delete it. Its earlier versions
+  are shown and put back only to those who see every field they may name,
+  as a view's are: the fields of its table for a webhook, of its base for
+  an automation. A field of a table someone does not read is also one they
+  cannot name when they save either.
 
 - **A row is signed only by the step of its circuit, with the proof that
   step asks.** A second way to sign, which the app no longer used, asked a
