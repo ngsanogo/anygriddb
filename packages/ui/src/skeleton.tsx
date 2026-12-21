@@ -6,12 +6,12 @@ import { useUiText } from "./text";
 const LOADING_DELAY_MS = 150;
 
 /**
- * Where a page or a panel is waiting for its content. Nothing is drawn
- * for the first 150 ms, so that a quick answer does not flash; then the
- * shape of what is coming (`children`, made of `Skeleton`), at its size,
- * so that nothing moves when it arrives. A screen reader is told once
- * that it loads. A spinner stays for a button at work and for the app's
- * very first load.
+ * Where a page or a panel is waiting for its content. The shape of what is
+ * coming (`children`, made of `Skeleton`) takes its room at once, at its
+ * size, so that nothing under it moves when it arrives; it stays unseen for
+ * the first 150 ms, so that a quick answer does not flash it. A screen
+ * reader is told once that it loads. A spinner stays for a button at work
+ * and for the app's very first load.
  */
 export function Loading(props: {
   children: ReactNode;
@@ -36,7 +36,11 @@ export function Loading(props: {
       aria-busy="true"
       className={props.className}
     >
-      {shown ? props.children : null}
+      {/* Unseen, not absent: a section that drew nothing grew when its
+          answer came, and pushed down every section under it. */}
+      <div className={cn("contents", !shown && "invisible")}>
+        {props.children}
+      </div>
     </div>
   );
 }

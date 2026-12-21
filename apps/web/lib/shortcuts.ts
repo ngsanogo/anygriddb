@@ -35,6 +35,8 @@ export function useShortcuts() {
   return {
     data: list.data,
     error: list.error,
+    /** On its way for the first time (`useDrawnTogether`). */
+    isLoading: list.isLoading,
     pinnedBases,
     pinnedTables,
     setPinned,

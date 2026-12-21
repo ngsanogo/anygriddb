@@ -41,6 +41,7 @@ import { useRememberedSearch } from "../lib/remembered-search";
 import { AuthPage } from "../components/auth/auth-page";
 import { InBase } from "../components/shell/in-base";
 import { NotFound } from "../components/shell/not-found";
+import { DrawnTogether } from "../components/shell/drawn-together";
 import { notebookFrame } from "../components/shell/notebook-page";
 import { PageCrashed } from "../components/shell/page-crashed";
 import { reportFailure } from "../lib/report-failure";
@@ -695,7 +696,17 @@ const adminRoutes = [
   adminSignInsRoute,
   adminPage("instance", SettingsTab),
   adminPage("instance/identity", IdentityTab),
-  adminPage("instance/health", HealthTab),
+  adminPage(
+    "instance/health",
+    drawing([HealthTab], function Health() {
+      // Six sections, each its own reads: shown once they came.
+      return (
+        <DrawnTogether>
+          <HealthTab />
+        </DrawnTogether>
+      );
+    }),
+  ),
   adminPage("instance/limits", LimitsTab),
   adminLogsRoute,
   adminPage("instance/support", SupportTab),
@@ -891,7 +902,11 @@ const newWorkspaceRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/workspaces/new",
   component: drawing([NewWorkspacePage], function NewWorkspace() {
-    return <NewWorkspacePage />;
+    return (
+      <div className="flex-1 overflow-y-auto">
+        <NewWorkspacePage />
+      </div>
+    );
   }),
 });
 

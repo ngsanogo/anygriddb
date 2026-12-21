@@ -14,6 +14,15 @@ first.
   sight is no longer missing without a sign (Administration's lists, a table
   in a dashboard, the screens' other tables). A colour, a tag or a date in a
   small table keeps one line, where a colour broke one letter a line.
+- Every page of the notebook puts its title at the same place: a page and a
+  wide one (Administration, the API's page, an import) no longer centre two
+  columns of different widths, so a title no longer jumps from one page to
+  the next. The home, a new base, a base's settings, the account and the
+  instance's health show their parts together once they are read, instead of
+  each pushing the others down as it arrives; the trails and the webhooks draw
+  their table where its wait stood. A title typed as one long word breaks
+  instead of widening the page, a page's buttons go under its title on a
+  narrow screen, and a new workspace's page scrolls.
 
 ## 0.31.1 - 2026-12-21
 
