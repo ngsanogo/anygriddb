@@ -200,7 +200,10 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
 
     // And every webhook and automation, which act as their authors.
     await openAdmin(page, "Sharing", "Webhooks and automations");
-    await expect(page.getByRole("heading", { name: "Webhooks" })).toBeVisible();
+    // The section, once its list has come: the page's title holds the word too.
+    await expect(
+      page.getByRole("heading", { name: "Webhooks", exact: true }),
+    ).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
 
     // The trail names who signed up, and who ended the session.
