@@ -23,6 +23,7 @@ import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
+import { adminCell, AdminTableHead } from "./admin-list";
 import { BaseAdminMembers } from "./base-admin-members";
 import { OpenBase } from "./open-base";
 import { BackLink } from "../shell/back-link";
@@ -76,7 +77,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
     },
     (table) => table.id,
   );
-  const head = "px-3 py-2";
+  const head = adminCell();
   return (
     <div className="flex flex-col gap-5">
       {back}
@@ -120,7 +121,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
               className="rounded-sm border border-border"
             >
               <table className="w-full text-sm">
-                <thead className="bg-muted text-left text-xs">
+                <AdminTableHead>
                   <tr>
                     {tableSort.header("name", t`Table`, head)}
                     {tableSort.header(
@@ -142,11 +143,11 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
                       "right",
                     )}
                   </tr>
-                </thead>
+                </AdminTableHead>
                 <tbody>
                   {orderedTables.map((table) => (
                     <tr key={table.id} className="border-t border-border">
-                      <td className="px-3 py-2">
+                      <td className={adminCell()}>
                         {table.name}
                         {table.external ? (
                           <span className="block text-xs text-muted-foreground">
@@ -154,15 +155,21 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
                           </span>
                         ) : null}
                       </td>
-                      <td className="px-3 py-2 text-right text-xs tabular-nums">
+                      <td
+                        className={adminCell("text-right text-xs tabular-nums")}
+                      >
                         {table.estimatedRows === null
                           ? "—"
                           : formatNumber(table.estimatedRows, locale)}
                       </td>
-                      <td className="px-3 py-2 text-right text-xs tabular-nums">
+                      <td
+                        className={adminCell("text-right text-xs tabular-nums")}
+                      >
                         {formatBytes(table.fileBytes)}
                       </td>
-                      <td className="px-3 py-2 text-right text-xs tabular-nums">
+                      <td
+                        className={adminCell("text-right text-xs tabular-nums")}
+                      >
                         {when.day(table.lastActivityAt)}
                       </td>
                     </tr>

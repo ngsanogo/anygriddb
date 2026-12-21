@@ -31,7 +31,14 @@ import { ConfirmDialog } from "../shell/dialogs";
 import { RuledSection } from "../shell/notebook-page";
 import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
-import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
+import {
+  ActionsCell,
+  ActionsHead,
+  adminCell,
+  AdminPager,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
 
 type RecipientMode = "all_active" | "ids";
@@ -276,40 +283,42 @@ export function SupportTab() {
               {accounts.isError ? (
                 <LoadFailed error={accounts.error} part />
               ) : null}
-              <div className="max-h-48 overflow-y-auto rounded-sm border border-border">
-                <ul className="divide-y divide-border text-sm">
-                  {(accounts.data?.users ?? []).map((user) => {
-                    const checked = selected.has(user.id);
-                    return (
-                      <li key={user.id} className="px-2 py-1.5">
-                        <label className="flex items-start gap-2">
-                          <Checkbox
-                            checked={checked}
-                            onChange={(event) => {
-                              setSelected((current) => {
-                                const next = new Map(current);
-                                if (event.target.checked) {
-                                  next.set(user.id, user.email);
-                                } else {
-                                  next.delete(user.id);
-                                }
-                                return next;
-                              });
-                            }}
-                          />
-                          <span>
-                            <span className="block">{user.displayName}</span>
-                            <span className="block text-xs text-muted-foreground">
-                              {user.email}
-                              {user.disabledAt ? ` · ${t`Disabled`}` : ""}
+              {accounts.data ? (
+                <div className="max-h-48 overflow-y-auto rounded-sm border border-border">
+                  <ul className="divide-y divide-border text-sm">
+                    {accounts.data.users.map((user) => {
+                      const checked = selected.has(user.id);
+                      return (
+                        <li key={user.id} className="px-2 py-1.5">
+                          <label className="flex items-start gap-2">
+                            <Checkbox
+                              checked={checked}
+                              onChange={(event) => {
+                                setSelected((current) => {
+                                  const next = new Map(current);
+                                  if (event.target.checked) {
+                                    next.set(user.id, user.email);
+                                  } else {
+                                    next.delete(user.id);
+                                  }
+                                  return next;
+                                });
+                              }}
+                            />
+                            <span>
+                              <span className="block">{user.displayName}</span>
+                              <span className="block text-xs text-muted-foreground">
+                                {user.email}
+                                {user.disabledAt ? ` · ${t`Disabled`}` : ""}
+                              </span>
                             </span>
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
             </div>
           ) : null}
           <div>
@@ -354,70 +363,73 @@ export function SupportTab() {
           </Loading>
         ) : null}
         {jobs.isError ? <LoadFailed error={jobs.error} part /> : null}
-        <AdminTable label={t`Jobs`} tableClassName="text-xs">
-          <AdminTableHead>
-            <tr>
-              {jobSort.header("started", t`Started`, "px-2 py-1.5")}
-              {jobSort.header("person", t`Person`, "px-2 py-1.5")}
-              {jobSort.header("kind", t`Kind`, "px-2 py-1.5")}
-              {jobSort.header("table", t`Table`, "px-2 py-1.5")}
-              {jobSort.header("status", t`Status`, "px-2 py-1.5")}
-              <th className="px-2 py-1.5">
-                <span className="sr-only">{t`Actions`}</span>
-              </th>
-            </tr>
-          </AdminTableHead>
-          <tbody>
-            {jobs.data?.jobs.length === 0 ? (
+        {jobs.data ? (
+          <AdminTable label={t`Jobs`} tableClassName="text-xs">
+            <AdminTableHead>
               <tr>
-                <td colSpan={6} className="px-2 py-3 text-muted-foreground">
-                  {status
-                    ? t`No job with this status.`
-                    : t`No job yet. Imports, exports, and copies of tables and bases show here as people start them.`}
-                </td>
+                {jobSort.header("started", t`Started`, adminCell())}
+                {jobSort.header("person", t`Person`, adminCell())}
+                {jobSort.header("kind", t`Kind`, adminCell())}
+                {jobSort.header("table", t`Table`, adminCell())}
+                {jobSort.header("status", t`Status`, adminCell())}
+                <ActionsHead />
               </tr>
-            ) : null}
-            {jobRows.map((job) => (
-              <tr key={job.id} className="border-t border-border">
-                <td className="px-2 py-1.5 whitespace-nowrap">
-                  {date(job.createdAt)}
-                </td>
-                <td className="px-2 py-1.5">{job.userName ?? "—"}</td>
-                <td className="px-2 py-1.5">{kindLabel(job.kind)}</td>
-                <td className="px-2 py-1.5">{job.tableName ?? "—"}</td>
-                <td className="px-2 py-1.5">
-                  {statusLabel(job.status)}
-                  {job.status === "running" && job.total ? (
-                    <span className="text-muted-foreground tabular-nums">
-                      {" "}
-                      · {job.done}/{job.total}
-                    </span>
-                  ) : null}
-                  {job.status === "failed" ? (
-                    <span className="mt-0.5 block text-muted-foreground">
-                      {jobError(job)}
-                    </span>
-                  ) : null}
-                </td>
-                <td className="px-2 py-1.5 text-right">
-                  {job.status === "queued" || job.status === "running" ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        void run(() =>
-                          trpc.admin.cancelJob.mutate({ jobId: job.id }),
-                        )
-                      }
-                    >
-                      {t`Cancel`}
-                    </Button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </AdminTable>
+            </AdminTableHead>
+            <tbody>
+              {jobs.data.jobs.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className={adminCell("py-3 text-muted-foreground")}
+                  >
+                    {status
+                      ? t`No job with this status.`
+                      : t`No job yet. Imports, exports, and copies of tables and bases show here as people start them.`}
+                  </td>
+                </tr>
+              ) : null}
+              {jobRows.map((job) => (
+                <tr key={job.id} className="border-t border-border">
+                  <td className={adminCell("whitespace-nowrap")}>
+                    {date(job.createdAt)}
+                  </td>
+                  <td className={adminCell()}>{job.userName ?? "—"}</td>
+                  <td className={adminCell()}>{kindLabel(job.kind)}</td>
+                  <td className={adminCell()}>{job.tableName ?? "—"}</td>
+                  <td className={adminCell()}>
+                    {statusLabel(job.status)}
+                    {job.status === "running" && job.total ? (
+                      <span className="text-muted-foreground tabular-nums">
+                        {" "}
+                        · {job.done}/{job.total}
+                      </span>
+                    ) : null}
+                    {job.status === "failed" ? (
+                      <span className="mt-0.5 block text-muted-foreground">
+                        {jobError(job)}
+                      </span>
+                    ) : null}
+                  </td>
+                  <ActionsCell>
+                    {job.status === "queued" || job.status === "running" ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          void run(() =>
+                            trpc.admin.cancelJob.mutate({ jobId: job.id }),
+                          )
+                        }
+                      >
+                        {t`Cancel`}
+                      </Button>
+                    ) : null}
+                  </ActionsCell>
+                </tr>
+              ))}
+            </tbody>
+          </AdminTable>
+        ) : null}
         {(jobs.data?.total ?? 0) > 0 ? (
           <AdminPager
             total={jobs.data?.total ?? 0}
@@ -456,7 +468,7 @@ export function SupportTab() {
         {deliveries.isError ? (
           <LoadFailed error={deliveries.error} part />
         ) : null}
-        {deliveries.data?.deliveries.length === 0 ? (
+        {!deliveries.data ? null : deliveries.data.deliveries.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t`No delivery has failed. A webhook's or a notification channel's delivery shows here once it gives up after its retries, with the error it got.`}
           </p>
@@ -468,27 +480,21 @@ export function SupportTab() {
             >
               <AdminTableHead>
                 <tr>
-                  {deliverySort.header("date", t`Date`, "px-2 py-1.5")}
-                  {deliverySort.header(
-                    "destination",
-                    t`Sent to`,
-                    "px-2 py-1.5",
-                  )}
-                  {deliverySort.header("event", t`Event`, "px-2 py-1.5")}
-                  {deliverySort.header("attempts", t`Attempts`, "px-2 py-1.5")}
-                  {deliverySort.header("error", t`Error`, "px-2 py-1.5")}
-                  <th className="px-2 py-1.5">
-                    <span className="sr-only">{t`Actions`}</span>
-                  </th>
+                  {deliverySort.header("date", t`Date`, adminCell())}
+                  {deliverySort.header("destination", t`Sent to`, adminCell())}
+                  {deliverySort.header("event", t`Event`, adminCell())}
+                  {deliverySort.header("attempts", t`Attempts`, adminCell())}
+                  {deliverySort.header("error", t`Error`, adminCell())}
+                  <ActionsHead />
                 </tr>
               </AdminTableHead>
               <tbody>
                 {deliveryRows.map((delivery) => (
                   <tr key={delivery.id} className="border-t border-border">
-                    <td className="px-2 py-1.5 whitespace-nowrap">
+                    <td className={adminCell("whitespace-nowrap")}>
                       {date(delivery.createdAt)}
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className={adminCell()}>
                       {delivery.name ?? delivery.host ?? "—"}
                       <span className="block text-muted-foreground">
                         {delivery.origin === "webhook"
@@ -501,14 +507,14 @@ export function SupportTab() {
                           : null}
                       </span>
                     </td>
-                    <td className="px-2 py-1.5 font-mono">{delivery.event}</td>
-                    <td className="px-2 py-1.5 tabular-nums">
+                    <td className={adminCell("font-mono")}>{delivery.event}</td>
+                    <td className={adminCell("tabular-nums")}>
                       {delivery.attempts}
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className={adminCell()}>
                       {delivery.error ? errorText(delivery.error) : "—"}
                     </td>
-                    <td className="px-2 py-1.5 text-right">
+                    <ActionsCell>
                       {delivery.retryable ? (
                         <Button
                           size="sm"
@@ -526,13 +532,13 @@ export function SupportTab() {
                           {t`Try again`}
                         </Button>
                       ) : null}
-                    </td>
+                    </ActionsCell>
                   </tr>
                 ))}
               </tbody>
             </AdminTable>
             <AdminPager
-              total={deliveries.data?.total ?? 0}
+              total={deliveries.data.total}
               offset={deliveriesPage.offset}
               pageSize={pageSize}
               onPageSize={setPageSize}

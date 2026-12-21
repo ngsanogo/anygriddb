@@ -8,7 +8,13 @@ import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
-import { AdminTable, AdminTableHead } from "./admin-list";
+import {
+  ActionsCell,
+  ActionsHead,
+  adminCell,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 
 type Relaxation = RouterOutputs["admin"]["relaxations"]["list"][number];
 
@@ -78,24 +84,24 @@ export function RelaxationsPage() {
         <AdminTable label={t`Relaxed requirements`}>
           <AdminTableHead>
             <tr>
-              <th className="px-3 py-2 text-left">{t`Requirement`}</th>
-              <th className="px-3 py-2 text-left">{t`Relaxed for`}</th>
-              <th className="px-3 py-2 text-left">{t`Relaxed by`}</th>
-              <th className="px-3 py-2 text-left">{t`Since`}</th>
-              <th className="px-3 py-2 text-right">
-                <span className="sr-only">{t`Actions`}</span>
-              </th>
+              <th className={adminCell("text-left")}>{t`Requirement`}</th>
+              <th className={adminCell("text-left")}>{t`Relaxed for`}</th>
+              <th className={adminCell("text-left")}>{t`Relaxed by`}</th>
+              <th className={adminCell("text-left")}>{t`Since`}</th>
+              <ActionsHead />
             </tr>
           </AdminTableHead>
           <tbody>
             {operator.data.proxyPlaintext ? (
               <tr className="border-t border-border">
-                <th scope="row" className="px-3 py-2 text-left font-medium">
+                <th scope="row" className={adminCell("text-left font-medium")}>
                   {t`Its proxy forwards without TLS`}
                 </th>
-                <td className="px-3 py-2">{t`The instance`}</td>
-                <td className="px-3 py-2">{t`The operator, in the environment`}</td>
-                <td className="px-3 py-2">—</td>
+                <td className={adminCell()}>{t`The instance`}</td>
+                <td
+                  className={adminCell()}
+                >{t`The operator, in the environment`}</td>
+                <td className={adminCell()}>—</td>
                 <td />
               </tr>
             ) : null}
@@ -104,19 +110,19 @@ export function RelaxationsPage() {
                 key={`${relaxation.key}:${relaxation.source?.id ?? ""}`}
                 className="border-t border-border"
               >
-                <th scope="row" className="px-3 py-2 text-left font-medium">
+                <th scope="row" className={adminCell("text-left font-medium")}>
                   {words.what[relaxation.key]}
                 </th>
-                <td className="px-3 py-2">
+                <td className={adminCell()}>
                   {relaxation.source?.name ?? t`The instance`}
                 </td>
-                <td className="px-3 py-2">
+                <td className={adminCell()}>
                   {relaxation.enabledBy?.name ?? t`A deleted account`}
                 </td>
-                <td className="px-3 py-2 tabular-nums">
+                <td className={adminCell("tabular-nums")}>
                   {when.instant(relaxation.enabledAt)}
                 </td>
-                <td className="px-3 py-2 text-right whitespace-nowrap">
+                <ActionsCell>
                   <Button
                     size="xs"
                     variant="outline"
@@ -124,7 +130,7 @@ export function RelaxationsPage() {
                   >
                     {t`Return to strict`}
                   </Button>
-                </td>
+                </ActionsCell>
               </tr>
             ))}
           </tbody>

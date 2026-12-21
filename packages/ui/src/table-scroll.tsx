@@ -25,7 +25,8 @@ export function hiddenSides(box: {
  * A table that may be wider than its place: it scrolls here, by pointer
  * and by keyboard, and the page does not. The region is named, and takes
  * Tab so the arrows can read it to its end. A side that hides columns is
- * shaded, so that a table cut at the edge says it goes on.
+ * shaded, so that a table cut at the edge says it goes on; a system's
+ * contrast theme draws no gradient, and gets a dashed edge there instead.
  */
 export function TableScroll({
   label,
@@ -102,14 +103,14 @@ export function TableScroll({
         <span
           aria-hidden
           data-hidden-side="left"
-          className="pointer-events-none absolute inset-y-0 left-0 z-mark w-4 bg-linear-to-r from-foreground/15 to-transparent"
+          className="pointer-events-none absolute inset-y-0 left-0 z-mark w-4 bg-linear-to-r from-foreground/15 to-transparent forced-colors:border-l-2 forced-colors:border-dashed"
         />
       ) : null}
       {sides.right ? (
         <span
           aria-hidden
           data-hidden-side="right"
-          className="pointer-events-none absolute inset-y-0 z-mark w-4 bg-linear-to-l from-foreground/15 to-transparent"
+          className="pointer-events-none absolute inset-y-0 z-mark w-4 bg-linear-to-l from-foreground/15 to-transparent forced-colors:border-r-2 forced-colors:border-dashed"
           style={{ right: sides.end }}
         />
       ) : null}

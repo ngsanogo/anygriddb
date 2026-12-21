@@ -12,7 +12,14 @@ import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
-import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
+import {
+  ActionsCell,
+  ActionsHead,
+  adminCell,
+  AdminPager,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 import {
   lastAdminPage,
   useAdminPage,
@@ -118,18 +125,16 @@ export function SessionsTab() {
           <AdminTable label={t`Sessions`}>
             <AdminTableHead>
               <tr>
-                {columns.header("account", t`Account`, "px-3 py-2")}
-                {columns.header("signedIn", t`Signed in`, "px-3 py-2")}
-                {columns.header("ends", t`Ends if idle`, "px-3 py-2")}
-                <th className="px-3 py-2">
-                  <span className="sr-only">{t`Actions`}</span>
-                </th>
+                {columns.header("account", t`Account`, adminCell())}
+                {columns.header("signedIn", t`Signed in`, adminCell())}
+                {columns.header("ends", t`Ends if idle`, adminCell())}
+                <ActionsHead />
               </tr>
             </AdminTableHead>
             <tbody>
               {list.map((session) => (
                 <tr key={session.id} className="border-t border-border">
-                  <td className="px-3 py-2">
+                  <td className={adminCell()}>
                     <p className="font-medium">
                       {session.displayName}
                       {session.isAdmin ? (
@@ -142,13 +147,13 @@ export function SessionsTab() {
                       {session.email}
                     </p>
                   </td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className={adminCell("text-xs")}>
                     {date(session.createdAt)}
                   </td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className={adminCell("text-xs")}>
                     {date(session.expiresAt)}
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <ActionsCell>
                     {session.mine ? (
                       <span className="text-xs text-muted-foreground">
                         {t`You`}
@@ -175,7 +180,7 @@ export function SessionsTab() {
                         {t({ message: "End", context: "a session" })}
                       </Button>
                     )}
-                  </td>
+                  </ActionsCell>
                 </tr>
               ))}
             </tbody>

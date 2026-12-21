@@ -6,7 +6,6 @@ import {
   notice,
   SkeletonRows,
   SkeletonText,
-  TableScroll,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, RefreshCw, XCircle } from "lucide-react";
@@ -15,6 +14,7 @@ import { toast } from "sonner";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
+import { adminCell, AdminTable, AdminTableHead } from "./admin-list";
 import { AlertsSection } from "./alerts-section";
 import { useFormatBytes } from "../../lib/format-bytes";
 import type { MessageDescriptor } from "@lingui/core";
@@ -526,43 +526,51 @@ function SourceLoadSection({
         </p>
       ) : null}
       {load && load.sources.length > 0 ? (
-        <TableScroll label={t`Load by source`}>
-          <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-border text-xs text-muted-foreground">
-                <th className="py-1 pr-3 font-medium">{t`Source`}</th>
-                <th className="py-1 pr-3 font-medium tabular-nums">{t`Ops`}</th>
-                <th className="py-1 pr-3 font-medium tabular-nums">
-                  {t`Errors`}
-                </th>
-                <th className="py-1 pr-3 font-medium tabular-nums">
-                  {t`Timeouts`}
-                </th>
-                <th className="py-1 pr-3 font-medium tabular-nums">{t`Slow`}</th>
-                <th className="py-1 font-medium tabular-nums">{t`Avg ms`}</th>
+        <AdminTable label={t`Load by source`} tableClassName="min-w-[32rem]">
+          <AdminTableHead>
+            <tr>
+              <th className={adminCell("font-medium")}>{t`Source`}</th>
+              <th className={adminCell("text-right font-medium")}>{t`Ops`}</th>
+              <th className={adminCell("text-right font-medium")}>
+                {t`Errors`}
+              </th>
+              <th className={adminCell("text-right font-medium")}>
+                {t`Timeouts`}
+              </th>
+              <th className={adminCell("text-right font-medium")}>{t`Slow`}</th>
+              <th
+                className={adminCell("text-right font-medium")}
+              >{t`Avg ms`}</th>
+            </tr>
+          </AdminTableHead>
+          <tbody>
+            {load.sources.map((row) => (
+              <tr key={row.sourceId} className="border-t border-border">
+                <td className={adminCell()}>
+                  <span className="font-medium">{row.name}</span>
+                  <span className="ml-1 text-xs text-muted-foreground">
+                    {row.engine}
+                  </span>
+                </td>
+                <td className={adminCell("text-right tabular-nums")}>
+                  {row.ops}
+                </td>
+                <td className={adminCell("text-right tabular-nums")}>
+                  {row.errors}
+                </td>
+                <td className={adminCell("text-right tabular-nums")}>
+                  {row.timeouts}
+                </td>
+                <td className={adminCell("text-right tabular-nums")}>
+                  {row.slow}
+                </td>
+                <td className={adminCell("text-right tabular-nums")}>
+                  {row.ops > 0 ? Math.round(row.totalMs / row.ops) : 0}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {load.sources.map((row) => (
-                <tr key={row.sourceId} className="border-b border-border/60">
-                  <td className="py-1.5 pr-3">
-                    <span className="font-medium">{row.name}</span>
-                    <span className="ml-1 text-xs text-muted-foreground">
-                      {row.engine}
-                    </span>
-                  </td>
-                  <td className="py-1.5 pr-3 tabular-nums">{row.ops}</td>
-                  <td className="py-1.5 pr-3 tabular-nums">{row.errors}</td>
-                  <td className="py-1.5 pr-3 tabular-nums">{row.timeouts}</td>
-                  <td className="py-1.5 pr-3 tabular-nums">{row.slow}</td>
-                  <td className="py-1.5 tabular-nums">
-                    {row.ops > 0 ? Math.round(row.totalMs / row.ops) : 0}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroll>
+            ))}
+          </tbody>
+        </AdminTable>
       ) : null}
       <p className="mt-2 text-xs text-muted-foreground">
         {t`Slow means one second or more. Figures come from every process writing to the database, not from Prometheus.`}

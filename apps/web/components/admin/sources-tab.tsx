@@ -45,6 +45,7 @@ import { LoadFailed } from "../shell/load-failed";
 import {
   ActionsCell,
   ActionsHead,
+  adminCell,
   AdminPager,
   AdminTable,
   AdminTableHead,
@@ -285,20 +286,20 @@ export function SourcesTab() {
           <AdminTable label={t`Sources`}>
             <AdminTableHead className="text-muted-foreground">
               <tr>
-                {columns.header("name", t`Name`, "px-3 py-2")}
-                {columns.header("address", t`Address`, "px-3 py-2")}
-                {columns.header("account", t`Account`, "px-3 py-2")}
-                {columns.header("schema", t`Side schema`, "px-3 py-2")}
-                {columns.header("version", t`Version`, "px-3 py-2")}
-                {columns.header("replica", t`Replica`, "px-3 py-2")}
-                {columns.header("checked", t`Checked`, "px-3 py-2")}
+                {columns.header("name", t`Name`, adminCell())}
+                {columns.header("address", t`Address`, adminCell())}
+                {columns.header("account", t`Account`, adminCell())}
+                {columns.header("schema", t`Side schema`, adminCell())}
+                {columns.header("version", t`Version`, adminCell())}
+                {columns.header("replica", t`Replica`, adminCell())}
+                {columns.header("checked", t`Checked`, adminCell())}
                 <ActionsHead />
               </tr>
             </AdminTableHead>
             <tbody>
               {pageSources.map((source) => (
                 <tr key={source.id} className="border-t border-border">
-                  <td className="px-3 py-2 font-medium">
+                  <td className={adminCell("font-medium")}>
                     <span className="flex items-center gap-1.5">
                       <EngineMark engine={source.engine} className="h-4 w-4" />
                       {source.name}
@@ -316,21 +317,21 @@ export function SourcesTab() {
                       ) : null}
                     </span>
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs">
+                  <td className={adminCell("font-mono text-xs")}>
                     {source.host}:{source.port}/{source.database}
                   </td>
-                  <td className="px-3 py-2">{source.username}</td>
-                  <td className="px-3 py-2 font-mono text-xs">
+                  <td className={adminCell()}>{source.username}</td>
+                  <td className={adminCell("font-mono text-xs")}>
                     {source.sideSchema ? (
                       source.sideSchema
                     ) : (
                       <span className="text-muted-foreground">{t`Not set`}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className={adminCell()}>
                     {shortVersion(source.serverVersion)}
                   </td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className={adminCell("text-xs")}>
                     {source.replicaHost ? (
                       <span className="font-mono">
                         {source.replicaHost}:{source.replicaPort}/
@@ -343,7 +344,7 @@ export function SourcesTab() {
                       <span className="text-muted-foreground">{t`None`}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className={adminCell()}>
                     {source.checkedAt ? when.instant(source.checkedAt) : "—"}
                   </td>
                   <ActionsCell>
@@ -1208,21 +1209,21 @@ function SourceColumns({ columns }: { columns: SourceTableItem["columns"] }) {
   return (
     <TableScroll label={t`Columns`}>
       <table className="w-full border-t border-border text-xs">
-        <thead className="bg-muted text-left text-muted-foreground">
+        <AdminTableHead>
           <tr>
-            {sorting.header("name", t`Column`, "px-3 py-1")}
-            {sorting.header("type", t`Source type`, "px-3 py-1")}
-            {sorting.header("field", t`Field`, "px-3 py-1")}
+            {sorting.header("name", t`Column`, adminCell())}
+            {sorting.header("type", t`Source type`, adminCell())}
+            {sorting.header("field", t`Field`, adminCell())}
           </tr>
-        </thead>
+        </AdminTableHead>
         <tbody>
           {rows.map((column) => (
             <tr key={column.name} className="border-t border-border">
-              <td className="px-3 py-1 font-mono">{column.name}</td>
-              <td className="px-3 py-1 font-mono text-muted-foreground">
+              <td className={adminCell("font-mono")}>{column.name}</td>
+              <td className={adminCell("font-mono text-muted-foreground")}>
                 {column.type}
               </td>
-              <td className="px-3 py-1">
+              <td className={adminCell()}>
                 {t(
                   FIELD_LABELS[column.field.fieldType] ??
                     raw(column.field.fieldType),

@@ -9,7 +9,14 @@ import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
-import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
+import {
+  ActionsCell,
+  ActionsHead,
+  adminCell,
+  AdminPager,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
 
 type Access = RouterOutputs["admin"]["access"]["list"]["accesses"][number];
@@ -93,20 +100,18 @@ export function AccessesTab() {
           <AdminTable label={t`Access without sign-in`}>
             <AdminTableHead>
               <tr>
-                {columns.header("what", t`What`, "px-3 py-2")}
-                {columns.header("reach", t`Reaches`, "px-3 py-2")}
-                {columns.header("author", t`Made by`, "px-3 py-2")}
-                {columns.header("created", t`Created`, "px-3 py-2")}
-                {columns.header("state", t`State`, "px-3 py-2")}
-                <th className="px-3 py-2">
-                  <span className="sr-only">{t`Actions`}</span>
-                </th>
+                {columns.header("what", t`What`, adminCell())}
+                {columns.header("reach", t`Reaches`, adminCell())}
+                {columns.header("author", t`Made by`, adminCell())}
+                {columns.header("created", t`Created`, adminCell())}
+                {columns.header("state", t`State`, adminCell())}
+                <ActionsHead />
               </tr>
             </AdminTableHead>
             <tbody>
               {accesses.map((access) => (
                 <tr key={access.id} className="border-t border-border">
-                  <td className="px-3 py-2">
+                  <td className={adminCell()}>
                     <p className="font-medium">{kindLabel(access.kind)}</p>
                     <p className="text-xs text-muted-foreground">
                       {[
@@ -122,7 +127,7 @@ export function AccessesTab() {
                         .join(" · ")}
                     </p>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className={adminCell()}>
                     <p>{reachLabel(access)}</p>
                     {access.base && (access.view || access.automation) ? (
                       <p className="text-xs text-muted-foreground">
@@ -130,8 +135,8 @@ export function AccessesTab() {
                       </p>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2 text-xs">{access.author}</td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className={adminCell("text-xs")}>{access.author}</td>
+                  <td className={adminCell("text-xs")}>
                     <p>{date(access.createdAt)}</p>
                     <p className="text-muted-foreground">
                       {access.lastUsedAt
@@ -140,15 +145,14 @@ export function AccessesTab() {
                     </p>
                   </td>
                   <td
-                    className={
-                      access.state === "suspended"
-                        ? "px-3 py-2 text-xs text-warning"
-                        : "px-3 py-2 text-xs"
-                    }
+                    className={adminCell(
+                      "text-xs",
+                      access.state === "suspended" && "text-warning",
+                    )}
                   >
                     {stateLabel(access)}
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <ActionsCell>
                     {access.state === "revoked" ? null : (
                       <Button
                         size="sm"
@@ -159,7 +163,7 @@ export function AccessesTab() {
                         {t`Revoke`}
                       </Button>
                     )}
-                  </td>
+                  </ActionsCell>
                 </tr>
               ))}
             </tbody>

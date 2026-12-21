@@ -1,18 +1,9 @@
-import {
-  Button,
-  Input,
-  Label,
-  Loading,
-  SkeletonSections,
-  TableScroll,
-} from "@anygriddb/ui";
+import { Button, Input, Label, Loading, SkeletonSections } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { Copy, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useCopy } from "../../lib/clipboard";
 import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
 import { useSubmitGuard } from "../../lib/submit-guard";
@@ -20,10 +11,8 @@ import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
-import { sortRows } from "../../lib/sort-rows";
-import { useWhen } from "../../lib/i18n";
-import { useColumnSort } from "../sort-header";
 import { CopyField } from "./copy-field";
+import { TokenList } from "./token-list";
 
 /**
  * Provisioning by an identity provider (SCIM 2.0): its address, the tokens
@@ -31,8 +20,6 @@ import { CopyField } from "./copy-field";
  */
 export function ScimTab() {
   const { t } = useLingui();
-  const date = useWhen().instant;
-  const copy = useCopy();
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
@@ -46,9 +33,6 @@ export function ScimTab() {
   const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(
     null,
   );
-  const columns = useColumnSort<
-    "name" | "by" | "created" | "expires" | "used"
-  >();
 
   const refresh = () =>
     queryClient.invalidateQueries({
@@ -65,18 +49,6 @@ export function ScimTab() {
       </Loading>
     );
   const { url, tokens: listedTokens, groups } = settings.data;
-  const tokens = sortRows(
-    listedTokens,
-    columns.sort,
-    (token, key) => {
-      if (key === "name") return token.name;
-      if (key === "by") return token.createdBy;
-      if (key === "created") return token.createdAt;
-      if (key === "expires") return token.expiresAt;
-      return token.lastUsedAt;
-    },
-    (token) => token.id,
-  );
   return (
     <div className="flex max-w-3xl flex-col gap-4 text-sm">
       <RuledSection
@@ -96,94 +68,13 @@ export function ScimTab() {
         title={t`Tokens`}
         description={t`A token acts with the rights of the administrator who made it, and stops working if they are no longer an administrator.`}
       >
-        {fresh ? (
-          <div className="flex flex-col gap-2 rounded-md border border-primary/40 bg-primary/5 p-3">
-            <p>{t`Copy this token now: it will not be shown again.`}</p>
-            <div className="flex gap-2">
-              <Input
-                readOnly
-                aria-label={t`New token`}
-                value={fresh}
-                onFocus={(event) => event.target.select()}
-              />
-              <Button
-                size="icon"
-                variant="outline"
-                aria-label={t`Copy the token`}
-                onClick={() => copy(fresh, t`Token copied`)}
-              >
-                <Copy className="h-4 w-4" aria-hidden />
-              </Button>
-            </div>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="self-start"
-              onClick={() => setFresh(null)}
-            >
-              {t`It's copied`}
-            </Button>
-          </div>
-        ) : null}
-        {tokens.length > 0 ? (
-          <TableScroll label={t`Tokens`}>
-            <table className="w-full text-left">
-              <thead className="bg-muted text-xs">
-                <tr>
-                  {columns.header("name", t`Name`)}
-                  {columns.header("by", t`Created by`)}
-                  {columns.header("created", t`Created`)}
-                  {columns.header("expires", t`Expires`)}
-                  {columns.header("used", t`Last used`)}
-                  <th className="px-2 py-1.5" />
-                </tr>
-              </thead>
-              <tbody>
-                {tokens.map((token) => (
-                  <tr key={token.id} className="border-t border-border">
-                    <td className="px-2 py-1.5 font-medium">{token.name}</td>
-                    <td className="px-2 py-1.5">
-                      {token.createdBy}
-                      {token.active ? null : (
-                        <span className="ml-1 text-xs text-danger">
-                          {t`(inactive: no longer an administrator)`}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-2 py-1.5 text-xs">
-                      {date(token.createdAt)}
-                    </td>
-                    <td className="px-2 py-1.5 text-xs">
-                      {date(token.expiresAt)}
-                      {new Date(token.expiresAt) <= new Date() ? (
-                        <span className="ml-1 text-danger">{t`(expired)`}</span>
-                      ) : null}
-                    </td>
-                    <td className="px-2 py-1.5 text-xs">
-                      {date(token.lastUsedAt)}
-                    </td>
-                    <td className="px-2 py-1.5 text-right">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={t`Revoke the token ${{ name: token.name }}`}
-                        onClick={() =>
-                          setRevoking({ id: token.id, name: token.name })
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {t`No token yet. Create one below and give it to your identity provider, which adds and updates accounts and groups with it.`}
-          </p>
-        )}
+        <TokenList
+          tokens={listedTokens}
+          fresh={fresh}
+          onFreshSeen={() => setFresh(null)}
+          empty={t`No token yet. Create one below and give it to your identity provider, which adds and updates accounts and groups with it.`}
+          onRevoke={(token) => setRevoking({ id: token.id, name: token.name })}
+        />
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={(event) => {

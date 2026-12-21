@@ -5,7 +5,6 @@
  */
 import {
   Button,
-  cn,
   Dialog,
   DialogContent,
   DropdownMenu,
@@ -28,6 +27,7 @@ import { LoadFailed } from "../shell/load-failed";
 import {
   ActionsCell,
   ActionsHead,
+  adminCell,
   AdminTable,
   AdminTableHead,
 } from "./admin-list";
@@ -119,10 +119,10 @@ export function ChannelTable(props: {
         <AdminTable label={t`Channels and heartbeats`}>
           <AdminTableHead>
             <tr>
-              <th className="px-3 py-2 font-medium">{t`Name`}</th>
-              <th className="px-3 py-2 font-medium">{t`State`}</th>
-              <th className="px-3 py-2 font-medium">{t`Last delivery`}</th>
-              <th className="px-3 py-2 font-medium">{t`Watches`}</th>
+              <th className={adminCell("font-medium")}>{t`Name`}</th>
+              <th className={adminCell("font-medium")}>{t`State`}</th>
+              <th className={adminCell("font-medium")}>{t`Last delivery`}</th>
+              <th className={adminCell("font-medium")}>{t`Watches`}</th>
               <ActionsHead />
             </tr>
           </AdminTableHead>
@@ -142,7 +142,7 @@ export function ChannelTable(props: {
               return (
                 <Fragment key={row.id}>
                   <tr className="border-t border-border">
-                    <td className="px-3 py-2">
+                    <td className={adminCell()}>
                       {row.name}
                       <span className="block text-xs text-muted-foreground">
                         {providerLabel(
@@ -152,8 +152,7 @@ export function ChannelTable(props: {
                       </span>
                     </td>
                     <td
-                      className={cn(
-                        "px-3 py-2",
+                      className={adminCell(
                         row.status === "error" && "text-danger",
                       )}
                     >
@@ -164,12 +163,15 @@ export function ChannelTable(props: {
                         </span>
                       ) : null}
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
+                    <td className={adminCell("whitespace-nowrap")}>
                       {row.lastDeliveryAt
                         ? when.instant(row.lastDeliveryAt)
                         : t`Never`}
                     </td>
-                    <td className="max-w-56 truncate px-3 py-2" title={watches}>
+                    <td
+                      className={adminCell("max-w-56 truncate")}
+                      title={watches}
+                    >
                       {watches}
                     </td>
                     <ActionsCell>
@@ -228,7 +230,7 @@ export function ChannelTable(props: {
                   </tr>
                   {tested?.id === row.id ? (
                     <tr>
-                      <td colSpan={5} className="px-3 pb-2">
+                      <td colSpan={5} className={adminCell("pb-2")}>
                         {/* As wide as the page shows, not as the table is. */}
                         <p
                           role="status"
@@ -323,29 +325,31 @@ function DeliveriesDialog(props: {
         {history.data?.length ? (
           <TableScroll label={t`Delivery log`} both className="max-h-[56vh]">
             <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-muted text-left">
+              <AdminTableHead>
                 <tr>
-                  <th className="px-2 py-1">{t`When`}</th>
-                  <th className="px-2 py-1">{t`Event`}</th>
-                  <th className="px-2 py-1">{t`State`}</th>
-                  <th className="px-2 py-1">{t`Attempts`}</th>
-                  <th className="px-2 py-1">{t`Error`}</th>
+                  <th className={adminCell()}>{t`When`}</th>
+                  <th className={adminCell()}>{t`Event`}</th>
+                  <th className={adminCell()}>{t`State`}</th>
+                  <th className={adminCell()}>{t`Attempts`}</th>
+                  <th className={adminCell()}>{t`Error`}</th>
                 </tr>
-              </thead>
+              </AdminTableHead>
               <tbody>
                 {history.data.map((row) => (
                   <tr key={row.id} className="border-t border-border">
-                    <td className="px-2 py-1 whitespace-nowrap">
+                    <td className={adminCell("whitespace-nowrap")}>
                       {when.instant(row.createdAt)}
                     </td>
-                    <td className="px-2 py-1">
+                    <td className={adminCell()}>
                       {row.event.startsWith("heartbeat.")
                         ? `${props.scheduleLabel(row.subject)} · ${eventLabel(row.event)}`
                         : eventLabel(row.event)}
                     </td>
-                    <td className="px-2 py-1">{stateLabel(row)}</td>
-                    <td className="px-2 py-1 tabular-nums">{row.attempts}</td>
-                    <td className="px-2 py-1">
+                    <td className={adminCell()}>{stateLabel(row)}</td>
+                    <td className={adminCell("tabular-nums")}>
+                      {row.attempts}
+                    </td>
+                    <td className={adminCell()}>
                       {row.error ? errorText(row.error) : ""}
                     </td>
                   </tr>

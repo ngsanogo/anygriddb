@@ -21,7 +21,12 @@ import { useTrashDays } from "../../lib/trash";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { useColumnSort } from "../sort-header";
 import { useReadsAll } from "./admin-access";
-import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
+import {
+  adminCell,
+  AdminPager,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
 import { LoadFailed } from "../shell/load-failed";
 
@@ -134,22 +139,22 @@ export function BasesTab(props: {
           <AdminTable label={t`Bases`}>
             <AdminTableHead>
               <tr>
-                {columns.header("name", t`Base`, "px-3 py-2")}
-                {columns.header("owners", t`Owners`, "px-3 py-2")}
-                {columns.header("members", t`Members`, "px-3 py-2", "right")}
-                {columns.header("tables", t`Tables`, "px-3 py-2", "right")}
-                {columns.header("rows", t`Rows, about`, "px-3 py-2", "right")}
-                {columns.header("files", t`Files`, "px-3 py-2", "right")}
+                {columns.header("name", t`Base`, adminCell())}
+                {columns.header("owners", t`Owners`, adminCell())}
+                {columns.header("members", t`Members`, adminCell(), "right")}
+                {columns.header("tables", t`Tables`, adminCell(), "right")}
+                {columns.header("rows", t`Rows, about`, adminCell(), "right")}
+                {columns.header("files", t`Files`, adminCell(), "right")}
                 {columns.header(
                   "outbound",
                   t`Links and feeds`,
-                  "px-3 py-2",
+                  adminCell(),
                   "right",
                 )}
                 {columns.header(
                   "activity",
                   t`Last activity`,
-                  "px-3 py-2",
+                  adminCell(),
                   "right",
                 )}
               </tr>
@@ -157,7 +162,7 @@ export function BasesTab(props: {
             <tbody>
               {list.map((base) => (
                 <tr key={base.id} className="border-t border-border">
-                  <td className="px-3 py-2 font-medium">
+                  <td className={adminCell("font-medium")}>
                     <Link
                       to="/admin/bases/$baseId"
                       params={{ baseId: base.id }}
@@ -171,25 +176,25 @@ export function BasesTab(props: {
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className={adminCell("text-xs")}>
                     {base.owners.length > 0 ? base.owners.join(", ") : "—"}
                   </td>
-                  <td className="px-3 py-2 text-right text-xs tabular-nums">
+                  <td className={adminCell("text-right text-xs tabular-nums")}>
                     {formatNumber(base.members, locale)}
                   </td>
-                  <td className="px-3 py-2 text-right text-xs tabular-nums">
+                  <td className={adminCell("text-right text-xs tabular-nums")}>
                     {formatNumber(base.tables, locale)}
                   </td>
-                  <td className="px-3 py-2 text-right text-xs tabular-nums">
+                  <td className={adminCell("text-right text-xs tabular-nums")}>
                     {formatNumber(base.estimatedRows, locale)}
                   </td>
-                  <td className="px-3 py-2 text-right text-xs tabular-nums">
+                  <td className={adminCell("text-right text-xs tabular-nums")}>
                     {formatBytes(base.fileBytes)}
                   </td>
-                  <td className="px-3 py-2 text-right text-xs tabular-nums">
+                  <td className={adminCell("text-right text-xs tabular-nums")}>
                     {formatNumber(base.outbound, locale)}
                   </td>
-                  <td className="px-3 py-2 text-right text-xs tabular-nums">
+                  <td className={adminCell("text-right text-xs tabular-nums")}>
                     {when.day(base.lastActivityAt)}
                   </td>
                 </tr>

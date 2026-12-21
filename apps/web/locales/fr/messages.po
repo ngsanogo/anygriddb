@@ -199,13 +199,11 @@ msgstr "(date1, date2, [\"unité\"])"
 msgid "(date1, date2)"
 msgstr "(date1, date2)"
 
-#: components/admin/api-tokens-tab.tsx
-#: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 msgid "(expired)"
 msgstr "(expiré)"
 
-#: components/admin/api-tokens-tab.tsx
-#: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 msgid "(inactive: no longer an administrator)"
 msgstr "(inactif : plus administrateur)"
 
@@ -2748,14 +2746,7 @@ msgstr "Action"
 msgid "actions"
 msgstr "actions"
 
-#: components/admin/accesses-tab.tsx
 #: components/admin/admin-list.tsx
-#: components/admin/api-tokens-tab.tsx
-#: components/admin/invitations-panel.tsx
-#: components/admin/relaxations-tab.tsx
-#: components/admin/sessions-tab.tsx
-#: components/admin/support-tab.tsx
-#: components/admin/webhooks-tab.tsx
 #: components/grid/grid-view.tsx
 #: components/history/earlier.tsx
 #: components/shell/command-palette.tsx
@@ -5395,8 +5386,7 @@ msgstr "Copier la sélection, pour la coller dans n’importe quel tableur."
 msgid "Copy the sign-in address"
 msgstr "Copier l’adresse de connexion"
 
-#: components/admin/api-tokens-tab.tsx
-#: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 msgid "Copy the token"
 msgstr "Copier le jeton"
 
@@ -5404,8 +5394,7 @@ msgstr "Copier le jeton"
 msgid "Copy this address now: it will not be shown again."
 msgstr "Copiez cette adresse maintenant : elle ne sera plus affichée."
 
-#: components/admin/api-tokens-tab.tsx
-#: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 msgid "Copy this token now: it will not be shown again."
 msgstr "Copiez ce jeton maintenant : il ne sera plus affiché."
 
@@ -5555,7 +5544,7 @@ msgstr "a créé"
 #: components/admin/account-page.tsx
 #: components/admin/accounts-tab.tsx
 #: components/admin/oauth-clients-tab.tsx
-#: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 msgid "Created"
 msgstr "Créé le"
 
@@ -5563,8 +5552,7 @@ msgstr "Créé le"
 msgid "Created {when}"
 msgstr "Créée le {when}"
 
-#: components/admin/api-tokens-tab.tsx
-#: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 #: components/fields/field-meta.tsx
 msgid "Created by"
 msgstr "Créé par"
@@ -6978,9 +6966,8 @@ msgstr "Déplier toutes les bases"
 msgid "Expand row"
 msgstr "Développer la ligne"
 
-#: components/admin/api-tokens-tab.tsx
 #: components/admin/invitations-panel.tsx
-#: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 msgid "Expires"
 msgstr "Expire"
 
@@ -8810,8 +8797,7 @@ msgstr "Il cesse de fonctionner dès maintenant, pour qui le détient. Ce qu’i
 msgid "It was deleted, or it belongs to another table."
 msgstr "Elle a été supprimée, ou elle appartient à une autre table."
 
-#: components/admin/api-tokens-tab.tsx
-#: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 msgid "It's copied"
 msgstr "C’est copié"
 
@@ -9157,8 +9143,7 @@ msgstr "Dernière connexion"
 msgid "Last sign-in events"
 msgstr "Derniers événements de connexion"
 
-#: components/admin/api-tokens-tab.tsx
-#: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 msgid "Last used"
 msgstr "Dernier usage"
 
@@ -10087,7 +10072,6 @@ msgstr "Lieux coupés"
 msgid "N days ago"
 msgstr "il y a N jours"
 
-#: components/admin/api-tokens-tab.tsx
 #: components/admin/group-page.tsx
 #: components/admin/groups-tab.tsx
 #: components/admin/identity-tab.tsx
@@ -10097,9 +10081,9 @@ msgstr "il y a N jours"
 #: components/admin/oauth-clients-tab.tsx
 #: components/admin/reviews-tab.tsx
 #: components/admin/roles-tab.tsx
-#: components/admin/scim-tab.tsx
 #: components/admin/source-page.tsx
 #: components/admin/sources-tab.tsx
+#: components/admin/token-list.tsx
 #: components/admin/webhooks-tab.tsx
 #: components/dashboards/dashboard-board.tsx
 #: components/history/earlier.tsx
@@ -10302,8 +10286,7 @@ msgstr "Nouvelle table dans {name}"
 msgid "New team"
 msgstr "Nouvelle équipe"
 
-#: components/admin/api-tokens-tab.tsx
-#: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 msgid "New token"
 msgstr "Nouveau jeton"
 
@@ -13240,8 +13223,7 @@ msgstr "Révoquer l’invitation de {email} ?"
 msgid "Revoke the link created by {name}"
 msgstr "Révoquer le lien créé par {name}"
 
-#: components/admin/api-tokens-tab.tsx
-#: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 msgid "Revoke the token {name}"
 msgstr "Révoquer le jeton {name}"
 
@@ -17969,8 +17951,7 @@ msgstr "La date du jour, dans le fuseau de qui lit."
 msgid "Token"
 msgstr "Jeton"
 
-#: components/admin/api-tokens-tab.tsx
-#: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 msgid "Token copied"
 msgstr "Jeton copié"
 
@@ -17982,6 +17963,7 @@ msgstr "Nom du jeton"
 
 #: components/admin/api-tokens-tab.tsx
 #: components/admin/scim-tab.tsx
+#: components/admin/token-list.tsx
 msgid "Tokens"
 msgstr "Jetons"
 

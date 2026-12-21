@@ -16,7 +16,12 @@ import { toast } from "sonner";
 import { useTRPC } from "../../lib/trpc";
 import { SortHeader } from "../sort-header";
 import { LoadFailed } from "../shell/load-failed";
-import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
+import {
+  adminCell,
+  AdminPager,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
 import { InstantRange } from "./instant-range";
 import {
@@ -110,6 +115,7 @@ export function LogsTab({
       active={sort === key}
       descending={sort === key && descending}
       onSort={() => onSearch((current) => sortLogs(current, key))}
+      className={adminCell()}
     />
   );
   const copy = async (line: LogLine) => {
@@ -218,7 +224,7 @@ export function LogsTab({
                 {header("message", t`Message`)}
                 {header("request", t`Request`)}
                 {header("address", t`Address`)}
-                <th className="px-2 py-1.5">
+                <th className={adminCell()}>
                   <span className="sr-only">{t`Copy`}</span>
                 </th>
               </tr>
@@ -226,7 +232,10 @@ export function LogsTab({
             <tbody>
               {page.lines.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-2 py-3 text-muted-foreground">
+                  <td
+                    colSpan={6}
+                    className={adminCell("py-3 text-muted-foreground")}
+                  >
                     {search.q
                       ? t`No line matches this search.`
                       : search.from || search.to
@@ -247,12 +256,12 @@ export function LogsTab({
                         : undefined,
                   )}
                 >
-                  <td className="px-2 py-1.5 whitespace-nowrap">
+                  <td className={adminCell("whitespace-nowrap")}>
                     {when(line.time)}
                   </td>
                   <td
-                    className={cn(
-                      "px-2 py-1.5 whitespace-nowrap",
+                    className={adminCell(
+                      "whitespace-nowrap",
                       line.level === "error" || line.level === "fatal"
                         ? "font-medium text-danger"
                         : line.level === "warn"
@@ -262,7 +271,7 @@ export function LogsTab({
                   >
                     {levelLabel(line.level)}
                   </td>
-                  <td className="w-1/2 px-2 py-1.5">
+                  <td className={adminCell("w-1/2")}>
                     <span className="font-mono">{line.message}</span>
                     {lineContext(line) ? (
                       <span className="mt-0.5 block text-muted-foreground">
@@ -291,7 +300,7 @@ export function LogsTab({
                       </Fragment>
                     ))}
                   </td>
-                  <td className="min-w-48 px-2 py-1.5 font-mono break-all">
+                  <td className={adminCell("min-w-48 font-mono break-all")}>
                     {line.request
                       ? `${line.request.method} ${line.request.url}`
                       : "—"}
@@ -301,10 +310,10 @@ export function LogsTab({
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-2 py-1.5 font-mono whitespace-nowrap">
+                  <td className={adminCell("font-mono whitespace-nowrap")}>
                     {line.request?.remoteAddress ?? "—"}
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className={adminCell()}>
                     <Button
                       reads
                       size="sm"

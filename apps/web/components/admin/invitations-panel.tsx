@@ -12,7 +12,14 @@ import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
-import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
+import {
+  ActionsCell,
+  ActionsHead,
+  adminCell,
+  AdminPager,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
 
 /**
@@ -84,29 +91,27 @@ export function InvitationsPanel() {
             <AdminTable label={t`Pending invitations`} tableClassName="text-xs">
               <AdminTableHead>
                 <tr>
-                  {columns.header("email", t`Email`, "px-2 py-1.5")}
-                  {columns.header("base", t`Base`, "px-2 py-1.5")}
-                  {columns.header("role", t`Role`, "px-2 py-1.5")}
-                  {columns.header("by", t`Invited by`, "px-2 py-1.5")}
-                  {columns.header("expires", t`Expires`, "px-2 py-1.5")}
-                  <th className="px-2 py-1.5">
-                    <span className="sr-only">{t`Actions`}</span>
-                  </th>
+                  {columns.header("email", t`Email`, adminCell())}
+                  {columns.header("base", t`Base`, adminCell())}
+                  {columns.header("role", t`Role`, adminCell())}
+                  {columns.header("by", t`Invited by`, adminCell())}
+                  {columns.header("expires", t`Expires`, adminCell())}
+                  <ActionsHead />
                 </tr>
               </AdminTableHead>
               <tbody>
                 {pageItems.map((invitation) => (
                   <tr key={invitation.id} className="border-t border-border">
-                    <td className="px-2 py-1.5">{invitation.email}</td>
-                    <td className="px-2 py-1.5">{invitation.baseName}</td>
-                    <td className="px-2 py-1.5">{invitation.role}</td>
-                    <td className="px-2 py-1.5">
+                    <td className={adminCell()}>{invitation.email}</td>
+                    <td className={adminCell()}>{invitation.baseName}</td>
+                    <td className={adminCell()}>{invitation.role}</td>
+                    <td className={adminCell()}>
                       {invitation.invitedByName ?? "—"}
                     </td>
-                    <td className="px-2 py-1.5 whitespace-nowrap">
+                    <td className={adminCell("whitespace-nowrap")}>
                       {date(invitation.expiresAt)}
                     </td>
-                    <td className="px-2 py-1.5 text-right">
+                    <ActionsCell>
                       <div className="flex justify-end gap-1">
                         <Button
                           size="sm"
@@ -151,7 +156,7 @@ export function InvitationsPanel() {
                           {t`Withdraw`}
                         </Button>
                       </div>
-                    </td>
+                    </ActionsCell>
                   </tr>
                 ))}
               </tbody>
