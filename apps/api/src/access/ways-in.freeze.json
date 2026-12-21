@@ -60,6 +60,12 @@
       "base in trash": "403 access_denied",
       "names nothing": "403 access_denied"
     },
+    "administrator acting as the stranger, by session": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
     "disabled author, by session": {
       "live": "401 unauthenticated",
       "table in trash": "401 unauthenticated",
@@ -129,6 +135,12 @@
       "names nothing": "404 not_found"
     },
     "administrator in emergency access, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "administrator acting as the stranger, by session": {
       "live": "404 not_found",
       "table in trash": "404 not_found",
       "base in trash": "404 not_found",
@@ -208,6 +220,12 @@
       "base in trash": "refused not_found",
       "names nothing": "refused not_found"
     },
+    "administrator acting as the stranger, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
     "disabled author, by session": {
       "live": "401 unauthenticated",
       "table in trash": "401 unauthenticated",
@@ -277,6 +295,12 @@
       "names nothing": "404 not_found"
     },
     "administrator in emergency access, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "administrator acting as the stranger, by session": {
       "live": "404 not_found",
       "table in trash": "404 not_found",
       "base in trash": "404 not_found",
@@ -356,6 +380,12 @@
       "base in trash": "404 not_found",
       "names nothing": "404 not_found"
     },
+    "administrator acting as the stranger, by session": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
     "disabled author, by session": {
       "live": "401 unauthenticated",
       "table in trash": "401 unauthenticated",
@@ -425,6 +455,12 @@
       "names nothing": "403 access_denied"
     },
     "administrator in emergency access, by token": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "administrator acting as the stranger, by session": {
       "live": "403 access_denied",
       "table in trash": "403 access_denied",
       "base in trash": "403 access_denied",
@@ -504,6 +540,12 @@
       "base in trash": "no job",
       "names nothing": "no job"
     },
+    "administrator acting as the stranger, by session": {
+      "live": "no job",
+      "table in trash": "no job",
+      "base in trash": "no job",
+      "names nothing": "no job"
+    },
     "disabled author, by session": {
       "live": "401 unauthenticated",
       "table in trash": "401 unauthenticated",
@@ -578,6 +620,12 @@
       "base in trash": "closed 4401",
       "names nothing": "closed 4401"
     },
+    "administrator acting as the stranger, by session": {
+      "live": "refused",
+      "table in trash": "refused",
+      "base in trash": "refused",
+      "names nothing": "refused"
+    },
     "disabled author, by session": {
       "live": "closed 4401",
       "table in trash": "closed 4401",
@@ -651,6 +699,12 @@
       "table in trash": "closed 4401",
       "base in trash": "closed 4401",
       "names nothing": "closed 4401"
+    },
+    "administrator acting as the stranger, by session": {
+      "live": "refused",
+      "table in trash": "refused",
+      "base in trash": "refused",
+      "names nothing": "refused"
     },
     "disabled author, by session": {
       "live": "closed 4401",
