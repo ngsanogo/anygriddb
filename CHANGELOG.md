@@ -106,6 +106,10 @@ first.
   no longer break a line before a colon or a semicolon.
 - Warnings are drawn alike on every page, on their surface and with their
   border; the instance's health no longer gives four of them as bare red text.
+- The daily and weekly digests read every person's notices of the period at
+  once, and held them until the last mail was sent: some 200 MB of the
+  server's memory at 1,000 people with 200 notices each. Each person's are
+  read in turn, some 9 MB there.
 - The operations guide no longer says that an image of a version before
   0.24.0 cannot be downloaded again: some still can. Keep the image your
   stack runs until the new version has started, as the guide says: those

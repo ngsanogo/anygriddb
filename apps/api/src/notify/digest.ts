@@ -190,25 +190,17 @@ export async function sendDigests(
     .execute();
   const { config: smtp } = await resolveSmtp(deps.db, deps.env);
   if (!smtpReady(smtp)) return 0;
-  const items = await deps.db
-    .selectFrom("notificationDigestItems")
-    .select(["id", "userId", "event", "payload", "createdAt", "tableId"])
-    .where("period", "=", period)
-    .orderBy("createdAt", "asc")
-    .execute();
-  if (items.length === 0) return 0;
-  const byUser = new Map<string, typeof items>();
-  for (const item of items) {
-    const list = byUser.get(item.userId) ?? [];
-    list.push(item);
-    byUser.set(item.userId, list);
-  }
+  // Who is owed one, then each one's notices in turn: read at once, every
+  // person's notices of the period were held together until the last mail.
   const users = await deps.db
-    .selectFrom("users")
-    .select(["id", "email"])
-    .where("id", "in", [...byUser.keys()])
-    .where("disabledAt", "is", null)
+    .selectFrom("notificationDigestItems as i")
+    .innerJoin("users as u", "u.id", "i.userId")
+    .select(["u.id", "u.email"])
+    .where("i.period", "=", period)
+    .where("u.disabledAt", "is", null)
+    .distinct()
     .execute();
+  if (users.length === 0) return 0;
   const voiceOf = await readAccountVoices(
     deps.db,
     users.map((user) => user.id),
@@ -230,7 +222,13 @@ export async function sendDigests(
         pt: `resumo ${daily ? "diário" : "semanal"}`,
       },
     )}`;
-    const queued = byUser.get(user.id) ?? [];
+    const queued = await deps.db
+      .selectFrom("notificationDigestItems")
+      .select(["id", "event", "payload", "createdAt", "tableId"])
+      .where("period", "=", period)
+      .where("userId", "=", user.id)
+      .orderBy("createdAt", "asc")
+      .execute();
     const list = await stillReadable(deps.db, user.id, queued);
     const dropped = queued.filter((item) => !list.includes(item));
     if (dropped.length > 0) {
