@@ -8,27 +8,6 @@ first.
 
 ## Unreleased
 
-### Security
-
-- A base's activity names, in an edit, only the fields its reader sees on every
-  row. A field a rule shows them on some rows only was named on the others
-  too, with when it changed, and counted in a burst of edits. The row's own
-  history, which leaves it out where it is hidden, tells the rest.
-
-### Changed
-
-- **A view some members are limited to is changed, deleted, restored or put
-  back as it was by a person who manages the table's members, never through
-  an API token**, whatever its scope: what such a view shows is those members'
-  rule, which no token changes. A script that changed one has its call refused
-  (`view_limits`); one that changes another view is not concerned.
-
-### Fixed
-
-- A filter typed just after another was applied keeps what was typed. The
-  view, read again once the first was stored, put the filter back to it, and
-  Enter applied the first one again.
-
 ## 0.31.0 - 2026-12-21
 
 **If a script calls the import routes**, have it read the new codes of a
@@ -46,6 +25,10 @@ file. It came in as 0.2.
 **If a program reads exported workbooks**, have it read durations as fractions
 of a day and percentages as fractions of one, as any spreadsheet writes them:
 they were a number of seconds, and 20 for 20%. CSV and JSON do not change.
+
+**If a script changes, deletes or restores a view some members are limited
+to through an API token**, have a person who manages the members do it: the
+call is now refused (`view_limits`). Other views are not concerned.
 
 Nothing else to do before or after the upgrade.
 
@@ -85,6 +68,11 @@ Nothing else to do before or after the upgrade.
 - The REST API and the assistants' tools say which record of a batch is
   refused: `record`, its place in what was sent, from 0. The field alone was
   named, and the records had to be tried one by one.
+- **A view some members are limited to is changed, deleted, restored or put
+  back as it was by a person who manages the table's members, never through
+  an API token**, whatever its scope: what such a view shows is those members'
+  rule, which no token changes. A script that changed one has its call refused
+  (`view_limits`); one that changes another view is not concerned.
 
 ### Fixed
 
@@ -140,6 +128,33 @@ Nothing else to do before or after the upgrade.
 - A port, a time zone or a limit out of bounds says what the field takes, in
   place of "Invalid input: port".
 - The names and types of an import's fields can be read on a phone.
+- A filter typed just after another was applied keeps what was typed. The
+  view, read again once the first was stored, put the filter back to it, and
+  Enter applied the first one again.
+
+### Security
+
+- **A field AnyGridDB keeps beside a client's table reads empty, in a filter
+  as on the page, wherever its reader's rule hides it.** A filter on it chose
+  rows by what it held, and a field shown on some rows was given on all of
+  them. Every version before this one did so. Instances where no field rule
+  names a field kept beside a client's table are not concerned.
+- An automation's webhook whose body is written as JSON writes each value it
+  names as a value of that JSON: a text in quotes keeps its quotes and
+  backslashes as characters, and a value outside quotes is put in as it is
+  when it is one whole JSON value (a number, true, a list), a quoted text
+  otherwise, null when empty.
+  What a row held, or what a webhook that starts the automation brought, was
+  put in as typed, and could add keys to the body sent. A body that is not a
+  JSON object or list, `{{body}}` alone among them, is filled as before.
+- A message to Slack, or to a service that takes Slack's, writes each value
+  it names with its `&`, `<` and `>` as Slack asks: what a row holds no
+  longer becomes a link, or a call to the whole channel. The message's own
+  words keep theirs.
+- A base's activity names, in an edit, only the fields its reader sees on every
+  row. A field a rule shows them on some rows only was named on the others
+  too, with when it changed, and counted in a burst of edits. The row's own
+  history, which leaves it out where it is hidden, tells the rest.
 
 ## 0.30.0 - 2026-12-20
 

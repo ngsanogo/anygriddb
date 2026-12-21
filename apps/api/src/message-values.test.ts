@@ -1,4 +1,4 @@
-import type { EngineCatalog } from "@anygriddb/core";
+import { type EngineCatalog, slackEscaped } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
 import { messageValues, worded } from "./message-values.js";
 
@@ -146,6 +146,16 @@ describe("worded", () => {
         worded(template, { ...stored, ...site }, { ...shown, ...site }),
       ).toBe(text);
     }
+  });
+
+  it("escapes each value, and leaves the message's own words as written", () => {
+    const values = { site: "https://x.example/?a=1&b=2", note: "<!here>" };
+    expect(worded("<{{site}}|{{note}}>", values, values, slackEscaped)).toBe(
+      "<https://x.example/?a=1&amp;b=2|&lt;!here&gt;>",
+    );
+    expect(worded("<{{site}}|{{note}}>", values, values)).toBe(
+      "<https://x.example/?a=1&b=2|<!here>>",
+    );
   });
 
   it("leaves nothing for a key it does not know", () => {

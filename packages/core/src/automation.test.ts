@@ -7,9 +7,11 @@ import {
   MAX_AUTOMATION_ACTIONS,
   MAX_SCRIPT_LENGTH,
   nextScheduleRun,
+  renderBodyTemplate,
   renderTemplate,
   scriptTemplateValues,
   secretNames,
+  slackEscaped,
   tablesTakenOut,
   templateKeys,
   webhookTemplateValues,
@@ -142,6 +144,71 @@ describe("renderTemplate", () => {
     );
     expect(templateKeys("{{a}} {{ b }} {{a}}")).toEqual(["a", "b"]);
     expect(templateKeys("{{ order_id }}")).toEqual(["order_id"]);
+  });
+});
+
+describe("renderBodyTemplate", () => {
+  const template =
+    '{"name": "{{name}}", "note": "Paid: {{ note }}", "qty": {{qty}}, "who": {{name}}, "none": {{absent}}}';
+
+  it("writes each value as a value of the JSON it is written in", () => {
+    const body = renderBodyTemplate(template, {
+      name: 'Ada "the first"\\',
+      note: "line one\nline two",
+      qty: " 12.5 ",
+    });
+    expect(JSON.parse(body)).toEqual({
+      name: 'Ada "the first"\\',
+      note: "Paid: line one\nline two",
+      qty: 12.5,
+      who: 'Ada "the first"\\',
+      none: null,
+    });
+    expect(
+      JSON.parse(
+        renderBodyTemplate('{"done": {{done}}, "items": {{items}}}', {
+          done: "true",
+          items: '[1, {"a": "b"}]',
+        }),
+      ),
+    ).toEqual({ done: true, items: [1, { a: "b" }] });
+    expect(
+      JSON.parse(
+        renderBodyTemplate('{"say": "\\"{{name}}\\""}', { name: "Ada" }),
+      ),
+    ).toEqual({ say: '"Ada"' });
+  });
+
+  it("never lets a value add a key or end the body", () => {
+    const body = renderBodyTemplate(template, {
+      name: 'x", "role": "admin',
+      note: '"}, "role": "admin", "x": {"',
+      qty: '1, "role": "admin"',
+    });
+    const read = JSON.parse(body) as Record<string, unknown>;
+    expect(Object.keys(read)).toEqual(["name", "note", "qty", "who", "none"]);
+    expect(read.qty).toBe('1, "role": "admin"');
+    expect(read.name).toBe('x", "role": "admin');
+  });
+
+  it("fills a body that is no JSON as text", () => {
+    expect(renderBodyTemplate("Order {{name}} is ready", { name: "7" })).toBe(
+      "Order 7 is ready",
+    );
+    expect(renderBodyTemplate('{"a": {{x}', { x: "1" })).toBe('{"a": {{x}');
+    expect(renderBodyTemplate("{{body}}", { body: "a=1&b=2" })).toBe("a=1&b=2");
+  });
+});
+
+describe("slackEscaped", () => {
+  it("writes what Slack would read as a link or a call", () => {
+    expect(slackEscaped("<!channel> <https://x.example|pay> & co")).toBe(
+      "&lt;!channel&gt; &lt;https://x.example|pay&gt; &amp; co",
+    );
+  });
+
+  it("leaves a plain value as it is", () => {
+    expect(slackEscaped("Invoice 12, paid")).toBe("Invoice 12, paid");
   });
 });
 
