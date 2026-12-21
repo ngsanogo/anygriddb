@@ -946,7 +946,7 @@ describe("every way in refuses whom its declared permission is missing", () => {
               name: "Without rows.write",
               trigger: { type: "row_created" },
               actions: [{ type: "update_record", values: { ref: "F" } }],
-            } as never)
+            })
             .returning("id")
             .executeTakeFirstOrThrow()
         ).id,
