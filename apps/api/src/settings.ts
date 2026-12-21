@@ -5,6 +5,7 @@
 import {
   acceptedLocale,
   type InstanceSettings,
+  isLocale,
   type InstanceSettingsPatch,
   madeNames,
   type MadeNames,
@@ -30,6 +31,44 @@ export async function readMailVoice(
   preference?: MailLocale | null,
 ): Promise<MailVoice> {
   return mailVoice(await readSettings(db), preference);
+}
+
+/**
+ * The voice mail to each of these accounts is written in: the language
+ * its person reads the app in (ADR 0219), or the instance's default for
+ * one whose app has not said it yet. One read of the settings and one of
+ * the accounts, however many there are.
+ */
+export async function readAccountVoices(
+  db: Database,
+  userIds: readonly string[],
+): Promise<(userId: string) => MailVoice> {
+  const ids = [...new Set(userIds)];
+  const [settings, accounts] = await Promise.all([
+    readSettings(db),
+    ids.length === 0
+      ? []
+      : db
+          .selectFrom("users")
+          .select(["id", "locale"])
+          .where("id", "in", ids)
+          .execute(),
+  ]);
+  const locales = new Map(
+    accounts.map((row) => [
+      row.id,
+      row.locale !== null && isLocale(row.locale) ? row.locale : null,
+    ]),
+  );
+  return (userId) => mailVoice(settings, locales.get(userId));
+}
+
+/** The voice of mail to one account: `readAccountVoices` for one. */
+export async function readAccountVoice(
+  db: Database,
+  userId: string,
+): Promise<MailVoice> {
+  return (await readAccountVoices(db, [userId]))(userId);
 }
 
 /**

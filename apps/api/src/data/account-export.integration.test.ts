@@ -401,17 +401,26 @@ describe("an account's data export", () => {
       .where("id", "=", other.id)
       .execute();
 
+    // The language its app reads in, which mail to it is written in.
+    await db
+      .updateTable("users")
+      .set({ locale: "es" })
+      .where("id", "=", personId)
+      .execute();
+
     const path = join(folder, "whole.json");
     await writeAccountDataFile(db, personId, path);
     const file = JSON.parse(await readFile(path, "utf8")) as Record<
       string,
       unknown
     > & {
+      profile: { language: string | null };
       memberships: { administration: unknown[] };
       writes: Array<{ byAdministratorActing: boolean; action: string }>;
       comments: Array<{ asAuthor: boolean }>;
       preferences: Record<string, unknown[]>;
     };
+    expect(file.profile.language).toBe("es");
     expect({
       administration: file.memberships.administration,
       attributes: file.attributes,

@@ -1,10 +1,12 @@
 import { isAdminOf } from "../auth/instance-roles.js";
 import { z } from "zod";
 import {
+  acceptedLocale,
   AppError,
   createApiTokenInputSchema,
   isLocale,
   labelSchema,
+  LOCALES,
   revokeApiTokenInputSchema,
   instanceCallers,
   type Locale,
@@ -65,7 +67,11 @@ import {
 } from "../auth/lockout.js";
 import { loginInputSchema } from "../auth/login.js";
 import { assertPasswordPolicy } from "../auth/password-policy.js";
-import { profileManaged, renameOwnAccount } from "../auth/profile.js";
+import {
+  profileManaged,
+  renameOwnAccount,
+  setOwnLocale,
+} from "../auth/profile.js";
 import {
   SELF_RESET_TTL_MS,
   changePassword,
@@ -440,14 +446,12 @@ async function invitedAddress(
   }
 }
 
-/** The page's language, when it is one mail is written in. */
-function mailLocaleOf(header: string | string[] | undefined): Locale | null {
-  const first = (Array.isArray(header) ? header[0] : header)
-    ?.split(",")[0]
-    ?.trim()
-    .toLowerCase()
-    .split("-")[0];
-  return first && isLocale(first) ? first : null;
+/** The page's language, which the app sends, when AnyGridDB speaks it. */
+function pageLocale(ctx: Context): Locale | null {
+  const header = ctx.req.headers["accept-language"];
+  return (
+    acceptedLocale(Array.isArray(header) ? header.join(",") : header) ?? null
+  );
 }
 
 export const authRouter = t.router({
@@ -538,6 +542,7 @@ export const authRouter = t.router({
           displayName: input.displayName,
           passwordHash,
           isAdmin: decision.isAdmin,
+          locale: pageLocale(ctx),
         });
         await issueSession(ctx, userId, "signup");
         return { status: "session" as const };
@@ -545,10 +550,7 @@ export const authRouter = t.router({
       if (!smtpReady((await resolveSmtp(ctx.db, ctx.env)).config)) {
         throw new AppError("signup_needs_mail");
       }
-      const locale = resolveLocale(
-        mailLocaleOf(ctx.req.headers["accept-language"]),
-        settings.defaultLocale,
-      );
+      const locale = resolveLocale(pageLocale(ctx), settings.defaultLocale);
       const existing = await ctx.db
         .selectFrom("users")
         .select("id")
@@ -636,6 +638,7 @@ export const authRouter = t.router({
         displayName,
         passwordHash,
         isAdmin: decision.isAdmin,
+        locale: pageLocale(ctx),
       });
       await issueSession(ctx, userId, "signup");
       return { status: "session" as const };
@@ -1136,6 +1139,18 @@ export const authRouter = t.router({
       }
     }),
   /**
+   * The language the person reads the app in, which the app says once it
+   * knows the session (ADR 0219): mail to them is written in it.
+   */
+  setLanguage: asking({ exception: "ownAccount" })
+    .input(z.object({ locale: z.enum(LOCALES) }).strict())
+    .mutation(async ({ ctx, input }) => {
+      const user = await requireUser(ctx);
+      refuseApiToken(ctx);
+      await setOwnLocale(ctx.db, { userId: user.id, locale: input.locale });
+      return { ok: true as const };
+    }),
+  /**
    * Public: mails a reset link when the instance lets people ask for one.
    * The answer is the same whether the address has an account or not.
    */
@@ -1439,15 +1454,20 @@ export const sessionRouter = t.router({
     const { methods, enrolled } = factorStateOf(factors);
     const bindings = await loadBindings(ctx.db, user.id);
     const policy = await readGateSettings(ctx.db);
-    const provisioning = await ctx.db
+    const account = await ctx.db
       .selectFrom("users")
-      .select(["scimUserName", "deprovisionedAt"])
+      .select(["scimUserName", "deprovisionedAt", "locale"])
       .where("id", "=", user.id)
       .executeTakeFirstOrThrow();
     return {
       ...user,
       /** An identity provider keeps the account's name: not renamed here. */
-      nameManaged: profileManaged(provisioning),
+      nameManaged: profileManaged(account),
+      /** The language mail to it is written in, once the app has said it. */
+      locale:
+        account.locale !== null && isLocale(account.locale)
+          ? account.locale
+          : null,
       /** Whether it has a second factor the policy counts. */
       mfaEnrolled: enrolled,
       /** Which second factors its sign-in asks for. */

@@ -44,6 +44,7 @@ async function makePeople(db: Database, password: string): Promise<Holders> {
       ...person,
       passwordHash,
       isAdmin: false,
+      locale: null,
     });
   }
   return made as Holders;

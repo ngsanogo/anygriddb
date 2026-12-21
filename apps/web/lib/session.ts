@@ -1,4 +1,4 @@
-import { mayRead } from "@anygriddb/core";
+import { mayRead, type Locale } from "@anygriddb/core";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC, type reads } from "./trpc";
 
@@ -17,6 +17,18 @@ export function sessionRead(api: Pick<typeof reads, "session">) {
 
 export function useSession() {
   return useQuery(sessionRead(useTRPC()));
+}
+
+/**
+ * The language to tell the server the person reads the app in (ADR 0219):
+ * the app's, once a session is known whose kept language is another.
+ * Nothing while signed out or not yet known.
+ */
+export function languageToTell(
+  session: { locale: Locale | null } | null | undefined,
+  locale: Locale,
+): Locale | null {
+  return session && session.locale !== locale ? locale : null;
 }
 
 /** `mayRead` of the session the page has. */

@@ -29,7 +29,7 @@ import type { FileStore } from "./files/index.js";
 import { resolveSmtp } from "./integrations/smtp.js";
 import { sendMail, smtpReady } from "./mail.js";
 import { alertMailBody, alertMailSubject } from "./mail-i18n.js";
-import { readMailVoice, readSettings } from "./settings.js";
+import { readAccountVoices, readSettings } from "./settings.js";
 
 const DAY_MS = 86_400_000;
 /** How long a closed alert and a backup's report are kept. */
@@ -481,18 +481,23 @@ async function mailAlerts(
 ): Promise<void> {
   const { config: smtp } = await resolveSmtp(deps.db, deps.env);
   if (!smtpReady(smtp)) return;
-  const recipients = new Map<string, OpenAlert[]>();
+  const recipients = new Map<string, { email: string; theirs: OpenAlert[] }>();
   for (const kind of new Set(alerts.map((alert) => alert.kind))) {
     for (const admin of await alertRecipients(deps.db, kind)) {
-      recipients.set(admin.email, [
-        ...(recipients.get(admin.email) ?? []),
-        ...alerts.filter((alert) => alert.kind === kind),
-      ]);
+      recipients.set(admin.id, {
+        email: admin.email,
+        theirs: [
+          ...(recipients.get(admin.id)?.theirs ?? []),
+          ...alerts.filter((alert) => alert.kind === kind),
+        ],
+      });
     }
   }
-  const voice = await readMailVoice(deps.db);
+  // Each in their own language (ADR 0219).
+  const voiceOf = await readAccountVoices(deps.db, [...recipients.keys()]);
   const url = `${trimEndRun(deps.env.PUBLIC_URL, "/")}/admin/instance/health`;
-  for (const [email, theirs] of recipients) {
+  for (const [id, { email, theirs }] of recipients) {
+    const voice = voiceOf(id);
     await sendMail(smtp, voice, {
       to: email,
       subject: alertMailSubject(voice, theirs),

@@ -22,7 +22,7 @@ import {
 } from "../mail-i18n.js";
 import { sendMail, smtpReady, type SmtpConfig } from "../mail.js";
 import type { NotificationKind } from "../notifications.js";
-import { readMailVoice } from "../settings.js";
+import { readAccountVoices } from "../settings.js";
 import { unsubscribeUrl } from "./unsubscribe.js";
 
 /** The lines one digest lists; it counts the rest. */
@@ -209,23 +209,27 @@ export async function sendDigests(
     .where("id", "in", [...byUser.keys()])
     .where("disabledAt", "is", null)
     .execute();
-  const voice = await readMailVoice(deps.db);
+  const voiceOf = await readAccountVoices(
+    deps.db,
+    users.map((user) => user.id),
+  );
   const origin = trimEndRun(deps.env.PUBLIC_URL, "/");
   const settingsUrl = `${origin}/settings/account`;
   const channel = period === "daily" ? "email_daily" : "email_weekly";
   const daily = period === "daily";
-  const subject = `${voice.name}${subjectSeparator(voice.locale)}${phrase(
-    voice.locale,
-    {
-      en: `${period} digest`,
-      fr: `résumé ${daily ? "quotidien" : "hebdomadaire"}`,
-      de: `${daily ? "tägliche" : "wöchentliche"} Zusammenfassung`,
-      es: `resumen ${daily ? "diario" : "semanal"}`,
-      pt: `resumo ${daily ? "diário" : "semanal"}`,
-    },
-  )}`;
   let sent = 0;
   for (const user of users) {
+    const voice = voiceOf(user.id);
+    const subject = `${voice.name}${subjectSeparator(voice.locale)}${phrase(
+      voice.locale,
+      {
+        en: `${period} digest`,
+        fr: `résumé ${daily ? "quotidien" : "hebdomadaire"}`,
+        de: `${daily ? "tägliche" : "wöchentliche"} Zusammenfassung`,
+        es: `resumen ${daily ? "diario" : "semanal"}`,
+        pt: `resumo ${daily ? "diário" : "semanal"}`,
+      },
+    )}`;
     const queued = byUser.get(user.id) ?? [];
     const list = await stillReadable(deps.db, user.id, queued);
     const dropped = queued.filter((item) => !list.includes(item));

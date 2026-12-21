@@ -13,12 +13,12 @@ import {
   actingAsBasesMailSubject,
   actingAsMailBody,
   actingAsMailSubject,
+  type MailVoice,
 } from "../mail-i18n.js";
 import { smtpReady, type SmtpConfig } from "../mail.js";
 import { deliverPersonNotices } from "../notify/deliver-person.js";
 import { actingAsCounted } from "../observability.js";
 import type { Publisher } from "../realtime/bus.js";
-import { readMailVoice } from "../settings.js";
 import {
   holdsInstanceRole,
   isAdminOf,
@@ -207,7 +207,6 @@ async function tellPerson(
     until: Date;
   },
 ): Promise<void> {
-  const voice = await readMailVoice(db);
   // Empty config fails smtpReady: the bell and digests still run.
   const smtp = deps.smtp && smtpReady(deps.smtp) ? deps.smtp : {};
   await deliverPersonNotices(
@@ -229,14 +228,14 @@ async function tellPerson(
           reason: input.reason,
           until: input.until.toISOString(),
         },
-        mail: {
+        mail: (voice) => ({
           subject: actingAsMailSubject(voice),
           text: actingAsMailBody(voice, {
             adminName: input.actorName,
             reason: input.reason,
             until: input.until,
           }),
-        },
+        }),
       },
     ],
   );
@@ -286,7 +285,6 @@ async function tellOwnersOfActing(
       .where("id", "in", [...byOwner.keys()])
       .execute();
     if (owners.length === 0) return;
-    const voice = await readMailVoice(db);
     const smtp = deps.smtp && smtpReady(deps.smtp) ? deps.smtp : {};
     await deliverPersonNotices(
       {
@@ -311,7 +309,7 @@ async function tellOwnersOfActing(
             reason: input.reason,
             until: input.until.toISOString(),
           },
-          mail: {
+          mail: (voice: MailVoice) => ({
             subject: actingAsBasesMailSubject(voice),
             text: actingAsBasesMailBody(voice, {
               adminName: input.actorName,
@@ -320,7 +318,7 @@ async function tellOwnersOfActing(
               until: input.until,
               baseNames: names,
             }),
-          },
+          }),
         };
       }),
     );

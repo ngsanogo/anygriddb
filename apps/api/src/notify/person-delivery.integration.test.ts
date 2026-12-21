@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
 import { resolveSmtp } from "../integrations/smtp.js";
+import type { MailVoice } from "../mail-i18n.js";
 import { fakeSmtp, mailText } from "../mail.test-helpers.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
@@ -185,7 +186,7 @@ describe("a person's notices", () => {
       {
         userId,
         event: "password_changed",
-        mail: { subject: "Your password was changed", text: "It was." },
+        mail: () => ({ subject: "Your password was changed", text: "It was." }),
       },
     ]);
     const text = mailText(await smtp.next(address));
@@ -204,6 +205,28 @@ describe("a person's notices", () => {
     expect(await channelsFor(db, userId, "password_changed")).toContain(
       "email_immediate",
     );
+  });
+
+  it("writes a mail in the language its reader reads the app in", async () => {
+    const written = {
+      userId,
+      event: "password_changed" as const,
+      mail: (voice: MailVoice) => ({
+        subject: "Changed",
+        text: `written in ${voice.locale}`,
+      }),
+    };
+    await reader.call().auth.setLanguage({ locale: "fr" });
+    await deliverPersonNotices(deps, [written]);
+    expect(mailText(await smtp.next(address))).toContain("written in fr");
+    // One whose app has not said: the instance's default.
+    await db
+      .updateTable("users")
+      .set({ locale: null })
+      .where("id", "=", userId)
+      .execute();
+    await deliverPersonNotices(deps, [written]);
+    expect(mailText(await smtp.next(address))).toContain("written in en");
   });
 
   it("tells a disabled account nothing, by any channel", async () => {

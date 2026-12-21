@@ -16,7 +16,6 @@ import {
   emailOtpMailSubject,
   type MailLocale,
   type MailVoice,
-  mailVoice,
   resetMailBody,
   resetMailSubject,
   signupMailBody,
@@ -28,7 +27,7 @@ import {
   welcomeMailSubject,
 } from "../mail-i18n.js";
 import { channelsFor } from "../notify/person-preferences.js";
-import { readMailVoice, readSettings } from "../settings.js";
+import { readAccountVoice, readMailVoice } from "../settings.js";
 import { signupLinkUrl } from "./signup-requests.js";
 
 export type SecurityMailDeps = {
@@ -43,20 +42,16 @@ async function recipient(
 ): Promise<{ to: string; voice: MailVoice; smtp: SmtpConfig } | null> {
   const { config: smtp } = await resolveSmtp(deps.db, deps.env);
   if (!smtpReady(smtp)) return null;
-  const [user, settings] = await Promise.all([
+  const [user, voice] = await Promise.all([
     deps.db
       .selectFrom("users")
       .select("email")
       .where("id", "=", userId)
       .executeTakeFirst(),
-    readSettings(deps.db),
+    readAccountVoice(deps.db, userId),
   ]);
   if (!user) return null;
-  return {
-    to: user.email,
-    voice: mailVoice(settings),
-    smtp,
-  };
+  return { to: user.email, voice, smtp };
 }
 
 /** Maps a security notice to the person-event catalogue (ADR 0123). */

@@ -15,8 +15,8 @@ import type { SmtpConfig } from "../mail.js";
 import {
   lockAlertBody,
   lockAlertSubject,
-  mailVoice,
   type LockAlert,
+  type MailVoice,
 } from "../mail-i18n.js";
 import { deliverPersonNotices } from "../notify/deliver-person.js";
 import type { Publisher } from "../realtime/bus.js";
@@ -73,7 +73,6 @@ export async function alertLock(
     ? { many: "1" }
     : { name: alert.name, userId: input.userId };
   const { config: smtp } = await resolveSmtp(deps.db, deps.env);
-  const voice = mailVoice(settings);
   const adminUrl = `${trimEndRun(deps.env.PUBLIC_URL, "/")}/admin`;
   return deliverPersonNotices(
     {
@@ -90,10 +89,10 @@ export async function alertLock(
       bellKind: "account_locked" as const,
       data,
       link: adminUrl,
-      mail: {
+      mail: (voice: MailVoice) => ({
         subject: lockAlertSubject(voice, alert),
         text: lockAlertBody(voice, alert, adminUrl),
-      },
+      }),
     })),
   );
 }

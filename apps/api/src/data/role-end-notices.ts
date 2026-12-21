@@ -14,7 +14,6 @@ import {
   type DeliverDeps,
   type PersonNotice,
 } from "../notify/deliver-person.js";
-import { readMailVoice } from "../settings.js";
 import { holdersOf } from "./attributions.js";
 import { liveBase, liveTable } from "./live.js";
 
@@ -206,7 +205,6 @@ export async function tellRoleEnds(
 ): Promise<number> {
   const soon = await endingSoon(deps.db, now);
   if (soon.length === 0) return 0;
-  const voice = await readMailVoice(deps.db);
   const origin = trimEndRun(deps.webOrigin, "/");
   let told = 0;
   for (const role of soon) {
@@ -228,7 +226,7 @@ export async function tellRoleEnds(
           bellKind: "role_ending",
           baseId: role.baseId,
           data: said.data,
-          mail: roleEndingMail(voice, said.mail),
+          mail: (voice) => roleEndingMail(voice, said.mail),
         });
       }
       await deliverPersonNotices(deps, notices);

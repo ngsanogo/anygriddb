@@ -15,11 +15,11 @@ import {
   adminAccessMailBody,
   adminAccessMailSubject,
   type AdminAccessNotice,
+  type MailVoice,
 } from "../mail-i18n.js";
 import type { SmtpConfig } from "../mail.js";
 import { deliverPersonNotices } from "../notify/deliver-person.js";
 import type { Publisher } from "../realtime/bus.js";
-import { readMailVoice } from "../settings.js";
 import { liveBase } from "./live.js";
 
 /** What the change trail keeps of an opening or its end (`access`). */
@@ -326,7 +326,6 @@ export async function tellOwners(
     .execute();
   if (owners.length === 0) return 0;
   const { notice } = input;
-  const voice = await readMailVoice(deps.db);
   const link = `${trimEndRun(deps.publicUrl, "/")}/b/${input.baseId}/settings`;
   const data: Record<string, string> = {
     baseId: input.baseId,
@@ -353,10 +352,10 @@ export async function tellOwners(
       baseId: input.baseId,
       data,
       link,
-      mail: {
+      mail: (voice: MailVoice) => ({
         subject: adminAccessMailSubject(voice, notice),
         text: adminAccessMailBody(voice, notice, link),
-      },
+      }),
     })),
   );
 }
