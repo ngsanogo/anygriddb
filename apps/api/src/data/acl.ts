@@ -21,6 +21,7 @@ import {
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
+import { authorBindings } from "../auth/access.js";
 import { sqlArray } from "../auth/delegated.js";
 import { holderOf, liveAttribution } from "./attributions.js";
 import { withAudit, type AuditTx } from "./audit-context.js";
@@ -556,6 +557,34 @@ export async function hiddenColumnNames(
   if (!access) return new Set();
   const names = await liveColumnNames(db, table.id);
   return new Set([...names].filter((name) => access.hidden(table.id, name)));
+}
+
+/**
+ * Whether a field of these tables is hidden from someone by their rules
+ * now, as what they make reads it (`authorBindings`). To the names they
+ * save, such a field is one its table does not have: what they made would
+ * read it empty, and a refusal set apart would tell them it exists.
+ */
+export async function hiddenFrom(
+  db: Database,
+  userId: string,
+  tableIds: readonly string[],
+): Promise<(tableId: string, name: string) => boolean> {
+  if (tableIds.length === 0) return () => false;
+  const tables = await db
+    .selectFrom("dataTables")
+    .select(["id", "baseId"])
+    .where("id", "in", [...new Set(tableIds)])
+    .execute();
+  const access = readerAccess(
+    { userId, bindings: await authorBindings(db, userId) },
+    tables,
+    await loadKeyColumnNames(
+      db,
+      tables.map((item) => item.id),
+    ),
+  );
+  return (tableId, name) => access?.hidden(tableId, name) === true;
 }
 
 /**

@@ -10,6 +10,15 @@ first.
 
 ### Security
 
+- **What an automation or a webhook names is read against the fields its
+  author sees.** Saving one refused a name its table did not have and took a
+  field the author's rule hides from them: who manages automations or
+  webhooks learnt that such a field exists, and its name, never a value
+  (what they made reads with their rights). A hidden field is now refused
+  wherever a name goes, by the same answer as a name the table does not
+  have; taking back an earlier version of an automation asks the same of
+  whoever takes it back.
+
 - **A row is signed only by the step of its circuit, with the proof that
   step asks.** A second way to sign, which the app no longer used, asked a
   password alone: an account with no password (one its identity provider or

@@ -713,7 +713,7 @@ describe("automations run by the queue", () => {
     const asked = (
       trigger: AutomationTrigger,
       actions: AutomationAction[] = touch,
-    ) => assertAutomation(db, table, { trigger, actions });
+    ) => assertAutomation(db, table, { trigger, actions }, owner);
     await expect(
       asked({ type: "row_created" }, [
         { type: "branch", when: statusIs(""), then: touch }, // NOSONAR: a stored JSON key holding steps, never a function
@@ -831,12 +831,17 @@ describe("automations run by the queue", () => {
     const table = await findLiveTable(db, tasksId);
     if (!table) throw new Error("no table");
     const asked = (body: string) =>
-      assertAutomation(db, table, {
-        trigger: { type: "row_created" },
-        actions: [
-          { type: "send_email", to: "ada@example.com", subject: "Row", body },
-        ],
-      });
+      assertAutomation(
+        db,
+        table,
+        {
+          trigger: { type: "row_created" },
+          actions: [
+            { type: "send_email", to: "ada@example.com", subject: "Row", body },
+          ],
+        },
+        owner,
+      );
     await expect(asked("{{name}} at {{record_url}}")).resolves.toBeUndefined();
     await expect(asked("{{name}} is {{statut}}")).rejects.toMatchObject({
       code: "unknown_text_key",

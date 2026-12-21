@@ -7,6 +7,7 @@ import {
   createWebhookInputSchema,
   deleteWebhookInputSchema,
   embedOriginsInputSchema,
+  filterColumnNames,
   type FilterGroup,
   LINK_PERMISSIONS,
   listWebhooksInputSchema,
@@ -25,6 +26,7 @@ import {
   shareTarget,
 } from "../data/sharing.js";
 import { resolveSmtp } from "../integrations/smtp.js";
+import { hiddenFrom } from "../data/acl.js";
 import { loadEngine } from "../data/engine.js";
 import { loadView } from "../data/views.js";
 import {
@@ -63,12 +65,24 @@ import { logFault } from "../http.js";
 async function assertWebhookColumns(
   ctx: Context,
   tableId: string,
+  userId: string,
   input: { filter?: FilterGroup; watchColumns?: string[] },
 ): Promise<void> {
   if (!input.filter && !input.watchColumns?.length) return;
   const { engine } = await loadEngine(ctx.db, tableId, () => true);
-  const names = new Set(engine.table.columns.map((column) => column.name));
-  if (input.watchColumns?.some((name) => !names.has(name))) {
+  // A field hidden from whoever says what the webhook sends is one the
+  // table does not have, to them: its deliveries would carry it empty.
+  const hidden = await hiddenFrom(ctx.db, userId, [tableId]);
+  const names = new Set(
+    engine.table.columns
+      .map((column) => column.name)
+      .filter((name) => !hidden(tableId, name)),
+  );
+  const named = [
+    ...(input.watchColumns ?? []),
+    ...(input.filter ? filterColumnNames(input.filter) : []),
+  ];
+  if (named.some((name) => !names.has(name))) {
     throw new AppError("invalid_webhook");
   }
   if (input.filter) {
@@ -268,7 +282,7 @@ export const catalogSharingProcedures = {
         );
         // A webhook sends the table's rows out of the instance: an export.
         assertGrants(role, "data.export");
-        await assertWebhookColumns(ctx, input.tableId, input);
+        await assertWebhookColumns(ctx, input.tableId, user.id, input);
         return createWebhook(ctx.db, ctx.env.AUTH_ENCRYPTION_KEY, {
           ...input,
           createdBy: user.id,
@@ -289,7 +303,7 @@ export const catalogSharingProcedures = {
           "no_row",
         );
         assertGrants(role, "data.export");
-        await assertWebhookColumns(ctx, tableId, {
+        await assertWebhookColumns(ctx, tableId, user.id, {
           filter: input.filter ?? undefined,
           watchColumns: input.watchColumns ?? undefined,
         });

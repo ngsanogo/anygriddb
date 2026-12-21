@@ -623,7 +623,7 @@ async function applyRevert(
       };
       const parsed = updateAutomationInputSchema.safeParse(body);
       if (!parsed.success) throw new AppError("revert_unavailable");
-      await assertAutomation(db, table, parsed.data);
+      await assertAutomation(db, table, parsed.data, actorId);
       await saveAutomation(db, {
         id,
         tableId: table.id,

@@ -111,7 +111,7 @@ export const automationsRouter = t.router({
           input.tableId,
           "automations.manage",
         );
-        await assertAutomation(ctx.db, table, input);
+        await assertAutomation(ctx.db, table, input, user.id);
         if (input.trigger.type === "form_submitted") {
           await assertFormView(ctx, table.id, input.trigger.viewId);
         }
@@ -141,7 +141,7 @@ export const automationsRouter = t.router({
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const { user, table } = await automationAccess(ctx, input.automationId);
-        await assertAutomation(ctx.db, table, input);
+        await assertAutomation(ctx.db, table, input, user.id);
         if (input.trigger.type === "form_submitted") {
           await assertFormView(ctx, table.id, input.trigger.viewId);
         }

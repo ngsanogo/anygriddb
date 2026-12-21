@@ -12,6 +12,8 @@ import {
   unknownTextKeys,
   automationTriggerSchema,
   checkFilter,
+  filterColumnNames,
+  filterRenaming,
   type FieldsGone,
   type TableFields,
   withoutScriptMarks,
@@ -57,7 +59,7 @@ import { decryptSecret, encryptSecret } from "./auth/crypto.js";
 import type { KeyRing } from "./auth/key-ring.js";
 import { type ScriptSecret, scriptHost } from "./automation-scripts/host.js";
 import { ScriptFailure, ScriptRunner } from "./automation-scripts/sandbox.js";
-import { readerEngine } from "./data/acl.js";
+import { hiddenFrom, readerEngine } from "./data/acl.js";
 import { withAudit, type AuditTx } from "./data/audit-context.js";
 import { loadEngine, type TableRow } from "./data/engine.js";
 import { rowAddress } from "./data/row-address.js";
@@ -204,20 +206,37 @@ function heldBack(
   deps.log(null, "automation held: a field it names went");
 }
 
+/** A name no field bears: a filter's condition on it names nothing. */
+const NO_FIELD = "";
+
 /**
- * Checks names against the table: watched columns and filters, written
- * columns, the target table of a new record, and the button column. A
- * text that puts in a field deleted, or in the trash, is refused too: the
- * automation would not run.
+ * Checks names against the table as its author sees it: watched columns
+ * and filters, written columns, the target table of a new record, the
+ * button column, and what a text puts in. A field hidden from the author
+ * is refused where a name the table does not have is, by the same error.
+ * A text that puts in a field deleted, or in the trash, is refused too:
+ * the automation would not run.
  */
 export async function assertAutomation(
   db: Database,
   table: TableRow,
   input: { trigger: AutomationTrigger; actions: AutomationAction[] },
+  authorId: string,
 ): Promise<void> {
+  // Whoever saves a script has read it: what it may name is theirs.
+  const saved = {
+    tableId: table.id,
+    trigger: input.trigger,
+    actions: withoutScriptMarks(input.actions),
+  };
+  const hidden = await hiddenFrom(db, authorId, automationTables(saved));
+  const seen = (tableId: string, names: Iterable<string>) =>
+    [...names].filter((name) => !hidden(tableId, name));
   const { engine, rows } = await loadEngine(db, table.id, () => true);
   const own = new Map(
-    engine.table.columns.map((column) => [column.name, column]),
+    engine.table.columns
+      .filter((column) => !hidden(table.id, column.name))
+      .map((column) => [column.name, column]),
   );
   const trigger = input.trigger;
   if (
@@ -232,8 +251,18 @@ export async function assertAutomation(
    * condition left out would let every row through.
    */
   const assertFilter = (on: EngineCatalog, filter: FilterGroup) => {
+    const unseen = filterColumnNames(filter).filter((name) =>
+      hidden(on.table.id, name),
+    );
     try {
-      checkFilter(on, filter, "rule");
+      checkFilter(
+        on,
+        unseen.reduce(
+          (group, name) => filterRenaming(group, name, NO_FIELD),
+          filter,
+        ),
+        "rule",
+      );
     } catch (error) {
       if (error instanceof AppError && error.code === "invalid_filter") {
         throw error;
@@ -271,7 +300,9 @@ export async function assertAutomation(
     writes: EngineCatalog,
   ) => {
     const columns = new Map(
-      writes.table.columns.map((column) => [column.name, column]),
+      writes.table.columns
+        .filter((column) => !hidden(writes.table.id, column.name))
+        .map((column) => [column.name, column]),
     );
     for (const action of list) {
       if (action.type === "update_record") {
@@ -286,7 +317,10 @@ export async function assertAutomation(
         const other = await baseTable(action.tableId);
         const loaded = await loadEngine(db, other.id, () => true);
         const writable = new Set(
-          writeColumns(loaded.engine).map((column) => column.name),
+          seen(
+            other.id,
+            writeColumns(loaded.engine).map((column) => column.name),
+          ),
         );
         if (Object.keys(action.values).some((name) => !writable.has(name))) {
           throw new AppError("invalid_automation");
@@ -307,13 +341,16 @@ export async function assertAutomation(
       await assertSteps([action], engine);
     }
   }
-  // Whoever saves a script has read it: what it may name is theirs.
-  const saved = {
-    tableId: table.id,
-    trigger,
-    actions: withoutScriptMarks(input.actions),
+  const all = await tableFields(db, automationTables(saved));
+  const fields = (tableId: string): TableFields | undefined => {
+    const known = all(tableId);
+    return (
+      known && {
+        live: new Set(seen(tableId, known.live)),
+        trashed: new Set(seen(tableId, known.trashed)),
+      }
+    );
   };
-  const fields = await tableFields(db, automationTables(saved));
   if (held(automationFieldsGone(saved, fields))) {
     throw new AppError("invalid_automation");
   }
