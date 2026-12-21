@@ -7,16 +7,16 @@ import {
   withRequiredFormFields,
 } from "@anygriddb/core";
 import {
-  partHeading,
   Button,
   Checkbox,
   cn,
   DatePicker,
   Dialog,
   DialogContent,
+  entityHeading,
   Input,
   Label,
-  entityHeading,
+  partHeading,
   Popover,
   PopoverContent,
   PopoverTrigger,

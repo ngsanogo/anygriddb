@@ -1,5 +1,5 @@
 import { ownValue } from "@anygriddb/core";
-import { partHeading, Button, Label, Textarea } from "@anygriddb/ui";
+import { Button, Label, partHeading, Textarea } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

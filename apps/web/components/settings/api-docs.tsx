@@ -1,5 +1,5 @@
 import { apiValueExample, MCP_TOOLS, takesApiWrites } from "@anygriddb/core";
-import { partHeading, Button, cn, TableScroll } from "@anygriddb/ui";
+import { Button, cn, partHeading, TableScroll } from "@anygriddb/ui";
 import { Copy, ExternalLink } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";

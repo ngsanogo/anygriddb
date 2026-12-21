@@ -1,9 +1,9 @@
 import {
-  partHeading,
   Button,
+  entityHeading,
   Loading,
   notice,
-  entityHeading,
+  partHeading,
   SkeletonSections,
   TableScroll,
 } from "@anygriddb/ui";

@@ -1,4 +1,4 @@
-import { partHeading, Button, Select } from "@anygriddb/ui";
+import { Button, partHeading, Select } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
 import { useState } from "react";

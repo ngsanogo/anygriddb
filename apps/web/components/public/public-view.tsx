@@ -9,9 +9,9 @@ import {
 import {
   Button,
   cn,
+  entityHeading,
   Input,
   Loading,
-  entityHeading,
   Select,
   SkeletonRows,
 } from "@anygriddb/ui";

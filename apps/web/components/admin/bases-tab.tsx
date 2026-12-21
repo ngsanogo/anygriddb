@@ -1,10 +1,10 @@
 import type { AdminListSort } from "@anygriddb/core";
 import {
-  partHeading,
   Button,
   Checkbox,
   Input,
   Loading,
+  partHeading,
   SkeletonRows,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";

@@ -1,12 +1,12 @@
 import { LINK_PERMISSIONS } from "@anygriddb/core";
 import {
-  partHeading,
   Avatar,
   Button,
   Input,
   Label,
   Loading,
   notice,
+  partHeading,
   Select,
   SkeletonRows,
   Textarea,

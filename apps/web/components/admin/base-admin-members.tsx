@@ -1,4 +1,4 @@
-import { partHeading, Button, Select, TableScroll } from "@anygriddb/ui";
+import { Button, partHeading, Select, TableScroll } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";

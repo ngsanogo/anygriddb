@@ -1,6 +1,5 @@
 import { AccountAttributes } from "./account-attributes";
 import {
-  partHeading,
   Button,
   Dialog,
   DialogContent,
@@ -8,9 +7,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
+  entityHeading,
   Label,
   Loading,
-  entityHeading,
+  partHeading,
   SkeletonSections,
   Textarea,
 } from "@anygriddb/ui";

@@ -1,11 +1,11 @@
 import {
-  partHeading,
   Button,
+  entityHeading,
   Input,
   Label,
   ListPicker,
   Loading,
-  entityHeading,
+  partHeading,
   ReadOnly,
   Select,
   SkeletonSections,
