@@ -10,11 +10,13 @@ first.
 
 ### Fixed
 
-- The sweep of files no row names walks the store once, a batch at a time,
-  and deletes as it goes. It kept every unnamed file it met in memory until
-  the end of the walk: on a store another instance shares, whose files all
-  look unnamed, as many as that instance holds. It now reads the store's
-  marks first, from their own folder, and signs the store before it deletes.
+- **A link field limited to some rows holds a client's key written as a
+  value.** The rows a link field offers held a link chosen in the grid, but
+  a client's foreign key written as a value (by the API) or by an import
+  took any row its writer reads. Both are now refused outside the field's
+  selection (`link_outside_selection`; an import refuses the line and
+  writes the rest), and a key a row already holds stays when the selection
+  changes, as a link does.
 - What reads as a link is underlined, at rest and not only under the pointer
   (signing in, creating an account, the jobs' actions, a new base's other
   ways in, the notices' links), so it is told from the text around it by more
@@ -36,6 +38,11 @@ first.
   accounts to choose once they are read, not an empty frame over their wait.
   Under a system's contrast theme, the side a table hides is marked by a
   dashed edge, where its shade is not drawn.
+- The sweep of files no row names walks the store once, a batch at a time,
+  and deletes as it goes. It kept every unnamed file it met in memory until
+  the end of the walk: on a store another instance shares, whose files all
+  look unnamed, as many as that instance holds. It now reads the store's
+  marks first, from their own folder, and signs the store before it deletes.
 - Every page of the notebook puts its title at the same place: a page and a
   wide one (Administration, the API's page, an import) no longer centre two
   columns of different widths, so a title no longer jumps from one page to
