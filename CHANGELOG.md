@@ -34,6 +34,10 @@ first.
   their table where its wait stood. A title typed as one long word breaks
   instead of widening the page, a page's buttons go under its title on a
   narrow screen, and a new workspace's page scrolls.
+- A cell changed twice in quick succession on a slow server no longer says
+  that someone else changed it: the second change waited for nothing, and
+  could reach the server before the first. A row's changes now go one after
+  the other.
 - A table's rules for a person or a group are shown once they are read: the
   editor showed every field as read and write meanwhile, and could save
   that over them. A base's page, its activity, a webhook's deliveries, an

@@ -12,6 +12,7 @@ import type { CatalogColumn, RowItem } from "../../lib/types";
 import type { RowsState } from "../grid/use-rows";
 import { useUndo } from "../grid/use-undo";
 import { CellSaves } from "./cell-saves";
+import { RowsInOrder } from "./rows-in-order";
 import {
   lastInOrder,
   linkChange,
@@ -110,6 +111,8 @@ export function useRowWrites(input: {
   );
   // The saves of cells in flight: what a failed one puts back.
   const [cellSaves] = useState(() => new CellSaves());
+  // A row's saves reach the server in the order they were made.
+  const [rowsInOrder] = useState(() => new RowsInOrder());
   // When the last write reached the database: the toolbar says so.
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [saveStatus, setSaveStatus] = useState<
@@ -151,8 +154,10 @@ export function useRowWrites(input: {
         expected: seen[index] ?? {},
       }));
       const writeAll = () =>
-        writeInParts(sent, WRITE_BATCH, (part) =>
-          trpc.rows.updateMany.mutate({ tableId, updates: part, reason }),
+        rowsInOrder.send(rowIds, () =>
+          writeInParts(sent, WRITE_BATCH, (part) =>
+            trpc.rows.updateMany.mutate({ tableId, updates: part, reason }),
+          ),
         );
       // Written in several requests, one after the other: a page left
       // meanwhile would send none of the rest, and asks first.
@@ -203,7 +208,7 @@ export function useRowWrites(input: {
       });
       return written;
     },
-    [rows, tableId, errorText, stacked, cellSaves, t, copy],
+    [rows, tableId, errorText, stacked, cellSaves, rowsInOrder, t, copy],
   );
 
   /**
