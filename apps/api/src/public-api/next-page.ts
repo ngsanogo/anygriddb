@@ -10,9 +10,8 @@ import { sign, verify, type KeyRing } from "../auth/key-ring.js";
 export type NextPage = { given: number; after?: string; counted?: Counted };
 
 /**
- * A total a page announced, and what it was counted for (`of`: the table,
- * the reader and the request, digested): a page asked otherwise counts
- * again.
+ * A total a page announced, and what it was counted for (`of`: the table
+ * and the request, digested): a page asked otherwise counts again.
  */
 export type Counted = { total: number; estimated: boolean; of: string };
 
