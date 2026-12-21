@@ -625,7 +625,6 @@ export async function queueWebhookRun(
     TASKS.automationRun,
     { automationId: automation.id, values: webhookTemplateValues(body) },
     // Actions send mail and call URLs: a run is never repeated.
-    { maxAttempts: 1 },
   );
   return true;
 }
@@ -2044,7 +2043,6 @@ export async function handleAutomationEvent(
         TASKS.automationRun,
         { automationId, event: { ...event, depth } },
         // Actions send mail and call URLs: a run is never repeated.
-        { maxAttempts: 1 },
       );
     }
   });
@@ -2133,7 +2131,6 @@ async function takePlace(
         await addJob(tx, TASKS.automationRun, again, {
           runAt: minute.runAt,
           // Actions send mail and call URLs: a run is never repeated.
-          maxAttempts: 1,
         });
       }
       return minute;
@@ -2158,7 +2155,6 @@ async function takePlace(
   // This minute went to runs that came late to theirs: the next one.
   await addJob(deps.db, TASKS.automationRun, again, {
     runAt: await nextMinute(deps.db, at),
-    maxAttempts: 1,
   });
   automationRunPaced("delayed");
   return null;
@@ -2366,7 +2362,6 @@ export async function runDueSchedules(deps: AutomationDeps): Promise<number> {
         TASKS.automationRun,
         { automationId: row.id },
         // Actions send mail and call URLs: a run is never repeated.
-        { maxAttempts: 1 },
       );
     }
     return rows;

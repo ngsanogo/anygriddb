@@ -115,7 +115,6 @@ async function askCollectors(db: Database, action: AuthAction): Promise<void> {
       {},
       {
         jobKey: TASKS.signInFeed,
-        maxAttempts: 1,
         queueName: SIGN_IN_FEED_QUEUE,
       },
     );

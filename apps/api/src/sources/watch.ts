@@ -120,7 +120,6 @@ export async function queueWatch(
       runAt: new Date(Date.now() + delaySeconds * 1000),
       jobKey: watchJobKey(tableId),
       jobKeyMode: mode,
-      maxAttempts: 1,
     },
   );
 }
@@ -607,7 +606,7 @@ export async function runWatch(
     // Another check of this table counted first, or the settings changed.
     if (moved.numUpdatedRows === 0n) return false;
     for (const event of eventsOf(tableId, changes)) {
-      await addJob(tx, TASKS.rowEvents, { event }, { maxAttempts: 10 });
+      await addJob(tx, TASKS.rowEvents, { event });
     }
     return true;
   });

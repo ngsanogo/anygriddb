@@ -87,6 +87,42 @@ export const TASKS = {
 
 export type TaskName = (typeof TASKS)[keyof typeof TASKS];
 
+/**
+ * How many times each task a request queues is tried, in one place: a task
+ * that is not here cannot be queued (the queue would try it 25 times over
+ * four days). The crontab's own runs are tried once, the next run being
+ * the retry (`often`, `daily`, `weekly` in `tasks.ts`).
+ */
+export const TASK_ATTEMPTS = {
+  // Once: what it did may have left the instance already (a mail sent, an
+  // address called), or a person follows it and starts it again.
+  [TASKS.automationRun]: 1,
+  [TASKS.productJob]: 1,
+  // Once: the next run, from the crontab, does what this one did not.
+  [TASKS.signInFeed]: 1,
+  [TASKS.externalWatch]: 1,
+  [TASKS.externalSync]: 1,
+  [TASKS.externalSettle]: 1,
+  // A few times: a mail, a call, or work done again whole.
+  [TASKS.deliveryAttempt]: 3,
+  [TASKS.operatorMail]: 3,
+  [TASKS.accountWelcome]: 3,
+  [TASKS.backupEnded]: 3,
+  [TASKS.externalSeals]: 3,
+  [TASKS.externalSyncDrop]: 3,
+  [TASKS.fileRelease]: 3,
+  [TASKS.sortIndexes]: 3,
+  // An event handed to one kind of the table's consumers.
+  [TASKS.webhooksEvent]: 5,
+  [TASKS.assignmentsEvent]: 5,
+  [TASKS.automationsEvent]: 5,
+  // A transaction's events: lost, every consumer misses them.
+  [TASKS.rowEvents]: 10,
+} as const satisfies Partial<Record<TaskName, number>>;
+
+/** A task a request may queue: one whose attempts are set above. */
+export type QueuedTask = keyof typeof TASK_ATTEMPTS;
+
 /** The database, or an open transaction the job joins. */
 export type SqlExecutor = Executor;
 
@@ -98,7 +134,6 @@ export const SIGN_IN_FEED_QUEUE = "sign_in_feed";
 
 type AddJobOptions = {
   runAt?: Date;
-  maxAttempts?: number;
   /** Replaces a queued job with the same key instead of adding a second. */
   jobKey?: string;
   jobKeyMode?: "replace" | "preserve_run_at" | "unsafe_dedupe";
@@ -108,7 +143,7 @@ type AddJobOptions = {
 
 export async function addJob(
   executor: SqlExecutor,
-  task: TaskName,
+  task: QueuedTask,
   payload: unknown,
   options: AddJobOptions = {},
 ): Promise<void> {
@@ -117,7 +152,7 @@ export async function addJob(
       identifier => ${task}::text,
       payload => ${JSON.stringify(payload)}::json,
       run_at => ${options.runAt?.toISOString() ?? null}::timestamptz,
-      max_attempts => ${options.maxAttempts ?? null}::integer,
+      max_attempts => ${TASK_ATTEMPTS[task]}::integer,
       job_key => ${options.jobKey ?? null}::text,
       job_key_mode => ${options.jobKeyMode ?? "replace"}::text,
       queue_name => ${options.queueName ?? null}::text
@@ -131,18 +166,14 @@ export async function addJob(
  */
 export async function addJobs(
   executor: SqlExecutor,
-  jobs: ReadonlyArray<{
-    task: TaskName;
-    payload: unknown;
-    maxAttempts?: number;
-  }>,
+  jobs: ReadonlyArray<{ task: QueuedTask; payload: unknown }>,
 ): Promise<void> {
   if (jobs.length === 0) return;
   const specs = JSON.stringify(
     jobs.map((job) => ({
       identifier: job.task,
       payload: job.payload,
-      max_attempts: job.maxAttempts ?? null,
+      max_attempts: TASK_ATTEMPTS[job.task],
     })),
   );
   await sql`
@@ -190,7 +221,7 @@ export async function queueTransactionEvents(
         'at', now(),
         'depth', ${depth}::integer
       ),
-      max_attempts => 10,
+      max_attempts => ${TASK_ATTEMPTS[TASKS.rowEvents]}::integer,
       job_key => 'row_events:' || pg_current_xact_id()::text
         || ':' || extract(epoch from now())::text,
       job_key_mode => 'unsafe_dedupe'
@@ -225,7 +256,6 @@ export async function queueSummaryEvent(
     { event: { ...summary.event, at: new Date().toISOString() } },
     {
       runAt: new Date(Date.now() + summary.delayMs),
-      maxAttempts: 10,
       jobKey: `summary:${summary.key}`,
       jobKeyMode: "replace",
     },

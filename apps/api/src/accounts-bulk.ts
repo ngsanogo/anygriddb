@@ -240,7 +240,7 @@ export async function addPeople(
         actorId: actor.id,
         creatorName: actor.displayName,
       };
-      await addJob(db, TASKS.accountWelcome, payload, { maxAttempts: 3 });
+      await addJob(db, TASKS.accountWelcome, payload);
       added += 1;
       for (const { baseId, role } of line.bases) {
         given.push({ baseId, userId: account.id, role });
