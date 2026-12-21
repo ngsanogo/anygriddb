@@ -5,7 +5,7 @@ import {
   signStore,
   type Standing,
 } from "./marks.js";
-import { type FileEntry, type FileStore, isMark } from "./store.js";
+import type { FileEntry, FileStore } from "./store.js";
 
 /** Writes store a file before the row that names it: a day covers them all. */
 const SWEEP_GRACE_MS = 24 * 60 * 60 * 1000;
@@ -105,7 +105,9 @@ function heldUntil(standing: Standing, now: Date): Date | null {
  *
  * A store belongs to one instance: another's files look orphaned. Nothing
  * is deleted until this database has been alone on it for seven days
- * (`marks.ts`), unless `force` says the store is its own.
+ * (`marks.ts`), unless `force` says the store is its own. The marks are
+ * read first, and the store signed before anything goes: the files are
+ * then walked once, a batch at a time, whatever the store holds.
  */
 export async function sweepOrphanFiles(
   deps: { db: Database; files: FileStore },
@@ -120,8 +122,16 @@ export async function sweepOrphanFiles(
   const now = options.now ?? new Date();
   const before = new Date(now.getTime() - SWEEP_GRACE_MS);
   const marks: FileEntry[] = [];
-  const orphans: FileEntry[] = [];
-  let checked = 0;
+  for await (const entry of deps.files.list("marks/")) marks.push(entry);
+  const standing = await readStanding(deps.db, marks, now);
+  const until = options.force ? null : heldUntil(standing, now);
+  // First: a store that cannot be signed is not deleted from.
+  if (!options.dryRun) await signStore(deps, marks, standing, now);
+  const deletes = !options.dryRun && !until;
+  // What came after this database's last mark may be known to another alone.
+  const { signedAt } = standing;
+  const report: SweepReport = { checked: 0, removed: 0, tidied: 0, kept: null };
+  let due = 0;
 
   let batch: FileEntry[] = [];
   const look = async () => {
@@ -129,46 +139,35 @@ export async function sweepOrphanFiles(
       deps.db,
       batch.map((entry) => entry.key),
     );
-    orphans.push(...batch.filter((entry) => !named.has(entry.key)));
+    for (const entry of batch) {
+      if (named.has(entry.key)) continue;
+      if (signedAt && entry.modifiedAt >= signedAt) continue;
+      due += 1;
+      options.onOrphan?.(entry.key);
+      if (!deletes) continue;
+      try {
+        await deps.files.delete(entry.key);
+        report.removed += 1;
+      } catch (error) {
+        options.onError(entry.key, error);
+      }
+    }
     batch = [];
   };
   for await (const entry of deps.files.list()) {
-    if (isMark(entry.key)) marks.push(entry);
     if (entry.modifiedAt >= before || !checkable(entry.key)) continue;
-    checked += 1;
+    report.checked += 1;
     batch.push(entry);
     if (batch.length >= BATCH) await look();
   }
   if (batch.length > 0) await look();
 
-  const standing = await readStanding(deps.db, marks, now);
-  const until = options.force ? null : heldUntil(standing, now);
-  // What came after this database's last mark may be known to another alone.
-  const { signedAt } = standing;
-  const due = orphans.filter(
-    (entry) => !signedAt || entry.modifiedAt < signedAt,
-  );
-  for (const { key } of due) options.onOrphan?.(key);
-  const report: SweepReport = {
-    checked,
-    removed: until ? 0 : due.length,
-    tidied: 0,
-    kept: until ? { count: due.length, shared: standing.shared, until } : null,
-  };
-  if (options.dryRun) return report;
-
-  // First: a store that cannot be signed is not deleted from.
-  await signStore(deps, marks, standing, now);
-  if (!until) {
-    for (const { key } of due) {
-      try {
-        await deps.files.delete(key);
-      } catch (error) {
-        report.removed -= 1;
-        options.onError(key, error);
-      }
-    }
+  if (until) {
+    report.kept = { count: due, shared: standing.shared, until };
+  } else if (options.dryRun) {
+    report.removed = due;
   }
+  if (options.dryRun) return report;
   report.tidied = await deps.files.tidy(before);
   return report;
 }

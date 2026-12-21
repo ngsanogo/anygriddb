@@ -54,6 +54,11 @@ first.
   accounts to choose once they are read, not an empty frame over their wait.
   Under a system's contrast theme, the side a table hides is marked by a
   dashed edge, where its shade is not drawn.
+- The sweep of files no row names walks the store once, a batch at a time,
+  and deletes as it goes. It kept every unnamed file it met in memory until
+  the end of the walk: on a store another instance shares, whose files all
+  look unnamed, as many as that instance holds. It now reads the store's
+  marks first, from their own folder, and signs the store before it deletes.
 - Every page of the notebook puts its title at the same place: a page and a
   wide one (Administration, the API's page, an import) no longer centre two
   columns of different widths, so a title no longer jumps from one page to
