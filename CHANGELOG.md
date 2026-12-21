@@ -10,18 +10,25 @@ first.
 
 ### Fixed
 
-- An import into one of AnyGridDB's own tables whose lines are refused in a
-  run (a file of values other rows already hold, say) writes each of them
-  about once. It split a refused part in two again and again, and wrote
-  every row of such a run once at each of some ten levels: a thousand lines
-  refused took near two thousand writes. A single refused line is still
-  found in some twenty.
+- **A link field limited to some rows holds a client's key written as a
+  value.** The rows a link field offers held a link chosen in the grid, but
+  a client's foreign key written as a value (by the API) or by an import
+  took any row its writer reads. Both are now refused outside the field's
+  selection (`link_outside_selection`; an import refuses the line and
+  writes the rest), and a key a row already holds stays when the selection
+  changes, as a link does.
 - What reads as a link is underlined, at rest and not only under the pointer
   (signing in, creating an account, the jobs' actions, a new base's other
   ways in, the notices' links), so it is told from the text around it by more
   than its colour. A button drawn as an icon keeps its size in a narrow row,
   where a phone squeezed it below a finger's target, and the name of a field
   an automation sets breaks instead of being cut.
+- An import into one of AnyGridDB's own tables whose lines are refused in a
+  run (a file of values other rows already hold, say) writes each of them
+  about once. It split a refused part in two again and again, and wrote
+  every row of such a run once at each of some ten levels: a thousand lines
+  refused took near two thousand writes. A single refused line is still
+  found in some twenty.
 - A table wider than its place shades the side it hides, so a column out of
   sight is no longer missing without a sign (Administration's lists, a table
   in a dashboard, the screens' other tables). A colour, a tag or a date in a
