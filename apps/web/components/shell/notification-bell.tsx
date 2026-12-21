@@ -4,6 +4,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  textLink,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
@@ -100,7 +101,7 @@ export function NotificationBell() {
           {unread !== undefined && unread > 0 ? (
             <button
               type="button"
-              className="text-xs text-primary hover:underline"
+              className={textLink("text-xs")}
               onClick={async () => {
                 try {
                   await trpc.notifications.markRead.mutate({});

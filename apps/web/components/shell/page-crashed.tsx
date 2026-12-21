@@ -1,4 +1,4 @@
-import { Button } from "@anygriddb/ui";
+import { Button, textLink } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { TriangleAlert } from "lucide-react";
 import { createContext, use } from "react";
@@ -44,7 +44,7 @@ export function PageCrashed({ onReload }: { onReload?: () => void } = {}) {
         </Button>
         <a
           href="/"
-          className="inline-flex items-center px-2 text-sm text-primary underline"
+          className={textLink("inline-flex items-center px-2 text-sm")}
         >
           {t`Back to home`}
         </a>

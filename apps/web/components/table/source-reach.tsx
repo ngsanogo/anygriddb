@@ -4,7 +4,7 @@
  * unavailable or as reading a frozen copy.
  */
 import type { Locale } from "@anygriddb/core";
-import { cn } from "@anygriddb/ui";
+import { cn, textLink } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { Link } from "@tanstack/react-router";
@@ -174,10 +174,7 @@ function SourcesLink() {
   return (
     <>
       {" "}
-      <Link
-        to="/admin/sources"
-        className="font-medium text-primary underline underline-offset-2"
-      >
+      <Link to="/admin/sources" className={textLink("font-medium")}>
         {t`Open Sources in Administration`}
       </Link>
     </>

@@ -5,6 +5,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   Spinner,
+  textLink,
 } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
@@ -424,7 +425,7 @@ export function JobsMenu() {
                     {!isFinished(job.status) ? (
                       <button
                         type="button"
-                        className="text-primary hover:underline"
+                        className={textLink()}
                         onClick={() => void cancel(job)}
                       >
                         {t`Cancel`}
@@ -433,7 +434,7 @@ export function JobsMenu() {
                     {job.retryable ? (
                       <button
                         type="button"
-                        className="text-primary hover:underline"
+                        className={textLink()}
                         onClick={() => void retry(job)}
                       >
                         {t`Retry`}
@@ -445,7 +446,7 @@ export function JobsMenu() {
                     job.download ? (
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 text-primary hover:underline"
+                        className={textLink("inline-flex items-center gap-1")}
                         onClick={() => downloadJobFile(job.id)}
                       >
                         <Download className="h-3.5 w-3.5" aria-hidden />
@@ -458,7 +459,7 @@ export function JobsMenu() {
                     (job.kind === "import" && keptSentence(job)) ? (
                       <button
                         type="button"
-                        className="text-primary hover:underline"
+                        className={textLink()}
                         onClick={() => openResult(job)}
                       >
                         {t`Open the table`}
@@ -472,7 +473,7 @@ export function JobsMenu() {
                       job.kind === "import_workbook") ? (
                       <button
                         type="button"
-                        className="text-primary hover:underline"
+                        className={textLink()}
                         onClick={() => openResult(job)}
                       >
                         {t`Open base`}

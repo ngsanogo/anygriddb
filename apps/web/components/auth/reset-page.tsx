@@ -1,4 +1,11 @@
-import { Button, Input, Label, Loading, SkeletonText } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  SkeletonText,
+  textLink,
+} from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -54,7 +61,7 @@ export function ResetPasswordPage({ token }: { token: string }) {
           <p role="alert" className="text-sm">
             {t`This link no longer works: it was used, it expired, or a newer one replaced it. Ask for a new one.`}
           </p>
-          <Link className="text-sm text-primary hover:underline" to="/login">
+          <Link className={textLink("text-sm")} to="/login">
             {t`Back to sign-in`}
           </Link>
         </div>

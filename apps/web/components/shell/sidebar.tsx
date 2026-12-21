@@ -9,6 +9,7 @@ import {
   Kbd,
   Loading,
   SkeletonText,
+  textLink,
 } from "@anygriddb/ui";
 import { NAME_CHARS } from "@anygriddb/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -716,7 +717,7 @@ export function Sidebar({
             {user.canCreateBases === false ? null : (
               <button
                 type="button"
-                className="mt-1 text-primary hover:underline"
+                className={textLink("mt-1")}
                 onClick={() => void navigate({ to: "/bases/new" })}
               >
                 {t`New base`}

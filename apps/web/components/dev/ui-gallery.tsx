@@ -64,6 +64,7 @@ import {
   Steps,
   TableScroll,
   Textarea,
+  textLink,
   Tooltip,
 } from "@anygriddb/ui";
 import { Copy, MoreHorizontal, Plus, Trash2 } from "lucide-react";
@@ -639,6 +640,17 @@ export function UiGallery() {
               Under a form, a notice keeps the form's smaller text.
             </p>
           </div>
+        </Section>
+        <Section
+          title="Links"
+          note="What reads as a link, a button that acts as one included, is underlined at rest, so it is told from the text around it by more than its colour."
+        >
+          <p className="text-sm">
+            No account yet?{" "}
+            <button type="button" className={textLink()}>
+              Create one
+            </button>
+          </p>
         </Section>
 
         <Section

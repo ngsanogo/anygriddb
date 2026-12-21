@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, Tooltip } from "@anygriddb/ui";
+import { Dialog, DialogContent, textLink, Tooltip } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { ExternalLink, Info } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -44,7 +44,7 @@ export function AboutDialog() {
             {links.map(([href, label]) => (
               <li key={href}>
                 <a
-                  className="inline-flex items-center gap-1 text-primary underline"
+                  className={textLink("inline-flex items-center gap-1")}
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"

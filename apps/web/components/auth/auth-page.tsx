@@ -1,5 +1,13 @@
 import type { SignOnRefusal } from "@anygriddb/core";
-import { Button, Input, Label, Loading, notice, Skeleton } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  notice,
+  Skeleton,
+  textLink,
+} from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Mail } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -323,7 +331,7 @@ export function AuthPage({
           <p role="status" className="text-sm">
             {t`A message is on its way to ${awaiting}. Open the link it holds to finish: it works for a day.`}
           </p>
-          <Link className="text-sm text-primary hover:underline" to="/login">
+          <Link className={textLink("text-sm")} to="/login">
             {t`Back to sign-in`}
           </Link>
         </div>
@@ -367,7 +375,7 @@ export function AuthPage({
           )}
           <button
             type="button"
-            className="text-center text-sm text-primary hover:underline"
+            className={textLink("text-center text-sm")}
             onClick={() => {
               setForgot(false);
               setSent(false);
@@ -423,7 +431,7 @@ export function AuthPage({
             </Button>
             <button
               type="button"
-              className="text-center text-sm text-primary hover:underline"
+              className={textLink("text-center text-sm")}
               onClick={() => {
                 setUseBackup(false);
                 setBackup("");
@@ -531,7 +539,7 @@ export function AuthPage({
             ) : null}
             <button
               type="button"
-              className="text-center text-sm text-primary hover:underline"
+              className={textLink("text-center text-sm")}
               onClick={() => {
                 setUseBackup(true);
                 setCode("");
@@ -647,7 +655,7 @@ export function AuthPage({
               {mode === "login" && instance.data?.selfReset ? (
                 <button
                   type="button"
-                  className="self-end text-xs text-primary hover:underline"
+                  className={textLink("self-end text-xs")}
                   onClick={() => {
                     setForgot(true);
                     setError("");
@@ -691,19 +699,11 @@ export function AuthPage({
           <p className="text-center text-sm text-muted-foreground">
             {mode === "login" &&
             !offersSignup({ policy, ssoOnly }) ? null : mode === "login" ? (
-              <Link
-                className="text-primary hover:underline"
-                to="/signup"
-                search={{ next }}
-              >
+              <Link className={textLink()} to="/signup" search={{ next }}>
                 {t`No account yet? Create one`}
               </Link>
             ) : (
-              <Link
-                className="text-primary hover:underline"
-                to="/login"
-                search={{ next }}
-              >
+              <Link className={textLink()} to="/login" search={{ next }}>
                 {t`Already have an account? Sign in`}
               </Link>
             )}

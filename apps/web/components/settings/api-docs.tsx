@@ -1,5 +1,5 @@
 import { apiValueExample, MCP_TOOLS, takesApiWrites } from "@anygriddb/core";
-import { Button, cn, partHeading, TableScroll } from "@anygriddb/ui";
+import { Button, cn, partHeading, TableScroll, textLink } from "@anygriddb/ui";
 import { Copy, ExternalLink } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -126,14 +126,16 @@ export function ApiDocs({ baseId }: { baseId: string }) {
       description={
         <>
           {t`REST at ${{ url: `${origin}/api/v1` }}. Authenticate with a token: Authorization: Bearer ag_…`}{" "}
-          <Link to="/settings" className="text-primary underline">
+          <Link to="/settings" className={textLink()}>
             {t`Create a token`}
           </Link>
         </>
       }
       action={
         <a
-          className="inline-flex shrink-0 items-center gap-1 text-sm text-primary underline"
+          className={textLink(
+            "inline-flex shrink-0 items-center gap-1 text-sm",
+          )}
           href={`/api/v1/bases/${baseId}/openapi.json`}
           target="_blank"
           rel="noopener noreferrer"
@@ -319,7 +321,7 @@ function McpGuide({ origin }: { origin: string }) {
       />
       <p className="text-xs text-muted-foreground">
         {t`If the instance uses its own certificate authority, tell the client about it: download it, then start the client with NODE_EXTRA_CA_CERTS pointing at that file.`}{" "}
-        <a className="text-primary underline" href="/tls/authority.crt">
+        <a className={textLink()} href="/tls/authority.crt">
           authority.crt
         </a>
       </p>

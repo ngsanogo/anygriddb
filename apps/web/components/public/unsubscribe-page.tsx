@@ -1,4 +1,4 @@
-import { Button } from "@anygriddb/ui";
+import { Button, textLink } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -83,7 +83,7 @@ export function UnsubscribePage({ token }: { token: string }) {
             {t`This link is not valid.`}
           </p>
         ) : null}
-        <Link to="/login" className="text-sm text-primary hover:underline">
+        <Link to="/login" className={textLink("text-sm")}>
           {t`Sign in`}
         </Link>
       </div>

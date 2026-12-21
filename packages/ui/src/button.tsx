@@ -18,7 +18,8 @@ const buttonVariants = cva(
         default: "h-9 px-4",
         sm: "h-8 px-3",
         xs: "h-7 px-2 text-xs",
-        icon: "h-8 w-8",
+        // An icon is the whole target: a row too narrow never squeezes it.
+        icon: "h-8 w-8 shrink-0",
       },
     },
     defaultVariants: {

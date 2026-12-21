@@ -2,7 +2,14 @@
  * A probe of the instance (metrics, errors, traces): one of a kind, set
  * on a card of its own, or by its operator where the instance runs.
  */
-import { Button, Input, Label, Loading, SkeletonText } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  SkeletonText,
+  textLink,
+} from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type SubmitEvent } from "react";
@@ -81,7 +88,7 @@ export function ProbeCard({
     <RuledSection title={title} description={providerHelp(provider.id)}>
       <p className="mb-3 text-xs text-muted-foreground">
         <a
-          className="text-primary underline"
+          className={textLink()}
           href={provider.docsUrl}
           target="_blank"
           rel="noreferrer noopener"

@@ -1,5 +1,12 @@
 import { NAME_CHARS } from "@anygriddb/core";
-import { Button, Input, Label, Loading, SkeletonText } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  SkeletonText,
+  textLink,
+} from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -62,11 +69,11 @@ export function ConfirmSignupPage({ token }: { token: string }) {
               ? t`This link no longer works: it was used, it expired, or the account exists already. Sign in, or create an account again.`
               : t`This link no longer works: it was used, it expired, or the account exists already. Sign in.`}
           </p>
-          <Link className="text-sm text-primary hover:underline" to="/login">
+          <Link className={textLink("text-sm")} to="/login">
             {t`Back to sign-in`}
           </Link>
           {mayCreate ? (
-            <Link className="text-sm text-primary hover:underline" to="/signup">
+            <Link className={textLink("text-sm")} to="/signup">
               {t`Create an account`}
             </Link>
           ) : null}
@@ -82,7 +89,7 @@ export function ConfirmSignupPage({ token }: { token: string }) {
                 ? t`This instance now takes sign-ups only from its organization's addresses, so this link can no longer create your account. An administrator can create it for you.`
                 : t`Accounts on this instance now come from your organization's sign-in, so this link can no longer create one. Sign in with it.`}
           </p>
-          <Link className="text-sm text-primary hover:underline" to="/login">
+          <Link className={textLink("text-sm")} to="/login">
             {t`Back to sign-in`}
           </Link>
         </div>
@@ -205,7 +212,7 @@ export function ConfirmSignupPage({ token }: { token: string }) {
           </Button>
           <button
             type="button"
-            className="self-start text-sm text-primary hover:underline"
+            className={textLink("self-start text-sm")}
             onClick={() => {
               setChoosing(!choosing);
               setPassword("");

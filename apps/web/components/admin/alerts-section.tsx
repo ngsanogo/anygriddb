@@ -1,4 +1,11 @@
-import { Checkbox, Loading, notice, Select, SkeletonText } from "@anygriddb/ui";
+import {
+  Checkbox,
+  Loading,
+  notice,
+  Select,
+  SkeletonText,
+  textLink,
+} from "@anygriddb/ui";
 import {
   ALERT_CHOICES,
   type AlertChoice,
@@ -265,7 +272,7 @@ export function AlertsSection() {
             ))}
             <p className="text-xs text-muted-foreground">
               {t`An account that locks: whether you hear of it, and how, is one of your notification preferences.`}{" "}
-              <Link to="/settings" className="text-primary underline">
+              <Link to="/settings" className={textLink()}>
                 {t`Open your preferences`}
               </Link>
             </p>

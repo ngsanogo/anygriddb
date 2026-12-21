@@ -6,6 +6,7 @@ import {
   partHeading,
   SkeletonSections,
   TableScroll,
+  textLink,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -215,10 +216,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
             ))}
           </ul>
         )}
-        <Link
-          to="/admin/sharing"
-          className="w-fit text-sm text-primary hover:underline"
-        >
+        <Link to="/admin/sharing" className={textLink("w-fit text-sm")}>
           {t`Revoke from Sharing`}
         </Link>
       </section>
