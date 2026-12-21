@@ -1,0 +1,308 @@
+/**
+ * What a write of many rows leaves in the history of a row they all name:
+ * one event, from what it listed before the write to what it lists after,
+ * whether the rows are made, deleted or put back.
+ */
+import { randomBytes } from "node:crypto";
+import type { Database } from "@anygriddb/db";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadBindings } from "../auth/access.js";
+import { addRelation } from "../data/relations.js";
+import { readByIds } from "../data/rows.js";
+import { insertBase, insertTable } from "../data/schema-ops.js";
+import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
+import { createTestDatabase } from "../test-database.js";
+import {
+  createRows,
+  deleteRows,
+  findLiveTable,
+  loadRowScope,
+  restoreRows,
+  updateRows,
+} from "./rows.js";
+
+const suffix = randomBytes(6).toString("hex");
+const META = { source: "test" };
+
+describe("a row that many rows name", () => {
+  let db: Database;
+  let close: (() => Promise<void>) | undefined;
+  let owner = "";
+  let teams = "";
+  let people = "";
+  let skills = "";
+  let team = "";
+  let skill = "";
+  let first = "";
+  let joined: string[] = [];
+
+  const deps = () => ({ db, bus: recordingBus().bus, log: () => undefined });
+  const scopeOf = async (id: string) => {
+    const table = await findLiveTable(db, id);
+    if (!table) throw new Error("no table");
+    return loadRowScope(
+      db,
+      { userId: owner, bindings: await loadBindings(db, owner) },
+      table,
+    );
+  };
+  /** The field of `tableId` that lists the rows linked to it. */
+  const shownOn = async (tableId: string) => {
+    const scope = await scopeOf(tableId);
+    const column = scope.engine.table.columns.find(
+      (item) => item.relation?.direction === "inverse",
+    );
+    if (!column) throw new Error("no field shows the links");
+    return column.name;
+  };
+  /** A row's events in the order they were written. */
+  const eventsOf = (tableId: string, rowId: string) =>
+    db
+      .selectFrom("auditEvents")
+      .select(["action", "oldValue", "newValue"])
+      .where("tableId", "=", tableId)
+      .where("recordId", "=", rowId)
+      .orderBy("writeOrder")
+      .execute();
+  /** What one field of an event names, sorted. */
+  const named = (value: unknown, field: string) =>
+    [...((value as Record<string, string[]> | null)?.[field] ?? [])].sort();
+  /** What a row lists in a field, as a read gives it, sorted. */
+  const listed = async (tableId: string, rowId: string, field: string) => {
+    const [row] = await readByIds(
+      db,
+      (await scopeOf(tableId)).engine,
+      [rowId],
+      "UTC",
+      [field],
+    );
+    return ((row?.[field] ?? []) as Array<{ id: string }>)
+      .map((item) => item.id)
+      .sort();
+  };
+  /** The events `write` leaves on a row, in their order. */
+  const leftBy = async (
+    tableId: string,
+    rowId: string,
+    write: () => Promise<unknown>,
+  ) => {
+    const before = (await eventsOf(tableId, rowId)).length;
+    await write();
+    return (await eventsOf(tableId, rowId)).slice(before);
+  };
+  const person = (links: Array<{ column: string; targetIds: string[] }>) => ({
+    values: { title: "A person" },
+    links,
+  });
+
+  beforeAll(async () => {
+    const created = await createTestDatabase("link_history");
+    db = created.db;
+    close = created.close;
+    owner = (
+      await db
+        .insertInto("users")
+        .values({ email: `owner-${suffix}@example.org`, displayName: "Owner" })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    const baseId = (await insertBase(db, owner, { name: "Crew" })).id;
+    const table = async (name: string) =>
+      (
+        await insertTable(db, owner, {
+          baseId,
+          name,
+          columns: [{ name: "title", label: "Title", fieldType: "text" }],
+        })
+      ).id;
+    teams = await table("Teams");
+    people = await table("People");
+    skills = await table("Skills");
+    await addRelation(db, owner, {
+      tableId: people,
+      name: "team",
+      kind: "one_to_many",
+      targetTableId: teams,
+      twoWay: true,
+    });
+    await addRelation(db, owner, {
+      tableId: people,
+      name: "skills",
+      kind: "many_to_many",
+      targetTableId: skills,
+      twoWay: true,
+    });
+    [team = ""] = await createRows(
+      deps(),
+      await scopeOf(teams),
+      [{ values: { title: "Ledger" } }],
+      META,
+    );
+    [skill = ""] = await createRows(
+      deps(),
+      await scopeOf(skills),
+      [{ values: { title: "Audit" } }],
+      META,
+    );
+    [first = ""] = await createRows(
+      deps(),
+      await scopeOf(people),
+      [
+        person([
+          { column: "team", targetIds: [team] },
+          { column: "skills", targetIds: [skill] },
+        ]),
+      ],
+      META,
+    );
+  }, 120_000);
+  afterAll(async () => {
+    await close?.();
+  });
+
+  it("lists the rows one write makes in one event of the row they name", async () => {
+    const field = await shownOn(teams);
+    const theirs = await shownOn(skills);
+    let skillEvents: Awaited<ReturnType<typeof eventsOf>> = [];
+    const teamEvents = await leftBy(teams, team, async () => {
+      skillEvents = await leftBy(skills, skill, async () => {
+        joined = await createRows(
+          deps(),
+          await scopeOf(people),
+          // One names them in capitals: the same rows all the same.
+          Array.from({ length: 5 }, (_, index) =>
+            person([
+              {
+                column: "team",
+                targetIds: [index ? team : team.toUpperCase()],
+              },
+              {
+                column: "skills",
+                targetIds: [index ? skill : skill.toUpperCase()],
+              },
+            ]),
+          ),
+          META,
+        );
+      });
+    });
+    // Before, five events each, every one carrying the whole list again.
+    expect(teamEvents).toHaveLength(1);
+    expect(named(teamEvents[0]?.oldValue, field)).toEqual([first]);
+    expect(named(teamEvents[0]?.newValue, field)).toEqual(
+      [first, ...joined].sort(),
+    );
+    expect(await listed(teams, team, field)).toEqual(
+      named(teamEvents[0]?.newValue, field),
+    );
+    expect(skillEvents).toHaveLength(1);
+    expect(named(skillEvents[0]?.oldValue, theirs)).toEqual([first]);
+    expect(named(skillEvents[0]?.newValue, theirs)).toEqual(
+      [first, ...joined].sort(),
+    );
+  });
+
+  it("takes them out in one event, and puts them back in one", async () => {
+    const field = await shownOn(teams);
+    const theirs = await shownOn(skills);
+    const scope = await scopeOf(people);
+    for (const [write, before, after] of [
+      [
+        () => deleteRows(deps(), scope, joined, META),
+        [first, ...joined],
+        [first],
+      ],
+      [
+        () => restoreRows(deps(), scope, joined, META),
+        [first],
+        [first, ...joined],
+      ],
+    ] as const) {
+      let skillEvents: Awaited<ReturnType<typeof eventsOf>> = [];
+      const teamEvents = await leftBy(teams, team, async () => {
+        skillEvents = await leftBy(skills, skill, write);
+      });
+      expect(teamEvents).toHaveLength(1);
+      // A restore's said each row's list without that row alone.
+      expect(named(teamEvents[0]?.oldValue, field)).toEqual([...before].sort());
+      expect(named(teamEvents[0]?.newValue, field)).toEqual([...after].sort());
+      expect(await listed(teams, team, field)).toEqual([...after].sort());
+      expect(skillEvents).toHaveLength(1);
+      expect(
+        named(skillEvents[0]?.newValue, theirs).length -
+          named(skillEvents[0]?.oldValue, theirs).length,
+      ).toBe(after.length - before.length);
+    }
+  });
+
+  it("writes a link changed alone in the history of each row it shows on", async () => {
+    const field = await shownOn(teams);
+    const theirs = await shownOn(skills);
+    const [other = ""] = await createRows(
+      deps(),
+      await scopeOf(teams),
+      [{ values: { title: "Archive" } }],
+      META,
+    );
+    const before = await listed(teams, team, field);
+    let mine: Awaited<ReturnType<typeof eventsOf>> = [];
+    let skillEvents: Awaited<ReturnType<typeof eventsOf>> = [];
+    const otherEvents = await leftBy(teams, other, async () => {
+      skillEvents = await leftBy(skills, skill, async () => {
+        mine = await leftBy(people, first, async () =>
+          updateRows(
+            deps(),
+            await scopeOf(people),
+            [
+              {
+                rowId: first,
+                values: {},
+                links: [
+                  { column: "team", targetIds: [other] },
+                  { column: "skills", targetIds: [] },
+                ],
+              },
+            ],
+            META,
+          ),
+        );
+      });
+    });
+    expect(named(otherEvents[0]?.newValue, field)).toEqual([first]);
+    expect(otherEvents).toHaveLength(1);
+    expect(await listed(teams, team, field)).toEqual(
+      before.filter((id) => id !== first),
+    );
+    expect(skillEvents).toHaveLength(1);
+    expect(named(skillEvents[0]?.oldValue, theirs)).toContain(first);
+    expect(named(skillEvents[0]?.newValue, theirs)).not.toContain(first);
+    // The edited row's own list is in its history too.
+    expect(
+      mine.map((event) => [
+        named(event.oldValue, "skills"),
+        named(event.newValue, "skills"),
+      ]),
+    ).toContainEqual([[skill], []]);
+  });
+
+  it("leaves the named row's history as it was when the write is refused", async () => {
+    const events = (await eventsOf(teams, team)).length;
+    await expect(
+      createRows(
+        deps(),
+        await scopeOf(people),
+        [
+          person([{ column: "team", targetIds: [team] }]),
+          person([
+            {
+              column: "team",
+              targetIds: ["00000000-0000-4000-8000-000000000000"],
+            },
+          ]),
+        ],
+        META,
+      ),
+    ).rejects.toMatchObject({ code: "unknown_row" });
+    expect(await eventsOf(teams, team)).toHaveLength(events);
+  });
+});

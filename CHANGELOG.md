@@ -110,6 +110,14 @@ first.
   once, and held them until the last mail was sent: some 200 MB of the
   server's memory at 1,000 people with 200 notices each. Each person's are
   read in turn, some 9 MB there.
+- A row that many rows link to, by a field that shows the link on both
+  sides, took one event in its history for each of them, each carrying its
+  whole list again: 2,000 rows made, deleted or put back in one write added
+  some 90 MB to the change trail, and up to 6 s. The row now takes one
+  event for the write, from what it listed before to what it lists after:
+  1.6 MB at most there, and some 2 s whether they are made, deleted or put
+  back. A restore also says, in that event, what the row listed before the
+  restore, where each of its events left out only its own row.
 - The operations guide no longer says that an image of a version before
   0.24.0 cannot be downloaded again: some still can. Keep the image your
   stack runs until the new version has started, as the guide says: those

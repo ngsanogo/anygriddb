@@ -80,12 +80,13 @@ import {
   detachLinks,
   hasLinks,
   isLinkMarker,
+  LinkLists,
   linkMapOf,
   linkMarker,
   linksForRestore,
   planOwnKeys,
   reattachLinks,
-  recordKeyReturn,
+  recordKeyReturns,
 } from "./row-links.js";
 import { liveColumn } from "./live.js";
 import { exactInstant, HISTORY_PAGE } from "../trail-cursor.js";
@@ -1658,9 +1659,11 @@ export async function deleteRows(
     async (tx) => {
       const touched = new Set<string>();
       const closed = await closedStates(tx, context.tableId, { delete: true });
+      // A row that many of these list loses them in one event.
+      const lists = new LinkLists();
       for (const rowId of rowIds) {
         assertOpen(await lockRow(tx, context.physicalName, rowId), closed);
-        const detached = await detachLinks(tx, context, map, rowId);
+        const detached = await detachLinks(tx, context, map, rowId, lists);
         for (const id of detached.touched) touched.add(id);
         readId(
           await runRows(
@@ -1684,6 +1687,7 @@ export async function deleteRows(
             .execute();
         }
       }
+      await lists.write(tx);
       return [...touched];
     },
   );
@@ -1993,10 +1997,10 @@ export async function restoreRows(
         );
       }
       // A key that came back shows again on the row it points to.
-      for (const { rowId, key, targetId } of keys.back) {
-        if (key.inverseField === null) continue;
-        await recordKeyReturn(tx, restoring, key, rowId, targetId);
-        touched.add(key.tableId);
+      const lists = new LinkLists();
+      await recordKeyReturns(tx, restoring, keys.back, lists);
+      for (const { key } of keys.back) {
+        if (key.inverseField !== null) touched.add(key.tableId);
       }
       for (const item of snapshots) {
         const links = saved.get(item.recordId);
@@ -2007,10 +2011,12 @@ export async function restoreRows(
           map,
           item.recordId,
           links,
+          lists,
         );
         refused += back.refused;
         for (const id of back.touched) touched.add(id);
       }
+      await lists.write(tx);
       // A row comes back inside the row rule of whoever restores it, its
       // links included (ADR 0112): theirs may have narrowed since. What it
       // holds is its own, as it was deleted.

@@ -299,41 +299,131 @@ async function junctionLists(
       ids: [...ids],
     }),
   );
-  const lists = new Map<string, string[]>(ids.map((id) => [id, []]));
+  // Keyed as the ids were given: the database answers in lowercase.
+  const lists = new Map<string, string[]>(
+    ids.map((id) => [id.toLowerCase(), []]),
+  );
   for (const row of rows) {
-    lists.get(String(row[theirs]))?.push(String(row[junction.side]));
+    lists
+      .get(String(row[theirs]).toLowerCase())
+      ?.push(String(row[junction.side]));
   }
-  return lists;
+  return new Map(ids.map((id) => [id, lists.get(id.toLowerCase()) ?? []]));
 }
 
-/** A change of links on rows of another table, in that row's own history. */
-async function recordLinkChanges(
+/** Events one statement writes. */
+const EVENTS_TOGETHER = 1000;
+
+/** A field of rows whose lists of links change. */
+type Shown = { tableId: string; field: string };
+
+type ListChange = Shown & {
+  who: LinkWriter;
+  rowId: string;
+  before: readonly string[];
+  after: readonly string[];
+};
+
+/**
+ * The lists of links a transaction changes, each written in its row's
+ * history once, when the transaction's writes are done (`write`): from what
+ * the row listed before the first change to what it lists after the last.
+ * A row that a thousand new rows name took a thousand events, each carrying
+ * its whole list again. Every list a transaction records goes through here,
+ * the edited row's own included, so that a field's events stay one chain.
+ */
+export class LinkLists {
+  readonly #changes = new Map<string, ListChange>();
+
+  /**
+   * Changes what `ids` list in `shown` to what `next` gives. A list is
+   * read (`readBefore`) the first time the transaction changes it; a row
+   * is one entry however its id is written, as the trail keeps a uuid.
+   */
+  async change(
+    who: LinkWriter,
+    shown: Shown,
+    ids: readonly string[],
+    readBefore: (
+      ids: string[],
+    ) => Promise<ReadonlyMap<string, readonly string[]>>,
+    next: (id: string, current: readonly string[]) => readonly string[],
+  ): Promise<void> {
+    const unread = [
+      ...new Set(ids.filter((id) => !this.#changes.has(listKey(shown, id)))),
+    ];
+    const read =
+      unread.length > 0
+        ? await readBefore(unread)
+        : new Map<string, readonly string[]>();
+    for (const id of unread) {
+      const before = read.get(id) ?? [];
+      this.#changes.set(listKey(shown, id), {
+        ...shown,
+        who,
+        rowId: id,
+        before,
+        after: before,
+      });
+    }
+    for (const id of ids) {
+      const change = this.#changes.get(listKey(shown, id));
+      if (change) change.after = next(id, change.after);
+    }
+  }
+
+  /** Writes every list changed. */
+  async write(tx: AuditTx): Promise<void> {
+    const due = [...this.#changes.values()];
+    this.#changes.clear();
+    for (let start = 0; start < due.length; start += EVENTS_TOGETHER) {
+      await tx
+        .insertInto("auditEvents")
+        .values(
+          due.slice(start, start + EVENTS_TOGETHER).map((change) => ({
+            userId: change.who.userId,
+            action: "update" as const,
+            tableId: change.tableId,
+            recordId: change.rowId,
+            oldValue: { [change.field]: [...change.before] },
+            newValue: { [change.field]: [...change.after] },
+            reason: change.who.reason,
+            source: change.who.source,
+          })),
+        )
+        .execute();
+    }
+  }
+}
+
+function listKey(shown: Shown, rowId: string): string {
+  return JSON.stringify([shown.tableId, shown.field, rowId.toLowerCase()]);
+}
+
+/** What a list becomes once `rowId` is in it. */
+function joined(rowId: string) {
+  return (_: string, current: readonly string[]) =>
+    current.includes(rowId) ? current : [...current, rowId];
+}
+
+/** What a list becomes once `rowIds` have left it. */
+function left(rowIds: readonly string[]) {
+  return (_: string, current: readonly string[]) =>
+    current.filter((id) => !rowIds.includes(id));
+}
+
+/** The rows whose key, in `column` of `table`, points to `targetId`. */
+async function holdersOf(
   tx: AuditTx,
-  who: LinkWriter,
-  tableId: string,
-  field: string,
-  changes: ReadonlyArray<{
-    rowId: string;
-    before: readonly string[];
-    after: readonly string[];
-  }>,
-): Promise<void> {
-  if (changes.length === 0) return;
-  await tx
-    .insertInto("auditEvents")
-    .values(
-      changes.map((change) => ({
-        userId: who.userId,
-        action: "update" as const,
-        tableId,
-        recordId: change.rowId,
-        oldValue: { [field]: [...change.before] },
-        newValue: { [field]: [...change.after] },
-        reason: who.reason,
-        source: who.source,
-      })),
-    )
-    .execute();
+  table: string,
+  column: string,
+  targetId: string,
+): Promise<string[]> {
+  const rows = await runRows(
+    tx,
+    buildReadReferencingIds({ table, column, targetId }),
+  );
+  return rows.map((row) => String(row.id));
 }
 
 /**
@@ -349,6 +439,7 @@ export async function changeJunctionSide(
   rowId: string,
   added: readonly string[],
   removed: readonly string[],
+  lists: LinkLists,
 ): Promise<void> {
   if (junction.otherField === null) return;
   const others = [...new Set([...added, ...removed])].filter(
@@ -360,23 +451,16 @@ export async function changeJunctionSide(
     fields: [junction.otherField],
   });
   for (const status of statuses.values()) assertOpen(status, closed);
-  const lists = await junctionLists(tx, junction, others);
   const adding = new Set(added);
-  await recordLinkChanges(
-    tx,
+  await lists.change(
     who,
-    junction.otherTableId,
-    junction.otherField,
-    others.map((id) => {
-      const before = lists.get(id) ?? [];
-      return {
-        rowId: id,
-        before,
-        after: adding.has(id)
-          ? [...before, rowId]
-          : before.filter((item) => item !== rowId),
-      };
-    }),
+    { tableId: junction.otherTableId, field: junction.otherField },
+    others,
+    (ids) => junctionLists(tx, junction, ids),
+    (id, current) =>
+      adding.has(id)
+        ? [...current, rowId]
+        : current.filter((item) => item !== rowId),
   );
 }
 
@@ -391,6 +475,7 @@ export async function changeKeySide(
   rowId: string,
   from: string | null,
   to: string | null,
+  lists: LinkLists,
 ): Promise<void> {
   if (key.inverseField === null || from === to) return;
   const parents = [from, to].flatMap((id) =>
@@ -403,25 +488,16 @@ export async function changeKeySide(
   });
   for (const status of statuses.values()) assertOpen(status, closed);
   for (const parent of parents) {
-    const siblings = await runRows(
-      tx,
-      buildReadReferencingIds({
-        table: who.physicalName,
-        column: key.column,
-        targetId: parent,
-      }),
+    await lists.change(
+      who,
+      { tableId: key.tableId, field: key.inverseField },
+      [parent],
+      async () =>
+        new Map([
+          [parent, await holdersOf(tx, who.physicalName, key.column, parent)],
+        ]),
+      parent === to ? joined(rowId) : left([rowId]),
     );
-    const before = siblings.map((row) => String(row.id));
-    await recordLinkChanges(tx, who, key.tableId, key.inverseField, [
-      {
-        rowId: parent,
-        before,
-        after:
-          parent === to
-            ? [...before, rowId]
-            : before.filter((id) => id !== rowId),
-      },
-    ]);
   }
 }
 
@@ -436,6 +512,7 @@ export async function leaveParents(
   parents: { physical: string; tableId: string; field: string },
   holders: { physical: string; column: string },
   leaving: ReadonlyMap<string, readonly string[]>,
+  lists: LinkLists,
 ): Promise<void> {
   const ids = [...leaving.keys()];
   if (ids.length === 0) return;
@@ -445,22 +522,19 @@ export async function leaveParents(
   });
   for (const status of statuses.values()) assertOpen(status, closed);
   for (const [parent, moved] of leaving) {
-    const siblings = await runRows(
-      tx,
-      buildReadReferencingIds({
-        table: holders.physical,
-        column: holders.column,
-        targetId: parent,
-      }),
+    await lists.change(
+      who,
+      { tableId: parents.tableId, field: parents.field },
+      [parent],
+      async () =>
+        new Map([
+          [
+            parent,
+            await holdersOf(tx, holders.physical, holders.column, parent),
+          ],
+        ]),
+      left(moved),
     );
-    const before = siblings.map((row) => String(row.id));
-    await recordLinkChanges(tx, who, parents.tableId, parents.field, [
-      {
-        rowId: parent,
-        before,
-        after: before.filter((id) => !moved.includes(id)),
-      },
-    ]);
   }
 }
 
@@ -475,6 +549,7 @@ export async function detachLinks(
   who: LinkWriter,
   map: LinkMap,
   rowId: string,
+  lists: LinkLists,
 ): Promise<{ kept: KeptLinks; touched: string[] }> {
   const kept: KeptLinks = { junctions: [], holders: [], keys: [] };
   const touched = new Set<string>();
@@ -529,7 +604,7 @@ export async function detachLinks(
       side: junction.side,
       ids,
     });
-    await changeJunctionSide(tx, who, junction, rowId, [], ids);
+    await changeJunctionSide(tx, who, junction, rowId, [], ids, lists);
     if (junction.otherField !== null) touched.add(junction.otherTableId);
   }
 
@@ -546,7 +621,7 @@ export async function detachLinks(
     for (const key of shown) {
       const target = ownValue(cells, key.column);
       if (typeof target !== "string" || target === rowId) continue;
-      await changeKeySide(tx, who, key, rowId, target, null);
+      await changeKeySide(tx, who, key, rowId, target, null, lists);
       touched.add(key.tableId);
     }
   }
@@ -848,6 +923,7 @@ export async function reattachLinks(
   map: LinkMap,
   rowId: string,
   kept: KeptLinks,
+  lists: LinkLists,
 ): Promise<{ refused: number; touched: string[] }> {
   let refused = 0;
   const touched = new Set<string>();
@@ -953,10 +1029,17 @@ export async function reattachLinks(
     );
     if (alive.length === 0) continue;
     const others = alive.filter((id) => id !== rowId);
-    const lists =
-      junction.otherField !== null && others.length > 0
-        ? await junctionLists(tx, junction, others)
-        : new Map<string, string[]>();
+    if (junction.otherField !== null) {
+      // Read before the links are written back.
+      await lists.change(
+        who,
+        { tableId: junction.otherTableId, field: junction.otherField },
+        others,
+        (ids) => junctionLists(tx, junction, ids),
+        joined(rowId),
+      );
+      touched.add(junction.otherTableId);
+    }
     const own = alive.map(() => rowId);
     await runRows(
       tx,
@@ -966,48 +1049,54 @@ export async function reattachLinks(
         rightIds: saved.side === "left_id" ? alive : own,
       }),
     );
-    if (junction.otherField !== null) {
-      await recordLinkChanges(
-        tx,
-        who,
-        junction.otherTableId,
-        junction.otherField,
-        others.flatMap((id) => {
-          const before = lists.get(id) ?? [];
-          return before.includes(rowId)
-            ? []
-            : [{ rowId: id, before, after: [...before, rowId] }];
-        }),
-      );
-      touched.add(junction.otherTableId);
-    }
   }
   return { refused, touched: [...touched] };
 }
 
-/** A key that came back, in the history of the row that lists it. */
-export async function recordKeyReturn(
+/**
+ * Keys that came back, in the history of the rows that list them: what a
+ * row listed before is what it lists now but the rows that came back to it.
+ */
+export async function recordKeyReturns(
   tx: AuditTx,
   who: LinkWriter,
-  key: OwnKey,
-  rowId: string,
-  targetId: string,
+  returns: ReadonlyArray<{ rowId: string; key: OwnKey; targetId: string }>,
+  lists: LinkLists,
 ): Promise<void> {
-  if (key.inverseField === null || targetId === rowId) return;
-  const siblings = await runRows(
-    tx,
-    buildReadReferencingIds({
-      table: who.physicalName,
-      column: key.column,
+  const back = new Map<
+    string,
+    { key: OwnKey & { inverseField: string }; targetId: string; rows: string[] }
+  >();
+  for (const { rowId, key, targetId } of returns) {
+    const { inverseField } = key;
+    if (inverseField === null || targetId === rowId) continue;
+    const at = JSON.stringify([key.columnId, targetId]);
+    const group = back.get(at) ?? {
+      key: { ...key, inverseField },
       targetId,
-    }),
-  );
-  const after = siblings.map((row) => String(row.id));
-  await recordLinkChanges(tx, who, key.tableId, key.inverseField, [
-    {
-      rowId: targetId,
-      before: after.filter((id) => id !== rowId),
-      after,
-    },
-  ]);
+      rows: [],
+    };
+    group.rows.push(rowId);
+    back.set(at, group);
+  }
+  for (const { key, targetId, rows } of back.values()) {
+    await lists.change(
+      who,
+      { tableId: key.tableId, field: key.inverseField },
+      [targetId],
+      async () =>
+        new Map([
+          [
+            targetId,
+            (
+              await holdersOf(tx, who.physicalName, key.column, targetId)
+            ).filter((id) => !rows.includes(id)),
+          ],
+        ]),
+      (_, current) => [
+        ...current,
+        ...rows.filter((id) => !current.includes(id)),
+      ],
+    );
+  }
 }
