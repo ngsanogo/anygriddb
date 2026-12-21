@@ -52,6 +52,16 @@ export type MailVoice = {
   invitationNote: string | null;
 };
 
+/** A number as the reader's language writes it: 1,500 in English, 1 500 in French. */
+function numberIn(locale: MailLocale, value: number): string {
+  return new Intl.NumberFormat(intlTag(locale)).format(value);
+}
+
+/** Whether the reader's language says so many as it says one: zero too, in French. */
+function oneIn(locale: MailLocale, value: number): boolean {
+  return new Intl.PluralRules(intlTag(locale)).select(value) === "one";
+}
+
 /** The voice for a reader: their language when known, else the instance's. */
 export function mailVoice(
   settings: Pick<
@@ -234,7 +244,7 @@ export function notificationMailSubject(
 export function unsubscribeLine(locale: MailLocale, url: string): string {
   return phrase(locale, {
     en: `Stop immediate email for this kind of notice: ${url}`,
-    fr: `Pour ne plus recevoir ce type de message par e-mail immédiat : ${url}`,
+    fr: `Pour ne plus recevoir ce type de message par e-mail immédiat\u00a0: ${url}`,
     de: `Keine sofortigen E-Mails mehr für diese Art von Hinweis: ${url}`,
     es: `No recibir más correos inmediatos para este tipo de aviso: ${url}`,
     pt: `Deixar de receber e-mails imediatos para este tipo de aviso: ${url}`,
@@ -537,7 +547,7 @@ export function webhookDisabledMailBody(
   voice: MailVoice,
   webhookName: string,
 ): string {
-  const limit = String(WEBHOOK_FAILURE_LIMIT);
+  const limit = numberIn(voice.locale, WEBHOOK_FAILURE_LIMIT);
   const quoted = tableQuoted(voice.locale, webhookName);
   return phrase(voice.locale, {
     en: `The webhook ${quoted} failed ${limit} times in a row and was disabled. Re-enable it from the base settings.`,
@@ -670,11 +680,11 @@ export function securityMailBody(
   const warn = IF_NOT_YOU[locale];
   switch (notice.kind) {
     case "locked": {
-      const failures = String(notice.failures);
+      const failures = numberIn(locale, notice.failures);
       const until = notice.until ? moment(locale, notice.until) : null;
       return phrase(locale, {
         en: `After ${failures} failed sign-in attempts, your ${name} account is locked ${until ? `until ${until}` : "until an administrator unlocks it"}.\n\nIf it was not you, someone may be trying your password: tell your administrator.`,
-        fr: `Après ${failures} essais de connexion manqués, votre compte ${name} est verrouillé ${until ? `jusqu’au ${until}` : "jusqu’à ce qu’un administrateur le déverrouille"}.\n\nSi ce n’était pas vous, quelqu’un essaie peut-être votre mot de passe : prévenez votre administrateur.`,
+        fr: `Après ${failures} essais de connexion manqués, votre compte ${name} est verrouillé ${until ? `jusqu’au ${until}` : "jusqu’à ce qu’un administrateur le déverrouille"}.\n\nSi ce n’était pas vous, quelqu’un essaie peut-être votre mot de passe\u00a0: prévenez votre administrateur.`,
         de: `Nach ${failures} fehlgeschlagenen Anmeldeversuchen ist Ihr Konto bei ${name} gesperrt, ${until ? `bis zum ${until}` : "bis ein Administrator es entsperrt"}.\n\nWenn Sie das nicht waren, versucht möglicherweise jemand, Ihr Passwort zu erraten: Informieren Sie Ihren Administrator.`,
         es: `Tras ${failures} intentos de inicio de sesión fallidos, su cuenta de ${name} está bloqueada ${until ? `hasta el ${until}` : "hasta que un administrador la desbloquee"}.\n\nSi no ha sido usted, puede que alguien esté probando su contraseña: avise a su administrador.`,
         pt: `Após ${failures} tentativas de início de sessão falhadas, a sua conta em ${name} está bloqueada ${until ? `até ${until}` : "até um administrador a desbloquear"}.\n\nSe não foi o próprio, alguém pode estar a tentar adivinhar a palavra-passe: avise o administrador.`,
@@ -716,7 +726,7 @@ export function securityMailBody(
       });
     case "inactive_soon": {
       const by = moment(locale, notice.disableAt);
-      const days = String(notice.days);
+      const days = numberIn(locale, notice.days);
       return phrase(locale, {
         en: `Your ${name} account has not been used for a long time. Unless you sign in by ${by}, it will be disabled, as any account unused for ${days} days is on this instance.\n\nTo keep it, just sign in.`,
         fr: `Votre compte ${name} n’a pas servi depuis longtemps. Sans connexion d’ici le ${by}, il sera désactivé, comme tout compte inutilisé pendant ${days} jours sur cette instance.\n\nPour le garder, connectez-vous simplement.`,
@@ -726,7 +736,7 @@ export function securityMailBody(
       });
     }
     case "inactive_disabled": {
-      const days = String(notice.days);
+      const days = numberIn(locale, notice.days);
       return phrase(locale, {
         en: `Your ${name} account was not used for ${days} days: it is disabled, and its API tokens stop working. Its data stays.\n\nTo get it back, ask an administrator to enable it again.`,
         fr: `Votre compte ${name} n’a pas servi depuis ${days} jours\u00a0: il est désactivé, et ses jetons d’API ne fonctionnent plus. Ses données restent en place.\n\nPour le retrouver, demandez à un administrateur de le réactiver.`,
@@ -928,14 +938,14 @@ export function accessReviewMail(
     subject: `${voice.name}${subjectSeparator(voice.locale)}${subject}`,
     text: `${body}\n\n${notice.link}`,
   });
-  const count = String(notice.count);
-  const one = notice.count === 1;
+  const count = numberIn(voice.locale, notice.count);
+  const one = oneIn(voice.locale, notice.count);
   const roles = phrase(voice.locale, {
-    en: one ? "1 role" : `${count} roles`,
-    fr: one ? "1 rôle" : `${count} rôles`,
-    de: one ? "1 Rolle" : `${count} Rollen`,
-    es: one ? "1 rol" : `${count} roles`,
-    pt: one ? "1 papel" : `${count} papéis`,
+    en: one ? `${count} role` : `${count} roles`,
+    fr: one ? `${count} rôle` : `${count} rôles`,
+    de: one ? `${count} Rolle` : `${count} Rollen`,
+    es: one ? `${count} rol` : `${count} roles`,
+    pt: one ? `${count} papel` : `${count} papéis`,
   });
   const where = phrase(voice.locale, {
     en:
@@ -1012,12 +1022,14 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
   const { detail } = alert;
   const when = (value: unknown) =>
     typeof value === "string" ? moment(locale, new Date(value)) : null;
-  const hours = String(detail.hours);
-  const percent = String(detail.percent);
-  const threshold = String(detail.threshold);
-  const days = String(detail.days);
+  const number = (value: unknown) =>
+    typeof value === "number" ? numberIn(locale, value) : String(value);
+  const hours = number(detail.hours);
+  const percent = number(detail.percent);
+  const threshold = number(detail.threshold);
+  const days = number(detail.days);
   const name = String(detail.name);
-  const count = String(detail.count);
+  const count = number(detail.count);
   switch (alert.kind) {
     case "backup_late": {
       const last = when(detail.lastGoodAt);
@@ -1049,12 +1061,13 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
       });
     case "certificate_expiring": {
       const expires = when(detail.expiresAt) ?? "";
+      const one = typeof detail.days === "number" && oneIn(locale, detail.days);
       return phrase(locale, {
-        en: `The instance's certificate expires in ${days} days, on ${expires}.`,
-        fr: `Le certificat de l’instance expire dans ${days} jours, le ${expires}.`,
-        de: `Das Zertifikat der Instanz läuft in ${days} Tagen ab, am ${expires}.`,
-        es: `El certificado de la instancia caduca en ${days} días, el ${expires}.`,
-        pt: `O certificado da instância expira dentro de ${days} dias, em ${expires}.`,
+        en: `The instance's certificate expires in ${days} ${one ? "day" : "days"}, on ${expires}.`,
+        fr: `Le certificat de l’instance expire dans ${days} ${one ? "jour" : "jours"}, le ${expires}.`,
+        de: `Das Zertifikat der Instanz läuft in ${days} ${one ? "Tag" : "Tagen"} ab, am ${expires}.`,
+        es: `El certificado de la instancia caduca en ${days} ${one ? "día" : "días"}, el ${expires}.`,
+        pt: `O certificado da instância expira dentro de ${days} ${one ? "dia" : "dias"}, em ${expires}.`,
       });
     }
     case "source_unreachable":
@@ -1074,7 +1087,7 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
         pt: `${count} tarefas, envios e execuções de automatizações falharam em 24 horas (alerta a ${threshold}).`,
       });
     case "indexes_waiting": {
-      const one = count === "1";
+      const one = detail.count === 1;
       const command = "anygriddb database indexes";
       const compose = "docker compose run --rm indexes";
       const run = phrase(locale, {
@@ -1164,11 +1177,11 @@ export function alertMailSubject(
     return `${voice.name}${subjectSeparator(voice.locale)}${ALERT_TITLES[first.kind][voice.locale]}`;
   }
   const open = phrase(voice.locale, {
-    en: `${String(alerts.length)} alerts are open`,
-    fr: `${String(alerts.length)} alertes sont ouvertes`,
-    de: `${String(alerts.length)} Alarme sind offen`,
-    es: `${String(alerts.length)} alertas están abiertas`,
-    pt: `${String(alerts.length)} alertas estão abertos`,
+    en: `${numberIn(voice.locale, alerts.length)} alerts are open`,
+    fr: `${numberIn(voice.locale, alerts.length)} alertes sont ouvertes`,
+    de: `${numberIn(voice.locale, alerts.length)} Alarme sind offen`,
+    es: `${numberIn(voice.locale, alerts.length)} alertas están abiertas`,
+    pt: `${numberIn(voice.locale, alerts.length)} alertas estão abertos`,
   });
   return `${voice.name}${subjectSeparator(voice.locale)}${open}`;
 }
@@ -1227,14 +1240,14 @@ export function lockAlertBody(
   if (alert.many) {
     return phrase(voice.locale, {
       en: `More than 10 accounts locked within an hour: someone may be trying passwords at scale. You will get no more alerts per account for this hour; the sign-in trail keeps them all.\n\n${adminUrl}`,
-      fr: `Plus de 10 comptes se sont verrouillés en une heure\u00a0: quelqu’un essaie peut-être des mots de passe en masse. Vous ne recevrez plus d’alerte par compte pendant cette heure ; le journal des connexions les garde toutes.\n\n${adminUrl}`,
+      fr: `Plus de 10 comptes se sont verrouillés en une heure\u00a0: quelqu’un essaie peut-être des mots de passe en masse. Vous ne recevrez plus d’alerte par compte pendant cette heure\u00a0; le journal des connexions les garde toutes.\n\n${adminUrl}`,
       de: `Mehr als 10 Konten wurden innerhalb einer Stunde gesperrt: Möglicherweise probiert jemand in großem Umfang Passwörter aus. Sie erhalten in dieser Stunde keine weiteren Alarme je Konto; im Anmeldeprotokoll stehen sie alle.\n\n${adminUrl}`,
       es: `Más de 10 cuentas se han bloqueado en una hora: puede que alguien esté probando contraseñas a gran escala. No recibirá más alertas por cuenta durante esta hora; el registro de inicios de sesión las conserva todas.\n\n${adminUrl}`,
       pt: `Mais de 10 contas foram bloqueadas numa hora: alguém pode estar a tentar palavras-passe em massa. Não receberá mais alertas por conta durante esta hora; o registo de inícios de sessão guarda-os todos.\n\n${adminUrl}`,
     });
   }
   const until = alert.until ? moment(voice.locale, alert.until) : null;
-  const failures = String(alert.failures);
+  const failures = numberIn(voice.locale, alert.failures);
   const lockedUntil = until
     ? phrase(voice.locale, {
         en: `until ${until}`,
@@ -1344,7 +1357,7 @@ export function accountExistsMailBody(
 ): string {
   return phrase(voice.locale, {
     en: `Someone tried to create an ${voice.name} account with this address, which already has one. Nothing changed.\n\nTo sign in, or to set a new password if you forgot it:\n\n${input.loginUrl}\n\nIf you did not ask for it, ignore this email.`,
-    fr: `Quelqu’un a voulu créer un compte ${voice.name} avec cette adresse, qui en a déjà un. Rien n’a changé.\n\nPour vous connecter, ou choisir un nouveau mot de passe si vous l’avez oublié :\n\n${input.loginUrl}\n\nSi vous n’avez rien demandé, ignorez ce message.`,
+    fr: `Quelqu’un a voulu créer un compte ${voice.name} avec cette adresse, qui en a déjà un. Rien n’a changé.\n\nPour vous connecter, ou choisir un nouveau mot de passe si vous l’avez oublié\u00a0:\n\n${input.loginUrl}\n\nSi vous n’avez rien demandé, ignorez ce message.`,
     de: `Jemand wollte ein Konto bei ${voice.name} mit dieser Adresse erstellen, die bereits eines hat. Nichts hat sich geändert.\n\nZum Anmelden, oder um ein neues Passwort zu wählen, wenn Sie es vergessen haben:\n\n${input.loginUrl}\n\nWenn Sie nichts angefordert haben, ignorieren Sie diese Nachricht.`,
     es: `Alguien ha intentado crear una cuenta de ${voice.name} con esta dirección, que ya tiene una. Nada ha cambiado.\n\nPara iniciar sesión, o elegir una nueva contraseña si la ha olvidado:\n\n${input.loginUrl}\n\nSi no lo ha pedido, ignore este mensaje.`,
     pt: `Alguém tentou criar uma conta em ${voice.name} com este endereço, que já tem uma. Nada mudou.\n\nPara iniciar sessão, ou escolher uma nova palavra-passe se a esqueceu:\n\n${input.loginUrl}\n\nSe não pediu nada, ignore esta mensagem.`,

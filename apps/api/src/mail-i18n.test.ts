@@ -1,7 +1,31 @@
-import { INSTANCE_DEFAULTS, LOCALES } from "@anygriddb/core";
+import {
+  ALERT_CHOICES,
+  INSTANCE_CALLERS,
+  INSTANCE_DEFAULTS,
+  LOCALES,
+  frenchTypographySlip,
+} from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
 import { EN, FR } from "./mail.test-helpers.js";
+import type { NotificationKind } from "./notifications.js";
 import {
+  accountExistsMailBody,
+  accountExistsMailSubject,
+  actingAsMailBody,
+  actingAsMailSubject,
+  alertMailBody,
+  alertMailSubject,
+  lockAlertBody,
+  lockAlertSubject,
+  notificationMailBody,
+  operatorMailText,
+  signupMailBody,
+  signupMailSubject,
+  testMailBody,
+  testMailSubject,
+  welcomeMailBody,
+  welcomeMailSubject,
+  type MailVoice,
   roleEndingMail,
   accessReviewMail,
   actingAsBasesMailBody,
@@ -456,5 +480,239 @@ describe("roles to review (ADR 0150)", () => {
     );
     expect(mail.text).toContain("1 rôle reste à revoir dans l’Administration");
     expect(mail.text).not.toContain("restent");
+  });
+});
+
+// Every kind the bell knows, held to the type: a kind added there and not
+// here fails to compile.
+const BELL_KINDS = [
+  "mention",
+  "reply",
+  "assigned",
+  "automation",
+  "automation_failed",
+  "webhook_disabled",
+  "row_changed",
+  "role_given",
+  "owner_named",
+  "role_ending",
+  "access_review",
+  "account_locked",
+  "admin_access",
+  "acting_as",
+  "acting_as_bases",
+] as const satisfies readonly NotificationKind[];
+const everyBellKindListed: [
+  Exclude<NotificationKind, (typeof BELL_KINDS)[number]>,
+] extends [never]
+  ? true
+  : never = true;
+
+/** Every mail the server writes, as one reader in one language gets it. */
+function everyMail(voice: MailVoice): string[] {
+  const at = new Date("2026-12-15T23:00:00Z");
+  const link = "https://grid.example.org/b/1";
+  const alerts = ALERT_CHOICES.map((kind) => ({
+    kind,
+    detail: {
+      hours: 36,
+      lastGoodAt: at.toISOString(),
+      failedAt: at.toISOString(),
+      percent: 93,
+      threshold: 1500,
+      expiresAt: at.toISOString(),
+      days: 1,
+      name: "Ledger",
+      count: 1500,
+    },
+  }));
+  const reviews = (["started", "reminder"] as const).flatMap((when) =>
+    (["manager", "administrator"] as const).flatMap((to) =>
+      [0, 1, 2, 1500].map((count) =>
+        accessReviewMail(voice, {
+          review: "Q4",
+          dueAt: at,
+          count,
+          link,
+          when,
+          to,
+        }),
+      ),
+    ),
+  );
+  const endings = [
+    ...INSTANCE_CALLERS.filter((role) => role !== "administrator").map(
+      (role) => ({ scope: "instance" as const, role, person: "Ada" }),
+    ),
+    { scope: "base" as const, role: "editor", base: "Sales" },
+    {
+      scope: "base" as const,
+      role: "Auditors",
+      base: "Sales",
+      group: "Finance",
+    },
+    {
+      scope: "table" as const,
+      role: "viewer",
+      base: "Sales",
+      table: "Leads",
+      person: "Ada",
+    },
+  ].flatMap((scope) =>
+    (["holder", "manager"] as const).map((to) =>
+      roleEndingMail(voice, { endsAt: at, to, link, ...scope }),
+    ),
+  );
+  const security = [
+    { kind: "locked" as const, failures: 1500, until: at },
+    { kind: "locked" as const, failures: 5, until: null },
+    { kind: "password_changed" as const },
+    { kind: "factors_removed" as const },
+    ...(["totp", "webauthn", "email"] as const).map((method) => ({
+      kind: "factor_added" as const,
+      method,
+    })),
+    { kind: "sso_linked" as const },
+    { kind: "inactive_soon" as const, days: 1500, disableAt: at },
+    { kind: "inactive_disabled" as const, days: 30 },
+  ];
+  const locks = [
+    { many: true as const },
+    {
+      many: false as const,
+      name: "Ada",
+      email: "ada@example.org",
+      failures: 5,
+      until: at,
+    },
+    {
+      many: false as const,
+      name: "Ada",
+      email: "ada@example.org",
+      failures: 5,
+      until: null,
+    },
+  ];
+  return [
+    ...BELL_KINDS.flatMap((kind) => [
+      notificationMailSubject(voice, kind, "Sales"),
+      notificationMailBody(voice, kind, "Sales", link, `${link}/stop`),
+    ]),
+    invitationMailSubject(voice, "Sales"),
+    invitationMailBody(voice, { inviterName: "Ada", link, expiresAt: at }),
+    ...[
+      { mode: "emergency" as const, until: at },
+      { mode: "role" as const, role: "editor" },
+      { mode: "role" as const, role: "Auditors" },
+    ].flatMap((mode) => {
+      const notice = {
+        adminName: "Ada",
+        baseName: "Sales",
+        reason: "Audit",
+        ...mode,
+      };
+      return [
+        adminAccessMailSubject(voice, notice),
+        adminAccessMailBody(voice, notice, link),
+      ];
+    }),
+    actingAsMailSubject(voice),
+    actingAsMailBody(voice, { adminName: "Ada", reason: "Help", until: at }),
+    actingAsBasesMailSubject(voice),
+    actingAsBasesMailBody(voice, {
+      adminName: "Ada",
+      personName: "Grace",
+      reason: "Help",
+      until: at,
+      baseNames: ["Sales", "Stock"],
+    }),
+    testMailSubject(voice),
+    testMailBody(voice),
+    operatorMailText(voice, "The instance stops at noon."),
+    webhookDisabledMailSubject(voice),
+    webhookDisabledMailBody(voice, "Ledger"),
+    ...security.flatMap((notice) => [
+      securityMailSubject(voice, notice),
+      securityMailBody(voice, notice),
+    ]),
+    ...[...endings, ...reviews].flatMap((mail) => [mail.subject, mail.text]),
+    alertMailSubject(voice, alerts.slice(0, 1)),
+    alertMailSubject(voice, alerts),
+    alertMailBody(voice, alerts, `${link}/health`),
+    ...locks.flatMap((alert) => [
+      lockAlertSubject(voice, alert),
+      lockAlertBody(voice, alert, `${link}/admin`),
+    ]),
+    ...[true, false].flatMap((byAdmin) => [
+      resetMailSubject(voice),
+      resetMailBody(voice, { link, expiresAt: at, byAdmin }),
+    ]),
+    signupMailSubject(voice),
+    signupMailBody(voice, { link, expiresAt: at }),
+    accountExistsMailSubject(voice),
+    accountExistsMailBody(voice, { loginUrl: link }),
+    ...(["enroll", "login"] as const).flatMap((purpose) => [
+      emailOtpMailSubject(voice, purpose),
+      emailOtpMailBody(voice, { code: "123456", expiresAt: at, purpose }),
+    ]),
+    welcomeMailSubject(voice),
+    welcomeMailBody(voice, { creatorName: "Ada", link, expiresAt: at }),
+  ];
+}
+
+describe("every mail, in every language", () => {
+  const voices = LOCALES.map((locale) => mailVoice(INSTANCE_DEFAULTS, locale));
+
+  it("writes each one whole, and French as French is written", () => {
+    expect(everyBellKindListed).toBe(true);
+    for (const voice of voices) {
+      for (const text of everyMail(voice)) {
+        expect(text).not.toMatch(/undefined|NaN|Infinity|\[object |\bnull\b/);
+        if (voice.locale === "fr")
+          expect(frenchTypographySlip(text)).toBe(null);
+      }
+    }
+  });
+
+  it("counts as the reader's language counts, and writes its numbers", () => {
+    const certificate = (voice: MailVoice, days: number) =>
+      alertMailBody(
+        voice,
+        [
+          {
+            kind: "certificate_expiring",
+            detail: { days, expiresAt: "2026-12-16T00:00:00Z" },
+          },
+        ],
+        "https://grid.example.org/health",
+      );
+    const [en, fr, de, es, pt] = voices as [
+      MailVoice,
+      MailVoice,
+      MailVoice,
+      MailVoice,
+      MailVoice,
+    ];
+    expect(certificate(en, 1)).toContain("expires in 1 day,");
+    expect(certificate(en, 0)).toContain("expires in 0 days,");
+    expect(certificate(fr, 1)).toContain("expire dans 1 jour,");
+    expect(certificate(fr, 0)).toContain("expire dans 0 jour,");
+    expect(certificate(fr, 3)).toContain("expire dans 3 jours,");
+    expect(certificate(de, 1)).toContain("in 1 Tag ab");
+    expect(certificate(es, 1)).toContain("en 1 día,");
+    expect(certificate(pt, 1)).toContain("dentro de 1 dia,");
+    const review = (voice: MailVoice, count: number) =>
+      accessReviewMail(voice, {
+        review: "Q4",
+        dueAt: new Date("2026-12-16T00:00:00Z"),
+        count,
+        link: "https://grid.example.org/r",
+        when: "reminder",
+        to: "manager",
+      }).text;
+    expect(review(en, 1500)).toContain("1,500 roles are");
+    expect(review(fr, 1500)).toContain("1\u202f500 rôles restent");
+    expect(review(de, 1500)).toContain("1.500 Rollen");
+    expect(review(en, 0)).toContain("0 roles are");
   });
 });
