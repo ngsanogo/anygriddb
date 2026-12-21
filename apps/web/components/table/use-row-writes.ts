@@ -12,6 +12,7 @@ import type { CatalogColumn, RowItem } from "../../lib/types";
 import type { RowsState } from "../grid/use-rows";
 import { useUndo } from "../grid/use-undo";
 import { CellSaves } from "./cell-saves";
+import { RowsInOrder } from "./rows-in-order";
 import {
   lastInOrder,
   linkChange,
@@ -110,6 +111,8 @@ export function useRowWrites(input: {
   );
   // The saves of cells in flight: what a failed one puts back.
   const [cellSaves] = useState(() => new CellSaves());
+  // A row's saves reach the server in the order they were made.
+  const [rowsInOrder] = useState(() => new RowsInOrder());
   // When the last write reached the database: the toolbar says so.
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [saveStatus, setSaveStatus] = useState<
@@ -136,7 +139,7 @@ export function useRowWrites(input: {
       resendable = false,
     ): Promise<number> => {
       const rowIds = updates.map((update) => update.rowId);
-      const settle = cellSaves.begin(updates, previous);
+      const save = cellSaves.begin(updates, previous, seen);
       for (const update of updates)
         rows.patchLocal(update.rowId, update.values);
       // Until the save answers, a read made elsewhere may still hold the
@@ -144,23 +147,27 @@ export function useRowWrites(input: {
       const release = rows.holdRows(rowIds);
       setSaveStatus("saving");
       // The server compares what the person saw with what the row holds
-      // now, and refuses the change if a value moved (ADR 0028, ADR 0103).
-      const sent = updates.map((update, index) => ({
-        rowId: update.rowId,
-        values: sentValues(update.values),
-        expected: seen[index] ?? {},
-      }));
+      // now, and refuses the change if a value moved (ADR 0028, ADR 0103):
+      // told when it is sent, after the saves before it of its rows.
       const writeAll = () =>
-        writeInParts(sent, WRITE_BATCH, (part) =>
-          trpc.rows.updateMany.mutate({ tableId, updates: part, reason }),
-        );
+        rowsInOrder.send(rowIds, () => {
+          const said = save.seen();
+          const sent = updates.map((update, index) => ({
+            rowId: update.rowId,
+            values: sentValues(update.values),
+            expected: said[index] ?? {},
+          }));
+          return writeInParts(sent, WRITE_BATCH, (part) =>
+            trpc.rows.updateMany.mutate({ tableId, updates: part, reason }),
+          );
+        });
       // Written in several requests, one after the other: a page left
       // meanwhile would send none of the rest, and asks first.
-      const outcome = await (sent.length > WRITE_BATCH
+      const outcome = await (updates.length > WRITE_BATCH
         ? whileUnsent(writeAll)
         : writeAll());
       if (!outcome.refused) {
-        settle(updates.length);
+        save.settle(updates.length);
         release();
         // A card moved to another stack moves where every stack starts.
         if (stacked) rows.refresh();
@@ -170,7 +177,7 @@ export function useRowWrites(input: {
         return updates.length;
       }
       const { written, cause } = outcome;
-      for (const update of settle(written))
+      for (const update of save.settle(written))
         rows.patchLocal(update.rowId, update.values);
       release();
       // What the rows hold now, which may not be what was shown.
@@ -203,7 +210,7 @@ export function useRowWrites(input: {
       });
       return written;
     },
-    [rows, tableId, errorText, stacked, cellSaves, t, copy],
+    [rows, tableId, errorText, stacked, cellSaves, rowsInOrder, t, copy],
   );
 
   /**
@@ -323,16 +330,20 @@ export function useRowWrites(input: {
       reason: string | undefined,
     ): Promise<boolean> => {
       try {
-        await trpc.rows.setLinks.mutate({
-          tableId,
-          rowId,
-          column,
-          ...linkChange(
-            linkedIds(rowsNow().get(rowId)?.[column as keyof RowItem]),
-            targetIds,
-          ),
-          reason,
-        });
+        // The whole list is sent: one sent before it and answered after
+        // would put back what it replaced.
+        await rowsInOrder.send([rowId], () =>
+          trpc.rows.setLinks.mutate({
+            tableId,
+            rowId,
+            column,
+            ...linkChange(
+              linkedIds(rowsNow().get(rowId)?.[column as keyof RowItem]),
+              targetIds,
+            ),
+            reason,
+          }),
+        );
         await rows.refetchIds([rowId]);
         return true;
       } catch (cause) {
@@ -340,7 +351,7 @@ export function useRowWrites(input: {
         return false;
       }
     },
-    [tableId, rows, rowsNow, errorText],
+    [tableId, rows, rowsNow, rowsInOrder, errorText],
   );
 
   /** A change of links undone or redone, with the reason it needs. */

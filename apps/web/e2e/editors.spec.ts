@@ -205,6 +205,85 @@ test("dates, lists, and ratings are edited from the keyboard", async ({
   expect(blocked).toEqual([]);
 });
 
+// A cell changed again before the server answered its first change: the
+// second says it saw the first's value, and would be refused as changed by
+// someone else had it arrived first. The first is held on its way.
+test("a cell changed twice before the server answers keeps both changes", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Order User");
+  const tableId = /\/t\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
+  await addField(page, tableId, {
+    name: "score",
+    label: "Score",
+    fieldType: "rating",
+    config: { ratingMax: 5 },
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Add a row", exact: true }).click();
+  await expect(cell(page, "score")).toBeVisible();
+
+  const answers: number[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes("rows.updateMany"))
+      answers.push(response.status());
+  });
+  let held = false;
+  await page.route("**/trpc/rows.updateMany**", async (route) => {
+    if (!held) {
+      held = true;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    await route.continue();
+  });
+
+  let saved = savedValues(page);
+  await cell(page, "score").click();
+  await page.keyboard.type("3");
+  await page.keyboard.press("Enter");
+  expect(await saved).toContain('"score":3');
+  saved = savedValues(page);
+  await cell(page, "score").click();
+  await page.keyboard.type("4");
+  await page.keyboard.press("Enter");
+  expect(await saved).toContain('"score":4');
+  await expect.poll(() => answers).toEqual([200, 200]);
+
+  await page.reload();
+  await expect(
+    page.getByRole("gridcell", { name: "Score: 4", exact: true }),
+  ).toBeVisible();
+
+  // The first of two lost on its way: the second says it saw what the
+  // server still holds, and is kept.
+  answers.length = 0;
+  let lost = false;
+  await page.unrouteAll();
+  await page.route("**/trpc/rows.updateMany**", async (route) => {
+    if (lost) return route.continue();
+    lost = true;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return route.abort("internetdisconnected");
+  });
+  saved = savedValues(page);
+  await cell(page, "score").click();
+  await page.keyboard.type("5");
+  await page.keyboard.press("Enter");
+  expect(await saved).toContain('"score":5');
+  saved = savedValues(page);
+  await cell(page, "score").click();
+  await page.keyboard.type("2");
+  await page.keyboard.press("Enter");
+  const second = await saved;
+  expect(second).toContain('"score":2');
+  expect(second).toContain('"expected":{"score":4}');
+  await expect.poll(() => answers).toEqual([200]);
+  await page.reload();
+  await expect(
+    page.getByRole("gridcell", { name: "Score: 2", exact: true }),
+  ).toBeVisible();
+});
+
 // The record panel and a form from the keyboard, and checked by axe
 // (WCAG 2.2 AA) with an editor open, as a screen reader would meet them.
 test("the grid, the record panel, and a form pass axe and work by keyboard", async ({

@@ -55,7 +55,6 @@ components/table/import-page.tsx ImportPage
 components/table/new-row-dialog.tsx NewRowDialog
 components/table/script-code-editor.tsx ScriptCodeEditor
 components/table/share-dialog.tsx ShareDialog
-components/table/use-row-writes.ts useRowWrites
 components/views/calendar-feed.tsx CalendarFeedButton
 components/views/form-files.tsx FormFiles
 components/views/form-view.tsx FormView
