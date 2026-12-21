@@ -10,6 +10,13 @@ first.
 
 ### Fixed
 
+- **A link field limited to some rows holds a client's key written as a
+  value.** The rows a link field offers held a link chosen in the grid, but
+  a client's foreign key written as a value (by the API) or by an import
+  took any row its writer reads. Both are now refused outside the field's
+  selection (`link_outside_selection`; an import refuses the line and
+  writes the rest), and a key a row already holds stays when the selection
+  changes, as a link does.
 - What reads as a link is underlined, at rest and not only under the pointer
   (signing in, creating an account, the jobs' actions, a new base's other
   ways in, the notices' links), so it is told from the text around it by more

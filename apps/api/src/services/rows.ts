@@ -513,8 +513,14 @@ async function prepare<Row extends RowInput>(
       checked.set(link.column, await assertLinkAllowed(deps, scope, link));
     }
   }
-  const shown = await linksShown(deps, scope, existing, checked);
-  await assertSelections(deps, scope, given, existing, checked, shown);
+  // A client's key written as a value is held to its field's selection
+  // as a link is.
+  const keyed = new Map(checked);
+  for (const name of keysGiven.keys()) {
+    keyed.set(name, relationColumn(scope, name));
+  }
+  const shown = await linksShown(deps, scope, existing, keyed);
+  await assertSelections(deps, scope, given, existing, keyed, shown);
   const rows = linksAsChanges(scope, given, existing, checked, shown);
   await assertKeysWritable(deps, scope, rows, checked);
   await assertAttachments(deps.db, scope, rows, existing, stagedShareId);
@@ -663,8 +669,9 @@ async function assertKeysWritable(
 
 /**
  * A link field limited to a view or a filter accepts no new link outside
- * it; the links each row already has stay (`rows` match `existing` by
- * place, and a new row has none).
+ * it, a client's key written as a value included; the links each row
+ * already has stay (`rows` match `existing` by place, and a new row has
+ * none).
  */
 async function assertSelections(
   deps: RowServiceDeps,
@@ -680,14 +687,22 @@ async function assertSelections(
   for (const column of limited) {
     const added = rows.flatMap((row, index) => {
       const link = row.links?.find((item) => item.column === column.name);
-      if (!link) return [];
+      const key = Object.hasOwn(row.values, column.name)
+        ? oneLink(ownValue(row.values, column.name) ?? null)
+        : null;
+      const asked = link
+        ? "targetIds" in link
+          ? link.targetIds
+          : link.add
+        : key === null
+          ? []
+          : [String(key)];
       const id = existing[index];
       const had = new Set(
         linkIds(
           id === undefined ? undefined : ownValue(shown.get(id), column.name),
         ),
       );
-      const asked = "targetIds" in link ? link.targetIds : link.add;
       return asked.filter((target) => !had.has(target));
     });
     await assertLinksInSelection(deps.db, scope.engine, column, added);
@@ -695,7 +710,7 @@ async function assertSelections(
 }
 
 /** The ids of a link cell's value. */
-function linkIds(value: unknown): string[] {
+export function linkIds(value: unknown): string[] {
   return Array.isArray(value)
     ? value.flatMap((item) =>
         item && typeof item === "object" && "id" in item

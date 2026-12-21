@@ -88,30 +88,30 @@ export async function assertSelectionConfig(
 }
 
 /**
- * Refuses links to rows outside a field's selection (`added`: the ids not
- * linked before). Read with the actor's rights on the linked table.
+ * The rows of `ids` outside a field's selection, read with the actor's
+ * rights on the linked table: none when the field has no selection.
  */
-export async function assertLinksInSelection(
+export async function outsideSelection(
   db: Database,
   engine: EngineCatalog,
   column: EngineColumn,
-  added: readonly string[],
-): Promise<void> {
-  if (added.length === 0) return;
+  ids: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (ids.length === 0) return new Set();
   const target = column.relation
     ? engine.tables.get(column.relation.targetTableId)
     : undefined;
-  if (!target) return;
+  if (!target) return new Set();
   const targetEngine: EngineCatalog = { ...engine, table: target };
   const kept = await selectionFilter(db, column, targetEngine);
-  if (!kept.filter && !kept.within) return;
-  const unique = [...new Set(added)];
+  if (!kept.filter && !kept.within) return new Set();
+  const unique = [...new Set(ids)];
   const found = new Set<string>();
   for (let from = 0; from < unique.length; from += MAX_READ_LIMIT) {
-    const ids = unique.slice(from, from + MAX_READ_LIMIT);
+    const part = unique.slice(from, from + MAX_READ_LIMIT);
     const statement = buildReadRows(targetEngine, {
-      limit: ids.length,
-      rowIds: ids,
+      limit: part.length,
+      rowIds: part,
       ...kept,
       fields: [],
     });
@@ -120,7 +120,20 @@ export async function assertLinksInSelection(
     );
     for (const row of rows) found.add(String((row as { id: unknown }).id));
   }
-  if (unique.some((id) => !found.has(id))) {
+  return new Set(unique.filter((id) => !found.has(id)));
+}
+
+/**
+ * Refuses links to rows outside a field's selection (`added`: the ids not
+ * linked before).
+ */
+export async function assertLinksInSelection(
+  db: Database,
+  engine: EngineCatalog,
+  column: EngineColumn,
+  added: readonly string[],
+): Promise<void> {
+  if ((await outsideSelection(db, engine, column, added)).size > 0) {
     throw new AppError("link_outside_selection", column.label);
   }
 }

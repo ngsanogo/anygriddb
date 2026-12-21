@@ -1,7 +1,10 @@
 import {
   cellText,
   type CellValue,
+  type EngineCatalog,
+  type EngineColumn,
   isBlankCell,
+  MAX_READ_LIMIT,
   ownValue,
   readCellValue,
   refusalDetail,
@@ -9,12 +12,13 @@ import {
 import type { Database } from "@anygriddb/db";
 import { refusedFileCells } from "../attachments.js";
 import type { SheetRow } from "../import-file.js";
-import { fileCellsOf, keysOutOfReach } from "../services/rows.js";
+import { fileCellsOf, keysOutOfReach, linkIds } from "../services/rows.js";
 import type { ImportColumns } from "./import-columns.js";
 import { unguardedCell } from "./import-options.js";
 import type { ImportReport, KeyedLine, Refusal } from "./import-report.js";
 import type { ImportRequest } from "./import-request.js";
-import { rowsNotWritable } from "./rows.js";
+import { outsideSelection } from "./link-selection.js";
+import { readByIds, rowsNotWritable } from "./rows.js";
 
 /** A line of the file, read as its columns hold it. */
 type ReadLine = { line: number; values: Record<string, CellValue> };
@@ -262,9 +266,33 @@ async function refuseFiles(
   });
 }
 
+/** The keys these rows hold in a client's link field, by row. */
+async function keysHeld(
+  db: Database,
+  engine: EngineCatalog,
+  column: EngineColumn,
+  rowIds: readonly string[],
+): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
+  const held = new Map<string, ReadonlySet<string>>();
+  for (let from = 0; from < rowIds.length; from += MAX_READ_LIMIT) {
+    const rows = await readByIds(
+      db,
+      engine,
+      rowIds.slice(from, from + MAX_READ_LIMIT),
+      "UTC",
+      [column.name],
+    );
+    for (const row of rows) {
+      held.set(row.id, new Set(linkIds(ownValue(row, column.name))));
+    }
+  }
+  return held;
+}
+
 /**
  * A client's key that names a row its importer may not read is refused on
- * its line, whether that row is there or not.
+ * its line, whether that row is there or not; so is one outside its field's
+ * selection, unless its row holds it already.
  */
 async function refuseKeys(
   db: Database,
@@ -274,7 +302,15 @@ async function refuseKeys(
   report: ImportReport,
 ): Promise<ImportRows> {
   const lines = [...rows.inserts, ...rows.updates];
-  const refused = new Map<number, { field: string; key: string }>();
+  const refused = new Map<
+    number,
+    {
+      field: string;
+      key: string;
+      code: "access_denied" | "link_outside_selection";
+    }
+  >();
+  const rowOf = new Map(rows.updates.map((item) => [item.line, item.rowId]));
   for (const column of columns.linked) {
     const keys = lines.flatMap(({ line, values }) => {
       const key = ownValue(values, column.name);
@@ -289,7 +325,29 @@ async function refuseKeys(
     );
     for (const { line, key } of keys) {
       if (outside.has(key) && !refused.has(line)) {
-        refused.set(line, { field: column.name, key });
+        refused.set(line, { field: column.name, key, code: "access_denied" });
+      }
+    }
+    if (column.config.selectFrom === undefined) continue;
+    const held = await keysHeld(db, columns.writer, column, [
+      ...rowOf.values(),
+    ]);
+    const added = keys.filter(
+      ({ line, key }) => held.get(rowOf.get(line) ?? "")?.has(key) !== true,
+    );
+    const unselected = await outsideSelection(
+      db,
+      columns.writer,
+      column,
+      added.map(({ key }) => key),
+    );
+    for (const { line, key } of added) {
+      if (unselected.has(key) && !refused.has(line)) {
+        refused.set(line, {
+          field: column.name,
+          key,
+          code: "link_outside_selection",
+        });
       }
     }
   }
@@ -300,7 +358,7 @@ async function refuseKeys(
         column: labelOf(columns, refusal.field),
         value: refusal.key.slice(0, 80),
         message: "Refused",
-        code: "access_denied",
+        code: refusal.code,
       }
     );
   });
