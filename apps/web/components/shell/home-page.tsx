@@ -1,4 +1,4 @@
-import { Button } from "@anygriddb/ui";
+import { Button, notice } from "@anygriddb/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, ShieldAlert, Table2 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -291,7 +291,7 @@ export function HomePage() {
         {bases.length > 0 && needsMfaForBases ? (
           <Link
             to="/settings"
-            className="mt-4 flex items-center gap-3 rounded-sm border border-warning/40 bg-warning-surface p-4 text-sm"
+            className={notice("mt-4 flex items-center gap-3 p-4")}
           >
             <ShieldAlert className="h-4 w-4 text-warning" aria-hidden />
             {t`Enable a second factor to create and manage bases.`}

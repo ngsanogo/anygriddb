@@ -42,6 +42,7 @@ import {
   Label,
   ListPicker,
   Loading,
+  notice,
   OptionBadge,
   parseDate,
   Popover,
@@ -605,6 +606,21 @@ export function UiGallery() {
             <SkeletonText lines={3} />
             <SkeletonRows rows={3} columns={3} />
             <SkeletonSections sections={1} className="md:col-span-2" />
+          </div>
+        </Section>
+
+        <Section
+          title="Notices"
+          note="What a page warns of, alike everywhere: the warning's surface and its border, not its text's colour alone. A place changes only what it needs, such as a smaller text under a form."
+        >
+          <div className="flex flex-col gap-3">
+            <p className={notice()}>
+              Another database uses this file storage: files nothing names any
+              more are kept meanwhile.
+            </p>
+            <p className={notice("text-xs")}>
+              Under a form, a notice keeps the form's smaller text.
+            </p>
           </div>
         </Section>
 

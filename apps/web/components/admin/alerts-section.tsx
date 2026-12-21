@@ -1,4 +1,4 @@
-import { Checkbox, Loading, Select, SkeletonText } from "@anygriddb/ui";
+import { Checkbox, Loading, notice, Select, SkeletonText } from "@anygriddb/ui";
 import {
   ALERT_CHOICES,
   type AlertChoice,
@@ -188,10 +188,7 @@ export function AlertsSection() {
         {alerts.length > 0 ? (
           <ul className="flex flex-col gap-1.5">
             {alerts.map((alert) => (
-              <li
-                key={alert.id}
-                className="rounded-sm border border-warning/40 bg-warning-surface px-3 py-2"
-              >
+              <li key={alert.id} className={notice()}>
                 <span className="font-medium">{kinds[alert.kind]}</span>
                 <span className="block">{alertText(alert)}</span>
                 <span className="block text-xs text-muted-foreground">

@@ -15,6 +15,7 @@ const NOT_DRAWN = new Set([
   "cn",
   "getLocalTimeZone",
   "isTextDropItem",
+  "notice",
   "now",
   "parseAbsolute",
   "parseDate",

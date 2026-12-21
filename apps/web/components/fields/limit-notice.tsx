@@ -1,3 +1,4 @@
+import { notice } from "@anygriddb/ui";
 import { TriangleAlert } from "lucide-react";
 
 /**
@@ -7,10 +8,7 @@ import { TriangleAlert } from "lucide-react";
 export function LimitNotice(props: { id?: string; texts: readonly string[] }) {
   if (props.texts.length === 0) return null;
   return (
-    <div
-      id={props.id}
-      className="flex gap-2 rounded-md border border-warning/40 bg-warning-surface p-2 text-xs"
-    >
+    <div id={props.id} className={notice("flex gap-2 text-xs")}>
       <TriangleAlert
         className="mt-px h-3.5 w-3.5 shrink-0 text-warning"
         aria-hidden

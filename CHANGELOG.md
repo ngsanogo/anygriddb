@@ -19,6 +19,8 @@ first.
   their table where its wait stood. A title typed as one long word breaks
   instead of widening the page, a page's buttons go under its title on a
   narrow screen, and a new workspace's page scrolls.
+- Warnings are drawn alike on every page, on their surface and with their
+  border; the instance's health no longer gives four of them as bare red text.
 
 ## 0.31.1 - 2026-12-21
 

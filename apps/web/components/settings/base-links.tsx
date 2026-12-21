@@ -3,6 +3,7 @@ import {
   Input,
   Label,
   Loading,
+  notice,
   Select,
   SkeletonRows,
 } from "@anygriddb/ui";
@@ -52,10 +53,7 @@ export function BaseLinks({ baseId }: { baseId: string }) {
       description={t`Anyone with the link reads every table of the base, as you read them, and changes nothing. Files stay out.`}
     >
       {links === "off" ? (
-        <p
-          role="status"
-          className="rounded-md border border-warning/40 bg-warning-surface p-2 text-sm"
-        >
+        <p role="status" className={notice()}>
           {t`An administrator turned public links off on this instance. Links made before no longer open.`}
         </p>
       ) : (
