@@ -3,7 +3,8 @@ import { useLingui } from "@lingui/react/macro";
 
 /**
  * Over the grid while rows are ticked in its margin: how many, and what
- * is done to them all.
+ * is done to them all, one thing at a time: a second click while the
+ * first is under way would copy them twice.
  */
 export function CheckedRowsBar(props: {
   count: number;
@@ -12,6 +13,8 @@ export function CheckedRowsBar(props: {
   onDuplicate: (() => void) | undefined;
   /** Deletes them; unset where rows cannot be deleted. */
   onDelete: (() => void) | undefined;
+  /** A copy or a deletion is under way. */
+  busy: boolean;
 }) {
   const { t } = useLingui();
   return (
@@ -32,7 +35,8 @@ export function CheckedRowsBar(props: {
       {props.onDuplicate ? (
         <button
           type="button"
-          className="rounded-md px-2 py-0.5 hover:bg-muted"
+          className="rounded-md px-2 py-0.5 hover:bg-muted disabled:opacity-50"
+          disabled={props.busy}
           onClick={props.onDuplicate}
         >
           {t`Duplicate`}
@@ -41,7 +45,8 @@ export function CheckedRowsBar(props: {
       {props.onDelete ? (
         <button
           type="button"
-          className="rounded-md px-2 py-0.5 text-danger hover:bg-muted"
+          className="rounded-md px-2 py-0.5 text-danger hover:bg-muted disabled:opacity-50"
+          disabled={props.busy}
           onClick={props.onDelete}
         >
           {t`Delete`}

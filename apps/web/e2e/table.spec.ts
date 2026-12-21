@@ -812,7 +812,10 @@ test.describe("a table's rows", () => {
     const ticked = page.getByText("2 rows selected");
     await expect(ticked).toBeVisible();
     expect(await accessibilityViolations(page)).toEqual([]);
-    await page.getByRole("button", { name: "Duplicate", exact: true }).click();
+    // Clicked twice in a row, they are copied once.
+    await page
+      .getByRole("button", { name: "Duplicate", exact: true })
+      .dblclick();
     await expect(names).toHaveCount(6);
     await expect(ticked).toHaveCount(0);
 

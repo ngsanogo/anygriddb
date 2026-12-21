@@ -15,6 +15,10 @@ first.
   until they arrive. Sent before, the answer was saved without them, or
   refused as missing a required file, and a file that arrived after was kept
   for the next answer.
+- Ticked rows clicked twice in a row on Duplicate are copied once, and an
+  automation clicked twice on Run now runs once: each waited for nothing, and
+  a run by hand sent its mail and its calls twice. The buttons are off while
+  the first is under way.
 - A lookup or a rollup shows what it brings as the field it reads shows it:
   euros as euros, a percentage with its sign, a date in its order, an instant
   in its field's zone, and each box as Yes or No in the reader's language. A
