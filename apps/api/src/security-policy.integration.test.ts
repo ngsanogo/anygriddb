@@ -191,6 +191,31 @@ describe("the security policy", () => {
       );
     });
 
+    it("counts the roles an owner holds, not those their token reaches", async () => {
+      const owner = await account("Nora");
+      await insertBase(db, owner.id, { name: "Hers" });
+      // A token that only reads reaches no owner's role: still no way
+      // around the second factor the account owes.
+      const { token } = await createApiToken(db, owner.id, "reads", {
+        readOnly: true,
+      });
+      const bearer = { authorization: `Bearer ${token}` };
+      const asked = async () => [
+        await code(owner.page.call(bearer).catalog.list()),
+        await code(requestActor(db, bearer, undefined)),
+      ];
+      expect(await asked()).toEqual([
+        "mfa_enrollment_required",
+        "mfa_enrollment_required",
+      ]);
+      await policy({ mfaScope: "admins" });
+      try {
+        expect(await asked()).toEqual(["ok", "ok"]);
+      } finally {
+        await policy({ mfaScope: "owners" });
+      }
+    });
+
     it("can be required of everyone", async () => {
       const member = await account("Mia");
       const token = (await createApiToken(db, member.id, "script")).token;

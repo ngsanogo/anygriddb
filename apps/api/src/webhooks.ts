@@ -17,7 +17,7 @@ import {
 import { granted } from "./access/declaration.js";
 import type { Database, NewRow, WebhookRow } from "@anygriddb/db";
 import { sql as sqlTag } from "kysely";
-import { authorBindings } from "./auth/access.js";
+import { reachOf } from "./auth/access.js";
 import { hiddenFrom, readerEngine } from "./data/acl.js";
 import { loadTableCircuit } from "./data/status-circuits.js";
 import { withAudit } from "./data/audit-context.js";
@@ -501,7 +501,7 @@ async function creatorEngine(
   userId: string,
   tableId: string,
 ): Promise<EngineCatalog | null> {
-  const bindings = await authorBindings(db, userId);
+  const { bindings } = await reachOf(db, { author: userId });
   const loaded = await loadEngine(db, tableId, () => true);
   const table = loaded.rows.tables.find((item) => item.id === tableId);
   if (
