@@ -2220,6 +2220,10 @@ msgstr "Eine Regel schränkt nur eine Rolle ein, die in dieser Tabelle gegeben w
 msgid "A rule of the client's database refuses this value"
 msgstr "Eine Regel der Kundendatenbank lehnt diesen Wert ab"
 
+#: lib/errors.ts
+msgid "A rule that applies to you reads this field: someone it does not limit changes how it is worked out"
+msgstr "Eine Regel, die für Sie gilt, liest dieses Feld: Nur jemand, den sie nicht einschränkt, ändert, wie es berechnet wird"
+
 #: components/admin/attributes-tab.tsx
 msgid "A rule that names it keeps no row from then on."
 msgstr "Eine Regel, die es nennt, lässt ab dann keine Zeile mehr durch."

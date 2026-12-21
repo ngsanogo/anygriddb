@@ -71,6 +71,7 @@ import {
 } from "./data/import-staging.js";
 import { liveBase } from "./data/live.js";
 import { assertFieldsWritable, listCollaborators } from "./data/rows.js";
+import { assertRulesHold } from "./data/rule-reads.js";
 import {
   dropStagedSnapshot,
   keepStagedSnapshot,
@@ -1032,6 +1033,13 @@ const runConvertColumn =
       job,
       input.tableId,
       "schema.manage",
+    );
+    // A rule given since it was asked holds as it would have then.
+    await assertRulesHold(
+      deps.db,
+      await loadBindings(deps.db, userId),
+      table,
+      input,
     );
     const { converted, lost } = await runConversion(deps.db, {
       userId,

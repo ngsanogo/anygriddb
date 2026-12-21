@@ -55,6 +55,10 @@ export type RevertChecks = {
     tableId: string,
     input: { filter?: FilterGroup; watchColumns?: string[] },
   ) => Promise<void>;
+  column: (
+    table: TableRow,
+    input: { name: string; config?: unknown },
+  ) => Promise<void>;
 };
 
 export type EarlierEvent = {
@@ -512,6 +516,12 @@ async function applyRevert(
       const table = loaded.table;
       const column = loaded.column;
       if (!table || !column) throw new AppError("unknown_column");
+      if (fields.includes("config")) {
+        await checks.column(table, {
+          name: column.name,
+          config: value("config"),
+        });
+      }
       await updateColumn(
         db,
         actorId,

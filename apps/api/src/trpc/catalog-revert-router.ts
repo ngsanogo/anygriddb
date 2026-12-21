@@ -6,6 +6,8 @@ import {
   type RevertKind,
   revertCatalogInputSchema,
 } from "@anygriddb/core";
+import { loadBindings } from "../auth/access.js";
+import { assertRulesHold } from "../data/rule-reads.js";
 import { canEditView, viewAuthor } from "../data/views.js";
 import {
   listEarlier,
@@ -127,6 +129,8 @@ function savingChecks(ctx: Context, userId: string): RevertChecks {
     automation: (table, input) => assertSaving(ctx, table, input, userId),
     webhook: (tableId, input) =>
       assertWebhookColumns(ctx, tableId, userId, input),
+    column: async (table, input) =>
+      assertRulesHold(ctx.db, await loadBindings(ctx.db, userId), table, input),
   };
 }
 

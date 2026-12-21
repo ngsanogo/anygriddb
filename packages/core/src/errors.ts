@@ -223,6 +223,11 @@ export const ERRORS = {
   row_locked: [409, "Row locked"],
   state_holds_rows: [409, "A state that seals would hold rows no step sealed"],
   row_outside_rule: [403, "This would put the row outside what you can reach"],
+  /**
+   * A rule that keeps someone reads this field, or one worked out from it:
+   * changing how it is worked out would move the rule.
+   */
+  field_in_rule: [403, "A rule that applies to you reads this field"],
   /** A step with four eyes is taken by someone else than the last one. */
   four_eyes: [
     409,

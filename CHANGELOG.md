@@ -29,6 +29,15 @@ first.
   write to each table it writes, an export of each table its values leave,
   and names the person sees. Only a made role that gave changing fields
   without those rights was concerned.
+- **A rule holds whoever it keeps when they change fields.** Someone a rule
+  keeps to some rows, or shows a field on some rows, who may also change
+  fields, could change how a field the rule reads is worked out (a formula,
+  a lookup, a field converted or its options renamed, or one such field is
+  worked out from) and read past the rule. That change is now refused to
+  them, by a new answer, `field_in_rule` (403), whether made, run later as a
+  conversion, or put back from an earlier version; whoever no rule keeps
+  makes it, and the rules then read the new definition. A field's name,
+  description and checks change as before.
 
 - **A row is signed only by the step of its circuit, with the proof that
   step asks.** A second way to sign, which the app no longer used, asked a
