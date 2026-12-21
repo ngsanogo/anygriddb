@@ -10,6 +10,7 @@ import {
   Select,
   SkeletonRows,
   TableScroll,
+  textLink,
   Tooltip,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -687,7 +688,7 @@ export function WebhooksPanel(props: {
         <p className="text-xs">
           {t`Signing secret, shown once:`} <code>{secret}</code>{" "}
           <a
-            className="text-primary underline"
+            className={textLink()}
             href={WEBHOOKS_GUIDE_URL}
             target="_blank"
             rel="noreferrer noopener"

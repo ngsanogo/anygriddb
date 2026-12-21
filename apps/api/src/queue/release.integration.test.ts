@@ -193,6 +193,31 @@ describe("the jobs of a stopped process", () => {
     expect(await releaseStoppedWorkers(db)).toEqual({ retried: 0, failed: 0 });
   });
 
+  it("says a stopped run on a client table's row, named by its key", async () => {
+    // No session holds this worker: its process is gone.
+    await taken("worker-gone", {
+      task: TASKS.automationRun,
+      payload: { automationId, event: { rowId: "42", actorId: owner } },
+      once: true,
+    });
+    expect(await releaseStoppedWorkers(db)).toEqual({ retried: 0, failed: 1 });
+    expect(
+      await db
+        .selectFrom("automationRuns")
+        .select(["status", "error", "triggeredBy", "rowId"])
+        .where("automationId", "=", automationId)
+        .where("rowId", "=", "42")
+        .execute(),
+    ).toEqual([
+      {
+        status: "failed",
+        error: PROCESS_STOPPED,
+        triggeredBy: owner,
+        rowId: "42",
+      },
+    ]);
+  });
+
   it("takes its locks again when its connection is lost", async () => {
     await living("worker-cut");
     const cut = await taken("worker-cut", {});

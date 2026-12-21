@@ -1,4 +1,4 @@
-import { Button, Loading, SkeletonText } from "@anygriddb/ui";
+import { Button, Loading, SkeletonText, textLink } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -83,10 +83,7 @@ export function InvitationPage({ token }: { token: string }) {
               <p role="alert" className="text-sm">
                 {t`This invitation does not exist or has expired.`}
               </p>
-              <Link
-                className="text-sm text-primary hover:underline"
-                to="/login"
-              >
+              <Link className={textLink("text-sm")} to="/login">
                 {t`Back to sign-in`}
               </Link>
             </>

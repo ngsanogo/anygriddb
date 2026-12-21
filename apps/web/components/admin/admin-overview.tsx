@@ -1,4 +1,4 @@
-import { Button, Loading, notice, SkeletonText } from "@anygriddb/ui";
+import { Button, Loading, notice, SkeletonText, textLink } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -234,7 +234,7 @@ export function AdminOverview() {
             href={newer.url}
             target="_blank"
             rel="noreferrer"
-            className="text-xs font-medium text-primary hover:underline"
+            className={textLink("text-xs font-medium")}
           >
             {t`Read the release notes`}
           </a>
@@ -276,7 +276,7 @@ export function AdminOverview() {
             </p>
             <Link
               to="/admin/instance/health"
-              className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
+              className={textLink("mt-1 inline-block text-xs font-medium")}
             >
               {t`See usage and load`}
             </Link>
@@ -294,7 +294,7 @@ export function AdminOverview() {
             </p>
             <Link
               to="/admin/instance/health"
-              className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
+              className={textLink("mt-1 inline-block text-xs font-medium")}
             >
               {t`See usage and load`}
             </Link>

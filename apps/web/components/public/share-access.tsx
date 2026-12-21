@@ -1,4 +1,4 @@
-import { Button, Input, Label, Spinner } from "@anygriddb/ui";
+import { Button, Input, Label, Spinner, textLink } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Lock } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -175,7 +175,7 @@ export function ShareOpened<
         <p role="status" className="text-muted-foreground">
           {t`This link does not exist, has expired, or was revoked.`}
         </p>
-        <Link className="text-sm text-primary hover:underline" to="/login">
+        <Link className={textLink("text-sm")} to="/login">
           {t`Sign in`}
         </Link>
       </main>

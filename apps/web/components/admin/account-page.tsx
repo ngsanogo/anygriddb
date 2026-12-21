@@ -13,6 +13,7 @@ import {
   partHeading,
   SkeletonSections,
   Textarea,
+  textLink,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
@@ -300,7 +301,7 @@ export function AccountAdminPage({ userId }: { userId: string }) {
         <Link
           to="/admin/trails/sign-ins"
           search={{ user: account.id }}
-          className="mt-1 w-fit text-xs text-primary hover:underline"
+          className={textLink("mt-1 w-fit text-xs")}
         >
           {t`Their whole sign-in trail`}
         </Link>

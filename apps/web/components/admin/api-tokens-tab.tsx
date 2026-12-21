@@ -5,6 +5,7 @@ import {
   Label,
   Loading,
   SkeletonRows,
+  textLink,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
@@ -93,7 +94,7 @@ export function ApiTokensTab() {
         <p className="text-muted-foreground">
           {t`Its requests are described, in OpenAPI 3.1, at:`}{" "}
           <a
-            className="text-primary underline underline-offset-2"
+            className={textLink()}
             href={document}
             target="_blank"
             rel="noreferrer"

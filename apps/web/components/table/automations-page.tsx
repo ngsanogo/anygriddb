@@ -359,7 +359,7 @@ function ValuesEditor(props: {
     <div className="flex flex-col gap-1">
       {Object.entries(props.values).map(([name, template]) => (
         <div key={name} className="flex items-center gap-1">
-          <span className="w-36 shrink-0 truncate text-xs">
+          <span className="w-36 shrink-0 text-xs break-words">
             {props.columns.find((column) => column.name === name)?.label ??
               (name === REMOVED_FIELD ? t`Deleted field` : name)}
           </span>
