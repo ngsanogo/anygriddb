@@ -52,7 +52,7 @@ import { toast } from "sonner";
 import { useTrackJob } from "../../lib/jobs";
 import type { NavigationMode } from "../../lib/narrow-screen";
 import { useTrashActions, useTrashDays } from "../../lib/trash";
-import { useChannel } from "../../lib/realtime";
+import { useCatalogChanges } from "../../lib/realtime";
 import { useCopy } from "../../lib/clipboard";
 import { useCatalog, useMayRead } from "../../lib/session";
 import {
@@ -380,14 +380,7 @@ export function Sidebar({
   useEffect(() => {
     if (known) showCurrentLine(list.current);
   }, [known, params.baseId, params.tableId]);
-  useChannel(params.baseId, {
-    message: (message) => {
-      if (message.type === "catalog") void invalidate();
-    },
-    resync: () => {
-      void invalidate();
-    },
-  });
+  useCatalogChanges(params.baseId, invalidate);
   const bases = catalog.data ?? [];
   const workspaceList = useWorkspaces();
   const workspaces = workspaceList.data ?? [];

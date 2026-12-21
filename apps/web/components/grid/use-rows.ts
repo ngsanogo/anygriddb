@@ -102,6 +102,8 @@ export type RowsState = Snapshot & {
   rowAt: (index: number) => RowItem | undefined;
   ensure: (start: number, end: number) => void;
   refresh: () => void;
+  /** Reloads the pages loaded, once for a burst of changes others made. */
+  refreshSoon: () => void;
   /** Rows currently loaded, in order, for selection math and clipboard. */
   loadedRows: () => RowItem[];
   /** Loads the index range, then resolves once every row in it is present. */
@@ -656,6 +658,7 @@ export function useRows(
       reading: store.key,
       waitFor: store.waitFor,
       refresh: store.refresh,
+      refreshSoon: store.refreshSoon,
       loadedRows: store.loadedRows,
       patchLocal: store.patchLocal,
       holdRows: store.holdRows,

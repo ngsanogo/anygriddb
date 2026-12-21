@@ -146,6 +146,41 @@ export function useTableChanges(
   }, [connection, tableId]);
 }
 
+/** How long after a change of a base's fields what follows them reads. */
+const CATALOG_CHANGES_DELAY_MS = 500;
+
+/**
+ * Tells when a base's tables or fields changed, once per burst of changes,
+ * and waits for the read that follows a change before the next: a program
+ * that adds thirty fields in a few seconds makes each open page read once
+ * or twice, not thirty times side by side. `read` is told again when the
+ * link comes back, since messages may have been lost meanwhile.
+ */
+export function useCatalogChanges(
+  baseId: string | undefined,
+  read: () => unknown,
+): void {
+  const connection = useContext(ConnectionContext);
+  // The latest callback, without subscribing again each time it changes.
+  const changed = useEffectEvent(() => read());
+  useEffect(() => {
+    if (!connection || !baseId) return;
+    const burst = oncePerBurst(() => changed(), CATALOG_CHANGES_DELAY_MS);
+    const leave = connection.subscribe(baseId, {
+      message: (message) => {
+        if (message.type === "catalog") burst.soon();
+      },
+      resync: () => {
+        burst.soon();
+      },
+    });
+    return () => {
+      leave();
+      burst.cancel();
+    };
+  }, [connection, baseId]);
+}
+
 function useSocketSend(): (message: Record<string, unknown>) => void {
   const connection = useContext(ConnectionContext);
   return useMemo(() => (message) => connection?.send(message), [connection]);
