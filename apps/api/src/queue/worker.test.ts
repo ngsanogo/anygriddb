@@ -4,6 +4,7 @@ import pg from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { postgresStandIn } from "../data/postgres-stand-in.test-helpers.js";
 import { quietError } from "../logged-error.js";
+import { registry } from "../observability.js";
 import { openQueuePool, queueLogger } from "./worker.js";
 
 /** The lines the queue's logger writes, as `[level, fields, message]`. */
@@ -21,6 +22,14 @@ function recorded() {
   });
   return { lines, logger };
 }
+
+/** How many connections were given up for their silence, or not given. */
+const unreachable = async () =>
+  (
+    await registry
+      .getSingleMetric("anygriddb_database_unreachable_total")
+      ?.get()
+  )?.values[0]?.value ?? 0;
 
 describe("the queue's pool", () => {
   it("waits for a connection at most as long as a request does", async () => {
@@ -109,6 +118,7 @@ describe("the queue's pool", () => {
       async (_way, ask) => {
         const { server, pool, close } = await onSilentServer();
         try {
+          const before = await unreachable();
           const client = await pool.connect();
           const asked = ask(client);
           // By turns of the loop: `vi.waitFor` would move the clock too.
@@ -124,6 +134,7 @@ describe("the queue's pool", () => {
           await vi.advanceTimersByTimeAsync(1);
           // The code graphile-worker sends a statement again for.
           expect(await asked).toMatchObject({ code: "ETIMEDOUT" });
+          expect(await unreachable()).toBe(before + 1);
           client.release();
           await pool.query("select 2");
           expect(server.opened()).toBe(2);
@@ -136,6 +147,7 @@ describe("the queue's pool", () => {
     it("is not given up once answered, however long its connection lives", async () => {
       const { server, pool, close } = await onSilentServer();
       try {
+        const before = await unreachable();
         await pool.query("select 2");
         const client = await pool.connect();
         await client.query("select 3");
@@ -143,6 +155,7 @@ describe("the queue's pool", () => {
         await vi.advanceTimersByTimeAsync(ANSWER_MS);
         await pool.query("select 4");
         expect(server.opened()).toBe(1);
+        expect(await unreachable()).toBe(before);
       } finally {
         await close();
       }

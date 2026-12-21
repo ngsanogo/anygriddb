@@ -5,6 +5,7 @@ import {
   mysqlSourceError,
   mysqlTls,
   serverFlavor,
+  sideRefusal,
 } from "./mysql.js";
 
 describe("isAdministrator", () => {
@@ -167,5 +168,44 @@ describe("mysqlSourceError", () => {
     expect(mysqlSourceError(raised(1045, "ER_ACCESS_DENIED_ERROR")).code).toBe(
       "source_auth_failed",
     );
+  });
+});
+
+describe("sideRefusal", () => {
+  /** A connection that answers `use` as told, and keeps what it was asked. */
+  const answering = (refusal?: { errno: number }) => {
+    const asked: unknown[] = [];
+    const connection = {
+      query: (options: unknown) => {
+        asked.push(options);
+        return refusal
+          ? Promise.reject(Object.assign(new Error("refused"), refusal))
+          : Promise.resolve([[], []]);
+      },
+    } as unknown as Parameters<typeof sideRefusal>[0];
+    return { asked, connection };
+  };
+  const source = { queryTimeoutMs: 15_000 };
+
+  it("enters the side schema within the source's limit", async () => {
+    const { asked, connection } = answering();
+    expect(await sideRefusal(connection, source, "side`s")).toBeUndefined();
+    expect(asked).toEqual([
+      { sql: "use `side``s`", timeout: expect.any(Number) as number },
+    ]);
+    const [options] = asked as Array<{ timeout: number }>;
+    expect(options?.timeout).toBeGreaterThan(source.queryTimeoutMs);
+  });
+
+  it("says a schema that is missing or closed to it, and lets the rest through", async () => {
+    expect(
+      await sideRefusal(answering({ errno: 1049 }).connection, source, "s"),
+    ).toBe("source_side_missing");
+    expect(
+      await sideRefusal(answering({ errno: 1044 }).connection, source, "s"),
+    ).toBe("source_side_denied");
+    await expect(
+      sideRefusal(answering({ errno: 2013 }).connection, source, "s"),
+    ).rejects.toMatchObject({ errno: 2013 });
   });
 });

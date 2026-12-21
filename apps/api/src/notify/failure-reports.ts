@@ -8,7 +8,7 @@ import { ceilingOf, sentrySecretsSchema } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { decryptSecret } from "../auth/crypto.js";
 import type { KeyRing } from "../auth/key-ring.js";
-import { scrapeReader } from "../observability.js";
+import { errorStoreUnreadCounted, scrapeReader } from "../observability.js";
 import type { ProcessLogFailure, ProcessLogLine } from "../process-log.js";
 import { relaxationAllows } from "../relaxations.js";
 import { notifyFailureText, sendOutbound, type Outbound } from "./outbound.js";
@@ -106,7 +106,12 @@ export function failureReporter(deps: {
     if (kept && now - kept.at < STORE_KEPT_MS) return kept.store;
     const asked = changes;
     const answer = await read(async () => ({
-      store: await readStore(deps.db, deps.key),
+      // The reader keeps a failure to itself: said here, once a read.
+      store: await readStore(deps.db, deps.key).catch((error: unknown) => {
+        errorStoreUnreadCounted();
+        deps.warn(error, "error store not read");
+        throw error;
+      }),
     }));
     if (!answer) {
       // Not asked of a database that is away for each failure it causes.
@@ -123,9 +128,7 @@ export function failureReporter(deps: {
     kept = undefined;
     saidOnScreen = undefined;
     read = scrapeReader();
-    await store().catch((error: unknown) => {
-      deps.warn(error, "error store not read");
-    });
+    await store();
   }
   reporters.add(learn);
 

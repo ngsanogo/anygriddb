@@ -8,8 +8,21 @@ first.
 
 ## Unreleased
 
+### Added
+
+- Two series on `/metrics`: `anygriddb_sso_unavailable_total`, sign-ons the
+  identity provider did not serve, and `anygriddb_error_store_unread_total`,
+  reads of the error store's settings that failed. The second also writes
+  `error store not read` in the log, with the error's kind: settings that no
+  longer open with the instance's key sent nothing, and said nothing.
+  `anygriddb_database_unreachable_total` now counts the queue's statements
+  left unanswered too, as it counted a request's.
+
 ### Fixed
 
+- Checking a MySQL or MariaDB source that keeps AnyGridDB's own fields in a
+  side schema waits for that schema as long as for any other statement, not
+  for as long as the server says nothing.
 - What reads as a link is underlined, at rest and not only under the pointer
   (signing in, creating an account, the jobs' actions, a new base's other
   ways in, the notices' links), so it is told from the text around it by more

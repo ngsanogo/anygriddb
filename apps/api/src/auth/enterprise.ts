@@ -51,6 +51,7 @@ import { assertSignInAddressAllowed } from "./sign-in-allowlist.js";
 import { readSettings } from "../settings.js";
 import { AppError, signOnRefusal, ceilingOf } from "@anygriddb/core";
 import { logFault } from "../http.js";
+import { ssoUnavailableCounted } from "../observability.js";
 
 type Deps = {
   env: Env;
@@ -454,6 +455,7 @@ async function signInRefused(
 ): Promise<string> {
   request.log.warn({ err: error }, "authentication failed");
   const refusal = signOnRefusal(error);
+  if (refusal === "sso_unavailable") ssoUnavailableCounted();
   try {
     await recordAuthEvent(db, {
       action: "login_failure",

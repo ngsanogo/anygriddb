@@ -6,6 +6,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { SignJWT, exportJWK, generateKeyPair, type JWK } from "jose";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "./key-ring.js";
+import { registry } from "../observability.js";
 import type { Env } from "../env.js";
 import { createTestDatabase } from "../test-database.js";
 import { writeSettings } from "../settings.js";
@@ -287,7 +288,13 @@ describe("OIDC sign-in through openid-client", () => {
           .executeTakeFirst()
       )?.detail;
 
+    /** How many sign-ons the provider did not serve. */
+    const unserved = async () =>
+      (await registry.getSingleMetric("anygriddb_sso_unavailable_total")?.get())
+        ?.values[0]?.value ?? 0;
+
     it("says what the provider sent the browser back with", async () => {
+      const before = await unserved();
       for (const [error, refusal] of [
         ["access_denied", "sso_cancelled"],
         ["invalid_request", "sso_client_refused"],
@@ -302,6 +309,8 @@ describe("OIDC sign-in through openid-client", () => {
         expect(response.headers.location).toBe(`/login?refused=${refusal}`);
         expect(await lastRefusal()).toBe(refusal);
       }
+      // The provider's trouble only, not a person's no nor a refusal.
+      expect(await unserved()).toBe(before + 1);
     });
 
     it("says the secret is refused, and keeps it in the trail", async () => {
@@ -327,6 +336,7 @@ describe("OIDC sign-in through openid-client", () => {
       provider.state.instead["/.well-known/openid-configuration"] = () =>
         new Response("down", { status: 503 });
       try {
+        const before = await unserved();
         const response = await app.inject({
           method: "GET",
           url: "/auth/oidc/start",
@@ -336,6 +346,7 @@ describe("OIDC sign-in through openid-client", () => {
           "/login?refused=sso_unavailable",
         );
         expect(await lastRefusal()).toBe("sso_unavailable");
+        expect(await unserved()).toBe(before + 1);
       } finally {
         vi.useRealTimers();
         provider.state.instead = {};
