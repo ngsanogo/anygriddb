@@ -1,4 +1,4 @@
-import { Button, cn, Select } from "@anygriddb/ui";
+import { Button, cn, Select, TableScroll } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { type HTMLAttributes, type ReactNode, useEffect, useRef } from "react";
 import { ADMIN_PAGE_SIZES, type AdminPageSize } from "./admin-page-size";
@@ -38,8 +38,9 @@ function keepClearOfWhatStays(box: HTMLDivElement): () => void {
 }
 
 /**
- * Scroll shell for an Administration table: grows with a few rows, caps at
- * the viewport so long lists stay on the page, sticky header inside.
+ * Scroll shell for an Administration table (`TableScroll`): grows with a
+ * few rows, caps at the viewport so long lists stay on the page, sticky
+ * header inside, its hidden sides shaded.
  */
 export function AdminTable({
   children,
@@ -61,20 +62,18 @@ export function AdminTable({
     [],
   );
   return (
-    <div
+    <TableScroll
       {...region}
       ref={scroller}
-      role="region"
-      aria-label={label}
-      tabIndex={0} // NOSONAR: a table wider than the frame scrolls by keyboard
+      label={label}
+      both
       className={cn(
-        "max-h-[calc(100dvh-14rem)] min-w-0 overflow-auto rounded-sm border border-border",
-        "focus-visible:outline-2 focus-visible:outline-ring",
+        "max-h-[calc(100dvh-14rem)] rounded-sm border border-border",
         className,
       )}
     >
       <table className={cn("w-full text-sm", tableClassName)}>{children}</table>
-    </div>
+    </TableScroll>
   );
 }
 

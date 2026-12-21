@@ -153,6 +153,41 @@ describe("CellValueView", () => {
     expect(drawn(false)).not.toContain("overflow-hidden");
   });
 
+  it("keeps a line of a small table to one line, a colour and chips included", () => {
+    const drawn = (
+      value: unknown,
+      field: CatalogColumn,
+      place: { inColumn?: boolean; oneLine?: boolean },
+    ) =>
+      renderToStaticMarkup(
+        createElement(
+          I18nProvider,
+          { i18n },
+          createElement(CellValueView, {
+            value,
+            column: field,
+            locale: "en",
+            people,
+            ...place,
+          }),
+        ),
+      );
+    const tone = column({ fieldType: "color" });
+    const tags = column({ fieldType: "multi_select", kind: "options" });
+    const line = { inColumn: false, oneLine: true };
+    expect(drawn("#1f3fae", tone, line)).toContain("truncate");
+    expect(drawn("#1f3fae", tone, line)).not.toContain("break-all");
+    expect(drawn(["Website", "Letter"], tags, line)).toContain(
+      "overflow-hidden",
+    );
+    expect(drawn(["Website", "Letter"], tags, line)).not.toContain("flex-wrap");
+    // Under its name on a card, both may still take more lines.
+    expect(drawn("#1f3fae", tone, { inColumn: false })).toContain("break-all");
+    expect(drawn(["Website", "Letter"], tags, { inColumn: false })).toContain(
+      "flex-wrap",
+    );
+  });
+
   it("cuts a long text at three lines on a card, and never in a panel", () => {
     const notes = column({ fieldType: "long_text" });
     const drawn = (place: {

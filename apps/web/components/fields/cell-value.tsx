@@ -128,9 +128,11 @@ export function CellValueView({
   onOpenFile?: (index: number) => void;
 }) {
   const { t } = useLingui();
-  // A column keeps one line. Under a field's name, chips go on to the next
-  // one, and a text to its third before it is cut.
-  const laidOut = wrap || !inColumn;
+  // A column keeps one line, and so does a line of a list or a small table
+  // (`oneLine`). Under a field's name, chips go on to the next one, and a
+  // text to its third before it is cut. (A colour allowed to break in a
+  // small table gave its column the width of one character.)
+  const laidOut = wrap || (!inColumn && !oneLine);
   const lines = wrap
     ? "break-words whitespace-pre-wrap"
     : inColumn || oneLine

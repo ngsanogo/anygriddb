@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- A table wider than its place shades the side it hides, so a column out of
+  sight is no longer missing without a sign (Administration's lists, a table
+  in a dashboard, the screens' other tables). A colour, a tag or a date in a
+  small table keeps one line, where a colour broke one letter a line.
+
 ## 0.31.1 - 2026-12-21
 
 Nothing to do before or after the upgrade.
