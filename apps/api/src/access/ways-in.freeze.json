@@ -1,0 +1,668 @@
+{
+  "rows.read (procedure)": {
+    "nobody": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "owner, by session": {
+      "live": "200 rows",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "owner, by token": {
+      "live": "200 rows",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "stranger, by session": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "stranger, by token": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "reader, by token": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "contributor, by token": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "a role without data.export, by token": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "administrator in emergency access, by session": {
+      "live": "200 rows",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "administrator in emergency access, by token": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "disabled author, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "disabled author, by token": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    }
+  },
+  "records (REST)": {
+    "nobody": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "owner, by session": {
+      "live": "200 rows",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "owner, by token": {
+      "live": "200 rows",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "stranger, by session": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "stranger, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "reader, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "contributor, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "a role without data.export, by token": {
+      "live": "403 access_denied",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "administrator in emergency access, by session": {
+      "live": "200 rows",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "administrator in emergency access, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "disabled author, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "disabled author, by token": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    }
+  },
+  "list_records (MCP)": {
+    "nobody": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "owner, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "owner, by token": {
+      "live": "200 rows",
+      "table in trash": "refused not_found",
+      "base in trash": "refused not_found",
+      "names nothing": "refused not_found"
+    },
+    "stranger, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "stranger, by token": {
+      "live": "refused not_found",
+      "table in trash": "refused not_found",
+      "base in trash": "refused not_found",
+      "names nothing": "refused not_found"
+    },
+    "reader, by token": {
+      "live": "refused not_found",
+      "table in trash": "refused not_found",
+      "base in trash": "refused not_found",
+      "names nothing": "refused not_found"
+    },
+    "contributor, by token": {
+      "live": "refused not_found",
+      "table in trash": "refused not_found",
+      "base in trash": "refused not_found",
+      "names nothing": "refused not_found"
+    },
+    "a role without data.export, by token": {
+      "live": "refused access_denied",
+      "table in trash": "refused not_found",
+      "base in trash": "refused not_found",
+      "names nothing": "refused not_found"
+    },
+    "administrator in emergency access, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "administrator in emergency access, by token": {
+      "live": "refused not_found",
+      "table in trash": "refused not_found",
+      "base in trash": "refused not_found",
+      "names nothing": "refused not_found"
+    },
+    "disabled author, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "disabled author, by token": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    }
+  },
+  "a cell's file": {
+    "nobody": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "owner, by session": {
+      "live": "200 rows",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "owner, by token": {
+      "live": "200 rows",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "stranger, by session": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "stranger, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "reader, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "contributor, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "a role without data.export, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "administrator in emergency access, by session": {
+      "live": "200 rows",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "administrator in emergency access, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "disabled author, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "disabled author, by token": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    }
+  },
+  "export (download)": {
+    "nobody": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "owner, by session": {
+      "live": "200 rows",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "owner, by token": {
+      "live": "200 rows",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "stranger, by session": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "stranger, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "reader, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "contributor, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "a role without data.export, by token": {
+      "live": "403 access_denied",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "administrator in emergency access, by session": {
+      "live": "200 rows",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "administrator in emergency access, by token": {
+      "live": "404 not_found",
+      "table in trash": "404 not_found",
+      "base in trash": "404 not_found",
+      "names nothing": "404 not_found"
+    },
+    "disabled author, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "disabled author, by token": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    }
+  },
+  "jobs.startExport (procedure)": {
+    "nobody": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "owner, by session": {
+      "live": "200 started",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "owner, by token": {
+      "live": "200 started",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "stranger, by session": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "stranger, by token": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "reader, by token": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "contributor, by token": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "a role without data.export, by token": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "administrator in emergency access, by session": {
+      "live": "200 started",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "administrator in emergency access, by token": {
+      "live": "403 access_denied",
+      "table in trash": "403 access_denied",
+      "base in trash": "403 access_denied",
+      "names nothing": "403 access_denied"
+    },
+    "disabled author, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    },
+    "disabled author, by token": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "401 unauthenticated"
+    }
+  },
+  "a job's file, made while live": {
+    "nobody": {
+      "live": "no job",
+      "table in trash": "no job",
+      "base in trash": "no job",
+      "names nothing": "no job"
+    },
+    "owner, by session": {
+      "live": "200 rows",
+      "table in trash": "200 rows",
+      "base in trash": "200 rows",
+      "names nothing": "no job"
+    },
+    "owner, by token": {
+      "live": "200 rows",
+      "table in trash": "200 rows",
+      "base in trash": "200 rows",
+      "names nothing": "no job"
+    },
+    "stranger, by session": {
+      "live": "no job",
+      "table in trash": "no job",
+      "base in trash": "no job",
+      "names nothing": "no job"
+    },
+    "stranger, by token": {
+      "live": "no job",
+      "table in trash": "no job",
+      "base in trash": "no job",
+      "names nothing": "no job"
+    },
+    "reader, by token": {
+      "live": "no job",
+      "table in trash": "no job",
+      "base in trash": "no job",
+      "names nothing": "no job"
+    },
+    "contributor, by token": {
+      "live": "no job",
+      "table in trash": "no job",
+      "base in trash": "no job",
+      "names nothing": "no job"
+    },
+    "a role without data.export, by token": {
+      "live": "no job",
+      "table in trash": "no job",
+      "base in trash": "no job",
+      "names nothing": "no job"
+    },
+    "administrator in emergency access, by session": {
+      "live": "200 rows",
+      "table in trash": "200 rows",
+      "base in trash": "404 not_found",
+      "names nothing": "no job"
+    },
+    "administrator in emergency access, by token": {
+      "live": "no job",
+      "table in trash": "no job",
+      "base in trash": "no job",
+      "names nothing": "no job"
+    },
+    "disabled author, by session": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "no job"
+    },
+    "disabled author, by token": {
+      "live": "401 unauthenticated",
+      "table in trash": "401 unauthenticated",
+      "base in trash": "401 unauthenticated",
+      "names nothing": "no job"
+    }
+  },
+  "socket, the table's channel": {
+    "nobody": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "owner, by session": {
+      "live": "subscribed",
+      "table in trash": "refused",
+      "base in trash": "refused",
+      "names nothing": "refused"
+    },
+    "owner, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "stranger, by session": {
+      "live": "refused",
+      "table in trash": "refused",
+      "base in trash": "refused",
+      "names nothing": "refused"
+    },
+    "stranger, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "reader, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "contributor, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "a role without data.export, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "administrator in emergency access, by session": {
+      "live": "subscribed",
+      "table in trash": "refused",
+      "base in trash": "refused",
+      "names nothing": "refused"
+    },
+    "administrator in emergency access, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "disabled author, by session": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "disabled author, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    }
+  },
+  "socket, its base's channel": {
+    "nobody": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "owner, by session": {
+      "live": "subscribed",
+      "table in trash": "subscribed",
+      "base in trash": "subscribed",
+      "names nothing": "refused"
+    },
+    "owner, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "stranger, by session": {
+      "live": "refused",
+      "table in trash": "refused",
+      "base in trash": "refused",
+      "names nothing": "refused"
+    },
+    "stranger, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "reader, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "contributor, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "a role without data.export, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "administrator in emergency access, by session": {
+      "live": "subscribed",
+      "table in trash": "subscribed",
+      "base in trash": "refused",
+      "names nothing": "refused"
+    },
+    "administrator in emergency access, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "disabled author, by session": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    },
+    "disabled author, by token": {
+      "live": "closed 4401",
+      "table in trash": "closed 4401",
+      "base in trash": "closed 4401",
+      "names nothing": "closed 4401"
+    }
+  }
+}
