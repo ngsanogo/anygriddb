@@ -69,7 +69,7 @@ import { useLingui } from "@lingui/react/macro";
 import { reasonOf, useErrorText } from "../../lib/errors";
 import { formatAggregate, formatInstant } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
-import { useChannel, useTableChanges } from "../../lib/realtime";
+import { useCatalogChanges, useTableChanges } from "../../lib/realtime";
 // ECharts loads with the dashboards only (ADR 0035).
 const ChartView = lazy(() =>
   import("./chart-view").then((module) => ({ default: module.ChartView })),
@@ -646,14 +646,7 @@ function WidgetCard(props: {
   );
   // And the fields of its base: a figure of a field that was removed is
   // no figure any more, and must not stay on the screen as one.
-  useChannel(props.baseId, {
-    message: (message) => {
-      if (message.type === "catalog") void data.refetch();
-    },
-    resync: () => {
-      void data.refetch();
-    },
-  });
+  useCatalogChanges(props.baseId, () => data.refetch());
   // What a read that failed had read before is no longer what the widget
   // holds: the figure of a field since removed must not stay as one.
   const shown = data.isError ? undefined : data.data;

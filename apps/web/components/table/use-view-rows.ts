@@ -177,13 +177,14 @@ export function useViewRows(input: {
   }, []);
 
   // A field added, changed, or removed changes what the rows hold: a new
-  // formula's values, a converted field's. Read them again.
+  // formula's values, a converted field's. Read them again, once for a
+  // burst of changes, as for the rows others change.
   useChannel(baseId, {
     message: (message) => {
-      if (message.type === "catalog") rows.refresh();
+      if (message.type === "catalog") rows.refreshSoon();
     },
     resync: () => {
-      rows.refresh();
+      rows.refreshSoon();
     },
   });
 

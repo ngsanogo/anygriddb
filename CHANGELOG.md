@@ -25,6 +25,10 @@ first.
 - The figures of a selection count its rows as a number, and those of a
   column of durations are hours: a column of euros counted its rows in euros,
   and durations were added up in seconds.
+- A page open on a base reads its rows, its dashboard's figures and the
+  list of tables once for a burst of changes to the base's tables or fields,
+  and never twice side by side: a program that added thirty fields in a few
+  seconds made each open page read all of them thirty times at once.
 - An export, or an account's export, whose file cannot be written (a disk
   with no room left, its working folder gone) fails alone and says why: the
   server stopped, with everyone's requests and jobs, when that came between
