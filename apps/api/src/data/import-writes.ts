@@ -26,13 +26,28 @@ const ROW_REFUSALS =
   /^(source_value_|source_write_refused|source_conflict|source_row_missing|invalid_cell|no_row|row_locked|row_outside_rule|value_duplicate)/;
 
 /** One row of a thousand is found in some ten writes, not a thousand. */
-function halves<Item>(part: readonly Item[]): Array<readonly Item[]> {
+export function halves<Item>(part: readonly Item[]): Array<readonly Item[]> {
   const middle = Math.ceil(part.length / 2);
   return [part.slice(0, middle), part.slice(middle)];
 }
 
-function rowByRow<Item>(part: readonly Item[]): Array<readonly Item[]> {
+export function rowByRow<Item>(part: readonly Item[]): Array<readonly Item[]> {
   return part.map((item) => [item]);
+}
+
+/** A part written whole, or the refusal of one of its rows. */
+async function attempt<Item>(
+  part: readonly Item[],
+  write: (part: readonly Item[]) => Promise<string[]>,
+): Promise<{ ids: string[] } | { refused: AppError }> {
+  try {
+    return { ids: await write(part) };
+  } catch (error) {
+    if (!(error instanceof AppError) || !ROW_REFUSALS.test(error.code)) {
+      throw error;
+    }
+    return { refused: error };
+  }
 }
 
 /**
@@ -40,31 +55,36 @@ function rowByRow<Item>(part: readonly Item[]): Array<readonly Item[]> {
  * refused for one of its rows (a value another row holds, a row rule, a row
  * deleted or locked since its key was found) is written again in the parts
  * `split` makes of it, in order, so the lines refused are named and the
- * others kept; any other refusal stops the import. Returns each row's id,
- * or undefined where it was refused.
+ * others kept; any other refusal stops the import. Once a part's rows were
+ * all refused, the next part refused is written row by row: halving a run
+ * of refusals again would write each of its rows once a level. Returns each
+ * row's id, or undefined where it was refused.
  */
-async function writeKeepingRest<Item extends { line: number }>(
+export async function writeKeepingRest<Item extends { line: number }>(
   items: readonly Item[],
   split: (part: readonly Item[]) => Array<readonly Item[]>,
   write: (part: readonly Item[]) => Promise<string[]>,
-  report: ImportReport,
+  report: Pick<ImportReport, "refuseWrite">,
 ): Promise<Array<string | undefined>> {
   const [first] = items;
   if (first === undefined) return [];
-  try {
-    return await write(items);
-  } catch (error) {
-    if (!(error instanceof AppError) || !ROW_REFUSALS.test(error.code)) {
-      throw error;
-    }
-    if (items.length === 1) {
-      report.refuseWrite(first.line, error);
-      return [undefined];
-    }
+  const tried = await attempt(items, write);
+  if ("ids" in tried) return tried.ids;
+  if (items.length === 1) {
+    report.refuseWrite(first.line, tried.refused);
+    return [undefined];
   }
   const ids: Array<string | undefined> = [];
+  let refusedWhole = false;
   for (const part of split(items)) {
-    ids.push(...(await writeKeepingRest(part, split, write, report)));
+    const written: Array<string | undefined> = await writeKeepingRest(
+      part,
+      refusedWhole ? rowByRow : split,
+      write,
+      report,
+    );
+    refusedWhole = written.every((id) => id === undefined);
+    ids.push(...written);
   }
   return ids;
 }

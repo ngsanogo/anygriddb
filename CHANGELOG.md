@@ -23,6 +23,12 @@ first.
   than its colour. A button drawn as an icon keeps its size in a narrow row,
   where a phone squeezed it below a finger's target, and the name of a field
   an automation sets breaks instead of being cut.
+- An import into one of AnyGridDB's own tables whose lines are refused in a
+  run (a file of values other rows already hold, say) writes each of them
+  about once. It split a refused part in two again and again, and wrote
+  every row of such a run once at each of some ten levels: a thousand lines
+  refused took near two thousand writes. A single refused line is still
+  found in some twenty.
 - A table wider than its place shades the side it hides, so a column out of
   sight is no longer missing without a sign (Administration's lists, a table
   in a dashboard, the screens' other tables). A colour, a tag or a date in a
