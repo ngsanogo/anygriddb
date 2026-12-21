@@ -1694,32 +1694,34 @@ function RunsList({ automationId }: { automationId: string }) {
       {runs.isError && !runs.data ? (
         <LoadFailed error={runs.error} part />
       ) : null}
-      <table className="w-full text-xs">
-        <thead className="sticky top-0 bg-muted text-left">
-          <tr>
-            {columns.header("date", t`Date`, "px-2 py-1")}
-            {columns.header("trigger", t`Trigger`, "px-2 py-1")}
-            {columns.header("result", t`Result`, "px-2 py-1")}
-            {columns.header("by", t`By`, "px-2 py-1")}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((run) => (
-            <tr key={run.id} className="border-t border-border">
-              <td className="px-2 py-1 whitespace-nowrap">
-                {when.instant(run.startedAt)}
-              </td>
-              <td className="px-2 py-1">{labels.started(run.trigger)}</td>
-              <td className="px-2 py-1">
-                {status(run.status)}
-                {run.error ? ` · ${errorText(run.error)}` : ""}
-                <ScriptLog steps={run.steps} />
-              </td>
-              <td className="px-2 py-1">{run.triggeredBy ?? "—"}</td>
+      {runs.data && runs.data.runs.length > 0 ? (
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 bg-muted text-left">
+            <tr>
+              {columns.header("date", t`Date`, "px-2 py-1")}
+              {columns.header("trigger", t`Trigger`, "px-2 py-1")}
+              {columns.header("result", t`Result`, "px-2 py-1")}
+              {columns.header("by", t`By`, "px-2 py-1")}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((run) => (
+              <tr key={run.id} className="border-t border-border">
+                <td className="px-2 py-1 whitespace-nowrap">
+                  {when.instant(run.startedAt)}
+                </td>
+                <td className="px-2 py-1">{labels.started(run.trigger)}</td>
+                <td className="px-2 py-1">
+                  {status(run.status)}
+                  {run.error ? ` · ${errorText(run.error)}` : ""}
+                  <ScriptLog steps={run.steps} />
+                </td>
+                <td className="px-2 py-1">{run.triggeredBy ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
       {runs.data?.runs.length === 0 ? (
         <p className="p-3 text-sm text-muted-foreground">{t`No runs yet.`}</p>
       ) : null}

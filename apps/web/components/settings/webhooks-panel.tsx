@@ -115,62 +115,64 @@ function DeliveriesDialog(props: { webhookId: string; onClose: () => void }) {
         {deliveries.isError && !deliveries.data ? (
           <LoadFailed error={deliveries.error} part />
         ) : null}
-        <TableScroll label={t`Delivery log`} both className="max-h-[56vh]">
-          <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-muted text-left">
-              <tr>
-                {columns.header("date", t`Date`, "px-2 py-1")}
-                {columns.header("event", t`Event`, "px-2 py-1")}
-                {columns.header("result", t`Result`, "px-2 py-1")}
-                {columns.header("attempts", t`Attempts`, "px-2 py-1")}
-                <th className="px-2 py-1" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((delivery) => (
-                <tr key={delivery.id} className="border-t border-border">
-                  <td className="px-2 py-1 whitespace-nowrap">
-                    {when.instant(delivery.createdAt)}
-                  </td>
-                  <td className="px-2 py-1">{eventLabel(delivery.event)}</td>
-                  <td className="px-2 py-1">{outcomeText(delivery)}</td>
-                  <td className="px-2 py-1 tabular-nums">
-                    {delivery.attempts}
-                  </td>
-                  <td className="px-2 py-1 text-right">
-                    {delivery.status === "failed" && delivery.retryable ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={async () => {
-                          refusal.clear();
-                          try {
-                            await trpc.catalog.retryDelivery.mutate({
-                              deliveryId: delivery.id,
-                            });
-                            toast.success(t`Delivery queued again`);
-                            await queryClient.invalidateQueries({
-                              queryKey: options.queryKey,
-                            });
-                          } catch (cause) {
-                            refusal.say(cause);
-                          }
-                        }}
-                      >
-                        {t`Send again`}
-                      </Button>
-                    ) : null}
-                  </td>
+        {deliveries.data ? (
+          <TableScroll label={t`Delivery log`} both className="max-h-[56vh]">
+            <table className="w-full text-xs">
+              <thead className="sticky top-0 bg-muted text-left">
+                <tr>
+                  {columns.header("date", t`Date`, "px-2 py-1")}
+                  {columns.header("event", t`Event`, "px-2 py-1")}
+                  {columns.header("result", t`Result`, "px-2 py-1")}
+                  {columns.header("attempts", t`Attempts`, "px-2 py-1")}
+                  <th className="px-2 py-1" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {deliveries.data?.deliveries.length === 0 ? (
-            <p className="p-3 text-sm text-muted-foreground">
-              {t`No deliveries yet.`}
-            </p>
-          ) : null}
-        </TableScroll>
+              </thead>
+              <tbody>
+                {rows.map((delivery) => (
+                  <tr key={delivery.id} className="border-t border-border">
+                    <td className="px-2 py-1 whitespace-nowrap">
+                      {when.instant(delivery.createdAt)}
+                    </td>
+                    <td className="px-2 py-1">{eventLabel(delivery.event)}</td>
+                    <td className="px-2 py-1">{outcomeText(delivery)}</td>
+                    <td className="px-2 py-1 tabular-nums">
+                      {delivery.attempts}
+                    </td>
+                    <td className="px-2 py-1 text-right">
+                      {delivery.status === "failed" && delivery.retryable ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={async () => {
+                            refusal.clear();
+                            try {
+                              await trpc.catalog.retryDelivery.mutate({
+                                deliveryId: delivery.id,
+                              });
+                              toast.success(t`Delivery queued again`);
+                              await queryClient.invalidateQueries({
+                                queryKey: options.queryKey,
+                              });
+                            } catch (cause) {
+                              refusal.say(cause);
+                            }
+                          }}
+                        >
+                          {t`Send again`}
+                        </Button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {deliveries.data.deliveries.length === 0 ? (
+              <p className="p-3 text-sm text-muted-foreground">
+                {t`No deliveries yet.`}
+              </p>
+            ) : null}
+          </TableScroll>
+        ) : null}
         <Refusal text={refusal.text} />
         <DialogFooter>
           <Button onClick={props.onClose}>{t`Close`}</Button>

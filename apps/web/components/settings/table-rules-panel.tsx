@@ -292,7 +292,9 @@ export function TableRulesPanel(props: {
         <LoadFailed error={rules.error ?? attributes.error} part />
       ) : null}
 
-      {narrowable(subject) ? (
+      {/* Not before the rules are read: the editor showed every field as
+          read and write meanwhile, and could save that over them. */}
+      {!rules.data ? null : narrowable(subject) ? (
         <>
           {isGroup ? (
             <p className="text-xs text-muted-foreground">

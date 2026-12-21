@@ -11,7 +11,7 @@ import {
   SkeletonText,
 } from "@anygriddb/ui";
 import { NAME_CHARS } from "@anygriddb/core";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Earlier } from "../history/earlier";
 import {
   ArrowDown,
@@ -54,6 +54,7 @@ import type { NavigationMode } from "../../lib/narrow-screen";
 import { useTrashActions, useTrashDays } from "../../lib/trash";
 import { useCatalogChanges } from "../../lib/realtime";
 import { useCopy } from "../../lib/clipboard";
+import { useDrawnTogether } from "../../lib/drawn-together";
 import { useCatalog, useMayRead } from "../../lib/session";
 import {
   readSidebarCollapsed,
@@ -77,6 +78,7 @@ import { ConfirmDialog, PromptDialog } from "./dialogs";
 import { LoadFailed } from "./load-failed";
 import { NewTableDialog } from "./new-table-dialog";
 import { SidebarDashboards } from "./sidebar-dashboards";
+import { treeWaits } from "./sidebar-dashboards-model";
 import { SidebarSources } from "./sidebar-sources";
 import { ResizeHandle } from "./resize-handle";
 import { openCommandPalette } from "./command-palette";
@@ -352,6 +354,7 @@ export function Sidebar({
   const navigate = useNavigate();
   // The base and table of the page shown, whichever page it is.
   const params = useParams({ strict: false });
+  const api = useTRPC();
   const catalog = useCatalog();
   // Until the second factor the policy asks for is set up, the server
   // answers about the account alone (ADR 0043): the navigation then
@@ -382,6 +385,23 @@ export function Sidebar({
   }, [known, params.baseId, params.tableId]);
   useCatalogChanges(params.baseId, invalidate);
   const bases = catalog.data ?? [];
+  // The page's base names its dashboards in the tree, read once the
+  // catalog says the base is there: the tree waits for them on its first
+  // drawing (a second at most), where their names pushed its tables down.
+  const shownBase = bases.some((base) => base.id === params.baseId)
+    ? params.baseId
+    : undefined;
+  const dashboardNames = useQuery({
+    ...api.dashboards.list.queryOptions({ baseId: shownBase ?? "" }),
+    enabled: shownBase !== undefined,
+  });
+  const treeDrawn = useDrawnTogether(
+    treeWaits({
+      catalog: !catalog.isPending,
+      baseShown: shownBase !== undefined,
+      names: !dashboardNames.isLoading,
+    }),
+  );
   const workspaceList = useWorkspaces();
   const workspaces = workspaceList.data ?? [];
   const shortcuts = useShortcuts();
@@ -675,7 +695,7 @@ export function Sidebar({
             )}
           </div>
         </div>
-        {catalog.isPending ? (
+        {!treeDrawn ? (
           <Loading className="px-1 py-2">
             <SkeletonText lines={4} />
           </Loading>
@@ -705,7 +725,7 @@ export function Sidebar({
           </div>
         ) : null}
         <ul className="flex flex-col gap-0.5">
-          {workspaceGroups(bases, workspaces).map((group) => (
+          {workspaceGroups(treeDrawn ? bases : [], workspaces).map((group) => (
             <li key={group.id}>
               <WorkspaceHeading
                 id={group.id}

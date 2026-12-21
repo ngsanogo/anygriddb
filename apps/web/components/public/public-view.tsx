@@ -413,7 +413,12 @@ export function PublicRows({
         className="min-h-0 flex-1 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         {asCards ? (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4 p-4">
+          <ul
+            className={cn(
+              "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4",
+              list.length > 0 && "p-4",
+            )}
+          >
             {list.map((row) => (
               <li
                 key={String(row.id)}
