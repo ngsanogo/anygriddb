@@ -626,9 +626,11 @@ export function carriedTotal(
 }
 
 /**
- * What a total is counted for: the table, the reader, and what the request
- * asks that changes the count. A page's text carries it beside the total,
- * so that a page asked otherwise, or by someone else, counts for itself.
+ * What a total is counted for: the table, the reader whose rules hold, and
+ * what the request asks that changes the count. A page's text carries it
+ * beside the total, so that a page asked otherwise, or by someone else,
+ * counts for itself. A digest of an account's id and a request, not of any
+ * secret: the text it sits in is signed.
  */
 export function countedFor(
   tableId: string,
@@ -709,7 +711,8 @@ export async function listRecords(
   // every record that remains at each made the read square in the table's
   // size. In the table's own order the first page counts, and a page after
   // it counts again only when it may reach that count (ADR 0218).
-  const of = countedFor(table.id, actor.user.id, query);
+  // Whose rules hold: the person an administrator acts as, and "me".
+  const of = countedFor(table.id, rulesOwner(actor.user.id), query);
   const counted =
     inTableOrder && from.counted?.of === of ? from.counted : undefined;
   const counts =
