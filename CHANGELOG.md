@@ -95,6 +95,10 @@ first.
   delivery again, twice. The pages of groups, sources, syslog, a base's
   members, a row's comments, webhooks, views, the account and its second
   factor run their actions the same way.
+- The list of workspaces and a workspace's page read every role of the
+  instance again for each of its bases: close to a second at 2,000 bases and
+  100,000 roles, in the first read of every page the app opens. They read
+  them once, in some 30 ms and 6 ms there.
 - Mail counts as its reader's language does: the alert of a certificate
   about to expire says "in 1 day" rather than "in 1 days" (in each
   language), a count of thousands is grouped as the language writes it

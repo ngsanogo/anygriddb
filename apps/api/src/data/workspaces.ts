@@ -22,19 +22,19 @@ import { postgresCode } from "./pg-error.js";
 const NO_TEAM = "00000000-0000-0000-0000-000000000000";
 
 /**
- * Whether someone reaches the base `bases` names: a role of theirs or of
- * a group they are in, on the base or on one of its tables, not ended.
+ * The bases someone reaches: a role of theirs or of a group they are in,
+ * on the base or on one of its tables, not ended. Read once for a whole
+ * list: asked base by base, each base read every role again.
  */
-function reachedBy(userId: string) {
-  return sql<boolean>`exists (
-    select 1 from attributions a
+function basesReachedBy(userId: string) {
+  return sql<string>`
+    select coalesce(t.base_id, a.scope_id)
+    from attributions a
+    left join data_tables t on a.scope = 'table' and t.id = a.scope_id
     where (a.user_id = ${userId}
       or a.group_id in (select group_id from group_members where user_id = ${userId}))
       and (a.ends_at is null or a.ends_at > now())
-      and ((a.scope = 'base' and a.scope_id = bases.id)
-        or (a.scope = 'table' and a.scope_id in
-          (select t.id from data_tables t where t.base_id = bases.id)))
-  )`;
+      and a.scope in ('base', 'table')`;
 }
 
 /** Where a new base goes: a workspace named, or the one another base is in. */
@@ -264,17 +264,20 @@ export async function listWorkspaces(db: Database, userId: string) {
   const rows = await db
     .selectFrom("workspaceMembers as m")
     .innerJoin("workspaces as w", "w.id", "m.workspaceId")
-    .select([
-      "w.id",
-      "w.name",
-      "w.description",
-      "m.role",
-      // The bases of it they open: a role on one base tells nothing of
-      // the others.
-      sql<string>`(select count(*) from bases where bases.workspace_id = w.id and bases.deleted_at is null and ${reachedBy(userId)})`.as(
-        "bases",
-      ),
-    ])
+    // The bases of each they open: a role on one base tells nothing of
+    // the others.
+    .leftJoin(
+      (eb) =>
+        eb
+          .selectFrom("bases")
+          .select(["workspaceId", sql<string>`count(*)`.as("bases")])
+          .where("deletedAt", "is", null)
+          .where(sql<boolean>`id in (${basesReachedBy(userId)})`)
+          .groupBy("workspaceId")
+          .as("held"),
+      (join) => join.onRef("held.workspaceId", "=", "w.id"),
+    )
+    .select(["w.id", "w.name", "w.description", "m.role", "held.bases"])
     .where("m.userId", "=", userId)
     .orderBy("w.createdAt")
     .orderBy("w.id")
@@ -284,7 +287,7 @@ export async function listWorkspaces(db: Database, userId: string) {
     name: row.name,
     description: row.description,
     role: row.role,
-    bases: Number(row.bases),
+    bases: Number(row.bases ?? 0),
   }));
 }
 
@@ -365,7 +368,11 @@ export async function readWorkspace(
     .execute();
   const held = await db
     .selectFrom("bases")
-    .select(["id", "name", reachedBy(userId).as("reached")])
+    .select([
+      "id",
+      "name",
+      sql<boolean>`id in (${basesReachedBy(userId)})`.as("reached"),
+    ])
     .where("workspaceId", "=", workspaceId)
     .where("deletedAt", "is", null)
     .orderBy("name")
