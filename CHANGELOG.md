@@ -8,6 +8,10 @@ first.
 
 ## Unreleased
 
+## 0.31.1 - 2026-12-21
+
+Nothing to do before or after the upgrade.
+
 ### Changed
 
 - A table read whole through the API, an assistant's tool or a script is no
