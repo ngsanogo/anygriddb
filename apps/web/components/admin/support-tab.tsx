@@ -281,40 +281,42 @@ export function SupportTab() {
               {accounts.isError ? (
                 <LoadFailed error={accounts.error} part />
               ) : null}
-              <div className="max-h-48 overflow-y-auto rounded-sm border border-border">
-                <ul className="divide-y divide-border text-sm">
-                  {(accounts.data?.users ?? []).map((user) => {
-                    const checked = selected.has(user.id);
-                    return (
-                      <li key={user.id} className="px-2 py-1.5">
-                        <label className="flex items-start gap-2">
-                          <Checkbox
-                            checked={checked}
-                            onChange={(event) => {
-                              setSelected((current) => {
-                                const next = new Map(current);
-                                if (event.target.checked) {
-                                  next.set(user.id, user.email);
-                                } else {
-                                  next.delete(user.id);
-                                }
-                                return next;
-                              });
-                            }}
-                          />
-                          <span>
-                            <span className="block">{user.displayName}</span>
-                            <span className="block text-xs text-muted-foreground">
-                              {user.email}
-                              {user.disabledAt ? ` · ${t`Disabled`}` : ""}
+              {accounts.data ? (
+                <div className="max-h-48 overflow-y-auto rounded-sm border border-border">
+                  <ul className="divide-y divide-border text-sm">
+                    {accounts.data.users.map((user) => {
+                      const checked = selected.has(user.id);
+                      return (
+                        <li key={user.id} className="px-2 py-1.5">
+                          <label className="flex items-start gap-2">
+                            <Checkbox
+                              checked={checked}
+                              onChange={(event) => {
+                                setSelected((current) => {
+                                  const next = new Map(current);
+                                  if (event.target.checked) {
+                                    next.set(user.id, user.email);
+                                  } else {
+                                    next.delete(user.id);
+                                  }
+                                  return next;
+                                });
+                              }}
+                            />
+                            <span>
+                              <span className="block">{user.displayName}</span>
+                              <span className="block text-xs text-muted-foreground">
+                                {user.email}
+                                {user.disabledAt ? ` · ${t`Disabled`}` : ""}
+                              </span>
                             </span>
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
             </div>
           ) : null}
           <div>
@@ -359,73 +361,75 @@ export function SupportTab() {
           </Loading>
         ) : null}
         {jobs.isError ? <LoadFailed error={jobs.error} part /> : null}
-        <AdminTable label={t`Jobs`} tableClassName="text-xs">
-          <AdminTableHead>
-            <tr>
-              {jobSort.header("started", t`Started`, adminCell())}
-              {jobSort.header("person", t`Person`, adminCell())}
-              {jobSort.header("kind", t`Kind`, adminCell())}
-              {jobSort.header("table", t`Table`, adminCell())}
-              {jobSort.header("status", t`Status`, adminCell())}
-              <th className={adminCell()}>
-                <span className="sr-only">{t`Actions`}</span>
-              </th>
-            </tr>
-          </AdminTableHead>
-          <tbody>
-            {jobs.data?.jobs.length === 0 ? (
+        {jobs.data ? (
+          <AdminTable label={t`Jobs`} tableClassName="text-xs">
+            <AdminTableHead>
               <tr>
-                <td
-                  colSpan={6}
-                  className={adminCell("py-3 text-muted-foreground")}
-                >
-                  {status
-                    ? t`No job with this status.`
-                    : t`No job yet. Imports, exports, and copies of tables and bases show here as people start them.`}
-                </td>
+                {jobSort.header("started", t`Started`, adminCell())}
+                {jobSort.header("person", t`Person`, adminCell())}
+                {jobSort.header("kind", t`Kind`, adminCell())}
+                {jobSort.header("table", t`Table`, adminCell())}
+                {jobSort.header("status", t`Status`, adminCell())}
+                <th className={adminCell()}>
+                  <span className="sr-only">{t`Actions`}</span>
+                </th>
               </tr>
-            ) : null}
-            {jobRows.map((job) => (
-              <tr key={job.id} className="border-t border-border">
-                <td className={adminCell("whitespace-nowrap")}>
-                  {date(job.createdAt)}
-                </td>
-                <td className={adminCell()}>{job.userName ?? "—"}</td>
-                <td className={adminCell()}>{kindLabel(job.kind)}</td>
-                <td className={adminCell()}>{job.tableName ?? "—"}</td>
-                <td className={adminCell()}>
-                  {statusLabel(job.status)}
-                  {job.status === "running" && job.total ? (
-                    <span className="text-muted-foreground tabular-nums">
-                      {" "}
-                      · {job.done}/{job.total}
-                    </span>
-                  ) : null}
-                  {job.status === "failed" ? (
-                    <span className="mt-0.5 block text-muted-foreground">
-                      {jobError(job)}
-                    </span>
-                  ) : null}
-                </td>
-                <td className={adminCell("text-right")}>
-                  {job.status === "queued" || job.status === "running" ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        void run(() =>
-                          trpc.admin.cancelJob.mutate({ jobId: job.id }),
-                        )
-                      }
-                    >
-                      {t`Cancel`}
-                    </Button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </AdminTable>
+            </AdminTableHead>
+            <tbody>
+              {jobs.data.jobs.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className={adminCell("py-3 text-muted-foreground")}
+                  >
+                    {status
+                      ? t`No job with this status.`
+                      : t`No job yet. Imports, exports, and copies of tables and bases show here as people start them.`}
+                  </td>
+                </tr>
+              ) : null}
+              {jobRows.map((job) => (
+                <tr key={job.id} className="border-t border-border">
+                  <td className={adminCell("whitespace-nowrap")}>
+                    {date(job.createdAt)}
+                  </td>
+                  <td className={adminCell()}>{job.userName ?? "—"}</td>
+                  <td className={adminCell()}>{kindLabel(job.kind)}</td>
+                  <td className={adminCell()}>{job.tableName ?? "—"}</td>
+                  <td className={adminCell()}>
+                    {statusLabel(job.status)}
+                    {job.status === "running" && job.total ? (
+                      <span className="text-muted-foreground tabular-nums">
+                        {" "}
+                        · {job.done}/{job.total}
+                      </span>
+                    ) : null}
+                    {job.status === "failed" ? (
+                      <span className="mt-0.5 block text-muted-foreground">
+                        {jobError(job)}
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className={adminCell("text-right")}>
+                    {job.status === "queued" || job.status === "running" ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          void run(() =>
+                            trpc.admin.cancelJob.mutate({ jobId: job.id }),
+                          )
+                        }
+                      >
+                        {t`Cancel`}
+                      </Button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </AdminTable>
+        ) : null}
         {(jobs.data?.total ?? 0) > 0 ? (
           <AdminPager
             total={jobs.data?.total ?? 0}
@@ -464,7 +468,7 @@ export function SupportTab() {
         {deliveries.isError ? (
           <LoadFailed error={deliveries.error} part />
         ) : null}
-        {deliveries.data?.deliveries.length === 0 ? (
+        {!deliveries.data ? null : deliveries.data.deliveries.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t`No delivery has failed. A webhook's or a notification channel's delivery shows here once it gives up after its retries, with the error it got.`}
           </p>
@@ -536,7 +540,7 @@ export function SupportTab() {
               </tbody>
             </AdminTable>
             <AdminPager
-              total={deliveries.data?.total ?? 0}
+              total={deliveries.data.total}
               offset={deliveriesPage.offset}
               pageSize={pageSize}
               onPageSize={setPageSize}
