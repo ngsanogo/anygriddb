@@ -4,6 +4,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useCopy } from "../../lib/clipboard";
+import { useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { sortRows } from "../../lib/sort-rows";
@@ -48,19 +49,17 @@ export function InvitationsPanel() {
     },
     (invitation) => invitation.id,
   ).slice(offset, offset + limit);
-  async function change(action: () => Promise<unknown>) {
-    await action();
-    await queryClient.invalidateQueries({
+  const rereadInvitations = () =>
+    queryClient.invalidateQueries({
       queryKey: api.admin.invitations.queryKey(),
     });
+  async function change(action: () => Promise<unknown>) {
+    await action();
+    await rereadInvitations();
   }
-  async function run(action: () => Promise<unknown>) {
-    try {
-      await change(action);
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
-  }
+  // Sending again renews the link: a second click would mail twice, the
+  // first mail's link dead.
+  const { run } = useAct(rereadInvitations);
   return (
     <>
       <RuledSection

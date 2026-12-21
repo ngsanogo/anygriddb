@@ -27,6 +27,7 @@ import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
 import { useWhen } from "../../lib/i18n";
@@ -480,14 +481,7 @@ export function WebhooksPanel(props: {
     queryClient.invalidateQueries({
       queryKey: api.catalog.webhooks.queryKey({ tableId: props.tableId }),
     });
-  async function act(action: () => Promise<unknown>) {
-    try {
-      await action();
-      await refresh();
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
-  }
+  const { run: act } = useAct(refresh);
   return (
     <div className="flex flex-col gap-2">
       {hooks.isError && !hooks.data ? (

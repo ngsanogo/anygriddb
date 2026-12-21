@@ -10,7 +10,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, Trash2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { toast } from "sonner";
 import { useCopy } from "../../lib/clipboard";
 import { mayRead, useCatalog, useSession } from "../../lib/session";
 import { useSubmitGuard } from "../../lib/submit-guard";
@@ -24,14 +23,13 @@ import { PasswordForm } from "./password-form";
 import { ProfileForm } from "./profile-form";
 import { SecondFactorSetup } from "./second-factor";
 import { useLingui } from "@lingui/react/macro";
-import { useErrorText } from "../../lib/errors";
+import { useAct } from "../../lib/act";
 import { useNeeds } from "../../lib/form-needs";
 import { useWhen } from "../../lib/i18n";
 
 export function AccountSettings() {
   const { t } = useLingui();
   const copy = useCopy();
-  const errorText = useErrorText();
   const navigate = useNavigate();
   const api = useTRPC();
   const queryClient = useQueryClient();
@@ -67,13 +65,7 @@ export function AccountSettings() {
   // its way, would live with a secret nobody was shown.
   const creatingToken = useSubmitGuard();
 
-  async function run(action: () => Promise<void>) {
-    try {
-      await action();
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
-  }
+  const { run } = useAct();
 
   if (!user) return null;
 

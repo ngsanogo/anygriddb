@@ -22,6 +22,7 @@ import { Download, Mail } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { datedName, downloadJson } from "../../lib/download";
+import { useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
 import { useJobErrorText } from "../../lib/jobs";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -118,19 +119,17 @@ export function SupportTab() {
     subject.trim().length > 0 &&
     body.trim().length > 0 &&
     (mode === "all_active" ? (recipientCount ?? 0) > 0 : selected.size > 0);
-  async function run(action: () => Promise<unknown>, done?: string) {
-    try {
-      await action();
-      await queryClient.invalidateQueries({
-        queryKey: api.admin.jobs.queryKey(),
-      });
-      await queryClient.invalidateQueries({
+  // A mail, a delivery or a job sent again once, whatever the clicks.
+  const act = useAct(() =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: api.admin.jobs.queryKey() }),
+      queryClient.invalidateQueries({
         queryKey: api.admin.failedDeliveries.queryKey(),
-      });
-      if (done) toast.success(done);
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
+      }),
+    ]),
+  );
+  async function run(action: () => Promise<unknown>, done?: string) {
+    if ((await act.run(action)) && done) toast.success(done);
   }
   const kindLabel = (value: JobKind) =>
     ({

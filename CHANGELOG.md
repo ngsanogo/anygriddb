@@ -30,6 +30,12 @@ first.
   what was opened in the base comes with its tables, the navigation draws a
   base's dashboards with its tables, and a list draws its table, or its
   pages, once there is something in it.
+- A second click on a button whose action is under way does nothing:
+  "Resend" on a pending invitation mailed twice, the first mail's link
+  already dead, and the support page could send its test mail, or a
+  delivery again, twice. The pages of groups, sources, syslog, a base's
+  members, a row's comments, webhooks, views, the account and its second
+  factor run their actions the same way.
 - Warnings are drawn alike on every page, on their surface and with their
   border; the instance's health no longer gives four of them as bare red text.
 - The operations guide no longer says that an image of a version before

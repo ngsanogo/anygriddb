@@ -41,7 +41,6 @@ import { LINK_PERMISSIONS, NAME_CHARS } from "@anygriddb/core";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Earlier } from "../history/earlier";
-import { toast } from "sonner";
 import { trpc } from "../../lib/trpc";
 import { grants, type Grant, type ViewItem } from "../../lib/types";
 import { ConfirmDialog, PromptDialog } from "../shell/dialogs";
@@ -49,7 +48,7 @@ import { ShareDialog } from "./share-dialog";
 import { useScreenActions, type ScreenAction } from "../shell/screen-actions";
 import { useTrashActions, useTrashDays } from "../../lib/trash";
 import { useLingui } from "@lingui/react/macro";
-import { useErrorText } from "../../lib/errors";
+import { useAct } from "../../lib/act";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { raw } from "../../lib/known-text";
@@ -101,7 +100,6 @@ export function ViewTabs(props: {
 }) {
   const { t } = useLingui();
   const days = useTrashDays();
-  const errorText = useErrorText();
   const { trashed } = useTrashActions();
   const [renaming, setRenaming] = useState<ViewItem | null>(null);
   const [earlier, setEarlier] = useState<ViewItem | null>(null);
@@ -127,14 +125,7 @@ export function ViewTabs(props: {
       (permission) => grants(props.role, permission),
     );
 
-  async function run(action: () => Promise<unknown>) {
-    try {
-      await action();
-      await props.onChanged();
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
-  }
+  const { run } = useAct(() => props.onChanged());
 
   /** In a dialog, which says a refusal itself: the views read again after. */
   async function inDialog(action: () => Promise<unknown>) {
