@@ -121,7 +121,7 @@ describe("the jobs of a stopped process", () => {
               name: "Mail",
               trigger: { type: "row_created" },
               actions: [],
-            } as never)
+            })
             .returning("id")
             .executeTakeFirstOrThrow()
         ).id,

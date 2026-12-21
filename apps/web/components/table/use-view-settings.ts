@@ -42,11 +42,7 @@ export function useViewSettings(input: {
   }
   const local = (view && ownValue(locals, view.id)) ?? NOTHING;
   const config: ViewConfig = useMemo(
-    () =>
-      applyViewConfigPatch(
-        (view?.config ?? {}) as never,
-        local as never,
-      ) as ViewConfig,
+    () => applyViewConfigPatch(view?.config ?? {}, local) as ViewConfig,
     [view?.config, local],
   );
 

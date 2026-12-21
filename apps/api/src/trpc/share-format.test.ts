@@ -37,7 +37,7 @@ const rows = [
 ];
 
 const painted = (rules: FormatRule[], fields = ["name", "tension"]) =>
-  paintedShareRows(rows as never, engine, fields, rules, "UTC").map(
+  paintedShareRows(rows, engine, fields, rules, "UTC").map(
     (row) => (row as Record<string, unknown>).ag_format,
   );
 
