@@ -10,6 +10,13 @@ first.
 
 ### Security
 
+- **The n8n package's credential signs in over HTTPS only.** Its nodes
+  called an instance only at an HTTPS address (or HTTP on the machine's own
+  loopback), and its credential sent the sign-in, and the client's secret
+  with it, wherever its address said, `http://` included. The credential now
+  takes an address by the nodes' own rule, and one typed otherwise sends the
+  sign-in nowhere. Update the package in n8n.
+
 - **What an automation or a webhook names is read against the fields its
   author sees.** Saving one refused a name its table did not have and took a
   field the author's rule hides from them: who manages automations or

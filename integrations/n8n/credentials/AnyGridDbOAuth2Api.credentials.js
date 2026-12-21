@@ -3,7 +3,22 @@
 "use strict";
 
 /** The instance's address as typed, its trailing slashes taken off. */
-const ORIGIN = '$self["instanceUrl"].trim().replace(new RegExp("/+$"), "")';
+const TYPED = '$self["instanceUrl"].trim().replace(new RegExp("/+$"), "")';
+
+/**
+ * An origin as the nodes take one (`instanceOrigin`): HTTPS, or HTTP on
+ * the machine's own loopback, with no account, path or query.
+ */
+const AN_ORIGIN =
+  'new RegExp("^(https://[^/?#@\\\\s\\\\u005c]+|http://(localhost|127[.]0[.]0[.]1|\\\\[::1\\\\])(:[0-9]+)?)$", "i")';
+
+/**
+ * Where the sign-in goes for an address typed otherwise: a name that never
+ * resolves, so that neither the code nor the client's secret leaves n8n.
+ */
+const NOWHERE = "https://instance-url-must-start-with-https.invalid";
+
+const ORIGIN = `(${AN_ORIGIN}.test(${TYPED}) ? ${TYPED} : "${NOWHERE}")`;
 
 /**
  * Signs n8n in to an AnyGridDB instance (OAuth 2.1, ADR 0094): an
