@@ -21,9 +21,9 @@ import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
+import { adminCell, AdminTableHead } from "./admin-list";
 import { BaseAdminMembers } from "./base-admin-members";
 import { OpenBase } from "./open-base";
-import { adminCell, AdminTableHead } from "./admin-list";
 
 /**
  * One base in Administration (ROADMAP #14, #69, #22): its members, whose

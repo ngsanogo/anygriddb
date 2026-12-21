@@ -23,8 +23,8 @@ import { RuledSection } from "../shell/notebook-page";
 import { sortRows } from "../../lib/sort-rows";
 import { useWhen } from "../../lib/i18n";
 import { useColumnSort } from "../sort-header";
-import { CopyField } from "./copy-field";
 import { adminCell, AdminTableHead } from "./admin-list";
+import { CopyField } from "./copy-field";
 
 /**
  * Provisioning by an identity provider (SCIM 2.0): its address, the tokens

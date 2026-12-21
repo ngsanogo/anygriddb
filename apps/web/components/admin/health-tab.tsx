@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
+import { adminCell, AdminTable, AdminTableHead } from "./admin-list";
 import { AlertsSection } from "./alerts-section";
 import { useFormatBytes } from "../../lib/format-bytes";
 import type { MessageDescriptor } from "@lingui/core";
@@ -22,7 +23,6 @@ import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { known } from "../../lib/known-text";
 import { intlLocale } from "../../lib/format";
-import { adminCell, AdminTable, AdminTableHead } from "./admin-list";
 
 type StoreTroubleKind = NonNullable<
   RouterOutputs["admin"]["health"]["checks"]["storage"]["trouble"]

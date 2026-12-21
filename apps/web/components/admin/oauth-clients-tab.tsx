@@ -21,8 +21,8 @@ import { useWhen } from "../../lib/i18n";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
-import { CopyField } from "./copy-field";
 import { adminCell, AdminTableHead } from "./admin-list";
+import { CopyField } from "./copy-field";
 
 /**
  * Applications that ask a person for access (ADR 0094): an administrator

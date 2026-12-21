@@ -23,8 +23,8 @@ import { useColumnSort } from "../sort-header";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
-import { CopyField } from "./copy-field";
 import { adminCell, AdminTableHead } from "./admin-list";
+import { CopyField } from "./copy-field";
 
 const SCOPES = ["accounts", "invitations", "settings"] as const;
 type Scope = (typeof SCOPES)[number];
