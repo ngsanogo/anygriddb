@@ -44,6 +44,7 @@ import { TableRulesPanel } from "./table-rules-panel";
 import { WebhooksPanel } from "./webhooks-panel";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
 import { Earlier } from "../history/earlier";
 import { useWhen } from "../../lib/i18n";
@@ -125,19 +126,15 @@ export function BaseSettings({ baseId }: { baseId: string }) {
     }
   }
 
-  async function change(action: () => Promise<unknown>) {
-    await action();
-    await queryClient.invalidateQueries({
+  const rereadMembers = () =>
+    queryClient.invalidateQueries({
       queryKey: api.catalog.members.queryKey({ baseId }),
     });
+  async function change(action: () => Promise<unknown>) {
+    await action();
+    await rereadMembers();
   }
-  async function run(action: () => Promise<unknown>) {
-    try {
-      await change(action);
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
-  }
+  const { run } = useAct(rereadMembers);
 
   if (!base) return null;
   return (

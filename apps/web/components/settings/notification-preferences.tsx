@@ -1,8 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
-import { toast } from "sonner";
 import { trpc, useTRPC } from "../../lib/trpc";
-import { useErrorText } from "../../lib/errors";
+import { useAct } from "../../lib/act";
 import { ChannelChoices } from "./channel-choices";
 import { RuledSection } from "../shell/notebook-page";
 
@@ -11,19 +10,12 @@ import { RuledSection } from "../shell/notebook-page";
  */
 export function NotificationPreferences() {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const queryKey = api.notifications.preferences.queryKey();
   const preferences = useQuery(api.notifications.preferences.queryOptions());
 
-  async function run(action: () => Promise<void>) {
-    try {
-      await action();
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
-  }
+  const { run } = useAct();
 
   const mutes = preferences.data?.mutes ?? [];
 

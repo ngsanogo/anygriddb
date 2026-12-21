@@ -79,6 +79,7 @@ import { RowStatus, useSubmitRow, useSubmitRowLabel } from "./row-status";
 import { canSubmitRow } from "./row-status-model";
 import { useTableCircuit } from "./use-table-circuit";
 import { useLingui } from "@lingui/react/macro";
+import { useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, plural } from "@lingui/core/macro";
@@ -290,7 +291,6 @@ function Comments({
   onDraft: (draft: CommentDraft) => void;
 }) {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const table = useTable();
@@ -321,14 +321,7 @@ function Comments({
       }),
     ]);
   const sending = useSubmitGuard();
-  async function run(action: () => Promise<unknown>) {
-    try {
-      await action();
-      await refresh();
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
-  }
+  const { run } = useAct(refresh);
   const list = comments.data?.comments ?? [];
   const roots = list.filter((comment) => !comment.parentId);
   // A resolved thread stays where it was, said so and written in the

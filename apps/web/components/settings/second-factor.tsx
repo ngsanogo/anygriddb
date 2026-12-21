@@ -10,11 +10,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { useMemo, useState, type SubmitEvent } from "react";
-import { toast } from "sonner";
 import { encode } from "uqr";
 import { useCopy } from "../../lib/clipboard";
 import { datedName, downloadText } from "../../lib/download";
-import { useErrorText } from "../../lib/errors";
+import { useAct } from "../../lib/act";
 import { useWhen } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -161,7 +160,6 @@ export function SecondFactorSetup({
   onDone?: () => void;
 }) {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const copy = useCopy();
   const api = useTRPC();
   const queryClient = useQueryClient();
@@ -212,13 +210,7 @@ export function SecondFactorSetup({
     return {};
   }
 
-  async function run(action: () => Promise<void>) {
-    try {
-      await action();
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
-  }
+  const { run } = useAct();
 
   async function refresh() {
     await Promise.all([
