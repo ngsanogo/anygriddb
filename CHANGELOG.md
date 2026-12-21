@@ -61,6 +61,9 @@ first.
   versions are not maintained, and their images may be withdrawn.
 - The notice that a backup ended is tried three times when it fails, as a
   mail is, rather than 25 times over four days.
+- An automation's run on a row of a client database, left unfinished by a
+  process that stopped, is said in the automation's log, as one on a
+  row of AnyGridDB's own tables already was.
 - The browser's tab names the page before the instance's name ("Sessions ·
   Administration · …", a view with its table and its base, a dashboard, the
   sign-in page), so tabs, bookmarks, the history and a screen reader tell one
