@@ -18,6 +18,17 @@ first.
   wherever a name goes, by the same answer as a name the table does not
   have; taking back an earlier version of an automation asks the same of
   whoever takes it back.
+- **Reading and putting back an earlier version asks what changing it asks.**
+  Whoever could change a base's fields read the earlier versions of its
+  automations and webhooks (a webhook's address among them, which for a
+  chat is its secret), of its dashboards and of the base itself, and put
+  them back, as long as they could change fields: none of the rights those
+  changes ask was asked. Each kind now asks its own (managing automations,
+  webhooks or dashboards, the base's settings), and an automation or a
+  webhook put back asks what saving it asks, of the version put back: a
+  write to each table it writes, an export of each table its values leave,
+  and names the person sees. Only a made role that gave changing fields
+  without those rights was concerned.
 
 - **A row is signed only by the step of its circuit, with the proof that
   step asks.** A second way to sign, which the app no longer used, asked a

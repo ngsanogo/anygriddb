@@ -2,13 +2,22 @@ import {
   AppError,
   earlierInputSchema,
   type ErrorCode,
+  type Permission,
   type RevertKind,
   revertCatalogInputSchema,
 } from "@anygriddb/core";
 import { canEditView, viewAuthor } from "../data/views.js";
-import { listEarlier, locateRevert, revertCatalog } from "../data/revert.js";
-import { publishCatalog } from "../realtime/channels.js";
 import {
+  listEarlier,
+  locateRevert,
+  revertCatalog,
+  type RevertChecks,
+} from "../data/revert.js";
+import { publishCatalog } from "../realtime/channels.js";
+import { assertSaving } from "./automations-router.js";
+import { assertWebhookColumns } from "./catalog-sharing-router.js";
+import {
+  assertGrants,
   authorize,
   baseAccess,
   grantedToPerson,
@@ -38,6 +47,22 @@ const REVERT_ABSENT = {
   automation: "no_row",
   webhook: "no_row",
 } as const satisfies Record<RevertKind, ErrorCode>;
+
+/**
+ * What reading and putting back each kind's earlier versions asks: what
+ * changing it asks, since putting one back is the same change (ADR 0198).
+ * A view asks what its own change asks, apart.
+ */
+const CHANGE_ASKS = {
+  base: "base.manage",
+  table: "schema.manage",
+  column: "schema.manage",
+  folder: "schema.manage",
+  dashboard: "dashboards.manage",
+  widget: "dashboards.manage",
+  automation: "automations.manage",
+  webhook: "webhooks.manage",
+} as const satisfies Record<Exclude<RevertKind, "view">, Permission>;
 
 async function guarded(
   ctx: Context,
@@ -73,40 +98,53 @@ async function guarded(
       grantedToPerson(ctx, role, "members.manage"),
     );
     if (author.hidden.size > 0) throw new AppError("access_denied");
-    return { userId: user.id, loaded: { ...loaded, author } };
+    return { userId: user.id, role, loaded: { ...loaded, author } };
   }
   if (loaded.tableId) {
-    const { user } = await tableAccess(
+    const { user, role } = await tableAccess(
       ctx,
       actor,
       loaded.tableId,
-      "schema.manage",
+      CHANGE_ASKS[kind],
       absent,
     );
-    return { userId: user.id, loaded };
+    return { userId: user.id, role, loaded };
   }
-  const { user } = await baseAccess(
+  const { user, role } = await baseAccess(
     ctx,
     actor,
     loaded.baseId,
-    "schema.manage",
+    CHANGE_ASKS[kind],
     "base",
     absent,
   );
-  return { userId: user.id, loaded };
+  return { userId: user.id, role, loaded };
 }
 
+/** What saving an automation or a webhook asks, of the version put back. */
+function savingChecks(ctx: Context, userId: string): RevertChecks {
+  return {
+    automation: (table, input) => assertSaving(ctx, table, input, userId),
+    webhook: (tableId, input) =>
+      assertWebhookColumns(ctx, tableId, userId, input),
+  };
+}
+
+/** The permissions a kind other than the plain call's (a base) asks. */
+const KINDS_ALSO = [
+  "schema.manage",
+  "dashboards.manage",
+  "automations.manage",
+  "webhooks.manage",
+  "rows.read",
+  "views.manage",
+  "publish",
+  "data.export",
+  "members.manage",
+] as const satisfies readonly Permission[];
+
 export const catalogRevertProcedures = {
-  earlier: asking({
-    asks: ["schema.manage"],
-    also: [
-      "rows.read",
-      "views.manage",
-      "publish",
-      "data.export",
-      "members.manage",
-    ],
-  })
+  earlier: asking({ asks: ["base.manage"], also: KINDS_ALSO })
     .input(earlierInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
@@ -117,25 +155,28 @@ export const catalogRevertProcedures = {
       }),
     ),
   revert: asking({
-    asks: ["schema.manage"],
-    also: [
-      "rows.read",
-      "views.manage",
-      "publish",
-      "data.export",
-      "members.manage",
-    ],
+    asks: ["base.manage"],
+    // What saving an automation put back asks of the tables it writes.
+    also: [...KINDS_ALSO, "rows.write"],
   })
     .input(revertCatalogInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { userId, loaded } = await guarded(ctx, input.kind, input.id);
+        const { userId, role, loaded } = await guarded(
+          ctx,
+          input.kind,
+          input.id,
+        );
+        // A webhook sends the table's rows out of the instance: an export,
+        // as its change asks.
+        if (input.kind === "webhook") assertGrants(role, "data.export");
         await revertCatalog(
           ctx.db,
           userId,
           input,
           loaded,
           ctx.env.AUTH_ENCRYPTION_KEY,
+          savingChecks(ctx, userId),
         );
         await publishCatalog(ctx.bus, loaded.baseId, logPublish(ctx));
         return { ok: true as const };

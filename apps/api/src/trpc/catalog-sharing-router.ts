@@ -62,7 +62,7 @@ import { assertStoredFilter } from "../data/stored-filter.js";
 import { logFault } from "../http.js";
 
 /** Watched columns must exist and a filter must compile against the table. */
-async function assertWebhookColumns(
+export async function assertWebhookColumns(
   ctx: Context,
   tableId: string,
   userId: string,

@@ -7,9 +7,13 @@ import {
   AppError,
   asPayload,
   auditValue,
+  type AutomationAction,
+  type AutomationTrigger,
   dashboardWidgetConfigSchema,
   earlierChanges,
   type EarlierChange,
+  type FilterGroup,
+  filterGroupSchema,
   normalizeViewConfig,
   REVERT_CATALOG_TABLE,
   type RevertKind,
@@ -19,7 +23,7 @@ import {
 } from "@anygriddb/core";
 import type { Database, TableRow, ViewRow } from "@anygriddb/db";
 import { sql } from "kysely";
-import { assertAutomation, saveAutomation } from "../automations.js";
+import { saveAutomation } from "../automations.js";
 import type { KeyRing } from "../auth/key-ring.js";
 import { updateDashboard, upsertWidget } from "./dashboards.js";
 import { loadEngine, type ColumnRow } from "./engine.js";
@@ -36,6 +40,22 @@ import { updateView, type ViewAuthor } from "./views.js";
 import { updateWebhook } from "../webhooks.js";
 
 const SOURCE = "revert";
+
+/**
+ * What putting back an automation or a webhook asks of whoever puts it
+ * back, beyond the permission its kind asks: what saving it asks, on the
+ * version put back, since it is the same change (ADR 0198).
+ */
+export type RevertChecks = {
+  automation: (
+    table: TableRow,
+    input: { trigger: AutomationTrigger; actions: AutomationAction[] },
+  ) => Promise<void>;
+  webhook: (
+    tableId: string,
+    input: { filter?: FilterGroup; watchColumns?: string[] },
+  ) => Promise<void>;
+};
 
 export type EarlierEvent = {
   id: string;
@@ -368,6 +388,7 @@ export async function revertCatalog(
   },
   loaded: LoadedRevert,
   key: KeyRing,
+  checks: RevertChecks,
 ): Promise<void> {
   if (loaded.personal) throw new AppError("revert_unavailable");
   const event = await db
@@ -410,6 +431,7 @@ export async function revertCatalog(
     old,
     fields,
     key,
+    checks,
   );
 }
 
@@ -450,6 +472,7 @@ async function applyRevert(
   old: Record<string, unknown>,
   fields: readonly string[],
   key: KeyRing,
+  checks: RevertChecks,
 ): Promise<void> {
   const value = (field: string) => auditValue(old, field);
   switch (kind) {
@@ -623,7 +646,7 @@ async function applyRevert(
       };
       const parsed = updateAutomationInputSchema.safeParse(body);
       if (!parsed.success) throw new AppError("revert_unavailable");
-      await assertAutomation(db, table, parsed.data, actorId);
+      await checks.automation(table, parsed.data);
       await saveAutomation(db, {
         id,
         tableId: table.id,
@@ -643,16 +666,25 @@ async function applyRevert(
       const events = fields.includes("events")
         ? stringList(value("events"))
         : undefined;
+      const filter = fields.includes("filter")
+        ? storedFilter(value("filter"))
+        : undefined;
+      const watchColumns = fields.includes("watchColumns")
+        ? stringListOrNull(value("watchColumns"))
+        : undefined;
+      if (!loaded.tableId) throw new AppError("no_row");
+      await checks.webhook(loaded.tableId, {
+        ...(filter ? { filter } : {}),
+        ...(watchColumns ? { watchColumns } : {}),
+      });
       await updateWebhook(db, key, actorId, id, {
         ...(fields.includes("name")
           ? { name: requiredText(value("name")) }
           : {}),
         ...(fields.includes("active") ? { active: flag(value("active")) } : {}),
         ...(events ? { events } : {}),
-        ...(fields.includes("filter") ? { filter: value("filter") } : {}),
-        ...(fields.includes("watchColumns")
-          ? { watchColumns: stringListOrNull(value("watchColumns")) }
-          : {}),
+        ...(filter !== undefined ? { filter } : {}),
+        ...(watchColumns !== undefined ? { watchColumns } : {}),
         ...(fields.includes("includeValues")
           ? { includeValues: flag(value("includeValues")) }
           : {}),
@@ -666,6 +698,14 @@ async function applyRevert(
       throw new AppError("revert_unavailable", exhaustive);
     }
   }
+}
+
+/** A webhook's filter as the trail kept it: none, or one that reads. */
+function storedFilter(value: unknown): FilterGroup | null | undefined {
+  if (value === null || value === undefined) return value;
+  const parsed = filterGroupSchema.safeParse(value);
+  if (!parsed.success) throw new AppError("revert_unavailable");
+  return parsed.data;
 }
 
 function requiredText(value: unknown): string {

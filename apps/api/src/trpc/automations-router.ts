@@ -1,5 +1,7 @@
 import {
   AppError,
+  type AutomationAction,
+  type AutomationTrigger,
   createAutomationInputSchema,
   updateAutomationInputSchema,
   tablesTakenOut,
@@ -30,6 +32,7 @@ import {
 } from "./guard.js";
 import { asking, t } from "./init.js";
 import { readerEngine } from "../data/acl.js";
+import type { TableRow } from "../data/engine.js";
 import { liveColumn, liveView } from "../data/live.js";
 import { assertRowsInScope } from "../data/rows.js";
 import { resolveSmtp } from "../integrations/smtp.js";
@@ -59,6 +62,32 @@ async function assertFormView(ctx: Context, tableId: string, viewId?: string) {
     .where(liveView())
     .executeTakeFirst();
   if (!view) throw new AppError("invalid_automation");
+}
+
+/**
+ * What saving an automation asks of whoever saves it, who becomes its
+ * author, beyond managing automations: its names read as they see the
+ * table, its form a form of the table, a write of each table it writes,
+ * and an export of each table its values leave (into another table, or
+ * out of the instance). Wherever it is saved from: an earlier version put
+ * back is the same change (ADR 0198).
+ */
+export async function assertSaving(
+  ctx: Context,
+  table: TableRow,
+  input: { trigger: AutomationTrigger; actions: AutomationAction[] },
+  authorId: string,
+): Promise<void> {
+  await assertAutomation(ctx.db, table, input, authorId);
+  if (input.trigger.type === "form_submitted") {
+    await assertFormView(ctx, table.id, input.trigger.viewId);
+  }
+  for (const tableId of writtenTables(input.actions)) {
+    await guardTable(ctx, tableId, "rows.write");
+  }
+  for (const tableId of tablesTakenOut(input.actions, table.id)) {
+    await guardTable(ctx, tableId, "data.export");
+  }
 }
 
 /** A saved automation, with its webhook address when one was just made. */
@@ -111,18 +140,7 @@ export const automationsRouter = t.router({
           input.tableId,
           "automations.manage",
         );
-        await assertAutomation(ctx.db, table, input, user.id);
-        if (input.trigger.type === "form_submitted") {
-          await assertFormView(ctx, table.id, input.trigger.viewId);
-        }
-        for (const tableId of writtenTables(input.actions)) {
-          await guardTable(ctx, tableId, "rows.write");
-        }
-        // Values sent out of the instance or into another table: an export
-        // of each table they come from.
-        for (const tableId of tablesTakenOut(input.actions, table.id)) {
-          await guardTable(ctx, tableId, "data.export");
-        }
+        await assertSaving(ctx, table, input, user.id);
         return withAddress(
           ctx,
           await saveAutomation(
@@ -141,18 +159,7 @@ export const automationsRouter = t.router({
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
         const { user, table } = await automationAccess(ctx, input.automationId);
-        await assertAutomation(ctx.db, table, input, user.id);
-        if (input.trigger.type === "form_submitted") {
-          await assertFormView(ctx, table.id, input.trigger.viewId);
-        }
-        for (const tableId of writtenTables(input.actions)) {
-          await guardTable(ctx, tableId, "rows.write");
-        }
-        // Values sent out of the instance or into another table: an export
-        // of each table they come from.
-        for (const tableId of tablesTakenOut(input.actions, table.id)) {
-          await guardTable(ctx, tableId, "data.export");
-        }
+        await assertSaving(ctx, table, input, user.id);
         return withAddress(
           ctx,
           await saveAutomation(
