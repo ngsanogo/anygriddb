@@ -41,12 +41,20 @@ first.
   what was opened in the base comes with its tables, the navigation draws a
   base's dashboards with its tables, and a list draws its table, or its
   pages, once there is something in it.
+- A second click on a button whose action is under way does nothing:
+  "Resend" on a pending invitation mailed twice, the first mail's link
+  already dead, and the support page could send its test mail, or a
+  delivery again, twice. The pages of groups, sources, syslog, a base's
+  members, a row's comments, webhooks, views, the account and its second
+  factor run their actions the same way.
 - Warnings are drawn alike on every page, on their surface and with their
   border; the instance's health no longer gives four of them as bare red text.
 - The operations guide no longer says that an image of a version before
   0.24.0 cannot be downloaded again: some still can. Keep the image your
   stack runs until the new version has started, as the guide says: those
   versions are not maintained, and their images may be withdrawn.
+- The notice that a backup ended is tried three times when it fails, as a
+  mail is, rather than 25 times over four days.
 - An automation's run on a row of a client database, left unfinished by a
   process that stopped, is said in the automation's log, as one on a
   row of AnyGridDB's own tables already was.

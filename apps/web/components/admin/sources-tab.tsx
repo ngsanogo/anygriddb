@@ -36,6 +36,7 @@ import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
+import { useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { raw } from "../../lib/known-text";
@@ -473,7 +474,6 @@ type ChosenTable = Pick<SourceTableItem, "schema" | "name" | "exposedIn">;
 /** What the source's account may read, as introspection found it. */
 function SourceTables(props: { source: Source }) {
   const { t, i18n } = useLingui();
-  const errorText = useErrorText();
   const api = useTRPC();
   const reread = useSourceReread(props.source.id);
   // A search reaches the tables a list of this source stops before.
@@ -512,7 +512,7 @@ function SourceTables(props: { source: Source }) {
   const [chosen, setChosen] = useState<ReadonlyMap<string, ChosenTable>>(
     new Map(),
   );
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useAct(reread);
   if (tables.isLoading)
     return (
       <Loading>
@@ -556,8 +556,7 @@ function SourceTables(props: { source: Source }) {
 
   async function expose() {
     if (!target || picked.length === 0) return;
-    setBusy(true);
-    try {
+    await run(async () => {
       const result = await trpc.admin.sources.expose.mutate({
         sourceId: props.source.id,
         baseId: target.id,
@@ -576,12 +575,7 @@ function SourceTables(props: { source: Source }) {
         ),
       );
       setChosen(new Map());
-      await reread();
-    } catch (cause) {
-      toast.error(errorText(cause));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   function find(next: string) {
@@ -767,9 +761,8 @@ function TableWrites(props: {
   sourceId: string;
 }) {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const reread = useSourceReread(props.sourceId);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useAct(reread);
   // The switch moves at once; it goes back if the server refuses.
   const [pending, setPending] = useState<Partial<Exposure["writes"]>>({});
   // A box is disabled while its change saves, which drops the focus: it
@@ -805,21 +798,15 @@ function TableWrites(props: {
     .map((right) => right.grant);
 
   async function toggle(key: Right, value: boolean) {
-    setBusy(true);
     setPending({ ...pending, [key]: value });
-    try {
-      await trpc.admin.sources.setWrites.mutate({
+    await run(() =>
+      trpc.admin.sources.setWrites.mutate({
         tableId: exposure.tableId,
         ...writes,
         [key]: value,
-      });
-      await reread();
-    } catch (cause) {
-      toast.error(errorText(cause));
-    } finally {
-      setPending({});
-      setBusy(false);
-    }
+      }),
+    );
+    setPending({});
   }
 
   return (
@@ -879,19 +866,7 @@ function TableSync(props: {
   );
   const [changeColumn, setChangeColumn] = useState(sync?.changeColumn ?? "");
   const [fullEvery, setFullEvery] = useState(String(sync?.fullEvery ?? 24));
-  const [busy, setBusy] = useState(false);
-
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true);
-    try {
-      await action();
-      await reread();
-    } catch (cause) {
-      toast.error(errorText(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { busy, run } = useAct(reread);
   const save = (
     intervalMinutes: number | null,
     next?: {
@@ -1090,15 +1065,14 @@ function TableWatch(props: {
   const [interval, setIntervalText] = useState(
     String(watch?.intervalSeconds ?? 30),
   );
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useAct(reread);
   const suggested = table.watchColumns.find((column) =>
     CHANGED.test(column.name),
   );
 
   async function save(choice: string, seconds: number) {
-    setBusy(true);
-    try {
-      await trpc.admin.sources.setWatch.mutate({
+    await run(() =>
+      trpc.admin.sources.setWatch.mutate({
         tableId: exposure.tableId,
         method:
           choice === ""
@@ -1110,13 +1084,8 @@ function TableWatch(props: {
           ? { column: choice.slice("column:".length) }
           : {}),
         intervalSeconds: seconds,
-      });
-      await reread();
-    } catch (cause) {
-      toast.error(errorText(cause));
-    } finally {
-      setBusy(false);
-    }
+      }),
+    );
   }
 
   const seconds = Math.min(86_400, Math.max(5, Math.round(Number(interval))));

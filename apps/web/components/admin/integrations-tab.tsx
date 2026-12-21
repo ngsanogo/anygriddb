@@ -17,6 +17,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cable, Mail, Shield } from "lucide-react";
 import { Fragment, useState, type ReactNode, type SubmitEvent } from "react";
 import { toast } from "sonner";
+import { useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
@@ -875,7 +876,6 @@ function SamlSection() {
  */
 function SyslogSection() {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const syslog = useQuery(api.admin.syslog.get.queryOptions());
@@ -883,7 +883,8 @@ function SyslogSection() {
   const [port, setPort] = useState<string | null>(null);
   const [authority, setAuthority] = useState("");
   const [clearAsk, setClearAsk] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // One change at a time; a refusal is said, and the page stays usable.
+  const { busy, run } = useAct();
   const saving = useSaving();
   const stored = syslog.data?.configured ? syslog.data : null;
   const leave = useLeaveGuard(
@@ -905,16 +906,6 @@ function SyslogSection() {
     );
   const data = syslog.data;
 
-  /** One change at a time; a refusal is said, and the page stays usable. */
-  async function run(change: () => Promise<void>) {
-    setBusy(true);
-    try {
-      await change();
-    } catch (cause) {
-      toast.error(errorText(cause));
-    }
-    setBusy(false);
-  }
   const refresh = () =>
     queryClient.invalidateQueries({
       queryKey: api.admin.syslog.get.queryKey(),

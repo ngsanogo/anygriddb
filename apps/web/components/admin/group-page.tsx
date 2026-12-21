@@ -18,8 +18,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
-import { useErrorText } from "../../lib/errors";
+import { useAct } from "../../lib/act";
 import { useNeeds } from "../../lib/form-needs";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -40,14 +39,12 @@ import { BackLink } from "../shell/back-link";
  */
 export function GroupAdminPage({ groupId }: { groupId: string }) {
   const { t } = useLingui();
-  const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const isAdmin = useSession().data?.isAdmin === true;
   const roleLabel = useRoleLabel();
   const detail = useQuery(api.admin.groups.get.queryOptions({ groupId }));
-  const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -62,6 +59,18 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
   const [memberTyped, setMemberTyped] = useState("");
   const needs = useNeeds();
   const members = useAccountChoices(memberTyped, pickingMember);
+
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: api.admin.groups.get.queryKey({ groupId }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: api.admin.groups.list.queryKey(),
+      }),
+    ]);
+
+  const { busy, run } = useAct(refresh);
 
   const back = <BackLink to="/admin/people/groups">{t`Groups`}</BackLink>;
 
@@ -96,30 +105,6 @@ export function GroupAdminPage({ groupId }: { groupId: string }) {
   const memberOptions = members.options.filter(
     (option) => !memberIds.has(option.id),
   );
-
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: api.admin.groups.get.queryKey({ groupId }),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: api.admin.groups.list.queryKey(),
-      }),
-    ]);
-
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true);
-    try {
-      await action();
-      await refresh();
-      return true;
-    } catch (cause) {
-      toast.error(errorText(cause));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="flex max-w-3xl flex-col gap-5">

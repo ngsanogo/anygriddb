@@ -8,7 +8,6 @@ components/admin/account-handoff.tsx HandoffForm
 components/admin/accounts-tab.tsx AddPersonDialog
 components/admin/alerts-section.tsx AlertsSection
 components/admin/base-admin-members.tsx BaseAdminMembers
-components/admin/group-page.tsx GroupAdminPage
 components/admin/groups-tab.tsx GroupsTab
 components/admin/health-tab.tsx HealthTab
 components/admin/identity-tab.tsx MailForm
@@ -21,11 +20,7 @@ components/admin/people-file-dialog.tsx PeopleFileDialog
 components/admin/refresh-fields.tsx RefreshFields
 components/admin/rights-at.tsx RightsAt
 components/admin/sign-in-trail.tsx SignInTrail
-components/admin/sources-tab.tsx SourceTables
 components/admin/sources-tab.tsx SourcesTab
-components/admin/sources-tab.tsx TableSync
-components/admin/sources-tab.tsx TableWatch
-components/admin/sources-tab.tsx TableWrites
 components/admin/support-tab.tsx SupportTab
 components/admin/trails.tsx ChangesTrail
 components/auth/auth-page.tsx AuthPage

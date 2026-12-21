@@ -62,6 +62,7 @@ import {
   rowEventsPayloadSchema,
   SIGN_IN_FEED_QUEUE,
   TASKS,
+  type QueuedTask,
   type TaskName,
 } from "./jobs.js";
 import { purgeAuthEvents } from "../auth/auth-events.js";
@@ -184,9 +185,9 @@ async function consumersOf(
 export function consumerTasks(
   event: RowEvent,
   consumers: Consumers | undefined,
-): TaskName[] {
+): QueuedTask[] {
   if (!consumers) return [];
-  const tasks: TaskName[] = [];
+  const tasks: QueuedTask[] = [];
   if (consumers.webhooks) tasks.push(TASKS.webhooksEvent);
   // People are told of a row they were put on; automations run on a row.
   if (
@@ -234,7 +235,6 @@ async function fanOut(db: Database, events: readonly RowEvent[]) {
       consumerTasks(event, consumers.get(event.tableId)).map((task) => ({
         task,
         payload: { event },
-        maxAttempts: 5,
       })),
     ),
   );

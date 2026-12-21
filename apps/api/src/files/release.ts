@@ -51,7 +51,6 @@ export async function queueFileRelease(
       jobKey: `file_release:${tableId}`,
       jobKeyMode: "preserve_run_at",
       runAt: new Date(Date.now() + 30_000),
-      maxAttempts: 3,
     },
   );
 }
