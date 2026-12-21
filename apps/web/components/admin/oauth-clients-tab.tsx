@@ -15,6 +15,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
+import { useSubmitGuard } from "../../lib/submit-guard";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { useWhen } from "../../lib/i18n";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
@@ -32,6 +33,9 @@ export function OauthClientsTab() {
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
+  // A secret made once per click: a second, made while the first was on
+  // its way, would live with a secret nobody was shown.
+  const creating = useSubmitGuard();
   const listed = useQuery(api.admin.oauthClients.list.queryOptions());
   const [name, setName] = useState("");
   const [typed, setTyped] = useState("");
@@ -174,7 +178,7 @@ export function OauthClientsTab() {
               },
             ]);
             if (!ready) return;
-            void (async () => {
+            void creating.guard(async () => {
               try {
                 const created = await trpc.admin.oauthClients.create.mutate({
                   name: name.trim(),
@@ -190,7 +194,7 @@ export function OauthClientsTab() {
               } catch (cause) {
                 toast.error(errorText(cause));
               }
-            })();
+            });
           }}
         >
           <div className="flex flex-col items-start gap-3">
@@ -222,7 +226,9 @@ export function OauthClientsTab() {
               </p>
             </div>
             <Refusal text={needs.said} className="mt-0" />
-            <Button type="submit">{t`Register`}</Button>
+            <Button type="submit" disabled={creating.busy}>
+              {t`Register`}
+            </Button>
           </div>
         </form>
       </RuledSection>

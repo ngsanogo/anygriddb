@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useCopy } from "../../lib/clipboard";
 import { mayRead, useCatalog, useSession } from "../../lib/session";
+import { useSubmitGuard } from "../../lib/submit-guard";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
@@ -54,6 +55,9 @@ export function AccountSettings() {
   );
   const when = useWhen();
   const user = session.data;
+  // A secret made once per click: a second, made while the first was on
+  // its way, would live with a secret nobody was shown.
+  const creatingToken = useSubmitGuard();
 
   async function run(action: () => Promise<void>) {
     try {
@@ -139,24 +143,26 @@ export function AccountSettings() {
                 },
               ]);
               if (!named) return;
-              void run(async () => {
-                const created = await trpc.auth.createToken.mutate({
-                  name: tokenName,
-                  baseIds: tokenBases.length > 0 ? tokenBases : undefined,
-                  readOnly: tokenReadOnly,
-                  allowDelete: tokenReadOnly ? undefined : tokenAllowDelete,
-                  days: tokenDays ? Number(tokenDays) : undefined,
-                });
-                setNewToken(created.token);
-                setTokenName("");
-                setTokenDays("");
-                setTokenBases([]);
-                setTokenReadOnly(true);
-                setTokenAllowDelete(false);
-                await queryClient.invalidateQueries({
-                  queryKey: api.auth.tokens.queryKey(),
-                });
-              });
+              void creatingToken.guard(() =>
+                run(async () => {
+                  const created = await trpc.auth.createToken.mutate({
+                    name: tokenName,
+                    baseIds: tokenBases.length > 0 ? tokenBases : undefined,
+                    readOnly: tokenReadOnly,
+                    allowDelete: tokenReadOnly ? undefined : tokenAllowDelete,
+                    days: tokenDays ? Number(tokenDays) : undefined,
+                  });
+                  setNewToken(created.token);
+                  setTokenName("");
+                  setTokenDays("");
+                  setTokenBases([]);
+                  setTokenReadOnly(true);
+                  setTokenAllowDelete(false);
+                  await queryClient.invalidateQueries({
+                    queryKey: api.auth.tokens.queryKey(),
+                  });
+                }),
+              );
             }}
           >
             <div className="flex flex-col gap-1">
@@ -182,7 +188,9 @@ export function AccountSettings() {
                 onChange={(event) => setTokenDays(event.target.value)}
               />
             </div>
-            <Button type="submit">{t`Create`}</Button>
+            <Button type="submit" disabled={creatingToken.busy}>
+              {t`Create`}
+            </Button>
             <div className="flex w-full flex-wrap items-center gap-3 text-xs text-muted-foreground">
               <span>{t`Reachable bases:`}</span>
               {catalog.isError && !catalog.data ? (

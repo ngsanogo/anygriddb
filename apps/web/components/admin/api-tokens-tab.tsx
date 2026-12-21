@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { useCopy } from "../../lib/clipboard";
 import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
+import { useSubmitGuard } from "../../lib/submit-guard";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { sortRows } from "../../lib/sort-rows";
 import { useWhen } from "../../lib/i18n";
@@ -40,6 +41,9 @@ export function ApiTokensTab() {
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
+  // A secret made once per click: a second, made while the first was on
+  // its way, would live with a secret nobody was shown.
+  const creating = useSubmitGuard();
   const listed = useQuery(api.admin.apiTokens.list.queryOptions());
   const [name, setName] = useState("");
   const [days, setDays] = useState("30");
@@ -241,7 +245,7 @@ export function ApiTokensTab() {
               },
             ]);
             if (!ready) return;
-            void (async () => {
+            void creating.guard(async () => {
               try {
                 const created = await trpc.admin.apiTokens.create.mutate({
                   name,
@@ -255,7 +259,7 @@ export function ApiTokensTab() {
               } catch (cause) {
                 toast.error(errorText(cause));
               }
-            })();
+            });
           }}
         >
           <div className="flex flex-wrap gap-3">
@@ -315,7 +319,7 @@ export function ApiTokensTab() {
             ))}
           </fieldset>
           <Refusal text={needs.said} className="mt-0" />
-          <Button type="submit" className="self-start">
+          <Button type="submit" className="self-start" disabled={creating.busy}>
             {t`Make a token`}
           </Button>
         </form>
