@@ -28,9 +28,11 @@ import {
   MAX_EVENT_DEPTH,
   MAX_LOOP_ROWS,
   nextScheduleRun,
+  renderBodyTemplate,
   renderTemplate,
   type RowEvent,
   scriptTemplateValues,
+  slackEscaped,
   tablesTakenOut,
   touchesWatched,
   webhookTemplateValues,
@@ -1187,9 +1189,13 @@ type Frame = {
 };
 
 /** A message's text, for whoever reads it: files by their names. */
-function message(template: string, frame: Frame): string {
+function message(
+  template: string,
+  frame: Frame,
+  escape?: (value: string) => string,
+): string {
   const stored = { ...frame.values, ...frame.files };
-  return worded(template, stored, { ...stored, ...frame.shown });
+  return worded(template, stored, { ...stored, ...frame.shown }, escape);
 }
 
 /**
@@ -1849,7 +1855,7 @@ async function callWebhookStep(
           table: { id: frame.scope.table.id, name: frame.scope.table.name },
           row: frame.row ? { id: frame.row.id, fields: frame.values } : null,
         })
-      : renderTemplate(action.body, frame.values);
+      : renderBodyTemplate(action.body, frame.values);
   await postFromAutomation(automation.id, action.url, body, isJson(body));
 }
 
@@ -1868,12 +1874,11 @@ async function sendChatStep(
   action: StepOf<"send_slack" | "send_teams">,
   frame: Frame,
 ): Promise<void> {
-  const text = message(action.message, frame);
   const body =
     action.type === "send_slack"
-      ? writeSlackMessage(text)
+      ? writeSlackMessage(message(action.message, frame, slackEscaped))
       : writeTeamsMessage(
-          text,
+          message(action.message, frame),
           action.title ? message(action.title, frame) : undefined,
         );
   await postFromAutomation(run.automation.id, action.url, body, true);

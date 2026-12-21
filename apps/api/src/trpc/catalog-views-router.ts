@@ -31,7 +31,13 @@ import { hiddenColumnNames, readableTables } from "../data/acl.js";
 import { publishViews } from "../realtime/channels.js";
 import { logPublish } from "./catalog-shared.js";
 import type { Context } from "./context.js";
-import { authorize, guardTable, handle, tableAccess } from "./guard.js";
+import {
+  authorize,
+  grantedToPerson,
+  guardTable,
+  handle,
+  tableAccess,
+} from "./guard.js";
 import { asking, requestNames } from "./init.js";
 
 /**
@@ -163,6 +169,7 @@ export const catalogViewProcedures = {
             table,
             view,
             role,
+            grantedToPerson(ctx, role, "members.manage"),
           ),
           view,
           input,
@@ -246,7 +253,7 @@ export const catalogViewProcedures = {
         await assertMayChangeLimit(
           ctx.db,
           view.id,
-          granted(role, "members.manage"),
+          grantedToPerson(ctx, role, "members.manage"),
         );
         await trashView(ctx.db, user.id, view);
         await tellViews(ctx, table, view.ownerId === null);

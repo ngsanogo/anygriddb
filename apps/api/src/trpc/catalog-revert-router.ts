@@ -8,7 +8,13 @@ import {
 import { canEditView, viewAuthor } from "../data/views.js";
 import { listEarlier, locateRevert, revertCatalog } from "../data/revert.js";
 import { publishCatalog } from "../realtime/channels.js";
-import { authorize, baseAccess, handle, tableAccess } from "./guard.js";
+import {
+  authorize,
+  baseAccess,
+  grantedToPerson,
+  handle,
+  tableAccess,
+} from "./guard.js";
 import type { Context } from "./context.js";
 import { asking } from "./init.js";
 import { logFault } from "../http.js";
@@ -64,6 +70,7 @@ async function guarded(
       table,
       loaded.view,
       role,
+      grantedToPerson(ctx, role, "members.manage"),
     );
     if (author.hidden.size > 0) throw new AppError("access_denied");
     return { userId: user.id, loaded: { ...loaded, author } };

@@ -10,7 +10,7 @@ import {
   roleFor,
   trashListInputSchema,
 } from "@anygriddb/core";
-import { granted, demand, holds } from "../access/declaration.js";
+import { demand, holds } from "../access/declaration.js";
 import { enqueueJob } from "../jobs.js";
 import {
   baseTrashItems,
@@ -27,7 +27,13 @@ import {
 } from "../data/trash.js";
 import { assertMayChangeLimit, canEditView } from "../data/views.js";
 import { publishCatalog } from "../realtime/channels.js";
-import { authorize, guardBase, guardTable, handle } from "./guard.js";
+import {
+  authorize,
+  grantedToPerson,
+  guardBase,
+  guardTable,
+  handle,
+} from "./guard.js";
 import { asking } from "./init.js";
 import { queueDeps } from "./jobs-router.js";
 import { logPublish } from "./catalog-shared.js";
@@ -127,7 +133,7 @@ export const catalogTrashProcedures = {
             await assertMayChangeLimit(
               ctx.db,
               view.id,
-              granted(role, "members.manage"),
+              grantedToPerson(ctx, role, "members.manage"),
             );
             await restoreView(ctx.db, user.id, view);
             return { baseId: table.baseId, tableId: table.id };

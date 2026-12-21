@@ -324,6 +324,83 @@ export function templateKeys(source: string): string[] {
   ];
 }
 
+/** A key of a template, read where the scan stands. */
+const KEY_HERE = /\{\{\s*([A-Za-z0-9_]{1,63})\s*\}\}/y;
+/** Whether `text` is one whole JSON value: it then fills its place alone. */
+function isJsonValue(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+type BodyPiece = string | { key: string; quoted: boolean };
+
+/** A template's text and its keys, each said to stand inside quotes or not. */
+function bodyPieces(source: string): BodyPiece[] {
+  const pieces: BodyPiece[] = [];
+  let text = "";
+  let quoted = false;
+  let at = 0;
+  while (at < source.length) {
+    KEY_HERE.lastIndex = at;
+    const key = KEY_HERE.exec(source);
+    if (key) {
+      pieces.push(text, { key: key[1] ?? "", quoted });
+      text = "";
+      at = KEY_HERE.lastIndex;
+      continue;
+    }
+    const char = source.charAt(at);
+    const step = quoted && char === "\\" ? 2 : 1;
+    if (char === '"') quoted = !quoted;
+    text += source.slice(at, at + step);
+    at += step;
+  }
+  pieces.push(text);
+  return pieces;
+}
+
+function filled(
+  pieces: readonly BodyPiece[],
+  value: (key: string, quoted: boolean) => string,
+): string {
+  return pieces
+    .map((piece) =>
+      typeof piece === "string" ? piece : value(piece.key, piece.quoted),
+    )
+    .join("");
+}
+
+/**
+ * A request's body from its template. Written as JSON, a key inside quotes
+ * takes its value as a JSON text's characters, and one outside them the
+ * value as it is when it is one whole JSON value (a number, a list), a
+ * quoted text otherwise, null when empty: what a row holds stays in its
+ * place, never a key of its own or the body's end. A template that is no
+ * JSON object or list, `{{body}}` alone among them, is filled as text
+ * (`renderTemplate`).
+ */
+export function renderBodyTemplate(
+  source: string,
+  values: Readonly<Record<string, string>>,
+): string {
+  const pieces = bodyPieces(source);
+  const shape = filled(pieces, (_, quoted) => (quoted ? "" : "null")).trim();
+  if (!/^[[{]/.test(shape) || !isJsonValue(shape)) {
+    return renderTemplate(source, values);
+  }
+  return filled(pieces, (key, quoted) => {
+    const value = Object.hasOwn(values, key) ? (values[key] ?? "") : "";
+    if (quoted) return JSON.stringify(value).slice(1, -1);
+    const bare = value.trim();
+    if (bare === "") return "null";
+    return isJsonValue(bare) ? bare : JSON.stringify(value);
+  });
+}
+
 /**
  * A webhook body's fields as template values: `body_<field>`, and one
  * level down `body_<field>_<inner>`, each as text; the whole body as
@@ -578,6 +655,17 @@ export function nextScheduleRun(
 
 /** What a chat service shows of one message, however long the row's values make it. */
 const CHAT_TEXT_MAX = 3_000;
+
+/**
+ * A value in a Slack message, its `&`, `<` and `>` written as Slack asks:
+ * what a row holds opens no link and calls no one (`<!channel>`).
+ */
+export function slackEscaped(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
 
 /** The body Slack's incoming webhooks take: the text, and nothing else. */
 export function writeSlackMessage(message: string): string {

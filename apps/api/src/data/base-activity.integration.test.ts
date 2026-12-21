@@ -262,6 +262,69 @@ describe("a base's activity", () => {
     expect(events.some((event) => event.field === "Notes")).toBe(false);
   });
 
+  it("leaves out of an edit a field the member sees on other rows only", async () => {
+    const { base, id, rows } = await sevenRows("Shown");
+    await withAudit(db, { userId: owner }, (tx) =>
+      tx
+        .insertInto("attributions")
+        .values({ userId: bob, role: "viewer", scope: "base", scopeId: base })
+        .execute(),
+    );
+    await narrowOn(db, owner, {
+      tableId: id,
+      userId: bob,
+      rowFilter: null,
+      columns: [
+        { column: "name", access: "read" },
+        {
+          column: "cost",
+          access: "read",
+          rows: {
+            conjunction: "and",
+            conditions: [{ column: "name", op: "is", value: "Row 0" }],
+          },
+        },
+      ],
+    });
+    const table = await write(id);
+    await table.update(rows[1] ?? "", { cost: "12" });
+    await table.update(rows[2] ?? "", { name: "Row two", cost: "15" });
+    // Edited by the many in a minute: the cost of all seven, the name of
+    // six. Only those six are told to Bob, and counted.
+    await edited(id, { minute: 3 }, rows, () => [{ cost: "0" }, { cost: "1" }]);
+    await edited(id, { minute: 3, tenth: 10 }, rows.slice(0, 6), () => [
+      { name: "Row" },
+      { name: "Same" },
+    ]);
+    // Read whole, and a line a page: a minute cut by a page is counted.
+    const changed = async (userId: string, limit: number) => {
+      const lines: unknown[] = [];
+      let before: string | undefined;
+      for (let page = 0; page < 20; page += 1) {
+        const { events, next } = await read(userId, before, limit, base);
+        for (const event of events) {
+          if (event.kind === "row_changed") {
+            lines.push([event.count, event.fields]);
+          }
+        }
+        if (!next) break;
+        before = next;
+      }
+      return lines;
+    };
+    for (const limit of [50, 1]) {
+      expect(await changed(owner, limit)).toEqual([
+        [7, []],
+        [1, ["Cost", "Name"]],
+        [1, ["Cost"]],
+      ]);
+      expect(await changed(bob, limit)).toEqual([
+        [6, []],
+        [1, ["Name"]],
+      ]);
+    }
+  });
+
   it("leaves out a table whose rows a rule keeps from the reader", async () => {
     const { events } = await read(bob);
     expect(new Set(events.map((event) => event.table))).toEqual(

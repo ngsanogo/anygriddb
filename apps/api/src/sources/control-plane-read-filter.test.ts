@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { EngineCatalog, EngineTable } from "@anygriddb/core";
+import type {
+  EngineAccess,
+  EngineCatalog,
+  EngineTable,
+  FilterGroup,
+} from "@anygriddb/core";
 
 const runStatement = vi.hoisted(() =>
   vi.fn<
@@ -159,6 +164,35 @@ describe("intersectRowIds / unionRowIds", () => {
 
 describe("applyControlPlaneReadSpec", () => {
   const db = {} as never;
+  // No rule here shows a field on some rows: nothing asks which.
+  const unasked = () => Promise.reject(new Error("no rule shows a field"));
+  const apply = (
+    engine: EngineCatalog,
+    spec: Parameters<typeof applyControlPlaneReadSpec>[2],
+    shownAmong: Parameters<typeof applyControlPlaneReadSpec>[3] = unasked,
+  ) => applyControlPlaneReadSpec(db, engine, spec, shownAmong);
+  const ruled = (access: Partial<EngineAccess>): EngineCatalog => ({
+    ...externalCatalog(),
+    access: {
+      hidden: () => false,
+      readOnly: () => false,
+      rowFilter: () => undefined,
+      ...access,
+    },
+  });
+  const onNote = (op: "contains" | "is_empty", value?: string) => ({
+    limit: 50,
+    filter: {
+      conjunction: "and" as const,
+      conditions: [
+        { column: "note", op, ...(value === undefined ? {} : { value }) },
+      ],
+    },
+  });
+  const EU: FilterGroup = {
+    conjunction: "and",
+    conditions: [{ column: "name", op: "is", value: "EU" }],
+  };
 
   beforeEach(() => {
     runStatement.mockReset();
@@ -173,15 +207,13 @@ describe("applyControlPlaneReadSpec", () => {
         conditions: [{ column: "name", op: "is" as const, value: "Ada" }],
       },
     };
-    await expect(applyControlPlaneReadSpec(db, engine, spec)).resolves.toBe(
-      spec,
-    );
+    await expect(apply(engine, spec)).resolves.toBe(spec);
     expect(runStatement).not.toHaveBeenCalled();
   });
 
   it("resolves inclusion filters to rowIds and strips the leaf", async () => {
     runStatement.mockResolvedValueOnce([{ row_id: "r1" }, { row_id: "r2" }]);
-    const next = await applyControlPlaneReadSpec(db, externalCatalog(), {
+    const next = await apply(externalCatalog(), {
       limit: 50,
       filter: {
         conjunction: "and",
@@ -206,7 +238,7 @@ describe("applyControlPlaneReadSpec", () => {
 
   it("resolves is_empty via excludeRowIds of non-blank bags", async () => {
     runStatement.mockResolvedValueOnce([{ row_id: "filled" }]);
-    const next = await applyControlPlaneReadSpec(db, externalCatalog(), {
+    const next = await apply(externalCatalog(), {
       limit: 50,
       filter: {
         conjunction: "and",
@@ -224,7 +256,7 @@ describe("applyControlPlaneReadSpec", () => {
 
   it("resolves is_not via excludeRowIds of the matching value", async () => {
     runStatement.mockResolvedValueOnce([{ row_id: "vip-row" }]);
-    const next = await applyControlPlaneReadSpec(db, externalCatalog(), {
+    const next = await apply(externalCatalog(), {
       limit: 50,
       filter: {
         conjunction: "and",
@@ -243,7 +275,7 @@ describe("applyControlPlaneReadSpec", () => {
   it("returns null when inclusion matches nothing", async () => {
     runStatement.mockResolvedValueOnce([]);
     await expect(
-      applyControlPlaneReadSpec(db, externalCatalog(), {
+      apply(externalCatalog(), {
         limit: 50,
         filter: {
           conjunction: "and",
@@ -255,7 +287,7 @@ describe("applyControlPlaneReadSpec", () => {
 
   it("rejects a control-plane leaf under OR", async () => {
     await expect(
-      applyControlPlaneReadSpec(db, externalCatalog(), {
+      apply(externalCatalog(), {
         limit: 50,
         filter: {
           conjunction: "or",
@@ -266,5 +298,30 @@ describe("applyControlPlaneReadSpec", () => {
         },
       }),
     ).rejects.toThrow(/kept in AnyGridDB/);
+  });
+
+  it("reads a kept field hidden from the reader as empty, without reading it", async () => {
+    const engine = ruled({ hidden: (_table, name) => name === "note" });
+    await expect(apply(engine, onNote("contains", "vip"))).resolves.toBeNull();
+    await expect(apply(engine, onNote("is_empty"))).resolves.toEqual({
+      limit: 50,
+    });
+    expect(runStatement).not.toHaveBeenCalled();
+  });
+
+  it("chooses by a field shown on some rows only the rows that show it", async () => {
+    const engine = ruled({
+      shownOn: (_table, name) => (name === "note" ? EU : undefined),
+    });
+    const shownAmong = vi.fn(() => Promise.resolve(["r1"]));
+    runStatement.mockResolvedValueOnce([{ row_id: "r1" }, { row_id: "r2" }]);
+    await expect(
+      apply(engine, onNote("contains", "vip"), shownAmong),
+    ).resolves.toEqual({ limit: 50, rowIds: ["r1"] });
+    runStatement.mockResolvedValueOnce([{ row_id: "r1" }, { row_id: "r2" }]);
+    await expect(
+      apply(engine, onNote("is_empty"), shownAmong),
+    ).resolves.toEqual({ limit: 50, excludeRowIds: ["r1"] });
+    expect(shownAmong).toHaveBeenCalledWith(EU, ["r1", "r2"]);
   });
 });

@@ -5,7 +5,9 @@ import {
   appliedFilter,
   carriedValue,
   countApplied,
+  draftAfter,
   filterNumberText,
+  sameFilter,
   shownFilterValue,
   typedFilterNumber,
   unreadNumber,
@@ -173,5 +175,52 @@ describe("carriedValue", () => {
         mode: "past_week",
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("sameFilter", () => {
+  const applied: FilterGroup = {
+    conjunction: "and",
+    conditions: [{ column: "qty", op: "is", value: "2.5" }],
+  };
+
+  it("takes the filter a view gives back once stored for the one applied", () => {
+    const stored = JSON.parse(
+      '{"conditions":[{"value":"2.5","op":"is","column":"qty"}],"conjunction":"and"}',
+    ) as FilterGroup;
+    expect(sameFilter(applied, stored)).toBe(true);
+    expect(sameFilter(undefined, undefined)).toBe(true);
+  });
+
+  it("tells a filter that says something else", () => {
+    expect(
+      sameFilter(applied, {
+        conjunction: "and",
+        conditions: [{ column: "qty", op: "is", value: "1.234" }],
+      }),
+    ).toBe(false);
+    expect(sameFilter(applied, { ...applied, conjunction: "or" })).toBe(false);
+    expect(sameFilter(applied, undefined)).toBe(false);
+  });
+});
+
+describe("draftAfter", () => {
+  const filterOn = (value: string): FilterGroup => ({
+    conjunction: "and",
+    conditions: [{ column: "qty", op: "is", value }],
+  });
+
+  it("keeps what is being written when the filter applied comes back stored", () => {
+    const typed = filterOn("1.234");
+    expect(draftAfter(typed, filterOn("2.5"), filterOn("2.5"))).toBe(typed);
+  });
+
+  it("follows a saved filter that says something else", () => {
+    const other = filterOn("7");
+    expect(draftAfter(filterOn("1.234"), filterOn("2.5"), other)).toBe(other);
+    expect(draftAfter(filterOn("1.234"), filterOn("2.5"), undefined)).toEqual({
+      conjunction: "and",
+      conditions: [],
+    });
   });
 });
