@@ -12,8 +12,6 @@
  * instance's operator has to give.
  */
 import { isAdminOf, isSupportOf } from "../auth/instance-roles.js";
-import { once } from "node:events";
-import { createWriteStream, type WriteStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import {
   AppError,
@@ -32,6 +30,7 @@ import { z } from "zod";
 import { ERASED_USER_ID } from "./erasure.js";
 import { liveBase, liveTable } from "./live.js";
 import { exactInstant } from "../trail-cursor.js";
+import { openWrittenFile, type WrittenFile } from "../files/written-file.js";
 
 /** The most rows of each long list the file holds; it says when one is cut. */
 const ACCOUNT_LIST_LIMIT = ceilingOf("export.account_list_rows");
@@ -73,10 +72,6 @@ export function changedFields(oldValue: unknown, newValue: unknown): string[] {
           ownValue(after, name) !== null && ownValue(after, name) !== "",
       );
   return changed.sort(compareCodeUnits);
-}
-
-async function writeText(stream: WriteStream, text: string): Promise<void> {
-  if (!stream.write(text)) await once(stream, "drain");
 }
 
 async function assertPerson(db: Database, userId: string): Promise<void> {
@@ -929,7 +924,7 @@ export async function writeAccountDataFile(
   const total = LISTS.length + 1;
   await onProgress?.(0, total);
 
-  const stream = createWriteStream(path, { flags: "wx", mode: 0o600 });
+  const file = openWrittenFile(path);
   const lists = Object.fromEntries(
     LISTS.map((key) => [key, { written: 0, complete: true }]),
   ) as Record<ListKey, ListEnd>;
@@ -1018,23 +1013,20 @@ export async function writeAccountDataFile(
 
     const opening = JSON.stringify(header);
     // Without its closing brace: the long lists follow as its other keys.
-    await writeText(stream, opening.slice(0, -1));
+    await file.write(opening.slice(0, -1));
     const readers = listReaders(db, userId);
     for (const [done, key] of LISTS.entries()) {
-      await writeText(stream, `,${JSON.stringify(key)}:`);
-      lists[key] = await writeList(stream, resolved, readers[key]);
+      await file.write(`,${JSON.stringify(key)}:`);
+      lists[key] = await writeList(file, resolved, readers[key]);
       await onProgress?.(done + 1, total);
     }
 
     // Last, since it is known last: how many lines each list holds, and
     // whether the list ends there or was cut at the limit.
-    await writeText(stream, `,"lists":${JSON.stringify(lists)}}`);
-    await new Promise<void>((resolve, reject) => {
-      stream.on("error", reject);
-      stream.end(() => resolve());
-    });
+    await file.write(`,"lists":${JSON.stringify(lists)}}`);
+    await file.end();
   } catch (error) {
-    stream.destroy();
+    file.destroy();
     throw error;
   }
 
@@ -1063,11 +1055,11 @@ type ListLimits = { list: number; page: number };
  * next is read. Stops at the limit, and says whether lines were left.
  */
 async function writeList(
-  stream: WriteStream,
+  file: WrittenFile,
   limits: ListLimits,
   readPage: (after: After, limit: number) => Promise<Line[]>,
 ): Promise<ListEnd> {
-  await writeText(stream, "[");
+  await file.write("[");
   let after: After = null;
   let written = 0;
   let complete = true;
@@ -1081,13 +1073,13 @@ async function writeList(
     const rows = await readPage(after, limit);
     for (const row of rows) {
       const text = JSON.stringify(row.line);
-      await writeText(stream, written === 0 ? text : `,${text}`);
+      await file.write(written === 0 ? text : `,${text}`);
       written += 1;
     }
     const last = rows.at(-1);
     if (!last || rows.length < limit) break;
     after = { at: last.at, id: last.id };
   }
-  await writeText(stream, "]");
+  await file.write("]");
   return { written, complete };
 }
