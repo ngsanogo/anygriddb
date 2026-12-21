@@ -30,6 +30,7 @@ import {
   changeJunctionSide,
   changeKeySide,
   leaveParents,
+  LinkLists,
   linkMapOf,
   type LinkMap,
   type LinkWriter,
@@ -281,6 +282,23 @@ async function assertTakesLinks(
   assertOpen(status, await closedStates(tx, input.tableId, act, input.born));
 }
 
+/** The change of the edited row's own list, kept with the others. */
+async function recordOwnList(
+  lists: LinkLists,
+  who: LinkWriter,
+  input: { tableId: string; rowId: string; column: EngineColumn },
+  before: readonly string[],
+  after: readonly string[],
+): Promise<void> {
+  await lists.change(
+    who,
+    { tableId: input.tableId, field: input.column.name },
+    [input.rowId],
+    () => Promise.resolve(new Map([[input.rowId, before]])),
+    () => [...after],
+  );
+}
+
 /** The list a row's links become once `change` is applied to them. */
 function changedList(current: readonly string[], change: LinkDelta): string[] {
   const removed = new Set(change.remove);
@@ -321,7 +339,7 @@ export async function setLinks(
     /** A new row's links: its rule is asked once they are all written. */
     deferRule?: boolean;
   },
-  held?: { tx: AuditTx; map: LinkMap },
+  held?: { tx: AuditTx; map: LinkMap; lists: LinkLists },
 ): Promise<{ touchedTables: string[] }> {
   const relation = input.column.relation;
   if (!relation) {
@@ -334,6 +352,7 @@ export async function setLinks(
   const change = input.change;
   const listed = input.targetIds ?? [];
   const map = held?.map ?? (await linkMapOf(db, input.tableId));
+  const lists = held?.lists ?? new LinkLists();
   const who: LinkWriter = {
     userId: input.userId,
     tableId: input.tableId,
@@ -404,6 +423,7 @@ export async function setLinks(
                 input.rowId,
                 held,
                 single[0] ?? null,
+                lists,
               );
             }
             const updated = await runRows(
@@ -487,6 +507,7 @@ export async function setLinks(
               },
               { physical: target.physicalName, column: relation.fkColumn },
               leaving,
+              lists,
             );
           }
           for (const id of targetIds) {
@@ -513,19 +534,7 @@ export async function setLinks(
           );
           // The other rows' keys are audited by their trigger; the row the
           // person edited records the change of its own field as well.
-          await tx
-            .insertInto("auditEvents")
-            .values({
-              userId: input.userId,
-              action: "update",
-              tableId: input.tableId,
-              recordId: input.rowId,
-              oldValue: { [input.column.name]: [...have] },
-              newValue: { [input.column.name]: [...targetIds] },
-              reason: input.reason,
-              source: input.source ?? "web",
-            })
-            .execute();
+          await recordOwnList(lists, who, input, [...have], targetIds);
           return;
         }
         if (!relation.junction) {
@@ -562,6 +571,7 @@ export async function setLinks(
             input.rowId,
             added,
             removed,
+            lists,
           );
         }
         if (removed.length > 0) {
@@ -586,21 +596,10 @@ export async function setLinks(
             }),
           );
         }
-        await tx
-          .insertInto("auditEvents")
-          .values({
-            userId: input.userId,
-            action: "update",
-            tableId: input.tableId,
-            recordId: input.rowId,
-            oldValue: { [input.column.name]: oldIds },
-            newValue: { [input.column.name]: targetIds },
-            reason: input.reason,
-            source: input.source ?? "web",
-          })
-          .execute();
+        await recordOwnList(lists, who, input, oldIds, targetIds);
       };
       await write();
+      if (!held) await lists.write(tx);
       if (!input.deferRule) {
         await assertOwnRowsStayInRule(tx, engine, [input.rowId]);
       }

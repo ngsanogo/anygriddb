@@ -42,7 +42,12 @@ import { liveBase, liveTable } from "../data/live.js";
 import { withAudit, type AuditTx } from "../data/audit-context.js";
 import { valueTaken } from "../data/pg-error.js";
 import { setLinks } from "../data/relations.js";
-import { linkMapOf, lockShownOn, type LinkMap } from "../data/row-links.js";
+import {
+  LinkLists,
+  linkMapOf,
+  lockShownOn,
+  type LinkMap,
+} from "../data/row-links.js";
 import {
   assertFieldsInScope,
   assertFieldsWritable,
@@ -424,7 +429,7 @@ async function writeLinks(
   reason: string | null,
   meta: WriteMeta,
   deferRule = false,
-  held?: { tx: AuditTx; map: LinkMap },
+  held?: { tx: AuditTx; map: LinkMap; lists: LinkLists },
 ): Promise<string[]> {
   const touched: string[] = [];
   for (const link of links) {
@@ -1028,6 +1033,8 @@ async function linkNewRows(
         },
         async (tx) => {
           await lockShownOn(tx, map, named);
+          // A row that many new rows name lists them in one event.
+          const lists = new LinkLists();
           const tables: string[] = [];
           for (const [index, row] of rows.entries()) {
             const id = ids[index];
@@ -1042,10 +1049,11 @@ async function linkNewRows(
                 reason,
                 meta,
                 true,
-                { tx, map },
+                { tx, map, lists },
               )),
             );
           }
+          await lists.write(tx);
           return tables;
         },
       );
