@@ -8,32 +8,16 @@ first.
 
 ## Unreleased
 
+## 0.31.2 - 2026-12-22
+
 ### Security
 
-- **A message to Teams shows what a row holds as it is.** A Teams card reads
-  Markdown, and a value such as `[words](address)` became a link whose
-  address its words hid. Each value a message or its title names is now
-  written so that it names no address behind other words; an address
-  written in a value still shows itself, and the message's own links stay
-  links.
-
-- **A base's file is weighed before anything in it is unpacked.** What its
-  archive holds, once unpacked, may reach 32 GiB in all, and the rows its
-  tables declare may not pass the rows an import brings
-  (`import.max_rows`): a file past either is refused at its upload, where
-  it was unpacked whole first. An empty line is refused as a broken file,
-  and a table's lines past the count it declares as soon as the first of
-  them comes. An export that would pass 32 GiB unpacked is refused, as one
-  past 2 GiB is, so that an instance never writes a copy it cannot read
-  back.
-
-- **The n8n package's credential signs in over HTTPS only.** Its nodes
-  called an instance only at an HTTPS address (or HTTP on the machine's own
-  loopback), and its credential sent the sign-in, and the client's secret
-  with it, wherever its address said, `http://` included. The credential now
-  takes an address by the nodes' own rule, and one typed otherwise sends the
-  sign-in nowhere. Update the package in n8n.
-
+- **A row is signed only by the step of its circuit, with the proof that
+  step asks.** A second way to sign, which the app no longer used, asked a
+  password alone: an account with no password (one its identity provider or
+  a passkey signs in) signed there by its recent sign-in, where the step
+  asked a code of its authenticator. Every version before this one did so.
+  Instances whose circuits ask no second factor to sign were not concerned.
 - **What an automation or a webhook names is read against the fields its
   author sees.** Saving one refused a name its table did not have and took a
   field the author's rule hides from them: who manages automations or
@@ -73,13 +57,27 @@ first.
   as a view's are: the fields of its table for a webhook, of its base for
   an automation. A field of a table someone does not read is also one they
   cannot name when they save either.
-
-- **A row is signed only by the step of its circuit, with the proof that
-  step asks.** A second way to sign, which the app no longer used, asked a
-  password alone: an account with no password (one its identity provider or
-  a passkey signs in) signed there by its recent sign-in, where the step
-  asked a code of its authenticator. Every version before this one did so.
-  Instances whose circuits ask no second factor to sign were not concerned.
+- **The n8n package's credential signs in over HTTPS only.** Its nodes
+  called an instance only at an HTTPS address (or HTTP on the machine's own
+  loopback), and its credential sent the sign-in, and the client's secret
+  with it, wherever its address said, `http://` included. The credential now
+  takes an address by the nodes' own rule, and one typed otherwise sends the
+  sign-in nowhere. Update the package in n8n.
+- **A base's file is weighed before anything in it is unpacked.** What its
+  archive holds, once unpacked, may reach 32 GiB in all, and the rows its
+  tables declare may not pass the rows an import brings
+  (`import.max_rows`): a file past either is refused at its upload, where
+  it was unpacked whole first. An empty line is refused as a broken file,
+  and a table's lines past the count it declares as soon as the first of
+  them comes. An export that would pass 32 GiB unpacked is refused, as one
+  past 2 GiB is, so that an instance never writes a copy it cannot read
+  back.
+- **A message to Teams shows what a row holds as it is.** A Teams card reads
+  Markdown, and a value such as `[words](address)` became a link whose
+  address its words hid. Each value a message or its title names is now
+  written so that it names no address behind other words; an address
+  written in a value still shows itself, and the message's own links stay
+  links.
 
 ### Added
 
