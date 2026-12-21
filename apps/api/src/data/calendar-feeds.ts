@@ -6,6 +6,7 @@
  * rules, and stops when they lose access, the view goes, or they revoke
  * or renew the address.
  */
+import { settingsToRead } from "./views.js";
 import { randomBytes } from "node:crypto";
 import { accessEnd, hashSecret, liveAccess } from "../auth/delegated.js";
 import { readGateSettings } from "../settings.js";
@@ -205,7 +206,10 @@ export async function calendarFeedDocument(
     userId: feed.userId,
     bindings: takingOut(view.bindings),
   });
-  const config = normalizeViewConfig(view.config, "calendar");
+  const config = settingsToRead(
+    engine,
+    normalizeViewConfig(view.config, "calendar"),
+  );
   const kinds = new Map(
     describeColumns(engine).map((column) => [column.name, column.kind]),
   );

@@ -13,14 +13,13 @@ import {
   type PageSettings,
   type ReadSpec,
   type ViewConfig,
-  viewConfigToRead,
   withPageSettings,
 } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { rulesOwner } from "./acting-context.js";
 import { safeTimeZone } from "./rows.js";
 import { appliedViewFilter, viewScope } from "./stored-filter.js";
-import { loadView } from "./views.js";
+import { readableView, settingsToRead } from "./views.js";
 
 /**
  * Visible columns of a view, in its order; every column without a view. A
@@ -62,22 +61,13 @@ export async function viewReading(
 }> {
   let stored: ViewConfig | null = null;
   if (query.viewId) {
-    const view = await loadView(db, query.viewId);
-    if (
-      view.tableId !== engine.table.id ||
-      (view.ownerId && view.ownerId !== userId)
-    ) {
-      throw new AppError("invalid_view");
-    }
+    const view = await readableView(db, engine.table.id, query.viewId, userId);
     stored = normalizeViewConfig(view.config, view.viewType);
   }
   const config =
     stored === null && !query.settings
       ? null
-      : viewConfigToRead(
-          withPageSettings(stored ?? {}, query.settings),
-          new Set(engine.table.columns.map((column) => column.name)),
-        );
+      : settingsToRead(engine, withPageSettings(stored ?? {}, query.settings));
   const me = rulesOwner(userId);
   const spec: Omit<ReadSpec, "limit"> = {
     search: query.search ?? config?.search,

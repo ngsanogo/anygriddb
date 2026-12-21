@@ -31,7 +31,6 @@ import {
   trashInputSchema,
   updateCommentInputSchema,
   updateRowsInputSchema,
-  viewConfigToRead,
   viewFilter,
   takingOut,
   ownValue,
@@ -85,7 +84,7 @@ import {
   type RowRecord,
 } from "../data/rows.js";
 import { revertRow } from "../services/revert-row.js";
-import { loadView } from "../data/views.js";
+import { fieldNames, readableView, settingsToRead } from "../data/views.js";
 import { proveSigner } from "../auth/proofs.js";
 import { recordExport } from "../data/export-audit.js";
 import { readViewPrint } from "../data/view-print.js";
@@ -124,7 +123,7 @@ import {
   type TableAccess,
 } from "./guard.js";
 import { asking, requestNames, requireUser, t } from "./init.js";
-import { liveColumnNames } from "../data/live.js";
+
 import { resolveSmtp } from "../integrations/smtp.js";
 import { logFault } from "../http.js";
 
@@ -236,17 +235,16 @@ async function readSpec(
   const me = rulesOwner(access.user.id);
   let kept: ViewScope = {};
   if (input.viewId) {
-    const view = await loadView(ctx.db, input.viewId);
-    if (
-      view.tableId !== access.table.id ||
-      (view.ownerId && view.ownerId !== access.user.id)
-    ) {
-      throw new AppError("invalid_view");
-    }
-    const live = await liveColumnNames(ctx.db, access.table.id);
-    config = viewConfigToRead(
+    const view = await readableView(
+      ctx.db,
+      access.table.id,
+      input.viewId,
+      access.user.id,
+    );
+    const live = fieldNames(engine);
+    config = settingsToRead(
+      engine,
       normalizeViewConfig(view.config, view.viewType),
-      live,
     );
     // A view's filter that does not read as written keeps every row out:
     // its page says why, and its rows are never read without it.
@@ -657,6 +655,7 @@ export const rowsRouter = t.router({
             column,
             input.search,
             input.limit,
+            rulesOwner(access.user.id),
           ),
         };
       }),

@@ -18,6 +18,7 @@ import { unguardedCell } from "./import-options.js";
 import type { ImportReport, KeyedLine, Refusal } from "./import-report.js";
 import type { ImportRequest } from "./import-request.js";
 import { outsideSelection } from "./link-selection.js";
+import { rulesOwner } from "./acting-context.js";
 import { readByIds, rowsNotWritable } from "./rows.js";
 
 /** A line of the file, read as its columns hold it. */
@@ -340,6 +341,7 @@ async function refuseKeys(
       columns.writer,
       column,
       added.map(({ key }) => key),
+      rulesOwner(input.userId),
     );
     for (const { line, key } of added) {
       if (unselected.has(key) && !refused.has(line)) {

@@ -11,6 +11,7 @@ import {
   appliedViewFilter,
   assertStoredFilter,
   viewFilterFault,
+  viewScope,
 } from "./stored-filter.js";
 
 const table = {
@@ -128,5 +129,25 @@ describe("a stored filter, as a read applies it", () => {
     expect(viewFilterFault(engine, aside, known)).toBeUndefined();
     // A dashboard's widget counts what the view keeps, aside or not.
     expect(() => appliedStoredFilter(engine, aside)).toThrow(refused);
+  });
+});
+
+describe("what a view brings to a read", () => {
+  const me = "00000000-0000-4000-8000-0000000000aa";
+  const filter = where({ column: "amount", op: "gt", value: "10" });
+
+  it("carries who it was checked for, with its filter or with none", () => {
+    expect(viewScope(engine, { id: "v", config: { filter } }, me)).toEqual({
+      filter,
+      me,
+    });
+    expect(viewScope(engine, { id: "v", config: {} }, me)).toEqual({ me });
+  });
+
+  it("is refused, for no one, when its filter no longer reads", () => {
+    const changed = where({ column: "amount", op: "is", value: "no" });
+    expect(() =>
+      viewScope(engine, { id: "v", config: { filter: changed } }, me),
+    ).toThrow(refused);
   });
 });

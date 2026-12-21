@@ -20,7 +20,6 @@ import {
   type MetricFn,
   normalizeViewConfig,
   type ReadSpec,
-  viewConfigToRead,
   type UpsertWidgetInput,
   WIDGET_SIZES,
   firstFreeSpot,
@@ -31,7 +30,7 @@ import {
 import type { Database, DashboardRow, WidgetRow } from "@anygriddb/db";
 import { readerAccess, readerEngine } from "./acl.js";
 import { withAudit } from "./audit-context.js";
-import { liveColumnNames, liveTable, liveView } from "./live.js";
+import { liveTable, liveView } from "./live.js";
 import {
   appliedStoredFilter,
   limitedToView,
@@ -47,7 +46,7 @@ import {
   shownAmong,
 } from "./rows.js";
 import { applyControlPlaneReadSpec } from "../sources/control-plane-read-filter.js";
-import { loadView } from "./views.js";
+import { readableView, settingsToRead } from "./views.js";
 import {
   type GroupedColumn,
   groupedColumns,
@@ -476,13 +475,10 @@ async function viewFilterSpec(
   let kept: ViewScope = {};
   let search: string | undefined;
   if (viewId) {
-    const view = await loadView(db, viewId);
-    if (view.tableId !== tableId || (view.ownerId && view.ownerId !== userId)) {
-      throw new AppError("invalid_view");
-    }
-    const config = viewConfigToRead(
+    const view = await readableView(db, tableId, viewId, userId);
+    const config = settingsToRead(
+      engine,
       normalizeViewConfig(view.config, view.viewType),
-      await liveColumnNames(db, tableId),
     );
     // A widget counts the rows its view keeps: never more, when the
     // view's filter does not read as written. Filters set aside are no

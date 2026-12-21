@@ -136,6 +136,15 @@ first.
 - An automation's run on a row of a client database, left unfinished by a
   process that stopped, is said in the automation's log, as one on a
   row of AnyGridDB's own tables already was.
+- "Me" in a view's filter reads as the person the rows are read for wherever
+  they are read: a public link's creator, a calendar feed's owner, and, in a
+  link field's choices, whoever picks or writes the link. It was read as the
+  text "me" there, so that "has any of me" kept every row out and "has none
+  of me" let every row through, the creator's own rows included.
+- A public link whose view is sorted by a field moved to the trash opens
+  again: the order on that field is left out, as on the view's own page.
+- Downloading a view whose filter no longer reads, or a view that is gone,
+  says why with a 400 and its code, rather than a server error.
 - The browser's tab names the page before the instance's name ("Sessions ·
   Administration · …", a view with its table and its base, a dashboard, the
   sign-in page), so tabs, bookmarks, the history and a screen reader tell one

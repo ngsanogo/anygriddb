@@ -1178,17 +1178,15 @@ export function registerDataTransferRoutes(
         );
       } catch (error) {
         await folder.remove();
-        if (
-          error instanceof AppError &&
-          (error.code === "invalid_view" ||
-            error.code === "export_too_large" ||
-            error.code === "export_xlsx_rows" ||
-            error.code === "export_no_columns")
-        ) {
-          return deny(reply, 400, error.code);
+        // A refusal is the caller's, with its own status and code: a view
+        // gone or whose filter no longer reads, a file past a ceiling.
+        if (error instanceof AppError && error.status < 500) {
+          return deny(reply, error.status, error.code);
         }
         logFault(request, error, "export failed");
-        return deny(reply, 500);
+        return error instanceof AppError
+          ? deny(reply, error.status, error.code)
+          : deny(reply, 500);
       }
       // The folder goes once the answer has left, or was cut short.
       reply.raw.once("close", () => {
