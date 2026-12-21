@@ -53,6 +53,11 @@ first.
   delivery again, twice. The pages of groups, sources, syslog, a base's
   members, a row's comments, webhooks, views, the account and its second
   factor run their actions the same way.
+- Mail counts as its reader's language does: the alert of a certificate
+  about to expire says "in 1 day" rather than "in 1 days" (in each
+  language), a count of thousands is grouped as the language writes it
+  ("1,500", "1 500", "1.500"), and French says "0 rôle". Four French mails
+  no longer break a line before a colon or a semicolon.
 - Warnings are drawn alike on every page, on their surface and with their
   border; the instance's health no longer gives four of them as bare red text.
 - The operations guide no longer says that an image of a version before

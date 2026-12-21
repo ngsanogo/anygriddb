@@ -850,6 +850,7 @@ export {
   type AlertKind,
   type DueAlert,
 } from "./alerts";
+export { frenchTypographySlip } from "./french-typography";
 
 export {
   BACKUP_FAILURES,

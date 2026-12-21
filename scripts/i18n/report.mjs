@@ -8,6 +8,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parsePoFile } from "./parse-po.mjs";
+import { frenchTypographySlip } from "../../packages/core/src/french-typography.ts";
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -33,23 +34,8 @@ function extractPlaceholders(text) {
   return names.sort((a, b) => a.localeCompare(b, "en"));
 }
 
-/**
- * French typography: a typographic apostrophe, a non-breaking space inside
- * « », and one before a colon, a semicolon, a question mark or an
- * exclamation mark that ends a clause. A mark that opens a piece of code
- * (`?records=`, `!=`) is not one. Not applied to other languages.
- */
-const STRAIGHT_APOSTROPHE = /'/;
-const BREAKING_SPACE = / [:;?!](?=\s|$|[»).}])/;
-const BREAKING_QUOTE = /« | »/;
-
-function frenchTypography(msgstr) {
-  return (
-    STRAIGHT_APOSTROPHE.test(msgstr) ||
-    BREAKING_SPACE.test(msgstr) ||
-    BREAKING_QUOTE.test(msgstr)
-  );
-}
+/** French typography (`packages/core/src/french-typography.ts`), French only. */
+const frenchTypography = (msgstr) => frenchTypographySlip(msgstr) !== null;
 
 const enEntries = parsePoFile(enPo);
 const enIds = new Set(enEntries.filter((e) => e.msgid).map((e) => e.msgid));
