@@ -26,10 +26,13 @@ was tried again on each page, and waited its whole limit each time.
 - **An estimate goes on as an estimate**, leaving room for one more record
   after a full page, as before. A count that ran out of time is not tried
   again on each page.
-- **The total goes on only for the request and the reader it was counted
-  for**: the table, the account, the view, the filter, the search, the time
-  zone and `exactTotal`. A page asked otherwise, or by someone else, counts
-  for itself.
+- **The total goes on only for the request it was counted for**: the table,
+  the view, the filter, the search, the time zone and `exactTotal`. A page
+  asked otherwise counts for itself. The text shows the total to whoever
+  holds it, so it names no reader: binding the count to one would hide
+  nothing. A text another account was given announces that count until a
+  page counts again, as a read does when records are added under it; the
+  records it gives are always that account's own.
 - A sort's order, read by a count, counts on each page as before: each of its
   pages already reads every record before it.
 

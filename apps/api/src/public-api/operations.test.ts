@@ -155,23 +155,20 @@ describe("the total a page keeps from the one before", () => {
 describe("what a total is counted for", () => {
   const query = { filter: '{"conditions":[]}', timeZone: "Europe/Paris" };
 
-  it("is the same for the same request by the same reader", () => {
-    expect(countedFor("table", "ada", query)).toBe(
-      countedFor("table", "ada", { ...query }),
-    );
-    expect(countedFor("table", "ada", query)).toMatch(/^[0-9a-f]{16}$/);
+  it("is the same for the same request", () => {
+    expect(countedFor("table", query)).toBe(countedFor("table", { ...query }));
+    expect(countedFor("table", query)).toMatch(/^[0-9a-f]{16}$/);
   });
 
-  it("differs for another reader, table, or anything that changes the count", () => {
-    const one = countedFor("table", "ada", query);
+  it("differs for another table, or anything that changes the count", () => {
+    const one = countedFor("table", query);
     for (const other of [
-      countedFor("table", "bob", query),
-      countedFor("other", "ada", query),
-      countedFor("table", "ada", { ...query, filter: undefined }),
-      countedFor("table", "ada", { ...query, search: "pump" }),
-      countedFor("table", "ada", { ...query, view: "view" }),
-      countedFor("table", "ada", { ...query, timeZone: "UTC" }),
-      countedFor("table", "ada", { ...query, exactTotal: true }),
+      countedFor("other", query),
+      countedFor("table", { ...query, filter: undefined }),
+      countedFor("table", { ...query, search: "pump" }),
+      countedFor("table", { ...query, view: "view" }),
+      countedFor("table", { ...query, timeZone: "UTC" }),
+      countedFor("table", { ...query, exactTotal: true }),
     ]) {
       expect(other).not.toBe(one);
     }
