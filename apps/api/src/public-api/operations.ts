@@ -27,7 +27,7 @@ import {
   ownValue,
   rowAfter,
 } from "@anygriddb/core";
-import { type Declaration, demand } from "../access/declaration.js";
+import { type Declaration } from "../access/declaration.js";
 import { z } from "zod";
 import { enrichAttachments } from "../attachments.js";
 import { readerEngine, readerEngines } from "../data/acl.js";
@@ -49,7 +49,6 @@ import { publicColumns } from "../trpc/catalog-shared.js";
 import {
   createRows,
   deleteRows,
-  findLiveTable,
   loadRowScope,
   transitionRowAs,
   updateRows,
@@ -76,6 +75,7 @@ import {
   MAX_RECORDS,
   type PublicApiDeps,
 } from "./types.js";
+import { openTable } from "../access/open-table.js";
 
 const fieldsSchema = z.record(z.string().max(100), z.unknown());
 
@@ -179,17 +179,15 @@ async function tableFor(
   tableId: string,
   permission: Permission,
 ): Promise<TableRow> {
-  const table = await findLiveTable(deps.db, tableId);
-  const role = table
-    ? effectiveTableRole(actor.bindings, table.id, table.baseId)
-    : null;
-  if (!table) throw new AppError("not_found");
-  demand(role, "rows.read", "not_found");
-  demand(role, permission);
-  // Rows read through a token are an extraction (ADR 0131, §6), and so
-  // are those a script reads.
-  if (permission === "rows.read" && leaves(actor)) demand(role, "data.export");
-  return table;
+  const opened = await openTable(deps.db, actor.bindings, tableId, permission, {
+    reads: true,
+    // Rows read through a token are an extraction (ADR 0131, §6), and so
+    // are those a script reads.
+    takesOut: permission === "rows.read" && leaves(actor),
+  });
+  if (opened === "absent") throw new AppError("not_found");
+  if (opened === "refused") throw new AppError("access_denied");
+  return opened.table;
 }
 
 /** Whether what this caller reads leaves the base. */

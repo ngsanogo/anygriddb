@@ -5,13 +5,11 @@ import { join } from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import {
-  type Permission,
   AppError,
   type Binding,
   ceilingOf,
   cellText,
   type ColumnConfig,
-  effectiveTableRole,
   listText,
   type EngineColumn,
   type ErrorCode,
@@ -79,7 +77,6 @@ import {
 } from "./import-isolated.js";
 import { stageWorkbook } from "./data/workbook-import.js";
 import { madeNamesFor, readGateSettings } from "./settings.js";
-import { findLiveTable } from "./services/rows.js";
 import { stageSnapshotFile } from "./data/snapshot-stage.js";
 import { localFolder } from "./files/local-folder.js";
 import { openWrittenFile } from "./files/written-file.js";
@@ -90,6 +87,7 @@ import type { FileStore } from "./files/index.js";
 import { errorBody, publicErrorBody, logFault } from "./http.js";
 import { importCeiling, type RowsFixed } from "./row-ceilings.js";
 import { type WrittenNumbers, writtenNumbers } from "./workbook-format.js";
+import { openTable } from "./access/open-table.js";
 
 type Deps = {
   db: Database;
@@ -184,24 +182,6 @@ export function uploadRefusal(error: unknown): 413 | 415 {
 
 function deny(reply: FastifyReply, status: number, code?: ErrorCode) {
   return reply.code(status).send(publicErrorBody(status, code));
-}
-
-function allowed(
-  bindings: readonly Binding[],
-  table: { id: string; baseId: string },
-  permission: Permission,
-): boolean {
-  return granted(
-    effectiveTableRole(bindings, table.id, table.baseId),
-    permission,
-  );
-}
-
-async function loadTable(
-  db: Database,
-  tableId: string,
-): Promise<TableRow | null> {
-  return (await findLiveTable(db, tableId)) ?? null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -690,8 +670,13 @@ async function mayImportInto(
   query: z.infer<typeof previewQuery>,
 ): Promise<boolean> {
   if ("tableId" in query) {
-    const table = await loadTable(db, query.tableId);
-    return table !== null && allowed(actor.bindings, table, "data.import");
+    const opened = await openTable(
+      db,
+      actor.bindings,
+      query.tableId,
+      "data.import",
+    );
+    return typeof opened !== "string";
   }
   const role = roleFor(actor.bindings, "base", query.baseId);
   return granted(role, "schema.manage") && granted(role, "data.import");
@@ -1149,11 +1134,16 @@ export function registerDataTransferRoutes(
       if (!params.success || !query.success) return deny(reply, 400);
       const actor = await actorOf(deps.db, request);
       if (!actor) return deny(reply, 401);
-      const table = await loadTable(deps.db, params.data.tableId);
-      if (!table || !allowed(actor.bindings, table, "rows.read"))
-        return deny(reply, 404);
-      if (!allowed(actor.bindings, table, "data.export"))
-        return deny(reply, 403);
+      const opened = await openTable(
+        deps.db,
+        actor.bindings,
+        params.data.tableId,
+        "rows.read",
+        { reads: true, takesOut: true },
+      );
+      if (opened === "absent") return deny(reply, 404);
+      if (opened === "refused") return deny(reply, 403);
+      const { table } = opened;
       const folder = await localFolder("export");
       const path = join(folder.path, "export");
       let size: number;
