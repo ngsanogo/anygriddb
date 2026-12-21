@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { loggedFields, quietError } from "../logged-error.js";
-import { measureJob } from "../observability.js";
+import { databaseUnreachableCounted, measureJob } from "../observability.js";
 import { holdLiveness } from "./liveness.js";
 import {
   Logger,
@@ -84,6 +84,7 @@ function giveUpUnanswered(client: pg.PoolClient): void {
     let late = false;
     const timer = setTimeout(() => {
       late = true;
+      databaseUnreachableCounted();
       // With a statement in flight the driver closes the socket at once,
       // and fails the statement.
       void client.end().catch(() => undefined);

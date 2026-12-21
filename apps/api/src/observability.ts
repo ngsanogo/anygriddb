@@ -138,13 +138,35 @@ export function clientErrorReported(
 
 const databaseUnreachable = new Counter({
   name: "anygriddb_database_unreachable_total",
-  help: "Queries that got no connection to AnyGridDB's database, which did not answer, refused the sign-in, or had none left, and connections it ended under a statement (it stopped, restarted or crashed) or left a statement unanswered on.",
+  help: "Queries that got no connection to AnyGridDB's database, which did not answer, refused the sign-in, or had none left, and connections it ended under a statement (it stopped, restarted or crashed) or left a statement unanswered on, a request's or the queue's.",
   registers: [registry],
 });
 
-/** One query that got no connection, or one connection ended under a statement or given up for its silence (`DatabaseUnreachable`). */
+/** One query that got no connection, or one connection ended under a statement or given up for its silence (`DatabaseUnreachable`, the queue's `giveUpUnanswered`). */
 export function databaseUnreachableCounted(): void {
   databaseUnreachable.inc();
+}
+
+const ssoUnavailable = new Counter({
+  name: "anygriddb_sso_unavailable_total",
+  help: "Single sign-ons the identity provider did not serve: it did not answer, answered that it failed, or sent the browser back saying it is in trouble. Each answered sso_unavailable.",
+  registers: [registry],
+});
+
+/** One sign-on the identity provider did not serve. */
+export function ssoUnavailableCounted(): void {
+  ssoUnavailable.inc();
+}
+
+const errorStoreUnread = new Counter({
+  name: "anygriddb_error_store_unread_total",
+  help: "Times the error store's settings could not be read: AnyGridDB's database did not answer, or what is saved does not open with the instance's key. Failures go meanwhile to the address last read, or nowhere.",
+  registers: [registry],
+});
+
+/** One read of the error store's settings that failed. */
+export function errorStoreUnreadCounted(): void {
+  errorStoreUnread.inc();
 }
 
 const databaseFull = new Counter({
@@ -160,7 +182,7 @@ export function databaseFullCounted(): void {
 
 const storageUnavailable = new Counter({
   name: "anygriddb_storage_unavailable_total",
-  help: "Calls the object store did not serve: it did not answer, kept the call waiting past its deadline, failed itself, or refused the call for its certificate, its keys or its bucket. Each answered storage_unavailable.",
+  help: "Calls the object store did not serve: it did not answer, kept the call waiting past its deadline, failed itself, or refused the call for its certificate, its keys, its region or its bucket. Each answered storage_unavailable.",
   registers: [registry],
 });
 

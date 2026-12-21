@@ -17,9 +17,11 @@ import {
   it,
   vi,
 } from "vitest";
+import { keyRing } from "../auth/key-ring.js";
 import { SESSION_COOKIE } from "../auth/session.js";
 import { readEnv, type Env } from "../env.js";
 import { createFileStore } from "../files/index.js";
+import { registry } from "../observability.js";
 import { processLog, type ProcessLogLine } from "../process-log.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { createApp } from "../server.js";
@@ -272,6 +274,37 @@ describe("failures told to the operator's error store", () => {
       await settled();
       expect(warn).toHaveBeenCalledWith(refused, "error report not sent");
       expect((await card()).lastError).toBe("Connection refused");
+    });
+
+    it("says, and counts, settings that do not open with the instance's key", async () => {
+      const unread = async () =>
+        (
+          await registry
+            .getSingleMetric("anygriddb_error_store_unread_total")
+            ?.get()
+        )?.values[0]?.value ?? 0;
+      const before = await unread();
+      const { got, send } = storeOf(() => 200);
+      const { report, settled } = reporter(send);
+      report(line({ procedure: "read" }));
+      await settled();
+      expect(got).toHaveLength(1);
+      expect(await unread()).toBe(before);
+      const warn = vi.fn();
+      const other = failureReporter({
+        db,
+        key: keyRing(randomBytes(32)),
+        warn,
+        send,
+      });
+      other.report(line({ procedure: "unread" }));
+      await other.close();
+      expect(got).toHaveLength(1);
+      expect(warn).toHaveBeenCalledWith(
+        expect.anything(),
+        "error store not read",
+      );
+      expect(await unread()).toBe(before + 1);
     });
 
     it("goes on telling while the database is away", async () => {

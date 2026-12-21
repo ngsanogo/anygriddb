@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+### Added
+
+- Two series on `/metrics`: `anygriddb_sso_unavailable_total`, sign-ons the
+  identity provider did not serve, and `anygriddb_error_store_unread_total`,
+  reads of the error store's settings that failed. The second also writes
+  `error store not read` in the log, with the error's kind: settings that no
+  longer open with the instance's key sent nothing, and said nothing.
+  `anygriddb_database_unreachable_total` now counts the queue's statements
+  left unanswered too, as it counted a request's.
+
 ### Fixed
 
 - **A link field limited to some rows holds a client's key written as a
@@ -53,6 +63,9 @@ first.
   their table where its wait stood. A title typed as one long word breaks
   instead of widening the page, a page's buttons go under its title on a
   narrow screen, and a new workspace's page scrolls.
+- Checking a MySQL or MariaDB source that keeps AnyGridDB's own fields in a
+  side schema waits for that schema as long as for any other statement, not
+  for as long as the server says nothing.
 - A cell changed twice in quick succession on a slow server no longer says
   that someone else changed it, and a link cell no longer keeps the first of
   two changes: the second waited for nothing, and could reach the server

@@ -238,7 +238,7 @@ export async function checkMysql(
   const { connection, serverVersion } = await connectMysql(source, options);
   try {
     const side = options.sideSchema
-      ? await sideRefusal(connection, options.sideSchema)
+      ? await sideRefusal(connection, source, options.sideSchema)
       : undefined;
     return { serverVersion, ...(side ? { side } : {}) };
   } catch (error) {
@@ -254,12 +254,15 @@ export async function checkMysql(
  * field is added. The right to create a table there is not looked for: it
  * may come from a role or a pattern of names.
  */
-async function sideRefusal(
-  connection: mysql.Connection,
+export async function sideRefusal(
+  connection: Pick<mysql.Connection, "query">,
+  source: Pick<SourceConnection, "queryTimeoutMs">,
   schema: string,
 ): Promise<SideRefusal | undefined> {
   try {
-    await connection.query(`use ${mysql.escapeId(schema)}`);
+    await connection.query(
+      limitedStatement(source, `use ${mysql.escapeId(schema)}`),
+    );
     return undefined;
   } catch (error) {
     const errno =
