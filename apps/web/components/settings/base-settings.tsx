@@ -139,7 +139,7 @@ export function BaseSettings({ baseId }: { baseId: string }) {
 
   if (!base) return null;
   return (
-    <NotebookPage title={t`${{ name: base.name }} settings`}>
+    <NotebookPage title={t`${{ name: base.name }} settings`} together>
       {leave.guard}
       <RuledSection title={t`Description`}>
         <Textarea

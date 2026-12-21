@@ -230,7 +230,9 @@ export function ChangesTrail({
         </Loading>
       ) : null}
       {log.isError && !invalid ? <LoadFailed error={log.error} part /> : null}
-      {invalid ? null : (
+      {/* The table comes in the place of its wait, with its pager: drawn
+          empty above them, it moved twice as its first page came. */}
+      {invalid || log.isLoading ? null : (
         <>
           <AdminTable label={t`Changes`} tableClassName="text-xs">
             <AdminTableHead>

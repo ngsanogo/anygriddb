@@ -33,11 +33,12 @@ import { useErrorText } from "../../lib/errors";
 import { known } from "../../lib/known-text";
 import { reach } from "../../lib/reach";
 import { useSnapshotGaps } from "../../lib/snapshot-report";
+import { useDrawnTogether } from "../../lib/drawn-together";
 import { useSession } from "../../lib/session";
 import { useWorkspaces } from "../../lib/workspaces";
 import { LoadFailed } from "./load-failed";
 import { useLeaveGuard } from "./leave-guard";
-import { EmptyState, NotebookPage } from "./notebook-page";
+import { EmptyState, NotebookPage, NotebookWait } from "./notebook-page";
 import { stepShown } from "./steps-model";
 
 type Staged = {
@@ -97,7 +98,19 @@ export function NewBasePage(props: {
   const { t } = useLingui();
   const session = useSession();
   const user = session.data;
+  // The starting points and the sources a base may live in are drawn with
+  // the page: the templates came after "Empty base" and pushed the rest of
+  // the form down.
+  const api = useTRPC();
+  const asks = user?.canCreateBases === true;
+  const templates = useQuery({ ...templatesQuery(api), enabled: asks });
+  const homes = useQuery({
+    ...api.catalog.sourceHomes.queryOptions(),
+    enabled: asks,
+  });
+  const drawn = useDrawnTogether(templates.isLoading || homes.isLoading);
   if (!user) return null;
+  if (!drawn) return <NotebookWait />;
   return (
     <div className="flex-1 overflow-y-auto">
       <NotebookPage title={t`New base`}>
@@ -161,6 +174,11 @@ function WorkspaceChoice(props: {
 const baseOf = (job: { result: Record<string, unknown> | null } | undefined) =>
   typeof job?.result?.baseId === "string" ? job.result.baseId : undefined;
 
+/** The starting points a base may take: the same for the whole session. */
+function templatesQuery(api: ReturnType<typeof useTRPC>) {
+  return { ...api.catalog.templates.queryOptions(), staleTime: Infinity };
+}
+
 function NewBaseForm(props: {
   step: NewBaseStep | undefined;
   from: Source;
@@ -184,10 +202,7 @@ function NewBaseForm(props: {
   const airtable = source === "airtable";
   const [airtableBase, setAirtableBase] = useState("");
   const [airtableToken, setAirtableToken] = useState("");
-  const templates = useQuery({
-    ...api.catalog.templates.queryOptions(),
-    staleTime: Infinity,
-  });
+  const templates = useQuery(templatesQuery(api));
   const [name, setName] = useState("");
   const [home, setHome] = useState("");
   const homes = useQuery(api.catalog.sourceHomes.queryOptions());
