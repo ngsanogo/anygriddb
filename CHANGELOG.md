@@ -10,6 +10,16 @@ first.
 
 ### Security
 
+- **A base's file is weighed before anything in it is unpacked.** What its
+  archive holds, once unpacked, may reach 32 GiB in all, and the rows its
+  tables declare may not pass the rows an import brings
+  (`import.max_rows`): a file past either is refused at its upload, where
+  it was unpacked whole first. An empty line is refused as a broken file,
+  and a table's lines past the count it declares as soon as the first of
+  them comes. An export that would pass 32 GiB unpacked is refused, as one
+  past 2 GiB is, so that an instance never writes a copy it cannot read
+  back.
+
 - **The n8n package's credential signs in over HTTPS only.** Its nodes
   called an instance only at an HTTPS address (or HTTP on the machine's own
   loopback), and its credential sent the sign-in, and the client's secret

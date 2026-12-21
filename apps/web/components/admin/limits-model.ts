@@ -205,6 +205,7 @@ export const FAMILY_OF = {
   "snapshot.folders": "files",
   "snapshot.bytes": "files",
   "snapshot.archive_bytes": "files",
+  "snapshot.inflated_bytes": "files",
   "snapshot.files": "files",
   "snapshot.comments": "files",
   "snapshot.dashboards": "files",

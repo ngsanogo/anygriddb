@@ -41,6 +41,9 @@ import { openStagedSnapshot, stageSnapshotFile } from "./snapshot-stage.js";
 import { snapshotOf } from "./snapshot.test-helpers.js";
 import { ZipReader, ZipWriter } from "./zip.js";
 
+/** The rows an import may bring, as an instance holds them unless set. */
+const IMPORT_ROWS = 1_000_000;
+
 const suffix = randomBytes(6).toString("hex");
 
 type Line = Record<string, unknown>;
@@ -206,6 +209,7 @@ describe("what a base's copies keep of its rows", () => {
       path,
       size,
       filename: "base.anygriddb.zip",
+      maxRows: IMPORT_ROWS,
     });
   }
 
@@ -517,6 +521,7 @@ describe("what a base's copies keep of its rows", () => {
       files,
       staged.snapshotId,
       owner,
+      IMPORT_ROWS,
     );
     await opened.verify(async () => undefined);
     const imported = await importBaseSnapshot(
@@ -783,6 +788,7 @@ describe("what a base's copies keep of its rows", () => {
       path: written.packed.path,
       size: written.packed.size,
       filename: "keys.anygriddb.zip",
+      maxRows: IMPORT_ROWS,
     });
     const outcome = (await importJob(staged.snapshotId)) as {
       result: { baseId: string };

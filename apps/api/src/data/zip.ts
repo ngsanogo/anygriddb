@@ -236,6 +236,11 @@ export class ZipWriter {
     return size;
   }
 
+  /** What the entries written so far hold, inflated, together. */
+  get inflated(): number {
+    return this.entries.reduce((sum, entry) => sum + entry.size, 0);
+  }
+
   /** Writes the directory and closes the file; returns its size. */
   async finish(): Promise<number> {
     const start = this.offset;
@@ -422,9 +427,11 @@ export class ZipReader {
   }
 
   /**
-   * An entry's lines, read as the archive is, `maxLine` bytes at most each,
-   * empty lines skipped. The entry's size and CRC are checked once it is
-   * read: a broken entry fails after its last line, never silently.
+   * An entry's lines, read as the archive is, `maxLine` bytes at most each.
+   * An empty line is a broken entry: one line follows another, and a run of
+   * them would cost the time it takes to inflate, and give nothing. The
+   * entry's size and CRC are checked once it is read: a broken entry fails
+   * after its last line, never silently.
    */
   async *lines(
     name: string,
@@ -461,7 +468,8 @@ export class ZipReader {
       ) {
         keep(chunk.subarray(from, at));
         from = at + 1;
-        if (held > 0) yield ended();
+        if (held === 0) throw new ZipError("Empty line");
+        yield ended();
       }
       keep(chunk.subarray(from));
     }

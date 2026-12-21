@@ -21,6 +21,9 @@ import { importBaseSnapshot } from "./base-snapshot.js";
 import { openStagedSnapshot, stageSnapshotFile } from "./snapshot-stage.js";
 import { snapshotOf } from "./snapshot.test-helpers.js";
 
+/** The rows an import may bring, as an instance holds them unless set. */
+const IMPORT_ROWS = 1_000_000;
+
 const VERSIONS = ["0.24.0"];
 
 /** What a file holds, its attachments named by what they are. */
@@ -80,12 +83,14 @@ describe("a base's file written by a published version", () => {
       path,
       size: (await stat(path)).size,
       filename,
+      maxRows: IMPORT_ROWS,
     });
     const opened = await openStagedSnapshot(
       db,
       files,
       staged.snapshotId,
       importer.id,
+      IMPORT_ROWS,
     );
     try {
       // The people it names have an account here.

@@ -45,6 +45,9 @@ import { openStagedSnapshot, stageSnapshotFile } from "./snapshot-stage.js";
 import { createView } from "./views.js";
 import { isZip, ZipReader } from "./zip.js";
 
+/** The rows an import may bring, as an instance holds them unless set. */
+const IMPORT_ROWS = 1_000_000;
+
 const suffix = randomBytes(6).toString("hex");
 
 describe("snapshots with files and people", () => {
@@ -351,6 +354,7 @@ describe("snapshots with files and people", () => {
           path,
           size: Buffer.byteLength(text),
           filename: "broken.anygriddb.json",
+          maxRows: IMPORT_ROWS,
         }),
       ).rejects.toMatchObject({ name: "ZodError" });
     }
@@ -371,12 +375,14 @@ describe("snapshots with files and people", () => {
         path: packed.path,
         size: packed.size,
         filename: packed.filename,
+        maxRows: IMPORT_ROWS,
       });
       const opened = await openStagedSnapshot(
         db,
         files,
         staged.snapshotId,
         owner,
+        IMPORT_ROWS,
       );
       const imported = await importBaseSnapshot(
         db,
@@ -519,12 +525,14 @@ describe("snapshots with files and people", () => {
         path: packed.path,
         size: packed.size,
         filename: packed.filename,
+        maxRows: IMPORT_ROWS,
       });
       const opened = await openStagedSnapshot(
         db,
         files,
         staged.snapshotId,
         owner,
+        IMPORT_ROWS,
       );
       // A file whose SHA-256 differs from the listed one is not trusted.
       const [first] = opened.snapshot.files ?? [];
@@ -573,12 +581,14 @@ describe("snapshots with files and people", () => {
         path: packed.path,
         size: packed.size,
         filename: packed.filename,
+        maxRows: IMPORT_ROWS,
       });
       const opened = await openStagedSnapshot(
         db,
         files,
         staged.snapshotId,
         owner,
+        IMPORT_ROWS,
       );
       // One MiB for each account, the owner's nearly all held already.
       await db
@@ -624,12 +634,14 @@ describe("snapshots with files and people", () => {
         path: packed.path,
         size: packed.size,
         filename: packed.filename,
+        maxRows: IMPORT_ROWS,
       });
       const opened = await openStagedSnapshot(
         db,
         files,
         staged.snapshotId,
         owner,
+        IMPORT_ROWS,
       );
       const imported = await importBaseSnapshot(
         db,
@@ -689,6 +701,7 @@ describe("snapshots with files and people", () => {
           path: lines,
           size: (await readFile(lines)).length,
           filename: "lines.json",
+          maxRows: IMPORT_ROWS,
         }),
       ).rejects.toThrow("Invalid snapshot");
       const path = join(folder.path, "lying.json");
@@ -699,12 +712,14 @@ describe("snapshots with files and people", () => {
         path,
         size: (await readFile(path)).length,
         filename: "lying.json",
+        maxRows: IMPORT_ROWS,
       });
       const opened = await openStagedSnapshot(
         db,
         files,
         staged.snapshotId,
         owner,
+        IMPORT_ROWS,
       );
       const imported = await importBaseSnapshot(
         db,
@@ -730,6 +745,7 @@ describe("snapshots with files and people", () => {
           path: truncated,
           size: bytes.length - 30,
           filename: "truncated.zip",
+          maxRows: IMPORT_ROWS,
         }),
       ).rejects.toThrow("Invalid snapshot");
 
@@ -759,6 +775,7 @@ describe("snapshots with files and people", () => {
           path: out,
           size: copy.length,
           filename: name,
+          maxRows: IMPORT_ROWS,
         });
       };
       await expect(
@@ -784,6 +801,7 @@ describe("snapshots with files and people", () => {
             path: file,
             size,
             filename: "large",
+            maxRows: IMPORT_ROWS,
           }),
         ).rejects.toMatchObject({ code: "too_large_snapshot" });
       }

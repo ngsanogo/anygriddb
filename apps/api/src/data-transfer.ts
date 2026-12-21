@@ -1326,13 +1326,15 @@ export function registerDataTransferRoutes(
             path,
             size,
             filename: cleanFilename(upload.filename || "base.anygriddb.json"),
+            maxRows: await importCeiling(deps.db, deps.rowsFixed),
           });
         } catch (error) {
           if (
             error instanceof AppError &&
-            error.code === "too_large_snapshot"
+            (error.code === "too_large_snapshot" ||
+              error.code === "snapshot_too_many_rows")
           ) {
-            return await deny(reply, 413, "too_large_snapshot");
+            return await deny(reply, 413, error.code);
           }
           if (
             (error instanceof AppError && error.code === "invalid_snapshot") ||

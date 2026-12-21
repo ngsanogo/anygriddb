@@ -5,10 +5,13 @@
  * they keep.
  */
 import { randomBytes } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { SnapshotLine } from "@anygriddb/core";
+import {
+  MAX_SNAPSHOT_INFLATED_BYTES,
+  type SnapshotLine,
+} from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -22,6 +25,12 @@ import { insertRows } from "./rows.js";
 import { insertBase, insertTable } from "./schema-ops.js";
 import { openStagedSnapshot, stageSnapshotFile } from "./snapshot-stage.js";
 import { snapshotOf } from "./snapshot.test-helpers.js";
+import { ZipReader, ZipWriter } from "./zip.js";
+
+/** The rows an import may bring, as an instance holds them unless set. */
+const IMPORT_ROWS = 1_000_000;
+/** A record of a ZIP archive's central directory, as its bytes begin. */
+const CENTRAL = Buffer.from([0x50, 0x4b, 0x01, 0x02]);
 
 const suffix = randomBytes(6).toString("hex");
 const TASKS = 2_500;
@@ -208,12 +217,14 @@ describe("snapshots read and written line by line", () => {
         path: written.packed.path,
         size: written.packed.size,
         filename: written.packed.filename,
+        maxRows: IMPORT_ROWS,
       });
       const opened = await openStagedSnapshot(
         db,
         files,
         staged.snapshotId,
         owner,
+        IMPORT_ROWS,
       );
       const seen: number[] = [];
       const imported = await importBaseSnapshot(
@@ -480,6 +491,110 @@ describe("snapshots read and written line by line", () => {
       // The half-made base went with the failure.
       expect(await bases()).toBe(count);
     } finally {
+      await written.close();
+    }
+  }, 120_000);
+
+  it("refuses at its upload, before inflating any entry, a file past the rows an import brings or past what its entries may hold", async () => {
+    const written = await snapshotOf(db, files, baseId, { withData: true });
+    try {
+      if (written.packed.kind !== "zip") throw new Error("not an archive");
+      const upload = (path: string, size: number, maxRows: number) =>
+        stageSnapshotFile(db, files, {
+          userId: owner,
+          path,
+          size,
+          filename: "big.anygriddb.zip",
+          maxRows,
+        });
+      await expect(
+        upload(written.packed.path, written.packed.size, 100),
+      ).rejects.toThrow("Too many rows for one base file");
+
+      // Entries of one byte, each saying it holds 4 GiB once inflated:
+      // one more than the ceiling holds.
+      const entries = Math.floor(MAX_SNAPSHOT_INFLATED_BYTES / 0xffffffff) + 1;
+      const folder = await mkdtemp(join(tmpdir(), "snapshot-weight-"));
+      try {
+        const path = join(folder, "heavy.zip");
+        const writer = new ZipWriter(path);
+        for (let index = 1; index <= entries; index += 1) {
+          await writer.addBuffer(`files/${String(index)}`, Buffer.from("x"));
+        }
+        await writer.finish();
+        const bytes = await readFile(path);
+        for (
+          let at = bytes.indexOf(CENTRAL);
+          at >= 0;
+          at = bytes.indexOf(CENTRAL, at + 4)
+        ) {
+          bytes.writeUInt32LE(0xffffffff, at + 24);
+        }
+        await writeFile(path, bytes);
+        await expect(
+          upload(path, bytes.length, IMPORT_ROWS),
+        ).rejects.toMatchObject({ code: "too_large_snapshot" });
+      } finally {
+        await rm(folder, { recursive: true, force: true });
+      }
+    } finally {
+      await written.close();
+    }
+  }, 120_000);
+
+  it("refuses a table's lines past the count it declares as the first of them comes", async () => {
+    const written = await snapshotOf(db, files, baseId, { withData: true });
+    const folder = await mkdtemp(join(tmpdir(), "snapshot-count-"));
+    try {
+      if (written.packed.kind !== "zip") throw new Error("not an archive");
+      const reader = await ZipReader.open(written.packed.path, {
+        maxEntries: 1_000,
+      });
+      const path = join(folder, "one-task.zip");
+      const writer = new ZipWriter(path);
+      for (const name of reader.entries.keys()) {
+        let bytes =
+          (await reader.read(name, 64 * 1024 * 1024)) ?? Buffer.alloc(0);
+        if (name === "snapshot.json") {
+          const doc = JSON.parse(bytes.toString("utf8")) as {
+            tables: { name: string; rowCount: number }[];
+          };
+          for (const table of doc.tables) {
+            if (table.name === "Tasks") table.rowCount = 1;
+          }
+          bytes = Buffer.from(JSON.stringify(doc), "utf8");
+        }
+        await writer.addBuffer(name, bytes);
+      }
+      const size = await writer.finish();
+      const staged = await stageSnapshotFile(db, files, {
+        userId: owner,
+        path,
+        size,
+        filename: "one-task.anygriddb.zip",
+        maxRows: IMPORT_ROWS,
+      });
+      const opened = await openStagedSnapshot(
+        db,
+        files,
+        staged.snapshotId,
+        owner,
+        IMPORT_ROWS,
+      );
+      try {
+        // Its thousands of lines are not read through to find it out.
+        let looks = 0;
+        await expect(
+          opened.verify(async () => {
+            looks += 1;
+          }),
+        ).rejects.toMatchObject({ code: "invalid_snapshot" });
+        expect(looks).toBe(0);
+      } finally {
+        await opened.close();
+      }
+    } finally {
+      await rm(folder, { recursive: true, force: true });
       await written.close();
     }
   }, 120_000);

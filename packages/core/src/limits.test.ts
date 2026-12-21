@@ -184,6 +184,7 @@ describe("the catalogue of limits", () => {
       "snapshot.folders": 500,
       "snapshot.bytes": 41_943_040,
       "snapshot.archive_bytes": 2_147_483_648,
+      "snapshot.inflated_bytes": 34_359_738_368,
       "snapshot.files": 50_000,
       "snapshot.comments": 1_000_000,
       "snapshot.dashboards": 500,

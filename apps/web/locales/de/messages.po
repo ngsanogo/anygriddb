@@ -2405,6 +2405,10 @@ msgstr "Snapshot ohne seine Dateien"
 msgid "A snapshot's archive"
 msgstr "Archiv eines Snapshots"
 
+#: components/admin/limits-tab.tsx
+msgid "A snapshot's archive, unpacked"
+msgstr "Archiv eines Snapshots, entpackt"
+
 #: lib/errors.ts
 msgid "A source already has this name"
 msgstr "Eine Quelle hat bereits diesen Namen"
@@ -7289,8 +7293,8 @@ msgid "File too large"
 msgstr "Datei zu groß"
 
 #: lib/errors.ts
-msgid "File too large (2 GiB at most)"
-msgstr "Datei zu groß (höchstens 2 GiB)"
+msgid "File too large (2 GiB at most, 32 GiB once unpacked)"
+msgstr "Datei zu groß (höchstens 2 GiB, 32 GiB entpackt)"
 
 #: components/table/import-page.tsx
 msgid "File too large (256 MB, 64 MB for Excel, 20 MB for JSON)."

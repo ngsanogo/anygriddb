@@ -723,11 +723,13 @@ const runImportSnapshot =
     const input = importSnapshotJobInputSchema.parse(job.input);
     const { userId } = await activeAuthor(deps.db, job);
     await assertMayMakeBase(deps.db, userId);
+    const maxRows = await importCeiling(deps.db, deps.rowsFixed);
     const opened = await openStagedSnapshot(
       deps.db,
       deps.files,
       input.snapshotId,
       userId,
+      maxRows,
     );
     await keepStagedSnapshot(deps.db, input.snapshotId);
     try {
@@ -746,7 +748,7 @@ const runImportSnapshot =
           restoreMembers: input.restoreMembers,
           readFile: opened.readFile,
           readLines: opened.readLines,
-          maxRows: await importCeiling(deps.db, deps.rowsFixed),
+          maxRows,
           maxFileBytes: await attachmentCeiling(deps),
           names: await madeNamesFor(deps.db),
         },

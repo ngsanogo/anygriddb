@@ -9,6 +9,7 @@ import { open, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   AppError,
+  assertArchiveWeight,
   type BaseSnapshot,
   claimsRowState,
   MAX_SNAPSHOT_ARCHIVE_BYTES,
@@ -60,11 +61,15 @@ async function head(path: string): Promise<Buffer> {
 
 /**
  * Reads a snapshot from a local file: JSON, or an archive whose every
- * listed file is there, at its size.
+ * listed file is there, at its size. An archive's entries are weighed
+ * before any is inflated: what they declare together, and the rows its
+ * tables declare against `maxRows`, the rows an import may bring (none
+ * for the instance's own copy, which its export held to its own).
  */
 async function readSnapshotFile(
   path: string,
   size: number,
+  maxRows?: number,
 ): Promise<{ snapshot: BaseSnapshot; archive?: ZipReader }> {
   if (!isZip(await head(path))) {
     if (size > MAX_SNAPSHOT_BYTES) throw new AppError("too_large_snapshot");
@@ -86,9 +91,15 @@ async function readSnapshotFile(
       // Each table's rows and, in the instance's own copy, its comments.
       maxEntries: MAX_SNAPSHOT_FILES + 2 * MAX_SNAPSHOT_TABLES + 1,
     });
+    let inflated = 0;
+    for (const entry of archive.entries.values()) inflated += entry.size;
+    assertArchiveWeight({ bytes: size, inflated });
     const bytes = await archive.read(SNAPSHOT_ENTRY, MAX_SNAPSHOT_BYTES);
     if (!bytes) throw new AppError("invalid_snapshot");
     const snapshot = parseSnapshotBytes(bytes);
+    if (maxRows !== undefined && snapshotRowCount(snapshot) > maxRows) {
+      throw new AppError("snapshot_too_many_rows");
+    }
     for (const file of snapshot.files ?? []) {
       if (archive.entries.get(`files/${file.id}`)?.size !== file.size) {
         throw new AppError("invalid_snapshot");
@@ -162,6 +173,8 @@ async function verifySnapshot(
           throw new AppError("invalid_snapshot");
         }
         count += 1;
+        // A line past the count it declared is refused as it comes.
+        if (count > table.rowCount) throw new AppError("invalid_snapshot");
         if (count % VERIFY_LINES === 0) await onWork();
       }
       if (count !== table.rowCount) throw new AppError("invalid_snapshot");
@@ -178,9 +191,20 @@ async function verifySnapshot(
 export async function stageSnapshotFile(
   db: Database,
   files: FileStore,
-  input: { userId: string; path: string; size: number; filename: string },
+  input: {
+    userId: string;
+    path: string;
+    size: number;
+    filename: string;
+    /** The rows an import may bring (`importCeiling`). */
+    maxRows: number;
+  },
 ): Promise<{ snapshotId: string; snapshot: BaseSnapshot }> {
-  const { snapshot, archive } = await readSnapshotFile(input.path, input.size);
+  const { snapshot, archive } = await readSnapshotFile(
+    input.path,
+    input.size,
+    input.maxRows,
+  );
   assertPortable(snapshot);
   const snapshotId = await stageUploadFile(db, files, {
     userId: input.userId,
@@ -224,14 +248,18 @@ type OpenedSnapshot = {
 export async function openLocalSnapshot(
   path: string,
   size: number,
-  options: { own?: boolean } = {},
+  options: { own?: boolean; maxRows?: number } = {},
 ): Promise<
   Pick<
     OpenedSnapshot,
     "snapshot" | "readFile" | "readLines" | "readComments" | "verify"
   >
 > {
-  const { snapshot, archive } = await readSnapshotFile(path, size);
+  const { snapshot, archive } = await readSnapshotFile(
+    path,
+    size,
+    options.maxRows,
+  );
   const listed = new Map((snapshot.files ?? []).map((file) => [file.id, file]));
   return {
     snapshot,
@@ -264,6 +292,8 @@ export async function openStagedSnapshot(
   files: FileStore,
   id: string,
   userId: string,
+  /** The rows an import may bring (`importCeiling`). */
+  maxRows: number,
 ): Promise<OpenedSnapshot> {
   const folder = await localFolder("snapshot");
   try {
@@ -276,7 +306,7 @@ export async function openStagedSnapshot(
       path,
     });
     if (!copied) throw new AppError("unknown_snapshot");
-    const opened = await openLocalSnapshot(path, copied.size);
+    const opened = await openLocalSnapshot(path, copied.size, { maxRows });
     assertPortable(opened.snapshot);
     return {
       ...opened,

@@ -2405,6 +2405,10 @@ msgstr "Instantané, sans ses fichiers"
 msgid "A snapshot's archive"
 msgstr "Archive d’un instantané"
 
+#: components/admin/limits-tab.tsx
+msgid "A snapshot's archive, unpacked"
+msgstr "Archive d’un instantané, décompressée"
+
 #: lib/errors.ts
 msgid "A source already has this name"
 msgstr "Une source porte déjà ce nom"
@@ -7289,8 +7293,8 @@ msgid "File too large"
 msgstr "Fichier trop volumineux"
 
 #: lib/errors.ts
-msgid "File too large (2 GiB at most)"
-msgstr "Fichier trop volumineux (2 Gio au maximum)"
+msgid "File too large (2 GiB at most, 32 GiB once unpacked)"
+msgstr "Fichier trop volumineux (2 Gio au maximum, 32 Gio une fois décompressé)"
 
 #: components/table/import-page.tsx
 msgid "File too large (256 MB, 64 MB for Excel, 20 MB for JSON)."

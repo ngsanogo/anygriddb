@@ -241,7 +241,7 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   import_file_gone: msg`The file of this import is no longer kept. Drop it again, without the lines this import had already added, if any`,
   invalid_snapshot: msg`Unreadable base file`,
   unknown_snapshot: msg`Unknown import`,
-  too_large_snapshot: msg`File too large (2 GiB at most)`,
+  too_large_snapshot: msg`File too large (2 GiB at most, 32 GiB once unpacked)`,
   snapshot_too_many_tables: msg`A base of more than 100 tables cannot be copied or exported`,
   too_many_rows: msg`Too many rows (100,000 at most)`,
   snapshot_too_many_rows: msg`This base has more rows than this instance puts in one base file`,
