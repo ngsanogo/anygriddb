@@ -724,36 +724,40 @@ export function Sidebar({
             )}
           </div>
         ) : null}
-        <ul className="flex flex-col gap-0.5">
-          {workspaceGroups(treeDrawn ? bases : [], workspaces).map((group) => (
-            <li key={group.id}>
-              <WorkspaceHeading
-                id={group.id}
-                name={group.name}
-                // Someone whom a group or a table brings to a base is not
-                // in its workspace: its page would answer them nothing.
-                inIt={group.role !== null}
-              />
-              <ul className="flex flex-col gap-0.5">
-                {group.bases.map((base) => (
-                  <SidebarBase
-                    key={base.id}
-                    base={base}
-                    collapsed={collapsed}
-                    setCollapsed={setCollapsed}
-                    shortcuts={shortcuts}
-                    setDialog={setDialog}
-                    duplicateBase={duplicateBase}
-                    duplicate={duplicate}
-                    moveTable={moveTable}
-                    moveFolder={moveFolder}
-                    act={act}
-                  />
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
+        {/* The tree comes in the wait's place: drawn beneath it, the
+            workspaces' headings were pushed down by it, then up. */}
+        {treeDrawn ? (
+          <ul className="flex flex-col gap-0.5">
+            {workspaceGroups(bases, workspaces).map((group) => (
+              <li key={group.id}>
+                <WorkspaceHeading
+                  id={group.id}
+                  name={group.name}
+                  // Someone whom a group or a table brings to a base is not
+                  // in its workspace: its page would answer them nothing.
+                  inIt={group.role !== null}
+                />
+                <ul className="flex flex-col gap-0.5">
+                  {group.bases.map((base) => (
+                    <SidebarBase
+                      key={base.id}
+                      base={base}
+                      collapsed={collapsed}
+                      setCollapsed={setCollapsed}
+                      shortcuts={shortcuts}
+                      setDialog={setDialog}
+                      duplicateBase={duplicateBase}
+                      duplicate={duplicate}
+                      moveTable={moveTable}
+                      moveFolder={moveFolder}
+                      act={act}
+                    />
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <SidebarSources bases={bases} />
       </nav>
       <div className="mt-auto flex items-center gap-1 border-t border-border px-2 py-1.5">
