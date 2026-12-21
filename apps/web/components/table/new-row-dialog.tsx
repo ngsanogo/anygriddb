@@ -253,7 +253,7 @@ export function NewRowDialog(props: {
             <Button type="button" variant="outline" onClick={props.onClose}>
               {t`Cancel`}
             </Button>
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || answers.sending}>
               {busy ? <Spinner /> : null}
               {t`Add the row`}
             </Button>

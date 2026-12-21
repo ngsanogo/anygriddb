@@ -209,7 +209,11 @@ function PublicForm({
           {error}
         </p>
       ) : null}
-      <Button type="submit" disabled={busy} className="self-start">
+      <Button
+        type="submit"
+        disabled={busy || answers.sending}
+        className="self-start"
+      >
         {form.submitLabel || t`Submit`}
       </Button>
     </form>

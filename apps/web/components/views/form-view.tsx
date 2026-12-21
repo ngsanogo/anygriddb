@@ -248,7 +248,7 @@ export function FormView(props: ViewProps) {
                 />
                 <Button
                   type="submit"
-                  disabled={busy || !props.canEdit}
+                  disabled={busy || answers.sending || !props.canEdit}
                   className="self-start"
                 >
                   {form.submitLabel || t`Submit`}

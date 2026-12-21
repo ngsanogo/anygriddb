@@ -832,6 +832,17 @@ test("a public form takes a file, and the row it writes holds it", async ({
     "One field needs correcting, marked above.",
   );
   expect(await accessibilityViolations(visitor)).toEqual([]);
+  // The file is held on its way: until it arrives, the answer cannot be
+  // sent, or the row would be written without it.
+  const sentFiles = "**/api/shares/*/attachments*";
+  let letThrough: () => void = () => undefined;
+  const arrived = new Promise<void>((resolve) => {
+    letThrough = resolve;
+  });
+  await visitor.route(sentFiles, async (route) => {
+    await arrived;
+    await route.continue();
+  });
   const chooser = visitor.waitForEvent("filechooser");
   await files.getByRole("button", { name: "Add a file" }).click();
   await (
@@ -841,7 +852,13 @@ test("a public form takes a file, and the row it writes holds it", async ({
     mimeType: "text/plain",
     buffer: Buffer.from("Bon pour accord"),
   });
+  await expect(
+    files.getByRole("button", { name: "Add a file" }),
+  ).toBeDisabled();
+  await expect(visitor.getByRole("button", { name: "Submit" })).toBeDisabled();
+  letThrough();
   await expect(files.getByText("devis.txt")).toBeVisible();
+  await visitor.unroute(sentFiles);
   expect(await accessibilityViolations(visitor)).toEqual([]);
   await visitor.getByRole("button", { name: "Submit" }).click();
   await expect(

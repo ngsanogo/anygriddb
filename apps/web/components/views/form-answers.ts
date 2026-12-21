@@ -119,3 +119,20 @@ export function formKinds(
 ): Map<string, FilterKind> {
   return new Map(columns.map((column) => [column.name, column.kind]));
 }
+
+/**
+ * The attachment fields whose files are on their way, once `name` starts
+ * or stops sending. A form is sent only once none is left: a field whose
+ * files arrived does not let it go while another's are still on the way.
+ */
+export function fieldsSending(
+  current: ReadonlySet<string>,
+  name: string,
+  sending: boolean,
+): ReadonlySet<string> {
+  if (current.has(name) === sending) return current;
+  const next = new Set(current);
+  if (sending) next.add(name);
+  else next.delete(name);
+  return next;
+}

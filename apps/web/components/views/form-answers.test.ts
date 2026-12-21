@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn } from "../../lib/types";
-import { readFormAnswers } from "./form-answers";
+import { fieldsSending, readFormAnswers } from "./form-answers";
 
 function column(
   name: string,
@@ -154,5 +154,24 @@ describe("readFormAnswers", () => {
         { reading, oneRow: (item) => item.name === "patient" },
       ).values,
     ).toEqual({ patient: ["row-1"] });
+  });
+});
+
+describe("files on their way", () => {
+  it("holds the form while any field's files are on their way", () => {
+    let sending: ReadonlySet<string> = new Set();
+    sending = fieldsSending(sending, "quote", true);
+    sending = fieldsSending(sending, "photos", true);
+    // The quote arrived; the photos are still on their way.
+    sending = fieldsSending(sending, "quote", false);
+    expect([...sending]).toEqual(["photos"]);
+    sending = fieldsSending(sending, "photos", false);
+    expect(sending.size).toBe(0);
+  });
+
+  it("changes nothing for a field already said so", () => {
+    const sending: ReadonlySet<string> = new Set(["quote"]);
+    expect(fieldsSending(sending, "quote", true)).toBe(sending);
+    expect(fieldsSending(sending, "photos", false)).toBe(sending);
   });
 });
