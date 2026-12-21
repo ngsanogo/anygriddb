@@ -9,6 +9,7 @@ import { formatDate, intlLocale } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useCatalog } from "../../lib/session";
 import { useTRPC } from "../../lib/trpc";
+import { pageTurns } from "../../lib/page-turns";
 import { LoadFailed } from "./load-failed";
 import { EmptyState, NotebookPage } from "./notebook-page";
 
@@ -29,6 +30,7 @@ export function BaseActivity({ baseId }: { baseId: string }) {
     ...api.catalog.baseActivity.queryOptions({ baseId, before, limit: 50 }),
     placeholderData: keepPreviousData,
   });
+  const turns = pageTurns(cursors, activity.data, activity.isPlaceholderData);
   const list = new Intl.ListFormat(intlLocale(locale), {
     type: "conjunction",
   });
@@ -184,7 +186,7 @@ export function BaseActivity({ baseId }: { baseId: string }) {
           <Button
             size="sm"
             variant="ghost"
-            disabled={cursors.length === 0}
+            disabled={!turns.back}
             onClick={() => setCursors((current) => current.slice(0, -1))}
           >
             {t`Newer`}
@@ -192,9 +194,9 @@ export function BaseActivity({ baseId }: { baseId: string }) {
           <Button
             size="sm"
             variant="ghost"
-            disabled={!activity.data?.next}
+            disabled={turns.on === null}
             onClick={() => {
-              const next = activity.data?.next;
+              const next = turns.on;
               if (next) setCursors((current) => [...current, next]);
             }}
           >

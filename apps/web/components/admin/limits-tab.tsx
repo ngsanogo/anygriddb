@@ -14,6 +14,7 @@ import { formatSpan, intlLocale } from "../../lib/format";
 import { useFormatBytes } from "../../lib/format-bytes";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { useLeaveGuard } from "../shell/leave-guard";
+import { failedRead } from "../../lib/failed-read";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { SavedHere, useSaving } from "../shell/save-state";
@@ -421,9 +422,10 @@ export function LimitsTab() {
   const units = useUnitNames();
   const scopes = useScopeNames();
   const setBy = useSetByNames();
-  const failed = limits.error ?? settings.error;
-  if (failed) {
-    return <LoadFailed error={failed} />;
+  // A refresh that failed keeps the editor, and what is being changed in it.
+  const failed = failedRead([limits, settings]);
+  if (failed && !failed.kept) {
+    return <LoadFailed error={failed.error} />;
   }
   if (!limits.data || !settings.data)
     return (
@@ -547,6 +549,7 @@ export function LimitsTab() {
   return (
     <div className="flex max-w-4xl flex-col gap-4">
       {leave.guard}
+      {failed ? <LoadFailed error={failed.error} part /> : null}
       <p className="text-sm text-muted-foreground">
         {t`Every limit the instance keeps to, where it is set, and what is used of it where the instance counts it. What is used is a count: it names no address and no account.`}
       </p>

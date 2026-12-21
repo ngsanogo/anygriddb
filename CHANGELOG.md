@@ -51,6 +51,13 @@ first.
   that someone else changed it, and a link cell no longer keeps the first of
   two changes: the second waited for nothing, and could reach the server
   before the first. A row's changes now go one after the other.
+- "Older" or "Newer" clicked twice, in a base's activity or in
+  Administration's sign-in trail, turns one page: the second click turned
+  from the page still shown, and showed it twice or went back two.
+- A refresh of Administration's limits or alerts that fails keeps them on
+  the page, and says above them that this part could not be read again. The
+  limits' editor gave its place to the failure until the next refresh, with
+  what was being changed in it out of sight.
 - A table's rules for a person or a group are shown once they are read: the
   editor showed every field as read and write meanwhile, and could save
   that over them. A base's page, its activity, a webhook's deliveries, an
