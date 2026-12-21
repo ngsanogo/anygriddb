@@ -27,6 +27,7 @@ import {
   trailRangeInvalid,
   type SignInSearch,
 } from "./trail-search";
+import { pageTurns } from "../../lib/page-turns";
 import { LoadFailed } from "../shell/load-failed";
 
 /** The trail's own purge, as it tells it (ADR 0154). */
@@ -74,6 +75,7 @@ export function SignInTrail({
     enabled: !invalid,
     placeholderData: invalid ? undefined : (previous) => previous,
   });
+  const turns = pageTurns(cursors, trail.data, trail.isPlaceholderData);
   const person = trail.data?.events.find(
     (event) => event.userName !== null,
   )?.userName;
@@ -238,7 +240,7 @@ export function SignInTrail({
               reads
               size="sm"
               variant="ghost"
-              disabled={cursors.length === 0}
+              disabled={!turns.back}
               onClick={() => setCursors((current) => current.slice(0, -1))}
             >
               {oldestFirst ? t`Older` : t`Newer`}
@@ -247,9 +249,9 @@ export function SignInTrail({
               reads
               size="sm"
               variant="ghost"
-              disabled={!trail.data?.next}
+              disabled={turns.on === null}
               onClick={() => {
-                const next = trail.data?.next;
+                const next = turns.on;
                 if (next) setCursors((current) => [...current, next]);
               }}
             >

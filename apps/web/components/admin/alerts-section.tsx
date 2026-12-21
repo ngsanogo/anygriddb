@@ -20,6 +20,7 @@ import { useId } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
+import { failedRead } from "../../lib/failed-read";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { SavedHere, useSaving } from "../shell/save-state";
@@ -172,8 +173,9 @@ export function AlertsSection() {
       </li>
     );
   };
-  if (state.isError) {
-    return <LoadFailed error={state.error} />;
+  const failed = failedRead([state]);
+  if (failed && !failed.kept) {
+    return <LoadFailed error={failed.error} />;
   }
   const alerts = state.data?.alerts ?? [];
   return (
@@ -189,6 +191,7 @@ export function AlertsSection() {
             <SkeletonText />
           </Loading>
         ) : null}
+        {failed ? <LoadFailed error={failed.error} part /> : null}
         {state.data && alerts.length === 0 ? (
           <p className="text-muted-foreground">{t`No alert is open.`}</p>
         ) : null}
