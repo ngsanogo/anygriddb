@@ -809,8 +809,9 @@ delete them from their base's trash, then the source under Administration →
 Sources. An exported file is imported as a table of AnyGridDB's own.
 
 Back up first, and keep the image the stack runs until the new version
-has started: it is what a refused upgrade goes back to, and an image of a
-version before 0.24.0 cannot be pulled again ([Install](#install)).
+has started: it is what a refused upgrade goes back to, and a version
+before 0.24.0 is not maintained, so its image may be withdrawn
+([Install](#install)).
 In the folder that holds `anygriddb/`:
 
 ```sh
