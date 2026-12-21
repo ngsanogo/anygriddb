@@ -64,6 +64,8 @@ export function AnswerFields(props: {
                   files={ownValue(answers.files, name) ?? []}
                   onChange={(files) => answers.answerFiles(name, files)}
                   send={(file) => props.send(column, file)}
+                  busy={answers.sendingIn(name)}
+                  onBusy={(busy) => answers.sendingFiles(name, busy)}
                 />
               ) : (
                 <FieldInput

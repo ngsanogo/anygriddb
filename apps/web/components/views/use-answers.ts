@@ -3,7 +3,11 @@ import { useState } from "react";
 import { readingIn } from "../../lib/cell-reading";
 import type { SentFile } from "../../lib/send-file";
 import type { CatalogColumn } from "../../lib/types";
-import { type FormAnswer, readFormAnswers } from "./form-answers";
+import {
+  fieldsSending,
+  type FormAnswer,
+  readFormAnswers,
+} from "./form-answers";
 import { focusFormField, useAnswerProblemText } from "./form-field";
 
 /** A field a form asks, as it asks it. */
@@ -27,7 +31,8 @@ function without(
 
 /**
  * The answers of a form while a person fills it: what each field holds, the
- * files it sent, and what was wrong with it when the form was last sent. A
+ * files it sent and those on their way, and what was wrong with it when the
+ * form was last sent. A
  * public form, the form view and the dialog of a new row hold theirs here,
  * and draw them with `AnswerFields`.
  */
@@ -48,6 +53,9 @@ export function useAnswers(options: {
   // The files each attachment field sent, shown by name; the answer names
   // their keys.
   const [files, setFiles] = useState<Record<string, SentFile[]>>({});
+  // The attachment fields whose files are on their way: an answer sent
+  // before they arrive would be saved without them.
+  const [sending, setSending] = useState<ReadonlySet<string>>(NONE);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const problemText = useAnswerProblemText();
   // A changed answer clears what the last send said about it.
@@ -61,6 +69,14 @@ export function useAnswers(options: {
     files,
     problems,
     answer,
+    /** Files are on their way: the form is not sent before they arrive. */
+    sending: sending.size > 0,
+    /** Whether this field's files are on their way. */
+    sendingIn: (name: string) => sending.has(name),
+    /** Says that a field's files are on their way, or that they arrived. */
+    sendingFiles: (name: string, on: boolean) => {
+      setSending((current) => fieldsSending(current, name, on));
+    },
     answerFiles: (name: string, sent: SentFile[]) => {
       setFiles((current) => ({ ...current, [name]: sent }));
       answer(
@@ -71,12 +87,14 @@ export function useAnswers(options: {
     /**
      * The answers as their fields write them, or undefined when one is
      * missing or refused: each is said under its field, and the keyboard
-     * goes to the first. One that is not drawn is said by `unseen`.
+     * goes to the first. One that is not drawn is said by `unseen`. None
+     * while files are on their way: the form's button waits for them.
      */
     read: (
       asked: readonly AskedField[],
       unseen: (text: string) => void = () => undefined,
     ): Record<string, unknown> | undefined => {
+      if (sending.size > 0) return undefined;
       const read = readFormAnswers(asked, values, {
         reading: readingIn(locale),
         given,

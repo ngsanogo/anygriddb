@@ -10,6 +10,11 @@ first.
 
 ### Fixed
 
+- A form (a public form's link, a form view, the dialog of a new row) waits
+  for the files on their way before it sends its answer: its button is off
+  until they arrive. Sent before, the answer was saved without them, or
+  refused as missing a required file, and a file that arrived after was kept
+  for the next answer.
 - A lookup or a rollup shows what it brings as the field it reads shows it:
   euros as euros, a percentage with its sign, a date in its order, an instant
   in its field's zone, and each box as Yes or No in the reader's language. A

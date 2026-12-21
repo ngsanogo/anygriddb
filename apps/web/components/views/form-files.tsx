@@ -10,8 +10,9 @@ import { filesThatFit, type SentFile } from "../../lib/send-file";
 
 /**
  * An attachment field of a form: files are sent one by one as they are
- * chosen, and the answer names them. Named by the field's label, described
- * by its description.
+ * chosen, and the answer names them. The form knows when files are on their
+ * way (`busy`), and is not sent before they arrive. Named by the field's
+ * label, described by its description.
  */
 export function FormFiles({
   id,
@@ -21,6 +22,8 @@ export function FormFiles({
   files,
   onChange,
   send,
+  busy,
+  onBusy,
 }: {
   id: string;
   labelId: string;
@@ -29,17 +32,19 @@ export function FormFiles({
   files: readonly SentFile[];
   onChange: (files: SentFile[]) => void;
   send: (file: File) => Promise<SentFile>;
+  /** Files of this field are on their way. */
+  busy: boolean;
+  onBusy: (busy: boolean) => void;
 }) {
   const { t } = useLingui();
   const formatBytes = useFormatBytes();
   const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const refusal = useFileRefusal("form");
 
   async function add(list: FileList) {
     const { fit, left } = filesThatFit([...list], files.length);
-    setBusy(true);
+    onBusy(true);
     setProblem(
       left > 0
         ? plural(left, {
@@ -59,7 +64,7 @@ export function FormFiles({
         }
       }
     } finally {
-      setBusy(false);
+      onBusy(false);
     }
   }
 
