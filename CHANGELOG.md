@@ -10,6 +10,12 @@ first.
 
 ### Fixed
 
+- An import into one of AnyGridDB's own tables whose lines are refused in a
+  run (a file of values other rows already hold, say) writes each of them
+  about once. It split a refused part in two again and again, and wrote
+  every row of such a run once at each of some ten levels: a thousand lines
+  refused took near two thousand writes. A single refused line is still
+  found in some twenty.
 - What reads as a link is underlined, at rest and not only under the pointer
   (signing in, creating an account, the jobs' actions, a new base's other
   ways in, the notices' links), so it is told from the text around it by more
