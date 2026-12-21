@@ -459,8 +459,12 @@ export function AccountsTab({
                     </div>
                   </td>
                   <td className="px-3 py-2 text-xs">{user.email}</td>
-                  <td className="px-3 py-2 text-xs">{date(user.createdAt)}</td>
-                  <td className="px-3 py-2 text-xs">{date(user.lastSeen)}</td>
+                  <td className="px-3 py-2 text-xs whitespace-nowrap">
+                    {date(user.createdAt)}
+                  </td>
+                  <td className="px-3 py-2 text-xs whitespace-nowrap">
+                    {date(user.lastSeen)}
+                  </td>
                   <td className="px-3 py-2 text-xs">
                     {user.mfa ? t`Yes` : t`No`}
                   </td>

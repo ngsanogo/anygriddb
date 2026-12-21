@@ -134,7 +134,9 @@ export function OauthClientsTab() {
                         </span>
                       ))}
                     </td>
-                    <td className="px-2 py-1.5">{date(client.createdAt)}</td>
+                    <td className="px-2 py-1.5 whitespace-nowrap">
+                      {date(client.createdAt)}
+                    </td>
                     <td className="px-2 py-1.5 text-right">
                       <Button
                         size="icon"

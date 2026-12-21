@@ -166,7 +166,7 @@ export function ViewWidget(props: {
                       <td
                         key={column.name}
                         className={cn(
-                          "max-w-56 px-2 py-1",
+                          "px-2 py-1",
                           formatClass(formatOf(row, column.name)),
                         )}
                       >
@@ -175,13 +175,15 @@ export function ViewWidget(props: {
                           <Link
                             {...open}
                             search={{ row: row.id }}
-                            className="block truncate py-0.5 font-medium text-primary underline"
+                            className="block max-w-56 truncate py-0.5 font-medium text-primary underline"
                           >
                             {cellDisplay(value, column, locale, people) ||
                               `#${cellText(row.ag_seq)}`}
                           </Link>
                         ) : (
-                          <span className="flex min-w-0">
+                          // A table cell takes no width limit of its own:
+                          // its content does, and is cut there.
+                          <span className="flex max-w-56 min-w-0">
                             <CellValueView
                               value={value}
                               column={column}
