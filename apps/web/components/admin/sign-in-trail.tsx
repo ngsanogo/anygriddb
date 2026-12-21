@@ -162,7 +162,9 @@ export function SignInTrail({
       {trail.isError && !invalid ? (
         <LoadFailed error={trail.error} part />
       ) : null}
-      {invalid ? null : (
+      {/* The table comes in the place of its wait, with its pager: drawn
+          empty above them, it moved twice as its first page came. */}
+      {invalid || trail.isLoading ? null : (
         <>
           <AdminTable label={t`Sign-ins`} tableClassName="text-xs">
             <AdminTableHead>

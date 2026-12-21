@@ -7,26 +7,32 @@ import {
 } from "@anygriddb/ui";
 import type { LucideIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode } from "react";
+import { DrawnTogether } from "./drawn-together";
 
-/** The column every notebook page shares, so a title never moves. */
+/**
+ * The column every notebook page shares, so a title never moves: one width
+ * and one left edge for all of them. A `page` keeps its lines to a reading
+ * measure from that edge; a `wide` one fills the column. (Two columns of
+ * their own widths, each centred, put a title at two places a window wider
+ * than 1,140 px apart: 128 px at 1,440.)
+ */
 export function notebookFrame(
   width: "page" | "wide" = "page",
   className?: string,
 ) {
   return cn(
-    "mx-auto flex w-full flex-col px-4 py-8 md:px-8 md:py-10",
-    width === "page" && "max-w-4xl",
-    width === "wide" && "max-w-6xl",
+    "mx-auto flex w-full max-w-6xl flex-col px-4 py-8 md:px-8 md:py-10",
+    width === "page" && "*:max-w-208",
     className,
   );
 }
 
 /**
  * A page of the notebook (`docs/brand.md`): the desk around one column
- * and a large title. Home, a base's home, settings, and dashboards share
- * the same column, so a title never moves from one page to the next;
- * `wide` is for the pages that hold a table of many columns
- * (administration, the API page).
+ * and a large title. Every page shares the same column, so a title never
+ * moves from one page to the next; `wide` lets the page's content fill it,
+ * for the pages that hold a table of many columns (administration, the API
+ * page), where the others keep a reading measure.
  */
 export function NotebookPage({
   title,
@@ -36,6 +42,7 @@ export function NotebookPage({
   children,
   className,
   width = "page",
+  together = false,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -45,6 +52,11 @@ export function NotebookPage({
   children: ReactNode;
   className?: string;
   width?: "page" | "wide";
+  /**
+   * The page is made of sections that each read on their own: they are
+   * shown together once they came (`DrawnTogether`).
+   */
+  together?: boolean;
 }) {
   return (
     <div className={notebookFrame(width, className)}>
@@ -53,14 +65,22 @@ export function NotebookPage({
           goes under it rather than leave it one word a line. */}
       <header className="flex flex-wrap items-end gap-4">
         <div className="min-w-[min(100%,16rem)] flex-1">
-          <h1 className="text-display leading-tight font-semibold">{title}</h1>
+          {/* A title may be a name someone typed, one long word: it breaks
+              rather than push the page sideways. */}
+          <h1 className="text-display leading-tight font-semibold break-words">
+            {title}
+          </h1>
           {description ? (
             <p className="mt-2 text-sm text-muted-foreground">{description}</p>
           ) : null}
         </div>
-        {action ? <div className="shrink-0">{action}</div> : null}
+        {/* The actions keep their width beside the title, and wrap on a
+            line of their own when the window is narrower than they are. */}
+        {action ? <div className="max-w-full min-w-0">{action}</div> : null}
       </header>
-      <div className="mt-3 flex flex-col">{children}</div>
+      <div className="mt-3 flex flex-col">
+        {together ? <DrawnTogether>{children}</DrawnTogether> : children}
+      </div>
     </div>
   );
 }

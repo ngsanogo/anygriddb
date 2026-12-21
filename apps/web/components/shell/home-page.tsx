@@ -5,6 +5,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 import { formatAgo, formatDate } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
+import { useDrawnTogether } from "../../lib/drawn-together";
 import { useCatalog, useSession } from "../../lib/session";
 import { workspaceGroups } from "../../lib/workspace-groups";
 import { useWorkspaces } from "../../lib/workspaces";
@@ -30,6 +31,14 @@ import { useLingui } from "@lingui/react/macro";
 const RECENT_SHOWN = 6;
 /** How many unread notifications "For you" lists. */
 const WAITING_SHOWN = 5;
+
+/** What is waiting for the person, as "For you" lists it. */
+function waitingQuery(api: ReturnType<typeof useTRPC>) {
+  return api.notifications.list.queryOptions({
+    limit: WAITING_SHOWN,
+    unreadOnly: true,
+  });
+}
 
 type Recent = ReturnType<typeof resolveShortcuts>["recent"][number];
 type Activity = RouterOutputs["catalog"]["activity"][number];
@@ -58,10 +67,7 @@ function ForYou() {
   const describe = useDescribeNotification();
   const openNotification = useOpenNotification();
   const list = useQuery({
-    ...api.notifications.list.queryOptions({
-      limit: WAITING_SHOWN,
-      unreadOnly: true,
-    }),
+    ...waitingQuery(api),
     enabled: Boolean(session.data),
     placeholderData: keepPreviousData,
   });
@@ -226,12 +232,26 @@ export function HomePage() {
   const workspaces = workspaceList.data ?? [];
   const shortcuts = useShortcuts();
   const { recent } = resolveShortcuts(bases, shortcuts.data);
+  // Each part of the page reads on its own; the page draws them together,
+  // so that none comes in above the others and pushes them down.
+  const api = useTRPC();
+  const invitations = useQuery(api.auth.pendingInvitations.queryOptions());
+  const reviews = useQuery(api.reviews.mine.queryOptions());
+  const waiting = useQuery({
+    ...waitingQuery(api),
+    enabled: Boolean(session.data) && bases.length > 0,
+  });
+  const drawn = useDrawnTogether(
+    [catalog, shortcuts, workspaceList, invitations, reviews, waiting].some(
+      (read) => read.isLoading,
+    ),
+  );
   const needsMfaForBases = Boolean(
     session.data?.canCreateBases &&
     !session.data.mfaEnrolled &&
     session.data.mfaForBases,
   );
-  if (!catalog.data) {
+  if (!catalog.data || !drawn) {
     if (catalog.isError) {
       return <LoadFailed error={catalog.error} />;
     }

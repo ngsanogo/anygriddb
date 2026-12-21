@@ -52,119 +52,121 @@ export function WebhooksTab() {
         </Loading>
       ) : null}
       {access.error ? <LoadFailed error={access.error} part /> : null}
-      {(
-        [
+      {/* The two lists come in the place of their wait. */}
+      {!access.isLoading &&
+        (
           [
-            "webhook",
-            t`Webhooks`,
-            webhooks,
-            access.data?.webhooksTotal ?? 0,
-            webhooksPage,
-            t`No webhook yet. A base's owner adds one in the base's settings, under Webhooks.`,
-            webhookSort,
-          ],
-          [
-            "automation",
-            t`Automations`,
-            automations,
-            access.data?.automationsTotal ?? 0,
-            automationsPage,
-            t`No automation yet. One is made on a table, from its bar: Rules, then Automations.`,
-            automationSort,
-          ],
-        ] as const
-      ).map(([kind, title, list, total, pager, empty, columns]) => (
-        <section
-          key={kind}
-          className="flex flex-col gap-2"
-          aria-labelledby={`access-${kind}`}
-        >
-          <h2 id={`access-${kind}`} className="text-sm font-semibold">
-            {title}
-          </h2>
-          {access.data && list.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{empty}</p>
-          ) : null}
-          {list.length > 0 ? (
-            <>
-              <AdminTable label={title}>
-                <AdminTableHead>
-                  <tr>
-                    {columns.header("name", t`Name`, head)}
-                    {columns.header("table", t`Table`, head)}
-                    {columns.header("owner", t`Owner`, head)}
-                    {columns.header("state", t`State`, head)}
-                    {columns.header(
-                      "where",
-                      kind === "webhook" ? t`Sends to` : t`Last run`,
-                      head,
-                    )}
-                    <th className={head}>
-                      <span className="sr-only">{t`Actions`}</span>
-                    </th>
-                  </tr>
-                </AdminTableHead>
-                <tbody>
-                  {list.map((hook) => (
-                    <tr key={hook.id} className="border-t border-border">
-                      <td className="px-3 py-2 font-medium">{hook.name}</td>
-                      <td className={cell}>
-                        {hook.table}
-                        <span className="block text-muted-foreground">
-                          {hook.base}
-                        </span>
-                      </td>
-                      <td className={cell}>{hook.owner ?? "—"}</td>
-                      <td className={cell}>
-                        {hook.on ? t`Switched on` : t`Switched off`}
-                        {hook.failures > 0 ? (
-                          <span className="block text-warning">
-                            {kind === "webhook"
-                              ? plural(hook.failures, {
-                                  one: "# failure",
-                                  other: "# failures in a row",
-                                })
-                              : plural(hook.failures, {
-                                  one: "# failed run in 24 hours",
-                                  other: "# failed runs in 24 hours",
-                                })}
-                          </span>
-                        ) : null}
-                      </td>
-                      <td className={cell}>
-                        {kind === "webhook"
-                          ? (hook.host ?? "—")
-                          : hook.lastRunAt
-                            ? date(hook.lastRunAt)
-                            : t`Never`}
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        {hook.on ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setStopping(hook)}
-                          >
-                            {t`Switch off`}
-                          </Button>
-                        ) : null}
-                      </td>
+            [
+              "webhook",
+              t`Webhooks`,
+              webhooks,
+              access.data?.webhooksTotal ?? 0,
+              webhooksPage,
+              t`No webhook yet. A base's owner adds one in the base's settings, under Webhooks.`,
+              webhookSort,
+            ],
+            [
+              "automation",
+              t`Automations`,
+              automations,
+              access.data?.automationsTotal ?? 0,
+              automationsPage,
+              t`No automation yet. One is made on a table, from its bar: Rules, then Automations.`,
+              automationSort,
+            ],
+          ] as const
+        ).map(([kind, title, list, total, pager, empty, columns]) => (
+          <section
+            key={kind}
+            className="flex flex-col gap-2"
+            aria-labelledby={`access-${kind}`}
+          >
+            <h2 id={`access-${kind}`} className="text-sm font-semibold">
+              {title}
+            </h2>
+            {access.data && list.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{empty}</p>
+            ) : null}
+            {list.length > 0 ? (
+              <>
+                <AdminTable label={title}>
+                  <AdminTableHead>
+                    <tr>
+                      {columns.header("name", t`Name`, head)}
+                      {columns.header("table", t`Table`, head)}
+                      {columns.header("owner", t`Owner`, head)}
+                      {columns.header("state", t`State`, head)}
+                      {columns.header(
+                        "where",
+                        kind === "webhook" ? t`Sends to` : t`Last run`,
+                        head,
+                      )}
+                      <th className={head}>
+                        <span className="sr-only">{t`Actions`}</span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </AdminTable>
-              <AdminPager
-                total={total}
-                offset={pager.offset}
-                pageSize={pageSize}
-                onPageSize={setPageSize}
-                onPrev={() => pager.setPage(pager.page - 1)}
-                onNext={() => pager.setPage(pager.page + 1)}
-              />
-            </>
-          ) : null}
-        </section>
-      ))}
+                  </AdminTableHead>
+                  <tbody>
+                    {list.map((hook) => (
+                      <tr key={hook.id} className="border-t border-border">
+                        <td className="px-3 py-2 font-medium">{hook.name}</td>
+                        <td className={cell}>
+                          {hook.table}
+                          <span className="block text-muted-foreground">
+                            {hook.base}
+                          </span>
+                        </td>
+                        <td className={cell}>{hook.owner ?? "—"}</td>
+                        <td className={cell}>
+                          {hook.on ? t`Switched on` : t`Switched off`}
+                          {hook.failures > 0 ? (
+                            <span className="block text-warning">
+                              {kind === "webhook"
+                                ? plural(hook.failures, {
+                                    one: "# failure",
+                                    other: "# failures in a row",
+                                  })
+                                : plural(hook.failures, {
+                                    one: "# failed run in 24 hours",
+                                    other: "# failed runs in 24 hours",
+                                  })}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className={cell}>
+                          {kind === "webhook"
+                            ? (hook.host ?? "—")
+                            : hook.lastRunAt
+                              ? date(hook.lastRunAt)
+                              : t`Never`}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          {hook.on ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setStopping(hook)}
+                            >
+                              {t`Switch off`}
+                            </Button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </AdminTable>
+                <AdminPager
+                  total={total}
+                  offset={pager.offset}
+                  pageSize={pageSize}
+                  onPageSize={setPageSize}
+                  onPrev={() => pager.setPage(pager.page - 1)}
+                  onNext={() => pager.setPage(pager.page + 1)}
+                />
+              </>
+            ) : null}
+          </section>
+        ))}
       {stopping ? (
         <ConfirmDialog
           open
