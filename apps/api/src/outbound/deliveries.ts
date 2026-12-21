@@ -54,7 +54,6 @@ function queueAttempt(
       runAt: options.runAt,
       // A destination's failures follow the delivery's own schedule; these
       // retries only cover the database being unreachable.
-      maxAttempts: 3,
       jobKey: `delivery:${delivery.id}:${String(delivery.attempts)}`,
       jobKeyMode: options.replace ? "replace" : "unsafe_dedupe",
     },

@@ -458,7 +458,7 @@ async function recordApplied(
         ...(context.depth > 0 ? { depth: context.depth } : {}),
         at,
       };
-      await addJob(tx, TASKS.rowEvents, { event }, { maxAttempts: 10 });
+      await addJob(tx, TASKS.rowEvents, { event });
     }
     await addJob(
       tx,
@@ -468,7 +468,6 @@ async function recordApplied(
         runAt: new Date(Date.now() + CONFIRM_AFTER_MS),
         jobKey: "external_settle",
         jobKeyMode: "preserve_run_at",
-        maxAttempts: 1,
       },
     );
   });

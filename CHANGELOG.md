@@ -53,6 +53,8 @@ first.
   0.24.0 cannot be downloaded again: some still can. Keep the image your
   stack runs until the new version has started, as the guide says: those
   versions are not maintained, and their images may be withdrawn.
+- The notice that a backup ended is tried three times when it fails, as a
+  mail is, rather than 25 times over four days.
 - The browser's tab names the page before the instance's name ("Sessions ·
   Administration · …", a view with its table and its base, a dashboard, the
   sign-in page), so tabs, bookmarks, the history and a screen reader tell one

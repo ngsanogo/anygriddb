@@ -105,7 +105,6 @@ export async function queueSortIndexes(
       jobKeyMode: "replace",
       runAt: new Date(Date.now() + SETTLE_MS),
       queueName: TASKS.sortIndexes,
-      maxAttempts: 3,
     },
   );
 }

@@ -146,9 +146,7 @@ export async function queueOperatorMail(
       detail,
       ip: deps.ip,
     });
-    await addJob(tx, TASKS.operatorMail, payload, {
-      maxAttempts: 3,
-    });
+    await addJob(tx, TASKS.operatorMail, payload);
   });
 
   return { recipientCount: people.length };

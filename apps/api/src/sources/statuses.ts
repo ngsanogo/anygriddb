@@ -453,7 +453,7 @@ async function queueStatusEvent(
     ...(input.depth > 0 ? { depth: input.depth } : {}),
     at: new Date().toISOString(),
   };
-  await addJob(executor, TASKS.rowEvents, { event }, { maxAttempts: 10 });
+  await addJob(executor, TASKS.rowEvents, { event });
 }
 
 /** Waits until no write recorded on the row is still under way. */
@@ -889,12 +889,7 @@ async function queueSealCheck(
   }
   if (sealed.length === 0) return;
   for (const chunk of chunks(sealed, 1_000)) {
-    await addJob(
-      db,
-      TASKS.externalSeals,
-      { tableId, rowIds: chunk },
-      { maxAttempts: 3 },
-    );
+    await addJob(db, TASKS.externalSeals, { tableId, rowIds: chunk });
   }
 }
 

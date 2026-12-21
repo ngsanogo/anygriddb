@@ -268,7 +268,6 @@ function queueProductJob(executor: SqlExecutor, jobId: string, run = 0) {
     TASKS.productJob,
     { jobId },
     {
-      maxAttempts: 1,
       jobKey: run === 0 ? `job:${jobId}` : `job:${jobId}:${String(run)}`,
       jobKeyMode: "unsafe_dedupe",
     },

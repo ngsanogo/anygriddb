@@ -124,7 +124,6 @@ export async function queueSync(
       runAt: new Date(Date.now() + delaySeconds * 1000),
       jobKey: syncJobKey(tableId),
       jobKeyMode: mode,
-      maxAttempts: 1,
     },
   );
 }
@@ -168,7 +167,6 @@ export async function setTableSync(
             runAt: new Date(Date.now() + DROP_AFTER_MS),
             jobKey: `external_sync_drop:${table.id}`,
             jobKeyMode: "replace",
-            maxAttempts: 3,
           },
         );
         return;
@@ -832,7 +830,7 @@ async function refresh(
         // Read live again, or its settings changed meanwhile: the next turn.
         if (result.numUpdatedRows === 0n) return false;
         for (const event of incr.events) {
-          await addJob(tx, TASKS.rowEvents, { event }, { maxAttempts: 10 });
+          await addJob(tx, TASKS.rowEvents, { event });
         }
         return true;
       });
@@ -918,7 +916,7 @@ async function refresh(
     // The first copy only takes its bearings, as a first watch check does.
     if (diff) {
       for (const event of eventsOf(tableId, diff)) {
-        await addJob(tx, TASKS.rowEvents, { event }, { maxAttempts: 10 });
+        await addJob(tx, TASKS.rowEvents, { event });
       }
     }
     return true;
