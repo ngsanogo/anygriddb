@@ -2756,7 +2756,7 @@ test("two edits of a cell lost on the way show what it held", async ({
   // The server out of reach for rows: both edits are held on their way,
   // then lost, and no read can say what the row holds. Lost only once the
   // second shows: lost as it is sent, the cell could be back before the
-  // test looks.
+  // test looks. The second goes once the first has answered.
   const held: Route[] = [];
   await page.route("**/trpc/rows.updateMany*", (route) => {
     held.push(route);
@@ -2770,8 +2770,10 @@ test("two edits of a cell lost on the way show what it held", async ({
     await page.keyboard.press("Enter");
     await expect(name).toHaveText(value);
   }
+  await expect.poll(() => held.length).toBe(1);
+  await held[0]?.abort("internetdisconnected");
   await expect.poll(() => held.length).toBe(2);
-  for (const each of held) await each.abort("internetdisconnected");
+  await held[1]?.abort("internetdisconnected");
   await expect(name).toHaveText("Kept");
   // What was typed is not lost with them: each notice gives it back, and
   // stays, and once the server is back the last one sends it again.

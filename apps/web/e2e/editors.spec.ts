@@ -253,6 +253,35 @@ test("a cell changed twice before the server answers keeps both changes", async 
   await expect(
     page.getByRole("gridcell", { name: "Score: 4", exact: true }),
   ).toBeVisible();
+
+  // The first of two lost on its way: the second says it saw what the
+  // server still holds, and is kept.
+  answers.length = 0;
+  let lost = false;
+  await page.unrouteAll();
+  await page.route("**/trpc/rows.updateMany**", async (route) => {
+    if (lost) return route.continue();
+    lost = true;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return route.abort("internetdisconnected");
+  });
+  saved = savedValues(page);
+  await cell(page, "score").click();
+  await page.keyboard.type("5");
+  await page.keyboard.press("Enter");
+  expect(await saved).toContain('"score":5');
+  saved = savedValues(page);
+  await cell(page, "score").click();
+  await page.keyboard.type("2");
+  await page.keyboard.press("Enter");
+  const second = await saved;
+  expect(second).toContain('"score":2');
+  expect(second).toContain('"expected":{"score":4}');
+  await expect.poll(() => answers).toEqual([200]);
+  await page.reload();
+  await expect(
+    page.getByRole("gridcell", { name: "Score: 2", exact: true }),
+  ).toBeVisible();
 });
 
 // The record panel and a form from the keyboard, and checked by axe

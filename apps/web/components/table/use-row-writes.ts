@@ -139,7 +139,7 @@ export function useRowWrites(input: {
       resendable = false,
     ): Promise<number> => {
       const rowIds = updates.map((update) => update.rowId);
-      const settle = cellSaves.begin(updates, previous);
+      const save = cellSaves.begin(updates, previous, seen);
       for (const update of updates)
         rows.patchLocal(update.rowId, update.values);
       // Until the save answers, a read made elsewhere may still hold the
@@ -147,25 +147,27 @@ export function useRowWrites(input: {
       const release = rows.holdRows(rowIds);
       setSaveStatus("saving");
       // The server compares what the person saw with what the row holds
-      // now, and refuses the change if a value moved (ADR 0028, ADR 0103).
-      const sent = updates.map((update, index) => ({
-        rowId: update.rowId,
-        values: sentValues(update.values),
-        expected: seen[index] ?? {},
-      }));
+      // now, and refuses the change if a value moved (ADR 0028, ADR 0103):
+      // told when it is sent, after the saves before it of its rows.
       const writeAll = () =>
-        rowsInOrder.send(rowIds, () =>
-          writeInParts(sent, WRITE_BATCH, (part) =>
+        rowsInOrder.send(rowIds, () => {
+          const said = save.seen();
+          const sent = updates.map((update, index) => ({
+            rowId: update.rowId,
+            values: sentValues(update.values),
+            expected: said[index] ?? {},
+          }));
+          return writeInParts(sent, WRITE_BATCH, (part) =>
             trpc.rows.updateMany.mutate({ tableId, updates: part, reason }),
-          ),
-        );
+          );
+        });
       // Written in several requests, one after the other: a page left
       // meanwhile would send none of the rest, and asks first.
-      const outcome = await (sent.length > WRITE_BATCH
+      const outcome = await (updates.length > WRITE_BATCH
         ? whileUnsent(writeAll)
         : writeAll());
       if (!outcome.refused) {
-        settle(updates.length);
+        save.settle(updates.length);
         release();
         // A card moved to another stack moves where every stack starts.
         if (stacked) rows.refresh();
@@ -175,7 +177,7 @@ export function useRowWrites(input: {
         return updates.length;
       }
       const { written, cause } = outcome;
-      for (const update of settle(written))
+      for (const update of save.settle(written))
         rows.patchLocal(update.rowId, update.values);
       release();
       // What the rows hold now, which may not be what was shown.
