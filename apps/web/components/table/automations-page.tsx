@@ -57,6 +57,7 @@ import { SaveState } from "../shell/save-state";
 import { useCopy } from "../../lib/clipboard";
 import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
+import { useSubmitGuard } from "../../lib/submit-guard";
 import {
   ROWLESS,
   ROW_ACTIONS,
@@ -1778,6 +1779,10 @@ export function AutomationsPage(props: {
   const [removing, setRemoving] = useState<Automation | null>(null);
   // Bumped when an earlier version is put back: the editor reads it anew.
   const [version, setVersion] = useState(0);
+  // An automation run by hand, one at a time: the server answers once it
+  // ran, and a second click would send its mail and its calls again.
+  const runs = useSubmitGuard();
+  const [runningId, setRunningId] = useState<string | null>(null);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: options.queryKey });
   const at = (automationId?: string, runs = false) =>
@@ -1955,21 +1960,33 @@ export function AutomationsPage(props: {
                       variant="ghost"
                       className="h-7 w-7"
                       aria-label={t`Run now: ${{ name: automation.name }}`}
+                      disabled={runs.busy}
                       onClick={() =>
-                        void act(async () => {
-                          const result = await trpc.automations.runNow.mutate({
-                            automationId: automation.id,
-                          });
-                          if (result.status === "success")
-                            toast.success(t`The automation ran`);
-                          else
-                            refusal.show(
-                              t`Failed: ${{ error: result.error ? errorText(result.error) : "—" }}`,
+                        void runs.guard(async () => {
+                          setRunningId(automation.id);
+                          // `act` says a failure, and never throws.
+                          await act(async () => {
+                            const result = await trpc.automations.runNow.mutate(
+                              {
+                                automationId: automation.id,
+                              },
                             );
+                            if (result.status === "success")
+                              toast.success(t`The automation ran`);
+                            else
+                              refusal.show(
+                                t`Failed: ${{ error: result.error ? errorText(result.error) : "—" }}`,
+                              );
+                          });
+                          setRunningId(null);
                         })
                       }
                     >
-                      <Play className="h-4 w-4" aria-hidden />
+                      {runs.busy && runningId === automation.id ? (
+                        <Spinner />
+                      ) : (
+                        <Play className="h-4 w-4" aria-hidden />
+                      )}
                     </Button>
                   </Tooltip>
                 ) : null}

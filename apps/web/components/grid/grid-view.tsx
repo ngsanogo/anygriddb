@@ -166,6 +166,8 @@ export function GridView(props: GridProps) {
   const [selection] = useState(() => new GridSelection());
   const editedRowId = useEditedRowId(selection);
   const addingRow = useSubmitGuard();
+  // What the bar over ticked rows does, one at a time.
+  const actingOnTicked = useSubmitGuard();
   const gridId = useId();
   const [checked, setChecked] = useState<Set<string>>(new Set());
   // Ticks are of the rows on the sheet: another search or filter lets go of
@@ -635,8 +637,17 @@ export function GridView(props: GridProps) {
         <CheckedRowsBar
           count={checked.size}
           onDeselect={() => setChecked(new Set())}
-          onDuplicate={canAdd ? () => void duplicate([...checked]) : undefined}
-          onDelete={canDelete ? () => void remove([...checked]) : undefined}
+          onDuplicate={
+            canAdd
+              ? () => void actingOnTicked.guard(() => duplicate([...checked]))
+              : undefined
+          }
+          onDelete={
+            canDelete
+              ? () => void actingOnTicked.guard(() => remove([...checked]))
+              : undefined
+          }
+          busy={actingOnTicked.busy}
         />
       ) : null}
       <ContextMenu>

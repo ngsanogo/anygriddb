@@ -2023,7 +2023,8 @@ test("an administrator allows scripts, and an automation runs one", async ({
     ).toBeHidden();
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(page).toHaveURL(/\/automations\/[0-9a-f-]{36}$/);
-    await dialog.getByRole("button", { name: "Run now: Stamp" }).click();
+    // Clicked twice in a row, it runs once: its log holds one run.
+    await dialog.getByRole("button", { name: "Run now: Stamp" }).dblclick();
     await expect(page.getByText("The automation ran")).toBeVisible();
     await dialog.getByRole("link", { name: "Runs" }).click();
     await expect(dialog.getByText("Succeeded")).toBeVisible();
