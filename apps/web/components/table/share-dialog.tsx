@@ -6,6 +6,7 @@ import {
   Input,
   Label,
   Loading,
+  notice,
   Select,
   SkeletonRows,
 } from "@anygriddb/ui";
@@ -77,10 +78,7 @@ export function ShareDialog({
         }
       >
         {links === "off" ? (
-          <p
-            role="status"
-            className="rounded-md border border-warning/40 bg-warning-surface p-2 text-sm"
-          >
+          <p role="status" className={notice()}>
             {t`An administrator turned public links off on this instance. Links made before no longer open.`}
           </p>
         ) : null}

@@ -5,6 +5,7 @@ import {
   Input,
   Label,
   Loading,
+  notice,
   Select,
   SkeletonRows,
   Textarea,
@@ -188,11 +189,7 @@ export function BaseSettings({ baseId }: { baseId: string }) {
         {manageMembers ? (
           <>
             {(openAccess.data ?? []).map((open) => (
-              <p
-                key={open.userId}
-                role="status"
-                className="mb-2 rounded-sm border border-warning/40 bg-warning-surface px-3 py-2 text-sm"
-              >
+              <p key={open.userId} role="status" className={notice("mb-2")}>
                 {t`${{ name: open.displayName }}, an administrator, is not a member and can read this base until ${{ until: when.clock(open.expiresAt) }}, without changing anything. Their reason: ${{ reason: open.reason }}`}
               </p>
             ))}

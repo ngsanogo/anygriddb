@@ -7,6 +7,7 @@ import {
   Label,
   ListPicker,
   Loading,
+  notice,
   SkeletonText,
   Textarea,
 } from "@anygriddb/ui";
@@ -158,7 +159,7 @@ function HandoffForm({
           </p>
           {kept > 0 ? (
             <>
-              <p className="rounded-sm border border-warning/40 bg-warning-surface px-3 py-2">
+              <p className={notice()}>
                 {t`These stay with ${name}: ${{ successor: successor.displayName }} has no role to manage their tables. They stop working when ${name}'s account is disabled. Give ${{ successor: successor.displayName }} a role on those bases, then hand over again.`}
               </p>
               <Made title={t`Automations`} items={result.automations.kept} />

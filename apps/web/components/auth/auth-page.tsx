@@ -1,5 +1,5 @@
 import type { SignOnRefusal } from "@anygriddb/core";
-import { Button, Input, Label, Loading, Skeleton } from "@anygriddb/ui";
+import { Button, Input, Label, Loading, notice, Skeleton } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Mail } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -548,10 +548,7 @@ export function AuthPage({
             {mode === "login" ? t`Sign in` : t`Create an account`}
           </h1>
           {instance.data?.maintenance ? (
-            <p
-              role="status"
-              className="rounded-md border border-warning/40 bg-warning-surface p-2 text-xs"
-            >
+            <p role="status" className={notice("text-xs")}>
               {t`The instance is under maintenance: only administrators can sign in for now.`}
               {instance.data.banner ? (
                 <span className="mt-1 block whitespace-pre-line">
@@ -569,10 +566,7 @@ export function AuthPage({
               <Skeleton className="h-9" />
             </Loading>
           ) : view !== "form" ? (
-            <p
-              role="status"
-              className="rounded-md border border-warning/40 bg-warning-surface p-2 text-sm"
-            >
+            <p role="status" className={notice()}>
               {view === "closed"
                 ? t`Sign-up is closed on this instance. Ask an administrator for access.`
                 : view === "sso-only"
@@ -662,7 +656,7 @@ export function AuthPage({
                 </button>
               ) : null}
               {mode === "signup" && policy === "invite" ? (
-                <p className="rounded-md border border-warning/40 bg-warning-surface p-2 text-xs">
+                <p className={notice("text-xs")}>
                   {t`Sign-up is by invitation: use the address that received it.`}
                 </p>
               ) : null}

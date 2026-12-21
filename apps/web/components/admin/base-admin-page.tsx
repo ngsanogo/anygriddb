@@ -1,4 +1,10 @@
-import { Button, Loading, SkeletonSections, TableScroll } from "@anygriddb/ui";
+import {
+  Button,
+  Loading,
+  notice,
+  SkeletonSections,
+  TableScroll,
+} from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -89,7 +95,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
             : t`No activity recorded`}
         </p>
         {!base.hasLiveOwner ? (
-          <p className="mt-2 rounded-sm border border-warning/40 bg-warning-surface px-3 py-2 text-sm">
+          <p className={notice("mt-2")}>
             {t`No active account owns this base, itself or through a group: nobody can manage it. Give someone the owner role below.`}
           </p>
         ) : null}

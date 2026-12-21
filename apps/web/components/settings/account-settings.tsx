@@ -1,4 +1,11 @@
-import { Button, Input, Label, Loading, SkeletonRows } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  notice,
+  SkeletonRows,
+} from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, Trash2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -87,10 +94,7 @@ export function AccountSettings() {
       description={t`What only you can change. Rights on a base are set in that base.`}
     >
       {user.mfaRequired && !user.mfaEnrolled ? (
-        <p
-          role="alert"
-          className="mt-2 rounded-sm border border-warning/40 bg-warning-surface p-3 text-sm"
-        >
+        <p role="alert" className={notice("mt-2")}>
           {t`Your organization asks for a second factor on this account: set one up below to go on.`}
         </p>
       ) : null}
@@ -245,10 +249,7 @@ export function AccountSettings() {
               <Refusal text={needs.said} className="mt-0 basis-full" />
             </form>
           ) : (
-            <p
-              role="status"
-              className="rounded-md border border-warning/40 bg-warning-surface p-2 text-sm"
-            >
+            <p role="status" className={notice()}>
               {t`On this instance, only administrators create API tokens. The tokens below stop working while it is so.`}
             </p>
           )}

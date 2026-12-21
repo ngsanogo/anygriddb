@@ -36,6 +36,7 @@ export {
   type DateValue,
 } from "./date-picker";
 export { ListPicker, type PickerOption } from "./list-picker";
+export { notice } from "./notice";
 export { UiTextProvider } from "./text";
 export {
   ContextMenu,

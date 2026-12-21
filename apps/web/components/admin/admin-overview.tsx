@@ -1,4 +1,4 @@
-import { Button, Loading, SkeletonText } from "@anygriddb/ui";
+import { Button, Loading, notice, SkeletonText } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -90,10 +90,7 @@ export function AdminOverview() {
   ) => {
     if (count > 0) {
       cards.push(
-        <li
-          key={title}
-          className="flex flex-col gap-1 rounded-sm border border-warning/40 bg-warning-surface px-4 py-3"
-        >
+        <li key={title} className={notice("flex flex-col gap-1 px-4 py-3")}>
           <span className="text-sm font-medium">
             <span className="tabular-nums">{count}</span> {title}
           </span>
@@ -225,10 +222,7 @@ export function AdminOverview() {
       }
     };
     cards.push(
-      <li
-        key="release"
-        className="flex flex-col gap-1 rounded-sm border border-warning/40 bg-warning-surface px-4 py-3"
-      >
+      <li key="release" className={notice("flex flex-col gap-1 px-4 py-3")}>
         <span className="text-sm font-medium">
           {t`AnyGridDB ${{ latest: newer.latest }} is available`}
         </span>
