@@ -1,6 +1,7 @@
 import {
   Button,
   cn,
+  getLocalTimeZone,
   Input,
   Label,
   Loading,
@@ -8,7 +9,7 @@ import {
   SkeletonText,
   Spinner,
   Steps,
-  getLocalTimeZone,
+  textLink,
 } from "@anygriddb/ui";
 import { NAME_CHARS } from "@anygriddb/core";
 import { useQuery } from "@tanstack/react-query";
@@ -534,7 +535,7 @@ function NewBaseForm(props: {
   const backToStart = (
     <button
       type="button"
-      className="self-start text-sm text-primary underline-offset-2 hover:underline"
+      className={textLink("self-start text-sm")}
       onClick={() => choose("start")}
     >
       {t`Back to the starting points`}
@@ -698,21 +699,21 @@ function NewBaseForm(props: {
             <span>{t`Or import a base:`}</span>
             <button
               type="button"
-              className="text-primary underline-offset-2 hover:underline"
+              className={textLink()}
               onClick={() => choose("backup")}
             >
               {t`from a backup file`}
             </button>
             <button
               type="button"
-              className="text-primary underline-offset-2 hover:underline"
+              className={textLink()}
               onClick={() => choose("spreadsheet")}
             >
               {t`from a spreadsheet (.xlsx)`}
             </button>
             <button
               type="button"
-              className="text-primary underline-offset-2 hover:underline"
+              className={textLink()}
               onClick={() => choose("airtable")}
             >
               {t`from Airtable`}

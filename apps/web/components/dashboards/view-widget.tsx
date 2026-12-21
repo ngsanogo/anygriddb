@@ -1,5 +1,12 @@
 import { cellFormatter, cellText } from "@anygriddb/core";
-import { Button, cn, Loading, SkeletonRows, TableScroll } from "@anygriddb/ui";
+import {
+  Button,
+  cn,
+  Loading,
+  SkeletonRows,
+  TableScroll,
+  textLink,
+} from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
@@ -175,7 +182,9 @@ export function ViewWidget(props: {
                           <Link
                             {...open}
                             search={{ row: row.id }}
-                            className="block max-w-56 truncate py-0.5 font-medium text-primary underline"
+                            className={textLink(
+                              "block max-w-56 truncate py-0.5 font-medium",
+                            )}
                           >
                             {cellDisplay(value, column, locale, people) ||
                               `#${cellText(row.ag_seq)}`}
@@ -209,7 +218,7 @@ export function ViewWidget(props: {
             ? t`The first ${shown} of ${total} rows`
             : plural(rows.length, { one: "# row", other: "# rows" })}
         </span>
-        <Link {...open} className="py-1 text-primary underline">
+        <Link {...open} className={textLink("py-1")}>
           {t`Open view`}
         </Link>
       </p>

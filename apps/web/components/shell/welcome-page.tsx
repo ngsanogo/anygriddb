@@ -1,4 +1,4 @@
-import { cn } from "@anygriddb/ui";
+import { cn, textLink } from "@anygriddb/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Check,
@@ -135,7 +135,7 @@ export function WelcomePage() {
               <p className="mt-8 text-sm text-muted-foreground">
                 <button
                   type="button"
-                  className="text-primary underline-offset-2 hover:underline"
+                  className={textLink()}
                   onClick={() => setSkipped(true)}
                 >
                   {t`Skip for now`}
@@ -191,7 +191,7 @@ export function WelcomePage() {
               ) : null}
             </div>
             <p className="mt-8 text-sm">
-              <Link to="/" className="text-primary hover:underline">
+              <Link to="/" className={textLink()}>
                 {t`Go to the home page`}
               </Link>
             </p>

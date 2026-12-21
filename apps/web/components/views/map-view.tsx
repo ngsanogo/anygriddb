@@ -1,6 +1,6 @@
 import { decimalToNumber, parsePlace } from "@anygriddb/core";
 
-import { Button, cn, Tooltip } from "@anygriddb/ui";
+import { Button, cn, textLink, Tooltip } from "@anygriddb/ui";
 import {
   ArrowDown,
   ArrowLeft,
@@ -454,7 +454,7 @@ export function MapView(props: ViewProps) {
                   {title(row)}
                 </button>
                 <a
-                  className="flex min-h-6 items-center text-xs text-primary"
+                  className={textLink("flex min-h-6 items-center text-xs")}
                   href={`https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=12/${latitude}/${longitude}`}
                   target="_blank"
                   rel="noopener noreferrer"

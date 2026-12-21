@@ -6,6 +6,7 @@ import {
   notice,
   SkeletonRows,
   SkeletonText,
+  textLink,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, RefreshCw, XCircle } from "lucide-react";
@@ -615,7 +616,7 @@ function TlsCard() {
           </p>
           <div>
             <a
-              className="inline-flex items-center gap-1 font-medium text-primary underline"
+              className={textLink("inline-flex items-center gap-1 font-medium")}
               href="/tls/authority.crt"
               download
             >

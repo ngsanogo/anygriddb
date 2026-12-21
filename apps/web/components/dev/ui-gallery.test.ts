@@ -26,6 +26,7 @@ const NOT_DRAWN = new Set([
   "sectionHeading",
   "toCalendarDate",
   "toZoned",
+  "textLink",
   "useCommandSearch",
   "useDrag",
   "useDrop",

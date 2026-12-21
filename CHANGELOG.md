@@ -10,6 +10,12 @@ first.
 
 ### Fixed
 
+- What reads as a link is underlined, at rest and not only under the pointer
+  (signing in, creating an account, the jobs' actions, a new base's other
+  ways in, the notices' links), so it is told from the text around it by more
+  than its colour. A button drawn as an icon keeps its size in a narrow row,
+  where a phone squeezed it below a finger's target, and the name of a field
+  an automation sets breaks instead of being cut.
 - A table wider than its place shades the side it hides, so a column out of
   sight is no longer missing without a sign (Administration's lists, a table
   in a dashboard, the screens' other tables). A colour, a tag or a date in a

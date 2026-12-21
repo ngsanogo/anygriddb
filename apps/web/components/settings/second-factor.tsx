@@ -1,5 +1,12 @@
 import { instanceCallers } from "@anygriddb/core";
-import { Button, Input, Label, Loading, SkeletonText } from "@anygriddb/ui";
+import {
+  Button,
+  Input,
+  Label,
+  Loading,
+  SkeletonText,
+  textLink,
+} from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Copy,
@@ -489,10 +496,7 @@ export function SecondFactorSetup({
                     <Copy className="h-4 w-4" aria-hidden />
                   </Button>
                 </div>
-                <a
-                  href={secret.url}
-                  className="self-start text-primary underline-offset-2 hover:underline"
-                >
+                <a href={secret.url} className={textLink("self-start")}>
                   {t`On this phone? Open it in your authenticator app.`}
                 </a>
               </div>

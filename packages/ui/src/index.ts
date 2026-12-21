@@ -14,6 +14,7 @@ export { Checkbox, Input, Label, Select, Textarea } from "./input";
 export { ReadOnly, useReadOnly } from "./read-only";
 export { Steps } from "./steps";
 export { TableScroll } from "./table-scroll";
+export { textLink } from "./text-link";
 export {
   Loading,
   Skeleton,

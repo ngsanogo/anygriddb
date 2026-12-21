@@ -1,4 +1,4 @@
-import { Button, listHeading, notice } from "@anygriddb/ui";
+import { Button, listHeading, notice, textLink } from "@anygriddb/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, ShieldAlert, Table2 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -112,7 +112,7 @@ function ForYou() {
       {more > 0 ? (
         <button
           type="button"
-          className="mt-2 text-xs text-primary hover:underline"
+          className={textLink("mt-2 text-xs")}
           onClick={() => openNotifications()}
         >
           {plural(more, {
@@ -356,7 +356,9 @@ export function HomePage() {
               <Link
                 to="/w/$workspaceId"
                 params={{ workspaceId: group.id }}
-                className="mt-2 inline-flex min-h-6 items-center text-sm text-primary underline"
+                className={textLink(
+                  "mt-2 inline-flex min-h-6 items-center text-sm",
+                )}
               >
                 {t`Open the workspace`}
               </Link>

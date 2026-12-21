@@ -1,5 +1,5 @@
 import type { ActivityEvent } from "@anygriddb/core";
-import { Avatar, Button, Loading, SkeletonRows } from "@anygriddb/ui";
+import { Avatar, Button, Loading, SkeletonRows, textLink } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -167,7 +167,7 @@ export function BaseActivity({ baseId }: { baseId: string }) {
                   to="/b/$baseId/t/$tableId/{-$viewId}"
                   params={{ baseId, tableId: event.tableId }}
                   search={{ row: event.rowId }}
-                  className="shrink-0 text-xs text-primary underline-offset-2 hover:underline"
+                  className={textLink("shrink-0 text-xs")}
                   aria-label={t`Open “${{ row: event.row }}”`}
                 >
                   {t`Open`}

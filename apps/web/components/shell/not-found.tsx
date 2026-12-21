@@ -1,3 +1,4 @@
+import { textLink } from "@anygriddb/ui";
 import { Link } from "@tanstack/react-router";
 import { useLingui } from "@lingui/react/macro";
 import { AuthFrame } from "../auth/auth-frame";
@@ -15,10 +16,7 @@ export function NotFound() {
       <p className="mb-6 text-sm text-muted-foreground">
         {t`No page has this address. It may have been mistyped, or the page may have moved.`}
       </p>
-      <Link
-        to="/"
-        className="text-sm text-primary underline underline-offset-2"
-      >
+      <Link to="/" className={textLink("text-sm")}>
         {t`Back to home`}
       </Link>
     </AuthFrame>

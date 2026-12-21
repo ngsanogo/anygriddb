@@ -3,7 +3,14 @@
  * provider's fields, and what it follows (events, or schedules).
  */
 import { INSTANCE_EVENT_TYPES, type InstanceEventType } from "@anygriddb/core";
-import { Button, Checkbox, Input, Label, Select } from "@anygriddb/ui";
+import {
+  Button,
+  Checkbox,
+  Input,
+  Label,
+  Select,
+  textLink,
+} from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type SubmitEvent } from "react";
@@ -116,7 +123,7 @@ export function IntegrationForm(props: {
           <p className="text-xs text-muted-foreground">
             {providerHelp(provider.id)}{" "}
             <a
-              className="text-primary underline"
+              className={textLink()}
               href={provider.docsUrl}
               target="_blank"
               rel="noreferrer noopener"
