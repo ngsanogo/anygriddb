@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Security
+
+- **A row is signed only by the step of its circuit, with the proof that
+  step asks.** A second way to sign, which the app no longer used, asked a
+  password alone: an account with no password (one its identity provider or
+  a passkey signs in) signed there by its recent sign-in, where the step
+  asked a code of its authenticator. Every version before this one did so.
+  Instances whose circuits ask no second factor to sign were not concerned.
+
 ### Added
 
 - Two series on `/metrics`: `anygriddb_sso_unavailable_total`, sign-ons the

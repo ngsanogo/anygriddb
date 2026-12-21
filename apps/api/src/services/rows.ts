@@ -61,7 +61,6 @@ import {
   REFUSED_SOURCE,
   rowsInScope,
   setRowStatus,
-  signRow,
   updateRows as updateRowRecords,
   visibleFields,
   type KeptOrder,
@@ -1510,54 +1509,6 @@ export async function changeStatus(
     depth: meta.depth ?? 0,
   });
   await announceRows(deps, scope.table.id, "update", [rowId], []);
-}
-
-/**
- * Signs a locked row. The signer types their password again: a signature
- * stands for the person, not for whoever holds their session.
- */
-export async function signRowAs(
-  deps: RowServiceDeps,
-  scope: RowScope & { role?: AuditRole },
-  input: { rowId: string; password: string; meaning: string },
-  meta: WriteMeta,
-): Promise<void> {
-  if (!isExternal(scope) && !UUID.test(input.rowId)) {
-    throw new AppError("invalid_row_id");
-  }
-  await assertRowsInScope(
-    deps.db,
-    scope.engine,
-    [input.rowId],
-    "rows.transition",
-  );
-  await proveSigned(deps, scope.actorId, "password", {
-    password: input.password,
-  });
-  if (isExternal(scope)) {
-    await transitionExternalRow(deps.db, {
-      userId: scope.actorId,
-      role: scope.role ?? "owner",
-      table: scope.table,
-      rowId: input.rowId,
-      transitionKey: "sign",
-      meaning: input.meaning,
-      source: meta.source,
-      depth: meta.depth ?? 0,
-    });
-    await announceRows(deps, scope.table.id, "update", [input.rowId], []);
-    return;
-  }
-  await signRow(deps.db, {
-    userId: scope.actorId,
-    table: scope.table,
-    rowId: input.rowId,
-    meaning: input.meaning,
-    source: meta.source,
-    depth: meta.depth ?? 0,
-    role: scope.role ?? "owner",
-  });
-  await announceRows(deps, scope.table.id, "update", [input.rowId], []);
 }
 
 /**

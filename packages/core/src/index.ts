@@ -586,7 +586,6 @@ export {
   setLinksInputSchema,
   setPrimaryColumnInputSchema,
   setStatusInputSchema,
-  signRowInputSchema,
   trashInputSchema,
   updateBaseInputSchema,
   updateTeamInputSchema,

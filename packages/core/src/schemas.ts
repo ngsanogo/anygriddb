@@ -526,13 +526,6 @@ export const setStatusInputSchema = z.object({
   status: z.enum(["submitted", "locked", "draft"]),
 });
 
-export const signRowInputSchema = z.object({
-  tableId: z.uuid(),
-  rowId: rowIdSchema,
-  meaning: z.string().trim().min(1).max(500),
-  password: z.string().min(12).max(128),
-});
-
 /** Take a named transition on the table's status circuit (ADR 0124). */
 export const transitionRowInputSchema = z.object({
   tableId: z.uuid(),

@@ -146,9 +146,13 @@ describe("proofs of a signed-in person", () => {
     await asks("password");
     const rowId = await lockedRow();
     const sign = (password: string) =>
-      person
-        .call()
-        .rows.sign({ tableId, rowId, password, meaning: "Approved" });
+      person.call().rows.transition({
+        tableId,
+        rowId,
+        transitionKey: "sign",
+        password,
+        meaning: "Approved",
+      });
     await giveUp(() => sign(WRONG));
     expect(await errorCode(sign(PASSWORD))).toBe("account_locked");
   });

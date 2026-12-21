@@ -474,9 +474,7 @@ describe("the steps of a table's circuit", () => {
     await step(owner, tableId, kept, "lock");
     expect(
       await errorCode(
-        narrowed.call().rows.sign({
-          tableId,
-          rowId: kept,
+        step(narrowed, tableId, kept, "sign", {
           meaning: "Approved",
           password: PASSWORD,
         }),
@@ -499,9 +497,7 @@ describe("the steps of a table's circuit", () => {
       );
       expect(
         await errorCode(
-          who.call().rows.sign({
-            tableId,
-            rowId: "not-a-row",
+          step(who, tableId, "not-a-row", "sign", {
             meaning: "Approved",
             password: PASSWORD,
           }),
@@ -515,9 +511,7 @@ describe("the steps of a table's circuit", () => {
       .call()
       .rows.setStatus({ tableId, rowId: mine, status: "submitted" });
     await step(narrowed, tableId, next, "submit");
-    await owner.call().rows.sign({
-      tableId,
-      rowId: kept,
+    await step(owner, tableId, kept, "sign", {
       meaning: "Approved",
       password: PASSWORD,
     });
@@ -653,6 +647,46 @@ describe("the steps of a table's circuit", () => {
     await step(owner, tableId, row, "sign", {
       meaning: "Verified",
       factorCode: nextTotp(ownerTotp),
+    });
+    expect(await statusOf(tableId, row)).toBe("signed");
+  });
+
+  it("asks its code of an account with no password where the step asks a second factor", async () => {
+    const tableId = await newTable("Signed by code");
+    await ask(tableId, "sign", { signature: "step_up" });
+    const row = await addRow(tableId, "A");
+    const provided = browser();
+    const userId = await signUpProved(provided, db, {
+      email: `provided-${suffix}@example.org`,
+      displayName: "provided",
+      password: PASSWORD,
+    });
+    const code = await enrollTotp(provided);
+    await joinBase(db, { baseId, userId, role: "owner" });
+    // Signed in by its identity provider since: nothing to type but its
+    // authenticator's code, and a sign-in of a moment ago.
+    await ownerDb
+      .deleteFrom("passwordHashes")
+      .where("userId", "=", userId)
+      .execute();
+    await step(editor, tableId, row, "submit");
+    await step(owner, tableId, row, "lock");
+    // Its recent sign-in stands for nothing typed, and what it types is
+    // not looked at: only the code signs.
+    for (const proof of [{}, { password: "anything at all" }]) {
+      expect(
+        await errorCode(
+          step(provided, tableId, row, "sign", {
+            meaning: "Verified",
+            ...proof,
+          }),
+        ),
+      ).toBe("invalid_credentials");
+    }
+    expect(await statusOf(tableId, row)).toBe("locked");
+    await step(provided, tableId, row, "sign", {
+      meaning: "Verified",
+      factorCode: nextTotp(code),
     });
     expect(await statusOf(tableId, row)).toBe("signed");
   });
