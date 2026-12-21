@@ -13,6 +13,8 @@ import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import {
+  ActionsCell,
+  ActionsHead,
   adminCell,
   AdminPager,
   AdminTable,
@@ -126,9 +128,7 @@ export function SessionsTab() {
                 {columns.header("account", t`Account`, adminCell())}
                 {columns.header("signedIn", t`Signed in`, adminCell())}
                 {columns.header("ends", t`Ends if idle`, adminCell())}
-                <th className={adminCell()}>
-                  <span className="sr-only">{t`Actions`}</span>
-                </th>
+                <ActionsHead />
               </tr>
             </AdminTableHead>
             <tbody>
@@ -153,7 +153,7 @@ export function SessionsTab() {
                   <td className={adminCell("text-xs")}>
                     {date(session.expiresAt)}
                   </td>
-                  <td className={adminCell("text-right")}>
+                  <ActionsCell>
                     {session.mine ? (
                       <span className="text-xs text-muted-foreground">
                         {t`You`}
@@ -180,7 +180,7 @@ export function SessionsTab() {
                         {t({ message: "End", context: "a session" })}
                       </Button>
                     )}
-                  </td>
+                  </ActionsCell>
                 </tr>
               ))}
             </tbody>

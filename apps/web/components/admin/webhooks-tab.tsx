@@ -10,6 +10,8 @@ import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import {
+  ActionsCell,
+  ActionsHead,
   adminCell,
   AdminPager,
   AdminTable,
@@ -106,9 +108,7 @@ export function WebhooksTab() {
                         kind === "webhook" ? t`Sends to` : t`Last run`,
                         head,
                       )}
-                      <th className={head}>
-                        <span className="sr-only">{t`Actions`}</span>
-                      </th>
+                      <ActionsHead />
                     </tr>
                   </AdminTableHead>
                   <tbody>
@@ -147,7 +147,7 @@ export function WebhooksTab() {
                               ? date(hook.lastRunAt)
                               : t`Never`}
                         </td>
-                        <td className={adminCell("text-right")}>
+                        <ActionsCell>
                           {hook.on ? (
                             <Button
                               size="sm"
@@ -157,7 +157,7 @@ export function WebhooksTab() {
                               {t`Switch off`}
                             </Button>
                           ) : null}
-                        </td>
+                        </ActionsCell>
                       </tr>
                     ))}
                   </tbody>

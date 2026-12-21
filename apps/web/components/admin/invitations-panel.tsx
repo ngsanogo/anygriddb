@@ -13,6 +13,8 @@ import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import {
+  ActionsCell,
+  ActionsHead,
   adminCell,
   AdminPager,
   AdminTable,
@@ -94,9 +96,7 @@ export function InvitationsPanel() {
                   {columns.header("role", t`Role`, adminCell())}
                   {columns.header("by", t`Invited by`, adminCell())}
                   {columns.header("expires", t`Expires`, adminCell())}
-                  <th className={adminCell()}>
-                    <span className="sr-only">{t`Actions`}</span>
-                  </th>
+                  <ActionsHead />
                 </tr>
               </AdminTableHead>
               <tbody>
@@ -111,7 +111,7 @@ export function InvitationsPanel() {
                     <td className={adminCell("whitespace-nowrap")}>
                       {date(invitation.expiresAt)}
                     </td>
-                    <td className={adminCell("text-right")}>
+                    <ActionsCell>
                       <div className="flex justify-end gap-1">
                         <Button
                           size="sm"
@@ -156,7 +156,7 @@ export function InvitationsPanel() {
                           {t`Withdraw`}
                         </Button>
                       </div>
-                    </td>
+                    </ActionsCell>
                   </tr>
                 ))}
               </tbody>

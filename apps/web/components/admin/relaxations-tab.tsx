@@ -8,7 +8,13 @@ import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
-import { adminCell, AdminTable, AdminTableHead } from "./admin-list";
+import {
+  ActionsCell,
+  ActionsHead,
+  adminCell,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 
 type Relaxation = RouterOutputs["admin"]["relaxations"]["list"][number];
 
@@ -82,9 +88,7 @@ export function RelaxationsPage() {
               <th className={adminCell("text-left")}>{t`Relaxed for`}</th>
               <th className={adminCell("text-left")}>{t`Relaxed by`}</th>
               <th className={adminCell("text-left")}>{t`Since`}</th>
-              <th className={adminCell("text-right")}>
-                <span className="sr-only">{t`Actions`}</span>
-              </th>
+              <ActionsHead />
             </tr>
           </AdminTableHead>
           <tbody>
@@ -118,7 +122,7 @@ export function RelaxationsPage() {
                 <td className={adminCell("tabular-nums")}>
                   {when.instant(relaxation.enabledAt)}
                 </td>
-                <td className={adminCell("text-right whitespace-nowrap")}>
+                <ActionsCell>
                   <Button
                     size="xs"
                     variant="outline"
@@ -126,7 +130,7 @@ export function RelaxationsPage() {
                   >
                     {t`Return to strict`}
                   </Button>
-                </td>
+                </ActionsCell>
               </tr>
             ))}
           </tbody>

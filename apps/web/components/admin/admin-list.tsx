@@ -128,7 +128,11 @@ export function ActionsHead() {
 
 /** A row's actions, in view wherever the other columns are scrolled. */
 export function ActionsCell({ children }: { children: ReactNode }) {
-  return <td className={cn(STAYS, "bg-background")}>{children}</td>;
+  return (
+    <td className={cn(STAYS, "bg-background text-right whitespace-nowrap")}>
+      {children}
+    </td>
+  );
 }
 
 /**

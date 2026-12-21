@@ -32,6 +32,8 @@ import { RuledSection } from "../shell/notebook-page";
 import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import {
+  ActionsCell,
+  ActionsHead,
   adminCell,
   AdminPager,
   AdminTable,
@@ -370,9 +372,7 @@ export function SupportTab() {
                 {jobSort.header("kind", t`Kind`, adminCell())}
                 {jobSort.header("table", t`Table`, adminCell())}
                 {jobSort.header("status", t`Status`, adminCell())}
-                <th className={adminCell()}>
-                  <span className="sr-only">{t`Actions`}</span>
-                </th>
+                <ActionsHead />
               </tr>
             </AdminTableHead>
             <tbody>
@@ -410,7 +410,7 @@ export function SupportTab() {
                       </span>
                     ) : null}
                   </td>
-                  <td className={adminCell("text-right")}>
+                  <ActionsCell>
                     {job.status === "queued" || job.status === "running" ? (
                       <Button
                         size="sm"
@@ -424,7 +424,7 @@ export function SupportTab() {
                         {t`Cancel`}
                       </Button>
                     ) : null}
-                  </td>
+                  </ActionsCell>
                 </tr>
               ))}
             </tbody>
@@ -485,9 +485,7 @@ export function SupportTab() {
                   {deliverySort.header("event", t`Event`, adminCell())}
                   {deliverySort.header("attempts", t`Attempts`, adminCell())}
                   {deliverySort.header("error", t`Error`, adminCell())}
-                  <th className={adminCell()}>
-                    <span className="sr-only">{t`Actions`}</span>
-                  </th>
+                  <ActionsHead />
                 </tr>
               </AdminTableHead>
               <tbody>
@@ -516,7 +514,7 @@ export function SupportTab() {
                     <td className={adminCell()}>
                       {delivery.error ? errorText(delivery.error) : "—"}
                     </td>
-                    <td className={adminCell("text-right")}>
+                    <ActionsCell>
                       {delivery.retryable ? (
                         <Button
                           size="sm"
@@ -534,7 +532,7 @@ export function SupportTab() {
                           {t`Try again`}
                         </Button>
                       ) : null}
-                    </td>
+                    </ActionsCell>
                   </tr>
                 ))}
               </tbody>

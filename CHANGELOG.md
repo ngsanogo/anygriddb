@@ -17,7 +17,10 @@ first.
 - Administration's tables are drawn alike: one room for every cell, so a
   page of tokens or of logs reads like the list of accounts, and each header
   stands over its column; their header is a sheet's, as in the grid, with its
-  stronger rule. The instance's health lists its sources' load in the same
+  stronger rule. Each table keeps its row's actions in view when it scrolls
+  sideways, as the accounts' did, and the tokens of the API and of
+  provisioning are one list, which says when each was made on both pages.
+  The instance's health lists its sources' load in the same
   table, and the support page draws its jobs, its failed deliveries and the
   accounts to choose once they are read, not an empty frame over their wait.
   Under a system's contrast theme, the side a table hides is marked by a

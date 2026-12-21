@@ -5,26 +5,20 @@ import {
   Label,
   Loading,
   SkeletonRows,
-  TableScroll,
 } from "@anygriddb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
-import { Copy, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useCopy } from "../../lib/clipboard";
 import { useErrorText } from "../../lib/errors";
 import { useNeeds } from "../../lib/form-needs";
 import { useSubmitGuard } from "../../lib/submit-guard";
 import { trpc, useTRPC } from "../../lib/trpc";
-import { sortRows } from "../../lib/sort-rows";
-import { useWhen } from "../../lib/i18n";
-import { useColumnSort } from "../sort-header";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
-import { adminCell, AdminTableHead } from "./admin-list";
 import { CopyField } from "./copy-field";
+import { TokenList } from "./token-list";
 
 const SCOPES = ["accounts", "invitations", "settings"] as const;
 type Scope = (typeof SCOPES)[number];
@@ -37,8 +31,6 @@ type Scope = (typeof SCOPES)[number];
  */
 export function ApiTokensTab() {
   const { t } = useLingui();
-  const date = useWhen().instant;
-  const copy = useCopy();
   const errorText = useErrorText();
   const api = useTRPC();
   const queryClient = useQueryClient();
@@ -54,7 +46,6 @@ export function ApiTokensTab() {
   const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(
     null,
   );
-  const columns = useColumnSort<"name" | "may" | "by" | "expires" | "used">();
   const scopeLabels: Record<Scope, { label: string; hint: string }> = {
     accounts: {
       label: t`Accounts`,
@@ -85,20 +76,6 @@ export function ApiTokensTab() {
       </Loading>
     );
   const { url, tokens: listedTokens } = listed.data;
-  const tokens = sortRows(
-    listedTokens,
-    columns.sort,
-    (token, key) => {
-      if (key === "name") return token.name;
-      if (key === "may") {
-        return token.scopes.map((scope) => scopeLabels[scope].label).join(", ");
-      }
-      if (key === "by") return token.createdBy;
-      if (key === "expires") return token.expiresAt;
-      return token.lastUsedAt;
-    },
-    (token) => token.id,
-  );
   const document = `${url}/openapi.json`;
   return (
     <div className="flex max-w-3xl flex-col gap-4 text-sm">
@@ -130,98 +107,18 @@ export function ApiTokensTab() {
         title={t`Tokens`}
         description={t`A token acts with the rights of the administrator who made it, and stops working if they are no longer an administrator.`}
       >
-        {fresh ? (
-          <div className="flex flex-col gap-2 rounded-md border border-primary/40 bg-primary/5 p-3">
-            <p>{t`Copy this token now: it will not be shown again.`}</p>
-            <div className="flex gap-2">
-              <Input
-                readOnly
-                aria-label={t`New token`}
-                value={fresh}
-                onFocus={(event) => event.target.select()}
-              />
-              <Button
-                size="icon"
-                variant="outline"
-                aria-label={t`Copy the token`}
-                onClick={() => copy(fresh, t`Token copied`)}
-              >
-                <Copy className="h-4 w-4" aria-hidden />
-              </Button>
-            </div>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="self-start"
-              onClick={() => setFresh(null)}
-            >
-              {t`It's copied`}
-            </Button>
-          </div>
-        ) : null}
-        {tokens.length > 0 ? (
-          <TableScroll label={t`Tokens`}>
-            <table className="w-full text-left">
-              <AdminTableHead>
-                <tr>
-                  {columns.header("name", t`Name`, adminCell())}
-                  {columns.header("may", t`May`, adminCell())}
-                  {columns.header("by", t`Created by`, adminCell())}
-                  {columns.header("expires", t`Expires`, adminCell())}
-                  {columns.header("used", t`Last used`, adminCell())}
-                  <th scope="col" className={adminCell()}>
-                    <span className="sr-only">{t`Actions`}</span>
-                  </th>
-                </tr>
-              </AdminTableHead>
-              <tbody>
-                {tokens.map((token) => (
-                  <tr key={token.id} className="border-t border-border">
-                    <td className={adminCell("font-medium")}>{token.name}</td>
-                    <td className={adminCell()}>
-                      {token.scopes
-                        .map((scope) => scopeLabels[scope].label)
-                        .join(", ")}
-                    </td>
-                    <td className={adminCell()}>
-                      {token.createdBy}
-                      {token.active ? null : (
-                        <span className="ml-1 text-xs text-danger">
-                          {t`(inactive: no longer an administrator)`}
-                        </span>
-                      )}
-                    </td>
-                    <td className={adminCell("text-xs")}>
-                      {date(token.expiresAt)}
-                      {new Date(token.expiresAt) <= new Date() ? (
-                        <span className="ml-1 text-danger">{t`(expired)`}</span>
-                      ) : null}
-                    </td>
-                    <td className={adminCell("text-xs")}>
-                      {date(token.lastUsedAt)}
-                    </td>
-                    <td className={adminCell("text-right")}>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={t`Revoke the token ${{ name: token.name }}`}
-                        onClick={() =>
-                          setRevoking({ id: token.id, name: token.name })
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
-        ) : (
-          <p className="text-muted-foreground">
-            {t`No token yet. Make one below, for what your script has to do and nothing more.`}
-          </p>
-        )}
+        <TokenList
+          tokens={listedTokens}
+          fresh={fresh}
+          onFreshSeen={() => setFresh(null)}
+          more={{
+            label: t`May`,
+            value: (token) =>
+              token.scopes.map((scope) => scopeLabels[scope].label).join(", "),
+          }}
+          empty={t`No token yet. Make one below, for what your script has to do and nothing more.`}
+          onRevoke={(token) => setRevoking({ id: token.id, name: token.name })}
+        />
         <form
           className="flex flex-col gap-3"
           noValidate

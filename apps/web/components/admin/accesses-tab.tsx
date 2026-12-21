@@ -10,6 +10,8 @@ import { useColumnSort } from "../sort-header";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import {
+  ActionsCell,
+  ActionsHead,
   adminCell,
   AdminPager,
   AdminTable,
@@ -103,9 +105,7 @@ export function AccessesTab() {
                 {columns.header("author", t`Made by`, adminCell())}
                 {columns.header("created", t`Created`, adminCell())}
                 {columns.header("state", t`State`, adminCell())}
-                <th className={adminCell()}>
-                  <span className="sr-only">{t`Actions`}</span>
-                </th>
+                <ActionsHead />
               </tr>
             </AdminTableHead>
             <tbody>
@@ -152,7 +152,7 @@ export function AccessesTab() {
                   >
                     {stateLabel(access)}
                   </td>
-                  <td className={adminCell("text-right")}>
+                  <ActionsCell>
                     {access.state === "revoked" ? null : (
                       <Button
                         size="sm"
@@ -163,7 +163,7 @@ export function AccessesTab() {
                         {t`Revoke`}
                       </Button>
                     )}
-                  </td>
+                  </ActionsCell>
                 </tr>
               ))}
             </tbody>
