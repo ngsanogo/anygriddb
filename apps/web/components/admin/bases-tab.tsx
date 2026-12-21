@@ -1,5 +1,12 @@
 import type { AdminListSort } from "@anygriddb/core";
-import { Button, Checkbox, Input, Loading, SkeletonRows } from "@anygriddb/ui";
+import {
+  Button,
+  Checkbox,
+  Input,
+  Loading,
+  partHeading,
+  SkeletonRows,
+} from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -205,7 +212,7 @@ export function BasesTab(props: {
       ) : null}
       {trashItems.length > 0 ? (
         <section aria-label={t`Deleted bases`} className="mt-6">
-          <h3 className="text-sm font-semibold">{t`Deleted bases`}</h3>
+          <h3 className={partHeading()}>{t`Deleted bases`}</h3>
           <p className="mt-1 text-xs text-muted-foreground">
             {t`They stay for ${{ days }} days with their data, then are deleted permanently.`}
           </p>

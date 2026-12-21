@@ -1,7 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
 import { grants } from "../../lib/types";
 import { useCatalog } from "../../lib/session";
 import { useTRPC } from "../../lib/trpc";
@@ -11,6 +10,7 @@ import { AutomationsPage } from "./automations-page";
 import { CircuitPage } from "./circuit-editor";
 import { ImportPage, type ImportStep } from "./import-page";
 import { TablePage, useTableFrame } from "./table-page";
+import { BackLink } from "../shell/back-link";
 
 /** A table's automations, at `/b/…/t/…/automations`. */
 export function TableAutomations(props: {
@@ -109,14 +109,9 @@ export function BaseImport(props: { baseId: string; step?: ImportStep }) {
   const base = catalog.data?.find((item) => item.id === props.baseId);
   if (!base) return null;
   const back = (
-    <Link
-      to="/b/$baseId"
-      params={{ baseId: base.id }}
-      className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeft className="h-4 w-4" aria-hidden />
+    <BackLink to="/b/$baseId" params={{ baseId: base.id }}>
       {base.name}
-    </Link>
+    </BackLink>
   );
   return (
     <div className="flex-1 overflow-y-auto">

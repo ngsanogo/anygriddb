@@ -1,5 +1,5 @@
 import { ownValue } from "@anygriddb/core";
-import { Button, Label, Textarea } from "@anygriddb/ui";
+import { Button, Label, partHeading, Textarea } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -93,10 +93,7 @@ export function AccountAttributes(props: {
       aria-labelledby="account-attributes"
     >
       {leave.guard}
-      <h3
-        id="account-attributes"
-        className="text-xs font-medium text-muted-foreground"
-      >
+      <h3 id="account-attributes" className={partHeading()}>
         {t`Attributes`}
       </h3>
       <p className="text-xs text-muted-foreground">

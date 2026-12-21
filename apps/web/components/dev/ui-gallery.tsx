@@ -24,6 +24,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
   DatePicker,
+  type DateValue,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -37,18 +38,22 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  entityHeading,
   Input,
   Kbd,
   Label,
+  listHeading,
   ListPicker,
   Loading,
   notice,
   OptionBadge,
   parseDate,
+  partHeading,
   Popover,
   PopoverContent,
   PopoverTrigger,
   ReadOnly,
+  sectionHeading,
   Select,
   Sheet,
   Skeleton,
@@ -60,7 +65,6 @@ import {
   TableScroll,
   Textarea,
   Tooltip,
-  type DateValue,
 } from "@anygriddb/ui";
 import { Copy, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -609,6 +613,19 @@ export function UiGallery() {
           </div>
         </Section>
 
+        <Section
+          title="Headings"
+          note="A heading is drawn by its role, whatever its level: a section of a page, a part of it, an entity's name (it breaks, never cut), the label ruled over one of the index's lists."
+        >
+          <div className="flex flex-col gap-3">
+            <h3 className={sectionHeading()}>A section of a page</h3>
+            <h4 className={partHeading()}>A part of a section</h4>
+            <h3 className={entityHeading()}>
+              An entity's name, such as Northwind's quarterly forecast
+            </h3>
+            <h3 className={listHeading()}>Recently opened</h3>
+          </div>
+        </Section>
         <Section
           title="Notices"
           note="What a page warns of, alike everywhere: the warning's surface and its border, not its text's colour alone. A place changes only what it needs, such as a smaller text under a form."

@@ -1,8 +1,6 @@
 import type { Locale } from "@anygriddb/core";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
 import { createContext, use, type ReactNode } from "react";
 import { useLocale } from "../../lib/i18n";
 import { useCatalog } from "../../lib/session";
@@ -18,6 +16,7 @@ import { EmptyState, NotebookPage } from "../shell/notebook-page";
 import { NotShared } from "../shell/not-shared";
 import { fieldTakesChanges } from "./cell-lets";
 import { tableRights } from "./table-rights";
+import { BackLink } from "../shell/back-link";
 
 /** What a page of a table that is not one of its views reads of it. */
 export type TableFrame = {
@@ -77,14 +76,12 @@ export function TablePage(props: {
     sorted: false,
   });
   const back = (
-    <Link
+    <BackLink
       to="/b/$baseId/t/$tableId/{-$viewId}"
       params={{ baseId: props.baseId, tableId: props.tableId }}
-      className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
     >
-      <ArrowLeft className="h-4 w-4" aria-hidden />
       {table.name}
-    </Link>
+    </BackLink>
   );
   const frame: TableFrame = {
     baseId: props.baseId,

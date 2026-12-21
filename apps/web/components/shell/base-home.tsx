@@ -1,4 +1,4 @@
-import { Button } from "@anygriddb/ui";
+import { Button, listHeading } from "@anygriddb/ui";
 import {
   Code2,
   FileUp,
@@ -117,9 +117,7 @@ export function BaseHome({ baseId }: { baseId: string }) {
 
       {recentHere.length > 0 ? (
         <section aria-label={t`Recently opened`} className="mt-2">
-          <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
-            {t`Recently opened`}
-          </h2>
+          <h2 className={listHeading()}>{t`Recently opened`}</h2>
           <ul>
             {recentHere.map(({ table, openedAt }) => (
               <li key={table.id} className="border-b border-rule">
@@ -146,9 +144,7 @@ export function BaseHome({ baseId }: { baseId: string }) {
       ) : null}
 
       <section aria-label={t`Tables`} className="mt-8">
-        <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
-          {t`Tables`}
-        </h2>
+        <h2 className={listHeading()}>{t`Tables`}</h2>
         {base.tables.length === 0 ? (
           <EmptyState
             title={t`This base is empty.`}

@@ -1,4 +1,4 @@
-import { Button, Loading, SkeletonText } from "@anygriddb/ui";
+import { Button, Loading, partHeading, SkeletonText } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
@@ -67,9 +67,7 @@ export function AccountExport({ userId }: { userId: string }) {
   if (summary.isError) {
     return (
       <section className="flex flex-col gap-1.5 text-sm">
-        <h3 className="text-xs font-medium text-muted-foreground">
-          {t`Account data`}
-        </h3>
+        <h3 className={partHeading()}>{t`Account data`}</h3>
         <p className="text-xs text-danger">
           {t`Could not load the account data.`}
         </p>
@@ -88,9 +86,7 @@ export function AccountExport({ userId }: { userId: string }) {
     <section className="flex flex-col gap-3 text-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-xs font-medium text-muted-foreground">
-            {t`Account data`}
-          </h3>
+          <h3 className={partHeading()}>{t`Account data`}</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {t`${{ writes: data.writes }} writes, ${{ comments: data.comments }} comments, ${{ events: data.accountEvents }} account events. Cell values and comment texts stay out of the file.`}
           </p>

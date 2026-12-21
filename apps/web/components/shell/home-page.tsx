@@ -1,4 +1,4 @@
-import { Button, notice } from "@anygriddb/ui";
+import { Button, listHeading, notice } from "@anygriddb/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, ShieldAlert, Table2 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -47,9 +47,7 @@ type Activity = RouterOutputs["catalog"]["activity"][number];
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="mt-10">
-      <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
-        {title}
-      </h2>
+      <h2 className={listHeading()}>{title}</h2>
       {children}
     </section>
   );

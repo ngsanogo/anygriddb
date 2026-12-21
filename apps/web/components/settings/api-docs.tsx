@@ -1,5 +1,5 @@
 import { apiValueExample, MCP_TOOLS, takesApiWrites } from "@anygriddb/core";
-import { Button, cn, TableScroll } from "@anygriddb/ui";
+import { Button, cn, partHeading, TableScroll } from "@anygriddb/ui";
 import { Copy, ExternalLink } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -265,13 +265,15 @@ function McpGuide({ origin }: { origin: string }) {
       <p className="text-sm text-muted-foreground">
         {t`AnyGridDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only. A token that writes deletes rows only when Allow deleting rows is ticked.`}
       </p>
-      <h3 className="text-sm font-medium">{t`Address (Streamable HTTP)`}</h3>
+      <h3 className={partHeading()}>{t`Address (Streamable HTTP)`}</h3>
       <Code text={`${endpoint}\nAuthorization: Bearer ag_…`} />
-      <h3 className="text-sm font-medium">Claude Code</h3>
+      <h3 className={partHeading()}>Claude Code</h3>
       <Code
         text={`claude mcp add --transport http anygriddb ${endpoint} \\\n  --header "Authorization: Bearer ag_…"`}
       />
-      <h3 className="text-sm font-medium">{t`Cursor, and other clients that take an address`}</h3>
+      <h3
+        className={partHeading()}
+      >{t`Cursor, and other clients that take an address`}</h3>
       <Code
         text={JSON.stringify(
           {
@@ -286,7 +288,9 @@ function McpGuide({ origin }: { origin: string }) {
           2,
         )}
       />
-      <h3 className="text-sm font-medium">{t`Claude Desktop, and other clients that start a program`}</h3>
+      <h3
+        className={partHeading()}
+      >{t`Claude Desktop, and other clients that start a program`}</h3>
       <p className="text-xs text-muted-foreground">
         {t`Their file takes no address: mcp-remote, which needs Node.js, connects them to this instance.`}
       </p>

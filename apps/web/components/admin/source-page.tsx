@@ -15,6 +15,7 @@ import {
   Button,
   Checkbox,
   cn,
+  entityHeading,
   Input,
   Label,
   Loading,
@@ -24,8 +25,7 @@ import {
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
 import { useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
@@ -36,6 +36,7 @@ import { ConfirmDialog, Refusal, useRefusal } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { EngineMark } from "./engine-mark";
+import { BackLink } from "../shell/back-link";
 
 type Source = RouterOutputs["admin"]["sources"]["list"][number];
 
@@ -51,15 +52,7 @@ export function SourcePage(props: { sourceId: string | null }) {
     enabled: props.sourceId !== null,
   });
   const toList = () => void navigate({ to: "/admin/sources" });
-  const back = (
-    <Link
-      to="/admin/sources"
-      className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeft className="h-4 w-4" aria-hidden />
-      {t`Sources`}
-    </Link>
-  );
+  const back = <BackLink to="/admin/sources">{t`Sources`}</BackLink>;
 
   if (props.sourceId !== null && list.isError) {
     return (
@@ -91,7 +84,7 @@ export function SourcePage(props: { sourceId: string | null }) {
     <div className="flex max-w-3xl flex-col gap-5">
       {back}
       <header className="flex flex-col gap-1">
-        <h2 className="text-title font-semibold">
+        <h2 className={entityHeading()}>
           {source ? source.name : t`Add a source`}
         </h2>
         <p className="text-sm text-muted-foreground">

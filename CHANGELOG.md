@@ -29,6 +29,13 @@ first.
   Administration · …", a view with its table and its base, a dashboard, the
   sign-in page), so tabs, bookmarks, the history and a screen reader tell one
   page from another.
+- Each page of Administration is titled by its own name ("Accounts",
+  "Sessions"), under a link back to Administration, so a screen reader's list
+  of headings names where one is. A heading is drawn by what it heads on every
+  page: a section's, a part's and an entity's name each have one size, and an
+  account's name and address, or an automation's, break on a narrow screen
+  instead of being cut. The links back to a list, a base or a review look
+  alike and are large enough to press.
 
 ## 0.31.1 - 2026-12-21
 

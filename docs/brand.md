@@ -76,6 +76,13 @@ Every step and every shared control in each of its states is on one page,
 | `title`   | 20 px | A record's title, a dashboard's, an entity's page |
 | `display` | 28 px | A page's title                                    |
 
+A heading takes its role's recipe (`packages/ui/src/headings.ts`), whatever
+its level in the page: a section's (`base`), a part of a section or of an
+entity's page (`sm`, semibold), an entity's name (`title`, which breaks and
+is never cut), the label ruled over one of the index's lists (`xs`). A
+page's title is `NotebookPage`'s; in Administration it names the page, under
+the way back to the first one.
+
 | Stacking    | What                                                      |
 | ----------- | --------------------------------------------------------- |
 | `z-lifted`  | Above its neighbours in the same place                    |

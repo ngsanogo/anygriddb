@@ -1,14 +1,16 @@
 import {
   Button,
+  entityHeading,
   Loading,
   notice,
+  partHeading,
   SkeletonSections,
   TableScroll,
 } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { formatNumber } from "../../lib/format";
@@ -23,6 +25,7 @@ import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { BaseAdminMembers } from "./base-admin-members";
 import { OpenBase } from "./open-base";
+import { BackLink } from "../shell/back-link";
 
 /**
  * One base in Administration (ROADMAP #14, #69, #22): its members, whose
@@ -44,15 +47,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
   const [trashing, setTrashing] = useState(false);
   const tableSort = useColumnSort<"name" | "rows" | "files" | "activity">();
   const detail = useQuery(api.admin.baseOverview.get.queryOptions({ baseId }));
-  const back = (
-    <Link
-      to="/admin/bases"
-      className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeft className="h-4 w-4" aria-hidden />
-      {t`Bases`}
-    </Link>
-  );
+  const back = <BackLink to="/admin/bases">{t`Bases`}</BackLink>;
   if (detail.isError) {
     return (
       <div className="flex flex-col gap-4">
@@ -86,7 +81,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
     <div className="flex flex-col gap-5">
       {back}
       <header>
-        <h2 className="text-title font-semibold">{base.name}</h2>
+        <h2 className={entityHeading()}>{base.name}</h2>
         <p className="text-sm text-muted-foreground">
           {t`Created ${{ when: when.day(base.createdAt) }}`} ·{" "}
           {formatBytes(base.fileBytes)} ·{" "}
@@ -110,7 +105,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
       <OpenBase baseId={baseId} members={members} open={open} />
 
       <section className="flex flex-col gap-2" aria-labelledby="base-tables">
-        <h3 id="base-tables" className="text-sm font-semibold">
+        <h3 id="base-tables" className={partHeading()}>
           {t`Tables`}
         </h3>
         {tables.length === 0 ? (
@@ -180,7 +175,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
       </section>
 
       <section className="flex flex-col gap-2" aria-labelledby="base-links">
-        <h3 id="base-links" className="text-sm font-semibold">
+        <h3 id="base-links" className={partHeading()}>
           {t`Links and feeds`}
         </h3>
         {accesses.length === 0 ? (
@@ -223,7 +218,7 @@ export function BaseAdminPage({ baseId }: { baseId: string }) {
 
       {isAdmin ? (
         <section className="flex flex-col gap-2" aria-labelledby="base-trash">
-          <h3 id="base-trash" className="text-sm font-semibold">
+          <h3 id="base-trash" className={partHeading()}>
             {t`Delete this base`}
           </h3>
           <p className="text-sm text-muted-foreground">

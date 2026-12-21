@@ -36,6 +36,12 @@ export {
   type DateValue,
 } from "./date-picker";
 export { ListPicker, type PickerOption } from "./list-picker";
+export {
+  entityHeading,
+  listHeading,
+  partHeading,
+  sectionHeading,
+} from "./headings";
 export { notice } from "./notice";
 export { UiTextProvider } from "./text";
 export {

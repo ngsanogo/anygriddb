@@ -3,6 +3,7 @@ import {
   Input,
   Label,
   Loading,
+  sectionHeading,
   SkeletonSections,
   Spinner,
   Textarea,
@@ -83,7 +84,7 @@ export function IdentityTab() {
         className="flex flex-col gap-4"
         aria-labelledby="identity-screens"
       >
-        <h2 id="identity-screens" className="text-sm font-semibold">
+        <h2 id="identity-screens" className={sectionHeading()}>
           {t`On the screens`}
         </h2>
         <ScreensForm
@@ -96,7 +97,7 @@ export function IdentityTab() {
         <LogoSetting logo={saved.logo} onChanged={refresh} saving={saving} />
       </section>
       <section className="flex flex-col gap-4" aria-labelledby="identity-mail">
-        <h2 id="identity-mail" className="text-sm font-semibold">
+        <h2 id="identity-mail" className={sectionHeading()}>
           {t`In mail`}
         </h2>
         <MailForm

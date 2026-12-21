@@ -1,4 +1,4 @@
-import { Button, Input, Label } from "@anygriddb/ui";
+import { Button, Input, Label, listHeading } from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Database, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -34,9 +34,7 @@ export function TrashedBases() {
   if (list.isError && !list.data) {
     return (
       <section aria-label={t`Deleted bases`} className="mt-10">
-        <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
-          {t`Deleted bases`}
-        </h2>
+        <h2 className={listHeading()}>{t`Deleted bases`}</h2>
         <div className="py-3">
           <LoadFailed error={list.error} part />
         </div>
@@ -64,9 +62,7 @@ export function TrashedBases() {
 
   return (
     <section aria-label={t`Deleted bases`} className="mt-10">
-      <h2 className="border-b border-strong-border pb-2 text-xs font-medium text-muted-foreground">
-        {t`Deleted bases`}
-      </h2>
+      <h2 className={listHeading()}>{t`Deleted bases`}</h2>
       <p className="mt-2 text-xs text-muted-foreground">
         {t`They stay for ${{ days }} days with their data, then are deleted permanently.`}
       </p>

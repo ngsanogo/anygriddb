@@ -1,4 +1,4 @@
-import { Button } from "@anygriddb/ui";
+import { Button, partHeading } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -69,7 +69,7 @@ export function OpenBase({
 
   return (
     <section className="flex flex-col gap-2" aria-labelledby="base-open">
-      <h3 id="base-open" className="text-sm font-semibold">
+      <h3 id="base-open" className={partHeading()}>
         {t`Reading the base`}
       </h3>
       <p className="text-sm text-muted-foreground">

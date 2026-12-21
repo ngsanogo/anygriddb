@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  entityHeading,
   Loading,
   Sheet,
   SkeletonText,
@@ -1039,7 +1040,7 @@ export function RecordPanel({
             asTitle
           />
         ) : (
-          <h2 className="pt-4 pb-3 text-title leading-tight font-semibold break-words">
+          <h2 className={entityHeading("pt-4 pb-3 leading-tight")}>
             {title || t`Untitled`}
           </h2>
         )}
