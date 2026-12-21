@@ -14,6 +14,12 @@ first.
   sight is no longer missing without a sign (Administration's lists, a table
   in a dashboard, the screens' other tables). A colour, a tag or a date in a
   small table keeps one line, where a colour broke one letter a line.
+- Administration's tables are drawn alike: one room for every cell, so a
+  page of tokens or of logs reads like the list of accounts, and each header
+  stands over its column; their header is a sheet's, as in the grid, with its
+  stronger rule. The instance's health lists its sources' load in the same
+  table. Under a system's contrast theme, the side a table hides is marked by
+  a dashed edge, where its shade is not drawn.
 - Every page of the notebook puts its title at the same place: a page and a
   wide one (Administration, the API's page, an import) no longer centre two
   columns of different widths, so a title no longer jumps from one page to

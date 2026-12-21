@@ -22,6 +22,7 @@ import { useErrorText } from "../../lib/errors";
 import { trpc, type RouterOutputs } from "../../lib/trpc";
 import { useRoleLabel } from "../settings/role-label";
 import { Refusal, useRefusal } from "../shell/dialogs";
+import { adminCell, AdminTableHead } from "./admin-list";
 
 type Preview = RouterOutputs["admin"]["people"]["preview"];
 type Line = Preview["lines"][number];
@@ -180,30 +181,30 @@ export function PeopleFileDialog({
                 className="max-h-72 rounded-sm border border-border"
               >
                 <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-muted text-left text-xs">
+                  <AdminTableHead>
                     <tr>
-                      <th className="px-2 py-1.5">{t`File line`}</th>
-                      <th className="px-2 py-1.5">{t`Person`}</th>
-                      <th className="px-2 py-1.5">{t`Bases`}</th>
-                      <th className="px-2 py-1.5">{t`Status`}</th>
+                      <th className={adminCell()}>{t`File line`}</th>
+                      <th className={adminCell()}>{t`Person`}</th>
+                      <th className={adminCell()}>{t`Bases`}</th>
+                      <th className={adminCell()}>{t`Status`}</th>
                     </tr>
-                  </thead>
+                  </AdminTableHead>
                   <tbody>
                     {preview.lines.map((line: Line) => (
                       <tr
                         key={line.line}
                         className="border-t border-border align-top"
                       >
-                        <td className="px-2 py-1.5 text-xs tabular-nums">
+                        <td className={adminCell("text-xs tabular-nums")}>
                           {line.line}
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td className={adminCell()}>
                           <span className="block">{line.displayName}</span>
                           <span className="block text-xs text-muted-foreground">
                             {line.email}
                           </span>
                         </td>
-                        <td className="px-2 py-1.5 text-xs">
+                        <td className={adminCell("text-xs")}>
                           {line.bases.length === 0
                             ? "—"
                             : line.bases.map((base) => (
@@ -212,7 +213,7 @@ export function PeopleFileDialog({
                                 </span>
                               ))}
                         </td>
-                        <td className="px-2 py-1.5 text-xs">
+                        <td className={adminCell("text-xs")}>
                           {line.problem ? (
                             <span className="text-danger">
                               {problemText(line.problem, line.base)}

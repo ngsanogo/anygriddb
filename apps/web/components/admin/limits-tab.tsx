@@ -17,7 +17,7 @@ import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { SavedHere, useSaving } from "../shell/save-state";
-import { AdminTable, AdminTableHead } from "./admin-list";
+import { adminCell, AdminTable, AdminTableHead } from "./admin-list";
 import {
   FAMILY_OF,
   LIMIT_FAMILIES,
@@ -560,12 +560,12 @@ export function LimitsTab() {
             <AdminTable label={families.rate.title}>
               <AdminTableHead>
                 <tr>
-                  <th className="px-3 py-2 text-left">{t`Requests`}</th>
-                  <th className="px-3 py-2 text-left">{t`A minute`}</th>
-                  <th className="px-3 py-2 text-right">
+                  <th className={adminCell("text-left")}>{t`Requests`}</th>
+                  <th className={adminCell("text-left")}>{t`A minute`}</th>
+                  <th className={adminCell("text-right")}>
                     {t`Most from one address`}
                   </th>
-                  <th className="px-3 py-2 text-right">
+                  <th className={adminCell("text-right")}>
                     {t`Addresses refused`}
                   </th>
                 </tr>
@@ -573,15 +573,15 @@ export function LimitsTab() {
               <tbody>
                 {rows(family).map((row) => (
                   <tr key={row.id} className="border-t border-border">
-                    <th scope="row" className="px-3 py-2 text-left">
+                    <th scope="row" className={adminCell("text-left")}>
                       <span className="font-medium">{names[row.id]}</span>
                       {hint(row)}
                     </th>
-                    <td className="px-3 py-2">{field(row)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <td className={adminCell()}>{field(row)}</td>
+                    <td className={adminCell("text-right tabular-nums")}>
                       {number.format(row.used?.most ?? 0)}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <td className={adminCell("text-right tabular-nums")}>
                       {number.format(row.used?.past ?? 0)}
                     </td>
                   </tr>
@@ -602,16 +602,16 @@ export function LimitsTab() {
             <AdminTable label={families[family].title}>
               <AdminTableHead>
                 <tr>
-                  <th className="px-3 py-2 text-left">{t`Limit`}</th>
-                  <th className="px-3 py-2 text-left">{t`Value`}</th>
-                  <th className="px-3 py-2 text-left">{t`Counted for`}</th>
-                  <th className="px-3 py-2 text-left">{t`Set by`}</th>
+                  <th className={adminCell("text-left")}>{t`Limit`}</th>
+                  <th className={adminCell("text-left")}>{t`Value`}</th>
+                  <th className={adminCell("text-left")}>{t`Counted for`}</th>
+                  <th className={adminCell("text-left")}>{t`Set by`}</th>
                 </tr>
               </AdminTableHead>
               <tbody>
                 {rows(family).map((row) => (
                   <tr key={row.id} className="border-t border-border">
-                    <th scope="row" className="px-3 py-2 text-left">
+                    <th scope="row" className={adminCell("text-left")}>
                       <span className="font-medium">{names[row.id]}</span>
                       {row.used ? (
                         <p className="text-xs text-muted-foreground">
@@ -620,11 +620,11 @@ export function LimitsTab() {
                       ) : null}
                       {settable(row) ? hint(row) : null}
                     </th>
-                    <td className="px-3 py-2 tabular-nums">
+                    <td className={adminCell("tabular-nums")}>
                       {settable(row) ? field(row) : amount(row, row.now)}
                     </td>
-                    <td className="px-3 py-2">{scopes[row.scope]}</td>
-                    <td className="px-3 py-2">{setBy[row.setBy]}</td>
+                    <td className={adminCell()}>{scopes[row.scope]}</td>
+                    <td className={adminCell()}>{setBy[row.setBy]}</td>
                   </tr>
                 ))}
               </tbody>

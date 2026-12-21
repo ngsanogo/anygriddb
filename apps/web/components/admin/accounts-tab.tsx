@@ -49,6 +49,7 @@ import {
 import {
   ActionsCell,
   ActionsHead,
+  adminCell,
   AdminPager,
   AdminTable,
   AdminTableHead,
@@ -142,7 +143,7 @@ export function AccountsTab({
       active={query.sort === key}
       descending={query.sort === key && query.direction === "desc"}
       onSort={() => onSearch((current) => sortSearch(current, key))}
-      className="px-3 py-2"
+      className={adminCell()}
       align={align}
     />
   );
@@ -420,7 +421,7 @@ export function AccountsTab({
                       ) : null}
                     </td>
                   ) : null}
-                  <td className="px-3 py-2">
+                  <td className={adminCell()}>
                     <div className="flex items-center gap-2">
                       <Avatar name={user.displayName} />
                       {/* On a phone a long name takes two lines: the column
@@ -458,20 +459,20 @@ export function AccountsTab({
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-xs">{user.email}</td>
-                  <td className="px-3 py-2 text-xs whitespace-nowrap">
+                  <td className={adminCell("text-xs")}>{user.email}</td>
+                  <td className={adminCell("text-xs whitespace-nowrap")}>
                     {date(user.createdAt)}
                   </td>
-                  <td className="px-3 py-2 text-xs whitespace-nowrap">
+                  <td className={adminCell("text-xs whitespace-nowrap")}>
                     {date(user.lastSeen)}
                   </td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className={adminCell("text-xs")}>
                     {user.mfa ? t`Yes` : t`No`}
                   </td>
-                  <td className="px-3 py-2 text-right text-xs tabular-nums">
+                  <td className={adminCell("text-right text-xs tabular-nums")}>
                     {user.bases}
                   </td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className={adminCell("text-xs")}>
                     <StatusText user={user} />
                   </td>
                   <ActionsCell>

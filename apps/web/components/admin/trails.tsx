@@ -18,7 +18,12 @@ import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
 import { useWhen } from "../../lib/i18n";
 import { SortHeader } from "../sort-header";
-import { AdminPageSizeSelect, AdminTable, AdminTableHead } from "./admin-list";
+import {
+  adminCell,
+  AdminPageSizeSelect,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 import { useAdminPageSize } from "./admin-page-size";
 import { useReadsAll } from "./admin-access";
 import { useChangeActionLabel } from "./change-labels";
@@ -242,34 +247,38 @@ export function ChangesTrail({
                   active
                   descending={!oldestFirst}
                   onSort={() => onSearch(toggleChangesDir)}
+                  className={adminCell()}
                 />
-                <th className="px-2 py-1.5">{t`Author`}</th>
-                <th className="px-2 py-1.5">{t`Table`}</th>
-                <th className="px-2 py-1.5">{t`Action`}</th>
-                <th className="px-2 py-1.5">{t`Fields`}</th>
-                <th className="px-2 py-1.5">{t`Reason`}</th>
-                <th className="px-2 py-1.5">{t`Source`}</th>
+                <th className={adminCell()}>{t`Author`}</th>
+                <th className={adminCell()}>{t`Table`}</th>
+                <th className={adminCell()}>{t`Action`}</th>
+                <th className={adminCell()}>{t`Fields`}</th>
+                <th className={adminCell()}>{t`Reason`}</th>
+                <th className={adminCell()}>{t`Source`}</th>
               </tr>
             </AdminTableHead>
             <tbody>
               {log.data?.events.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-2 py-3 text-muted-foreground">
+                  <td
+                    colSpan={7}
+                    className={adminCell("py-3 text-muted-foreground")}
+                  >
                     {t`Nothing matches. Every write to a base, its fields, and its roles shows here, and every export, with who made it.`}
                   </td>
                 </tr>
               ) : null}
               {(log.data?.events ?? []).map((event) => (
                 <tr key={event.id} className="border-t border-border align-top">
-                  <td className="px-2 py-1.5 whitespace-nowrap">
+                  <td className={adminCell("whitespace-nowrap")}>
                     {date(event.occurredAt)}
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className={adminCell()}>
                     {event.actingName
                       ? t`${event.userName ?? "—"}, acting as ${event.actingName}`
                       : (event.userName ?? "—")}
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className={adminCell()}>
                     {event.tableName
                       ? `${event.baseName ?? ""} / ${event.tableName}`
                       : (event.baseName ?? "—")}
@@ -279,13 +288,13 @@ export function ChangesTrail({
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className={adminCell()}>
                     {event.action === "catalog"
                       ? (accessLabel(event.accessKind) ??
                         catalogLabel(event.catalogTable))
                       : actionLabel(event.action)}
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className={adminCell()}>
                     {event.exported
                       ? exported(event.exported)
                       : event.opened?.endedAt
@@ -307,8 +316,8 @@ export function ChangesTrail({
                                 )
                                 .join(", ") || "—"}
                   </td>
-                  <td className="px-2 py-1.5">{event.reason ?? "—"}</td>
-                  <td className="px-2 py-1.5">{event.source ?? "—"}</td>
+                  <td className={adminCell()}>{event.reason ?? "—"}</td>
+                  <td className={adminCell()}>{event.source ?? "—"}</td>
                 </tr>
               ))}
             </tbody>

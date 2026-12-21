@@ -24,6 +24,7 @@ import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { CopyField } from "./copy-field";
+import { adminCell, AdminTableHead } from "./admin-list";
 
 const SCOPES = ["accounts", "invitations", "settings"] as const;
 type Scope = (typeof SCOPES)[number];
@@ -161,28 +162,28 @@ export function ApiTokensTab() {
         {tokens.length > 0 ? (
           <TableScroll label={t`Tokens`}>
             <table className="w-full text-left">
-              <thead className="bg-muted text-xs">
+              <AdminTableHead>
                 <tr>
-                  {columns.header("name", t`Name`)}
-                  {columns.header("may", t`May`)}
-                  {columns.header("by", t`Created by`)}
-                  {columns.header("expires", t`Expires`)}
-                  {columns.header("used", t`Last used`)}
-                  <th scope="col" className="px-2 py-1.5">
+                  {columns.header("name", t`Name`, adminCell())}
+                  {columns.header("may", t`May`, adminCell())}
+                  {columns.header("by", t`Created by`, adminCell())}
+                  {columns.header("expires", t`Expires`, adminCell())}
+                  {columns.header("used", t`Last used`, adminCell())}
+                  <th scope="col" className={adminCell()}>
                     <span className="sr-only">{t`Actions`}</span>
                   </th>
                 </tr>
-              </thead>
+              </AdminTableHead>
               <tbody>
                 {tokens.map((token) => (
                   <tr key={token.id} className="border-t border-border">
-                    <td className="px-2 py-1.5 font-medium">{token.name}</td>
-                    <td className="px-2 py-1.5">
+                    <td className={adminCell("font-medium")}>{token.name}</td>
+                    <td className={adminCell()}>
                       {token.scopes
                         .map((scope) => scopeLabels[scope].label)
                         .join(", ")}
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className={adminCell()}>
                       {token.createdBy}
                       {token.active ? null : (
                         <span className="ml-1 text-xs text-danger">
@@ -190,16 +191,16 @@ export function ApiTokensTab() {
                         </span>
                       )}
                     </td>
-                    <td className="px-2 py-1.5 text-xs">
+                    <td className={adminCell("text-xs")}>
                       {date(token.expiresAt)}
                       {new Date(token.expiresAt) <= new Date() ? (
                         <span className="ml-1 text-danger">{t`(expired)`}</span>
                       ) : null}
                     </td>
-                    <td className="px-2 py-1.5 text-xs">
+                    <td className={adminCell("text-xs")}>
                       {date(token.lastUsedAt)}
                     </td>
-                    <td className="px-2 py-1.5 text-right">
+                    <td className={adminCell("text-right")}>
                       <Button
                         size="icon"
                         variant="ghost"

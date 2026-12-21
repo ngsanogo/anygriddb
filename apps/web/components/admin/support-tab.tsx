@@ -31,7 +31,12 @@ import { ConfirmDialog } from "../shell/dialogs";
 import { RuledSection } from "../shell/notebook-page";
 import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
-import { AdminPager, AdminTable, AdminTableHead } from "./admin-list";
+import {
+  adminCell,
+  AdminPager,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 import { useAdminPage, useAdminPageSize } from "./admin-page-size";
 
 type RecipientMode = "all_active" | "ids";
@@ -357,12 +362,12 @@ export function SupportTab() {
         <AdminTable label={t`Jobs`} tableClassName="text-xs">
           <AdminTableHead>
             <tr>
-              {jobSort.header("started", t`Started`, "px-2 py-1.5")}
-              {jobSort.header("person", t`Person`, "px-2 py-1.5")}
-              {jobSort.header("kind", t`Kind`, "px-2 py-1.5")}
-              {jobSort.header("table", t`Table`, "px-2 py-1.5")}
-              {jobSort.header("status", t`Status`, "px-2 py-1.5")}
-              <th className="px-2 py-1.5">
+              {jobSort.header("started", t`Started`, adminCell())}
+              {jobSort.header("person", t`Person`, adminCell())}
+              {jobSort.header("kind", t`Kind`, adminCell())}
+              {jobSort.header("table", t`Table`, adminCell())}
+              {jobSort.header("status", t`Status`, adminCell())}
+              <th className={adminCell()}>
                 <span className="sr-only">{t`Actions`}</span>
               </th>
             </tr>
@@ -370,7 +375,10 @@ export function SupportTab() {
           <tbody>
             {jobs.data?.jobs.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-2 py-3 text-muted-foreground">
+                <td
+                  colSpan={6}
+                  className={adminCell("py-3 text-muted-foreground")}
+                >
                   {status
                     ? t`No job with this status.`
                     : t`No job yet. Imports, exports, and copies of tables and bases show here as people start them.`}
@@ -379,13 +387,13 @@ export function SupportTab() {
             ) : null}
             {jobRows.map((job) => (
               <tr key={job.id} className="border-t border-border">
-                <td className="px-2 py-1.5 whitespace-nowrap">
+                <td className={adminCell("whitespace-nowrap")}>
                   {date(job.createdAt)}
                 </td>
-                <td className="px-2 py-1.5">{job.userName ?? "—"}</td>
-                <td className="px-2 py-1.5">{kindLabel(job.kind)}</td>
-                <td className="px-2 py-1.5">{job.tableName ?? "—"}</td>
-                <td className="px-2 py-1.5">
+                <td className={adminCell()}>{job.userName ?? "—"}</td>
+                <td className={adminCell()}>{kindLabel(job.kind)}</td>
+                <td className={adminCell()}>{job.tableName ?? "—"}</td>
+                <td className={adminCell()}>
                   {statusLabel(job.status)}
                   {job.status === "running" && job.total ? (
                     <span className="text-muted-foreground tabular-nums">
@@ -399,7 +407,7 @@ export function SupportTab() {
                     </span>
                   ) : null}
                 </td>
-                <td className="px-2 py-1.5 text-right">
+                <td className={adminCell("text-right")}>
                   {job.status === "queued" || job.status === "running" ? (
                     <Button
                       size="sm"
@@ -468,16 +476,12 @@ export function SupportTab() {
             >
               <AdminTableHead>
                 <tr>
-                  {deliverySort.header("date", t`Date`, "px-2 py-1.5")}
-                  {deliverySort.header(
-                    "destination",
-                    t`Sent to`,
-                    "px-2 py-1.5",
-                  )}
-                  {deliverySort.header("event", t`Event`, "px-2 py-1.5")}
-                  {deliverySort.header("attempts", t`Attempts`, "px-2 py-1.5")}
-                  {deliverySort.header("error", t`Error`, "px-2 py-1.5")}
-                  <th className="px-2 py-1.5">
+                  {deliverySort.header("date", t`Date`, adminCell())}
+                  {deliverySort.header("destination", t`Sent to`, adminCell())}
+                  {deliverySort.header("event", t`Event`, adminCell())}
+                  {deliverySort.header("attempts", t`Attempts`, adminCell())}
+                  {deliverySort.header("error", t`Error`, adminCell())}
+                  <th className={adminCell()}>
                     <span className="sr-only">{t`Actions`}</span>
                   </th>
                 </tr>
@@ -485,10 +489,10 @@ export function SupportTab() {
               <tbody>
                 {deliveryRows.map((delivery) => (
                   <tr key={delivery.id} className="border-t border-border">
-                    <td className="px-2 py-1.5 whitespace-nowrap">
+                    <td className={adminCell("whitespace-nowrap")}>
                       {date(delivery.createdAt)}
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className={adminCell()}>
                       {delivery.name ?? delivery.host ?? "—"}
                       <span className="block text-muted-foreground">
                         {delivery.origin === "webhook"
@@ -501,14 +505,14 @@ export function SupportTab() {
                           : null}
                       </span>
                     </td>
-                    <td className="px-2 py-1.5 font-mono">{delivery.event}</td>
-                    <td className="px-2 py-1.5 tabular-nums">
+                    <td className={adminCell("font-mono")}>{delivery.event}</td>
+                    <td className={adminCell("tabular-nums")}>
                       {delivery.attempts}
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className={adminCell()}>
                       {delivery.error ? errorText(delivery.error) : "—"}
                     </td>
-                    <td className="px-2 py-1.5 text-right">
+                    <td className={adminCell("text-right")}>
                       {delivery.retryable ? (
                         <Button
                           size="sm"

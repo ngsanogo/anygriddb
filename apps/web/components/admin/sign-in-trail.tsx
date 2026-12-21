@@ -11,7 +11,12 @@ import { useErrorText } from "../../lib/errors";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { useWhen } from "../../lib/i18n";
 import { SortHeader } from "../sort-header";
-import { AdminPageSizeSelect, AdminTable, AdminTableHead } from "./admin-list";
+import {
+  adminCell,
+  AdminPageSizeSelect,
+  AdminTable,
+  AdminTableHead,
+} from "./admin-list";
 import { useAdminPageSize } from "./admin-page-size";
 import { useAuthLabels } from "./auth-labels";
 import { useReadsAll } from "./admin-access";
@@ -174,28 +179,32 @@ export function SignInTrail({
                   active
                   descending={!oldestFirst}
                   onSort={() => onSearch(toggleSignInDir)}
+                  className={adminCell()}
                 />
-                <th className="px-2 py-1.5">{t`Event`}</th>
-                <th className="px-2 py-1.5">{t`Account`}</th>
-                <th className="px-2 py-1.5">{t`How`}</th>
-                <th className="px-2 py-1.5">{t`By`}</th>
-                <th className="px-2 py-1.5">{t`Address`}</th>
+                <th className={adminCell()}>{t`Event`}</th>
+                <th className={adminCell()}>{t`Account`}</th>
+                <th className={adminCell()}>{t`How`}</th>
+                <th className={adminCell()}>{t`By`}</th>
+                <th className={adminCell()}>{t`Address`}</th>
               </tr>
             </AdminTableHead>
             <tbody>
               {trail.data?.events.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-2 py-3 text-muted-foreground">
+                  <td
+                    colSpan={6}
+                    className={adminCell("py-3 text-muted-foreground")}
+                  >
                     {t`No event matches. Sign-ins, failures, and what administrators change show here, with the address.`}
                   </td>
                 </tr>
               ) : null}
               {(trail.data?.events ?? []).map((event) => (
                 <tr key={event.id} className="border-t border-border">
-                  <td className="px-2 py-1.5 whitespace-nowrap">
+                  <td className={adminCell("whitespace-nowrap")}>
                     {date(event.occurredAt)}
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className={adminCell()}>
                     <span
                       className={
                         event.action === "login_failure" ||
@@ -216,10 +225,10 @@ export function SignInTrail({
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-2 py-1.5">{event.userName ?? "—"}</td>
-                  <td className="px-2 py-1.5">{labels.method(event.method)}</td>
-                  <td className="px-2 py-1.5">{event.actorName ?? "—"}</td>
-                  <td className="px-2 py-1.5 font-mono">{event.ip ?? "—"}</td>
+                  <td className={adminCell()}>{event.userName ?? "—"}</td>
+                  <td className={adminCell()}>{labels.method(event.method)}</td>
+                  <td className={adminCell()}>{event.actorName ?? "—"}</td>
+                  <td className={adminCell("font-mono")}>{event.ip ?? "—"}</td>
                 </tr>
               ))}
             </tbody>

@@ -78,7 +78,18 @@ export function AdminTable({
 }
 
 /**
- * Sticky header row for {@link AdminTable}. Its rule is an inset shadow
+ * A cell of an Administration table, a header's included: one room for
+ * every list, so a header stands over its column and a page of tokens is
+ * as dense as a page of accounts. What the column needs besides (a number
+ * on the right, a date on one line, a smaller text) is passed after.
+ */
+export function adminCell(...more: Parameters<typeof cn>): string {
+  return cn("px-3 py-2", ...more);
+}
+
+/**
+ * Sticky header row for {@link AdminTable}, on a sheet's header like the
+ * grid's (`head`, the strong rule under it: docs/brand.md). Its rule is an inset shadow
  * of each cell: a table's borders collapse, and neither a border nor the
  * shadow of its row group follows a header that sticks.
  */
@@ -92,7 +103,7 @@ export function AdminTableHead({
   return (
     <thead
       className={cn(
-        "sticky top-0 z-mark bg-muted text-left text-xs [&_th]:shadow-[inset_0_-1px_0_0_var(--color-border)]",
+        "sticky top-0 z-mark bg-head text-left text-xs [&_th]:shadow-[inset_0_-1px_0_0_var(--color-strong-border)]",
         className,
       )}
     >
@@ -109,7 +120,7 @@ const STAYS =
 export function ActionsHead() {
   const { t } = useLingui();
   return (
-    <th data-stays className={cn(STAYS, "bg-muted")}>
+    <th data-stays className={cn(STAYS, "bg-head")}>
       <span className="sr-only">{t`Actions`}</span>
     </th>
   );

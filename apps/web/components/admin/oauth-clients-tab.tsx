@@ -22,6 +22,7 @@ import { ConfirmDialog, Refusal } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { RuledSection } from "../shell/notebook-page";
 import { CopyField } from "./copy-field";
+import { adminCell, AdminTableHead } from "./admin-list";
 
 /**
  * Applications that ask a person for access (ADR 0094): an administrator
@@ -111,33 +112,35 @@ export function OauthClientsTab() {
         ) : (
           <TableScroll label={t`Applications`}>
             <table className="w-full text-left text-xs">
-              <thead>
+              <AdminTableHead>
                 <tr className="border-b border-border text-muted-foreground">
-                  <th className="px-2 py-1.5 font-medium">{t`Name`}</th>
-                  <th className="px-2 py-1.5 font-medium">{t`Client id`}</th>
-                  <th className="px-2 py-1.5 font-medium">{t`Redirect URIs`}</th>
-                  <th className="px-2 py-1.5 font-medium">{t`Created`}</th>
-                  <th className="px-2 py-1.5" />
+                  <th className={adminCell("font-medium")}>{t`Name`}</th>
+                  <th className={adminCell("font-medium")}>{t`Client id`}</th>
+                  <th
+                    className={adminCell("font-medium")}
+                  >{t`Redirect URIs`}</th>
+                  <th className={adminCell("font-medium")}>{t`Created`}</th>
+                  <th className={adminCell()} />
                 </tr>
-              </thead>
+              </AdminTableHead>
               <tbody>
                 {live.map((client) => (
                   <tr key={client.id} className="border-t border-border">
-                    <td className="px-2 py-1.5 font-medium">{client.name}</td>
-                    <td className="px-2 py-1.5 font-mono text-micro break-all">
+                    <td className={adminCell("font-medium")}>{client.name}</td>
+                    <td className={adminCell("font-mono text-micro break-all")}>
                       {client.clientId}
                     </td>
-                    <td className="px-2 py-1.5 break-all">
+                    <td className={adminCell("break-all")}>
                       {client.redirectUris.map((uri) => (
                         <span key={uri} className="block">
                           {uri}
                         </span>
                       ))}
                     </td>
-                    <td className="px-2 py-1.5 whitespace-nowrap">
+                    <td className={adminCell("whitespace-nowrap")}>
                       {date(client.createdAt)}
                     </td>
-                    <td className="px-2 py-1.5 text-right">
+                    <td className={adminCell("text-right")}>
                       <Button
                         size="icon"
                         variant="ghost"

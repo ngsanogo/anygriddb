@@ -17,6 +17,7 @@ import { useGiveBaseRole } from "./give-base-role";
 import { GiveRoleToAccount } from "./give-role";
 import { sortRows } from "../../lib/sort-rows";
 import { useColumnSort } from "../sort-header";
+import { adminCell, AdminTableHead } from "./admin-list";
 
 type Member = {
   userId: string;
@@ -103,17 +104,17 @@ export function BaseAdminMembers({
         className="rounded-sm border border-border"
       >
         <table className="w-full text-sm">
-          <thead className="bg-muted text-left text-xs">
+          <AdminTableHead>
             <tr>
-              {columns.header("account", t`Account`, "px-3 py-2")}
-              {columns.header("role", t`Role`, "px-3 py-2")}
-              {canChange ? <th className="w-10 px-3 py-2" /> : null}
+              {columns.header("account", t`Account`, adminCell())}
+              {columns.header("role", t`Role`, adminCell())}
+              {canChange ? <th className={adminCell("w-10")} /> : null}
             </tr>
-          </thead>
+          </AdminTableHead>
           <tbody>
             {ordered.map((member) => (
               <tr key={member.userId} className="border-t border-border">
-                <td className="px-3 py-2">
+                <td className={adminCell()}>
                   <Link
                     to="/admin/people/accounts/$userId"
                     params={{ userId: member.userId }}
@@ -125,7 +126,7 @@ export function BaseAdminMembers({
                     {member.email}
                   </span>
                 </td>
-                <td className="px-3 py-2 text-xs">
+                <td className={adminCell("text-xs")}>
                   {member.direct && canChange ? (
                     <Select
                       aria-label={t`Role for ${{ name: member.displayName }}`}
@@ -175,7 +176,7 @@ export function BaseAdminMembers({
                   ) : null}
                 </td>
                 {canChange ? (
-                  <td className="px-3 py-2">
+                  <td className={adminCell()}>
                     {member.direct ? (
                       <Button
                         size="sm"
