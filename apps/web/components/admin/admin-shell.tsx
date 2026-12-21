@@ -79,6 +79,7 @@ export function AdminShell() {
     <NotebookPage
       width="wide"
       title={t`Administration`}
+      tab={[here?.page.label, t`Administration`]}
       description={t`People, security, connections, sources, trails, and the instance itself.`}
     >
       <ProofGate />

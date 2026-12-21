@@ -21,6 +21,10 @@ first.
   narrow screen, and a new workspace's page scrolls.
 - Warnings are drawn alike on every page, on their surface and with their
   border; the instance's health no longer gives four of them as bare red text.
+- The browser's tab names the page before the instance's name ("Sessions ·
+  Administration · …", a view with its table and its base, a dashboard, the
+  sign-in page), so tabs, bookmarks, the history and a screen reader tell one
+  page from another.
 
 ## 0.31.1 - 2026-12-21
 

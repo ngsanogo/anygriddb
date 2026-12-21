@@ -656,8 +656,10 @@ test("an administrator names the instance, and the sign-in page and its mail car
     // went through once it was given (ADR 0073).
     await proveItIsYou(page);
     await expect(savedHere(page)).toBeVisible();
-    // The browser's tab carries the name at once.
-    await expect(page).toHaveTitle("Trial Register");
+    // The browser's tab carries the name at once, after the page's.
+    await expect(page).toHaveTitle(
+      "Name and logo · Administration · Trial Register",
+    );
 
     // What is called an image and is not one is refused where it arrives.
     await page.getByLabel("Choose an image").setInputFiles({
@@ -696,7 +698,7 @@ test("an administrator names the instance, and the sign-in page and its mail car
     await expect(
       visitor.getByText("Ask the data team for an account."),
     ).toBeVisible();
-    await expect(visitor).toHaveTitle("Trial Register");
+    await expect(visitor).toHaveTitle("Sign in · Trial Register");
     const logo = visitor.locator('img[src^="/api/instance/logo?v="]');
     await expect(logo).toBeVisible();
     expect(
@@ -729,7 +731,9 @@ test("an administrator names the instance, and the sign-in page and its mail car
     await page
       .getByRole("button", { name: "Save the name and the note" })
       .click();
-    await expect(page).toHaveTitle("AnyGridDB");
+    await expect(page).toHaveTitle(
+      "Name and logo · Administration · AnyGridDB",
+    );
     expect(blocked).toEqual([]);
   } finally {
     await control.query(
