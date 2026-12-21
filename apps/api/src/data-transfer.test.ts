@@ -456,6 +456,65 @@ describe("exportWriter", () => {
     });
   });
 
+  it("writes the numbers a lookup or a rollup brings as its target does", async () => {
+    const brought = (
+      fieldType: "lookup" | "rollup",
+      shown: { duration?: string; numberFormat?: object; dateFormat?: object },
+      config: object = {},
+    ) => ({
+      ...column("n", "N", fieldType),
+      kind: fieldType === "lookup" ? ("array" as const) : ("number" as const),
+      config,
+      ...shown,
+    });
+    const euros = { numberFormat: { style: "currency", currency: "EUR" } };
+    expect(await cellOf(brought("rollup", euros), "1250.5")).toEqual({
+      value: 1250.5,
+      shows: "#,##0.00########\\ [$€]",
+      imports: "1250.5",
+    });
+    // Its own format, where it has one, is the one it shows.
+    expect(
+      (
+        await cellOf(
+          brought("rollup", euros, { number: { precision: 0 } }),
+          "3",
+        )
+      ).shows,
+    ).toBe("#,##0");
+    // A list as the grid writes it: hours, and a percentage with its sign.
+    const listed = async (
+      shown: Parameters<typeof brought>[1],
+      values: unknown[],
+    ) => (await cellOf(brought("lookup", shown), values)).value;
+    expect(await listed({ duration: "h:mm" }, [5400, "86400.5"])).toBe(
+      "1:30, 24:00",
+    );
+    expect(await listed({ duration: "h:mm:ss" }, [5425, "soon"])).toBe(
+      "1:30:25, soon",
+    );
+    expect(
+      await listed({ numberFormat: { style: "percent" } }, ["20", 12.5]),
+    ).toBe("20%, 12.5%");
+    // The latest of instants, at the hour its field shows them.
+    const latest = {
+      ...brought("rollup", { dateFormat: { timeZone: "Asia/Tokyo" } }),
+      kind: "datetime" as const,
+    };
+    const tokyo = await writtenOne(
+      "xlsx",
+      [latest],
+      { n: "2026-12-07T13:45:00.000Z" },
+      "Europe/Paris",
+    );
+    expect(cellsOf((await readImport("xlsx", tokyo)).rows)).toEqual([
+      ["2026-12-07 22:45"],
+    ]);
+    // An amount is written as it is kept, as in a CSV file.
+    expect(await listed(euros, ["1250.5", 80])).toBe("1250.5, 80");
+    expect(await listed({}, [5400])).toBe("5400");
+  });
+
   it("writes a workbook that imports back", async () => {
     const bytes = await written("xlsx", [rows.slice(0, 1), rows.slice(1)]);
     const read = await readImport("xlsx", bytes);

@@ -1895,6 +1895,159 @@ describe("count, groups, aggregates", () => {
   });
 });
 
+describe("the numbers a lookup or a rollup brings", () => {
+  const base = catalogFor();
+  const euros = { style: "currency" as const, currency: "EUR", precision: 2 };
+  const computed = (
+    name: string,
+    config: Record<string, unknown>,
+    fieldType: "lookup" | "rollup" = "rollup",
+  ) => ({
+    id: name,
+    name,
+    label: name,
+    fieldType,
+    config: { relation: "client", target: "budget", ...config },
+  });
+  const catalog = {
+    ...base,
+    table: {
+      ...base.table,
+      columns: [
+        ...base.table.columns,
+        computed("budgets", {}, "lookup"),
+        computed("total", { fn: "sum" }),
+        computed("each_once", { fn: "array_unique" }),
+        computed("how_many", { fn: "count" }),
+        computed("spread", { fn: "variance" }),
+        computed("rounded", { fn: "sum", number: { precision: 0 } }),
+        computed("cities", { target: "city" }, "lookup"),
+        computed("mean", { fn: "avg" }),
+        computed("units", { fn: "sum", target: "count" }),
+        computed("units_mean", { fn: "avg", target: "count" }),
+        computed("units_spread", { fn: "std_dev", target: "count" }),
+      ],
+    },
+    tables: new Map([
+      ...base.tables,
+      [
+        CLIENTS_ID,
+        {
+          ...clients,
+          columns: [
+            ...clients.columns,
+            {
+              id: "c4",
+              name: "budget",
+              label: "Budget",
+              fieldType: "number" as const,
+              config: { number: euros },
+            },
+            {
+              id: "c6",
+              name: "count",
+              label: "Count",
+              fieldType: "number" as const,
+              config: { number: { precision: 0 } },
+            },
+          ],
+        },
+      ],
+    ]),
+  };
+  const formats = Object.fromEntries(
+    describeColumns(catalog).map((column) => [
+      column.name,
+      column.numberFormat,
+    ]),
+  );
+
+  it("shows them in its target's format when they keep its unit", () => {
+    expect(formats.budgets).toEqual(euros);
+    expect(formats.total).toEqual(euros);
+    expect(formats.each_once).toEqual(euros);
+    expect(formats.units).toEqual({ precision: 0 });
+  });
+
+  it("gives a mean or a spread the decimals it has, in the target's unit", () => {
+    expect(formats.mean).toEqual({ style: "currency", currency: "EUR" });
+    expect(formats.units_mean).toBeUndefined();
+    expect(formats.units_spread).toBeUndefined();
+  });
+
+  it("leaves a count, a variance, a format of its own and a text alone", () => {
+    expect(formats.how_many).toBeUndefined();
+    expect(formats.spread).toBeUndefined();
+    expect(formats.rounded).toBeUndefined();
+    expect(formats.cities).toBeUndefined();
+    expect(formats.client).toBeUndefined();
+  });
+});
+
+describe("the dates a lookup or a rollup brings", () => {
+  const base = catalogFor();
+  const long = { format: "long" as const, timeZone: "Asia/Tokyo" };
+  const computed = (
+    name: string,
+    config: Record<string, unknown>,
+    fieldType: "lookup" | "rollup" = "lookup",
+  ) => ({
+    id: name,
+    name,
+    label: name,
+    fieldType,
+    config: { relation: "client", target: "since", ...config },
+  });
+  const catalog = {
+    ...base,
+    table: {
+      ...base.table,
+      columns: [
+        ...base.table.columns,
+        computed("since_each", {}),
+        computed("first", { fn: "min" }, "rollup"),
+        computed("last", { fn: "latest" }, "rollup"),
+        computed("how_many", { fn: "count" }, "rollup"),
+        computed("own", { date: { format: "iso" } }),
+      ],
+    },
+    tables: new Map([
+      ...base.tables,
+      [
+        CLIENTS_ID,
+        {
+          ...clients,
+          columns: [
+            ...clients.columns,
+            {
+              id: "c5",
+              name: "since",
+              label: "Since",
+              fieldType: "datetime" as const,
+              config: { date: long },
+            },
+          ],
+        },
+      ],
+    ]),
+  };
+  const formats = Object.fromEntries(
+    describeColumns(catalog).map((column) => [column.name, column.dateFormat]),
+  );
+
+  it("shows them as its target does, its zone included", () => {
+    expect(formats.since_each).toEqual(long);
+    expect(formats.first).toEqual(long);
+    expect(formats.last).toEqual(long);
+  });
+
+  it("leaves a count, and a format of its own, alone", () => {
+    expect(formats.how_many).toBeUndefined();
+    expect(formats.own).toBeUndefined();
+    expect(formats.client_city).toBeUndefined();
+  });
+});
+
 describe("the row's id as a field (ADR 0063)", () => {
   const ref = {
     id: "o99",

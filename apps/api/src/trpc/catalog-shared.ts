@@ -143,6 +143,10 @@ export function publicColumns(
       limits: described?.limits ?? [],
       /** A lookup's or a rollup's durations: the format to show them in. */
       duration: described?.duration ?? null,
+      /** A lookup's or a rollup's numbers: its target's format, to show them in. */
+      numberFormat: described?.numberFormat ?? null,
+      /** A lookup's or a rollup's dates: its target's format, to show them in. */
+      dateFormat: described?.dateFormat ?? null,
       /** What its values stand for, when they are keys: whose, the page names. */
       holds: engineColumn ? (heldIn(engine, engineColumn)?.keys ?? null) : null,
       noGroup: described?.noGroup === true,

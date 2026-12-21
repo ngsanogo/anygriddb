@@ -2,7 +2,12 @@
  * What a workbook's number formats say: what they show of a number, for an
  * import, and how a field's numbers are shown, for an export.
  */
-import type { EngineColumn } from "@anygriddb/core";
+import {
+  type ColumnConfig,
+  type EngineColumn,
+  formatDuration,
+  isDecimalString,
+} from "@anygriddb/core";
 
 /** What a number format shows of the number in its cell, beside a number. */
 type Shown =
@@ -305,7 +310,17 @@ export type WrittenNumbers = {
   cell: (value: number) => number;
   /** The format of a value the field's own would show cut short. */
   finer?: (value: number) => string | undefined;
+  /**
+   * An item of a list, a lookup's, written as the text a cell holds: as the
+   * grid writes it, where the number alone would not say what it is.
+   */
+  item?: (text: string) => string;
 };
+
+/** Writes the numbers of a list so, and leaves any other item as it is. */
+function listed(write: (value: string) => string) {
+  return (text: string) => (isDecimalString(text) ? write(text) : text);
+}
 
 /**
  * The sign a currency is told by anywhere (`€`, `US$`, `CA$`, `CHF`), and the
@@ -331,17 +346,24 @@ function currencyOf(currency: string): { sign: string; decimals: number } {
  * asks for no format of its own.
  */
 export function writtenNumbers(
-  column: Pick<EngineColumn, "fieldType" | "config"> & { duration?: string },
+  column: Pick<EngineColumn, "fieldType" | "config"> & {
+    duration?: string;
+    numberFormat?: ColumnConfig["number"];
+  },
 ): WrittenNumbers | undefined {
   const typed = column.fieldType === "duration";
   const duration =
     column.duration ??
     (typed ? (column.config.durationFormat ?? "h:mm") : undefined);
   if (duration) {
+    const seconds = duration === "h:mm:ss";
     const written: WrittenNumbers = {
       // A workbook has no count of days past a month: the hours add up.
-      format: duration === "h:mm:ss" ? "[h]:mm:ss" : "[h]:mm",
+      format: seconds ? "[h]:mm:ss" : "[h]:mm",
       cell: (value) => value / DAY_SECONDS,
+      item: listed((value) =>
+        formatDuration(Number(value), "en", seconds ? "h:mm:ss" : "h:mm"),
+      ),
     };
     // A spreadsheet that saves as CSV writes what it shows: 45 seconds would
     // be gone. A computed mean is for reading, and no import takes one.
@@ -353,7 +375,7 @@ export function writtenNumbers(
     }
     return written;
   }
-  const asked = column.config.number;
+  const asked = column.config.number ?? column.numberFormat;
   if (!asked) return undefined;
   const { precision } = asked;
   const whole = asked.thousands === false ? "0" : "#,##0";
@@ -381,7 +403,10 @@ export function writtenNumbers(
       : {}),
   });
   if (asked.style === "percent") {
-    return written(0, "%", (value) => shifted(value, -2));
+    return {
+      ...written(0, "%", (value) => shifted(value, -2)),
+      item: listed((value) => `${value}%`),
+    };
   }
   const same = (value: number) => value;
   if (asked.style === "currency") {

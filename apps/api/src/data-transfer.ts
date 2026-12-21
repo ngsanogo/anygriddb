@@ -11,6 +11,7 @@ import {
   type Binding,
   ceilingOf,
   cellText,
+  type ColumnConfig,
   effectiveTableRole,
   listText,
   type EngineColumn,
@@ -214,6 +215,10 @@ type ExportedColumn = EngineColumn & {
   kind?: FilterKind;
   /** The format of the durations a lookup or a rollup brings. */
   duration?: string;
+  /** The format of the numbers a lookup or a rollup brings: its target's. */
+  numberFormat?: ColumnConfig["number"];
+  /** The format of the dates a lookup or a rollup brings: its zone's. */
+  dateFormat?: ColumnConfig["date"];
 };
 
 /**
@@ -333,7 +338,10 @@ function excelValue(
   numbers: WrittenNumbers | undefined,
 ): string | number | boolean | Date | null {
   if (value === null) return null;
-  if (Array.isArray(value)) return excelString(listText(value));
+  if (Array.isArray(value)) {
+    const item = numbers?.item;
+    return excelString(listText(item ? value.map(item) : value));
+  }
   if (typeof value === "string") {
     if (isDayColumn(column) && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
       return new Date(`${value}T00:00:00Z`);
@@ -346,7 +354,12 @@ function excelValue(
       // A sheet's cells have no zone: they hold what the grid shows, and
       // its offset too where the same time had come before.
       if (Number.isFinite(time)) {
-        const zone = fieldZone(column.config, timeZone ? { timeZone } : {});
+        const zone = fieldZone(
+          column.dateFormat && !column.config.date
+            ? { ...column.config, date: column.dateFormat }
+            : column.config,
+          timeZone ? { timeZone } : {},
+        );
         return repeatedWallText(time, zone) ?? new Date(wallMillis(time, zone));
       }
     }
@@ -611,12 +624,15 @@ export async function exportTable(
     options.path,
     table.name,
     columns.map((column) => {
-      const { kind, duration } = described.get(column.name) ?? {};
+      const { kind, duration, numberFormat, dateFormat } =
+        described.get(column.name) ?? {};
       return {
         ...column,
         people: held.has(column.name),
         ...(kind ? { kind } : {}),
         ...(duration ? { duration } : {}),
+        ...(numberFormat ? { numberFormat } : {}),
+        ...(dateFormat ? { dateFormat } : {}),
       };
     }),
     people,

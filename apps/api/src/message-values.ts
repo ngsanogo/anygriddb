@@ -15,8 +15,9 @@ import {
   ownValue,
   renderTemplate,
   type ShownColumn,
+  yesOrNo,
 } from "@anygriddb/core";
-import { moment, phrase } from "./mail-i18n.js";
+import { moment } from "./mail-i18n.js";
 
 /** How a message is written: its language, and the zone of its instants. */
 export type MessageStyle = {
@@ -54,20 +55,17 @@ function said(
   style: MessageStyle,
 ): string {
   const { locale } = style;
-  if (typeof value === "boolean") {
-    return value
-      ? phrase(locale, { en: "Yes", fr: "Oui", de: "Ja", es: "Sí", pt: "Sim" })
-      : phrase(locale, {
-          en: "No",
-          fr: "Non",
-          de: "Nein",
-          es: "No",
-          pt: "Não",
-        });
-  }
-  const { date } = column.config;
+  if (typeof value === "boolean") return yesOrNo(value, locale);
+  const date = column.config.date ?? column.dateFormat ?? undefined;
   if (column.kind === "datetime" && typeof value === "string") {
     return instantText(value, date, style);
+  }
+  // The instants a lookup brings, each with its zone.
+  if (column.elem === "datetime" && Array.isArray(value)) {
+    return value
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => instantText(item, date, style))
+      .join(", ");
   }
   const shown = date
     ? {
@@ -110,6 +108,8 @@ export function messageValues(
         config: column.config,
         holds,
         duration: reads?.duration ?? null,
+        numberFormat: reads?.numberFormat ?? null,
+        dateFormat: reads?.dateFormat ?? null,
         elem: reads?.elem ?? null,
       },
       named,

@@ -1,5 +1,9 @@
 import { ceilingOf } from "../limits";
-import { rollupFitsTarget, type RollupFn } from "../field-config";
+import {
+  rollupFitsTarget,
+  type ColumnConfig,
+  type RollupFn,
+} from "../field-config";
 import {
   SYSTEM_COLUMN,
   isComputedType,
@@ -1307,7 +1311,10 @@ function spread(
   }
 }
 
-/** Rollups whose result is in the values' own unit: a sum of hours is hours. */
+/**
+ * Rollups whose result is in the values' own unit: a sum of hours is hours,
+ * and so are the hours it lists once each.
+ */
 const UNIT_KEEPING = new Set<RollupFn>([
   "sum",
   "avg",
@@ -1317,6 +1324,7 @@ const UNIT_KEEPING = new Set<RollupFn>([
   "max",
   "std_dev",
   "std_dev_pop",
+  "array_unique",
 ]);
 
 /** Rollups whose result is one or more of the values themselves. */
@@ -1324,6 +1332,20 @@ const VALUE_KEEPING = new Set<RollupFn>([
   "min",
   "max",
   "concatenate",
+  "array_unique",
+  "earliest",
+  "latest",
+]);
+
+/**
+ * Rollups whose result has no more decimals than the values: their sum, or
+ * the values themselves. A mean of whole numbers is not whole.
+ */
+const DIGIT_KEEPING = new Set<RollupFn>([
+  "sum",
+  "sum_distinct",
+  "min",
+  "max",
   "array_unique",
 ]);
 
@@ -1368,6 +1390,41 @@ export function computedDuration(
   return shown && shown !== column && FIELD_SQL[shown.fieldType].seconds
     ? (shown.config.durationFormat ?? "h:mm")
     : undefined;
+}
+
+/**
+ * The format a lookup or a rollup that sets none shows its numbers in: its
+ * target's, when the function keeps the unit. A sum of euros is euros; a
+ * count of them is a number; a mean or a spread of them is euros with the
+ * decimals it has.
+ */
+export function computedNumberFormat(
+  ctx: ExprContext,
+  table: EngineTable,
+  column: EngineColumn,
+): ColumnConfig["number"] {
+  if (column.config.number) return undefined;
+  const shown = shownField(ctx, table, column, UNIT_KEEPING)?.column;
+  const format = shown && shown !== column ? shown.config.number : undefined;
+  if (!format || shownField(ctx, table, column, DIGIT_KEEPING)) return format;
+  const unrounded = { ...format };
+  delete unrounded.precision;
+  return Object.keys(unrounded).length > 0 ? unrounded : undefined;
+}
+
+/**
+ * The format a lookup or a rollup that sets none shows its dates in: its
+ * target's, when its values are the target's own (the earliest, the
+ * latest, each one once), its zone included.
+ */
+export function computedDateFormat(
+  ctx: ExprContext,
+  table: EngineTable,
+  column: EngineColumn,
+): ColumnConfig["date"] {
+  if (column.config.date) return undefined;
+  const shown = shownField(ctx, table, column, VALUE_KEEPING)?.column;
+  return shown && shown !== column ? shown.config.date : undefined;
 }
 
 /** What a field's values stand for, and the table that keeps them. */

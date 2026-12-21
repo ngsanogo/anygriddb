@@ -235,6 +235,58 @@ describe("the text of a cell", () => {
     expect(text(["3600", "soon"], { duration: "h:mm" })).toBe("3600, soon");
   });
 
+  it("writes a lookup's numbers in its target's format, unless it has one", () => {
+    const euros = { style: "currency", currency: "EUR" };
+    expect(
+      text([1250.5, "80"], {
+        kind: "array",
+        elem: "number",
+        numberFormat: euros,
+      }),
+    ).toBe("€1,250.50, €80.00");
+    expect(
+      text("20", { kind: "number", numberFormat: { style: "percent" } }),
+    ).toBe("20 %");
+    // Its own format, set through the API, is the one it asked for.
+    expect(
+      text(1250.5, {
+        kind: "number",
+        config: { number: { precision: 0 } },
+        numberFormat: euros,
+      }),
+    ).toBe("1,251");
+    expect(text(1250.5, { kind: "number", numberFormat: null })).toBe(
+      "1,250.5",
+    );
+  });
+
+  it("writes a lookup's dates and instants as its target does", () => {
+    const iso = { format: "iso", timeZone: "Asia/Tokyo" };
+    expect(
+      text(["2026-04-03"], { kind: "array", elem: "date", dateFormat: iso }),
+    ).toBe("2026-04-03");
+    // An instant, where its field is kept: 22:45 in Tokyo.
+    expect(
+      text(["2026-12-07T13:45:00.000Z"], {
+        kind: "array",
+        elem: "datetime",
+        dateFormat: iso,
+      }),
+    ).toMatch(/^2026-12-07.*22:45$/);
+    expect(
+      text("2026-04-03", { kind: "date", dateFormat: { format: "long" } }),
+    ).toBe("3 April 2026");
+    // Its own format, where it has one, is the one it shows.
+    expect(
+      text(["2026-04-03"], {
+        kind: "array",
+        elem: "date",
+        config: { date: { format: "us" } },
+        dateFormat: iso,
+      }),
+    ).toBe("04/03/2026");
+  });
+
   it("writes a document, a place, and files", () => {
     expect(text({ a: 1 }, { fieldType: "json" })).toBe('{"a": 1}');
     expect(text("48.85,2.35", { fieldType: "place" })).toBe("48.85, 2.35");
@@ -264,6 +316,18 @@ describe("the text of a cell", () => {
     expect(text(["2026-04-03"], { kind: "array", elem: "text" })).toBe(
       "2026-04-03",
     );
+    // Each box said, the empty ones too, in the reader's language.
+    expect(text([true, false, true], { kind: "array", elem: "boolean" })).toBe(
+      "Yes, No, Yes",
+    );
+    expect(
+      cellDisplay(
+        [false],
+        column({ kind: "array", elem: "boolean" }),
+        "fr",
+        people,
+      ),
+    ).toBe("Non");
   });
 
   it("writes a number in its field's format, and only a number field's", () => {

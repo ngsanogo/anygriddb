@@ -185,6 +185,21 @@ export function formatDuration(
   return `${hours}:${two(minutes)}`;
 }
 
+/** A box, ticked or not, as each language says it. */
+const YES_NO: Record<Locale, readonly [yes: string, no: string]> = {
+  en: ["Yes", "No"],
+  fr: ["Oui", "Non"],
+  de: ["Ja", "Nein"],
+  es: ["Sí", "No"],
+  pt: ["Sim", "Não"],
+};
+
+/** A box's value said in a word: where no box is drawn, in a list or a message. */
+export function yesOrNo(value: boolean, locale: Locale): string {
+  const [yes, no] = YES_NO[locale];
+  return value ? yes : no;
+}
+
 /** A row a link cell names, as a read gives it. */
 export type LinkValue = { id: string; label: string };
 
@@ -215,6 +230,10 @@ export type ShownColumn = {
   holds: "people" | "files" | null;
   /** The format of the durations a lookup or a rollup brings. */
   duration: string | null;
+  /** The format of the numbers a lookup or a rollup brings: its target's. */
+  numberFormat: NumberFormat | null;
+  /** The format of the dates a lookup or a rollup brings: its target's. */
+  dateFormat: ColumnConfig["date"] | null;
   /** The kind of each item of a list. */
   elem: string | null;
 };
@@ -235,6 +254,8 @@ export function cellDisplay(
     durationFormat?: string;
   };
   const kind = column.kind;
+  const number = config.number ?? column.numberFormat ?? undefined;
+  const date = config.date ?? column.dateFormat ?? undefined;
   if (isLinkArray(value)) {
     return value.map((item) => item.label).join(", ");
   }
@@ -282,9 +303,13 @@ export function cellDisplay(
           typeof item === "number" ||
           (column.elem === "number" && isDecimalString(item))
         )
-          return formatNumber(item, locale, config.number);
+          return formatNumber(item, locale, number);
         if (typeof item === "string" && column.elem === "date")
-          return formatDate(item, locale, config.date);
+          return formatDate(item, locale, date);
+        if (typeof item === "string" && column.elem === "datetime")
+          return formatDate(item, locale, date, true);
+        // Each box said, the empty ones too.
+        if (typeof item === "boolean") return yesOrNo(item, locale);
         return item === null ? "" : String(item);
       })
       .filter((item) => item !== "")
@@ -294,20 +319,16 @@ export function cellDisplay(
     typeof value === "number" ||
     (kind === "number" && isDecimalString(value))
   ) {
-    return formatNumber(
-      value,
-      locale,
-      kind === "number" ? config.number : undefined,
-    );
+    return formatNumber(value, locale, kind === "number" ? number : undefined);
   }
   if (typeof value === "boolean") {
     return value ? "✓" : "";
   }
   if (typeof value === "string" && kind === "date") {
-    return formatDate(value, locale, config.date);
+    return formatDate(value, locale, date);
   }
   if (typeof value === "string" && kind === "datetime") {
-    return formatDate(value, locale, config.date, true);
+    return formatDate(value, locale, date, true);
   }
   return cellText(value);
 }

@@ -93,6 +93,69 @@ describe("messageValues", () => {
     });
   });
 
+  it("says what a lookup brings as the field it reads shows it", () => {
+    const linked = {
+      ...table,
+      storage: "native",
+      primaryColumn: "title",
+      columns: [
+        ...table.columns,
+        {
+          ...field("parent", "relation_one_to_many"),
+          relation: {
+            kind: "one_to_many",
+            direction: "forward",
+            targetTableId: "t1",
+            fkColumn: "parent",
+          },
+        },
+        field("their_amount", "lookup", {
+          relation: "parent",
+          target: "amount",
+        }),
+        field("their_time", "lookup", { relation: "parent", target: "spent" }),
+        field("their_title", "lookup", { relation: "parent", target: "title" }),
+        field("their_due", "lookup", { relation: "parent", target: "due" }),
+        field("their_meeting", "lookup", { relation: "parent", target: "met" }),
+        field("their_paid", "lookup", { relation: "parent", target: "paid" }),
+        field("their_sending", "lookup", {
+          relation: "parent",
+          target: "sent",
+        }),
+      ],
+    };
+    const catalog = {
+      table: linked,
+      tables: new Map([["t1", linked]]),
+      readable: () => true,
+    } as unknown as EngineCatalog;
+    expect(
+      messageValues(
+        catalog,
+        {
+          their_amount: ["1250.5"],
+          their_time: [5400],
+          their_title: ["12"],
+          their_due: ["2026-12-07"],
+          their_meeting: ["2026-12-07T13:45:00.000Z", null],
+          their_sending: ["2026-12-07T13:45:00.000Z"],
+          their_paid: [true, false],
+        },
+        people,
+        { locale: "en", timeZone: null },
+      ),
+    ).toMatchObject({
+      their_amount: "€1,250.50",
+      their_time: "1:30",
+      their_title: "12",
+      // A day, not "today", and an instant where its field keeps it.
+      their_due: "7 December 2026",
+      their_meeting: "07/12/2026, 22:45",
+      their_sending: "07/12/2026, 13:45 UTC",
+      their_paid: "Yes, No",
+    });
+  });
+
   it("says nothing of a row that is not there, nor of a field it lacks", () => {
     const style = { locale: "en", timeZone: null } as const;
     expect(Object.keys(messageValues(engine, null, people, style))).toEqual([

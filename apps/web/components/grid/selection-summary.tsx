@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { formatNumber } from "../../lib/format";
+import { formatAggregate, formatNumber } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { type GridSelection, useSelectionState } from "./selection";
@@ -41,14 +41,15 @@ export function SelectionSummaryBar({
   }
   const summary = summarizeSelection(cells);
   const selected = range.r2 - range.r1 + 1;
-  // One column keeps its number format: currency, percent, decimals.
-  const format =
-    range.c1 === range.c2 ? columns[range.c1]?.config.number : undefined;
-  const show = (value: string | number) => formatNumber(value, locale, format);
+  // One column keeps its format: currency, percent, decimals, durations.
+  const only = range.c1 === range.c2 ? columns[range.c1] : undefined;
+  const show = (value: string | number) =>
+    formatAggregate(value, "sum", only, locale);
+  const count = (value: number) => formatNumber(value, locale);
   // A total of the rows read is not the selection's: it says so first.
   const parts = [
     ...(read < selected
-      ? [t`${{ read: show(read) }} rows read of ${{ rows: show(selected) }}`]
+      ? [t`${{ read: count(read) }} rows read of ${{ rows: count(selected) }}`]
       : []),
     t`Filled: ${{ filled: summary.filled }} of ${{ cells: summary.cells }}`,
   ];
