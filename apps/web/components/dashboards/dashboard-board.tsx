@@ -70,6 +70,7 @@ import { reasonOf, useErrorText } from "../../lib/errors";
 import { formatAggregate, formatInstant } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useCatalogChanges, useTableChanges } from "../../lib/realtime";
+import { usePageTab } from "../../lib/page-tab";
 // ECharts loads with the dashboards only (ADR 0035).
 const ChartView = lazy(() =>
   import("./chart-view").then((module) => ({ default: module.ChartView })),
@@ -268,6 +269,7 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
     return () => document.removeEventListener("keydown", onKey, true);
   }, [manage, undoLast, redoLast, errorText]);
 
+  usePageTab(board.data?.dashboard.name, base?.name);
   if (!base) return null;
   if (board.isLoading) {
     return (

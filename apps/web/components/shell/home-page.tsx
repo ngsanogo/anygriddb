@@ -261,6 +261,9 @@ export function HomePage() {
     <div className="flex-1 overflow-y-auto">
       <NotebookPage
         title={t`Hello ${{ name: session.data?.displayName ?? "" }}`}
+        // The home is the instance's own page, as the navigation's link to
+        // it: its tab carries the instance's name alone, not the greeting.
+        tab={[]}
         description={
           bases.length > 0
             ? t`What is waiting for you, and what changed in your tables.`

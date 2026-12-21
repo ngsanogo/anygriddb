@@ -5,6 +5,7 @@ import { AriaLocaleProvider, UiTextProvider } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { toast, Toaster } from "sonner";
 import { useInstanceIdentity } from "../components/brand/instance-mark";
+import { useInstanceTab } from "../lib/page-tab";
 import { ErrorBoundary } from "../components/shell/error-boundary";
 import { useErrorText } from "../lib/errors";
 import { I18nProvider, useLocale } from "../lib/i18n";
@@ -53,10 +54,7 @@ function InstanceLocale() {
 
 /** The browser's tab carries the instance's name (ADR 0072). */
 function InstanceTitle() {
-  const { name } = useInstanceIdentity();
-  useEffect(() => {
-    document.title = name;
-  }, [name]);
+  useInstanceTab(useInstanceIdentity().name);
   return null;
 }
 

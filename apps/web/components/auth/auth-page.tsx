@@ -12,6 +12,7 @@ import { refusedAs, useErrorText } from "../../lib/errors";
 import { looksLikeAddress, useNeeds } from "../../lib/form-needs";
 import { LoadFailed } from "../shell/load-failed";
 import { AuthFrame } from "./auth-frame";
+import { usePageTab } from "../../lib/page-tab";
 
 /**
  * A path of this app to come back to. Anything else goes home: another
@@ -114,6 +115,7 @@ export function AuthPage({
   const session = useSession();
   const providers = useQuery(api.session.providers.queryOptions());
   const instance = useQuery(api.auth.instance.queryOptions());
+  usePageTab(mode === "login" ? t`Sign in` : t`Create an account`);
   // Unread, the policy is unknown; if it cannot be read, the forms show
   // and the server decides, as before.
   const policy =

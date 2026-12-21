@@ -7,6 +7,7 @@ import {
 } from "@anygriddb/ui";
 import type { LucideIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode } from "react";
+import { usePageTab } from "../../lib/page-tab";
 import { DrawnTogether } from "./drawn-together";
 
 /**
@@ -43,6 +44,7 @@ export function NotebookPage({
   className,
   width = "page",
   together = false,
+  tab,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -57,7 +59,14 @@ export function NotebookPage({
    * shown together once they came (`DrawnTogether`).
    */
   together?: boolean;
+  /**
+   * What the browser's tab names, most precise first: the title by
+   * default, when it is written; a title drawn otherwise, or a page shown
+   * inside another, says it here.
+   */
+  tab?: readonly (string | undefined)[];
 }) {
+  usePageTab(...(tab ?? [typeof title === "string" ? title : undefined]));
   return (
     <div className={notebookFrame(width, className)}>
       {back ? <div className="mb-4">{back}</div> : null}

@@ -55,6 +55,7 @@ import { useViewSettings } from "./use-view-settings";
 import { PrintedView } from "./view-print";
 import { shownSettings } from "./view-read";
 import { ViewToolbar, type ViewPatch } from "./view-toolbar";
+import { usePageTab } from "../../lib/page-tab";
 
 /** A table not read yet has no field: one list, the same every time. */
 const NO_COLUMNS: readonly CatalogColumn[] = [];
@@ -122,6 +123,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   );
   const viewList = views.data?.views ?? [];
   const activeView = viewList.find((view) => view.id === viewId) ?? viewList[0];
+  usePageTab(activeView?.name, table?.name, base?.name);
 
   // The home lists the tables a person opened last; a failure there
   // changes nothing on this page.
