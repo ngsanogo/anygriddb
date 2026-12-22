@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { RowItem } from "../../lib/types";
 import {
   addDays,
+  calendarDays,
+  calendarWeeks,
   countsAcross,
   dayOf,
   daysBetween,
@@ -11,11 +13,11 @@ import {
   inDayOrder,
   isoDay,
   monthDays,
-  rowsAcross,
+  partOn,
   rowsByDay,
   undrawnOnDay,
 } from "./view-days";
-import { MAX_GROUPS } from "@anygriddb/core";
+import { MAX_GROUPS, shownDaysSchema } from "@anygriddb/core";
 
 describe("isoDay", () => {
   it("writes the day where the reader is, not the day in UTC", () => {
@@ -377,48 +379,40 @@ describe("countsAcross", () => {
   });
 });
 
-describe("rowsAcross", () => {
-  const period = { from: "2026-11-01", to: "2026-11-30" };
-
-  it("keeps the rows that start within the days, without an end", () => {
-    expect(rowsAcross("starts", undefined, period)).toEqual({
-      conjunction: "and",
-      conditions: [
-        {
-          column: "starts",
-          op: "is_on_or_after",
-          value: { mode: "exact", date: "2026-11-01" },
-        },
-        {
-          column: "starts",
-          op: "is_on_or_before",
-          value: { mode: "exact", date: "2026-11-30" },
-        },
-      ],
+describe("calendarDays and calendarWeeks", () => {
+  it("show six weeks from the Monday on or before the first of the month", () => {
+    // November 2026 begins on a Sunday: its page opens on Monday 26 October.
+    const days = calendarDays(new Date(2026, 10, 1));
+    expect(days).toHaveLength(42);
+    expect(isoDay(days[0] ?? new Date(0))).toBe("2026-10-26");
+    expect(isoDay(days.at(-1) ?? new Date(0))).toBe("2026-12-06");
+    // June 2026 begins on a Monday: its page opens on that day.
+    expect(calendarWeeks(new Date(2026, 5, 1))).toEqual({
+      from: "2026-06-01",
+      to: "2026-07-12",
     });
   });
 
-  it("keeps a row that began before the days and ends among them", () => {
-    const filter = rowsAcross("starts", "ends", period);
-    expect(filter.conditions[0]).toEqual({
-      column: "starts",
-      op: "is_on_or_before",
-      value: { mode: "exact", date: "2026-11-30" },
-    });
-    expect(filter.conditions[1]).toEqual({
-      conjunction: "or",
-      conditions: [
-        {
-          column: "ends",
-          op: "is_on_or_after",
-          value: { mode: "exact", date: "2026-11-01" },
-        },
-        {
-          column: "starts",
-          op: "is_on_or_after",
-          value: { mode: "exact", date: "2026-11-01" },
-        },
-      ],
-    });
+  it("ask a link for days it takes, whatever the month", () => {
+    for (let month = 0; month < 24; month += 1) {
+      const weeks = calendarWeeks(new Date(2026, month, 1));
+      expect(shownDaysSchema.safeParse(weeks).success).toBe(true);
+    }
+  });
+});
+
+describe("partOn", () => {
+  const days = { from: "2026-11-05", to: "2026-11-07" };
+
+  it("says which of its days a row of several days is drawn on", () => {
+    expect(partOn(days, "2026-11-05")).toEqual({ day: 1, of: 3 });
+    expect(partOn(days, "2026-11-07")).toEqual({ day: 3, of: 3 });
+  });
+
+  it("says nothing of a row of one day, or of a row on no day", () => {
+    expect(
+      partOn({ from: "2026-11-05", to: "2026-11-05" }, "2026-11-05"),
+    ).toBeUndefined();
+    expect(partOn(null, "2026-11-05")).toBeUndefined();
   });
 });

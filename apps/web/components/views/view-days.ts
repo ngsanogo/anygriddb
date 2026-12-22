@@ -1,16 +1,15 @@
-import { MAX_GROUPS, type FilterGroup } from "@anygriddb/core";
-import type { RowItem } from "../../lib/types";
+import { MAX_GROUPS, MONTH_PAGE_WEEKS, type ShownDays } from "@anygriddb/core";
 
 /**
  * Days as the views that place rows by a date count them, where the
  * reader is: a calendar's month, a timeline's period.
  */
 
-/** The first and last days a view shows, as date fields keep a day. */
-export type ShownDays = { from: string; to: string };
-
 /** A date field a view places rows by; one that keeps a time says so. */
 export type DayField = { name: string; withTime: boolean };
+
+/** A row as these views read it: its dates, under its fields' names. */
+type DatedRow = Readonly<Record<string, unknown>>;
 
 /** A date's day where the reader is, as a date field keeps it. */
 export function isoDay(date: Date): string {
@@ -53,14 +52,29 @@ export function daysBetween(from: string, to: string): number {
  * day; a row without a start is on no day.
  */
 export function daysOf(
-  row: RowItem,
+  row: DatedRow,
   start: DayField,
   end: DayField | undefined,
 ): ShownDays | null {
-  const from = dayOf(row[start.name as keyof RowItem], start.withTime);
+  const from = dayOf(row[start.name], start.withTime);
   if (from === null) return null;
-  const to = end ? dayOf(row[end.name as keyof RowItem], end.withTime) : null;
+  const to = end ? dayOf(row[end.name], end.withTime) : null;
   return { from, to: to !== null && to > from ? to : from };
+}
+
+/** Which of its days a row of several days is drawn on. */
+export type DayPart = { day: number; of: number };
+
+/** The part of a row one day draws, when the row lasts several days. */
+export function partOn(
+  days: ShownDays | null,
+  day: string,
+): DayPart | undefined {
+  if (!days || days.to <= days.from) return undefined;
+  return {
+    day: daysBetween(days.from, day) + 1,
+    of: daysBetween(days.from, days.to) + 1,
+  };
 }
 
 /**
@@ -97,6 +111,35 @@ export function undrawnOnDay(
   return Math.max((count ?? read) - Math.min(shown, read), 0);
 }
 
+/** The first of the current month. */
+export function thisMonth(): Date {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+}
+
+/** The six weeks a month's page shows, Monday first. */
+export function calendarDays(month: Date): Date[] {
+  const first = new Date(month);
+  first.setDate(1 - ((first.getDay() + 6) % 7));
+  return Array.from({ length: MONTH_PAGE_WEEKS * 7 }, (_, index) => {
+    const date = new Date(first);
+    date.setDate(first.getDate() + index);
+    return date;
+  });
+}
+
+/**
+ * The first and last days of the six weeks a month's page shows: a
+ * calendar reads a page of rows at most, so it asks for those of them.
+ */
+export function calendarWeeks(month: Date): ShownDays {
+  const days = calendarDays(month);
+  return {
+    from: isoDay(days[0] ?? month),
+    to: isoDay(days.at(-1) ?? month),
+  };
+}
+
 /** The days of a month, from the first to the last. */
 export function monthDays(month: Date): ShownDays {
   return {
@@ -126,13 +169,13 @@ export function dayToAdd(
  * The rows of each day shown: a row is on every day it covers, and the
  * days outside those shown are left out.
  */
-export function rowsByDay(
-  rows: readonly RowItem[],
+export function rowsByDay<Row extends DatedRow>(
+  rows: readonly Row[],
   start: DayField,
   end: DayField | undefined,
   shown: ShownDays,
-): Map<string, RowItem[]> {
-  const byDay = new Map<string, RowItem[]>();
+): Map<string, Row[]> {
+  const byDay = new Map<string, Row[]>();
   for (const row of rows) {
     const days = daysOf(row, start, end);
     if (!days) continue;
@@ -155,14 +198,14 @@ export function rowsByDay(
  * it last. The others follow, first hour first where the field keeps one.
  * A view with a sort of its own keeps it, and is not put through this.
  */
-export function inDayOrder(
-  rows: readonly RowItem[],
+export function inDayOrder<Row extends DatedRow>(
+  rows: readonly Row[],
   start: DayField,
   end: DayField | undefined,
-): RowItem[] {
+): Row[] {
   const placed = rows.map((row) => {
     const days = daysOf(row, start, end);
-    const value = row[start.name as keyof RowItem];
+    const value = row[start.name];
     return {
       row,
       from: days?.from ?? "",
@@ -212,47 +255,4 @@ export function countsAcross(
     }
   }
   return counts;
-}
-
-/**
- * The rows that fall on the days shown, filtered in the database: those
- * that start before the days end and end, or start, once they have begun.
- * A row without an end is a row of one day, and so is every row when the
- * view names no end.
- */
-export function rowsAcross(
-  start: string,
-  end: string | undefined,
-  shown: ShownDays,
-): FilterGroup {
-  const startsBy = {
-    column: start,
-    op: "is_on_or_before" as const,
-    value: { mode: "exact" as const, date: shown.to },
-  };
-  const startsIn = {
-    column: start,
-    op: "is_on_or_after" as const,
-    value: { mode: "exact" as const, date: shown.from },
-  };
-  if (!end || end === start) {
-    return { conjunction: "and", conditions: [startsIn, startsBy] };
-  }
-  return {
-    conjunction: "and",
-    conditions: [
-      startsBy,
-      {
-        conjunction: "or",
-        conditions: [
-          {
-            column: end,
-            op: "is_on_or_after",
-            value: { mode: "exact", date: shown.from },
-          },
-          startsIn,
-        ],
-      },
-    ],
-  };
 }

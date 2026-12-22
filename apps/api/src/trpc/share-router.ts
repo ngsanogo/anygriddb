@@ -1,21 +1,27 @@
-import { publicConfig } from "./share-config.js";
+import { linkCalendar, publicConfig } from "./share-config.js";
 import { paintedShareRows } from "./share-format.js";
 import {
+  andFilters,
   AppError,
   type CellValue,
   cellValueSchema,
   coerceCellValue,
   columnNameSchema,
   describeColumns,
+  type EngineCatalog,
   fieldsHolding,
   formWindow,
   ROW_ERRORS,
   ROW_FORMAT,
   ROW_HIDDEN,
+  rowsAcross,
+  shownDaysSchema,
+  type ViewConfig,
   visibleFormFields,
   ownValue,
 } from "@anygriddb/core";
 import { z } from "zod";
+import type { CatalogRows } from "../data/engine.js";
 import { openBaseShare, openShare as openLink } from "../data/open-share.js";
 import {
   readPage,
@@ -25,7 +31,7 @@ import {
 } from "../data/rows.js";
 import { createRows } from "../services/rows.js";
 import { viewScope } from "../data/stored-filter.js";
-import { linkColumns } from "./catalog-shared.js";
+import { linkColumns, publicColumns } from "./catalog-shared.js";
 import type { Context } from "./context.js";
 import { handle } from "./guard.js";
 import { asking, t } from "./init.js";
@@ -108,6 +114,22 @@ function openShare(
     { db: ctx.db, encryptionKey: ctx.env.AUTH_ENCRYPTION_KEY },
     input,
     permission,
+  );
+}
+
+/** The dates an opened link's calendar places its rows by, or none. */
+function calendarOf(opened: {
+  view: { viewType: string };
+  config: ViewConfig;
+  engine: EngineCatalog;
+  rows: CatalogRows;
+  fields: readonly string[];
+}) {
+  return linkCalendar(
+    opened.view.viewType,
+    opened.config,
+    publicColumns(opened.engine, opened.rows),
+    opened.fields,
   );
 }
 
@@ -261,6 +283,9 @@ export const shareRouter = t.router({
             config: publicConfig(opened.config, opened.fields),
             // Whether a form takes answers now, by the server's clock.
             window: formWindow(opened.config.form),
+            // The dates a calendar's link places its rows by, when it
+            // shows them: its page is then a calendar.
+            calendar: calendarOf(opened),
           },
           table: { name: opened.table.name },
           columns: linkColumns(opened.engine, opened.rows, opened.fields),
@@ -282,6 +307,8 @@ export const shareRouter = t.router({
         search: z.string().trim().min(1).max(200).optional(),
         timeZone: z.string().max(64).optional(),
         sort: readerSort,
+        // The days a calendar's link shows: the rows on them, and no other.
+        days: shownDaysSchema.optional(),
       }),
     )
     .query(({ ctx, input }) =>
@@ -290,16 +317,29 @@ export const shareRouter = t.router({
         if (opened.locked || opened.view.viewType === "form") {
           throw new AppError("unknown_share");
         }
+        // "Me" is who made the link: it reads as they do.
+        const scope = viewScope(
+          opened.engine,
+          { id: opened.view.id, config: opened.config },
+          opened.share.createdBy,
+        );
+        const calendar = input.days ? calendarOf(opened) : null;
+        // Days are asked of a calendar that shows its dates, and of no
+        // other link: they would choose rows by a field it keeps to itself.
+        if (input.days && !calendar) throw new AppError("invalid_filter");
         const page = await readPage(
           ctx.db,
           opened.engine,
           {
-            // "Me" is who made the link: it reads as they do.
-            ...viewScope(
-              opened.engine,
-              { id: opened.view.id, config: opened.config },
-              opened.share.createdBy,
-            ),
+            ...scope,
+            ...(input.days && calendar
+              ? {
+                  filter: andFilters(
+                    scope.filter,
+                    rowsAcross(calendar.start, calendar.end, input.days),
+                  ),
+                }
+              : {}),
             sort: shareSort(opened.fields, input.sort, opened.config.sort),
             search: input.search,
             fields: opened.fields,

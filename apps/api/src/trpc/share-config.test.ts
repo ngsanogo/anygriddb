@@ -5,7 +5,7 @@ import {
   type ViewConfig,
 } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
-import { publicConfig } from "./share-config.js";
+import { linkCalendar, publicConfig } from "./share-config.js";
 
 describe("a view's settings on a public link", () => {
   it("names no field the link does not show", () => {
@@ -144,5 +144,90 @@ describe("a view's settings on a public link", () => {
     expect(
       visibleFormFields(given.form?.fields ?? [], { name: "Ada" }, context),
     ).toEqual(["name"]);
+  });
+});
+
+describe("the dates a link's calendar places its rows by", () => {
+  const columns = [
+    { name: "title", kind: "text" },
+    { name: "starts", kind: "date" },
+    { name: "ends", kind: "datetime" },
+    // Kept in AnyGridDB beside a client's rows.
+    { name: "kept", kind: "date", controlPlane: true },
+  ];
+  const every = columns.map((column) => column.name);
+
+  it("are the view's own, and its first date when it names none", () => {
+    expect(
+      linkCalendar(
+        "calendar",
+        { startColumn: "ends", endColumn: "starts" },
+        columns,
+        every,
+      ),
+    ).toEqual({ start: "ends", end: "starts", ordered: false });
+    expect(linkCalendar("calendar", {}, columns, every)).toEqual({
+      start: "starts",
+      ordered: false,
+    });
+  });
+
+  it("are none for another kind of view, or a table without a date", () => {
+    expect(
+      linkCalendar("kanban", { startColumn: "starts" }, columns, every),
+    ).toBeNull();
+    expect(
+      linkCalendar(
+        "calendar",
+        {},
+        [{ name: "title", kind: "text" }],
+        ["title"],
+      ),
+    ).toBeNull();
+  });
+
+  it("are none when the link does not show the date, never another date in its place", () => {
+    expect(
+      linkCalendar("calendar", { startColumn: "starts" }, columns, [
+        "title",
+        "ends",
+      ]),
+    ).toBeNull();
+  });
+
+  it("leave out an end the link does not show, or that is the start itself", () => {
+    expect(
+      linkCalendar(
+        "calendar",
+        { startColumn: "starts", endColumn: "ends" },
+        columns,
+        ["title", "starts"],
+      ),
+    ).toEqual({ start: "starts", ordered: false });
+    expect(
+      linkCalendar(
+        "calendar",
+        { startColumn: "starts", endColumn: "starts" },
+        columns,
+        every,
+      ),
+    ).toEqual({ start: "starts", ordered: false });
+  });
+
+  it("take no date kept beside a client's rows, as the app's calendar takes none", () => {
+    expect(
+      linkCalendar("calendar", { startColumn: "kept" }, columns, every),
+    ).toEqual({ start: "starts", ordered: false });
+  });
+
+  it("say that the view orders its rows", () => {
+    expect(
+      linkCalendar(
+        "calendar",
+        { sort: [{ column: "title", direction: "asc" }] },
+        columns,
+        every,
+      ),
+    ).toEqual({ start: "starts", ordered: true });
   });
 });

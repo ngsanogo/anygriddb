@@ -1,0 +1,437 @@
+import {
+  Button,
+  cn,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@anygriddb/ui";
+import { plural } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  useState,
+  type ComponentProps,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { intlLocale } from "../../lib/format";
+import { useLocale } from "../../lib/i18n";
+import { isoDay, thisMonth, type DayPart } from "./view-days";
+
+/**
+ * What a month's page is drawn with: the same for the calendar of a table,
+ * where rows are carried from day to day, and for the calendar a public
+ * link shows, which changes nothing.
+ */
+
+/** Rows a day names; the others are counted under them. */
+export const NAMED_ON_DAY = 6;
+
+/** The month shown, and the steps to the one before, the next, this one. */
+export function MonthSteps({
+  month,
+  onMonth,
+}: {
+  month: Date;
+  onMonth: (month: Date) => void;
+}) {
+  const { t } = useLingui();
+  const { locale } = useLocale();
+  return (
+    <>
+      <Button
+        size="icon"
+        variant="ghost"
+        aria-label={t`Previous month`}
+        onClick={() =>
+          onMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
+        }
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden />
+      </Button>
+      <span className="w-40 text-center text-sm font-medium capitalize">
+        {new Intl.DateTimeFormat(intlLocale(locale), {
+          month: "long",
+          year: "numeric",
+        }).format(month)}
+      </span>
+      <Button
+        size="icon"
+        variant="ghost"
+        aria-label={t`Next month`}
+        onClick={() =>
+          onMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
+        }
+      >
+        <ChevronRight className="h-4 w-4" aria-hidden />
+      </Button>
+      <Button size="xs" variant="outline" onClick={() => onMonth(thisMonth())}>
+        {t`Today`}
+      </Button>
+    </>
+  );
+}
+
+/** The days of a week over the month's page, Monday first. */
+export function Weekdays() {
+  const { locale } = useLocale();
+  const weekdays = Array.from({ length: 7 }, (_, index) =>
+    new Intl.DateTimeFormat(intlLocale(locale), {
+      weekday: "short",
+    }).format(new Date(2024, 0, 1 + index)),
+  );
+  return (
+    <div className="grid grid-cols-7 border-b border-l border-b-strong-border border-l-rule bg-head text-xs text-muted-foreground">
+      {weekdays.map((day) => (
+        <div key={day} className="border-r border-rule px-2 py-1 capitalize">
+          {day}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A row on one of its days: what it shows, then, for a row of several
+ * days, which of them this is.
+ */
+export function EventChip({
+  label,
+  time,
+  part,
+  joined,
+  tint,
+  format,
+  ...button
+}: {
+  label: string;
+  /** The hour it starts at, for a field that keeps one. */
+  time: string;
+  part?: DayPart | undefined;
+  /** Drawn in a day of the month: a row that goes on reaches the day's edge. */
+  joined?: boolean;
+  tint?: string | undefined;
+  format: string;
+} & Omit<
+  ComponentProps<"button">,
+  "type" | "className" | "aria-label" | "children" | "part"
+>) {
+  const { t } = useLingui();
+  // What it shows, then which of its days this is: what its cut edges
+  // say, for who does not see them (and its name holds what is written,
+  // WCAG 2.5.3).
+  const shown = time ? `${time} ${label}` : label;
+  const nth = String(part?.day ?? 1);
+  const count = String(part?.of ?? 1);
+  return (
+    <button
+      type="button"
+      {...button}
+      aria-label={part ? t`${shown}, day ${nth} of ${count}` : undefined}
+      className={cn(
+        "min-h-6 w-full shrink-0 truncate rounded bg-accent px-1.5 py-0.5 text-left text-xs text-accent-foreground",
+        // A row that began the day before, or goes on the next, is cut
+        // square on that side and reaches the day's edge: its days join.
+        joined && part && part.day > 1 && "-ml-1 w-auto rounded-l-none pl-2.5",
+        joined && part && part.day < part.of && "-mr-1 w-auto rounded-r-none",
+        tint && `row-tint-${tint}`,
+        format,
+      )}
+    >
+      {time ? (
+        // The space is read out, where a margin would join hour and title.
+        <span className="font-medium tabular-nums">{`${time} `}</span>
+      ) : null}
+      {label}
+    </button>
+  );
+}
+
+/**
+ * How many rows a day holds, where a phone has no room to name them: the
+ * chosen day lists them under the month.
+ */
+export function DayCount({ total }: { total: number }) {
+  if (total <= 0) return null;
+  return (
+    <span className="self-center rounded-full bg-accent px-1.5 text-micro text-accent-foreground">
+      <span aria-hidden>{total}</span>
+      <span className="sr-only">
+        {plural(total, { one: "# row", other: "# rows" })}
+      </span>
+    </span>
+  );
+}
+
+/** How far an arrow key moves the chosen day. */
+const DAY_STEPS: Record<string, number> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -7,
+  ArrowDown: 7,
+};
+
+/**
+ * The day `by` days from the one at `index` of a month's page, when the
+ * month holds it: it takes the keyboard, and is the day to choose.
+ */
+export function stepToDay(
+  page: HTMLElement | null,
+  days: readonly Date[],
+  month: Date,
+  index: number,
+  by: number,
+): string | undefined {
+  const next = days[index + by];
+  if (!next || next.getMonth() !== month.getMonth()) return undefined;
+  const key = isoDay(next);
+  page?.querySelector<HTMLElement>(`[data-day="${key}"]`)?.focus();
+  return key;
+}
+
+/** One day of a month's page, and what it holds. */
+export function DayCell({
+  day,
+  name,
+  inMonth,
+  today,
+  picked,
+  tabStop,
+  short,
+  lit,
+  onPick,
+  onStep,
+  onEnter,
+  children,
+  ...cell
+}: {
+  day: string;
+  /** The day in full, as it is read out: its events are heard under it. */
+  name: string;
+  inMonth: boolean;
+  today: boolean;
+  /** The day chosen: for "Add a row", or to list its rows on a phone. */
+  picked: boolean;
+  /** The month's one stop for the Tab key. */
+  tabStop: boolean;
+  /** A phone's day: its rows are counted, and listed under the month. */
+  short?: boolean | undefined;
+  /** Something carried is over it. */
+  lit?: boolean | undefined;
+  /** Only a day that can be chosen takes the keyboard. */
+  onPick?: (() => void) | undefined;
+  onStep: (by: number) => void;
+  /** Enter or the space bar on the day itself. */
+  onEnter?: (() => void) | undefined;
+} & Omit<
+  ComponentProps<"div">,
+  | "role"
+  | "aria-label"
+  | "aria-current"
+  | "tabIndex"
+  | "onFocus"
+  | "onClick"
+  | "onKeyDown"
+  | "className"
+>) {
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // What the day holds keeps its keys: Enter on an event opens it.
+    if (!onPick || event.target !== event.currentTarget) return;
+    const by = DAY_STEPS[event.key];
+    if (by !== undefined) {
+      event.preventDefault();
+      onStep(by);
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onEnter?.();
+    }
+  }
+  return (
+    <div
+      {...cell}
+      role="group"
+      aria-label={name}
+      aria-current={today ? "date" : undefined}
+      data-day={day}
+      tabIndex={onPick ? (tabStop ? 0 : -1) : undefined} // NOSONAR: arrows move between days; its events are buttons of their own
+      onFocus={(event) => {
+        if (event.target === event.currentTarget) onPick?.();
+      }}
+      onClick={() => onPick?.()}
+      onKeyDown={onKeyDown}
+      className={cn(
+        // A day is a square of the sheet, ruled as the grid is; a day of
+        // another month takes the sheet's header colour.
+        "flex flex-col gap-1 overflow-hidden border-r border-b border-rule bg-card p-1 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+        short ? "min-h-12" : "min-h-28",
+        !inMonth && "bg-head text-muted-foreground",
+        lit && "bg-selection",
+        picked && "bg-selection/40",
+      )}
+    >
+      <span
+        className={cn(
+          "self-end rounded-full px-1.5 text-xs",
+          today && "bg-primary text-primary-foreground",
+        )}
+      >
+        {Number(day.slice(8, 10))}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The days of a month's page. A week is as tall as its fullest day, and
+ * the month scrolls: a week of the height left to it cut the events past
+ * its edge. On a phone the month keeps half the window, and the chosen
+ * day's rows the rest.
+ */
+export function MonthPage({
+  ref,
+  busy,
+  short,
+  children,
+}: {
+  ref: Ref<HTMLDivElement>;
+  /** Its rows are being read. */
+  busy: boolean;
+  short: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      ref={ref}
+      aria-busy={busy}
+      className={cn(
+        "grid auto-rows-[minmax(min-content,auto)] grid-cols-7 overflow-y-auto border-l border-rule",
+        short ? "max-h-[50%] shrink-0" : "min-h-0 flex-1",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The rows of a day that its square does not name: how many, and, behind
+ * the count, what `children` lists of them. Without a list to open, the
+ * count alone.
+ */
+export function MoreOfDay({
+  more: undrawn,
+  dayName: day,
+  children,
+}: {
+  more: number;
+  dayName: string;
+  /** The list the count opens, given the way to close it. */
+  children?: ((close: () => void) => ReactNode) | undefined;
+}) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  if (undrawn <= 0) return null;
+  // Named as the sentence names them.
+  const more = String(undrawn);
+  if (!children) {
+    return <span className="text-micro text-muted-foreground">+{more}</span>;
+  }
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          // The name holds the count as it is written (WCAG 2.5.3).
+          aria-label={t`+${more} rows on ${day}`}
+          // As large as a pointer needs, whatever the size of its text.
+          className="inline-flex min-h-6 min-w-6 items-center self-start rounded px-1 text-micro text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          // The day under it takes a click to be picked, two to add a row,
+          // and keys to move from day to day.
+          onClick={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          +{more}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 p-0">
+        {open ? children(() => setOpen(false)) : null}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/**
+ * A day's rows by their names, under the day's: each name opens its row.
+ * `before` is what stands for rows not there yet, `after` what the list
+ * leaves out.
+ */
+export function DayRowNames<Row extends Readonly<Record<string, unknown>>>({
+  dayName,
+  rows,
+  title,
+  onOpen,
+  before,
+  after,
+}: {
+  dayName: string;
+  rows: readonly Row[];
+  title: (row: Row) => string;
+  onOpen: (row: Row) => void;
+  before?: ReactNode;
+  after?: ReactNode;
+}) {
+  return (
+    <div className="flex max-h-80 flex-col">
+      <p className="border-b border-border px-3 py-2 text-xs font-semibold first-letter:uppercase">
+        {dayName}
+      </p>
+      {before}
+      <ul className="overflow-y-auto p-1">
+        {rows.map((row) => (
+          <li key={String(row.id)}>
+            <button
+              type="button"
+              className="w-full truncate rounded px-2 py-1 text-left text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              onClick={() => onOpen(row)}
+            >
+              {title(row)}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {after}
+    </div>
+  );
+}
+
+/**
+ * The chosen day's rows, under the month on a phone, where a day is too
+ * narrow to name them.
+ */
+export function ChosenDay({
+  name,
+  empty,
+  children,
+}: {
+  name: string;
+  /** The day holds no row at all. */
+  empty: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useLingui();
+  return (
+    <section
+      aria-label={name}
+      className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto border-t border-strong-border px-3 py-2"
+    >
+      <h2 className="text-xs font-semibold first-letter:uppercase">{name}</h2>
+      {empty ? (
+        <p className="text-xs text-muted-foreground">{t`No rows on this day.`}</p>
+      ) : null}
+      {children}
+    </section>
+  );
+}

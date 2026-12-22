@@ -51,14 +51,6 @@ export function canDuplicate(
   );
 }
 
-/** A calendar or a timeline can place rows by the field: a day or a moment. */
-export function canDateBy(column: CatalogColumn): boolean {
-  return (
-    (column.kind === "date" || column.kind === "datetime") &&
-    !column.controlPlane
-  );
-}
-
 /**
  * The field a kanban stacks its cards by: the one its view names while
  * rows can be grouped by it, else the table's first list that can stack.
@@ -69,28 +61,6 @@ export function stackField(
 ): CatalogColumn | undefined {
   const named = columns.find((column) => column.name === config.stackColumn);
   return named && canGroupBy(named) ? named : columns.find(canStackBy);
-}
-
-/**
- * The field a calendar or a timeline places rows by: the one its view
- * names while it can, else the table's first day or moment that can.
- */
-export function startField(
-  config: Pick<ViewConfig, "startColumn">,
-  columns: readonly CatalogColumn[],
-): CatalogColumn | undefined {
-  const dated = columns.filter(canDateBy);
-  return dated.find((column) => column.name === config.startColumn) ?? dated[0];
-}
-
-/** Where a timeline's bars end: the field its view names, while it can. */
-export function endField(
-  config: Pick<ViewConfig, "endColumn">,
-  columns: readonly CatalogColumn[],
-): CatalogColumn | undefined {
-  return columns
-    .filter(canDateBy)
-    .find((column) => column.name === config.endColumn);
 }
 
 /**

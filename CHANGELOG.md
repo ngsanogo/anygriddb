@@ -26,6 +26,16 @@ first.
   with those that start there. A calendar whose view already named an
   end (the one its feed writes) now draws it; choose "None" to place each
   row on its first day again.
+- **A calendar opened by its link is a calendar.** Whoever opens a
+  calendar's link sees its month, each row on the days it lasts, where the
+  page was a list of cards that said nothing of when. They walk the
+  months, search, and open a row on the fields the link shows of it; on a
+  phone each day counts its rows and the day chosen lists them. Nothing
+  is changed from there. A calendar whose view hides the date its rows are
+  placed by keeps the cards: the link shows no more than the view does.
+  For a script that reads a link: `share.open` says which dates the
+  calendar goes by (`view.calendar`), and `share.rows` takes the days
+  wanted (`days`, six weeks at most).
 
 ### Changed
 
