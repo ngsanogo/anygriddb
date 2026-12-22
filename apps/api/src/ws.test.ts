@@ -1065,6 +1065,20 @@ describe("GridHub under the rights held now", () => {
     expect(reader.sent).toHaveLength(before);
   });
 
+  it.each(["rows", "changes"] as const)(
+    "says that comments changed, and on no row, to who hears %s",
+    async (hearing) => {
+      const { open, rights, deliver } = await rig();
+      rights.set("reader", hearing);
+      const reader = open("reader");
+      reader.socket.emit("message", subscribe);
+      await settle();
+      const message = { type: "comments", channel: table };
+      deliver(channel, JSON.stringify({ ...message, rowId: row }));
+      expect(heard(reader.sent)).toEqual([message]);
+    },
+  );
+
   it("closes a socket past the buffer, and sends below it", async () => {
     const { open, rights, deliver } = await rig();
     rights.set("reader", "rows");
