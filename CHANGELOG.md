@@ -16,6 +16,18 @@ first.
   Both now follow as cells do. A reader kept to some rows learns nothing
   of the others: the message names the table and no row, and each page
   reads again with its own rights.
+- **A restore in place says what it left.** When the restore script, run
+  with `--in-place`, had replaced all the data and only the start failed
+  after it, it said the data was partly replaced. It now says that the
+  data is the backup's, whole, and how to start AnyGridDB on it.
+- **A comment shows the people it mentions by name while it is written.**
+  Once someone was chosen after `@`, the field held their name between
+  brackets and the identifier of their account; it now reads `@Name`, as
+  the comment does once sent. What is typed right after choosing them
+  follows the name, where its first letters could land further on. A
+  letter erased in a name takes the whole mention away, rather than leave
+  a name that tells nobody. Comments keep the form they had, in the API
+  too.
 
 ## 0.31.4 - 2026-12-22
 
