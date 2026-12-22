@@ -1857,6 +1857,49 @@ test("an automation keeps its actions, says what they lack, and tells its author
   );
 });
 
+test("a trial of an automation that would write leaves the grid as it is", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Trial Author");
+  const tableId = tableIdOf(page);
+  await send(page, "catalog.addColumn", {
+    tableId,
+    name: "amount",
+    label: "Amount",
+    fieldType: "number",
+  });
+  await send(page, "rows.insert", {
+    tableId,
+    values: { name: "Bravo", amount: 3 },
+  });
+  await send(page, "automations.create", {
+    tableId,
+    name: "Raise the amount",
+    enabled: false,
+    trigger: { type: "row_created" },
+    actions: [{ type: "update_record", values: { amount: "99" } }],
+    secrets: [],
+  });
+  await page.reload();
+  await page.getByRole("grid").waitFor();
+  const main = page.getByRole("main");
+  await expect(cells(page, "amount")).toHaveText("3");
+  await page.getByRole("button", { name: "Rules", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Automations" }).click();
+  await main.getByRole("button", { name: "Try: Raise the amount" }).click();
+  const trial = main
+    .getByRole("status")
+    .filter({ hasText: "Trial of Raise the amount" });
+  await expect(trial).toContainText("Trial of Raise the amount");
+  await expect(trial).toContainText("Succeeded");
+  await page
+    .getByRole("navigation", { name: "Bases" })
+    .getByRole("link", { name: "Samples" })
+    .click();
+  await page.getByRole("grid").waitFor();
+  await expect(cells(page, "amount")).toHaveText("3");
+});
+
 test("an automation tells whoever its row names, where a row starts it", async ({
   page,
 }) => {

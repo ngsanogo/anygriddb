@@ -17,6 +17,7 @@ import {
   listRuns,
   pressButton,
   runAutomation,
+  tryAutomation,
   renewAutomationWebhook,
   saveAutomation,
   writtenTables,
@@ -297,6 +298,32 @@ export const automationsRouter = t.router({
           rowId: input.rowId,
           depth: 0,
           trigger: "manual",
+          triggeredBy: user.id,
+          as: user.id,
+        });
+      }),
+    ),
+  /**
+   * Tries an automation without writing, sending, calling, or keeping a
+   * run: the same rights as `runNow`, and a row when the trigger needs one.
+   */
+  try: asking({
+    asks: ["automations.manage"],
+    also: ["rows.read", "rows.write", "rows.delete", "data.export"],
+  })
+    .input(z.object({ automationId: z.uuid(), rowId: z.uuid().optional() }))
+    .mutation(({ ctx, input }) =>
+      handle(ctx, async () => {
+        const { user } = await automationAccess(ctx, input.automationId);
+        const automation = await ctx.db
+          .selectFrom("automations")
+          .selectAll()
+          .where("id", "=", input.automationId)
+          .executeTakeFirst();
+        if (!automation) throw new AppError("no_row");
+        return tryAutomation(await automationDeps(ctx), automation, {
+          rowId: input.rowId,
+          depth: 0,
           triggeredBy: user.id,
           as: user.id,
         });

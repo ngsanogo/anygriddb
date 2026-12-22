@@ -263,6 +263,38 @@ describe("a call that gets no answer", () => {
   });
 });
 
+describe("a trial's script host", () => {
+  it("refuses a call and a write, and still reads", async () => {
+    const host = scriptHost({} as PublicApiDeps, {
+      author: {
+        user: {
+          id: "00000000-0000-4000-8000-000000000001",
+          email: "author@example.org",
+          displayName: "Author",
+          isAdmin: false,
+          isSupport: false,
+          isAuditor: false,
+          instanceRoles: [],
+        },
+        bindings: [],
+      },
+      baseId: "00000000-0000-4000-8000-000000000002",
+      origin: { source: "automation:test" },
+      trial: true,
+      request: () => Promise.reject(new Error("a trial must not call")),
+    });
+    await expect(
+      host("http.request", { url: "https://api.example.org/" }),
+    ).rejects.toThrow("A trial does not call an address");
+    await expect(
+      host("records.create", {
+        table: "Samples",
+        fields: { notes: "from a script" },
+      }),
+    ).rejects.toThrow("A trial does not write");
+  });
+});
+
 describe("the author's roles, within the automation's base", () => {
   it("keeps the base's own and its tables', and drops every other", () => {
     const base = "00000000-0000-4000-8000-0000000000b1";

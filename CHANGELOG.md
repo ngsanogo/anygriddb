@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **An automation can be tried without writing, sending, or calling.**
+  Try sits beside Run now, including while the automation is off. It
+  reads the row, evaluates filters, branches, and texts, and shows the
+  result as a trial. Nothing is written, mailed, posted, or notified, and
+  no run is kept in the history.
+
 ## 0.31.4 - 2026-12-22
 
 **Nothing to do before upgrading.** This release holds all of 0.31.3,

@@ -2499,6 +2499,16 @@ msgstr "Um token, um link ou um feed dura no máximo"
 msgid "A total over the linked rows"
 msgstr "Um total sobre as linhas ligadas"
 
+#: lib/errors.ts
+#: lib/known-text.ts
+msgid "A trial does not call an address"
+msgstr "Um ensaio não chama um endereço"
+
+#: lib/errors.ts
+#: lib/known-text.ts
+msgid "A trial does not write"
+msgstr "Um ensaio não escreve"
+
 #: components/table/filter-builder.tsx
 msgid "A value"
 msgstr "Um valor"
@@ -16849,6 +16859,10 @@ msgstr "O lixo e os pontos de restauro definem-se em Definições, o registo de 
 msgid "The trash is empty."
 msgstr "O lixo está vazio."
 
+#: components/table/automations-page.tsx
+msgid "The trial ran"
+msgstr "O ensaio foi feito"
+
 #: components/fields/formula-docs.ts
 msgid "The true value."
 msgstr "O valor verdadeiro."
@@ -18158,6 +18172,10 @@ msgstr "Lixo de {name}"
 msgid "Trash purge"
 msgstr "Purga do lixo"
 
+#: components/table/automations-page.tsx
+msgid "Trial of {name}"
+msgstr "Ensaio de {name}"
+
 #: components/admin/limits-tab.tsx
 msgid "tries"
 msgstr "tentativas"
@@ -18231,6 +18249,10 @@ msgstr "Confiar no segundo fator do fornecedor de identidade"
 msgid "Trusted proxies"
 msgstr "Proxies de confiança"
 
+#: components/table/automations-page.tsx
+msgid "Try"
+msgstr "Experimentar"
+
 #: components/admin/support-tab.tsx
 #: components/auth/auth-page.tsx
 #: components/dashboards/dashboard-board.tsx
@@ -18249,6 +18271,10 @@ msgstr "Experimente outro nome ou uma palavra de uma linha que possa ler."
 #: components/settings/api-docs.tsx
 msgid "Try it"
 msgstr "Experimentar"
+
+#: components/table/automations-page.tsx
+msgid "Try: {name}"
+msgstr "Experimentar: {name}"
 
 #: components/table/automations-page.tsx
 msgid "Tuesday"

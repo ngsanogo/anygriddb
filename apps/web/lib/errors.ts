@@ -314,6 +314,8 @@ const ERROR_MESSAGES: Record<ErrorCode, MessageDescriptor> = {
   secret_for_another_host: msg`A secret is sent only to the host it is kept for`,
   secret_value_required: msg`Type the value of a new secret, and of one sent to another host`,
   invalid_script_request: msg`A script calls public https:// addresses only, with headers of its own`,
+  trial_does_not_write: msg`A trial does not write`,
+  trial_does_not_call: msg`A trial does not call an address`,
   script_requests_exhausted: msg`A script makes 10 calls at most`,
   script_request_failed: msg`The script's call got no answer`,
   invalid_lock_ttl: msg`Invalid lock duration`,

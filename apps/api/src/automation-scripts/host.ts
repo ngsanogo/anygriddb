@@ -160,6 +160,8 @@ export function scriptHost(
     secrets?: ReadonlyMap<string, ScriptSecret>;
     /** How a request leaves: `requestOutbound`, unless a test says otherwise. */
     request?: typeof requestOutbound;
+    /** A trial: reads stay, writes and calls are refused. */
+    trial?: boolean;
   },
 ): ScriptHost {
   let requests = 0;
@@ -170,6 +172,7 @@ export function scriptHost(
    * never holds it.
    */
   const call = async (args: unknown): Promise<OutboundAnswer> => {
+    if (context.trial) throw new AppError("trial_does_not_call");
     const input = read(requestSchema, args);
     if (
       Object.keys(input.headers).some((name) =>
@@ -300,6 +303,7 @@ export function scriptHost(
         }
       }
       case "records.create": {
+        if (context.trial) throw new AppError("trial_does_not_write");
         const input = read(createSchema, args);
         const { tableId, actor } = await resolve(input.table);
         const many = Array.isArray(input.fields);
@@ -317,6 +321,7 @@ export function scriptHost(
         return many ? made.records : made.records[0];
       }
       case "records.update": {
+        if (context.trial) throw new AppError("trial_does_not_write");
         const input = read(updateSchema, args);
         const { tableId, actor } = await resolve(input.table);
         const updated = await updateRecords(
@@ -333,6 +338,7 @@ export function scriptHost(
         return updated.records[0];
       }
       case "records.delete": {
+        if (context.trial) throw new AppError("trial_does_not_write");
         const input = read(getSchema, args);
         const { tableId, actor } = await resolve(input.table);
         const deleted = await deleteRecords(
