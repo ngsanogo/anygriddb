@@ -22,6 +22,12 @@ first.
   link to sign up or to choose a password and an invitation are still
   sent while the person waits (ADR 0220).
 
+### Fixed
+
+- A base's live channel no longer opens while the base is in the trash, as
+  its pages do not, nor to someone whose only way into it is a table in the
+  trash. A page left open on it stops listening at the next check.
+
 ## 0.31.2 - 2026-12-22
 
 ### Security

@@ -15,6 +15,8 @@ import { authorizeGrid, gridChannelRights } from "../auth/access.js";
 import { keyRing } from "../auth/key-ring.js";
 import { sessionIdentities } from "../auth/session.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
+import { trashBase, trashTable } from "../data/trash.js";
+import { findLiveTable } from "../services/rows.js";
 import { giveOnTableOnly } from "../data/sharing.test-helpers.js";
 import type { Env } from "../env.js";
 import { registerScim } from "../scim/routes.js";
@@ -617,6 +619,56 @@ describe("what an open socket hears", () => {
         }).toEqual({ userId, channel, allowed: single === "ok" });
       }
     }
+  });
+
+  it("shuts a base's channel once the base, or the one table that reached it, is in the trash", async () => {
+    const holder = await person("thrown");
+    const columns = [
+      { name: "title", fieldType: "text", label: "Title" },
+    ] as const;
+    const thrown = (await insertBase(db, adminId, { name: "Rebut" })).id;
+    await insertTable(db, adminId, { baseId: thrown, name: "Lots", columns });
+    await admin.call().admin.setBaseRole({
+      userId: holder.id,
+      baseId: thrown,
+      role: "editor",
+    });
+    const reached = (await insertBase(db, adminId, { name: "Réserve" })).id;
+    const onlyTable = await insertTable(db, adminId, {
+      baseId: reached,
+      name: "Crates",
+      columns,
+    });
+    await giveOnTableOnly(db, adminId, onlyTable.id, holder.id, "viewer");
+    const opened = async () => ({
+      single: [
+        await authorizeGrid(db, holder.id, thrown, "rows.read"),
+        await authorizeGrid(db, holder.id, reached, "rows.read"),
+      ],
+      many: [
+        ...((
+          await gridChannelRights(
+            db,
+            new Map([[holder.id, new Set([thrown, reached])]]),
+          )
+        )
+          .get(holder.id)
+          ?.keys() ?? []),
+      ],
+    });
+    expect(await opened()).toEqual({
+      single: ["ok", "ok"],
+      many: [thrown, reached],
+    });
+
+    await trashBase(db, adminId, thrown);
+    const table = await findLiveTable(db, onlyTable.id);
+    if (!table) throw new Error("no table to throw away");
+    await trashTable(db, adminId, table);
+    expect(await opened()).toEqual({
+      single: ["denied", "denied"],
+      many: [],
+    });
   });
 
   it("answers each kind of channel, to read and to write, and says what each is heard as", async () => {
