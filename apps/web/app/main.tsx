@@ -5,12 +5,16 @@ import { activateLocale, initialLocale } from "../lib/i18n";
 import { startFirstPage } from "../lib/first-page";
 import { firstSessionRead, tableNamed } from "../lib/first-reads";
 import { afterFailedLoad, showLoadFailure } from "../lib/load-failure";
+import { watchPressAfterDrag } from "../lib/press-after-drag";
 import { reportFailure, reportUncaught } from "../lib/report-failure";
 import { queryClient, reads, trpc } from "../lib/trpc";
 import { hasUnsentChanges } from "../lib/unsent-changes";
 import { Providers } from "./providers";
 import { appRoute, router } from "./router";
 import "./globals.css";
+
+// The press that follows a drag and drop reaches every control.
+watchPressAfterDrag(window);
 
 // A piece of the app that fails to load: a tab opened before an update is
 // reloaded once to get the new page, and a tab with no network waits for it
