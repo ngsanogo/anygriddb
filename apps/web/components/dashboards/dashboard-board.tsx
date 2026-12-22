@@ -67,6 +67,7 @@ import { useUndo } from "../grid/use-undo";
 import { tableTakesUndo, undoShortcut } from "../../lib/keyboard-undo";
 import { useLingui } from "@lingui/react/macro";
 import { reasonOf, useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { formatAggregate, formatInstant } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useCatalogChanges, useTableChanges } from "../../lib/realtime";
@@ -292,7 +293,7 @@ function DashboardEditor(props: { baseId: string; dashboardId: string }) {
       </p>
     );
   }
-  if (board.isError) {
+  if (unreadable(board)) {
     return <LoadFailed error={board.error} />;
   }
 
@@ -650,8 +651,9 @@ function WidgetCard(props: {
   // no figure any more, and must not stay on the screen as one.
   useCatalogChanges(props.baseId, () => data.refetch());
   // What a read that failed had read before is no longer what the widget
-  // holds: the figure of a field since removed must not stay as one.
-  const shown = data.isError ? undefined : data.data;
+  // holds: the figure of a field since removed must not stay as one. One
+  // the server was not there to answer says nothing of it.
+  const shown = unreadable(data) ? undefined : data.data;
   const name = props.widget.title;
   const { dragProps, dragButtonProps, isDragging } = useWidgetDrag(
     props.widget.id,

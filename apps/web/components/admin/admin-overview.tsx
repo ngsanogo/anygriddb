@@ -7,6 +7,7 @@ import { CheckCircle2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import type { AccountsSearch } from "./accounts-search";
@@ -254,7 +255,7 @@ export function AdminOverview() {
     );
   // A read that failed is no count of zero: nothing below may then say
   // that all is well.
-  const failed = queries.find((query) => query.isError);
+  const failed = queries.find((query) => unreadable(query));
   if (failed) {
     return <LoadFailed error={failed.error} />;
   }

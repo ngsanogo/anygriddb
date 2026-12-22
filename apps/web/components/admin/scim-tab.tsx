@@ -5,6 +5,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
 import { useSubmitGuard } from "../../lib/submit-guard";
 import { trpc, useTRPC } from "../../lib/trpc";
@@ -39,7 +40,7 @@ export function ScimTab() {
       queryKey: api.admin.scim.settings.queryKey(),
     });
 
-  if (settings.isError) {
+  if (unreadable(settings)) {
     return <LoadFailed error={settings.error} />;
   }
   if (!settings.data)

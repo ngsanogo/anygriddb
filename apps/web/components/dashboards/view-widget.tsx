@@ -12,6 +12,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { cellDisplay, formatNumber } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useTableChanges } from "../../lib/realtime";
@@ -117,7 +118,7 @@ export function ViewWidget(props: {
       </Loading>
     );
   }
-  if (read.error) {
+  if (unreadable(read)) {
     return (
       <div className="flex h-full flex-col items-start justify-center gap-2">
         <p className="text-sm text-danger">{errorText(read.error)}</p>

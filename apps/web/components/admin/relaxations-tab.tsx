@@ -3,6 +3,7 @@ import { Button, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { unreadable } from "../../lib/failed-reads";
 import { useWhen } from "../../lib/i18n";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { ConfirmDialog } from "../shell/dialogs";
@@ -72,9 +73,9 @@ export function RelaxationsPage() {
         <Loading>
           <SkeletonRows rows={3} />
         </Loading>
-      ) : list.isError ? (
+      ) : unreadable(list) ? (
         <LoadFailed error={list.error} />
-      ) : operator.isError ? (
+      ) : unreadable(operator) ? (
         <LoadFailed error={operator.error} />
       ) : list.data.length === 0 && !operator.data.proxyPlaintext ? (
         <p className="rounded-sm border border-dashed border-border px-3 py-6 text-sm text-muted-foreground">

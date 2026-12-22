@@ -13,6 +13,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { ConfirmDialog, Refusal } from "../shell/dialogs";
@@ -50,7 +51,7 @@ export function AttributesTab() {
   const needs = useNeeds();
   const leave = useLeaveGuard(label.trim() !== "" || scimField !== "");
 
-  if (listed.isError) {
+  if (unreadable(listed)) {
     return <LoadFailed error={listed.error} />;
   }
   if (!listed.data)

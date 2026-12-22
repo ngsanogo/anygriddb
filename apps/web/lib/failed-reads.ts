@@ -1,4 +1,5 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, UseQueryResult } from "@tanstack/react-query";
+import { refusedAs, unreached } from "./errors";
 
 /**
  * Asks again every read on screen that failed. A database or a network
@@ -12,4 +13,21 @@ export function retryFailedReads(queryClient: QueryClient): Promise<void> {
     type: "active",
     predicate: (query) => query.state.status === "error",
   });
+}
+
+/**
+ * Whether a read leaves nothing to show but its failure: it never
+ * answered, or it failed for a reason of its own, and what it had may be
+ * there no longer, or no longer this reader's. Read again in vain while
+ * the server is away or in maintenance, it keeps what it had: the line
+ * above the page says so already.
+ */
+export function unreadable<Read extends UseQueryResult<unknown, unknown>>(
+  read: Read,
+): read is Extract<Read, { isLoadingError: true }> {
+  if (!read.isError) return false;
+  return (
+    read.data === undefined ||
+    !(unreached(read.error) || refusedAs(read.error, "instance_maintenance"))
+  );
 }

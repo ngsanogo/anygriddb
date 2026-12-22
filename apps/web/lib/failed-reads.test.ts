@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { retryFailedReads } from "./failed-reads";
+import { RefusedBeforeCall, Unreached } from "./reach";
+import { retryFailedReads, unreadable } from "./failed-reads";
+import { ROOT, sources } from "./source-files.test-helpers";
 
 const clients: QueryClient[] = [];
 
@@ -63,5 +67,68 @@ describe("retryFailedReads", () => {
     await retryFailedReads(client);
 
     expect(left.read).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("unreadable", () => {
+  /** A read that answers `first`, then fails as told when made again. */
+  async function readAgain(first: unknown, failure: unknown) {
+    const client = newClient();
+    const read = vi.fn<() => Promise<unknown>>();
+    if (first === undefined) read.mockRejectedValue(failure);
+    else read.mockResolvedValueOnce(first).mockRejectedValue(failure);
+    const observer = new QueryObserver(client, {
+      queryKey: ["read"],
+      queryFn: read,
+    });
+    observer.subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(observer.getCurrentResult().status).not.toBe("pending");
+    });
+    if (first !== undefined) {
+      expect(unreadable(observer.getCurrentResult() as never)).toBe(false);
+      await observer.refetch();
+    }
+    expect(observer.getCurrentResult().isError).toBe(true);
+    return unreadable(observer.getCurrentResult() as never);
+  }
+
+  it("keeps what was read while the server is away, or in maintenance", async () => {
+    expect(await readAgain("page", new Unreached())).toBe(false);
+    expect(
+      await readAgain("page", new RefusedBeforeCall("instance_maintenance")),
+    ).toBe(false);
+  });
+
+  it("gives it up when refused, and has nothing before a first answer", async () => {
+    expect(await readAgain("page", new RefusedBeforeCall("not_found"))).toBe(
+      true,
+    );
+    expect(await readAgain("page", new RefusedBeforeCall("reads_busy"))).toBe(
+      true,
+    );
+    expect(await readAgain(undefined, new Unreached())).toBe(true);
+  });
+
+  // `if (read.isError) return <LoadFailed …/>` takes a whole page away for
+  // one read made again in vain.
+  const GIVEN_UP =
+    /if \((?:[^()]*&& )?(\w+)\.isError\)\s*\{?\s*return (?:\(\s*<div[^>]*>\s*(?:\{back\}\s*)?)?<LoadFailed/g;
+
+  it("is what a page asks before it gives itself up", () => {
+    const found = (text: string) =>
+      [...text.matchAll(GIVEN_UP)]
+        .filter(([, read = ""]) => !text.includes(`if (!${read}.data`))
+        .map(([taken]) => taken.split("\n")[0]);
+    expect(
+      found("if (list.isError) {\n  return <LoadFailed error={list.error} />;"),
+    ).toHaveLength(1);
+    expect(
+      sources(join(ROOT, "apps/web/components")).flatMap((file) =>
+        found(readFileSync(file, "utf8")).map(
+          (taken) => `${relative(ROOT, file)}: ${taken ?? ""}`,
+        ),
+      ),
+    ).toEqual([]);
   });
 });

@@ -22,6 +22,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
+import { unreadable } from "../../lib/failed-reads";
 import { useNeeds } from "../../lib/form-needs";
 import { intlLocale } from "../../lib/format";
 import { useWhen } from "../../lib/i18n";
@@ -74,7 +75,7 @@ export function ReviewsTab() {
   const progress = useReviewProgress();
   const reviews = useQuery(api.admin.reviews.list.queryOptions());
   const [starting, setStarting] = useState(false);
-  if (reviews.isError) {
+  if (unreadable(reviews)) {
     return <LoadFailed error={reviews.error} />;
   }
   if (!reviews.data)

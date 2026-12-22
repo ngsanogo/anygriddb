@@ -38,6 +38,7 @@ import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
 import { useAct } from "../../lib/act";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import { raw } from "../../lib/known-text";
 import { FIELD_LABELS } from "../fields/field-meta";
@@ -519,7 +520,7 @@ function SourceTables(props: { source: Source }) {
         <SkeletonRows />
       </Loading>
     );
-  if (tables.isError) return <LoadFailed error={tables.error} part />;
+  if (unreadable(tables)) return <LoadFailed error={tables.error} part />;
   const list = tables.data?.tables ?? [];
   const truncated = tables.data?.truncated ?? false;
   if (list.length === 0 && !search) {

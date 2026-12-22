@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { unreadable } from "../../lib/failed-reads";
 import { useWhen } from "../../lib/i18n";
 import { trpc, useTRPC } from "../../lib/trpc";
 import { lastDayOf } from "../settings/role-end";
@@ -42,7 +43,7 @@ export function ManagedReviewPage({ reviewId }: { reviewId: string }) {
     }),
     placeholderData: (previous) => previous,
   });
-  if (review.isError) {
+  if (unreadable(review)) {
     return <LoadFailed error={review.error} />;
   }
   if (!review.data) {

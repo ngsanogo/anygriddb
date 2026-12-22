@@ -8,6 +8,23 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **A page left open lets its session end.** The time a session may stay
+  idle counted from the last call of the page, and a page makes some by
+  itself: the administration's overview every half minute, a table each
+  time someone else changes it. A screen left open on one of them stayed
+  signed in up to the session's longest life. The time now runs from the
+  last sign of its person, a key, a click, a scroll or the pointer moved.
+  For a dashboard kept on a wall, which nobody touches, set the idle time
+  under Administration > Security: up to eight hours.
+- **A page already read stays while the server is away.** The overview of
+  Administration reads itself again every half minute: during a restart or
+  a maintenance it gave way to "This page could not be loaded". It keeps
+  what it showed, under the line that says the connection is lost, and so
+  do the other pages and the dashboards. What is refused, or was never
+  read, says so as before.
+
 ## 0.31.4 - 2026-12-22
 
 **Nothing to do before upgrading.** This release holds all of 0.31.3,
