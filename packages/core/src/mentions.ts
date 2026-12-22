@@ -53,7 +53,7 @@ export function mentionMarkup(name: string, userId: string): string {
   return `@[${clean}](${userId})`;
 }
 
-/** Comment text with mentions shown as `@Name`, e.g. for emails. */
+/** Comment text with mentions shown as `@Name`: what its field shows. */
 export function plainMentions(body: string): string {
   return mentionSegments(body)
     .map((segment) =>
