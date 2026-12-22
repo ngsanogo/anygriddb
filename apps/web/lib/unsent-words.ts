@@ -1,0 +1,57 @@
+/** A comment being written on a row, and the one it answers. */
+export type CommentDraft = { body: string; replyTo: string | null };
+
+/**
+ * What the person signed in wrote and has not sent, kept past the end of
+ * their session: they were called away, the session ended meanwhile, and
+ * the words are there again once they sign in. Kept in this tab's memory
+ * alone, never on the sign-in page, where anyone may be reading; given
+ * back to that person only, and forgotten when they sign out or when
+ * someone else signs in.
+ */
+export class UnsentWords {
+  private writer: string | null = null;
+  private comments: Readonly<Record<string, CommentDraft>> = {};
+  private texts: readonly string[] = [];
+
+  /**
+   * Who is signed in, from now on the one whose words are kept. Answers
+   * what they were typing when their session ended, once.
+   */
+  signedIn(person: string): readonly string[] {
+    if (this.writer !== person) this.forget();
+    this.writer = person;
+    const { texts } = this;
+    this.texts = [];
+    return texts;
+  }
+
+  /** The comments this person has begun, by the row each is on. */
+  commentsOf(
+    person: string | undefined,
+  ): Readonly<Record<string, CommentDraft>> {
+    return person !== undefined && person === this.writer ? this.comments : {};
+  }
+
+  keepComment(rowId: string, draft: CommentDraft): void {
+    if (this.writer === null) return;
+    const { [rowId]: _, ...others } = this.comments;
+    this.comments =
+      draft.body || draft.replyTo ? { ...others, [rowId]: draft } : others;
+  }
+
+  /** What an editor held when the session ended under it. */
+  keepText(text: string): void {
+    if (this.writer === null || !text.trim()) return;
+    this.texts = [...this.texts, text];
+  }
+
+  forget(): void {
+    this.writer = null;
+    this.comments = {};
+    this.texts = [];
+  }
+}
+
+/** One per tab. */
+export const unsentWords = new UnsentWords();

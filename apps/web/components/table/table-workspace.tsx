@@ -228,6 +228,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
       replace: true,
     });
   const record = useRecordPanel({
+    person: session.data?.id,
     initial: rowId,
     onLeaveInitial: forgetRow,
     rowsById: loadedById,
@@ -689,7 +690,6 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
               onNext={record.next}
               commentDraft={record.commentDraft}
               onCommentDraft={record.onCommentDraft}
-              onFieldDraft={record.onFieldDraft}
               onDuplicate={
                 canAdd ? () => void duplicateRows([openRow.id]) : undefined
               }

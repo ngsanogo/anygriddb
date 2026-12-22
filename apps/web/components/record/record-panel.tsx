@@ -39,7 +39,9 @@ import {
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import {
+  useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -49,6 +51,7 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { rowLink } from "../../lib/address-search";
 import { useCopy } from "../../lib/clipboard";
+import { useGiveBack } from "../../lib/give-back";
 import { attachmentList, cellDisplay, formatInstant } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useNarrowScreen } from "../../lib/narrow-screen";
@@ -69,7 +72,7 @@ import { cellLets } from "../table/cell-lets";
 import { ConfirmDialog } from "../shell/dialogs";
 import { LoadFailed } from "../shell/load-failed";
 import { useTable } from "../table/table-context";
-import type { CommentDraft } from "../table/use-record-panel";
+import type { CommentDraft } from "../../lib/unsent-words";
 import { CommentBody, MentionTextarea } from "./mention-input";
 import { linkedTitles } from "./history-links";
 import { usePanelFocus } from "./panel-focus";
@@ -102,15 +105,12 @@ function FieldRow({
   row,
   editable,
   asTitle = false,
-  onDraft,
 }: {
   column: CatalogColumn;
   row: RowItem;
   editable: boolean;
   /** The primary field, written large as the panel's title. */
   asTitle?: boolean;
-  /** Told how to read what an open editor holds, and null once it closed. */
-  onDraft: (read: (() => string) | null) => void;
 }) {
   const { t } = useLingui();
   const table = useTable();
@@ -136,6 +136,20 @@ function FieldRow({
     }
     wasEditing.current = editing;
   }, [editing]);
+  // What an open editor holds is given back when the field leaves the page
+  // with it: its row or the field itself deleted, the panel closed on a
+  // value the field refuses.
+  const giveBack = useGiveBack();
+  const draft = useRef<(() => string) | null>(null);
+  const onDraft = useCallback((read: () => string) => {
+    draft.current = read;
+  }, []);
+  const leave = useEffectEvent(() => {
+    const typed = draft.current?.() ?? "";
+    draft.current = null;
+    giveBack(typed);
+  });
+  useEffect(() => () => leave(), []);
   // A linked row opens in its own table, where the reader can see it.
   const target = linkTarget(column, table.tables);
   const openLink = target
@@ -273,7 +287,7 @@ function FieldRow({
             row={row}
             onDraft={onDraft}
             onDone={() => {
-              onDraft(null);
+              draft.current = null;
               setEditing(false);
             }}
           />
@@ -856,7 +870,6 @@ export function RecordPanel({
   onNext,
   commentDraft,
   onCommentDraft,
-  onFieldDraft,
   onDuplicate,
   onDelete,
 }: {
@@ -868,8 +881,6 @@ export function RecordPanel({
   /** The comment being written on the row, kept while another is open. */
   commentDraft: CommentDraft;
   onCommentDraft: (rowId: string, draft: CommentDraft) => void;
-  /** What a field being edited holds: given back if the row goes away. */
-  onFieldDraft: (read: (() => string) | null) => void;
   /** Given when the reader may add rows to the table. */
   onDuplicate?: () => void;
   /** Given when the reader may delete rows from the table. */
@@ -1041,7 +1052,6 @@ export function RecordPanel({
             row={row}
             editable={editableField(titleColumn)}
             asTitle
-            onDraft={onFieldDraft}
           />
         ) : (
           <h2 className={entityHeading("pt-4 pb-3 leading-tight")}>
@@ -1057,7 +1067,6 @@ export function RecordPanel({
                 column={column}
                 row={row}
                 editable={editableField(column)}
-                onDraft={onFieldDraft}
               />
             ))}
         </div>
@@ -1080,7 +1089,6 @@ export function RecordPanel({
                     column={column}
                     row={row}
                     editable={editableField(column)}
-                    onDraft={onFieldDraft}
                   />
                 ))}
               </div>

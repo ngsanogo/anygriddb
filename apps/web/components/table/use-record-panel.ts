@@ -1,18 +1,7 @@
-import { useLingui } from "@lingui/react/macro";
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from "react";
-import { toast } from "sonner";
-import { useCopy } from "../../lib/clipboard";
+import { useEffect, useState } from "react";
+import { unsentWords, type CommentDraft } from "../../lib/unsent-words";
 import type { RowItem } from "../../lib/types";
 import type { RowsState } from "../grid/use-rows";
-
-/** A comment being written: its text, and the one it answers. */
-export type CommentDraft = { body: string; replyTo: string | null };
 
 const NO_COMMENT: CommentDraft = { body: "", replyTo: null };
 
@@ -40,6 +29,8 @@ export function neighbourPlace(
  * is kept beside its pages, and follows what changes as they do.
  */
 export function useRecordPanel(input: {
+  /** Who writes: the comments they had begun are found again. */
+  person: string | undefined;
   /** The row the page's address names: opened on arrival, and each time it changes. */
   initial: string | undefined;
   /**
@@ -89,35 +80,14 @@ export function useRecordPanel(input: {
       });
   };
   // What is being written on a row stays that row's, found again when the
-  // panel comes back to it.
+  // panel comes back to it, and past the end of a session.
   const [comments, setComments] = useState<
     Readonly<Record<string, CommentDraft>>
-  >({});
+  >(() => unsentWords.commentsOf(input.person));
   // A link or a notification may name a row the view has not read: the
   // panel says when that read fails, or finds none, and when the row it
   // showed is there no more.
   const lacks = recordId && !row ? (apart?.lacks ?? "reading") : undefined;
-  // A field being edited in the panel when its row goes: nothing is
-  // written, and the text comes back, as from a cell of the grid.
-  const { t } = useLingui();
-  const copy = useCopy();
-  const fieldDraft = useRef<(() => string) | null>(null);
-  const onFieldDraft = useCallback((read: (() => string) | null) => {
-    fieldDraft.current = read;
-  }, []);
-  const giveBack = useEffectEvent(() => {
-    const text = fieldDraft.current?.().trim();
-    fieldDraft.current = null;
-    if (!text) return;
-    toast.warning(t`The row you were editing was deleted. Nothing was saved.`, {
-      duration: Number.POSITIVE_INFINITY,
-      description: t`What you typed: ${text}`,
-      action: { label: t`Copy`, onClick: () => copy(text) },
-    });
-  });
-  useEffect(() => {
-    if (lacks === "gone") giveBack();
-  }, [lacks]);
   return {
     row,
     open,
@@ -125,9 +95,10 @@ export function useRecordPanel(input: {
     previous: beside(-1),
     next: beside(1),
     commentDraft: comments[recordId ?? ""] ?? NO_COMMENT,
-    onCommentDraft: (rowId: string, draft: CommentDraft) =>
-      setComments((all) => ({ ...all, [rowId]: draft })),
-    onFieldDraft,
+    onCommentDraft: (rowId: string, draft: CommentDraft) => {
+      setComments((all) => ({ ...all, [rowId]: draft }));
+      unsentWords.keepComment(rowId, draft);
+    },
     lacks,
     error: apart?.error,
   };

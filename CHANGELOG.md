@@ -64,6 +64,57 @@ which was never published: read its section below too.
   back as it was before; with `--in-place` it was left stopped, its data
   replaced whole, where the script said "partly". The script now waits until
   the stop is seen, wherever it stops a service.
+- **A row opened by its link shows what is changed in it.** Opened from a
+  mail, a notification, or the search, a row that the view had not read
+  (too far down, or left out by its filter) kept the values it had on
+  opening: a change made there was saved, and the panel went on showing
+  the old value, so that the next change to that field was refused as
+  written over someone else's. It now follows every change, one's own and
+  others', as the rows of the view do, and stays open while a search or
+  another view is being read.
+- **A row deleted while someone has it open says so.** The panel said the
+  row "could not be opened", and the comment being written was lost. It
+  now says that the row was deleted, or is no longer shared, and gives
+  the comment back; the row put back from the trash opens again with it.
+- **A session no longer ends under someone who writes.** A page asks the
+  server nothing while a long comment is typed or a long text read, and
+  the session ended for want of activity: the page left for the sign-in
+  with what was being written. Typing, pointing and scrolling now count,
+  within the session's longest life.
+- **What was being written when a session ends is there after signing in.**
+  The comment is in its field again, and the text of an open cell is given
+  back to copy: to the same person, in the same tab, and never on the
+  sign-in page. Signing out forgets it. The notices still on the screen,
+  what the page had read and what was copied now leave with a session that
+  ends, as they did when signing out.
+- **A cell being written survives a change of its view.** The view sorted,
+  filtered or deleted by someone else drew the grid anew, and the editor
+  opened again on the old value. It goes on with what was typed.
+- **What is typed in a row's panel is not lost with its field.** When the
+  row, the field or the table went away under someone who was writing
+  there, the text went too, without a word. It is given back in a notice,
+  to copy.
+- **What others say on a row shows at once.** With a row open, a comment
+  someone else wrote, changed, resolved or deleted was seen only once the
+  row was opened again, and the grid's count of comments followed late.
+  Both now follow as cells do. A reader kept to some rows learns nothing
+  of the others: the message names the table and no row, and each page
+  reads again with its own rights.
+- **A restore in place says what it left.** When the restore script, run
+  with `--in-place`, had replaced all the data and only the start failed
+  after it, it said the data was partly replaced. It now says that the
+  data is the backup's, whole, and how to start AnyGridDB on it.
+- **A base's members: each list of roles says whose it is.** A screen
+  reader heard "Role" for every one of them; it now hears the person's
+  name.
+- **A comment shows the people it mentions by name while it is written.**
+  Once someone was chosen after `@`, the field held their name between
+  brackets and the identifier of their account; it now reads `@Name`, as
+  the comment does once sent. What is typed right after choosing them
+  follows the name, where its first letters could land further on. A
+  letter erased in a name takes the whole mention away, rather than leave
+  a name that tells nobody. Comments keep the form they had, in the API
+  too.
 
 ## 0.31.3 - 2026-12-22
 

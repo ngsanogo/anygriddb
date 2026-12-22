@@ -1,13 +1,15 @@
 import type { FilterGroup } from "@anygriddb/core";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCopy } from "../../lib/clipboard";
-import { unreached, useErrorText } from "../../lib/errors";
+import { refusedAs, unreached, useErrorText } from "../../lib/errors";
 import type { RowPlace } from "../../lib/row-place";
-import { trpc } from "../../lib/trpc";
+import { trpc, useTRPC } from "../../lib/trpc";
 import { whileUnsent } from "../../lib/unsent-changes";
+import { unsentWords } from "../../lib/unsent-words";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import type { RowsState } from "../grid/use-rows";
 import { useUndo } from "../grid/use-undo";
@@ -109,6 +111,8 @@ export function useRowWrites(input: {
       ]),
     [rowsById, rows],
   );
+  const queryClient = useQueryClient();
+  const api = useTRPC();
   // The saves of cells in flight: what a failed one puts back.
   const [cellSaves] = useState(() => new CellSaves());
   // A row's saves reach the server in the order they were made.
@@ -185,6 +189,14 @@ export function useRowWrites(input: {
       setSaveStatus("error");
       const lost = updates.slice(written);
       const text = typedText(lost);
+      if (refusedAs(cause, "unauthenticated")) {
+        // The session is over: the page leaves for the sign-in, and what
+        // was typed waits for its writer there.
+        if (text !== undefined) unsentWords.keepText(text);
+        void queryClient.invalidateQueries({
+          queryKey: api.session.current.queryKey(),
+        });
+      }
       const action =
         resendable && unreached(cause)
           ? {
@@ -210,7 +222,18 @@ export function useRowWrites(input: {
       });
       return written;
     },
-    [rows, tableId, errorText, stacked, cellSaves, rowsInOrder, t, copy],
+    [
+      rows,
+      tableId,
+      errorText,
+      stacked,
+      cellSaves,
+      rowsInOrder,
+      t,
+      copy,
+      queryClient,
+      api,
+    ],
   );
 
   /**

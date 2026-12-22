@@ -116,6 +116,17 @@ export class GridSelection {
     this.draft = read;
   }
 
+  /**
+   * The grid is drawn anew under the edit: its next editor opens on what
+   * was typed in the one that went with the old drawing.
+   */
+  carryEdit(text: string): void {
+    const { editing } = this.state;
+    if (!editing) return;
+    this.update({ editing: { ...editing, text } });
+    this.draft = () => text;
+  }
+
   /** What the last editor held, once. */
   takeDraft(): string {
     const text = this.draft?.() ?? "";

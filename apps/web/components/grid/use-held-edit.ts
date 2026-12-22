@@ -1,10 +1,18 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Virtualizer } from "@tanstack/react-virtual";
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { useCopy } from "../../lib/clipboard";
+import { useGiveBack } from "../../lib/give-back";
 import type { CatalogColumn, RowItem } from "../../lib/types";
+import { editingOf } from "../fields/field-editing";
 import { type GridItem, positionOf } from "./group-layout";
 import type { GridSelection } from "./selection";
 import type { RowsState } from "./use-rows";
@@ -33,6 +41,29 @@ export function useHeldEdit(input: {
   const copy = useCopy();
   const editedRow = useRef<HeldEdit | null>(null);
   const askedAfter = useRef<number | null>(null);
+
+  // The grid itself gone, its view deleted or the session over: what its
+  // editor held goes nowhere either.
+  const giveBack = useGiveBack();
+  const leave = useEffectEvent(() => giveBack(selection.takeDraft()));
+  useEffect(() => () => leave(), []);
+
+  // The rows read anew, because someone sorted or filtered the view
+  // otherwise, or deleted it, take the grid off the screen, and its editor
+  // with it. The edit goes on once they are drawn.
+  const drawn = !rows.loading && !rows.error;
+  const carry = useEffectEvent(() => {
+    const { editing } = selection.getState();
+    const text = selection.takeDraft();
+    if (!editing || !text) return;
+    const column = columns.find(({ name }) => name === editing.column);
+    // A date is typed in parts, and opens on a date: its text is given back.
+    if (column && editingOf(column.fieldType).by === "date") giveBack(text);
+    else selection.carryEdit(text);
+  });
+  useLayoutEffect(() => {
+    if (!drawn) carry();
+  }, [drawn]);
 
   /** The edit can go nowhere: nothing is written, and the text comes back. */
   function giveUpEdit(rowId: string, reason: string) {

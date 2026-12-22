@@ -5319,8 +5319,8 @@ msgstr "Copied on {date}"
 #: components/settings/base-settings.tsx
 #: components/settings/second-factor.tsx
 #: components/table/share-dialog.tsx
-#: components/table/use-record-panel.ts
 #: components/table/use-row-writes.ts
+#: lib/give-back.ts
 msgid "Copy"
 msgstr "Copy"
 
@@ -16613,7 +16613,6 @@ msgid "The row the run is about, with its id and its fields; none when the trigg
 msgstr "The row the run is about, with its id and its fields; none when the trigger has no row."
 
 #: components/grid/use-held-edit.ts
-#: components/table/use-record-panel.ts
 msgid "The row you were editing was deleted. Nothing was saved."
 msgstr "The row you were editing was deleted. Nothing was saved."
 
@@ -18998,10 +18997,14 @@ msgstr "What you saved is kept. Reload the page to carry on."
 
 #: components/grid/use-held-edit.ts
 #: components/record/row-not-shown.tsx
-#: components/table/use-record-panel.ts
 #: components/table/use-row-writes.ts
+#: lib/give-back.ts
 msgid "What you typed: {text}"
 msgstr "What you typed: {text}"
+
+#: lib/give-back.ts
+msgid "What you were typing was not saved."
+msgstr "What you were typing was not saved."
 
 #: components/settings/account-settings.tsx
 msgid "Whatever uses this token is refused from now on. A token is not made again: you can make another."
