@@ -503,16 +503,14 @@ export async function visibleToReader(
   return (await filesShown(deps.db, engine, [key])).has(key);
 }
 
-async function actorOf(db: Database, request: FastifyRequest) {
-  try {
-    return await requestActor(
-      db,
-      request.headers,
-      request.cookies[SESSION_COOKIE],
-    );
-  } catch {
-    return null;
-  }
+/**
+ * Who calls, or null when nothing names them (a 401). A refusal of who
+ * they are (a second factor owed, maintenance) or a failure to read it
+ * goes to the server's error handler, which answers it as every other way
+ * in does, its code and status kept.
+ */
+function actorOf(db: Database, request: FastifyRequest) {
+  return requestActor(db, request.headers, request.cookies[SESSION_COOKIE]);
 }
 
 function deny(reply: FastifyReply, status: number, code?: ErrorCode) {

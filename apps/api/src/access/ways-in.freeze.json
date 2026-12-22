@@ -343,16 +343,16 @@
       "names nothing": "404 not_found"
     },
     "administrator who owes a second factor, by session": {
-      "live": "401 unauthenticated",
-      "table in trash": "401 unauthenticated",
-      "base in trash": "401 unauthenticated",
-      "names nothing": "401 unauthenticated"
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
     },
     "administrator who owes a second factor, by token": {
-      "live": "401 unauthenticated",
-      "table in trash": "401 unauthenticated",
-      "base in trash": "401 unauthenticated",
-      "names nothing": "401 unauthenticated"
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
     },
     "disabled author, by session": {
       "live": "401 unauthenticated",
@@ -435,16 +435,16 @@
       "names nothing": "404 not_found"
     },
     "administrator who owes a second factor, by session": {
-      "live": "401 unauthenticated",
-      "table in trash": "401 unauthenticated",
-      "base in trash": "401 unauthenticated",
-      "names nothing": "401 unauthenticated"
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
     },
     "administrator who owes a second factor, by token": {
-      "live": "401 unauthenticated",
-      "table in trash": "401 unauthenticated",
-      "base in trash": "401 unauthenticated",
-      "names nothing": "401 unauthenticated"
+      "live": "403 mfa_enrollment_required",
+      "table in trash": "403 mfa_enrollment_required",
+      "base in trash": "403 mfa_enrollment_required",
+      "names nothing": "403 mfa_enrollment_required"
     },
     "disabled author, by session": {
       "live": "401 unauthenticated",
