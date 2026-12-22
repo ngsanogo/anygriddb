@@ -148,6 +148,12 @@ export default defineConfig({
               test: /[\\/]components[\\/](?:views[\\/]answer-fields|fields[\\/]cell-value|public[\\/]share-access|sort-header)\.tsx$/,
               priority: 0.5,
             },
+            // Three small parts most pages draw with, one file for them all.
+            {
+              name: "dialogs",
+              test: /[\\/](?:shell[\\/]dialogs|table-scroll|table-clearance|role-label|role-end)\.tsx?$/,
+              priority: 0.4,
+            },
             {
               name: "shared",
               minShareCount: 2,
