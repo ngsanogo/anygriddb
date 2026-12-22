@@ -9,8 +9,8 @@ const bob = mentionMarkup("Bob", BOB);
 
 /** The comment after one gesture; the bar is where the caret is left. */
 const typed = (body: string, shown: string) => {
-  const caret = shown.indexOf("|");
-  return typedComment(body, shown.replace("|", ""), caret);
+  const [before = "", after = ""] = shown.split("|");
+  return typedComment(body, before + after, before.length);
 };
 
 describe("mentionQuery", () => {
