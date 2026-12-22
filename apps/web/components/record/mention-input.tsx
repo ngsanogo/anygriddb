@@ -1,22 +1,20 @@
-import { mentionMarkup, mentionSegments } from "@anygriddb/core";
+import { mentionSegments, plainMentions } from "@anygriddb/core";
 import { Avatar, cn, Textarea } from "@anygriddb/ui";
-import { useId, useRef, useState, type ComponentProps } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import { useLingui } from "@lingui/react/macro";
 import type { Collaborator } from "../../lib/types";
+import { mentionedComment, mentionQuery, typedComment } from "./mention-model";
 
-/** The `@query` being typed just before the caret, if any. */
-export function mentionQuery(
-  text: string,
-  caret: number,
-): { start: number; query: string } | null {
-  const before = text.slice(0, caret);
-  const match = /(^|\s)@([^\s@[\]()]{0,30})$/u.exec(before);
-  if (!match) return null;
-  const query = match[2] ?? "";
-  return { start: before.length - query.length - 1, query };
-}
-
-/** A textarea that offers collaborators after `@` and inserts mention markup. */
+/**
+ * A textarea that offers collaborators after `@`. Its value holds each
+ * mention with its account, and it shows their names.
+ */
 export function MentionTextarea({
   value,
   onValueChange,
@@ -30,6 +28,16 @@ export function MentionTextarea({
   people: ReadonlyMap<string, Collaborator>;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  // Where the caret goes once the text written for the person is drawn. It
+  // is put there with the text: a frame later, letters typed since would
+  // already stand elsewhere.
+  const place = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (place.current === null) return;
+    ref.current?.focus();
+    ref.current?.setSelectionRange(place.current, place.current);
+    place.current = null;
+  });
   const [query, setQuery] = useState<{ start: number; query: string } | null>(
     null,
   );
@@ -45,23 +53,22 @@ export function MentionTextarea({
         .slice(0, 6)
     : [];
 
-  function track(text: string, caret: number) {
-    setQuery(mentionQuery(text, caret));
+  function type({ value: text, selectionEnd }: HTMLTextAreaElement) {
+    const next = typedComment(value, text, selectionEnd);
+    // The field shows what was typed, unless a mention went with it.
+    if (plainMentions(next.body) !== text) place.current = next.caret;
+    onValueChange(next.body);
+    setQuery(mentionQuery(next.body, next.caret));
     setActive(0);
   }
 
   function pick(person: Collaborator) {
     if (!query) return;
-    const caret = ref.current?.selectionStart ?? value.length;
-    const markup = `${mentionMarkup(person.displayName, person.id)} `;
-    const next = value.slice(0, query.start) + markup + value.slice(caret);
-    onValueChange(next);
+    const caret = ref.current?.selectionStart ?? plainMentions(value).length;
+    const next = mentionedComment(value, query.start, caret, person);
+    place.current = next.caret;
+    onValueChange(next.body);
     setQuery(null);
-    const position = query.start + markup.length;
-    requestAnimationFrame(() => {
-      ref.current?.focus();
-      ref.current?.setSelectionRange(position, position);
-    });
   }
 
   return (
@@ -69,11 +76,8 @@ export function MentionTextarea({
       <Textarea
         ref={ref}
         className={className}
-        value={value}
-        onChange={(event) => {
-          onValueChange(event.target.value);
-          track(event.target.value, event.target.selectionStart);
-        }}
+        value={plainMentions(value)}
+        onChange={(event) => type(event.target)}
         onKeyDown={(event) => {
           if (matches.length > 0) {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -98,7 +102,10 @@ export function MentionTextarea({
           }
           onKeyDown?.(event);
         }}
-        onBlur={() => setTimeout(() => setQuery(null), 150)}
+        // A press on a suggestion leaves the keyboard in the field: only
+        // leaving it for good closes the list, and at once. Closed a moment
+        // later, it took away the list of who had come back to type.
+        onBlur={() => setQuery(null)}
         // The suggestions are named from the field: the arrows move
         // through them, Enter or Tab inserts the one announced.
         aria-autocomplete="list"
