@@ -1,39 +1,27 @@
-import {
-  Checkbox,
-  cn,
-  DragHandle,
-  Loading,
-  OptionBadge,
-  SkeletonRows,
-} from "@anygriddb/ui";
+import { canStackBy, stackField } from "@anygriddb/core";
+import { Checkbox, cn, DragHandle, Loading, SkeletonRows } from "@anygriddb/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-  ChevronsDownUp,
-  ChevronsUpDown,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-} from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Plus } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useRowDrag, useRowDrop, useRowPlaceDrop } from "../../lib/drag";
 import { placeBetween, type RowPlace } from "../../lib/row-place";
 import { grants, type CatalogColumn, type RowItem } from "../../lib/types";
 import { optionsOf } from "../fields/cell-value";
-import { canStackBy, stackField } from "../table/field-roles";
 import { cellLets } from "../table/cell-lets";
 import { useTable } from "../table/table-context";
+import { FoldedStack, OpenStack } from "./kanban-parts";
 import { kanbanStacks, stackPlaces, stateStacks } from "./kanban-stacks";
 import { allowedTransitions, rowLets } from "../record/row-status-model";
 import { useTakeStep } from "../record/take-step";
 import { useTableCircuit } from "../record/use-table-circuit";
 import { LoadFailed } from "../shell/load-failed";
 import { rowStateWord } from "../fields/use-row-states";
+import { CardOpener } from "./card-opener";
 import {
   CardFields,
   CardFieldsPicker,
   useTitleFormat,
-  CardOpener,
   cardColumns,
   ColumnPicker,
   useRowTitle,
@@ -42,8 +30,6 @@ import {
   type ViewProps,
 } from "./view-common";
 import { useLingui } from "@lingui/react/macro";
-import { formatNumber } from "../../lib/format";
-import { useLocale } from "../../lib/i18n";
 
 /** A place to drop a card shows that the keyboard is on it. */
 const DROP_FOCUS =
@@ -189,7 +175,6 @@ function Stack({
   ) => void;
 }) {
   const { t } = useLingui();
-  const { locale } = useLocale();
   const ref = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const { dropProps, isDropTarget } = useRowDrop(ref, (rowId) =>
@@ -215,70 +200,21 @@ function Stack({
   useEffect(() => {
     if (drawn > 0) ensure(first, last);
   }, [ensure, first, last, drawn]);
-  const name = label || t`No value`;
-  const total = formatNumber(count, locale);
-  if (collapsed) {
-    return (
-      <section
-        ref={ref}
-        {...dropProps}
-        tabIndex={-1}
-        aria-label={name}
-        className={cn(
-          "flex w-10 shrink-0 flex-col items-center rounded-sm bg-muted/70 py-2",
-          DROP_FOCUS,
-          isDropTarget && "outline-2 outline-primary",
-        )}
-      >
-        {/* Named by what it shows, its count and its name: a label of its
-            own would leave out the text a person sees on it. That it
-            opens the stack is said by `aria-expanded`. */}
-        <button
-          type="button"
-          className="flex flex-1 flex-col items-center gap-2 rounded-md px-1 py-1 hover:bg-card"
-          aria-expanded={false}
-          onClick={onToggle}
-        >
-          <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
-          <span className="text-xs text-muted-foreground">{total}</span>{" "}
-          <span className="text-sm font-medium [writing-mode:vertical-rl]">
-            {color ? <OptionBadge color={color}>{name}</OptionBadge> : name}
-          </span>
-        </button>
-      </section>
-    );
-  }
+  // Reached with Tab while a card is carried, and where the keyboard
+  // stays once the card is dropped.
+  const place = {
+    ...dropProps,
+    ref,
+    tabIndex: -1,
+    label,
+    color,
+    count,
+    onToggle,
+    className: cn(DROP_FOCUS, isDropTarget && "outline-2 outline-primary"),
+  };
+  if (collapsed) return <FoldedStack {...place} />;
   return (
-    <section
-      ref={ref}
-      {...dropProps}
-      // Reached with Tab while a card is carried, and where the keyboard
-      // stays once the card is dropped.
-      tabIndex={-1}
-      aria-label={name}
-      className={cn(
-        "flex w-72 shrink-0 flex-col rounded-sm bg-muted/70 p-2",
-        DROP_FOCUS,
-        isDropTarget && "outline-2 outline-primary",
-      )}
-    >
-      <header className="mb-2 flex items-center gap-2 px-1">
-        {color ? (
-          <OptionBadge color={color}>{label}</OptionBadge>
-        ) : (
-          <span className="text-sm font-medium">{name}</span>
-        )}
-        <span className="text-xs text-muted-foreground">{total}</span>
-        <button
-          type="button"
-          className="ml-auto rounded p-0.5 text-muted-foreground hover:bg-card hover:text-foreground"
-          aria-expanded
-          aria-label={t`Collapse column ${{ name: name }}`}
-          onClick={onToggle}
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden />
-        </button>
-      </header>
+    <OpenStack {...place}>
       <div ref={listRef} className="min-h-12 flex-1 overflow-y-auto">
         <div
           className="relative w-full"
@@ -351,7 +287,7 @@ function Stack({
           {t`Add a card`}
         </button>
       ) : null}
-    </section>
+    </OpenStack>
   );
 }
 

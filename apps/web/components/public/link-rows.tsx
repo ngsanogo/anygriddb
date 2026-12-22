@@ -1,9 +1,14 @@
-import { rowFormat } from "@anygriddb/core";
-import { cn, Input } from "@anygriddb/ui";
+import { cellText, ownValue, rowFormat } from "@anygriddb/core";
+import { cn, Dialog, DialogContent, Input } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
+import { useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { ErrorCode } from "@anygriddb/core";
+import { refusedAs } from "../../lib/errors";
+import { cellDisplay } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
+import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { CellValueView } from "../fields/cell-value";
 import { formatClass } from "../table/cell-format";
@@ -38,6 +43,63 @@ export function titleFieldOf(
     columns.find((column) => column.isPrimary) ??
     columns[0]
   );
+}
+
+/**
+ * How a link's page names a row where it draws it by its name alone, a
+ * day's chip or a card: by its title field as the link shows it, else by
+ * its number, in that field's own format.
+ */
+export function useRowNames(
+  columns: readonly CatalogColumn[],
+  titleColumn: string | undefined,
+) {
+  const { locale } = useLocale();
+  const titleField = titleFieldOf(columns, titleColumn);
+  return {
+    titleField,
+    title: (row: LinkRow): string =>
+      (titleField
+        ? cellDisplay(
+            ownValue(row, titleField.name),
+            titleField,
+            locale,
+            NO_PEOPLE,
+          )
+        : "") || `#${cellText(row.ag_seq)}`,
+    titleFormat: (row: LinkRow): string =>
+      titleField ? formatClass(rowFormat(row, titleField.name)) : "",
+  };
+}
+
+/** The fields a view names, in its order, among those a link shows. */
+export function namedFields(
+  columns: readonly CatalogColumn[],
+  names: readonly string[],
+): CatalogColumn[] {
+  return names
+    .map((name) => columns.find((column) => column.name === name))
+    .filter((column): column is CatalogColumn => Boolean(column));
+}
+
+/**
+ * A page drawn as its view (a calendar, a board) asks the server what only
+ * such a link answers. Refused as `code`, the link is no longer one: its
+ * maker hid the field it is drawn by since this page opened. What the
+ * link is now is asked again, and its page drawn from the answer.
+ */
+export function useLinkAskedAgain(
+  token: string,
+  error: unknown,
+  code: ErrorCode,
+): void {
+  const api = useTRPC();
+  const client = useQueryClient();
+  const refused = Boolean(error) && refusedAs(error, code);
+  useEffect(() => {
+    if (!refused) return;
+    void client.invalidateQueries(api.share.open.queryFilter({ token }));
+  }, [refused, client, api, token]);
 }
 
 /**
@@ -106,9 +168,12 @@ export function RowFields({
   columns: readonly CatalogColumn[];
 }) {
   const { locale } = useLocale();
+  const drawn = drawnFields(row, columns);
+  // A row that holds nothing in them draws no list, and no room for one.
+  if (drawn.length === 0) return null;
   return (
     <dl className="mt-2 flex flex-col gap-1">
-      {drawnFields(row, columns).map(({ column, value, error }) => (
+      {drawn.map(({ column, value, error }) => (
         <div key={column.name}>
           <dt className="text-micro text-muted-foreground">{column.label}</dt>
           <dd
@@ -130,5 +195,35 @@ export function RowFields({
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * A row opened from a page that draws it by its name: every field the
+ * link shows of it, under that name.
+ */
+export function OpenedRow({
+  row,
+  title,
+  columns,
+  allowCopy,
+  onClose,
+}: {
+  row: LinkRow;
+  title: string;
+  columns: readonly CatalogColumn[];
+  allowCopy: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent title={title}>
+        {/* Drawn outside the page's box, whose rule on selecting it
+            takes again; a copy from here still passes by the page. */}
+        <div className={copyGuard(allowCopy).className}>
+          <RowFields row={row} columns={columns} />
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

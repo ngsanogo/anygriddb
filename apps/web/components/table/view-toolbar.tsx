@@ -1,4 +1,9 @@
-import { MAX_VIEW_GROUPS, MAX_VIEW_SORTS } from "@anygriddb/core";
+import {
+  canGroupBy,
+  canSortBy,
+  MAX_VIEW_GROUPS,
+  MAX_VIEW_SORTS,
+} from "@anygriddb/core";
 import { cn, Input, Tooltip } from "@anygriddb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -27,7 +32,6 @@ import { useFoldedTools } from "../../lib/narrow-screen";
 import type { CatalogColumn, Collaborator, ViewConfig } from "../../lib/types";
 import { ColorRulesEditor } from "./color-rules-editor";
 import { FormatRulesEditor } from "./format-rules-editor";
-import { canGroupBy, canSortBy } from "./field-roles";
 import { SaveState } from "../shell/save-state";
 import { useScreenActions, type ScreenAction } from "../shell/screen-actions";
 import { DataMenu, LocalSettings, RulesMenu } from "./view-actions";

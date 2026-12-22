@@ -1,32 +1,14 @@
-import {
-  ceilingOf,
-  cellDisplay,
-  cellText,
-  ownValue,
-  rowFormat,
-} from "@anygriddb/core";
-import {
-  cn,
-  Dialog,
-  DialogContent,
-  Loading,
-  SkeletonText,
-} from "@anygriddb/ui";
+import { ceilingOf, ownValue } from "@anygriddb/core";
+import { cn, Loading, SkeletonText } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
-import {
-  keepPreviousData,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { Fragment, useEffect, useRef, useState } from "react";
-import { refusedAs } from "../../lib/errors";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Fragment, useRef, useState } from "react";
 import { formatNumber, intlLocale } from "../../lib/format";
 import { useLocale } from "../../lib/i18n";
 import { useNarrowScreen } from "../../lib/narrow-screen";
 import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn } from "../../lib/types";
 import { LoadFailed } from "../shell/load-failed";
-import { formatClass } from "../table/cell-format";
 import {
   ChosenDay,
   DayCell,
@@ -54,11 +36,11 @@ import {
 } from "../views/view-days";
 import {
   copyGuard,
-  NO_PEOPLE,
-  RowFields,
+  OpenedRow,
   SearchField,
   TIME_ZONE,
-  titleFieldOf,
+  useLinkAskedAgain,
+  useRowNames,
   useSearch,
   type LinkRow,
 } from "./link-rows";
@@ -111,14 +93,8 @@ export function PublicCalendar({
     placeholderData: keepPreviousData,
   });
   // Days refused: the link is no longer a calendar's that shows its
-  // dates (its maker hid them since this page opened). What the link is
-  // now is asked again, and its page drawn from the answer.
-  const client = useQueryClient();
-  const noLongerDated = read.isError && refusedAs(read.error, "invalid_filter");
-  useEffect(() => {
-    if (!noLongerDated) return;
-    void client.invalidateQueries(api.share.open.queryFilter({ token }));
-  }, [noLongerDated, client, api, token]);
+  // dates.
+  useLinkAskedAgain(token, read.error, "invalid_filter");
   const rows: readonly LinkRow[] = read.data?.rows ?? [];
   const total = read.data?.total ?? rows.length;
   const withTime = (name: string) =>
@@ -127,18 +103,7 @@ export function PublicCalendar({
   const end = calendar.end
     ? { name: calendar.end, withTime: withTime(calendar.end) }
     : undefined;
-  const titleField = titleFieldOf(columns, titleColumn);
-  const title = (row: LinkRow) =>
-    (titleField
-      ? cellDisplay(
-          ownValue(row, titleField.name),
-          titleField,
-          locale,
-          NO_PEOPLE,
-        )
-      : "") || `#${cellText(row.ag_seq)}`;
-  const titleFormat = (row: LinkRow) =>
-    titleField ? formatClass(rowFormat(row, titleField.name)) : "";
+  const { titleField, title, titleFormat } = useRowNames(columns, titleColumn);
   const byDay = rowsByDay(rows, start, end, weeks);
   // A view that orders its rows keeps that order within a day.
   const rowsOf = (day: string) => {
@@ -274,18 +239,13 @@ export function PublicCalendar({
         </ChosenDay>
       ) : null}
       {opened ? (
-        <Dialog open onOpenChange={(open) => !open && setOpened(null)}>
-          <DialogContent title={title(opened)}>
-            {/* Drawn outside the page's box, whose rule on selecting it
-                takes again; a copy from here still passes by the page. */}
-            <div className={guard.className}>
-              <RowFields
-                row={opened}
-                columns={columns.filter((column) => column !== titleField)}
-              />
-            </div>
-          </DialogContent>
-        </Dialog>
+        <OpenedRow
+          row={opened}
+          title={title(opened)}
+          columns={columns.filter((column) => column !== titleField)}
+          allowCopy={allowCopy}
+          onClose={() => setOpened(null)}
+        />
       ) : null}
     </div>
   );

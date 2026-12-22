@@ -34,6 +34,7 @@ import { SortHeader } from "../sort-header";
 import { LoadFailed } from "../shell/load-failed";
 import {
   copyGuard,
+  namedFields,
   NO_PEOPLE,
   RowFields,
   SearchField,
@@ -42,6 +43,7 @@ import {
   useSearch,
 } from "./link-rows";
 import { PublicCalendar } from "./public-calendar";
+import { PublicKanban } from "./public-kanban";
 import { ShareOpened, useShareAccess } from "./share-access";
 import { useLocale } from "../../lib/i18n";
 import { intlLocale } from "../../lib/format";
@@ -346,10 +348,7 @@ export function PublicRows({
   const rows = tableId ? baseRows : viewRows;
   const titleField = titleFieldOf(columns, titleColumn);
   const detailColumns = cardFields?.length
-    ? cardFields
-        .map((name) => columns.find((column) => column.name === name))
-        .filter((column): column is CatalogColumn => Boolean(column))
-        .filter((column) => column !== titleField)
+    ? namedFields(columns, cardFields).filter((column) => column !== titleField)
     : columns
         .filter((column) => column !== titleField)
         .slice(0, allFields ? undefined : CARD_FIELDS);
@@ -608,6 +607,18 @@ export function PublicView({ token }: { token: string }) {
                 calendar={data.view.calendar}
                 allowCopy={data.allowCopy}
                 titleColumn={config.titleColumn}
+              />
+            ) : data.view.kanban ? (
+              // A kanban whose link shows the field it stacks by is
+              // drawn as its board.
+              <PublicKanban
+                token={token}
+                access={access}
+                columns={columns}
+                kanban={data.view.kanban}
+                allowCopy={data.allowCopy}
+                titleColumn={config.titleColumn}
+                cardFields={config.cardFields}
               />
             ) : (
               <PublicRows

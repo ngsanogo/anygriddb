@@ -601,13 +601,14 @@ msgstr "{0, plural, one {# fila subordinada} other {# filas subordinadas}}"
 msgid "{0, plural, one {# row, file available for 24 h} other {# rows, file available for 24 h}}"
 msgstr "{0, plural, one {# fila, archivo disponible durante 24 h} other {# filas, archivo disponible durante 24 h}}"
 
+#. placeholder {0}: counted.data.total
 #. placeholder {0}: item.rows
 #. placeholder {0}: line.count
-#. placeholder {0}: point.rows
 #: components/admin/sources-tab.tsx
 #: components/admin/trails.tsx
 #: components/dashboards/view-widget.tsx
 #: components/grid/grid-footer.tsx
+#: components/public/public-kanban.tsx
 #: components/public/public-view.tsx
 #: components/settings/restore-points.tsx
 #: components/shell/new-base-page.tsx
@@ -3722,6 +3723,10 @@ msgid "Anyone with the link reads this view's rows as cards, with your rights, a
 msgstr "Quien tenga el enlace lee las filas de esta vista como tarjetas, con sus permisos, sin modificar nada. Los archivos quedan fuera."
 
 #: components/table/share-dialog.tsx
+msgid "Anyone with the link reads this view's rows in its columns, or as cards if the view hides the field they come from, with your rights, and changes nothing. Files stay out."
+msgstr "Quien tenga el enlace lee las filas de esta vista en sus columnas, o como tarjetas si la vista oculta el campo del que proceden, con sus permisos, sin modificar nada. Los archivos quedan fuera."
+
+#: components/table/share-dialog.tsx
 msgid "Anyone with the link reads this view's rows on its calendar, or as cards if the view hides their date, with your rights, and changes nothing. Files stay out."
 msgstr "Quien tenga el enlace lee las filas de esta vista en su calendario, o como tarjetas si la vista oculta su fecha, con sus permisos, sin modificar nada. Los archivos quedan fuera."
 
@@ -5003,6 +5008,7 @@ msgid "Collapse {name}"
 msgstr "Contraer {name}"
 
 #: components/grid/grid-rows.tsx
+#: components/public/public-kanban.tsx
 #: components/views/kanban-view.tsx
 msgid "Collapse all"
 msgstr "Contraer todo"
@@ -5011,7 +5017,7 @@ msgstr "Contraer todo"
 msgid "Collapse all bases"
 msgstr "Contraer todas las bases"
 
-#: components/views/kanban-view.tsx
+#: components/views/kanban-parts.tsx
 msgid "Collapse column {name}"
 msgstr "Contraer la columna {name}"
 
@@ -6962,6 +6968,7 @@ msgid "Expand {name}"
 msgstr "Expandir {name}"
 
 #: components/grid/grid-rows.tsx
+#: components/public/public-kanban.tsx
 #: components/views/kanban-view.tsx
 msgid "Expand all"
 msgstr "Expandir todo"
@@ -10782,6 +10789,7 @@ msgid "No row is visible to this member."
 msgstr "Este miembro no puede ver ninguna fila."
 
 #: components/public/public-calendar.tsx
+#: components/public/public-kanban.tsx
 #: components/public/public-view.tsx
 msgid "No row matches this search."
 msgstr "Ninguna fila coincide con esta búsqueda."
@@ -10801,6 +10809,7 @@ msgid "No rows in this period."
 msgstr "Ninguna fila en este periodo."
 
 #: components/dashboards/view-widget.tsx
+#: components/public/public-kanban.tsx
 #: components/public/public-view.tsx
 msgid "No rows in this view."
 msgstr "Ninguna fila en esta vista."
@@ -10904,7 +10913,7 @@ msgstr "Ningún tipo coincide"
 #: components/grid/grid-rows.tsx
 #: components/record/record-panel.tsx
 #: components/table/view-print.tsx
-#: components/views/kanban-view.tsx
+#: components/views/kanban-parts.tsx
 #: components/views/row-cards.tsx
 msgid "No value"
 msgstr "Sin valor"
@@ -11414,6 +11423,7 @@ msgstr "Solo los eventos de una cuenta."
 msgid "Only the first {count} tables are listed: search by schema or name to reach the others."
 msgstr "Solo se enumeran las primeras {count} tablas: busque por esquema o nombre para llegar a las demás."
 
+#: components/public/public-kanban.tsx
 #: components/public/public-view.tsx
 msgid "Only the first 1,000 rows are shown."
 msgstr "Solo se muestran las primeras 1.000 filas."
@@ -14488,6 +14498,7 @@ msgstr "Mostrar todas las cuentas"
 msgid "Show every notice"
 msgstr "Mostrar todos los avisos"
 
+#: components/public/public-kanban.tsx
 #: components/public/public-view.tsx
 #: components/table/row-trash-dialog.tsx
 msgid "Show more"

@@ -775,6 +775,40 @@ test("a link asks its password, and says when guesses have locked it", async ({
   await someone.close();
 });
 
+/** What a signed-in page asks the API to make, and what it made. */
+const makingAs = (page: Page) => async (procedure: string, data: object) => {
+  const answer = await page.request.post(`/trpc/${procedure}`, { data });
+  expect(answer.ok(), await answer.text()).toBe(true);
+  return (
+    (await answer.json()) as {
+      result: { data: { id: string; token: string } };
+    }
+  ).result.data;
+};
+
+/** Whether a copy started on what is shown is refused by its page. */
+const copyRefused = (shown: Locator) =>
+  shown.evaluate((node) => {
+    const copy = new ClipboardEvent("copy", {
+      bubbles: true,
+      cancelable: true,
+    });
+    node.dispatchEvent(copy);
+    return copy.defaultPrevented;
+  });
+
+/** Whether the text shown can be selected, by its own rule or one above it. */
+const selected = (shown: Locator) =>
+  shown.evaluate((node) => {
+    for (let at: Element | null = node; at; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      if ((style.userSelect || style.webkitUserSelect) === "none") {
+        return false;
+      }
+    }
+    return true;
+  });
+
 // A calendar's link is the calendar its maker sees, for someone with no
 // account: the month, each row on the days it lasts. It was a list of
 // cards, which said nothing of when.
@@ -784,15 +818,7 @@ test("a calendar's link shows its month, each row on its days, and opens a row's
 }) => {
   await signUpWithTable(page, "Cleo Calendar");
   const tableId = /\/t\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
-  const made = async (procedure: string, data: object) => {
-    const answer = await page.request.post(`/trpc/${procedure}`, { data });
-    expect(answer.ok(), await answer.text()).toBe(true);
-    return (
-      (await answer.json()) as {
-        result: { data: { id: string; token: string } };
-      }
-    ).result.data;
-  };
+  const made = makingAs(page);
   const now = new Date();
   const dayOf = (monthsOn: number, day: number) => {
     const month = new Date(now.getFullYear(), now.getMonth() + monthsOn, 1);
@@ -873,25 +899,6 @@ test("a calendar's link shows its month, each row on its days, and opens a row's
   // A link that does not let its rows be copied keeps them so on its
   // calendar, as on its cards: nothing is selected, and a copy takes
   // nothing.
-  const copyRefused = (shown: Locator) =>
-    shown.evaluate((node) => {
-      const copy = new ClipboardEvent("copy", {
-        bubbles: true,
-        cancelable: true,
-      });
-      node.dispatchEvent(copy);
-      return copy.defaultPrevented;
-    });
-  const selected = (shown: Locator) =>
-    shown.evaluate((node) => {
-      for (let at: Element | null = node; at; at = at.parentElement) {
-        const style = getComputedStyle(at);
-        if ((style.userSelect || style.webkitUserSelect) === "none") {
-          return false;
-        }
-      }
-      return true;
-    });
   const review = day(12).getByRole("button", { name: "Review" });
   expect(await copyRefused(review)).toBe(true);
   expect(await selected(review)).toBe(false);
@@ -999,6 +1006,263 @@ test("a calendar's link shows its month, each row on its days, and opens a row's
   await expect(reader.getByRole("button", { name: "Next month" })).toHaveCount(
     0,
   );
+  await someone.close();
+});
+
+// A kanban's link is the board its maker sees, for someone with no
+// account: a column for each option, each card in the column of its
+// value. It was a list of cards, which said nothing of where each stood.
+test("a kanban's link shows its columns, each card in its own, and opens a row's fields", async ({
+  page,
+  browser,
+}) => {
+  await signUpWithTable(page, "Kit Kanban");
+  const tableId = /\/t\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
+  const made = makingAs(page);
+  // A list of more options than a public page may ask of in one request.
+  const lanes = Array.from(
+    { length: 12 },
+    (_, index) => `L${String(index + 1)}`,
+  );
+  await made("catalog.addColumn", {
+    tableId,
+    name: "lane",
+    label: "Lane",
+    fieldType: "single_select",
+    options: lanes,
+  });
+  await made("catalog.addColumn", {
+    tableId,
+    name: "site",
+    label: "Site",
+    fieldType: "url",
+  });
+  await made("rows.insertMany", {
+    tableId,
+    rows: [
+      {
+        name: "Build",
+        status: "In progress",
+        notes: "Half done",
+        site: "https://example.org/build",
+      },
+      { name: "Ship", status: "Done" },
+      { name: "Loose" },
+      // More cards than a column shows at first.
+      ...Array.from({ length: 30 }, (_, index) => ({
+        name: `Crowd ${String(index + 1)}`,
+        status: "To do",
+      })),
+      // A card for every lane but the last.
+      ...lanes.slice(0, -1).map((lane) => ({ name: `In ${lane}`, lane })),
+    ],
+  });
+  const board = await made("catalog.createView", {
+    tableId,
+    name: "Board",
+    viewType: "kanban",
+  });
+  await made("catalog.updateView", {
+    viewId: board.id,
+    patch: { stackColumn: "status" },
+  });
+  const { token } = await made("catalog.createShare", { viewId: board.id });
+
+  const someone = await browser.newContext(from("198.51.100.67"));
+  const reader = await someone.newPage();
+  // Nothing the board asks is refused: it asks only what a link gives.
+  const refused: string[] = [];
+  reader.on("response", (response) => {
+    if (response.status() >= 400) refused.push(response.url());
+  });
+  await reader.goto(`/s/${token}`);
+  await expect(reader.getByRole("heading", { name: "Board" })).toBeVisible();
+  const column = (name: string) =>
+    reader.getByRole("region", { name, exact: true });
+  const cardsOf = (name: string) => column(name).getByRole("listitem");
+  // Each card is in the column of its value, the options in their order,
+  // the rows of no value first.
+  await expect(
+    column("In progress").getByRole("button", { name: "Build" }),
+  ).toBeVisible();
+  await expect(
+    column("Done").getByRole("button", { name: "Ship" }),
+  ).toBeVisible();
+  await expect(cardsOf("In progress")).toHaveCount(1);
+  await expect(
+    column("No value").getByRole("button", { name: "Loose" }),
+  ).toBeVisible();
+  await expect(
+    reader.getByRole("region").filter({ has: reader.getByRole("list") }),
+  ).toHaveText([/^No value/, /^To do/, /^In progress/, /^Done/]);
+  // A card shows the fields the link shows of its row, not the one its
+  // column already says.
+  const build = cardsOf("In progress").first();
+  await expect(build.getByText("Half done")).toBeVisible();
+  await expect(build.getByText("Status", { exact: true })).toHaveCount(0);
+  // An address among them is still a link, above what opens the card.
+  await build.getByRole("link").click({ trial: true });
+  // A row that holds nothing in those fields is its name alone.
+  await expect(
+    cardsOf("No value").filter({ hasText: "Loose" }).locator("dl"),
+  ).toHaveCount(0);
+  // A column says how many rows it holds, shows some, and more when asked.
+  await expect(column("To do").getByText("30", { exact: true })).toBeVisible();
+  await expect(cardsOf("To do")).toHaveCount(25);
+  await column("To do").getByRole("button", { name: "Show more" }).click();
+  await expect(cardsOf("To do")).toHaveCount(30);
+  await expect(
+    column("To do").getByRole("button", { name: "Show more" }),
+  ).toHaveCount(0);
+  expect(await accessibilityViolations(reader)).toEqual([]);
+
+  // A link that does not let its rows be copied keeps them so on its
+  // board, as on its cards.
+  const opener = column("In progress").getByRole("button", { name: "Build" });
+  expect(await copyRefused(opener)).toBe(true);
+  expect(await selected(opener)).toBe(false);
+
+  // A card opens on the fields the link shows of its row, and changes
+  // nothing.
+  await opener.click();
+  const card = reader.getByRole("dialog", { name: "Build" });
+  await expect(card.getByText("Status", { exact: true })).toBeVisible();
+  await expect(card.getByText("In progress")).toBeVisible();
+  await expect(card.getByRole("textbox")).toHaveCount(0);
+  expect(await copyRefused(card.getByText("Status", { exact: true }))).toBe(
+    true,
+  );
+  expect(await selected(card.getByText("Status", { exact: true }))).toBe(false);
+  expect(await accessibilityViolations(reader)).toEqual([]);
+  await reader.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+
+  // A column folds to its name and count, and opens again; all of them
+  // at once, too.
+  await reader.getByRole("button", { name: "Collapse column Done" }).click();
+  await expect(
+    column("Done").getByRole("button", { name: "Ship" }),
+  ).toHaveCount(0);
+  await expect(column("Done").getByRole("button")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await column("Done").getByRole("button").click();
+  await expect(
+    column("Done").getByRole("button", { name: "Ship" }),
+  ).toBeVisible();
+  await reader.getByRole("button", { name: "Collapse all" }).click();
+  await expect(reader.getByRole("listitem")).toHaveCount(0);
+  await reader.getByRole("button", { name: "Expand all" }).click();
+  await expect(opener).toBeVisible();
+
+  // A search keeps the columns, and the cards it finds in theirs.
+  await reader.getByLabel("Search").fill("Build");
+  await expect(cardsOf("To do")).toHaveCount(0);
+  await expect(opener).toBeVisible();
+  await expect(reader.getByText("1 row", { exact: true })).toBeVisible();
+  // A column that holds some of what is found shows those, and counts them.
+  await reader.getByLabel("Search").fill("Crowd 1");
+  await expect(cardsOf("To do")).toHaveCount(11);
+  await expect(column("To do").getByText("11", { exact: true })).toBeVisible();
+  await expect(cardsOf("In progress")).toHaveCount(0);
+  await reader.getByLabel("Search").fill("zzzz-no-such-row");
+  await expect(reader.getByText("No row matches this search.")).toBeVisible();
+  await reader.getByLabel("Search").fill("");
+  // The cards asked for before the search are all back.
+  await expect(cardsOf("To do")).toHaveCount(30);
+
+  // On a phone the board is still its columns, side by side.
+  await reader.setViewportSize({ width: 390, height: 844 });
+  await expect(opener).toBeVisible();
+  await opener.click();
+  const onPhone = reader.getByRole("dialog", { name: "Build" });
+  await expect(onPhone.getByText("Status", { exact: true })).toBeVisible();
+  await reader.keyboard.press("Escape");
+  await expect(onPhone).toBeHidden();
+  expect(await accessibilityViolations(reader)).toEqual([]);
+  await reader.setViewportSize({ width: 1280, height: 720 });
+
+  // A board of more columns than one request may ask of reads them all:
+  // its calls go in as many requests as the server takes them.
+  const wide = await made("catalog.createView", {
+    tableId,
+    name: "Lanes",
+    viewType: "kanban",
+  });
+  await made("catalog.updateView", {
+    viewId: wide.id,
+    patch: { stackColumn: "lane" },
+  });
+  const lanesLink = await made("catalog.createShare", { viewId: wide.id });
+  await reader.goto(`/s/${lanesLink.token}`);
+  for (const lane of lanes.slice(0, -1)) {
+    await expect(
+      column(lane).getByRole("button", { name: `In ${lane}` }),
+    ).toBeVisible();
+  }
+  // An option no row holds keeps its column, unless its view hides the
+  // empty ones.
+  await expect(column("L12")).toBeVisible();
+  await expect(cardsOf("L12")).toHaveCount(0);
+  expect(refused).toEqual([]);
+  await made("catalog.updateView", {
+    viewId: wide.id,
+    patch: { hideEmptyStacks: true },
+  });
+  await reader.reload();
+  await expect(column("L11")).toBeVisible();
+  await expect(column("L12")).toHaveCount(0);
+
+  // A link that lets its rows be copied lets them be on its board.
+  const free = await made("catalog.createShare", {
+    viewId: board.id,
+    allowCopy: true,
+  });
+  await reader.goto(`/s/${free.token}`);
+  await expect(opener).toBeVisible();
+  expect(await copyRefused(opener)).toBe(false);
+  expect(await selected(opener)).toBe(true);
+
+  // A board that hides the field it stacks by gives a link of cards, as
+  // before: its columns would say what that field keeps. A page open
+  // while its maker hides the field becomes the cards at its next read,
+  // where it could only say that it had failed: the next count of its
+  // columns on one page, the next cards of a column on another.
+  await reader.goto(`/s/${token}`);
+  await expect(opener).toBeVisible();
+  await reader.getByRole("button", { name: "Collapse all" }).click();
+  const second = await someone.newPage();
+  await second.goto(`/s/${token}`);
+  const more = second
+    .getByRole("region", { name: "To do", exact: true })
+    .getByRole("button", { name: "Show more" });
+  await expect(more).toBeVisible();
+  await made("catalog.updateView", {
+    viewId: board.id,
+    patch: { hiddenFields: ["status"] },
+  });
+  // Folded, no column reads its cards: the search counts them only.
+  await reader.getByLabel("Search").fill("Build");
+  const cards = reader.getByRole("region", { name: "Rows" });
+  await expect(cards.getByText("Build", { exact: true })).toBeVisible();
+  await expect(
+    reader.getByRole("button", { name: /^(Collapse|Expand) all$/ }),
+  ).toHaveCount(0);
+  await more.click();
+  await expect(
+    second
+      .getByRole("region", { name: "Rows" })
+      .getByText("Ship", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    second.getByRole("button", { name: /^Collapse column/ }),
+  ).toHaveCount(0);
+  await reader.reload();
+  await expect(cards.getByText("Ship", { exact: true })).toBeVisible();
+  await expect(
+    reader.getByRole("button", { name: /^Collapse column/ }),
+  ).toHaveCount(0);
   await someone.close();
 });
 

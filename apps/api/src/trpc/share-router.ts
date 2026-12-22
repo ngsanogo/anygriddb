@@ -1,4 +1,10 @@
-import { linkCalendar, publicConfig } from "./share-config.js";
+import {
+  linkCalendar,
+  linkKanban,
+  publicConfig,
+  stackCounts,
+  stackRows,
+} from "./share-config.js";
 import { paintedShareRows } from "./share-format.js";
 import {
   andFilters,
@@ -117,15 +123,28 @@ function openShare(
   );
 }
 
-/** The dates an opened link's calendar places its rows by, or none. */
-function calendarOf(opened: {
+/** What a link's page is drawn from, beyond its rows. */
+type OpenedView = {
   view: { viewType: string };
   config: ViewConfig;
   engine: EngineCatalog;
   rows: CatalogRows;
   fields: readonly string[];
-}) {
+};
+
+/** The dates an opened link's calendar places its rows by, or none. */
+function calendarOf(opened: OpenedView) {
   return linkCalendar(
+    opened.view.viewType,
+    opened.config,
+    publicColumns(opened.engine, opened.rows),
+    opened.fields,
+  );
+}
+
+/** The field an opened link's board stacks its cards by, or none. */
+function kanbanOf(opened: OpenedView) {
+  return linkKanban(
     opened.view.viewType,
     opened.config,
     publicColumns(opened.engine, opened.rows),
@@ -286,6 +305,9 @@ export const shareRouter = t.router({
             // The dates a calendar's link places its rows by, when it
             // shows them: its page is then a calendar.
             calendar: calendarOf(opened),
+            // The field a kanban's link stacks its cards by, when it
+            // shows it: its page is then a board.
+            kanban: kanbanOf(opened),
           },
           table: { name: opened.table.name },
           columns: linkColumns(opened.engine, opened.rows, opened.fields),
@@ -309,6 +331,13 @@ export const shareRouter = t.router({
         sort: readerSort,
         // The days a calendar's link shows: the rows on them, and no other.
         days: shownDaysSchema.optional(),
+        // A kanban's link reads its board in two ways. `stacks` asks how
+        // many rows each stack holds, by its field's value; `stack` asks
+        // the rows of one, by that value: the empty one names the rows
+        // whose field holds nothing. A list option's name is far shorter
+        // than what is taken here; a client's own text may not be.
+        stacks: z.literal(true).optional(),
+        stack: z.string().max(1_000).optional(),
       }),
     )
     .query(({ ctx, input }) =>
@@ -327,6 +356,12 @@ export const shareRouter = t.router({
         // Days are asked of a calendar that shows its dates, and of no
         // other link: they would choose rows by a field it keeps to itself.
         if (input.days && !calendar) throw new AppError("invalid_filter");
+        const stacked = input.stacks === true || input.stack !== undefined;
+        const kanban = stacked ? kanbanOf(opened) : null;
+        // Stacks are asked of a board that shows the field it stacks by,
+        // and of no other link: they would count rows, or choose them, by
+        // a field it keeps to itself.
+        if (stacked && !kanban) throw new AppError("invalid_group");
         const page = await readPage(
           ctx.db,
           opened.engine,
@@ -340,6 +375,21 @@ export const shareRouter = t.router({
                   ),
                 }
               : {}),
+            ...(kanban && input.stack !== undefined
+              ? {
+                  filter: andFilters(
+                    scope.filter,
+                    stackRows(kanban, input.stack),
+                  ),
+                }
+              : {}),
+            ...(kanban && input.stacks
+              ? {
+                  groupBy: [
+                    { column: kanban.stack, direction: "asc" as const },
+                  ],
+                }
+              : {}),
             sort: shareSort(opened.fields, input.sort, opened.config.sort),
             search: input.search,
             fields: opened.fields,
@@ -347,7 +397,11 @@ export const shareRouter = t.router({
             limit: input.limit,
             timeZone: safeTimeZone(input.timeZone),
           },
-          { total: true, budget: ctx.readBudget },
+          {
+            total: true,
+            groups: input.stacks ? "counts" : "none",
+            budget: ctx.readBudget,
+          },
         );
         return {
           rows: publicRows(
@@ -362,6 +416,9 @@ export const shareRouter = t.router({
             fieldsHolding(opened.engine, "files"),
           ),
           total: page.total ?? 0,
+          // How many rows each stack holds, by its field's value: asked
+          // with `stacks`, a board is laid out from them.
+          stacks: stackCounts(page.groups),
         };
       }),
     ),
