@@ -107,11 +107,11 @@ export default defineConfig({
     sourcemap: true,
     // Hashed file names under /assets: the API caches them for a year.
     assetsDir: "assets",
-    // The libraries every page needs are one file, 865 kB (some 220 kB
+    // The libraries every page needs are one file, 906 kB (some 230 kB
     // as sent): anything else that grows past it is still said. The chart
     // library is a file of its own, 554 kB, asked for with the first
     // dashboard and already cut to the parts drawn.
-    chunkSizeWarningLimit: 900,
+    chunkSizeWarningLimit: 950,
     rolldownOptions: {
       // The compressed copies are made after the bundle, at the smallest
       // size, which takes longer than the bundle itself: known, and said
@@ -127,6 +127,13 @@ export default defineConfig({
         // 30 kB with their nearest. What draws a field and fills a form is
         // named apart: a visitor's page needs little else, and its parts
         // went with the app's own navigation.
+        //
+        // Files made so import each other in a circle, and a browser runs
+        // them from whichever page's code came first: an icon kept in a
+        // list was read before the file that draws it had run, and the
+        // page ended when that list was shown. Each module runs when the
+        // first one that needs it does, whatever file holds it.
+        strictExecutionOrder: true,
         codeSplitting: {
           groups: [
             {
