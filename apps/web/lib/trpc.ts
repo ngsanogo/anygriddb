@@ -1,4 +1,4 @@
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf, UNATTENDED_HEADER } from "@anygriddb/core";
 import { i18n } from "@lingui/core";
 import {
   createTRPCClient,
@@ -14,6 +14,7 @@ import {
 } from "@trpc/tanstack-react-query";
 import type { AppRouter } from "@anygriddb/api/router";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
+import { attendance } from "./attendance";
 import {
   bodyBytes,
   reserveKeepalive,
@@ -27,9 +28,13 @@ import { whileUnsent } from "./unsent-changes";
  * The API serves this app on its own origin (ADR 0011): every call is a
  * relative URL, and the session cookie goes with it. Each call says the
  * language the app shows, so what the API names for the person (a new
- * table's grid, a copy) is in that language.
+ * table's grid, a copy) is in that language, and whether anyone was at the
+ * page: a call it makes by itself keeps no session alive.
  */
-const headers = () => (i18n.locale ? { "accept-language": i18n.locale } : {});
+const headers = () => ({
+  ...(i18n.locale ? { "accept-language": i18n.locale } : {}),
+  ...(attendance.isLeft() ? { [UNATTENDED_HEADER]: "1" } : {}),
+});
 
 /**
  * Reads the database may take seconds to compute. A batch answers when its

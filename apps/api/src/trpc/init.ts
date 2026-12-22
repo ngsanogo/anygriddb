@@ -1,7 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { nestsPast } from "./input-depth.js";
 import "@fastify/cookie";
-import { AppError, holdsUnwritableText, type MadeNames } from "@anygriddb/core";
+import {
+  AppError,
+  holdsUnwritableText,
+  UNATTENDED_HEADER,
+  type MadeNames,
+} from "@anygriddb/core";
 import { initTRPC, TRPCError } from "@trpc/server";
 import { assertNotInMaintenance } from "../auth/access.js";
 import type { Factors } from "../auth/factors.js";
@@ -277,11 +282,16 @@ async function findUser(ctx: Context): Promise<SessionUser> {
   return session.user;
 }
 
-/** Slides the idle timeout and re-sends the cookie with the new expiry. */
+/**
+ * Slides the idle timeout and re-sends the cookie with the new expiry. Not
+ * for a call the page made with nobody at it: a screen left open, which
+ * reads its lists again by itself, would never sign its person out.
+ */
 export async function extendSessionCookie(
   ctx: Context,
   session: FoundSession,
 ): Promise<void> {
+  if (ctx.req.headers[UNATTENDED_HEADER] !== undefined) return;
   const token = ctx.req.cookies[SESSION_COOKIE];
   const next = await renewSession(ctx.db, session);
   if (next && token) {

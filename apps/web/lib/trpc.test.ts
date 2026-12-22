@@ -1,4 +1,6 @@
+import { UNATTENDED_HEADER } from "@anygriddb/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { attendance } from "./attendance";
 import {
   KEEPALIVE_BUDGET_BYTES,
   releaseKeepalive,
@@ -113,6 +115,22 @@ describe("a read its page waits for", () => {
     expect(isLinkCall({ path: "share.open" })).toBe(true);
     expect(isLinkCall({ path: "catalog.shares" })).toBe(false);
     expect(isLinkCall({ path: "rows.read" })).toBe(false);
+  });
+
+  it("says when nobody is at the page that sends it", async () => {
+    const asked = browser();
+    const unattended = async () => {
+      await createClient()
+        .session.current.query()
+        .catch(() => undefined);
+      return new Headers(asked.at(-1)?.init?.headers).get(UNATTENDED_HEADER);
+    };
+    expect(await unattended()).toBeNull();
+    attendance.sign(Date.now() - 600_000);
+    expect(await unattended()).toBe("1");
+    attendance.sign();
+    expect(await unattended()).toBeNull();
+    attendance.unwatched();
   });
 
   it("is not what a change is: it keeps the browser's own rank", async () => {
