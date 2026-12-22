@@ -1,3 +1,4 @@
+import { cn } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { TRPCClientError } from "@trpc/client";
 import { AlertCircle, Check, Loader2 } from "lucide-react";
@@ -9,53 +10,64 @@ import { reportFailure } from "../../lib/report-failure";
 import { Refused } from "./dialogs";
 import { markOf, type SaveMark } from "./save-state-model";
 
+/**
+ * In a line with others: as wide as what it says. In a bar short of room
+ * (`compact`): its mark's width at least, whether there is a mark or not,
+ * and its words in what the line has left; with too little left they fall
+ * on a second line, which is not shown, and are still read aloud.
+ */
+const PLACES = {
+  line: "mr-1 inline-flex items-center gap-1 text-xs",
+  compact:
+    "flex h-5 w-0 min-w-4 flex-1 flex-wrap content-start justify-end gap-x-1 overflow-hidden text-xs leading-5 whitespace-nowrap",
+};
+
 /** Whether the last change reached the database, and when. */
 export function SaveState(props: {
   status: "idle" | "saving" | "saved" | "error" | undefined;
   savedAt: Date | null | undefined;
   /**
-   * A bar short of room writes a routine save only for a screen reader on a
-   * phone, where its mark says it: written, it pushed the bar's tools on to
-   * another line for as long as each save took.
+   * Takes no more room once something is saved than before: its words
+   * pushed the bar's tools on to another line, and the view under it down,
+   * at the first change kept. What was being clicked was then missed.
    */
   compact?: boolean;
 }) {
   const { t } = useLingui();
   const { locale } = useLocale();
-  const words = props.compact ? "max-md:sr-only" : undefined;
+  const place = props.compact ? PLACES.compact : PLACES.line;
+  const mark = "h-3.5 w-3.5 shrink-0";
+  const box = props.compact ? "flex h-5 items-center" : "contents";
   if (props.status === "saving") {
     return (
-      <span
-        role="status"
-        className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground"
-      >
-        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-        <span className={words}>{t`Saving…`}</span>
+      <span role="status" className={cn(place, "text-muted-foreground")}>
+        <span className={box}>
+          <Loader2 className={cn(mark, "animate-spin")} aria-hidden />
+        </span>
+        <span>{t`Saving…`}</span>
       </span>
     );
   }
   if (props.status === "error") {
     return (
-      <span
-        role="status"
-        className="mr-1 inline-flex items-center gap-1 text-xs text-danger"
-      >
-        <AlertCircle className="h-3.5 w-3.5" aria-hidden />
-        {t`Save failed`}
+      <span role="status" className={cn(place, "text-danger")}>
+        <span className={box}>
+          <AlertCircle className={mark} aria-hidden />
+        </span>
+        <span>{t`Save failed`}</span>
       </span>
     );
   }
-  if (!props.savedAt) return null;
+  if (!props.savedAt) {
+    return props.compact ? <span role="status" className={place} /> : null;
+  }
   // Routine edits are confirmed here, not by a toast.
   return (
-    <span
-      role="status"
-      className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground"
-    >
-      <Check className="h-3.5 w-3.5" aria-hidden />
-      <span className={words}>
-        {t`Saved at ${{ time: formatClock(props.savedAt, locale) }}`}
+    <span role="status" className={cn(place, "text-muted-foreground")}>
+      <span className={box}>
+        <Check className={mark} aria-hidden />
       </span>
+      <span>{t`Saved at ${{ time: formatClock(props.savedAt, locale) }}`}</span>
     </span>
   );
 }

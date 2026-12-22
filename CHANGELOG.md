@@ -94,6 +94,12 @@ which was never published: read its section below too.
   row, the field or the table went away under someone who was writing
   there, the text went too, without a word. It is given back in a notice,
   to copy.
+- **A table no longer moves down at the first change saved.** On a window
+  of 1,280 to 1,440 pixels, according to the language, "Saving…" and "Saved
+  at" pushed the bar's last tools on to a second line, and the whole table
+  under it: a click made to leave the cell being written fell beside what
+  it aimed at. The bar now keeps their place, and writes them where it has
+  room; elsewhere their mark says it.
 - **What others say on a row shows at once.** With a row open, a comment
   someone else wrote, changed, resolved or deleted was seen only once the
   row was opened again, and the grid's count of comments followed late.
