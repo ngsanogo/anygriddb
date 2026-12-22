@@ -17,6 +17,7 @@ import { GridTips } from "../grid/grid-tips";
 import { GridView } from "../grid/grid-view";
 import { LaterRowsError, RowsError } from "../grid/rows-error";
 import { RecordPanel } from "../record/record-panel";
+import { RowNotShown } from "../record/row-not-shown";
 import { LoadFailed } from "../shell/load-failed";
 import { NotShared } from "../shell/not-shared";
 import { ProductTour } from "../shell/product-tour";
@@ -227,7 +228,6 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
       replace: true,
     });
   const record = useRecordPanel({
-    tableId,
     initial: rowId,
     onLeaveInitial: forgetRow,
     rowsById: loadedById,
@@ -689,6 +689,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
               onNext={record.next}
               commentDraft={record.commentDraft}
               onCommentDraft={record.onCommentDraft}
+              onFieldDraft={record.onFieldDraft}
               onDuplicate={
                 canAdd ? () => void duplicateRows([openRow.id]) : undefined
               }
@@ -701,32 +702,13 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
                   : undefined
               }
             />
-          ) : record.unread || record.missing || record.waiting ? (
-            <aside
-              className="flex w-[26rem] max-w-full shrink-0 flex-col border-l border-border bg-card max-md:w-full"
-              aria-label={t`Row details`}
-            >
-              <div className="flex flex-1 flex-col items-start gap-3 p-4">
-                {record.waiting ? (
-                  <Loading>
-                    <p className="text-sm text-muted-foreground">
-                      {t`Opening the row…`}
-                    </p>
-                  </Loading>
-                ) : record.unread ? (
-                  <LoadFailed error={record.unread} part />
-                ) : (
-                  <p className="text-sm text-muted-foreground" role="status">
-                    {t`This row could not be opened.`}
-                  </p>
-                )}
-                {record.waiting ? null : (
-                  <Button size="sm" variant="outline" onClick={record.close}>
-                    {t`Close`}
-                  </Button>
-                )}
-              </div>
-            </aside>
+          ) : record.lacks ? (
+            <RowNotShown
+              lacks={record.lacks}
+              error={record.error}
+              comment={record.commentDraft.body}
+              onClose={record.close}
+            />
           ) : null}
         </div>
       </div>

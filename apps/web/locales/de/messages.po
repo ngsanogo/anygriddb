@@ -4934,11 +4934,11 @@ msgstr "Client-Geheimnis kopiert"
 
 #: app/providers.tsx
 #: components/record/record-panel.tsx
+#: components/record/row-not-shown.tsx
 #: components/settings/table-rules-panel.tsx
 #: components/settings/webhooks-panel.tsx
 #: components/shell/trash-dialog.tsx
 #: components/table/row-trash-dialog.tsx
-#: components/table/table-workspace.tsx
 msgid "Close"
 msgstr "Schließen"
 
@@ -5312,12 +5312,14 @@ msgstr "Kopiert am {date}"
 #: components/admin/logs-tab.tsx
 #: components/grid/grid-menu.tsx
 #: components/grid/use-held-edit.ts
+#: components/record/row-not-shown.tsx
 #: components/settings/account-settings.tsx
 #: components/settings/api-docs.tsx
 #: components/settings/base-links.tsx
 #: components/settings/base-settings.tsx
 #: components/settings/second-factor.tsx
 #: components/table/share-dialog.tsx
+#: components/table/use-record-panel.ts
 #: components/table/use-row-writes.ts
 msgid "Copy"
 msgstr "Kopieren"
@@ -11610,7 +11612,7 @@ msgstr "OpenID Connect"
 msgid "OpenID discovery answered"
 msgstr "OpenID-Discovery hat geantwortet"
 
-#: components/table/table-workspace.tsx
+#: components/record/row-not-shown.tsx
 msgid "Opening the row…"
 msgstr "Zeile wird geöffnet…"
 
@@ -13469,7 +13471,7 @@ msgid "Row counts are the database's estimates: a table gets one once it has bee
 msgstr "Die Zeilenzahlen sind Schätzungen der Datenbank: Eine Tabelle erhält eine, sobald sie analysiert wurde."
 
 #: components/record/record-panel.tsx
-#: components/table/table-workspace.tsx
+#: components/record/row-not-shown.tsx
 msgid "Row details"
 msgstr "Zeilendetails"
 
@@ -16610,6 +16612,7 @@ msgid "The row the run is about, with its id and its fields; none when the trigg
 msgstr "Die Zeile, um die es in der Ausführung geht, mit ihrer ID und ihren Feldern; keine, wenn der Auslöser keine Zeile hat."
 
 #: components/grid/use-held-edit.ts
+#: components/table/use-record-panel.ts
 msgid "The row you were editing was deleted. Nothing was saved."
 msgstr "Die Zeile, die Sie bearbeitet haben, wurde gelöscht. Nichts wurde gespeichert."
 
@@ -17629,7 +17632,7 @@ msgstr "Diese Rolle wurde seit Beginn der Prüfung geändert oder entfernt: Es g
 msgid "This role no longer exists"
 msgstr "Diese Rolle existiert nicht mehr"
 
-#: components/table/table-workspace.tsx
+#: components/record/row-not-shown.tsx
 msgid "This row could not be opened."
 msgstr "Diese Zeile konnte nicht geöffnet werden."
 
@@ -17656,6 +17659,10 @@ msgstr "Diese Zeile wurde seit ihrer Versiegelung außerhalb von AnyGridDB geän
 #: lib/errors.ts
 msgid "This row was copied, and the copy does not say who took its last step. Take it back, then through its steps again"
 msgstr "Diese Zeile wurde kopiert, und die Kopie sagt nicht, wer ihren letzten Schritt ausgeführt hat. Holen Sie sie zurück und führen Sie ihre Schritte erneut aus"
+
+#: components/record/row-not-shown.tsx
+msgid "This row was deleted, or is no longer shared with you."
+msgstr "Diese Zeile wurde gelöscht oder ist nicht mehr für Sie freigegeben."
 
 #: lib/errors.ts
 msgid "This server version is not supported: PostgreSQL 13, MySQL 8.0.16, MariaDB 10.6, SQL Server 2017, Oracle 19c, or later"
@@ -18989,6 +18996,8 @@ msgid "What you saved is kept. Reload the page to carry on."
 msgstr "Was Sie gespeichert haben, bleibt erhalten. Laden Sie die Seite neu, um fortzufahren."
 
 #: components/grid/use-held-edit.ts
+#: components/record/row-not-shown.tsx
+#: components/table/use-record-panel.ts
 #: components/table/use-row-writes.ts
 msgid "What you typed: {text}"
 msgstr "Ihre Eingabe: {text}"

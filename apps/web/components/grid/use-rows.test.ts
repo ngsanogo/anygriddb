@@ -90,6 +90,176 @@ describe("rows store", () => {
     expect(store.rowAt(0)).toMatchObject({ score: 4 });
   });
 
+  describe("the row open beside the view", () => {
+    const named = (id: string, name: string) =>
+      ({ id, name }) as unknown as RowItem;
+    const page = (rows: RowItem[]) => ({
+      rows,
+      total: rows.length,
+      totalEstimated: false,
+      groups: [],
+    });
+    /** A store that shows r1 and keeps `far`, which no page holds. */
+    async function besideFar() {
+      const store = await loaded();
+      get.mockResolvedValueOnce({ rows: [named("far", "as read")] });
+      store.keep("far");
+      expect(store.getSnapshot().apart).toEqual({
+        rowId: "far",
+        row: undefined,
+        lacks: "reading",
+      });
+      await vi.waitFor(() => {
+        expect(store.getSnapshot().apart?.row).toBeDefined();
+      });
+      return store;
+    }
+
+    it("reads by itself a row no page holds, and nothing for one that is there", async () => {
+      const store = await besideFar();
+      expect(get.mock.calls.map(([asked]) => asked.rowIds)).toEqual([["far"]]);
+      expect(store.getSnapshot().apart).toEqual({
+        rowId: "far",
+        row: named("far", "as read"),
+      });
+      // The summaries follow the view's rows: opening one reads none again.
+      const { version } = store.getSnapshot();
+      store.keep("r1");
+      expect(store.getSnapshot()).toMatchObject({ apart: null, version });
+      store.keep(null);
+      expect(get).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows a change made here at once, and what was stored after", async () => {
+      const store = await besideFar();
+      const release = store.holdRows(["far"]);
+      store.patchLocal("far", { name: "typed" });
+      expect(store.getSnapshot().apart?.row).toMatchObject({ name: "typed" });
+      // A read that began before the save answers with the row as it was.
+      get.mockResolvedValueOnce({ rows: [named("far", "as read")] });
+      await store.refetchIds(["far"]);
+      expect(store.getSnapshot().apart?.row).toMatchObject({ name: "typed" });
+      release();
+      get.mockResolvedValueOnce({ rows: [named("far", "stored")] });
+      await store.refetchIds(["far"]);
+      expect(store.getSnapshot().apart?.row).toMatchObject({ name: "stored" });
+    });
+
+    it("follows it when the pages are read again, until it is gone, and back", async () => {
+      const store = await besideFar();
+      const again = async (rows: RowItem[]) => {
+        read.mockResolvedValueOnce(page([row(1)]));
+        get.mockResolvedValueOnce({ rows });
+        const calls = get.mock.calls.length;
+        store.refresh();
+        await vi.waitFor(() => {
+          expect(get).toHaveBeenCalledTimes(calls + 1);
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return store.getSnapshot().apart;
+      };
+      expect(await again([named("far", "theirs")])).toEqual({
+        rowId: "far",
+        row: named("far", "theirs"),
+      });
+      const gone = { rowId: "far", row: undefined, lacks: "gone" };
+      expect(await again([])).toEqual(gone);
+      expect(await again([])).toEqual(gone);
+      expect(await again([named("far", "restored")])).toEqual({
+        rowId: "far",
+        row: named("far", "restored"),
+      });
+    });
+
+    it("says when the reader has no such row, and when it could not be read", async () => {
+      const store = await loaded();
+      get.mockResolvedValueOnce({ rows: [] });
+      store.keep("nowhere");
+      await vi.waitFor(() => {
+        expect(store.getSnapshot().apart?.lacks).toBe("missing");
+      });
+      const error = new Error("refused");
+      get.mockRejectedValueOnce(error);
+      store.keep("unread");
+      await vi.waitFor(() => {
+        expect(store.getSnapshot().apart).toEqual({
+          rowId: "unread",
+          row: undefined,
+          lacks: "failed",
+          error,
+        });
+      });
+    });
+
+    it("keeps showing it when a later read of it fails", async () => {
+      const store = await besideFar();
+      get.mockRejectedValueOnce(new Error("refused"));
+      await store.refetchIds(["far"]);
+      expect(store.getSnapshot().apart).toEqual({
+        rowId: "far",
+        row: named("far", "as read"),
+      });
+    });
+
+    it("keeps a row that leaves the view, as it was shown, then as it is", async () => {
+      const store = await loaded();
+      store.keep("r1");
+      expect(store.getSnapshot().apart).toBeNull();
+      const answer = pendingGet();
+      read.mockResolvedValueOnce(page([named("r2", "another")]));
+      store.refresh();
+      await vi.waitFor(() => {
+        expect(store.getSnapshot().apart).toEqual({
+          rowId: "r1",
+          row: row(null),
+        });
+      });
+      answer([row(5)]);
+      await vi.waitFor(() => {
+        expect(store.getSnapshot().apart?.row).toEqual(row(5));
+      });
+      // Back in the view, it is the page's again.
+      get.mockResolvedValueOnce({ rows: [row(6)] });
+      read.mockResolvedValueOnce(page([row(6)]));
+      store.refresh();
+      await vi.waitFor(() => {
+        expect(store.getSnapshot().apart).toBeNull();
+      });
+      expect(store.rowAt(0)).toEqual(row(6));
+    });
+
+    it("stays open while another search is read, and not in another table", async () => {
+      const store = await loaded();
+      store.keep("r1");
+      store.close();
+      const next = new RowPages("other", "table", {}, 100, "none", store);
+      expect(next.getSnapshot().apart).toEqual({ rowId: "r1", row: row(null) });
+      get.mockResolvedValueOnce({ rows: [row(7)] });
+      read.mockResolvedValueOnce(page([]));
+      next.start();
+      await vi.waitFor(() => {
+        expect(next.getSnapshot().apart?.row).toEqual(row(7));
+      });
+      expect(
+        new RowPages("key", "elsewhere", {}, 100, "none", store).getSnapshot()
+          .apart,
+      ).toBeNull();
+    });
+
+    it("asks nothing until the store starts", async () => {
+      const store = new RowPages("key", "table", {}, 100);
+      store.keep("far");
+      expect(store.getSnapshot().apart?.lacks).toBe("reading");
+      expect(get).not.toHaveBeenCalled();
+      read.mockResolvedValueOnce(page([row(null)]));
+      get.mockResolvedValueOnce({ rows: [named("far", "as read")] });
+      store.start();
+      await vi.waitFor(() => {
+        expect(store.getSnapshot().apart?.row).toBeDefined();
+      });
+    });
+  });
+
   /** A page read the test answers when it chooses. */
   function pendingRead() {
     let answer: (value: unknown) => void = () => undefined;
@@ -332,6 +502,7 @@ describe("rows store, page by page", () => {
       version: 0,
       groups: [],
       viewFilterBroken: undefined,
+      apart: null,
     });
     table(25);
     store.start();

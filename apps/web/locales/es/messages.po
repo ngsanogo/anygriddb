@@ -4934,11 +4934,11 @@ msgstr "Secreto de cliente copiado"
 
 #: app/providers.tsx
 #: components/record/record-panel.tsx
+#: components/record/row-not-shown.tsx
 #: components/settings/table-rules-panel.tsx
 #: components/settings/webhooks-panel.tsx
 #: components/shell/trash-dialog.tsx
 #: components/table/row-trash-dialog.tsx
-#: components/table/table-workspace.tsx
 msgid "Close"
 msgstr "Cerrar"
 
@@ -5312,12 +5312,14 @@ msgstr "Copiada el {date}"
 #: components/admin/logs-tab.tsx
 #: components/grid/grid-menu.tsx
 #: components/grid/use-held-edit.ts
+#: components/record/row-not-shown.tsx
 #: components/settings/account-settings.tsx
 #: components/settings/api-docs.tsx
 #: components/settings/base-links.tsx
 #: components/settings/base-settings.tsx
 #: components/settings/second-factor.tsx
 #: components/table/share-dialog.tsx
+#: components/table/use-record-panel.ts
 #: components/table/use-row-writes.ts
 msgid "Copy"
 msgstr "Copiar"
@@ -11610,7 +11612,7 @@ msgstr "OpenID Connect"
 msgid "OpenID discovery answered"
 msgstr "El descubrimiento de OpenID ha respondido"
 
-#: components/table/table-workspace.tsx
+#: components/record/row-not-shown.tsx
 msgid "Opening the row…"
 msgstr "Abriendo la fila…"
 
@@ -13469,7 +13471,7 @@ msgid "Row counts are the database's estimates: a table gets one once it has bee
 msgstr "Los recuentos de filas son estimaciones de la base de datos: una tabla tiene el suyo una vez analizada."
 
 #: components/record/record-panel.tsx
-#: components/table/table-workspace.tsx
+#: components/record/row-not-shown.tsx
 msgid "Row details"
 msgstr "Ficha de la fila"
 
@@ -16610,6 +16612,7 @@ msgid "The row the run is about, with its id and its fields; none when the trigg
 msgstr "La fila a la que se refiere la ejecución, con su ID y sus campos; ninguna cuando el desencadenador no tiene fila."
 
 #: components/grid/use-held-edit.ts
+#: components/table/use-record-panel.ts
 msgid "The row you were editing was deleted. Nothing was saved."
 msgstr "La fila que estaba editando se ha eliminado. No se ha guardado nada."
 
@@ -17629,7 +17632,7 @@ msgstr "Este rol ha cambiado o ha desaparecido desde que empezó la revisión: n
 msgid "This role no longer exists"
 msgstr "Este rol ya no existe"
 
-#: components/table/table-workspace.tsx
+#: components/record/row-not-shown.tsx
 msgid "This row could not be opened."
 msgstr "Esta fila no se ha podido abrir."
 
@@ -17656,6 +17659,10 @@ msgstr "Esta fila se ha cambiado fuera de AnyGridDB desde que se selló."
 #: lib/errors.ts
 msgid "This row was copied, and the copy does not say who took its last step. Take it back, then through its steps again"
 msgstr "Esta fila se ha copiado, y la copia no indica quién dio su último paso. Hágala retroceder y después vuelva a hacerla pasar por sus pasos"
+
+#: components/record/row-not-shown.tsx
+msgid "This row was deleted, or is no longer shared with you."
+msgstr "Esta fila se ha eliminado o ya no se comparte con usted."
 
 #: lib/errors.ts
 msgid "This server version is not supported: PostgreSQL 13, MySQL 8.0.16, MariaDB 10.6, SQL Server 2017, Oracle 19c, or later"
@@ -18989,6 +18996,8 @@ msgid "What you saved is kept. Reload the page to carry on."
 msgstr "Lo que guardó se conserva. Recargue la página para continuar."
 
 #: components/grid/use-held-edit.ts
+#: components/record/row-not-shown.tsx
+#: components/table/use-record-panel.ts
 #: components/table/use-row-writes.ts
 msgid "What you typed: {text}"
 msgstr "Lo que escribió: {text}"
