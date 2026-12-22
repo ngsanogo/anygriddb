@@ -114,6 +114,10 @@ export function ApiDocs({ baseId }: { baseId: string }) {
     },
     (column) => column.name,
   );
+  // What a row may be found by: a client's table keeps no such field.
+  const key = table?.columns.find(
+    (column) => column.isUnique && writable(column),
+  );
   const sample = Object.fromEntries(
     (table?.columns.filter(writable) ?? [])
       .slice(0, 4)
@@ -250,6 +254,14 @@ export function ApiDocs({ baseId }: { baseId: string }) {
               <Code
                 text={`curl -X POST -H "Authorization: Bearer $AG_TOKEN" -H "Content-Type: application/json" \\\n  "${origin}/api/v1/tables/${table.id}/records" \\\n  -d '${JSON.stringify({ records: [{ fields: sample }], typecast: true })}'`}
               />
+              <p className="text-sm text-muted-foreground">
+                {t`To keep a table in step with another system, POST to records/by-key and name in key a field of unique values: the row that holds each value is changed, and one is created where none does. Every row is written, or none is.`}
+              </p>
+              {key ? (
+                <Code
+                  text={`curl -X POST -H "Authorization: Bearer $AG_TOKEN" -H "Content-Type: application/json" \\\n  "${origin}/api/v1/tables/${table.id}/records/by-key" \\\n  -d '${JSON.stringify({ key: key.name, records: [{ fields: { ...sample, [key.name]: example(key, text) } }], typecast: true })}'`}
+                />
+              ) : null}
             </RuledSection>
           </>
         ) : null}

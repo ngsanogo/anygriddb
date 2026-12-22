@@ -137,6 +137,7 @@ const column = {
   access: "write",
   insertable: true,
   required: false,
+  isUnique: true,
 };
 
 /** The API's document for a base that holds one table. */

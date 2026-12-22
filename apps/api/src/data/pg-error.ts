@@ -108,6 +108,8 @@ export function rethrowAuditError(error: unknown): never {
   if (postgresCode(error) === "23505") {
     throw error;
   }
+  // Refused by the application already: with which record of the batch.
+  if (error instanceof AppError) throw error;
   const text = errorText(error);
   if (text.includes("Row locked")) {
     throw new AppError("row_locked", { cause: error });

@@ -4302,6 +4302,10 @@ msgstr "Body"
 msgid "Body (an id per row)"
 msgstr "Body (eine ID pro Zeile)"
 
+#: components/settings/api-console.tsx
+msgid "Body (key: a field of unique values)"
+msgstr "Body (key: ein Feld mit eindeutigen Werten)"
+
 #: components/table/format-rules-editor.tsx
 msgid "Bold"
 msgstr "Fett"
@@ -5532,6 +5536,10 @@ msgstr "Erstellen Sie eines, um Kennzahlen und Diagramme zu dieser Basis anzuleg
 #: components/settings/api-docs.tsx
 msgid "Create or update"
 msgstr "Erstellen oder aktualisieren"
+
+#: components/settings/api-console.tsx
+msgid "Create or update rows by a key (POST)"
+msgstr "Zeilen anhand eines Schlüssels erstellen oder aktualisieren (POST)"
 
 #: components/settings/api-console.tsx
 msgid "Create rows (POST)"
@@ -13568,6 +13576,10 @@ msgstr "Zeilen haben ein Datum nach der Uhrzeit der Quelle: Jede wird einmal gem
 msgid "Rows are deleted"
 msgstr "Zeilen löschbar"
 
+#: lib/errors.ts
+msgid "Rows are matched on a field of unique values only"
+msgstr "Zeilen werden nur über ein Feld mit eindeutigen Werten zugeordnet"
+
 #: components/table/circuit-editor.tsx
 msgid "Rows change"
 msgstr "Zeilen änderbar"
@@ -17962,6 +17974,10 @@ msgstr "Zu erledigen"
 #: components/admin/integrations-tab.tsx
 msgid "To give the provider"
 msgstr "Für den Anbieter"
+
+#: components/settings/api-docs.tsx
+msgid "To keep a table in step with another system, POST to records/by-key and name in key a field of unique values: the row that holds each value is changed, and one is created where none does. Every row is written, or none is."
+msgstr "Um eine Tabelle mit einem anderen System abzugleichen, senden Sie ein POST an records/by-key und nennen in key ein Feld mit eindeutigen Werten: Die Zeile, die den jeweiligen Wert enthält, wird geändert, und wo keine ihn enthält, wird eine erstellt. Es werden alle Zeilen geschrieben oder keine."
 
 #: components/views/list-view.tsx
 msgid "To nest rows under one another, add a link to a row of this table."

@@ -460,6 +460,33 @@ export function buildReadStatuses(input: {
   };
 }
 
+/**
+ * The row that holds each of these values in a field that keeps each value
+ * once: one line a value, in their order (`n`, from 1), with the row's id or
+ * null, and the first of the values equal to it (`first`), which is itself
+ * unless one is given twice. The values are compared as the field's index
+ * compares them, a number as a number and a day as a day.
+ */
+export function buildMatchKeys(input: {
+  table: string;
+  column: WriteColumn;
+  values: ReadonlyArray<string | number>;
+}): ParameterizedSql {
+  assertIdentifier(input.table, "table name");
+  assertIdentifier(input.column.name, "column name");
+  if (input.values.length < 1 || input.values.length > MAX_READ_LIMIT) {
+    throw new AppError("invalid_limit");
+  }
+  for (const value of input.values) assertCellValue(input.column, value);
+  const params = new SqlParams();
+  const values = params.bindTextArray(input.values.map(String));
+  const type = physicalSqlType(input.column.fieldType);
+  return {
+    text: `select k."n"::int as "n", (min(k."n") over (partition by k."v"))::int as "first", t."id" from (select g."v"::${type} as "v", g."n" from unnest(${values}) with ordinality as g("v", "n")) k left join ${quoteIdent(input.table)} t on t.${quoteIdent(input.column.name)} = k."v" order by k."n"`,
+    values: params.values,
+  };
+}
+
 export function buildSetStatus(input: {
   table: string;
   id: string;

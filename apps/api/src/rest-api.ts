@@ -29,6 +29,7 @@ import {
   openApiDocument,
   type PublicApiDeps,
   recordIds,
+  saveRecords,
   readQuery,
   recordQuerySchema,
   transitionRecord,
@@ -228,6 +229,23 @@ export function registerRestApi(app: FastifyInstance, deps: Deps): void {
         const { tableId } = read(tableParams, request.params);
         readQuery(noQuery, request.query);
         return updateRecords(
+          shared,
+          actor,
+          tableId,
+          request.body,
+          reasonOf(request),
+        );
+      }),
+  );
+
+  app.post(
+    "/api/v1/tables/:tableId/records/by-key",
+    declaredRoute(OPERATION_ASKS.saveRecords),
+    (request, reply) =>
+      run(request, reply, deps, async (actor) => {
+        const { tableId } = read(tableParams, request.params);
+        readQuery(noQuery, request.query);
+        return saveRecords(
           shared,
           actor,
           tableId,

@@ -977,6 +977,7 @@ export {
   buildInsert,
   buildInsertLinks,
   buildInserts,
+  buildMatchKeys,
   type KeptRowStamp,
   buildNonNullValues,
   buildReadJunction,

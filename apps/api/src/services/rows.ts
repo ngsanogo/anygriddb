@@ -57,12 +57,17 @@ import {
   deleteRows as deleteRowRecords,
   hasRules,
   insertRows,
+  type KeyMatch,
+  matchKeys,
   moveRows as moveRowRecords,
   restoreRows as restoreRowRecords,
   readByIds,
   REFUSED_SOURCE,
+  type RowKeys,
   rowsInScope,
+  saveRows as saveRowRecords,
   setRowStatus,
+  shownAmong,
   updateRows as updateRowRecords,
   visibleFields,
   type KeptOrder,
@@ -1222,6 +1227,247 @@ export async function updateRows(
   ];
   await announceRows(deps, scope.table.id, "update", ids, extra);
   return ids;
+}
+
+/** How often a write by key starts again when another one meets it. */
+const KEYED_ATTEMPTS = 3;
+
+/** What `saveRowsByKey` did with a record: its row, and whether it is new. */
+export type SavedRow = { id: string; created: boolean };
+
+/**
+ * Writes each record on the row that holds its value of `key`, a field of
+ * unique values, and adds a row for one that none holds: what a program
+ * that keeps a table in step with another system asks, in one call that may
+ * be sent again. Every row is written, or none is. Two calls that carry the
+ * same new value make one row: the second meets the first's in the field's
+ * index, and starts again on the row it finds.
+ */
+export async function saveRowsByKey(
+  deps: RowServiceDeps,
+  scope: RowScope,
+  key: string,
+  given: readonly RowInput[],
+  meta: WriteMeta,
+): Promise<SavedRow[]> {
+  demandOnTable(scope, "rows.write");
+  const rows = withoutExponents(scope, given);
+  const keys = keysOf(scope, key, rows);
+  for (let attempt = 1; ; attempt += 1) {
+    const matches = await matchesShown(deps, scope, keys);
+    try {
+      return await writeByKey(deps, scope, { ...keys, matches }, rows, meta);
+    } catch (error) {
+      if (attempt >= KEYED_ATTEMPTS || !metAnother(error, keys.label)) {
+        throw error;
+      }
+    }
+  }
+}
+
+/** Whether a write by key was refused by what another one did meanwhile. */
+function metAnother(error: unknown, label: string): boolean {
+  if (!(error instanceof AppError)) return false;
+  if (error.code === "no_row") return true;
+  return (
+    (error.code === "row_conflict" || error.code === "value_duplicate") &&
+    error.detail === label
+  );
+}
+
+type KeysGiven = RowKeys & { label: string };
+
+/** The records' values of the key field, each a value the field takes. */
+function keysOf(
+  scope: RowScope,
+  key: string,
+  rows: readonly RowInput[],
+): KeysGiven {
+  const column = scope.engine.table.columns.find((item) => item.name === key);
+  if (!column) throw new AppError("unknown_column", key);
+  const stored = scope.catalog.columns.find(
+    (item) => item.tableId === scope.table.id && item.name === key,
+  );
+  // A client's table keeps its own keys: a record's id is made of them.
+  if (isExternal(scope) || !stored?.isUnique) {
+    throw new AppError("key_not_unique", column.label);
+  }
+  assertFieldsWritable(scope.engine, [key]);
+  const values = eachRecord(rows, (row) => {
+    const value = ownValue(row.values, key);
+    if (value === undefined || value === null || value === "") {
+      throw new AppError("value_required", column.label);
+    }
+    assertCellValue(column, value);
+    if (typeof value !== "string" && typeof value !== "number") {
+      throw new AppError("invalid_cell", key);
+    }
+    return value;
+  });
+  return { column, label: column.label, values };
+}
+
+/**
+ * The row each value is held by. One the writer does not see, or whose key
+ * field is hidden from them, is a value taken, as it is for a new row: they
+ * learn no more of it than its field's index tells them already.
+ */
+async function matchesShown(
+  deps: RowServiceDeps,
+  scope: RowScope,
+  keys: KeysGiven,
+) {
+  const matches = await matchKeys(deps.db, scope.engine, keys);
+  const ids = matches.flatMap((match) => match.rowId ?? []);
+  let shown = ids.length
+    ? await rowsInScope(deps.db, scope.engine, ids, "rows.read")
+    : [];
+  const rule = scope.engine.access?.shownOn?.(scope.table.id, keys.column.name);
+  if (rule && shown.length > 0) {
+    shown = await shownAmong(deps.db, scope.engine)(rule, shown);
+  }
+  const seen = new Set(shown.map((id) => id.toLowerCase()));
+  eachRecord(matches, ({ rowId, first }, index) => {
+    if (first !== index) throw new AppError("duplicate_values", keys.label);
+    if (rowId && !seen.has(rowId.toLowerCase())) {
+      throw new AppError("value_duplicate", keys.label);
+    }
+  });
+  return matches;
+}
+
+/** Each check of some of a batch's records names them by their own place. */
+async function inPlaces<Result>(
+  places: readonly number[],
+  check: () => Promise<Result>,
+): Promise<Result> {
+  try {
+    return await check();
+  } catch (error) {
+    if (error instanceof AppError && error.record !== undefined) {
+      error.record = places[error.record] ?? error.record;
+    }
+    throw error;
+  }
+}
+
+/** Some records of a batch, and the place each had in it. */
+type Part<Row> = { rows: Row[]; places: number[] };
+
+/** The records whose key a row holds, as changes to it, and the others. */
+function partedByKey(
+  keys: KeysGiven & { matches: readonly KeyMatch[] },
+  given: readonly RowInput[],
+): { found: Part<RowUpdate>; missing: Part<RowInput> } {
+  const found: Part<RowUpdate> = { rows: [], places: [] };
+  const missing: Part<RowInput> = { rows: [], places: [] };
+  for (const [place, row] of given.entries()) {
+    const rowId = keys.matches[place]?.rowId;
+    if (rowId) {
+      // The row holds its key already: writing it again changes nothing.
+      const { [keys.column.name]: _, ...values } = row.values;
+      found.rows.push({ ...row, values, rowId });
+      found.places.push(place);
+    } else {
+      missing.rows.push(row);
+      missing.places.push(place);
+    }
+  }
+  return { found, missing };
+}
+
+async function writeByKey(
+  deps: RowServiceDeps,
+  scope: RowScope,
+  keys: KeysGiven & { matches: readonly KeyMatch[] },
+  given: readonly RowInput[],
+  meta: WriteMeta,
+): Promise<SavedRow[]> {
+  const { found, missing } = partedByKey(keys, given);
+  const existing = found.rows.map((row) => row.rowId);
+  const nothing = { rows: [], checked: new Map<string, EngineColumn>() };
+  const updates = existing.length
+    ? await inPlaces(found.places, () =>
+        prepare(deps, scope, found.rows, existing),
+      )
+    : nothing;
+  const inserts = missing.rows.length
+    ? await inPlaces(missing.places, () =>
+        prepare(deps, scope, missing.rows, []),
+      )
+    : nothing;
+  const checked = new Map([...updates.checked, ...inserts.checked]);
+  const all = [...updates.rows, ...inserts.rows];
+  const reason = resolveReason(scope, touchedColumns(all), meta);
+  const map = all.some((row) => row.links?.length)
+    ? await linkMapOf(deps.db, scope.table.id)
+    : undefined;
+  let extra: string[] = [];
+  const save = {
+    keys,
+    updates: updates.rows,
+    inserts: inserts.rows.map((row) => row.values),
+    fields: {
+      updates: touchedColumns(updates.rows),
+      inserts: touchedColumns(inserts.rows),
+    },
+  };
+  // From here a refusal names a record by its place among those found.
+  const ids = await inPlaces(found.places, () =>
+    saveRowRecords(
+      deps.db,
+      scope.engine,
+      writeContext(scope, reason, meta),
+      save,
+      async (tx, inserted) => {
+        // The transaction may run again: what it touched is told once.
+        extra = [];
+        if (!map) return;
+        const held = { tx, map, lists: new LinkLists() };
+        await lockShownOn(tx, map, linksNamed(scope, all, checked));
+        const link = async (id: string, row: RowInput, born: boolean) =>
+          writeLinks(
+            deps,
+            scope,
+            id,
+            row.links ?? [],
+            checked,
+            reason,
+            meta,
+            born,
+            held,
+          );
+        for (const row of updates.rows) {
+          extra.push(...(await link(row.rowId, row, false)));
+        }
+        for (const [index, row] of inserts.rows.entries()) {
+          extra.push(...(await link(inserted[index] ?? "", row, true)));
+        }
+        await held.lists.write(tx);
+      },
+    ),
+  ).catch((error: unknown) => {
+    throw valueTaken(scope.engine.table, error);
+  });
+  const changed = updates.rows
+    .filter((row) => Object.keys(row.values).length > 0 || row.links?.length)
+    .map((row) => row.rowId);
+  for (const [op, rowIds] of [
+    ["update", changed],
+    ["insert", ids],
+  ] as const) {
+    if (rowIds.length === 0) continue;
+    await announceRows(deps, scope.table.id, op, rowIds, extra);
+  }
+  const made = new Map(
+    missing.places.map((place, index) => [place, ids[index] ?? ""]),
+  );
+  return given.map((_, place) => {
+    const id = made.get(place);
+    return id === undefined
+      ? { id: keys.matches[place]?.rowId ?? "", created: false }
+      : { id, created: true };
+  });
 }
 
 /**

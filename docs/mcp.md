@@ -93,6 +93,7 @@ in the last file above, or put the authority in the system's own store.
 | `get_record`        | One row                                                 | `GET …/records/:id`                      |
 | `create_records`    | Up to 100 rows                                          | `POST …/records`                         |
 | `update_records`    | Up to 100 rows, each by its id                          | `PATCH …/records`                        |
+| `save_records`      | Up to 100 rows, each found by a key field or created    | `POST …/records/by-key`                  |
 | `transition_record` | One step of a row's status circuit                      | `POST …/records/:id/transition`          |
 | `delete_records`    | Up to 100 rows by id                                    | `DELETE …/records`                       |
 

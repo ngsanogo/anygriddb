@@ -246,6 +246,11 @@ const SCHEMAS: Record<string, Schema> = {
       ...FLAG,
       description: "A new record fills it; a change never empties it",
     },
+    unique: {
+      ...FLAG,
+      description:
+        "It keeps each value once: records may be created or updated by it",
+    },
     readOnly: {
       ...FLAG,
       description: "Whether a write that names it is refused",
@@ -318,6 +323,18 @@ function sharedByRecords({ id, prefix }: Naming): Record<string, Schema> {
     [`${prefix}Written`]: answer({
       records: list(ref(`${prefix}WrittenRecord`)),
     }),
+    ...(prefix === "Client"
+      ? {}
+      : {
+          SavedRecord: answer({
+            id,
+            created: {
+              ...FLAG,
+              description: "Whether no record held the key's value before",
+            },
+          }),
+          Saved: answer({ records: list(ref("SavedRecord")) }),
+        }),
     [`${prefix}DeletedRecord`]: answer({ id, deleted: FLAG }),
     [`${prefix}Deleted`]: answer({
       records: list(ref(`${prefix}DeletedRecord`)),
@@ -393,6 +410,18 @@ function writesOf(table: DescribedTable): TableWrites {
   };
 }
 
+/**
+ * The fields a program may match records on: those that keep each value
+ * once, which a client's table has none of, that it may write.
+ */
+function keyFields(table: DescribedTable): string[] {
+  const writes = table.writes ?? EVERY_WRITE;
+  if (table.external || !writes.adds || !writes.changes) return [];
+  return table.columns
+    .filter((column) => column.isUnique && takesChanges(column, writes))
+    .map((column) => column.name);
+}
+
 /** A schema that takes null too, which empties the field. */
 function orNull(schema: Schema): Schema {
   const closed = schema.enum as unknown[] | undefined;
@@ -454,12 +483,14 @@ function tableSchemas(
     "signed",
   ];
   const writes = writesOf(table);
-  const batch = (item: string) =>
-    request(["records"], {
+  const batch = (item: string, more: Record<string, Schema> = {}) =>
+    request([...Object.keys(more), "records"], {
+      ...more,
       records: list(ref(item), { minItems: 1, maxItems: MAX_RECORDS }),
       typecast: ref("Typecast"),
       fieldKey: ref("FieldKey"),
     });
+  const keys = keyFields(table);
   // As `createBodySchema` and `updateBodySchema` read them: a key either
   // does not name is refused, and a new record's id is the instance's.
   const input = {
@@ -489,10 +520,20 @@ function tableSchemas(
     }),
     [`${name}Update`]: batch(`${name}Change`),
   };
+  const save = {
+    [`${name}Save`]: batch(`${name}New`, {
+      key: {
+        type: "string",
+        description: `The field the records are matched on, one that keeps each value once: ${keys.join(", ")}. Each record gives it a value, none twice`,
+        examples: keys,
+      },
+    }),
+  };
   return {
     ...(writes.adds || writes.changes ? input : {}),
     ...(writes.adds ? creation : {}),
     ...(writes.changes ? update : {}),
+    ...(keys.length > 0 ? save : {}),
     [`${name}Fields`]: {
       type: "object",
       title: table.name,
@@ -636,6 +677,25 @@ function tablePaths(
           }
         : {}),
     },
+    ...(keyFields(table).length > 0
+      ? {
+          [`${records}/by-key`]: {
+            post: {
+              operationId: `save${name}Records`,
+              summary: `Create or update ${table.name} records by a key field`,
+              description:
+                "Each record changes the one that holds its value of the key field, whose other fields are kept, or is created when none does. Every record is written, or none is. Sent again, the same request finds the records it made.",
+              tags,
+              parameters: [reason],
+              requestBody: body(ref(`${name}Save`)),
+              responses: answers(
+                "Each record's id, in the order sent, and whether it was created",
+                "Saved",
+              ),
+            },
+          },
+        }
+      : {}),
     [`${records}/{recordId}`]: {
       get: {
         operationId: `get${name}Record`,

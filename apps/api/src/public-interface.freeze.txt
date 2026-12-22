@@ -24,6 +24,7 @@ rest GET /bases/{base}/tables gives.tables[].fields[].type: string
 rest GET /bases/{base}/tables gives.tables[].fields[].kind: string
 rest GET /bases/{base}/tables gives.tables[].fields[].primary: boolean
 rest GET /bases/{base}/tables gives.tables[].fields[].required: boolean
+rest GET /bases/{base}/tables gives.tables[].fields[].unique: boolean
 rest GET /bases/{base}/tables gives.tables[].fields[].readOnly: boolean
 rest GET /bases/{base}/tables gives.tables[].fields[].config: object
 rest GET /bases/{base}/tables answers 401
@@ -132,6 +133,30 @@ rest DELETE /tables/{table}/records answers 404
 rest DELETE /tables/{table}/records answers 409
 rest DELETE /tables/{table}/records answers 429
 rest DELETE /tables/{table}/records answers 431
+rest POST /tables/{table}/records/by-key header X-Reason?: string
+rest POST /tables/{table}/records/by-key takes: object
+rest POST /tables/{table}/records/by-key takes.key: string
+rest POST /tables/{table}/records/by-key takes.records: array
+rest POST /tables/{table}/records/by-key takes.records[]: object
+rest POST /tables/{table}/records/by-key takes.records[].fields: object
+rest POST /tables/{table}/records/by-key takes.records[].fields.f_title?: string|null
+rest POST /tables/{table}/records/by-key takes.typecast?: boolean
+rest POST /tables/{table}/records/by-key takes.fieldKey?: string
+rest POST /tables/{table}/records/by-key takes.fieldKey? = name
+rest POST /tables/{table}/records/by-key takes.fieldKey? = label
+rest POST /tables/{table}/records/by-key answers 200
+rest POST /tables/{table}/records/by-key gives: object
+rest POST /tables/{table}/records/by-key gives.records: array
+rest POST /tables/{table}/records/by-key gives.records[]: object
+rest POST /tables/{table}/records/by-key gives.records[].id: string uuid
+rest POST /tables/{table}/records/by-key gives.records[].created: boolean
+rest POST /tables/{table}/records/by-key answers 400
+rest POST /tables/{table}/records/by-key answers 401
+rest POST /tables/{table}/records/by-key answers 403
+rest POST /tables/{table}/records/by-key answers 404
+rest POST /tables/{table}/records/by-key answers 409
+rest POST /tables/{table}/records/by-key answers 429
+rest POST /tables/{table}/records/by-key answers 431
 rest GET /tables/{table}/records/{recordId} path recordId: string uuid
 rest GET /tables/{table}/records/{recordId} query fieldKey?: string
 rest GET /tables/{table}/records/{recordId} query fieldKey? = name
@@ -543,6 +568,17 @@ tool update_records.fieldKey?: string
 tool update_records.fieldKey? = name
 tool update_records.fieldKey? = label
 tool update_records.reason?: string
+tool save_records: object
+tool save_records.tableId: string uuid
+tool save_records.records: array
+tool save_records.records[]: object
+tool save_records.records[].fields: object
+tool save_records.typecast?: boolean
+tool save_records.fieldKey?: string
+tool save_records.fieldKey? = name
+tool save_records.fieldKey? = label
+tool save_records.key: string
+tool save_records.reason?: string
 tool transition_record: object
 tool transition_record.tableId: string uuid
 tool transition_record.recordId: string
@@ -654,6 +690,7 @@ refusal column_is_read_only 400
 refusal duplicate_column 400
 refusal duplicate_values 400
 refusal value_duplicate 409
+refusal key_not_unique 400
 refusal no_columns 400
 refusal no_tables 400
 refusal invalid_column 400

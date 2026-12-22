@@ -4302,6 +4302,10 @@ msgstr "Body"
 msgid "Body (an id per row)"
 msgstr "Body (an id per row)"
 
+#: components/settings/api-console.tsx
+msgid "Body (key: a field of unique values)"
+msgstr "Body (key: a field of unique values)"
+
 #: components/table/format-rules-editor.tsx
 msgid "Bold"
 msgstr "Bold"
@@ -5532,6 +5536,10 @@ msgstr "Create one to put metrics and charts on this base."
 #: components/settings/api-docs.tsx
 msgid "Create or update"
 msgstr "Create or update"
+
+#: components/settings/api-console.tsx
+msgid "Create or update rows by a key (POST)"
+msgstr "Create or update rows by a key (POST)"
 
 #: components/settings/api-console.tsx
 msgid "Create rows (POST)"
@@ -13568,6 +13576,10 @@ msgstr "Rows are dated ahead of the source's clock: each is told once, and later
 msgid "Rows are deleted"
 msgstr "Rows are deleted"
 
+#: lib/errors.ts
+msgid "Rows are matched on a field of unique values only"
+msgstr "Rows are matched on a field of unique values only"
+
 #: components/table/circuit-editor.tsx
 msgid "Rows change"
 msgstr "Rows change"
@@ -17962,6 +17974,10 @@ msgstr "To do"
 #: components/admin/integrations-tab.tsx
 msgid "To give the provider"
 msgstr "To give the provider"
+
+#: components/settings/api-docs.tsx
+msgid "To keep a table in step with another system, POST to records/by-key and name in key a field of unique values: the row that holds each value is changed, and one is created where none does. Every row is written, or none is."
+msgstr "To keep a table in step with another system, POST to records/by-key and name in key a field of unique values: the row that holds each value is changed, and one is created where none does. Every row is written, or none is."
 
 #: components/views/list-view.tsx
 msgid "To nest rows under one another, add a link to a row of this table."

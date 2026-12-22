@@ -86,6 +86,7 @@ describe("a request its caller got wrong", () => {
             fieldType: "text",
             requireReason: true,
           },
+          { name: "code", label: "Code", fieldType: "text", unique: true },
         ],
       })
     ).id;
@@ -224,6 +225,7 @@ describe("a request its caller got wrong", () => {
       ["GET", `/bases/${baseId}/openapi.json`],
       ["POST", `/tables/${tableId}/records`, { records: [{ fields: {} }] }],
       ["PATCH", `/tables/${tableId}/records`, written],
+      ["POST", `/tables/${tableId}/records/by-key`, { key: "x", ...written }],
       ["POST", `${record}/transition`, {}],
     ] as const) {
       const refused = await call(method, `${url}?dryRun=true`, { body });
@@ -349,6 +351,53 @@ describe("a request its caller got wrong", () => {
     // Refused whole: the good ones were not written, nor the first change.
     const read = await call("GET", `/tables/${tableId}/records/${kept}`);
     expect(read.json<{ fields: { name: string } }>().fields.name).toBe("batch");
+  });
+
+  it("creates or updates by a key field, and says which record it refuses", async () => {
+    const byKey = async (
+      records: ReadonlyArray<Record<string, unknown>>,
+      headers: Record<string, string> = { "x-reason": "synced" },
+      key = "code",
+    ) => {
+      const answer = await call("POST", `/tables/${tableId}/records/by-key`, {
+        body: { key, records: records.map((fields) => ({ fields })) },
+        headers,
+      });
+      return { status: answer.statusCode, ...answer.json<object>() };
+    };
+    const made = await byKey([{ code: "k-1", name: "first" }, { code: "k-2" }]);
+    expect(made).toEqual({
+      status: 200,
+      records: [
+        { id: expect.any(String) as string, created: true },
+        { id: expect.any(String) as string, created: true },
+      ],
+    });
+    const again = await byKey([{ code: "k-3" }, { code: "k-1", name: "new" }]);
+    expect(again).toMatchObject({
+      status: 200,
+      records: [{ created: true }, { created: false }],
+    });
+    // A field that asks for a reason asks it of this write as of any other.
+    expect(await byKey([{ code: "k-1", name: "bare" }], {})).toMatchObject({
+      status: 400,
+      code: "reason_required",
+    });
+    expect(await byKey([{ code: "k-1" }, { name: "x" }])).toMatchObject({
+      status: 400,
+      code: "value_required",
+      detail: "Code",
+      record: 1,
+    });
+    expect(await byKey([{ name: "x" }], {}, "name")).toMatchObject({
+      status: 400,
+      code: "key_not_unique",
+      detail: "Name",
+    });
+    const bare = await call("POST", `/tables/${tableId}/records/by-key`, {
+      body: { records: [{ fields: { code: "k-1" } }] },
+    });
+    expect(bare.json()).toMatchObject({ code: "invalid_body", detail: "key" });
   });
 
   it("says that a read ran past its time, and not that the server failed", async () => {

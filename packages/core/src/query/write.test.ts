@@ -10,6 +10,7 @@ import {
   buildInsertLinks,
   buildInsertMany,
   buildInserts,
+  buildMatchKeys,
   buildReadStatuses,
   buildNonNullValues,
   buildReadCells,
@@ -286,6 +287,39 @@ describe("write builders", () => {
     expect(() =>
       buildReadStatuses({ table: "t_orders", ids: ["1 or 1=1"] }),
     ).toThrow("Invalid row id");
+  });
+
+  it("finds the row that holds each value, compared in the field's own type", () => {
+    const column = { name: "size", fieldType: "number" as const, config: {} };
+    const match = buildMatchKeys({
+      table: "t_orders",
+      column,
+      values: ["1.50", 2],
+    });
+    expect(match.text).toBe(
+      `select k."n"::int as "n", (min(k."n") over (partition by k."v"))::int as "first", t."id" from (select g."v"::numeric as "v", g."n" from unnest(array(select jsonb_array_elements_text($1::text::jsonb))) with ordinality as g("v", "n")) k left join "t_orders" t on t."size" = k."v" order by k."n"`,
+    );
+    expect(match.values).toEqual([JSON.stringify(["1.50", "2"])]);
+  });
+
+  it("looks for 1 to 1,000 values a field takes, and refuses any other", () => {
+    const column = { name: "size", fieldType: "number" as const, config: {} };
+    const look = (values: ReadonlyArray<string | number>) => () =>
+      buildMatchKeys({ table: "t_orders", column, values });
+    expect(look([])).toThrow("Invalid limit");
+    expect(look(new Array<number>(1000).fill(1))).not.toThrow();
+    expect(look(new Array<number>(1001).fill(1))).toThrow("Invalid limit");
+    expect(look([1, "wide"])).toThrow("Invalid cell");
+    expect(() =>
+      buildMatchKeys({
+        table: "t_orders",
+        column: { ...column, name: 'size" = 1 or "a' },
+        values: [1],
+      }),
+    ).toThrow("Invalid column name");
+    expect(() =>
+      buildMatchKeys({ table: 't" or 1', column, values: [1] }),
+    ).toThrow("Invalid table name");
   });
 
   it("takes up to 10,000 ids at once, and refuses more", () => {

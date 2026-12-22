@@ -312,6 +312,34 @@ describe("buildOpenApi", () => {
     expect(offered(changes, [link("forward")])[0]).toEqual(["get", "patch"]);
   });
 
+  it("offers a write by key where a field keeps each value once and its caller may write it", () => {
+    const code = { name: "code", label: "Code", fieldType: "text" };
+    const paths = (more: object, table: object = {}) => {
+      const document = build([
+        {
+          id: "t",
+          name: "Stock",
+          columns: [...columns, column({ ...code, ...more })],
+          ...table,
+        },
+      ]);
+      const path = document.paths["/tables/t/records/by-key"];
+      return path ? schemaOf(document, "StockSave") : undefined;
+    };
+    expect(paths({ isUnique: true })).toMatchObject({
+      required: ["key", "records"],
+      properties: {
+        key: {
+          description: expect.stringContaining("once: code.") as string,
+          examples: ["code"],
+        },
+      },
+    });
+    expect(paths({ isUnique: false })).toBeUndefined();
+    expect(paths({ isUnique: true, access: "read" })).toBeUndefined();
+    expect(paths({ isUnique: true }, { external: true })).toBeUndefined();
+  });
+
   it("leaves out of a write what its caller sees and may not change", () => {
     const readOnly = { access: "read", insertable: false };
     const onceOnly = { access: "read", insertable: true };

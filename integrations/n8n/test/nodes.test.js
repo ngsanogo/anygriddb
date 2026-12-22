@@ -117,6 +117,38 @@ test("update changes the fields given, of the record named", async () => {
   });
 });
 
+test("create or update sends the key field, and answers the record as stored", async () => {
+  const { out, calls } = await run(
+    {
+      operation: "upsert",
+      table: TABLE,
+      keyField: " code ",
+      fields: { code: "A1", amount: 3 },
+      writeOptions: { typecast: true },
+    },
+    [
+      { records: [{ id: "r1", created: false }] },
+      { id: "r1", fields: { code: "A1", amount: 3 } },
+    ],
+  );
+  assert.equal(calls[0].method, "POST");
+  assert.equal(calls[0].url, `${ORIGIN}/api/v1/tables/${TABLE}/records/by-key`);
+  assert.deepEqual(calls[0].body, {
+    key: "code",
+    records: [{ fields: { code: "A1", amount: 3 } }],
+    typecast: true,
+  });
+  assert.equal(calls[1].url, `${ORIGIN}/api/v1/tables/${TABLE}/records/r1`);
+  assert.deepEqual(out[0].json, {
+    id: "r1",
+    fields: { code: "A1", amount: 3 },
+  });
+  await assert.rejects(
+    run({ operation: "upsert", table: TABLE, keyField: " ", fields: {} }, []),
+    /Give the key field/,
+  );
+});
+
 test("delete names the record in the query", async () => {
   const { out, calls } = await run(
     { operation: "delete", table: TABLE, recordId: "r1" },

@@ -131,6 +131,7 @@ export const CEILING_EXCEPTIONS = {
   "apps/api/src/process-log.ts:MAX_URL": REASONS.log,
   "apps/api/src/read-budget.ts:BUDGET_STREAM_ROWS": REASONS.mechanics,
   "apps/api/src/realtime/bus.ts:MAX_PAYLOAD_BYTES": REASONS.format,
+  "apps/api/src/services/rows.ts:KEYED_ATTEMPTS": REASONS.mechanics,
   "apps/api/src/settings.ts:GATE_TTL_MS": REASONS.mechanics,
   "apps/api/src/sources/sync.ts:EVENT_LIMIT": REASONS.mechanics,
   "apps/api/src/sources/watch.ts:WINDOW_LIMIT": REASONS.mechanics,
