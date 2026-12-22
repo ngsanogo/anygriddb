@@ -14,11 +14,19 @@ type ReceivedMail = { from: string; to: string[]; data: string };
 /**
  * A mail server on the loopback, for tests: it speaks just enough SMTP for
  * nodemailer, offers no STARTTLS (a relay on this machine may skip it, as
- * `sendMail` allows), and keeps what it receives.
+ * `sendMail` allows), and keeps what it receives. It can also be the relay
+ * of a bad day: one that greets nobody (`hold`), or that refuses a
+ * recipient, for now or for good (`refuse`).
  */
 export async function fakeSmtp() {
   const received: ReceivedMail[] = [];
   const sockets = new Set<Socket>();
+  /** What the relay answers a recipient instead of taking it, and how often. */
+  const refusals = new Map<string, { answer: string; times: number }>();
+  /** Connections not greeted yet, while the relay holds. */
+  let held: Array<() => void> | null = null;
+  /** Sends what the queue holds, when a test gave it (`sentBy`). */
+  let queue: (() => Promise<void>) | null = null;
   const server = createServer((socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
@@ -27,7 +35,8 @@ export async function fakeSmtp() {
     let inData = false;
     let current: ReceivedMail = { from: "", to: [], data: "" };
     const reply = (line: string) => socket.write(`${line}\r\n`);
-    reply("220 localhost test");
+    if (held) held.push(() => reply("220 localhost test"));
+    else reply("220 localhost test");
     socket.on("data", (chunk: string) => {
       buffer += chunk;
       for (;;) {
@@ -55,8 +64,15 @@ export async function fakeSmtp() {
           current.from = line.replace(/^MAIL FROM:\s*/i, "");
           reply("250 OK");
         } else if (verb === "RCPT") {
-          current.to.push(/^RCPT TO:\s*<?([^>\s]*)/i.exec(line)?.[1] ?? "");
-          reply("250 OK");
+          const to = /^RCPT TO:\s*<?([^>\s]*)/i.exec(line)?.[1] ?? "";
+          const refusal = refusals.get(to);
+          if (refusal && refusal.times > 0) {
+            refusal.times -= 1;
+            reply(refusal.answer);
+          } else {
+            current.to.push(to);
+            reply("250 OK");
+          }
         } else if (verb === "DATA") {
           inData = true;
           reply("354 go on");
@@ -83,6 +99,7 @@ export async function fakeSmtp() {
   ): Promise<ReceivedMail> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
+      await queue?.();
       const index = received.findIndex(
         (mail) => mail.to.includes(to) && (holding?.(mail) ?? true),
       );
@@ -97,7 +114,33 @@ export async function fakeSmtp() {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 
-  return { port, received, next, close };
+  return {
+    port,
+    received,
+    next,
+    close,
+    /**
+     * Has `next` send what the queue holds each time it looks: a notice's
+     * mail is a task of the queue (`notify/person-mail.ts`), which no
+     * worker runs under a test.
+     */
+    sentBy(run: () => Promise<void>): void {
+      queue = run;
+    },
+    /** Answers `to` with `answer` instead of taking it, `times` times. */
+    refuse(to: string, answer: string, times = Number.POSITIVE_INFINITY) {
+      refusals.set(to, { answer, times });
+    },
+    /** Greets no new connection until the function it returns is called. */
+    hold(): () => void {
+      const waiting: Array<() => void> = [];
+      held = waiting;
+      return () => {
+        held = null;
+        for (const greet of waiting) greet();
+      };
+    },
+  };
 }
 
 /**

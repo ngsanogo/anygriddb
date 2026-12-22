@@ -75,12 +75,14 @@ export function signedText(text: string, identity: MailIdentity): string {
 
 /**
  * Every mail leaves here, under the instance's voice: its sender name and
- * its signature are added once, for all of them.
+ * its signature are added once, for all of them. A mail that may be sent
+ * again carries the same `id` each time: it is its Message-ID, so a reader
+ * the relay gave it to twice shows it once.
  */
 export async function sendMail(
   config: SmtpConfig,
   identity: MailIdentity,
-  message: { to: string; subject: string; text: string },
+  message: { to: string; subject: string; text: string; id?: string },
 ): Promise<void> {
   const { SMTP_HOST, SMTP_FROM } = config;
   if (!SMTP_HOST || !SMTP_FROM) {
@@ -93,10 +95,33 @@ export async function sendMail(
       to: message.to,
       subject: message.subject,
       text: signedText(message.text, identity),
+      ...(message.id
+        ? { messageId: `<${message.id}@${hostOf(addressOf(SMTP_FROM))}>` }
+        : {}),
     });
   } finally {
     transport.close();
   }
+}
+
+/** What follows the "@" of an address; the address itself if it has none. */
+function hostOf(address: string): string {
+  return address.slice(address.lastIndexOf("@") + 1);
+}
+
+/**
+ * Whether the relay refused this very mail for good: its recipient or its
+ * content, with an answer that sending it again would get again. Anything
+ * else may pass later, and is the instance's or the relay's to put right:
+ * no answer, a connection that cannot be encrypted, an account or a sender
+ * the relay refuses, a mailbox that says "not now".
+ */
+export function refusedForGood(error: unknown): boolean {
+  const { permanent, command } =
+    error && typeof error === "object"
+      ? (error as { permanent?: unknown; command?: unknown })
+      : {};
+  return permanent === true && (command === "RCPT TO" || command === "DATA");
 }
 
 /**

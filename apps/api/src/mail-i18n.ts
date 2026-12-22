@@ -5,7 +5,6 @@ import {
   type InstanceCaller,
   type Locale,
   type Role,
-  WEBHOOK_FAILURE_LIMIT,
   type AlertKind,
   type InstanceSettings,
 } from "@anygriddb/core";
@@ -531,31 +530,6 @@ export function operatorMailFooter(voice: MailVoice): string {
 
 export function operatorMailText(voice: MailVoice, body: string): string {
   return `${body.trimEnd()}\n\n—\n${operatorMailFooter(voice)}`;
-}
-
-export function webhookDisabledMailSubject(voice: MailVoice): string {
-  return `${voice.name}${subjectSeparator(voice.locale)}${phrase(voice.locale, {
-    en: "webhook disabled",
-    fr: "webhook désactivé",
-    de: "Webhook deaktiviert",
-    es: "webhook desactivado",
-    pt: "webhook desativado",
-  })}`;
-}
-
-export function webhookDisabledMailBody(
-  voice: MailVoice,
-  webhookName: string,
-): string {
-  const limit = numberIn(voice.locale, WEBHOOK_FAILURE_LIMIT);
-  const quoted = tableQuoted(voice.locale, webhookName);
-  return phrase(voice.locale, {
-    en: `The webhook ${quoted} failed ${limit} times in a row and was disabled. Re-enable it from the base settings.`,
-    fr: `Le webhook ${quoted} a échoué ${limit} fois de suite et a été désactivé. Réactivez-le depuis les réglages de la base.`,
-    de: `Der Webhook ${quoted} ist ${limit}-mal hintereinander fehlgeschlagen und wurde deaktiviert. Aktivieren Sie ihn in den Einstellungen der Basis wieder.`,
-    es: `El webhook ${quoted} ha fallado ${limit} veces seguidas y se ha desactivado. Vuelva a activarlo desde los ajustes de la base.`,
-    pt: `O webhook ${quoted} falhou ${limit} vezes seguidas e foi desativado. Volte a ativá-lo nas definições da base.`,
-  });
 }
 
 /** What the security mails tell the person (ADR 0043). */

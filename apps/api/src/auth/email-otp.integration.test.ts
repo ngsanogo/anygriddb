@@ -14,6 +14,7 @@ import { clearFactors } from "../admin-control.js";
 import type { Env } from "../env.js";
 import { clearSmtpCache } from "../integrations/smtp.js";
 import { fakeSmtp, mailHolding, mailText } from "../mail.test-helpers.js";
+import { queuedMailOf } from "../notify/person-mail.test-helpers.js";
 import { writeSettings } from "../settings.js";
 import { createTestDatabase } from "../test-database.js";
 import {
@@ -44,6 +45,7 @@ describe("a code by email as a second factor", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
   let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
+  let mails: ReturnType<typeof queuedMailOf>;
   const key = keyRing(randomBytes(32));
   const env = {
     AUTH_ENCRYPTION_KEY: key,
@@ -106,6 +108,7 @@ describe("a code by email as a second factor", () => {
     close = created.close;
     smtp = await fakeSmtp();
     mailOn();
+    mails = queuedMailOf(created, env, smtp);
     administrator = browser();
     await administrator.signUpFirst({
       email: address("admin"),
@@ -125,12 +128,15 @@ describe("a code by email as a second factor", () => {
 
   afterAll(async () => {
     await smtp.close();
+    await mails.close();
     await close?.();
   });
 
-  beforeEach(() => {
-    smtp.received.length = 0;
+  beforeEach(async () => {
     mailOn();
+    // What the test before left in the queue is sent, then forgotten.
+    await mails.run();
+    smtp.received.length = 0;
   });
 
   describe("a second factor added or removed by its account", () => {

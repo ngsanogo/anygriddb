@@ -66,13 +66,13 @@ describe("accounts by the dozen", () => {
       ])
       .where("email", "=", email)
       .executeTakeFirst();
-  // The mails queued, apart from the run that sends the sign-in trail to
-  // collectors, which every account created asks for (ADR 0175).
+  // The first links queued: beside them the queue holds the run that sends
+  // the sign-in trail to collectors (ADR 0175) and a notice's mail.
   const queued = async () =>
     Number(
       (
         await pool.query<{ count: string }>(
-          "select count(*) as count from graphile_worker.jobs where queue_name is distinct from 'sign_in_feed'",
+          "select count(*) as count from graphile_worker.jobs where task_identifier = 'account_welcome'",
         )
       ).rows[0]?.count,
     );

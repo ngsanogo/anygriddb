@@ -10,7 +10,7 @@ import {
   alertOptOuts,
   alertRecipients,
   lockAlertRecipients,
-  checkAlerts,
+  checkAlerts as checkAndQueue,
   listBackups,
   listOpenAlerts,
   recordBackup,
@@ -22,7 +22,8 @@ import { withAudit } from "./data/audit-context.js";
 import { insertBase } from "./data/schema-ops.js";
 import { alertLock } from "./auth/lock-alerts.js";
 import { keyRing } from "./auth/key-ring.js";
-import { clearSmtpCache } from "./integrations/smtp.js";
+import { clearSmtpCache, resolveSmtp } from "./integrations/smtp.js";
+import { queuedMail } from "./notify/person-mail.test-helpers.js";
 import { savePreference } from "./notify/person-preferences.js";
 import { recordingBus } from "./realtime/recording-bus.test-helpers.js";
 import { fakeSmtp, mailText } from "./mail.test-helpers.js";
@@ -39,6 +40,7 @@ describe("alerts for administrators", () => {
   let close: (() => Promise<void>) | undefined;
   let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
   let deps: AlertDeps;
+  let queued: ReturnType<typeof queuedMail>;
   let adminId = "";
   let certificate: string | null = null;
   let waiting: number | Error = 0;
@@ -47,6 +49,12 @@ describe("alerts for administrators", () => {
 
   const kinds = async () =>
     (await listOpenAlerts(db)).map((alert) => alert.kind);
+  /** The check, then the mails it queued, sent as the worker sends them. */
+  const checkAlerts: typeof checkAndQueue = async (...asked) => {
+    const open = await checkAndQueue(...asked);
+    await queued.run();
+    return open;
+  };
   /** The mails received since the last look, by who got them. */
   const mailed = () => {
     const seen = smtp.received.splice(0);
@@ -97,10 +105,15 @@ describe("alerts for administrators", () => {
           : Promise.resolve(waiting),
     };
     clearSmtpCache(db);
+    queued = queuedMail(
+      created,
+      async () => (await resolveSmtp(db, deps.env)).config,
+    );
   }, 120_000);
 
   afterAll(async () => {
     await smtp.close();
+    await queued.close();
     await close?.();
   });
 
@@ -167,6 +180,17 @@ describe("alerts for administrators", () => {
       bytes: 2_097_152,
       encrypted: true,
     });
+  });
+
+  it("shows an alert and writes no mail while mail is not set up", async () => {
+    await backup(40);
+    const unset = {
+      ...deps,
+      env: { PUBLIC_URL: deps.env.PUBLIC_URL } as unknown as AlertDeps["env"],
+    };
+    expect(await checkAndQueue(unset, start)).toBe(1);
+    expect(await kinds()).toEqual(["backup_late"]);
+    expect(await queued.waiting()).toEqual([]);
   });
 
   it("tells a failed backup from a late one, in one mail", async () => {
@@ -274,6 +298,7 @@ describe("alerts for administrators", () => {
         },
         { userId: memberId, failures: 5, until: null },
       );
+      await queued.run();
       const mails = smtp.received.splice(0);
       expect(told).toBeGreaterThan(0);
       expect(mails.map((mail) => mail.to).flat()).toEqual([ada]);

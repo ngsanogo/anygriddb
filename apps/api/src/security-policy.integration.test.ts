@@ -49,6 +49,7 @@ import { insertBase, insertTable } from "./data/schema-ops.js";
 import type { Env } from "./env.js";
 import { moment } from "./mail-i18n.js";
 import { fakeSmtp, mailText } from "./mail.test-helpers.js";
+import { queuedMailOf } from "./notify/person-mail.test-helpers.js";
 import { createTestDatabase } from "./test-database.js";
 import { decodeBase32, totpCode } from "./auth/totp-code.js";
 import {
@@ -66,6 +67,7 @@ describe("the security policy", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
   let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
+  let mails: ReturnType<typeof queuedMailOf>;
   const hub = {
     closeUser: vi.fn(() => 0),
     closeAllBut: vi.fn(() => 0),
@@ -121,6 +123,7 @@ describe("the security policy", () => {
     smtp = await fakeSmtp();
     env.SMTP_HOST = "127.0.0.1";
     env.SMTP_PORT = smtp.port;
+    mails = queuedMailOf(created, env, smtp);
     await admin.signUpFirst({
       email: `admin-${suffix}@example.org`,
       displayName: "Ada Admin",
@@ -141,10 +144,13 @@ describe("the security policy", () => {
 
   afterAll(async () => {
     await smtp.close();
+    await mails.close();
     await close?.();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // What the test before left in the queue is sent, then forgotten.
+    await mails.run();
     smtp.received.length = 0;
   });
 
@@ -1893,6 +1899,7 @@ describe("the security policy", () => {
           );
           // Warned once.
           await sweepInactiveAccounts(deps());
+          await mails.run();
           expect(
             smtp.received.some((mail) => mail.to.includes(quiet.email)),
           ).toBe(false);

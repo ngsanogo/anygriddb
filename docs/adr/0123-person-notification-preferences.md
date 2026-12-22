@@ -1,6 +1,6 @@
 # 0123 — Preferences for person notifications
 
-- Status: Accepted
+- Status: Accepted; amended by 0220
 - Date: 2026-11-24
 - Relates to: 0043 (security mail), 0052 (operator mail), 0074 (emergency
   access), 0091 (acting as), 0092 (instance notification channels)

@@ -1,8 +1,8 @@
 /**
  * Operator mail (ADR 0052): an administrator queues a plain-text notice
  * to every active account or to chosen ids. Recipients are resolved at
- * enqueue time; the worker sends one message each and never logs an
- * address or the body.
+ * enqueue time; the worker writes one mail each and queues it, and never
+ * logs an address or the body.
  */
 import { AppError, ceilingOf } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
@@ -10,8 +10,9 @@ import { z } from "zod";
 import { recordAuthEvent } from "./auth/auth-events.js";
 import { ERASED_USER_ID } from "./data/erasure.js";
 import { resolveSmtp } from "./integrations/smtp.js";
-import { sendMail, smtpReady, type SmtpConfig } from "./mail.js";
+import { smtpReady, type SmtpConfig } from "./mail.js";
 import { operatorMailText } from "./mail-i18n.js";
+import { queuePersonMail } from "./notify/person-mail.js";
 import { addJob, TASKS } from "./queue/jobs.js";
 import { readAccountVoices } from "./settings.js";
 import type { Env } from "./env.js";
@@ -151,45 +152,42 @@ export async function queueOperatorMail(
 type DeliverOperatorMailDeps = {
   db: Database;
   smtp: SmtpConfig;
-  log: (error: unknown, message: string) => void;
 };
 
-/** Sends one notice per account id still present; failures do not stop others. */
+/**
+ * Writes the notice to each account still present, the administrator's
+ * words as written and the product's own around them in the reader's
+ * language (ADR 0219), and queues one mail each: a mailbox the relay does
+ * not take at once is tried again by itself (`notify/person-mail.ts`).
+ * Answers how many were queued.
+ */
 export async function deliverOperatorMail(
   deps: DeliverOperatorMailDeps,
   payload: OperatorMailPayload,
-): Promise<{ sent: number; failed: number }> {
+): Promise<number> {
   if (!smtpReady(deps.smtp)) {
     throw new AppError("smtp_not_configured");
   }
   const people = await deps.db
     .selectFrom("users")
-    .select(["id", "email"])
+    .select("id")
     .where("id", "<>", ERASED_USER_ID)
     .where("id", "in", payload.userIds)
     .execute();
-  // The administrator's words as written; the product's own around them,
-  // and the signature, in each reader's language (ADR 0219).
   const voiceOf = await readAccountVoices(
     deps.db,
     people.map((person) => person.id),
   );
-  let sent = 0;
-  let failed = 0;
-  for (const person of people) {
-    const voice = voiceOf(person.id);
-    const text = operatorMailText(voice, payload.body);
-    try {
-      await sendMail(deps.smtp, voice, {
-        to: person.email,
-        subject: payload.subject,
-        text,
-      });
-      sent += 1;
-    } catch (error) {
-      failed += 1;
-      deps.log({ err: error, userId: person.id }, "operator mail failed");
-    }
-  }
-  return { sent, failed };
+  // The list was chosen when the notice was written: an account disabled
+  // since, or chosen disabled, still gets it.
+  await queuePersonMail(
+    deps.db,
+    people.map((person) => ({
+      userId: person.id,
+      subject: payload.subject,
+      text: operatorMailText(voiceOf(person.id), payload.body),
+      toDisabled: true,
+    })),
+  );
+  return people.length;
 }

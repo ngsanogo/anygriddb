@@ -236,16 +236,16 @@ record, whose number and file never change.
 
 ## Transport and network security
 
-| #                                                           | Decision                                               | Status                                                    |
-| ----------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------- |
-| [0029](0029-https-only.md)                                  | HTTPS only, with a built-in certificate authority      | Accepted; amended by 0196, 0199                           |
-| [0030](0030-every-connection-encrypted.md)                  | Verified TLS on every outbound connection              | Accepted; amended by 0139                                 |
-| [0125](0125-one-outbound-service.md)                        | Central outbound request service                       | Accepted (amends 0092); amended by 0135, 0140, 0175, 0188 |
-| [0135](0135-the-last-calls-through-the-outbound-service.md) | Remaining outbound calls moved to the outbound service | Accepted (amends 0125)                                    |
-| [0207](0207-one-signature-for-what-leaves.md)               | Outbound calls signed as Standard Webhooks             | Accepted (amends 0056)                                    |
-| [0139](0139-plaintext-source-opt-in.md)                     | Opt-in plaintext connections per source                | Accepted (amends 0026, 0030); amended by 0140             |
-| [0196](0196-the-instances-port-speaks-http2.md)             | HTTP/2 support                                         | Accepted (amends 0029)                                    |
-| [0199](0199-a-declared-proxy-may-forward-in-clear.md)       | Opt-in plain HTTP from a trusted reverse proxy         | Accepted (amends 0029)                                    |
+| #                                                           | Decision                                               | Status                                                          |
+| ----------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------- |
+| [0029](0029-https-only.md)                                  | HTTPS only, with a built-in certificate authority      | Accepted; amended by 0196, 0199                                 |
+| [0030](0030-every-connection-encrypted.md)                  | Verified TLS on every outbound connection              | Accepted; amended by 0139                                       |
+| [0125](0125-one-outbound-service.md)                        | Central outbound request service                       | Accepted (amends 0092); amended by 0135, 0140, 0175, 0188, 0220 |
+| [0135](0135-the-last-calls-through-the-outbound-service.md) | Remaining outbound calls moved to the outbound service | Accepted (amends 0125)                                          |
+| [0207](0207-one-signature-for-what-leaves.md)               | Outbound calls signed as Standard Webhooks             | Accepted (amends 0056)                                          |
+| [0139](0139-plaintext-source-opt-in.md)                     | Opt-in plaintext connections per source                | Accepted (amends 0026, 0030); amended by 0140                   |
+| [0196](0196-the-instances-port-speaks-http2.md)             | HTTP/2 support                                         | Accepted (amends 0029)                                          |
+| [0199](0199-a-declared-proxy-may-forward-in-clear.md)       | Opt-in plain HTTP from a trusted reverse proxy         | Accepted (amends 0029)                                          |
 
 ## API, tokens, and MCP
 
@@ -274,6 +274,7 @@ record, whose number and file never change.
 | [0168](0168-a-jobs-run-holds-what-it-makes.md)               | Fencing of background job runs                              | Accepted (amends 0149)                           |
 | [0170](0170-a-stopped-process-lets-go-of-its-jobs.md)        | Job recovery after a process crash                          | Accepted (amends 0008)                           |
 | [0193](0193-a-first-subscription-asks-what-it-missed.md)     | Missed changes detected on first subscription               | Accepted (amends 0049)                           |
+| [0220](0220-a-mail-nobody-waits-for-is-queued.md)            | Mail nobody waits for sent by the queue, and tried again    | Accepted (amends 0123, 0125)                     |
 
 ## Import, export, and backup
 
@@ -333,7 +334,7 @@ record, whose number and file never change.
 | [0084](0084-syslog-over-tls.md)                        | Syslog export of sign-in events over TLS                    | Accepted (extends 0056); amended by 0105, 0175                                          |
 | [0092](0092-notifications-from-administration.md)      | Notification channels configured by administrators          | Accepted (amends 0018 and 0050); amended by 0125                                        |
 | [0105](0105-syslog-collector-set-in-administration.md) | Syslog collector configured in the UI                       | Accepted (amends 0084)                                                                  |
-| [0123](0123-person-notification-preferences.md)        | Per-user notification preferences and channels              | Accepted                                                                                |
+| [0123](0123-person-notification-preferences.md)        | Per-user notification preferences and channels              | Accepted; amended by 0220                                                               |
 | [0132](0132-a-single-catalogue-of-limits.md)           | Central catalog of limits                                   | Accepted (amends 0009, 0043, 0044, 0069, 0110, 0115); amended by 0136, 0155, 0159, 0161 |
 | [0155](0155-limits-keep-their-codes.md)                | Specific error codes per limit                              | Accepted (amends 0131, 0132)                                                            |
 | [0161](0161-limits-as-built.md)                        | Limits as implemented; in-memory fallback for rate limiting | Accepted (amends 0017, 0110, 0132, 0140)                                                |
