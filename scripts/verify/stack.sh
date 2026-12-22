@@ -24,6 +24,9 @@
 #   VERIFY_DOCKER    the folder of the Compose files (the checkout's docker/):
 #                    an earlier release's own, to install it as it shipped
 #   VERIFY_DIR       where its secrets and tokens are kept (data/verify/<project>)
+#   VERIFY_MEMORY    the memory the application is held to, as Compose writes
+#                    it (640m): the smallest of docs/operations.md. None by
+#                    default: it takes what the machine has
 #   VERIFY_OVERLAY   one more Compose file, applied last
 #
 # `env` names VERIFY_URL, VERIFY_CA (the instance's authority), the tokens
@@ -40,9 +43,14 @@ port="${VERIFY_PORT:-3443}"
 dir="${VERIFY_DIR:-$root/data/verify/$project}"
 docker_dir="${VERIFY_DOCKER:-$root/docker}"
 url="https://localhost:${port}"
+memory="${VERIFY_MEMORY:-}"
 
 if ! [[ "$port" =~ ^[0-9]+$ ]]; then
   echo "VERIFY_PORT is not a port: $port" >&2
+  exit 1
+fi
+if [[ -n "$memory" ]] && ! [[ "$memory" =~ ^[0-9]+[mg]$ ]]; then
+  echo "VERIFY_MEMORY is not an amount such as 640m: $memory" >&2
   exit 1
 fi
 
@@ -89,6 +97,10 @@ EOF
     done
     echo "    ports: !override"
     echo "      - \"127.0.0.1:${port}:4000\""
+    if [[ -n "$memory" ]]; then
+      echo "    mem_limit: $memory"
+      echo "    memswap_limit: $memory"
+    fi
   } >"$dir/compose.verify.yml"
 }
 
