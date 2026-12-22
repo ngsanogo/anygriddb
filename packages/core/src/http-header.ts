@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ceilingOf } from "./limits";
 
 /**
  * What a header may hold on the way out: a tab and the printable
@@ -12,3 +13,15 @@ export function headerValueSchema(maxLength: number) {
     .max(maxLength)
     .regex(/^[\t\x20-\x7e\x80-\xff]*$/);
 }
+
+/** Headers a call may not set: transport, framing, and our own marks. */
+const RESERVED_HEADERS =
+  /^(host|content-length|content-type|connection|transfer-encoding|te|upgrade|expect|proxy-.*|webhook-(id|timestamp|signature)|x-anygrid(db)?-.*)$/i;
+
+/** Whether a webhook or an automation may set a header of this name. */
+export function isAllowedCallHeader(name: string): boolean {
+  return /^[A-Za-z0-9-]{1,64}$/.test(name) && !RESERVED_HEADERS.test(name);
+}
+
+/** How many headers of its own one call may set. */
+export const MAX_CALL_HEADERS = ceilingOf("call.headers");

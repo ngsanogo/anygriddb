@@ -220,6 +220,11 @@ describe("forgetFieldInAutomation, in what a message carries", () => {
   it("marks a deleted field in a webhook's body, a chat message and its title", () => {
     const actions: AutomationAction[] = [
       { type: "call_webhook", url: HOOK, body: '{"price":"{{price}}"}' },
+      {
+        type: "call_webhook",
+        url: HOOK,
+        headers: { "X-Price": "{{price}}" },
+      },
       { type: "call_webhook", url: HOOK },
       { type: "send_slack", url: HOOK, message: "Price {{price}}" },
       {
@@ -239,6 +244,11 @@ describe("forgetFieldInAutomation, in what a message carries", () => {
       )?.actions,
     ).toEqual([
       { type: "call_webhook", url: HOOK, body: '{"price":"{{ag_removed}}"}' },
+      {
+        type: "call_webhook",
+        url: HOOK,
+        headers: { "X-Price": "{{ag_removed}}" },
+      },
       { type: "call_webhook", url: HOOK },
       { type: "send_slack", url: HOOK, message: "Price {{ag_removed}}" },
       {
@@ -420,6 +430,11 @@ describe("automationFieldsGone, step by step", () => {
       { type: "send_slack", url: HOOK, message: "{{price}}" },
       { type: "send_teams", url: HOOK, message: "m", title: "{{price}}" },
       { type: "call_webhook", url: HOOK, body: "{{price}}" },
+      {
+        type: "call_webhook",
+        url: HOOK,
+        headers: { "X-Price": "{{price}}" },
+      },
     ] satisfies AutomationAction[]) {
       expect(
         automationFieldsGone(
@@ -720,6 +735,18 @@ describe("unknownTextKeys", () => {
     expect(
       unknownTextKeys(parts({ type: "row_created" }, [post("{{titel}}")]), own),
     ).toEqual(["titel"]);
+    expect(
+      unknownTextKeys(
+        parts({ type: "row_created" }, [
+          {
+            type: "call_webhook",
+            url: HOOK,
+            headers: { Authorization: "Bearer {{secret.TOKEN}}" },
+          },
+        ]),
+        own,
+      ),
+    ).toEqual([]);
   });
 
   it("leaves a table it does not know to the run", () => {

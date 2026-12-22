@@ -101,6 +101,7 @@ function useLimitNames(): Record<LimitId, string> {
     "automation.max_loop_rows": t`Rows a loop goes through`,
     "automation.max_script_chars": t`Characters of a script`,
     "automation.max_secrets": t`Secrets of an automation`,
+    "call.headers": t`Headers of a call`,
     "sync.max_rows": t`Rows of a synced copy`,
     "webhook.failures_before_off": t`Failed deliveries before a webhook stops`,
     "channel.failures_before_pause": t`Failed deliveries before a channel pauses`,

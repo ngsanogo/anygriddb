@@ -270,6 +270,34 @@ describe("createAutomationInputSchema", () => {
       createAutomationInputSchema.safeParse({
         tableId: TABLE,
         name: "x",
+        trigger: { type: "row_created" },
+        actions: [
+          {
+            type: "call_webhook",
+            url: "https://hooks.example.com/x",
+            headers: { Authorization: "Bearer {{secret.TOKEN}}" },
+          },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(
+      createAutomationInputSchema.safeParse({
+        tableId: TABLE,
+        name: "x",
+        trigger: { type: "row_created" },
+        actions: [
+          {
+            type: "call_webhook",
+            url: "https://hooks.example.com/x",
+            headers: { Host: "other.example.org" },
+          },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      createAutomationInputSchema.safeParse({
+        tableId: TABLE,
+        name: "x",
         trigger: { ...schedule, every: "week" },
         actions: [{ type: "send_email", to: "a@b.c", subject: "s", body: "b" }],
       }).success,

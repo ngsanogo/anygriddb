@@ -62,7 +62,10 @@ function stepTexts(step: AutomationStep): string[] {
     case "send_email":
       return [step.to, step.subject, step.body];
     case "call_webhook":
-      return step.body === undefined ? [] : [step.body];
+      return [
+        ...(step.body === undefined ? [] : [step.body]),
+        ...Object.values(step.headers ?? {}),
+      ];
     case "send_slack":
       return [step.message];
     case "send_teams":
@@ -177,9 +180,20 @@ export function forgetFieldInAutomation(
           body: text(item.body),
         };
       case "call_webhook":
-        return item.body === undefined
-          ? item
-          : { ...item, body: text(item.body) };
+        return {
+          ...item,
+          ...(item.body === undefined ? {} : { body: text(item.body) }),
+          ...(item.headers === undefined
+            ? {}
+            : {
+                headers: Object.fromEntries(
+                  Object.entries(item.headers).map(([name, value]) => [
+                    name,
+                    text(value),
+                  ]),
+                ),
+              }),
+        };
       case "send_slack":
         return { ...item, message: text(item.message) };
       case "send_teams":

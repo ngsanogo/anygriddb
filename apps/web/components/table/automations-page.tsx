@@ -1,6 +1,7 @@
 import {
   MAX_AUTOMATION_ACTIONS,
   MAX_AUTOMATION_SECRETS,
+  MAX_CALL_HEADERS,
   MAX_LOOP_ROWS,
   MAX_NESTED_ACTIONS,
   MAX_SCRIPT_LENGTH,
@@ -762,6 +763,15 @@ function ActionEditor(props: {
               })
             }
           />
+          <CallHeaders
+            headers={action.headers}
+            onChange={(headers) =>
+              props.onChange({
+                ...action,
+                ...(headers ? { headers } : { headers: undefined }),
+              })
+            }
+          />
         </div>
       );
     case "send_slack":
@@ -1074,7 +1084,89 @@ function SecretRow(props: {
   );
 }
 
-/** The secrets an automation keeps for its scripts' calls. */
+/** Whether an action, or one it holds, calls an address. */
+function hasCall(actions: readonly AutomationAction[]): boolean {
+  return actions.some((action) =>
+    action.type === "call_webhook"
+      ? true
+      : action.type === "branch"
+        ? hasCall(action.then) || hasCall(action.otherwise ?? [])
+        : action.type === "for_each"
+          ? hasCall(action.actions)
+          : false,
+  );
+}
+
+/** Headers of a call: a name, and a value that may name a secret. */
+function CallHeaders(props: {
+  headers: Record<string, string> | undefined;
+  onChange: (headers: Record<string, string> | undefined) => void;
+}) {
+  const { t } = useLingui();
+  const [rows, setRows] = useState<Array<[string, string]>>(() =>
+    Object.entries(props.headers ?? {}),
+  );
+  const write = (next: Array<[string, string]>) => {
+    setRows(next);
+    const headers = Object.fromEntries(
+      next.filter(([name]) => name.trim() !== ""),
+    );
+    props.onChange(Object.keys(headers).length === 0 ? undefined : headers);
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      {rows.map(([name, value], index) => (
+        <div key={index} className="flex items-center gap-1">
+          <Input
+            aria-label={t`HTTP header`}
+            className="h-8 w-36 text-xs"
+            value={name}
+            onChange={(event) => {
+              write(
+                rows.map((row, at) =>
+                  at === index ? [event.target.value, row[1]] : row,
+                ),
+              );
+            }}
+          />
+          <Input
+            aria-label={t`Header value`}
+            className="h-8 min-w-0 flex-1 text-xs"
+            value={value}
+            onChange={(event) => {
+              write(
+                rows.map((row, at) =>
+                  at === index ? [row[0], event.target.value] : row,
+                ),
+              );
+            }}
+          />
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t`Remove`}
+            onClick={() => write(rows.filter((_, at) => at !== index))}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden />
+          </Button>
+        </div>
+      ))}
+      {rows.length < MAX_CALL_HEADERS ? (
+        <Button
+          size="xs"
+          variant="ghost"
+          className="self-start"
+          onClick={() => write([...rows, ["", ""]])}
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden />
+          {t`Add a header`}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The secrets an automation keeps for its calls. */
 function SecretsEditor(props: {
   secrets: SecretDraft[];
   onChange: (secrets: SecretDraft[]) => void;
@@ -1093,10 +1185,10 @@ function SecretsEditor(props: {
       className="flex flex-col gap-2 rounded-sm border border-border p-3"
     >
       <span className="text-xs font-medium text-muted-foreground">
-        {t`Secrets for scripts`}
+        {t`Secrets`}
       </span>
       <p id={helpId} className="text-xs text-muted-foreground">
-        {t`A secret is kept sealed and never shown again. A script writes ${"{{secret.NAME}}"} in a call's address, headers, or body: the instance puts the secret there, and only in a call to its own host.`}
+        {t`A secret is kept sealed and never shown again. A call's header, or a script, writes ${"{{secret.NAME}}"}: the instance puts the secret there, and only in a call to its own host.`}
       </p>
       {props.secrets.map((secret, index) => (
         <SecretRow
@@ -1634,7 +1726,7 @@ function AutomationEditor(props: {
             />
           </section>
         ))}
-        {hasScript(actions) || secrets.length > 0 ? (
+        {hasScript(actions) || hasCall(actions) || secrets.length > 0 ? (
           <SecretsEditor secrets={secrets} onChange={setSecrets} />
         ) : null}
         {actions.length < MAX_AUTOMATION_ACTIONS ? (

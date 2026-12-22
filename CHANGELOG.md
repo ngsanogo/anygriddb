@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **A call of an automation may set headers, and a header may name a
+  secret of that automation.** The instance puts the secret in, only
+  for the host it is kept for, and never shows it again. The change
+  trail names the headers and holds none of their values (ADR 0222).
+  An automation already saved keeps its address and its body.
+
 ## 0.31.4 - 2026-12-22
 
 **Nothing to do before upgrading.** This release holds all of 0.31.3,

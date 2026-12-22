@@ -2319,8 +2319,8 @@ msgstr "Une adresse secrète est créée à l’enregistrement. Un POST JSON (64
 
 #. placeholder {0}: "{{secret.NAME}}"
 #: components/table/automations-page.tsx
-msgid "A secret is kept sealed and never shown again. A script writes {0} in a call's address, headers, or body: the instance puts the secret there, and only in a call to its own host."
-msgstr "Un secret est conservé chiffré et n’est plus jamais affiché. Un script écrit {0} dans l’adresse, les en-têtes ou le corps d’un appel : l’instance y met le secret, et seulement dans un appel vers son propre hôte."
+msgid "A secret is kept sealed and never shown again. A call's header, or a script, writes {0}: the instance puts the secret there, and only in a call to its own host."
+msgstr "Un secret est conservé chiffré et n’est plus jamais affiché. L’en-tête d’un appel, ou un script, écrit {0} : l’instance y met le secret, et seulement dans un appel vers son propre hôte."
 
 #: lib/errors.ts
 msgid "A secret is sent only to the host it is kept for"
@@ -2919,6 +2919,10 @@ msgstr "Ajouter une règle de format"
 #: components/table/filter-builder.tsx
 msgid "Add a group"
 msgstr "Ajouter un groupe"
+
+#: components/table/automations-page.tsx
+msgid "Add a header"
+msgstr "Ajouter un en-tête"
 
 #: components/table/view-toolbar.tsx
 msgid "Add a level"
@@ -8057,12 +8061,17 @@ msgid "has none of"
 msgstr "ne contient aucun de"
 
 #: components/settings/webhooks-panel.tsx
+#: components/table/automations-page.tsx
 msgid "Header value"
 msgstr "Valeur de l’en-tête"
 
 #: components/admin/notify-common.tsx
 msgid "Headers"
 msgstr "En-têtes"
+
+#: components/admin/limits-tab.tsx
+msgid "Headers of a call"
+msgstr "En-têtes d’un appel"
 
 #: components/admin/admin-sections.ts
 msgid "Health"
@@ -8219,6 +8228,7 @@ msgid "How to check a call"
 msgstr "Comment vérifier un appel"
 
 #: components/settings/webhooks-panel.tsx
+#: components/table/automations-page.tsx
 msgid "HTTP header"
 msgstr "En-tête HTTP"
 
@@ -14046,8 +14056,8 @@ msgid "secrets"
 msgstr "secrets"
 
 #: components/table/automations-page.tsx
-msgid "Secrets for scripts"
-msgstr "Secrets pour les scripts"
+msgid "Secrets"
+msgstr "Secrets"
 
 #: components/admin/limits-tab.tsx
 msgid "Secrets of an automation"

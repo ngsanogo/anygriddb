@@ -2319,8 +2319,8 @@ msgstr "Beim Speichern wird eine geheime Adresse erstellt. Ein JSON-POST (höchs
 
 #. placeholder {0}: "{{secret.NAME}}"
 #: components/table/automations-page.tsx
-msgid "A secret is kept sealed and never shown again. A script writes {0} in a call's address, headers, or body: the instance puts the secret there, and only in a call to its own host."
-msgstr "Ein Geheimnis wird versiegelt aufbewahrt und nie wieder angezeigt. Ein Skript schreibt {0} in die Adresse, die Header oder den Body eines Aufrufs: Die Instanz setzt das Geheimnis dort ein, und nur bei einem Aufruf seines eigenen Hosts."
+msgid "A secret is kept sealed and never shown again. A call's header, or a script, writes {0}: the instance puts the secret there, and only in a call to its own host."
+msgstr "Ein Geheimnis wird versiegelt aufbewahrt und nie wieder angezeigt. Der Header eines Aufrufs oder ein Skript schreibt {0}: Die Instanz setzt das Geheimnis dort ein, und nur bei einem Aufruf seines eigenen Hosts."
 
 #: lib/errors.ts
 msgid "A secret is sent only to the host it is kept for"
@@ -2919,6 +2919,10 @@ msgstr "Formatregel hinzufügen"
 #: components/table/filter-builder.tsx
 msgid "Add a group"
 msgstr "Gruppe hinzufügen"
+
+#: components/table/automations-page.tsx
+msgid "Add a header"
+msgstr "Header hinzufügen"
 
 #: components/table/view-toolbar.tsx
 msgid "Add a level"
@@ -8057,12 +8061,17 @@ msgid "has none of"
 msgstr "enthält keines von"
 
 #: components/settings/webhooks-panel.tsx
+#: components/table/automations-page.tsx
 msgid "Header value"
 msgstr "Wert des Headers"
 
 #: components/admin/notify-common.tsx
 msgid "Headers"
 msgstr "Header"
+
+#: components/admin/limits-tab.tsx
+msgid "Headers of a call"
+msgstr "Header eines Aufrufs"
 
 #: components/admin/admin-sections.ts
 msgid "Health"
@@ -8219,6 +8228,7 @@ msgid "How to check a call"
 msgstr "So prüfen Sie einen Aufruf"
 
 #: components/settings/webhooks-panel.tsx
+#: components/table/automations-page.tsx
 msgid "HTTP header"
 msgstr "HTTP-Header"
 
@@ -14046,8 +14056,8 @@ msgid "secrets"
 msgstr "Geheimnisse"
 
 #: components/table/automations-page.tsx
-msgid "Secrets for scripts"
-msgstr "Geheimnisse für Skripte"
+msgid "Secrets"
+msgstr "Geheimnisse"
 
 #: components/admin/limits-tab.tsx
 msgid "Secrets of an automation"
