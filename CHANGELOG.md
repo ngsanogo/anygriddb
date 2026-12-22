@@ -8,6 +8,16 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **A template's tables are announced under the names the base made will
+  give them.** In French and in Spanish the CRM template listed a table
+  as "Opportunités" and "Oportunidades", and the base made from it named
+  that table "Affaires" and "Negocios": the page that makes a base kept
+  translations of its own. It now shows the names the server writes, in
+  the reader's language, and the template's description uses the same
+  word.
+
 ## 0.31.2 - 2026-12-22
 
 ### Security

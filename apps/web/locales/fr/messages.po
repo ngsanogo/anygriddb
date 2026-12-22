@@ -3895,10 +3895,6 @@ msgstr "pièces jointes reprises par leur nom : les fichiers ne sont pas copié
 msgid "Attempts"
 msgstr "Essais"
 
-#: lib/known-text.ts
-msgid "Attendees"
-msgstr "Participants"
-
 #: components/admin/admin-sections.ts
 msgid "attention, alerts, usage, new version, update"
 msgstr "attention, alertes, utilisation, nouvelle version, mise à jour"
@@ -4464,10 +4460,6 @@ msgstr "Annulé ou non autorisé chez le fournisseur"
 #: components/shell/jobs-menu.tsx
 msgid "Cancelled. {kept}"
 msgstr "Annulée. {kept}"
-
-#: lib/known-text.ts
-msgid "Candidates"
-msgstr "Candidats"
 
 #: components/auth/auth-page.tsx
 msgid "Cannot get a code? Use a backup code"
@@ -5122,12 +5114,8 @@ msgid "commit not recorded"
 msgstr "commit non enregistré"
 
 #: lib/known-text.ts
-msgid "Companies"
-msgstr "Entreprises"
-
-#: lib/known-text.ts
 msgid "Companies, contacts, and deals, with a kanban pipeline."
-msgstr "Entreprises, contacts et opportunités, avec un pipeline en kanban."
+msgstr "Entreprises, contacts et affaires, avec un pipeline en kanban."
 
 #: components/table/filter-builder.tsx
 msgid "Compared with"
@@ -5252,10 +5240,6 @@ msgstr "Connexions au plus : un nombre entier de 1 à 50"
 #: components/admin/relaxations-tab.tsx
 msgid "Connects without TLS"
 msgstr "Se connecte sans TLS"
-
-#: lib/known-text.ts
-msgid "Contacts"
-msgstr "Contacts"
 
 #: components/views/gallery-view.tsx
 msgid "Contain"
@@ -5776,10 +5760,6 @@ msgstr "Durée (jours)"
 #: components/admin/limits-tab.tsx
 msgid "Days of usage Health shows"
 msgstr "Jours d’usage que montre l’état de santé"
-
-#: lib/known-text.ts
-msgid "Deals"
-msgstr "Opportunités"
 
 #: components/fields/field-settings.tsx
 msgid "Decimal"
@@ -12051,10 +12031,6 @@ msgstr "Port"
 msgid "Port: a whole number from 1 to 65535"
 msgstr "Port : un nombre entier de 1 à 65535"
 
-#: lib/known-text.ts
-msgid "Positions"
-msgstr "Postes"
-
 #: components/shell/welcome-page.tsx
 msgid "PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle, over TLS. Its tables become tables here; the rights stay in the database."
 msgstr "PostgreSQL, MySQL, MariaDB, SQL Server ou Oracle, en TLS. Ses tables deviennent des tables ici ; les droits restent dans la base de données."
@@ -12168,10 +12144,6 @@ msgid "Product tour"
 msgstr "Visite guidée"
 
 #: lib/known-text.ts
-msgid "Products"
-msgstr "Produits"
-
-#: lib/known-text.ts
 msgid "Products, suppliers, and reorder points."
 msgstr "Produits, fournisseurs et seuils de réapprovisionnement."
 
@@ -12186,10 +12158,6 @@ msgstr "Programmes (Windows, Linux, macOS)"
 #: lib/known-text.ts
 msgid "Project management"
 msgstr "Gestion de projet"
-
-#: lib/known-text.ts
-msgid "Projects"
-msgstr "Projets"
 
 #: lib/known-text.ts
 msgid "Projects and tasks, with a timeline and a status board."
@@ -14296,7 +14264,6 @@ msgstr "Durée de vie des sessions"
 #: components/admin/admin-sections.ts
 #: components/admin/security-tab.tsx
 #: components/admin/sessions-tab.tsx
-#: lib/known-text.ts
 msgid "Sessions"
 msgstr "Sessions"
 
@@ -15353,10 +15320,6 @@ msgstr "Résumé de {field}"
 msgid "Sunday"
 msgstr "Dimanche"
 
-#: lib/known-text.ts
-msgid "Suppliers"
-msgstr "Fournisseurs"
-
 #: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
 #: components/admin/admin-sections.ts
@@ -15586,7 +15549,6 @@ msgid "Target"
 msgstr "Cible"
 
 #: components/shell/jobs-menu.tsx
-#: lib/known-text.ts
 msgid "Tasks"
 msgstr "Tâches"
 
@@ -17841,10 +17803,6 @@ msgid "Tick what the token may do."
 msgstr "Cochez ce que le jeton peut faire."
 
 #: lib/known-text.ts
-msgid "Tickets"
-msgstr "Tickets"
-
-#: lib/known-text.ts
 msgid "Tickets with severity, assignee, and a report form."
 msgstr "Tickets avec gravité, responsable et formulaire de signalement."
 
@@ -18593,10 +18551,6 @@ msgstr "Variance (population)"
 #: components/fields/field-link-settings.tsx
 msgid "Variance (sample)"
 msgstr "Variance (échantillon)"
-
-#: lib/known-text.ts
-msgid "Venues"
-msgstr "Lieux"
 
 #: components/admin/sources-tab.tsx
 #: components/auth/auth-page.tsx

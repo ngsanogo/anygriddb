@@ -11,7 +11,7 @@ import {
   Steps,
   textLink,
 } from "@anygriddb/ui";
-import { NAME_CHARS } from "@anygriddb/core";
+import { NAME_CHARS, type Locale } from "@anygriddb/core";
 import { useQuery } from "@tanstack/react-query";
 import { FileUp } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -31,6 +31,7 @@ import { useInvalidateCatalog } from "./sidebar";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useErrorText } from "../../lib/errors";
+import { useLocale } from "../../lib/i18n";
 import { known } from "../../lib/known-text";
 import { reach } from "../../lib/reach";
 import { useSnapshotGaps } from "../../lib/snapshot-report";
@@ -104,7 +105,11 @@ export function NewBasePage(props: {
   // the form down.
   const api = useTRPC();
   const asks = user?.canCreateBases === true;
-  const templates = useQuery({ ...templatesQuery(api), enabled: asks });
+  const { locale } = useLocale();
+  const templates = useQuery({
+    ...templatesQuery(api, locale),
+    enabled: asks,
+  });
   const homes = useQuery({
     ...api.catalog.sourceHomes.queryOptions(),
     enabled: asks,
@@ -175,9 +180,15 @@ function WorkspaceChoice(props: {
 const baseOf = (job: { result: Record<string, unknown> | null } | undefined) =>
   typeof job?.result?.baseId === "string" ? job.result.baseId : undefined;
 
-/** The starting points a base may take: the same for the whole session. */
-function templatesQuery(api: ReturnType<typeof useTRPC>) {
-  return { ...api.catalog.templates.queryOptions(), staleTime: Infinity };
+/**
+ * The starting points a base may take, their tables named as a base made
+ * in this language names them: the same for the whole session.
+ */
+function templatesQuery(api: ReturnType<typeof useTRPC>, locale: Locale) {
+  return {
+    ...api.catalog.templates.queryOptions({ locale }),
+    staleTime: Infinity,
+  };
 }
 
 function NewBaseForm(props: {
@@ -203,7 +214,8 @@ function NewBaseForm(props: {
   const airtable = source === "airtable";
   const [airtableBase, setAirtableBase] = useState("");
   const [airtableToken, setAirtableToken] = useState("");
-  const templates = useQuery(templatesQuery(api));
+  const { locale } = useLocale();
+  const templates = useQuery(templatesQuery(api, locale));
   const [name, setName] = useState("");
   const [home, setHome] = useState("");
   const homes = useQuery(api.catalog.sourceHomes.queryOptions());
@@ -508,7 +520,8 @@ function NewBaseForm(props: {
       ...item,
       name: t(known(item.name)),
       description: t(known(item.description)),
-      tables: item.tables.map((table) => t(known(table))),
+      // Named by the server, as the base made will name them.
+      tables: item.tables,
     })),
   ];
 

@@ -3895,10 +3895,6 @@ msgstr "adjuntos importados solo por su nombre: los archivos no se copian"
 msgid "Attempts"
 msgstr "Intentos"
 
-#: lib/known-text.ts
-msgid "Attendees"
-msgstr "Asistentes"
-
 #: components/admin/admin-sections.ts
 msgid "attention, alerts, usage, new version, update"
 msgstr "atención, alertas, uso, nueva versión, actualización"
@@ -4464,10 +4460,6 @@ msgstr "Cancelado o no permitido en el proveedor"
 #: components/shell/jobs-menu.tsx
 msgid "Cancelled. {kept}"
 msgstr "Cancelada. {kept}"
-
-#: lib/known-text.ts
-msgid "Candidates"
-msgstr "Candidatos"
 
 #: components/auth/auth-page.tsx
 msgid "Cannot get a code? Use a backup code"
@@ -5122,12 +5114,8 @@ msgid "commit not recorded"
 msgstr "commit no registrado"
 
 #: lib/known-text.ts
-msgid "Companies"
-msgstr "Empresas"
-
-#: lib/known-text.ts
 msgid "Companies, contacts, and deals, with a kanban pipeline."
-msgstr "Empresas, contactos y oportunidades, con un kanban para seguir las ventas."
+msgstr "Empresas, contactos y negocios, con un kanban para seguir las ventas."
 
 #: components/table/filter-builder.tsx
 msgid "Compared with"
@@ -5252,10 +5240,6 @@ msgstr "Máximo de conexiones: un número entero de 1 a 50"
 #: components/admin/relaxations-tab.tsx
 msgid "Connects without TLS"
 msgstr "Se conecta sin TLS"
-
-#: lib/known-text.ts
-msgid "Contacts"
-msgstr "Contactos"
 
 #: components/views/gallery-view.tsx
 msgid "Contain"
@@ -5776,10 +5760,6 @@ msgstr "Días de validez"
 #: components/admin/limits-tab.tsx
 msgid "Days of usage Health shows"
 msgstr "Días de uso que muestra Salud"
-
-#: lib/known-text.ts
-msgid "Deals"
-msgstr "Oportunidades"
 
 #: components/fields/field-settings.tsx
 msgid "Decimal"
@@ -12051,10 +12031,6 @@ msgstr "Puerto"
 msgid "Port: a whole number from 1 to 65535"
 msgstr "Puerto: un número entero de 1 a 65535"
 
-#: lib/known-text.ts
-msgid "Positions"
-msgstr "Puestos"
-
 #: components/shell/welcome-page.tsx
 msgid "PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle, over TLS. Its tables become tables here; the rights stay in the database."
 msgstr "PostgreSQL, MySQL, MariaDB, SQL Server u Oracle, por TLS. Sus tablas pasan a ser tablas aquí; los derechos permanecen en la base de datos."
@@ -12168,10 +12144,6 @@ msgid "Product tour"
 msgstr "Visita guiada"
 
 #: lib/known-text.ts
-msgid "Products"
-msgstr "Productos"
-
-#: lib/known-text.ts
 msgid "Products, suppliers, and reorder points."
 msgstr "Productos, proveedores y umbrales de reposición."
 
@@ -12186,10 +12158,6 @@ msgstr "Programas (Windows, Linux, macOS)"
 #: lib/known-text.ts
 msgid "Project management"
 msgstr "Gestión de proyectos"
-
-#: lib/known-text.ts
-msgid "Projects"
-msgstr "Proyectos"
 
 #: lib/known-text.ts
 msgid "Projects and tasks, with a timeline and a status board."
@@ -14296,7 +14264,6 @@ msgstr "Duración de las sesiones"
 #: components/admin/admin-sections.ts
 #: components/admin/security-tab.tsx
 #: components/admin/sessions-tab.tsx
-#: lib/known-text.ts
 msgid "Sessions"
 msgstr "Sesiones"
 
@@ -15353,10 +15320,6 @@ msgstr "Resumen de {field}"
 msgid "Sunday"
 msgstr "Domingo"
 
-#: lib/known-text.ts
-msgid "Suppliers"
-msgstr "Proveedores"
-
 #: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
 #: components/admin/admin-sections.ts
@@ -15586,7 +15549,6 @@ msgid "Target"
 msgstr "Destino"
 
 #: components/shell/jobs-menu.tsx
-#: lib/known-text.ts
 msgid "Tasks"
 msgstr "Tareas"
 
@@ -17841,10 +17803,6 @@ msgid "Tick what the token may do."
 msgstr "Marque lo que el token puede hacer."
 
 #: lib/known-text.ts
-msgid "Tickets"
-msgstr "Incidencias"
-
-#: lib/known-text.ts
 msgid "Tickets with severity, assignee, and a report form."
 msgstr "Incidencias con su gravedad, la persona asignada y un formulario para comunicarlas."
 
@@ -18593,10 +18551,6 @@ msgstr "Varianza (población)"
 #: components/fields/field-link-settings.tsx
 msgid "Variance (sample)"
 msgstr "Varianza (muestra)"
-
-#: lib/known-text.ts
-msgid "Venues"
-msgstr "Lugares"
 
 #: components/admin/sources-tab.tsx
 #: components/auth/auth-page.tsx

@@ -219,7 +219,7 @@ describe("a new base made", () => {
 
   describe("from a template", () => {
     it("offers every template with the tables it makes, as a base made from it has them", async () => {
-      const offered = await maker.call().catalog.templates();
+      const offered = await maker.call().catalog.templates({ locale: "en" });
       expect(offered.map((template) => template.id)).toEqual(
         BASE_TEMPLATES.map((template) => template.id),
       );
@@ -234,6 +234,32 @@ describe("a new base made", () => {
       expect(base?.tables.map((table) => table.name)).toEqual(first.tables);
     });
 
+    it("names a template's tables in the language asked, as a base made in it has them", async () => {
+      // French and Spanish once said one word where the base made had another.
+      for (const [locale, asked, tables] of [
+        ["fr", "fr-FR,fr;q=0.9", ["Entreprises", "Contacts", "Affaires"]],
+        ["es", "es-ES,es;q=0.9", ["Empresas", "Contactos", "Negocios"]],
+      ] as const) {
+        const crm = (await maker.call().catalog.templates({ locale })).find(
+          (template) => template.id === "crm",
+        );
+        expect(crm?.tables).toEqual(tables);
+        const { id } = await maker
+          .call({ "accept-language": asked })
+          .catalog.createBase({ name: `CRM ${locale}`, template: "crm" });
+        const base = (await maker.call().catalog.list()).find(
+          (item) => item.id === id,
+        );
+        expect(base?.tables.map((table) => table.name)).toEqual(tables);
+      }
+      // A language the app does not write is refused, not read as English.
+      expect(
+        await errorCode(
+          maker.call().catalog.templates({ locale: "it" as "en" }),
+        ),
+      ).toBe("BAD_REQUEST");
+    });
+
     it("offers nothing to someone signed out", async () => {
       const signedOut = browserFactory({
         db: () => world.db,
@@ -244,9 +270,9 @@ describe("a new base made", () => {
           closeSession: () => 0,
         },
       })();
-      expect(await errorCode(signedOut.call().catalog.templates())).toBe(
-        "UNAUTHORIZED",
-      );
+      expect(
+        await errorCode(signedOut.call().catalog.templates({ locale: "en" })),
+      ).toBe("UNAUTHORIZED");
     });
   });
 

@@ -636,7 +636,7 @@ export {
   templateOn,
   type BaseTemplate,
 } from "./templates";
-export { localizeTemplate } from "./template-words";
+export { listTemplatesInputSchema, localizeTemplate } from "./template-words";
 
 export {
   applyViewConfigPatch,
