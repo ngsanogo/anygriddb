@@ -27,7 +27,7 @@ import {
   setAutomationEnabled,
 } from "./automations.js";
 import { createMadeRole } from "./data/made-roles.js";
-import { setMemberRole } from "./data/members.js";
+import { revokeMember, setMemberRole } from "./data/members.js";
 import { readPage } from "./data/rows.js";
 import { narrowOn } from "./data/rules.test-helpers.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
@@ -901,5 +901,336 @@ describe("automations run by the queue", () => {
     expect(
       card.attachments[0]?.content.body.map((block) => block.text),
     ).toEqual([named, `[Order](https://shop.example.org/?a=1&b=2) ${named}`]);
+  });
+
+  describe("a notification to whoever a row names", () => {
+    let baseId = "";
+    let jobsId = "";
+    let ada = "";
+    let ben = "";
+
+    /** An account with a role on the base. */
+    async function member(name: string, role: "editor" | "viewer") {
+      const { id } = await db
+        .insertInto("users")
+        .values({ email: `${name}-${suffix}@example.com`, displayName: name })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await setMemberRole(db, owner, { baseId, userId: id, role });
+      return id;
+    }
+
+    /** Who an automation told of the jobs, and of which row. */
+    async function toldBy(automationId: string) {
+      const rows = await db
+        .selectFrom("notifications")
+        .select(["userId", "rowId", "data"])
+        .where("kind", "=", "automation")
+        .where("tableId", "=", jobsId)
+        .execute();
+      return rows
+        .filter(
+          ({ data }) =>
+            (data as { automationId?: string }).automationId === automationId,
+        )
+        .map(({ userId, rowId, data }) => ({
+          userId,
+          rowId,
+          message: (data as { message?: string }).message,
+        }))
+        .sort((a, b) => a.userId.localeCompare(b.userId));
+    }
+
+    const byAccount = <Item extends { userId: string }>(items: Item[]) =>
+      items.sort((a, b) => a.userId.localeCompare(b.userId));
+
+    async function tells(
+      name: string,
+      trigger: AutomationTrigger,
+      step: { users?: string[]; columns: string[]; message?: string },
+      createdBy = owner,
+    ) {
+      return saveAutomation(db, {
+        tableId: jobsId,
+        createdBy,
+        name,
+        enabled: true,
+        trigger,
+        actions: [
+          { type: "notify", users: [], message: "{{name}}: yours", ...step },
+        ],
+      });
+    }
+
+    async function job(values: Record<string, string | string[]>) {
+      const [id] = await createRows(
+        { db, bus, log: () => undefined },
+        await scope(jobsId),
+        [{ values }],
+        meta,
+      );
+      if (!id) throw new Error("no row");
+      return id;
+    }
+
+    beforeAll(async () => {
+      ({ baseId } = await db
+        .selectFrom("dataTables")
+        .select("baseId")
+        .where("id", "=", tasksId)
+        .executeTakeFirstOrThrow());
+      jobsId = (
+        await insertTable(db, owner, {
+          baseId,
+          name: "Jobs",
+          columns: [
+            { name: "name", label: "Name", fieldType: "text" },
+            { name: "assignee", label: "Assignee", fieldType: "user" },
+            {
+              name: "watchers",
+              label: "Watchers",
+              fieldType: "user",
+              config: { multiple: true },
+            },
+            { name: "made_by", label: "Made by", fieldType: "created_by" },
+          ],
+        })
+      ).id;
+      ada = await member("ada", "editor");
+      ben = await member("ben", "viewer");
+    });
+
+    it("tells each person the row names once, with those it always tells", async () => {
+      const saved = await tells(
+        "Yours",
+        { type: "row_created" },
+        { users: [owner], columns: ["assignee", "watchers", "made_by"] },
+      );
+      const roof = await job({
+        name: "Roof",
+        assignee: [ada],
+        watchers: [ada, ben],
+      });
+      await work();
+      expect(await stepsOf(saved.id)).toMatchObject([{ status: "success" }]);
+      // Ada is named twice, and the owner both made the row and is always told.
+      expect(await toldBy(saved.id)).toEqual(
+        byAccount(
+          [ada, ben, owner].map((userId) => ({
+            userId,
+            rowId: roof,
+            message: "Roof: yours",
+          })),
+        ),
+      );
+      await setAutomationEnabled(db, owner, saved.id, false);
+    });
+
+    it("tells nobody of a row that names nobody, and nobody who no longer reads the table", async () => {
+      const saved = await tells(
+        "Assigned",
+        { type: "row_updated", columns: ["name"] },
+        { columns: ["assignee", "watchers"] },
+      );
+      const cleo = await member("cleo", "viewer");
+      const empty = await job({ name: "Nobody's" });
+      const shared = await job({ name: "Gate", watchers: [ada, cleo] });
+      // Cleo leaves the base, and the row goes on naming the account.
+      await revokeMember(db, owner, { baseId, userId: cleo });
+      await updateRows(
+        { db, bus, log: () => undefined },
+        await scope(jobsId),
+        [
+          { rowId: empty, values: { name: "Still nobody's" } },
+          { rowId: shared, values: { name: "Gate 2" } },
+        ],
+        meta,
+      );
+      await work();
+      expect((await stepsOf(saved.id)).map((run) => run.status)).toEqual([
+        "success",
+        "success",
+      ]);
+      expect(await toldBy(saved.id)).toEqual([
+        { userId: ada, rowId: shared, message: "Gate 2: yours" },
+      ]);
+      await setAutomationEnabled(db, owner, saved.id, false);
+    });
+
+    it("tells the people of a loop's row, and those a deleted row named", async () => {
+      const looped = await automation("Each job", { type: "row_created" }, [
+        {
+          type: "for_each",
+          tableId: jobsId,
+          filter: {
+            conjunction: "and",
+            conditions: [{ column: "name", op: "is", value: "Fence" }],
+          },
+          limit: 5,
+          actions: [
+            {
+              type: "notify",
+              users: [],
+              columns: ["assignee"],
+              message: "{{name}} waits",
+            },
+          ],
+        },
+      ]);
+      const fence = await job({ name: "Fence", assignee: [ben] });
+      await createRows(
+        { db, bus, log: () => undefined },
+        await scope(tasksId),
+        [{ values: { name: "Go round" } }],
+        meta,
+      );
+      await work();
+      expect(await toldBy(looped.id)).toEqual([
+        { userId: ben, rowId: fence, message: "Fence waits" },
+      ]);
+      await setAutomationEnabled(db, owner, looped.id, false);
+
+      const gone = await tells(
+        "Gone",
+        { type: "row_deleted" },
+        { columns: ["assignee", "made_by"], message: "{{name}} was deleted" },
+      );
+      await deleteRows(
+        { db, bus, log: () => undefined },
+        await scope(jobsId),
+        [fence],
+        meta,
+      );
+      await work();
+      expect(await stepsOf(gone.id)).toMatchObject([{ status: "success" }]);
+      // The trail keeps what the row's own fields held: who made it is
+      // not one of them.
+      expect(await toldBy(gone.id)).toEqual([
+        { userId: ben, rowId: null, message: "Fence was deleted" },
+      ]);
+      await setAutomationEnabled(db, owner, gone.id, false);
+    });
+
+    it("refuses, saved, a field that holds no people or that its author does not see", async () => {
+      const jobs = await findLiveTable(db, jobsId);
+      const tasks = await findLiveTable(db, tasksId);
+      if (!jobs || !tasks) throw new Error("no table");
+      const named = (columns: string[]) => ({
+        type: "notify" as const,
+        users: [],
+        columns,
+        message: "m",
+      });
+      const asked = (
+        actions: AutomationAction[],
+        authorId = owner,
+        table = jobs,
+      ) =>
+        assertAutomation(
+          db,
+          table,
+          { trigger: { type: "row_created" }, actions },
+          authorId,
+        );
+      await expect(
+        asked([named(["assignee", "made_by"])]),
+      ).resolves.toBeUndefined();
+      for (const columns of [["name"], ["nowhere"], ["assignee", "name"]]) {
+        await expect(asked([named(columns)])).rejects.toMatchObject({
+          code: "invalid_automation",
+        });
+      }
+      // A loop's step names the fields of the loop's rows, not its own table's.
+      const loop = (tableId: string): AutomationAction => ({
+        type: "for_each",
+        tableId,
+        limit: 5,
+        actions: [named(["assignee"])],
+      });
+      await expect(
+        asked([loop(jobsId)], owner, tasks),
+      ).resolves.toBeUndefined();
+      await expect(asked([loop(tasksId)])).rejects.toMatchObject({
+        code: "invalid_automation",
+      });
+      // Hidden from its author, a field names nobody they may tell.
+      const dee = await member("dee", "editor");
+      await expect(asked([named(["assignee"])], dee)).resolves.toBeUndefined();
+      await narrowOn(db, owner, {
+        tableId: jobsId,
+        userId: dee,
+        rowFilter: null,
+        columns: [{ column: "name", access: "write" }],
+      });
+      await expect(asked([named(["assignee"])], dee)).rejects.toMatchObject({
+        code: "invalid_automation",
+      });
+    });
+
+    it("fails, run, on a field its author no longer sees, and past the people one step tells", async () => {
+      const eve = await member("eve", "editor");
+      const hidden = await tells(
+        "Hidden since",
+        { type: "row_created" },
+        { columns: ["assignee"] },
+        eve,
+      );
+      await narrowOn(db, owner, {
+        tableId: jobsId,
+        userId: eve,
+        rowFilter: null,
+        columns: [{ column: "name", access: "write" }],
+      });
+      await job({ name: "Shed", assignee: [ada] });
+      await work();
+      expect(await stepsOf(hidden.id)).toMatchObject([
+        {
+          status: "failed",
+          steps: [
+            { type: "1.notify", ok: false, error: "Invalid value: assignee" },
+          ],
+        },
+      ]);
+      expect(await toldBy(hidden.id)).toEqual([]);
+      await setAutomationEnabled(db, owner, hidden.id, false);
+
+      // Twenty always told and thirty-one the row names, one of them among
+      // the twenty: fifty people, the most.
+      const crowd: string[] = [];
+      for (let index = 0; index < 51; index += 1) {
+        crowd.push(await member(`crowd${String(index)}`, "viewer"));
+      }
+      const many = await tells(
+        "Everyone",
+        { type: "row_updated", columns: ["watchers"] },
+        { users: crowd.slice(0, 20), columns: ["watchers"] },
+      );
+      const hall = await job({ name: "Hall" });
+      const watched = (watchers: string[]) =>
+        updateRows(
+          { db, bus, log: () => undefined },
+          scopeOfJobs,
+          [{ rowId: hall, values: { watchers } }],
+          meta,
+        );
+      const scopeOfJobs = await scope(jobsId);
+      await watched(crowd.slice(19, 50));
+      await work();
+      expect(await toldBy(many.id)).toHaveLength(50);
+      await watched(crowd.slice(19, 51));
+      await work();
+      expect(await stepsOf(many.id)).toMatchObject([
+        { status: "success" },
+        {
+          status: "failed",
+          steps: [
+            { type: "1.notify", ok: false, error: "Too many people to notify" },
+          ],
+        },
+      ]);
+      // Nobody more: a step that fails tells none of its people.
+      expect(await toldBy(many.id)).toHaveLength(50);
+      await setAutomationEnabled(db, owner, many.id, false);
+    });
   });
 });

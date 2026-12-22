@@ -138,6 +138,42 @@ describe("forgetFieldInAutomation", () => {
     ).toEqual({ type: "button", column: "ag_removed" });
   });
 
+  it("marks the fields whose people a notification tells, on the rows it is about", () => {
+    const tells = (columns: string[]): AutomationStep => ({
+      type: "notify",
+      users: [],
+      columns,
+      message: "m",
+    });
+    const loop = (actions: AutomationStep[]): AutomationAction => ({
+      type: "for_each",
+      tableId: LOG,
+      limit: 10,
+      actions,
+    });
+    const flow = parts({ type: "row_created" }, [
+      tells(["owner", "lead"]),
+      loop([tells(["owner"])]),
+    ]);
+    // The table's own field: the top step names it, the loop's row does not.
+    expect(forgetFieldInAutomation(flow, OWN, "owner")?.actions).toEqual([
+      tells(["ag_removed", "lead"]),
+      loop([tells(["owner"])]),
+    ]);
+    expect(forgetFieldInAutomation(flow, LOG, "owner")?.actions).toEqual([
+      tells(["owner", "lead"]),
+      loop([tells(["ag_removed"])]),
+    ]);
+    // Two deleted under one mark are one name.
+    expect(
+      forgetFieldInAutomation(
+        parts({ type: "row_created" }, [tells(["ag_removed", "lead"])]),
+        OWN,
+        "lead",
+      )?.actions,
+    ).toEqual([tells(["ag_removed"])]);
+  });
+
   it("keeps a script's code and names the field it may read beside it", () => {
     const next = forgetFieldInAutomation(
       parts({ type: "row_created" }, [
@@ -423,6 +459,38 @@ describe("automationFieldsGone, step by step", () => {
       automationFieldsGone(parts({ type: "row_updated" }, []), trashedPrice)
         .fields,
     ).toBe(false);
+  });
+
+  it("holds a notification to the people of a field in the trash, on its own rows", () => {
+    const tells: AutomationStep = {
+      type: "notify",
+      users: [OWN],
+      columns: ["price"],
+      message: "m",
+    };
+    const gone = (actions: AutomationAction[], fields = trashedPrice) =>
+      automationFieldsGone(parts({ type: "row_created" }, actions), fields)
+        .fields;
+    expect(gone([tells])).toBe(true);
+    expect(gone([tells], tables({ live: ["price"] }))).toBe(false);
+    // Purged, the mark is no field: it stays held until it is saved again.
+    expect(
+      gone([{ ...tells, columns: ["ag_removed"] }], tables({ live: [] })),
+    ).toBe(true);
+    // A loop's step names the loop's table's field, not its own table's.
+    const loop: AutomationAction = {
+      type: "for_each",
+      tableId: LOG,
+      limit: 10,
+      actions: [tells],
+    };
+    expect(gone([loop], tables({ live: [] }, { live: ["price"] }))).toBe(false);
+    expect(
+      gone(
+        [loop],
+        tables({ live: ["price"] }, { live: [], trashed: ["price"] }),
+      ),
+    ).toBe(true);
   });
 
   it("holds a loop's key that neither of its tables has live", () => {

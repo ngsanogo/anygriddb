@@ -162,6 +162,7 @@ function useLimitNames(): Record<LimitId, string> {
     "automation.script_log_chars": t`A line a script logs`,
     "automation.script_error_chars": t`A script's error`,
     "automation.email_recipients": t`Recipients of an automation's mail`,
+    "automation.notified_people": t`People one action of an automation notifies`,
     "automation.event_depth": t`Automations one change sets off in turn`,
     "comments.listed": t`Comments a row shows`,
     "chart.series": t`Series of a chart`,

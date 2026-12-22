@@ -1779,3 +1779,74 @@ test("an automation keeps its actions, says what they lack, and tells its author
     "Name as a number",
   );
 });
+
+test("an automation tells whoever its row names, where a row starts it", async ({
+  page,
+}) => {
+  await signUpWithTable(page, "Row Teller");
+  const tableId = tableIdOf(page);
+  await send(page, "catalog.addColumn", {
+    tableId,
+    name: "owner",
+    label: "Owner",
+    fieldType: "user",
+  });
+  await page.reload();
+  await page.getByRole("grid").waitFor();
+  const main = page.getByRole("main");
+  await page.getByRole("button", { name: "Rules", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Automations" }).click();
+  await main.getByRole("button", { name: "New automation" }).click();
+  await main.getByLabel("Name").fill("Tell the owner");
+  const trigger = main.getByLabel("When");
+  await trigger.selectOption("row_created");
+  await main.getByLabel("Action", { exact: true }).selectOption("notify");
+  await main.getByLabel("Message", { exact: true }).fill("{{name}} is yours");
+
+  // Nobody to tell yet: a field of the row is enough.
+  const nobody = main.getByText("Choose at least one person to notify.");
+  const named = main.getByRole("group", {
+    name: "And whoever the row names in",
+  });
+  const owner = named.getByRole("checkbox", { name: "Owner" });
+  await main.getByRole("button", { name: "Save" }).click();
+  await expect(nobody).toBeVisible();
+  await owner.check();
+  await expect(nobody).toBeHidden();
+  expect(await accessibilityViolations(page)).toEqual([]);
+
+  // Where no row starts the run, the field stays to be taken out, and the
+  // action says what it lacks.
+  const lacks = main.getByText(/This action needs a row/);
+  await trigger.selectOption("webhook");
+  await expect(lacks).toBeVisible();
+  await expect(owner).toBeChecked();
+  // Taken out, it leaves the page with its group: a click, not an uncheck,
+  // which would wait for the box to say it is empty.
+  await owner.click();
+  await expect(lacks).toBeHidden();
+  await expect(named).toBeHidden();
+  await trigger.selectOption("row_created");
+  await owner.check();
+  const refused: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() >= 400) refused.push(response.url());
+  });
+  await main.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/automations\/[0-9a-f-]{36}$/);
+  expect(refused).toEqual([]);
+
+  // A row that names its author tells them, in the automation's words.
+  const session = await page.request.get("/trpc/session.current");
+  const { id } = (
+    (await session.json()) as { result: { data: { id: string } } }
+  ).result.data;
+  await send(page, "rows.insert", {
+    tableId,
+    values: { name: "Bravo", owner: [id] },
+  });
+  await page
+    .getByRole("button", { name: /^Notifications, \d+ unread$/ })
+    .click({ timeout: 30_000 });
+  await expect(page.getByText(/Bravo is yours/)).toBeVisible();
+});

@@ -116,6 +116,7 @@ describe("the catalogue of limits", () => {
       "automation.script_log_chars": 500,
       "automation.script_error_chars": 300,
       "automation.email_recipients": 10,
+      "automation.notified_people": 50,
       "automation.event_depth": 3,
       "comments.listed": 500,
       "chart.series": 8,

@@ -206,7 +206,7 @@ describe("an automation whose field went", () => {
   async function deleteThenMake(
     tableId: string,
     name: string,
-    made: { fieldType: "text" | "formula"; formulaSource?: string },
+    made: { fieldType: "text" | "formula" | "user"; formulaSource?: string },
   ) {
     await keeper.call().catalog.deleteColumn({ tableId, name });
     await purgeTrash(tableId, name);
@@ -316,6 +316,65 @@ describe("an automation whose field went", () => {
         }),
       ),
     ).toBe("invalid_automation");
+  });
+
+  it("a notification never tells whoever a field made under a deleted one's name holds", async () => {
+    const id = await table("Jobs", [
+      { name: "reviewer", label: "Reviewer", fieldType: "user" },
+    ]);
+    const told = async (userId: string) => {
+      const rows = await db
+        .selectFrom("notifications")
+        .select("id")
+        .where("kind", "=", "automation")
+        .where("tableId", "=", id)
+        .where("userId", "=", userId)
+        .execute();
+      return rows.length;
+    };
+    const tells = (columns: string[]): AutomationAction[] => [
+      { type: "notify", users: [], columns, message: "{{title}} to review" },
+    ];
+    const { id: rowId } = await owner.call().rows.insert({
+      tableId: id,
+      values: { title: "Job 7", reviewer: [keeperId] },
+    });
+    const flow = await automation(
+      id,
+      { type: "row_updated" },
+      tells(["reviewer"]),
+    );
+    expect((await run(flow.id, rowId)).status).toBe("success");
+    expect(await told(keeperId)).toBe(1);
+
+    // A field of people again, under the same name, that names another.
+    await deleteThenMake(id, "reviewer", { fieldType: "user" });
+    await owner.call().rows.updateMany({
+      tableId: id,
+      updates: [{ rowId, values: { reviewer: [ownerId] } }],
+    });
+    expect(await run(flow.id, rowId)).toEqual({
+      status: "failed",
+      error: "Field gone",
+    });
+    expect([await told(keeperId), await told(ownerId)]).toEqual([1, 0]);
+    expect((await stored(flow.id)).actions).toEqual(tells(["ag_removed"]));
+    // Saved again still naming it, it is refused; naming the new field, it
+    // tells whoever that one holds.
+    const save = (actions: AutomationAction[]) =>
+      owner.call().automations.update({
+        automationId: flow.id,
+        name: flow.name,
+        enabled: true,
+        trigger: { type: "row_updated" },
+        actions,
+      });
+    expect(await errorCode(save(tells(["ag_removed"])))).toBe(
+      "invalid_automation",
+    );
+    await save(tells(["reviewer"]));
+    expect((await run(flow.id, rowId)).status).toBe("success");
+    expect([await told(keeperId), await told(ownerId)]).toEqual([1, 1]);
   });
 
   it("an update or a new row writes nothing into a field made under a deleted one's name", async () => {

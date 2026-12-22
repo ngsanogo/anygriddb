@@ -3595,6 +3595,10 @@ msgstr "Un archivo XLSX admite alrededor de un millón de filas como máximo: ex
 msgid "and"
 msgstr "y"
 
+#: components/table/automations-page.tsx
+msgid "And whoever the row names in"
+msgstr "Y las personas que la fila nombra en"
+
 #: components/admin/auth-labels.ts
 #: components/admin/settings-tab.tsx
 msgid "Announcement"
@@ -11933,6 +11937,10 @@ msgid "People of the base"
 msgstr "Personas de la base"
 
 #: components/admin/limits-tab.tsx
+msgid "People one action of an automation notifies"
+msgstr "Personas a las que avisa una acción de una automatización"
+
+#: components/admin/limits-tab.tsx
 msgid "People one comment mentions"
 msgstr "Personas que menciona un comentario"
 
@@ -16580,6 +16588,10 @@ msgstr "La fila ha desaparecido de la base de datos del cliente."
 #: components/table/new-row-dialog.tsx
 msgid "The row is added in the client's database, which checks the values. A field left empty takes the database's default."
 msgstr "La fila se añade en la base de datos del cliente, que comprueba los valores. Un campo que se deja vacío toma el valor por defecto de la base de datos."
+
+#: lib/errors.ts
+msgid "The row names more people than one action notifies"
+msgstr "La fila nombra a más personas de las que avisa una acción"
 
 #: components/table/automations-page.tsx
 msgid "The row the run is about, with its id and its fields; none when the trigger has no row."
