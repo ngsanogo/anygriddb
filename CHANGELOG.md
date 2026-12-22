@@ -79,6 +79,11 @@ first.
   host, account and password were all filled, and nothing said which one
   was wanting. Both are now live: the form names the first field left
   empty, under that field, and puts the keyboard on it.
+- A file, an export, an import and an upload answer why they refuse an
+  account as every other way in does: `mfa_enrollment_required` (403) to
+  one that owes a second factor, `instance_maintenance` (503) during
+  maintenance, and a server error when the account could not be read. They
+  answered all three as if no one had signed in (401).
 
 ## 0.31.2 - 2026-12-22
 

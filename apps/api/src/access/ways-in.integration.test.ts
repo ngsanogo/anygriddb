@@ -67,6 +67,7 @@ describe("every way into a table's rows", () => {
   const places = {} as Record<State, Place>;
   /** The export each caller started while every table was live. */
   const jobs = new Map<string, string>();
+  let administrator = "";
 
   const headersOf = (caller: Caller): Record<string, string> => ({
     ...(caller.cookie ? { cookie: `${SESSION_COOKIE}=${caller.cookie}` } : {}),
@@ -82,7 +83,16 @@ describe("every way into a table's rows", () => {
       AUTH_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
       PUBLIC_URL: "https://grid.example.org",
     });
-    const [admin, owner, stranger, reader, contributor, narrow, author] = (
+    const [
+      admin,
+      owner,
+      stranger,
+      reader,
+      contributor,
+      narrow,
+      author,
+      unenrolled,
+    ] = (
       await db
         .insertInto("users")
         .values(
@@ -94,6 +104,7 @@ describe("every way into a table's rows", () => {
             "contributor",
             "narrow",
             "author",
+            "unenrolled",
           ].map((name) => ({
             email: `${name}-${suffix}@example.org`,
             displayName: name,
@@ -109,8 +120,12 @@ describe("every way into a table's rows", () => {
       string,
       string,
       string,
+      string,
     ];
     await giveInstanceRole(db, admin);
+    administrator = admin;
+    // An administrator owes a second factor here, and this one has none.
+    await giveInstanceRole(db, unenrolled);
     // A base's owner reads here without a second factor of their own.
     await writeSettings(db, admin, { mfaScope: "admins" });
     const files = new DiskStore(await mkdtemp(join(tmpdir(), "ways-in-")));
@@ -146,6 +161,7 @@ describe("every way into a table's rows", () => {
           baseId,
         );
         await bindRole(tx, author, "editor", baseId);
+        await bindRole(tx, unenrolled, "editor", baseId);
       });
       // An administrator who opened the base, as ADR 0074 lets them.
       await db
@@ -224,6 +240,12 @@ describe("every way into a table's rows", () => {
         bearer: await token(admin),
       },
       "administrator acting as the stranger, by session": { cookie: acting },
+      "administrator who owes a second factor, by session": {
+        cookie: await session(unenrolled),
+      },
+      "administrator who owes a second factor, by token": {
+        bearer: await token(unenrolled),
+      },
       "disabled author, by session": { cookie: await session(author) },
       "disabled author, by token": { bearer: await token(author) },
     } satisfies Record<string, Caller>);
@@ -430,4 +452,36 @@ describe("every way into a table's rows", () => {
       expect.soft(answered, way).toEqual(frozen[way]);
     }
   }, 180_000);
+
+  it("answers maintenance on a cell's file and the export as REST does", async () => {
+    const asked = ["records (REST)", "a cell's file", "export (download)"];
+    const answers = async (name: string) => {
+      const told: string[] = [];
+      for (const way of asked) {
+        const ask = WAYS[way];
+        if (!ask) throw new Error(`no way named ${way}`);
+        told.push(await ask(callers[name] ?? {}, places.live, undefined));
+      }
+      return told;
+    };
+    const owner = "owner, by session";
+    const admin = "administrator in emergency access, by session";
+    const before = { owner: await answers(owner), admin: await answers(admin) };
+    await writeSettings(db, administrator, { maintenance: true });
+    try {
+      expect({
+        owner: await answers(owner),
+        token: await answers("owner, by token"),
+        admin: await answers(admin),
+      }).toEqual({
+        owner: asked.map(() => "503 instance_maintenance"),
+        token: asked.map(() => "503 instance_maintenance"),
+        // An administrator works on through it.
+        admin: before.admin,
+      });
+    } finally {
+      await writeSettings(db, administrator, { maintenance: false });
+    }
+    expect(await answers(owner)).toEqual(before.owner);
+  });
 });

@@ -146,20 +146,9 @@ const MIME: Record<ExportFormat, string> = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
-async function actorOf(
-  db: Database,
-  request: FastifyRequest,
-): Promise<Actor | null> {
-  try {
-    return await requestActor(
-      db,
-      request.headers,
-      request.cookies[SESSION_COOKIE],
-    );
-  } catch (error) {
-    request.log.warn({ err: error }, "actor rejected");
-    return null;
-  }
+/** Who calls: as `actorOf` in `attachments.ts`, a refusal answered as such. */
+function actorOf(db: Database, request: FastifyRequest): Promise<Actor | null> {
+  return requestActor(db, request.headers, request.cookies[SESSION_COOKIE]);
 }
 
 /** A token kept to reading or to some bases makes no base, so stages no file for one. */
