@@ -1,14 +1,18 @@
+import { endField, rowsAcross, startField } from "@anygriddb/core";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { useChannel, useTableChanges } from "../../lib/realtime";
 import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, ViewConfig, ViewItem } from "../../lib/types";
 import { useRows } from "../grid/use-rows";
-import { calendarWeeks, thisMonth } from "../views/calendar-view";
 import { placeColumns, placeFilter } from "../views/map-places";
 import { timelinePeriod, timelineScale } from "../views/timeline-period";
-import { countsAcross, monthDays, rowsAcross } from "../views/view-days";
-import { endField, startField } from "./field-roles";
+import {
+  calendarWeeks,
+  countsAcross,
+  monthDays,
+  thisMonth,
+} from "../views/view-days";
 import { readKey } from "./view-patch";
 import {
   kanbanStack,

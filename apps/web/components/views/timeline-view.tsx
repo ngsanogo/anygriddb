@@ -1,4 +1,4 @@
-import { ownValue } from "@anygriddb/core";
+import { canDateBy, endField, ownValue, startField } from "@anygriddb/core";
 import { Button, cn, Loading, Select, SkeletonRows } from "@anygriddb/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -7,15 +7,9 @@ import { useLocale, useWhen } from "../../lib/i18n";
 import { useNarrowScreen } from "../../lib/narrow-screen";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 
-import {
-  canDateBy,
-  endField,
-  startField,
-  writtenDate,
-} from "../table/field-roles";
+import { writtenDate } from "../table/field-roles";
 import { cellLets } from "../table/cell-lets";
 import { useTable, type CellValue } from "../table/table-context";
-import { thisMonth } from "./calendar-view";
 import {
   barHoldsName,
   barTarget,
@@ -34,7 +28,7 @@ import {
   draggedDays,
   type BarGrip,
 } from "./timeline-drag";
-import type { DayField } from "./view-days";
+import { thisMonth, type DayField } from "./view-days";
 import {
   ColumnPicker,
   useRowTitle,

@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import {
+  canDateBy,
+  endField,
+  MONTH_PAGE_WEEKS,
+  rowsAcross,
+  shownDaysSchema,
+  startField,
+} from "./dated-views";
+
+const name = { name: "name", kind: "text" };
+const day = { name: "day", kind: "date" };
+const moment = { name: "moment", kind: "datetime" };
+// Kept in AnyGridDB beside a client's rows.
+const keptDay = { name: "kept_day", kind: "date", controlPlane: true };
+
+describe("canDateBy", () => {
+  it("places rows on days when it is a day or a moment the client's database holds", () => {
+    expect(canDateBy(day)).toBe(true);
+    expect(canDateBy(moment)).toBe(true);
+    expect(canDateBy(name)).toBe(false);
+    expect(canDateBy(keptDay)).toBe(false);
+  });
+});
+
+describe("startField and endField", () => {
+  it("are the fields the view names, the start else the first day", () => {
+    const columns = [name, day, moment];
+    expect(startField({ startColumn: "moment" }, columns)).toBe(moment);
+    expect(startField({}, columns)).toBe(day);
+    expect(endField({ endColumn: "moment" }, columns)).toBe(moment);
+    expect(endField({}, columns)).toBeUndefined();
+  });
+
+  it("leave a field that cannot place rows: the start for the first that can, the end for none", () => {
+    const columns = [keptDay, day];
+    expect(startField({ startColumn: "kept_day" }, columns)).toBe(day);
+    expect(endField({ endColumn: "kept_day" }, columns)).toBeUndefined();
+    expect(startField({ startColumn: "name" }, [name, day])).toBe(day);
+  });
+
+  it("are nothing when no field can place rows", () => {
+    expect(startField({}, [name, keptDay])).toBeUndefined();
+    expect(
+      startField({ startColumn: "kept_day" }, [name, keptDay]),
+    ).toBeUndefined();
+  });
+});
+
+describe("rowsAcross", () => {
+  const period = { from: "2026-11-01", to: "2026-11-30" };
+
+  it("keeps the rows that start within the days, without an end", () => {
+    expect(rowsAcross("starts", undefined, period)).toEqual({
+      conjunction: "and",
+      conditions: [
+        {
+          column: "starts",
+          op: "is_on_or_after",
+          value: { mode: "exact", date: "2026-11-01" },
+        },
+        {
+          column: "starts",
+          op: "is_on_or_before",
+          value: { mode: "exact", date: "2026-11-30" },
+        },
+      ],
+    });
+  });
+
+  it("keeps a row that began before the days and ends among them", () => {
+    const filter = rowsAcross("starts", "ends", period);
+    expect(filter.conditions[0]).toEqual({
+      column: "starts",
+      op: "is_on_or_before",
+      value: { mode: "exact", date: "2026-11-30" },
+    });
+    expect(filter.conditions[1]).toEqual({
+      conjunction: "or",
+      conditions: [
+        {
+          column: "ends",
+          op: "is_on_or_after",
+          value: { mode: "exact", date: "2026-11-01" },
+        },
+        {
+          column: "starts",
+          op: "is_on_or_after",
+          value: { mode: "exact", date: "2026-11-01" },
+        },
+      ],
+    });
+  });
+
+  it("reads an end that is the start itself as no end", () => {
+    expect(rowsAcross("starts", "starts", period)).toEqual(
+      rowsAcross("starts", undefined, period),
+    );
+  });
+});
+
+describe("shownDaysSchema", () => {
+  const takes = (from: string, to: string) =>
+    shownDaysSchema.safeParse({ from, to }).success;
+
+  it("takes the six weeks a month's page shows, and one day", () => {
+    expect(MONTH_PAGE_WEEKS).toBe(6);
+    // Monday 26 October to Sunday 6 December: the page of November 2026.
+    expect(takes("2026-10-26", "2026-12-06")).toBe(true);
+    expect(takes("2026-11-05", "2026-11-05")).toBe(true);
+  });
+
+  it("refuses one day more than a month's page", () => {
+    expect(takes("2026-10-26", "2026-12-07")).toBe(false);
+    expect(takes("2026-01-01", "2026-12-31")).toBe(false);
+  });
+
+  it("refuses days out of their order", () => {
+    expect(takes("2026-11-06", "2026-11-05")).toBe(false);
+  });
+
+  it("refuses what is not a day that exists", () => {
+    expect(takes("2026-02-30", "2026-03-01")).toBe(false);
+    expect(takes("2026-11-01T00:00:00Z", "2026-11-02")).toBe(false);
+    expect(takes("2026-11-01", "tomorrow")).toBe(false);
+    expect(takes("", "2026-11-02")).toBe(false);
+  });
+
+  it("refuses a field it does not know", () => {
+    expect(shownDaysSchema.safeParse({ from: "2026-11-01" }).success).toBe(
+      false,
+    );
+  });
+});

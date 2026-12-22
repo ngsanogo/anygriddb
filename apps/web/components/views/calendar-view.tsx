@@ -1,15 +1,8 @@
-import {
-  Button,
-  cn,
-  Loading,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  SkeletonText,
-} from "@anygriddb/ui";
+import { canDateBy, endField, startField } from "@anygriddb/core";
+import { Button, Loading, SkeletonText } from "@anygriddb/ui";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { Plus } from "lucide-react";
+import { useRef } from "react";
 import { useRowDrag, useRowDrop } from "../../lib/drag";
 import { useLocale } from "../../lib/i18n";
 import { useNarrowScreen } from "../../lib/narrow-screen";
@@ -17,12 +10,7 @@ import { useTRPC } from "../../lib/trpc";
 import type { RowsQuery } from "../grid/use-rows";
 import { LoadFailed } from "../shell/load-failed";
 import type { RowItem } from "../../lib/types";
-import {
-  canDateBy,
-  endField,
-  startField,
-  writtenDate,
-} from "../table/field-roles";
+import { writtenDate } from "../table/field-roles";
 import { cellLets } from "../table/cell-lets";
 import { useTable } from "../table/table-context";
 import {
@@ -32,26 +20,38 @@ import {
   ViewSetupPrompt,
   type ViewProps,
 } from "./view-common";
-import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { CalendarFeedButton } from "./calendar-feed";
 import { formatNumber, intlLocale } from "../../lib/format";
 import { droppedOnDay } from "./calendar-drop";
 import {
-  daysBetween,
+  ChosenDay,
+  DayCell,
+  DayCount,
+  DayRowNames,
+  EventChip,
+  MonthPage,
+  MonthSteps,
+  MoreOfDay,
+  NAMED_ON_DAY,
+  stepToDay,
+  Weekdays,
+} from "./calendar-parts";
+import {
+  calendarDays,
+  calendarWeeks,
   daysOf,
   dayToAdd,
   dayValue,
   inDayOrder,
   isoDay,
   monthDays,
+  partOn,
   rowsByDay,
   undrawnOnDay,
-  type ShownDays,
+  type DayPart,
 } from "./view-days";
 
-/** Events a day shows; the others are counted under them. */
-const SHOWN = 6;
 /** Rows the list of a day reads; past them, it says how many there are. */
 const DAY_ROWS = 200;
 
@@ -80,112 +80,71 @@ function DayRows(props: {
   const shown = formatNumber(rows.length, locale);
   const total = formatNumber(all, locale);
   return (
-    <div className="flex max-h-80 flex-col">
-      <p className="border-b border-border px-3 py-2 text-xs font-semibold first-letter:uppercase">
-        {props.dayName}
-      </p>
-      {read.isLoading ? (
-        <Loading className="p-3">
-          <SkeletonText lines={3} />
-        </Loading>
-      ) : null}
-      {read.isError ? <LoadFailed error={read.error} /> : null}
-      {read.isSuccess && rows.length === 0 ? (
-        <p className="px-3 py-2 text-xs text-muted-foreground">
-          {t`No rows on this day.`}
-        </p>
-      ) : null}
-      <ul className="overflow-y-auto p-1">
-        {rows.map((row) => (
-          <li key={row.id}>
-            <button
-              type="button"
-              className="w-full truncate rounded px-2 py-1 text-left text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-              onClick={() => {
-                props.onOpened();
-                table.openRecord(row.id);
-              }}
-            >
-              {props.title(row)}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {all > rows.length ? (
-        <p className="border-t border-border px-3 py-1.5 text-micro text-muted-foreground">
-          {t`The first ${shown} of ${total} rows`}
-        </p>
-      ) : null}
-    </div>
+    <DayRowNames
+      dayName={props.dayName}
+      rows={rows}
+      title={props.title}
+      onOpen={(row) => {
+        props.onOpened();
+        table.openRecord(row.id);
+      }}
+      before={
+        <>
+          {read.isLoading ? (
+            <Loading className="p-3">
+              <SkeletonText lines={3} />
+            </Loading>
+          ) : null}
+          {read.isError ? <LoadFailed error={read.error} /> : null}
+          {read.isSuccess && rows.length === 0 ? (
+            <p className="px-3 py-2 text-xs text-muted-foreground">
+              {t`No rows on this day.`}
+            </p>
+          ) : null}
+        </>
+      }
+      after={
+        all > rows.length ? (
+          <p className="border-t border-border px-3 py-1.5 text-micro text-muted-foreground">
+            {t`The first ${shown} of ${total} rows`}
+          </p>
+        ) : null
+      }
+    />
   );
 }
 
 /**
  * The rows of a day that the calendar does not draw: how many, and the way
  * to them. A day draws a few rows, and may hold rows the calendar's page
- * did not read at all.
+ * did not read at all: its count opens them as the database gives them.
  */
-function MoreOfDay(props: {
+function MoreRows(props: {
   more: number;
   tableId: string;
   query: RowsQuery | undefined;
   dayName: string;
   title: (row: RowItem) => string;
 }) {
-  const { t } = useLingui();
-  const [open, setOpen] = useState(false);
-  if (props.more <= 0) return null;
-  const more = String(props.more);
-  const day = props.dayName;
-  if (!props.query) {
-    return <span className="text-micro text-muted-foreground">+{more}</span>;
-  }
   const query = props.query;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          // The name holds the count as it is written (WCAG 2.5.3).
-          aria-label={t`+${more} rows on ${day}`}
-          // As large as a pointer needs, whatever the size of its text.
-          className="inline-flex min-h-6 min-w-6 items-center self-start rounded px-1 text-micro text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-          // The day under it takes a click to be picked, two to add a row,
-          // and keys to move from day to day.
-          onClick={(event) => event.stopPropagation()}
-          onDoubleClick={(event) => event.stopPropagation()}
-          onKeyDown={(event) => event.stopPropagation()}
-        >
-          +{more}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 p-0">
-        {open ? (
-          <DayRows
-            tableId={props.tableId}
-            query={query}
-            dayName={props.dayName}
-            title={props.title}
-            onOpened={() => setOpen(false)}
-          />
-        ) : null}
-      </PopoverContent>
-    </Popover>
+    <MoreOfDay more={props.more} dayName={props.dayName}>
+      {query
+        ? (close) => (
+            <DayRows
+              tableId={props.tableId}
+              query={query}
+              dayName={props.dayName}
+              title={props.title}
+              onOpened={close}
+            />
+          )
+        : undefined}
+    </MoreOfDay>
   );
 }
 
-/** Which of its days a row of several days is drawn on. */
-type DayPart = { day: number; of: number };
-
-/** The part of a row one day draws, when the row lasts several days. */
-function partOn(days: ShownDays | null, day: string): DayPart | undefined {
-  if (!days || days.to <= days.from) return undefined;
-  return {
-    day: daysBetween(days.from, day) + 1,
-    of: daysBetween(days.from, days.to) + 1,
-  };
-}
-
+/** A row on one of its days: it opens its row, and is carried to another. */
 function Event({
   row,
   label,
@@ -202,7 +161,7 @@ function Event({
   /** The hour it starts at, for a field that keeps one. */
   time: string;
   draggable: boolean;
-  tint?: string;
+  tint?: string | undefined;
   format: string;
   /** The day it is drawn on: a row of several days is taken by one of them. */
   day: string;
@@ -210,70 +169,36 @@ function Event({
   /** Drawn in a day of the month: a row that goes on reaches the day's edge. */
   joined?: boolean;
 }) {
-  const { t } = useLingui();
   const table = useTable();
   // By mouse or touch; from the keyboard, the date is edited in the record.
   const { dragProps, isDragging } = useRowDrag(row.id, label, draggable, {
     list: day,
     index: 0,
   });
-  // What it shows, then which of its days this is: what its cut edges
-  // say, for who does not see them (and its name holds what is written,
-  // WCAG 2.5.3).
-  const shown = time ? `${time} ${label}` : label;
-  const nth = String(part?.day ?? 1);
-  const count = String(part?.of ?? 1);
   return (
-    <button
-      type="button"
+    <EventChip
       {...dragProps}
-      aria-label={part ? t`${shown}, day ${nth} of ${count}` : undefined}
+      label={label}
+      time={time}
+      part={part}
+      joined={joined}
+      tint={tint}
+      format={format}
       style={isDragging ? { opacity: 0.5 } : undefined}
       onClick={(event) => {
         event.stopPropagation();
         table.openRecord(row.id);
       }}
-      className={cn(
-        "min-h-6 w-full shrink-0 truncate rounded bg-accent px-1.5 py-0.5 text-left text-xs text-accent-foreground",
-        // A row that began the day before, or goes on the next, is cut
-        // square on that side and reaches the day's edge: its days join.
-        joined && part && part.day > 1 && "-ml-1 w-auto rounded-l-none pl-2.5",
-        joined && part && part.day < part.of && "-mr-1 w-auto rounded-r-none",
-        tint && `row-tint-${tint}`,
-        format,
-      )}
-    >
-      {time ? (
-        // The space is read out, where a margin would join hour and title.
-        <span className="font-medium tabular-nums">{`${time} `}</span>
-      ) : null}
-      {label}
-    </button>
+    />
   );
 }
 
 /**
- * How many rows a day holds, where a phone has no room to name them: the
- * chosen day lists them under the month.
+ * The chosen day's rows, under the month on a phone: each opens its row,
+ * and may be carried to another day. The rows the month's page did not
+ * read are counted, and opened.
  */
-function DayCount({ total }: { total: number }) {
-  if (total <= 0) return null;
-  return (
-    <span className="self-center rounded-full bg-accent px-1.5 text-micro text-accent-foreground">
-      <span aria-hidden>{total}</span>
-      <span className="sr-only">
-        {plural(total, { one: "# row", other: "# rows" })}
-      </span>
-    </span>
-  );
-}
-
-/**
- * The chosen day's rows, under the month on a phone, where a day is too
- * narrow to name them: each opens its row, and may be carried to another
- * day. The rows the month's page did not read are counted, and opened.
- */
-function ChosenDay(props: {
+function ChosenRows(props: {
   name: string;
   day: string;
   rows: readonly RowItem[];
@@ -290,16 +215,10 @@ function ChosenDay(props: {
 }) {
   const { t } = useLingui();
   return (
-    <section
-      aria-label={props.name}
-      className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto border-t border-strong-border px-3 py-2"
+    <ChosenDay
+      name={props.name}
+      empty={props.rows.length === 0 && props.more === 0}
     >
-      <h2 className="text-xs font-semibold first-letter:uppercase">
-        {props.name}
-      </h2>
-      {props.rows.length === 0 && props.more === 0 ? (
-        <p className="text-xs text-muted-foreground">{t`No rows on this day.`}</p>
-      ) : null}
       {props.rows.length > 0 ? (
         <ul className="flex flex-col gap-1">
           {props.rows.map((row) => (
@@ -318,7 +237,7 @@ function ChosenDay(props: {
           ))}
         </ul>
       ) : null}
-      <MoreOfDay
+      <MoreRows
         more={props.more}
         tableId={props.tableId}
         query={props.query}
@@ -336,31 +255,16 @@ function ChosenDay(props: {
           {t`Add a row`}
         </Button>
       ) : null}
-    </section>
+    </ChosenDay>
   );
 }
 
-/** How far an arrow key moves the chosen day. */
-const DAY_STEPS: Record<string, number> = {
-  ArrowLeft: -1,
-  ArrowRight: 1,
-  ArrowUp: -7,
-  ArrowDown: 7,
-};
-
+/** A day of the month's page: it takes the rows carried to it. */
 function Day({
-  day,
-  name,
-  inMonth,
-  today,
-  picked,
-  tabStop,
-  children,
   onCreate,
   onMove,
-  onPick,
-  onStep,
-  short,
+  children,
+  ...cell
 }: {
   day: string;
   /** The day in full, as it is read out: its events are heard under it. */
@@ -372,7 +276,7 @@ function Day({
   /** The month's one stop for the Tab key. */
   tabStop: boolean;
   children: React.ReactNode;
-  onCreate?: () => void;
+  onCreate?: (() => void) | undefined;
   /** An event was dropped here: move row `rowId`, taken on `from`, to `day`. */
   onMove: (rowId: string, day: string, from: string | undefined) => void;
   /** Only a day of the month, for someone who may add a row, is chosen. */
@@ -383,85 +287,20 @@ function Day({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { dropProps, isDropTarget } = useRowDrop(ref, (rowId, from) =>
-    onMove(rowId, day, from),
+    onMove(rowId, cell.day, from),
   );
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    // What the day holds keeps its keys: Enter on an event opens it.
-    if (!onPick || event.target !== event.currentTarget) return;
-    const by = DAY_STEPS[event.key];
-    if (by !== undefined) {
-      event.preventDefault();
-      onStep(by);
-    } else if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onCreate?.();
-    }
-  }
   return (
-    <div
-      ref={ref}
+    <DayCell
       {...dropProps}
-      role="group"
-      aria-label={name}
-      aria-current={today ? "date" : undefined}
-      data-day={day}
-      tabIndex={onPick ? (tabStop ? 0 : -1) : undefined} // NOSONAR: arrows move between days; its events are buttons of their own
-      onFocus={(event) => {
-        if (event.target === event.currentTarget) onPick?.();
-      }}
-      onClick={() => onPick?.()}
-      onKeyDown={onKeyDown}
+      {...cell}
+      ref={ref}
+      lit={isDropTarget}
+      onEnter={onCreate}
       onDoubleClick={onCreate}
-      className={cn(
-        // A day is a square of the sheet, ruled as the grid is; a day of
-        // another month takes the sheet's header colour.
-        "flex flex-col gap-1 overflow-hidden border-r border-b border-rule bg-card p-1 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
-        short ? "min-h-12" : "min-h-28",
-        !inMonth && "bg-head text-muted-foreground",
-        isDropTarget && "bg-selection",
-        picked && "bg-selection/40",
-      )}
     >
-      <span
-        className={cn(
-          "self-end rounded-full px-1.5 text-xs",
-          today && "bg-primary text-primary-foreground",
-        )}
-      >
-        {Number(day.slice(8, 10))}
-      </span>
       {children}
-    </div>
+    </DayCell>
   );
-}
-
-/** The first of the current month. */
-export function thisMonth(): Date {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), 1);
-}
-
-/** The six weeks a month's page shows, Monday first. */
-function calendarDays(month: Date): Date[] {
-  const first = new Date(month);
-  first.setDate(1 - ((first.getDay() + 6) % 7));
-  return Array.from({ length: 42 }, (_, index) => {
-    const date = new Date(first);
-    date.setDate(first.getDate() + index);
-    return date;
-  });
-}
-
-/**
- * The first and last days of the six weeks a month's page shows: a
- * calendar reads a page of rows at most, so it asks for those of them.
- */
-export function calendarWeeks(month: Date): ShownDays {
-  const days = calendarDays(month);
-  return {
-    from: isoDay(days[0] ?? month),
-    to: isoDay(days.at(-1) ?? month),
-  };
 }
 
 export function CalendarView(
@@ -543,13 +382,8 @@ export function CalendarView(
   // The day "Add a row" would take is where the keyboard enters the month.
   const tabStop = dayToAdd(monthDays(month), new Date(), props.pickedDay);
   function stepDay(index: number, by: number) {
-    const next = days[index + by];
-    if (!next || next.getMonth() !== month.getMonth()) return;
-    const key = isoDay(next);
-    props.onPickDay(key);
-    monthRef.current
-      ?.querySelector<HTMLElement>(`[data-day="${key}"]`)
-      ?.focus();
+    const key = stepToDay(monthRef.current, days, month, index, by);
+    if (key) props.onPickDay(key);
   }
   function move(rowId: string, day: string, from: string | undefined) {
     const row = props.rows.find((item) => item.id === rowId);
@@ -565,11 +399,6 @@ export function CalendarView(
     if (values) void table.updateCells([{ rowId: row.id, values }]);
   }
   const intl = intlLocale(locale);
-  const weekdays = Array.from({ length: 7 }, (_, index) =>
-    new Intl.DateTimeFormat(intl, {
-      weekday: "short",
-    }).format(new Date(2024, 0, 1 + index)),
-  );
   const dayName = new Intl.DateTimeFormat(intl, { dateStyle: "full" });
   const createOn = (day: string) =>
     addable
@@ -592,43 +421,7 @@ export function CalendarView(
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-1.5">
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={t`Previous month`}
-          onClick={() =>
-            setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
-          }
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden />
-        </Button>
-        <span className="w-40 text-center text-sm font-medium capitalize">
-          {new Intl.DateTimeFormat(intl, {
-            month: "long",
-            year: "numeric",
-          }).format(month)}
-        </span>
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={t`Next month`}
-          onClick={() =>
-            setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
-          }
-        >
-          <ChevronRight className="h-4 w-4" aria-hidden />
-        </Button>
-        <Button
-          size="xs"
-          variant="outline"
-          onClick={() =>
-            setMonth(
-              new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-            )
-          }
-        >
-          {t`Today`}
-        </Button>
+        <MonthSteps month={month} onMonth={setMonth} />
         <ColumnPicker
           label={t`Date`}
           value={start.name}
@@ -668,23 +461,8 @@ export function CalendarView(
           <LoadFailed error={props.countsError} part />
         </div>
       ) : null}
-      <div className="grid grid-cols-7 border-b border-l border-b-strong-border border-l-rule bg-head text-xs text-muted-foreground">
-        {weekdays.map((day) => (
-          <div key={day} className="border-r border-rule px-2 py-1 capitalize">
-            {day}
-          </div>
-        ))}
-      </div>
-      {/* A week is as tall as its fullest day, and the month scrolls: a
-          week of the height left to it cut the events past its edge. */}
-      <div
-        ref={monthRef}
-        aria-busy={props.loading}
-        className={cn(
-          "grid auto-rows-[minmax(min-content,auto)] grid-cols-7 overflow-y-auto border-l border-rule",
-          narrow ? "max-h-[50%] shrink-0" : "min-h-0 flex-1",
-        )}
-      >
+      <Weekdays />
+      <MonthPage ref={monthRef} busy={props.loading} short={narrow}>
         {days.map((date, index) => {
           const key = isoDay(date);
           const inMonth = date.getMonth() === month.getMonth();
@@ -711,7 +489,7 @@ export function CalendarView(
               {narrow ? (
                 <DayCount total={props.counts?.get(key) ?? read.length} />
               ) : null}
-              {(narrow ? [] : read.slice(0, SHOWN)).map((row) => (
+              {(narrow ? [] : read.slice(0, NAMED_ON_DAY)).map((row) => (
                 <Event
                   key={row.id}
                   row={row}
@@ -725,11 +503,15 @@ export function CalendarView(
                   joined
                 />
               ))}
-              <MoreOfDay
+              <MoreRows
                 more={
                   narrow
                     ? 0
-                    : undrawnOnDay(props.counts?.get(key), read.length, SHOWN)
+                    : undrawnOnDay(
+                        props.counts?.get(key),
+                        read.length,
+                        NAMED_ON_DAY,
+                      )
                 }
                 tableId={table.table.id}
                 query={props.dayQuery?.(key)}
@@ -739,9 +521,9 @@ export function CalendarView(
             </Day>
           );
         })}
-      </div>
+      </MonthPage>
       {narrow ? (
-        <ChosenDay
+        <ChosenRows
           name={dayName.format(new Date(`${tabStop}T00:00:00`))}
           day={tabStop}
           rows={chosen}

@@ -1,6 +1,8 @@
 import {
+  endField,
   isFilterGroup,
   REMOVED_FIELD,
+  startField,
   type FilterGroup,
   type ViewConfig,
 } from "@anygriddb/core";
@@ -111,4 +113,33 @@ export function publicConfig(
   }
   if (display.form) display.form = publicForm(display.form, shown);
   return display;
+}
+
+/**
+ * What a link's calendar is drawn from: the fields it places its rows by,
+ * and whether its view orders them, a day then keeping that order.
+ */
+export type LinkCalendar = { start: string; end?: string; ordered: boolean };
+
+/**
+ * The dates a link's calendar places its rows by: those its maker's
+ * calendar does, among `columns`, the table's fields as its maker reads
+ * them, while the link shows them. A start the link does not show leaves
+ * no calendar: the rows a month holds would say what that field keeps. An
+ * end it does not show leaves each row on the day it starts.
+ */
+export function linkCalendar(
+  viewType: string,
+  config: Pick<ViewConfig, "startColumn" | "endColumn" | "sort">,
+  columns: readonly { name: string; kind: string; controlPlane?: boolean }[],
+  fields: readonly string[],
+): LinkCalendar | null {
+  if (viewType !== "calendar") return null;
+  const start = startField(config, columns);
+  if (!start || !fields.includes(start.name)) return null;
+  const end = endField(config, columns);
+  const ordered = (config.sort?.length ?? 0) > 0;
+  return end && end.name !== start.name && fields.includes(end.name)
+    ? { start: start.name, end: end.name, ordered }
+    : { start: start.name, ordered };
 }

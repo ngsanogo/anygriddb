@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./journey";
+import { expect, test, type Locator, type Page } from "./journey";
 import pg from "pg";
 import {
   accessibilityViolations,
@@ -771,6 +771,233 @@ test("a link asks its password, and says when guesses have locked it", async ({
   await give(password);
   await expect(reader.getByRole("alert")).toHaveText(
     "This link is locked after too many wrong passwords. Try again later.",
+  );
+  await someone.close();
+});
+
+// A calendar's link is the calendar its maker sees, for someone with no
+// account: the month, each row on the days it lasts. It was a list of
+// cards, which said nothing of when.
+test("a calendar's link shows its month, each row on its days, and opens a row's fields", async ({
+  page,
+  browser,
+}) => {
+  await signUpWithTable(page, "Cleo Calendar");
+  const tableId = /\/t\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
+  const made = async (procedure: string, data: object) => {
+    const answer = await page.request.post(`/trpc/${procedure}`, { data });
+    expect(answer.ok(), await answer.text()).toBe(true);
+    return (
+      (await answer.json()) as {
+        result: { data: { id: string; token: string } };
+      }
+    ).result.data;
+  };
+  const now = new Date();
+  const dayOf = (monthsOn: number, day: number) => {
+    const month = new Date(now.getFullYear(), now.getMonth() + monthsOn, 1);
+    return `${String(month.getFullYear())}-${String(month.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  };
+  for (const [name, label] of [
+    ["due", "Due"],
+    ["until", "Until"],
+  ]) {
+    await made("catalog.addColumn", {
+      tableId,
+      name,
+      label,
+      fieldType: "date",
+    });
+  }
+  await made("rows.insertMany", {
+    tableId,
+    rows: [
+      { name: "Workshop", due: dayOf(0, 7), until: dayOf(0, 9) },
+      { name: "Review", due: dayOf(0, 12) },
+      // More rows than a day names.
+      ...Array.from({ length: 8 }, (_, index) => ({
+        name: `Crowd ${String(index + 1)}`,
+        due: dayOf(0, 20),
+      })),
+      { name: "Later", due: dayOf(1, 20) },
+      { name: "Undated" },
+    ],
+  });
+  const agenda = await made("catalog.createView", {
+    tableId,
+    name: "Agenda",
+    viewType: "calendar",
+  });
+  await made("catalog.updateView", {
+    viewId: agenda.id,
+    patch: { startColumn: "due", endColumn: "until" },
+  });
+  const { token } = await made("catalog.createShare", { viewId: agenda.id });
+
+  const someone = await browser.newContext(from("198.51.100.66"));
+  const reader = await someone.newPage();
+  // Nothing the calendar asks is refused: it asks only what a link gives.
+  const refused: string[] = [];
+  reader.on("response", (response) => {
+    if (response.status() >= 400) refused.push(response.url());
+  });
+  await reader.goto(`/s/${token}`);
+  await expect(reader.getByRole("heading", { name: "Agenda" })).toBeVisible();
+  const monthName = (monthsOn: number) =>
+    new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(
+      new Date(now.getFullYear(), now.getMonth() + monthsOn, 1),
+    );
+  const day = (number: number, monthsOn = 0) =>
+    reader.getByRole("group", {
+      name: new RegExp(`\\b${String(number)} ${monthName(monthsOn)}$`),
+    });
+  // A row of three days is on each of them, and says which.
+  for (const [number, nth] of [
+    [7, 1],
+    [8, 2],
+    [9, 3],
+  ]) {
+    await expect(
+      day(number ?? 0).getByRole("button", {
+        name: `Workshop, day ${String(nth)} of 3`,
+      }),
+    ).toBeVisible();
+  }
+  await expect(day(10).getByRole("button")).toHaveCount(0);
+  await expect(day(12).getByRole("button", { name: "Review" })).toBeVisible();
+  // A row with no date is on no day, and the next month's is not here.
+  await expect(reader.getByRole("button", { name: "Undated" })).toHaveCount(0);
+  await expect(reader.getByRole("button", { name: "Later" })).toHaveCount(0);
+  expect(await accessibilityViolations(reader)).toEqual([]);
+
+  // A link that does not let its rows be copied keeps them so on its
+  // calendar, as on its cards: nothing is selected, and a copy takes
+  // nothing.
+  const copyRefused = (shown: Locator) =>
+    shown.evaluate((node) => {
+      const copy = new ClipboardEvent("copy", {
+        bubbles: true,
+        cancelable: true,
+      });
+      node.dispatchEvent(copy);
+      return copy.defaultPrevented;
+    });
+  const selected = (shown: Locator) =>
+    shown.evaluate((node) => {
+      for (let at: Element | null = node; at; at = at.parentElement) {
+        const style = getComputedStyle(at);
+        if ((style.userSelect || style.webkitUserSelect) === "none") {
+          return false;
+        }
+      }
+      return true;
+    });
+  const review = day(12).getByRole("button", { name: "Review" });
+  expect(await copyRefused(review)).toBe(true);
+  expect(await selected(review)).toBe(false);
+
+  // A row opens on the fields the link shows of it, and changes nothing.
+  await review.click();
+  const card = reader.getByRole("dialog", { name: "Review" });
+  await expect(card.getByText("Due", { exact: true })).toBeVisible();
+  await expect(card.getByRole("textbox")).toHaveCount(0);
+  expect(await copyRefused(card.getByText("Due", { exact: true }))).toBe(true);
+  expect(await selected(card.getByText("Due", { exact: true }))).toBe(false);
+  expect(await accessibilityViolations(reader)).toEqual([]);
+  await reader.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+
+  // A day names six rows and counts the others: the count lists them all.
+  await expect(day(20).getByRole("button", { name: /^Crowd/ })).toHaveCount(6);
+  await day(20)
+    .getByRole("button", { name: /^\+2 rows on / })
+    .click();
+  const others = reader.getByRole("dialog").getByRole("listitem");
+  await expect(others).toHaveCount(8);
+  await others.filter({ hasText: "Crowd 8" }).getByRole("button").click();
+  const crowd = reader.getByRole("dialog", { name: "Crowd 8" });
+  await expect(crowd.getByText("Due", { exact: true })).toBeVisible();
+  await reader.keyboard.press("Escape");
+  await expect(crowd).toBeHidden();
+
+  // The months are walked, and each asks the rows of its own weeks: a
+  // month's page opens on the Monday on or before its first day.
+  const firstShown = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  firstShown.setDate(1 - ((firstShown.getDay() + 6) % 7));
+  const opensOn = `${String(firstShown.getFullYear())}-${String(firstShown.getMonth() + 1).padStart(2, "0")}-${String(firstShown.getDate()).padStart(2, "0")}`;
+  const nextAsked = reader.waitForRequest(
+    (request) =>
+      request.url().includes("share.rows") &&
+      `${decodeURIComponent(request.url())}${request.postData() ?? ""}`.includes(
+        `"from":"${opensOn}"`,
+      ),
+  );
+  await reader.getByRole("button", { name: "Next month" }).click();
+  await nextAsked;
+  await expect(day(20, 1).getByRole("button", { name: "Later" })).toBeVisible();
+  await reader.getByRole("button", { name: "Today" }).click();
+  await expect(day(12).getByRole("button", { name: "Review" })).toBeVisible();
+
+  // A search keeps the month, and the rows it finds on their days.
+  await reader.getByLabel("Search").fill("Review");
+  await expect(day(7).getByRole("button")).toHaveCount(0);
+  await expect(day(12).getByRole("button", { name: "Review" })).toBeVisible();
+  await reader.getByLabel("Search").fill("zzzz-no-such-row");
+  await expect(reader.getByText("No row matches this search.")).toBeVisible();
+  await reader.getByLabel("Search").fill("");
+  await expect(
+    day(7).getByRole("button", { name: "Workshop, day 1 of 3" }),
+  ).toBeVisible();
+
+  // A phone's day is too narrow to name its rows: it counts them, and
+  // the day chosen lists them under the month.
+  await reader.setViewportSize({ width: 390, height: 844 });
+  await expect(day(20).getByText("8 rows")).toBeAttached();
+  await day(20).click();
+  const chosen = reader.getByRole("region", {
+    name: new RegExp(`\\b20 ${monthName(0)}$`),
+  });
+  await expect(chosen.getByRole("button", { name: /^Crowd/ })).toHaveCount(8);
+  await chosen.getByRole("button", { name: "Crowd 3" }).click();
+  const onPhone = reader.getByRole("dialog", { name: "Crowd 3" });
+  await expect(onPhone.getByText("Due", { exact: true })).toBeVisible();
+  await reader.keyboard.press("Escape");
+  await expect(onPhone).toBeHidden();
+  expect(await accessibilityViolations(reader)).toEqual([]);
+  await reader.setViewportSize({ width: 1280, height: 720 });
+  expect(refused).toEqual([]);
+
+  // A link that lets its rows be copied lets them be on its calendar.
+  const free = await made("catalog.createShare", {
+    viewId: agenda.id,
+    allowCopy: true,
+  });
+  await reader.goto(`/s/${free.token}`);
+  await expect(review).toBeVisible();
+  expect(await copyRefused(review)).toBe(false);
+  expect(await selected(review)).toBe(true);
+
+  // A calendar that hides its date gives a link of cards, as before: the
+  // rows a month holds would say what that field keeps. A page open
+  // while its maker hides the date becomes the cards at its next read,
+  // where it could only say that it had failed.
+  await reader.goto(`/s/${token}`);
+  await expect(review).toBeVisible();
+  await made("catalog.updateView", {
+    viewId: agenda.id,
+    patch: { hiddenFields: ["due"] },
+  });
+  await reader.getByRole("button", { name: "Next month" }).click();
+  const cards = reader.getByRole("region", { name: "Rows" });
+  await expect(cards.getByText("Workshop", { exact: true })).toBeVisible();
+  await expect(cards.getByText("Undated", { exact: true })).toBeVisible();
+  await expect(reader.getByRole("button", { name: "Next month" })).toHaveCount(
+    0,
+  );
+  await reader.reload();
+  await expect(cards.getByText("Workshop", { exact: true })).toBeVisible();
+  await expect(reader.getByRole("button", { name: "Next month" })).toHaveCount(
+    0,
   );
   await someone.close();
 });

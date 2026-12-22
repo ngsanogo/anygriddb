@@ -1361,7 +1361,7 @@ msgstr "{role}, restringido pelas suas regras"
 msgid "{role}, through the group {group}"
 msgstr "{role}, através do grupo {group}"
 
-#: components/views/calendar-view.tsx
+#: components/views/calendar-parts.tsx
 msgid "{shown}, day {nth} of {count}"
 msgstr "{shown}, dia {nth} de {count}"
 
@@ -1410,7 +1410,7 @@ msgid "{total, plural, one {# open session} other {# open sessions}}"
 msgstr "{total, plural, one {# sessão aberta} other {# sessões abertas}}"
 
 #: components/shell/home-page.tsx
-#: components/views/calendar-view.tsx
+#: components/views/calendar-parts.tsx
 msgid "{total, plural, one {# row} other {# rows}}"
 msgstr "{total, plural, one {# linha} other {# linhas}}"
 
@@ -1518,7 +1518,7 @@ msgstr "% únicos"
 msgid "+ Field to fill"
 msgstr "+ Campo a preencher"
 
-#: components/views/calendar-view.tsx
+#: components/views/calendar-parts.tsx
 msgid "+{more} rows on {day}"
 msgstr "+{more} linhas em {day}"
 
@@ -3720,6 +3720,10 @@ msgstr "Quem tiver o link lê todas as tabelas da base, tal como a sua conta as 
 #: components/table/share-dialog.tsx
 msgid "Anyone with the link reads this view's rows as cards, with your rights, and changes nothing. Files stay out."
 msgstr "Quem tiver a ligação lê as linhas desta vista como cartões, com os seus direitos, sem alterar nada. Os ficheiros ficam de fora."
+
+#: components/table/share-dialog.tsx
+msgid "Anyone with the link reads this view's rows on its calendar, or as cards if the view hides their date, with your rights, and changes nothing. Files stay out."
+msgstr "Quem tiver a ligação lê as linhas desta vista no seu calendário, ou como cartões se a vista ocultar a data delas, com os seus direitos, sem alterar nada. Os ficheiros ficam de fora."
 
 #: components/table/share-dialog.tsx
 msgid "Anyone with the link reads this view's rows, with your rights, and changes nothing. Files stay out."
@@ -10365,7 +10369,7 @@ msgstr "Ficheiro seguinte"
 msgid "next month"
 msgstr "o próximo mês"
 
-#: components/views/calendar-view.tsx
+#: components/views/calendar-parts.tsx
 msgid "Next month"
 msgstr "Mês seguinte"
 
@@ -10777,6 +10781,7 @@ msgstr "Nenhuma linha desta vista tem um lugar."
 msgid "No row is visible to this member."
 msgstr "Nenhuma linha é visível para este membro."
 
+#: components/public/public-calendar.tsx
 #: components/public/public-view.tsx
 msgid "No row matches this search."
 msgstr "Nenhuma linha corresponde a esta pesquisa."
@@ -10800,6 +10805,7 @@ msgstr "Nenhuma linha neste período."
 msgid "No rows in this view."
 msgstr "Nenhuma linha nesta vista."
 
+#: components/views/calendar-parts.tsx
 #: components/views/calendar-view.tsx
 msgid "No rows on this day."
 msgstr "Nenhuma linha neste dia."
@@ -12115,7 +12121,7 @@ msgstr "Anterior"
 msgid "Previous file"
 msgstr "Ficheiro anterior"
 
-#: components/views/calendar-view.tsx
+#: components/views/calendar-parts.tsx
 msgid "Previous month"
 msgstr "Mês anterior"
 
@@ -13894,7 +13900,7 @@ msgid "Sealed row changed outside"
 msgstr "Linha selada alterada no exterior"
 
 #: components/admin/sources-tab.tsx
-#: components/public/public-view.tsx
+#: components/public/link-rows.tsx
 #: components/shell/sidebar.tsx
 #: components/table/view-toolbar.tsx
 msgid "Search"
@@ -16079,6 +16085,7 @@ msgid "The first {shown} of {total} places"
 msgstr "Os primeiros {shown} de {total} lugares"
 
 #: components/dashboards/view-widget.tsx
+#: components/public/public-calendar.tsx
 #: components/settings/table-rules-panel.tsx
 #: components/views/calendar-view.tsx
 #: components/views/list-view.tsx
@@ -17945,7 +17952,7 @@ msgstr "Para assinar"
 msgid "today"
 msgstr "hoje"
 
-#: components/views/calendar-view.tsx
+#: components/views/calendar-parts.tsx
 #: components/views/timeline-view.tsx
 msgid "Today"
 msgstr "Hoje"

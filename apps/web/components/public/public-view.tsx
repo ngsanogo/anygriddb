@@ -10,19 +10,16 @@ import {
   Button,
   cn,
   entityHeading,
-  Input,
   Loading,
   Select,
   SkeletonRows,
 } from "@anygriddb/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { trpc, useTRPC } from "../../lib/trpc";
-import type { CatalogColumn, Collaborator } from "../../lib/types";
+import type { CatalogColumn } from "../../lib/types";
 import { CellValueView } from "../fields/cell-value";
 import { formatClass } from "../table/cell-format";
-import { drawnFields } from "../views/card-fields";
 import { formPrefill } from "../views/form-prefill";
 import { formRedirectAfterSubmit } from "../views/form-redirect";
 import { formFileUrl, sendFile } from "../../lib/send-file";
@@ -35,6 +32,16 @@ import { InstanceMark } from "../brand/instance-mark";
 import { AboutButton } from "../shell/about-dialog";
 import { SortHeader } from "../sort-header";
 import { LoadFailed } from "../shell/load-failed";
+import {
+  copyGuard,
+  NO_PEOPLE,
+  RowFields,
+  SearchField,
+  TIME_ZONE,
+  titleFieldOf,
+  useSearch,
+} from "./link-rows";
+import { PublicCalendar } from "./public-calendar";
 import { ShareOpened, useShareAccess } from "./share-access";
 import { useLocale } from "../../lib/i18n";
 import { intlLocale } from "../../lib/format";
@@ -42,9 +49,6 @@ import { useNarrowScreen } from "../../lib/narrow-screen";
 import { AnswerFields, AnswerSaved } from "../views/answer-fields";
 import { FORM_TIME_ZONE, formKinds } from "../views/form-answers";
 import { useAnswers } from "../views/use-answers";
-
-const NO_PEOPLE: ReadonlyMap<string, Collaborator> = new Map();
-const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /**
  * What a form says in place of its fields outside the time it takes
@@ -314,12 +318,7 @@ export function PublicRows({
   const narrow = useNarrowScreen();
   const asCards = cards || narrow;
   const [allFields, setAllFields] = useState(false);
-  const [search, setSearch] = useState("");
-  const [debounced, setDebounced] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(search.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [search]);
+  const { typed: search, setTyped: setSearch, asked: debounced } = useSearch();
   const page = {
     token,
     access,
@@ -345,11 +344,7 @@ export function PublicRows({
     placeholderData: keepPreviousData,
   });
   const rows = tableId ? baseRows : viewRows;
-  const primary = columns.find((column) => column.isPrimary) ?? columns[0];
-  const titleField =
-    (titleColumn
-      ? columns.find((column) => column.name === titleColumn)
-      : undefined) ?? primary;
+  const titleField = titleFieldOf(columns, titleColumn);
   const detailColumns = cardFields?.length
     ? cardFields
         .map((name) => columns.find((column) => column.name === name))
@@ -363,28 +358,14 @@ export function PublicRows({
     ? 0
     : columns.length - (titleField ? 1 : 0) - CARD_FIELDS;
   const list = rows.data?.rows ?? [];
+  const guard = copyGuard(allowCopy);
   return (
     <div
-      className={cn(
-        "flex min-h-0 flex-1 flex-col",
-        !allowCopy && "select-none",
-      )}
-      onCopy={(event) => !allowCopy && event.preventDefault()}
+      className={cn("flex min-h-0 flex-1 flex-col", guard.className)}
+      onCopy={guard.onCopy}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2">
-        <div className="relative max-md:min-w-0 max-md:flex-1">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 opacity-50"
-            aria-hidden
-          />
-          <Input
-            aria-label={t`Search`}
-            placeholder={t`Search`}
-            className="h-8 w-56 pl-7 max-md:w-full"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
+        <SearchField value={search} onChange={setSearch} />
         {rows.data ? (
           <span className="text-xs text-muted-foreground">
             {plural(rows.data.total, { one: "# row", other: "# rows" })}
@@ -445,33 +426,7 @@ export function PublicRows({
                     />
                   </p>
                 ) : null}
-                <dl className="mt-2 flex flex-col gap-1">
-                  {drawnFields(row, detailColumns).map(
-                    ({ column, value, error }) => (
-                      <div key={column.name}>
-                        <dt className="text-micro text-muted-foreground">
-                          {column.label}
-                        </dt>
-                        <dd
-                          className={cn(
-                            "flex min-w-0 text-xs",
-                            formatClass(rowFormat(row, column.name)),
-                          )}
-                        >
-                          <CellValueView
-                            value={value}
-                            error={error}
-                            column={column}
-                            locale={locale}
-                            people={NO_PEOPLE}
-                            inColumn={false}
-                            unticked
-                          />
-                        </dd>
-                      </div>
-                    ),
-                  )}
-                </dl>
+                <RowFields row={row} columns={detailColumns} />
               </li>
             ))}
           </ul>
@@ -644,6 +599,16 @@ export function PublicView({ token }: { token: string }) {
                   )}
                 </div>
               </div>
+            ) : data.view.calendar ? (
+              // A calendar whose link shows its dates is drawn as one.
+              <PublicCalendar
+                token={token}
+                access={access}
+                columns={columns}
+                calendar={data.view.calendar}
+                allowCopy={data.allowCopy}
+                titleColumn={config.titleColumn}
+              />
             ) : (
               <PublicRows
                 token={token}

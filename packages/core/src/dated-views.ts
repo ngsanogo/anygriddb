@@ -1,0 +1,122 @@
+import { z } from "zod";
+import type { FilterGroup } from "./filter";
+import { isIsoDate, utcMillis } from "./iso-date";
+
+/**
+ * Views that place rows by a date: a calendar's month, a timeline's
+ * period. Which field such a view places its rows by, and which rows fall
+ * on the days it shows, are worked out here once: the app asks it for its
+ * pages, the server for a link that shows a calendar.
+ */
+
+/** The first and last days a view shows, as date fields keep a day. */
+export type ShownDays = { from: string; to: string };
+
+/** What a view that places rows by a date reads of a field. */
+type DatedField = {
+  name: string;
+  kind: string;
+  controlPlane?: boolean | undefined;
+};
+
+/**
+ * A calendar or a timeline can place rows by the field: a day or a moment.
+ * A field AnyGridDB keeps beside the rows of a live client table (ADR 0046)
+ * cannot choose them by a period.
+ */
+export function canDateBy(column: DatedField): boolean {
+  return (
+    (column.kind === "date" || column.kind === "datetime") &&
+    !column.controlPlane
+  );
+}
+
+/**
+ * The field a calendar or a timeline places rows by: the one its view
+ * names while it can, else the table's first day or moment that can.
+ */
+export function startField<Field extends DatedField>(
+  config: { startColumn?: string | undefined },
+  columns: readonly Field[],
+): Field | undefined {
+  const dated = columns.filter(canDateBy);
+  return dated.find((column) => column.name === config.startColumn) ?? dated[0];
+}
+
+/** Where a view's rows end: the field its view names, while it can. */
+export function endField<Field extends DatedField>(
+  config: { endColumn?: string | undefined },
+  columns: readonly Field[],
+): Field | undefined {
+  return columns
+    .filter(canDateBy)
+    .find((column) => column.name === config.endColumn);
+}
+
+/**
+ * The rows that fall on the days shown, filtered in the database: those
+ * that start before the days end and end, or start, once they have begun.
+ * A row without an end is a row of one day, and so is every row when the
+ * view names no end.
+ */
+export function rowsAcross(
+  start: string,
+  end: string | undefined,
+  shown: ShownDays,
+): FilterGroup {
+  const startsBy = {
+    column: start,
+    op: "is_on_or_before" as const,
+    value: { mode: "exact" as const, date: shown.to },
+  };
+  const startsIn = {
+    column: start,
+    op: "is_on_or_after" as const,
+    value: { mode: "exact" as const, date: shown.from },
+  };
+  if (!end || end === start) {
+    return { conjunction: "and", conditions: [startsIn, startsBy] };
+  }
+  return {
+    conjunction: "and",
+    conditions: [
+      startsBy,
+      {
+        conjunction: "or",
+        conditions: [
+          {
+            column: end,
+            op: "is_on_or_after",
+            value: { mode: "exact", date: shown.from },
+          },
+          startsIn,
+        ],
+      },
+    ],
+  };
+}
+
+/** The weeks a month's page shows, whatever the month: its rows of days. */
+export const MONTH_PAGE_WEEKS = 6;
+
+const daySchema = z.string().refine(isIsoDate);
+
+function dayMillis(day: string): number {
+  return utcMillis(
+    Number(day.slice(0, 4)),
+    Number(day.slice(5, 7)),
+    Number(day.slice(8, 10)),
+  );
+}
+
+/**
+ * The days a link's calendar asks the rows of: two days that exist, in
+ * their order, and no more of them than a month's page shows.
+ */
+export const shownDaysSchema = z
+  .object({ from: daySchema, to: daySchema })
+  .refine(
+    ({ from, to }) =>
+      from <= to &&
+      dayMillis(to) - dayMillis(from) < MONTH_PAGE_WEEKS * 7 * 86_400_000,
+  );

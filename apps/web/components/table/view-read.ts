@@ -3,11 +3,12 @@ import {
   ceilingOf,
   type FilterGroup,
   type PageSettings,
+  type ShownDays,
 } from "@anygriddb/core";
 import type { CatalogColumn, ViewConfig } from "../../lib/types";
 import { isEditableColumn } from "../grid/grid-clipboard";
 import type { RowsLayout, RowsQuery } from "../grid/use-rows";
-import { dayToAdd, dayValue, type ShownDays } from "../views/view-days";
+import { dayToAdd, dayValue } from "../views/view-days";
 import { stackField } from "./field-roles";
 import type { CellValue } from "./table-context";
 import type { ViewPatch } from "./view-toolbar";

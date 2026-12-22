@@ -229,6 +229,15 @@ export {
   type FilterValue,
 } from "./filter";
 export { filterFault, filterKindNote, filterNote } from "./filter-help";
+export {
+  canDateBy,
+  endField,
+  MONTH_PAGE_WEEKS,
+  rowsAcross,
+  shownDaysSchema,
+  startField,
+  type ShownDays,
+} from "./dated-views";
 export { MCP_TOOLS } from "./mcp-tools";
 
 export {
