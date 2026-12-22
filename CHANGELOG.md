@@ -45,6 +45,16 @@ first.
   Where no row starts the run (a schedule, a webhook), such an action is
   refused outside a loop. In the API, the action's `columns`.
 
+### Fixed
+
+- **A restore starts again the database it has just stopped.** On a busy
+  machine, `scripts/restore.sh` could ask Compose for the stack while the
+  engine still listed the database as running: Compose left it stopped, and
+  the restore failed ("dependency failed to start"). The instance was put
+  back as it was before; with `--in-place` it was left stopped, its data
+  replaced whole, where the script said "partly". The script now waits until
+  the stop is seen, wherever it stops a service.
+
 ## 0.31.3 - 2026-12-22
 
 ### Added

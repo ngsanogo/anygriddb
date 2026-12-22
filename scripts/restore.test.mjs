@@ -27,7 +27,9 @@ const restore = join(root, "scripts", "restore.sh");
  * the script has written it closes the pipe under the script's hand. A
  * composition with an object store names it in its first lines and goes
  * on for longer than a pipe holds: whoever stops reading at the name
- * leaves its writer with a closed pipe.
+ * leaves its writer with a closed pipe. `FAKE_LISTED` is how many times
+ * more the engine lists the database as running once it is stopped: `up`,
+ * asked meanwhile, leaves it down and refuses what waits for it.
  */
 const FAKE_DOCKER = `#!/bin/sh
 case " $* " in
@@ -49,6 +51,16 @@ case " $* " in
     exit 0 ;;
   *"select rolname"*) echo postgres; exit 0 ;;
   *"like '%ciphertext'"*) echo totp_secrets; exit 0 ;;
+  *" ps -q --status running app "*)
+    if [ -n "$FAKE_APP_RUNS" ] && [ ! -e "$FAKE_LOG.stopped" ]; then echo app-id; fi
+    exit 0 ;;
+  *" ps -q --status running db "*)
+    left="$(cat "$FAKE_LOG.listed" 2>/dev/null || echo 0)"
+    if [ "$left" -gt 0 ]; then
+      echo $((left - 1)) > "$FAKE_LOG.listed"
+      echo db-id
+    fi
+    exit 0 ;;
   *" ps -q app "*) echo app-id; exit 0 ;;
   *" inspect -f "*) echo 'healthy 0'; exit 0 ;;
   *" run "*"tar -tvf"*) cat >/dev/null; echo '10 1'; exit 0 ;;
@@ -56,6 +68,14 @@ case " $* " in
 esac
 echo "$*" >> "$FAKE_LOG"
 case " $* " in
+  *" stop app "*) : > "$FAKE_LOG.stopped" ;;
+  *" stop db "*) echo "\${FAKE_LISTED:-0}" > "$FAKE_LOG.listed" ;;
+  *" up -d "*)
+    if [ "$(cat "$FAKE_LOG.listed" 2>/dev/null || echo 0)" -gt 0 ]; then
+      echo 'dependency failed to start: container db exited (0)' |
+        tee -a "$FAKE_LOG" >&2
+      exit 1
+    fi ;;
   *" exec -T db pg_restore "* | *" run --rm -i "*) cat >/dev/null ;;
   *" keys status "*)
     if [ -n "$FAKE_OTHER_KEY" ]; then
@@ -206,8 +226,8 @@ describe("restore.sh, before it touches anything", () => {
   }
 });
 
-/** What an in-place restore is asked with, and what it did, in order. */
-async function inPlace(given, env = {}) {
+/** What a restore is asked with, and what it did, in order. */
+async function restored(given, env = {}) {
   const { dir, backup, bin, log, envFile } = await prepared({ names: WHOLE });
   try {
     const ended = await exec(
@@ -241,7 +261,7 @@ describe("restore.sh --in-place", () => {
   ];
   for (const [where, given] of orders) {
     it(`replaces the data once the key is proved, asked ${where}`, async () => {
-      const { code, stdout, calls } = await inPlace(given);
+      const { code, stdout, calls } = await restored(given);
       assert.equal(code, 0);
       assert.match(stdout, /Restored from .*, in place\./);
       const sealed = at(calls, "--data-only");
@@ -255,7 +275,7 @@ describe("restore.sh --in-place", () => {
     });
 
     it(`changes nothing under a key that does not open the backup, asked ${where}`, async () => {
-      const { code, stderr, calls } = await inPlace(given, {
+      const { code, stderr, calls } = await restored(given, {
         FAKE_OTHER_KEY: "yes",
       });
       assert.equal(code, 3);
@@ -266,6 +286,40 @@ describe("restore.sh --in-place", () => {
       assert.equal(at(calls, "--set=name=sheets"), -1);
     });
   }
+});
+
+describe("restore.sh, once the data is in place", () => {
+  for (const [how, given] of [
+    ["beside what was there", (backup) => [backup]],
+    ["in place", (backup) => ["--in-place", backup]],
+  ]) {
+    it(`starts a database still listed as running, restored ${how}`, async () => {
+      const { code, stdout, stderr, calls } = await restored(given, {
+        FAKE_LISTED: "3",
+      });
+      assert.equal(code, 0, stderr);
+      assert.match(stdout, /Restored from /);
+      const stopped = at(calls, " stop db");
+      assert.ok(stopped >= 0);
+      assert.ok(calls.slice(stopped).some((call) => call.includes(" up -d")));
+    });
+  }
+
+  it("starts what ran before, still listed as running, when it puts it back", async () => {
+    const { code, stderr, calls } = await restored((backup) => [backup], {
+      FAKE_APP_RUNS: "yes",
+      FAKE_LISTED: "3",
+      RESTORE_START_SECONDS: "0",
+    });
+    assert.equal(code, 1);
+    assert.match(stderr, /the instance holds what it held before/);
+    assert.equal(calls.filter((call) => call.includes(" stop db")).length, 2);
+    assert.equal(at(calls, "failed to start"), -1);
+    assert.match(
+      calls.findLast((call) => call.includes(" up -d")),
+      / app/,
+    );
+  });
 });
 
 describe("restore.sh, asked wrongly", () => {
