@@ -649,7 +649,7 @@
     "owner, by session": {
       "live": "subscribed",
       "table in trash": "subscribed",
-      "base in trash": "subscribed",
+      "base in trash": "refused",
       "names nothing": "refused"
     },
     "owner, by token": {

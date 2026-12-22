@@ -210,9 +210,50 @@ export async function assertNotInMaintenance(
 }
 
 /**
+ * Of these ids, the bases outside the trash, each with its tables outside
+ * the trash. A base's channel opens to a role on it or on one of those
+ * tables, as a base is reached (`basesReached`): one in the trash says
+ * nothing to anyone, as its pages do not.
+ */
+async function liveBasesAmong(
+  db: Database,
+  ids: readonly string[],
+): Promise<Map<string, string[]>> {
+  const bases = new Map<string, string[]>();
+  if (ids.length === 0) return bases;
+  const rows = await db
+    .selectFrom("bases as b")
+    .leftJoin("dataTables as t", (join) =>
+      join.onRef("t.baseId", "=", "b.id").on(liveTable("t")),
+    )
+    .select(["b.id as baseId", "t.id as tableId"])
+    .where("b.id", "in", [...ids])
+    .where(liveBase("b"))
+    .execute();
+  for (const { baseId, tableId } of rows) {
+    const tables = bases.get(baseId) ?? [];
+    if (tableId !== null) tables.push(tableId);
+    bases.set(baseId, tables);
+  }
+  return bases;
+}
+
+function opensBase(
+  bindings: readonly Binding[],
+  baseId: string,
+  tables: readonly string[] | undefined,
+): boolean {
+  if (tables === undefined) return false;
+  return (
+    roleFor(bindings, "base", baseId) !== null ||
+    tables.some((id) => roleFor(bindings, "table", id) !== null)
+  );
+}
+
+/**
  * Socket channels are table ids (rows) or base ids (catalog changes). A
  * table uses its effective role; a base admits anyone with a role on it or
- * on one of its tables.
+ * on one of its tables (`liveBasesAmong`).
  */
 export async function authorizeGrid(
   db: Database,
@@ -264,17 +305,9 @@ export async function authorizeGrid(
   if (permission !== "rows.read") {
     return "denied";
   }
-  if (roleFor(bindings, "base", channel)) {
-    return "ok";
-  }
-  const inBase = await db
-    .selectFrom("dataTables")
-    .select("id")
-    .where("baseId", "=", channel)
-    .execute();
-  return inBase.some((row) => roleFor(bindings, "table", row.id))
-    ? "ok"
-    : "denied";
+  const baseId = channel.toLowerCase();
+  const bases = await liveBasesAmong(db, [baseId]);
+  return opensBase(bindings, baseId, bases.get(baseId)) ? "ok" : "denied";
 }
 
 /**
@@ -366,7 +399,7 @@ export async function gridChannelRights(
       ),
     ),
   ];
-  const [accounts, held, tables, inBases] = await Promise.all([
+  const [accounts, held, tables, liveBases] = await Promise.all([
     db
       .selectFrom("users")
       .select([
@@ -387,13 +420,7 @@ export async function gridChannelRights(
           .where(liveTable("t"))
           .where(liveBase("b"))
           .execute(),
-    channels.length === 0
-      ? Promise.resolve([])
-      : db
-          .selectFrom("dataTables")
-          .select(["id", "baseId"])
-          .where("baseId", "in", channels)
-          .execute(),
+    liveBasesAmong(db, channels),
   ]);
   if (accounts.length === 0) return answers;
   const [refused, open] = await Promise.all([
@@ -404,10 +431,6 @@ export async function gridChannelRights(
     ),
   ]);
   const baseOf = new Map(tables.map((table) => [table.id, table.baseId]));
-  const tablesOfBase = new Map<string, string[]>();
-  for (const { id, baseId } of inBases) {
-    tablesOfBase.set(baseId, [...(tablesOfBase.get(baseId) ?? []), id]);
-  }
   for (const account of accounts) {
     const heard = new Map<string, ChannelHearing>();
     answers.set(account.id, heard);
@@ -432,12 +455,7 @@ export async function gridChannelRights(
         );
         continue;
       }
-      if (
-        roleFor(own, "base", channel) ||
-        (tablesOfBase.get(channel) ?? []).some((id) =>
-          roleFor(own, "table", id),
-        )
-      ) {
+      if (opensBase(own, channel, liveBases.get(channel))) {
         heard.set(asked, "changes");
       }
     }
