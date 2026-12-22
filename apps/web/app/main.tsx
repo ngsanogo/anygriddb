@@ -2,6 +2,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { activateLocale, initialLocale } from "../lib/i18n";
+import { endEditsOnBack } from "../lib/edit-ends-on-back";
 import { startFirstPage } from "../lib/first-page";
 import { firstSessionRead, tableNamed } from "../lib/first-reads";
 import { showLoadFailure } from "../lib/load-failure";
@@ -16,6 +17,8 @@ import "./globals.css";
 
 // The press that follows a drag and drop reaches every control.
 watchPressAfterDrag(window);
+// What is being typed is kept when one goes back.
+endEditsOnBack(router.history, document);
 
 // A piece of the app that fails to load: a tab opened before an update is
 // reloaded once to get the new page, and one whose server is away keeps the

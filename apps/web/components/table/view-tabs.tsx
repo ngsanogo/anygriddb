@@ -92,6 +92,8 @@ export function ViewTabs(props: {
   /** An earlier version says what it did of every field. */
   seesEveryField: boolean;
   activeId: string | undefined;
+  /** The row open beside the view: it stays open beside another. */
+  rowId: string | undefined;
   role: Grant | null;
   userCanEditView: (view: ViewItem) => boolean;
   onChanged: () => Promise<unknown>;
@@ -200,6 +202,7 @@ export function ViewTabs(props: {
                 tableId: props.tableId,
                 viewId: view.id,
               }}
+              search={props.rowId ? { row: props.rowId } : {}}
               className="flex items-center gap-1.5 py-2"
             >
               <Icon className="h-3.5 w-3.5" aria-hidden />

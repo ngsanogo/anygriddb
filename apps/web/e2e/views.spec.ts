@@ -749,8 +749,6 @@ test.describe("a chart with nothing to draw", () => {
 // What failed to be read while the server was away is read once it is back,
 // by itself: the page waited for "Try again", its connection long restored.
 test.describe("a page read while the server is away", () => {
-  test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.102" } });
-
   test("is read once it is back", async ({ page }) => {
     await signUpWithTable(page, "Reed Again");
     let away = false;
@@ -791,11 +789,8 @@ test.describe("a page read while the server is away", () => {
 // Each view keeps its place in the tab, as each sheet of a workbook does:
 // another view opens at its own top, and one comes back to the same rows and
 // the same cell, by the browser's button, after a search, or once the page
-// is drawn again. It makes an account, so it takes a client address of its
-// own.
+// is drawn again.
 test.describe("the place kept in a view", () => {
-  test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.103" } });
-
   test("is found again, whichever way one comes back", async ({ page }) => {
     await signUpWithTable(page, "Placed Reader");
     const tableId = tableIdOf(page);
@@ -882,6 +877,94 @@ test.describe("the place kept in a view", () => {
     await isThere();
     await page.reload();
     await isThere();
+  });
+});
+
+// The row's panel is one step from its table: the browser's button closes it,
+// where it covers a phone's whole screen too, and never leaves the table for
+// it. Whatever rows it showed in turn, one step is all it adds.
+test.describe("the row's panel and the browser's buttons", () => {
+  test("is closed by Back, and opened again by Forward or by its address", async ({
+    page,
+  }) => {
+    await signUpWithTable(page, "Stella Step");
+    const tableId = tableIdOf(page);
+    await send(page, "rows.insertMany", {
+      tableId,
+      rows: ["Alpha", "Bravo", "Charlie"].map((name) => ({ name })),
+    });
+    // Come to from the base's page, which one more step back leads to.
+    const table = new URL(page.url()).pathname;
+    const base = table.replace(/\/t\/.*$/, "");
+    await page.goto(base);
+    // Named twice there once it has been opened: among the last ones, too.
+    await page
+      .getByRole("main")
+      .locator(`a[href^="${base}/t/"]`)
+      .first()
+      .click();
+    const panel = page.getByLabel("Row details");
+    const title = (name: string) => panel.getByRole("heading", { name });
+    const names = page.locator('[role="gridcell"][data-column="name"]');
+    await expect(names).toHaveText(["Alpha", "Bravo", "Charlie"]);
+
+    await page
+      .getByRole("button", { name: /^Expand row/ })
+      .first()
+      .click();
+    await expect(title("Alpha")).toBeVisible();
+    for (const next of ["Bravo", "Charlie"]) {
+      await panel.getByRole("button", { name: "Next row" }).click();
+      await expect(title(next)).toBeVisible();
+    }
+    // Beside another view, it stays open.
+    await send(page, "catalog.createView", {
+      tableId,
+      name: "Beside",
+      viewType: "gallery",
+      config: {},
+    });
+    await expect(page).toHaveURL(/\?row=/);
+    await page.goBack();
+    await expect(panel).toHaveCount(0);
+    await expect(names).toHaveText(["Alpha", "Bravo", "Charlie"]);
+    await page.goForward();
+    await expect(title("Charlie")).toBeVisible();
+    await page.reload();
+    await expect(title("Charlie")).toBeVisible();
+    await page.getByRole("link", { name: "Beside" }).click();
+    await expect(names).toHaveCount(0);
+    await expect(title("Charlie")).toBeVisible();
+    await page.goBack();
+    await expect(names).toHaveCount(3);
+    // Closed by its button after a reload, it still leaves no step behind.
+    await panel.getByRole("button", { name: "Close" }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`${table}$`));
+
+    // On a phone it covers the table. What was being typed in it is saved as
+    // one goes back, as it is by its button.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const card = (name: string) =>
+      page.getByRole("main").getByRole("button", { name });
+    await card("Bravo").click();
+    await expect(title("Bravo")).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await panel.getByRole("button", { name: "Edit Name" }).click();
+    await panel.getByRole("textbox", { name: "Name" }).fill("Bravissimo");
+    await page.goBack();
+    await expect(panel).toHaveCount(0);
+    await expect(card("Bravissimo")).toBeVisible();
+
+    // A cell of the grid too, when one leaves the table; and no step is left
+    // of the rows opened: this one leaves it.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await names.nth(2).dblclick();
+    await page.getByRole("textbox", { name: "Name" }).fill("Carlotta");
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${base}$`));
+    await page.goForward();
+    await expect(names).toHaveText(["Alpha", "Bravissimo", "Carlotta"]);
   });
 });
 

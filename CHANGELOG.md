@@ -49,6 +49,15 @@ first.
   chosen: it opens at its own top. And a search made far down a table
   showed the end of what it found: it shows the first row, and clearing it
   leads back to where one was.
+- **Back closes the row's panel** instead of leaving the table, on a phone
+  above all, where the panel covers the whole screen. The address now names
+  the row that is open: the page drawn again opens it, and the address
+  copied leads to it. Going from row to row adds no step to the browser's
+  history, and closing the panel leaves none behind.
+- **What is being typed is kept when one goes back:** a cell, or a field of
+  the row's panel, still open when the browser's Back or Forward was
+  pressed lost its text without a word. It is saved, as it is by a click
+  elsewhere.
 
 ## 0.31.4 - 2026-12-22
 
