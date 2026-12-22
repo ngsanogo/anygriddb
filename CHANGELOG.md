@@ -8,17 +8,6 @@ first.
 
 ## Unreleased
 
-### Fixed
-
-- **A comment shows the people it mentions by name while it is written.**
-  Once someone was chosen after `@`, the field held their name between
-  brackets and the identifier of their account; it now reads `@Name`, as
-  the comment does once sent. What is typed right after choosing them
-  follows the name, where its first letters could land further on. A
-  letter erased in a name takes the whole mention away, rather than leave
-  a name that tells nobody. Comments keep the form they had, in the API
-  too.
-
 ## 0.31.4 - 2026-12-22
 
 **Nothing to do before upgrading.** This release holds all of 0.31.3,
