@@ -8,43 +8,6 @@ first.
 
 ## Unreleased
 
-### Fixed
-
-- **A row opened by its link shows what is changed in it.** Opened from a
-  mail, a notification, or the search, a row that the view had not read
-  (too far down, or left out by its filter) kept the values it had on
-  opening: a change made there was saved, and the panel went on showing
-  the old value, so that the next change to that field was refused as
-  written over someone else's. It now follows every change, one's own and
-  others', as the rows of the view do, and stays open while a search or
-  another view is being read.
-- **A row deleted while someone has it open says so.** The panel said the
-  row "could not be opened", and the comment or the field being written
-  was lost. It now says that the row was deleted, or is no longer shared,
-  and gives back what was typed; the row put back from the trash opens
-  again with its comment.
-- **What others say on a row shows at once.** With a row open, a comment
-  someone else wrote, changed, resolved or deleted was seen only once the
-  row was opened again, and the grid's count of comments followed late.
-  Both now follow as cells do. A reader kept to some rows learns nothing
-  of the others: the message names the table and no row, and each page
-  reads again with its own rights.
-- **A restore in place says what it left.** When the restore script, run
-  with `--in-place`, had replaced all the data and only the start failed
-  after it, it said the data was partly replaced. It now says that the
-  data is the backup's, whole, and how to start AnyGridDB on it.
-- **A base's members: each list of roles says whose it is.** A screen
-  reader heard "Role" for every one of them; it now hears the person's
-  name.
-- **A comment shows the people it mentions by name while it is written.**
-  Once someone was chosen after `@`, the field held their name between
-  brackets and the identifier of their account; it now reads `@Name`, as
-  the comment does once sent. What is typed right after choosing them
-  follows the name, where its first letters could land further on. A
-  letter erased in a name takes the whole mention away, rather than leave
-  a name that tells nobody. Comments keep the form they had, in the API
-  too.
-
 ## 0.31.4 - 2026-12-22
 
 **Nothing to do before upgrading.** This release holds all of 0.31.3,
