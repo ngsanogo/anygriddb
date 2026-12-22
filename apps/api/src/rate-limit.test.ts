@@ -19,7 +19,6 @@ describe("rateBucket", () => {
     expect(
       rateBucket("POST", "/trpc/session.current,auth.totp.verify?batch=1"),
     ).toBe("auth");
-    expect(rateBucket("POST", "/trpc/rows.sign")).toBe("auth");
     for (const procedure of [
       "auth.changePassword",
       "auth.requestPasswordReset",

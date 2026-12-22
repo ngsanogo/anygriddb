@@ -73,9 +73,13 @@ describe("a row's marks beside its fields", () => {
     });
     await owner.call().rows.setStatus({ tableId, rowId, status: "submitted" });
     await owner.call().rows.setStatus({ tableId, rowId, status: "locked" });
-    await owner
-      .call()
-      .rows.sign({ tableId, rowId, meaning: "Approved", password: PASSWORD });
+    await owner.call().rows.transition({
+      tableId,
+      rowId,
+      transitionKey: "sign",
+      meaning: "Approved",
+      password: PASSWORD,
+    });
     const after = await owner.call().rows.read({ tableId, limit: 10 });
     expect(after.rows[0]?.signature).toBe("Ada");
     expect(after.rows[0]?.drift).toBe("north");

@@ -27,7 +27,6 @@ import {
   rowsReadInputSchema,
   setLinksInputSchema,
   setStatusInputSchema,
-  signRowInputSchema,
   transitionRowInputSchema,
   trashInputSchema,
   updateCommentInputSchema,
@@ -106,7 +105,6 @@ import {
   moveRows,
   replaceLinks,
   restoreRows,
-  signRowAs,
   transitionRowAs,
   updateRows,
   type RowScope,
@@ -692,20 +690,6 @@ export const rowsRouter = t.router({
           input,
           { source: "web" },
         );
-      }),
-    ),
-  sign: asking({ asks: ["rows.transition"] })
-    .input(signRowInputSchema)
-    .mutation(({ ctx, input }) =>
-      handle(ctx, async () => {
-        const access = await guardTable(ctx, input.tableId, "rows.transition");
-        await signRowAs(
-          serviceDeps(ctx),
-          { ...(await scopeOf(ctx, access)), role: access.role },
-          input,
-          { source: "web" },
-        );
-        return { ok: true as const };
       }),
     ),
   revert: asking({ asks: ["rows.write"] })
