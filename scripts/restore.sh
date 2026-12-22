@@ -373,6 +373,9 @@ finish() {
     in-place)
       echo "The restore in place failed. AnyGridDB is left stopped, its data partly replaced: restore a sound backup." >&2
       ;;
+    in-place-whole)
+      echo "The data is the backup's, whole, but AnyGridDB did not start on it. Read what its services say (docker compose logs), then start it with: docker compose up -d" >&2
+      ;;
   esac
   exit "$status"
 }
@@ -576,6 +579,7 @@ SQL
     read_back "$backup/${volume}.tar.gz" |
       in_volume "$volume" 'find /volume -mindepth 1 -delete && tar -C /volume -xzf -'
   done
+  stage=in-place-whole
   stop_services db >/dev/null
   say "Starting AnyGridDB"
   "${compose[@]}" up -d

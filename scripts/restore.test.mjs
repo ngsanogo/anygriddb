@@ -76,6 +76,7 @@ case " $* " in
         tee -a "$FAKE_LOG" >&2
       exit 1
     fi ;;
+  *" run --rm -i "*"_\${FAKE_BAD_VOLUME:-none}:"*"-mindepth 1 -delete"*) cat >/dev/null; exit 1 ;;
   *" exec -T db pg_restore "* | *" run --rm -i "*) cat >/dev/null ;;
   *" keys status "*)
     if [ -n "$FAKE_OTHER_KEY" ]; then
@@ -304,6 +305,26 @@ describe("restore.sh, once the data is in place", () => {
       assert.ok(calls.slice(stopped).some((call) => call.includes(" up -d")));
     });
   }
+
+  it("says the data is whole when only the start failed, restored in place", async () => {
+    const { code, stderr } = await restored(
+      (backup) => ["--in-place", backup],
+      { RESTORE_START_SECONDS: "0" },
+    );
+    assert.equal(code, 1);
+    assert.match(stderr, /The data is the backup's, whole/);
+    assert.doesNotMatch(stderr, /partly replaced/);
+  });
+
+  it("says the data is partly replaced when its files stopped midway", async () => {
+    const { code, stderr } = await restored(
+      (backup) => ["--in-place", backup],
+      { FAKE_BAD_VOLUME: "tls_data" },
+    );
+    assert.equal(code, 1);
+    assert.match(stderr, /partly replaced: restore a sound backup/);
+    assert.doesNotMatch(stderr, /whole/);
+  });
 
   it("starts what ran before, still listed as running, when it puts it back", async () => {
     const { code, stderr, calls } = await restored((backup) => [backup], {

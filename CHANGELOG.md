@@ -8,6 +8,13 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **A restore in place says what it left.** When the restore script, run
+  with `--in-place`, had replaced all the data and only the start failed
+  after it, it said the data was partly replaced. It now says that the
+  data is the backup's, whole, and how to start AnyGridDB on it.
+
 ## 0.31.4 - 2026-12-22
 
 **Nothing to do before upgrading.** This release holds all of 0.31.3,
