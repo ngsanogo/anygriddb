@@ -15,12 +15,27 @@ test("the API page lists and creates rows with the reader's session", async ({
 }) => {
   const blocked = watchPolicy(page);
   await signUpWithTable(page, "Api User");
-  const baseId = /\/b\/([^/]+)/.exec(page.url())?.[1] ?? "";
+  const [, baseId = "", tableId = ""] =
+    /\/b\/([^/]+)\/t\/([0-9a-f-]+)/.exec(page.url()) ?? [];
+  // A field of unique values, by which another system's rows are found.
+  const added = await page.request.post("/trpc/catalog.addColumn", {
+    data: {
+      tableId,
+      name: "code",
+      label: "Code",
+      fieldType: "text",
+      unique: true,
+    },
+  });
+  expect(added.ok(), await added.text()).toBe(true);
   await page.goto(`/b/${baseId}/api`);
   await page.getByRole("heading", { name: "Read rows" }).waitFor();
   // A text field's example is in the reader's language.
   await expect(
     page.getByRole("cell", { name: '"Some text"', exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/records\/by-key" .*"key":"code"/s),
   ).toBeVisible();
   // The examples wider than the page scroll by keyboard too.
   expect(await accessibilityViolations(page)).toEqual([]);
@@ -38,6 +53,26 @@ test("the API page lists and creates rows with the reader's session", async ({
   await page.getByLabel("Operation").selectOption("list");
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(answer).toContainText('"Acme"');
+
+  // Sent twice, a row found by its code is made once, then changed.
+  await page.getByLabel("Operation").selectOption("save");
+  for (const [name, created] of [
+    ["Bolt", true],
+    ["Bolt, long", false],
+  ] as const) {
+    await page.getByLabel("Body").fill(
+      JSON.stringify({
+        key: "code",
+        records: [{ fields: { code: "B-1", name } }],
+      }),
+    );
+    await page.getByRole("button", { name: "Submit" }).click();
+    await expect(answer).toContainText(`"created": ${created}`);
+  }
+  await page.getByLabel("Operation").selectOption("list");
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(answer).toContainText('"Bolt, long"');
+  await expect(answer).toContainText('"total": 2');
 
   // The arrows walk the tabs, and the one reached takes the keyboard.
   await page.getByRole("tab", { name: "Try it" }).press("ArrowRight");

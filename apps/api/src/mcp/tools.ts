@@ -17,6 +17,8 @@ import {
   type Operation,
   type PublicApiDeps,
   recordQuerySchema,
+  saveBodySchema,
+  saveRecords,
   transitionBodySchema,
   transitionRecord,
   updateRecords,
@@ -228,6 +230,26 @@ export function registerPublicApiTools(
     async ({ tableId, reason, ...body }) =>
       run("updateRecords", (actor) =>
         updateRecords(deps, actor, tableId, body, reason),
+      ),
+  );
+
+  server.registerTool(
+    "save_records",
+    {
+      title: "Create or update records by a key field",
+      description:
+        "Up to 100 records, each {fields: {name: value}}, matched on key: a field that keeps each value once (unique in list_tables). A record whose key value a record already holds changes that one, its other fields kept; any other is created. All are written, or none. Answers each record's id, and created.",
+      inputSchema: writeRecordsSchema(saveBodySchema.shape),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ tableId, reason, ...body }) =>
+      run("saveRecords", (actor) =>
+        saveRecords(deps, actor, tableId, body, reason),
       ),
   );
 

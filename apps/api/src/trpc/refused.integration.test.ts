@@ -666,6 +666,12 @@ describe("every way in refuses whom its declared permission is missing", () => {
           },
         ],
         [
+          "saveRecords",
+          "POST",
+          `${records}/by-key`,
+          { key: "ref", records: [{ fields: { ref: "F" } }] },
+        ],
+        [
           "transitionRecord",
           "POST",
           `${records}/${world.rowId}/transition`,
@@ -698,6 +704,14 @@ describe("every way in refuses whom its declared permission is missing", () => {
           {
             tableId: world.tableId,
             records: [{ id: world.rowId, fields: { ref: "E" } }],
+          },
+        ],
+        saveRecords: [
+          "save_records",
+          {
+            tableId: world.tableId,
+            key: "ref",
+            records: [{ fields: { ref: "F" } }],
           },
         ],
         transitionRecord: [
@@ -763,7 +777,7 @@ describe("every way in refuses whom its declared permission is missing", () => {
         }
       }
       expect(missed).toEqual([]);
-      expect(walked).toBe(10);
+      expect(walked).toBe(12);
     } finally {
       await app.close();
     }

@@ -50,6 +50,7 @@ import {
   deleteRows,
   loadRowScope,
   transitionRowAs,
+  saveRowsByKey,
   updateRows,
   type RowScope,
   type RowServiceDeps,
@@ -118,6 +119,14 @@ export const updateBodySchema = z
   .strict();
 
 /**
+ * The body of a write by key: the field the records are matched on, named
+ * as their fields are, and records that each give it a value.
+ */
+export const saveBodySchema = createBodySchema
+  .extend({ key: z.string().min(1).max(100) })
+  .strict();
+
+/**
  * Where a write comes from when a person did not send it to the API
  * themselves: an automation's script, named on the trail as the
  * automation's other writes are.
@@ -167,6 +176,7 @@ export const OPERATION_ASKS = {
   getRecord: { asks: ["rows.read"], also: ["data.export"] },
   createRecords: { asks: ["rows.read", "rows.write"] },
   updateRecords: { asks: ["rows.read", "rows.write"] },
+  saveRecords: { asks: ["rows.read", "rows.write"] },
   transitionRecord: { asks: ["rows.read", "rows.transition"] },
   deleteRecords: { asks: ["rows.read", "rows.delete"] },
 } as const satisfies Record<string, Declaration>;
@@ -535,6 +545,8 @@ export async function listTables(
         primary: column.isPrimary,
         /** A new record fills it; a change never empties it. */
         required: column.required,
+        /** It keeps each value once: records may be matched on it. */
+        unique: column.isUnique,
         readOnly: !takesWrites(column, writes),
         config: column.config,
       })),
@@ -890,6 +902,39 @@ export async function updateRecords(
   });
   await updateRows(serviceDeps(deps), scope, updates, meta);
   return { records: updates.map((update) => ({ id: update.rowId })) };
+}
+
+/**
+ * Changes the record that holds each value of the key field, and creates
+ * one for a value none holds: all of them, or none.
+ */
+export async function saveRecords(
+  deps: PublicApiDeps,
+  actor: Actor,
+  tableId: string,
+  bodyInput: unknown,
+  reason?: string,
+) {
+  const body = saveBodySchema.safeParse(bodyInput);
+  if (!body.success) throw invalidInputFromZod(body.error, "invalid_body");
+  const table = await tableFor(deps, actor, tableId, "rows.write");
+  const scope = await scopeFor(deps, actor, table);
+  const { fromKey } = keyMap(scope.engine, body.data.fieldKey ?? "name");
+  const key = fromKey.get(body.data.key);
+  if (!key) throw new AppError("unknown_column", body.data.key);
+  const prepared = await prepareWrites(deps, scope.engine, table, body.data);
+  const rows = prepared.map((record) => ({
+    values: record.values,
+    links: record.links.map((link) => ({
+      column: link.column,
+      targetIds: link.ids,
+    })),
+  }));
+  const records = await saveRowsByKey(serviceDeps(deps), scope, key, rows, {
+    reason,
+    source: "api",
+  });
+  return { records };
 }
 
 /** A step of a record's circuit, as the API and MCP take it. */

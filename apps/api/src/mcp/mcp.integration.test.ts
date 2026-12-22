@@ -170,6 +170,12 @@ describe("the MCP server", () => {
         idempotentHint: true,
         openWorldHint: false,
       },
+      save_records: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       transition_record: {
         readOnlyHint: false,
         destructiveHint: false,

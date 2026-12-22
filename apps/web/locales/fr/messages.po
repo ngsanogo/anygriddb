@@ -4302,6 +4302,10 @@ msgstr "Corps"
 msgid "Body (an id per row)"
 msgstr "Corps (un id par ligne)"
 
+#: components/settings/api-console.tsx
+msgid "Body (key: a field of unique values)"
+msgstr "Corps (key : un champ à valeurs uniques)"
+
 #: components/table/format-rules-editor.tsx
 msgid "Bold"
 msgstr "Gras"
@@ -5532,6 +5536,10 @@ msgstr "Créez-en un pour y placer métriques et graphiques."
 #: components/settings/api-docs.tsx
 msgid "Create or update"
 msgstr "Créer ou modifier"
+
+#: components/settings/api-console.tsx
+msgid "Create or update rows by a key (POST)"
+msgstr "Créer ou modifier des lignes par une clé (POST)"
 
 #: components/settings/api-console.tsx
 msgid "Create rows (POST)"
@@ -13568,6 +13576,10 @@ msgstr "Des lignes sont datées après l’horloge de la source : chacune est s
 msgid "Rows are deleted"
 msgstr "Lignes supprimables"
 
+#: lib/errors.ts
+msgid "Rows are matched on a field of unique values only"
+msgstr "Les lignes ne se retrouvent que par un champ à valeurs uniques"
+
 #: components/table/circuit-editor.tsx
 msgid "Rows change"
 msgstr "Lignes modifiables"
@@ -17962,6 +17974,10 @@ msgstr "À faire"
 #: components/admin/integrations-tab.tsx
 msgid "To give the provider"
 msgstr "À donner au fournisseur"
+
+#: components/settings/api-docs.tsx
+msgid "To keep a table in step with another system, POST to records/by-key and name in key a field of unique values: the row that holds each value is changed, and one is created where none does. Every row is written, or none is."
+msgstr "Pour tenir une table à jour depuis un autre système, envoyez un POST à records/by-key et nommez dans key un champ à valeurs uniques : la ligne qui contient chaque valeur est modifiée, et une ligne est créée quand aucune ne la contient. Toutes les lignes sont écrites, ou aucune."
 
 #: components/views/list-view.tsx
 msgid "To nest rows under one another, add a link to a row of this table."

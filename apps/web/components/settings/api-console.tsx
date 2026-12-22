@@ -9,7 +9,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { RuledSection } from "../shell/notebook-page";
 
-type ApiMethod = "list" | "get" | "create" | "update" | "delete";
+type ApiMethod = "list" | "get" | "create" | "update" | "save" | "delete";
 
 /** The request a method makes on a table: verb, path with its query, body. */
 export function apiRequest(
@@ -31,6 +31,8 @@ export function apiRequest(
       return { verb: "POST", path: records, body: input.body };
     case "update":
       return { verb: "PATCH", path: records, body: input.body };
+    case "save":
+      return { verb: "POST", path: `${records}/by-key`, body: input.body };
     case "delete":
       return {
         verb: "DELETE",
@@ -60,7 +62,13 @@ export function ApiConsole(props: {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [busy, setBusy] = useState(false);
   const request = apiRequest(props.tableId, method, { query, recordId, body });
-  const writes = method === "create" || method === "update";
+  const bodyLabel = {
+    create: t`Body`,
+    update: t`Body (an id per row)`,
+    save: t`Body (key: a field of unique values)`,
+  };
+  const written =
+    method in bodyLabel ? (method as keyof typeof bodyLabel) : null;
 
   async function send() {
     setBusy(true);
@@ -112,6 +120,7 @@ export function ApiConsole(props: {
             <option value="get">{t`Read a row (GET)`}</option>
             <option value="create">{t`Create rows (POST)`}</option>
             <option value="update">{t`Update rows (PATCH)`}</option>
+            <option value="save">{t`Create or update rows by a key (POST)`}</option>
             <option value="delete">{t`Delete rows (DELETE)`}</option>
           </Select>
         </div>
@@ -150,11 +159,9 @@ export function ApiConsole(props: {
           {t`Submit`}
         </Button>
       </div>
-      {writes ? (
+      {written ? (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="api-body">
-            {method === "update" ? t`Body (an id per row)` : t`Body`}
-          </Label>
+          <Label htmlFor="api-body">{bodyLabel[written]}</Label>
           <Textarea
             id="api-body"
             className="min-h-32 font-mono text-xs"

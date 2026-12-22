@@ -20,6 +20,7 @@ import {
   buildReadStatus,
   buildReadStatuses,
   buildLockForRowWrite,
+  buildMatchKeys,
   buildReadFileHolders,
   buildReadHeldCells,
   buildRestoreRow,
@@ -30,6 +31,7 @@ import {
   buildUpdate,
   cellText,
   type CellValue,
+  eachRecord,
   type EngineCatalog,
   isTimeZone,
   isWritableType,
@@ -1400,6 +1402,25 @@ async function holdFieldTypes(
   }
 }
 
+/** Writes new rows in the caller's transaction, and answers their ids. */
+async function insertIn(
+  tx: AuditTx,
+  input: Parameters<typeof buildInserts>[0],
+): Promise<string[]> {
+  const ids: string[] = [];
+  // Rows that set the same fields go in one statement, not one each.
+  for (const { statement, rows: expected } of buildInserts(input)) {
+    const inserted = await runRows(tx, statement);
+    if (inserted.length !== expected) {
+      throw new AppError("no_row");
+    }
+    for (const row of inserted) {
+      ids.push(readId([row]));
+    }
+  }
+  return ids;
+}
+
 export async function insertRows(
   db: Database,
   engine: EngineCatalog,
@@ -1433,8 +1454,7 @@ export async function insertRows(
       (place
         ? await placesBeside(tx, context.physicalName, place, rows.length)
         : undefined);
-    // Rows that set the same fields go in one statement, not one each.
-    const statements = buildInserts({
+    const ids = await insertIn(tx, {
       table: context.physicalName,
       columns,
       rows,
@@ -1442,16 +1462,6 @@ export async function insertRows(
       seqs: kept?.seqs,
       stamps: kept?.stamps,
     });
-    const ids: string[] = [];
-    for (const { statement, rows: expected } of statements) {
-      const inserted = await runRows(tx, statement);
-      if (inserted.length !== expected) {
-        throw new AppError("no_row");
-      }
-      for (const row of inserted) {
-        ids.push(readId([row]));
-      }
-    }
     if (!context.deferRule) {
       await assertOwnRowsStayInRule(
         tx,
@@ -1462,6 +1472,34 @@ export async function insertRows(
     }
     await context.also?.(tx);
     return ids;
+  });
+}
+
+/**
+ * Locks every row whose values a batch changes, in one statement, then
+ * checks them in the order asked: the first one missing or locked refuses
+ * the write, and says which record of the batch it is.
+ */
+async function lockOpenRows(
+  tx: AuditTx,
+  context: { tableId: string; physicalName: string },
+  updates: ReadonlyArray<{ rowId: string; values: object }>,
+): Promise<void> {
+  const written = (update: { values: object }) =>
+    Object.keys(update.values).length > 0;
+  const statuses = await lockRows(
+    tx,
+    context.physicalName,
+    updates.filter(written).map((update) => update.rowId),
+  );
+  const closed = await closedStates(tx, context.tableId, { fields: [] });
+  eachRecord(updates, (update) => {
+    if (!written(update)) return;
+    const status = statuses.get(update.rowId.toLowerCase());
+    if (status === undefined) {
+      throw new AppError("no_row");
+    }
+    assertOpen(status, closed);
   });
 }
 
@@ -1510,21 +1548,7 @@ export async function updateRows(
       context,
       updates.flatMap((update) => Object.keys(update.values)),
     );
-    // Every row is locked first, in one statement, then checked in the
-    // order asked: the first one missing or locked refuses the write.
-    const statuses = await lockRows(
-      tx,
-      context.physicalName,
-      statements.map((item) => item.rowId),
-    );
-    const closed = await closedStates(tx, context.tableId, { fields: [] });
-    for (const item of statements) {
-      const status = statuses.get(item.rowId.toLowerCase());
-      if (status === undefined) {
-        throw new AppError("no_row");
-      }
-      assertOpen(status, closed);
-    }
+    await lockOpenRows(tx, context, updates);
     await assertStoredNow(tx, engine, context.physicalName, updates);
     await assertAsSeen(tx, engine, updates);
     for (const item of statements) {
@@ -1539,6 +1563,119 @@ export async function updateRows(
     await context.also?.(tx);
   });
   return statements.map((item) => item.rowId);
+}
+
+/** A field of unique values and what some records hold in it. */
+export type RowKeys = {
+  column: WriteColumn;
+  values: ReadonlyArray<string | number>;
+};
+
+/** What holds a value of a field of unique values, as its index compares. */
+export type KeyMatch = {
+  /** The row that holds it, or null. */
+  rowId: string | null;
+  /** The first value of the batch equal to it: itself, or it is given twice. */
+  first: number;
+};
+
+function readMatches(
+  rows: readonly Record<string, unknown>[],
+  count: number,
+): KeyMatch[] {
+  if (rows.length !== count) throw new AppError("no_row");
+  return rows.map((row) => ({
+    rowId: typeof row.id === "string" ? row.id : null,
+    first: Number(row.first) - 1,
+  }));
+}
+
+/** The row that holds each value, whoever may see it: the caller asks. */
+export async function matchKeys(
+  db: Database,
+  engine: EngineCatalog,
+  keys: RowKeys,
+): Promise<KeyMatch[]> {
+  const statement = buildMatchKeys({
+    table: engine.table.physicalName,
+    ...keys,
+  });
+  return readTransaction(db, engine, async (run) =>
+    readMatches(await run(statement), keys.values.length),
+  );
+}
+
+/**
+ * Changes some rows and adds others in one transaction: every one is
+ * written, or none is. `keys` says which rows hold which values, one line a
+ * record: with the rows to change locked, each value must still be held by
+ * the same row, and a value no row held by none, or nothing is written
+ * (`row_conflict`). A row added meanwhile with a value of these is refused
+ * by the field's index. `then` writes what goes with the rows, their links,
+ * before the writer's rules are asked of what the rows have become.
+ */
+export async function saveRows(
+  db: Database,
+  engine: EngineCatalog,
+  context: WriteContext,
+  save: {
+    keys: RowKeys & { label: string; matches: readonly KeyMatch[] };
+    updates: ReadonlyArray<{
+      rowId: string;
+      values: Readonly<Record<string, CellValue>>;
+    }>;
+    inserts: ReadonlyArray<Readonly<Record<string, CellValue>>>;
+    /** The fields the rows and their links write, on each side. */
+    fields: { updates: readonly string[]; inserts: readonly string[] };
+  },
+  then: (tx: AuditTx, inserted: readonly string[]) => Promise<void>,
+): Promise<string[]> {
+  const { keys, updates, inserts, fields } = save;
+  const columns = writeColumns(engine);
+  const changed = updates.filter(
+    (update) => Object.keys(update.values).length > 0,
+  );
+  const written = [...changed.map((update) => update.values), ...inserts];
+  await assertUserValues(db, context.baseId, columns, written);
+  return withAudit(db, auditContext(context), async (tx) => {
+    await holdFieldTypes(tx, engine, context, [
+      keys.column.name,
+      ...written.flatMap((values) => Object.keys(values)),
+    ]);
+    await lockOpenRows(tx, context, updates);
+    const statement = buildMatchKeys({ table: context.physicalName, ...keys });
+    const now = readMatches(await runRows(tx, statement), keys.values.length);
+    if (now.some((match, i) => match.rowId !== keys.matches[i]?.rowId)) {
+      throw new AppError("row_conflict", keys.label);
+    }
+    for (const { rowId, values } of changed) {
+      readId(
+        await runRows(
+          tx,
+          buildUpdate({
+            table: context.physicalName,
+            columns,
+            id: rowId,
+            values,
+          }),
+        ),
+      );
+    }
+    const ids = await insertIn(tx, {
+      table: context.physicalName,
+      columns,
+      rows: inserts,
+    });
+    await then(tx, ids);
+    await assertOwnRowsStayInRule(
+      tx,
+      engine,
+      updates.map((update) => update.rowId),
+      fields.updates,
+    );
+    await assertOwnRowsStayInRule(tx, engine, ids, fields.inserts);
+    return ids;
+  });
 }
 
 /**

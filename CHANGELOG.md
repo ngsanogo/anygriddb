@@ -10,6 +10,18 @@ first.
 
 ### Added
 
+- **The API creates or updates records by a key of yours.**
+  `POST /api/v1/tables/{table}/records/by-key` takes the name of a field
+  that keeps each value once and up to 100 records: the row that holds a
+  record's value is changed, its other fields kept, and one is created
+  where none does. The answer says which. Every record is written, or none
+  is, and two calls that bring the same new value make one row: a program
+  that keeps a table in step with another system no longer reads it first,
+  and may send a call again. The `save_records` tool does the same for an
+  assistant, the n8n node has "Create or Update", and the list of tables
+  says which fields are `unique` (ADR 0221). A batch refused for a sealed
+  row says which record it is (`record`), `PATCH` included, where it
+  answered `row_locked` and no more.
 - **A kanban opened by its link is a kanban.** Whoever opens a kanban's
   link sees its columns, one for each option of the field the view stacks
   by, each card in the column of its value, where the page was a list of

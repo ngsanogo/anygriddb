@@ -18,7 +18,8 @@ with no dependency:
   PKCE (S256), the client's secret in a Basic header.
 - **AnyGridDB**, the node: create, get, get many, update and delete the
   records of a table, chosen from lists of the bases and tables the token
-  reaches.
+  reaches. **Create or Update** finds the record by a field that keeps
+  each value once, and creates it when none holds the value.
 - **AnyGridDB Trigger**: starts a workflow when a webhook of the table
   delivers a change (a row created, updated, deleted, a status changed,
   rows imported).

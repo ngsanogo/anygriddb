@@ -51,6 +51,13 @@ class AnyGridDb {
               action: "Create a record",
             },
             {
+              name: "Create or Update",
+              value: "upsert",
+              description:
+                "Update the record that holds a key's value, or create it if none does (upsert)",
+              action: "Create or update a record",
+            },
+            {
               name: "Delete",
               value: "delete",
               description: "Delete a record",
@@ -102,12 +109,24 @@ class AnyGridDb {
         },
         RECORD_ID,
         {
+          displayName: "Key Field",
+          name: "keyField",
+          type: "string",
+          default: "",
+          required: true,
+          displayOptions: { show: { operation: ["upsert"] } },
+          description:
+            "The name of the field the record is found by, one that keeps each value once. Fields must give it a value.",
+        },
+        {
           displayName: "Fields",
           name: "fields",
           type: "json",
           default: "{}",
           required: true,
-          displayOptions: { show: { operation: ["create", "update"] } },
+          displayOptions: {
+            show: { operation: ["create", "update", "upsert"] },
+          },
           description:
             'Field names and their values, such as {"title": "Call back", "amount": 12}. An update changes these fields only.',
         },
@@ -186,7 +205,9 @@ class AnyGridDb {
           type: "collection",
           placeholder: "Add option",
           default: {},
-          displayOptions: { show: { operation: ["create", "update"] } },
+          displayOptions: {
+            show: { operation: ["create", "update", "upsert"] },
+          },
           options: [
             {
               displayName: "Typecast",
@@ -279,6 +300,13 @@ async function runOne(node, index) {
     });
     return await readBack(node, records, listOf(answer, "records"));
   }
+  if (operation === "upsert") {
+    const key = idParameter(node, "keyField", index);
+    const answer = await call(node, "POST", `${records}/by-key`, {
+      body: { key, records: [{ fields }], ...write },
+    });
+    return await readBack(node, records, listOf(answer, "records"));
+  }
   throw new Error(`Unknown operation: ${operation}`);
 }
 
@@ -333,11 +361,13 @@ async function call(node, method, path, extra = {}) {
   );
 }
 
+const PARAMETER_WORDS = { recordId: "record ID", keyField: "key field" };
+
 function idParameter(node, name, index) {
   const value = node.getNodeParameter(name, index);
   const text = typeof value === "string" ? value.trim() : "";
   if (text === "")
-    throw new Error(`Give the ${name === "recordId" ? "record ID" : name}.`);
+    throw new Error(`Give the ${PARAMETER_WORDS[name] ?? name}.`);
   return text;
 }
 

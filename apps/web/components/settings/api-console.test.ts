@@ -18,6 +18,11 @@ describe("apiRequest", () => {
       path: `/api/v1/tables/${TABLE}/records`,
       body: "{}",
     });
+    expect(apiRequest(TABLE, "save", input)).toEqual({
+      verb: "POST",
+      path: `/api/v1/tables/${TABLE}/records/by-key`,
+      body: "{}",
+    });
     expect(apiRequest(TABLE, "delete", input).path).toBe(
       `/api/v1/tables/${TABLE}/records?records=7`,
     );

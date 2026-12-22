@@ -11,6 +11,8 @@ export {
   presentRecord,
   recordIds,
   createBodySchema,
+  saveBodySchema,
+  saveRecords,
   transitionBodySchema,
   transitionRecord,
   updateBodySchema,
