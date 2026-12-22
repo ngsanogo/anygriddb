@@ -29,6 +29,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
 import { useErrorText } from "../../lib/errors";
+import { useNeeds } from "../../lib/form-needs";
 import { ENGINE_NAMES } from "../../lib/limits";
 import { useSession } from "../../lib/session";
 import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
@@ -36,6 +37,7 @@ import { ConfirmDialog, Refusal, useRefusal } from "../shell/dialogs";
 import { useLeaveGuard } from "../shell/leave-guard";
 import { LoadFailed } from "../shell/load-failed";
 import { EngineMark } from "./engine-mark";
+import { sourceNeeds } from "./source-needs";
 import { BackLink } from "../shell/back-link";
 
 type Source = RouterOutputs["admin"]["sources"]["list"][number];
@@ -106,6 +108,20 @@ export function SourcePage(props: { sourceId: string | null }) {
   );
 }
 
+/**
+ * What the form needs of one field, said under it. The form is taller
+ * than a window and its buttons are at its end: a sentence drawn above
+ * them is out of sight once the keyboard is on the field to fill.
+ */
+function Wanted(props: { of: string; needs: ReturnType<typeof useNeeds> }) {
+  if (!props.needs.invalid(props.of)) return null;
+  return (
+    <p id={`${props.of}-wanted`} role="alert" className="text-xs text-danger">
+      {props.needs.said}
+    </p>
+  );
+}
+
 function SourceForm(props: {
   source: Source | undefined;
   onClose: () => void;
@@ -113,6 +129,7 @@ function SourceForm(props: {
 }) {
   const { t } = useLingui();
   const refusal = useRefusal();
+  const needs = useNeeds();
   const errorText = useErrorText();
   const existing = props.source;
   const [engine, setEngine] = useState<SourceEngine>(
@@ -217,8 +234,14 @@ function SourceForm(props: {
   const [kept] = useState(shown);
   const leave = useLeaveGuard(shown !== kept);
 
+  /**
+   * A test or a save, once the form holds what both need: said under the
+   * field to fill, which takes the keyboard, where two greyed buttons said
+   * nothing of which one was wanting.
+   */
   async function run(action: () => Promise<void>) {
     refusal.clear();
+    if (!needs.met(wanted())) return;
     setBusy(true);
     try {
       await action();
@@ -258,25 +281,53 @@ function SourceForm(props: {
     });
   }
 
-  const complete =
-    name.trim() &&
-    database.trim() &&
-    host.trim() &&
-    username.trim() &&
-    (password || (existing && !retype)) &&
-    (replicaPassword || !retypeReplica);
   const databaseField = sourceDatabaseField(engine);
+  const passwordKept = existing !== undefined && !retype;
+  /** What describes a field: what the form needs of it, then its own help. */
+  function described(field: string, help?: string | false) {
+    const wanted = needs.invalid(field) ? `${field}-wanted` : null;
+    return [wanted, help].filter(Boolean).join(" ") || undefined;
+  }
+  function wanted() {
+    return sourceNeeds({
+      name,
+      database,
+      host,
+      username,
+      password,
+      passwordKept,
+      replicaPassword,
+      replicaPasswordAsked: retypeReplica,
+      say: {
+        name: t`Give the source a name.`,
+        database:
+          databaseField === "service"
+            ? t`Give the service name.`
+            : t`Give the database's name.`,
+        host: t`Give the host the database answers at.`,
+        username: t`Give the account to connect as.`,
+        password: existing
+          ? t`Type the password again.`
+          : t`Give the account's password.`,
+        replicaPassword: t`Type the replica's password.`,
+      },
+    });
+  }
   return (
-    <form onSubmit={submit} className="grid grid-cols-2 gap-3">
+    <form noValidate onSubmit={submit} className="grid grid-cols-2 gap-3">
       {leave.guard}
       <div className="col-span-2 flex flex-col gap-1">
         <Label htmlFor="source-name">{t`Name`}</Label>
         <Input
           id="source-name"
           autoFocus
+          required
+          aria-invalid={needs.invalid("source-name")}
+          aria-describedby={described("source-name")}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
+        <Wanted of="source-name" needs={needs} />
       </div>
       <fieldset className="col-span-2 flex flex-col gap-1">
         <legend className="mb-1 text-xs font-medium text-muted-foreground">
@@ -321,18 +372,26 @@ function SourceForm(props: {
         </Label>
         <Input
           id="source-database"
+          required
+          aria-invalid={needs.invalid("source-database")}
+          aria-describedby={described("source-database")}
           value={database}
           onChange={(event) => setDatabase(event.target.value)}
         />
+        <Wanted of="source-database" needs={needs} />
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="source-host">{t`Host`}</Label>
         <Input
           id="source-host"
           placeholder="db.internal"
+          required
+          aria-invalid={needs.invalid("source-host")}
+          aria-describedby={described("source-host")}
           value={host}
           onChange={(event) => setHost(event.target.value)}
         />
+        <Wanted of="source-host" needs={needs} />
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="source-port">{t`Port`}</Label>
@@ -348,9 +407,13 @@ function SourceForm(props: {
         <Input
           id="source-username"
           autoComplete="off"
+          required
+          aria-invalid={needs.invalid("source-username")}
+          aria-describedby={described("source-username")}
           value={username}
           onChange={(event) => setUsername(event.target.value)}
         />
+        <Wanted of="source-username" needs={needs} />
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="source-password">{t`Password`}</Label>
@@ -358,11 +421,17 @@ function SourceForm(props: {
           id="source-password"
           type="password"
           autoComplete="new-password"
-          placeholder={existing && !retype ? t`Unchanged` : undefined}
-          aria-describedby={retype ? "source-password-help" : undefined}
+          placeholder={passwordKept ? t`Unchanged` : undefined}
+          required={!passwordKept}
+          aria-invalid={needs.invalid("source-password")}
+          aria-describedby={described(
+            "source-password",
+            retype && "source-password-help",
+          )}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
+        <Wanted of="source-password" needs={needs} />
         {retype ? (
           <p
             id="source-password-help"
@@ -539,6 +608,8 @@ function SourceForm(props: {
             id="source-replica-password"
             type="password"
             autoComplete="new-password"
+            required={retypeReplica}
+            aria-invalid={needs.invalid("source-replica-password")}
             value={replicaPassword}
             placeholder={
               retypeReplica
@@ -547,11 +618,13 @@ function SourceForm(props: {
                   ? t`Unchanged`
                   : t`Same as primary when empty`
             }
-            aria-describedby={
-              retypeReplica ? "source-replica-password-help" : undefined
-            }
+            aria-describedby={described(
+              "source-replica-password",
+              retypeReplica && "source-replica-password-help",
+            )}
             onChange={(event) => setReplicaPassword(event.target.value)}
           />
+          <Wanted of="source-replica-password" needs={needs} />
           {retypeReplica ? (
             <p
               id="source-replica-password-help"
@@ -574,14 +647,10 @@ function SourceForm(props: {
         >
           {t`Cancel`}
         </Button>
-        <Button
-          variant="outline"
-          disabled={busy || !complete}
-          onClick={() => void test()}
-        >
+        <Button variant="outline" disabled={busy} onClick={() => void test()}>
           {t`Test the connection`}
         </Button>
-        <Button type="submit" disabled={busy || !complete}>
+        <Button type="submit" disabled={busy}>
           {busy ? <Spinner /> : null}
           {t`Save`}
         </Button>

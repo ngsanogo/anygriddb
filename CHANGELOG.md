@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **The form that connects a client database says what it still needs.**
+  "Test the connection" and "Save" stayed greyed until its name, database,
+  host, account and password were all filled, and nothing said which one
+  was wanting. Both are now live: the form names the first field left
+  empty, under that field, and puts the keyboard on it.
+
 ## 0.31.2 - 2026-12-22
 
 ### Security
