@@ -1,6 +1,12 @@
+import { readFileSync } from "node:fs";
 import { checkFormula, FORMULA_FNS } from "@anygriddb/core";
 import { describe, expect, it } from "vitest";
 import { FORMULA_DOCS, formulaGroups } from "./formula-docs";
+
+const FORMULAS_PAGE = readFileSync(
+  new URL("../../../../docs/formulas.md", import.meta.url),
+  "utf8",
+);
 
 /** The fields an example reads, as the editor would offer them. */
 function refsOf(example: string) {
@@ -30,5 +36,17 @@ describe("formula help", () => {
     const listed = formulaGroups().flatMap((group) => group.fns);
     expect(new Set(listed).size).toBe(listed.length);
     expect([...listed].sort()).toEqual([...FORMULA_FNS].sort());
+  });
+
+  it("the public page names every function with the editor's example", () => {
+    for (const fn of FORMULA_FNS) {
+      const { example } = FORMULA_DOCS[fn];
+      expect(FORMULAS_PAGE, fn).toContain(`\`${fn.toUpperCase()}(`);
+      expect(FORMULAS_PAGE, fn).toContain(example);
+    }
+    const named = [...FORMULAS_PAGE.matchAll(/`([A-Z][A-Z0-9_]*)\(/g)].map(
+      (match) => (match[1] ?? "").toLowerCase(),
+    );
+    expect([...new Set(named)].sort()).toEqual([...FORMULA_FNS].sort());
   });
 });

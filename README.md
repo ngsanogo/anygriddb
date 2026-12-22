@@ -38,10 +38,11 @@ Fill in five lines of `.env`, then `docker compose up -d`. What those lines are,
 
 A short tour is in [`docs/guide.md`](docs/guide.md).
 
-- **Edit rows** in a grid. Filters, sorts, groups, and formulas run in the database that holds the rows.
+- **Edit rows** in a grid. Filters, sorts, groups, and formulas run in the database that holds the rows. The functions a formula may call are in [`docs/formulas.md`](docs/formulas.md).
 - **Keep every change.** A row's history says who changed what, when, through what, and why. An earlier value is put back as a new change.
 - **Review, lock, and sign.** Each table has a circuit of states. AnyGridDB refuses a change to a sealed row.
 - **Show each person their rows and fields.** The same rules hold on the grid, on an export, and on the API.
+- **Run an automation** when a row changes, a form is submitted, or a schedule is due ([`docs/guide.md`](docs/guide.md#run-an-automation)).
 - **Leave the data where it is.** AnyGridDB reads a database you already run, and does not change the definition of a table it finds there ([`docs/sources.md`](docs/sources.md)).
 - **Call the same rows** from a REST API, or from an assistant you run ([`docs/mcp.md`](docs/mcp.md)).
 
@@ -55,7 +56,8 @@ A team that shares data it must answer for, and that has outgrown a spreadsheet.
 
 | Doc                                              | What                                                         |
 | ------------------------------------------------ | ------------------------------------------------------------ |
-| [`docs/guide.md`](docs/guide.md)                 | Using AnyGridDB: edit, review, share, import                 |
+| [`docs/guide.md`](docs/guide.md)                 | Using AnyGridDB: edit, review, share, import, automate       |
+| [`docs/formulas.md`](docs/formulas.md)           | Functions a formula may call                                 |
 | [`docs/operations.md`](docs/operations.md)       | Install, upgrade, backup, a PostgreSQL of your own           |
 | [`docs/sources.md`](docs/sources.md)             | Connect a database you already run                           |
 | [`docs/mcp.md`](docs/mcp.md)                     | An assistant you run, through the MCP server                 |

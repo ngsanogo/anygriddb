@@ -44,6 +44,15 @@ redistribute those servers. Full policy:
 - Grid: `apps/web/components/grid/grid-view.tsx`; cell editors: `apps/web/components/fields/cell-editor.tsx`
 - Client databases: `apps/api/src/sources/`, guide [`docs/sources.md`](docs/sources.md)
 
+**A row write**
+
+The grid, a form, REST, MCP, an import, and an automation all write a row
+the same way: `apps/api/src/services/rows.ts` checks fields, rows in
+scope, and links, then writes. The database records the change in the
+audit trail in the same transaction. The write then queues the job
+`row_events` in that transaction; the job hands each change to the
+webhooks, notifications, and automations the table has.
+
 **Where a bug usually lives**
 
 | Symptom                                     | Look in                                                                               |

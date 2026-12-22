@@ -8,6 +8,14 @@ first.
 
 ## Unreleased
 
+### Added
+
+- **The user guide covers automations, and a formulas reference lists every function.**
+  [`docs/guide.md`](docs/guide.md) says how to start an automation, run it,
+  read a run, keep a secret, and wait for an administrator before a script
+  runs. [`docs/formulas.md`](docs/formulas.md) names each function with its
+  arguments, what it gives, and an example.
+
 ## 0.31.4 - 2026-12-22
 
 **Nothing to do before upgrading.** This release holds all of 0.31.3,

@@ -16,7 +16,9 @@ value down a selection, and undo.
 
 What you see is one query, run in the database that holds the rows.
 Formulas, lookups, and rollups are computed there, so a filter or a sort
-on them is the database's own.
+on them is the database's own. A formula names a field in braces,
+`{Price} * 1.2`, and the functions it may call are listed in
+[`formulas.md`](formulas.md).
 
 ## See who changed a value
 
@@ -111,6 +113,38 @@ is a duration; `20%` is 20, as when it is typed; a code keeps its zeros,
 `01000`; a formula brings the result the file holds. An exported workbook
 shows durations, percentages and amounts as the grid does, in cells that
 still add up. CSV and JSON carry the stored value, a duration in seconds.
+
+## Run an automation
+
+An automation starts when something happens on a table, then does what
+its author asked: change a row, create or delete one, send mail, notify
+people, call an HTTPS address, post to Slack or to Teams, take a branch,
+go through other rows, or run a script.
+
+Open the table, then **Rules**, then **Automations**. Name it, choose
+when it starts, and what it does. A text can take a field of the row as
+`{{amount}}`. Save it switched off to keep it without running it; switch
+it on when it is ready. **Run now** runs it once, for real: it writes,
+sends, and calls.
+
+It may start when a row is created, changed, deleted, or first meets a
+filter; when a form is submitted; when a button on a row is clicked;
+when a row takes a step of its circuit; on a schedule; or when another
+program posts to its own secret address.
+
+Each run is listed under the automation: when, what started it, whether
+it succeeded, failed, or was skipped, and who started it. A failed run
+also tells its author. Runs are kept 30 days.
+
+A secret belongs to one automation and to one host. Its value is never
+shown again after it is saved. A script writes `{{secret.NAME}}` in a
+call; the instance puts the secret in, and only towards that host. The
+script itself never sees the value.
+
+Scripts stay off until an administrator allows them, under
+**Administration**, **Security**, **Scripts in automations**. A script
+runs apart from the instance, opens no file and no connection of its own,
+and is stopped after 10 seconds.
 
 ## A database you already run
 
