@@ -13321,6 +13321,7 @@ msgstr "Papel"
 
 #: components/admin/base-admin-members.tsx
 #: components/admin/give-role.tsx
+#: components/settings/base-settings.tsx
 msgid "Role for {name}"
 msgstr "Papel de {name}"
 
