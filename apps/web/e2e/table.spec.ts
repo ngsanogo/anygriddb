@@ -819,6 +819,12 @@ test.describe("a table's rows", () => {
     await searched.fill("Bravo");
     await expect(names).toHaveText(["Bravo"]);
     const amount = panel.getByRole("button", { name: "Edit Amount" });
+    let saved = 0;
+    page.on("response", (response) => {
+      if (response.url().includes("rows.updateMany") && response.ok()) {
+        saved += 1;
+      }
+    });
     for (const value of ["31", "32"]) {
       await amount.click();
       await page.keyboard.press("ControlOrMeta+a");
@@ -826,6 +832,9 @@ test.describe("a table's rows", () => {
       await page.keyboard.press("Enter");
       await expect(panel.getByText(value, { exact: true })).toBeVisible();
     }
+    // Shown before they are saved: written over between the two, the second
+    // would rightly be refused.
+    await expect.poll(() => saved).toBe(2);
     const elsewhere = (path: string, data: object) =>
       send(page, path, { tableId: tableIdOf(page), ...data });
     await elsewhere("rows.updateMany", {
