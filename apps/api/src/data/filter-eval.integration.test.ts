@@ -296,7 +296,7 @@ describe("a filter read in the application keeps the rows PostgreSQL keeps", () 
     await write(
       tableId,
       `insert into "${table.physicalName}"
-        (title, amount, done, due, at, tags, people, client, ag_created_by)
+        (title, amount, done, due, at, tags, people, client, tableurdb_created_by)
       select * from (values
         (null::text, null::numeric, null::boolean, null::date,
           null::timestamptz, null::text[], null::uuid[], null::uuid, null::uuid),

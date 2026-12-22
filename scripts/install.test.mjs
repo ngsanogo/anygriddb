@@ -21,7 +21,7 @@ const loader = join(root, "scripts", "secret-files.sh");
 
 /** An install's folder: its Compose file and the given .env. */
 async function prepared(env) {
-  const dir = await mkdtemp(join(tmpdir(), "ag-install-"));
+  const dir = await mkdtemp(join(tmpdir(), "tableurdb-install-"));
   await writeFile(join(dir, "compose.yml"), "services: {}\n");
   await writeFile(join(dir, "compose.secrets.yml"), "services: {}\n");
   await writeFile(

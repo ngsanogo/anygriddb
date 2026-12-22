@@ -10,73 +10,37 @@ first.
 
 ## 0.32.0 - 2026-12-22
 
-**AnyGridDB is now TableurDB.** Same product, same licence, same data: the
-name changes. An instance that runs 0.31 or before has one script to run.
+**AnyGridDB is now TableurDB, and this version begins anew.** Same product,
+same licence, another name, everywhere.
 
-**Before upgrading**, back up, then, in the folder that holds `anygriddb/`:
+**There is no upgrade from 0.31 or before.** This version refuses a database
+made by an earlier one, and changes nothing in it: that instance goes on with
+its own version. To move, install TableurDB beside it and
+[bring each base over in a file](docs/operations.md#update-tableurdb): its
+tables, rows, views, dashboards and files. Accounts, automations and the
+change trail are not carried over.
 
-```sh
-mv anygriddb tableurdb
-curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb.tar.gz | tar -xz
-cd tableurdb
-scripts/from-anygriddb.sh
-cd docker
-docker compose run --rm --no-deps app tableurdb settings check &&
-  docker compose up -d
-```
+**For whoever sets an instance up**, against 0.31:
 
-The script changes `.env` alone: it keeps the stack's name, which its volumes
-bear, and renames the settings. No data is moved or copied. Started without
-it, the new version stops and says so rather than start empty beside your
-data. The whole of it, with a PostgreSQL of your own, from the sources, or
-with Podman: [From AnyGridDB](docs/operations.md#from-anygriddb).
-
-**Then change what names the product outside it:**
-
-- **Metrics**: each series begins with `tableurdb_`, no longer `anygriddb_`.
-  Change dashboards and alerts, or keep the former names with
-  [four lines of Prometheus](docs/operations.md#from-anygriddb).
-- **Schedules**: the folder is `tableurdb/`. The command is `tableurdb`;
-  `anygriddb` still answers in this version, with a warning.
-- **A collector of sign-in events or of the change trail**: `source` is
-  `tableurdb`, and so is syslog's application name. The batches kept from
-  before still verify.
-- **A script that pins the image**: `ghcr.io/tableurdb/tableurdb`, and
-  `image-pin.env` gives `TABLEURDB_VERSION`, `TABLEURDB_IMAGE` and
-  `TABLEURDB_DIGEST`. The images of 0.31 and before stay where they are.
-- **The n8n node** is a package of the new name: install it, give it its
-  credentials, and choose it in the workflows that used the former.
-- **Traces**: `OTEL_SERVICE_NAME` is `tableurdb` unless you set it.
-- **A demo** is a new one: remove the former with
-  `docker compose -p anygriddb-demo down --volumes`.
-
-### Changed
-
-- **The settings are named after the product**: `TABLEURDB_TRUSTED_PROXIES`,
+- **The image** is `ghcr.io/tableurdb/tableurdb`, the archive
+  `tableurdb.tar.gz`, the command `tableurdb`, and the Compose project
+  `tableurdb`. `image-pin.env` gives `TABLEURDB_VERSION`, `TABLEURDB_IMAGE`
+  and `TABLEURDB_DIGEST`.
+- **The settings** are `TABLEURDB_TRUSTED_PROXIES`,
   `TABLEURDB_PROXY_ALLOW_PLAINTEXT`, `TABLEURDB_SOURCES_ALLOWED_HOSTS`,
   `TABLEURDB_SOURCES_ALLOW_PLAINTEXT`, `TABLEURDB_ACCEPT_UPGRADE` and
-  `TABLEURDB_DEMO_PORT`. This version still reads each under `ANYGRIDDB_`,
-  and names it at its start. 0.33.0 will not.
-- **New tokens begin otherwise**: `tdb_` for the API, `tdba_` for the
-  administration API, `tdbscim_` for SCIM, and `tdbcal_`, `tdbhook_` in the
-  addresses of a calendar and of an automation. Those already given out work
-  until they end. A tool that looks for leaked tokens by their beginning has
-  these to learn.
-- **A base's file** is `.tableurdb.json` or `.tableurdb.zip`. Those of before
-  are read, restore points included.
-- **An automation's calls** name it in `x-tableurdb-automation`.
+  `TABLEURDB_DEMO_PORT`.
+- **Metrics** begin with `tableurdb_`, and `source` is `tableurdb` in what the
+  collectors receive.
+- **Tokens** begin with `tdb_` (API), `tdba_` (administration API) and
+  `tdbscim_` (SCIM); `tdbcal_` and `tdbhook_` in the addresses of a calendar
+  and of an automation.
+- **The n8n node** is a package of the new name.
+- **In a client's database**, a base held in a source has a schema that begins
+  with `tableurdb_`: on MySQL and MariaDB, the
+  [grant](docs/sources.md#a-base-held-in-a-source) names it.
 
-### Deprecated
-
-- `x-anygriddb-automation` leaves in 1.0.0, with the headers already named for
-  it (ADR 0207).
-
-What an instance keeps under the former name inside, and why: ADR 0222.
-
-## 0.31.4 - 2026-12-22
-
-**Nothing to do before upgrading.** This release holds all of 0.31.3,
-which was never published: read its section below too.
+This version also holds all of 0.31.3 below, which was never published.
 
 ### Added
 
@@ -114,6 +78,20 @@ which was never published: read its section below too.
   past that its run fails as `too_many_notified`, and its author is told.
   Where no row starts the run (a schedule, a webhook), such an action is
   refused outside a loop. In the API, the action's `columns`.
+
+### Changed
+
+- **A base's file** is `.tableurdb.json` or `.tableurdb.zip`, and its kind
+  `tableurdb.base`. One of 0.31 or before is read once its kind is renamed.
+- **An automation's calls** name it in `x-tableurdb-automation`.
+
+### Removed
+
+- **The headers of outbound calls from before 0.29.0**: `x-anygrid-signature`,
+  `x-anygriddb-signature`, `x-anygrid-event`, `x-anygrid-delivery` and
+  `x-anygrid-automation` (ADR 0207). Verify `webhook-signature`; the event and
+  the delivery are in the body, as `event` and `id`.
+- **`scripts/upgrade-postgres.sh`**: the stack starts on PostgreSQL 18.
 
 ### Fixed
 
@@ -180,7 +158,7 @@ which was never published: read its section below too.
 - **A restore in place says what it left.** When the restore script, run
   with `--in-place`, had replaced all the data and only the start failed
   after it, it said the data was partly replaced. It now says that the
-  data is the backup's, whole, and how to start AnyGridDB on it.
+  data is the backup's, whole, and how to start TableurDB on it.
 - **A base's members: each list of roles says whose it is.** A screen
   reader heard "Role" for every one of them; it now hears the person's
   name.
@@ -196,7 +174,7 @@ which was never published: read its section below too.
 ## 0.31.3 - 2026-12-22
 
 Tagged and never published: the trial of its image met a restore that gave
-up on a busy machine, corrected in 0.31.4, which holds everything below.
+up on a busy machine, corrected in 0.32.0, which holds everything below.
 
 ### Added
 

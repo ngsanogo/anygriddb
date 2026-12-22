@@ -26,8 +26,7 @@ import {
   type TokenSwitches,
 } from "./delegated.js";
 
-/** `ag_` began those made before 0.32.0, which open as long as they live. */
-const API_TOKEN = /^(?:tdb|ag)_[A-Za-z0-9_-]{43,128}$/;
+const API_TOKEN = /^tdb_[A-Za-z0-9_-]{43,128}$/;
 /** A token's lifetime when its owner names none, within the policy's. */
 const DEFAULT_TOKEN_DAYS = ceilingOf("protocol.token_days");
 

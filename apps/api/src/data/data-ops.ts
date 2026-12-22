@@ -398,7 +398,7 @@ async function readPages(
     // Where the next page starts, then the rows as any read gives them.
     const last = page.rows.at(-1);
     const next = !last ? "" : external ? last.id : rowAfter(last);
-    if (spec.place) for (const row of page.rows) delete row.ag_place;
+    if (spec.place) for (const row of page.rows) delete row.tableurdb_place;
     await onPage(page.rows);
     if (page.rows.length < limit) return;
     after = next;
@@ -982,7 +982,7 @@ export async function duplicateColumn(
       if (cell === null || (Array.isArray(cell) && cell.length === 0)) {
         return [];
       }
-      if (closed.has(String(row.ag_status))) {
+      if (closed.has(String(row.tableurdb_status))) {
         skipped += 1;
         return [];
       }

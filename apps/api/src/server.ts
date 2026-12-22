@@ -58,8 +58,6 @@ import {
   findSessionUser,
   hashSessionToken,
   isSessionToken,
-  carryFormerSession,
-  FORMER_SESSION_COOKIE,
   SESSION_COOKIE,
   sessionIdentities,
 } from "./auth/session.js";
@@ -328,7 +326,6 @@ export async function createApp(deps: {
   });
   await app.register(cookie);
   app.addHook("onRequest", (request, _reply, done) => {
-    carryFormerSession(request.cookies);
     done();
   });
   await app.register(websocket, SOCKET_OPTIONS);
@@ -355,7 +352,7 @@ export async function createApp(deps: {
   app.addHook("onRequest", async (request, reply) => {
     if (
       foreignSessionWrite(request, {
-        sessionCookies: [SESSION_COOKIE, FORMER_SESSION_COOKIE],
+        sessionCookie: SESSION_COOKIE,
         publicUrl: deps.env.PUBLIC_URL,
         exempt: ["/auth/saml/acs"],
       })

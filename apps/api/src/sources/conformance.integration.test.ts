@@ -911,10 +911,10 @@ const SQLSERVER_SETUP = [
   "grant select, update on staff to reader",
   // Fields TableurDB adds (ADR 0032): a schema kept for it.
   "go",
-  "create schema ag_side",
+  "create schema tableurdb_side",
   "go",
   "grant create table to reader",
-  "grant alter, select, insert, update, delete on schema::ag_side to reader",
+  "grant alter, select, insert, update, delete on schema::tableurdb_side to reader",
 ].join("\n");
 
 async function sqlServer(): Promise<StartedTestContainer> {
@@ -1285,8 +1285,8 @@ describe("conformance of formulas across engines", () => {
           "grant select, update on erp.approvals to 'reader'@'%'",
           "insert into staff values (1, 'Ann', 'sales', 100.00), (2, 'Bob', 'ops', 200.00), (3, 'Cy', 'sales', 300.00), (4, 'Di', 'ops', 400.00)",
           "grant select, update on erp.staff to 'reader'@'%'",
-          "create database ag_side",
-          "grant create, alter, select, insert, update, delete on ag_side.* to 'reader'@'%'",
+          "create database tableurdb_side",
+          "grant create, alter, select, insert, update, delete on tableurdb_side.* to 'reader'@'%'",
           // A server whose defaults are not the dialect's (sources/pools.ts).
           mysqlSkewedDefaults(client),
         ].join("; "),
@@ -1352,8 +1352,8 @@ describe("conformance of formulas across engines", () => {
       create table staff (id int primary key, name varchar(20), dept varchar(10), salary numeric(10,2));
       insert into staff values (1, 'Ann', 'sales', 100.00), (2, 'Bob', 'ops', 200.00), (3, 'Cy', 'sales', 300.00), (4, 'Di', 'ops', 400.00);
       grant select, update on staff to conformance_reader;
-      create schema ag_side;
-      grant usage, create on schema ag_side to conformance_reader;
+      create schema tableurdb_side;
+      grant usage, create on schema tableurdb_side to conformance_reader;
     `);
     await client.end();
     erpUrl = clientUrl.toString();
@@ -1531,9 +1531,10 @@ describe("conformance of formulas across engines", () => {
               rows
                 ? rows.map(
                     (row) =>
-                      (row.ag_errors as Record<string, unknown> | undefined)?.[
-                        column
-                      ] ?? null,
+                      (
+                        row.tableurdb_errors as
+                          Record<string, unknown> | undefined
+                      )?.[column] ?? null,
                   )
                 : [failed(alone)],
             );
@@ -1549,7 +1550,7 @@ describe("conformance of formulas across engines", () => {
             `errors ${formula}`,
             page.rows.map(
               (row) =>
-                (row.ag_errors as Record<string, unknown> | undefined)?.[
+                (row.tableurdb_errors as Record<string, unknown> | undefined)?.[
                   column
                 ] ?? null,
             ),
@@ -1958,7 +1959,7 @@ describe("conformance of formulas across engines", () => {
           typeof row[name] === "string" ? row[name] : "";
         for (const row of await read("read", {})) {
           // An error, its message empty or not, and a list are no text.
-          const errors = (row.ag_errors ?? {}) as Record<string, string>;
+          const errors = (row.tableurdb_errors ?? {}) as Record<string, string>;
           if (errors.joined !== undefined || Array.isArray(row.expr)) continue;
           const both = shown(row, textField) + shown(row, "expr");
           if (shown(row, "joined") !== both)
@@ -2725,7 +2726,7 @@ describe("conformance of formulas across engines", () => {
         ),
       ).toBe("source_side_denied");
       // On Oracle, a schema is an account: TableurDB's fields go in its own.
-      const sideSchema = engine === "oracle" ? "READER" : "ag_side";
+      const sideSchema = engine === "oracle" ? "READER" : "tableurdb_side";
       expect(await sideOf(sideSchema)).toBeUndefined();
       await updateSource(deps, actorId, { id: sourceId, sideSchema });
       // A field stays where it was made: naming a side schema moves none.
@@ -3497,7 +3498,7 @@ describe("conformance of formulas across engines", () => {
           .sort((left, right) => left.id.localeCompare(right.id))
           .map((row) => [
             row.id,
-            row.ag_status,
+            row.tableurdb_status,
             drifts
               .get(row.id)
               ?.fields.map((name) => Object.keys(byPhysical({ [name]: 1 }))[0]),
@@ -3677,7 +3678,7 @@ describe("conformance of formulas across engines", () => {
           { id: tableId, external: true },
           rows,
         );
-        return row?.ag_signature?.meaning ?? null;
+        return row?.tableurdb_signature?.meaning ?? null;
       };
       expect(await status("2", "submitted"), engine).toBe("ok");
       expect(await status("2", "locked"), engine).toBe("ok");
@@ -4403,7 +4404,7 @@ describe("conformance of formulas across engines", () => {
       trace.push(
         read
           .sort((left, right) => left.id.localeCompare(right.id))
-          .map((row) => [row.id, row.ag_status]),
+          .map((row) => [row.id, row.tableurdb_status]),
       );
       // In review only the label changes, and the row is not deleted.
       trace.push(
@@ -4895,7 +4896,7 @@ describe("conformance of formulas across engines", () => {
       if (!before) throw new Error("no row");
       const sealed = sealRow(catalog.table, before, 1);
       const fingerprint = createHash("sha256")
-        .update(`anygriddb-seal-1\n${sealText(sealed)}`)
+        .update(`tableurdb-seal-1\n${sealText(sealed)}`)
         .digest("hex");
       await db
         .insertInto("externalStatuses")
@@ -4962,7 +4963,7 @@ describe("conformance of formulas across engines", () => {
       // Written as the version before wrote it, before a seal changed only
       // with its step (ADR 0180).
       await ownerDb.transaction().execute(async (tx) => {
-        await sql`alter table external_statuses disable trigger ag_hold_seals_update`.execute(
+        await sql`alter table external_statuses disable trigger tableurdb_hold_seals_update`.execute(
           tx,
         );
         await tx
@@ -4976,7 +4977,7 @@ describe("conformance of formulas across engines", () => {
           })
           .where("tableId", "=", tableId)
           .execute();
-        await sql`alter table external_statuses enable trigger ag_hold_seals_update`.execute(
+        await sql`alter table external_statuses enable trigger tableurdb_hold_seals_update`.execute(
           tx,
         );
       });
@@ -5030,7 +5031,7 @@ describe("conformance of formulas across engines", () => {
     // A page shows the day, and nothing of the time.
     const [shown] = await rows();
     expect(shown?.[field("due")]).toBe("2026-03-04");
-    expect(Object.keys(shown ?? {})).not.toContain("ag_times");
+    expect(Object.keys(shown ?? {})).not.toContain("tableurdb_times");
 
     // Row 1 is sealed at a step: its seal holds the time.
     for (const transitionKey of ["submit", "lock"]) {
@@ -5065,7 +5066,7 @@ describe("conformance of formulas across engines", () => {
           status: "locked",
           sealed,
           fingerprint: createHash("sha256")
-            .update(`anygriddb-seal-2\n${sealText(sealed)}`)
+            .update(`tableurdb-seal-2\n${sealText(sealed)}`)
             .digest("hex"),
           sealedAt: new Date(),
           sealFormat: 2,
@@ -5568,7 +5569,9 @@ describe("conformance of formulas across engines", () => {
           total: page.total,
           rows: page.rows.map((row) =>
             Object.fromEntries(
-              Object.entries(row).filter(([name]) => !name.startsWith("ag_")),
+              Object.entries(row).filter(
+                ([name]) => !name.startsWith("tableurdb_"),
+              ),
             ),
           ),
         };
@@ -5667,7 +5670,7 @@ describe("conformance of formulas across engines", () => {
       // The copy goes once reads on it ended (the job a minute later).
       await dropUnusedCopy(db, staffId);
       const { rows: copies } = await sql<{ name: string }>`
-        select tablename as "name" from pg_tables where schemaname = 'ag_sync'
+        select tablename as "name" from pg_tables where schemaname = 'tableurdb_sync'
       `.execute(db);
       trace.push(
         copies.some((row) => row.name.includes(staffId.replaceAll("-", ""))),
@@ -7418,7 +7421,7 @@ describe("conformance of formulas across engines", () => {
     );
     const told = page.rows.map((row) => {
       const text = row[joined.name];
-      const errors = (row.ag_errors ?? {}) as Record<string, string>;
+      const errors = (row.tableurdb_errors ?? {}) as Record<string, string>;
       return [
         typeof text === "string" ? text.length : text,
         row[size.name],
@@ -7627,7 +7630,7 @@ describe("conformance of formulas across engines", () => {
     // The two that hold a text of 3,000 characters say so, row by row.
     expect(
       page.rows.map((row) => {
-        const errors = (row.ag_errors ?? {}) as Record<string, string>;
+        const errors = (row.tableurdb_errors ?? {}) as Record<string, string>;
         return names.map((name) => errors[name] ?? null).slice(-3);
       }),
     ).toEqual([

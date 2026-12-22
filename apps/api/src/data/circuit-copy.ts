@@ -79,7 +79,7 @@ async function save(
   const { userId, tableId, source } = copy;
   await withAudit(db, { userId, tableId, source }, async (tx) => {
     await sql`
-      select ag_save_status_circuit(
+      select tableurdb_save_status_circuit(
         ${tableId}::uuid,
         ${JSON.stringify(circuit)}::jsonb,
         '{}'::jsonb

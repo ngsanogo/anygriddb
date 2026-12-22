@@ -221,7 +221,7 @@ describe("a row's own computed fields, computed once a row", () => {
         safe: "1",
         label: "1/3",
         twice: "1/31/3",
-        ag_errors: {},
+        tableurdb_errors: {},
       },
       {
         name: "s2",
@@ -231,7 +231,7 @@ describe("a row's own computed fields, computed once a row", () => {
         safe: "-1",
         label: "-1/-4",
         twice: "-1/-4-1/-4",
-        ag_errors: { checked: "negative", share: "negative" },
+        tableurdb_errors: { checked: "negative", share: "negative" },
       },
       { name: "s3", net: "0", checked: "0", share: "0", safe: "0" },
     ]);

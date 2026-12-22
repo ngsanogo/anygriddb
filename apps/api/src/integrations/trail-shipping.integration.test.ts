@@ -178,7 +178,7 @@ describe("the change trail's copy at the collectors", () => {
   it("finds a copy that matches, and takes an erasure for one", async () => {
     const carol = await account("Carol");
     await shipUntil([await write(carol)]);
-    await pool.query("select ag_erase_account($1)", [carol]);
+    await pool.query("select tableurdb_erase_account($1)", [carol]);
     const report = await verifyTrail(db, ring, file());
     expect(report.findings).toEqual([]);
     expect(report.erased).toBe(1);
@@ -443,7 +443,7 @@ describe("the other trails' copy at the collectors", () => {
   });
 
   it("takes an erasure of a signer for one", async () => {
-    await pool.query("select ag_erase_account($1)", [carol]);
+    await pool.query("select tableurdb_erase_account($1)", [carol]);
     const report = await verifyTrail(db, ring, file());
     expect(report.findings).toEqual([]);
     // Carol's signature, client write and client row's step.

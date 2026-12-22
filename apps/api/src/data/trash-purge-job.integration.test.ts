@@ -37,7 +37,9 @@ describe("a purge of the trash with an item that cannot go", () => {
     db = created.db;
     ownerDb = created.owner.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "ag-purge-job-")));
+    files = new DiskStore(
+      await mkdtemp(join(tmpdir(), "tableurdb-purge-job-")),
+    );
     const person = await db
       .insertInto("users")
       .values({ email: `owner-${suffix}@example.com`, displayName: "Owner" })

@@ -203,8 +203,7 @@ type OriginRequest = {
 export function foreignSessionWrite(
   request: OriginRequest,
   input: {
-    /** Every name a session may come under. */
-    sessionCookies: readonly string[];
+    sessionCookie: string;
     publicUrl: string;
     exempt: readonly string[];
   },
@@ -217,9 +216,7 @@ export function foreignSessionWrite(
   if (origin === undefined) return false;
   const carried = (request.headers.cookie ?? "")
     .split(";")
-    .some((part) =>
-      input.sessionCookies.some((name) => part.trim().startsWith(`${name}=`)),
-    );
+    .some((part) => part.trim().startsWith(`${input.sessionCookie}=`));
   if (!carried) return false;
   const path = request.url.split("?")[0] ?? "";
   if (input.exempt.includes(path)) return false;

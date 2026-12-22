@@ -23,7 +23,7 @@ import {
 } from "@tableurdb/db";
 import pg from "pg";
 
-const CHANNEL = "anygriddb_realtime";
+const CHANNEL = "tableurdb_realtime";
 const MAX_PAYLOAD_BYTES = 7_900;
 
 export type Publisher = {

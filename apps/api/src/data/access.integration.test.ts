@@ -496,7 +496,7 @@ describe("field and row rules on PostgreSQL", () => {
       .events;
     expect(
       history.some((event) =>
-        JSON.stringify(event.oldValue ?? {}).includes("__ag_m2m"),
+        JSON.stringify(event.oldValue ?? {}).includes("__tableurdb_m2m"),
       ),
     ).toBe(false);
   });

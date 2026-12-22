@@ -43,7 +43,7 @@ const SESSION = [
 export type OracleRow = Record<string, unknown>;
 
 // NUMBER and CLOB as text: a read packs each row as JSON in a CLOB
-// (`ag_row`), and exact decimals stay strings (ADR 0023).
+// (`tableurdb_row`), and exact decimals stay strings (ADR 0023).
 oracledb.fetchAsString = [oracledb.NUMBER, oracledb.CLOB];
 
 /**

@@ -1222,7 +1222,7 @@ async function lockRow(
     tx,
     buildReadStatus({ table: physicalName, id: rowId }),
   );
-  const status = rows[0]?.ag_status;
+  const status = rows[0]?.tableurdb_status;
   if (typeof status !== "string") {
     throw new AppError("no_row");
   }
@@ -1242,8 +1242,11 @@ async function lockRows(
     buildReadStatuses({ table: physicalName, ids: [...new Set(rowIds)] }),
   );
   for (const row of rows) {
-    if (typeof row.id === "string" && typeof row.ag_status === "string") {
-      statuses.set(row.id.toLowerCase(), row.ag_status);
+    if (
+      typeof row.id === "string" &&
+      typeof row.tableurdb_status === "string"
+    ) {
+      statuses.set(row.id.toLowerCase(), row.tableurdb_status);
     }
   }
   return statuses;
@@ -1285,18 +1288,23 @@ async function assertStoredNow(
     if (!update.storedNow) continue;
     const names = Object.keys(update.storedNow);
     if (names.length === 0) continue;
-    const fields = names.filter((name) => name !== "ag_updated_at");
+    const fields = names.filter((name) => name !== "tableurdb_updated_at");
     if (fields.length < names.length) {
       const [row] = await runRows(
         tx,
         buildReadCells({
           table: physicalName,
           id: update.rowId,
-          columns: ["ag_updated_at"],
+          columns: ["tableurdb_updated_at"],
         }),
       );
       if (!row) throw new AppError("no_row");
-      if (!sameMoment(row.ag_updated_at, update.storedNow.ag_updated_at)) {
+      if (
+        !sameMoment(
+          row.tableurdb_updated_at,
+          update.storedNow.tableurdb_updated_at,
+        )
+      ) {
         throw new AppError("revert_stale");
       }
     }
@@ -2538,7 +2546,7 @@ export async function attachSignatures(
 ): Promise<
   Array<
     RowRecord & {
-      ag_signature: {
+      tableurdb_signature: {
         displayName: string;
         meaning: string;
         signedAt: string;
@@ -2591,6 +2599,6 @@ export async function attachSignatures(
   }
   return rows.map((row) => ({
     ...row,
-    ag_signature: latest.get(row.id) ?? null,
+    tableurdb_signature: latest.get(row.id) ?? null,
   }));
 }

@@ -410,8 +410,8 @@ grant create on database erp to tableurdb;
 ```
 
 ```sql
--- MySQL, MariaDB: ag and 26 underscores
-grant all on `ag__________________________`.* to 'tableurdb'@'%';
+-- MySQL, MariaDB: tableurdb and 27 underscores
+grant all on `tableurdb___________________________`.* to 'tableurdb'@'%';
 ```
 
 ```sql

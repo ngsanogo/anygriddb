@@ -89,9 +89,9 @@ project="$("${compose[@]}" config | sed -n 's/^name: *"\{0,1\}\([^"]*\)"\{0,1\} 
 # The temporary database, the one it replaced until the application has
 # started, and that one once it is no longer needed. While the second
 # exists a switch is under way: it is what a later run goes by.
-new_db=anygriddb_restore_new
-old_db=anygriddb_restore_old
-spent_db=anygriddb_restore_spent
+new_db=tableurdb_restore_new
+old_db=tableurdb_restore_old
+spent_db=tableurdb_restore_spent
 case "$POSTGRES_DB" in
   "$new_db" | "$old_db" | "$spent_db")
     echo "POSTGRES_DB may not be $POSTGRES_DB: this script keeps that name for its own use." >&2
@@ -243,25 +243,25 @@ in_volume() {
 }
 
 # Back as they were, from what the volume holds: an interrupted run comes
-# here too. `.ag-restore-moved` says everything old has left the root, so
+# here too. `.tableurdb-restore-moved` says everything old has left the root, so
 # what is there now came from the backup.
 # shellcheck disable=SC2016 # run in the container, where it expands
 VOLUME_BACK='set -e
 cd /volume
-if [ -f .ag-restore-moved ]; then
-  find . -mindepth 1 -maxdepth 1 ! -name ".ag-restore-*" -exec rm -rf -- {} +
-  rm -f .ag-restore-moved
+if [ -f .tableurdb-restore-moved ]; then
+  find . -mindepth 1 -maxdepth 1 ! -name ".tableurdb-restore-*" -exec rm -rf -- {} +
+  rm -f .tableurdb-restore-moved
 fi
-if [ -d .ag-restore-old ]; then
-  find .ag-restore-old -mindepth 1 -maxdepth 1 -exec mv -t . -- {} +
-  rmdir .ag-restore-old
+if [ -d .tableurdb-restore-old ]; then
+  find .tableurdb-restore-old -mindepth 1 -maxdepth 1 -exec mv -t . -- {} +
+  rmdir .tableurdb-restore-old
 fi
-if [ -f .ag-restore-root ]; then
-  chown "$(cut -d" " -f1 .ag-restore-root)" .
-  chmod "$(cut -d" " -f2 .ag-restore-root)" .
-  rm -f .ag-restore-root
+if [ -f .tableurdb-restore-root ]; then
+  chown "$(cut -d" " -f1 .tableurdb-restore-root)" .
+  chmod "$(cut -d" " -f2 .tableurdb-restore-root)" .
+  rm -f .tableurdb-restore-root
 fi
-rm -rf .ag-restore-new'
+rm -rf .tableurdb-restore-new'
 
 # The database alone first: `certs`, run on a TLS volume caught midway,
 # would issue a new authority there. It runs only when the database has no
@@ -283,14 +283,14 @@ put_back() {
   fi
   # No old database: the switch was not made, or it is over. Either way
   # the old files are not to come back.
-  if [[ "$held" = 0 ]]; then back='rm -rf /volume/.ag-restore-new'; fi
+  if [[ "$held" = 0 ]]; then back='rm -rf /volume/.tableurdb-restore-new'; fi
   for volume in files_data tls_data ${store:+rustfs_data}; do
     if docker volume inspect "${project}_${volume}" >/dev/null 2>&1; then
       in_volume "$volume" "$back" </dev/null || failed="$failed ${project}_${volume}"
     fi
   done
   if [[ -n "$failed" ]]; then
-    echo "Could not put back the volumes:$failed. What they held is in their .ag-restore-old folder, and the database in $old_db. Run this script again to finish putting them back." >&2
+    echo "Could not put back the volumes:$failed. What they held is in their .tableurdb-restore-old folder, and the database in $old_db. Run this script again to finish putting them back." >&2
     return 1
   fi
   if [[ "$held" = 1 ]]; then
@@ -417,7 +417,7 @@ drop_database "$new_db"
 drop_database "$spent_db"
 for volume in files_data tls_data ${store:+rustfs_data}; do
   if docker volume inspect "${project}_${volume}" >/dev/null 2>&1; then
-    in_volume "$volume" 'cd /volume && rm -rf .ag-restore-new .ag-restore-old .ag-restore-moved .ag-restore-root' </dev/null
+    in_volume "$volume" 'cd /volume && rm -rf .tableurdb-restore-new .tableurdb-restore-old .tableurdb-restore-moved .tableurdb-restore-root' </dev/null
   fi
 done
 if [[ -n "$stopped_early" ]]; then
@@ -608,7 +608,7 @@ if [[ -n "$store" ]]; then stop_services rustfs; fi
 for volume in "${volumes[@]}"; do
   say "Volume ${project}_${volume}: unpacked beside what it holds"
   read_back "$backup/${volume}.tar.gz" |
-    in_volume "$volume" 'set -e; cd /volume; rm -rf .ag-restore-new; mkdir .ag-restore-new; tar -C .ag-restore-new -xzf -'
+    in_volume "$volume" 'set -e; cd /volume; rm -rf .tableurdb-restore-new; mkdir .tableurdb-restore-new; tar -C .tableurdb-restore-new -xzf -'
 done
 
 say "Switching to the restored data"
@@ -636,13 +636,13 @@ if [[ -z "$switched" ]]; then refuse "The database could not be switched: someth
 for volume in "${volumes[@]}"; do
   in_volume "$volume" 'set -e
 cd /volume
-stat -c "%u:%g %a" . > .ag-restore-root
-mkdir -p .ag-restore-old
-find . -mindepth 1 -maxdepth 1 ! -name ".ag-restore-*" -exec mv -t .ag-restore-old -- {} +
-: > .ag-restore-moved
-find .ag-restore-new -mindepth 1 -maxdepth 1 -exec mv -t . -- {} +
-chown --reference=.ag-restore-new .
-chmod --reference=.ag-restore-new .' </dev/null
+stat -c "%u:%g %a" . > .tableurdb-restore-root
+mkdir -p .tableurdb-restore-old
+find . -mindepth 1 -maxdepth 1 ! -name ".tableurdb-restore-*" -exec mv -t .tableurdb-restore-old -- {} +
+: > .tableurdb-restore-moved
+find .tableurdb-restore-new -mindepth 1 -maxdepth 1 -exec mv -t . -- {} +
+chown --reference=.tableurdb-restore-new .
+chmod --reference=.tableurdb-restore-new .' </dev/null
 done
 
 # The services' certificates come from the authority just restored: the
@@ -666,8 +666,8 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 for volume in "${volumes[@]}"; do
-  in_volume "$volume" 'cd /volume && rm -rf .ag-restore-new .ag-restore-old .ag-restore-moved .ag-restore-root' </dev/null ||
-    echo "Could not remove the old files of ${project}_${volume}: its .ag-restore-old folder can go." >&2
+  in_volume "$volume" 'cd /volume && rm -rf .tableurdb-restore-new .tableurdb-restore-old .tableurdb-restore-moved .tableurdb-restore-root' </dev/null ||
+    echo "Could not remove the old files of ${project}_${volume}: its .tableurdb-restore-old folder can go." >&2
 done
 drop_database "$spent_db" ||
   echo "Could not remove the old database: $spent_db can go." >&2

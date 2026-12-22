@@ -21,11 +21,11 @@ if [[ -z "${LAB_PASSWORD:-}" ]]; then
 fi
 PASSWORD="${LAB_PASSWORD:-Lab!Admin-2026}"
 # The compose lab's containers, or the ones a sample suite started.
-PG="${LAB_PG_CONTAINER:-aglab-pg}"
-MYSQL="${LAB_MYSQL_CONTAINER:-aglab-mysql}"
-MARIADB="${LAB_MARIADB_CONTAINER:-aglab-mariadb}"
-MSSQL="${LAB_MSSQL_CONTAINER:-aglab-mssql}"
-ORACLE="${LAB_ORACLE_CONTAINER:-aglab-oracle}"
+PG="${LAB_PG_CONTAINER:-tableurdb-lab-pg}"
+MYSQL="${LAB_MYSQL_CONTAINER:-tableurdb-lab-mysql}"
+MARIADB="${LAB_MARIADB_CONTAINER:-tableurdb-lab-mariadb}"
+MSSQL="${LAB_MSSQL_CONTAINER:-tableurdb-lab-mssql}"
+ORACLE="${LAB_ORACLE_CONTAINER:-tableurdb-lab-oracle}"
 READER=tableurdb
 DO_LAB=0
 DO_AW=0
@@ -66,68 +66,68 @@ need() {
 echo "==> Chinook + Northwind + Pagila on PostgreSQL"
 need "$PG"
 docker cp "$SEEDS/chinook/Chinook_PostgreSql.sql" "$PG":/tmp/Chinook_PostgreSql.sql
-docker exec "$PG" psql -U postgres -v ON_ERROR_STOP=1 -f /tmp/Chinook_PostgreSql.sql >/tmp/aglab-seed-pg-chinook.log
+docker exec "$PG" psql -U postgres -v ON_ERROR_STOP=1 -f /tmp/Chinook_PostgreSql.sql >/tmp/tableurdb-lab-seed-pg-chinook.log
 docker exec "$PG" psql -U postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='northwind' AND pid <> pg_backend_pid();" >/dev/null 2>&1 || true
 docker exec "$PG" psql -U postgres -c "DROP DATABASE IF EXISTS northwind;"
 docker exec "$PG" psql -U postgres -c "CREATE DATABASE northwind WITH ENCODING='UTF8' TEMPLATE=template0;"
 docker cp "$SEEDS/northwind/northwind.pgsql.sql" "$PG":/tmp/northwind.sql
-docker exec "$PG" bash -c "sed -n '/^DROP TABLE/,\$p' /tmp/northwind.sql | psql -U postgres -d northwind -v ON_ERROR_STOP=1" >/tmp/aglab-seed-pg-northwind.log
+docker exec "$PG" bash -c "sed -n '/^DROP TABLE/,\$p' /tmp/northwind.sql | psql -U postgres -d northwind -v ON_ERROR_STOP=1" >/tmp/tableurdb-lab-seed-pg-northwind.log
 docker exec "$PG" psql -U postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='pagila' AND pid <> pg_backend_pid();" >/dev/null 2>&1 || true
 docker exec "$PG" psql -U postgres -c "DROP DATABASE IF EXISTS pagila;"
 docker exec "$PG" psql -U postgres -c "CREATE DATABASE pagila;"
 docker cp "$SEEDS/pagila/pagila-schema.sql" "$PG":/tmp/pagila-schema.sql
 docker cp "$SEEDS/pagila/pagila-data.sql" "$PG":/tmp/pagila-data.sql
-docker exec "$PG" psql -U postgres -d pagila -v ON_ERROR_STOP=1 -f /tmp/pagila-schema.sql >/tmp/aglab-seed-pg-pagila-schema.log
-docker exec "$PG" psql -U postgres -d pagila -v ON_ERROR_STOP=1 -f /tmp/pagila-data.sql >/tmp/aglab-seed-pg-pagila-data.log
+docker exec "$PG" psql -U postgres -d pagila -v ON_ERROR_STOP=1 -f /tmp/pagila-schema.sql >/tmp/tableurdb-lab-seed-pg-pagila-schema.log
+docker exec "$PG" psql -U postgres -d pagila -v ON_ERROR_STOP=1 -f /tmp/pagila-data.sql >/tmp/tableurdb-lab-seed-pg-pagila-data.log
 if [[ "$DO_LAB" -eq 1 ]]; then
   echo "==> DVD Rental on PostgreSQL"
   docker exec "$PG" psql -U postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='dvdrental' AND pid <> pg_backend_pid();" >/dev/null 2>&1 || true
   docker exec "$PG" psql -U postgres -c "DROP DATABASE IF EXISTS dvdrental;"
   docker exec "$PG" psql -U postgres -c "CREATE DATABASE dvdrental;"
   docker cp "$SEEDS/dvdrental/dvdrental.sql" "$PG":/tmp/dvdrental.sql
-  docker exec "$PG" psql -U postgres -d dvdrental -v ON_ERROR_STOP=1 -f /tmp/dvdrental.sql >/tmp/aglab-seed-pg-dvdrental.log
+  docker exec "$PG" psql -U postgres -d dvdrental -v ON_ERROR_STOP=1 -f /tmp/dvdrental.sql >/tmp/tableurdb-lab-seed-pg-dvdrental.log
 fi
 
 echo "==> Chinook + Northwind + Sakila on MySQL"
 need "$MYSQL"
 docker cp "$SEEDS/chinook/Chinook_MySql.sql" "$MYSQL":/tmp/Chinook_MySql.sql
-docker exec "$MYSQL" bash -c "mysql -uroot -p'$PASSWORD' < /tmp/Chinook_MySql.sql" >/tmp/aglab-seed-mysql-chinook.log
+docker exec "$MYSQL" bash -c "mysql -uroot -p'$PASSWORD' < /tmp/Chinook_MySql.sql" >/tmp/tableurdb-lab-seed-mysql-chinook.log
 docker cp "$SEEDS/northwind/northwind.mysql.sql" "$MYSQL":/tmp/northwind.sql
-docker exec "$MYSQL" bash -c "mysql -uroot -p'$PASSWORD' < /tmp/northwind.sql" >/tmp/aglab-seed-mysql-northwind.log
+docker exec "$MYSQL" bash -c "mysql -uroot -p'$PASSWORD' < /tmp/northwind.sql" >/tmp/tableurdb-lab-seed-mysql-northwind.log
 docker cp "$SEEDS/sakila/sakila-schema.sql" "$MYSQL":/tmp/sakila-schema.sql
 docker cp "$SEEDS/sakila/sakila-data.sql" "$MYSQL":/tmp/sakila-data.sql
-docker exec "$MYSQL" bash -c "mysql -uroot -p'$PASSWORD' < /tmp/sakila-schema.sql && mysql -uroot -p'$PASSWORD' < /tmp/sakila-data.sql" >/tmp/aglab-seed-mysql-sakila.log
+docker exec "$MYSQL" bash -c "mysql -uroot -p'$PASSWORD' < /tmp/sakila-schema.sql && mysql -uroot -p'$PASSWORD' < /tmp/sakila-data.sql" >/tmp/tableurdb-lab-seed-mysql-sakila.log
 if [[ "$DO_LAB" -eq 1 ]]; then
   echo "==> World + Employees on MySQL"
   docker cp "$SEEDS/world/world.sql" "$MYSQL":/tmp/world.sql
-  docker exec "$MYSQL" bash -c "mysql -uroot -p'$PASSWORD' < /tmp/world.sql" >/tmp/aglab-seed-mysql-world.log
+  docker exec "$MYSQL" bash -c "mysql -uroot -p'$PASSWORD' < /tmp/world.sql" >/tmp/tableurdb-lab-seed-mysql-world.log
   work=$(mktemp -d)
   tar -xzf "$SEEDS/employees/test_db-1.0.7.tar.gz" -C "$work"
   docker exec "$MYSQL" rm -rf /tmp/test_db
   docker cp "$work/test_db-1.0.7" "$MYSQL":/tmp/test_db
   rm -rf "$work"
-  docker exec "$MYSQL" bash -c "cd /tmp/test_db && mysql -uroot -p'$PASSWORD' < employees.sql" >/tmp/aglab-seed-mysql-employees.log
+  docker exec "$MYSQL" bash -c "cd /tmp/test_db && mysql -uroot -p'$PASSWORD' < employees.sql" >/tmp/tableurdb-lab-seed-mysql-employees.log
 fi
 
 echo "==> Chinook + Northwind + Sakila on MariaDB"
 need "$MARIADB"
 docker cp "$SEEDS/chinook/Chinook_MySql.sql" "$MARIADB":/tmp/Chinook_MySql.sql
-docker exec "$MARIADB" bash -c "mariadb -uroot -p'$PASSWORD' < /tmp/Chinook_MySql.sql" >/tmp/aglab-seed-maria-chinook.log
+docker exec "$MARIADB" bash -c "mariadb -uroot -p'$PASSWORD' < /tmp/Chinook_MySql.sql" >/tmp/tableurdb-lab-seed-maria-chinook.log
 docker cp "$SEEDS/northwind/northwind.mariadb.sql" "$MARIADB":/tmp/northwind.sql
-docker exec "$MARIADB" bash -c "mariadb -uroot -p'$PASSWORD' < /tmp/northwind.sql" >/tmp/aglab-seed-maria-northwind.log
+docker exec "$MARIADB" bash -c "mariadb -uroot -p'$PASSWORD' < /tmp/northwind.sql" >/tmp/tableurdb-lab-seed-maria-northwind.log
 docker cp "$SEEDS/sakila/sakila-schema.sql" "$MARIADB":/tmp/sakila-schema.sql
 docker cp "$SEEDS/sakila/sakila-data.sql" "$MARIADB":/tmp/sakila-data.sql
-docker exec "$MARIADB" bash -c "mariadb -uroot -p'$PASSWORD' < /tmp/sakila-schema.sql && mariadb -uroot -p'$PASSWORD' < /tmp/sakila-data.sql" >/tmp/aglab-seed-maria-sakila.log
+docker exec "$MARIADB" bash -c "mariadb -uroot -p'$PASSWORD' < /tmp/sakila-schema.sql && mariadb -uroot -p'$PASSWORD' < /tmp/sakila-data.sql" >/tmp/tableurdb-lab-seed-maria-sakila.log
 if [[ "$DO_LAB" -eq 1 ]]; then
   echo "==> World + Employees on MariaDB"
   docker cp "$SEEDS/world/world.sql" "$MARIADB":/tmp/world.sql
-  docker exec "$MARIADB" bash -c "mariadb -uroot -p'$PASSWORD' < /tmp/world.sql" >/tmp/aglab-seed-maria-world.log
+  docker exec "$MARIADB" bash -c "mariadb -uroot -p'$PASSWORD' < /tmp/world.sql" >/tmp/tableurdb-lab-seed-maria-world.log
   work=$(mktemp -d)
   tar -xzf "$SEEDS/employees/test_db-1.0.7.tar.gz" -C "$work"
   docker exec "$MARIADB" rm -rf /tmp/test_db
   docker cp "$work/test_db-1.0.7" "$MARIADB":/tmp/test_db
   rm -rf "$work"
-  docker exec "$MARIADB" bash -c "cd /tmp/test_db && mariadb -uroot -p'$PASSWORD' < employees.sql" >/tmp/aglab-seed-maria-employees.log
+  docker exec "$MARIADB" bash -c "cd /tmp/test_db && mariadb -uroot -p'$PASSWORD' < employees.sql" >/tmp/tableurdb-lab-seed-maria-employees.log
 fi
 
 if docker inspect -f '{{.State.Running}}' "$MSSQL" 2>/dev/null | grep true >/dev/null; then
@@ -139,10 +139,10 @@ IF EXISTS (SELECT name FROM sys.databases WHERE name = N'northwind')
 BEGIN ALTER DATABASE [northwind] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [northwind]; END
 "
   docker cp "$SEEDS/chinook/Chinook_SqlServer.sql" "$MSSQL":/tmp/Chinook_SqlServer.sql
-  docker exec "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -i /tmp/Chinook_SqlServer.sql >/tmp/aglab-seed-mssql-chinook.log
+  docker exec "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -i /tmp/Chinook_SqlServer.sql >/tmp/tableurdb-lab-seed-mssql-chinook.log
   docker exec "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -Q "CREATE DATABASE [northwind];"
   docker cp "$SEEDS/northwind/northwind.mssql.sql" "$MSSQL":/tmp/northwind.sql
-  docker exec "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -d northwind -i /tmp/northwind.sql >/tmp/aglab-seed-mssql-northwind.log
+  docker exec "$MSSQL" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$PASSWORD" -C -d northwind -i /tmp/northwind.sql >/tmp/tableurdb-lab-seed-mssql-northwind.log
 
   if [[ "$DO_AW" -eq 1 ]]; then
     echo "==> AdventureWorks2022 on SQL Server"
@@ -202,13 +202,13 @@ if docker inspect -f '{{.State.Running}}' "$ORACLE" 2>/dev/null | grep true >/de
   echo "==> Chinook on Oracle Free (schema CHINOOK in FREEPDB1)"
   # Upstream script targets a CDB common user (c##chinook). Lab uses a local
   # PDB user CHINOOK; strip the CDB account dance and load tables as CHINOOK.
-  body=/tmp/aglab-Chinook_Oracle_body.sql
+  body=/tmp/tableurdb-lab-Chinook_Oracle_body.sql
   awk 'BEGIN{p=0} /^CREATE TABLE/{p=1} p && !/^conn /{print}' \
     "$SEEDS/chinook/Chinook_Oracle.sql" >"$body"
   docker cp "$body" "$ORACLE":/tmp/Chinook_Oracle_body.sql
   # sqlplus runs as oracle; docker cp leaves the file root-owned.
   docker exec -u 0 "$ORACLE" chmod 644 /tmp/Chinook_Oracle_body.sql
-  docker exec -i "$ORACLE" sqlplus -s "system/\"${PASSWORD}\"@//localhost/FREEPDB1" <<SQL >/tmp/aglab-seed-oracle-user.log
+  docker exec -i "$ORACLE" sqlplus -s "system/\"${PASSWORD}\"@//localhost/FREEPDB1" <<SQL >/tmp/tableurdb-lab-seed-oracle-user.log
 WHENEVER SQLERROR EXIT SQL.SQLCODE
 BEGIN
   EXECUTE IMMEDIATE 'DROP USER chinook CASCADE';
@@ -221,7 +221,7 @@ CREATE USER chinook IDENTIFIED BY "${PASSWORD}" QUOTA UNLIMITED ON users;
 GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW, CREATE SEQUENCE, CREATE PROCEDURE TO chinook;
 EXIT;
 SQL
-  docker exec -i "$ORACLE" sqlplus -s "chinook/\"${PASSWORD}\"@//localhost/FREEPDB1" <<SQL >/tmp/aglab-seed-oracle-chinook.log
+  docker exec -i "$ORACLE" sqlplus -s "chinook/\"${PASSWORD}\"@//localhost/FREEPDB1" <<SQL >/tmp/tableurdb-lab-seed-oracle-chinook.log
 WHENEVER SQLERROR EXIT SQL.SQLCODE
 SET DEFINE OFF
 @/tmp/Chinook_Oracle_body.sql
@@ -237,10 +237,10 @@ echo "==> Least-privilege grants for $READER"
 
 echo "==> MySQL/MariaDB time zone tables (CONVERT_TZ)"
 if docker inspect -f '{{.State.Running}}' "$MYSQL" 2>/dev/null | grep true >/dev/null; then
-  docker exec "$MYSQL" bash -c "mysql_tzinfo_to_sql /usr/share/zoneinfo 2>/dev/null | mysql -uroot -p'$PASSWORD' mysql" >/tmp/aglab-tz-mysql.log 2>&1 || true
+  docker exec "$MYSQL" bash -c "mysql_tzinfo_to_sql /usr/share/zoneinfo 2>/dev/null | mysql -uroot -p'$PASSWORD' mysql" >/tmp/tableurdb-lab-tz-mysql.log 2>&1 || true
 fi
 if docker inspect -f '{{.State.Running}}' "$MARIADB" 2>/dev/null | grep true >/dev/null; then
-  docker exec "$MARIADB" bash -c "mariadb-tzinfo-to-sql /usr/share/zoneinfo 2>/dev/null | mariadb -uroot -p'$PASSWORD' mysql" >/tmp/aglab-tz-maria.log 2>&1 || true
+  docker exec "$MARIADB" bash -c "mariadb-tzinfo-to-sql /usr/share/zoneinfo 2>/dev/null | mariadb -uroot -p'$PASSWORD' mysql" >/tmp/tableurdb-lab-tz-maria.log 2>&1 || true
 fi
 
 echo "==> Seed complete"

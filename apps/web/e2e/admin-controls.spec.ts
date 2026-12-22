@@ -389,9 +389,9 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     const channelName = `Ops room ${stamp}`;
     await control.query("begin");
     await control.query(
-      `select set_config('anygrid.user_id', $1, true),
-              set_config('anygrid.table_id', $2, true),
-              set_config('anygrid.source', 'web', true)`,
+      `select set_config('tableurdb.user_id', $1, true),
+              set_config('tableurdb.table_id', $2, true),
+              set_config('tableurdb.source', 'web', true)`,
       [owned[0]?.user, owned[0]?.table],
     );
     // Switched off: sent again, it is refused at once, and nothing leaves.
@@ -457,9 +457,9 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     ]);
     await control.query("begin");
     await control.query(
-      `select set_config('anygrid.user_id', $1, true),
-              set_config('anygrid.table_id', $2, true),
-              set_config('anygrid.source', 'web', true)`,
+      `select set_config('tableurdb.user_id', $1, true),
+              set_config('tableurdb.table_id', $2, true),
+              set_config('tableurdb.source', 'web', true)`,
       [owned[0]?.user, owned[0]?.table],
     );
     await control.query("delete from webhooks where id = $1", [hooks[0]?.id]);
@@ -796,7 +796,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     // author, here its owner, for the transaction that makes it.
     await control.query("begin");
     await control.query(
-      "select set_config('anygrid.user_id', (select id::text from users where email = $1), true)",
+      "select set_config('tableurdb.user_id', (select id::text from users where email = $1), true)",
       [email],
     );
     await control.query(
@@ -1462,7 +1462,7 @@ test("an auditor reads every page of Administration and changes nothing", async 
     await expect(
       auditor.getByRole("cell", { name: "Creation" }).first(),
     ).toBeVisible();
-    await expect(auditor.getByRole("table")).not.toContainText("ag_");
+    await expect(auditor.getByRole("table")).not.toContainText("tableurdb_");
     await action.selectOption({ label: "All" });
 
     // The trail is exported, and says who gave them the role.

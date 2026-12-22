@@ -133,8 +133,8 @@ describe("reading a client's table", () => {
     expect(sql).toContain(`from "sales"."invoices" r`);
     expect(sql).toContain(`(r."invoice_no")::text as "id"`);
     // No system columns on a client table.
-    expect(sql).toContain(`null::text as "ag_status"`);
-    expect(sql).toContain(`null::bigint as "ag_seq"`);
+    expect(sql).toContain(`null::text as "tableurdb_status"`);
+    expect(sql).toContain(`null::bigint as "tableurdb_seq"`);
     // The link joins the target's key to the foreign key, as stored.
     expect(sql).toContain(
       `from "public"."customers" t1 where t1."id" = r."customer_id"`,
@@ -150,7 +150,7 @@ describe("reading a client's table", () => {
     // Ids are text; ties break on the key.
     expect(sql).not.toContain("::uuid[]");
     expect(sql).toMatch(
-      /order by q\."amount" desc nulls last, q\."ag_order_0" asc/,
+      /order by q\."amount" desc nulls last, q\."tableurdb_order_0" asc/,
     );
   });
 
@@ -334,13 +334,13 @@ describe("reading a client's table", () => {
 
     it("starts after its key, in the key's order, and not at a count", () => {
       const single = buildReadRows(catalog, { after: "1000", limit: 1000 });
-      expect(single.text).toContain(`((q."ag_order_0" > $1))`);
+      expect(single.text).toContain(`((q."tableurdb_order_0" > $1))`);
       expect(single.values[0]).toBe("1000");
-      expect(single.text).toMatch(/order by q\."ag_order_0" asc/);
+      expect(single.text).toMatch(/order by q\."tableurdb_order_0" asc/);
       // Two columns: each compared in its own type on SQL Server.
       const pair = read(lines, { after: '{"k0":"eu","k1":7}' });
       expect(pair.text).toContain(
-        `((q."ag_order_0" > cast($1 as varchar(8))) or (q."ag_order_0" = cast($1 as varchar(8)) and q."ag_order_1" > cast($2 as int)))`,
+        `((q."tableurdb_order_0" > cast($1 as varchar(8))) or (q."tableurdb_order_0" = cast($1 as varchar(8)) and q."tableurdb_order_1" > cast($2 as int)))`,
       );
       expect(pair.values.slice(0, 2)).toEqual(["eu", "7"]);
       // Without a key, rows are in their content's order.
@@ -358,7 +358,7 @@ describe("reading a client's table", () => {
       const secret = "ab".repeat(16);
       expect(keyless.text).not.toContain(secret);
       expect(keyless.text).toContain("convert(varchar(32), $1)");
-      expect(keyless.text).toContain(`q."ag_order_0" > $2`);
+      expect(keyless.text).toContain(`q."tableurdb_order_0" > $2`);
       expect(keyless.values[0]).toBe(secret);
       expect(keyless.values[1]).toBe("0cc175b9c0f1b6a831c399e269772661");
     });
@@ -429,7 +429,7 @@ describe("reading a client's table", () => {
         ["money", "money", 2],
         ["float(53)", "float", 3],
       ] as const) {
-        const ref = /(\w+)\."at" as "ag_order_0"/.exec(
+        const ref = /(\w+)\."at" as "tableurdb_order_0"/.exec(
           read(keyed("sqlserver", [{ name: "at", type }])).text,
         )?.[1];
         expect(
@@ -519,16 +519,18 @@ describe("reading a client's table", () => {
       }).text;
       // The page still shows the day alone.
       expect(exact).toContain(`trunc(r."SHIPPED") as "shipped"`);
-      expect(exact).toContain(`r."SHIPPED" as "ag_d0"`);
-      expect(exact).toMatch(/q\."ag_d0" >= cast\(\S+ as date\)/);
+      expect(exact).toContain(`r."SHIPPED" as "tableurdb_d0"`);
+      expect(exact).toMatch(/q\."tableurdb_d0" >= cast\(\S+ as date\)/);
       expect(exact).not.toMatch(/q\."shipped" >=/);
       const between = buildReadRows(orders("TIMESTAMP(6)"), {
         limit: 10,
         filter: on("is_between", ["2026-11-01", "2026-11-07"]),
       }).text;
       // A time on the last day is still within it.
-      expect(between).toMatch(/q\."ag_d0" < \(cast\(\S+ as date\) \+ 1\)/);
-      expect(between).not.toMatch(/q\."ag_d0" <=/);
+      expect(between).toMatch(
+        /q\."tableurdb_d0" < \(cast\(\S+ as date\) \+ 1\)/,
+      );
+      expect(between).not.toMatch(/q\."tableurdb_d0" <=/);
     });
 
     it("keeps comparing the day where the stored value carries a zone", () => {
@@ -536,7 +538,7 @@ describe("reading a client's table", () => {
         limit: 10,
         filter: on("is_between", ["2026-11-01", "2026-11-07"]),
       }).text;
-      expect(zoned).not.toContain(`"ag_d0"`);
+      expect(zoned).not.toContain(`"tableurdb_d0"`);
       expect(zoned).toMatch(/q\."shipped" <= cast\(\S+ as date\)/);
     });
 
@@ -546,16 +548,16 @@ describe("reading a client's table", () => {
           { ...orders(type), ...(timeOfDay ? { timeOfDay } : {}) },
           { limit: 10 },
         ).text;
-      expect(read("DATE")).not.toContain("ag_times");
+      expect(read("DATE")).not.toContain("tableurdb_times");
       expect(read("DATE", true)).toContain(
-        `'ag_times' value json_object('shipped' value to_char(q."ag_d0", 'HH24:MI:SS')`,
+        `'tableurdb_times' value json_object('shipped' value to_char(q."tableurdb_d0", 'HH24:MI:SS')`,
       );
       expect(read("TIMESTAMP(6)", true)).toContain(
-        `to_char(q."ag_d0", 'HH24:MI:SS.FF9')`,
+        `to_char(q."tableurdb_d0", 'HH24:MI:SS.FF9')`,
       );
       // A zoned value is read as its instant's day: no time is kept apart.
       expect(read("TIMESTAMP(6) WITH TIME ZONE", true)).not.toContain(
-        "ag_times",
+        "tableurdb_times",
       );
     });
   });
@@ -761,20 +763,24 @@ describe("reading a client's table", () => {
         const sum = buildAggregates(catalog, {}, [
           { column: "amount", fn: "sum" },
         ]).text;
-        expect(sum).toMatch(/case when count\(q\."ag_e\d+"\) = 0 then sum\(/);
+        expect(sum).toMatch(
+          /case when count\(q\."tableurdb_e\d+"\) = 0 then sum\(/,
+        );
         const grouped = buildGroupAggregates(
           catalog,
           {},
           { groups: ["amount"], item: { column: "amount", fn: "max" } },
         ).text;
         expect(grouped).toMatch(
-          /case when count\(q\."ag_e\d+"\) = 0 then max\(/,
+          /case when count\(q\."tableurdb_e\d+"\) = 0 then max\(/,
         );
         const empties = buildAggregates(catalog, {}, [
           { column: "amount", fn: "count_empty" },
         ]).text;
-        expect(empties).toMatch(/q\."amount" is null and q\."ag_e\d+" is null/);
-        expect(empties).not.toContain(`count(q."ag_e`);
+        expect(empties).toMatch(
+          /q\."amount" is null and q\."tableurdb_e\d+" is null/,
+        );
+        expect(empties).not.toContain(`count(q."tableurdb_e`);
       }
     });
 
@@ -787,7 +793,7 @@ describe("reading a client's table", () => {
         limit: 5,
         filter,
       }).text;
-      expect(sqlServer).toMatch(/where \(\(q\."ag_n\d+" >/);
+      expect(sqlServer).toMatch(/where \(\(q\."tableurdb_n\d+" >/);
       const oracle = buildReadRows(numberColumn("oracle", "binary_double"), {
         limit: 5,
         filter,
@@ -797,7 +803,7 @@ describe("reading a client's table", () => {
         limit: 5,
         filter,
       }).text;
-      expect(exact).not.toContain("ag_n");
+      expect(exact).not.toContain("tableurdb_n");
     });
 
     it("guards no figure of a type every read holds", () => {
@@ -809,7 +815,7 @@ describe("reading a client's table", () => {
           { column: "amount", fn: "count_empty" },
         ],
       ).text;
-      expect(sql).not.toContain("ag_e");
+      expect(sql).not.toContain("tableurdb_e");
     });
 
     it("says the same of a formula that gives one, and not of its length", () => {

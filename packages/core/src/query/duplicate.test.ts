@@ -28,7 +28,7 @@ describe("copying a table's rows in SQL", () => {
       limit: 5_000,
     });
     expect(statement.text).toContain(
-      `insert into "t_copy" ("id", "ag_seq", "ag_position", "ag_created_at", "ag_updated_at", "ag_created_by", "ag_updated_by", "title", "team_2") select ag_uuidv7(), s."ag_seq", s."ag_position", s."ag_created_at", s."ag_updated_at", s."ag_created_by", s."ag_updated_by", s."title", s."team" from "t_tasks" s where s."ag_seq" > $1::bigint order by s."ag_seq" limit $2`,
+      `insert into "t_copy" ("id", "tableurdb_seq", "tableurdb_position", "tableurdb_created_at", "tableurdb_updated_at", "tableurdb_created_by", "tableurdb_updated_by", "title", "team_2") select tableurdb_uuidv7(), s."tableurdb_seq", s."tableurdb_position", s."tableurdb_created_at", s."tableurdb_updated_at", s."tableurdb_created_by", s."tableurdb_updated_by", s."title", s."team" from "t_tasks" s where s."tableurdb_seq" > $1::bigint order by s."tableurdb_seq" limit $2`,
     );
     expect(statement.values).toEqual(["5000", 5_000]);
     expect(
@@ -47,7 +47,7 @@ describe("copying a table's rows in SQL", () => {
         upto: "5000",
       }).text,
     ).toContain(
-      `join "t_tasks" r on r."id" = s."parent" join "t_copy" t on t."ag_seq" = r."ag_seq"`,
+      `join "t_tasks" r on r."id" = s."parent" join "t_copy" t on t."tableurdb_seq" = r."tableurdb_seq"`,
     );
     const junction = buildDuplicateJunction({
       from: "t_tasks",
@@ -77,7 +77,7 @@ describe("copying a table's rows in SQL", () => {
       upto: "5000",
     });
     expect(other.text).toContain(`select d."id", j."right_id"`);
-    expect(other.text).not.toContain(`r."ag_seq"`);
+    expect(other.text).not.toContain(`r."tableurdb_seq"`);
   });
 
   it("keeps each row's dates and authors, and moves its status a step at a time", () => {
@@ -89,7 +89,7 @@ describe("copying a table's rows in SQL", () => {
       limit: 10,
     });
     expect(statement.text).toContain(
-      `("id", "ag_seq", "ag_position", "ag_created_at", "ag_updated_at", "ag_created_by", "ag_updated_by", "title") select ag_uuidv7(), s."ag_seq", s."ag_position", s."ag_created_at", s."ag_updated_at", s."ag_created_by", s."ag_updated_by", s."title"`,
+      `("id", "tableurdb_seq", "tableurdb_position", "tableurdb_created_at", "tableurdb_updated_at", "tableurdb_created_by", "tableurdb_updated_by", "title") select tableurdb_uuidv7(), s."tableurdb_seq", s."tableurdb_position", s."tableurdb_created_at", s."tableurdb_updated_at", s."tableurdb_created_by", s."tableurdb_updated_by", s."title"`,
     );
   });
 
@@ -103,7 +103,7 @@ describe("copying a table's rows in SQL", () => {
       limit: 1000,
     };
     expect(buildDuplicateStates(read)).toEqual({
-      text: `select s."ag_seq"::text as "seq", s."ag_status" as "status" from "t_tasks" s join "t_copy" d on d."ag_seq" = s."ag_seq" where s."ag_seq" > $1::bigint and s."ag_seq" <= $2::bigint and s."ag_status" <> $3 and d."ag_updated_at" = s."ag_updated_at" order by s."ag_seq" limit $4`,
+      text: `select s."tableurdb_seq"::text as "seq", s."tableurdb_status" as "status" from "t_tasks" s join "t_copy" d on d."tableurdb_seq" = s."tableurdb_seq" where s."tableurdb_seq" > $1::bigint and s."tableurdb_seq" <= $2::bigint and s."tableurdb_status" <> $3 and d."tableurdb_updated_at" = s."tableurdb_updated_at" order by s."tableurdb_seq" limit $4`,
       values: ["0", "10", "draft", 1000],
     });
     for (const wrong of [
@@ -179,7 +179,7 @@ describe("copying the comments of a table's rows", () => {
       "5000",
     ]);
     expect(statement.text).toContain(
-      `join "t_notes_copy" t on t."ag_seq" = s."ag_seq"`,
+      `join "t_notes_copy" t on t."tableurdb_seq" = s."tableurdb_seq"`,
     );
     // A reply is put on the copy of what it answers.
     expect(statement.text).toContain(
@@ -329,7 +329,7 @@ describe("what a copy's statements refuse, field by field", () => {
 
   it("names the rows a link points at, and binds the range it copies", () => {
     expect(builders.sequence({})).toEqual({
-      text: "select ag_set_row_number($1::text, $2::text)",
+      text: "select tableurdb_set_row_number($1::text, $2::text)",
       values: ["t_b", "10"],
     });
     const self = builders.self({});
@@ -338,11 +338,11 @@ describe("what a copy's statements refuse, field by field", () => {
     expect(self.values).toEqual(["0", "10"]);
     const linked = builders.junction({ self: true });
     expect(linked.text).toContain(
-      'join "t_a" r on r."id" = j."right_id" join "t_b" t on t."ag_seq" = r."ag_seq" where',
+      'join "t_a" r on r."id" = j."right_id" join "t_b" t on t."tableurdb_seq" = r."tableurdb_seq" where',
     );
     // A link to another table points at the same rows: it adds no join.
     expect(builders.junction({}).text).toContain(
-      'join "t_b" d on d."ag_seq" = s."ag_seq" where',
+      'join "t_b" d on d."tableurdb_seq" = s."tableurdb_seq" where',
     );
   });
 });

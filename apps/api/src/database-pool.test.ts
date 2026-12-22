@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 describe("the database pool", () => {
   it("waits for a connection at most its time limit by default", async () => {
-    const { pool, close } = createDb("postgres://ag:ag@127.0.0.1:1/ag");
+    const { pool, close } = createDb("postgres://grid:grid@127.0.0.1:1/grid");
     expect(pool.options.connectionTimeoutMillis).toBe(POOL_WAIT_MS);
     // A page of computed fields must not spend seconds in PostgreSQL's
     // JIT for milliseconds of work.
@@ -22,7 +22,7 @@ describe("the database pool", () => {
     });
     const { port } = server.address() as AddressInfo;
     const { pool, close } = createDb(
-      `postgres://ag:ag@127.0.0.1:${String(port)}/ag`,
+      `postgres://grid:grid@127.0.0.1:${String(port)}/grid`,
       { waitMs: 200 },
     );
     const started = Date.now();

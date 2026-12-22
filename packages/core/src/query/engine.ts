@@ -84,7 +84,7 @@ export type ExternalRelation = {
   /**
    * Read from its copy in TableurDB's database (ADR 0034): `schema` and
    * `name` are the copy's, `dialect` PostgreSQL, and a row's id is the one
-   * the client's table gave it, kept in `ag_id`.
+   * the client's table gave it, kept in `tableurdb_id`.
    */
   synced?: boolean;
   /**

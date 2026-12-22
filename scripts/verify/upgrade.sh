@@ -15,9 +15,6 @@
 # port. VERIFY_VERSION is the version the candidate must report
 # (package.json's by default), VERIFY_COMMIT the commit, when it is set.
 # VERIFY_REPOSITORY is where the releases are (tableurdb/tableurdb).
-#
-# A release from before 0.32.0 has the product's former name: in its pin,
-# in its image, and in its command (ADR 0222).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -56,13 +53,10 @@ upgrade() {
   "${fetch[@]}" -o "$release/compose.yml" "$files/v$version/docker/compose.yml"
   "${fetch[@]}" -o "$release/compose.s3.yml" "$files/v$version/docker/compose.s3.yml"
   "${fetch[@]}" -o "$release/image-pin.env" "$repository/releases/download/v$version/image-pin.env"
-  local image digest named="ghcr.io/tableurdb/tableurdb"
-  if grep -q '^ANYGRIDDB_IMAGE=' "$release/image-pin.env"; then
-    named="ghcr.io/ngsanogo/anygriddb"
-  fi
-  image="$(sed -nE 's/^(TABLEURDB|ANYGRIDDB)_IMAGE=//p' "$release/image-pin.env")"
-  digest="$(sed -nE 's/^(TABLEURDB|ANYGRIDDB)_DIGEST=//p' "$release/image-pin.env")"
-  if ! [[ "$image" == "$named:$version" && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+  local image digest
+  image="$(sed -n 's/^TABLEURDB_IMAGE=//p' "$release/image-pin.env")"
+  digest="$(sed -n 's/^TABLEURDB_DIGEST=//p' "$release/image-pin.env")"
+  if ! [[ "$image" == "ghcr.io/tableurdb/tableurdb:$version" && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     echo "The pin of $version names no image of this project." >&2
     return 1
   fi

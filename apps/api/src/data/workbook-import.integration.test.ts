@@ -137,7 +137,7 @@ describe("a workbook made a base", () => {
     const { engine } = await loadEngine(db, clients.id, () => true);
     expect(
       engine.table.columns
-        .filter((column) => !column.name.startsWith("ag_"))
+        .filter((column) => !column.name.startsWith("tableurdb_"))
         .map((column) => [column.label, column.fieldType]),
     ).toEqual(
       expect.arrayContaining([

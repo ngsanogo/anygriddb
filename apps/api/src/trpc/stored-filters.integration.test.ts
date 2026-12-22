@@ -810,7 +810,7 @@ describe("a stored filter whose field changed or went", () => {
       column: "detail",
       showIf: {
         conjunction: "and",
-        conditions: [{ column: "ag_removed", op: "is_not_empty" }],
+        conditions: [{ column: "tableurdb_removed", op: "is_not_empty" }],
       },
     };
     expect(opened.view?.config.form?.fields?.at(-1)).toEqual(marked);
@@ -818,7 +818,7 @@ describe("a stored filter whose field changed or went", () => {
       await owner.call().catalog.views({ tableId: id })
     ).views.find((view) => view.id === form.id);
     expect(edited?.config.form?.fields?.at(-1)?.showIf).toEqual(
-      where({ column: "ag_removed", op: "is", value: "other" }),
+      where({ column: "tableurdb_removed", op: "is", value: "other" }),
     );
   });
 

@@ -451,6 +451,7 @@ describe("S3Store, over TLS", () => {
         cert: authority.cert,
         key: createPrivateKey(authority.key),
         publicKey: new X509Certificate(authority.cert).publicKey,
+        commonName,
       },
     });
     const server = createTlsServer({ key: leaf.key, cert: leaf.cert }, answer);

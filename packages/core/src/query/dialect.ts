@@ -112,7 +112,7 @@ export interface SqlDialect {
   json(sql: string, kind: JsonKind): string;
   /**
    * The select list of a result, from aliases and JSON values: a column
-   * each in PostgreSQL; one `ag_row` object in MySQL and MariaDB, which
+   * each in PostgreSQL; one `tableurdb_row` object in MySQL and MariaDB, which
    * keeps JSON through derived tables and is read back by the driver.
    */
   row(entries: ReadonlyArray<readonly [string, string]>): string;
@@ -1540,7 +1540,7 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
     countWhere: (condition) => `sum(case when ${condition} then 1 else 0 end)`,
     json: mysqlJson,
     row: (entries) =>
-      `json_object(${entries.map(([name, sql]) => `'${name}', ${sql}`).join(", ")}) as "ag_row"`,
+      `json_object(${entries.map(([name, sql]) => `'${name}', ${sql}`).join(", ")}) as "tableurdb_row"`,
     groupKey: (sql, kind) => `json_array(${mysqlJson(sql, kind)})`,
     groupKeyOrder: mysqlKeyOrder,
     emptyLinks: () => "'[]'",
@@ -1622,7 +1622,7 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
         : "";
       // ROLLUP takes no ORDER BY beside it in MariaDB: the outer query orders.
       const order = starts ? ` order by "start", "depth"` : "";
-      return `select json_object(${row.join(", ")}) as "ag_row" from (select ${grouped.keys.join(", ")}, ${depth} as "depth", count(*) as "count"${placed} from (${grouped.source}) g group by ${grouped.by.join(", ")} with rollup) r where "k0" is not null${order} limit ${String(Math.trunc(limit))}`;
+      return `select json_object(${row.join(", ")}) as "tableurdb_row" from (select ${grouped.keys.join(", ")}, ${depth} as "depth", count(*) as "count"${placed} from (${grouped.source}) g group by ${grouped.by.join(", ")} with rollup) r where "k0" is not null${order} limit ${String(Math.trunc(limit))}`;
     },
     groupAggregates: ({ keys, source, value, kind, limit }) => {
       const names = Array.from(
@@ -1638,7 +1638,7 @@ function mysqlDialect(name: "mysql" | "mariadb"): SqlDialect {
       const grouped = mysqlGrouping(name, names, source);
       // Ordered by the keys' bytes: by the keys themselves, the groups past
       // the limit would be any (a chart's, a pivot table's lines).
-      return `select json_object(${row.join(", ")}) as "ag_row" from (select ${grouped.keys.join(", ")}, ${value} as "a0" from (${grouped.source}) q group by ${grouped.by.join(", ")}) r order by ${names.map(mysqlKeyOrder).join(", ")} limit ${String(Math.trunc(limit))}`;
+      return `select json_object(${row.join(", ")}) as "tableurdb_row" from (select ${grouped.keys.join(", ")}, ${value} as "a0" from (${grouped.source}) q group by ${grouped.by.join(", ")}) r order by ${names.map(mysqlKeyOrder).join(", ")} limit ${String(Math.trunc(limit))}`;
     },
     histogramBucket: (value, lo, width, bins) =>
       `least(${String(bins - 1)}, greatest(0, floor(((${value}) - ${lo}) / ${width})))`,

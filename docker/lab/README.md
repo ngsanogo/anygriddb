@@ -50,19 +50,19 @@ and checks its SHA-256; a file that changed upstream stops the script.
 
 ## Ports
 
-| Engine          | Container            | Host                     |
-| --------------- | -------------------- | ------------------------ |
-| PostgreSQL 17   | `aglab-pg`           | `127.0.0.1:55432`        |
-| MySQL 8.4       | `aglab-mysql`        | `127.0.0.1:53306`        |
-| MariaDB 11.4    | `aglab-mariadb`      | `127.0.0.1:53307`        |
-| SQL Server 2022 | `aglab-mssql`        | `127.0.0.1:51433`        |
-| Oracle Free 23  | `aglab-oracle` (TCP) | `127.0.0.1:51521`        |
-|                 | `aglab-oracle-tls`   | `127.0.0.1:52484` (TCPS) |
+| Engine          | Container                    | Host                     |
+| --------------- | ---------------------------- | ------------------------ |
+| PostgreSQL 17   | `tableurdb-lab-pg`           | `127.0.0.1:55432`        |
+| MySQL 8.4       | `tableurdb-lab-mysql`        | `127.0.0.1:53306`        |
+| MariaDB 11.4    | `tableurdb-lab-mariadb`      | `127.0.0.1:53307`        |
+| SQL Server 2022 | `tableurdb-lab-mssql`        | `127.0.0.1:51433`        |
+| Oracle Free 23  | `tableurdb-lab-oracle` (TCP) | `127.0.0.1:51521`        |
+|                 | `tableurdb-lab-oracle-tls`   | `127.0.0.1:52484` (TCPS) |
 
 Password: `LAB_PASSWORD` from `.env` (default in `.env.example`).
 
 Least-privilege login created by seed: user `tableurdb` / same password,
-plus side schema `tableurdb_side` (Postgres/SQL Server), database `ag_side`
+plus side schema `tableurdb_side` (Postgres/SQL Server), database `tableurdb_side`
 (MySQL/MariaDB), or the reader's own schema `TABLEURDB` (Oracle).
 
 ## Databases after seed
@@ -78,7 +78,7 @@ plus side schema `tableurdb_side` (Postgres/SQL Server), database `ag_side`
 
 `./scripts/lab/up.sh` generates `certs/ca.crt` + server material. Engines
 require TLS (`require_secure_transport` / `forceencryption` / Postgres `ssl` /
-Oracle TCPS via `aglab-oracle-tls`). Paste `certs/ca.crt` into each source’s
+Oracle TCPS via `tableurdb-lab-oracle-tls`). Paste `certs/ca.crt` into each source’s
 CA field (or set `TABLEURDB_LAB_TLS_CA` for the samples suite).
 
 ## Point TableurDB at the lab
@@ -107,7 +107,7 @@ Without `TABLEURDB_LAB_HOST`, the suites' global setup
 once, on the loopback without TLS, and loads them with `seed.sh`, which
 takes the containers from `LAB_PG_CONTAINER`, `LAB_MYSQL_CONTAINER`,
 `LAB_MARIADB_CONTAINER`, `LAB_MSSQL_CONTAINER`, and `LAB_ORACLE_CONTAINER`
-(the `aglab-*` names by default). Both paths get the same datasets and
+(the `tableurdb-lab-*` names by default). Both paths get the same datasets and
 grants. Start the lab with `./scripts/lab/up.sh --all` before a lab-hosted
 `pnpm test:samples` so SQL Server and Oracle are up.
 

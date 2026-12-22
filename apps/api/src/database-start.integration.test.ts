@@ -1,5 +1,6 @@
 import {
   createDb,
+  DatabaseFromBefore,
   DatabaseNewer,
   DatabaseUnreachable,
   grantRuntimeRole,
@@ -167,6 +168,22 @@ describe("what a process checks of its database at the start", () => {
     } finally {
       await owner.query(
         "delete from schema_migrations where name = '9999_from_a_newer_version'",
+      );
+    }
+    await expect(assertPrepared(application)).resolves.toBeUndefined();
+  });
+
+  it("refuses one made before 0.32.0, whoever signs in", async () => {
+    await owner.query(
+      "update schema_migrations set name = '0000_identity_catalog' where name = '0000_schema'",
+    );
+    try {
+      for (const start of starts()) {
+        await expect(start()).rejects.toThrow(DatabaseFromBefore);
+      }
+    } finally {
+      await owner.query(
+        "update schema_migrations set name = '0000_schema' where name = '0000_identity_catalog'",
       );
     }
     await expect(assertPrepared(application)).resolves.toBeUndefined();

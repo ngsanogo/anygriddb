@@ -259,14 +259,14 @@ describe("what each field type is", () => {
 
   it("keeps a row's own columns from every field's name", () => {
     expect([...RESERVED_COLUMN_NAMES].sort()).toEqual([
-      "ag_created_at",
-      "ag_created_by",
-      "ag_position",
-      "ag_seq",
-      "ag_status",
-      "ag_updated_at",
-      "ag_updated_by",
       "id",
+      "tableurdb_created_at",
+      "tableurdb_created_by",
+      "tableurdb_position",
+      "tableurdb_seq",
+      "tableurdb_status",
+      "tableurdb_updated_at",
+      "tableurdb_updated_by",
     ]);
   });
 });

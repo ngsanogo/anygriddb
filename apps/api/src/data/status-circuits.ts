@@ -254,7 +254,7 @@ export const CIRCUIT_SOURCE = "circuit";
 /**
  * Saves a table's circuit as its editor drew it, a template's included
  * (ADR 0124, 0130). Rows whose state goes need `remap`. The database's
- * owner does the change (`ag_save_status_circuit`): it keeps a sealed row
+ * owner does the change (`tableurdb_save_status_circuit`): it keeps a sealed row
  * sealed and writes the change, and each row moved, on the trail. What is
  * checked here first only says what is wrong in words.
  */
@@ -293,7 +293,7 @@ export async function saveTableCircuit(
         remap,
       });
       await sql`
-        select ag_save_status_circuit(
+        select tableurdb_save_status_circuit(
           ${input.tableId}::uuid,
           ${JSON.stringify(input.circuit)}::jsonb,
           ${JSON.stringify(remap)}::jsonb
@@ -332,9 +332,9 @@ async function statusCounts(
   const counts: Record<string, number> = {};
   if (input.storage === "native") {
     const rows = await sql<{ status: string; n: string }>`
-      select "ag_status" as status, count(*)::text as n
+      select "tableurdb_status" as status, count(*)::text as n
         from ${sql.table(input.physicalName)}
-       group by "ag_status"
+       group by "tableurdb_status"
     `.execute(db);
     for (const row of rows.rows) {
       counts[row.status] = Number(row.n);

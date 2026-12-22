@@ -276,59 +276,17 @@ if [[ "$(ask "select word from smoke_kept")" != kept ]] ||
   exit 1
 fi
 
-# A stack that ran PostgreSQL 17 keeps its data in `postgres_data`. This
-# one must stop in front of it and say how to move it, never start on an
-# empty database. Tried on a folder closed as PostgreSQL closes its own:
-# to its account alone.
+# A stack asked to make TableurDB's role under the cluster's own superuser's
+# name stops before anything is created, and says what to choose.
 "${compose[@]}" down --volumes --remove-orphans >/dev/null 2>&1
-docker volume create --label "com.docker.compose.project=$project" \
-  --label com.docker.compose.volume=postgres_data "${project}_postgres_data" >/dev/null
-docker run --rm --network none --volume "${project}_postgres_data:/old" \
-  --entrypoint sh docker.io/library/postgres:18 -c \
-  'echo 17 > /old/PG_VERSION && chown -R postgres:postgres /old && chmod 700 /old'
-if said="$("${compose[@]}" run --rm --no-deps postgres-upgrade-check 2>&1)"; then
-  echo "The stack would start on an empty database in front of PostgreSQL 17 data." >&2
+if said="$("${compose[@]}" run --rm --no-deps -e TABLEURDB_DB_USER=postgres role-check 2>&1)"; then
+  echo "The stack would start with the cluster's superuser as its role." >&2
   exit 1
 fi
-if ! grep -Fq "scripts/upgrade-postgres.sh" <<<"$said"; then
-  echo "The check stopped without saying how to move the data: $said" >&2
+if ! grep -Fq "Choose another name" <<<"$said"; then
+  echo "The check stopped without saying what to choose: $said" >&2
   exit 1
 fi
-# And the script that moves it is let through.
-TABLEURDB_PG_UPGRADE=1 "${compose[@]}" run --rm --no-deps postgres-upgrade-check
-# A move that stopped midway left a cluster with part of the data: the stack
-# does not start on it either, and the script is let through again.
-docker run --rm --network none --volume "${project}_postgres_18:/new" \
-  --entrypoint sh docker.io/library/postgres:18 -c \
-  'mkdir -p /new/18/docker && echo 18 > /new/18/docker/PG_VERSION && : > /new/.ag-moving && chown -R postgres:postgres /new && chmod 700 /new/18/docker'
-if said="$("${compose[@]}" run --rm --no-deps postgres-upgrade-check 2>&1)"; then
-  echo "The stack would start on the part of the data a stopped move left." >&2
-  exit 1
-fi
-if ! grep -Fq "stopped midway" <<<"$said"; then
-  echo "The check stopped without saying that the move did: $said" >&2
-  exit 1
-fi
-TABLEURDB_PG_UPGRADE=1 "${compose[@]}" run --rm --no-deps postgres-upgrade-check
-
-# The settings of an install from before 0.32.0, under the product's former
-# name (ADR 0222), in front of volumes that hold nothing: the stack stops
-# rather than start an empty instance beside the data, and says what to run.
-"${compose[@]}" down --volumes --remove-orphans >/dev/null 2>&1
-former=(run --rm --no-deps -e STACK=tableurdb)
-if said="$("${compose[@]}" "${former[@]}" -e FORMER_SETTINGS= postgres-upgrade-check 2>&1)"; then
-  echo "The stack would start empty beside the data of an install of before." >&2
-  exit 1
-fi
-if ! grep -Fq "scripts/from-anygriddb.sh" <<<"$said"; then
-  echo "The check stopped without saying how to keep the data: $said" >&2
-  exit 1
-fi
-# Settings of today pass, and so does a stack that has its data.
-"${compose[@]}" "${former[@]}" -e FORMER_SETTINGS=none postgres-upgrade-check
-docker run --rm --network none --volume "${project}_postgres_18:/new" \
-  --entrypoint sh docker.io/library/postgres:18 -c \
-  'mkdir -p /new/18/docker && echo 18 > /new/18/docker/PG_VERSION && chown -R postgres:postgres /new && chmod 700 /new/18/docker'
-"${compose[@]}" "${former[@]}" -e FORMER_SETTINGS= postgres-upgrade-check
+"${compose[@]}" run --rm --no-deps role-check
 
 echo "The image started, reached PostgreSQL, and answers."

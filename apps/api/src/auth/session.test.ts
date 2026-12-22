@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ceilingOf, INSTANCE_DEFAULTS, sessionWindows } from "@tableurdb/core";
 import {
-  carryFormerSession,
-  FORMER_SESSION_COOKIE,
   SESSION_COOKIE,
   isSessionToken,
   planSessionRenewal,
@@ -28,20 +26,6 @@ describe("session cookies", () => {
       path: "/",
       expires: expiresAt,
     });
-  });
-
-  it("goes on under today's name when the browser holds the former one", () => {
-    const former: Record<string, string | undefined> = {
-      [FORMER_SESSION_COOKIE]: "before",
-    };
-    carryFormerSession(former);
-    expect(former[SESSION_COOKIE]).toBe("before");
-    const both = { [FORMER_SESSION_COOKIE]: "before", [SESSION_COOKIE]: "now" };
-    carryFormerSession(both);
-    expect(both[SESSION_COOKIE]).toBe("now");
-    const none: Record<string, string | undefined> = {};
-    carryFormerSession(none);
-    expect(none[SESSION_COOKIE]).toBeUndefined();
   });
 
   it("keeps the mark that asks the provider again out of scripts and other sites' posts", () => {

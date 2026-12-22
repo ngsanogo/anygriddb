@@ -93,8 +93,10 @@ describe("a conversion's statements", () => {
       marks: true,
       rows: [{ id: "i", value: "it's", changed: true }],
     });
-    expect(write.text).toContain(`set "ag_tmp_x" = `);
-    expect(write.text).toContain(`"ag_tmp_ag_changed" = v."changed"`);
+    expect(write.text).toContain(`set "tableurdb_tmp_x" = `);
+    expect(write.text).toContain(
+      `"tableurdb_tmp_tableurdb_changed" = v."changed"`,
+    );
     expect(write.text).not.toContain("it's");
     expect(
       buildConversionWrite({
@@ -119,10 +121,10 @@ describe("a conversion's statements", () => {
   it("stamps only the rows marked, and takes its marks away", () => {
     expect(
       buildConversionStamp({ table: "t_x", after: null, limit: 10 }).text,
-    ).toContain(`where "ag_tmp_ag_changed"`);
+    ).toContain(`where "tableurdb_tmp_tableurdb_changed"`);
     expect(buildDropConversionColumns({ table: "t_x", column: "x" })).toEqual([
       {
-        text: "select ag_conversion_drop_columns($1::text, $2::text)",
+        text: "select tableurdb_conversion_drop_columns($1::text, $2::text)",
         values: ["t_x", "x"],
       },
     ]);
@@ -228,7 +230,9 @@ describe("what a conversion is asked to do", () => {
     expect(code(() => read({ column: 'x"; drop table t_y; --' }))).toBe(
       "invalid_column_name",
     );
-    expect(code(() => read({ column: "ag_seq" }))).toBe("duplicate_column");
+    expect(code(() => read({ column: "tableurdb_seq" }))).toBe(
+      "duplicate_column",
+    );
     expect(code(() => read({ table: "T X" }))).toBe("invalid_table_name");
     for (const limit of [0, 1.5])
       expect(code(() => read({ limit }))).toBe("invalid_limit");
@@ -271,13 +275,15 @@ describe("what a conversion is asked to do", () => {
       beside: true,
       rows,
     });
-    expect(beside.text).toContain(`set "${`ag_tmp_${long}`.slice(0, 63)}" =`);
+    expect(beside.text).toContain(
+      `set "${`tableurdb_tmp_${long}`.slice(0, 63)}" =`,
+    );
     expect(beside.values).toEqual([JSON.stringify(rows)]);
     expect(
       code(() =>
         buildConversionWrite({
           table: "t_x",
-          column: "ag_seq",
+          column: "tableurdb_seq",
           to: "text",
           beside: false,
           rows,
@@ -339,7 +345,9 @@ describe("what a conversion is asked to do", () => {
       expect(code(() => build("t_x", "amount"))).toBe("built");
       expect(code(() => build(hostile, "amount"))).toBe("invalid_table_name");
       expect(code(() => build("t_x", hostile))).toBe("invalid_column_name");
-      expect(code(() => build("t_x", "ag_seq"))).toBe("duplicate_column");
+      expect(code(() => build("t_x", "tableurdb_seq"))).toBe(
+        "duplicate_column",
+      );
     }
     expect(
       code(() =>
@@ -359,7 +367,7 @@ describe("what a conversion is asked to do", () => {
     expect(buildCountRowsUpTo("t_x", 10).values).toEqual([10]);
     expect(buildConversionSwitch({ table: "t_x", column: "amount" })).toEqual([
       {
-        text: "select ag_conversion_switch($1::text, $2::text)",
+        text: "select tableurdb_conversion_switch($1::text, $2::text)",
         values: ["t_x", "amount"],
       },
     ]);

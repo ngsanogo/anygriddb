@@ -125,7 +125,7 @@ describe("a backup", () => {
 
   it("leaves out what a restore set aside, and takes a store's volume", async () => {
     expect(await holdsStore(sources)).toBe(false);
-    await mkdir(join(sources, "files_data", ".ag-restore-old"));
+    await mkdir(join(sources, "files_data", ".tableurdb-restore-old"));
     await mkdir(join(sources, "rustfs_data"));
     expect(await holdsStore(sources)).toBe(true);
     await make(shell("true"));

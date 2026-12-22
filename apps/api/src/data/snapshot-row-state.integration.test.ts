@@ -138,7 +138,7 @@ describe("what a base's copies keep of its rows", () => {
       updatedAt: string;
       createdBy: string | null;
       updatedBy: string | null;
-    }>`select "ag_seq"::text as "seq", "id", "ag_status" as "status", to_char("ag_created_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') as "createdAt", to_char("ag_updated_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') as "updatedAt", "ag_created_by"::text as "createdBy", "ag_updated_by"::text as "updatedBy" from ${sql.table(table)} order by "ag_seq"`.execute(
+    }>`select "tableurdb_seq"::text as "seq", "id", "tableurdb_status" as "status", to_char("tableurdb_created_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') as "createdAt", to_char("tableurdb_updated_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') as "updatedAt", "tableurdb_created_by"::text as "createdBy", "tableurdb_updated_by"::text as "updatedBy" from ${sql.table(table)} order by "tableurdb_seq"`.execute(
       db,
     );
     return rows;
@@ -708,7 +708,7 @@ describe("what a base's copies keep of its rows", () => {
       name: string;
       seq: string;
       position: string;
-    }>`select "name", "ag_seq"::text as "seq", "ag_position"::text as "position" from ${sql.table(await physicalOf(table))} order by "ag_position", "ag_seq"`.execute(
+    }>`select "name", "tableurdb_seq"::text as "seq", "tableurdb_position"::text as "position" from ${sql.table(await physicalOf(table))} order by "tableurdb_position", "tableurdb_seq"`.execute(
       db,
     );
     expect(rows.map((row) => row.name)).toEqual([
@@ -763,7 +763,7 @@ describe("what a base's copies keep of its rows", () => {
         s: string;
         p: string;
         i: string;
-      }>`select "name", "__seq" as "s", "__position" as "p", "__id" as "i" from ${sql.table(await physicalOf(tableId))} order by "ag_seq"`.execute(
+      }>`select "name", "__seq" as "s", "__position" as "p", "__id" as "i" from ${sql.table(await physicalOf(tableId))} order by "tableurdb_seq"`.execute(
         db,
       );
       return rows;

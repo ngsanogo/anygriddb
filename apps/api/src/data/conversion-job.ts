@@ -198,7 +198,7 @@ async function writeBatches(
         source: AS_CONVERSION,
       },
       async (tx) => {
-        await sql`select set_config('anygrid.converting', ${jobId}, true)`.execute(
+        await sql`select set_config('tableurdb.converting', ${jobId}, true)`.execute(
           tx,
         );
         await writeConverted(tx, field, rows, { beside: true, marks: true });
@@ -232,7 +232,7 @@ async function stampChanged(
         source: AS_CONVERSION,
       },
       async (tx) => {
-        await sql`select set_config('anygrid.converting', ${jobId}, true), set_config('anygrid.conversion_stamp', 'on', true)`.execute(
+        await sql`select set_config('tableurdb.converting', ${jobId}, true), set_config('tableurdb.conversion_stamp', 'on', true)`.execute(
           tx,
         );
         return runRows(

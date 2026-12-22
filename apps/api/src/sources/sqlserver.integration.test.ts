@@ -695,7 +695,7 @@ describe("SQL Server sources", () => {
     expect(largest?.customer_id).toEqual([{ id: "1", label: "Ada" }]);
     // A datetime2 has no zone: it is in the source's, 9:30 in Paris.
     expect(largest?.sent_at).toBe("2026-01-10T08:30:00.25+00:00");
-    expect(largest?.ag_seq).toBeNull();
+    expect(largest?.tableurdb_seq).toBeNull();
 
     const ids = async (
       spec: Omit<Parameters<typeof readPage>[2], "limit" | "timeZone">,

@@ -308,9 +308,9 @@ export function ChangesTrail({
                               )
                             : event.fields
                                 .map((name) =>
-                                  name === "ag_position"
+                                  name === "tableurdb_position"
                                     ? t`the row's place`
-                                    : name === "ag_status"
+                                    : name === "tableurdb_status"
                                       ? t`the row's status`
                                       : name,
                                 )

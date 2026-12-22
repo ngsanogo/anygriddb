@@ -69,7 +69,7 @@ exit "\${FAKE_TAR_EXIT:-0}"
 
 /** A folder to run the script in, with its fakes and their settings. */
 async function prepared(tarExit, tarSleep = 0, store = "") {
-  const dir = await mkdtemp(join(tmpdir(), "ag-backup-"));
+  const dir = await mkdtemp(join(tmpdir(), "tableurdb-backup-"));
   const bin = join(dir, "bin");
   const kept = join(dir, "backups");
   await mkdir(bin);

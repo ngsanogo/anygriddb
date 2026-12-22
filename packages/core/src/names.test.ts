@@ -14,7 +14,9 @@ describe("deriveColumnName", () => {
     );
     expect(deriveColumnName("2024", new Set())).toBe("f_2024");
     expect(deriveColumnName("id", new Set())).toBe("f_id");
-    expect(deriveColumnName("ag_seq", new Set())).toBe("f_ag_seq");
+    expect(deriveColumnName("tableurdb_seq", new Set())).toBe(
+      "f_tableurdb_seq",
+    );
     expect(deriveColumnName("🙂", new Set())).toBe("field");
   });
 

@@ -399,17 +399,6 @@ export interface Bases {
   workspaceId: string;
 }
 
-export interface BindingsBeforeUnion {
-  createdAt: Timestamp | null;
-  groupId: string | null;
-  id: string;
-  madeRoleId: string | null;
-  role: Role | null;
-  scope: Scope | null;
-  scopeId: string | null;
-  userId: string | null;
-}
-
 export interface Comments {
   authorId: string;
   body: string;
@@ -1376,7 +1365,6 @@ export interface DB {
   backupRuns: BackupRuns;
   backupService: BackupService;
   bases: Bases;
-  bindingsBeforeUnion: BindingsBeforeUnion;
   comments: Comments;
   dashboards: Dashboards;
   dashboardWidgets: DashboardWidgets;

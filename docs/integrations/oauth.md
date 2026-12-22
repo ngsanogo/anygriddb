@@ -58,7 +58,7 @@ curl https://grid.example.org/oauth/token \
 
 ```json
 {
-  "access_token": "ag_…",
+  "access_token": "tableurdb_…",
   "token_type": "Bearer",
   "expires_in": 2592000,
   "refresh_token": "tdbr_…"
@@ -70,7 +70,7 @@ The client proves itself with its id and secret, in the
 `client_secret` in the body: one or the other, never both.
 
 The access token is an API token like any other: `Authorization: Bearer
-ag_…` on `/api/v1` and `/mcp`, limited to the bases the person chose.
+tableurdb_…` on `/api/v1` and `/mcp`, limited to the bases the person chose.
 It lives as long as the instance lets a token live, thirty days unless
 the policy is shorter.
 

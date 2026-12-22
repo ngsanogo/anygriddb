@@ -49,7 +49,7 @@ const sources = [
     database: "Chinook",
     username: "tableurdb",
     password,
-    sideSchema: "ag_side",
+    sideSchema: "tableurdb_side",
   },
   {
     name: "Lab MySQL Sakila",
@@ -59,7 +59,7 @@ const sources = [
     database: "sakila",
     username: "tableurdb",
     password,
-    sideSchema: "ag_side",
+    sideSchema: "tableurdb_side",
   },
   {
     name: "Lab MySQL World",
@@ -69,7 +69,7 @@ const sources = [
     database: "world",
     username: "tableurdb",
     password,
-    sideSchema: "ag_side",
+    sideSchema: "tableurdb_side",
   },
   {
     name: "Lab MySQL Employees",
@@ -79,7 +79,7 @@ const sources = [
     database: "employees",
     username: "tableurdb",
     password,
-    sideSchema: "ag_side",
+    sideSchema: "tableurdb_side",
   },
   {
     name: "Lab MariaDB Chinook",
@@ -89,7 +89,7 @@ const sources = [
     database: "Chinook",
     username: "tableurdb",
     password,
-    sideSchema: "ag_side",
+    sideSchema: "tableurdb_side",
   },
   {
     name: "Lab MariaDB Sakila",
@@ -99,7 +99,7 @@ const sources = [
     database: "sakila",
     username: "tableurdb",
     password,
-    sideSchema: "ag_side",
+    sideSchema: "tableurdb_side",
   },
   {
     name: "Lab SQL Server Chinook",

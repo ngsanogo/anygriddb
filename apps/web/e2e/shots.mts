@@ -406,7 +406,7 @@ function clusterUrl(): URL {
 
 const MAKE_ADMINISTRATOR = `
   with who as (
-    select id, set_config('anygrid.user_id', id::text, true) as said
+    select id, set_config('tableurdb.user_id', id::text, true) as said
     from users where email = $1
   )
   insert into attributions (user_id, scope, instance_role)

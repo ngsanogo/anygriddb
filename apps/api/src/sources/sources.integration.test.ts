@@ -351,7 +351,7 @@ describe("PostgreSQL sources", () => {
     );
     // The foreign key reads as a link to the customer, by its name.
     expect(largest?.customer_id).toEqual([{ id: "1", label: "Ada" }]);
-    expect(largest?.ag_seq).toBeNull();
+    expect(largest?.tableurdb_seq).toBeNull();
 
     const searched = await readPage(
       db,

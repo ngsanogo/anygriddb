@@ -33,52 +33,16 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "3"
 
-x-tableurdb-image: &tableurdb-image
-  build:
-    context: ..
-    dockerfile: docker/Dockerfile
-    args:
-      TABLEURDB_VERSION: ${TABLEURDB_VERSION:-}
-      TABLEURDB_COMMIT: ${TABLEURDB_COMMIT:-}
-      TABLEURDB_CREATED: ${TABLEURDB_CREATED:-}
-  image: tableurdb:local
-
 services:
-  # One-shot, before the application. The settings of an instance made under
-  # the product's former name, in front of volumes that hold nothing: its
-  # files and its authority are in others, and it stops to say which.
-  former-name-check:
-    <<: *tableurdb-image
-    restart: "no"
-    network_mode: none
-    security_opt:
-      - no-new-privileges:true
-    ulimits: *no-core-file
-    read_only: true
-    cap_drop:
-      - ALL
-    logging: *default-logging
-    healthcheck:
-      disable: true
-    environment:
-      STACK: ${COMPOSE_PROJECT_NAME:-tableurdb}
-      FORMER_SETTINGS: ${ANYGRIDDB_SOURCES_ALLOWED_HOSTS-none}
-    command:
-      - sh
-      - -c
-      - |
-        if [ "$$FORMER_SETTINGS" != none ] && [ "$$STACK" = tableurdb ] && [ -z "$$(ls -A /data/tls)" ] && [ -z "$$(ls -A /data/files)" ]; then
-          echo "These settings are from before 0.32.0, when TableurDB was named AnyGridDB, and this stack holds no file: yours are untouched, in the volumes of the stack anygriddb." >&2
-          echo "Run scripts/from-anygriddb.sh once, then start again (docs/operations.md, From AnyGridDB)." >&2
-          echo "For a new instance with these settings, name TABLEURDB_SOURCES_ALLOWED_HOSTS in .env in place of ANYGRIDDB_SOURCES_ALLOWED_HOSTS." >&2
-          exit 1
-        fi
-    volumes:
-      - files_data:/data/files:ro
-      - tls_data:/data/tls:ro
-
   app:
-    <<: *tableurdb-image
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        TABLEURDB_VERSION: ${TABLEURDB_VERSION:-}
+        TABLEURDB_COMMIT: ${TABLEURDB_COMMIT:-}
+        TABLEURDB_CREATED: ${TABLEURDB_CREATED:-}
+    image: tableurdb:local
     restart: unless-stopped
     # A stop lets the process end what it runs: it gives itself twenty
     # seconds, and the ten Docker gives by default would kill it first.
@@ -110,10 +74,6 @@ services:
       TABLEURDB_TRUSTED_PROXIES: ${TABLEURDB_TRUSTED_PROXIES:-}
       TABLEURDB_PROXY_ALLOW_PLAINTEXT: ${TABLEURDB_PROXY_ALLOW_PLAINTEXT:-}
       TABLEURDB_SOURCES_ALLOWED_HOSTS: ${TABLEURDB_SOURCES_ALLOWED_HOSTS:-}
-      # Their names before 0.32.0, still read by this version (ADR 0222).
-      ANYGRIDDB_TRUSTED_PROXIES: ${ANYGRIDDB_TRUSTED_PROXIES:-}
-      ANYGRIDDB_PROXY_ALLOW_PLAINTEXT: ${ANYGRIDDB_PROXY_ALLOW_PLAINTEXT:-}
-      ANYGRIDDB_SOURCES_ALLOWED_HOSTS: ${ANYGRIDDB_SOURCES_ALLOWED_HOSTS:-}
       ATTACHMENT_MAX_BYTES: ${ATTACHMENT_MAX_BYTES:-}
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}
       UPLOAD_CONCURRENCY: ${UPLOAD_CONCURRENCY:-}
@@ -165,9 +125,6 @@ services:
       - /scratch
     ports:
       - "3000:4000"
-    depends_on:
-      former-name-check:
-        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "tableurdb", "health"]
       interval: 10s

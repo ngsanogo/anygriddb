@@ -227,7 +227,7 @@ describe("an answer whose client left", () => {
 
 describe("a session's write from another origin", () => {
   const input = {
-    sessionCookies: ["__Host-tableurdb_session", "__Host-ag_session"],
+    sessionCookie: "__Host-tableurdb_session",
     publicUrl: "https://grid.example.org",
     exempt: ["/auth/saml/acs"],
   };
@@ -244,12 +244,6 @@ describe("a session's write from another origin", () => {
       },
       input,
     );
-
-  it("is refused with a session under the former name too", () => {
-    const foreign = { origin: "https://elsewhere.example.com" };
-    expect(write(foreign)).toBe(true);
-    expect(write({ ...foreign, cookie: "__Host-ag_session=abc" })).toBe(true);
-  });
 
   it("lets the app's own pages write, by either of its addresses", () => {
     // The address people are told to open, and the one the request was

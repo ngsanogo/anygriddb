@@ -32,7 +32,6 @@ const UNTRACED: Record<string, string> = {
   external_writes: TRAIL,
   external_write_steps: TRAIL,
   external_status_events: TRAIL,
-  bindings_before_union: TRAIL,
   schema_migrations: "the migrations run, written by the migrator alone",
   deliveries: JOURNAL,
   automation_runs: JOURNAL,
@@ -70,13 +69,13 @@ const UNTRACED: Record<string, string> = {
   oauth_clients: SIGN_IN,
   emergency_access: "an opening of a base, on the change trail as `access`",
   status_circuits:
-    "changed by `ag_save_status_circuit` alone, which writes the change trail",
+    "changed by `tableurdb_save_status_circuit` alone, which writes the change trail",
   status_states:
-    "changed by `ag_save_status_circuit` alone, which writes the change trail",
+    "changed by `tableurdb_save_status_circuit` alone, which writes the change trail",
   status_transitions:
-    "changed by `ag_save_status_circuit` alone, which writes the change trail",
+    "changed by `tableurdb_save_status_circuit` alone, which writes the change trail",
   status_transition_grants:
-    "changed by `ag_save_status_circuit` alone, which writes the change trail",
+    "changed by `tableurdb_save_status_circuit` alone, which writes the change trail",
   login_challenges: PASSING,
   webauthn_challenges: PASSING,
   email_otp_codes: PASSING,

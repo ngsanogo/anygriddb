@@ -129,12 +129,6 @@ describe("a table's webhook, as its receiver gets it", () => {
     });
     expect(call.headers["content-type"]).toBe("application/json");
     expect(call.headers["x-team"]).toBe("ops");
-    // What receivers read before 0.29.0, sent until 1.0.0.
-    expect(call.headers).toMatchObject({
-      "x-anygrid-event": "test",
-      "x-anygrid-delivery": body.id,
-      "x-anygrid-signature": expect.stringMatching(/^sha256=[0-9a-f]{64}$/),
-    });
   });
 
   it("moves to another address, and asks for its headers again on another host", async () => {

@@ -42,7 +42,7 @@ export async function revertRow(
   const values: Record<string, CellValue> = {};
   const links: Array<{ column: string; targetIds: string[] }> = [];
   for (const field of fields) {
-    if (field === "ag_updated_at") continue;
+    if (field === "tableurdb_updated_at") continue;
     const column = scope.engine.table.columns.find(
       (item) => item.name === field,
     );
@@ -78,7 +78,7 @@ export async function revertRow(
     for (const field of Object.keys(values)) {
       if (!Object.hasOwn(input.seen, field)) throw new AppError("revert_stale");
     }
-  } else if (!Object.hasOwn(input.seen, "ag_updated_at")) {
+  } else if (!Object.hasOwn(input.seen, "tableurdb_updated_at")) {
     throw new AppError("revert_stale");
   }
   await assertFiles(deps.db, scope, values);
@@ -95,7 +95,7 @@ export async function revertRow(
         seen[field] = ownValue(input.seen, field);
       }
     } else {
-      seen.ag_updated_at = input.seen.ag_updated_at;
+      seen.tableurdb_updated_at = input.seen.tableurdb_updated_at;
     }
     try {
       await updateRows(
@@ -150,7 +150,7 @@ function fieldsOf(
   field: string | undefined,
 ): string[] {
   if (field) {
-    if (field.startsWith("ag_") || !Object.hasOwn(past, field)) {
+    if (field.startsWith("tableurdb_") || !Object.hasOwn(past, field)) {
       throw new AppError("revert_unavailable");
     }
     if (hidden(scope, field)) throw new AppError("access_denied");
@@ -158,7 +158,9 @@ function fieldsOf(
   }
   const names = Object.keys(past).filter(
     (name) =>
-      !name.startsWith("ag_") && !hidden(scope, name) && writable(scope, name),
+      !name.startsWith("tableurdb_") &&
+      !hidden(scope, name) &&
+      writable(scope, name),
   );
   return names;
 }

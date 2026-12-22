@@ -48,7 +48,7 @@ export async function purgeAuditEvents(
     // The trail's owner deletes, within the instance's retention, and
     // writes what went on the trail itself (ADR 0119).
     const { rows } = await sql<{ gone: number }>`
-      select ag_purge_audit_events(${days}::int, ${now}::timestamptz, ${BATCH}::int) as gone
+      select tableurdb_purge_audit_events(${days}::int, ${now}::timestamptz, ${BATCH}::int) as gone
     `.execute(db);
     const deleted = rows[0]?.gone ?? 0;
     events += deleted;

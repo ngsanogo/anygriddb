@@ -241,10 +241,10 @@ export function ApiDocs({ baseId }: { baseId: string }) {
               description={t`Parameters: limit (1000 at most), after, offset, view, sort (list, - for descending), fields, search, fieldKey=label, filter (JSON tree). To read every row, send back the next of each page as after, until it is null: without a sort, none is missed when others are deleted meanwhile.`}
             >
               <Code
-                text={`curl -H "Authorization: Bearer $AG_TOKEN" \\\n  "${origin}/api/v1/tables/${table.id}/records?limit=50&sort=-${table.columns[0]?.name ?? "id"}"`}
+                text={`curl -H "Authorization: Bearer $TABLEURDB_TOKEN" \\\n  "${origin}/api/v1/tables/${table.id}/records?limit=50&sort=-${table.columns[0]?.name ?? "id"}"`}
               />
               <Code
-                text={`curl -G -H "Authorization: Bearer $AG_TOKEN" "${origin}/api/v1/tables/${table.id}/records" \\\n  --data-urlencode 'filter={"conjunction":"and","conditions":[{"column":"${table.columns[0]?.name ?? "id"}","op":"is_not_empty"}]}'`}
+                text={`curl -G -H "Authorization: Bearer $TABLEURDB_TOKEN" "${origin}/api/v1/tables/${table.id}/records" \\\n  --data-urlencode 'filter={"conjunction":"and","conditions":[{"column":"${table.columns[0]?.name ?? "id"}","op":"is_not_empty"}]}'`}
               />
             </RuledSection>
             <RuledSection
@@ -252,14 +252,14 @@ export function ApiDocs({ baseId }: { baseId: string }) {
               description={t`PATCH takes the same shape with an id per row; DELETE takes ?records=id1,id2. 100 rows per call. X-Reason header for fields that require a reason.`}
             >
               <Code
-                text={`curl -X POST -H "Authorization: Bearer $AG_TOKEN" -H "Content-Type: application/json" \\\n  "${origin}/api/v1/tables/${table.id}/records" \\\n  -d '${JSON.stringify({ records: [{ fields: sample }], typecast: true })}'`}
+                text={`curl -X POST -H "Authorization: Bearer $TABLEURDB_TOKEN" -H "Content-Type: application/json" \\\n  "${origin}/api/v1/tables/${table.id}/records" \\\n  -d '${JSON.stringify({ records: [{ fields: sample }], typecast: true })}'`}
               />
               <p className="text-sm text-muted-foreground">
                 {t`To keep a table in step with another system, POST to records/by-key and name in key a field of unique values: the row that holds each value is changed, and one is created where none does. Every row is written, or none is.`}
               </p>
               {key ? (
                 <Code
-                  text={`curl -X POST -H "Authorization: Bearer $AG_TOKEN" -H "Content-Type: application/json" \\\n  "${origin}/api/v1/tables/${table.id}/records/by-key" \\\n  -d '${JSON.stringify({ key: key.name, records: [{ fields: { ...sample, [key.name]: example(key, text) } }], typecast: true })}'`}
+                  text={`curl -X POST -H "Authorization: Bearer $TABLEURDB_TOKEN" -H "Content-Type: application/json" \\\n  "${origin}/api/v1/tables/${table.id}/records/by-key" \\\n  -d '${JSON.stringify({ key: key.name, records: [{ fields: { ...sample, [key.name]: example(key, text) } }], typecast: true })}'`}
                 />
               ) : null}
             </RuledSection>

@@ -91,7 +91,9 @@ export function buildCreateTable(input: {
       stored.push({ name: column.name, fieldType: column.fieldType });
     }
   }
-  return [ownerCall("ag_create_table", input.table, JSON.stringify(stored))];
+  return [
+    ownerCall("tableurdb_create_table", input.table, JSON.stringify(stored)),
+  ];
 }
 
 export function buildAddColumn(input: {
@@ -105,7 +107,7 @@ export function buildAddColumn(input: {
     throw new AppError("invalid_column");
   }
   return ownerCall(
-    "ag_add_column",
+    "tableurdb_add_column",
     input.table,
     input.column.name,
     input.column.fieldType,
@@ -122,7 +124,7 @@ export function buildSetDefault(input: {
   assertUserColumn(input.column.name);
   if (input.defaultValue !== null) physicalSqlType(input.column.fieldType);
   return ownerCall(
-    "ag_set_column_default",
+    "tableurdb_set_column_default",
     input.table,
     input.column.name,
     input.column.fieldType,
@@ -136,11 +138,11 @@ export function buildDropColumn(input: {
 }): ParameterizedSql {
   assertIdentifier(input.table, "table name");
   assertIdentifier(input.column, "column name");
-  return ownerCall("ag_drop_column", input.table, input.column);
+  return ownerCall("tableurdb_drop_column", input.table, input.column);
 }
 export function buildDropTable(table: string): ParameterizedSql {
   assertIdentifier(table, "table name");
-  return ownerCall("ag_drop_table", table);
+  return ownerCall("tableurdb_drop_table", table);
 }
 
 export function buildUniqueIndex(input: {
@@ -149,7 +151,7 @@ export function buildUniqueIndex(input: {
 }): ParameterizedSql {
   assertIdentifier(input.table, "table name");
   assertUserColumn(input.column);
-  return ownerCall("ag_create_unique_index", input.table, input.column);
+  return ownerCall("tableurdb_create_unique_index", input.table, input.column);
 }
 
 export function buildDropUniqueIndex(input: {
@@ -158,7 +160,7 @@ export function buildDropUniqueIndex(input: {
 }): ParameterizedSql {
   assertIdentifier(input.table, "table name");
   assertIdentifier(input.column, "column name");
-  return ownerCall("ag_drop_unique_index", input.table, input.column);
+  return ownerCall("tableurdb_drop_unique_index", input.table, input.column);
 }
 
 /** Adds a nullable foreign key. The target table must already exist. */
@@ -171,7 +173,7 @@ export function buildAddForeignKeyColumn(input: {
   assertUserColumn(input.column);
   assertIdentifier(input.targetTable, "table name");
   return ownerCall(
-    "ag_add_link_column",
+    "tableurdb_add_link_column",
     input.table,
     input.column,
     input.targetTable,
@@ -190,7 +192,7 @@ export function buildForeignKeyIndex(input: {
 }): ParameterizedSql {
   assertIdentifier(input.table, "table name");
   assertUserColumn(input.column);
-  return ownerCall("ag_create_link_index", input.table, input.column);
+  return ownerCall("tableurdb_create_link_index", input.table, input.column);
 }
 
 /**
@@ -207,7 +209,7 @@ export function buildFileIndex(input: {
   assertIdentifier(input.table, "table name");
   assertUserColumn(input.column);
   if (!input.concurrently) {
-    return ownerCall("ag_create_file_index", input.table, input.column);
+    return ownerCall("tableurdb_create_file_index", input.table, input.column);
   }
   return statement(
     `create index concurrently if not exists ${quoteIdent(indexName(input.table, input.column, "gin"))} on ${quoteIdent(input.table)} using gin (${quoteIdent(input.column)})`,
@@ -250,7 +252,7 @@ export function buildSortIndex(
   assertIdentifier(table, "table name");
   assertUserColumn(index.column);
   return ownerCall(
-    "ag_create_sort_index",
+    "tableurdb_create_sort_index",
     table,
     index.column,
     index.direction,
@@ -264,7 +266,7 @@ export function buildDropSortIndex(
 ): ParameterizedSql {
   assertIdentifier(table, "table name");
   assertIdentifier(name, "identifier");
-  return ownerCall("ag_drop_sort_index", table, name);
+  return ownerCall("tableurdb_drop_sort_index", table, name);
 }
 
 /**
@@ -279,7 +281,7 @@ export function buildSortIndexTarget(
   assertIdentifier(table, "table name");
   assertUserColumn(index.column);
   return {
-    text: `select ag_sort_index_target($1::text, $2::text, $3::text) as "target"`,
+    text: `select tableurdb_sort_index_target($1::text, $2::text, $3::text) as "target"`,
     values: [table, index.column, index.direction],
   };
 }
@@ -331,7 +333,7 @@ export function buildCreateJunction(input: {
   assertIdentifier(input.rightTable, "table name");
   return [
     ownerCall(
-      "ag_create_junction",
+      "tableurdb_create_junction",
       input.junction,
       input.leftTable,
       input.rightTable,

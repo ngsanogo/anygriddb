@@ -6,7 +6,7 @@ import type { QueueLog } from "./worker.js";
  * Where a worker's lock is named (ADR 0170): this name's hash is the
  * lock's first key, the worker's id's hash its second.
  */
-export const LIVENESS_SPACE = "anygriddb.queue_worker";
+export const LIVENESS_SPACE = "tableurdb.queue_worker";
 
 /** How long a lost connection waits before it is opened again. */
 const RECONNECT_MS = 1_000;

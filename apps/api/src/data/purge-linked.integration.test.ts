@@ -32,7 +32,9 @@ describe("a purge of what is linked", () => {
     db = created.db;
     ownerDb = created.owner.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "ag-purge-linked-")));
+    files = new DiskStore(
+      await mkdtemp(join(tmpdir(), "tableurdb-purge-linked-")),
+    );
     owner = (
       await db
         .insertInto("users")
@@ -227,7 +229,7 @@ describe("a purge of what is linked", () => {
     // Three links: a row of `from` sealed by its own circuit, one of `to`
     // locked, and one of rows no state seals.
     await ownerDb.transaction().execute(async (tx) => {
-      await sql`select set_config('anygrid.user_id', ${owner}, true)`.execute(
+      await sql`select set_config('tableurdb.user_id', ${owner}, true)`.execute(
         tx,
       );
       await sql`
@@ -242,7 +244,7 @@ describe("a purge of what is linked", () => {
         const ids: string[] = [];
         for (const state of states) {
           const { rows } = await sql<{ id: string }>`
-            insert into ${sql.table(physical)} (id, ag_status)
+            insert into ${sql.table(physical)} (id, tableurdb_status)
             values (gen_random_uuid(), ${state}) returning id
           `.execute(tx);
           ids.push(rows[0]?.id ?? "");

@@ -125,7 +125,7 @@ test("an application's consent says what its token reaches in each base", async 
       [email],
     );
     const userId = me.rows[0]?.id ?? "";
-    await control.query("select set_config('anygrid.user_id', $1, true)", [
+    await control.query("select set_config('tableurdb.user_id', $1, true)", [
       userId,
     ]);
     const keeper = await control.query<{ id: string }>(

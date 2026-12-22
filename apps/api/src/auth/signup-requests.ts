@@ -49,7 +49,7 @@ export async function createSignupRequest(
   return db.transaction().execute(async (tx) => {
     // Sign-ups racing for one address wait for each other, the first one
     // too: a lock on rows would hold nothing while none exists yet.
-    await sql`select pg_advisory_xact_lock(hashtext(${`ag_signup:${input.email}`}))`.execute(
+    await sql`select pg_advisory_xact_lock(hashtext(${`tableurdb_signup:${input.email}`}))`.execute(
       tx,
     );
     const live = await tx

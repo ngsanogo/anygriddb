@@ -178,7 +178,7 @@ describe("how a row is named and ordered", () => {
 
   it("gives a row's id by TableurDB's uuid, a copy's kept id, the key, or the content", () => {
     expect(idSql(native, "r")).toBe(`r."id"`);
-    expect(idSql(client({ synced: true }), "r")).toBe(`r."ag_id"`);
+    expect(idSql(client({ synced: true }), "r")).toBe(`r."tableurdb_id"`);
     expect(idSql(client(), "r")).toBe(
       POSTGRES.keyId([{ sql: `r."code"`, type: "varchar(10)" }]),
     );
@@ -249,7 +249,7 @@ describe("how a row is named and ordered", () => {
   });
 
   it("orders rows by TableurDB's sequence, the key, or the row's id", () => {
-    expect(stableOrderSql(native, "r")).toEqual([`r."ag_seq"`]);
+    expect(stableOrderSql(native, "r")).toEqual([`r."tableurdb_seq"`]);
     expect(stableOrderSql(client({ key: ["a", "b"] }), "r")).toEqual([
       `r."a"`,
       `r."b"`,
@@ -263,14 +263,16 @@ describe("how a row is named and ordered", () => {
   });
 
   it("reads no system column on a client's table, typed on PostgreSQL", () => {
-    expect(systemSql(native, "r", "ag_created_by")).toBe(`r."ag_created_by"`);
+    expect(systemSql(native, "r", "tableurdb_created_by")).toBe(
+      `r."tableurdb_created_by"`,
+    );
     for (const [field, sql] of [
-      ["ag_status", "null::text"],
-      ["ag_seq", "null::bigint"],
-      ["ag_created_at", "null::timestamptz"],
-      ["ag_updated_at", "null::timestamptz"],
-      ["ag_created_by", "null::uuid"],
-      ["ag_updated_by", "null::uuid"],
+      ["tableurdb_status", "null::text"],
+      ["tableurdb_seq", "null::bigint"],
+      ["tableurdb_created_at", "null::timestamptz"],
+      ["tableurdb_updated_at", "null::timestamptz"],
+      ["tableurdb_created_by", "null::uuid"],
+      ["tableurdb_updated_by", "null::uuid"],
     ] as const) {
       expect(systemSql(client(), "r", field)).toBe(sql);
       expect(systemSql(client({ dialect: "mysql" }), "r", field)).toBe("null");

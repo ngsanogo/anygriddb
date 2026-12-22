@@ -1,7 +1,7 @@
 /**
  * A base held in a SQL source (ADR 0090): the schema it owns there, and
  * the tables and columns TableurDB creates in it. Every name is the
- * product's: the schema is `ag` and part of the base's id, a table `t`
+ * product's: the schema is `tableurdb_` and part of the base's id, a table `t`
  * and random digits, a column the field's own name. A column takes the
  * type a side table gives its field (ADR 0032), so a value reads back
  * exactly as it was written.
@@ -47,7 +47,7 @@ export function isHomeTable(table: {
   );
 }
 
-const SCHEMA = /^ag[0-9a-f]{26}$/;
+const SCHEMA = /^tableurdb_[0-9a-f]{26}$/;
 const TABLE = /^t[0-9a-f]{26}$/;
 const COLUMN = /^[a-z_][a-z0-9_]{0,62}$/;
 
@@ -58,7 +58,10 @@ export function isHomeSchemaName(name: string): boolean {
 
 /** The schema of a base: stable, and short enough for every engine. */
 export function homeSchemaName(baseId: string): string {
-  return checked(SCHEMA, `ag${baseId.replaceAll("-", "").slice(0, 26)}`);
+  return checked(
+    SCHEMA,
+    `tableurdb_${baseId.replaceAll("-", "").slice(0, 26)}`,
+  );
 }
 
 /** A new table's name in that schema: never the person's label. */

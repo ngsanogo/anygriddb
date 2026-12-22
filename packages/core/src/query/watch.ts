@@ -468,7 +468,7 @@ export function buildChangeTracking(
     ),
   ];
   return {
-    text: `declare @ag_since bigint = cast(${since$} as bigint); select ${columns.join(", ")} from changetable(changes ${tableSql(table)}, @ag_since) ct where ${where} order by ${[version, ...keys.map((column) => column.sql)].join(", ")}${limitClause(dialect, limit, (item) => params.bind(item))}`,
+    text: `declare @tableurdb_since bigint = cast(${since$} as bigint); select ${columns.join(", ")} from changetable(changes ${tableSql(table)}, @tableurdb_since) ct where ${where} order by ${[version, ...keys.map((column) => column.sql)].join(", ")}${limitClause(dialect, limit, (item) => params.bind(item))}`,
     values: params.values,
   };
 }

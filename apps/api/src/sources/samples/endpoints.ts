@@ -17,7 +17,7 @@ export const LAB_PORTS: EnginePorts = {
   mysql: 53306,
   mariadb: 53307,
   sqlserver: 51433,
-  /** TCPS front (`aglab-oracle-tls`); seed/sqlplus uses 51521. */
+  /** TCPS front (`tableurdb-lab-oracle-tls`); seed/sqlplus uses 51521. */
   oracle: 52484,
 };
 
@@ -38,7 +38,7 @@ export function sampleEndpoints(
     dvdDatabase: "sakila",
     dvdSchema: "sakila",
     adventureWorksDatabase: null,
-    sideSchema: "ag_side",
+    sideSchema: "tableurdb_side",
   });
   return [
     {

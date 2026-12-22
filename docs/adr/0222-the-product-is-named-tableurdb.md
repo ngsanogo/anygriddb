@@ -1,70 +1,56 @@
-# 0222 — The product is named TableurDB, and an instance keeps what it stored
+# 0222 — The product is named TableurDB, and its schema begins anew
 
 - Status: Accepted
 - Date: 2026-12-22
-- Amends: [0207](0207-one-signature-for-what-leaves.md) (the header that names
-  an automation)
-- Relates to: [0029](0029-https-only.md) (the instance's authority),
-  [0106](0106-a-migration-asks-before-any-runs.md) (nothing is lost by an upgrade),
-  [0160](0160-a-backup-holds-the-whole-database.md) (what a backup restores),
-  [0200](0200-compatibility-and-deprecation-from-1-0.md) (the public
-  interfaces)
+- Amends: [0004](0004-kysely-and-sql-migrations.md) (the first migration),
+  [0207](0207-one-signature-for-what-leaves.md) (the headers of before 0.29.0),
+  [0090](0090-a-base-held-in-a-source.md) (how a base's schema is named)
+- Relates to: [0106](0106-a-migration-asks-before-any-runs.md),
+  [0200](0200-compatibility-and-deprecation-from-1-0.md)
 
 ## Context
 
-The product was named AnyGridDB up to 0.31. It is named TableurDB from
-0.32.0 on. The name was in what people see, in what operators type, in what
-programs read, and in what an instance stores: its database, its volumes, its
-certificates, the secrets it handed out.
+The product was named AnyGridDB up to 0.31. Its name, or a prefix made from
+it, was in what people see, in what operators type, in what programs read,
+and in what an instance stores: the columns of every table, two hundred
+functions and triggers, the session settings the change trail is written
+from, the words each secret's key is made from, the certificates, the tokens.
+
+Two ways were built and measured. One kept every former name readable, for
+good in places: a second name for each setting, header, token, cookie, role
+and lock, and a migration of the whole database. The other keeps none.
 
 ## Decision
 
-- **What someone sees, types or reads carries the new name**: the interface
-  and its mail, the documentation, the image, the release's files, the
-  Compose project, the operator command, the settings, the metrics, the
-  database's roles, the cookies and the browser's storage, how a new token
-  begins, a base's file.
-- **What an instance stored is read as it is.** A file, a restore point, a
-  token, a calendar's address, an automation's, a session or an authority
-  made before keeps working, with nothing to do. A session's cookie and the
-  browser's storage move to the new name by themselves.
-- **An authority keeps the name it was made with.** A certificate says who
-  issued it: what an existing authority signs names it as its own certificate
-  does, or neither the application nor a workstation would follow one to the
-  other. Its successor takes the new name, when its ten years end.
-- **The stack keeps its project's name**, which its volumes bear.
-  `scripts/from-anygriddb.sh` writes it in `.env`: copying volumes to rename
-  them would ask for the room twice and a stop as long as the copy, and would
-  give a way to lose them. Without that line, the new name would start an
-  empty instance beside the data: the stack stops first, and says so.
-- **The database's two roles are renamed where they stand**, at PostgreSQL's
-  start, with every right they hold. On a PostgreSQL of the operator's own
-  nothing is renamed: `database prepare` finds the one that is there.
-- **A setting renamed is read under its former name in 0.32**, with a
-  warning at each start, and the former command answers with one. Both go
-  with 0.33.0. The names a script of ours alone sets have no such delay.
-- **The former headers of outbound calls stay until 1.0.0**, as ADR 0207
-  promised. An automation's call is named in `x-tableurdb-automation`; the two
-  names before it leave with them.
+**0.32.0 is a beginning. Nothing in it knows the former name.**
 
-What keeps the former name, inside, for good unless a reason of its own comes:
+- **One name everywhere**: `tableurdb` in what is shown, typed and read, and
+  `tableurdb_` before each column, function, trigger, policy and table the
+  product keeps for itself. No abbreviation of it stands in their place; the
+  tokens alone begin with `tdb`, which must stay short.
+- **One schema to start from.** `0000_schema.sql` holds what the two hundred
+  migrations before it made, compared with them object by object on
+  PostgreSQL 16 and 18. The next migration is 0001.
+- **A database made before 0.32.0 is refused, untouched.** The migrator
+  tells it from its first migration, says so, and changes nothing: the
+  version that made it still opens it. A base comes over as its exported
+  file, whose kind is renamed by hand.
+- **What served only those databases goes**: the move from PostgreSQL 17,
+  the roles as they stood before they added up, the adoption of an earlier
+  tool's record of migrations, and the headers of outbound calls that were
+  to leave in 1.0.0.
 
-| What                                                                           | Why it stays                                                                                     |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Columns, functions, triggers, policies and tables in `ag_`                     | In every table and every stored function; the change trail names them; nobody is shown them      |
-| Session settings in `anygrid.`                                                 | Read by the stored functions that write the change trail                                         |
-| The channel `anygriddb_realtime`                                               | Named by the stored triggers                                                                     |
-| The words `anygriddb:<use>` and `anygriddb-seal-<n>`                           | Part of how each secret's key and each row's seal are made: others would open and verify nothing |
-| The names of advisory locks, and of a restore's temporary databases            | Two versions side by side must take the same lock, and find a restore that stopped               |
-| The bytes that mark TableurDB's writes in SQL Server's Change Tracking         | What a client's database already recorded is still told from others' writes                      |
-| Applied migrations, the changelog's past sections, the records before this one | History                                                                                          |
+## Why not carry them over
+
+The product is young, and a second name costs for as long as it is read:
+each reader of a token, a setting or a trail has two cases, each test two
+catalogs, and whoever reads the code meets a name that means nothing to
+them. The price of a beginning is paid once, and is lowest now.
 
 ## Consequences
 
-- An operator runs one script once, and changes what reads the metrics, the
-  collector's `source`, and any schedule that names the folder or the command.
-- A backup made before restores into this version: what opens the queue's
-  tables to the application's role is no longer restored, but given again by
-  `database prepare`, whatever that role's name was.
-- An instance that skips 0.32 has no fallback for its settings: the script
-  renames them, whichever version comes next.
+- An instance of 0.31 or before stays on its version, or is installed again.
+- From 0.32.0 on, an instance is upgraded without loss, as ADR 0106 has it:
+  this is not a precedent.
+- The changelog's sections and the records before this one keep the former
+  name: they are history.

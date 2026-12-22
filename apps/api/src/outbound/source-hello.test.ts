@@ -28,6 +28,7 @@ const identity = issueServer({
     cert: authority.cert,
     key: createPrivateKey(authority.key),
     publicKey: new X509Certificate(authority.cert).publicKey,
+    commonName: "Test authority",
   },
 });
 

@@ -91,13 +91,13 @@ import { tableAddress } from "../../lib/table-address";
 
 const SKIP = new Set([
   "id",
-  "ag_status",
-  "ag_seq",
-  "ag_position",
-  "ag_created_at",
-  "ag_updated_at",
-  "ag_created_by",
-  "ag_updated_by",
+  "tableurdb_status",
+  "tableurdb_seq",
+  "tableurdb_position",
+  "tableurdb_created_at",
+  "tableurdb_updated_at",
+  "tableurdb_created_by",
+  "tableurdb_updated_by",
 ]);
 
 function FieldRow({
@@ -713,7 +713,7 @@ function History({ row }: { row: RowItem }) {
         ].filter(
           (key) =>
             !SKIP.has(key) &&
-            !key.startsWith("ag_tmp_") &&
+            !key.startsWith("tableurdb_tmp_") &&
             JSON.stringify(ownValue(before, key) ?? null) !==
               JSON.stringify(ownValue(after, key) ?? null),
         );
@@ -721,8 +721,8 @@ function History({ row }: { row: RowItem }) {
         const moved =
           event.action === "update" &&
           changed.length === 0 &&
-          JSON.stringify(before.ag_position ?? null) !==
-            JSON.stringify(after.ag_position ?? null);
+          JSON.stringify(before.tableurdb_position ?? null) !==
+            JSON.stringify(after.tableurdb_position ?? null);
         const eventId =
           "id" in event && typeof event.id === "string" ? event.id : null;
         // A change of one field that can be put back alone offers that,
@@ -961,9 +961,9 @@ export function RecordPanel({
     >
       <header className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border pr-2 pl-4">
         <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-          {row.ag_seq === null || row.ag_seq === undefined
+          {row.tableurdb_seq === null || row.tableurdb_seq === undefined
             ? row.id
-            : t`Row ${{ number: cellText(row.ag_seq) }}`}
+            : t`Row ${{ number: cellText(row.tableurdb_seq) }}`}
         </p>
         <Button
           size="icon"
@@ -1174,9 +1174,9 @@ export function RecordPanel({
             <div data-print-root className="bg-white p-6 text-black">
               <p className="text-xs">
                 {table.table.name},{" "}
-                {row.ag_seq === null || row.ag_seq === undefined
+                {row.tableurdb_seq === null || row.tableurdb_seq === undefined
                   ? row.id
-                  : t`Row ${{ number: cellText(row.ag_seq) }}`}
+                  : t`Row ${{ number: cellText(row.tableurdb_seq) }}`}
               </p>
               <h1 className="mb-4 text-title font-semibold">
                 {title || t`Untitled`}

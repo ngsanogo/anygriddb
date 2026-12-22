@@ -144,7 +144,7 @@ function system(column: string, kind: ValueKind): FieldTypeDefinition {
   return {
     physical: { role: "system", column },
     storedValueKind: kind,
-    primaryEligible: column === "ag_seq" || column === "id",
+    primaryEligible: column === "tableurdb_seq" || column === "id",
     requiredAllowed: false,
     uniqueAllowed: false,
     comparedAs: "value",
@@ -244,16 +244,16 @@ export const FIELD_DEFINITIONS = {
     uniqueAllowed: false,
     comparedAs: "value",
   },
-  created_time: system("ag_created_at", "datetime"),
-  last_modified_time: system("ag_updated_at", "datetime"),
-  created_by: system("ag_created_by", "user"),
-  last_modified_by: system("ag_updated_by", "user"),
-  autonumber: system("ag_seq", "number"),
+  created_time: system("tableurdb_created_at", "datetime"),
+  last_modified_time: system("tableurdb_updated_at", "datetime"),
+  created_by: system("tableurdb_created_by", "user"),
+  last_modified_by: system("tableurdb_updated_by", "user"),
+  autonumber: system("tableurdb_seq", "number"),
   // On a client's table, the row's key: `compileColumn` reads it from there.
   row_id: system("id", "text"),
   // The row's state in its table's circuit (ADR 0133): its key, which the
   // database guards; sorted in the circuit's order, shown by its label.
-  row_state: system("ag_status", "text"),
+  row_state: system("tableurdb_status", "text"),
   button: {
     physical: { role: "virtual" },
     storedValueKind: "text",
@@ -276,25 +276,25 @@ type SystemType =
 type ComputedType = "formula" | "lookup" | "rollup";
 
 export const SYSTEM_COLUMN: Record<SystemType, string> = {
-  created_time: "ag_created_at",
-  last_modified_time: "ag_updated_at",
-  created_by: "ag_created_by",
-  last_modified_by: "ag_updated_by",
-  autonumber: "ag_seq",
+  created_time: "tableurdb_created_at",
+  last_modified_time: "tableurdb_updated_at",
+  created_by: "tableurdb_created_by",
+  last_modified_by: "tableurdb_updated_by",
+  autonumber: "tableurdb_seq",
   row_id: "id",
-  row_state: "ag_status",
+  row_state: "tableurdb_status",
 };
 
 /** Names a user column can never take: row identity and system columns. */
 export const RESERVED_COLUMN_NAMES: ReadonlySet<string> = new Set([
   "id",
-  "ag_status",
-  "ag_seq",
-  "ag_position",
-  "ag_created_at",
-  "ag_updated_at",
-  "ag_created_by",
-  "ag_updated_by",
+  "tableurdb_status",
+  "tableurdb_seq",
+  "tableurdb_position",
+  "tableurdb_created_at",
+  "tableurdb_updated_at",
+  "tableurdb_created_by",
+  "tableurdb_updated_by",
 ]);
 
 /**

@@ -113,7 +113,7 @@ function styleOf(
  * The key of a row's styles on a public link: field name to style. The link
  * is given them in the place of the rules (ADR 0217).
  */
-export const ROW_FORMAT = "ag_format";
+export const ROW_FORMAT = "tableurdb_format";
 
 /** The style a public link was given for a field of a row, if any. */
 export function rowFormat(

@@ -376,7 +376,7 @@ describe("read engine on PostgreSQL", () => {
     };
     const read = async (spec: Parameters<typeof buildReadRows>[1]) => {
       const statement = buildReadRows(linked, spec);
-      expect(statement.text).toMatch(/^with "ag_page" as materialized/);
+      expect(statement.text).toMatch(/^with "tableurdb_page" as materialized/);
       return query(statement.text, statement.values);
     };
     const shown = [
@@ -634,7 +634,7 @@ describe("read engine on PostgreSQL", () => {
       return (await query(read.text, read.values)).map((row) => [
         row.title,
         row.tail,
-        (row.ag_errors as Record<string, string> | null)?.tail ?? null,
+        (row.tableurdb_errors as Record<string, string> | null)?.tail ?? null,
       ]);
     };
     const fields = ["title", "tail", "hollow"];
@@ -798,8 +798,8 @@ describe("read engine on PostgreSQL", () => {
     const [restored] = await query(statement.text, statement.values);
     expect(restored).toMatchObject({
       title: "abc",
-      ag_status: "draft",
-      ag_seq: 1,
+      tableurdb_status: "draft",
+      tableurdb_seq: 1,
       total: "12",
     });
     // The event of another row brings nothing back.

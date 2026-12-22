@@ -66,7 +66,7 @@ ${script}`,
   }
 
   beforeAll(async () => {
-    folder = await mkdtemp(join(tmpdir(), "ag-dump-"));
+    folder = await mkdtemp(join(tmpdir(), "tableurdb-dump-"));
     container = await new PostgreSqlContainer("postgres:18")
       .withUsername("postgres")
       .start();
@@ -94,7 +94,7 @@ printf '%s\\n' "create table kept_rows (n integer, label text);" \
     await ask("store", "alter schema public owner to tableurdb");
     await ask(
       "store",
-      `set role tableurdb; create schema ag_sync; create table things as select 1 as n; create table "${FORGED}" as select 2 as n`,
+      `set role tableurdb; create schema tableurdb_sync; create table things as select 1 as n; create table "${FORGED}" as select 2 as n`,
     );
     // The owner's own rows and sequences, in each way a table has one.
     await ask(
@@ -111,14 +111,14 @@ create table parts_low partition of parts for values from (0) to (10);
 insert into parts values (4)`,
     );
     // What opens the queue to the application's role, under a name this
-    // server does not have: a dump of before 0.32.0, or of another stack.
+    // server does not have: a dump of another stack.
     for (const sql of [
       "create role former_app",
       "create schema graphile_worker authorization tableurdb",
       "create table graphile_worker._private_jobs as select 1 as id",
       "alter table graphile_worker._private_jobs owner to tableurdb",
       "alter table graphile_worker._private_jobs enable row level security",
-      "create policy ag_runtime on graphile_worker._private_jobs to former_app using (true) with check (true)",
+      "create policy tableurdb_runtime on graphile_worker._private_jobs to former_app using (true) with check (true)",
       "create policy theirs on graphile_worker._private_jobs using (true)",
       "create extension pg_stat_statements",
       "create schema extensions",
@@ -177,7 +177,7 @@ docker exec "$CONTAINER" pg_dump -U "$BACKUP_ROLE" -d store \\
     );
     await ask(
       "store",
-      "drop policy ag_runtime on graphile_worker._private_jobs; drop role former_app",
+      "drop policy tableurdb_runtime on graphile_worker._private_jobs; drop role former_app",
     );
     const said = await bash(`sort_dump "$admin" postgres
 restore_dump "$admin" tableurdb restored >/dev/null

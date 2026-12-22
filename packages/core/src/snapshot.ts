@@ -43,8 +43,6 @@ import { trimRuns } from "./plain-text";
  * instance, and is refused from a file.
  */
 export const SNAPSHOT_KIND = "tableurdb.base" as const;
-/** What a snapshot says of itself when a version before 0.32.0 wrote it. */
-const FORMER_SNAPSHOT_KIND = "anygriddb.base";
 export const SNAPSHOT_VERSION = 3 as const;
 export const SNAPSHOT_KEPT_VERSION = 4 as const;
 
@@ -447,10 +445,7 @@ const snapshotComputedSchema = z
 
 export const baseSnapshotSchema = z
   .object({
-    // Read under the product's former name too, and given back under this one.
-    kind: z
-      .enum([SNAPSHOT_KIND, FORMER_SNAPSHOT_KIND])
-      .transform(() => SNAPSHOT_KIND),
+    kind: z.literal(SNAPSHOT_KIND),
     version: z.union([
       z.literal(1),
       z.literal(2),

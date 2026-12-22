@@ -17,9 +17,6 @@ collector of your own are known.
 | Run behind a reverse proxy               | [Behind a reverse proxy](#behind-a-reverse-proxy)                                         |
 | Get back in as an administrator          | [When no administrator can sign in](#when-no-administrator-can-sign-in)                   |
 | Upgrade TableurDB                        | [Update TableurDB](#update-tableurdb)                                                     |
-| Upgrade an instance made as AnyGridDB    | [From AnyGridDB](#from-anygriddb)                                                         |
-| Move PostgreSQL 17 → 18                  | [PostgreSQL 17 to 18](#postgresql-17-to-18)                                               |
-| Limit an earlier stack's PostgreSQL role | [A stack made before the role was limited](#a-stack-made-before-the-role-was-limited)     |
 | Back up and restore                      | [Backups](#backups)                                                                       |
 | Use a managed PostgreSQL                 | [A PostgreSQL of your own](#a-postgresql-of-your-own)                                     |
 | Provision accounts (SCIM)                | [Provisioning with SCIM](#provisioning-with-scim)                                         |
@@ -41,7 +38,7 @@ collector of your own are known.
 
 ## Try it first
 
-One command, from 0.26.0 on, with Docker Engine and Compose (2.26+):
+One command, with Docker Engine and Compose (2.26+):
 
 ```sh
 curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb-demo.yml |
@@ -61,9 +58,8 @@ again, it says the same.
 - To see Administration, which asks for a second factor:
   `docker compose -p tableurdb-demo exec app tableurdb admin recover --email demo@example.org`
   prints a link that sets a new password for that account, then an administrator.
-- To remove all of it: `docker compose -p tableurdb-demo down --volumes`
-  (`-p anygriddb-demo` for one started before 0.32.0).
-- To check the file before you run it, from 0.29.0 on, download it, then
+- To remove all of it: `docker compose -p tableurdb-demo down --volumes`.
+- To check the file before you run it, download it, then
   `gh attestation verify tableurdb-demo.yml --repo tableurdb/tableurdb`, as for
   [the archive](#install).
 
@@ -143,11 +139,8 @@ COMPOSE_FILE=compose.yml:compose.proxy.yml
 | `compose.managed.yml` | In place of `compose.yml`: [a PostgreSQL of your own](#a-postgresql-of-your-own) |
 | A file of your own    | What you change: an update replaces the files above, and leaves yours            |
 
-0.24.0 is the first version released under the MIT License, and the
-earliest this guide installs. Versions up to 0.23.x were released under
-AGPL-3.0-or-later and get no correction: do not install them. The former
-addresses, `github.com/anygriddb/anygriddb` and
-`ghcr.io/anygriddb/anygriddb`, are not maintained: rely on neither.
+0.32.0 is the first version of TableurDB, and the earliest this guide
+installs.
 
 SPDX SBOMs ship per arch on the release
 (`tableurdb-amd64.spdx.json`, `tableurdb-arm64.spdx.json`), and
@@ -266,7 +259,7 @@ sorted the same way:
 The first is the smallest machine for daily work; the second, for a
 trial. On the faster core the sorts were asked without a view. A view
 sorted by a field reads its pages by an index of that field (ADR 0195),
-and so does any read sorted the same way: before 0.22.4, which brought
+and so does any read sorted the same way: without
 those indexes, the slower core's first row answered 95% of sorts only
 within 7 s, some not at all (`read_timeout`), and its PostgreSQL needed
 a second CPU. A search reads every row it may match: on a slower core
@@ -298,8 +291,8 @@ scripts/compose.sh up -d
 `install.sh` writes `secrets/` beside `.env` and mounts via
 `compose.secrets.yml`, which it names in `COMPOSE_FILE`. From then on every
 `docker compose` command of this guide is `scripts/compose.sh`, with the same
-words after it: it gives Compose the secrets. `backup.sh`, `restore.sh` and
-`upgrade-postgres.sh` read them by themselves.
+words after it: it gives Compose the secrets. `backup.sh` and
+`restore.sh` read them by themselves.
 
 When a process of the stack crashes, it leaves no core file: the Compose files
 set that limit to 0. A host that hands crashes to a program of its own may still
@@ -726,9 +719,6 @@ docker load -i tableurdb-images.tar.gz
 docker compose up -d
 ```
 
-Add `postgres:17` for an instance that still runs PostgreSQL 17:
-`scripts/upgrade-postgres.sh` reads its data with it.
-
 ### Imports / exports / snapshots / restore points
 
 | Limit                 | Default                   | Range            | Notes                                                                       |
@@ -747,8 +737,7 @@ Imported snapshot history is not trusted: rows come back as drafts; claimed
 status/date refused. Restore points / base&table copies keep dates, authors,
 status, comments (ADR 0122), and each table's status circuit (ADR 0167);
 downloaded files do not. A signed row restores without its signature, as
-closed as it was: locked, in the compliance circuit. Points before 0.5.0 →
-drafts.
+closed as it was: locked, in the compliance circuit.
 
 ### Scripts in automations
 
@@ -822,20 +811,8 @@ On the sign-in trail as CLI. Re-run replaces the link only.
 
 ## Update TableurDB
 
-**From 0.31 or before, when it was named AnyGridDB**, once:
-[From AnyGridDB](#from-anygriddb).
-
-**From 0.28 or before, with a MongoDB, FerretDB or OpenSearch source**: these
-are no longer read, and the upgrade is refused while one is declared, before
-anything changes. With the version you have, export the rows you want to keep
-from each of its tables (a grid's menu, CSV or Excel), delete those tables, then
-delete them from their base's trash, then the source under Administration →
-Sources. An exported file is imported as a table of TableurDB's own.
-
 Back up first, and keep the image the stack runs until the new version
-has started: it is what a refused upgrade goes back to, and a version
-before 0.24.0 is not maintained, so its image may be withdrawn
-([Install](#install)).
+has started: it is what a refused upgrade goes back to.
 In the folder that holds `tableurdb/`:
 
 ```sh
@@ -855,90 +832,21 @@ changed in one of the release's files is lost: keep it in a file of your
 own, named in `COMPOSE_FILE`. With a PostgreSQL of your own, run the owner's
 `prepare` first when the application has a role of its own.
 
-**From an install made by this guide before 0.26.0** (`compose.yml`,
-`compose.release.yml` and `image-pin.env` beside `.env`), once: unpack the
-archive in that folder, and bring in what is yours. The script keeps the
-stack's name, and so its volumes ([From AnyGridDB](#from-anygriddb)).
+**From a version before 0.32.0** there is no upgrade: 0.32.0 began the
+database's schema anew (ADR 0222). It refuses a database made before, and
+changes nothing in it. [Install](#install) TableurDB beside it, then bring
+each base over in a file: export it with the version you have (the base's
+menu, with its data), and in its `snapshot.json` write `tableurdb.base` in
+place of `anygriddb.base`, the first value:
 
 ```sh
-curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb.tar.gz | tar -xz
-mv .env tableurdb/docker/   # and secrets/, managed-ca/, your own files, if any
-chmod 600 tableurdb/docker/.env   # it holds the password and the key
-rm compose.yml compose.release.yml image-pin.env
-tableurdb/scripts/from-anygriddb.sh
-cd tableurdb/docker
-# In .env, COMPOSE_FILE= with the files you gave with -f, but compose.release.yml
-docker compose run --rm --no-deps app tableurdb settings check &&
-  docker compose up -d
+unzip base.anygriddb.zip snapshot.json
+sed -i.bak 's/"anygriddb\.base"/"tableurdb.base"/' snapshot.json
+zip base.anygriddb.zip snapshot.json
 ```
 
-### From AnyGridDB
-
-TableurDB was named AnyGridDB up to 0.31. The data, the accounts and the
-change trail stay where they are. [Back up](#backups) first. Then, in the
-folder that holds `anygriddb/`, with the stack running or not:
-
-```sh
-mv anygriddb tableurdb
-curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb.tar.gz | tar -xz
-cd tableurdb
-scripts/from-anygriddb.sh
-cd docker
-docker compose run --rm --no-deps app tableurdb settings check &&
-  docker compose up -d
-```
-
-`scripts/from-anygriddb.sh` changes `.env` and nothing else, and keeps the
-file before beside it (`.env.before-tableurdb`):
-
-- It adds `COMPOSE_PROJECT_NAME=anygriddb`, the stack's name so far. Compose
-  names volumes and networks after it: where this guide writes
-  `tableurdb_internal`, yours is `anygriddb_internal`. Keep that line. A stack
-  you start with `-p <name>` goes on with that option.
-- It renames the settings: `ANYGRIDDB_TRUSTED_PROXIES` becomes
-  `TABLEURDB_TRUSTED_PROXIES`, and so on.
-
-**Started without it**, the stack stops before its database, says that these
-settings are from before, and has touched nothing. Run the script, then start
-again. What it had made under the new name holds nothing:
-`docker compose -p tableurdb down` removes its containers. An install whose
-`.env` never had the line `ANYGRIDDB_SOURCES_ALLOWED_HOSTS` is not told: if you
-are asked for the first account, stop, and run the script.
-
-**From the sources**: check out the version, then `scripts/from-anygriddb.sh`,
-`scripts/build-image.sh`, and `docker compose up -d` in `docker/`. **With
-secrets in files**, start with `scripts/compose.sh up -d` as before.
-
-**With a PostgreSQL of your own**, the roles keep the names you gave them:
-`database prepare` finds `anygriddb_app` where there is no `tableurdb_app`. Or
-rename it, the application stopped, then change `DATABASE_URL`:
-
-```sql
-ALTER ROLE anygriddb_app RENAME TO tableurdb_app;
-```
-
-**Then, outside the instance:**
-
-- A schedule names the new folder (`tableurdb/scripts/backup.sh`) and the new
-  command, `tableurdb`. `anygriddb` answers in 0.32 alone, with a warning. The
-  backups made before stay in `data/backups`, and restore as they are.
-- A Compose file of your own that names the image, the command or a setting
-  takes the new names.
-- Series begin with `tableurdb_`. To change dashboards later, have Prometheus
-  keep the former names, under the job that reads the instance:
-
-```yaml
-metric_relabel_configs:
-  - source_labels: [__name__]
-    regex: tableurdb_(.+)
-    target_label: __name__
-    replacement: anygriddb_$1
-```
-
-People sign in as before, and nobody is signed out. The workstations that
-installed the instance's authority keep it: its certificate still bears the
-former name, and is the same. Tokens, calendars and automations' addresses
-given out before work until they end.
+Import it from the list of bases. Its tables, rows, links, views, dashboards
+and files come in; accounts, automations and the change trail do not.
 
 ### From the sources, and when an upgrade stops
 
@@ -964,11 +872,10 @@ that refuses a setting stops after `prepare` has run: `docker compose logs app`
 names the line. Correct it and start again with the new version, since the
 version before no longer opens the database. A release that needs a pre-step refuses
 with "Upgrade refused" and changes nothing (ADR 0106): start the previous
-version (from the image the machine still holds, when it is older than
-0.24.0), do the step, upgrade again. When the refusal says what the upgrade
-would change and that it may be accepted (0.12.0, where roles add up: ADR
-0131), read it, then set `TABLEURDB_ACCEPT_UPGRADE` in `.env` to the
-migration it names (`0150`; several by commas) and start again; remove it
+version, do the step, upgrade again. When the refusal says what the upgrade
+would change and that it may be accepted (ADR 0131), read it, then set
+`TABLEURDB_ACCEPT_UPGRADE` in `.env` to the
+migration it names (`0004`; several by commas) and start again; remove it
 once the upgrade has run. A version older than the database refuses to
 start ("migrations this version does not know"), whatever role it signs in
 as: start the version the database was brought to, or restore the backup
@@ -1008,49 +915,19 @@ tables, erase accounts, or purge past a year — each leaves an irremovable
 event. Ship the sign-in trail out, keep backups out of reach, guard
 `POSTGRES_PASSWORD`.
 
-If `prepare` stops on `role "tableurdb_app" does not exist` (seen 0.7.0–0.7.4
-with object-store overlay):
+If `prepare` stops on `role "tableurdb_app" does not exist`:
 
 ```sh
 docker compose restart db
 docker compose up -d
 ```
 
-Missing file-field index (pre-0.4.1 / interrupted build): named in start log;
+Missing file-field index (an interrupted build): named in start log;
 `docker compose run --rm indexes`. The same command builds the index a view
 sorted by a field reads by, on a table over 64 MiB, which the app does not
 build while the table's writes would wait (ADR 0195): the start log says how
 many wait, and Health opens the alert "Indexes waiting for the tables'
 owner", mailed to administrators, until they are built.
-
-## A stack made before the role was limited
-
-Older volumes may still have `POSTGRES_USER` as superuser (warning in log /
-Health). Check:
-
-```sh
-docker compose exec db sh -c 'psql -U "$TABLEURDB_DB_USER" -d "$POSTGRES_DB" \
-  -tAc "select rolsuper from pg_roles where rolname = current_user"'
-```
-
-`t` → migrate: backup, stop, remove `<project>_postgres_18` only, start,
-restore.
-
-## PostgreSQL 17 to 18
-
-Data lives on `postgres_18`. Unmoved 17 data (`postgres_data`) →
-`postgres-upgrade-check` stops the stack (never starts empty over data).
-
-```sh
-scripts/upgrade-postgres.sh
-```
-
-Stops app → dump with PG17 on old volume → restore to PG18 → start app.
-Old volume and dump kept until you drop them. A move that stops midway (no
-room left, the machine off) loses nothing: the stack does not start on the
-part it left, and the script, run again, starts over. Moves what an
-administrator added as a restore does ("What others add to the database",
-below).
 
 ## Backups
 
@@ -1196,7 +1073,7 @@ and `docker compose up -d`.
   (`standard_conforming_strings`), isolation (read committed), search
   path (`public`) and `jit = off` at sign-in. A schema of the role's name, as PostgreSQL
   advises for a role's own objects, takes none of TableurDB's.
-- Account owns the DB; creates tables + `graphile_worker` / `ag_sync`. Alone
+- Account owns the DB; creates tables + `graphile_worker` / `tableurdb_sync`. Alone
   it signs the app in as table owner (warned in log/Health).
 - ~22 connections per process default (`DATABASE_POOL_MAX` 4–64, default 10).
   A base's export, copy or restore point holds one of them while it reads

@@ -66,28 +66,28 @@ describe("forgetFieldInAutomation", () => {
     );
     expect(next?.trigger).toEqual({
       type: "row_updated",
-      columns: ["ag_removed", "title"],
+      columns: ["tableurdb_removed", "title"],
     });
     expect(next?.actions).toEqual([
       {
         type: "branch",
-        when: is("ag_removed", "Ada"),
+        when: is("tableurdb_removed", "Ada"),
         then: [
           {
             type: "update_record",
-            values: { ag_removed: "{{ag_removed}}!" },
+            values: { tableurdb_removed: "{{tableurdb_removed}}!" },
           },
         ],
         otherwise: [
           {
             type: "send_email",
-            to: "{{ag_removed}}",
+            to: "{{tableurdb_removed}}",
             subject: "{{title}}",
-            body: "Hi {{ag_removed}}",
+            body: "Hi {{tableurdb_removed}}",
           },
         ],
       },
-      { type: "notify", users: [OWN], message: "{{ag_removed}}" },
+      { type: "notify", users: [OWN], message: "{{tableurdb_removed}}" },
     ]);
   });
 
@@ -114,16 +114,16 @@ describe("forgetFieldInAutomation", () => {
       actions: [
         {
           ...loop,
-          filter: is("ag_removed", "open"),
+          filter: is("tableurdb_removed", "open"),
           actions: [
             {
               type: "update_record",
-              values: { ag_removed: "{{ag_removed}}" },
+              values: { tableurdb_removed: "{{tableurdb_removed}}" },
             },
             {
               type: "create_record",
               tableId: LOG,
-              values: { ag_removed: "x" },
+              values: { tableurdb_removed: "x" },
             },
           ],
         },
@@ -135,7 +135,7 @@ describe("forgetFieldInAutomation", () => {
         OWN,
         "go",
       )?.trigger,
-    ).toEqual({ type: "button", column: "ag_removed" });
+    ).toEqual({ type: "button", column: "tableurdb_removed" });
   });
 
   it("marks the fields whose people a notification tells, on the rows it is about", () => {
@@ -157,21 +157,21 @@ describe("forgetFieldInAutomation", () => {
     ]);
     // The table's own field: the top step names it, the loop's row does not.
     expect(forgetFieldInAutomation(flow, OWN, "owner")?.actions).toEqual([
-      tells(["ag_removed", "lead"]),
+      tells(["tableurdb_removed", "lead"]),
       loop([tells(["owner"])]),
     ]);
     expect(forgetFieldInAutomation(flow, LOG, "owner")?.actions).toEqual([
       tells(["owner", "lead"]),
-      loop([tells(["ag_removed"])]),
+      loop([tells(["tableurdb_removed"])]),
     ]);
     // Two deleted under one mark are one name.
     expect(
       forgetFieldInAutomation(
-        parts({ type: "row_created" }, [tells(["ag_removed", "lead"])]),
+        parts({ type: "row_created" }, [tells(["tableurdb_removed", "lead"])]),
         OWN,
         "lead",
       )?.actions,
-    ).toEqual([tells(["ag_removed"])]);
+    ).toEqual([tells(["tableurdb_removed"])]);
   });
 
   it("keeps a script's code and names the field it may read beside it", () => {
@@ -238,16 +238,20 @@ describe("forgetFieldInAutomation, in what a message carries", () => {
         "price",
       )?.actions,
     ).toEqual([
-      { type: "call_webhook", url: HOOK, body: '{"price":"{{ag_removed}}"}' },
+      {
+        type: "call_webhook",
+        url: HOOK,
+        body: '{"price":"{{tableurdb_removed}}"}',
+      },
       { type: "call_webhook", url: HOOK },
-      { type: "send_slack", url: HOOK, message: "Price {{ag_removed}}" },
+      { type: "send_slack", url: HOOK, message: "Price {{tableurdb_removed}}" },
       {
         type: "send_teams",
         url: HOOK,
-        message: "{{ag_removed}} now",
-        title: "New {{ag_removed}}",
+        message: "{{tableurdb_removed}} now",
+        title: "New {{tableurdb_removed}}",
       },
-      { type: "send_teams", url: HOOK, message: "{{ag_removed}}" },
+      { type: "send_teams", url: HOOK, message: "{{tableurdb_removed}}" },
       { type: "delete_record" },
     ]);
   });
@@ -258,15 +262,17 @@ describe("forgetFieldInAutomation, in what a message carries", () => {
         parts({ type: "enters_filter", filter: is("state", "a") }, [
           {
             type: "update_record",
-            values: { ag_removed: "first", state: "second" },
+            values: { tableurdb_removed: "first", state: "second" },
           },
         ]),
         OWN,
         "state",
       ),
     ).toEqual({
-      trigger: { type: "enters_filter", filter: is("ag_removed", "a") },
-      actions: [{ type: "update_record", values: { ag_removed: "first" } }],
+      trigger: { type: "enters_filter", filter: is("tableurdb_removed", "a") },
+      actions: [
+        { type: "update_record", values: { tableurdb_removed: "first" } },
+      ],
     });
   });
 
@@ -362,7 +368,7 @@ describe("automationFieldsGone", () => {
     expect(
       automationFieldsGone(
         parts({ type: "row_created" }, [
-          { type: "notify", users: [OWN], message: "{{ag_removed}}" },
+          { type: "notify", users: [OWN], message: "{{tableurdb_removed}}" },
         ]),
         tables({ live: [] }),
       ).fields,
@@ -475,7 +481,10 @@ describe("automationFieldsGone, step by step", () => {
     expect(gone([tells], tables({ live: ["price"] }))).toBe(false);
     // Purged, the mark is no field: it stays held until it is saved again.
     expect(
-      gone([{ ...tells, columns: ["ag_removed"] }], tables({ live: [] })),
+      gone(
+        [{ ...tells, columns: ["tableurdb_removed"] }],
+        tables({ live: [] }),
+      ),
     ).toBe(true);
     // A loop's step names the loop's table's field, not its own table's.
     const loop: AutomationAction = {

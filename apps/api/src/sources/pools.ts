@@ -103,7 +103,7 @@ async function inWrite<T>(
 
 /** Unpacks a row a read returned as one JSON object (see dialect.ts). */
 function unpacked(row: Record<string, unknown>): Record<string, unknown> {
-  const packed: unknown = row.ag_row;
+  const packed: unknown = row.tableurdb_row;
   if (packed === undefined) return row;
   return withExactFloats(
     (typeof packed === "string"

@@ -199,7 +199,7 @@ describe("what several rules give together", () => {
     expect(await seen("shout")).toEqual({ Alba: "FLU", Boris: null });
     // Each row says which of its fields it hides, so empty is not taken
     // for hidden; a formula no rule hides computes on what she sees.
-    expect(await seen("ag_hidden")).toEqual({
+    expect(await seen("tableurdb_hidden")).toEqual({
       Alba: {},
       Boris: { diagnosis: "hidden" },
     });

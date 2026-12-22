@@ -35,7 +35,7 @@ describe("what changes a table's structure", () => {
     });
     expect(statements).toHaveLength(1);
     expect(statements[0]?.text).toBe(
-      "select ag_create_table($1::text, $2::text)",
+      "select tableurdb_create_table($1::text, $2::text)",
     );
     expect(statements[0]?.values[0]).toBe("t_orders");
     expect(JSON.parse(String(statements[0]?.values[1]))).toEqual([
@@ -51,7 +51,7 @@ describe("what changes a table's structure", () => {
       defaultValue: "a'b",
     });
     expect(added.text).toBe(
-      "select ag_add_column($1::text, $2::text, $3::text, $4::text)",
+      "select tableurdb_add_column($1::text, $2::text, $3::text, $4::text)",
     );
     expect(added.values).toEqual(["t_x", "note", "text", "a'b"]);
     expect(
@@ -63,7 +63,7 @@ describe("what changes a table's structure", () => {
     expect(() =>
       buildAddColumn({
         table: "t_x",
-        column: { name: "ag_x", fieldType: "text" },
+        column: { name: "tableurdb_x", fieldType: "text" },
       }),
     ).toThrow("Duplicate column");
     expect(() =>
@@ -104,11 +104,13 @@ describe("what changes a table's structure", () => {
       table,
       "project",
     ]);
-    // The name the database computes too (`ag_index_name`).
+    // The name the database computes too (`tableurdb_index_name`).
     expect(indexName(table, "project", "ix")).toBe(
       "ix_0123456789abcdef_f4bd82be",
     );
-    expect(() => buildForeignKeyIndex({ table, column: "ag_seq" })).toThrow();
+    expect(() =>
+      buildForeignKeyIndex({ table, column: "tableurdb_seq" }),
+    ).toThrow();
     expect(() =>
       buildForeignKeyIndex({ table: "Bad-Name", column: "project" }),
     ).toThrow("Invalid table name");
@@ -120,7 +122,7 @@ describe("what changes a table's structure", () => {
         .text,
     ).toContain("create index concurrently if not exists");
     expect(buildFileIndex({ table: "t_x", column: "files" }).text).toBe(
-      "select ag_create_file_index($1::text, $2::text)",
+      "select tableurdb_create_file_index($1::text, $2::text)",
     );
   });
 });
@@ -188,7 +190,9 @@ describe("the names a change of structure is built on", () => {
       expect(code(() => build("t_x", "note"))).toBe("built");
       expect(code(() => build(hostile, "note"))).toBe("invalid_table_name");
       expect(code(() => build("t_x", hostile))).toBe("invalid_column_name");
-      expect(code(() => build("t_x", "ag_seq"))).toBe("duplicate_column");
+      expect(code(() => build("t_x", "tableurdb_seq"))).toBe(
+        "duplicate_column",
+      );
     },
   );
 
@@ -320,7 +324,7 @@ describe("the names a change of structure is built on", () => {
       sortIndexName("t_orders", { column: "note", direction: "desc" }),
     ).toBe(indexName("t_orders", "note", "sd"));
     expect(buildSortIndexTarget("t_orders", asc("note"))).toEqual({
-      text: 'select ag_sort_index_target($1::text, $2::text, $3::text) as "target"',
+      text: 'select tableurdb_sort_index_target($1::text, $2::text, $3::text) as "target"',
       values: ["t_orders", "note", "asc"],
     });
   });
