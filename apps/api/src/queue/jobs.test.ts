@@ -64,3 +64,19 @@ describe("the attempts of a queued task", () => {
     await addJob(recording().db, TASKS.purge, {});
   });
 });
+
+describe("the turn of a queued task", () => {
+  it("is after its lane's other work for a mail, whoever queues it", async () => {
+    const { db, sent } = recording();
+    await addJob(db, TASKS.personMail, {});
+    await addJob(db, TASKS.backupEnded, { runId: "r" });
+    // …, job_key, job_key_mode, queue_name, priority
+    expect(sent.map((parameters) => parameters[7])).toEqual([1, null]);
+    await addJobs(db, [
+      { task: TASKS.personMail, payload: {} },
+      { task: TASKS.operatorMail, payload: {} },
+    ]);
+    const specs = JSON.parse(String(sent[2]?.[0])) as { priority?: number }[];
+    expect(specs.map((spec) => spec.priority)).toEqual([1, undefined]);
+  });
+});

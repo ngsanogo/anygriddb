@@ -1,8 +1,9 @@
 /**
  * The mails that keep a person told about their account (ADR 0043): a
  * lock, a changed password, removed second factors, and a reset link.
- * Without email set up, nothing is sent. A failure is logged, never
- * thrown: the action it reports already happened.
+ * Without email set up, nothing is sent. A notice of what already
+ * happened is queued and never throws; a link or a code someone waits for
+ * is sent at once, and a failed send throws: the caller decides.
  */
 import { trimEndRun } from "@anygriddb/core";
 import type { KeyRing } from "./key-ring.js";
@@ -26,6 +27,7 @@ import {
   welcomeMailBody,
   welcomeMailSubject,
 } from "../mail-i18n.js";
+import { queuePersonMail } from "../notify/person-mail.js";
 import { channelsFor } from "../notify/person-preferences.js";
 import { readAccountVoice, readMailVoice } from "../settings.js";
 import { signupLinkUrl } from "./signup-requests.js";
@@ -68,7 +70,11 @@ function securityEvent(
   return notice.kind;
 }
 
-/** Tells the person what happened to their account. */
+/**
+ * Tells the person what happened to their account, disabled or not: the
+ * mail is queued, and tried again while the relay does not take it
+ * (`notify/person-mail.ts`). Answers whether one was.
+ */
 export async function sendSecurityNotice(
   deps: SecurityMailDeps,
   userId: string,
@@ -77,13 +83,17 @@ export async function sendSecurityNotice(
   try {
     const channels = await channelsFor(deps.db, userId, securityEvent(notice));
     if (!channels.includes("email_immediate")) return false;
-    const to = await recipient(deps, userId);
-    if (!to) return false;
-    await sendMail(to.smtp, to.voice, {
-      to: to.to,
-      subject: securityMailSubject(to.voice, notice),
-      text: securityMailBody(to.voice, notice),
-    });
+    const { config: smtp } = await resolveSmtp(deps.db, deps.env);
+    if (!smtpReady(smtp)) return false;
+    const voice = await readAccountVoice(deps.db, userId);
+    await queuePersonMail(deps.db, [
+      {
+        userId,
+        subject: securityMailSubject(voice, notice),
+        text: securityMailBody(voice, notice),
+        toDisabled: true,
+      },
+    ]);
     return true;
   } catch (error) {
     deps.log.error({ err: error, notice: notice.kind }, "security mail failed");

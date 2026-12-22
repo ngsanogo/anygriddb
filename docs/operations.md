@@ -315,6 +315,18 @@ of a server is needed, but `SMTP_PORT` (587), and `SMTP_USER` with
 a private authority: [Authorities of your own](#authorities-of-your-own).
 The largest attachment, `ATTACHMENT_MAX_BYTES`, follows the same rule.
 
+A mail nobody waits for at a screen (a mention, a role given, an alert, a
+word about an account's safety, an administrator's message) is queued by
+what causes it and sent by a worker (ADR 0220): no request waits for the
+relay. A relay that does not take it is tried again, ten times in some
+three and a half hours, each wait longer than the last; one that refuses
+the mail for good (its recipient or its content, a 5xx answer) is not.
+`anygriddb_mail_failed_total` counts every try that failed, by what became
+of it (`retried`, `refused`, `gave_up`), and the log says `mail refused by
+the relay` or `mail given up after its last try`, without the address. A
+code, a link to sign up or to choose a password, and an invitation are sent
+while the person waits, and the page says when the relay did not take them.
+
 #### Single sign-on, step by step
 
 Administration → Connections → Mail and sign-on shows what the provider asks for before
@@ -1377,6 +1389,7 @@ scrape_configs:
 | `anygriddb_storage_unavailable_total`                                                  | calls the object store could not serve                                  |
 | `anygriddb_sso_unavailable_total`                                                      | sign-ons the identity provider did not serve                            |
 | `anygriddb_error_store_unread_total`                                                   | reads of the error store's settings that failed                         |
+| `anygriddb_mail_failed_total`                                                          | queued mail the relay did not take: retried / refused / gave up         |
 | `anygriddb_source_operation_duration_seconds`, `anygriddb_source_operations_in_flight` | client-DB ops                                                           |
 | `anygriddb_job_duration_seconds` / `anygriddb_queue_jobs`                              | jobs                                                                    |
 | `anygriddb_queue_jobs_released_total`                                                  | jobs a stopped process held: rerun / failed                             |

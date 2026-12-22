@@ -8,8 +8,25 @@ first.
 
 ## Unreleased
 
+### Changed
+
+- **A notice's mail no longer waits in the request that causes it, and is
+  tried again.** A comment that mentions people, a role given, an
+  administrator's alert or a word about an account's safety (a changed
+  password, a lock) opened a session with the mail relay for each reader
+  before it answered, and a mail the relay did not take was lost. These
+  mails are now queued and sent by a worker: a relay that does not take
+  one is tried again, ten times in some three and a half hours, and one
+  that refuses the mail for good is not asked again.
+  `anygriddb_mail_failed_total` counts every try that failed. A code, a
+  link to sign up or to choose a password and an invitation are still
+  sent while the person waits (ADR 0220).
+
 ### Fixed
 
+- A base's live channel no longer opens while the base is in the trash, as
+  its pages do not, nor to someone whose only way into it is a table in the
+  trash. A page left open on it stops listening at the next check.
 - **The form that connects a client database says what it still needs.**
   "Test the connection" and "Save" stayed greyed until its name, database,
   host, account and password were all filled, and nothing said which one

@@ -15,6 +15,7 @@ import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import { browserFactory, signUpProved } from "../trpc/caller.test-helpers.js";
 import { deliverPersonNotices, type DeliverDeps } from "./deliver-person.js";
+import { queuedMail } from "./person-mail.test-helpers.js";
 import { grantMember, revokeMember } from "../data/members.js";
 import { insertBase, insertTable } from "../data/schema-ops.js";
 import { sendDigests } from "./digest.js";
@@ -29,6 +30,7 @@ describe("a person's notices", () => {
   let close: (() => Promise<void>) | undefined;
   let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
   let deps: DeliverDeps;
+  let mails: ReturnType<typeof queuedMail>;
   let userId = "";
   const address = `reader-${suffix}@example.org`;
   const env = {
@@ -65,10 +67,14 @@ describe("a person's notices", () => {
       log: () => undefined,
       keys: env.AUTH_ENCRYPTION_KEY,
     };
+    // A mail at once is a task of the queue: sent while a test waits for it.
+    mails = queuedMail(created, () => deps.smtp);
+    smtp.sentBy(mails.run);
   }, 120_000);
 
   afterAll(async () => {
     await smtp.close();
+    await mails.close();
     await close?.();
   });
 
@@ -83,6 +89,7 @@ describe("a person's notices", () => {
         link: `${env.PUBLIC_URL}/t/x`,
       },
     ]);
+    await mails.run();
     expect(smtp.received).toHaveLength(0);
 
     expect(await sendDigests({ db, env, log: () => undefined }, "daily")).toBe(
@@ -247,6 +254,7 @@ describe("a person's notices", () => {
           link: `${env.PUBLIC_URL}/t/x`,
         },
       ]);
+      await mails.run();
       const bell = await db
         .selectFrom("notifications")
         .select((eb) => eb.fn.countAll<string>().as("n"))

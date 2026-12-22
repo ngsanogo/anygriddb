@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { keyRing } from "../auth/key-ring.js";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadBindings, scopeBindings } from "../auth/access.js";
+import { reachOf } from "../auth/access.js";
 import { createApiToken, findApiToken } from "../auth/tokens.js";
 import { withAudit } from "../data/audit-context.js";
 import { eraseAccount } from "../data/erasure.js";
@@ -284,11 +284,8 @@ describe("oauth authorization code", () => {
       const actor = {
         user: found.user,
         scope: found.scope,
-        bindings: await scopeBindings(
-          db,
-          await loadBindings(db, person),
-          found.scope,
-        ),
+        bindings: (await reachOf(db, { token: found.scope, userId: person }))
+          .bindings,
       };
       return {
         bases: (await listBases(deps, actor)).bases.map((base) => base.id),

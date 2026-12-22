@@ -590,7 +590,7 @@ export const adminAccountProcedures = {
         await helpdeskReach(ctx.db, admin, input.userId);
         await clearFactors(ctx.db, admin.id, input.userId);
         ctx.hub.closeUser(input.userId);
-        void sendSecurityNotice(
+        await sendSecurityNotice(
           { db: ctx.db, env: ctx.env, log: ctx.req.log },
           input.userId,
           { kind: "factors_removed" },

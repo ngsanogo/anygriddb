@@ -2,7 +2,7 @@
  * Operator mail (ADR 0052): resolve recipients, refuse without SMTP, queue
  * a notice, deliver through the worker, and record the sign-in trail.
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -205,8 +205,8 @@ describe("operator mail", () => {
     expect(preview.recipientCount).toBeGreaterThanOrEqual(2);
   });
 
-  it("delivers to every chosen account even when one address fails", async () => {
-    const result = await deliverOperatorMail(
+  it("queues a mail of its own for every chosen account, a disabled one too", async () => {
+    const queued = await deliverOperatorMail(
       {
         db,
         smtp: {
@@ -214,17 +214,18 @@ describe("operator mail", () => {
           SMTP_PORT: smtp.port,
           SMTP_FROM: "grid@example.org",
         },
-        log: () => undefined,
       },
       {
         actorId: adminId,
         subject: "Second notice",
         body: "Still fine.",
-        userIds: [activeId, disabledId],
+        userIds: [activeId, disabledId, randomUUID()],
       },
     );
-    expect(result.sent).toBe(2);
-    expect(result.failed).toBe(0);
+    // The account that is gone gets none; nothing has left yet.
+    expect(queued).toBe(2);
+    expect(smtp.received).toHaveLength(0);
+    await runJobs(pool, tasks);
     await smtp.next(`active-${suffix}@example.org`);
     await smtp.next(`disabled-${suffix}@example.org`);
   });

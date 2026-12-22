@@ -99,6 +99,7 @@ import { liveColumn } from "../data/live.js";
 import { resolveSmtp } from "../integrations/smtp.js";
 import { channelDestination } from "../notify/dispatch.js";
 import { sendDigests } from "../notify/digest.js";
+import { personMailTask } from "../notify/person-mail.js";
 import {
   deliverOperatorMail,
   operatorMailPayloadSchema,
@@ -281,6 +282,7 @@ export const INSTANCE_TASKS: ReadonlySet<string> = new Set<string>([
   TASKS.fileSweep,
   TASKS.operatorMail,
   TASKS.accountWelcome,
+  TASKS.personMail,
   TASKS.notificationDigestDaily,
   TASKS.notificationDigestWeekly,
   TASKS.releaseCheck,
@@ -594,11 +596,7 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
     [TASKS.operatorMail]: async (payload) => {
       const parsed = operatorMailPayloadSchema.parse(payload);
       await deliverOperatorMail(
-        {
-          db: deps.db,
-          smtp: await mailSmtp(),
-          log: deps.log,
-        },
+        { db: deps.db, smtp: await mailSmtp() },
         parsed,
       );
     },
@@ -612,6 +610,11 @@ export function taskGroups(deps: TaskDeps): WorkerGroup[] {
         accountWelcomePayloadSchema.parse(payload),
       );
     },
+    [TASKS.personMail]: personMailTask(async () => ({
+      db: deps.db,
+      smtp: await mailSmtp(),
+      log: deps.log,
+    })),
   };
   const jobs: TaskList = {
     [TASKS.productJob]: async (payload, helpers) => {
@@ -839,6 +842,7 @@ export const TASK_ASKS: Record<TaskName, Declaration> = {
   trail_ship: { exception: "instance" },
   sign_in_feed: { exception: "instance" },
   account_welcome: { exception: "instance" },
+  person_mail: { exception: "instance" },
   usage_snapshot: { exception: "instance" },
   sort_indexes: { exception: "instance" },
   notification_digest_daily: { filters: ["rows.read"] },

@@ -25,7 +25,7 @@ import {
 } from "@anygriddb/core";
 import { granted } from "../access/declaration.js";
 import type { Database } from "@anygriddb/db";
-import { authorBindings } from "../auth/access.js";
+import { reachOf } from "../auth/access.js";
 import type { ReadBudget } from "../read-budget.js";
 import { readerEngine } from "./acl.js";
 import { withAudit } from "./audit-context.js";
@@ -71,7 +71,7 @@ async function feedView(db: Database, viewId: string, userId: string) {
     return undefined;
   }
   // A feed is read without its owner: their roles now, none if disabled.
-  const bindings = await authorBindings(db, userId);
+  const { bindings } = await reachOf(db, { author: userId });
   const role = effectiveTableRole(bindings, view.tableId, view.baseId);
   if (!granted(role, "data.export")) return undefined;
   return { ...view, bindings };

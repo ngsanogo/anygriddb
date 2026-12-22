@@ -17,7 +17,7 @@ import {
 import { granted } from "./access/declaration.js";
 import type { Database, NewRow, WebhookRow } from "@anygriddb/db";
 import { sql as sqlTag } from "kysely";
-import { authorBindings } from "./auth/access.js";
+import { reachOf } from "./auth/access.js";
 import { hiddenFrom, readerEngine } from "./data/acl.js";
 import { loadTableCircuit } from "./data/status-circuits.js";
 import { withAudit } from "./data/audit-context.js";
@@ -27,12 +27,8 @@ import { loadEngine } from "./data/engine.js";
 import { assertStoredFilter } from "./data/stored-filter.js";
 import { webhookFilterRefusedCounted } from "./observability.js";
 import { readPage, type RowRecord } from "./data/rows.js";
-import { readAccountVoice, readMailVoice } from "./settings.js";
-import {
-  webhookDisabledMailBody,
-  webhookDisabledMailSubject,
-} from "./mail-i18n.js";
-import { sendMail, smtpReady, type SmtpConfig } from "./mail.js";
+import { readMailVoice } from "./settings.js";
+import { sendMail, type SmtpConfig } from "./mail.js";
 import {
   assertOutboundTarget,
   formerSignature,
@@ -53,7 +49,7 @@ export type HookDeps = {
   key: KeyRing;
   smtp: SmtpConfig;
   log: (error: unknown, message: string) => void;
-  /** Tells the creator in the app when their webhook switches itself off. */
+  /** Tells the creator when their webhook switches itself off. */
   notify?: (items: NotificationInput[]) => Promise<unknown>;
 };
 
@@ -501,7 +497,7 @@ async function creatorEngine(
   userId: string,
   tableId: string,
 ): Promise<EngineCatalog | null> {
-  const bindings = await authorBindings(db, userId);
+  const { bindings } = await reachOf(db, { author: userId });
   const loaded = await loadEngine(db, tableId, () => true);
   const table = loaded.rows.tables.find((item) => item.id === tableId);
   if (
@@ -685,9 +681,9 @@ async function recordFailure(deps: HookDeps, hook: WebhookRow): Promise<void> {
         .where("active", "=", true)
         .execute(),
   );
-  if (hook.createdBy && deps.notify) {
-    // The notification also goes by email to creators who chose that.
-    await deps.notify([
+  // The bell, and a mail to creators who chose that.
+  if (hook.createdBy) {
+    await deps.notify?.([
       {
         userId: hook.createdBy,
         kind: "webhook_disabled",
@@ -695,22 +691,7 @@ async function recordFailure(deps: HookDeps, hook: WebhookRow): Promise<void> {
         data: { webhookId: hook.id, name: hook.name || hook.target },
       },
     ]);
-    return;
   }
-  if (!hook.createdBy || !smtpReady(deps.smtp)) return;
-  const creator = await deps.db
-    .selectFrom("users")
-    .select("email")
-    .where("id", "=", hook.createdBy)
-    .executeTakeFirst();
-  if (!creator) return;
-  const voice = await readAccountVoice(deps.db, hook.createdBy);
-  const webhookName = hook.name || hook.target;
-  await sendMail(deps.smtp, voice, {
-    to: creator.email,
-    subject: webhookDisabledMailSubject(voice),
-    text: webhookDisabledMailBody(voice, webhookName),
-  }).catch((error: unknown) => deps.log(error, "webhook notice failed"));
 }
 
 /** What one attempt to a webhook came to, from what `send` threw. */

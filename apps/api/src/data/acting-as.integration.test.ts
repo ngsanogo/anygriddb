@@ -19,6 +19,7 @@ import { giveOnTableOnly } from "./sharing.test-helpers.js";
 import { registerActingRequests } from "../acting-requests.js";
 import type { Env } from "../env.js";
 import { fakeSmtp, mailHolding, mailText } from "../mail.test-helpers.js";
+import { queuedMailOf } from "../notify/person-mail.test-helpers.js";
 import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { registerRestApi } from "../rest-api.js";
 import { addLocalGroupMember, createLocalGroup } from "../scim/groups.js";
@@ -492,6 +493,7 @@ describe("acting as someone tells the bases' owners (ADR 0189)", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
   let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
+  let mails: ReturnType<typeof queuedMailOf>;
   let memberId = "";
   let ownerId = "";
   let sharedOwnerId = "";
@@ -522,6 +524,7 @@ describe("acting as someone tells the bases' owners (ADR 0189)", () => {
     smtp = await fakeSmtp();
     env.SMTP_HOST = "127.0.0.1";
     env.SMTP_PORT = smtp.port;
+    mails = queuedMailOf(created, env, smtp);
     await admin.signUpFirst({
       email: at("admin"),
       displayName: "Ada Admin",
@@ -578,6 +581,7 @@ describe("acting as someone tells the bases' owners (ADR 0189)", () => {
 
   afterAll(async () => {
     await smtp.close();
+    await mails.close();
     await close?.();
   });
 

@@ -20,7 +20,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setUserDisabled } from "../admin.js";
 import { storeAttachment } from "../attachments.js";
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
-import { createSession, SESSION_COOKIE } from "../auth/session.js";
+import {
+  createSession,
+  hashSessionToken,
+  SESSION_COOKIE,
+} from "../auth/session.js";
 import { createApiToken } from "../auth/tokens.js";
 import { withAudit } from "../data/audit-context.js";
 import { bindRole } from "../data/members.js";
@@ -192,6 +196,18 @@ describe("every way into a table's rows", () => {
     adminPage.jar[SESSION_COOKIE] = await session(admin);
     // An administrator reads only once their second factor is set.
     await enrollTotp(adminPage);
+    // The same administrator in another session, acting as the stranger
+    // (ADR 0091): the stranger's roles, none, and not the bases the
+    // administrator has open.
+    const acting = await session(admin);
+    await db
+      .updateTable("sessions")
+      .set({
+        impersonatedUserId: stranger,
+        impersonateUntil: new Date(Date.now() + 1_800_000),
+      })
+      .where("tokenHash", "=", hashSessionToken(acting))
+      .execute();
     Object.assign(callers, {
       nobody: {},
       "owner, by session": { cookie: ownerPage.jar[SESSION_COOKIE] },
@@ -207,6 +223,7 @@ describe("every way into a table's rows", () => {
       "administrator in emergency access, by token": {
         bearer: await token(admin),
       },
+      "administrator acting as the stranger, by session": { cookie: acting },
       "disabled author, by session": { cookie: await session(author) },
       "disabled author, by token": { bearer: await token(author) },
     } satisfies Record<string, Caller>);
