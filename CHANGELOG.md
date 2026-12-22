@@ -8,6 +8,22 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **A row opened by its link shows what is changed in it.** Opened from a
+  mail, a notification, or the search, a row that the view had not read
+  (too far down, or left out by its filter) kept the values it had on
+  opening: a change made there was saved, and the panel went on showing
+  the old value, so that the next change to that field was refused as
+  written over someone else's. It now follows every change, one's own and
+  others', as the rows of the view do, and stays open while a search or
+  another view is being read.
+- **A row deleted while someone has it open says so.** The panel said the
+  row "could not be opened", and the comment or the field being written
+  was lost. It now says that the row was deleted, or is no longer shared,
+  and gives back what was typed; the row put back from the trash opens
+  again with its comment.
+
 ## 0.31.4 - 2026-12-22
 
 **Nothing to do before upgrading.** This release holds all of 0.31.3,

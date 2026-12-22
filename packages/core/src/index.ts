@@ -369,7 +369,12 @@ export {
   type TableFields,
 } from "./automation-fields";
 
-export { mentionMarkup, mentionSegments, parseMentions } from "./mentions";
+export {
+  mentionMarkup,
+  mentionSegments,
+  parseMentions,
+  plainMentions,
+} from "./mentions";
 
 export {
   MAX_EVENT_DEPTH,

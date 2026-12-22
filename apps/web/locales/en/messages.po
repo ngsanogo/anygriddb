@@ -4934,11 +4934,11 @@ msgstr "Client secret copied"
 
 #: app/providers.tsx
 #: components/record/record-panel.tsx
+#: components/record/row-not-shown.tsx
 #: components/settings/table-rules-panel.tsx
 #: components/settings/webhooks-panel.tsx
 #: components/shell/trash-dialog.tsx
 #: components/table/row-trash-dialog.tsx
-#: components/table/table-workspace.tsx
 msgid "Close"
 msgstr "Close"
 
@@ -5312,12 +5312,14 @@ msgstr "Copied on {date}"
 #: components/admin/logs-tab.tsx
 #: components/grid/grid-menu.tsx
 #: components/grid/use-held-edit.ts
+#: components/record/row-not-shown.tsx
 #: components/settings/account-settings.tsx
 #: components/settings/api-docs.tsx
 #: components/settings/base-links.tsx
 #: components/settings/base-settings.tsx
 #: components/settings/second-factor.tsx
 #: components/table/share-dialog.tsx
+#: components/table/use-record-panel.ts
 #: components/table/use-row-writes.ts
 msgid "Copy"
 msgstr "Copy"
@@ -11610,7 +11612,7 @@ msgstr "OpenID Connect"
 msgid "OpenID discovery answered"
 msgstr "OpenID discovery answered"
 
-#: components/table/table-workspace.tsx
+#: components/record/row-not-shown.tsx
 msgid "Opening the row…"
 msgstr "Opening the row…"
 
@@ -13469,7 +13471,7 @@ msgid "Row counts are the database's estimates: a table gets one once it has bee
 msgstr "Row counts are the database's estimates: a table gets one once it has been analyzed."
 
 #: components/record/record-panel.tsx
-#: components/table/table-workspace.tsx
+#: components/record/row-not-shown.tsx
 msgid "Row details"
 msgstr "Row details"
 
@@ -16610,6 +16612,7 @@ msgid "The row the run is about, with its id and its fields; none when the trigg
 msgstr "The row the run is about, with its id and its fields; none when the trigger has no row."
 
 #: components/grid/use-held-edit.ts
+#: components/table/use-record-panel.ts
 msgid "The row you were editing was deleted. Nothing was saved."
 msgstr "The row you were editing was deleted. Nothing was saved."
 
@@ -17629,7 +17632,7 @@ msgstr "This role changed or went since the review began: there is nothing to an
 msgid "This role no longer exists"
 msgstr "This role no longer exists"
 
-#: components/table/table-workspace.tsx
+#: components/record/row-not-shown.tsx
 msgid "This row could not be opened."
 msgstr "This row could not be opened."
 
@@ -17656,6 +17659,10 @@ msgstr "This row was changed outside AnyGridDB since it was sealed."
 #: lib/errors.ts
 msgid "This row was copied, and the copy does not say who took its last step. Take it back, then through its steps again"
 msgstr "This row was copied, and the copy does not say who took its last step. Take it back, then through its steps again"
+
+#: components/record/row-not-shown.tsx
+msgid "This row was deleted, or is no longer shared with you."
+msgstr "This row was deleted, or is no longer shared with you."
 
 #: lib/errors.ts
 msgid "This server version is not supported: PostgreSQL 13, MySQL 8.0.16, MariaDB 10.6, SQL Server 2017, Oracle 19c, or later"
@@ -18989,6 +18996,8 @@ msgid "What you saved is kept. Reload the page to carry on."
 msgstr "What you saved is kept. Reload the page to carry on."
 
 #: components/grid/use-held-edit.ts
+#: components/record/row-not-shown.tsx
+#: components/table/use-record-panel.ts
 #: components/table/use-row-writes.ts
 msgid "What you typed: {text}"
 msgstr "What you typed: {text}"

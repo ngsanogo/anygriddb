@@ -69,6 +69,22 @@ async function askedAgain<T>(
   }
 }
 
+/**
+ * The row open beside the view while no page holds it: opened by its link
+ * far from what is read, or gone from what the view shows.
+ */
+export type RowApart = {
+  rowId: string;
+  /** As last read, and as changed here since. */
+  row: RowItem | undefined;
+  /**
+   * Why there is no row: its first read is under way or failed, the reader
+   * has no such row, or the one that was shown is there no more.
+   */
+  lacks?: "reading" | "failed" | "missing" | "gone";
+  error?: unknown;
+};
+
 /** What rendering reads; a new object whenever a loaded row changes. */
 type Snapshot = {
   total: number;
@@ -91,6 +107,8 @@ type Snapshot = {
    * longer takes what it compares.
    */
   viewFilterBroken: ViewFilterFault | undefined;
+  /** The row kept (`keep`), while no page holds it. */
+  apart: RowApart | null;
 };
 
 /** Why a view's filter cannot be applied (`rows.read`). */
@@ -115,6 +133,11 @@ export type RowsState = Snapshot & {
    */
   holdRows: (rowIds: readonly string[]) => () => void;
   refetchIds: (rowIds: string[]) => Promise<void>;
+  /**
+   * Follows the row open beside the view as those of the pages are, even
+   * where no page holds it (`apart`); null once none is open.
+   */
+  keep: (rowId: string | null) => void;
   /** Where a loaded row stands in the view; undefined if none is loaded. */
   indexOfRow: (rowId: string) => number | undefined;
   /** Whether the row still exists; undefined when that cannot be told. */
@@ -124,6 +147,13 @@ export type RowsState = Snapshot & {
 };
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** The kept row once a read finds none: gone, if it had been shown. */
+const without = ({ rowId, row, lacks }: RowApart): RowApart => ({
+  rowId,
+  row: undefined,
+  lacks: row || lacks === "gone" ? "gone" : "missing",
+});
 
 /**
  * The loaded pages of one query on one table, outside React: pages arrive
@@ -153,8 +183,11 @@ export class RowPages {
     version: 0,
     groups: [],
     viewFilterBroken: undefined,
+    apart: null,
   };
   private open = false;
+  /** The row open beside the view, whether a page holds it or not. */
+  private kept: string | null = null;
   /**
    * Local edits per row. A read that started before a row's latest edit
    * keeps the edited row: the edit's own read brings the stored one.
@@ -191,7 +224,17 @@ export class RowPages {
     readonly pageSize: number,
     /** What the first page says of the groups; the next ones say nothing. */
     private readonly groups: "none" | "starts" = "none",
-  ) {}
+    /** The store it takes the place of: the row open beside stays open. */
+    before?: RowPages,
+  ) {
+    if (before?.tableId === tableId && before.kept !== null) {
+      this.kept = before.kept;
+      this.snapshot = {
+        ...this.snapshot,
+        apart: this.apartNow(before.keptRow()),
+      };
+    }
+  }
 
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -202,19 +245,61 @@ export class RowPages {
 
   readonly getSnapshot = () => this.snapshot;
 
-  private publish(change: Partial<Omit<Snapshot, "version">> = {}) {
-    this.snapshot = {
-      ...this.snapshot,
-      ...change,
-      version: this.snapshot.version + 1,
-    };
+  private tell(change: Partial<Snapshot>) {
+    this.snapshot = { ...this.snapshot, ...change };
     for (const listener of this.listeners) listener();
   }
+
+  /** Tells that a row of the pages changed: the summaries are read again. */
+  private publish(change: Partial<Omit<Snapshot, "version">> = {}) {
+    this.tell({ ...change, version: this.snapshot.version + 1 });
+  }
+
+  /** Whether a page holds one of these rows. */
+  private paged(rowIds: ReadonlySet<string>): boolean {
+    return [...this.pages.values()].some((rows) =>
+      rows.some((row) => rowIds.has(row.id)),
+    );
+  }
+
+  /** The row open beside the view, as it is shown. */
+  private keptRow(): RowItem | undefined {
+    if (this.snapshot.apart) return this.snapshot.apart.row;
+    const index = this.kept === null ? undefined : this.indexOfRow(this.kept);
+    return index === undefined ? undefined : this.rowAt(index);
+  }
+
+  /** The kept row by itself, `last` as it was shown; null if a page has it. */
+  private apartNow(last: RowItem | undefined): RowApart | null {
+    const { kept } = this;
+    if (kept === null || this.paged(new Set([kept]))) return null;
+    const { apart } = this.snapshot;
+    if (apart?.rowId === kept) return apart;
+    return last
+      ? { rowId: kept, row: last }
+      : { rowId: kept, row: undefined, lacks: "reading" };
+  }
+
+  /** Reads the kept row by itself, if no page holds it. */
+  private async readApart() {
+    const { apart } = this.snapshot;
+    if (this.open && apart) await this.refetchIds([apart.rowId]);
+  }
+
+  readonly keep = (rowId: string | null) => {
+    if (this.kept === rowId) return;
+    this.kept = rowId;
+    const apart = this.apartNow(undefined);
+    if (apart === this.snapshot.apart) return;
+    this.tell({ apart });
+    void this.readApart();
+  };
 
   /** Starts loading; called again after a close, as Strict Mode does. */
   start() {
     this.open = true;
     void this.fetchPage(0);
+    void this.readApart();
   }
 
   close() {
@@ -261,6 +346,7 @@ export class RowPages {
       );
       if (this.closed() || superseded()) return;
       this.failed.delete(page);
+      const kept = this.keptRow();
       const current = new Map(
         (this.pages.get(page) ?? []).map((row) => [row.id, row]),
       );
@@ -293,7 +379,10 @@ export class RowPages {
         // An estimate fell short: there is at least one page more.
         total = end + this.pageSize;
       }
+      const apart = this.apartNow(kept);
+      const left = apart !== null && apart !== this.snapshot.apart;
       this.publish({
+        apart,
         total,
         totalEstimated: estimated,
         loading: false,
@@ -306,6 +395,7 @@ export class RowPages {
             }
           : {}),
       });
+      if (left) void this.readApart();
     } catch (error) {
       // A client's database may refuse or time out: the view says so and
       // offers to try again, rather than waiting for ever.
@@ -375,7 +465,10 @@ export class RowPages {
     return null;
   }
 
-  /** Reads again every page already loaded; resolves when all answered. */
+  /**
+   * Reads again every page already loaded, and the kept row where none
+   * holds it; resolves when all answered.
+   */
   private reloadPages(): Promise<unknown> {
     const again = [...new Set([...this.pages.keys(), ...this.failed.keys()])];
     this.failed.clear();
@@ -386,7 +479,10 @@ export class RowPages {
       });
     }
     const pages = again.length > 0 ? again : [0];
-    return Promise.all(pages.map((page) => this.fetchPage(page, true)));
+    return Promise.all([
+      this.readApart(),
+      ...pages.map((page) => this.fetchPage(page, true)),
+    ]);
   }
 
   /** Reloads the pages already loaded, now: what the person just did. */
@@ -462,26 +558,30 @@ export class RowPages {
   };
 
   readonly refetchIds = async (rowIds: string[]) => {
-    if (rowIds.length === 0) return;
-    const wanted = new Set(rowIds);
-    const present = [...this.pages.values()].some((rows) =>
-      rows.some((row) => wanted.has(row.id)),
-    );
-    if (!present) return;
-    const before = this.editsOf(rowIds);
+    const asked = rowIds.slice(0, MAX_ROWS_PER_READ);
+    const wanted = new Set(asked);
+    const apart = () => {
+      const alone = this.snapshot.apart;
+      return alone && wanted.has(alone.rowId) ? alone : null;
+    };
+    if (!this.paged(wanted) && !apart()) return;
+    const before = this.editsOf(asked);
     let result;
     try {
       result = await askedAgain(
         () =>
           trpc.rows.get.query({
             tableId: this.tableId,
-            rowIds: rowIds.slice(0, MAX_ROWS_PER_READ),
+            rowIds: asked,
             timeZone: TIME_ZONE,
           }),
         () => this.closed(),
       );
-    } catch {
+    } catch (error) {
       // The rows stay as they were; the next change or refresh reads them.
+      const alone = apart();
+      if (alone?.lacks === "reading" && !this.closed())
+        this.tell({ apart: { ...alone, lacks: "failed", error } });
       return;
     }
     if (this.closed()) return;
@@ -495,7 +595,15 @@ export class RowPages {
         }),
       );
     }
-    this.publish();
+    const alone = apart();
+    const read = alone ? fresh.get(alone.rowId) : undefined;
+    const change = alone && {
+      apart: read
+        ? { rowId: read.id, row: this.settled(read, alone.row, before) }
+        : without(alone),
+    };
+    if (this.paged(wanted)) this.publish(change ?? {});
+    else if (change) this.tell(change);
   };
 
   readonly patchLocal = (rowId: string, values: Record<string, unknown>) => {
@@ -508,7 +616,12 @@ export class RowPages {
         this.pages.set(page, next);
       }
     }
-    this.publish();
+    const { apart } = this.snapshot;
+    this.publish(
+      apart?.row && apart.rowId === rowId
+        ? { apart: { rowId, row: { ...apart.row, ...values } } }
+        : {},
+    );
   };
 
   readonly holdRows = (rowIds: readonly string[]) => {
@@ -626,7 +739,7 @@ export function useRows(
   );
   // Another query: start over with a store of its own.
   if (store.key !== key) {
-    setStore(new RowPages(key, tableId, query, pageSize, groups));
+    setStore(new RowPages(key, tableId, query, pageSize, groups, store));
   }
   useEffect(() => {
     if (!ready) return;
@@ -663,6 +776,7 @@ export function useRows(
       patchLocal: store.patchLocal,
       holdRows: store.holdRows,
       refetchIds: store.refetchIds,
+      keep: store.keep,
       indexOfRow: store.indexOfRow,
       rowExists: store.rowExists,
       countExactly: store.countExactly,

@@ -102,12 +102,15 @@ function FieldRow({
   row,
   editable,
   asTitle = false,
+  onDraft,
 }: {
   column: CatalogColumn;
   row: RowItem;
   editable: boolean;
   /** The primary field, written large as the panel's title. */
   asTitle?: boolean;
+  /** Told how to read what an open editor holds, and null once it closed. */
+  onDraft: (read: (() => string) | null) => void;
 }) {
   const { t } = useLingui();
   const table = useTable();
@@ -268,7 +271,11 @@ function FieldRow({
           <CellEditor
             column={column}
             row={row}
-            onDone={() => setEditing(false)}
+            onDraft={onDraft}
+            onDone={() => {
+              onDraft(null);
+              setEditing(false);
+            }}
           />
         ) : null}
         {column.description ? (
@@ -849,6 +856,7 @@ export function RecordPanel({
   onNext,
   commentDraft,
   onCommentDraft,
+  onFieldDraft,
   onDuplicate,
   onDelete,
 }: {
@@ -860,6 +868,8 @@ export function RecordPanel({
   /** The comment being written on the row, kept while another is open. */
   commentDraft: CommentDraft;
   onCommentDraft: (rowId: string, draft: CommentDraft) => void;
+  /** What a field being edited holds: given back if the row goes away. */
+  onFieldDraft: (read: (() => string) | null) => void;
   /** Given when the reader may add rows to the table. */
   onDuplicate?: () => void;
   /** Given when the reader may delete rows from the table. */
@@ -1031,6 +1041,7 @@ export function RecordPanel({
             row={row}
             editable={editableField(titleColumn)}
             asTitle
+            onDraft={onFieldDraft}
           />
         ) : (
           <h2 className={entityHeading("pt-4 pb-3 leading-tight")}>
@@ -1046,6 +1057,7 @@ export function RecordPanel({
                 column={column}
                 row={row}
                 editable={editableField(column)}
+                onDraft={onFieldDraft}
               />
             ))}
         </div>
@@ -1068,6 +1080,7 @@ export function RecordPanel({
                     column={column}
                     row={row}
                     editable={editableField(column)}
+                    onDraft={onFieldDraft}
                   />
                 ))}
               </div>

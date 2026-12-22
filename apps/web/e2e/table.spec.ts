@@ -813,6 +813,45 @@ test.describe("a table's rows", () => {
     const charlie = await firstRowId(page, "Charlie");
     await page.goto(`${new URL(page.url()).pathname}?row=${charlie}`);
     await expect(title("Charlie")).toBeVisible();
+    // Out of what the view shows, the row stays open and shows what is
+    // changed in it: here, here again over that change, and elsewhere.
+    const searched = page.getByLabel("Search this view");
+    await searched.fill("Bravo");
+    await expect(names).toHaveText(["Bravo"]);
+    const amount = panel.getByRole("button", { name: "Edit Amount" });
+    for (const value of ["31", "32"]) {
+      await amount.click();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type(value);
+      await page.keyboard.press("Enter");
+      await expect(panel.getByText(value, { exact: true })).toBeVisible();
+    }
+    const elsewhere = (path: string, data: object) =>
+      send(page, path, { tableId: tableIdOf(page), ...data });
+    await elsewhere("rows.updateMany", {
+      updates: [{ rowId: charlie, values: { amount: "30" } }],
+    });
+    await expect(panel.getByText("30", { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Someone changed this value/)).toHaveCount(0);
+    // Deleted under someone who writes on it: the panel says so, and what
+    // they typed comes back; so does the comment, once the row does.
+    await comment.fill("Half a thought");
+    await amount.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("33");
+    await elsewhere("rows.deleteMany", { rowIds: [charlie] });
+    await expect(panel.getByText(/^This row was deleted/)).toBeVisible();
+    await expect(
+      panel.getByText("What you typed: Half a thought"),
+    ).toBeVisible();
+    await expect(page.getByText("What you typed: 33")).toBeVisible();
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await elsewhere("rows.restore", { rowIds: [charlie] });
+    await expect(comment).toHaveValue("Half a thought");
+    await expect(panel.getByText("30", { exact: true })).toBeVisible();
+    await comment.fill("");
+    await searched.fill("");
+    await expect(names).toHaveCount(4);
     await panel.getByRole("button", { name: "Close" }).click();
     await expect(panel).toHaveCount(0);
     // Closed, the address lets go of the row: asked again, it opens again.

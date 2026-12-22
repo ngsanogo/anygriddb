@@ -1,11 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { useTRPC } from "../../lib/trpc";
+import { useLingui } from "@lingui/react/macro";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
+import { toast } from "sonner";
+import { useCopy } from "../../lib/clipboard";
 import type { RowItem } from "../../lib/types";
 import type { RowsState } from "../grid/use-rows";
-
-/** A row id no table has: a disabled query still needs valid input. */
-const NO_ROW = "00000000-0000-4000-8000-000000000000";
 
 /** A comment being written: its text, and the one it answers. */
 export type CommentDraft = { body: string; replyTo: string | null };
@@ -33,10 +37,9 @@ export function neighbourPlace(
 /**
  * The row open in the side panel, and the rows before and after it in
  * the view's order. A row the view has not read (one opened by its link)
- * is read by itself.
+ * is kept beside its pages, and follows what changes as they do.
  */
 export function useRecordPanel(input: {
-  tableId: string;
   /** The row the page's address names: opened on arrival, and each time it changes. */
   initial: string | undefined;
   /**
@@ -48,8 +51,7 @@ export function useRecordPanel(input: {
   rowsById: ReadonlyMap<string, RowItem>;
   rows: RowsState;
 }) {
-  const { tableId, rowsById, rows, initial, onLeaveInitial } = input;
-  const api = useTRPC();
+  const { rowsById, rows, initial, onLeaveInitial } = input;
   const [recordId, setRecordId] = useState<string | null>(initial ?? null);
   // The table stays mounted when only `?row=` changes (the palette, a
   // notification, a link to another row of the same table).
@@ -64,16 +66,12 @@ export function useRecordPanel(input: {
   };
   const open = (rowId: string) => show(rowId);
   const close = () => show(null);
-  const alone = useQuery({
-    ...api.rows.get.queryOptions({
-      tableId,
-      rowIds: recordId ? [recordId] : [NO_ROW],
-    }),
-    enabled: Boolean(recordId) && !rowsById.has(recordId ?? ""),
-  });
-  const row = recordId
-    ? (rowsById.get(recordId) ?? alone.data?.rows[0])
-    : undefined;
+  const { keep } = rows;
+  useEffect(() => {
+    keep(recordId);
+  }, [keep, recordId]);
+  const apart = rows.apart?.rowId === recordId ? rows.apart : undefined;
+  const row = recordId ? (rowsById.get(recordId) ?? apart?.row) : undefined;
   // The row beside is read when it is asked for, if the view has not read
   // it: the rows read have gaps, and the next of them may be far below.
   const beside = (step: -1 | 1) => {
@@ -96,8 +94,30 @@ export function useRecordPanel(input: {
     Readonly<Record<string, CommentDraft>>
   >({});
   // A link or a notification may name a row the view has not read: the
-  // panel says when that read fails, or finds none.
-  const askedAlone = Boolean(recordId) && !rowsById.has(recordId ?? "");
+  // panel says when that read fails, or finds none, and when the row it
+  // showed is there no more.
+  const lacks = recordId && !row ? (apart?.lacks ?? "reading") : undefined;
+  // A field being edited in the panel when its row goes: nothing is
+  // written, and the text comes back, as from a cell of the grid.
+  const { t } = useLingui();
+  const copy = useCopy();
+  const fieldDraft = useRef<(() => string) | null>(null);
+  const onFieldDraft = useCallback((read: (() => string) | null) => {
+    fieldDraft.current = read;
+  }, []);
+  const giveBack = useEffectEvent(() => {
+    const text = fieldDraft.current?.().trim();
+    fieldDraft.current = null;
+    if (!text) return;
+    toast.warning(t`The row you were editing was deleted. Nothing was saved.`, {
+      duration: Number.POSITIVE_INFINITY,
+      description: t`What you typed: ${text}`,
+      action: { label: t`Copy`, onClick: () => copy(text) },
+    });
+  });
+  useEffect(() => {
+    if (lacks === "gone") giveBack();
+  }, [lacks]);
   return {
     row,
     open,
@@ -107,12 +127,8 @@ export function useRecordPanel(input: {
     commentDraft: comments[recordId ?? ""] ?? NO_COMMENT,
     onCommentDraft: (rowId: string, draft: CommentDraft) =>
       setComments((all) => ({ ...all, [rowId]: draft })),
-    unread: askedAlone && alone.isError ? alone.error : undefined,
-    missing:
-      askedAlone &&
-      !alone.isError &&
-      alone.isFetched &&
-      (alone.data?.rows.length ?? 0) === 0,
-    waiting: askedAlone && !alone.isError && !alone.isFetched,
+    onFieldDraft,
+    lacks,
+    error: apart?.error,
   };
 }
