@@ -1,7 +1,7 @@
 import { sourceInputSchema } from "@anygriddb/core";
 import { TRPCClientError } from "@trpc/client";
 import { describe, expect, it } from "vitest";
-import { errorSaid, hasReason, refusedAs, unreached } from "./errors";
+import { errorSaid, hasReason, passes, refusedAs, unreached } from "./errors";
 import { RefusedBeforeCall, Unreached } from "./reach";
 
 describe("hasReason", () => {
@@ -98,6 +98,25 @@ describe("unreached", () => {
     expect(unreached(limited)).toBe(false);
     expect(hasReason(limited)).toBe(true);
     expect(refusedAs(limited, "rate_limited")).toBe(true);
+  });
+});
+
+describe("passes", () => {
+  const refused = (code: string) =>
+    TRPCClientError.from({
+      error: { message: "x", code: -32603, data: { reason: { code } } },
+    });
+
+  it("knows what a moment settles: no answer, or a server or a database busy or away", () => {
+    expect(passes(new Unreached())).toBe(true);
+    for (const code of ["reads_busy", "source_unreachable", "source_timeout"])
+      expect(passes(refused(code))).toBe(true);
+  });
+
+  it("leaves what takes the rows away, and what it cannot name", () => {
+    for (const code of ["access_denied", "source_schema_changed", "not_found"])
+      expect(passes(refused(code))).toBe(false);
+    expect(passes(new Error("x"))).toBe(false);
   });
 });
 

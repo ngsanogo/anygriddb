@@ -61,8 +61,13 @@ export function RowsError(props: {
 /**
  * Rows further down that could not be read, said above the ones shown:
  * their places stay empty, which alone reads as rows that hold nothing.
+ * Or all of them shown, and not read again since (`outdated`).
  */
-export function LaterRowsError(props: { error: unknown; onRetry: () => void }) {
+export function LaterRowsError(props: {
+  error: unknown;
+  outdated: boolean;
+  onRetry: () => void;
+}) {
   const { t } = useLingui();
   const errorText = useErrorText();
   return (
@@ -71,7 +76,9 @@ export function LaterRowsError(props: { error: unknown; onRetry: () => void }) {
       className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-sm"
     >
       <p className="min-w-0 flex-1">
-        {t`The rows could not be read: ${{ reason: errorText(props.error) }}`}
+        {props.outdated
+          ? t`These rows may have changed since they were read. ${{ reason: errorText(props.error) }}`
+          : t`The rows could not be read: ${{ reason: errorText(props.error) }}`}
       </p>
       <Button variant="outline" size="sm" onClick={props.onRetry}>
         <RotateCw className="h-4 w-4" aria-hidden />

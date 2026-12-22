@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { unreached } from "../../lib/errors";
+import { passes, unreached } from "../../lib/errors";
 import { useChannel } from "../../lib/realtime";
 import type { ServerMessage } from "../../lib/realtime-connection";
 import { trpc, type RouterInputs } from "../../lib/trpc";
@@ -91,13 +91,19 @@ type Snapshot = {
   /** True while a large client table's total is its engine's estimate. */
   totalEstimated: boolean;
   loading: boolean;
-  /** Why the first page could not be read; cleared by a refresh. */
+  /**
+   * Why the first page could not be read, and no row is shown; cleared by
+   * a refresh.
+   */
   error: unknown;
   /**
-   * Why a page further down could not be read, while the rows already
-   * shown stay; cleared when that page is read, or by a refresh.
+   * Why a page further down could not be read, or any page read again,
+   * while the rows already shown stay; cleared when that page is read, or
+   * by a refresh.
    */
   moreError: unknown;
+  /** Beside `moreError`: every row is there, as it was last read. */
+  outdated: boolean;
   version: number;
   groups: Groups;
   /**
@@ -180,6 +186,7 @@ export class RowPages {
     loading: true,
     error: null,
     moreError: null,
+    outdated: false,
     version: 0,
     groups: [],
     viewFilterBroken: undefined,
@@ -401,11 +408,18 @@ export class RowPages {
       // offers to try again, rather than waiting for ever.
       if (this.closed() || superseded()) return;
       this.failed.set(page, Date.now());
-      if (page === 0 || this.pages.size === 0) {
+      // Rows read before a server that restarts, or a network that drops,
+      // are still what the person works on.
+      const stays = page > 0 || (this.pages.has(0) && passes(error));
+      if (!stays || this.pages.size === 0) {
         this.publish({ loading: false, error });
       } else {
-        // Rows already shown stay; the view says the rest did not come.
-        this.publish({ moreError: error });
+        // Rows already shown stay; the view says the rest did not come, or
+        // that these are not read anew.
+        const outdated = [...this.failed.keys()].every((failed) =>
+          this.pages.has(failed),
+        );
+        this.publish({ moreError: error, outdated });
       }
     } finally {
       if (this.inflight.get(page) === ticket) this.inflight.delete(page);
@@ -457,12 +471,9 @@ export class RowPages {
     return false;
   };
 
-  /** A page further down that failed, if one still has. */
+  /** Why a page that failed did, while one still has. */
   private laterFailure(): unknown {
-    for (const page of this.failed.keys()) {
-      if (page > 0) return this.snapshot.moreError;
-    }
-    return null;
+    return this.failed.size > 0 ? this.snapshot.moreError : null;
   }
 
   /**
