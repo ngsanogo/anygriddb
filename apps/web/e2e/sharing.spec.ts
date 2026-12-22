@@ -424,10 +424,7 @@ test("an owner invites an address, its account accepts, and reads what its permi
   // back to themselves. The guest, made an owner, gives it up. An owner
   // is asked for a second factor, so they set one up first.
   const roleOf = (who: typeof page) =>
-    who
-      .getByRole("listitem")
-      .filter({ hasText: guestEmail })
-      .getByRole("combobox", { name: "Role" });
+    who.getByRole("combobox", { name: `Role for Guest ${stamp}` });
   await openAccountSettings(guest);
   await enableTotp(guest);
   await roleOf(page).selectOption({ label: "Owner" });

@@ -222,7 +222,7 @@ export function BaseSettings({ baseId }: { baseId: string }) {
                     </span>
                   )}
                   <Select
-                    aria-label={t`Role`}
+                    aria-label={t`Role for ${{ name: member.displayName }}`}
                     className={member.direct ? "w-40" : "hidden"}
                     value={member.given ?? ""}
                     onChange={(event) => {

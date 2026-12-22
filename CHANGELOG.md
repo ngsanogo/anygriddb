@@ -33,6 +33,9 @@ first.
   with `--in-place`, had replaced all the data and only the start failed
   after it, it said the data was partly replaced. It now says that the
   data is the backup's, whole, and how to start AnyGridDB on it.
+- **A base's members: each list of roles says whose it is.** A screen
+  reader heard "Role" for every one of them; it now hears the person's
+  name.
 - **A comment shows the people it mentions by name while it is written.**
   Once someone was chosen after `@`, the field held their name between
   brackets and the identifier of their account; it now reads `@Name`, as
