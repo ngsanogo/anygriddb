@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setInstanceAttribution } from "../auth/instance-roles.js";
 import { keyRing } from "../auth/key-ring.js";
 import { fakeSmtp, mailText } from "../mail.test-helpers.js";
+import { queuedMail } from "../notify/person-mail.test-helpers.js";
 import { createLocalGroup, setGroupRole } from "../scim/groups.js";
 import { createTestDatabase } from "../test-database.js";
 import { remindReviews, tellReviewStarted } from "./access-review-notices.js";
@@ -56,6 +57,7 @@ describe("a review of who has access", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
   let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
+  let mails: ReturnType<typeof queuedMail>;
   const ids = {
     owner: "",
     nina: "",
@@ -141,6 +143,8 @@ describe("a review of who has access", () => {
     db = created.db;
     close = created.close;
     smtp = await fakeSmtp();
+    mails = queuedMail(created, () => deps().smtp);
+    smtp.sentBy(mails.run);
     for (const name of Object.keys(ids) as Array<keyof typeof ids>) {
       ids[name] = (
         await db
@@ -217,6 +221,7 @@ describe("a review of who has access", () => {
 
   afterAll(async () => {
     await smtp.close();
+    await mails.close();
     await close?.();
   });
 

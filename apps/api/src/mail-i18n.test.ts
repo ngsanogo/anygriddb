@@ -44,8 +44,6 @@ import {
   resolveLocale,
   securityMailBody,
   securityMailSubject,
-  webhookDisabledMailBody,
-  webhookDisabledMailSubject,
 } from "./mail-i18n.js";
 
 const TABLE = "Sales";
@@ -106,16 +104,6 @@ describe("invitationMail", () => {
     expect(body).toContain("Ada");
     expect(body).toContain("https://app.example/invite/token");
     expect(body).toContain("expires on 1 December 2026 at 10:15 UTC");
-  });
-});
-
-describe("webhookDisabledMail", () => {
-  it("names the webhook in the body", () => {
-    expect(webhookDisabledMailSubject(EN)).toBe("AnyGridDB: webhook disabled");
-    expect(webhookDisabledMailBody(EN, "CRM hook")).toContain('"CRM hook"');
-    expect(webhookDisabledMailBody(FR, "CRM hook")).toContain(
-      "«\u00a0CRM hook\u00a0»",
-    );
   });
 });
 
@@ -629,8 +617,6 @@ function everyMail(voice: MailVoice): string[] {
     testMailSubject(voice),
     testMailBody(voice),
     operatorMailText(voice, "The instance stops at noon."),
-    webhookDisabledMailSubject(voice),
-    webhookDisabledMailBody(voice, "Ledger"),
     ...security.flatMap((notice) => [
       securityMailSubject(voice, notice),
       securityMailBody(voice, notice),

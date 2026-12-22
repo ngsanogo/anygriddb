@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   mailFrom,
+  refusedForGood,
   sendMail,
   signedText,
   smtpRefusal,
@@ -105,6 +106,103 @@ describe("sendMail", () => {
     const text = mailText(await smtp.next("linus@example.org"));
     expect(text).toMatch(/^From: no-reply@example\.org/m);
     expect(text).not.toContain("-- ");
+  });
+
+  it("names a mail that may be sent again by its id, at the sender's host", async () => {
+    const message = { to: "ada@example.org", subject: "Once", text: "Hello." };
+    await sendMail(
+      { ...config(), SMTP_FROM: "Registre <no-reply@mail.example.org>" },
+      NOBODY,
+      { ...message, id: "4f0c2f6e-7d1b-4f43-9a55-2b1f0c8f1a10" },
+    );
+    expect((await smtp.next("ada@example.org")).data).toMatch(
+      /^Message-ID: <4f0c2f6e-7d1b-4f43-9a55-2b1f0c8f1a10@mail\.example\.org>\r?$/m,
+    );
+    // Without one, the name is the mail library's own, new each time.
+    await sendMail(config(), NOBODY, message);
+    expect((await smtp.next("ada@example.org")).data).not.toContain(
+      "4f0c2f6e-7d1b-4f43-9a55-2b1f0c8f1a10",
+    );
+  });
+});
+
+// Whether sending the same mail again could pass. The relay's answers are
+// real ones, given by the relay of the tests; the shapes it cannot give
+// (its account refused, its content refused) are the mail library's own.
+describe("refusedForGood", () => {
+  let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
+  const to = "grace@example.org";
+  const answered = async (answer: string): Promise<unknown> => {
+    smtp.refuse(to, answer, 1);
+    return sendMail(
+      {
+        SMTP_HOST: "127.0.0.1",
+        SMTP_PORT: smtp.port,
+        SMTP_FROM: "no-reply@example.org",
+      },
+      NOBODY,
+      { to, subject: "Test", text: "Hello." },
+    ).then(
+      () => "sent",
+      (error: unknown) => error,
+    );
+  };
+
+  beforeAll(async () => {
+    smtp = await fakeSmtp();
+  });
+  afterAll(() => smtp.close());
+
+  it("is said of a recipient or a content the relay will refuse again", async () => {
+    expect(refusedForGood(await answered("550 5.1.1 No such mailbox"))).toBe(
+      true,
+    );
+    expect(refusedForGood(await answered("553 5.1.3 Not an address"))).toBe(
+      true,
+    );
+    expect(
+      refusedForGood(
+        Object.assign(new Error("refused"), {
+          code: "EMESSAGE",
+          command: "DATA",
+          responseCode: 554,
+          permanent: true,
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("is not said of what may pass later, or is the relay's to put right", async () => {
+    // Not now: a mailbox that is full, a sender the relay does not know yet.
+    expect(refusedForGood(await answered("451 4.7.1 Try again later"))).toBe(
+      false,
+    );
+    expect(refusedForGood(await answered("452 4.2.2 Mailbox full"))).toBe(
+      false,
+    );
+    // Nothing listens.
+    const unreachable: unknown = await sendMail(
+      { SMTP_HOST: "127.0.0.1", SMTP_PORT: 9, SMTP_FROM: "a@example.org" },
+      NOBODY,
+      { to, subject: "Test", text: "Hello." },
+    ).catch((error: unknown) => error);
+    expect(smtpRefusal(unreachable)).toBe("smtp_unreachable");
+    expect(refusedForGood(unreachable)).toBe(false);
+    // The relay's own account, or its sender, refused for good: every
+    // mail is, until the instance's settings are put right.
+    for (const command of ["AUTH PLAIN", "MAIL FROM"]) {
+      expect(
+        refusedForGood(
+          Object.assign(new Error("refused"), {
+            command,
+            responseCode: 535,
+            permanent: true,
+          }),
+        ),
+      ).toBe(false);
+    }
+    expect(refusedForGood("not an error")).toBe(false);
+    expect(refusedForGood(null)).toBe(false);
   });
 });
 

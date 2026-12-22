@@ -110,9 +110,16 @@ describe("the lanes", () => {
     const names = (index: number) => Object.keys(groups[index]?.tasks ?? {});
     const all = groups.flatMap((_, index) => names(index));
     expect(new Set(all).size, "a task in two lanes").toBe(all.length);
-    // Its alerts, and the copy of its trails to collectors, among them.
+    // Its alerts, and the copy of its trails to collectors, among them; and
+    // the mail nobody waits for, which a relay that answers nothing holds
+    // ten seconds a try: never a worker of the tables' events.
     expect(names(1).sort()).toEqual([...INSTANCE_TASKS].sort());
-    for (const task of [TASKS.alerts, TASKS.trailShip, TASKS.signInFeed]) {
+    for (const task of [
+      TASKS.alerts,
+      TASKS.trailShip,
+      TASKS.signInFeed,
+      TASKS.personMail,
+    ]) {
       expect(names(0)).not.toContain(task);
     }
     // A base's automations, webhooks and copies stay out of it.

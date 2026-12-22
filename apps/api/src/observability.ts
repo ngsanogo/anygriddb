@@ -158,6 +158,24 @@ export function ssoUnavailableCounted(): void {
   ssoUnavailable.inc();
 }
 
+const mailFailed = new Counter({
+  name: "anygriddb_mail_failed_total",
+  help: "Tries of a queued mail (a notice, an alert, an administrator's message) the relay did not take: tried again later, refused for good by the relay (its recipient or its content), or given up after the last try.",
+  labelNames: ["outcome"] as const,
+  registers: [registry],
+});
+
+/** What became of a queued mail the relay did not take. */
+export const MAIL_FAILURES = ["retried", "refused", "gave_up"] as const;
+fromZero(mailFailed, MAIL_FAILURES);
+
+/** One try of a queued mail that failed (`notify/person-mail.ts`). */
+export function mailFailedCounted(
+  outcome: (typeof MAIL_FAILURES)[number],
+): void {
+  mailFailed.inc({ outcome });
+}
+
 const errorStoreUnread = new Counter({
   name: "anygriddb_error_store_unread_total",
   help: "Times the error store's settings could not be read: AnyGridDB's database did not answer, or what is saved does not open with the instance's key. Failures go meanwhile to the address last read, or nowhere.",

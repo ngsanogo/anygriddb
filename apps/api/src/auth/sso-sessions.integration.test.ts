@@ -5,6 +5,7 @@
 import { giveInstanceRole } from "./instance-roles.test-helpers.js";
 import { isAdminOf } from "./instance-roles.js";
 import { fakeSmtp, mailHolding } from "../mail.test-helpers.js";
+import { queuedMailOf } from "../notify/person-mail.test-helpers.js";
 import { randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
 import type { Database } from "@anygriddb/db";
@@ -60,6 +61,7 @@ const address = (label: string) =>
 
 describe("single sign-on, end to end", () => {
   let db: Database;
+  let url = "";
   let close: (() => Promise<void>) | undefined;
   let app: FastifyInstance;
   let oidc: Awaited<ReturnType<typeof oidcProvider>>;
@@ -88,6 +90,7 @@ describe("single sign-on, end to end", () => {
   beforeAll(async () => {
     const created = await createTestDatabase("sso_sessions");
     db = created.db;
+    url = created.url;
     close = created.close;
     operator = (
       await db
@@ -338,6 +341,7 @@ describe("single sign-on, end to end", () => {
 
   describe("an account made or reached through a provider", () => {
     let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
+    let mails: ReturnType<typeof queuedMailOf>;
     const LINKED = mailHolding(/linked to an identity provider/);
     const verified = (label: string) => ({
       sub: `${label}-${randomBytes(4).toString("hex")}`,
@@ -347,9 +351,11 @@ describe("single sign-on, end to end", () => {
 
     beforeAll(async () => {
       smtp = await fakeSmtp();
+      mails = queuedMailOf({ url, db }, env, smtp);
     });
     afterAll(async () => {
       await smtp.close();
+      await mails.close();
     });
 
     it("is made only as the sign-up policy allows", async () => {

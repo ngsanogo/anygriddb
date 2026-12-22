@@ -298,7 +298,7 @@ async function factorAdded(
     detail: "self_service",
     ip: ctx.req.ip,
   });
-  void sendSecurityNotice(mailDeps(ctx), userId, {
+  await sendSecurityNotice(mailDeps(ctx), userId, {
     kind: "factor_added",
     method,
   });
@@ -350,7 +350,7 @@ async function openSession(
     );
     return createSession(tx, userId, signOn);
   });
-  void sendSecurityNotice(mailDeps(ctx), userId, { kind: "sso_linked" });
+  await sendSecurityNotice(mailDeps(ctx), userId, { kind: "sso_linked" });
   return session;
 }
 
@@ -1108,7 +1108,7 @@ export const authRouter = t.router({
           method: "password",
           ip: ctx.req.ip,
         });
-        void sendSecurityNotice(mailDeps(ctx), user.id, {
+        await sendSecurityNotice(mailDeps(ctx), user.id, {
           kind: "password_changed",
         });
         return { ok: true as const };
@@ -1237,7 +1237,7 @@ export const authRouter = t.router({
           detail: done.byAdmin ? "admin_reset" : "self_service",
           ip: ctx.req.ip,
         });
-        void sendSecurityNotice(mailDeps(ctx), done.userId, {
+        await sendSecurityNotice(mailDeps(ctx), done.userId, {
           kind: "password_changed",
         });
         clearCookie(ctx, SESSION_COOKIE);
