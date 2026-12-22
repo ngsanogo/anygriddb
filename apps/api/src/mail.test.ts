@@ -108,6 +108,18 @@ describe("sendMail", () => {
     expect(text).not.toContain("-- ");
   });
 
+  it("says a program wrote it, unless it goes where someone pointed it", async () => {
+    const message = { to: "mary@example.org", subject: "Told", text: "Hello." };
+    await sendMail(config(), NOBODY, message);
+    expect((await smtp.next("mary@example.org")).data).toMatch(
+      /^Auto-Submitted: auto-generated\r?$/m,
+    );
+    await sendMail(config(), NOBODY, { ...message, unmarked: true });
+    expect((await smtp.next("mary@example.org")).data).not.toMatch(
+      /^Auto-Submitted:/im,
+    );
+  });
+
   it("names a mail that may be sent again by its id, at the sender's host", async () => {
     const message = { to: "ada@example.org", subject: "Once", text: "Hello." };
     await sendMail(

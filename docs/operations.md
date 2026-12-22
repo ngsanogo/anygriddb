@@ -327,6 +327,13 @@ the relay` or `mail given up after its last try`, without the address. A
 code, a link to sign up or to choose a password, and an invitation are sent
 while the person waits, and the page says when the relay did not take them.
 
+Every mail the instance writes to a person says that a program wrote it
+(`Auto-Submitted: auto-generated`, RFC 3834), so a mailbox's out-of-office
+rule does not answer it to the sender's address. A mail an automation
+sends, a webhook's and a notification channel's do not say so: the address
+they go to may be a tool's that reads a mailbox, and one can be set to
+leave aside a mail that says it is automatic.
+
 #### Single sign-on, step by step
 
 Administration → Connections → Mail and sign-on shows what the provider asks for before

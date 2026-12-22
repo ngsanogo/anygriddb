@@ -286,9 +286,11 @@ describe("an automation whose field went", () => {
       },
     ]);
     expect((await run(flow.id, rowId)).status).toBe("success");
-    expect((await smtp.next("reviewer@example.org")).to).toEqual([
-      "reviewer@example.org",
-    ]);
+    const mail = await smtp.next("reviewer@example.org");
+    expect(mail.to).toEqual(["reviewer@example.org"]);
+    // Its author's mail, to where its author sends it: a mailbox that
+    // makes a ticket of it may leave aside one said automatic.
+    expect(mail.data).not.toMatch(/^Auto-Submitted:/im);
 
     await deleteThenMake(id, "reviewer", {
       fieldType: "formula",

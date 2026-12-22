@@ -10,6 +10,7 @@ import { decryptSecret } from "../auth/crypto.js";
 import { keyRing } from "../auth/key-ring.js";
 import { countFailure } from "../auth/lockout.js";
 import type { Env } from "../env.js";
+import { fakeSmtp, mailText } from "../mail.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import {
   browserFactory,
@@ -648,5 +649,43 @@ describe("notification channels", () => {
     expect(withoutEnv.ok).toBe(false);
     expect(withoutEnv.error).toBe("Mail is not configured");
     await admin.call().admin.notify.delete({ id: saved.id });
+  });
+
+  it("mails an email channel's addresses, without saying the mail is automatic", async () => {
+    const to = `on-call-${suffix}@example.org`;
+    const saved = await admin.call().admin.notify.create({
+      provider: "smtp",
+      name: "On call",
+      events: ["job.failed"],
+      schedules: [],
+      config: { recipients: [to] },
+      secrets: {},
+    });
+    const smtp = await fakeSmtp();
+    try {
+      const sent = await testIntegration(
+        {
+          db,
+          env: {
+            ...env,
+            SMTP_HOST: "127.0.0.1",
+            SMTP_PORT: smtp.port,
+            SMTP_FROM: "grid@example.org",
+          },
+          key: env.AUTH_ENCRYPTION_KEY,
+          log: () => undefined,
+        },
+        saved.id,
+      );
+      expect(sent).toMatchObject({ ok: true, error: null });
+      const mail = await smtp.next(to);
+      expect(mailText(mail)).toMatch(/^Subject: .*test/im);
+      // The address may be an on-call tool's, which may leave such a
+      // mail aside: this one goes as a person's would.
+      expect(mail.data).not.toMatch(/^Auto-Submitted:/im);
+    } finally {
+      await smtp.close();
+      await admin.call().admin.notify.delete({ id: saved.id });
+    }
   });
 });

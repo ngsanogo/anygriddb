@@ -10,6 +10,14 @@ first.
 
 ### Changed
 
+- **Every mail the instance writes to a person says that a program wrote
+  it** (`Auto-Submitted: auto-generated`). A notice, a digest, a code, an
+  invitation or an administrator's message left as a person's mail would,
+  and the out-of-office rule of a reader who was away answered it, to the
+  instance's own address. A mail an automation sends, a webhook's and a
+  notification channel's leave as before: such an address may be a
+  tool's that reads a mailbox, and one can be set to leave aside a mail
+  that says so.
 - **A notice's mail no longer waits in the request that causes it, and is
   tried again.** A comment that mentions people, a role given, an
   administrator's alert or a word about an account's safety (a changed

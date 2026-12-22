@@ -95,7 +95,8 @@ async function mailFor(deps: NotifyRuntime): Promise<MailSender | undefined> {
   const { config } = await resolveSmtp(deps.db, deps.env);
   if (!smtpReady(config)) return undefined;
   const voice = await readMailVoice(deps.db);
-  return (message) => sendMail(config, voice, message);
+  // To the addresses a channel names: an on-call tool's, often.
+  return (message) => sendMail(config, voice, { ...message, unmarked: true });
 }
 
 function senderFor(provider: string) {
