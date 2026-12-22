@@ -10,6 +10,7 @@ import {
   Checkbox,
   Dialog,
   DialogContent,
+  DialogDraft,
   DialogFooter,
   DropdownMenu,
   DropdownMenuContent,
@@ -586,6 +587,8 @@ function SourceTables(props: { source: Source }) {
 
   return (
     <div className="flex flex-col gap-3">
+      {/* Tables ticked one search after another, and not exposed yet. */}
+      <DialogDraft changed={picked.length > 0} />
       {owned.length === 0 && bases.data ? (
         <p role="status" className="text-sm text-warning">
           {t`Create a base first: exposed tables show there.`}

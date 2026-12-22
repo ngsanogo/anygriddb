@@ -1,4 +1,4 @@
-import type { Locale } from "@anygriddb/core";
+import { sameDocument, type Locale } from "@anygriddb/core";
 import { useState } from "react";
 import { readingIn } from "../../lib/cell-reading";
 import type { SentFile } from "../../lib/send-file";
@@ -49,6 +49,7 @@ export function useAnswers(options: {
 }) {
   const { given, locale, oneRow, onAnswer } = options;
   const hidden = options.hidden ?? NONE;
+  const [opened, setOpened] = useState(given);
   const [values, setValues] = useState<Record<string, FormAnswer>>(given);
   // The files each attachment field sent, shown by name; the answer names
   // their keys.
@@ -69,6 +70,8 @@ export function useAnswers(options: {
     files,
     problems,
     answer,
+    /** Something was answered since it opened, or a file is on its way. */
+    changed: sending.size > 0 || !sameDocument(values, opened),
     /** Files are on their way: the form is not sent before they arrive. */
     sending: sending.size > 0,
     /** Whether this field's files are on their way. */
@@ -113,6 +116,7 @@ export function useAnswers(options: {
     },
     /** Back to what it opened with, once it is sent. */
     clear: () => {
+      setOpened(given);
       setValues(given);
       setFiles({});
     },

@@ -24,6 +24,12 @@ first.
   what it showed, under the line that says the connection is lost, and so
   do the other pages and the dashboards. What is refused, or was never
   read, says so as before.
+- **A window asks before it loses a formula, a rule or a chart.** A click
+  beside a window, or Escape, kept or asked about what was typed in its text
+  fields alone: a formula, colour and format rules, a widget, a new row's
+  choices, the bases of an access review or the tables ticked in a source
+  went without a word. They are kept as text is, and the question reads
+  "Discard your changes?".
 
 ## 0.31.4 - 2026-12-22
 

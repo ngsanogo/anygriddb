@@ -5,6 +5,7 @@ import {
   DatePicker,
   Dialog,
   DialogContent,
+  DialogDraft,
   DialogFooter,
   getLocalTimeZone,
   Input,
@@ -205,6 +206,10 @@ function StartReviewDialog({ onClose }: { onClose: () => void }) {
         title={t`Start a review`}
         description={t`It lists the roles held now in what it covers. Whoever has roles to answer is told now, and again three days before its last day.`}
       >
+        {/* Looking for a base among them all is no choice made yet. */}
+        <DialogDraft
+          changed={day !== null || chosen.length > 0 || !administration}
+        />
         <div className="flex flex-col gap-3">
           <form
             id="start-review"

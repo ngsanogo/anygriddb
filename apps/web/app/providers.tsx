@@ -34,7 +34,7 @@ function UiTexts({ children }: { children: ReactNode }) {
       <UiTextProvider
         close={t`Close`}
         loading={t`Loading`}
-        discardAsk={t`Discard what you typed?`}
+        discardAsk={t`Discard your changes?`}
         discard={t`Discard`}
         keepEditing={t`Keep editing`}
       >

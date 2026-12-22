@@ -4,6 +4,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  DialogDraft,
   DialogFooter,
   Loading,
   SkeletonText,
@@ -232,6 +233,7 @@ export function NewRowDialog(props: {
             : t`Fields marked with an asterisk need a value before the row is added.`
         }
       >
+        <DialogDraft changed={answers.changed} />
         <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
           <AnswerFields
             asked={asked}

@@ -6184,8 +6184,8 @@ msgid "Discard"
 msgstr "Descartar"
 
 #: app/providers.tsx
-msgid "Discard what you typed?"
-msgstr "¿Descartar lo que ha escrito?"
+msgid "Discard your changes?"
+msgstr "¿Descartar los cambios?"
 
 #: components/admin/health-tab.tsx
 msgid "Disk"

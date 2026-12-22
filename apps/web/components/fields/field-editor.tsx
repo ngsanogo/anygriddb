@@ -5,6 +5,7 @@ import {
   type FieldType,
   isPrimaryType,
   isWritableType,
+  sameDocument,
 } from "@anygriddb/core";
 import {
   Button,
@@ -12,6 +13,7 @@ import {
   cn,
   Dialog,
   DialogContent,
+  DialogDraft,
   DialogFooter,
   Input,
   Label,
@@ -108,7 +110,8 @@ export function FieldEditor({
   const queryClient = useQueryClient();
   const editing = target.mode === "edit" ? target.column : null;
   const isNew = target.mode === "create";
-  const [draft, setDraft] = useState(() => draftOf(editing, table, tables));
+  const [opened] = useState(() => draftOf(editing, table, tables));
+  const [draft, setDraft] = useState(opened);
   const set = (change: Partial<FieldDraft>) =>
     setDraft((current) => ({ ...current, ...change }));
   const { fieldType } = draft;
@@ -299,6 +302,7 @@ export function FieldEditor({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title={isNew ? t`New field` : t`Edit field`} wide>
+        <DialogDraft changed={!sameDocument(draft, opened)} />
         <div className="flex flex-col gap-3">
           {isNew && external && table.external?.hosted ? (
             <p
