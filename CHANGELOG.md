@@ -35,6 +35,11 @@ first.
   error page in place of AnyGridDB. The app stays, the page says that the
   server does not answer, and opens by itself once it is back; whoever went
   elsewhere meanwhile is left there.
+- **A page comes back with the server.** What could not be read during a
+  restart waited for "Try again" long after the connection was restored: it
+  is read as soon as it is. And the line "Connection lost" stayed up to half
+  a minute while changes were being saved again: the server's first answer
+  now brings the next try forward.
 
 ## 0.31.4 - 2026-12-22
 

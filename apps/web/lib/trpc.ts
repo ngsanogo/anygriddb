@@ -22,6 +22,7 @@ import {
 } from "./keepalive-budget";
 import { proofLink } from "./proof";
 import { hearRefusals } from "./reach";
+import { tellingAnswers } from "./server-answers";
 import { whileUnsent } from "./unsent-changes";
 
 /**
@@ -114,7 +115,9 @@ export function awaitedFetch(
 }
 
 export function createClient() {
-  const send = hearRefusals((url, init) => window.fetch(url, init));
+  const send = hearRefusals(
+    tellingAnswers((url, init) => window.fetch(url, init)),
+  );
   return createTRPCClient({
     router: routerType<AppRouter>(),
     links: [

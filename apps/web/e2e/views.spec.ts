@@ -1,4 +1,10 @@
-import { expect, test, type Locator, type Page } from "./journey";
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type WebSocketRoute,
+} from "./journey";
 import {
   accessibilityViolations,
   signUpWithTable,
@@ -737,6 +743,48 @@ test.describe("a chart with nothing to draw", () => {
       expect(gone.ok(), await gone.text()).toBe(true);
       await expect(nothing).toBeVisible();
     }
+  });
+});
+
+// What failed to be read while the server was away is read once it is back,
+// by itself: the page waited for "Try again", its connection long restored.
+test.describe("a page read while the server is away", () => {
+  test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.102" } });
+
+  test("is read once it is back", async ({ page }) => {
+    await signUpWithTable(page, "Reed Again");
+    let away = false;
+    const links: WebSocketRoute[] = [];
+    await page.routeWebSocket(/\/ws$/, (route) => {
+      if (away) {
+        void route.close({ code: 1000 });
+        return;
+      }
+      links.push(route);
+      route.connectToServer();
+    });
+    await page.route("**/trpc/**", (route) =>
+      away ? route.abort("connectionrefused") : route.continue(),
+    );
+    await page.goto(page.url().replace(/\/t\/.*$/, ""));
+    const activity = page
+      .getByRole("main")
+      .getByRole("link", { name: "Activity" });
+    await expect(activity).toBeVisible();
+
+    away = true;
+    for (const link of links.splice(0)) await link.close({ code: 1000 });
+    await activity.click();
+    const failed = page
+      .getByRole("alert")
+      .filter({ hasText: "This page could not be loaded" });
+    await expect(failed).toBeVisible();
+
+    away = false;
+    await expect(failed).toBeHidden({ timeout: 20_000 });
+    await expect(
+      page.getByRole("main").getByText("Reed Again").first(),
+    ).toBeVisible();
   });
 });
 

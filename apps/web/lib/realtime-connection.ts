@@ -14,7 +14,8 @@
  *
  * "Open" means something: the server beats every 25 s, and a link silent
  * for longer than `silentMs` is dead, closed, and opened again. The
- * network coming back, or the tab shown again, reconnects at once. After
+ * network coming back, or the tab shown again, reconnects at once; the
+ * server answering a call of the page brings the next try forward. After
  * `downAfterMs` without an open link, the page says so.
  */
 import type { JobKind, JobStatus } from "@anygriddb/core";
@@ -86,6 +87,8 @@ function subscribeMessage(name: string, channel: Channel) {
 }
 const UNAUTHORIZED = 4401;
 const MAX_RETRY_MS = 30_000;
+/** How soon a link is tried once the server is known to answer. */
+const ANSWERED_RETRY_MS = 1_000;
 
 type Channel = {
   subscribers: Set<Subscriber>;
@@ -102,12 +105,18 @@ export class Connection {
   private readonly channels = new Map<string, Channel>();
   private retry = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryAt = 0;
+  /** A try was brought forward since the last one made in its turn. */
+  private hastened = false;
+  /** A link was lost, or never opened, since the last one that did. */
+  private cutOff = false;
   private silenceTimer: ReturnType<typeof setTimeout> | null = null;
   private downTimer: ReturnType<typeof setTimeout> | null = null;
   private heardAt = 0;
   private down = false;
   private stopped = true;
   private readonly downListeners = new Set<() => void>();
+  private readonly backListeners = new Set<() => void>();
   private readonly unauthorizedListeners = new Set<() => void>();
   private readonly downAfterMs: number;
   private readonly silentMs: number;
@@ -158,6 +167,20 @@ export class Connection {
     this.connect();
   }
 
+  /**
+   * The server answered a call of the page: it is there, and the next try
+   * comes within the second instead of waiting its turn. Once per turn:
+   * a network that lets calls through and no link would otherwise be
+   * tried again at every answer.
+   */
+  answered(): void {
+    if (this.stopped || !this.retryTimer || this.hastened) return;
+    if (this.retryAt - Date.now() <= ANSWERED_RETRY_MS) return;
+    this.hastened = true;
+    clearTimeout(this.retryTimer);
+    this.tryIn(ANSWERED_RETRY_MS, { inTurn: false });
+  }
+
   isDown(): boolean {
     return this.down;
   }
@@ -166,6 +189,14 @@ export class Connection {
     this.downListeners.add(listener);
     return () => {
       this.downListeners.delete(listener);
+    };
+  }
+
+  /** A link opened after one was lost: the server is back. */
+  onBack(listener: () => void): () => void {
+    this.backListeners.add(listener);
+    return () => {
+      this.backListeners.delete(listener);
     };
   }
 
@@ -215,6 +246,7 @@ export class Connection {
     link.onopen = () => {
       if (this.link !== link) return;
       this.retry = 0;
+      this.hastened = false;
       this.heard();
       if (this.downTimer) clearTimeout(this.downTimer);
       this.downTimer = null;
@@ -222,6 +254,9 @@ export class Connection {
       for (const [name, channel] of this.channels) {
         this.send(subscribeMessage(name, channel));
       }
+      if (!this.cutOff) return;
+      this.cutOff = false;
+      for (const listener of [...this.backListeners]) listener();
     };
     link.onmessage = (event) => {
       if (this.link !== link) return;
@@ -241,6 +276,7 @@ export class Connection {
     this.silenceTimer = null;
     if (this.stopped) return;
     this.losses += 1;
+    this.cutOff = true;
     for (const channel of this.channels.values()) channel.resyncOnAck = true;
     if (code === UNAUTHORIZED) {
       for (const listener of [...this.unauthorizedListeners]) listener();
@@ -248,12 +284,17 @@ export class Connection {
     this.armDown();
     const delay = Math.min(MAX_RETRY_MS, 500 * 2 ** this.retry);
     this.retry += 1;
-    this.retryTimer = setTimeout(
-      () => {
-        this.connect();
-      },
-      delay * (0.8 + 0.4 * this.random()),
-    );
+    this.tryIn(delay, { inTurn: true });
+  }
+
+  /** Tries a link after `delay`, a fifth sooner or later. */
+  private tryIn(delay: number, { inTurn }: { inTurn: boolean }): void {
+    const wait = delay * (0.8 + 0.4 * this.random());
+    this.retryAt = Date.now() + wait;
+    this.retryTimer = setTimeout(() => {
+      if (inTurn) this.hastened = false;
+      this.connect();
+    }, wait);
   }
 
   private deliver(data: unknown): void {

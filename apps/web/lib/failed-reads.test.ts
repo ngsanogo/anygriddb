@@ -58,6 +58,18 @@ describe("retryFailedReads", () => {
     expect(catalog.read).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps to the failures it is given", async () => {
+    const client = newClient();
+    const tokens = await shown(client, "tokens", true);
+    await retryFailedReads(client, () => false);
+    expect(tokens.read).toHaveBeenCalledTimes(1);
+    await retryFailedReads(
+      client,
+      (error) => error instanceof Error && error.message === "unreachable",
+    );
+    expect(tokens.read).toHaveBeenCalledTimes(2);
+  });
+
   it("leaves a failed read no screen shows any more", async () => {
     const client = newClient();
     const left = await shown(client, "left", true);

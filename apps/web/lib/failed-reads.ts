@@ -6,12 +6,17 @@ import { refusedAs, unreached } from "./errors";
  * that went away fails a page's reads all at once, and parts of the page
  * drawn by components of their own each hold one: trying again brings the
  * page back whole, not only the read that drew the message. A read no
- * screen shows is left until one does.
+ * screen shows is left until one does. `which` keeps to the failures it
+ * accepts.
  */
-export function retryFailedReads(queryClient: QueryClient): Promise<void> {
+export function retryFailedReads(
+  queryClient: QueryClient,
+  which: (error: unknown) => boolean = () => true,
+): Promise<void> {
   return queryClient.refetchQueries({
     type: "active",
-    predicate: (query) => query.state.status === "error",
+    predicate: (query) =>
+      query.state.status === "error" && which(query.state.error),
   });
 }
 
