@@ -113,11 +113,11 @@ export function SourcePage(props: { sourceId: string | null }) {
  * than a window and its buttons are at its end: a sentence drawn above
  * them is out of sight once the keyboard is on the field to fill.
  */
-function Wanted(props: { of: string; needs: ReturnType<typeof useNeeds> }) {
-  if (!props.needs.invalid(props.of)) return null;
+function Wanted(props: { of: string; say: string | null }) {
+  if (props.say === null) return null;
   return (
     <p id={`${props.of}-wanted`} role="alert" className="text-xs text-danger">
-      {props.needs.said}
+      {props.say}
     </p>
   );
 }
@@ -283,11 +283,6 @@ function SourceForm(props: {
 
   const databaseField = sourceDatabaseField(engine);
   const passwordKept = existing !== undefined && !retype;
-  /** What describes a field: what the form needs of it, then its own help. */
-  function described(field: string, help?: string | false) {
-    const wanted = needs.invalid(field) ? `${field}-wanted` : null;
-    return [wanted, help].filter(Boolean).join(" ") || undefined;
-  }
   function wanted() {
     return sourceNeeds({
       name,
@@ -313,6 +308,20 @@ function SourceForm(props: {
       },
     });
   }
+  const stillEmpty = new Set(
+    wanted()
+      .filter((need) => need.missing)
+      .map((need) => need.field),
+  );
+  /** What the form asked of a field, until the field holds something. */
+  function asked(field: string): string | null {
+    return needs.invalid(field) && stillEmpty.has(field) ? needs.said : null;
+  }
+  /** What describes a field: what the form asked of it, then its own help. */
+  function described(field: string, help?: string | false) {
+    const wantedBy = asked(field) === null ? null : `${field}-wanted`;
+    return [wantedBy, help].filter(Boolean).join(" ") || undefined;
+  }
   return (
     <form noValidate onSubmit={submit} className="grid grid-cols-2 gap-3">
       {leave.guard}
@@ -322,12 +331,12 @@ function SourceForm(props: {
           id="source-name"
           autoFocus
           required
-          aria-invalid={needs.invalid("source-name")}
+          aria-invalid={asked("source-name") !== null || undefined}
           aria-describedby={described("source-name")}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-        <Wanted of="source-name" needs={needs} />
+        <Wanted of="source-name" say={asked("source-name")} />
       </div>
       <fieldset className="col-span-2 flex flex-col gap-1">
         <legend className="mb-1 text-xs font-medium text-muted-foreground">
@@ -373,12 +382,12 @@ function SourceForm(props: {
         <Input
           id="source-database"
           required
-          aria-invalid={needs.invalid("source-database")}
+          aria-invalid={asked("source-database") !== null || undefined}
           aria-describedby={described("source-database")}
           value={database}
           onChange={(event) => setDatabase(event.target.value)}
         />
-        <Wanted of="source-database" needs={needs} />
+        <Wanted of="source-database" say={asked("source-database")} />
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="source-host">{t`Host`}</Label>
@@ -386,12 +395,12 @@ function SourceForm(props: {
           id="source-host"
           placeholder="db.internal"
           required
-          aria-invalid={needs.invalid("source-host")}
+          aria-invalid={asked("source-host") !== null || undefined}
           aria-describedby={described("source-host")}
           value={host}
           onChange={(event) => setHost(event.target.value)}
         />
-        <Wanted of="source-host" needs={needs} />
+        <Wanted of="source-host" say={asked("source-host")} />
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="source-port">{t`Port`}</Label>
@@ -408,12 +417,12 @@ function SourceForm(props: {
           id="source-username"
           autoComplete="off"
           required
-          aria-invalid={needs.invalid("source-username")}
+          aria-invalid={asked("source-username") !== null || undefined}
           aria-describedby={described("source-username")}
           value={username}
           onChange={(event) => setUsername(event.target.value)}
         />
-        <Wanted of="source-username" needs={needs} />
+        <Wanted of="source-username" say={asked("source-username")} />
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="source-password">{t`Password`}</Label>
@@ -423,7 +432,7 @@ function SourceForm(props: {
           autoComplete="new-password"
           placeholder={passwordKept ? t`Unchanged` : undefined}
           required={!passwordKept}
-          aria-invalid={needs.invalid("source-password")}
+          aria-invalid={asked("source-password") !== null || undefined}
           aria-describedby={described(
             "source-password",
             retype && "source-password-help",
@@ -431,7 +440,7 @@ function SourceForm(props: {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        <Wanted of="source-password" needs={needs} />
+        <Wanted of="source-password" say={asked("source-password")} />
         {retype ? (
           <p
             id="source-password-help"
@@ -609,7 +618,9 @@ function SourceForm(props: {
             type="password"
             autoComplete="new-password"
             required={retypeReplica}
-            aria-invalid={needs.invalid("source-replica-password")}
+            aria-invalid={
+              asked("source-replica-password") !== null || undefined
+            }
             value={replicaPassword}
             placeholder={
               retypeReplica
@@ -624,7 +635,10 @@ function SourceForm(props: {
             )}
             onChange={(event) => setReplicaPassword(event.target.value)}
           />
-          <Wanted of="source-replica-password" needs={needs} />
+          <Wanted
+            of="source-replica-password"
+            say={asked("source-replica-password")}
+          />
           {retypeReplica ? (
             <p
               id="source-replica-password-help"

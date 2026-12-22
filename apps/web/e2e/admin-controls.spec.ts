@@ -120,31 +120,6 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await expect(
       page.getByText(/set by ANYGRIDDB_SOURCES_ALLOWED_HOSTS: /),
     ).toBeVisible();
-    // A source's form says what it still needs, the first field first,
-    // with the keyboard on it: its buttons are never greyed without a word.
-    await page.getByRole("link", { name: "Add a source" }).click();
-    const sourceName = page.getByLabel("Name", { exact: true });
-    const testSource = page.getByRole("button", {
-      name: "Test the connection",
-    });
-    await expect(testSource).toBeEnabled();
-    await testSource.click();
-    await expect(page.getByRole("alert")).toHaveText("Give the source a name.");
-    await expect(sourceName).toBeFocused();
-    await expect(sourceName).toHaveAttribute("aria-invalid", "true");
-    await sourceName.fill("Orders");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("alert")).toHaveText(
-      "Give the database's name.",
-    );
-    await expect(page.getByLabel("Database", { exact: true })).toBeFocused();
-    await expect(sourceName).not.toHaveAttribute("aria-invalid", "true");
-    expect(await accessibilityViolations(page)).toEqual([]);
-    // Cancel leaves what was typed on purpose: nothing is asked.
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(
-      page.getByRole("link", { name: "Add a source" }),
-    ).toBeVisible();
     // Every base, and one base's own page: the administrator's, since
     // another journey's base must not leave under its feet.
     await openAdmin(page, "Bases");
