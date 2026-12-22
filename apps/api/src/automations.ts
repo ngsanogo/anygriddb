@@ -493,7 +493,9 @@ export async function readsWhole(
   userId: string,
   automations: readonly AutomationParts[],
 ): Promise<(parts: AutomationParts) => boolean> {
-  const tables = [...new Set(automations.flatMap(automationTables))];
+  const tables = [
+    ...new Set(automations.flatMap((parts) => automationTables(parts))),
+  ];
   const hidden = await hiddenFrom(db, userId, tables);
   const fields = await tableFields(db, tables);
   const unseen = tables.flatMap((tableId) => {
