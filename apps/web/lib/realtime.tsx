@@ -104,71 +104,27 @@ export function useChannel(
   }, [connection, channel]);
 }
 
-/** How long after a table's first change a figure of it is read again. */
-const TABLE_CHANGES_DELAY_MS = 2000;
-
 /**
- * Tells when the rows of a table changed, once per burst of changes: for
- * what shows a figure of the table rather than its rows, and reads the
- * whole of it again (a dashboard's widgets). A grid follows row by row
- * (`useRows`).
+ * Calls `read` once per burst of the messages `heard` keeps, `delay` after
+ * the first, and waits for the read that follows a change before the next.
+ * It is called too when the link comes back: messages may have been lost
+ * meanwhile. `heard` is the module's own, never made while drawing.
  */
-export function useTableChanges(
-  tableId: string | undefined,
-  onChange: () => void,
-): void {
-  const connection = useContext(ConnectionContext);
-  // The latest callback, without subscribing again each time it changes.
-  const changed = useEffectEvent(onChange);
-  useEffect(() => {
-    if (!connection || !tableId) return;
-    const burst = oncePerBurst(() => {
-      changed();
-    }, TABLE_CHANGES_DELAY_MS);
-    const leave = connection.subscribe(tableId, {
-      message: (message) => {
-        if (
-          message.type === "rows" ||
-          message.type === "refresh" ||
-          message.type === "delete"
-        ) {
-          burst.soon();
-        }
-      },
-      resync: () => {
-        burst.soon();
-      },
-    });
-    return () => {
-      leave();
-      burst.cancel();
-    };
-  }, [connection, tableId]);
-}
-
-/** How long after a change of a base's fields what follows them reads. */
-const CATALOG_CHANGES_DELAY_MS = 500;
-
-/**
- * Tells when a base's tables or fields changed, once per burst of changes,
- * and waits for the read that follows a change before the next: a program
- * that adds thirty fields in a few seconds makes each open page read once
- * or twice, not thirty times side by side. `read` is told again when the
- * link comes back, since messages may have been lost meanwhile.
- */
-export function useCatalogChanges(
-  baseId: string | undefined,
+function useChanges(
+  channel: string | undefined,
+  heard: (message: ServerMessage) => boolean,
+  delay: number,
   read: () => unknown,
 ): void {
   const connection = useContext(ConnectionContext);
   // The latest callback, without subscribing again each time it changes.
   const changed = useEffectEvent(() => read());
   useEffect(() => {
-    if (!connection || !baseId) return;
-    const burst = oncePerBurst(() => changed(), CATALOG_CHANGES_DELAY_MS);
-    const leave = connection.subscribe(baseId, {
+    if (!connection || !channel) return;
+    const burst = oncePerBurst(() => changed(), delay);
+    const leave = connection.subscribe(channel, {
       message: (message) => {
-        if (message.type === "catalog") burst.soon();
+        if (heard(message)) burst.soon();
       },
       resync: () => {
         burst.soon();
@@ -178,8 +134,48 @@ export function useCatalogChanges(
       leave();
       burst.cancel();
     };
-  }, [connection, baseId]);
+  }, [connection, channel, heard, delay]);
 }
+
+const rowsMoved = ({ type }: ServerMessage) =>
+  type === "rows" || type === "refresh" || type === "delete";
+const catalogMoved = ({ type }: ServerMessage) => type === "catalog";
+const commentsMoved = ({ type }: ServerMessage) => type === "comments";
+
+/** How long after a table's first change a figure of it is read again. */
+const TABLE_CHANGES_DELAY_MS = 2000;
+
+/**
+ * Tells when the rows of a table changed: for what shows a figure of the
+ * table rather than its rows, and reads the whole of it again (a
+ * dashboard's widgets). A grid follows row by row (`useRows`).
+ */
+export const useTableChanges = (
+  tableId: string | undefined,
+  read: () => unknown,
+): void => useChanges(tableId, rowsMoved, TABLE_CHANGES_DELAY_MS, read);
+
+/** How long after a change of a base's fields what follows them reads. */
+const CATALOG_CHANGES_DELAY_MS = 500;
+
+/**
+ * Tells when a base's tables or fields changed: a program that adds thirty
+ * fields in a few seconds makes each open page read once or twice, not
+ * thirty times side by side.
+ */
+export const useCatalogChanges = (
+  baseId: string | undefined,
+  read: () => unknown,
+): void => useChanges(baseId, catalogMoved, CATALOG_CHANGES_DELAY_MS, read);
+
+/** Short: someone may be waiting for an answer with the row open. */
+const COMMENTS_CHANGES_DELAY_MS = 300;
+
+/** Tells when someone wrote, changed, resolved or deleted a table's comment. */
+export const useCommentChanges = (
+  tableId: string | undefined,
+  read: () => unknown,
+): void => useChanges(tableId, commentsMoved, COMMENTS_CHANGES_DELAY_MS, read);
 
 function useSocketSend(): (message: Record<string, unknown>) => void {
   const connection = useContext(ConnectionContext);

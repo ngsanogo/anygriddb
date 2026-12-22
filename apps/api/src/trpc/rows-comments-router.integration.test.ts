@@ -1,13 +1,15 @@
 /**
  * Comments on rows, through the real router on a migrated database: how
- * many each row holds, as the grid shows beside it, and a comment changed
- * by its author alone, which tells whoever it names anew.
+ * many each row holds, as the grid shows beside it, a comment changed by
+ * its author alone, which tells whoever it names anew, and the pages open
+ * on the table told of each change.
  */
 import { randomBytes } from "node:crypto";
 import type { Database } from "@anygriddb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
+import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import {
   browserFactory,
@@ -32,7 +34,13 @@ describe("comments counted and changed", () => {
     closeAllBut: () => 0,
     closeSession: () => 0,
   };
-  const browser = browserFactory({ db: () => db, env, hub });
+  const recorder = recordingBus();
+  const browser = browserFactory({
+    db: () => db,
+    env,
+    hub,
+    bus: () => recorder.bus,
+  });
   const owner = browser();
   const author = browser();
   const colleague = browser();
@@ -156,6 +164,44 @@ describe("comments counted and changed", () => {
     const changed = (await thread(second)).find((item) => item.id === made.id);
     expect(changed?.body).toBe("Label fixed");
     expect(changed?.updatedAt).toEqual(expect.any(String));
+  });
+
+  it("tells the table's open pages of each change, and of none refused", async () => {
+    // What the pages hear on the table's channel while `act` runs.
+    const told = async (act: () => Promise<unknown>) => {
+      const from = recorder.published.length;
+      await act();
+      return recorder.published
+        .slice(from)
+        .filter(({ channel }) => channel === `grid:${tableId}`)
+        .map(({ message }) => message);
+    };
+    const once = [{ type: "comments", channel: tableId }];
+    let commentId = "";
+    const write = async (parentId?: string) => {
+      const comment = { tableId, rowId: second, body: "Weighed", parentId };
+      commentId = (await author.call().rows.addComment(comment)).id;
+    };
+    expect(await told(() => write())).toEqual(once);
+    const opened = commentId;
+    expect(await told(() => write(opened))).toEqual(once);
+    const mine = author.call().rows;
+    expect(
+      await told(() =>
+        mine.updateComment({ commentId, body: "Weighed twice" }),
+      ),
+    ).toEqual(once);
+    for (const resolved of [true, false]) {
+      expect(
+        await told(() => mine.resolveComment({ commentId: opened, resolved })),
+      ).toEqual(once);
+    }
+    expect(
+      await told(() =>
+        errorCode(colleague.call().rows.deleteComment({ commentId })),
+      ),
+    ).toEqual([]);
+    expect(await told(() => mine.deleteComment({ commentId }))).toEqual(once);
   });
 
   it("tells someone a change names anew, and not again those named before", async () => {

@@ -117,6 +117,26 @@ export async function publishViews(
   }
 }
 
+/**
+ * Tells everyone looking at a table that what is said on its rows changed:
+ * a comment written, changed, resolved, or deleted. It names no row: a
+ * client table's key is any text, and a page reads the thread it shows.
+ */
+export async function publishComments(
+  bus: Publisher,
+  tableId: string,
+  onError: (error: unknown) => void,
+): Promise<void> {
+  try {
+    await bus.publish(
+      gridChannel(tableId),
+      JSON.stringify({ type: "comments", channel: tableId }),
+    );
+  } catch (error) {
+    onError(error);
+  }
+}
+
 /** Tells everyone looking at a base that its tables or columns changed. */
 export async function publishCatalog(
   bus: Publisher,

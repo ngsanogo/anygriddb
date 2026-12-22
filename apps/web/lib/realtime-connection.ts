@@ -29,6 +29,7 @@ export type ServerMessage =
   | { type: "stale"; channel: string }
   | { type: "catalog"; channel: string }
   | { type: "views"; channel: string; tableId: string }
+  | { type: "comments"; channel: string }
   | { type: "notification"; channel: string }
   | {
       type: "job";

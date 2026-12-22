@@ -8,6 +8,15 @@ first.
 
 ## Unreleased
 
+### Fixed
+
+- **What others say on a row shows at once.** With a row open, a comment
+  someone else wrote, changed, resolved or deleted was seen only once the
+  row was opened again, and the grid's count of comments followed late.
+  Both now follow as cells do. A reader kept to some rows learns nothing
+  of the others: the message names the table and no row, and each page
+  reads again with its own rights.
+
 ## 0.31.4 - 2026-12-22
 
 **Nothing to do before upgrading.** This release holds all of 0.31.3,
