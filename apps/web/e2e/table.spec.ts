@@ -1859,6 +1859,7 @@ test("an automation keeps its actions, says what they lack, and tells its author
 
 test("an automation tells whoever its row names, where a row starts it", async ({
   page,
+  browser,
 }) => {
   await signUpWithTable(page, "Row Teller");
   const tableId = tableIdOf(page);
@@ -1930,17 +1931,25 @@ test("an automation tells whoever its row names, where a row starts it", async (
 
   // A network brings the app's files in any order. Whichever runs first,
   // what one draws is there for the others: a page whose own code came
-  // before the shell's lost the icons of this list, and ended with it.
+  // before the shell's lost the icons of this list, and ended with it. In
+  // a browser that never had these files: one that has them may give them
+  // back from its own memory, with no request to hold.
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    storageState: await page.context().storageState(),
+  });
+  const fresh = await context.newPage();
   let held = 0;
-  await page.route(/\/assets\/app-shell-[^/]+\.js$/, async (route) => {
+  await fresh.route(/\/assets\/app-shell-[^/]+\.js$/, async (route) => {
     held += 1;
     // Long enough for every other file to have come, and run.
     await new Promise((resolve) => setTimeout(resolve, 1_000));
     await route.continue();
   });
   const base = /^\/b\/[^/]+/.exec(new URL(page.url()).pathname)?.[0] ?? "";
-  await page.goto(`${base}/settings`);
-  await page.getByRole("button", { name: /^Notifications/ }).click();
-  await expect(told).toBeVisible();
+  await fresh.goto(`${base}/settings`);
+  await fresh.getByRole("button", { name: /^Notifications/ }).click();
+  await expect(fresh.getByText(/Bravo is yours/)).toBeVisible();
   expect(held).toBe(1);
+  await context.close();
 });
