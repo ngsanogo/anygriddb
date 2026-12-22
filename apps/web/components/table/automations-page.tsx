@@ -71,6 +71,7 @@ import {
   type SecretDraft,
 } from "./automation-problems";
 import { circuitWord } from "../record/circuit-labels";
+import { readRunSteps, stepPlaceAndKind } from "./run-steps";
 
 // CodeMirror and the JavaScript grammar load with the first script.
 const ScriptCodeEditor = lazy(() => import("./script-code-editor"));
@@ -1788,6 +1789,11 @@ function RunsList({ automationId }: { automationId: string }) {
                 <td className="px-2 py-1">
                   {status(run.status)}
                   {run.error ? ` · ${errorText(run.error)}` : ""}
+                  <RunSteps
+                    steps={run.steps}
+                    action={labels.action}
+                    errorText={errorText}
+                  />
                   <ScriptLog steps={run.steps} />
                 </td>
                 <td className="px-2 py-1">{run.triggeredBy ?? "—"}</td>
@@ -1800,6 +1806,61 @@ function RunsList({ automationId }: { automationId: string }) {
         <p className="p-3 text-sm text-muted-foreground">{t`No runs yet.`}</p>
       ) : null}
     </TableScroll>
+  );
+}
+
+/** Each action of a run: its name, whether it held, and why it failed. */
+function RunSteps(props: {
+  steps: unknown;
+  action: (type: ActionType) => string;
+  errorText: (cause: unknown) => string;
+}) {
+  const { t } = useLingui();
+  const shown = readRunSteps(props.steps);
+  if (shown.length === 0) return null;
+  const known = (kind: string): kind is ActionType =>
+    kind === "update_record" ||
+    kind === "delete_record" ||
+    kind === "create_record" ||
+    kind === "send_email" ||
+    kind === "call_webhook" ||
+    kind === "send_slack" ||
+    kind === "send_teams" ||
+    kind === "notify" ||
+    kind === "run_script" ||
+    kind === "branch" ||
+    kind === "for_each";
+  const named = (type: string) => {
+    const { place, kind, detail } = stepPlaceAndKind(type);
+    const label = known(kind) ? props.action(kind) : kind;
+    const extra =
+      kind === "branch" && detail === "then"
+        ? t`then`
+        : kind === "branch" && detail === "otherwise"
+          ? t`otherwise`
+          : kind === "for_each" && detail !== undefined
+            ? plural(Number(detail), {
+                one: "# row",
+                other: "# rows",
+              })
+            : undefined;
+    const title = extra ? `${label} · ${extra}` : label;
+    return place ? `${place}. ${title}` : title;
+  };
+  return (
+    <ol
+      aria-label={t`Steps of this run`}
+      className="mt-1 space-y-0.5 text-muted-foreground"
+    >
+      {shown.map((step, index) => (
+        <li key={`${step.type}:${String(index)}`}>
+          {named(step.type)}
+          {" · "}
+          {step.ok ? t`Succeeded` : t`Failed`}
+          {step.error ? ` · ${props.errorText(step.error)}` : ""}
+        </li>
+      ))}
+    </ol>
   );
 }
 

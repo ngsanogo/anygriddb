@@ -601,9 +601,9 @@ msgstr "{0, plural, one {# ligne dessous} other {# lignes dessous}}"
 msgid "{0, plural, one {# row, file available for 24 h} other {# rows, file available for 24 h}}"
 msgstr "{0, plural, one {# ligne, fichier disponible 24 h} other {# lignes, fichier disponible 24 h}}"
 
+#. placeholder {0}: Number(detail)
 #. placeholder {0}: counted.data.total
 #. placeholder {0}: item.rows
-#. placeholder {0}: line.count
 #: components/admin/sources-tab.tsx
 #: components/admin/trails.tsx
 #: components/dashboards/view-widget.tsx
@@ -612,6 +612,7 @@ msgstr "{0, plural, one {# ligne, fichier disponible 24 h} other {# lignes, fich
 #: components/public/public-view.tsx
 #: components/settings/restore-points.tsx
 #: components/shell/new-base-page.tsx
+#: components/table/automations-page.tsx
 #: components/table/view-print.tsx
 #: components/views/list-view.tsx
 msgid "{0, plural, one {# row} other {# rows}}"
@@ -11722,6 +11723,10 @@ msgid "Others see this name in comments, history, and signatures."
 msgstr "Les autres voient ce nom dans les commentaires, l’historique et les signatures."
 
 #: components/table/automations-page.tsx
+msgid "otherwise"
+msgstr "sinon"
+
+#: components/table/automations-page.tsx
 msgid "Otherwise:"
 msgstr "Sinon :"
 
@@ -15233,6 +15238,10 @@ msgstr "Étapes de l’import"
 msgid "Steps of the new base"
 msgstr "Étapes de la nouvelle base"
 
+#: components/table/automations-page.tsx
+msgid "Steps of this run"
+msgstr "Étapes de cette exécution"
+
 #: components/shell/notices.tsx
 msgid "Stop"
 msgstr "Arrêter"
@@ -16954,6 +16963,10 @@ msgstr "Tout son journal des connexions"
 #: components/shell/user-menu.tsx
 msgid "Theme"
 msgstr "Thème"
+
+#: components/table/automations-page.tsx
+msgid "then"
+msgstr "alors"
 
 #: components/table/automations-page.tsx
 msgid "Then ({index})"
