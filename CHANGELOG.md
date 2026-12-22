@@ -50,6 +50,13 @@ first.
 - A base's live channel no longer opens while the base is in the trash, as
   its pages do not, nor to someone whose only way into it is a table in the
   trash. A page left open on it stops listening at the next check.
+- **In Safari on a Mac, the first click after a drag and drop is taken.**
+  Once a row, a card, a calendar's row or a widget had been moved with the
+  mouse, the next click on a button, a menu or a list did nothing, and the
+  second one worked: that browser sends the press that follows a drop
+  without the event such a control waits for. The app now sends it in its
+  place. Other browsers, and a move made from the keyboard, were not
+  concerned.
 - **The form that connects a client database says what it still needs.**
   "Test the connection" and "Save" stayed greyed until its name, database,
   host, account and password were all filled, and nothing said which one

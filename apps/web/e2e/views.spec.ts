@@ -273,6 +273,14 @@ test.describe("a kanban, a gallery, and a calendar", () => {
     await expect
       .poll(() => cardsOf("In progress"))
       .toEqual(["Bravo", "Charlie", "Delta"]);
+    // The first press after a drop is taken like any other: a browser may
+    // send it without the pointer's own event, which a control follows
+    // from the press to its release.
+    await page.getByRole("button", { name: "Card fields" }).click();
+    const shownOnCards = page.getByText("Shown on cards");
+    await expect(shownOnCards).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(shownOnCards).toBeHidden();
     await page.reload();
     await expect
       .poll(() => cardsOf("In progress"))
