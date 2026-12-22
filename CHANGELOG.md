@@ -34,6 +34,11 @@ first.
 - A base's live channel no longer opens while the base is in the trash, as
   its pages do not, nor to someone whose only way into it is a table in the
   trash. A page left open on it stops listening at the next check.
+- **The form that connects a client database says what it still needs.**
+  "Test the connection" and "Save" stayed greyed until its name, database,
+  host, account and password were all filled, and nothing said which one
+  was wanting. Both are now live: the form names the first field left
+  empty, under that field, and puts the keyboard on it.
 
 ## 0.31.2 - 2026-12-22
 

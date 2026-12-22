@@ -78,6 +78,29 @@ test("an administrator shows a client's tables in a base, read where they live",
     await expect(connection.getByLabel("Port", { exact: true })).toHaveValue(
       "5432",
     );
+    // Asked with nothing typed, the form says what it still needs under
+    // the first field left empty, with the keyboard on it: its buttons are
+    // never greyed without a word. The sentence goes once the field holds
+    // something.
+    const asked = connection.getByRole("alert");
+    const firstTry = connection.getByRole("button", {
+      name: "Test the connection",
+    });
+    const sourceName = connection.getByLabel("Name", { exact: true });
+    await expect(firstTry).toBeEnabled();
+    await firstTry.click();
+    await expect(asked).toHaveText("Give the source a name.");
+    await expect(sourceName).toBeFocused();
+    await expect(sourceName).toHaveAttribute("aria-invalid", "true");
+    expect(await accessibilityViolations(page)).toEqual([]);
+    await sourceName.fill("ERP");
+    await expect(asked).toHaveCount(0);
+    await expect(sourceName).not.toHaveAttribute("aria-invalid", "true");
+    await connection.getByRole("button", { name: "Save" }).click();
+    await expect(asked).toHaveText("Give the database's name.");
+    await expect(
+      connection.getByLabel("Database", { exact: true }),
+    ).toBeFocused();
     // A clear connection is asked first, and saying no leaves TLS on.
     const plaintext = connection.getByRole("checkbox", {
       name: /Allow an unencrypted connection/,
@@ -183,8 +206,14 @@ test("an administrator shows a client's tables in a base, read where they live",
     await expect(
       connection.getByText(/^Type it, even when it is the primary's/),
     ).toBeVisible();
-    await expect(tried).toBeDisabled();
+    // Tried without it, the form asks for it under its field.
+    await tried.click();
+    await expect(connection.getByRole("alert")).toHaveText(
+      "Type the replica's password.",
+    );
+    await expect(connection.getByLabel("Replica password")).toBeFocused();
     await connection.getByLabel("Replica password").fill(password);
+    await expect(connection.getByRole("alert")).toHaveCount(0);
     expect(await accessibilityViolations(page)).toEqual([]);
     await tried.click();
     await expect(page.getByText(/^Connected \(primary /)).toBeVisible();

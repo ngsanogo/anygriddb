@@ -7755,6 +7755,14 @@ msgstr "Rollen geben, die nicht weiter reichen als diese, einladen und die Feld-
 msgid "Give the account manager role"
 msgstr "Rolle „Kontoverwaltung“ geben"
 
+#: components/admin/source-page.tsx
+msgid "Give the account to connect as."
+msgstr "Geben Sie das Konto für die Verbindung an."
+
+#: components/admin/source-page.tsx
+msgid "Give the account's password."
+msgstr "Geben Sie das Passwort des Kontos an."
+
 #: components/admin/oauth-clients-tab.tsx
 msgid "Give the address it comes back to."
 msgstr "Geben Sie die Adresse an, zu der die Anwendung zurückkehrt."
@@ -7787,6 +7795,10 @@ msgstr "Geben Sie der Automatisierung einen Namen."
 msgid "Give the dashboard a name."
 msgstr "Geben Sie dem Dashboard einen Namen."
 
+#: components/admin/source-page.tsx
+msgid "Give the database's name."
+msgstr "Geben Sie den Namen der Datenbank an."
+
 #: components/admin/api-tokens-tab.tsx
 msgid "Give the days it lives, a whole number from 1 to 365."
 msgstr "Geben Sie die Gültigkeit in Tagen an, eine ganze Zahl von 1 bis 365."
@@ -7799,6 +7811,10 @@ msgstr "Geben Sie der Gruppe einen Namen."
 #: components/table/automations-page.tsx
 msgid "Give the host alone, such as api.example.com."
 msgstr "Geben Sie nur den Host an, etwa api.example.com."
+
+#: components/admin/source-page.tsx
+msgid "Give the host the database answers at."
+msgstr "Geben Sie den Host an, unter dem die Datenbank antwortet."
 
 #: components/settings/webhooks-panel.tsx
 msgid "Give the HTTPS address it calls."
@@ -7820,6 +7836,14 @@ msgstr "Rolle Tabelle für Tabelle geben"
 #: components/table/automations-page.tsx
 msgid "Give the secret's value."
 msgstr "Geben Sie den Wert des Geheimnisses an."
+
+#: components/admin/source-page.tsx
+msgid "Give the service name."
+msgstr "Geben Sie den Dienstnamen an."
+
+#: components/admin/source-page.tsx
+msgid "Give the source a name."
+msgstr "Geben Sie der Quelle einen Namen."
 
 #: components/admin/account-actions.tsx
 msgid "Give the source manager role"
@@ -18251,6 +18275,14 @@ msgstr "Geben Sie die E-Mail-Adresse des neuen Eigentümers ein"
 #: lib/errors.ts
 msgid "Type the password again: a saved password goes only to the address, the engine and the encryption it was given for"
 msgstr "Geben Sie das Passwort erneut ein: Ein gespeichertes Passwort geht nur an die Adresse, die Engine und die Verschlüsselung, für die es angegeben wurde"
+
+#: components/admin/source-page.tsx
+msgid "Type the password again."
+msgstr "Geben Sie das Passwort erneut ein."
+
+#: components/admin/source-page.tsx
+msgid "Type the replica's password."
+msgstr "Geben Sie das Passwort des Replikats ein."
 
 #: lib/errors.ts
 msgid "Type the value of a new secret, and of one sent to another host"

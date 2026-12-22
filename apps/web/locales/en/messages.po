@@ -7755,6 +7755,14 @@ msgstr "Give roles no wider than this one, invite, and set each member's field a
 msgid "Give the account manager role"
 msgstr "Give the account manager role"
 
+#: components/admin/source-page.tsx
+msgid "Give the account to connect as."
+msgstr "Give the account to connect as."
+
+#: components/admin/source-page.tsx
+msgid "Give the account's password."
+msgstr "Give the account's password."
+
 #: components/admin/oauth-clients-tab.tsx
 msgid "Give the address it comes back to."
 msgstr "Give the address it comes back to."
@@ -7787,6 +7795,10 @@ msgstr "Give the automation a name."
 msgid "Give the dashboard a name."
 msgstr "Give the dashboard a name."
 
+#: components/admin/source-page.tsx
+msgid "Give the database's name."
+msgstr "Give the database's name."
+
 #: components/admin/api-tokens-tab.tsx
 msgid "Give the days it lives, a whole number from 1 to 365."
 msgstr "Give the days it lives, a whole number from 1 to 365."
@@ -7799,6 +7811,10 @@ msgstr "Give the group a name."
 #: components/table/automations-page.tsx
 msgid "Give the host alone, such as api.example.com."
 msgstr "Give the host alone, such as api.example.com."
+
+#: components/admin/source-page.tsx
+msgid "Give the host the database answers at."
+msgstr "Give the host the database answers at."
 
 #: components/settings/webhooks-panel.tsx
 msgid "Give the HTTPS address it calls."
@@ -7820,6 +7836,14 @@ msgstr "Give the role table by table"
 #: components/table/automations-page.tsx
 msgid "Give the secret's value."
 msgstr "Give the secret's value."
+
+#: components/admin/source-page.tsx
+msgid "Give the service name."
+msgstr "Give the service name."
+
+#: components/admin/source-page.tsx
+msgid "Give the source a name."
+msgstr "Give the source a name."
 
 #: components/admin/account-actions.tsx
 msgid "Give the source manager role"
@@ -18251,6 +18275,14 @@ msgstr "Type the new owner's email"
 #: lib/errors.ts
 msgid "Type the password again: a saved password goes only to the address, the engine and the encryption it was given for"
 msgstr "Type the password again: a saved password goes only to the address, the engine and the encryption it was given for"
+
+#: components/admin/source-page.tsx
+msgid "Type the password again."
+msgstr "Type the password again."
+
+#: components/admin/source-page.tsx
+msgid "Type the replica's password."
+msgstr "Type the replica's password."
 
 #: lib/errors.ts
 msgid "Type the value of a new secret, and of one sent to another host"
