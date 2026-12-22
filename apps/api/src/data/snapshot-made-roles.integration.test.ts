@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
 import { createTestDatabase } from "../test-database.js";
@@ -38,7 +38,7 @@ describe("a made role in a snapshot", () => {
     const created = await createTestDatabase("snapshot-made-roles");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     const people = await db
       .insertInto("users")
       .values(

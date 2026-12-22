@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report (suspected) security vulnerabilities privately through GitHub: [report a vulnerability](https://github.com/ngsanogo/anygriddb/security/advisories/new). Do not open a public issue.
+Please report (suspected) security vulnerabilities privately through GitHub: [report a vulnerability](https://github.com/tableurdb/tableurdb/security/advisories/new). Do not open a public issue.
 
 - You will receive an answer within 7 working days.
 - If the issue is confirmed, a fix is released as soon as its complexity allows, and the advisory is published with it.
@@ -19,7 +19,7 @@ release's notes say first what an operator must do before installing it.
 ## Scope
 
 In scope: flaws that let an untrusted person break confidentiality,
-integrity, or availability of an AnyGridDB instance or of data it holds —
+integrity, or availability of a TableurDB instance or of data it holds —
 for example authentication bypass, privilege escalation across bases or
 roles, injection into bound queries or templates, secret exposure, or
 unsafe defaults that an operator cannot reasonably be expected to catch.
@@ -37,7 +37,7 @@ the platform already allows):
 - Findings that exist only in development mode on loopback.
 
 Client databases connected as sources stay under the operator's control:
-AnyGridDB must not change the definition of a table it finds there (it
+TableurDB must not change the definition of a table it finds there (it
 makes tables of its own only in a schema granted for that,
 [`docs/sources.md`](docs/sources.md)); a report about rights on a source
 should say what account and grants the operator configured.
@@ -69,11 +69,11 @@ legal templates.
 
 ### Connections
 
-AnyGridDB serves HTTPS only (ADR 0029): the operator's certificate, or one signed by the instance's own authority, which is name-constrained to the instance's addresses and whose private keys are stored encrypted with `AUTH_ENCRYPTION_KEY`. Plain HTTP on the same port gets a redirect and nothing else, with one exception the operator turns on (`ANYGRIDDB_PROXY_ALLOW_PLAINTEXT`, ADR 0199): a reverse proxy they declared, on the same machine or a private network, may forward in clear what people asked it over HTTPS. `PUBLIC_URL` must be HTTPS; plain HTTP is accepted only for the development server on the machine's loopback. HSTS is sent with the operator's certificate. Passkeys (WebAuthn) also need a DNS hostname or `localhost` in `PUBLIC_URL`, matching the address people open; an IP-only origin keeps HTTPS and TOTP.
+TableurDB serves HTTPS only (ADR 0029): the operator's certificate, or one signed by the instance's own authority, which is name-constrained to the instance's addresses and whose private keys are stored encrypted with `AUTH_ENCRYPTION_KEY`. Plain HTTP on the same port gets a redirect and nothing else, with one exception the operator turns on (`TABLEURDB_PROXY_ALLOW_PLAINTEXT`, ADR 0199): a reverse proxy they declared, on the same machine or a private network, may forward in clear what people asked it over HTTPS. `PUBLIC_URL` must be HTTPS; plain HTTP is accepted only for the development server on the machine's loopback. HSTS is sent with the operator's certificate. Passkeys (WebAuthn) also need a DNS hostname or `localhost` in `PUBLIC_URL`, matching the address people open; an IP-only origin keeps HTTPS and TOTP.
 
 The app's page runs only the scripts the instance serves, none inline, and no other site frames it but the ones a shared link names (ADR 0067). It also tells the browser that it uses no camera, microphone, location, motion sensor, payment or device port: a script that came in by a hole would be refused them too.
 
-Every connection AnyGridDB opens beyond the machine's loopback is TLS with the certificate verified, and it refuses to start on a setting that breaks this (ADR 0030): its PostgreSQL (`sslmode=verify-full`), S3, SAML, and OIDC. Clients' databases and webhooks are held to it when they are declared and called, and SMTP (implicit TLS or required STARTTLS) when mail is sent: a relay that offers no encryption receives nothing. In the compose stack, PostgreSQL takes TLS connections only, and RustFS serves HTTPS, both with certificates from the instance's internal authority, which only AnyGridDB trusts, name-constrained to the services.
+Every connection TableurDB opens beyond the machine's loopback is TLS with the certificate verified, and it refuses to start on a setting that breaks this (ADR 0030): its PostgreSQL (`sslmode=verify-full`), S3, SAML, and OIDC. Clients' databases and webhooks are held to it when they are declared and called, and SMTP (implicit TLS or required STARTTLS) when mail is sent: a relay that offers no encryption receives nothing. In the compose stack, PostgreSQL takes TLS connections only, and RustFS serves HTTPS, both with certificates from the instance's internal authority, which only TableurDB trusts, name-constrained to the services.
 
 Besides that one, two requirements may be relaxed, each by an administrator of the instance who confirms the risk, and only there: one client database connecting without TLS, and Administration's notification channels, heartbeats and collectors reaching a private network. All three are listed on one page, Administration › Security › Relaxed requirements. The two an administrator relaxes say who did and when; each change goes to the sign-in trail, and either is taken back from the same page (ADR 0140). No setting turns certificate verification off.
 
@@ -113,7 +113,7 @@ Under Compose the application signs in to PostgreSQL as a role that owns no tabl
 
 ### A copy of the trails out of the database's reach
 
-The role that owns the tables can still rewrite the trails: the change trail, the signatures, and a client's table's writes and its rows' steps and seals. Once an administrator turns it on (Administration > Security > Policy, Change trail), each event leaves for the instance's collectors as a fingerprint: its id, time, action and authors, and a keyed digest of what it holds, never a value. Batches are numbered and chained. `anygriddb trail verify` compares what a collector kept with the database and names any event changed, deleted outside a purge, given another author, or never sent (ADR 0120). The whole trail goes, oldest first, and the database gives each event its place in it, so that the application's own account cannot write one the collectors never see (ADR 0121). The signatures and the clients' trails go in the same batches, a signer's name as a fingerprint too (ADR 0174). It detects and does not prevent.
+The role that owns the tables can still rewrite the trails: the change trail, the signatures, and a client's table's writes and its rows' steps and seals. Once an administrator turns it on (Administration > Security > Policy, Change trail), each event leaves for the instance's collectors as a fingerprint: its id, time, action and authors, and a keyed digest of what it holds, never a value. Batches are numbered and chained. `tableurdb trail verify` compares what a collector kept with the database and names any event changed, deleted outside a purge, given another author, or never sent (ADR 0120). The whole trail goes, oldest first, and the database gives each event its place in it, so that the application's own account cannot write one the collectors never see (ADR 0121). The signatures and the clients' trails go in the same batches, a signer's name as a fingerprint too (ADR 0174). It detects and does not prevent.
 
 ### An administrator's way into data
 

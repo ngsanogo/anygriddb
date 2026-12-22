@@ -1,4 +1,4 @@
-import type { ColumnRow, RelationRow, TableRow } from "@anygriddb/db";
+import type { ColumnRow, RelationRow, TableRow } from "@tableurdb/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   assembleEngine,

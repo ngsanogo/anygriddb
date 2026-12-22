@@ -313,7 +313,7 @@ async function newContext(
 function installToken(): string {
   const printed = execFileSync(
     "pnpm", // NOSONAR: a developer's own tool
-    ["--silent", "--filter", "@anygriddb/api", "cli", "install-token"],
+    ["--silent", "--filter", "@tableurdb/api", "cli", "install-token"],
     { cwd: repoRoot, encoding: "utf8", env: process.env },
   );
   return printed.split("\n")[0]?.trim() ?? "";

@@ -4,7 +4,7 @@
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
 import { keyRing } from "../auth/key-ring.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { reachOf } from "../auth/access.js";
 import { createApiToken, findApiToken } from "../auth/tokens.js";
@@ -333,7 +333,7 @@ describe("oauth authorization code", () => {
 
   it("refuses an exchange with a wrong secret, verifier, address or client, and leaves the code to its owner", async () => {
     const { code } = await consent();
-    expect(await refusal(exchange(code, { clientSecret: "ags_wrong" }))).toBe(
+    expect(await refusal(exchange(code, { clientSecret: "tdbs_wrong" }))).toBe(
       "invalid_input",
     );
     expect(
@@ -344,7 +344,7 @@ describe("oauth authorization code", () => {
         exchange(code, { redirectUri: "http://127.0.0.1:9999/other" }),
       ),
     ).toBe("invalid_input");
-    expect(await refusal(exchange(code, { clientId: "agc_unknown" }))).toBe(
+    expect(await refusal(exchange(code, { clientId: "tdbc_unknown" }))).toBe(
       "invalid_input",
     );
     expect((await exchange(code)).token_type).toBe("Bearer");
@@ -431,7 +431,7 @@ describe("oauth authorization code", () => {
     ]);
     expect(await works(first)).toBe(false);
     const kept = answers.find((answer) => answer.status === "fulfilled");
-    expect(kept?.value.refresh_token.startsWith("agr_")).toBe(true);
+    expect(kept?.value.refresh_token.startsWith("tdbr_")).toBe(true);
     expect(await works(kept?.value ?? { access_token: "" })).toBe(false);
     expect(
       await refusal(renewGrant(kept?.value ?? { refresh_token: "" })),
@@ -465,9 +465,9 @@ describe("oauth authorization code", () => {
       ),
     ).toBe("invalid_input");
     expect(
-      await refusal(renewGrant({ refresh_token: `agr_${"x".repeat(43)}` })),
+      await refusal(renewGrant({ refresh_token: `tdbr_${"x".repeat(43)}` })),
     ).toBe("invalid_input");
-    expect(await refusal(exchange(`ago_${"x".repeat(43)}`))).toBe(
+    expect(await refusal(exchange(`tdbo_${"x".repeat(43)}`))).toBe(
       "invalid_input",
     );
     expect(await works(second)).toBe(true);

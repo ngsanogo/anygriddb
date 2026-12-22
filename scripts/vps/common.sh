@@ -4,7 +4,7 @@
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DOCKER_DIR="$ROOT/docker"
 ENV_FILE="$DOCKER_DIR/.env.vps"
-PROJECT=anygriddb-vps
+PROJECT=tableurdb-vps
 PUBLIC_URL_DEFAULT=https://localhost:3100
 HOST_PORT=3100
 
@@ -74,9 +74,9 @@ ensure_env() {
   local key
   key="$(openssl rand -base64 32)"
   cat >"$ENV_FILE" <<EOF
-POSTGRES_USER=anygriddb
+POSTGRES_USER=tableurdb
 POSTGRES_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=' | head -c 24)
-POSTGRES_DB=anygriddb
+POSTGRES_DB=tableurdb
 AUTH_ENCRYPTION_KEY=$key
 PUBLIC_URL=$PUBLIC_URL_DEFAULT
 ADMIN_EMAILS=vps-admin@example.com
@@ -173,6 +173,6 @@ usage_common() {
   printf 'Profiles: %s\n' "${VPS_PROFILES[*]}"
   cat <<'EOF'
 Env:      docker/.env.vps (created on first up)
-URL:      https://localhost:3100  (project anygriddb-vps)
+URL:      https://localhost:3100  (project tableurdb-vps)
 EOF
 }

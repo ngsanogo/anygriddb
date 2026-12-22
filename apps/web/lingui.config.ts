@@ -1,4 +1,4 @@
-import { LOCALES } from "@anygriddb/core";
+import { LOCALES } from "@tableurdb/core";
 import { defineConfig } from "@lingui/conf";
 import { formatter } from "@lingui/format-po";
 

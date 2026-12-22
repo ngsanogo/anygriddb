@@ -11,7 +11,7 @@ import {
   instanceCallers,
   type InstancePermission,
   isInstancePermission,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { assertEnrolled } from "../auth/access.js";
 import { requireStepUp } from "../auth/step-up.js";
 import type { Context } from "./context.js";

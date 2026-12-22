@@ -1,4 +1,4 @@
-import { Button, Kbd } from "@anygriddb/ui";
+import { Button, Kbd } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useId, useState } from "react";
 import { gridTipsHidden, hideGridTips } from "../../lib/grid-tips";

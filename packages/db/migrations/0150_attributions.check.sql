@@ -2,11 +2,11 @@
 -- keep exactly is counted by `ag_rights_review()`, which the release before
 -- added with a page that lists it (migration 0149). The upgrade waits until
 -- an operator has read and accepted it, by naming this migration in
--- ANYGRIDDB_ACCEPT_UPGRADE; nothing is written before.
+-- TABLEURDB_ACCEPT_UPGRADE; nothing is written before.
 DO $$
 DECLARE
   accepted text[] := string_to_array(
-    replace(coalesce(current_setting('anygriddb.accept_upgrade', true), ''), ' ', ''),
+    replace(coalesce(current_setting('tableurdb.accept_upgrade', true), ''), ' ', ''),
     ',');
   manager integer;
   grouped integer;
@@ -37,7 +37,7 @@ BEGIN
   INTO manager, grouped, ruled, floor, lost
   FROM ag_rights_review();
   IF manager + grouped + ruled + floor + lost > 0 THEN
-    RAISE EXCEPTION 'Roles add up from this version on, and some access cannot stay exactly as it is: % table(s) widen to a manager''s role, % to a group''s, % role(s) on a base become a role on each of its tables, % role(s) on a base are lowered, % lose what only the base gives. Read them in Administration › People › Rights to review with the version before, and change them there or accept them: start again with ANYGRIDDB_ACCEPT_UPGRADE=0150.',
+    RAISE EXCEPTION 'Roles add up from this version on, and some access cannot stay exactly as it is: % table(s) widen to a manager''s role, % to a group''s, % role(s) on a base become a role on each of its tables, % role(s) on a base are lowered, % lose what only the base gives. Read them in Administration › People › Rights to review with the version before, and change them there or accept them: start again with TABLEURDB_ACCEPT_UPGRADE=0150.',
       manager, grouped, ruled, floor, lost;
   END IF;
 END;

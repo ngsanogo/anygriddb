@@ -13,9 +13,9 @@ import {
   webhookTargetFits,
   WEBHOOK_FAILURE_LIMIT,
   takingOut,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { granted } from "./access/declaration.js";
-import type { Database, NewRow, WebhookRow } from "@anygriddb/db";
+import type { Database, NewRow, WebhookRow } from "@tableurdb/db";
 import { sql as sqlTag } from "kysely";
 import { reachOf } from "./auth/access.js";
 import { hiddenFrom, readerEngine } from "./data/acl.js";
@@ -645,7 +645,7 @@ async function send(
   const status = await postOutbound(hook.target, body, {
     ...openHeaders(hook, deps.key),
     "content-type": "application/json",
-    "user-agent": "AnyGridDB-Webhook/2",
+    "user-agent": "TableurDB-Webhook/2",
     ...signedHeaders({ secret, id, body }),
     // Deprecated in 0.29.0, gone in 1.0.0 (ADR 0207).
     "x-anygrid-event": event,

@@ -1,5 +1,5 @@
 # Development only: publishes PostgreSQL on this machine's loopback, so
-# AnyGridDB running on the host (`pnpm dev`) reaches it. The stack itself
+# TableurDB running on the host (`pnpm dev`) reaches it. The stack itself
 # never publishes it.
 #
 #   docker compose -f compose.yml -f compose.dev.yml up -d db

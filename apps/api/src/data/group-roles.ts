@@ -1,6 +1,6 @@
 /** What a group's members hold through it: an instance's group, or a team. */
-import type { Given } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { Given } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { AuditTx } from "./audit-context.js";
 import { givenOf, MADE_COLUMNS } from "./made-roles.js";
 

@@ -1,4 +1,4 @@
-import { mayRead, type Locale } from "@anygriddb/core";
+import { mayRead, type Locale } from "@tableurdb/core";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC, type reads } from "./trpc";
 

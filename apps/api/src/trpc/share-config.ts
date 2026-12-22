@@ -6,7 +6,7 @@ import {
   startField,
   type FilterGroup,
   type ViewConfig,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 
 /** Display settings a link needs: filter values and internals stay private. */
 const DISPLAY_KEYS = [

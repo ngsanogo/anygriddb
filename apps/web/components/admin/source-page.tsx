@@ -10,7 +10,7 @@ import {
   sourceDatabaseField,
   type SourceEngine,
   type SourceInput,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Button,
   Checkbox,
@@ -22,7 +22,7 @@ import {
   SkeletonSections,
   Spinner,
   Textarea,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -90,7 +90,7 @@ export function SourcePage(props: { sourceId: string | null }) {
           {source ? source.name : t`Add a source`}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {t`An account dedicated to AnyGridDB, never an administrator. The connection uses verified TLS by default.`}
+          {t`An account dedicated to TableurDB, never an administrator. The connection uses verified TLS by default.`}
         </p>
       </header>
       <SourceForm
@@ -481,7 +481,7 @@ function SourceForm(props: {
           open={plaintextAsk}
           onOpenChange={setPlaintextAsk}
           title={t`Connect without encryption?`}
-          description={t`This source will not use TLS. Anyone who can listen on the path between AnyGridDB and the database can read the password and every row. Continue only if you accept that risk for this source.`}
+          description={t`This source will not use TLS. Anyone who can listen on the path between TableurDB and the database can read the password and every row. Continue only if you accept that risk for this source.`}
           confirmLabel={t`Connect without encryption`}
           danger
           onConfirm={() => {
@@ -546,11 +546,11 @@ function SourceForm(props: {
         </p>
       </div>
       <div className="flex flex-col gap-1">
-        <Label htmlFor="source-side-schema">{t`Schema kept for AnyGridDB (optional)`}</Label>
+        <Label htmlFor="source-side-schema">{t`Schema kept for TableurDB (optional)`}</Label>
         <Input
           id="source-side-schema"
           value={sideSchema}
-          placeholder="anygriddb"
+          placeholder="tableurdb"
           aria-describedby="source-side-schema-help"
           onChange={(event) => setSideSchema(event.target.value)}
         />
@@ -558,7 +558,7 @@ function SourceForm(props: {
           id="source-side-schema-help"
           className="text-xs text-muted-foreground"
         >
-          {t`Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, AnyGridDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed.`}
+          {t`Fields people add to this source's tables are kept there, one side table per exposed table (a database on MySQL and MariaDB, the account's own schema on Oracle). Left empty, TableurDB keeps them in its own database: they filter a view, but cannot sort or group it. The client's tables are never changed.`}
         </p>
       </div>
       <fieldset

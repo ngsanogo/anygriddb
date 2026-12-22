@@ -11,7 +11,7 @@ import {
   Loading,
   SkeletonSections,
   Textarea,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cable, Mail, Shield } from "lucide-react";
@@ -301,7 +301,7 @@ function SmtpSection() {
               id="smtp-from"
               required
               autoComplete="off"
-              placeholder="AnyGridDB <noreply@example.org>"
+              placeholder="TableurDB <noreply@example.org>"
               value={fromValue}
               onChange={(event) => setFromAddress(event.target.value)}
             />
@@ -1121,7 +1121,7 @@ function SiemSection() {
             id="siem-url"
             required
             autoComplete="off"
-            placeholder="https://siem.example.org/hooks/anygriddb"
+            placeholder="https://siem.example.org/hooks/tableurdb"
             value={urlValue}
             onChange={(event) => setUrl(event.target.value)}
           />

@@ -7,7 +7,7 @@ import { copyFile, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createDb, migrateDb, type Database } from "@anygriddb/db";
+import { createDb, migrateDb, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import pg from "pg";
 import { inject } from "vitest";

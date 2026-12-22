@@ -5,8 +5,8 @@
  * automation held never holds back the table's others.
  */
 import { tmpdir } from "node:os";
-import type { AutomationAction, AutomationTrigger } from "@anygriddb/core";
-import type { AutomationRow, Database } from "@anygriddb/db";
+import type { AutomationAction, AutomationTrigger } from "@tableurdb/core";
+import type { AutomationRow, Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -447,7 +447,7 @@ describe("an automation whose field went", () => {
     const counted = async () =>
       (
         await registry
-          .getSingleMetric("anygriddb_automation_fields_gone_total")
+          .getSingleMetric("tableurdb_automation_fields_gone_total")
           ?.get()
       )?.values[0]?.value ?? 0;
     const before = await counted();

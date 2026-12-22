@@ -7,7 +7,7 @@
  * an account manager keeps groups, support and a person outside
  * Administration are refused.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiToken } from "../auth/tokens.js";
 import { withAudit } from "../data/audit-context.js";

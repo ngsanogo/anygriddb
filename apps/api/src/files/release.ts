@@ -6,8 +6,8 @@
  * longer ago than the trash keeps what is deleted goes, for the sweep to
  * remove its stored object.
  */
-import { AppError, limitIn } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, limitIn } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { columnAttachmentKeys } from "../data/tables.js";
 import { addJob, TASKS } from "../queue/jobs.js";

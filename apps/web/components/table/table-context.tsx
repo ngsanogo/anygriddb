@@ -1,4 +1,4 @@
-import type { FormatStyle, Locale } from "@anygriddb/core";
+import type { FormatStyle, Locale } from "@tableurdb/core";
 import { createContext, useContext } from "react";
 import type { LinkValue } from "../../lib/format";
 import type {

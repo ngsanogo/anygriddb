@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A throwaway AnyGridDB started from an image the way an operator starts it
+# A throwaway TableurDB started from an image the way an operator starts it
 # (docker/compose.yml, its own TLS, PostgreSQL over verified TLS, the
 # migrations), with its files in the object store (compose.s3.yml), under
 # a Compose project of its own, on a port of the loopback. Its first
@@ -14,9 +14,9 @@
 #   scripts/verify/stack.sh down      remove it, its volumes, and its folder
 #
 # Set by the environment:
-#   VERIFY_PROJECT   the Compose project (anygriddb-verify)
-#   VERIFY_IMAGE     the image (anygriddb:local, built by scripts/build-image.sh),
-#                    or a published one, ghcr.io/ngsanogo/anygriddb:X.Y.Z
+#   VERIFY_PROJECT   the Compose project (tableurdb-verify)
+#   VERIFY_IMAGE     the image (tableurdb:local, built by scripts/build-image.sh),
+#                    or a published one, ghcr.io/tableurdb/tableurdb:X.Y.Z
 #   VERIFY_PORT      the port on 127.0.0.1 (3443)
 #   VERIFY_S3        1: files in the object store (default); 0: on the volume
 #   VERIFY_ACCOUNTS  1: make the first administrator and the tokens (default);
@@ -37,8 +37,8 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 here="$root/scripts/verify"
-project="${VERIFY_PROJECT:-anygriddb-verify}"
-image="${VERIFY_IMAGE:-anygriddb:local}"
+project="${VERIFY_PROJECT:-tableurdb-verify}"
+image="${VERIFY_IMAGE:-tableurdb:local}"
 port="${VERIFY_PORT:-3443}"
 dir="${VERIFY_DIR:-$root/data/verify/$project}"
 docker_dir="${VERIFY_DOCKER:-$root/docker}"
@@ -71,9 +71,9 @@ write_settings() {
     (
       umask 077
       cat >"$dir/compose.env" <<EOF
-POSTGRES_USER=anygriddb
+POSTGRES_USER=tableurdb
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
-POSTGRES_DB=anygriddb
+POSTGRES_DB=tableurdb
 AUTH_ENCRYPTION_KEY=$(openssl rand -base64 32)
 PUBLIC_URL=$url
 METRICS_TOKEN=$(openssl rand -hex 32)
@@ -128,7 +128,7 @@ up() {
   wait_ready
   if [[ "${VERIFY_ACCOUNTS:-1}" == 1 && ! -f "$dir/accounts.env" ]]; then
     local install_token
-    install_token="$(stack_compose exec -T app anygriddb install-token | head -n 1)"
+    install_token="$(stack_compose exec -T app tableurdb install-token | head -n 1)"
     (
       umask 077
       VERIFY_URL="$url" VERIFY_INSTALL_TOKEN="$install_token" \
@@ -137,7 +137,7 @@ up() {
     )
     mv "$dir/accounts.env.part" "$dir/accounts.env"
   fi
-  echo "AnyGridDB answers at $url (project $project, image $image)." >&2
+  echo "TableurDB answers at $url (project $project, image $image)." >&2
 }
 
 print_env() {

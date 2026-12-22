@@ -8,7 +8,7 @@
 # which adds compose.secrets.yml.
 #
 #   scripts/install.sh                 # docker/ of this checkout
-#   scripts/install.sh /srv/anygriddb  # the folder of compose.yml and .env
+#   scripts/install.sh /srv/tableurdb  # the folder of compose.yml and .env
 #
 # A first install gets new random values. An install that already runs
 # keeps its own: a value in .env is moved into its file, never replaced,
@@ -88,8 +88,8 @@ secret_value() {
 
 password="$(secret_value POSTGRES_PASSWORD "$secrets/postgres_password" "$(openssl rand -hex 32)")"
 key="$(secret_value AUTH_ENCRYPTION_KEY "$secrets/auth_encryption_key" "$(openssl rand -base64 32)")"
-user="${POSTGRES_USER:-anygriddb}"
-database="${POSTGRES_DB:-anygriddb}"
+user="${POSTGRES_USER:-tableurdb}"
+database="${POSTGRES_DB:-tableurdb}"
 
 # A stack that runs from this folder: the password must open its database
 # before it replaces what the stack starts with. Found by the folder

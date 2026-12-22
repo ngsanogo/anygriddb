@@ -3,7 +3,7 @@
  * 0165): only who may give that role gives such an address, the role comes
  * with it, and stays while the address is listed.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { registerScim } from "../scim/routes.js";

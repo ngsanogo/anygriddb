@@ -67,7 +67,7 @@ describe("buildReadRows", () => {
     expect(sql.text).not.toMatch(/'Open'/);
   });
 
-  it("reads AnyGridDB's rows after one, by its place then its number", () => {
+  it("reads TableurDB's rows after one, by its place then its number", () => {
     const sql = buildReadRows(catalogFor(), {
       limit: 1000,
       fields: ["status"],
@@ -2420,7 +2420,7 @@ describe("sortIndexOf", () => {
     }
   });
 
-  it("names none on a client's table, which AnyGridDB does not index", () => {
+  it("names none on a client's table, which TableurDB does not index", () => {
     const client: EngineTable = {
       ...table,
       storage: "external" as const,

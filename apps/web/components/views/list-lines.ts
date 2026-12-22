@@ -1,6 +1,6 @@
 import { isLinkArray } from "../../lib/format";
 import type { CatalogColumn, RowItem, ViewConfig } from "../../lib/types";
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 
 /** A list nests the rows it has read, this many at most, and says so past it. */
 export const LIST_CEILING = ceilingOf("display.list_rows");

@@ -4,8 +4,8 @@
  * only who may give the role may; the role comes with the address, and
  * stays while the address is listed.
  */
-import { AppError, parseAdminEmails } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, parseAdminEmails } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { withAudit, type AuditTx } from "../data/audit-context.js";
 import { recordAuthEvent } from "./auth-events.js";
 import { isAdminOf, setInstanceAttribution } from "./instance-roles.js";

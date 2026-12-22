@@ -1,4 +1,4 @@
-import type { MappedField, SourceEngine } from "@anygriddb/core";
+import type { MappedField, SourceEngine } from "@tableurdb/core";
 
 /** What it takes to sign in to a source, the password in clear. */
 export type SourceConnection = {
@@ -19,7 +19,7 @@ export type SourceCheck = {
   serverVersion: string;
   /** Set when a read replica was probed with the same save/test. */
   replicaServerVersion?: string | null;
-  /** Why no field can be added in the schema kept for AnyGridDB, if so. */
+  /** Why no field can be added in the schema kept for TableurDB, if so. */
   side?: SideRefusal;
 };
 

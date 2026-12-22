@@ -4,7 +4,7 @@
  * when the table is made, not by an audit months later (the sign-in
  * trail's purge and the restore points were, ADR 0154).
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";

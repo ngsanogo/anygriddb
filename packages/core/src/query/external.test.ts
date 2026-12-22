@@ -154,7 +154,7 @@ describe("reading a client's table", () => {
     );
   });
 
-  it("refuses to filter or sort a field kept in AnyGridDB inside the client query", () => {
+  it("refuses to filter or sort a field kept in TableurDB inside the client query", () => {
     const kept: EngineCatalog = {
       ...catalog,
       table: {
@@ -277,7 +277,7 @@ describe("reading a client's table", () => {
     expect(sql.values).toContain(JSON.stringify(["1001", "1002"]));
   });
 
-  it("finds no row of AnyGridDB's own table under a text id", () => {
+  it("finds no row of TableurDB's own table under a text id", () => {
     const native: EngineTable = {
       id: "n",
       storage: "native",
@@ -379,7 +379,7 @@ describe("reading a client's table", () => {
           sort: [{ column: "no", direction: "desc" }],
         }),
       ).toThrow(expect.objectContaining({ code: "invalid_offset" }));
-      // A client's copy is read in AnyGridDB's database, in its own order.
+      // A client's copy is read in TableurDB's database, in its own order.
       expect(() =>
         read(
           { ...lines, external: { ...held, synced: true } },

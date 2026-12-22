@@ -5,7 +5,7 @@ import {
   DialogFooter,
   Input,
   Label,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import {
   useCallback,

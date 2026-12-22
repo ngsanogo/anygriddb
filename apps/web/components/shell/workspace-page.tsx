@@ -1,5 +1,5 @@
-import { NAME_CHARS } from "@anygriddb/core";
-import { Button, Loading } from "@anygriddb/ui";
+import { NAME_CHARS } from "@tableurdb/core";
+import { Button, Loading } from "@tableurdb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";

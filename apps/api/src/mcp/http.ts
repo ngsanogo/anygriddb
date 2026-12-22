@@ -7,8 +7,8 @@
  * another origin is refused, as the protocol asks (DNS rebinding).
  */
 import { declaredRoute } from "../access/routes.js";
-import { AppError, publicError, ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, publicError, ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { budgetFor } from "../read-budget.js";
@@ -17,7 +17,7 @@ import { namesApiToken } from "../auth/tokens.js";
 import type { Actor, PublicApiDeps } from "../public-api/index.js";
 import type { KeyRing } from "../auth/key-ring.js";
 import type { Bus } from "../realtime/bus.js";
-import { createAnyGridMcpServer } from "./server.js";
+import { createTableurDbMcpServer } from "./server.js";
 import { logFault } from "../http.js";
 
 type Deps = { db: Database; bus: Bus; publicUrl: string; keys: KeyRing };
@@ -81,7 +81,7 @@ export function registerMcp(app: FastifyInstance, deps: Deps): void {
     if (!actor) {
       return reply
         .code(401)
-        .header("www-authenticate", 'Bearer realm="anygriddb"')
+        .header("www-authenticate", 'Bearer realm="tableurdb"')
         .send(errorBody(new AppError("unauthenticated")));
     }
 
@@ -91,7 +91,7 @@ export function registerMcp(app: FastifyInstance, deps: Deps): void {
       return reply.code(400).send(errorBody(new AppError("invalid_input")));
     }
 
-    const server = createAnyGridMcpServer(shared, {
+    const server = createTableurDbMcpServer(shared, {
       ...actor,
       readBudget: budgetFor(reply.raw),
     });

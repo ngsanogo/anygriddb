@@ -4,7 +4,7 @@ import {
   INSTANCE_DEFAULTS,
   LOCALES,
   frenchTypographySlip,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { EN, FR } from "./mail.test-helpers.js";
 import type { NotificationKind } from "./notifications.js";
@@ -77,10 +77,10 @@ describe("notificationSubject", () => {
 describe("notificationMailSubject", () => {
   it("prefixes the product name", () => {
     expect(notificationMailSubject(EN, "reply", TABLE)).toBe(
-      `AnyGridDB: New reply in "${TABLE}"`,
+      `TableurDB: New reply in "${TABLE}"`,
     );
     expect(notificationMailSubject(FR, "reply", TABLE)).toContain(
-      "AnyGridDB\u00a0: ",
+      "TableurDB\u00a0: ",
     );
   });
 });
@@ -88,10 +88,10 @@ describe("notificationMailSubject", () => {
 describe("invitationMail", () => {
   it("includes the base name in the subject", () => {
     expect(invitationMailSubject(EN, "Ops")).toBe(
-      'AnyGridDB: invitation to "Ops"',
+      'TableurDB: invitation to "Ops"',
     );
     expect(invitationMailSubject(FR, "Ops")).toBe(
-      "AnyGridDB\u00a0: invitation à «\u00a0Ops\u00a0»",
+      "TableurDB\u00a0: invitation à «\u00a0Ops\u00a0»",
     );
   });
 
@@ -113,7 +113,7 @@ describe("security mails", () => {
   it("says why an account is locked, and until when", () => {
     const notice = { kind: "locked", failures: 10, until } as const;
     expect(securityMailSubject(EN, notice)).toBe(
-      "AnyGridDB: your account is locked",
+      "TableurDB: your account is locked",
     );
     expect(securityMailBody(EN, notice)).toContain(
       "After 10 failed sign-in attempts",
@@ -141,7 +141,7 @@ describe("security mails", () => {
       const said = LOCALES.map((locale) => {
         const voice = mailVoice(INSTANCE_DEFAULTS, locale);
         const body = securityMailBody(voice, notice);
-        expect(body, locale).toContain("AnyGridDB");
+        expect(body, locale).toContain("TableurDB");
         expect(body, locale).not.toMatch(/undefined|null|\$\{/);
         return body;
       });
@@ -151,7 +151,7 @@ describe("security mails", () => {
 
   it("warns of a changed password and removed factors", () => {
     expect(securityMailSubject(FR, { kind: "password_changed" })).toBe(
-      "AnyGridDB\u00a0: votre mot de passe a changé",
+      "TableurDB\u00a0: votre mot de passe a changé",
     );
     expect(securityMailBody(EN, { kind: "factors_removed" })).toContain(
       "tell your administrator",
@@ -174,10 +174,10 @@ describe("security mails", () => {
       }
     }
     expect(emailOtpMailSubject(EN, "login")).toBe(
-      "AnyGridDB: your sign-in code",
+      "TableurDB: your sign-in code",
     );
     expect(emailOtpMailSubject(FR, "enroll")).toBe(
-      "AnyGridDB\u00a0: votre code de confirmation",
+      "TableurDB\u00a0: votre code de confirmation",
     );
     // A sign-in code is asked for with the right password: whoever did
     // not ask is told to change it.
@@ -201,7 +201,7 @@ describe("security mails", () => {
     expect(body).toContain("https://grid.example.org/reset/abc");
     expect(body).toContain("Your second factors stay");
     expect(resetMailSubject(FR)).toBe(
-      "AnyGridDB\u00a0: choisir un nouveau mot de passe",
+      "TableurDB\u00a0: choisir un nouveau mot de passe",
     );
   });
 });
@@ -219,7 +219,7 @@ describe("the instance's voice (ADR 0072)", () => {
   it("is the product's until the instance says otherwise", () => {
     expect(EN).toEqual({
       locale: "en",
-      name: "AnyGridDB",
+      name: "TableurDB",
       sender: null,
       signature: null,
       invitationNote: null,
@@ -271,7 +271,7 @@ describe("the instance's voice (ADR 0072)", () => {
       "Une ligne scellée de «\u00a0Sales\u00a0» a changé sans passer par Registre",
     );
     expect(securityMailBody(voice, { kind: "password_changed" })).not.toContain(
-      "AnyGridDB",
+      "TableurDB",
     );
   });
 
@@ -300,11 +300,11 @@ describe("an administrator's way into a base (ADR 0074)", () => {
       until,
     } as const;
     expect(adminAccessMailSubject(FR, notice)).toBe(
-      "AnyGridDB\u00a0: un administrateur a ouvert «\u00a0Ventes\u00a0»",
+      "TableurDB\u00a0: un administrateur a ouvert «\u00a0Ventes\u00a0»",
     );
     const body = adminAccessMailBody(FR, notice, link);
     expect(body).toContain(
-      "Ada, qui administre AnyGridDB, a ouvert votre base",
+      "Ada, qui administre TableurDB, a ouvert votre base",
     );
     expect(body).toContain("sans rien y modifier");
     expect(body).toContain("10:15 UTC");
@@ -321,7 +321,7 @@ describe("an administrator's way into a base (ADR 0074)", () => {
       role: "owner",
     } as const;
     expect(adminAccessMailSubject(EN, notice)).toBe(
-      'AnyGridDB: an administrator gave themselves a role on "Sales"',
+      'TableurDB: an administrator gave themselves a role on "Sales"',
     );
     const body = adminAccessMailBody(EN, notice, link);
     expect(body).toContain("gave themselves the role of owner");
@@ -337,7 +337,7 @@ describe("an administrator's way into a base (ADR 0074)", () => {
       baseNames: ["Ventes", "Stock"],
     };
     expect(actingAsBasesMailSubject(FR)).toBe(
-      "AnyGridDB\u00a0: un administrateur agit sur vos bases",
+      "TableurDB\u00a0: un administrateur agit sur vos bases",
     );
     const body = actingAsBasesMailBody(FR, notice);
     expect(body).toContain("agit en tant que Sam");
@@ -345,7 +345,7 @@ describe("an administrator's way into a base (ADR 0074)", () => {
     expect(body).toContain("• Stock");
     expect(body).toContain("See their home");
     expect(actingAsBasesMailSubject(EN)).toBe(
-      "AnyGridDB: an administrator is acting on your bases",
+      "TableurDB: an administrator is acting on your bases",
     );
   });
 });

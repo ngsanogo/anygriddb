@@ -21,7 +21,7 @@ type DatedField = {
 
 /**
  * A calendar or a timeline can place rows by the field: a day or a moment.
- * A field AnyGridDB keeps beside the rows of a live client table (ADR 0046)
+ * A field TableurDB keeps beside the rows of a live client table (ADR 0046)
  * cannot choose them by a period.
  */
 export function canDateBy(column: DatedField): boolean {

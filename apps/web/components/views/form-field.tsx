@@ -1,4 +1,4 @@
-import { Label } from "@anygriddb/ui";
+import { Label } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";

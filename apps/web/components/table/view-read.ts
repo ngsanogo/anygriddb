@@ -5,7 +5,7 @@ import {
   type FilterGroup,
   type PageSettings,
   type ShownDays,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { CatalogColumn, ViewConfig } from "../../lib/types";
 import { isEditableColumn } from "../grid/grid-clipboard";
 import type { RowsLayout, RowsQuery } from "../grid/use-rows";

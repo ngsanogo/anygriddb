@@ -1,5 +1,5 @@
 import { open } from "node:fs/promises";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 /**
  * Reads a zip archive's central directory, without inflating anything, and
  * refuses one that would expand past the limits: an XLSX file is a zip,

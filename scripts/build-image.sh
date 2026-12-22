@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds AnyGridDB's image from this checkout, labelled with what it is
+# Builds TableurDB's image from this checkout, labelled with what it is
 # (ADR 0048): the version in package.json, the commit, and the date. The
-# app reports the same in Administration > Health and `anygriddb version`.
+# app reports the same in Administration > Health and `tableurdb version`.
 #
 #   scripts/build-image.sh                      # the stack in docker/ (compose.yml)
 #   scripts/build-image.sh -f compose.managed.yml
@@ -32,10 +32,10 @@ else
   fi
 fi
 
-export ANYGRIDDB_VERSION="$version"
-export ANYGRIDDB_COMMIT="$commit"
-ANYGRIDDB_CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-export ANYGRIDDB_CREATED
+export TABLEURDB_VERSION="$version"
+export TABLEURDB_COMMIT="$commit"
+TABLEURDB_CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+export TABLEURDB_CREATED
 
 cd "$root/docker"
 # Compose reads its files whole before it builds, and refuses one whose
@@ -53,5 +53,5 @@ compose=(docker compose "${args[@]}")
 if [[ -f "$env_file" ]]; then compose=(docker compose --env-file "$env_file" "${args[@]}"); fi
 
 "${compose[@]}" build
-printf 'Built AnyGridDB %s (commit %s). Start it: docker compose up -d\n' \
+printf 'Built TableurDB %s (commit %s). Start it: docker compose up -d\n' \
   "$version" "${commit:0:12}"

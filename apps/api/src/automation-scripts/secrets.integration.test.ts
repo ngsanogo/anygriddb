@@ -9,8 +9,8 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AutomationAction } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { AutomationAction } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
 import { keyRing, parseKeyRing } from "../auth/key-ring.js";
@@ -259,7 +259,7 @@ describe("a script's calls and its automation's secrets", () => {
         options: {
           method: "GET",
           headers: {
-            "user-agent": "AnyGridDB-Automation/1",
+            "user-agent": "TableurDB-Automation/1",
             Authorization: "Bearer s3cr3t-value",
           },
           maxBytes: 1024 * 1024,
@@ -299,7 +299,7 @@ describe("a script's calls and its automation's secrets", () => {
     );
     const report = await rotateKeys(db, during, {
       write: true,
-      tlsDir: await mkdtemp(join(tmpdir(), "anygriddb-keys-")),
+      tlsDir: await mkdtemp(join(tmpdir(), "tableurdb-keys-")),
     });
     expect(report.unreadable).toEqual([]);
     expect(report.rewritten).toBeGreaterThan(0);

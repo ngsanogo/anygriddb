@@ -1,8 +1,8 @@
 import { isAdminOf } from "../auth/instance-roles.js";
 import { sql } from "kysely";
-import type { Database, Tx } from "@anygriddb/db";
+import type { Database, Tx } from "@tableurdb/db";
 import { z } from "zod";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { closeDisabled, recordAuthEvent } from "../auth/auth-events.js";
 import { assertKeepsPasswordAdmin } from "../auth/sso-only.js";
 import { dropFailedTasksOf } from "../queue/jobs.js";

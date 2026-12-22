@@ -58,7 +58,7 @@ const branches = (sha, status = CLEAN) => ({
   branches: [{ name: "main", isMain: true, status, commit: { sha } }],
 });
 const issue = {
-  component: "ngsanogo_anygriddb:scripts/a.sh",
+  component: "tableurdb_tableurdb:scripts/a.sh",
   line: 3,
   rule: "shell:S7688",
   message: "Use '[['\n::error::instead",
@@ -72,7 +72,7 @@ describe("no issue open on SonarCloud", () => {
     const { passed } = await judge(PULL, tools);
     assert.equal(passed, true);
     assert.deepEqual(asked, [
-      "project_pull_requests/list?project=ngsanogo_anygriddb",
+      "project_pull_requests/list?project=tableurdb_tableurdb",
     ]);
   });
 
@@ -186,7 +186,7 @@ describe("no issue open on SonarCloud", () => {
   it("links the open issues alone, not those already corrected", () => {
     assert.equal(
       pageOf(PULL),
-      "https://sonarcloud.io/project/issues?id=ngsanogo_anygriddb&pullRequest=12&issueStatuses=OPEN%2CCONFIRMED",
+      "https://sonarcloud.io/project/issues?id=tableurdb_tableurdb&pullRequest=12&issueStatuses=OPEN%2CCONFIRMED",
     );
     assert.equal(
       issueLine({ rule: "r", message: "m", component: "p:f" }),

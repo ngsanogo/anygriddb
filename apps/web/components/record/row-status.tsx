@@ -1,6 +1,6 @@
-import type { Locale, StatusCircuit, StatusTransition } from "@anygriddb/core";
-import { stateByKey, ownValue } from "@anygriddb/core";
-import { Button, cn } from "@anygriddb/ui";
+import type { Locale, StatusCircuit, StatusTransition } from "@tableurdb/core";
+import { stateByKey, ownValue } from "@tableurdb/core";
+import { Button, cn } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
@@ -140,7 +140,7 @@ export function RowStatus({ row }: { row: RowItem }) {
       ) : null}
       {external && sealed && !drift ? (
         <p className="text-xs text-muted-foreground">
-          {t`AnyGridDB refuses any change to this row. The client's database can still be changed by its other applications: AnyGridDB compares the row with its sealed values and warns if it changes.`}
+          {t`TableurDB refuses any change to this row. The client's database can still be changed by its other applications: TableurDB compares the row with its sealed values and warns if it changes.`}
         </p>
       ) : null}
       {drift ? (
@@ -214,7 +214,7 @@ function DriftAlert({
         <p className="font-medium">
           {drift.missing
             ? t`This row has disappeared from the client's database since it was sealed.`
-            : t`This row was changed outside AnyGridDB since it was sealed.`}
+            : t`This row was changed outside TableurDB since it was sealed.`}
         </p>
         <p className="text-muted-foreground">
           {t`Found on ${{

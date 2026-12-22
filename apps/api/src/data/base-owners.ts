@@ -3,8 +3,8 @@
  * in: read by the base's members, by the groups and teams that own one,
  * and by what an account leaves behind.
  */
-import { AppError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { liveAttribution } from "./attributions.js";
 import type { AuditTx } from "./audit-context.js";

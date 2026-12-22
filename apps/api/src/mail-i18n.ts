@@ -7,7 +7,7 @@ import {
   type Role,
   type AlertKind,
   type InstanceSettings,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { NotificationKind } from "./notifications.js";
 
 export type MailLocale = Locale;
@@ -1062,7 +1062,7 @@ function alertLine(locale: MailLocale, alert: MailedAlert): string {
       });
     case "indexes_waiting": {
       const one = detail.count === 1;
-      const command = "anygriddb database indexes";
+      const command = "tableurdb database indexes";
       const compose = "docker compose run --rm indexes";
       const run = phrase(locale, {
         en: `Run ${command} as that role (under Compose: ${compose}).`,

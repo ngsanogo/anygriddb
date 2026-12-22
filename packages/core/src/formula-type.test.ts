@@ -27,7 +27,7 @@ describe("typeFormula", () => {
     expect(problem?.code).toMatch(/invalid_(arguments|formula|unit)/);
   });
 
-  it("refuses to read a field kept in AnyGridDB for a client's table", () => {
+  it("refuses to read a field kept in TableurDB for a client's table", () => {
     const note: FormulaTypeColumn = {
       id: "5",
       name: "note",

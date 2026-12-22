@@ -3,7 +3,7 @@ import {
   CELL_TEXT_LIMITS,
   type DayOrder,
   WRITABLE_TYPES,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Button,
   Checkbox,
@@ -14,7 +14,7 @@ import {
   Steps,
   TableScroll,
   getLocalTimeZone,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { FileUp } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { toast } from "sonner";

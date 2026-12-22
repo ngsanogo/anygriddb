@@ -6,7 +6,7 @@
  */
 import { giveInstanceRole } from "./auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "./auth/key-ring.js";
@@ -125,7 +125,7 @@ describe("accounts in Administration", () => {
             .executeTakeFirst(),
         ).toBeUndefined();
         const welcome = mailText(await smtp.next(email));
-        expect(welcome).toContain("Ada Admin created an AnyGridDB account");
+        expect(welcome).toContain("Ada Admin created a TableurDB account");
         const token = RESET.exec(welcome)?.[1] ?? "";
         const link = await db
           .selectFrom("passwordResets")

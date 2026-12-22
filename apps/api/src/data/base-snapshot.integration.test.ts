@@ -6,14 +6,14 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { madeNames } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { madeNames } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import sharp from "sharp";
 import {
   MAX_SNAPSHOT_ARCHIVE_BYTES,
   MAX_SNAPSHOT_BYTES,
   MAX_SNAPSHOT_TABLES,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { storeAttachment } from "../attachments.js";
 import { DiskStore, readFile as readStored } from "../files/index.js";
@@ -65,7 +65,7 @@ describe("snapshots with files and people", () => {
     const created = await createTestDatabase("snapshots");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     const people = await db
       .insertInto("users")
       .values([
@@ -277,7 +277,7 @@ describe("snapshots with files and people", () => {
     try {
       expect(packed.kind).toBe("zip");
       if (packed.kind !== "zip") return;
-      expect(packed.filename).toBe("Dossiers.anygriddb.zip");
+      expect(packed.filename).toBe("Dossiers.tableurdb.zip");
       // Ada's rule took her role table by table (ADR 0131): she is no
       // member of the base, and her role travels with the table.
       expect(result.snapshot.members).toEqual(
@@ -318,13 +318,13 @@ describe("snapshots with files and people", () => {
 
   it("refuses at upload a link that names a table the file does not hold", async () => {
     const folder = await mkdtemp(join(tmpdir(), "broken-links-"));
-    const path = join(folder, "broken.anygriddb.json");
+    const path = join(folder, "broken.tableurdb.json");
     for (const [from, to] of [
       ["t", "missing"],
       ["missing", "t"],
     ]) {
       const text = JSON.stringify({
-        kind: "anygriddb.base",
+        kind: "tableurdb.base",
         version: 1,
         base: { name: "Broken links" },
         tables: [
@@ -353,7 +353,7 @@ describe("snapshots with files and people", () => {
           userId: owner,
           path,
           size: Buffer.byteLength(text),
-          filename: "broken.anygriddb.json",
+          filename: "broken.tableurdb.json",
           maxRows: IMPORT_ROWS,
         }),
       ).rejects.toMatchObject({ name: "ZodError" });

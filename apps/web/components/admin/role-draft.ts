@@ -1,4 +1,4 @@
-import type { Permission } from "@anygriddb/core";
+import type { Permission } from "@tableurdb/core";
 
 /** A role as its form holds it: `id` null for one not made yet. */
 export type RoleDraft = {

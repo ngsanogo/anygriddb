@@ -8,8 +8,8 @@ import {
   definitionOf,
   mentionMarkup,
   type Role,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { saveAutomation } from "../automations.js";
 import { setTableAcl } from "../data/acl.js";
 import { renewCalendarFeed } from "../data/calendar-feeds.js";

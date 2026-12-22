@@ -7,8 +7,8 @@ import {
   convertCell,
   type FieldType,
   type StoredCell,
-} from "@anygriddb/core";
-import { runStatement, type Database, type Tx } from "@anygriddb/db";
+} from "@tableurdb/core";
+import { runStatement, type Database, type Tx } from "@tableurdb/db";
 import { sql } from "kysely";
 
 /**

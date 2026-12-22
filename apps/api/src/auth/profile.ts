@@ -3,8 +3,8 @@
  * address stays with an administrator, who corrects it (`admin.ts`): a new
  * one would need its mailbox proved first.
  */
-import { AppError, type Locale } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, type Locale } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { recordAuthEvent } from "./auth-events.js";
 
 /**

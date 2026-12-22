@@ -1,4 +1,4 @@
-import { PERMISSIONS, rolePermissions } from "@anygriddb/core";
+import { PERMISSIONS, rolePermissions } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   accessEnd,

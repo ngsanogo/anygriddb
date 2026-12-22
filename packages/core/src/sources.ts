@@ -1,5 +1,5 @@
 /**
- * Client databases AnyGridDB reads (ADRs 0006, 0026, 0139). Each one signs
+ * Client databases TableurDB reads (ADRs 0006, 0026, 0139). Each one signs
  * in with a dedicated account over verified TLS by default; an
  * administrator may opt one source into a clear connection after
  * confirming the risk. The password is written once and never read back.
@@ -30,7 +30,7 @@ export const DEFAULT_SOURCE_PORTS: Record<SourceEngine, number> = {
   mysql: 3306,
   mariadb: 3306,
   sqlserver: 1433,
-  // TCPS: AnyGridDB reaches Oracle over verified TLS, which a listener of
+  // TCPS: TableurDB reaches Oracle over verified TLS, which a listener of
   // its own serves, by convention here (1521 is the plaintext one).
   oracle: 2484,
 };
@@ -83,7 +83,7 @@ const sourceFields = {
   /** The zone of its dates without one, such as `timestamp` (ADR 0005). */
   timeZone: z.string().max(64).refine(isTimeZone),
   /**
-   * The schema (a database on MySQL and MariaDB) its DBA gives AnyGridDB
+   * The schema (a database on MySQL and MariaDB) its DBA gives TableurDB
    * for the fields it adds to the source's tables (ADR 0032).
    */
   sideSchema: z

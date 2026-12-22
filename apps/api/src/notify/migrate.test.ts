@@ -1,4 +1,4 @@
-import { MigrationFailed, UpgradeRefused } from "@anygriddb/db";
+import { MigrationFailed, UpgradeRefused } from "@tableurdb/db";
 import { describe, expect, it } from "vitest";
 import { migrationFailureLine } from "./migrate.js";
 

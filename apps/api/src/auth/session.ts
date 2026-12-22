@@ -1,11 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import {
   AppError,
   type InstanceRole,
   sessionWindows,
   ceilingOf,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { recordAuthEvent } from "./auth-events.js";
 import { factorColumns, type Factors, factorsIn } from "./factors.js";
 import {

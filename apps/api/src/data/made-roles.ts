@@ -21,8 +21,8 @@ import {
   ROLES,
   type Role,
   ownValue,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { withAudit } from "./audit-context.js";
 import { violatedUnique } from "./pg-error.js";
 

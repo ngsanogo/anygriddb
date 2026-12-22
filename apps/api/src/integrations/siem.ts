@@ -4,8 +4,8 @@
  */
 import { randomUUID } from "node:crypto";
 import type { KeyRing } from "../auth/key-ring.js";
-import { AppError } from "@anygriddb/core";
-import type { AuthAction, Database } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import type { AuthAction, Database } from "@tableurdb/db";
 import { z } from "zod";
 import { decryptSecret, encryptSecret } from "../auth/crypto.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
@@ -48,7 +48,7 @@ export const COLLECTED_ACTIONS: readonly AuthAction[] = [
   "account_unlocked",
   "account_created",
   "account_updated",
-  // The link `anygriddb admin recover` gives an operator (ADR 0082).
+  // The link `tableurdb admin recover` gives an operator (ADR 0082).
   "password_reset_requested",
   "settings_changed",
   "relaxation_enabled",
@@ -215,7 +215,7 @@ export function siemEvent(payload: CollectorPayload): {
 } {
   return {
     id: payload.id ?? randomUUID(),
-    body: JSON.stringify({ source: "anygriddb", ...payload }),
+    body: JSON.stringify({ source: "tableurdb", ...payload }),
   };
 }
 

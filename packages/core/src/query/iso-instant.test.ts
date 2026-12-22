@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseIsoInstant } from "./iso-instant";
 
 describe("parseIsoInstant", () => {
-  it("reads AnyGridDB's ISO 8601 grammar", () => {
+  it("reads TableurDB's ISO 8601 grammar", () => {
     expect(parseIsoInstant(" 2026-01-10 09:30 ")).toEqual({
       timestamp: "2026-01-10 09:30:00",
       utc: false,

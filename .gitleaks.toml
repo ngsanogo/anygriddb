@@ -21,7 +21,7 @@ description = "A client's identifier and secret cut short, in the OAuth guide's 
 targetRules = ["curl-auth-user"]
 condition = "AND"
 paths = ['''^docs/integrations/oauth\.md$''']
-regexes = ['''^'agc_…:ags_…'$''']
+regexes = ['''^'tdbc_…:tdbs_…'$''']
 
 # The key the installer's tests move from one file to another: the digits
 # and letters from 0 to f, twice, and what they read as in base64.

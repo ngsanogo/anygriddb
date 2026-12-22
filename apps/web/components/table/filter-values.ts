@@ -11,7 +11,7 @@ import {
   type FilterOperator,
   type FilterValue,
   type Locale,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { editableNumber, readingIn } from "../../lib/cell-reading";
 import { durationFormatOf } from "../../lib/format";
 import type { CatalogColumn } from "../../lib/types";

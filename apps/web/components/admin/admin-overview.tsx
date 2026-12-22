@@ -1,4 +1,4 @@
-import { Button, Loading, notice, SkeletonText, textLink } from "@anygriddb/ui";
+import { Button, Loading, notice, SkeletonText, textLink } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -224,7 +224,7 @@ export function AdminOverview() {
     cards.push(
       <li key="release" className={notice("flex flex-col gap-1 px-4 py-3")}>
         <span className="text-sm font-medium">
-          {t`AnyGridDB ${{ latest: newer.latest }} is available`}
+          {t`TableurDB ${{ latest: newer.latest }} is available`}
         </span>
         <span className="text-xs text-muted-foreground">
           {t`Read the release notes before you upgrade.`}

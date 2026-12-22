@@ -2,8 +2,8 @@
  * A base's snapshot, written to a local folder and read back, for tests
  * that look at what it holds: its JSON, and each table's lines.
  */
-import type { SnapshotLine } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { SnapshotLine } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { FileStore } from "../files/index.js";
 import { localFolder } from "../files/local-folder.js";
 import { readSnapshotLines, writeBaseSnapshot } from "./base-snapshot.js";

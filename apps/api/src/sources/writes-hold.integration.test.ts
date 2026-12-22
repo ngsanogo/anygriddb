@@ -1,13 +1,13 @@
 /**
- * A write to a client's table holds none of AnyGridDB's connections while
+ * A write to a client's table holds none of TableurDB's connections while
  * the client's database works on it: as many writes to a slow client as
  * the pool has connections leave the instance answering, and a field kept
- * in AnyGridDB's database is locked only while the client's part commits.
+ * in TableurDB's database is locked only while the client's part commits.
  */
 import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { AppError, type CellValue } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, type CellValue } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
@@ -141,7 +141,7 @@ describe("a write to a client's table", () => {
       { source: "web" },
     );
 
-  /** How long AnyGridDB takes to answer something else, in milliseconds. */
+  /** How long TableurDB takes to answer something else, in milliseconds. */
   const answering = async () => {
     const asked = Date.now();
     await db.selectFrom("users").select("id").limit(1).execute();

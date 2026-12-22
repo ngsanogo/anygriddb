@@ -6,7 +6,7 @@
  * database, read again, and each value the person changes must still be
  * the one they saw. Otherwise nothing is written and they are told.
  *
- * No transaction spans AnyGridDB's database and the client's, so every
+ * No transaction spans TableurDB's database and the client's, so every
  * write is recorded in three steps: its intent, committed before the
  * client's transaction commits; `applied` once it committed; `confirmed`
  * once the row read again shows it. A job settles what a crash left open
@@ -42,8 +42,8 @@ import {
   type StoredColumn,
   type WatchColumn,
   ownValue,
-} from "@anygriddb/core";
-import type { Database, DB } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, DB } from "@tableurdb/db";
 import { sql, type ControlledTransaction } from "kysely";
 import type { CatalogRows, TableRow } from "../data/engine.js";
 import {
@@ -140,7 +140,7 @@ function assertEnabled(context: ExternalWriteContext, action: Action): string {
 }
 
 /**
- * A write of AnyGridDB's own fields only (ADR 0032): the client's table is
+ * A write of TableurDB's own fields only (ADR 0032): the client's table is
  * not changed, so its switches do not apply; a row still needs a key.
  */
 function assertSideWrite(context: ExternalWriteContext): string {
@@ -174,7 +174,7 @@ function splitSide(values: readonly ExternalValue[]): {
 }
 
 /**
- * The client columns behind `names`, each one AnyGridDB writes back
+ * The client columns behind `names`, each one TableurDB writes back
  * exactly, and for a change one the account may update. A link writes the
  * client's own foreign key.
  */
@@ -490,7 +490,7 @@ async function changeRow(
 
 /**
  * The table as its writes are built, and the column a check of it reads
- * (ADR 0031): AnyGridDB's own changes are known for its own there.
+ * (ADR 0031): TableurDB's own changes are known for its own there.
  */
 async function writeTarget(
   db: Database,
@@ -608,7 +608,7 @@ export async function updateExternalRows(
   const fields = [
     ...new Set(work.flatMap((update) => Object.keys(update.values))),
   ];
-  // Only AnyGridDB's own fields: the client's table is not written, its
+  // Only TableurDB's own fields: the client's table is not written, its
   // side rows are locked instead. Otherwise the table's switch comes
   // first: it is what an administrator can change.
   const enrichmentOnly = fields.every((name) => {
@@ -638,7 +638,7 @@ export async function updateExternalRows(
     );
     return { update, own, side, controlPlane };
   });
-  // Fields kept in AnyGridDB's database (ADR 0046) are compared and written
+  // Fields kept in TableurDB's database (ADR 0046) are compared and written
   // under a lock of their rows there, held across the client's write.
   const keptIds = patches
     .filter((patch) => patch.controlPlane.length > 0)
@@ -717,7 +717,7 @@ export async function updateExternalRows(
     // committed since refuses the write, and one that did not waits for it.
     await assertWritable(db, context.table.id, ids, { fields });
   };
-  // AnyGridDB's own values, written once the client's part committed.
+  // TableurDB's own values, written once the client's part committed.
   const writeKept = async (tx: Database) => {
     for (const { update, controlPlane } of patches) {
       if (controlPlane.length === 0) continue;
@@ -743,7 +743,7 @@ export async function updateExternalRows(
       return new Map();
     });
   } else {
-    // None of AnyGridDB's connections waits on the client's database: the
+    // None of TableurDB's connections waits on the client's database: the
     // kept values are read once the client's rows are locked, and locked
     // only when the client's part is done, just before it commits. One
     // that another write changed in between refuses this one.
@@ -837,7 +837,7 @@ export async function updateExternalRows(
 }
 
 /**
- * Rows as a client's query gave them, with what AnyGridDB keeps of `fields`
+ * Rows as a client's query gave them, with what TableurDB keeps of `fields`
  * beside them (ADR 0046), which that query reads as empty.
  */
 async function withKept(
@@ -879,7 +879,7 @@ export async function insertExternalRows(
     table.external?.dialect === "mysql" ||
     table.external?.dialect === "mariadb";
   const statements = rows.map((values) => {
-    // AnyGridDB's own fields go in the side row, once the key is known.
+    // TableurDB's own fields go in the side row, once the key is known.
     const { own, side, controlPlane } = splitSide(
       externalValues(columns, values),
     );
@@ -1071,7 +1071,7 @@ type Later = { rowId: string | null; requestedAt: Date; oldValue: unknown };
 
 /**
  * What the row held in each field just after `write`: what the next write
- * through AnyGridDB that changed the field read there under lock, else
+ * through TableurDB that changed the field read there under lock, else
  * what the row holds now. A write since does not make an earlier one
  * unverifiable: the later one saw it.
  */
@@ -1195,7 +1195,7 @@ export async function settleExternalWrites(
     const ids = [
       ...new Set(writes.map(rowIdOf).filter((id): id is string => id !== null)),
     ];
-    // Writes through AnyGridDB on the same rows since, oldest first.
+    // Writes through TableurDB on the same rows since, oldest first.
     const since = writes.reduce(
       (first, write) => (write.requestedAt < first ? write.requestedAt : first),
       new Date(now),
@@ -1224,7 +1224,7 @@ export async function settleExternalWrites(
       }
     } catch (error) {
       if (error instanceof AppError && error.code === "unknown_table") {
-        // The table left AnyGridDB: nothing can be read again.
+        // The table left TableurDB: nothing can be read again.
         await recordSteps(
           db,
           writes.map((write) => ({
@@ -1254,11 +1254,11 @@ export async function settleExternalWrites(
   return settled;
 }
 
-/** Where a write through AnyGridDB stands, as the row history shows it. */
+/** Where a write through TableurDB stands, as the row history shows it. */
 type WriteState = "pending" | "applied" | "confirmed" | "unverified";
 
 /**
- * A client row's history: the writes made through AnyGridDB, newest
+ * A client row's history: the writes made through TableurDB, newest
  * first, with where each stands. Abandoned ones changed nothing and are
  * left out; writes made by other applications are not known here.
  */
@@ -1368,7 +1368,7 @@ type DeletedRow = {
 };
 
 /**
- * Rows of a client's table deleted through AnyGridDB within the days the
+ * Rows of a client's table deleted through TableurDB within the days the
  * trash keeps things (`trashDays`), and not put back since: each one's
  * last delete, newest first (ADR 0007).
  */
@@ -1475,7 +1475,7 @@ export async function listExternalTrash(
 }
 
 /**
- * Puts rows deleted through AnyGridDB back, best effort (ADR 0007): each
+ * Puts rows deleted through TableurDB back, best effort (ADR 0007): each
  * one is added again with the stored values its delete recorded, through
  * the compared, recorded write path. Fields the account may not fill on a
  * new row are left to the client's defaults; a key the client makes

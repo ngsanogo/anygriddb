@@ -43,7 +43,7 @@ describe("a backup", () => {
   let stop: AbortController;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), "anygriddb-backup-"));
+    root = await mkdtemp(join(tmpdir(), "tableurdb-backup-"));
     folder = join(root, "backups");
     sources = join(root, "source");
     stop = new AbortController();

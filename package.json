@@ -1,7 +1,7 @@
 {
-  "name": "anygriddb-root",
+  "name": "tableurdb-root",
   "version": "0.31.4",
-  "description": "AnyGridDB — open-source spreadsheet databases (MIT, no paid feature locks)",
+  "description": "TableurDB — open-source spreadsheet databases (MIT, no paid feature locks)",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.28.8",
@@ -13,16 +13,16 @@
     }
   },
   "author": {
-    "name": "Issa Sanogo and the AnyGridDB contributors",
-    "url": "https://github.com/ngsanogo/anygriddb/graphs/contributors"
+    "name": "Issa Sanogo and the TableurDB contributors",
+    "url": "https://github.com/tableurdb/tableurdb/graphs/contributors"
   },
-  "homepage": "https://github.com/ngsanogo/anygriddb",
+  "homepage": "https://github.com/tableurdb/tableurdb",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ngsanogo/anygriddb.git"
+    "url": "https://github.com/tableurdb/tableurdb.git"
   },
   "bugs": {
-    "url": "https://github.com/ngsanogo/anygriddb/issues"
+    "url": "https://github.com/tableurdb/tableurdb/issues"
   },
   "license": "MIT",
   "scripts": {
@@ -41,7 +41,7 @@
     "check": "pnpm format:check && pnpm check:conventions && pnpm check:licenses && pnpm test:scripts && pnpm test:integrations && turbo run lint typecheck test",
     "test:integration": "turbo test:integration",
     "test:integration:coverage": "turbo test:integration:app:coverage test:integration:engines:coverage --concurrency=1",
-    "test:samples": "pnpm --filter @anygriddb/api test:samples",
+    "test:samples": "pnpm --filter @tableurdb/api test:samples",
     "test:e2e": "turbo test:e2e",
     "test:e2e:coverage": "E2E_COVERAGE_DIR=coverage/e2e bash scripts/e2e.sh",
     "ui:shots": "bash scripts/ui-shots.sh",

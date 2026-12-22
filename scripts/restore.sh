@@ -6,7 +6,7 @@
 # made from: a backup that holds an object store's files goes back into a
 # stack that runs one (-f compose.yml -f compose.s3.yml).
 #
-#   scripts/restore.sh data/backups/anygriddb-20261108T120000Z
+#   scripts/restore.sh data/backups/tableurdb-20261108T120000Z
 #   scripts/restore.sh <folder> -p name -f compose.yml -f compose.s3.yml
 #
 # With no option after the folder, the stack is the one `docker compose`
@@ -340,9 +340,9 @@ start_what_ran() {
     # The database takes its certificate from the authority put back.
     stop_services db >/dev/null 2>&1
     if "${compose[@]}" up -d "${served[@]}" >/dev/null 2>&1 && wait_for_app; then
-      echo "AnyGridDB is running again on what it held before this restore." >&2
+      echo "TableurDB is running again on what it held before this restore." >&2
     else
-      echo "AnyGridDB did not come back by itself: its data is in place, start it with: docker compose up -d" >&2
+      echo "TableurDB did not come back by itself: its data is in place, start it with: docker compose up -d" >&2
     fi
   elif [[ -z "$db_ran" ]]; then
     stop_services db >/dev/null 2>&1
@@ -371,10 +371,10 @@ finish() {
       fi
       ;;
     in-place)
-      echo "The restore in place failed. AnyGridDB is left stopped, its data partly replaced: restore a sound backup." >&2
+      echo "The restore in place failed. TableurDB is left stopped, its data partly replaced: restore a sound backup." >&2
       ;;
     in-place-whole)
-      echo "The data is the backup's, whole, but AnyGridDB did not start on it. Read what its services say (docker compose logs), then start it with: docker compose up -d" >&2
+      echo "The data is the backup's, whole, but TableurDB did not start on it. Read what its services say (docker compose logs), then start it with: docker compose up -d" >&2
       ;;
   esac
   exit "$status"
@@ -421,7 +421,7 @@ for volume in files_data tls_data ${store:+rustfs_data}; do
   fi
 done
 if [[ -n "$stopped_early" ]]; then
-  echo "An earlier restore stopped before its switch: starting AnyGridDB again." >&2
+  echo "An earlier restore stopped before its switch: starting TableurDB again." >&2
   app_ran=yes
   start_what_ran
 fi
@@ -515,7 +515,7 @@ prove_key() {
   # the password to anyone who lists the host's processes.
   if ! said="$(DATABASE_URL="$address" "${compose[@]}" run --rm --no-deps -T \
     -e DATABASE_URL -e DATABASE_URL_FILE= -e DATABASE_PASSWORD= -e DATABASE_PASSWORD_FILE= -e TLS_DIR=/restored-tls \
-    -v "$proof_volume:/restored-tls:ro" app anygriddb keys status 2>&1 </dev/null)"; then
+    -v "$proof_volume:/restored-tls:ro" app tableurdb keys status 2>&1 </dev/null)"; then
     printf '%s\n' "$said" | tail -n 4 >&2
     case "$said" in
       *"open with no key"*)
@@ -581,9 +581,9 @@ SQL
   done
   stage=in-place-whole
   stop_services db >/dev/null
-  say "Starting AnyGridDB"
+  say "Starting TableurDB"
   "${compose[@]}" up -d
-  wait_for_app || refuse "AnyGridDB did not start healthy on the restored data."
+  wait_for_app || refuse "TableurDB did not start healthy on the restored data."
   # shellcheck disable=SC1010 # the name of the stage
   stage=done
   echo
@@ -600,7 +600,7 @@ left_out="$(say_left_out)"
 say "Checking AUTH_ENCRYPTION_KEY against the backup"
 prove_key
 
-say "Stopping AnyGridDB"
+say "Stopping TableurDB"
 stage=switching
 stop_services "${served[@]}"
 if [[ -n "$store" ]]; then stop_services rustfs; fi
@@ -650,9 +650,9 @@ done
 # other than the one backed up would refuse its own database.
 stop_services db >/dev/null
 
-say "Starting AnyGridDB"
+say "Starting TableurDB"
 "${compose[@]}" up -d
-wait_for_app || refuse "AnyGridDB did not start healthy on the restored data."
+wait_for_app || refuse "TableurDB did not start healthy on the restored data."
 
 # From here the restore has succeeded: what remains is only to remove the
 # old copy, and a failure at it changes nothing that matters.

@@ -2,7 +2,7 @@
  * Vitest global setup for the sample suites: the five client engines, started
  * and loaded once for every suite.
  *
- * With `ANYGRIDDB_LAB_HOST`, the docker/lab compose serves them over TLS
+ * With `TABLEURDB_LAB_HOST`, the docker/lab compose serves them over TLS
  * (Oracle through the TCPS front on 52484). Otherwise Testcontainers starts
  * them on the loopback, and `scripts/lab/seed.sh` loads them, so both paths
  * get the same datasets and grants.
@@ -123,7 +123,7 @@ function oracle(): Promise<StartedTestContainer> {
 export default async function setup(
   project: TestProject,
 ): Promise<() => Promise<void>> {
-  const labHost = process.env.ANYGRIDDB_LAB_HOST?.trim();
+  const labHost = process.env.TABLEURDB_LAB_HOST?.trim();
   if (labHost) {
     // Every engine is listed: one the lab does not run fails its tests.
     project.provide(

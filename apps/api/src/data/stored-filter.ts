@@ -20,7 +20,7 @@ import {
   storedFilter,
   type ViewConfig,
   viewFilter,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { clientFilter } from "../sources/control-plane-read-filter.js";
 
 /** What a read meets when a stored filter does not read as written. */
@@ -53,7 +53,7 @@ export function assertStoredFilter(
 ): void {
   if (!filter) return;
   try {
-    // Fields kept in AnyGridDB filter a client's rows apart (ADR 0046).
+    // Fields kept in TableurDB filter a client's rows apart (ADR 0046).
     const own = clientFilter(engine, filter, { check: "values", me });
     if (own) checkFilter(engine, own, "values", me);
   } catch (error) {

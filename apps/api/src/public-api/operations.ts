@@ -25,7 +25,7 @@ import {
   takingOut,
   ownValue,
   rowAfter,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { type Declaration } from "../access/declaration.js";
 import { z } from "zod";
 import { enrichAttachments } from "../attachments.js";
@@ -508,7 +508,7 @@ function tableWrites(table: TableRow, engine: EngineCatalog): TableWrites {
   return {
     adds: open && table.externalInsert,
     // Which fields then change is each field's own (`publicColumns`): those
-    // AnyGridDB adds beside the client's do, whatever is opened.
+    // TableurDB adds beside the client's do, whatever is opened.
     changes: open,
     removes: open && table.externalDelete,
     external: true,

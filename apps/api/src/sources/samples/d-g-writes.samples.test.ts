@@ -2,7 +2,7 @@
  * Suites D–G: client writes, side fields, watch config, seals on Chinook.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { AppError, type EngineCatalog } from "@anygriddb/core";
+import { AppError, type EngineCatalog } from "@tableurdb/core";
 import { readPage } from "../../data/rows.js";
 import { addColumn } from "../../data/schema-ops.js";
 import { changeStatus, loadRowScope, updateRows } from "../../services/rows.js";

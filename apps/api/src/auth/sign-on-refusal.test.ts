@@ -1,4 +1,4 @@
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { SamlStatusError } from "@node-saml/node-saml";
 import * as oidc from "openid-client";
 import { describe, expect, it } from "vitest";

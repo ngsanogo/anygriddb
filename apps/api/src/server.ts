@@ -3,14 +3,14 @@ import { registerActingRequests } from "./acting-requests.js";
 import { budgetFor } from "./read-budget.js";
 import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
-import { migrationNames, type Database } from "@anygriddb/db";
+import { migrationNames, type Database } from "@tableurdb/db";
 import {
   AppError,
   ERRORS,
   limitIn,
   mapTileOrigin,
   ceilingOf,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { TRPCError } from "@trpc/server";
 import { fastifyTRPCPlugin } from "@trpc/server/adapters/fastify";
 import {
@@ -154,7 +154,7 @@ export async function createApp(deps: {
       { address },
       why === "unsaid"
         ? "a request in clear from a declared proxy's address did not say it was asked over HTTPS: it was redirected. If it is your proxy's, have it send `X-Forwarded-Proto: https` (docs/operations.md, Behind a reverse proxy)."
-        : "a proxy forwarded in clear from an address ANYGRIDDB_TRUSTED_PROXIES does not hold, or a public one: it was redirected. Declare that address if it is your proxy's (docs/operations.md, Behind a reverse proxy).",
+        : "a proxy forwarded in clear from an address TABLEURDB_TRUSTED_PROXIES does not hold, or a public one: it was redirected. Declare that address if it is your proxy's (docs/operations.md, Behind a reverse proxy).",
     );
   };
   const app = Fastify({
@@ -242,7 +242,7 @@ export async function createApp(deps: {
   };
   if (sources.allowPlaintext) {
     app.log.warn(
-      "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only.",
+      "TABLEURDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only.",
     );
   }
   // Reads of exposed tables open one pool per source, closed with the app.
@@ -489,7 +489,7 @@ export async function createApp(deps: {
           .type("application/x-x509-ca-cert")
           .header(
             "Content-Disposition",
-            'attachment; filename="anygriddb-authority.crt"',
+            'attachment; filename="tableurdb-authority.crt"',
           )
           .send(authority.cert);
       },

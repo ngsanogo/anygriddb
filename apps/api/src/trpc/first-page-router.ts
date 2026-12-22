@@ -13,7 +13,7 @@
  * part that fails fails the whole answer: the page then asks each of its
  * reads itself, and each tells its own failure.
  */
-import { firstPageInputSchema, mayRead } from "@anygriddb/core";
+import { firstPageInputSchema, mayRead } from "@tableurdb/core";
 import { sessionRouter } from "./auth-router.js";
 import { catalogRouter } from "./catalog-router.js";
 import { dashboardsRouter } from "./dashboards-router.js";

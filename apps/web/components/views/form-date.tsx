@@ -1,4 +1,4 @@
-import { DatePicker } from "@anygriddb/ui";
+import { DatePicker } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useRef, useState, type FocusEvent } from "react";
 import {

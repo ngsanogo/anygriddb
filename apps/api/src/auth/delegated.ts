@@ -10,7 +10,7 @@ import {
   type Permission,
   PERMISSIONS,
   rolePermissions,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { sql, type ExpressionBuilder } from "kysely";
 
 /** The SHA-256 of a secret, as the table keeps it: never the secret. */

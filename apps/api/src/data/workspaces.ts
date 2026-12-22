@@ -3,8 +3,8 @@
  * on a base: a base is still reached only by an attribution. A team is a
  * group of one workspace, given a role on a base the same way as any group.
  */
-import { AppError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { liveAttribution } from "./attributions.js";
 import { type AuditTx, withAudit } from "./audit-context.js";

@@ -28,7 +28,7 @@ import {
   roleGrants,
   trashPurgeJobInputSchema,
   takingOut,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   type Declaration,
   demand,
@@ -36,7 +36,7 @@ import {
   holds,
 } from "./access/declaration.js";
 import { isAdminOf, loadInstanceFlags } from "./auth/instance-roles.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import type { AuditTx } from "./data/audit-context.js";
@@ -224,7 +224,7 @@ const importErrorSchema = z.object({
 /**
  * Where an import stands (ADR 0149): whether it can be taken up again,
  * the columns it made, and the lines done of one that only adds rows to
- * AnyGridDB's table.
+ * TableurDB's table.
  */
 const importCheckpointSchema = z.object({
   resumable: z.boolean(),
@@ -259,7 +259,7 @@ const runImport =
     if (saved && !saved.success) throw new AppError("job_not_retryable");
     // By key, it is taken up from its start: each line finds its row,
     // until a line with no key adds one. One that only adds rows says, in
-    // each batch, the lines it kept, but only in AnyGridDB's own database.
+    // each batch, the lines it kept, but only in TableurDB's own database.
     const keyed = importKeyed(input.mapping, input.upsertSource);
     const byLine = !keyed && table.storage !== "external";
     const resumable = (saved?.data.resumable ?? true) && (byLine || keyed);

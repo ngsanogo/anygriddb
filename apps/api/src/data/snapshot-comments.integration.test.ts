@@ -5,8 +5,8 @@
  * none, and a file from elsewhere could not bring any.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import { madeNames } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { madeNames } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtemp } from "node:fs/promises";
@@ -91,7 +91,7 @@ describe("the comments of a base's rows in its copies", () => {
     const created = await createTestDatabase("snapshot_comments");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     [owner, ada, bob] = (
       await db
         .insertInto("users")

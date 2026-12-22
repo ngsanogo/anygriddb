@@ -4,8 +4,8 @@
  * so every page of every table does not write an event. At most one event
  * per person and table in an hour.
  */
-import { ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { actingUserId } from "./acting-context.js";
 import { liveTable } from "./live.js";

@@ -7,7 +7,7 @@ import { journeysDatabaseUrl } from "./database-url";
 /**
  * The journeys' PostgreSQL as the cluster's own first role. A journey
  * that plays a client's administrator (a role and a database of the
- * client's) signs in as it: AnyGridDB's role may create neither role nor
+ * client's) signs in as it: TableurDB's role may create neither role nor
  * anything in a database it does not own (ADR 0003).
  */
 export function clusterUrl(): string {

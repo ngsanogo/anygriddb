@@ -3,7 +3,7 @@
  * Save proves discovery / certificate shape (ADR 0053).
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
@@ -100,7 +100,7 @@ describe("operator OIDC and SAML", () => {
   it("stores OIDC with a sealed secret and derives the redirect", async () => {
     const saved = await admin.call().admin.oidc.update({
       issuer: "https://idp.example.org/",
-      clientId: "anygriddb",
+      clientId: "tableurdb",
       clientSecret: "super-secret",
     });
     expect(saved.configured).toBe(true);
@@ -147,7 +147,7 @@ describe("operator OIDC and SAML", () => {
       await errorCode(
         admin.call().admin.oidc.update({
           issuer: "http://idp.example.org/",
-          clientId: "anygriddb",
+          clientId: "tableurdb",
           clientSecret: "super-secret",
         }),
       ),
@@ -156,7 +156,7 @@ describe("operator OIDC and SAML", () => {
       await errorCode(
         admin.call().admin.oidc.update({
           issuer: "https://idp.example.org/",
-          clientId: "anygriddb",
+          clientId: "tableurdb",
         }),
       ),
     ).toBe("invalid_oidc");
@@ -191,7 +191,7 @@ describe("operator OIDC and SAML", () => {
     ).toBe("sso_required");
     await admin.call().admin.oidc.update({
       issuer: "https://idp.example.org/",
-      clientId: "anygriddb",
+      clientId: "tableurdb",
       clientSecret: "super-secret",
     });
     const settings = await admin.call().admin.updateSettings({ ssoOnly: true });
@@ -234,7 +234,7 @@ describe("operator OIDC and SAML", () => {
         await errorCode(
           admin.call().admin.oidc.update({
             issuer: "https://idp.example.org/",
-            clientId: "anygriddb",
+            clientId: "tableurdb",
             clientSecret: "super-secret",
           }),
         ),

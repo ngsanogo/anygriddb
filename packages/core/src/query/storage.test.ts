@@ -60,14 +60,14 @@ const client = (
 });
 
 describe("where a table's rows are read", () => {
-  it("reads a client's table live in its own database, a copy in AnyGridDB's", () => {
-    expect(storeOf(native)).toBe("anygriddb");
+  it("reads a client's table live in its own database, a copy in TableurDB's", () => {
+    expect(storeOf(native)).toBe("tableurdb");
     expect(storeOf(client())).toBe("source:src1");
     expect(storeOf(client({ sourceId: "src2" }))).toBe("source:src2");
-    expect(storeOf(client({ synced: true }))).toBe("anygriddb");
+    expect(storeOf(client({ synced: true }))).toBe("tableurdb");
   });
 
-  it("joins the fields AnyGridDB added to a client's table on its key", () => {
+  it("joins the fields TableurDB added to a client's table on its key", () => {
     const side = { schema: "ag", name: "orders_side" };
     const columns = [
       column("a", {}),
@@ -135,7 +135,7 @@ describe("a column as a read takes it", () => {
         ).toBe(`null:${kind}`);
       }
     }
-    // On PostgreSQL, AnyGridDB's own engine, a null of the field's type.
+    // On PostgreSQL, TableurDB's own engine, a null of the field's type.
     expect(columnSql("r", column("f", { missing: true }, "number"))).toBe(
       "null::numeric",
     );
@@ -144,7 +144,7 @@ describe("a column as a read takes it", () => {
     ).toBe("null::text[]");
   });
 
-  it("reads AnyGridDB's own column by its name, a document as its text", () => {
+  it("reads TableurDB's own column by its name, a document as its text", () => {
     expect(columnSql("r", column("title"))).toBe(`r."title"`);
     expect(columnSql("r", column("data", undefined, "json"))).toBe(
       `r."data"::text`,
@@ -153,7 +153,7 @@ describe("a column as a read takes it", () => {
 });
 
 describe("how a row is named and ordered", () => {
-  it("joins links on AnyGridDB's id, or a client table's one key", () => {
+  it("joins links on TableurDB's id, or a client table's one key", () => {
     expect(keySql(native, "r")).toBe(`r."id"`);
     expect(keySql(client(), "r")).toBe(`r."code"`);
     for (const key of [[], ["a", "b"]]) {
@@ -176,7 +176,7 @@ describe("how a row is named and ordered", () => {
     expect(keyColumns(native, "r")).toEqual([]);
   });
 
-  it("gives a row's id by AnyGridDB's uuid, a copy's kept id, the key, or the content", () => {
+  it("gives a row's id by TableurDB's uuid, a copy's kept id, the key, or the content", () => {
     expect(idSql(native, "r")).toBe(`r."id"`);
     expect(idSql(client({ synced: true }), "r")).toBe(`r."ag_id"`);
     expect(idSql(client(), "r")).toBe(
@@ -248,7 +248,7 @@ describe("how a row is named and ordered", () => {
     }
   });
 
-  it("orders rows by AnyGridDB's sequence, the key, or the row's id", () => {
+  it("orders rows by TableurDB's sequence, the key, or the row's id", () => {
     expect(stableOrderSql(native, "r")).toEqual([`r."ag_seq"`]);
     expect(stableOrderSql(client({ key: ["a", "b"] }), "r")).toEqual([
       `r."a"`,

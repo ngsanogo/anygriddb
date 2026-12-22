@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const script = join(root, "scripts", "release-archive.sh");
-const image = `ghcr.io/ngsanogo/anygriddb:9.9.9@sha256:${"a".repeat(64)}`;
+const image = `ghcr.io/tableurdb/tableurdb:9.9.9@sha256:${"a".repeat(64)}`;
 
 /** The Compose files that are not an operator's. */
 const NOT_INSTALLED = new Set([
@@ -32,12 +32,12 @@ describe("the archive of a release", () => {
     dir = await mkdtemp(join(tmpdir(), "ag-archive-"));
     const bytes = execFileSync(script, [image], { maxBuffer: 16 * 1024 ** 2 });
     execFileSync("tar", ["-xz", "-C", dir], { input: bytes });
-    install = join(dir, "anygriddb");
+    install = join(dir, "tableurdb");
   });
   after(() => rm(dir, { recursive: true, force: true }));
 
   it("unpacks into one folder, laid out as the repository is", async () => {
-    assert.deepEqual(await readdir(dir), ["anygriddb"]);
+    assert.deepEqual(await readdir(dir), ["tableurdb"]);
     assert.deepEqual((await readdir(install)).sort(), [
       "LICENSE",
       "docker",
@@ -59,7 +59,7 @@ describe("the archive of a release", () => {
     for (const file of await readdir(join(install, "docker"))) {
       const text = await read("docker", file);
       assert.doesNotMatch(text, /^ +build:/m, file);
-      assert.doesNotMatch(text, /image: anygriddb:/, file);
+      assert.doesNotMatch(text, /image: tableurdb:/, file);
     }
     for (const file of ["compose.yml", "compose.managed.yml"]) {
       const text = await read("docker", file);

@@ -9,7 +9,7 @@
  * Over TLS the port speaks HTTP/2 to whoever offers it, and HTTP/1.1 to
  * the rest: a socket, a script, a proxy (ADR 0196).
  */
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 import {
   constants,
   createSecureServer,

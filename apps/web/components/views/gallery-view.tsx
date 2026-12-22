@@ -7,7 +7,7 @@ import { attachmentList } from "../../lib/format";
 import type { RowItem } from "../../lib/types";
 import { cardsOf } from "./gallery-lines";
 import { useTable } from "../table/table-context";
-import { cn, DragHandle, Select } from "@anygriddb/ui";
+import { cn, DragHandle, Select } from "@tableurdb/ui";
 import { CardOpener } from "./card-opener";
 import {
   CardFields,

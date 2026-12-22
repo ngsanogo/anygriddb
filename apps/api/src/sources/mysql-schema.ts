@@ -4,7 +4,7 @@
  * their columns and keys, and what it may write. Read from
  * information_schema, which lists only what the account has rights on.
  */
-import { checkChoices, mapMysqlType, withChoices } from "@anygriddb/core";
+import { checkChoices, mapMysqlType, withChoices } from "@tableurdb/core";
 import type mysql from "mysql2/promise";
 import { connectMysql, limitedStatement, mysqlSourceError } from "./mysql.js";
 import { cutTables, TABLES_READ } from "./table-scope.js";

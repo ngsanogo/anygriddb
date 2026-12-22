@@ -5,8 +5,8 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { keyRing } from "../auth/key-ring.js";
-import { AppError, setLinksInputSchema } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, setLinksInputSchema } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";

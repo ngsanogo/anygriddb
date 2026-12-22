@@ -1,6 +1,6 @@
-import { ownValue } from "@anygriddb/core";
-import type { RowEvent } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { ownValue } from "@tableurdb/core";
+import type { RowEvent } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { isLinkMarker } from "../data/row-links.js";
 

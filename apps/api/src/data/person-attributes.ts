@@ -17,8 +17,8 @@ import {
   type ScimEnterprise,
   type ScimEnterpriseField,
   ownValue,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { sqlArray } from "../auth/delegated.js";

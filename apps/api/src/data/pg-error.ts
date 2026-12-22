@@ -1,5 +1,5 @@
-import { AppError, indexName, type EngineTable } from "@anygriddb/core";
-import { DatabaseUnreachable } from "@anygriddb/db";
+import { AppError, indexName, type EngineTable } from "@tableurdb/core";
+import { DatabaseUnreachable } from "@tableurdb/db";
 
 /**
  * A foreign key refused the change: `23503`, or `23001` from PostgreSQL 18
@@ -69,7 +69,7 @@ export function valueTaken(table: EngineTable, error: unknown): unknown {
 }
 
 /**
- * What AnyGridDB's own database did to a request, when a person can be
+ * What TableurDB's own database did to a request, when a person can be
  * told: it gave no connection (`database_unreachable`), or had no room
  * left on its disk to write (`database_full`, SQLSTATE 53100). Either way
  * nothing was done. What the driver said rides along as its cause, for

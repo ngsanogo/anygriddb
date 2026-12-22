@@ -3,7 +3,7 @@
  * rule: what the rule keeps from them, a filter does not find and a page
  * does not give, as on a field of the client's own.
  */
-import type { EngineCatalog, FilterGroup } from "@anygriddb/core";
+import type { EngineCatalog, FilterGroup } from "@tableurdb/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
 import { readerEngine } from "../data/acl.js";

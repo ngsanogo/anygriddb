@@ -8,7 +8,7 @@ import {
   isDecimalString,
   type Locale,
   type NumberFormat,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { CatalogColumn } from "./types";
 
 // A cell's own text is written as everywhere else: the messages an
@@ -24,7 +24,7 @@ export {
   type LinkValue,
   type NumberFormat,
   peopleNames,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 
 /**
  * The tag dates and numbers are written in, for the language the app is

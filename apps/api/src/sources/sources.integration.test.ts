@@ -9,8 +9,8 @@ import { removeTable } from "../data/tables.js";
 import { addComment, countComments } from "../data/comments.js";
 import { randomBytes } from "node:crypto";
 import { isIP } from "node:net";
-import { AppError, buildReadRows, homePhysicalName } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, buildReadRows, homePhysicalName } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import {
   GenericContainer,
@@ -99,7 +99,7 @@ describe("PostgreSQL sources", () => {
       "erp",
       "-c",
       [
-        "create role anygriddb login password 'readerpass'",
+        "create role tableurdb login password 'readerpass'",
         "create type invoice_status as enum ('draft', 'sent', 'paid')",
         "create domain cents as bigint check (value >= 0)",
         "create table customers (id serial primary key, name varchar(120) not null, tags text[])",
@@ -112,8 +112,8 @@ describe("PostgreSQL sources", () => {
         "create table events (id int primary key, kind text not null)",
         "insert into events select g, case when g % 2 = 0 then 'even' else 'odd' end from generate_series(1, 20000) g",
         "analyze events",
-        "grant select on customers, invoices, unpaid, events to anygriddb",
-        "grant update (status) on invoices to anygriddb",
+        "grant select on customers, invoices, unpaid, events to tableurdb",
+        "grant update (status) on invoices to tableurdb",
       ].join("; "),
     ]);
     expect(created.exitCode).toBe(0);
@@ -145,7 +145,7 @@ describe("PostgreSQL sources", () => {
     host: "localhost",
     port,
     database: "erp",
-    username: "anygriddb",
+    username: "tableurdb",
     password: "readerpass",
     tlsCa: certificate,
     allowPlaintext: false,
@@ -400,7 +400,7 @@ describe("PostgreSQL sources", () => {
     );
     // A computed number reads canonical, the same on every engine.
     expect(computed.rows[0]?.double).toBe("14.5");
-    // Text read as dates needs no function of AnyGridDB's on the client.
+    // Text read as dates needs no function of TableurDB's on the client.
     await addColumn(db, admin, invoicesId, {
       label: "Text dates",
       fieldType: "formula",
@@ -416,7 +416,7 @@ describe("PostgreSQL sources", () => {
     expect(dated.rows[0]?.text_dates).toBe("1||90|-1|0");
 
     // Without a side schema, a field that stores something is kept in
-    // AnyGridDB's database (ADR 0046); one no table can keep is refused.
+    // TableurDB's database (ADR 0046); one no table can keep is refused.
     const note = await addColumn(db, admin, invoicesId, {
       label: "Note",
       fieldType: "text",
@@ -564,10 +564,10 @@ describe("PostgreSQL sources", () => {
       }),
     ).toThrow(expect.objectContaining({ code: "control_plane_filter" }));
     // A field of a client's table is copied beside it: the copy is one
-    // of AnyGridDB's own fields, and holds what the field held, a
-    // client's field or one of AnyGridDB's. The copy was made and its
+    // of TableurDB's own fields, and holds what the field held, a
+    // client's field or one of TableurDB's. The copy was made and its
     // filling refused as "Invalid row id": a client's rows go by the
-    // client's key, and were written as rows of AnyGridDB's own.
+    // client's key, and were written as rows of TableurDB's own.
     const amountCopy = await duplicateColumn(db, admin, table, "amount");
     expect(amountCopy.skipped).toBe(0);
     const noteCopy = await duplicateColumn(db, admin, table, note.name);
@@ -581,7 +581,7 @@ describe("PostgreSQL sources", () => {
     expect(copied.rows[0]?.[amountCopy.name]).toEqual(copied.rows[0]?.amount);
     expect(copied.rows[0]?.[noteCopy.name]).toBe("Paid");
     // A client's table is not copied whole: its rows stay the client's,
-    // and one AnyGridDB made there keeps its links in the client's
+    // and one TableurDB made there keeps its links in the client's
     // columns. Refused before anything is made.
     const tablesBefore = await db
       .selectFrom("dataTables")
@@ -722,7 +722,7 @@ describe("PostgreSQL sources", () => {
     const dba = (statement: string) =>
       server?.exec(["psql", "-U", "postgres", "-d", "erp", "-c", statement]);
     await dba(
-      "create table tickets (id serial primary key, title text not null, state text); insert into tickets (title, state) values ('Printer', 'open'); grant select on tickets to anygriddb",
+      "create table tickets (id serial primary key, title text not null, state text); insert into tickets (title, state) values ('Printer', 'open'); grant select on tickets to tableurdb",
     );
     const source = await createSource(deps, admin, {
       name: "Tickets",
@@ -782,7 +782,7 @@ describe("PostgreSQL sources", () => {
     const dba = (statement: string) =>
       server?.exec(["psql", "-U", "postgres", "-d", "erp", "-c", statement]);
     await dba(
-      "create table flags (a boolean not null, b boolean not null, primary key (a, b)); grant select on flags to anygriddb",
+      "create table flags (a boolean not null, b boolean not null, primary key (a, b)); grant select on flags to tableurdb",
     );
     const source = await createSource(deps, admin, {
       name: "Flags",
@@ -860,7 +860,7 @@ describe("PostgreSQL sources", () => {
         "-d",
         "erp",
         "-c",
-        `alter role anygriddb password '${password}'`,
+        `alter role tableurdb password '${password}'`,
       ]);
     await rotate("rotated-pass");
     try {
@@ -1074,7 +1074,7 @@ describe("PostgreSQL sources", () => {
       "-d",
       "erp",
       "-c",
-      "grant create on database erp to anygriddb",
+      "grant create on database erp to tableurdb",
     ]);
     expect(granted?.exitCode).toBe(0);
     const deps = { db, key, settings };
@@ -1115,7 +1115,7 @@ describe("PostgreSQL sources", () => {
       [
         "create table postings (id int primary key, note text not null)",
         "insert into postings select g, 'line ' || g from generate_series(1, 2500) g",
-        "grant select on postings to anygriddb",
+        "grant select on postings to tableurdb",
       ].join("; "),
     );
     const source = await createSource(deps, admin, {
@@ -1207,7 +1207,7 @@ describe("PostgreSQL sources", () => {
     const deps = { db, key, settings };
     pools ??= new SourcePools({ db, key, settings, log: () => undefined });
     setSourcePools(pools);
-    await onClient(...statements, `grant select on ${name} to anygriddb`);
+    await onClient(...statements, `grant select on ${name} to tableurdb`);
     const source = await createSource(deps, admin, {
       name,
       ...connection(),

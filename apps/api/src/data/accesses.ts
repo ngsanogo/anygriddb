@@ -8,8 +8,8 @@
  * the decision reads that at each use; this page says it, and the trails
  * say why (an account disabled, a role taken away, a base in the trash).
  */
-import { type AdminListSort, AppError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { type AdminListSort, AppError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { revokeAdminToken } from "../auth/admin-tokens.js";
 import { isAdminOf } from "../auth/instance-roles.js";

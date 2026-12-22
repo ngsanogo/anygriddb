@@ -12,10 +12,10 @@ describe("BrandMark", () => {
 
   it("exposes a title when labelled", () => {
     const html = renderToStaticMarkup(
-      createElement(BrandMark, { title: "AnyGridDB" }),
+      createElement(BrandMark, { title: "TableurDB" }),
     );
-    expect(html).toContain("<title>AnyGridDB</title>");
-    expect(html).toContain('aria-label="AnyGridDB"');
+    expect(html).toContain("<title>TableurDB</title>");
+    expect(html).toContain('aria-label="TableurDB"');
     expect(html).not.toContain("aria-hidden");
   });
 });

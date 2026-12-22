@@ -6,8 +6,8 @@
  * no rule keeps changes it, and the rule then reads the new definition.
  */
 import { tmpdir } from "node:os";
-import type { Permission } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { Permission } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAudit } from "../data/audit-context.js";
 import { DiskStore } from "../files/index.js";

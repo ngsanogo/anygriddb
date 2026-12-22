@@ -1,4 +1,4 @@
-import { DEFAULT_HISTOGRAM_BINS, MAX_CHART_CATEGORIES } from "@anygriddb/core";
+import { DEFAULT_HISTOGRAM_BINS, MAX_CHART_CATEGORIES } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn } from "../../lib/types";
 import {

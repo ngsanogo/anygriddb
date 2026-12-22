@@ -43,12 +43,12 @@ export type PhysicalColumn = {
   /** The source's time zone: a date and time without one is read in it. */
   zone: string;
   /**
-   * A field AnyGridDB added (ADR 0032): stored in the table's side table,
+   * A field TableurDB added (ADR 0032): stored in the table's side table,
    * in the side schema of the client's database, not in the client's.
    */
   side?: boolean;
   /**
-   * A field AnyGridDB added with no side schema (ADR 0046): values live
+   * A field TableurDB added with no side schema (ADR 0046): values live
    * in the control plane and are merged after the client read.
    */
   controlPlane?: boolean;
@@ -60,7 +60,7 @@ export type PhysicalColumn = {
 };
 
 /**
- * Where a table's rows live (ADR 0002): a physical table in AnyGridDB's
+ * Where a table's rows live (ADR 0002): a physical table in TableurDB's
  * database, or a table or view in a client's database.
  */
 type TableStorage = "native" | "external";
@@ -79,16 +79,16 @@ export type ExternalRelation = {
    * names a row without a key: never shown.
    */
   contentSecret?: string;
-  /** The side table of the fields AnyGridDB added, keyed like this one. */
+  /** The side table of the fields TableurDB added, keyed like this one. */
   side?: { schema: string; name: string };
   /**
-   * Read from its copy in AnyGridDB's database (ADR 0034): `schema` and
+   * Read from its copy in TableurDB's database (ADR 0034): `schema` and
    * `name` are the copy's, `dialect` PostgreSQL, and a row's id is the one
    * the client's table gave it, kept in `ag_id`.
    */
   synced?: boolean;
   /**
-   * SQL Server's Change Tracking watches it (ADR 0031): AnyGridDB's own
+   * SQL Server's Change Tracking watches it (ADR 0031): TableurDB's own
    * writes leave their mark there, so a check tells only the others'.
    */
   tracked?: boolean;
@@ -110,7 +110,7 @@ export type EngineTable = {
   states?: readonly string[];
   /**
    * The version of the server that reads the rows (`16.4` is `[16, 4]`):
-   * the client's for a table read live, AnyGridDB's otherwise. Unknown
+   * the client's for a table read live, TableurDB's otherwise. Unknown
    * when absent, and then taken as recent enough.
    */
   serverVersion?: readonly number[];

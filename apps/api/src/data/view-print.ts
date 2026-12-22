@@ -1,7 +1,7 @@
 /**
  * A view printed (ADR 0153): its rows whole, read once, as its reader may
  * read them, with the totals its footer shows over the same rows. On
- * AnyGridDB's own database the count, the rows and the totals are read in
+ * TableurDB's own database the count, the rows and the totals are read in
  * one snapshot; a client's database, one statement after another. A view
  * past `print.rows` is refused whole: a print short of its last rows would
  * read as whole.
@@ -16,8 +16,8 @@ import {
   type PageSettings,
   type RowSort,
   viewConfigForReader,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { enrichAttachments } from "../attachments.js";
 import { readAll } from "./data-ops.js";
 import type { ReadBudget } from "../read-budget.js";

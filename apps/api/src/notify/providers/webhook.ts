@@ -1,4 +1,4 @@
-import { webhookConfigSchema, webhookSecretsSchema } from "@anygriddb/core";
+import { webhookConfigSchema, webhookSecretsSchema } from "@tableurdb/core";
 import { formerSignature, signedHeaders } from "../../outbound/index.js";
 import type { Outbound, OutboundResponse } from "../outbound.js";
 

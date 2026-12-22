@@ -1,5 +1,5 @@
-import { ownValue } from "@anygriddb/core";
-import type { CircuitDefinition } from "@anygriddb/core";
+import { ownValue } from "@tableurdb/core";
+import type { CircuitDefinition } from "@tableurdb/core";
 
 export type DraftState = CircuitDefinition["states"][number];
 export type DraftStep = CircuitDefinition["steps"][number];

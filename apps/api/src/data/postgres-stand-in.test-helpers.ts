@@ -6,7 +6,7 @@
  * end or leave unanswered.
  */
 import { createServer, type Socket } from "node:net";
-import { createDb, type Database } from "@anygriddb/db";
+import { createDb, type Database } from "@tableurdb/db";
 import { vi } from "vitest";
 
 /** What the server does with a statement. */

@@ -5,7 +5,7 @@ import {
   type AutomationStep,
   type AutomationTrigger,
   type FilterGroup,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 
 /** A part of an automation that can still be missing. */
 export type AutomationPart =

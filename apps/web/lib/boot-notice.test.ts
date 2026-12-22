@@ -1,4 +1,4 @@
-import { LOCALES, type Locale } from "@anygriddb/core";
+import { LOCALES, type Locale } from "@tableurdb/core";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";

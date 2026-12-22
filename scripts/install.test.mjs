@@ -26,7 +26,7 @@ async function prepared(env) {
   await writeFile(join(dir, "compose.secrets.yml"), "services: {}\n");
   await writeFile(
     join(dir, ".env.example"),
-    "POSTGRES_USER=anygriddb\nPOSTGRES_PASSWORD=\nPOSTGRES_DB=anygriddb\nAUTH_ENCRYPTION_KEY=\n",
+    "POSTGRES_USER=tableurdb\nPOSTGRES_PASSWORD=\nPOSTGRES_DB=tableurdb\nAUTH_ENCRYPTION_KEY=\n",
   );
   if (env !== undefined) await writeFile(join(dir, ".env"), env);
   return dir;

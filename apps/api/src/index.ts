@@ -4,7 +4,7 @@ import {
   MigrationFailed,
   PostgresTooOld,
   UpgradeRefused,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import {
   databaseOwnerIsSuperuser,
   databaseRoleIsSuperuser,
@@ -151,15 +151,15 @@ if (listedAdmins.listed > 0) {
 // An earlier stack's role still works: told, and left to the operator.
 if (await databaseRoleIsSuperuser(db)) {
   console.warn(
-    "AnyGridDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server: docs/operations.md, A stack made before the role was limited.",
+    "TableurDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server: docs/operations.md, A stack made before the role was limited.",
   );
 } else if (await databaseOwnerIsSuperuser(db)) {
   console.warn(
-    "The role that owns AnyGridDB's tables in PostgreSQL is a superuser, as a volume made before the role was limited keeps it. It works, but a fault in a function it owns would then reach the whole server: docs/operations.md, A stack made before the role was limited.",
+    "The role that owns TableurDB's tables in PostgreSQL is a superuser, as a volume made before the role was limited keeps it. It works, but a fault in a function it owns would then reach the whole server: docs/operations.md, A stack made before the role was limited.",
   );
 } else if (ownsTables) {
   console.warn(
-    "AnyGridDB signs in to PostgreSQL as the role that owns its tables. It works, but that account could rewrite the change trail and signed rows. The operations guide says how to give the application a role of its own.",
+    "TableurDB signs in to PostgreSQL as the role that owns its tables. It works, but that account could rewrite the change trail and signed rows. The operations guide says how to give the application a role of its own.",
   );
 }
 // A folder that cannot be written stops the start: better than failing
@@ -171,13 +171,13 @@ if (files.driver === "disk") {
   await files.check().catch((error: unknown) => {
     const { code } = loggedError(error);
     refuseStart(
-      `The folder STORAGE_PATH names cannot be written${code ? ` (${code})` : ""}: give the account AnyGridDB runs as the right to write there, or room, or name another folder.`,
+      `The folder STORAGE_PATH names cannot be written${code ? ` (${code})` : ""}: give the account TableurDB runs as the right to write there, or room, or name another folder.`,
     );
   });
 }
 
 // Realtime goes through PostgreSQL: the required stack is PostgreSQL and
-// AnyGridDB (ADR 0009).
+// TableurDB (ADR 0009).
 const bus = new PgBus(pool, env.DATABASE_URL, (error, message) => {
   console.error(message, loggedError(error));
   processLog.rememberFailure(message, error);
@@ -216,7 +216,7 @@ if (tls.authority) {
       names: tls.authority.names,
       download: `${env.PUBLIC_URL}/tls/authority.crt`,
     },
-    "TLS: the instance's own authority signs the certificate. Install it once on each workstation, after checking its SHA-256 fingerprint, and browsers trust AnyGridDB without a warning.",
+    "TLS: the instance's own authority signs the certificate. Install it once on each workstation, after checking its SHA-256 fingerprint, and browsers trust TableurDB without a warning.",
   );
 }
 if (
@@ -230,7 +230,7 @@ if (
 if (env.PROXY_ALLOW_PLAINTEXT) {
   app.log.warn(
     { proxies: env.TRUSTED_PROXIES },
-    "ANYGRIDDB_PROXY_ALLOW_PLAINTEXT is on: the proxies named may forward in clear, and whoever reads the network between them and this instance reads passwords and rows. Keep them on this machine or on the stack's own network.",
+    "TABLEURDB_PROXY_ALLOW_PLAINTEXT is on: the proxies named may forward in clear, and whoever reads the network between them and this instance reads passwords and rows. Keep them on this machine or on the stack's own network.",
   );
 }
 if (!passkeysEligible(env.PUBLIC_URL)) {
@@ -244,7 +244,7 @@ if (!passkeysEligible(env.PUBLIC_URL)) {
 if (!(await hasAccounts(db))) {
   // The command prints the token; this line never does.
   app.log.info(
-    "No account yet. The first one administers the instance and takes a token: run `anygriddb install-token` where the instance runs.",
+    "No account yet. The first one administers the instance and takes a token: run `tableurdb install-token` where the instance runs.",
   );
 }
 if (files.driver === "s3") {
@@ -282,7 +282,7 @@ if (ownsTables) {
     .then((indexed) => {
       if (indexed) return;
       app.log.warn(
-        "a trail lacks the index its copy to the collectors is read by: run `anygriddb database indexes` as the tables' owner (under Compose: docker compose run --rm indexes)",
+        "a trail lacks the index its copy to the collectors is read by: run `tableurdb database indexes` as the tables' owner (under Compose: docker compose run --rm indexes)",
       );
     })
     .catch((error: unknown) => {
@@ -293,7 +293,7 @@ if (ownsTables) {
       if (missing === 0) return;
       app.log.warn(
         { missing },
-        "file fields lack their index: run `anygriddb database indexes` as the tables' owner (under Compose: docker compose run --rm indexes)",
+        "file fields lack their index: run `tableurdb database indexes` as the tables' owner (under Compose: docker compose run --rm indexes)",
       );
     })
     .catch((error: unknown) => {
@@ -304,7 +304,7 @@ if (ownsTables) {
       if (waiting === 0) return;
       app.log.warn(
         { waiting },
-        "views of large tables are sorted without the index they are read by: run `anygriddb database indexes` as the tables' owner (under Compose: docker compose run --rm indexes)",
+        "views of large tables are sorted without the index they are read by: run `tableurdb database indexes` as the tables' owner (under Compose: docker compose run --rm indexes)",
       );
     })
     .catch((error: unknown) => {

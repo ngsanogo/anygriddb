@@ -8,7 +8,7 @@ import { fakeSmtp, mailHolding } from "../mail.test-helpers.js";
 import { queuedMailOf } from "../notify/person-mail.test-helpers.js";
 import { randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import {
   afterAll,
@@ -51,7 +51,7 @@ const suffix = randomBytes(6).toString("hex");
 const OIDC_ISSUER = `http://idp-${suffix}.test`;
 const MOVED_ISSUER = `http://idp-moved-${suffix}.test`;
 const SAML_ISSUER = `https://saml-idp-${suffix}.example.org`;
-const CLIENT = "anygriddb";
+const CLIENT = "tableurdb";
 const APP = "http://localhost:4000";
 const ACS = `${APP}/auth/saml/acs`;
 const SP = `urn:grid:${suffix}`;

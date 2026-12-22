@@ -12,8 +12,8 @@ import {
   toCalendarDate,
   toZoned,
   type DateValue,
-} from "@anygriddb/ui";
-import type { DateFormat, Locale } from "@anygriddb/core";
+} from "@tableurdb/ui";
+import type { DateFormat, Locale } from "@tableurdb/core";
 import type { CatalogColumn } from "./types";
 import { intlLocale } from "./format";
 

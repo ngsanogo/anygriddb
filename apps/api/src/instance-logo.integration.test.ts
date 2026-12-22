@@ -5,7 +5,7 @@
  */
 import { giveInstanceRole } from "./auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "./auth/key-ring.js";
@@ -261,7 +261,7 @@ describe("the instance's name, logo and mail", () => {
     expect(note).toBeGreaterThan(0);
     expect(link).toBeGreaterThan(note);
     expect(signature).toBeGreaterThan(link);
-    expect(invitation).not.toContain("AnyGridDB");
+    expect(invitation).not.toContain("TableurDB");
 
     // A sender name of its own takes the place of the instance's name.
     await admin.call().admin.updateSettings({ mailSenderName: "Support" });

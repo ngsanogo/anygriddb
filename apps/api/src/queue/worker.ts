@@ -18,7 +18,7 @@ import {
   KEEP_ALIVE,
   POOL_WAIT_MS,
   SESSION_OPTIONS,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import pg from "pg";
 
 export type QueueLog = {
@@ -235,7 +235,7 @@ export async function startQueue(options: {
   // statement and lock ceilings as the request pool (packages/db client).
   const pool = openQueuePool(options.connectionString, {
     max: total + options.groups.length + 2,
-    application_name: "anygriddb-worker",
+    application_name: "tableurdb-worker",
     options: `${SESSION_OPTIONS} -c idle_in_transaction_session_timeout=60s`,
     statement_timeout: 60_000,
     lock_timeout: 15_000,

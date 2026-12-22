@@ -8,7 +8,7 @@ const css = readFileSync(
   "utf8",
 );
 
-/** The `--ag-*` hex tokens of one theme block of `styles.css`. */
+/** The `--tdb-*` hex tokens of one theme block of `styles.css`. */
 function tokens(selector: string): Record<string, string> {
   const start = css.indexOf(`${selector} {`);
   const end = css.indexOf("}", start);
@@ -16,7 +16,7 @@ function tokens(selector: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [, name, hex] of css
     .slice(start, end)
-    .matchAll(/--ag-([a-z0-9-]+):\s*(#[0-9a-f]{6})/g)) {
+    .matchAll(/--tdb-([a-z0-9-]+):\s*(#[0-9a-f]{6})/g)) {
     if (name && hex) out[name] = hex;
   }
   return out;

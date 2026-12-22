@@ -11,8 +11,8 @@ import {
   LOCALES,
   localizeTemplate,
   madeNames,
-} from "@anygriddb/core";
-import type { Database, JobRow } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, JobRow } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authorTable } from "../job-runners.js";
 import { JobStoppedAfter, runJob } from "../jobs.js";
@@ -273,7 +273,7 @@ describe("jobs, trash, and authors", () => {
 
   /** Stages a small CSV file, as the preview route does. */
   async function stageCsv(files: DiskStore, name: string): Promise<string> {
-    const folder = await mkdtemp(join(tmpdir(), "anygriddb-staging-"));
+    const folder = await mkdtemp(join(tmpdir(), "tableurdb-staging-"));
     const path = join(folder, name);
     await writeFile(path, "a\n1\n");
     return stageImport(db, files, {
@@ -294,12 +294,12 @@ describe("jobs, trash, and authors", () => {
   describe("staged uploads", () => {
     it("returns an upload to its owner only, until it is dropped or expires", async () => {
       const files = new DiskStore(
-        await mkdtemp(join(tmpdir(), "anygriddb-files-")),
+        await mkdtemp(join(tmpdir(), "tableurdb-files-")),
       );
       const id = await stageCsv(files, "a.csv");
       const staged = await loadStagedImport(db, id, owner);
       expect(staged.shape.headers).toEqual(["a"]);
-      const copy = join(await mkdtemp(join(tmpdir(), "anygriddb-copy-")), "a");
+      const copy = join(await mkdtemp(join(tmpdir(), "tableurdb-copy-")), "a");
       await copyStagedImport(db, files, staged, copy);
       expect(await readFile(copy, "utf8")).toBe("a\n1\n");
       await expect(loadStagedImport(db, id, viewer)).rejects.toThrow(
@@ -327,7 +327,7 @@ describe("jobs, trash, and authors", () => {
 
   describe("orphan files", () => {
     it("deletes old files no row names, and keeps the rest", async () => {
-      const root = await mkdtemp(join(tmpdir(), "anygriddb-files-"));
+      const root = await mkdtemp(join(tmpdir(), "tableurdb-files-"));
       const files = new DiskStore(root);
       const baseId = (await insertBase(db, owner, { name: "Files" })).id;
       const table = await insertTable(db, owner, {
@@ -458,7 +458,7 @@ describe("jobs, trash, and authors", () => {
       await expect(loadView(db, first.id)).rejects.toThrow("Unknown view");
       const deps = {
         db,
-        files: new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-"))),
+        files: new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-"))),
         log: vi.fn(),
       };
       expect(
@@ -537,7 +537,7 @@ describe("jobs, trash, and authors", () => {
         ).id;
       const deps = {
         db,
-        files: new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-"))),
+        files: new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-"))),
         log: vi.fn(),
       };
       const remark = await idOf("remark");
@@ -561,7 +561,7 @@ describe("jobs, trash, and authors", () => {
         { name: "scan", label: "Scan", fieldType: "attachment" },
       ]);
       const files = new DiskStore(
-        await mkdtemp(join(tmpdir(), "anygriddb-files-")),
+        await mkdtemp(join(tmpdir(), "tableurdb-files-")),
       );
       const stored = (filename: string) =>
         storeAttachment(db, files, {

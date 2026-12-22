@@ -2,8 +2,8 @@ import {
   OPTION_COLORS,
   type FilterGroup,
   type OptionColor,
-} from "@anygriddb/core";
-import { Button, Dialog, DialogContent, DialogFooter } from "@anygriddb/ui";
+} from "@tableurdb/core";
+import { Button, Dialog, DialogContent, DialogFooter } from "@tableurdb/ui";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useLingui } from "@lingui/react/macro";

@@ -1,10 +1,10 @@
 /**
- * A client row's history: the writes made through AnyGridDB (ADR 0007)
+ * A client row's history: the writes made through TableurDB (ADR 0007)
  * and the steps and seals of its statuses (ADR 0033), two trails read at
  * once, newest first. Its latest events only: when earlier ones exist,
  * `cut` says so, and the screen says it too.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { ReadBudget } from "../read-budget.js";
 import { HISTORY_PAGE } from "../trail-cursor.js";
 import { readStatusEvents } from "./statuses.js";

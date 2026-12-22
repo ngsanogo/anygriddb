@@ -17,8 +17,8 @@ import {
   MAX_GROUPS,
   MAX_PIVOT_COLUMNS,
   type ReadSpec,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import {
   type GroupedColumn,
   keyText,
@@ -251,7 +251,7 @@ export function pivotTable(
 /**
  * Reads a pivot table over the rows `scoped` keeps, `null` for none: the
  * lines' totals, the whole table's, the columns', then the cells. On
- * AnyGridDB's own database they are read in one snapshot, so a row
+ * TableurDB's own database they are read in one snapshot, so a row
  * written meanwhile counts in all or none; a client's database is read
  * one statement after another. With more columns than a table shows, the
  * cells are read column by column: the read is spent on the columns

@@ -10,8 +10,8 @@ import {
   isDecimalString,
   isWritableType,
   ownValue,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { assertAttachmentKeys } from "../attachments.js";
 import { readByIds, trailNumbers } from "../data/rows.js";

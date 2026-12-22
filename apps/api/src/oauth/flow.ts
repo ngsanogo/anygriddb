@@ -4,8 +4,8 @@
  * whose secret each renewal replaces: REST and MCP read it as any token.
  */
 import { randomBytes } from "node:crypto";
-import { AppError, ceilingOf } from "@anygriddb/core";
-import type { Database, Tx } from "@anygriddb/db";
+import { AppError, ceilingOf } from "@tableurdb/core";
+import type { Database, Tx } from "@tableurdb/db";
 import { sql } from "kysely";
 import { verifyPassword } from "../auth/argon2.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
@@ -56,7 +56,7 @@ export async function issueAuthorizationCode(
     throw new AppError("access_denied");
   }
 
-  const code = `ago_${randomBytes(32).toString("base64url")}`;
+  const code = `tdbo_${randomBytes(32).toString("base64url")}`;
   await db
     .insertInto("oauthAuthorizationCodes")
     .values({
@@ -138,7 +138,7 @@ async function issueTokens(
       detail: made.detail,
     },
   );
-  const refresh = `agr_${randomBytes(32).toString("base64url")}`;
+  const refresh = `tdbr_${randomBytes(32).toString("base64url")}`;
   await tx
     .insertInto("oauthRefreshTokens")
     .values({
@@ -316,7 +316,7 @@ export async function refreshAccessToken(
       .returning(["a.id", "a.endsAt"])
       .executeTakeFirst();
     if (!renewed?.endsAt) throw new AppError("invalid_input");
-    const refresh = `agr_${randomBytes(32).toString("base64url")}`;
+    const refresh = `tdbr_${randomBytes(32).toString("base64url")}`;
     await tx
       .insertInto("oauthRefreshTokens")
       .values({

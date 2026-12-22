@@ -1,4 +1,4 @@
-import type { PersonChannel, PersonEvent } from "@anygriddb/core";
+import type { PersonChannel, PersonEvent } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 
 /**

@@ -1,5 +1,5 @@
-import type { ParameterizedSql } from "@anygriddb/core";
-import { runStatement, type Database, type Tx } from "@anygriddb/db";
+import type { ParameterizedSql } from "@tableurdb/core";
+import { runStatement, type Database, type Tx } from "@tableurdb/db";
 import { sql } from "kysely";
 import {
   queueSummaryEvent,
@@ -33,7 +33,7 @@ export type AuditContext = {
   events?: { depth: number } | { summary: SummaryEvent };
 };
 
-/** Runs SQL built by `@anygriddb/core` inside an audited transaction. */
+/** Runs SQL built by `@tableurdb/core` inside an audited transaction. */
 export async function runRows(
   tx: AuditTx,
   statement: ParameterizedSql,

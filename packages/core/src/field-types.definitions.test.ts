@@ -131,7 +131,7 @@ describe("FIELD_DEFINITIONS", () => {
     }
   });
 
-  it("keeps in a side table only what AnyGridDB writes back to a client", () => {
+  it("keeps in a side table only what TableurDB writes back to a client", () => {
     for (const type of SIDE_FIELD_TYPES) {
       expect(isWritableType(type), type).toBe(true);
       expect(FIELD_SQL[type].writesToClient, type).toBe(true);

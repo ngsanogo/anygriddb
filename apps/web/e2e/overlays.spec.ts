@@ -557,7 +557,7 @@ test.describe("a narrow screen", () => {
     await open.click();
     await expect(navigation).toBeInViewport();
     await expect(
-      navigation.getByRole("link", { name: "AnyGridDB" }),
+      navigation.getByRole("link", { name: "TableurDB" }),
     ).toBeFocused();
     expect(await accessibilityViolations(page)).toEqual([]);
 
@@ -567,7 +567,7 @@ test.describe("a narrow screen", () => {
 
     // Going to another page closes it too.
     await open.click();
-    await navigation.getByRole("link", { name: "AnyGridDB" }).click();
+    await navigation.getByRole("link", { name: "TableurDB" }).click();
     await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
     await expect(navigation).not.toBeInViewport();
 
@@ -689,7 +689,7 @@ test.describe("a page whose scripts do not arrive", () => {
     page,
     browser,
   }) => {
-    const late = page.getByText("AnyGridDB is taking a while to load");
+    const late = page.getByText("TableurDB is taking a while to load");
     await page.route("**/assets/*.js", (route) => route.abort());
     await page.goto("/login");
     // Nothing at first: an app that draws in time shows no such word.
@@ -713,10 +713,10 @@ test.describe("a page whose scripts do not arrive", () => {
     await other.route("**/assets/*.js", (route) => route.abort());
     await other.goto("/login");
     await expect(
-      other.getByText("AnyGridDB met du temps à se charger"),
+      other.getByText("TableurDB met du temps à se charger"),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      other.getByText("AnyGridDB is taking a while to load"),
+      other.getByText("TableurDB is taking a while to load"),
     ).toBeHidden();
     await french.close();
   });

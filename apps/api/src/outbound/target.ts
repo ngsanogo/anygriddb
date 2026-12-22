@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { isPrivateAddress, isReservedAddress } from "../special-addresses.js";
 
 const METADATA_NAMES = new Set([

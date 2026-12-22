@@ -1,4 +1,4 @@
-import { AppError, type EngineCatalog } from "@anygriddb/core";
+import { AppError, type EngineCatalog } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { guardingLongJoins, safeTimeZone } from "./rows.js";
 

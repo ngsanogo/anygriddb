@@ -7,8 +7,8 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { roleFor } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { roleFor } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { TaskList } from "graphile-worker";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -100,7 +100,7 @@ describe("accounts by the dozen", () => {
       db,
       bus,
       env,
-      files: new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-bulk-"))),
+      files: new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-bulk-"))),
       log: () => undefined,
     });
     tasks = Object.assign(
@@ -205,7 +205,7 @@ describe("accounts by the dozen", () => {
     await runJobs(pool, tasks);
     expect(await queued()).toBe(0);
     const welcome = mailText(await smtp.next(at("grace")));
-    expect(welcome).toContain("Ada Admin created an AnyGridDB account");
+    expect(welcome).toContain("Ada Admin created a TableurDB account");
     await smtp.next(at("alan"));
     await smtp.next(at("donald"));
     const token = RESET.exec(welcome)?.[1] ?? "";

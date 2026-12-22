@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { AppError, ceilingOf } from "@anygriddb/core";
+import { AppError, ceilingOf } from "@tableurdb/core";
 import {
   createLocalJWKSet,
   exportJWK,

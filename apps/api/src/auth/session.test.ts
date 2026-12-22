@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ceilingOf, INSTANCE_DEFAULTS, sessionWindows } from "@anygriddb/core";
+import { ceilingOf, INSTANCE_DEFAULTS, sessionWindows } from "@tableurdb/core";
 import {
   SESSION_COOKIE,
   isSessionToken,

@@ -9,7 +9,7 @@ import {
   roleGrants,
   roleFor,
   trashListInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { demand, holds } from "../access/declaration.js";
 import { enqueueJob } from "../jobs.js";
 import {

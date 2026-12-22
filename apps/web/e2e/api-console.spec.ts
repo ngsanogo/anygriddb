@@ -115,7 +115,7 @@ test("an application's consent says what its token reaches in each base", async 
     });
     // Desk is run by someone else now; this account keeps one table of it.
     const stamp = uniqueStamp();
-    const clientId = `agc_e2e_${stamp}`;
+    const clientId = `tdbc_e2e_${stamp}`;
     // A port no browser refuses: WebKit cancels a navigation to one of
     // the ports browsers block (9 among them) before it can be routed.
     const callback = "http://127.0.0.1:65530/callback";
@@ -170,7 +170,7 @@ test("an application's consent says what its token reaches in each base", async 
     await page.getByRole("button", { name: "Allow" }).click();
     await page.waitForURL(/^http:\/\/127\.0\.0\.1:65530\/callback\?/);
     const back = new URL(page.url());
-    expect(back.searchParams.get("code")).toMatch(/^ago_/);
+    expect(back.searchParams.get("code")).toMatch(/^tdbo_/);
     expect(back.searchParams.get("state")).toBe(state);
     expect(blocked).toEqual([]);
   } finally {

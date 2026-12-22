@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Checks that every dependency states a license the project takes
- * (OPEN_SOURCE_POLICY.md): one the OSI approves, under which AnyGridDB can
+ * (OPEN_SOURCE_POLICY.md): one the OSI approves, under which TableurDB can
  * be shipped as MIT. It reads what pnpm installed for every
  * workspace package, what the product ships and what only builds or tests
  * it alike. A package that states no license, or one that is not in the

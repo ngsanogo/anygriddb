@@ -14,7 +14,7 @@ import {
   type EngineTable,
   type FilterCondition,
   type FilterValue,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";

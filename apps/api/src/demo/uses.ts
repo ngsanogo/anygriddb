@@ -18,7 +18,7 @@ import type {
   ViewConfig,
   ViewConfigPatch,
   ViewType,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { ComputedInput } from "../data/computed.js";
 import type { DEMO_PEOPLE } from "./people.js";
 

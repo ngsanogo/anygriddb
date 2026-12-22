@@ -71,7 +71,7 @@ const declared = new Map([
 ]);
 
 describe("copies of synced tables", () => {
-  it("keeps the id, the key, and each stored field in AnyGridDB's types", () => {
+  it("keeps the id, the key, and each stored field in TableurDB's types", () => {
     expect(
       copyColumns(table, declared).map((item) => [item.name, item.type]),
     ).toEqual([
@@ -200,7 +200,7 @@ describe("a copy's columns, rows and name", () => {
     ]);
   });
 
-  it("refuses, by its code, a table AnyGridDB keeps", () => {
+  it("refuses, by its code, a table TableurDB keeps", () => {
     expect(() =>
       copyColumns({ ...table, external: undefined }, declared),
     ).toThrow(expect.objectContaining({ code: "internal_error" }));

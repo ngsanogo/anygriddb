@@ -3,7 +3,7 @@ import {
   visibleFormFields,
   type FilterKind,
   type ViewConfig,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   linkCalendar,
@@ -158,7 +158,7 @@ describe("the dates a link's calendar places its rows by", () => {
     { name: "title", kind: "text" },
     { name: "starts", kind: "date" },
     { name: "ends", kind: "datetime" },
-    // Kept in AnyGridDB beside a client's rows.
+    // Kept in TableurDB beside a client's rows.
     { name: "kept", kind: "date", controlPlane: true },
   ];
   const every = columns.map((column) => column.name);
@@ -245,7 +245,7 @@ describe("the field a link's board stacks its cards by", () => {
     { name: "stage", fieldType: "single_select" },
     { name: "size", fieldType: "single_select" },
     { name: "state", fieldType: "row_state" },
-    // Kept in AnyGridDB beside a client's rows.
+    // Kept in TableurDB beside a client's rows.
     { name: "kept", fieldType: "single_select", controlPlane: true },
   ];
   const every = columns.map((column) => column.name);

@@ -1,4 +1,4 @@
-# Operating AnyGridDB
+# Operating TableurDB
 
 Runbook for Docker Compose. Procedures were tried on a stack of their own
 before they were written down. Assumes Docker Engine, Compose, TLS, and a
@@ -6,7 +6,7 @@ collector of your own are known.
 
 | Task                                     | Section                                                                                   |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Try AnyGridDB on your own machine        | [Try it first](#try-it-first)                                                             |
+| Try TableurDB on your own machine        | [Try it first](#try-it-first)                                                             |
 | Install a release                        | [Install](#install)                                                                       |
 | Run it without Docker                    | [With Podman](#with-podman)                                                               |
 | Choose the machine                       | [What machine](#what-machine)                                                             |
@@ -16,7 +16,7 @@ collector of your own are known.
 | Set `PUBLIC_URL` / TLS                   | [Address people open](#address-people-open-public_url)                                    |
 | Run behind a reverse proxy               | [Behind a reverse proxy](#behind-a-reverse-proxy)                                         |
 | Get back in as an administrator          | [When no administrator can sign in](#when-no-administrator-can-sign-in)                   |
-| Upgrade AnyGridDB                        | [Update AnyGridDB](#update-anygriddb)                                                     |
+| Upgrade TableurDB                        | [Update TableurDB](#update-tableurdb)                                                     |
 | Move PostgreSQL 17 → 18                  | [PostgreSQL 17 to 18](#postgresql-17-to-18)                                               |
 | Limit an earlier stack's PostgreSQL role | [A stack made before the role was limited](#a-stack-made-before-the-role-was-limited)     |
 | Back up and restore                      | [Backups](#backups)                                                                       |
@@ -43,7 +43,7 @@ collector of your own are known.
 One command, from 0.26.0 on, with Docker Engine and Compose (2.26+):
 
 ```sh
-curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb-demo.yml |
+curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb-demo.yml |
   docker compose -f - run --rm -T demo
 ```
 
@@ -54,15 +54,15 @@ who approves them, or as someone a rule hides fields and rows from. Run
 again, it says the same.
 
 - It answers on this machine alone, at `https://localhost:3000`.
-  `ANYGRIDDB_DEMO_PORT=3443`, given to `docker compose`, chooses another
+  `TABLEURDB_DEMO_PORT=3443`, given to `docker compose`, chooses another
   port. The browser warns of the certificate, which the demo made itself.
 - Its secrets are made at random on its first start, on a volume of its own.
 - To see Administration, which asks for a second factor:
-  `docker compose -p anygriddb-demo exec app anygriddb admin recover --email demo@example.org`
+  `docker compose -p tableurdb-demo exec app tableurdb admin recover --email demo@example.org`
   prints a link that sets a new password for that account, then an administrator.
-- To remove all of it: `docker compose -p anygriddb-demo down --volumes`.
+- To remove all of it: `docker compose -p tableurdb-demo down --volumes`.
 - To check the file before you run it, from 0.29.0 on, download it, then
-  `gh attestation verify anygriddb-demo.yml --repo ngsanogo/anygriddb`, as for
+  `gh attestation verify tableurdb-demo.yml --repo tableurdb/tableurdb`, as for
   [the archive](#install).
 
 It is not an installation: nothing is backed up, and its secrets lie beside
@@ -73,12 +73,12 @@ what they protect. Install for anything you mean to keep.
 Needs Docker Engine with its Compose plugin (2.26+), or
 [Podman](#with-podman), `curl`, `openssl`, and the port 3000 free. Each
 release, from 0.26.0 on, carries what an install is made of,
-`anygriddb.tar.gz`: the Compose files, which run that release's image by its
+`tableurdb.tar.gz`: the Compose files, which run that release's image by its
 digest, and the scripts (ADR 0201).
 
 ```sh
-curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz | tar -xz
-cd anygriddb/docker
+curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb.tar.gz | tar -xz
+cd tableurdb/docker
 install -m 600 .env.example .env
 ```
 
@@ -86,7 +86,7 @@ Fill in five lines of `.env`:
 
 | Line                           | What                                                                                                                                              |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POSTGRES_USER`, `POSTGRES_DB` | Any names, such as `anygriddb`. The user may not be `postgres`: the start refuses it                                                              |
+| `POSTGRES_USER`, `POSTGRES_DB` | Any names, such as `tableurdb`. The user may not be `postgres`: the start refuses it                                                              |
 | `POSTGRES_PASSWORD`            | `openssl rand -hex 24` makes one. Any character goes; between single quotes when it holds a `$` or a space                                        |
 | `AUTH_ENCRYPTION_KEY`          | `openssl rand -base64 32` makes one. It seals what the instance keeps secret: keep a copy elsewhere, since no backup holds it                     |
 | `PUBLIC_URL`                   | The address people will open, `https://grid.example.org:3000` ([which one](#address-people-open-public_url)). `https://localhost:3000` when empty |
@@ -95,7 +95,7 @@ Then start it, and ask for the token that makes the first account:
 
 ```sh
 docker compose up -d
-docker compose exec app anygriddb install-token
+docker compose exec app tableurdb install-token
 ```
 
 Open `PUBLIC_URL` and give the token with your name and password: you are
@@ -107,8 +107,8 @@ instance's own.
 Wrong password on volumes that hold nothing yet: `docker compose down -v`,
 correct `.env`, start again.
 
-In this guide, `docker compose` is run in `anygriddb/docker`, and
-`scripts/…` in `anygriddb`.
+In this guide, `docker compose` is run in `tableurdb/docker`, and
+`scripts/…` in `tableurdb`.
 
 **A version of your choice**, rather than the latest: the same file under
 `releases/download/vX.Y.Z/`. Never `main` (ADR 0048).
@@ -119,8 +119,8 @@ are read with a token). It answers for the image too, which the archive
 names by its digest, for both architectures:
 
 ```sh
-curl -fsSLO https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz
-gh attestation verify anygriddb.tar.gz --repo ngsanogo/anygriddb
+curl -fsSLO https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb.tar.gz
+gh attestation verify tableurdb.tar.gz --repo tableurdb/tableurdb
 ```
 
 **More than `compose.yml`.** Name every file of your stack once, in `.env`,
@@ -148,13 +148,13 @@ addresses, `github.com/anygriddb/anygriddb` and
 `ghcr.io/anygriddb/anygriddb`, are not maintained: rely on neither.
 
 SPDX SBOMs ship per arch on the release
-(`anygriddb-amd64.spdx.json`, `anygriddb-arm64.spdx.json`), and
+(`tableurdb-amd64.spdx.json`, `tableurdb-arm64.spdx.json`), and
 `image-pin.env` holds the image's name and digest alone.
 
 From the sources instead:
 
 ```sh
-git clone https://github.com/ngsanogo/anygriddb.git && cd anygriddb
+git clone https://github.com/tableurdb/tableurdb.git && cd tableurdb
 git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 scripts/build-image.sh
 cd docker && install -m 600 .env.example .env   # filled in as above
@@ -199,7 +199,7 @@ sudo sed -i '/include <abstractions\/pasta>/a\  signal (receive) set=(term) peer
 sudo apparmor_parser -r /etc/apparmor.d/usr.bin.pasta
 ```
 
-Then, as the user who will run AnyGridDB:
+Then, as the user who will run TableurDB:
 
 ```sh
 systemctl --user enable --now podman.socket podman-restart.service
@@ -218,7 +218,7 @@ but for this:
   has one address, the container's, in the sign-in events and in the rate
   limits they then share. Put a [reverse proxy](#behind-a-reverse-proxy) on
   the same machine, with `compose.proxy.yml`, and declare the network's range
-  (`docker network inspect anygriddb_internal`). Never declare it while the
+  (`docker network inspect tableurdb_internal`). Never declare it while the
   port is open to others: they come from that range too, and could claim any
   address. Or, from Podman 6.0 on, with no container running, an option
   it calls experimental: `rootless_port_forwarder = "pasta"`, under
@@ -321,7 +321,7 @@ what causes it and sent by a worker (ADR 0220): no request waits for the
 relay. A relay that does not take it is tried again, ten times in some
 three and a half hours, each wait longer than the last; one that refuses
 the mail for good (its recipient or its content, a 5xx answer) is not.
-`anygriddb_mail_failed_total` counts every try that failed, by what became
+`tableurdb_mail_failed_total` counts every try that failed, by what became
 of it (`retried`, `refused`, `gave_up`), and the log says `mail refused by
 the relay` or `mail given up after its last try`, without the address. A
 code, a link to sign up or to choose a password, and an invitation are sent
@@ -436,16 +436,16 @@ S3 object encryption optional: `S3_SERVER_SIDE_ENCRYPTION=AES256` or
 
 ### Changing the encryption key
 
-1. `docker compose exec app anygriddb keys new` → `20261113:Jm0…=`
+1. `docker compose exec app tableurdb keys new` → `20261113:Jm0…=`
 2. Move old key to `AUTH_ENCRYPTION_PREVIOUS_KEYS` (prefix `0:` if it had no
    id); put new key in `AUTH_ENCRYPTION_KEY`.
 3. `docker compose up -d`
-4. `docker compose exec app anygriddb keys rotate` then `keys status`
+4. `docker compose exec app tableurdb keys rotate` then `keys status`
 5. When status shows only the new key, drop the old from
    `AUTH_ENCRYPTION_PREVIOUS_KEYS` but keep it with backups made under it.
    If the change trail goes to a collector, its batches already sent keep
    the key that signed them (status counts them): keep the old key there
-   as long as `anygriddb trail verify` must check them.
+   as long as `tableurdb trail verify` must check them.
 
 Backup codes are hashes: tell people to remake them (Account > Security)
 before removing the previous key.
@@ -475,9 +475,9 @@ once more after, for what was written meanwhile. To the store in the stack,
 its two keys in `.env` and `compose.s3.yml` named in `COMPOSE_FILE`:
 
 ```bash
-docker compose run --rm app anygriddb storage migrate --from disk --to s3
+docker compose run --rm app tableurdb storage migrate --from disk --to s3
 docker compose up -d
-docker compose exec app anygriddb storage migrate --from disk --to s3
+docker compose exec app tableurdb storage migrate --from disk --to s3
 ```
 
 One of your own answers over HTTPS; when a private authority signed its
@@ -491,7 +491,7 @@ Set `S3_*`, leave `STORAGE_DRIVER=disk`, then:
 
 ```bash
 docker compose up -d
-docker compose exec app anygriddb storage migrate --from disk --to s3
+docker compose exec app tableurdb storage migrate --from disk --to s3
 # STORAGE_DRIVER=s3, up -d, then the same command again
 ```
 
@@ -507,7 +507,7 @@ back without its files, names fewer files than there are: while another
 database has used the store in the last two days, nothing is deleted and
 Health says so. The seven days start again after it, after a move to another
 store, and at the first start of the version that brought this.
-`anygriddb storage sweep [--dry-run]` does the same at once, and says until
+`tableurdb storage sweep [--dry-run]` does the same at once, and says until
 when it waits; `--force` does not wait, when no other instance uses the store.
 
 A transfer with an S3 store takes as long as it needs: a large file read
@@ -520,7 +520,7 @@ answering that it failed, or refusing the instance for its certificate, its
 keys, its region or its bucket) loses nothing, and rows are still written. An
 upload or a file's read answers `503 storage_unavailable` with
 `Retry-After`, never as a file that is gone, and
-`anygriddb_storage_unavailable_total` counts such calls. Health's storage
+`tableurdb_storage_unavailable_total` counts such calls. Health's storage
 check waits 10 s for the store (`timeout.object_store_connect_ms`), then
 says what it or the network answered (`s3: ENOTFOUND`, `s3: AccessDenied`)
 and what to look at. Once the store is back, everything it held is read
@@ -534,14 +534,14 @@ Authority keys on `tls` are sealed with `AUTH_ENCRYPTION_KEY`. Wrong key →
 
 ```bash
 docker compose down
-docker compose run --rm certs anygriddb tls reset --yes
+docker compose run --rm certs tableurdb tls reset --yes
 docker compose up -d
-# managed: run --rm app anygriddb tls reset --yes
+# managed: run --rm app tableurdb tls reset --yes
 ```
 
 Workstations and client DBs that trusted the old authority must take the
 new one. What the lost key sealed in the database stays closed, and is given
-again; `docker compose exec app anygriddb keys status` names each:
+again; `docker compose exec app tableurdb keys status` names each:
 
 - Second factors: an administrator's first, by
   [`admin recover --clear-factors`](#when-no-administrator-can-sign-in),
@@ -552,7 +552,7 @@ again; `docker compose exec app anygriddb keys status` names each:
 ### Your own certificate
 
 ```sh
-mkdir own-tls   # in anygriddb/docker
+mkdir own-tls   # in tableurdb/docker
 cp fullchain.pem own-tls/cert.pem   # the certificate, then its intermediates
 cp privkey.pem own-tls/key.pem
 sudo chown -R 1000 own-tls && sudo chmod 600 own-tls/key.pem
@@ -582,7 +582,7 @@ Connections → Mail and sign-on, paste that authority beside the server. When `
 server, as it always does the object store, mount the authority's file:
 
 ```sh
-mkdir -p own-ca && cp company-ca.pem own-ca/company.pem   # in anygriddb/docker
+mkdir -p own-ca && cp company-ca.pem own-ca/company.pem   # in tableurdb/docker
 chmod 644 own-ca/company.pem
 # .env
 COMPOSE_FILE=compose.yml:compose.ca.yml
@@ -626,7 +626,7 @@ services:
 ### Behind a reverse proxy
 
 Set `PUBLIC_URL` to the address people open at the proxy, and
-`ANYGRIDDB_TRUSTED_PROXIES` to the address or range the proxy connects
+`TABLEURDB_TRUSTED_PROXIES` to the address or range the proxy connects
 from. Publish the instance's own port on the loopback only
 (`COMPOSE_FILE=compose.yml:compose.proxy.yml` in `.env`). The proxy passes
 the `Host` people asked for, upgrades `/ws`, and leaves it open 30 s or more
@@ -638,7 +638,7 @@ It reaches the instance, on the same port, in one of two ways:
 | The proxy is                                             | It forwards to                                | Set                                                                                                             |
 | -------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | On another machine                                       | `https://<instance>:3000`                     | The proxy trusts the instance's authority (`/tls/authority.crt`) or your certificate, and keeps verification on |
-| On the same machine, or a container on the stack network | `http://127.0.0.1:3000`, or `http://app:4000` | `ANYGRIDDB_PROXY_ALLOW_PLAINTEXT=true` (from 0.26.0 on, ADR 0199); or HTTPS, as above                           |
+| On the same machine, or a container on the stack network | `http://127.0.0.1:3000`, or `http://app:4000` | `TABLEURDB_PROXY_ALLOW_PLAINTEXT=true` (from 0.26.0 on, ADR 0199); or HTTPS, as above                           |
 
 In clear, the instance serves a request only when it comes from a declared
 proxy, over the loopback or a private network, and says
@@ -686,13 +686,13 @@ A page that redirects for ever means the proxy was not recognised: the
 application's log says why, once, with the address it came from. A proxy
 installed on the host itself reaches the container from the Docker
 network's gateway, not from `127.0.0.1`: declare that network's range, as
-`docker network inspect anygriddb_internal` gives it.
+`docker network inspect tableurdb_internal` gives it.
 
 The instance speaks HTTP/2 to whoever offers it and HTTP/1.1 to the rest,
 on the same port (ADR 0196): a proxy may forward in either. The upgrade of
 `/ws` is HTTP/1.1.
 
-Published directly, leave `ANYGRIDDB_TRUSTED_PROXIES` empty. Behind a proxy
+Published directly, leave `TABLEURDB_TRUSTED_PROXIES` empty. Behind a proxy
 that is not declared, all clients share one rate-limit and sign-in address.
 
 ### Offline
@@ -706,7 +706,7 @@ Airtable calls it with the token the person gives. Offline, those fail;
 the rest works.
 
 To install or update a machine with no way out, start on one that has it,
-with the same processor: `anygriddb.tar.gz` unpacked, `.env` filled in, then,
+with the same processor: `tableurdb.tar.gz` unpacked, `.env` filled in, then,
 in `docker/`:
 
 ```sh
@@ -714,13 +714,13 @@ docker compose pull
 # An image loaded from a file has no digest: checked here, it goes by its name.
 for image in $(docker compose config --images | grep @); do docker tag "$image" "${image%@*}"; done
 sed -i 's/@sha256:[0-9a-f]*//' compose*.yml
-docker save $(docker compose config --images | sort -u) | gzip > anygriddb-images.tar.gz
+docker save $(docker compose config --images | sort -u) | gzip > tableurdb-images.tar.gz
 ```
 
-On the other, with that `anygriddb` folder:
+On the other, with that `tableurdb` folder:
 
 ```sh
-docker load -i anygriddb-images.tar.gz
+docker load -i tableurdb-images.tar.gz
 docker compose up -d
 ```
 
@@ -756,7 +756,7 @@ network, no disk write; max 4 concurrent; 128 MiB process / 64 MiB script;
 (public HTTPS only). Secrets sealed with `AUTH_ENCRYPTION_KEY`.
 
 ```bash
-docker compose exec app anygriddb scripts check
+docker compose exec app tableurdb scripts check
 ```
 
 ### What takes rows out of a base
@@ -805,7 +805,7 @@ application's API console, dashboards, a notification's mail.
 ## When no administrator can sign in
 
 ```sh
-docker compose exec app anygriddb admin recover --email ada@example.org
+docker compose exec app tableurdb admin recover --email ada@example.org
 ```
 
 Prints a one-hour password-set link (ADR 0082). Options:
@@ -818,25 +818,25 @@ Prints a one-hour password-set link (ADR 0082). Options:
 
 On the sign-in trail as CLI. Re-run replaces the link only.
 
-## Update AnyGridDB
+## Update TableurDB
 
 **From 0.28 or before, with a MongoDB, FerretDB or OpenSearch source**: these
 are no longer read, and the upgrade is refused while one is declared, before
 anything changes. With the version you have, export the rows you want to keep
 from each of its tables (a grid's menu, CSV or Excel), delete those tables, then
 delete them from their base's trash, then the source under Administration →
-Sources. An exported file is imported as a table of AnyGridDB's own.
+Sources. An exported file is imported as a table of TableurDB's own.
 
 Back up first, and keep the image the stack runs until the new version
 has started: it is what a refused upgrade goes back to, and a version
 before 0.24.0 is not maintained, so its image may be withdrawn
 ([Install](#install)).
-In the folder that holds `anygriddb/`:
+In the folder that holds `tableurdb/`:
 
 ```sh
-curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz | tar -xz
-cd anygriddb/docker
-docker compose run --rm --no-deps app anygriddb settings check &&
+curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb.tar.gz | tar -xz
+cd tableurdb/docker
+docker compose run --rm --no-deps app tableurdb settings check &&
   docker compose up -d
 ```
 
@@ -853,16 +853,16 @@ own, named in `COMPOSE_FILE`. With a PostgreSQL of your own, run the owner's
 **From an install made by this guide before 0.26.0** (`compose.yml`,
 `compose.release.yml` and `image-pin.env` beside `.env`), once: unpack the
 archive in that folder, and bring in what is yours. The stack keeps its
-name, `anygriddb`, and so its volumes.
+name, `tableurdb`, and so its volumes.
 
 ```sh
-curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz | tar -xz
-mv .env anygriddb/docker/   # and secrets/, managed-ca/, your own files, if any
-chmod 600 anygriddb/docker/.env   # it holds the password and the key
+curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb.tar.gz | tar -xz
+mv .env tableurdb/docker/   # and secrets/, managed-ca/, your own files, if any
+chmod 600 tableurdb/docker/.env   # it holds the password and the key
 rm compose.yml compose.release.yml image-pin.env
-cd anygriddb/docker
+cd tableurdb/docker
 # In .env, COMPOSE_FILE= with the files you gave with -f, but compose.release.yml
-docker compose run --rm --no-deps app anygriddb settings check &&
+docker compose run --rm --no-deps app tableurdb settings check &&
   docker compose up -d
 ```
 
@@ -891,7 +891,7 @@ with "Upgrade refused" and changes nothing (ADR 0106): start the previous
 version (from the image the machine still holds, when it is older than
 0.24.0), do the step, upgrade again. When the refusal says what the upgrade
 would change and that it may be accepted (0.12.0, where roles add up: ADR
-0131), read it, then set `ANYGRIDDB_ACCEPT_UPGRADE` in `.env` to the
+0131), read it, then set `TABLEURDB_ACCEPT_UPGRADE` in `.env` to the
 migration it names (`0150`; several by commas) and start again; remove it
 once the upgrade has run. A version older than the database refuses to
 start ("migrations this version does not know"), whatever role it signs in
@@ -899,9 +899,9 @@ as: start the version the database was brought to, or restore the backup
 taken before it.
 
 Version: Administration → Instance → Health, or
-`docker compose exec app anygriddb version`.
+`docker compose exec app tableurdb version`.
 
-`docker compose exec app anygriddb help` lists the commands of an instance.
+`docker compose exec app tableurdb help` lists the commands of an instance.
 For a script that runs one: it exits 0 once it did what it was asked, 1 when
 it failed, was refused or found something wrong, and 2 when it was asked
 wrongly (an unknown command or option, or something it needs left out).
@@ -912,8 +912,8 @@ Rows trashed before link recovery existed come back without one-to-many
 keys. Once after upgrade:
 
 ```bash
-docker compose exec app anygriddb trash recover-links --dry-run
-docker compose exec app anygriddb trash recover-links
+docker compose exec app tableurdb trash recover-links --dry-run
+docker compose exec app tableurdb trash recover-links
 ```
 
 Adds trail entries only; idempotent; skips locked/signed since.
@@ -921,7 +921,7 @@ Adds trail entries only; idempotent; skips locked/signed since.
 ## The application's database role
 
 Compose: `POSTGRES_USER` owns tables — only `prepare` uses it. App signs
-in as `anygriddb_app` (password on `service_certs`, no table ownership).
+in as `tableurdb_app` (password on `service_certs`, no table ownership).
 That role cannot rewrite trails or locked/signed values. It is given
 rights on what `POSTGRES_USER` owns, at each start: what someone else makes
 beside it (a view for a report, a table, an extension) stays theirs, and
@@ -932,7 +932,7 @@ tables, erase accounts, or purge past a year — each leaves an irremovable
 event. Ship the sign-in trail out, keep backups out of reach, guard
 `POSTGRES_PASSWORD`.
 
-If `prepare` stops on `role "anygriddb_app" does not exist` (seen 0.7.0–0.7.4
+If `prepare` stops on `role "tableurdb_app" does not exist` (seen 0.7.0–0.7.4
 with object-store overlay):
 
 ```sh
@@ -953,7 +953,7 @@ Older volumes may still have `POSTGRES_USER` as superuser (warning in log /
 Health). Check:
 
 ```sh
-docker compose exec db sh -c 'psql -U "$ANYGRIDDB_DB_USER" -d "$POSTGRES_DB" \
+docker compose exec db sh -c 'psql -U "$TABLEURDB_DB_USER" -d "$POSTGRES_DB" \
   -tAc "select rolsuper from pg_roles where rolname = current_user"'
 ```
 
@@ -998,7 +998,7 @@ or take them out, each a folder `<project>-<UTC instant>`:
 
 ```sh
 docker compose exec backup ls /backups
-docker compose cp backup:/backups/anygriddb-20261212T020000Z .
+docker compose cp backup:/backups/tableurdb-20261212T020000Z .
 ```
 
 - `BACKUP_AGE_RECIPIENT` and `BACKUP_KEEP_DAYS` in `docker/.env` win over
@@ -1037,7 +1037,7 @@ BACKUP_KEEP_DAYS=30   # optional; this stack's folders only
 ```
 
 ```cron
-15 2 * * * cd /srv/anygriddb && scripts/backup.sh >> backup.log 2>&1
+15 2 * * * cd /srv/tableurdb && scripts/backup.sh >> backup.log 2>&1
 ```
 
 Health shows last runs, whoever made them; admins alerted after failure or
@@ -1045,16 +1045,16 @@ Health shows last runs, whoever made them; admins alerted after failure or
 backups can report:
 
 ```sh
-docker compose exec app anygriddb backups record \
+docker compose exec app tableurdb backups record \
   --name nightly-2026-11-13 --started 2026-11-13T02:15:00Z
 ```
 
 Restore either kind (same `AUTH_ENCRYPTION_KEY`):
 
 ```sh
-scripts/restore.sh data/backups/anygriddb-20261108T021500Z
-BACKUP_AGE_IDENTITY=/path/to/anygriddb-backup.key \
-  scripts/restore.sh data/backups/anygriddb-20261108T021500Z
+scripts/restore.sh data/backups/tableurdb-20261108T021500Z
+BACKUP_AGE_IDENTITY=/path/to/tableurdb-backup.key \
+  scripts/restore.sh data/backups/tableurdb-20261108T021500Z
 ```
 
 Checks sums → decrypt → room for two copies → restore to temp DB →
@@ -1067,7 +1067,7 @@ backups without object-store files. `RESTORE_START_SECONDS` default 600.
 ### What others add to the database
 
 A backup holds all of it: an extension, a view or a schema for reports. It
-is made by the role `anygriddb_backup`, which reads everything and changes
+is made by the role `tableurdb_backup`, which reads everything and changes
 nothing (ADR 0160). Its password, made at the start, is in a volume only
 the database and the backup service mount; the script signs in through the
 container's socket.
@@ -1084,14 +1084,14 @@ Both scripts act on the stack that `docker compose` runs in `docker/`: its
 another way gives them the same options (`-p`, `-f`, `ENV_FILE`: see the
 scripts' first lines).
 
-Per-base export: Settings → `.anygriddb.json` / `.anygriddb.zip` (ADR 0039).
+Per-base export: Settings → `.tableurdb.json` / `.tableurdb.zip` (ADR 0039).
 
 ## A PostgreSQL of your own
 
 In `docker/.env`, the address, and the password apart (any character, single-quoted):
 
 ```sh
-DATABASE_URL=postgres://anygriddb@pg.example.net:5432/anygriddb?sslmode=verify-full&sslrootcert=/managed-ca/ca.pem
+DATABASE_URL=postgres://tableurdb@pg.example.net:5432/tableurdb?sslmode=verify-full&sslrootcert=/managed-ca/ca.pem
 DATABASE_PASSWORD='…'
 ```
 
@@ -1115,11 +1115,11 @@ and `docker compose up -d`.
 - TLS: `sslmode=verify-full` (or `verify-ca` / `require` / `ssl=true`
   without `uselibpqcompat=true`). Refused otherwise (ADR 0030).
 - The server's, the database's or the role's settings (`postgresql.conf`,
-  `ALTER DATABASE … SET`) change nothing AnyGridDB reads or writes: each
+  `ALTER DATABASE … SET`) change nothing TableurDB reads or writes: each
   connection sets its own zone (UTC), date style (ISO), string escapes
   (`standard_conforming_strings`), isolation (read committed), search
   path (`public`) and `jit = off` at sign-in. A schema of the role's name, as PostgreSQL
-  advises for a role's own objects, takes none of AnyGridDB's.
+  advises for a role's own objects, takes none of TableurDB's.
 - Account owns the DB; creates tables + `graphile_worker` / `ag_sync`. Alone
   it signs the app in as table owner (warned in log/Health).
 - ~22 connections per process default (`DATABASE_POOL_MAX` 4–64, default 10).
@@ -1129,12 +1129,12 @@ and `docker compose up -d`.
 
 ### A role of its own for the application
 
-Once, as server admin (replace `anygriddb` with the owner role):
+Once, as server admin (replace `tableurdb` with the owner role):
 
 ```sql
-CREATE ROLE anygriddb_app LOGIN PASSWORD '…'
+CREATE ROLE tableurdb_app LOGIN PASSWORD '…'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-GRANT anygriddb_app TO anygriddb WITH INHERIT FALSE, SET TRUE;
+GRANT tableurdb_app TO tableurdb WITH INHERIT FALSE, SET TRUE;
 ```
 
 Before each new version, migrate as owner: its address, then its password
@@ -1144,11 +1144,11 @@ Before each new version, migrate as owner: its address, then its password
 read -rs DATABASE_URL && read -rs DATABASE_PASSWORD
 export DATABASE_URL DATABASE_PASSWORD
 docker compose run --rm --no-deps -T -e DATABASE_URL \
-  -e DATABASE_PASSWORD -e DATABASE_PASSWORD_FILE= app anygriddb database prepare
+  -e DATABASE_PASSWORD -e DATABASE_PASSWORD_FILE= app tableurdb database prepare
 unset DATABASE_URL DATABASE_PASSWORD
 ```
 
-Then `.env`'s `DATABASE_URL` names `anygriddb_app`, and `DATABASE_PASSWORD`
+Then `.env`'s `DATABASE_URL` names `tableurdb_app`, and `DATABASE_PASSWORD`
 is its password. App refuses start until `prepare` ran.
 
 ## Provisioning with SCIM
@@ -1184,7 +1184,7 @@ to create). OpenAPI: `/api/v1/admin/openapi.json` (no token).
 
 ```bash
 curl -sS -X PATCH https://<address>/api/v1/admin/settings \
-  -H "Authorization: Bearer $ANYGRIDDB_ADMIN_TOKEN" \
+  -H "Authorization: Bearer $TABLEURDB_ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"maintenance": true, "banner": "Back at noon"}'
 ```
@@ -1203,7 +1203,7 @@ Rate limit 600/min/address.
 Supported shape: **one** API process. Multiple behind a balancer:
 
 - Rate limits are counted in PostgreSQL, so they hold across processes. Set
-  `ANYGRIDDB_TRUSTED_PROXIES` so each client is counted by its own address.
+  `TABLEURDB_TRUSTED_PROXIES` so each client is counted by its own address.
 - Failed sign-ins are counted in PostgreSQL too, an account's and an
   address's with no account (ADR 0158), so a lock holds across processes
   and after a restart. Guesses sent together take turns in each process:
@@ -1241,7 +1241,7 @@ commit was on its way cannot know whether it was kept. Before its own
 work a request waits at most 2 s for the limits Administration set and
 2 s for its count, and goes on without them (the limits as shipped,
 counted by its process); `/ready` and `/readyz` wait 2 s for what they ask. Every
-connection AnyGridDB keeps open, the pool's, the queue's, the one
+connection TableurDB keeps open, the pool's, the queue's, the one
 realtime listens on and one that builds an index, also has the system
 check that its server is still there once it has said nothing for 30 s:
 one whose host is gone is found some 10 s later and the connection
@@ -1254,17 +1254,17 @@ and keeps nothing of the file; the alert `storage_full` (`disk.low` on
 the channels) opens at 90 % used, by default, and closes once there is
 room. PostgreSQL's volume: a write answers `507 database_full` while
 PostgreSQL can still say so, the one it was writing for when it stopped
-included, each counted in `anygriddb_database_full_total`; once it
+included, each counted in `tableurdb_database_full_total`; once it
 cannot write its log it stops and restarts until there is room, and
 meanwhile every request answers `503 database_unreachable`. Whatever it acknowledged is kept, and it
 takes up again on its own within half a minute of room being made: free
-space or grow the volume, nothing else. AnyGridDB cannot read that
+space or grow the volume, nothing else. TableurDB cannot read that
 volume's free space: watch it from the host.
 
 ## Limits and usage
 
 Administration › Instance › **Limits and usage** lists every limit the
-instance keeps, where it is set (AnyGridDB, the environment, Settings),
+instance keeps, where it is set (TableurDB, the environment, Settings),
 and what is used of it where it is counted: for each kind of request,
 the most one address sent over this minute and the one before, and how
 many addresses were refused; for jobs, the most one account holds. Counts
@@ -1276,7 +1276,7 @@ that still protects the instance and a top that still protects the
 database; a limit left at its shipped value follows a later version's.
 Every process reads a change within five seconds. Raise one when many
 people share an address (an office behind one proxy, with
-`ANYGRIDDB_TRUSTED_PROXIES` set). The sign-in trail says who changed the
+`TABLEURDB_TRUSTED_PROXIES` set). The sign-in trail says who changed the
 limits; the log line `limits changed` holds the values before and after.
 
 A request past its address's rate is answered 429 with the code
@@ -1333,7 +1333,7 @@ SYSLOG_PORT=6514
 SYSLOG_CA_FILE=/own-ca/logs.pem   # compose.ca.yml mounts it
 ```
 
-Facility `local0`, app `anygriddb`, msgid `auth`, the host name of
+Facility `local0`, app `tableurdb`, msgid `auth`, the host name of
 `PUBLIC_URL` as the sender: how a collector tells several instances apart
 (syslog-ng keeps it with `keep-hostname(yes)`).
 One message a connection, framed by its length (RFC 6587). No cleartext.
@@ -1348,7 +1348,7 @@ Needs indexes: `docker compose run --rm indexes` when the app does not own
 tables. Admin shows last batch / waiting count (caps at 100k).
 
 ```sh
-docker compose exec -T app anygriddb trail verify < trail.jsonl
+docker compose exec -T app tableurdb trail verify < trail.jsonl
 ```
 
 `trail.jsonl` is what the collector kept, one message a line: the syslog line
@@ -1373,72 +1373,72 @@ Notifications (env wins). Without token, `/metrics` → 404.
 
 ```yaml
 scrape_configs:
-  - job_name: anygriddb
+  - job_name: tableurdb
     scheme: https
     authorization:
       credentials: "<METRICS_TOKEN>"
     tls_config:
-      ca_file: /etc/prometheus/anygriddb-authority.crt # /tls/authority.crt
+      ca_file: /etc/prometheus/tableurdb-authority.crt # /tls/authority.crt
     static_configs:
-      - targets: ["anygriddb.example.net:3000"]
+      - targets: ["tableurdb.example.net:3000"]
 ```
 
 | Series                                                                                 | Meaning                                                                 |
 | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `anygriddb_http_requests_total`, `anygriddb_http_request_duration_seconds`             | HTTP by route                                                           |
-| `anygriddb_trpc_procedure_duration_seconds`                                            | tRPC by procedure/outcome                                               |
-| `anygriddb_db_pool_connections`                                                        | pool open/idle/waiting                                                  |
-| `anygriddb_db_query_duration_seconds`                                                  | own-DB query time (no statement label)                                  |
-| `anygriddb_exact_total_duration_seconds`                                               | time to count every row, when the total is exact                        |
-| `anygriddb_database_size_bytes` / `_reachable`                                         | size; 0 if DB down (`/metrics` still answers)                           |
-| `anygriddb_database_unreachable_total`                                                 | DB connections not given, ended, or unanswered (requests and the queue) |
-| `anygriddb_database_full_total`                                                        | statements refused for a full DB disk                                   |
-| `anygriddb_storage_unavailable_total`                                                  | calls the object store could not serve                                  |
-| `anygriddb_sso_unavailable_total`                                                      | sign-ons the identity provider did not serve                            |
-| `anygriddb_error_store_unread_total`                                                   | reads of the error store's settings that failed                         |
-| `anygriddb_mail_failed_total`                                                          | queued mail the relay did not take: retried / refused / gave up         |
-| `anygriddb_source_operation_duration_seconds`, `anygriddb_source_operations_in_flight` | client-DB ops                                                           |
-| `anygriddb_job_duration_seconds` / `anygriddb_queue_jobs`                              | jobs                                                                    |
-| `anygriddb_queue_jobs_released_total`                                                  | jobs a stopped process held: rerun / failed                             |
-| `anygriddb_client_errors_total`                                                        | browser-reported failures                                               |
-| `anygriddb_websocket_connections`, `anygriddb_websocket_refused_total`                 | sockets / refusals                                                      |
-| `anygriddb_requests_limited_total`                                                     | 429s by rate limit: raise it, or find who                               |
-| `anygriddb_automation_scripts_total`, `anygriddb_automation_runs_paced_total`          | scripts / pacing                                                        |
-| `anygriddb_webhook_filters_refused_total`                                              | events a webhook's unreadable filter held back                          |
-| `anygriddb_automation_fields_gone_total`                                               | automations held by a field they name that went                         |
-| `anygriddb_acting_as_total` / `anygriddb_build_info`                                   | acting-as / version                                                     |
-| `anygriddb_undeclared_permission_total`                                                | a check its way in did not declare: report it                           |
+| `tableurdb_http_requests_total`, `tableurdb_http_request_duration_seconds`             | HTTP by route                                                           |
+| `tableurdb_trpc_procedure_duration_seconds`                                            | tRPC by procedure/outcome                                               |
+| `tableurdb_db_pool_connections`                                                        | pool open/idle/waiting                                                  |
+| `tableurdb_db_query_duration_seconds`                                                  | own-DB query time (no statement label)                                  |
+| `tableurdb_exact_total_duration_seconds`                                               | time to count every row, when the total is exact                        |
+| `tableurdb_database_size_bytes` / `_reachable`                                         | size; 0 if DB down (`/metrics` still answers)                           |
+| `tableurdb_database_unreachable_total`                                                 | DB connections not given, ended, or unanswered (requests and the queue) |
+| `tableurdb_database_full_total`                                                        | statements refused for a full DB disk                                   |
+| `tableurdb_storage_unavailable_total`                                                  | calls the object store could not serve                                  |
+| `tableurdb_sso_unavailable_total`                                                      | sign-ons the identity provider did not serve                            |
+| `tableurdb_error_store_unread_total`                                                   | reads of the error store's settings that failed                         |
+| `tableurdb_mail_failed_total`                                                          | queued mail the relay did not take: retried / refused / gave up         |
+| `tableurdb_source_operation_duration_seconds`, `tableurdb_source_operations_in_flight` | client-DB ops                                                           |
+| `tableurdb_job_duration_seconds` / `tableurdb_queue_jobs`                              | jobs                                                                    |
+| `tableurdb_queue_jobs_released_total`                                                  | jobs a stopped process held: rerun / failed                             |
+| `tableurdb_client_errors_total`                                                        | browser-reported failures                                               |
+| `tableurdb_websocket_connections`, `tableurdb_websocket_refused_total`                 | sockets / refusals                                                      |
+| `tableurdb_requests_limited_total`                                                     | 429s by rate limit: raise it, or find who                               |
+| `tableurdb_automation_scripts_total`, `tableurdb_automation_runs_paced_total`          | scripts / pacing                                                        |
+| `tableurdb_webhook_filters_refused_total`                                              | events a webhook's unreadable filter held back                          |
+| `tableurdb_automation_fields_gone_total`                                               | automations held by a field they name that went                         |
+| `tableurdb_acting_as_total` / `tableurdb_build_info`                                   | acting-as / version                                                     |
+| `tableurdb_undeclared_permission_total`                                                | a check its way in did not declare: report it                           |
 
 Plus process/node defaults. Starter alerts:
 
 ```yaml
 groups:
-  - name: anygriddb
+  - name: tableurdb
     rules:
-      - alert: AnyGridDBDown
-        expr: up{job="anygriddb"} == 0
+      - alert: TableurDBDown
+        expr: up{job="tableurdb"} == 0
         for: 2m
-      - alert: AnyGridDBDatabaseUnreachable
-        expr: anygriddb_database_reachable == 0
+      - alert: TableurDBDatabaseUnreachable
+        expr: tableurdb_database_reachable == 0
         for: 1m
-      - alert: AnyGridDBServerErrors
+      - alert: TableurDBServerErrors
         expr: |
-          sum(rate(anygriddb_http_requests_total{status="5xx"}[5m]))
-            / sum(rate(anygriddb_http_requests_total[5m])) > 0.02
+          sum(rate(tableurdb_http_requests_total{status="5xx"}[5m]))
+            / sum(rate(tableurdb_http_requests_total[5m])) > 0.02
         for: 10m
-      - alert: AnyGridDBSlowRequests
+      - alert: TableurDBSlowRequests
         expr: |
           histogram_quantile(0.95, sum by (le)
-            (rate(anygriddb_http_request_duration_seconds_bucket[5m]))) > 2
+            (rate(tableurdb_http_request_duration_seconds_bucket[5m]))) > 2
         for: 10m
-      - alert: AnyGridDBRequestsWaitForTheDatabase
-        expr: anygriddb_db_pool_connections{state="waiting"} > 0
+      - alert: TableurDBRequestsWaitForTheDatabase
+        expr: tableurdb_db_pool_connections{state="waiting"} > 0
         for: 5m
-      - alert: AnyGridDBBackgroundWorkBehind
-        expr: anygriddb_queue_jobs{state="ready"} > 1000
+      - alert: TableurDBBackgroundWorkBehind
+        expr: tableurdb_queue_jobs{state="ready"} > 1000
         for: 15m
-      - alert: AnyGridDBPagesFail
-        expr: sum(increase(anygriddb_client_errors_total[15m])) > 5
+      - alert: TableurDBPagesFail
+        expr: sum(increase(tableurdb_client_errors_total[15m])) > 5
 ```
 
 **Traces.** `OTEL_EXPORTER_OTLP_ENDPOINT` (HTTPS) + optional
@@ -1454,7 +1454,7 @@ Before opening the instance to users:
 3. SMTP test from Support (or invite/admin-created accounts only).
 4. OIDC or SAML: Test issuer/certificate, then one real sign-in.
 5. Optional SSO-only (admins keep a password).
-6. Optional sign-in addresses + `ANYGRIDDB_TRUSTED_PROXIES`.
+6. Optional sign-in addresses + `TABLEURDB_TRUSTED_PROXIES`.
 7. SCIM: push one user + group; assign a base role.
 8. MFA scope; confirm enrollment gate.
 9. Maintenance on briefly; non-admins signed out.

@@ -1,7 +1,7 @@
 import { giveInstanceRole } from "./instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { SignJWT, exportJWK, generateKeyPair, type JWK } from "jose";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -16,7 +16,7 @@ import { generateTotpSecret } from "./totp-code.js";
 
 const suffix = randomBytes(6).toString("hex");
 const ISSUER = `http://idp-${suffix}.test`;
-const CLIENT_ID = "anygriddb";
+const CLIENT_ID = "tableurdb";
 const REDIRECT = "http://localhost:4000/auth/oidc/callback";
 const WEB = "http://localhost:3000";
 
@@ -290,7 +290,7 @@ describe("OIDC sign-in through openid-client", () => {
 
     /** How many sign-ons the provider did not serve. */
     const unserved = async () =>
-      (await registry.getSingleMetric("anygriddb_sso_unavailable_total")?.get())
+      (await registry.getSingleMetric("tableurdb_sso_unavailable_total")?.get())
         ?.values[0]?.value ?? 0;
 
     it("says what the provider sent the browser back with", async () => {
@@ -472,7 +472,7 @@ describe("OIDC sign-in through openid-client", () => {
     });
   });
 
-  describe("with a second factor of AnyGridDB's own (ADR 0043)", () => {
+  describe("with a second factor of TableurDB's own (ADR 0043)", () => {
     const email = `mfa-${suffix}@example.com`;
 
     async function signIn() {

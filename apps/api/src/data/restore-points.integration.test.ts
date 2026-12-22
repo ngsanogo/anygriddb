@@ -7,8 +7,8 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { madeNames, MAX_RESTORE_POINTS } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { madeNames, MAX_RESTORE_POINTS } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DiskStore } from "../files/index.js";
@@ -91,7 +91,7 @@ describe("restore points", () => {
     const created = await createTestDatabase("restore_points");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     [owner, ada, bob, grace, dan] = (
       await db
         .insertInto("users")

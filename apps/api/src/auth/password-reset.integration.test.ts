@@ -4,7 +4,7 @@
  * kept a week once they no longer work.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import {
@@ -16,7 +16,7 @@ import {
 } from "./password-reset.js";
 
 const suffix = randomBytes(6).toString("hex");
-const POLICY = { passwordMinLength: 12, instanceName: "AnyGridDB" };
+const POLICY = { passwordMinLength: 12, instanceName: "TableurDB" };
 const DAY = 86_400_000;
 
 describe("a password given by a link or changed", () => {

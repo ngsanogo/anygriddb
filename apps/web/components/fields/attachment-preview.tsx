@@ -1,5 +1,5 @@
-import { attachmentPreviewKind } from "@anygriddb/core";
-import { Button, Dialog, DialogContent } from "@anygriddb/ui";
+import { attachmentPreviewKind } from "@tableurdb/core";
+import { Button, Dialog, DialogContent } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { ChevronLeft, ChevronRight, Download, Paperclip } from "lucide-react";
 import { useEffect, useState } from "react";

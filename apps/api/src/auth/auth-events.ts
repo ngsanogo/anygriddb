@@ -10,8 +10,8 @@ import type {
   InstanceSettings,
   SignInDetail,
   SignInMethod,
-} from "@anygriddb/core";
-import type { AuthAction, Database, Tx } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { AuthAction, Database, Tx } from "@tableurdb/db";
 import { sql } from "kysely";
 import { loggedError } from "../logged-error.js";
 

@@ -1,5 +1,5 @@
-import { OPTION_COLORS, type OptionColor } from "@anygriddb/core";
-import { cn, Popover, PopoverContent, PopoverTrigger } from "@anygriddb/ui";
+import { OPTION_COLORS, type OptionColor } from "@tableurdb/core";
+import { cn, Popover, PopoverContent, PopoverTrigger } from "@tableurdb/ui";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";

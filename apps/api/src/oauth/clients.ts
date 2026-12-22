@@ -4,8 +4,8 @@
  * grants of that client are revoked with their refresh tokens.
  */
 import { randomBytes } from "node:crypto";
-import { AppError, isRedirectAddress } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, isRedirectAddress } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { hashPassword } from "../auth/argon2.js";
 import { recordAuthEvent } from "../auth/auth-events.js";
@@ -34,8 +34,8 @@ export async function registerOauthClient(
   const name = input.name.trim();
   if (name.length < 1 || name.length > 100) throw new AppError("invalid_input");
   const redirectUris = assertRedirectUris(input.redirectUris);
-  const clientId = `agc_${randomBytes(24).toString("base64url")}`;
-  const clientSecret = `ags_${randomBytes(32).toString("base64url")}`;
+  const clientId = `tdbc_${randomBytes(24).toString("base64url")}`;
+  const clientSecret = `tdbs_${randomBytes(32).toString("base64url")}`;
   const secretHash = await hashPassword(clientSecret);
   const row = await db.transaction().execute(async (tx) => {
     const inserted = await tx

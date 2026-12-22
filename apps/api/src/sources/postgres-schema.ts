@@ -3,7 +3,7 @@
  * (ADR 0006): the tables and views it may read, their columns and keys,
  * and what it may write. Read from pg_catalog, never assumed.
  */
-import { checkChoices, mapPostgresType, withChoices } from "@anygriddb/core";
+import { checkChoices, mapPostgresType, withChoices } from "@tableurdb/core";
 import type pg from "pg";
 import { readPostgres } from "./postgres.js";
 import { cutTables, TABLES_READ } from "./table-scope.js";

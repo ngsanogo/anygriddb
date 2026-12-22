@@ -2,13 +2,13 @@
  * The token the first account of an instance is made with (ADR 0080).
  * That account administers the instance, so whoever reaches the sign-up
  * page first must also hold a token only the operator can ask for:
- * `anygriddb install-token`, run where the instance runs. The token is
+ * `tableurdb install-token`, run where the instance runs. The token is
  * printed to that terminal and nowhere else, never to the log; only its
  * hash is kept. It works once, for an hour.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { AppError, ceilingOf } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, ceilingOf } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { hasAccounts } from "../admin.js";
 import { recordAuthEvent } from "./auth-events.js";
 

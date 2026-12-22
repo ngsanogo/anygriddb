@@ -10,8 +10,8 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AppError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { storeAttachment } from "../attachments.js";
@@ -81,7 +81,7 @@ describe("files no cell holds", () => {
     db = created.db;
     ownerDb = created.owner.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-release-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-release-")));
     owner = (
       await db
         .insertInto("users")

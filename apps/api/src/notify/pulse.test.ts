@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heartbeatSecretsSchema } from "@anygriddb/core";
+import { heartbeatSecretsSchema } from "@tableurdb/core";
 import { heartbeatAccepted, heartbeatTarget, type PulsePhase } from "./pulse";
 
 describe("heartbeat secrets", () => {

@@ -16,8 +16,8 @@ import {
   trace,
   type Tracer,
 } from "@opentelemetry/api";
-import { AppError, type SettableLimitId } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, type SettableLimitId } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { bearerToken } from "./auth/bearer.js";
 import { BUILD } from "./build-info.js";
@@ -32,7 +32,7 @@ import {
 import { recordSourceLoad } from "./source-load.js";
 
 export const registry = new Registry();
-collectDefaultMetrics({ register: registry, prefix: "anygriddb_" });
+collectDefaultMetrics({ register: registry, prefix: "tableurdb_" });
 
 /** A gauge its `collect` fills at each scrape: only the registry holds it. */
 function registerScrapedGauge<T extends string>(
@@ -43,8 +43,8 @@ function registerScrapedGauge<T extends string>(
 
 /** Always 1: the running version and commit ride on its labels (ADR 0048). */
 new Gauge({
-  name: "anygriddb_build_info",
-  help: "The AnyGridDB version and commit running.",
+  name: "tableurdb_build_info",
+  help: "The TableurDB version and commit running.",
   labelNames: ["version", "commit"] as const,
   registers: [registry],
 }).set({ version: BUILD.version, commit: BUILD.commit ?? "" }, 1);
@@ -66,7 +66,7 @@ function fromZero(
 const SECONDS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30];
 
 const exactTotalDuration = new Histogram({
-  name: "anygriddb_exact_total_duration_seconds",
+  name: "tableurdb_exact_total_duration_seconds",
   help: "Time to count every row of a read that asks for an exact total.",
   buckets: SECONDS,
   registers: [registry],
@@ -78,40 +78,40 @@ export function noteExactTotal(seconds: number): void {
 }
 
 const httpRequests = new Counter({
-  name: "anygriddb_http_requests_total",
+  name: "tableurdb_http_requests_total",
   help: "HTTP requests answered, by route pattern and status class.",
   labelNames: ["method", "route", "status"] as const,
   registers: [registry],
 });
 const httpDuration = new Histogram({
-  name: "anygriddb_http_request_duration_seconds",
+  name: "tableurdb_http_request_duration_seconds",
   help: "Time to answer an HTTP request, by route pattern.",
   labelNames: ["method", "route"] as const,
   buckets: SECONDS,
   registers: [registry],
 });
 const procedureDuration = new Histogram({
-  name: "anygriddb_trpc_procedure_duration_seconds",
+  name: "tableurdb_trpc_procedure_duration_seconds",
   help: "Time to run a tRPC procedure, by procedure and outcome.",
   labelNames: ["procedure", "outcome"] as const,
   buckets: SECONDS,
   registers: [registry],
 });
 const sourceDuration = new Histogram({
-  name: "anygriddb_source_operation_duration_seconds",
+  name: "tableurdb_source_operation_duration_seconds",
   help: "Time of one read or write transaction in a client's database.",
   labelNames: ["source", "engine", "kind", "outcome"] as const,
   buckets: SECONDS,
   registers: [registry],
 });
 const sourceInFlight = new Gauge({
-  name: "anygriddb_source_operations_in_flight",
+  name: "tableurdb_source_operations_in_flight",
   help: "Transactions under way in each client's database: connections in use.",
   labelNames: ["source", "engine"] as const,
   registers: [registry],
 });
 const jobDuration = new Histogram({
-  name: "anygriddb_job_duration_seconds",
+  name: "tableurdb_job_duration_seconds",
   help: "Time to run one background task, by task and outcome.",
   labelNames: ["task", "outcome"] as const,
   buckets: [...SECONDS, 60, 300],
@@ -119,7 +119,7 @@ const jobDuration = new Histogram({
 });
 
 const clientErrors = new Counter({
-  name: "anygriddb_client_errors_total",
+  name: "tableurdb_client_errors_total",
   help: "Failures pages reported from browsers: a page that could not be drawn, an uncaught error, a refused promise.",
   labelNames: ["kind"] as const,
   registers: [registry],
@@ -137,8 +137,8 @@ export function clientErrorReported(
 }
 
 const databaseUnreachable = new Counter({
-  name: "anygriddb_database_unreachable_total",
-  help: "Queries that got no connection to AnyGridDB's database, which did not answer, refused the sign-in, or had none left, and connections it ended under a statement (it stopped, restarted or crashed) or left a statement unanswered on, a request's or the queue's.",
+  name: "tableurdb_database_unreachable_total",
+  help: "Queries that got no connection to TableurDB's database, which did not answer, refused the sign-in, or had none left, and connections it ended under a statement (it stopped, restarted or crashed) or left a statement unanswered on, a request's or the queue's.",
   registers: [registry],
 });
 
@@ -148,7 +148,7 @@ export function databaseUnreachableCounted(): void {
 }
 
 const ssoUnavailable = new Counter({
-  name: "anygriddb_sso_unavailable_total",
+  name: "tableurdb_sso_unavailable_total",
   help: "Single sign-ons the identity provider did not serve: it did not answer, answered that it failed, or sent the browser back saying it is in trouble. Each answered sso_unavailable.",
   registers: [registry],
 });
@@ -159,7 +159,7 @@ export function ssoUnavailableCounted(): void {
 }
 
 const mailFailed = new Counter({
-  name: "anygriddb_mail_failed_total",
+  name: "tableurdb_mail_failed_total",
   help: "Tries of a queued mail (a notice, an alert, an administrator's message) the relay did not take: tried again later, refused for good by the relay (its recipient or its content), or given up after the last try.",
   labelNames: ["outcome"] as const,
   registers: [registry],
@@ -177,8 +177,8 @@ export function mailFailedCounted(
 }
 
 const errorStoreUnread = new Counter({
-  name: "anygriddb_error_store_unread_total",
-  help: "Times the error store's settings could not be read: AnyGridDB's database did not answer, or what is saved does not open with the instance's key. Failures go meanwhile to the address last read, or nowhere.",
+  name: "tableurdb_error_store_unread_total",
+  help: "Times the error store's settings could not be read: TableurDB's database did not answer, or what is saved does not open with the instance's key. Failures go meanwhile to the address last read, or nowhere.",
   registers: [registry],
 });
 
@@ -188,8 +188,8 @@ export function errorStoreUnreadCounted(): void {
 }
 
 const databaseFull = new Counter({
-  name: "anygriddb_database_full_total",
-  help: "Statements AnyGridDB's database refused for want of room on its disk (SQLSTATE 53100): each answered database_full. Its volume's free space is watched from the host.",
+  name: "tableurdb_database_full_total",
+  help: "Statements TableurDB's database refused for want of room on its disk (SQLSTATE 53100): each answered database_full. Its volume's free space is watched from the host.",
   registers: [registry],
 });
 
@@ -199,7 +199,7 @@ export function databaseFullCounted(): void {
 }
 
 const storageUnavailable = new Counter({
-  name: "anygriddb_storage_unavailable_total",
+  name: "tableurdb_storage_unavailable_total",
   help: "Calls the object store did not serve: it did not answer, kept the call waiting past its deadline, failed itself, or refused the call for its certificate, its keys, its region or its bucket. Each answered storage_unavailable.",
   registers: [registry],
 });
@@ -210,7 +210,7 @@ export function storageUnavailableCounted(): void {
 }
 
 const actingAs = new Counter({
-  name: "anygriddb_acting_as_total",
+  name: "tableurdb_acting_as_total",
   help: "An administrator started or stopped acting as someone, or was refused.",
   labelNames: ["result"] as const,
   registers: [registry],
@@ -224,7 +224,7 @@ export function actingAsCounted(result: "started" | "ended" | "refused"): void {
 }
 
 const undeclaredPermissions = new Counter({
-  name: "anygriddb_undeclared_permission_total",
+  name: "tableurdb_undeclared_permission_total",
   help: "Checks that asked a permission their way in did not declare: a declaration to complete. The check itself decided.",
   registers: [registry],
 });
@@ -235,7 +235,7 @@ export function undeclaredPermissionCounted(): void {
 }
 
 const automationScripts = new Counter({
-  name: "anygriddb_automation_scripts_total",
+  name: "tableurdb_automation_scripts_total",
   help: "Scripts automations ran, by how each ended: success, error, timeout, memory, stopped.",
   labelNames: ["outcome"] as const,
   registers: [registry],
@@ -257,7 +257,7 @@ export function automationScriptCounted(
 }
 
 const webhookFiltersRefused = new Counter({
-  name: "anygriddb_webhook_filters_refused_total",
+  name: "tableurdb_webhook_filters_refused_total",
   help: "Events a webhook sent nothing for: its stored filter does not read as written.",
   registers: [registry],
 });
@@ -268,7 +268,7 @@ export function webhookFilterRefusedCounted(): void {
 }
 
 const automationFieldsGone = new Counter({
-  name: "anygriddb_automation_fields_gone_total",
+  name: "tableurdb_automation_fields_gone_total",
   help: "Times an automation did not run: a field it names is in the trash or was deleted, or its script may name one deleted.",
   registers: [registry],
 });
@@ -279,7 +279,7 @@ export function automationFieldsGoneCounted(): void {
 }
 
 const automationRunsPaced = new Counter({
-  name: "anygriddb_automation_runs_paced_total",
+  name: "tableurdb_automation_runs_paced_total",
   help: "Runs past their automation's limit: delayed to a later minute, or dropped past the longest wait Administration allows.",
   labelNames: ["outcome"] as const,
   registers: [registry],
@@ -293,7 +293,7 @@ export function automationRunPaced(outcome: "delayed" | "dropped"): void {
 }
 
 const queueJobsReleasedTotal = new Counter({
-  name: "anygriddb_queue_jobs_released_total",
+  name: "tableurdb_queue_jobs_released_total",
   help: "Jobs held by a worker whose process stopped, released: run again, or failed when they had no attempt left (ADR 0170).",
   labelNames: ["outcome"] as const,
   registers: [registry],
@@ -314,7 +314,7 @@ export function queueJobsReleased(released: {
   }
 }
 
-/** How long a scrape waits for AnyGridDB's own database. */
+/** How long a scrape waits for TableurDB's own database. */
 const SCRAPE_READ_MS = 2_000;
 
 /** How long an answer that came after its scrape is still worth giving. */
@@ -363,13 +363,13 @@ export function scrapeReader<T>(withinMs: number = SCRAPE_READ_MS) {
   };
 }
 
-/** Whether AnyGridDB's own database answers the scrapes' reads. */
+/** Whether TableurDB's own database answers the scrapes' reads. */
 export function registerDatabaseReachableGauge(db: Database): void {
   const readAnswer = scrapeReader<true>();
   let reachable = true;
   registerScrapedGauge({
-    name: "anygriddb_database_reachable",
-    help: "1 while AnyGridDB's own database answers the scrapes' reads, even slowly, 0 when it does not.",
+    name: "tableurdb_database_reachable",
+    help: "1 while TableurDB's own database answers the scrapes' reads, even slowly, 0 when it does not.",
     async collect() {
       const answer = await readAnswer(async () => {
         await sql`select 1`.execute(db);
@@ -390,7 +390,7 @@ export function registerDatabaseReachableGauge(db: Database): void {
 export function registerQueueGauge(db: Database): void {
   const readJobs = scrapeReader<{ state: string; count: string }[]>();
   registerScrapedGauge({
-    name: "anygriddb_queue_jobs",
+    name: "tableurdb_queue_jobs",
     help: "Background jobs by state: ready, scheduled, running, failed.",
     labelNames: ["state"] as const,
     async collect() {
@@ -447,8 +447,8 @@ export function registerPoolGauge(
   }, everyMs);
   sampler.unref();
   registerScrapedGauge({
-    name: "anygriddb_db_pool_connections",
-    help: "AnyGridDB's own database pool: connections open, connections idle, the most requests seen waiting for one since the last scrape, and the most it opens.",
+    name: "tableurdb_db_pool_connections",
+    help: "TableurDB's own database pool: connections open, connections idle, the most requests seen waiting for one since the last scrape, and the most it opens.",
     labelNames: ["state"] as const,
     collect() {
       this.set({ state: "open" }, pool.totalCount);
@@ -464,8 +464,8 @@ export function registerPoolGauge(
 }
 
 const queryDuration = new Histogram({
-  name: "anygriddb_db_query_duration_seconds",
-  help: "Time of one query on AnyGridDB's own database. The statement is not a label.",
+  name: "tableurdb_db_query_duration_seconds",
+  help: "Time of one query on TableurDB's own database. The statement is not a label.",
   buckets: SECONDS,
   registers: [registry],
 });
@@ -506,14 +506,14 @@ export function watchQueries(pool: pg.Pool): void {
 }
 
 /**
- * The size of AnyGridDB's own database, read when Prometheus scrapes. While
+ * The size of TableurDB's own database, read when Prometheus scrapes. While
  * the database does not answer, the series keeps its last reading.
  */
 export function registerDatabaseSizeGauge(db: Database): void {
   const readSize = scrapeReader<string | undefined>();
   registerScrapedGauge({
-    name: "anygriddb_database_size_bytes",
-    help: "Size of AnyGridDB's own database, in bytes.",
+    name: "tableurdb_database_size_bytes",
+    help: "Size of TableurDB's own database, in bytes.",
     async collect() {
       const bytes = await readSize(async () => {
         const result = await sql<{ bytes: string }>`
@@ -527,7 +527,7 @@ export function registerDatabaseSizeGauge(db: Database): void {
 }
 
 const websocketsRefused = new Counter({
-  name: "anygriddb_websocket_refused_total",
+  name: "tableurdb_websocket_refused_total",
   help: "Browser sockets closed or refused for what they cost: a client that reads too slowly, sends too fast, or an account with too many open.",
   labelNames: ["reason"] as const,
   registers: [registry],
@@ -547,7 +547,7 @@ export function websocketRefused(
 }
 
 const requestsLimited = new Counter({
-  name: "anygriddb_requests_limited_total",
+  name: "tableurdb_requests_limited_total",
   help: "Requests refused (429) because their address sent more in a minute than a rate limit of Limits and usage allows, by that limit.",
   labelNames: ["limit"] as const,
   registers: [registry],
@@ -570,7 +570,7 @@ export function requestLimited(limit: SettableLimitId): void {
 /** Open browser sockets on this process. */
 export function registerWebsocketGauge(count: () => number): void {
   registerScrapedGauge({
-    name: "anygriddb_websocket_connections",
+    name: "tableurdb_websocket_connections",
     help: "Browser sockets open on this process.",
     collect() {
       this.set(count());
@@ -582,7 +582,7 @@ export function registerWebsocketGauge(count: () => number): void {
 /* Traces                                                              */
 /* ------------------------------------------------------------------ */
 
-let tracer: Tracer = trace.getTracer("anygriddb");
+let tracer: Tracer = trace.getTracer("tableurdb");
 
 /**
  * Starts sending spans to the operator's OTLP endpoint, or does nothing.
@@ -648,12 +648,12 @@ export async function startTracing(settings: {
   const manager = new contexts.AsyncLocalStorageContextManager().enable();
   context.setGlobalContextManager(manager);
   trace.setGlobalTracerProvider(provider);
-  tracer = trace.getTracer("anygriddb", settings.version);
+  tracer = trace.getTracer("tableurdb", settings.version);
   return async () => {
     await provider.shutdown();
     trace.disable();
     context.disable();
-    tracer = trace.getTracer("anygriddb");
+    tracer = trace.getTracer("tableurdb");
   };
 }
 
@@ -780,7 +780,7 @@ export async function measureSource<T>(
   try {
     return await traced(
       `source ${kind}`,
-      { "db.system.name": source.engine, "anygriddb.source": source.id },
+      { "db.system.name": source.engine, "tableurdb.source": source.id },
       body,
       { kind: SpanKind.CLIENT },
     );
@@ -812,7 +812,7 @@ export async function measureJob<T>(
   const started = performance.now();
   let outcome = "ok";
   try {
-    return await traced(`job ${task}`, { "anygriddb.task": task }, body);
+    return await traced(`job ${task}`, { "tableurdb.task": task }, body);
   } catch (error) {
     outcome = "error";
     throw error;

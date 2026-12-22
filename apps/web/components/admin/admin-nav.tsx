@@ -1,4 +1,4 @@
-import { cn, Input, Label, Select } from "@anygriddb/ui";
+import { cn, Input, Label, Select } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";

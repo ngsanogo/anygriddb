@@ -10,8 +10,8 @@ import {
   Loading,
   SkeletonText,
   textLink,
-} from "@anygriddb/ui";
-import { NAME_CHARS } from "@anygriddb/core";
+} from "@tableurdb/ui";
+import { NAME_CHARS } from "@tableurdb/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Earlier } from "../history/earlier";
 import {

@@ -3,7 +3,7 @@
  * delivery, and gone at once when they name an account being erased.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eraseAccount } from "../data/erasure.js";

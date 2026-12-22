@@ -1,4 +1,4 @@
-import { ROLES } from "@anygriddb/core";
+import { ROLES } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "../../lib/trpc";

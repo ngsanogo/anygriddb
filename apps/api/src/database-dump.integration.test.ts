@@ -1,6 +1,6 @@
 /**
  * scripts/database-dump.sh (ADR 0160) on a real PostgreSQL, where an
- * administrator of the database added what AnyGridDB's owner may not read
+ * administrator of the database added what TableurDB's owner may not read
  * or may not make: what the backup, the restore and the PostgreSQL upgrade
  * scripts share.
  */
@@ -88,18 +88,18 @@ printf '%s\\n' "create table kept_rows (n integer, label text);" \
     if (made.exitCode !== 0) throw new Error(made.output);
     await ask(
       "postgres",
-      "create role anygriddb login nosuperuser createdb password 'x'",
+      "create role tableurdb login nosuperuser createdb password 'x'",
     );
-    await ask("postgres", "create database store owner anygriddb");
-    await ask("store", "alter schema public owner to anygriddb");
+    await ask("postgres", "create database store owner tableurdb");
+    await ask("store", "alter schema public owner to tableurdb");
     await ask(
       "store",
-      `set role anygriddb; create schema ag_sync; create table things as select 1 as n; create table "${FORGED}" as select 2 as n`,
+      `set role tableurdb; create schema ag_sync; create table things as select 1 as n; create table "${FORGED}" as select 2 as n`,
     );
     // The owner's own rows and sequences, in each way a table has one.
     await ask(
       "store",
-      `set role anygriddb;
+      `set role tableurdb;
 create table numbered (id integer generated always as identity, label text);
 insert into numbered (label) values ('a'), ('b'), ('c');
 create table counted (id serial, label text);
@@ -146,13 +146,13 @@ docker exec "$CONTAINER" pg_dump -U "$BACKUP_ROLE" -d store \\
     expect(
       await ask(
         "store",
-        "select rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolpassword is null from pg_authid where rolname = 'anygriddb_backup'",
+        "select rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolpassword is null from pg_authid where rolname = 'tableurdb_backup'",
       ),
     ).toBe("f|f|f|t|t");
     expect(
       await ask(
         "store",
-        "select has_table_privilege('anygriddb_backup', 'reporting.facts', 'select'), has_table_privilege('anygriddb_backup', 'things', 'insert, update, delete, truncate')",
+        "select has_table_privilege('tableurdb_backup', 'reporting.facts', 'select'), has_table_privilege('tableurdb_backup', 'things', 'insert, update, delete, truncate')",
       ),
     ).toBe("t|f");
     const listed = await bash(
@@ -164,13 +164,13 @@ docker exec "$CONTAINER" pg_dump -U "$BACKUP_ROLE" -d store \\
   it("is restored by the owner, but for what only a superuser makes, which is named", async () => {
     await ask(
       "postgres",
-      "create database restored owner anygriddb template template0",
+      "create database restored owner tableurdb template template0",
     );
     const said = await bash(`sort_dump "$admin" postgres
-restore_dump "$admin" anygriddb restored >/dev/null
+restore_dump "$admin" tableurdb restored >/dev/null
 say_left_out
 forget_dump
-docker exec "$CONTAINER" sh -c 'ls -d /tmp/anygriddb-dump-lists 2>/dev/null || echo none'`);
+docker exec "$CONTAINER" sh -c 'ls -d /tmp/tableurdb-dump-lists 2>/dev/null || echo none'`);
     expect(said.split("\n")).toEqual([
       "Left out, for an administrator of the database to make again:",
       "  SERVER - far postgres",
@@ -210,7 +210,7 @@ docker exec "$CONTAINER" sh -c 'ls -d /tmp/anygriddb-dump-lists 2>/dev/null || e
         "restored",
         "select string_agg(distinct pg_get_userbyid(relowner), ', ') from pg_class where relkind in ('r', 'v', 'p', 'S') and relnamespace in ('public'::regnamespace, 'reporting'::regnamespace) and relname not like 'pg_stat_statements%'",
       ),
-    ).toBe("anygriddb");
+    ).toBe("tableurdb");
     expect(
       await ask(
         "restored",

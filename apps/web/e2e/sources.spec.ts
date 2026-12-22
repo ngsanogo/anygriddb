@@ -10,7 +10,7 @@ import {
   watchPolicy,
 } from "./setup";
 
-// The journey's PostgreSQL holds AnyGridDB's catalog and, beside it, a
+// The journey's PostgreSQL holds TableurDB's catalog and, beside it, a
 // client's database with an account of its own (ADR 0026).
 const controlUrl = clusterUrl();
 
@@ -191,11 +191,11 @@ test("an administrator shows a client's tables in a base, read where they live",
     );
     await most.fill(bound);
     // It connects, and the fields people add would have nowhere to go.
-    const side = connection.getByLabel("Schema kept for AnyGridDB (optional)");
+    const side = connection.getByLabel("Schema kept for TableurDB (optional)");
     await side.fill("no_such_schema");
     await tried.click();
     await expect(connection.getByRole("alert")).toHaveText(
-      "The schema kept for AnyGridDB does not exist in the client's database: its administrator must create it",
+      "The schema kept for TableurDB does not exist in the client's database: its administrator must create it",
     );
     await side.fill("");
     await tried.click();
@@ -338,7 +338,7 @@ test("an administrator shows a client's tables in a base, read where they live",
     await check.end();
     expect(stored.rows[0]?.amount).toBe("8.00");
 
-    // Fields of AnyGridDB's own beside the client's rows (ADR 0046). The
+    // Fields of TableurDB's own beside the client's rows (ADR 0046). The
     // client's database chooses and orders its rows without them: such a
     // field's menu filters by it, and offers neither a sort nor a group,
     // where a field of the client's has both.
@@ -387,7 +387,7 @@ test("an administrator shows a client's tables in a base, read where they live",
     await newView("Calendar");
     await expect(
       page.getByText(
-        "A field kept in AnyGridDB cannot place the rows of a live client table on a calendar.",
+        "A field kept in TableurDB cannot place the rows of a live client table on a calendar.",
       ),
     ).toBeVisible();
     await expect(
@@ -402,7 +402,7 @@ test("an administrator shows a client's tables in a base, read where they live",
     await newView("Timeline");
     await expect(
       page.getByText(
-        "A field kept in AnyGridDB cannot place the rows of a live client table on a timeline.",
+        "A field kept in TableurDB cannot place the rows of a live client table on a timeline.",
       ),
     ).toBeVisible();
 
@@ -442,7 +442,7 @@ test("an administrator shows a client's tables in a base, read where they live",
     await newView("Kanban");
     await expect(
       page.getByText(
-        "A field kept in AnyGridDB cannot arrange the rows of a live client table in columns.",
+        "A field kept in TableurDB cannot arrange the rows of a live client table in columns.",
       ),
     ).toBeVisible();
     await expect(

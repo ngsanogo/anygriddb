@@ -6,9 +6,9 @@ import {
   isPlace,
   prettyJson,
   type Locale,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 
-import { Avatar, cn, OptionBadge } from "@anygriddb/ui";
+import { Avatar, cn, OptionBadge } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Check, MapPin, Paperclip } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";

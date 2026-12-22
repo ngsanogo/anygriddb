@@ -5,7 +5,7 @@
 # which mounts the files and leaves the variables empty in the containers.
 #
 #   scripts/compose.sh up -d
-#   scripts/compose.sh --dir /srv/anygriddb/docker up -d
+#   scripts/compose.sh --dir /srv/tableurdb/docker up -d
 #
 # The stack's files are those COMPOSE_FILE names in .env, else compose.yml,
 # with compose.secrets.yml last. Options before the command go to

@@ -2,7 +2,7 @@
 
 **Goal:** use, ship, and recommend **100% open-source** building blocks —
 [OSI-approved](https://opensource.org/licenses) licenses — so that whoever
-uses, changes, or redistributes AnyGridDB knows the terms of every part.
+uses, changes, or redistributes TableurDB knows the terms of every part.
 
 This is a **hard product rule**, not a slogan. It states what the project
 takes in and how that is checked. It is not legal advice, and it is no
@@ -10,7 +10,7 @@ guarantee about any dependency: a license is read as its package states it.
 
 ## Rules (MUST)
 
-1. **Product license** — AnyGridDB itself is **MIT** only.
+1. **Product license** — TableurDB itself is **MIT** only.
 2. **Default stack** — every component in the official `docker/` path MUST be
    OSI-approved (see table below).
 3. **Dependencies** — libraries we vendor, bundle, or require at build/runtime
@@ -50,7 +50,7 @@ license terms for them: [`CONTRIBUTING.md`](CONTRIBUTING.md#third-party-terms-th
 
 | Piece      | Choice                                                                        | License                 |
 | ---------- | ----------------------------------------------------------------------------- | ----------------------- |
-| App        | AnyGridDB                                                                     | MIT                     |
+| App        | TableurDB                                                                     | MIT                     |
 | Database   | PostgreSQL 18                                                                 | PostgreSQL License      |
 | Files      | Local disk by default; any S3 optional, RustFS in `compose.s3.yml` (ADR 0010) | Apache-2.0 (RustFS)     |
 | Toolchain  | mise                                                                          | MIT                     |
@@ -76,7 +76,7 @@ The optional S3 driver talks to RustFS or any S3 service with `@aws-sdk/client-s
 One package of the build tools is not under an OSI-approved license:
 `caniuse-lite`, the browser support data that Babel reads through
 `browserslist`, is under CC-BY-4.0, a license for data, which the OSI does
-not review. It is read when the app is built and is in nothing AnyGridDB
+not review. It is read when the app is built and is in nothing TableurDB
 ships. `scripts/check-licenses.mjs` names it as its only exception.
 
 Two older rules were based on facts that changed:

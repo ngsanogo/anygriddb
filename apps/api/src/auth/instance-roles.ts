@@ -8,8 +8,8 @@ import {
   INSTANCE_ROLES,
   type InstanceCaller,
   type InstanceRole,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import type { InstanceFlags } from "../access/declaration.js";
 import type { AuditTx } from "../data/audit-context.js";

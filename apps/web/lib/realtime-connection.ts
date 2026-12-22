@@ -17,7 +17,7 @@
  * network coming back, or the tab shown again, reconnects at once. After
  * `downAfterMs` without an open link, the page says so.
  */
-import type { JobKind, JobStatus } from "@anygriddb/core";
+import type { JobKind, JobStatus } from "@tableurdb/core";
 
 export type ServerMessage =
   | {

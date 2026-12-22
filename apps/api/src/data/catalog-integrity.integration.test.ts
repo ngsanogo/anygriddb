@@ -12,7 +12,7 @@ import {
   migrationNames,
   UpgradeRefused,
   type Database,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
@@ -67,7 +67,7 @@ describe("catalog integrity", () => {
         current_setting('idle_in_transaction_session_timeout')::interval
           = interval '60 seconds' as idle_ok
     `.execute(db);
-    expect(found.rows[0]).toEqual({ app: "anygriddb-api", idleOk: true });
+    expect(found.rows[0]).toEqual({ app: "tableurdb-api", idleOk: true });
   });
 
   it("compiles no statement to machine code, where the server would", async () => {

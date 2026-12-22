@@ -3,7 +3,7 @@ import { oidcFetch } from "../integrations/oidc.js";
 import { declaredRoute } from "../access/routes.js";
 import type { KeyRing } from "./key-ring.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { SAML, ValidateInResponseTo } from "@node-saml/node-saml";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { createRemoteJWKSet, customFetch, type JWTVerifyGetKey } from "jose";
@@ -49,7 +49,7 @@ import {
 } from "../integrations/saml.js";
 import { assertSignInAddressAllowed } from "./sign-in-allowlist.js";
 import { readSettings } from "../settings.js";
-import { AppError, signOnRefusal, ceilingOf } from "@anygriddb/core";
+import { AppError, signOnRefusal, ceilingOf } from "@tableurdb/core";
 import { logFault } from "../http.js";
 import { ssoUnavailableCounted } from "../observability.js";
 
@@ -379,7 +379,7 @@ type Vouched = SignOn & {
 
 /**
  * After the identity provider vouched for the person: a session, or first
- * AnyGridDB's own second step, when the policy asks for it (ADR 0043), when
+ * TableurDB's own second step, when the policy asks for it (ADR 0043), when
  * the person is an administrator, when the provider itself says it asked a
  * single factor, for an account that has one here, or when the address alone
  * reached that account. Returns where the browser goes.

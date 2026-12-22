@@ -1,5 +1,5 @@
-import { apiValueExample, MCP_TOOLS, takesApiWrites } from "@anygriddb/core";
-import { Button, cn, partHeading, TableScroll, textLink } from "@anygriddb/ui";
+import { apiValueExample, MCP_TOOLS, takesApiWrites } from "@tableurdb/core";
+import { Button, cn, partHeading, TableScroll, textLink } from "@tableurdb/ui";
 import { Copy, ExternalLink } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -277,13 +277,13 @@ function McpGuide({ origin }: { origin: string }) {
   return (
     <RuledSection title={t`Connect an AI (MCP)`}>
       <p className="text-sm text-muted-foreground">
-        {t`AnyGridDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only. A token that writes deletes rows only when Allow deleting rows is ticked.`}
+        {t`TableurDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only. A token that writes deletes rows only when Allow deleting rows is ticked.`}
       </p>
       <h3 className={partHeading()}>{t`Address (Streamable HTTP)`}</h3>
       <Code text={`${endpoint}\nAuthorization: Bearer ag_…`} />
       <h3 className={partHeading()}>Claude Code</h3>
       <Code
-        text={`claude mcp add --transport http anygriddb ${endpoint} \\\n  --header "Authorization: Bearer ag_…"`}
+        text={`claude mcp add --transport http tableurdb ${endpoint} \\\n  --header "Authorization: Bearer ag_…"`}
       />
       <h3
         className={partHeading()}
@@ -292,7 +292,7 @@ function McpGuide({ origin }: { origin: string }) {
         text={JSON.stringify(
           {
             mcpServers: {
-              anygriddb: {
+              tableurdb: {
                 url: endpoint,
                 headers: { Authorization: "Bearer ag_…" },
               },
@@ -312,7 +312,7 @@ function McpGuide({ origin }: { origin: string }) {
         text={JSON.stringify(
           {
             mcpServers: {
-              anygriddb: {
+              tableurdb: {
                 command: "npx",
                 // The header comes from the environment: some clients cut an
                 // argument at its spaces.

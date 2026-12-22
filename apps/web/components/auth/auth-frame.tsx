@@ -1,4 +1,4 @@
-import { cn } from "@anygriddb/ui";
+import { cn } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
@@ -143,7 +143,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
           className="self-start text-xs text-muted-foreground underline"
           onClick={openAbout}
         >
-          {t`About AnyGridDB`}
+          {t`About TableurDB`}
         </button>
         <AboutDialog />
       </section>

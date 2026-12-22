@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import type { FilterGroup } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { FilterGroup } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -43,7 +43,7 @@ import { rowsSource } from "./import-request.js";
 import { addColumn, insertBase, insertTable } from "./schema-ops.js";
 
 const suffix = randomBytes(6).toString("hex");
-const filesRoot = await mkdtemp(join(tmpdir(), "anygriddb-files-"));
+const filesRoot = await mkdtemp(join(tmpdir(), "tableurdb-files-"));
 
 function rule(column: string, op: string, value: unknown): FilterGroup {
   return {
@@ -700,7 +700,7 @@ describe("field and row rules on PostgreSQL", () => {
     });
     // The editor: an owner would first have to enroll a second factor.
     const { token } = await createApiToken(database, editor, "upload");
-    const boundary = "----anygriddb-upload";
+    const boundary = "----tableurdb-upload";
     const slotFree = () => expect.poll(() => uploads.busy).toBe(0);
     const send = async (size: number, who: Record<string, string>) => {
       const response = await app.inject({

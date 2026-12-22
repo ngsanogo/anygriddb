@@ -1,6 +1,6 @@
 import { isLoopback } from "./env.js";
 import nodemailer from "nodemailer";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 
 export type SmtpConfig = {
   SMTP_HOST?: string;

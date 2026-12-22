@@ -3,8 +3,8 @@
  * for any number of columns, and find only what differs.
  */
 import { randomUUID } from "node:crypto";
-import { buildCopyDiff, copyTable, SYNC_SCHEMA } from "@anygriddb/core";
-import { runStatement, type Database } from "@anygriddb/db";
+import { buildCopyDiff, copyTable, SYNC_SCHEMA } from "@tableurdb/core";
+import { runStatement, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";

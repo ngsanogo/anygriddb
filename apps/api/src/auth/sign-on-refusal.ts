@@ -3,7 +3,7 @@
  * an administrator can act on. The server's log keeps the provider's own
  * code beside it, and never its sentence, which may quote the person.
  */
-import { AppError, type ErrorCode } from "@anygriddb/core";
+import { AppError, type ErrorCode } from "@tableurdb/core";
 import { SamlStatusError } from "@node-saml/node-saml";
 import * as oidc from "openid-client";
 

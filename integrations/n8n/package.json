@@ -1,8 +1,8 @@
 {
-  "name": "n8n-nodes-anygriddb",
+  "name": "n8n-nodes-tableurdb",
   "version": "0.1.0",
   "private": true,
-  "description": "n8n nodes for AnyGridDB: read and write the records of a table, and start a workflow when rows change.",
+  "description": "n8n nodes for TableurDB: read and write the records of a table, and start a workflow when rows change.",
   "license": "MIT",
   "keywords": [
     "n8n-community-node-package"
@@ -16,12 +16,12 @@
   "n8n": {
     "n8nNodesApiVersion": 1,
     "credentials": [
-      "credentials/AnyGridDbOAuth2Api.credentials.js",
-      "credentials/AnyGridDbWebhookApi.credentials.js"
+      "credentials/TableurDbOAuth2Api.credentials.js",
+      "credentials/TableurDbWebhookApi.credentials.js"
     ],
     "nodes": [
-      "nodes/AnyGridDb/AnyGridDb.node.js",
-      "nodes/AnyGridDbTrigger/AnyGridDbTrigger.node.js"
+      "nodes/TableurDb/TableurDb.node.js",
+      "nodes/TableurDbTrigger/TableurDbTrigger.node.js"
     ]
   }
 }

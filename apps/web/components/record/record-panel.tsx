@@ -1,4 +1,4 @@
-import { cellText, rowError, rowHidden, ownValue } from "@anygriddb/core";
+import { cellText, rowError, rowHidden, ownValue } from "@tableurdb/core";
 import {
   Avatar,
   Button,
@@ -13,7 +13,7 @@ import {
   Sheet,
   SkeletonText,
   Tooltip,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import {
   useInfiniteQuery,
   useQuery,
@@ -595,7 +595,7 @@ const ACTION_LABELS: Record<string, MessageDescriptor> = {
   lock: msg`locked`,
   unlock: msg`unlocked`,
   sign: msg`signed`,
-  changed: msg`found a change made outside AnyGridDB`,
+  changed: msg`found a change made outside TableurDB`,
   restored: msg`found the sealed values back`,
   resealed: msg`renewed the seal after an update, the values unchanged`,
   remapped: msg`moved the row to another state when the table's circuit changed`,
@@ -603,7 +603,7 @@ const ACTION_LABELS: Record<string, MessageDescriptor> = {
 
 const MOVED = msg`moved the row`;
 
-/** One change of a row's history, of AnyGridDB's own row or of a client's. */
+/** One change of a row's history, of TableurDB's own row or of a client's. */
 type HistoryEvent = RouterOutputs["rows"]["audit"]["events"][number];
 
 function History({ row }: { row: RowItem }) {
@@ -734,13 +734,13 @@ function History({ row }: { row: RowItem }) {
           !(changed.length === 1 && puttable(changed[0] ?? ""));
         return (
           <li key={index} className="flex gap-2 text-sm">
-            <Avatar name={event.displayName ?? "AnyGridDB"} />
+            <Avatar name={event.displayName ?? "TableurDB"} />
             <div className="min-w-0 flex-1">
               <p className="text-xs">
                 <span className="font-medium">
                   {event.actingName
-                    ? t`${event.displayName ?? "AnyGridDB"}, acting as ${event.actingName}`
-                    : (event.displayName ?? "AnyGridDB")}
+                    ? t`${event.displayName ?? "TableurDB"}, acting as ${event.actingName}`
+                    : (event.displayName ?? "TableurDB")}
                 </span>{" "}
                 {t(
                   moved
@@ -1161,7 +1161,7 @@ export function RecordPanel({
             >
               {table.table.external ? (
                 <p className="mb-3 text-xs text-muted-foreground">
-                  {t`Only changes made in AnyGridDB show here: those of other applications stay in the client's database.`}
+                  {t`Only changes made in TableurDB show here: those of other applications stay in the client's database.`}
                 </p>
               ) : null}
               <History row={row} />

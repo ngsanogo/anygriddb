@@ -3,12 +3,12 @@
  * database: a browser's session never stands in for one that stopped.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import { requestActor } from "./access.js";
 import { createSession } from "./session.js";
-import { INSTANCE_DEFAULTS } from "@anygriddb/core";
+import { INSTANCE_DEFAULTS } from "@tableurdb/core";
 import { writeSettings } from "../settings.js";
 import {
   createApiToken,

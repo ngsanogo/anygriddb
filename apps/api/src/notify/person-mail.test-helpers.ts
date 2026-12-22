@@ -1,4 +1,4 @@
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { resolveSmtp } from "../integrations/smtp.js";
 import type { SmtpConfig } from "../mail.js";
 import { TASKS } from "../queue/jobs.js";

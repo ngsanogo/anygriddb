@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { TaskList } from "graphile-worker";
 import { sql } from "kysely";
 import pg from "pg";
@@ -34,7 +34,7 @@ import {
   signUpProved,
   type TestBrowser,
 } from "../trpc/caller.test-helpers.js";
-import { definitionOf } from "@anygriddb/core";
+import { definitionOf } from "@tableurdb/core";
 
 /**
  * Saves a shipped template's circuit on a table, as the editor does when
@@ -203,7 +203,7 @@ describe("the steps of a table's circuit", () => {
         DATABASE_URL: url,
         AUTH_ENCRYPTION_KEY: secret.toString("base64"),
       }),
-      files: new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-"))),
+      files: new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-"))),
       log: () => undefined,
     });
     tasks = Object.assign(

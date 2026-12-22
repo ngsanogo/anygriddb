@@ -1,4 +1,4 @@
-import { sourceInputSchema } from "@anygriddb/core";
+import { sourceInputSchema } from "@tableurdb/core";
 import { TRPCClientError } from "@trpc/client";
 import { describe, expect, it } from "vitest";
 import { errorSaid, hasReason, passes, refusedAs, unreached } from "./errors";

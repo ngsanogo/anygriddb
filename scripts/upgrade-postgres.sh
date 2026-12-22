@@ -11,7 +11,7 @@
 # from starting on it, however this script ended: killed, or with the
 # machine. Run again, it starts over from the old volume.
 #
-#   scripts/upgrade-postgres.sh            # the stack in docker/, project "anygriddb"
+#   scripts/upgrade-postgres.sh            # the stack in docker/, project "tableurdb"
 #   scripts/upgrade-postgres.sh -p name -f compose.yml -f other.yml
 #
 # With no option, the stack is the one `docker compose` runs in docker/:
@@ -79,7 +79,7 @@ if [[ "$holds" = cluster ]]; then
   exit 1
 fi
 
-say "Stopping AnyGridDB and the database"
+say "Stopping TableurDB and the database"
 running=(app db)
 if grep -qx backup <<<"$("${compose[@]}" config --services)"; then running+=(backup); fi
 "${compose[@]}" stop "${running[@]}" >/dev/null 2>&1 || true
@@ -113,7 +113,7 @@ stopped() {
   "${compose[@]}" stop db >/dev/null 2>&1
   {
     echo
-    echo "The move stopped before its end, and AnyGridDB is left stopped. Nothing"
+    echo "The move stopped before its end, and TableurDB is left stopped. Nothing"
     echo "is lost: the PostgreSQL 17 data is as it was, in volume $old."
     echo "Once what stopped it is mended, run this again: it starts over."
   } >&2
@@ -143,7 +143,7 @@ say "Starting PostgreSQL 18 on volume $new"
 # the stack's, then marked before there is a cluster on it.
 "${compose[@]}" up --no-start db >/dev/null
 in_new ": >/new/$mark"
-ANYGRIDDB_PG_UPGRADE=1 "${compose[@]}" up -d --wait db
+TABLEURDB_PG_UPGRADE=1 "${compose[@]}" up -d --wait db
 
 say "Restoring the dump into PostgreSQL 18"
 read_dump() { cat "$dump"; }
@@ -162,7 +162,7 @@ forget_dump
 in_new "rm /new/$mark"
 trap - EXIT HUP INT TERM
 
-say "Starting AnyGridDB"
+say "Starting TableurDB"
 "${compose[@]}" up -d --wait
 
 if [[ -n "$left_out" ]]; then printf '\n%s\n' "$left_out"; fi
@@ -170,7 +170,7 @@ cat <<EOF
 
 Done: ${POSTGRES_DB} runs on PostgreSQL 18 (volume $new).
 The PostgreSQL 17 data stays in volume $old, and the dump in $dump.
-Once AnyGridDB is checked, drop them:
+Once TableurDB is checked, drop them:
 
   docker volume rm $old
   rm $dump

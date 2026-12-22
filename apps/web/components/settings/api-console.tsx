@@ -4,7 +4,7 @@
  * it takes a token), and the answer as it came. Writes are real, audited
  * like any other. No third-party explorer: nothing leaves the instance.
  */
-import { Button, Input, Label, Select, Textarea } from "@anygriddb/ui";
+import { Button, Input, Label, Select, Textarea } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { RuledSection } from "../shell/notebook-page";

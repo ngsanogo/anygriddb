@@ -1,4 +1,4 @@
-import { ownValue } from "@anygriddb/core";
+import { ownValue } from "@tableurdb/core";
 import type { CellUpdate, HeldValue } from "./row-writes";
 import type { CellValue } from "./table-context";
 

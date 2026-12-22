@@ -210,8 +210,8 @@ test("signup, second factor, base, table, then a typed cell survives a reload", 
   // What the app tells of itself: its license, no warranty, the source,
   // and the licenses of the libraries the app is built with.
   await page.getByRole("button", { name: "E2E User" }).click();
-  await page.getByRole("menuitem", { name: "About AnyGridDB" }).click();
-  const about = page.getByRole("dialog", { name: "About AnyGridDB" });
+  await page.getByRole("menuitem", { name: "About TableurDB" }).click();
+  const about = page.getByRole("dialog", { name: "About TableurDB" });
   await expect(about).toContainText("under the MIT License");
   await expect(about).toContainText("Copyright © Issa Sanogo");
   await expect(about).toContainText("no warranty");
@@ -1147,7 +1147,7 @@ test.describe("a base kept for later", () => {
     await expect(page.getByText("Export ready")).toBeVisible({
       timeout: 60_000,
     });
-    const file = testInfo.outputPath("lab.anygriddb.zip");
+    const file = testInfo.outputPath("lab.tableurdb.zip");
     await (await download).saveAs(file);
 
     await page.goto("/");

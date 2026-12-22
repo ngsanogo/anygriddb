@@ -18,8 +18,8 @@ import {
   compareCodeUnits,
   ceilingOf,
   ownValue,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import {
   type AliasedRawBuilder,
   type Selection,

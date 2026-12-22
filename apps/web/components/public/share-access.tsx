@@ -1,4 +1,4 @@
-import { Button, Input, Label, Spinner, textLink } from "@anygriddb/ui";
+import { Button, Input, Label, Spinner, textLink } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Lock } from "lucide-react";
 import { Link } from "@tanstack/react-router";

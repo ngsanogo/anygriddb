@@ -14,7 +14,7 @@
 import { pathToFileURL } from "node:url";
 
 const SITE = "https://sonarcloud.io";
-const PROJECT = "ngsanogo_anygriddb";
+const PROJECT = "tableurdb_tableurdb";
 const KINDS = ["bugs", "vulnerabilities", "codeSmells"];
 const WAIT_MS = 10 * 60 * 1000;
 const PAUSE_MS = 15 * 1000;

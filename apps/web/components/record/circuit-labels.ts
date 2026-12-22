@@ -1,4 +1,4 @@
-import { ownValue } from "@anygriddb/core";
+import { ownValue } from "@tableurdb/core";
 import { msg } from "@lingui/core/macro";
 import type { I18n, MessageDescriptor } from "@lingui/core";
 

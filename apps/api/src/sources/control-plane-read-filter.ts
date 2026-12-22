@@ -17,8 +17,8 @@ import {
   type FilterCondition,
   type FilterGroup,
   type ReadSpec,
-} from "@anygriddb/core";
-import { runStatement, type Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import { runStatement, type Database } from "@tableurdb/db";
 
 function controlPlaneByName(engine: EngineCatalog): Map<string, EngineColumn> {
   return new Map(
@@ -79,7 +79,7 @@ export function stripControlPlaneFilter(
 
 /**
  * A view's filter as its client query compiles it: the leaves on fields
- * kept in AnyGridDB are checked (AND only, as any other field's is), then
+ * kept in TableurDB are checked (AND only, as any other field's is), then
  * left out, since a read resolves them apart. Colour rules, evaluated in
  * the browser on the merged rows, only leave them out (`check` false).
  */

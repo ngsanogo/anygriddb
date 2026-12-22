@@ -7,8 +7,8 @@ import {
   rollupFitsTarget,
   type RollupFn,
   type FilterGroup,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql as sqlTag } from "kysely";
 import { withAudit } from "./audit-context.js";
 import { assembleEngine, loadCatalogRows } from "./engine.js";

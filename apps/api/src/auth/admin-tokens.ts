@@ -6,8 +6,8 @@
  * live. The tokens people hold for their bases (`ag_…`) never open
  * Administration, and these open nothing else.
  */
-import { labelSchema } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { labelSchema } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import { readGateSettings } from "../settings.js";
 import {

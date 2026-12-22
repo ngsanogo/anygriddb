@@ -1,4 +1,4 @@
-import { createDb, type Database, type DB } from "@anygriddb/db";
+import { createDb, type Database, type DB } from "@tableurdb/db";
 import Fastify from "fastify";
 import { Kysely, PostgresDialect } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

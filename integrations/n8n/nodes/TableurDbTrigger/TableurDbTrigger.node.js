@@ -4,7 +4,7 @@
 
 const { deliveryRefusal } = require("../../lib/signature.js");
 
-const CREDENTIAL = "anyGridDbWebhookApi";
+const CREDENTIAL = "tableurDbWebhookApi";
 
 const EVENTS = [
   { name: "Row Created", value: "insert" },
@@ -15,21 +15,21 @@ const EVENTS = [
 ];
 
 /**
- * Starts a workflow when an AnyGridDB webhook delivers a change. The
- * webhook is made in AnyGridDB, under the table's Webhooks, with this
+ * Starts a workflow when a TableurDB webhook delivers a change. The
+ * webhook is made in TableurDB, under the table's Webhooks, with this
  * node's production URL; a delivery it did not sign is refused.
  */
-class AnyGridDbTrigger {
+class TableurDbTrigger {
   constructor() {
     this.description = {
-      displayName: "AnyGridDB Trigger",
-      name: "anyGridDbTrigger",
-      icon: "file:anygriddb.svg",
+      displayName: "TableurDB Trigger",
+      name: "tableurDbTrigger",
+      icon: "file:tableurdb.svg",
       group: ["trigger"],
       version: 1,
       subtitle: '={{$parameter["events"].join(", ")}}',
-      description: "Starts the workflow when rows of an AnyGridDB table change",
-      defaults: { name: "AnyGridDB Trigger" },
+      description: "Starts the workflow when rows of a TableurDB table change",
+      defaults: { name: "TableurDB Trigger" },
       inputs: [],
       outputs: ["main"],
       credentials: [{ name: CREDENTIAL, required: true }],
@@ -44,7 +44,7 @@ class AnyGridDbTrigger {
       properties: [
         {
           displayName:
-            "In AnyGridDB, under the table's Webhooks, make a webhook to this node's production URL, then put the secret it shows in the credential",
+            "In TableurDB, under the table's Webhooks, make a webhook to this node's production URL, then put the secret it shows in the credential",
           name: "notice",
           type: "notice",
           default: "",
@@ -91,4 +91,4 @@ function headerOf(request, name) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-module.exports = { AnyGridDbTrigger };
+module.exports = { TableurDbTrigger };

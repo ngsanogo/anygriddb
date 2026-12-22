@@ -1,7 +1,7 @@
 import { isAdminOf } from "./instance-roles.js";
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { hashSessionToken, isSessionToken, type SignOn } from "./session.js";
 
 export const MFA_COOKIE = "__Host-ag_mfa";

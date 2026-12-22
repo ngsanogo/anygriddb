@@ -9,8 +9,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { madeNames } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { madeNames } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { storeAttachment } from "../attachments.js";
@@ -208,7 +208,7 @@ describe("what a base's copies keep of its rows", () => {
       userId: owner,
       path,
       size,
-      filename: "base.anygriddb.zip",
+      filename: "base.tableurdb.zip",
       maxRows: IMPORT_ROWS,
     });
   }
@@ -217,8 +217,8 @@ describe("what a base's copies keep of its rows", () => {
     const created = await createTestDatabase("snapshot_row_state");
     db = created.db;
     close = created.close;
-    folder = await mkdtemp(join(tmpdir(), "anygriddb-row-state-"));
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    folder = await mkdtemp(join(tmpdir(), "tableurdb-row-state-"));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     [owner, ada] = (
       await db
         .insertInto("users")
@@ -787,7 +787,7 @@ describe("what a base's copies keep of its rows", () => {
       userId: owner,
       path: written.packed.path,
       size: written.packed.size,
-      filename: "keys.anygriddb.zip",
+      filename: "keys.tableurdb.zip",
       maxRows: IMPORT_ROWS,
     });
     const outcome = (await importJob(staged.snapshotId)) as {

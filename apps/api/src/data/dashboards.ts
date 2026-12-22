@@ -26,8 +26,8 @@ import {
   widgetConfigForReader,
   ceilingOf,
   ownValue,
-} from "@anygriddb/core";
-import type { Database, DashboardRow, WidgetRow } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, DashboardRow, WidgetRow } from "@tableurdb/db";
 import { readerAccess, readerEngine } from "./acl.js";
 import { withAudit } from "./audit-context.js";
 import { liveTable, liveView } from "./live.js";
@@ -428,7 +428,7 @@ export async function layoutWidgets(
 
 /**
  * The rows a chart or a pivot table reads: its view's, as its reader may
- * read them; `null` when a filter on fields kept in AnyGridDB keeps no row
+ * read them; `null` when a filter on fields kept in TableurDB keeps no row
  * of a client's table. That filter resolves to row ids first, as in the
  * grid (ADR 0046).
  */

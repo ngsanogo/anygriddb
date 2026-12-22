@@ -2,7 +2,7 @@
 
 Downloaded on demand by `scripts/lab/fetch-seeds.sh`, each from its
 publisher, at the pin below. None is committed, and none is shipped with
-AnyGridDB: each stays under its publisher's terms, which whoever
+TableurDB: each stays under its publisher's terms, which whoever
 downloads it accepts. A license is named only where the publisher's own
 file states it; "not verified" means this project found no statement it
 can cite, not that there is none.

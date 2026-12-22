@@ -9,7 +9,7 @@ import {
   INSTANCE_ROLES,
   instanceRoleEndInputSchema,
   PEOPLE_FILE_MAX_BYTES,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import { resolveGiven } from "../data/made-roles.js";
 import {

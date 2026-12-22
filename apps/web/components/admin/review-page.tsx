@@ -1,4 +1,4 @@
-import { Button, getLocalTimeZone, Loading, SkeletonRows } from "@anygriddb/ui";
+import { Button, getLocalTimeZone, Loading, SkeletonRows } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Lock } from "lucide-react";
@@ -96,7 +96,7 @@ export function ReviewAdminPage({ reviewId }: { reviewId: string }) {
                     reviewId,
                   });
                   downloadCsv(
-                    datedName("anygriddb-access-review", "csv"),
+                    datedName("tableurdb-access-review", "csv"),
                     file.csv,
                   );
                 } catch (cause) {

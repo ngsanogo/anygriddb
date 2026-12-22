@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import type { TaskList } from "graphile-worker";
 import pg from "pg";
@@ -103,7 +103,7 @@ describe("row events in graphile-worker", () => {
       db: database,
       bus,
       env,
-      files: new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-"))),
+      files: new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-"))),
       log: () => undefined,
     });
     tasks = Object.assign(

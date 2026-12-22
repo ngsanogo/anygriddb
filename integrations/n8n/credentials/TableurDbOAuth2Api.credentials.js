@@ -21,17 +21,17 @@ const NOWHERE = "https://instance-url-must-start-with-https.invalid";
 const ORIGIN = `(${AN_ORIGIN}.test(${TYPED}) ? ${TYPED} : "${NOWHERE}")`;
 
 /**
- * Signs n8n in to an AnyGridDB instance (OAuth 2.1, ADR 0094): an
+ * Signs n8n in to a TableurDB instance (OAuth 2.1, ADR 0094): an
  * authorization code with PKCE (S256), the client's secret in a Basic
  * header. Its client id and secret are those Administration shows once.
  */
-class AnyGridDbOAuth2Api {
+class TableurDbOAuth2Api {
   constructor() {
-    this.name = "anyGridDbOAuth2Api";
+    this.name = "tableurDbOAuth2Api";
     this.extends = ["oAuth2Api"];
-    this.displayName = "AnyGridDB OAuth2 API";
+    this.displayName = "TableurDB OAuth2 API";
     this.documentationUrl =
-      "https://github.com/ngsanogo/anygriddb/blob/main/integrations/README.md";
+      "https://github.com/tableurdb/tableurdb/blob/main/integrations/README.md";
     this.properties = [
       {
         displayName: "Instance URL",
@@ -41,7 +41,7 @@ class AnyGridDbOAuth2Api {
         required: true,
         placeholder: "https://grid.example.org",
         description:
-          "The address people open, with no path. In AnyGridDB, Administration, Applications, register this credential's OAuth Redirect URL, then copy the client ID and the secret here.",
+          "The address people open, with no path. In TableurDB, Administration, Applications, register this credential's OAuth Redirect URL, then copy the client ID and the secret here.",
       },
       {
         displayName: "Grant Type",
@@ -85,4 +85,4 @@ class AnyGridDbOAuth2Api {
   }
 }
 
-module.exports = { AnyGridDbOAuth2Api };
+module.exports = { TableurDbOAuth2Api };

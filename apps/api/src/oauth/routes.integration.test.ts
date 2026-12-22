@@ -4,7 +4,7 @@
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findApiToken } from "../auth/tokens.js";
@@ -165,7 +165,7 @@ describe("oauth over HTTP", () => {
         redirect_uri: redirectUri,
         code_verifier: verifier,
       },
-      basic("ags_wrong"),
+      basic("tdbs_wrong"),
     );
     expect(wrongSecret.statusCode).toBe(401);
     expect(wrongSecret.json()).toEqual({ error: "invalid_client" });
@@ -173,7 +173,7 @@ describe("oauth over HTTP", () => {
 
     const bearer = await post(
       "/oauth/token",
-      { grant_type: "refresh_token", refresh_token: "agr_x" },
+      { grant_type: "refresh_token", refresh_token: "tdbr_x" },
       "Bearer ag_not_a_client",
     );
     expect(bearer.statusCode).toBe(401);
@@ -182,7 +182,7 @@ describe("oauth over HTTP", () => {
       "/oauth/token",
       {
         grant_type: "authorization_code",
-        code: "ago_unknown",
+        code: "tdbo_unknown",
         redirect_uri: redirectUri,
         code_verifier: verifier,
       },
@@ -193,8 +193,8 @@ describe("oauth over HTTP", () => {
 
     const revokeRefused = await post(
       "/oauth/revoke",
-      { token: "agr_x" },
-      basic("ags_wrong"),
+      { token: "tdbr_x" },
+      basic("tdbs_wrong"),
     );
     expect(revokeRefused.statusCode).toBe(401);
   });
@@ -204,7 +204,7 @@ describe("oauth over HTTP", () => {
       "/oauth/token",
       {
         grant_type: "refresh_token",
-        refresh_token: "agr_x",
+        refresh_token: "tdbr_x",
         client_secret: clientSecret,
       },
       basic(),
@@ -225,12 +225,12 @@ describe("oauth over HTTP", () => {
     // Revoking asks the same of the client.
     const revokeTwice = await post(
       "/oauth/revoke",
-      { token: "agr_x", client_secret: clientSecret },
+      { token: "tdbr_x", client_secret: clientSecret },
       basic(),
     );
     const revokeUnread = await post(
       "/oauth/revoke",
-      { token: "agr_x" },
+      { token: "tdbr_x" },
       "Bearer ag_not_a_client",
     );
     expect([

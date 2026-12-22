@@ -3,7 +3,7 @@ import {
   WIDGET_SIZES,
   firstFreeSpot,
   isLocale,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   Button,
   cn,
@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
   Loading,
   Skeleton,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,

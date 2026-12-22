@@ -6,8 +6,8 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type FilterGroup, madeNames, REMOVED_FIELD } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { type FilterGroup, madeNames, REMOVED_FIELD } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
 import { DiskStore } from "../files/index.js";
@@ -63,7 +63,7 @@ describe("the rules of a base brought back", () => {
     const created = await createTestDatabase("rule-copies");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     for (const name of ["owner", "ada", "bob", "grace"] as const) {
       ids[name] = (
         await db

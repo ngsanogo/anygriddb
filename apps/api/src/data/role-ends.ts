@@ -8,8 +8,8 @@ import {
   AppError,
   type AclSubject,
   type InstanceCaller,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { recordAuthEvent } from "../auth/auth-events.js";
 import { withAudit } from "./audit-context.js";
 import { ERASED_USER_ID } from "./erasure.js";

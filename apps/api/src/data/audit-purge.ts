@@ -4,8 +4,8 @@
  * purge itself is written on the trail under the name of who chose.
  * Nothing else deletes from the trail.
  */
-import type { InstanceSettings } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { InstanceSettings } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 
 /** Events one statement deletes: far inside the pool's time for one. */

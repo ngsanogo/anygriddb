@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { EngineCatalog } from "@anygriddb/core";
+import type { EngineCatalog } from "@tableurdb/core";
 import { statusHidden } from "./operations.js";
 
 function engine(hidden?: (name: string) => boolean): EngineCatalog {

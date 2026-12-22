@@ -4,8 +4,8 @@ import {
   fieldsHolding,
   keysIn,
   selectOptionNames,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { listCollaborators } from "./rows.js";
 
 /** A field of the table a chart or a pivot table groups by. */

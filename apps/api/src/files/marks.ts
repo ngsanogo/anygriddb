@@ -9,7 +9,7 @@
  * another database's, or its own from a life it was brought back from.
  */
 import { randomUUID } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import type { FileEntry, FileStore } from "./store.js";
 

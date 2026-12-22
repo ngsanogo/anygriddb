@@ -3,8 +3,8 @@
  * sealed row by the application alone. Each one there takes the trigger a
  * new one is made with.
  */
-import { AppError } from "@anygriddb/core";
-import { migrateDb } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import { migrateDb } from "@tableurdb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { withAudit } from "./audit-context.js";

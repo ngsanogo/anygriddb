@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { heartbeatSecretsSchema, trimEndRun } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { heartbeatSecretsSchema, trimEndRun } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { KeyRing } from "../auth/key-ring.js";
 import { decryptSecret } from "../auth/crypto.js";
 import {

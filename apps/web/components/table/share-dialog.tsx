@@ -9,7 +9,7 @@ import {
   notice,
   Select,
   SkeletonRows,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Link2, Lock } from "lucide-react";
 import { useState } from "react";

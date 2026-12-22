@@ -1,6 +1,6 @@
 import { plural } from "@lingui/core/macro";
-import { SIGN_IN_ACTIONS } from "@anygriddb/core";
-import { Button, Label, Loading, Select, SkeletonRows } from "@anygriddb/ui";
+import { SIGN_IN_ACTIONS } from "@tableurdb/core";
+import { Button, Label, Loading, Select, SkeletonRows } from "@tableurdb/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { Download } from "lucide-react";
@@ -89,7 +89,7 @@ export function SignInTrail({
         to: search.to,
         direction: search.dir ?? "desc",
       });
-      downloadCsv(datedName("anygriddb-sign-ins", "csv"), file.csv);
+      downloadCsv(datedName("tableurdb-sign-ins", "csv"), file.csv);
     } catch (cause) {
       toast.error(errorText(cause));
     }

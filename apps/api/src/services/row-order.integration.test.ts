@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { indexName } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { indexName } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";
@@ -336,7 +336,7 @@ describe("the migration that gives rows a place", () => {
       await insertBase(database, owner?.id ?? "", { name: "Old" })
     ).id;
     const physical = `t_old_${suffix}`;
-    // A table as AnyGridDB made them before rows had a place.
+    // A table as TableurDB made them before rows had a place.
     await sql`
       create table ${sql.table(physical)} (
         "id" uuid primary key default ag_uuidv7(),

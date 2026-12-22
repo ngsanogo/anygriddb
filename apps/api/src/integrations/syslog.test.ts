@@ -83,9 +83,9 @@ describe("the collector named in the environment", () => {
   });
 
   it("reads the operator's authority from its file", async () => {
-    const folder = await mkdtemp(join(tmpdir(), "anygriddb-syslog-"));
+    const folder = await mkdtemp(join(tmpdir(), "tableurdb-syslog-"));
     const file = join(folder, "ca.pem");
-    const { authority } = certificates("AnyGridDB syslog test");
+    const { authority } = certificates("TableurDB syslog test");
     await writeFile(file, authority.cert);
     expect(
       readSyslogCollector({
@@ -131,8 +131,8 @@ describe("a syslog line", () => {
   it("is one RFC 5424 line: its header, then the event as JSON", () => {
     const line = formatSyslogLine(PAYLOAD, "grid-1");
     expect(line).toBe(
-      `<133>1 2026-11-14T15:00:00.000Z grid-1 anygriddb - auth - ${JSON.stringify(
-        { source: "anygriddb", ...PAYLOAD },
+      `<133>1 2026-11-14T15:00:00.000Z grid-1 tableurdb - auth - ${JSON.stringify(
+        { source: "tableurdb", ...PAYLOAD },
       )}`,
     );
     // Ids and codes: no address of a person.
@@ -170,7 +170,7 @@ describe("a syslog line", () => {
         formatSyslogLine(PAYLOAD, "grid-1").split(" - auth - ")[1] ?? "",
       ),
     ).toMatchObject({
-      source: "anygriddb",
+      source: "tableurdb",
       id: PAYLOAD.id,
       occurredAt: PAYLOAD.occurredAt,
     });
@@ -179,7 +179,7 @@ describe("a syslog line", () => {
 
 describe("sending to the collector", () => {
   it("writes one frame counted in octets, over a certificate it verified", async () => {
-    const { authority, leaf } = certificates("AnyGridDB syslog test");
+    const { authority, leaf } = certificates("TableurDB syslog test");
     const { port, received } = await collector(leaf);
     const line = formatSyslogLine({ ...PAYLOAD, detail: "détail" }, "grid-1");
     await sendSyslogLine({ host: "localhost", port, ca: authority.cert }, line);
@@ -191,7 +191,7 @@ describe("sending to the collector", () => {
   });
 
   it("sends nothing to a collector whose certificate it cannot verify", async () => {
-    const { leaf } = certificates("AnyGridDB syslog test");
+    const { leaf } = certificates("TableurDB syslog test");
     const { port, received } = await collector(leaf);
     // No authority of the operator's: the system's do not know this one.
     await expect(
@@ -206,7 +206,7 @@ describe("sending to the collector", () => {
       ),
     ).rejects.toThrow();
     // The right authority, a name the certificate does not hold.
-    const { authority } = certificates("AnyGridDB syslog test");
+    const { authority } = certificates("TableurDB syslog test");
     await expect(
       sendSyslogLine({ host: "127.0.0.1", port, ca: authority.cert }, "line"),
     ).rejects.toThrow();

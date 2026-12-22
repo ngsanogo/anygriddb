@@ -5,8 +5,8 @@
  * tRPC); these take form bodies from the application itself.
  */
 import { declaredRoute } from "../access/routes.js";
-import type { Database } from "@anygriddb/db";
-import { AppError, trimEndRun } from "@anygriddb/core";
+import type { Database } from "@tableurdb/db";
+import { AppError, trimEndRun } from "@tableurdb/core";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   CLIENT_REFUSED,

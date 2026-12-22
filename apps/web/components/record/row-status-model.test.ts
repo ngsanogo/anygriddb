@@ -3,7 +3,7 @@ import type {
   StatusCircuit,
   StatusState,
   StatusTransition,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   allowedTransitions,

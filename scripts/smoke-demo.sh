@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Tries the demo of an image as someone new to AnyGridDB does: the one file
+# Tries the demo of an image as someone new to TableurDB does: the one file
 # a release carries (scripts/demo-file.sh), the one command, then the
 # sign-in it says. A throwaway project, removed afterwards whatever happened.
 #
-#   scripts/smoke-demo.sh                           # the image anygriddb:local
-#   SMOKE_IMAGE=anygriddb:x scripts/smoke-demo.sh   # another image
+#   scripts/smoke-demo.sh                           # the image tableurdb:local
+#   SMOKE_IMAGE=tableurdb:x scripts/smoke-demo.sh   # another image
 #   SMOKE_PORT=3444 scripts/smoke-demo.sh           # another port
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export ANYGRIDDB_DEMO_PORT="${SMOKE_PORT:-3444}"
-address="https://localhost:$ANYGRIDDB_DEMO_PORT"
-project="${SMOKE_PROJECT:-anygriddb-demo-smoke-$$}"
+export TABLEURDB_DEMO_PORT="${SMOKE_PORT:-3444}"
+address="https://localhost:$TABLEURDB_DEMO_PORT"
+project="${SMOKE_PROJECT:-tableurdb-demo-smoke-$$}"
 work="$(mktemp -d)"
 compose=(docker compose -p "$project" -f -)
 
@@ -32,7 +32,7 @@ fail() {
   exit 1
 }
 
-"$root/scripts/demo-file.sh" "${SMOKE_IMAGE:-anygriddb:local}" >"$work/demo.yml"
+"$root/scripts/demo-file.sh" "${SMOKE_IMAGE:-tableurdb:local}" >"$work/demo.yml"
 
 # From nothing, the file on the standard input as a download gives it.
 start() {
@@ -40,14 +40,14 @@ start() {
 }
 said="$(start)"
 echo "$said"
-grep -Fq "AnyGridDB is ready: $address" <<<"$said" ||
+grep -Fq "TableurDB is ready: $address" <<<"$said" ||
   fail "The demo did not say where it answers."
 password="$(sed -n 's/^ *password: //p' <<<"$said")"
 [[ "$password" =~ ^[0-9a-f]{20}$ ]] || fail "The demo gave no password."
 
 # This machine alone reaches it.
 bound="$(docker compose -p "$project" ps --format '{{.Ports}}' app)"
-[[ "$bound" == "127.0.0.1:$ANYGRIDDB_DEMO_PORT->4000/tcp" ]] ||
+[[ "$bound" == "127.0.0.1:$TABLEURDB_DEMO_PORT->4000/tcp" ]] ||
   fail "The demo answers elsewhere than on the loopback: $bound"
 
 # Each of its people signs in, with no second factor to set up, and

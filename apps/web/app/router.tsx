@@ -4,8 +4,8 @@
  * shape, is a compile error. Pages read their parameters here and hand
  * them to components as props, so components do not depend on the router.
  */
-import { SIGN_ON_REFUSALS } from "@anygriddb/core";
-import { Loading, Skeleton, SkeletonText } from "@anygriddb/ui";
+import { SIGN_ON_REFUSALS } from "@tableurdb/core";
+import { Loading, Skeleton, SkeletonText } from "@tableurdb/ui";
 import {
   createRootRoute,
   createRoute,

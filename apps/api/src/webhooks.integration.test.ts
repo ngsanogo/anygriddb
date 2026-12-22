@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import type { Agent } from "node:https";
 import type { IncomingMessage } from "node:http";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "./auth/key-ring.js";
 import {

@@ -1,9 +1,9 @@
-import type { ColumnRow, TableRow } from "@anygriddb/db";
+import type { ColumnRow, TableRow } from "@tableurdb/db";
 import {
   type FilterGroup,
   normalizeViewConfig,
   REMOVED_FIELD,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { assembleEngine } from "./engine.js";
 import {

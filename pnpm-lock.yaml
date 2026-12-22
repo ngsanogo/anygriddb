@@ -59,10 +59,10 @@ importers:
 
   apps/api:
     dependencies:
-      '@anygriddb/core':
+      '@tableurdb/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@anygriddb/db':
+      '@tableurdb/db':
         specifier: workspace:*
         version: link:../../packages/db
       '@aws-sdk/client-s3':
@@ -177,7 +177,7 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@anygriddb/tsconfig':
+      '@tableurdb/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
       '@stryker-mutator/core':
@@ -225,13 +225,13 @@ importers:
 
   apps/web:
     dependencies:
-      '@anygriddb/api':
+      '@tableurdb/api':
         specifier: workspace:*
         version: link:../api
-      '@anygriddb/core':
+      '@tableurdb/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@anygriddb/ui':
+      '@tableurdb/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@codemirror/autocomplete':
@@ -307,7 +307,7 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@anygriddb/tsconfig':
+      '@tableurdb/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
       '@axe-core/playwright':
@@ -398,7 +398,7 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@anygriddb/tsconfig':
+      '@tableurdb/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       '@stryker-mutator/core':
@@ -435,7 +435,7 @@ importers:
         specifier: 2.22.1
         version: 2.22.1(pg@8.23.1)
     devDependencies:
-      '@anygriddb/tsconfig':
+      '@tableurdb/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       '@types/node':
@@ -486,7 +486,7 @@ importers:
         specifier: 3.7.3
         version: 3.7.3
     devDependencies:
-      '@anygriddb/tsconfig':
+      '@tableurdb/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       '@types/node':

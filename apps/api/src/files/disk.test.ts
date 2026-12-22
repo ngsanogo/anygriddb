@@ -18,7 +18,7 @@ async function below(root: string): Promise<string[]> {
 }
 
 async function store() {
-  return new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-disk-")));
+  return new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-disk-")));
 }
 
 describe("disk file store", () => {

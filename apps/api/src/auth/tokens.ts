@@ -1,6 +1,6 @@
 import { isAdminOf, isAuditorOf, isSupportOf } from "./instance-roles.js";
 import { randomBytes } from "node:crypto";
-import type { Database, DB, Executor, Tx } from "@anygriddb/db";
+import type { Database, DB, Executor, Tx } from "@tableurdb/db";
 import type { UpdateQueryBuilder, UpdateResult } from "kysely";
 import { withAudit } from "../data/audit-context.js";
 import type { SessionUser } from "./session.js";
@@ -10,7 +10,7 @@ import {
   type Permission,
   ceilingOf,
   type SignInDetail,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { recordAuthEvent } from "./auth-events.js";
 import { bearerToken } from "./bearer.js";
 import { factorColumns, type Factors, factorsIn } from "./factors.js";

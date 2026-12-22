@@ -1,4 +1,4 @@
-import type { EngineCatalog, FormatRule } from "@anygriddb/core";
+import type { EngineCatalog, FormatRule } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { paintedShareRows } from "./share-format.js";
 

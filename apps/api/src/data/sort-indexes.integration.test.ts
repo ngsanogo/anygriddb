@@ -10,8 +10,8 @@ import {
   sortIndexName,
   type RowSort,
   type ViewConfig,
-} from "@anygriddb/core";
-import { type Database, runStatement } from "@anygriddb/db";
+} from "@tableurdb/core";
+import { type Database, runStatement } from "@tableurdb/db";
 import { sql } from "kysely";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

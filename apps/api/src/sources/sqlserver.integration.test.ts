@@ -5,8 +5,8 @@
  */
 import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { randomBytes } from "node:crypto";
-import { AppError, type FilterGroup } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, type FilterGroup } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import {
   GenericContainer,
   Wait,

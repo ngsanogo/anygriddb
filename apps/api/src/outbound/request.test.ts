@@ -1,7 +1,7 @@
 import { Agent } from "node:https";
 import { connect as tlsConnect, type ConnectionOptions } from "node:tls";
 import { afterEach, describe, expect, it } from "vitest";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import {
   closeLocalHttps,
   HOST,

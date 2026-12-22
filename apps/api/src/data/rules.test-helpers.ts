@@ -3,7 +3,7 @@
  * 0131): a rule narrows only a role given on its table, so someone with a
  * role of their own on the base is given it table by table first.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { setTableAcl } from "./acl.js";
 import { splitBaseRole } from "./members.js";
 

@@ -1,7 +1,7 @@
 import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
-import { AppError } from "@anygriddb/core";
-import { DatabaseUnreachable } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import { DatabaseUnreachable } from "@tableurdb/db";
 import {
   applyApiSecurityHeaders,
   failureOf,

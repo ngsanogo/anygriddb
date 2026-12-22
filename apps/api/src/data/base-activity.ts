@@ -17,8 +17,8 @@ import {
   type EngineAccess,
   roleGrants,
   ownValue,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { type RawBuilder, sql } from "kysely";
 import { keyColumnNames, readerAccess, readerEngine } from "./acl.js";
 import { changedKeys } from "./audit-keys.js";
