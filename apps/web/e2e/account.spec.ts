@@ -1,6 +1,8 @@
+import pg from "pg";
 import { expect, test, type Route } from "./journey";
 import {
   accessibilityViolations,
+  clusterUrl,
   enableTotp,
   failReads,
   mailedCode,
@@ -375,4 +377,80 @@ test("a sign-in past its address's rate is told to wait, not to check its connec
   await page.goto("/login?refused=rate_limited");
   await expect(page.getByRole("alert")).toHaveText(limited);
   expect(blocked).toEqual([]);
+});
+
+// A page asks nothing of the server while someone writes, and a session
+// ends when the server has not heard from it for a while.
+test("a session is kept while its person writes, and what they wrote when it ends is theirs alone", async ({
+  page,
+}) => {
+  const { email, secret } = await signUpWithTable(page, "Wanda Writes");
+  const { pathname } = new URL(page.url());
+  const tableId = /\/t\/([0-9a-f-]{36})/.exec(pathname)?.[1] ?? "";
+  const added = await page.request.post("/trpc/rows.insertMany", {
+    data: { tableId, rows: [{ name: "Alpha" }] },
+  });
+  expect(added.ok()).toBe(true);
+  const listed = await page.request.get(
+    `/trpc/rows.read?input=${encodeURIComponent(JSON.stringify({ tableId }))}`,
+  );
+  const rowId = /"id":"([0-9a-f-]{36})"/.exec(await listed.text())?.[1] ?? "";
+
+  // Opened by its address, the row asks for no gesture: the first sign of
+  // someone at work is the first key.
+  const quiet = page.waitForLoadState("networkidle");
+  await page.goto(`${pathname}?row=${rowId}`);
+  const panel = page.getByLabel("Row details");
+  const comment = panel.getByRole("textbox", { name: "Comment" });
+  await expect(comment).toBeVisible();
+  await quiet;
+  await page.waitForLoadState("networkidle");
+
+  const control = new pg.Client({ connectionString: clusterUrl() });
+  await control.connect();
+  try {
+    const OWN = "user_id = (select id from users where email = $1)";
+    await control.query(
+      `update sessions set expires_at = now() + interval '1 minute' where ${OWN}`,
+      [email],
+    );
+    await comment.focus();
+    await page.keyboard.type("Half a thought");
+    await expect
+      .poll(async () => {
+        const kept = await control.query<{ kept: boolean }>(
+          `select expires_at > now() + interval '5 minutes' as kept from sessions where ${OWN}`,
+          [email],
+        );
+        return kept.rows.map((row) => row.kept);
+      })
+      .toEqual([true]);
+  } finally {
+    await control.end();
+  }
+
+  // Ended from another tab, under an open editor. The sign-in page shows
+  // nothing of what was being typed: anyone may be reading it.
+  await panel.getByRole("button", { name: "Edit Notes" }).click();
+  await page.keyboard.type("Private words");
+  await page.request.post("/trpc/auth.logout", { data: {} });
+  await page.waitForURL(/\/login/);
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByText("Private words")).toHaveCount(0);
+
+  // The same person finds it all again.
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByLabel(/code/i).first().fill(nextTotp(secret));
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("What you typed: Private words")).toBeVisible();
+  await expect(comment).toHaveValue("Half a thought");
+
+  // Signed out on purpose, the notice leaves with them.
+  await page.getByRole("button", { name: /Wanda Writes/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.waitForURL(/\/login/);
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByText("Private words")).toHaveCount(0);
 });

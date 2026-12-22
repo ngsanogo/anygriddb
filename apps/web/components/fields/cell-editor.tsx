@@ -93,7 +93,10 @@ type EditorProps = {
   row: RowItem;
   /** Text typed to start editing; replaces the current value. */
   initialText?: string;
-  /** Told how to read what the editor holds, should its row go away. */
+  /**
+   * Told how to read what was typed in the editor, should it go away with
+   * its row: nothing when it holds what it opened on.
+   */
   onDraft?: (read: () => string) => void;
   onDone: (move?: Move) => void;
 };
@@ -239,10 +242,14 @@ function InlineEditor({
     reading && "refused" in reading
       ? refusedText(column.label, reading.refused, column.fieldType)
       : undefined;
+  const [held] = useState(() =>
+    editableText(current, column.fieldType, locale),
+  );
   useEffect(() => {
     const element = ref.current;
-    if (element) onDraft?.(() => element.value);
-  }, [onDraft]);
+    if (!element) return;
+    onDraft?.(() => (element.value === held ? "" : element.value));
+  }, [onDraft, held]);
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
@@ -419,6 +426,7 @@ function DateEditor({
   const picked = useRef(false);
   const committed = useRef(false);
   const box = useRef<HTMLDivElement>(null);
+  const openedOn = useRef<string | null>(null);
   // Why the last end of the edit was refused, until the date changes, and
   // how many refusals so far (`RefusalNote`).
   const [refusal, setRefusal] = useState<{
@@ -443,7 +451,12 @@ function DateEditor({
 
   useEffect(() => {
     const element = box.current;
-    if (element) onDraft?.(() => shownDate(element));
+    if (!element) return;
+    if (openedOn.current === null) openedOn.current = shownDate(element);
+    onDraft?.(() => {
+      const shown = shownDate(element);
+      return shown === openedOn.current ? "" : shown;
+    });
   }, [onDraft]);
 
   useEffect(() => {

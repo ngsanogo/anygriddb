@@ -850,12 +850,50 @@ test.describe("a table's rows", () => {
     await expect(comment).toHaveValue("Half a thought");
     await expect(panel.getByText("30", { exact: true })).toBeVisible();
     await comment.fill("");
+    // So does what is typed in a field when the field itself goes.
+    const lot = { name: "lot", label: "Lot", fieldType: "text" };
+    await elsewhere("catalog.addColumn", lot);
+    await panel.getByRole("button", { name: "Edit Lot" }).click();
+    await page.keyboard.type("L-7");
+    await elsewhere("catalog.deleteColumn", { name: "lot" });
+    await expect(page.getByText("What you typed: L-7")).toBeVisible();
     await searched.fill("");
     await expect(names).toHaveCount(4);
     await panel.getByRole("button", { name: "Close" }).click();
     await expect(panel).toHaveCount(0);
     // Closed, the address lets go of the row: asked again, it opens again.
     await expect(page).not.toHaveURL(/[?&]row=/);
+
+    // The view sorted otherwise, then deleted, under someone who writes in
+    // a cell: the grid is drawn anew each time, and the edit goes on.
+    const table = new URL(page.url()).pathname;
+    const made = await page.request.post("/trpc/catalog.createView", {
+      data: { tableId: tableIdOf(page), name: "Shared", viewType: "grid" },
+    });
+    const viewId = /"id":"([0-9a-f-]{36})"/.exec(await made.text())?.[1] ?? "";
+    await page.goto(
+      `${/^\/b\/[^/]+\/t\/[^/]+/.exec(table)?.[0] ?? ""}/${viewId}`,
+    );
+    await expect(names).toHaveText(["Bravo", "Alpha", "Alpha", "Charlie"]);
+    await names.last().dblclick();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" the");
+    const editor = page.getByRole("gridcell").getByRole("textbox");
+    const sort = [{ column: "name", direction: "asc" }];
+    await elsewhere("catalog.updateView", { viewId, patch: { sort } });
+    await expect(names).toHaveText(["Alpha", "Alpha", "Bravo", "Charlie"]);
+    await expect(editor).toHaveValue("Charlie the");
+    await expect(editor).toBeFocused();
+    await page.keyboard.type(" first");
+    await elsewhere("catalog.deleteView", { viewId });
+    await expect(names).toHaveText(["Bravo", "Alpha", "Alpha", "Charlie"]);
+    await expect(editor).toHaveValue("Charlie the first");
+    await page.keyboard.press("Enter");
+    await expect(names.last()).toHaveText("Charlie the first");
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(names.last()).toHaveText("Charlie");
+    await page.goto(table);
+
     // A link to a row that is gone says so, rather than opening nothing.
     await page.goto(
       `${new URL(page.url()).pathname}?row=00000000-0000-4000-8000-000000000099`,

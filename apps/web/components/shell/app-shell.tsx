@@ -1,16 +1,21 @@
 import { buttonVariants, Loading, Skeleton, SkeletonText } from "@anygriddb/ui";
 import { useLingui } from "@lingui/react/macro";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Menu } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useGiveBack } from "../../lib/give-back";
 import { JobsProvider } from "../../lib/jobs";
 import { navigationMode, useFoldedNavigation } from "../../lib/narrow-screen";
 import { RealtimeProvider } from "../../lib/realtime";
 import { mayRead, useSession } from "../../lib/session";
+import { useSessionKept } from "../../lib/session-activity";
+import { unsentWords } from "../../lib/unsent-words";
 import { onSignIn, safeNext } from "../auth/auth-page";
 import { InstanceName } from "../brand/instance-mark";
 import { CommandPalette } from "./command-palette";
 import { ScreenActionsProvider } from "./screen-actions";
+import { forgetPage } from "./forget-page";
 import { LoadFailed } from "./load-failed";
 import { PageInShell } from "./page-crashed";
 import { AboutDialog } from "./about-dialog";
@@ -23,6 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useLingui();
   const session = useSession();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   // Short of a wide screen the navigation folds away and opens over the page.
   const folded = useFoldedNavigation();
   const page = useLocation({ select: (location) => location.pathname });
@@ -41,11 +47,25 @@ export function AppShell({ children }: { children: ReactNode }) {
   // `here` is the sign-in page itself (`safeNext` makes it "/"), and a
   // second redirect would write that over the page asked for.
   const here = useLocation({ select: (location) => safeNext(location.href) });
+  // Someone writing asks the server nothing: their session is kept while
+  // they are at it, and what it ends under is theirs again once they are
+  // back.
+  const person = session.data?.id;
+  useSessionKept(person !== undefined);
+  const giveBack = useGiveBack();
+  const wasSignedIn = useRef(false);
+  useEffect(() => {
+    if (person === undefined) return;
+    wasSignedIn.current = true;
+    for (const text of unsentWords.signedIn(person)) giveBack(text);
+  }, [person, giveBack]);
   useEffect(() => {
     if (session.isSuccess && !session.data && !onSignIn(page)) {
+      if (wasSignedIn.current) forgetPage(queryClient);
+      wasSignedIn.current = false;
       void navigate({ to: "/login", search: { next: here }, replace: true });
     }
-  }, [session.isSuccess, session.data, navigate, here, page]);
+  }, [session.isSuccess, session.data, navigate, here, page, queryClient]);
   // The policy asks this account for a second factor before anything else
   // (ADR 0043): the account page is where it is set up.
   const mustEnroll = Boolean(session.data) && !mayRead(session.data);

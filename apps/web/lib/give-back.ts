@@ -1,0 +1,35 @@
+import { useLingui } from "@lingui/react/macro";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { toast } from "sonner";
+import { useCopy } from "./clipboard";
+import { useTRPC } from "./trpc";
+import { unsentWords } from "./unsent-words";
+
+/**
+ * Gives back what someone was typing where it can no longer go, to copy:
+ * the row, the field or the view left the page with the editor open. When
+ * it is the session that ended, the text waits for them to sign in again
+ * (`unsentWords`): the next to look at this screen may be someone else.
+ */
+export function useGiveBack(): (text: string) => void {
+  const { t } = useLingui();
+  const copy = useCopy();
+  const queryClient = useQueryClient();
+  const api = useTRPC();
+  return useCallback(
+    (text: string) => {
+      if (!text.trim()) return;
+      if (!queryClient.getQueryData(api.session.current.queryKey())) {
+        unsentWords.keepText(text);
+        return;
+      }
+      toast.warning(t`What you were typing was not saved.`, {
+        duration: Number.POSITIVE_INFINITY,
+        description: t`What you typed: ${text}`,
+        action: { label: t`Copy`, onClick: () => copy(text) },
+      });
+    },
+    [t, copy, queryClient, api],
+  );
+}

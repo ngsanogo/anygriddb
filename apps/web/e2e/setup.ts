@@ -336,7 +336,7 @@ export async function signUpWithTable(
   page: Page,
   name: string,
   options: { gridTips?: boolean; productTour?: boolean; base?: string } = {},
-): Promise<{ email: string }> {
+): Promise<{ email: string; secret: string }> {
   const stamp = uniqueStamp();
   const email = `e2e-${stamp}@example.com`;
   await signUp(
@@ -345,7 +345,7 @@ export async function signUpWithTable(
     options,
   );
 
-  await enableTotp(page);
+  const secret = await enableTotp(page);
 
   // A new base is a page of two steps: where it starts, then its name.
   const main = page.getByRole("main");
@@ -362,7 +362,7 @@ export async function signUpWithTable(
   await dialog.getByLabel("Table name").fill("Samples");
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("grid").waitFor();
-  return { email };
+  return { email, secret };
 }
 
 /**

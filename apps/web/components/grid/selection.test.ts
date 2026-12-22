@@ -80,6 +80,21 @@ describe("grid selection", () => {
     expect(selection.takeDraft()).toBe("");
   });
 
+  it("carries an edit over to the next editor, with what was typed", () => {
+    const selection = new GridSelection();
+    selection.carryEdit("no edit to carry");
+    expect(selection.getState().editing).toBeNull();
+    const cell = { r: 0, c: 0 };
+    selection.update({ editing: { rowId: "r1", column: "a", cell } });
+    selection.holdDraft(() => "half");
+    selection.carryEdit(selection.takeDraft());
+    expect(selection.getState().editing?.text).toBe("half");
+    // Until that editor opens, the text is not lost with the grid.
+    expect(selection.takeDraft()).toBe("half");
+    selection.holdDraft(() => "half a word");
+    expect(selection.takeDraft()).toBe("half a word");
+  });
+
   it("tells subscribers only about real changes", () => {
     const selection = new GridSelection();
     const listener = vi.fn();

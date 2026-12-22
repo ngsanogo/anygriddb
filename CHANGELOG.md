@@ -19,10 +19,27 @@ first.
   others', as the rows of the view do, and stays open while a search or
   another view is being read.
 - **A row deleted while someone has it open says so.** The panel said the
-  row "could not be opened", and the comment or the field being written
-  was lost. It now says that the row was deleted, or is no longer shared,
-  and gives back what was typed; the row put back from the trash opens
-  again with its comment.
+  row "could not be opened", and the comment being written was lost. It
+  now says that the row was deleted, or is no longer shared, and gives
+  the comment back; the row put back from the trash opens again with it.
+- **A session no longer ends under someone who writes.** A page asks the
+  server nothing while a long comment is typed or a long text read, and
+  the session ended for want of activity: the page left for the sign-in
+  with what was being written. Typing, pointing and scrolling now count,
+  within the session's longest life.
+- **What was being written when a session ends is there after signing in.**
+  The comment is in its field again, and the text of an open cell is given
+  back to copy: to the same person, in the same tab, and never on the
+  sign-in page. Signing out forgets it. The notices still on the screen,
+  what the page had read and what was copied now leave with a session that
+  ends, as they did when signing out.
+- **A cell being written survives a change of its view.** The view sorted,
+  filtered or deleted by someone else drew the grid anew, and the editor
+  opened again on the old value. It goes on with what was typed.
+- **What is typed in a row's panel is not lost with its field.** When the
+  row, the field or the table went away under someone who was writing
+  there, the text went too, without a word. It is given back in a notice,
+  to copy.
 - **What others say on a row shows at once.** With a row open, a comment
   someone else wrote, changed, resolved or deleted was seen only once the
   row was opened again, and the grid's count of comments followed late.
