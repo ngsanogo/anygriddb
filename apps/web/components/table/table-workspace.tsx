@@ -606,7 +606,11 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
               </div>
             ) : null}
             {rows.moreError && !rows.error && viewType !== "form" ? (
-              <LaterRowsError error={rows.moreError} onRetry={rows.refresh} />
+              <LaterRowsError
+                error={rows.moreError}
+                outdated={rows.outdated}
+                onRetry={rows.refresh}
+              />
             ) : null}
             {isGrid && narrow && rows.loading ? (
               // A phone draws the grid's rows as cards: their shape waits.

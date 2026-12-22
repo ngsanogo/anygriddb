@@ -479,6 +479,24 @@ export function unreached(cause: unknown): boolean {
   );
 }
 
+/** Refusals of the moment: they say nothing of what the reader may see. */
+const OF_THE_MOMENT: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
+  "instance_maintenance",
+  "read_timeout",
+  "reads_busy",
+  "source_timeout",
+  "source_unreachable",
+]);
+
+/**
+ * Whether a read failed for a reason that passes: no answer, or a server
+ * or a client's database that is busy, slow or away. What the page shows
+ * is then what was last read, and may stay.
+ */
+export function passes(cause: unknown): boolean {
+  return unreached(cause) || OF_THE_MOMENT.has(reasonOf(cause).code);
+}
+
 /**
  * Whether the server answered with one of these codes. A read that failed
  * another way (the server down, the network gone, too many requests) did

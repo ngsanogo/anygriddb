@@ -94,6 +94,12 @@ which was never published: read its section below too.
   row, the field or the table went away under someone who was writing
   there, the text went too, without a word. It is given back in a notice,
   to copy.
+- **The rows on the screen stay while the server is away.** When someone
+  changed a table during a restart, an upgrade or a cut of the network,
+  every row was taken away for "The rows could not be read", and the cell
+  being written with them. They now stay, with a line that says they may
+  have changed since; a client's database that is busy or away, a read too
+  long and maintenance do the same. A refusal still takes them away.
 - **A table no longer moves down at the first change saved.** On a window
   of 1,280 to 1,440 pixels, according to the language, "Saving…" and "Saved
   at" pushed the bar's last tools on to a second line, and the whole table

@@ -2416,7 +2416,7 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     await expect.poll(clear).toBe(true);
   });
 
-  test("says that the rows further down could not be read, and reads them once asked", async ({
+  test("says that the rows further down could not be read, and reads them once asked; keeps those it has while the server is away", async ({
     page,
   }) => {
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.113" });
@@ -2447,6 +2447,27 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     // The place is kept: the last row shows where the grid was scrolled.
     await expect(page.getByText("Row 600", { exact: true })).toBeVisible();
     await expect(notice).toHaveCount(0);
+
+    // The server goes away under someone who writes: the rows already read
+    // stay, and so does what is being typed.
+    const every = (url: URL) => url.pathname.includes("rows.read");
+    await page.route(every, (route) => route.abort());
+    await page.getByText("Row 600", { exact: true }).dblclick();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" and more");
+    await addRow(page, tableId, { name: "Row 601" });
+    const outdated = page
+      .getByRole("alert")
+      .filter({ hasText: "These rows may have changed" });
+    await expect(outdated).toBeVisible();
+    await expect(page.getByRole("grid").getByRole("textbox")).toHaveValue(
+      "Row 600 and more",
+    );
+    await page.unroute(every);
+    await outdated.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByText("Row 601", { exact: true })).toBeVisible();
+    await expect(page.getByText("Row 600 and more")).toBeVisible();
+    await expect(outdated).toHaveCount(0);
   });
 
   test("a long table's numbers leave each row its mark and its button", async ({

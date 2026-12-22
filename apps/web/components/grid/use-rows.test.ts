@@ -499,6 +499,7 @@ describe("rows store, page by page", () => {
       loading: true,
       error: null,
       moreError: null,
+      outdated: false,
       version: 0,
       groups: [],
       viewFilterBroken: undefined,
@@ -641,6 +642,7 @@ describe("rows store, page by page", () => {
       await settle();
       expect(store.getSnapshot().error).toBeNull();
       expect(store.getSnapshot().moreError).toBeInstanceOf(Error);
+      expect(store.getSnapshot().outdated).toBe(false);
       expect(store.rowAt(0)).toBeDefined();
       // Drawing the rows again does not ask again at once.
       store.ensure(10, 15);
@@ -665,6 +667,50 @@ describe("rows store, page by page", () => {
         expect(store.getSnapshot().error).toBeInstanceOf(Error);
       });
       expect(store.rowAt(0)).toBeDefined();
+    });
+
+    it("keeps the rows shown while the server is away, says so, and reads them again", async () => {
+      table(25);
+      const store = await opened();
+      store.ensure(10, 15);
+      await vi.waitFor(() => {
+        expect(store.rowAt(10)).toBeDefined();
+      });
+      vi.useFakeTimers();
+      const away = new Unreached();
+      read.mockRejectedValue(away);
+      store.refresh();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(store.getSnapshot()).toMatchObject({
+        loading: false,
+        error: null,
+        moreError: away,
+        outdated: true,
+        total: 25,
+      });
+      expect(store.rowAt(0)).toBeDefined();
+      expect(store.rowAt(10)).toBeDefined();
+      await expect(store.waitFor(0, 15)).resolves.toBe(true);
+      // Back, it is said until every page has been read again.
+      let first: () => void = () => undefined;
+      table(25);
+      const answered = read.getMockImplementation();
+      read.mockImplementation(async (input) => {
+        if (input.offset === 0)
+          await new Promise<void>((resolve) => {
+            first = resolve;
+          });
+        return answered?.(input) as never;
+      });
+      store.refresh();
+      expect(store.getSnapshot().moreError).toBeNull();
+      await vi.advanceTimersByTimeAsync(0);
+      first();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store.getSnapshot()).toMatchObject({
+        error: null,
+        moreError: null,
+      });
     });
 
     it("asks a failed page again at once when the person tries again", async () => {

@@ -16991,6 +16991,10 @@ msgstr "These permissions bind each member of the group who holds nothing more o
 msgid "These rows are ready now: copy them again."
 msgstr "These rows are ready now: copy them again."
 
+#: components/grid/rows-error.tsx
+msgid "These rows may have changed since they were read. {reason}"
+msgstr "These rows may have changed since they were read. {reason}"
+
 #: components/admin/account-handoff.tsx
 msgid "These stay with {name}: {successor} has no role to manage their tables. They stop working when {name}'s account is disabled. Give {successor} a role on those bases, then hand over again."
 msgstr "These stay with {name}: {successor} has no role to manage their tables. They stop working when {name}'s account is disabled. Give {successor} a role on those bases, then hand over again."
