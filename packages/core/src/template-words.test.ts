@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseFormula } from "./formula";
 import { LOCALES } from "./locales";
-import { localizeTemplate } from "./template-words";
+import { listTemplatesInputSchema, localizeTemplate } from "./template-words";
 import { BASE_TEMPLATES, type BaseTemplate } from "./templates";
 
 /** Every word a template writes, in the order it writes them. */
@@ -86,6 +86,20 @@ const kept = (word: string, locale: "fr" | "de" | "es" | "pt") =>
   /^(https:\/\/|\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}\.\d{3}Z)?$)|@|^[A-Z]{3}-[A-Z0-9]{2}$/.test(
     word,
   );
+
+describe("listTemplatesInputSchema", () => {
+  it("takes a language the app writes", () => {
+    expect(listTemplatesInputSchema.parse({ locale: "pt" })).toEqual({
+      locale: "pt",
+    });
+  });
+
+  it("refuses another language, none, or anything beside it", () => {
+    for (const input of [{ locale: "it" }, {}, { locale: "fr", id: "crm" }]) {
+      expect(listTemplatesInputSchema.safeParse(input).success).toBe(false);
+    }
+  });
+});
 
 describe("localizeTemplate", () => {
   it.each(

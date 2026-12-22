@@ -21,6 +21,8 @@ import {
   importSnapshotJobInputSchema,
   importWorkbookInputSchema,
   listRestorePointsInputSchema,
+  listTemplatesInputSchema,
+  localizeTemplate,
   restoreBaseJobInputSchema,
   restorePointIdInputSchema,
   restorePointJobInputSchema,
@@ -475,17 +477,26 @@ export const catalogBaseProcedures = {
         return { users: await listCollaborators(ctx.db, input.baseId) };
       }),
     ),
-  templates: asking({ exception: "ownBases" }).query(({ ctx }) =>
-    handle(ctx, async () => {
-      await authorize(ctx);
-      return BASE_TEMPLATES.map((template) => ({
-        id: template.id,
-        name: template.name,
-        description: template.description,
-        tables: template.tables.map((table) => table.name),
-      }));
-    }),
-  ),
+  /**
+   * The starting points a base may take. Their tables are named as the
+   * base made will name them, in the language asked: the names come from
+   * where `applyTemplate` takes them, never from a second list.
+   */
+  templates: asking({ exception: "ownBases" })
+    .input(listTemplatesInputSchema)
+    .query(({ ctx, input }) =>
+      handle(ctx, async () => {
+        await authorize(ctx);
+        return BASE_TEMPLATES.map((template) => ({
+          id: template.id,
+          name: template.name,
+          description: template.description,
+          tables: localizeTemplate(template, input.locale).tables.map(
+            (table) => table.name,
+          ),
+        }));
+      }),
+    ),
   sourceHomes: asking({ filters: ["bases.create"] }).query(({ ctx }) =>
     handle(ctx, async () => {
       const { user } = await authorize(ctx, true);

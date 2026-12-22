@@ -3895,10 +3895,6 @@ msgstr "attachments carried over by name: the files are not copied"
 msgid "Attempts"
 msgstr "Attempts"
 
-#: lib/known-text.ts
-msgid "Attendees"
-msgstr "Attendees"
-
 #: components/admin/admin-sections.ts
 msgid "attention, alerts, usage, new version, update"
 msgstr "attention, alerts, usage, new version, update"
@@ -4464,10 +4460,6 @@ msgstr "Cancelled or not allowed at the provider"
 #: components/shell/jobs-menu.tsx
 msgid "Cancelled. {kept}"
 msgstr "Cancelled. {kept}"
-
-#: lib/known-text.ts
-msgid "Candidates"
-msgstr "Candidates"
 
 #: components/auth/auth-page.tsx
 msgid "Cannot get a code? Use a backup code"
@@ -5122,10 +5114,6 @@ msgid "commit not recorded"
 msgstr "commit not recorded"
 
 #: lib/known-text.ts
-msgid "Companies"
-msgstr "Companies"
-
-#: lib/known-text.ts
 msgid "Companies, contacts, and deals, with a kanban pipeline."
 msgstr "Companies, contacts, and deals, with a kanban pipeline."
 
@@ -5252,10 +5240,6 @@ msgstr "Connections at most: a whole number from 1 to 50"
 #: components/admin/relaxations-tab.tsx
 msgid "Connects without TLS"
 msgstr "Connects without TLS"
-
-#: lib/known-text.ts
-msgid "Contacts"
-msgstr "Contacts"
 
 #: components/views/gallery-view.tsx
 msgid "Contain"
@@ -5776,10 +5760,6 @@ msgstr "Days it lives"
 #: components/admin/limits-tab.tsx
 msgid "Days of usage Health shows"
 msgstr "Days of usage Health shows"
-
-#: lib/known-text.ts
-msgid "Deals"
-msgstr "Deals"
 
 #: components/fields/field-settings.tsx
 msgid "Decimal"
@@ -12051,10 +12031,6 @@ msgstr "Port"
 msgid "Port: a whole number from 1 to 65535"
 msgstr "Port: a whole number from 1 to 65535"
 
-#: lib/known-text.ts
-msgid "Positions"
-msgstr "Positions"
-
 #: components/shell/welcome-page.tsx
 msgid "PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle, over TLS. Its tables become tables here; the rights stay in the database."
 msgstr "PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle, over TLS. Its tables become tables here; the rights stay in the database."
@@ -12168,10 +12144,6 @@ msgid "Product tour"
 msgstr "Product tour"
 
 #: lib/known-text.ts
-msgid "Products"
-msgstr "Products"
-
-#: lib/known-text.ts
 msgid "Products, suppliers, and reorder points."
 msgstr "Products, suppliers, and reorder points."
 
@@ -12186,10 +12158,6 @@ msgstr "Programs (Windows, Linux, macOS)"
 #: lib/known-text.ts
 msgid "Project management"
 msgstr "Project management"
-
-#: lib/known-text.ts
-msgid "Projects"
-msgstr "Projects"
 
 #: lib/known-text.ts
 msgid "Projects and tasks, with a timeline and a status board."
@@ -14296,7 +14264,6 @@ msgstr "Session lifetime"
 #: components/admin/admin-sections.ts
 #: components/admin/security-tab.tsx
 #: components/admin/sessions-tab.tsx
-#: lib/known-text.ts
 msgid "Sessions"
 msgstr "Sessions"
 
@@ -15353,10 +15320,6 @@ msgstr "Summary of {field}"
 msgid "Sunday"
 msgstr "Sunday"
 
-#: lib/known-text.ts
-msgid "Suppliers"
-msgstr "Suppliers"
-
 #: components/admin/account-instance-roles.tsx
 #: components/admin/account-page.tsx
 #: components/admin/admin-sections.ts
@@ -15586,7 +15549,6 @@ msgid "Target"
 msgstr "Target"
 
 #: components/shell/jobs-menu.tsx
-#: lib/known-text.ts
 msgid "Tasks"
 msgstr "Tasks"
 
@@ -17841,10 +17803,6 @@ msgid "Tick what the token may do."
 msgstr "Tick what the token may do."
 
 #: lib/known-text.ts
-msgid "Tickets"
-msgstr "Tickets"
-
-#: lib/known-text.ts
 msgid "Tickets with severity, assignee, and a report form."
 msgstr "Tickets with severity, assignee, and a report form."
 
@@ -18593,10 +18551,6 @@ msgstr "Variance (population)"
 #: components/fields/field-link-settings.tsx
 msgid "Variance (sample)"
 msgstr "Variance (sample)"
-
-#: lib/known-text.ts
-msgid "Venues"
-msgstr "Venues"
 
 #: components/admin/sources-tab.tsx
 #: components/auth/auth-page.tsx

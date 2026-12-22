@@ -1,6 +1,8 @@
 /**
- * Words the server sends as values, not as errors: base template names,
- * webhook and automation outcomes, row statuses. Each one has a message
+ * Words the server sends as values, not as errors: the names and
+ * descriptions of the base templates (their tables come named in the
+ * reader's language, as a base made will name them), webhook and
+ * automation outcomes, row statuses. Each one has a message
  * here; a value this file does not know shows as it is.
  */
 import type { MessageDescriptor } from "@lingui/core";
@@ -25,19 +27,6 @@ const KNOWN: Record<string, MessageDescriptor> = {
   "Sessions on a calendar, their venues, and a form where attendees register.": msg`Sessions on a calendar, their venues, and a form where attendees register.`,
   Hiring: msg`Hiring`,
   "Open positions and their candidates, moved through the stages on a board.": msg`Open positions and their candidates, moved through the stages on a board.`,
-  Companies: msg`Companies`,
-  Contacts: msg`Contacts`,
-  Deals: msg`Deals`,
-  Projects: msg`Projects`,
-  Tasks: msg`Tasks`,
-  Suppliers: msg`Suppliers`,
-  Products: msg`Products`,
-  Tickets: msg`Tickets`,
-  Sessions: msg`Sessions`,
-  Venues: msg`Venues`,
-  Attendees: msg`Attendees`,
-  Positions: msg`Positions`,
-  Candidates: msg`Candidates`,
 
   // Webhook deliveries and automation steps.
   Timeout: msg`Timeout`,

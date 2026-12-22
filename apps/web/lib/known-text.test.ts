@@ -4,14 +4,11 @@ import { known, knownText } from "./known-text";
 
 describe("knownText", () => {
   it.each(BASE_TEMPLATES.map((template) => [template.id, template] as const))(
-    "knows every word the template %s shows before a base is made",
+    "knows the name and the description the template %s shows before a base is made",
     (_, template) => {
-      const words = [
-        template.name,
-        template.description,
-        ...template.tables.map((table) => table.name),
-      ];
-      for (const word of words) expect(knownText(word), word).toBeDefined();
+      for (const word of [template.name, template.description]) {
+        expect(knownText(word), word).toBeDefined();
+      }
     },
   );
 

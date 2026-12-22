@@ -1,5 +1,15 @@
+import { z } from "zod";
+import { LOCALES } from "./locales";
 import type { NameLocale } from "./made-names";
 import type { BaseTemplate } from "./templates";
+
+/**
+ * What the list of templates is asked: the language its tables are named
+ * in, the one a base made from a template will name them in.
+ */
+export const listTemplatesInputSchema = z
+  .object({ locale: z.enum(LOCALES) })
+  .strict();
 
 /** The columns of the tables below: English, their source, then each language. */
 const COLUMNS = ["en", "fr", "de", "es", "pt"] as const;
