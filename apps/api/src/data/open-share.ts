@@ -3,6 +3,7 @@
  * under the creator's role and their field and row rules. Its tRPC
  * procedures and its form's file uploads open it the same way.
  */
+import { settingsToRead } from "./views.js";
 import type { KeyRing } from "../auth/key-ring.js";
 import {
   AppError,
@@ -113,20 +114,24 @@ export async function openShare(
   const required = loaded.rows.columns
     .filter((column) => column.tableId === engine.table.id && column.required)
     .map((column) => column.name);
+  // A view's settings read as on its page: an order or a field set on a
+  // field in the trash is left out, its filter kept whole.
   const config =
-    resolved.view.viewType === "form" && required.length > 0
-      ? {
-          ...normalized,
-          form: {
-            ...normalized.form,
-            fields: withRequiredFormFields(
-              normalized.form?.fields,
-              names,
-              required,
-            ),
-          },
-        }
-      : normalized;
+    kind === "view"
+      ? settingsToRead(engine, normalized)
+      : required.length > 0
+        ? {
+            ...normalized,
+            form: {
+              ...normalized.form,
+              fields: withRequiredFormFields(
+                normalized.form?.fields,
+                names,
+                required,
+              ),
+            },
+          }
+        : normalized;
   const fields = visibleFields(
     config,
     resolved.view.viewType,

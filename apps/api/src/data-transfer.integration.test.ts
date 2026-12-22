@@ -34,6 +34,7 @@ import { loadEngine } from "./data/engine.js";
 import { insertRows } from "./data/rows.js";
 import { addRelation, setLinks } from "./data/relations.js";
 import { insertBase, insertTable } from "./data/schema-ops.js";
+import { createView } from "./data/views.js";
 import { readSettings, writeSettings } from "./settings.js";
 import { createTestDatabase } from "./test-database.js";
 
@@ -326,6 +327,86 @@ describe("an export under a search", () => {
       ).rejects.toMatchObject({ code: "export_no_columns" });
       await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
     }
+  });
+
+  it("answers a view it cannot read as the caller's refusal, not the server's fault", async () => {
+    const app = Fastify();
+    await app.register(cookie);
+    registerDataTransferRoutes(app, {
+      db,
+      bus: { publish: async () => undefined } as never,
+      files: new DiskStore(join(folder, "files")),
+      uploads: uploadSlots(1),
+    });
+    const notes = (
+      await insertTable(db, owner, {
+        baseId,
+        name: "Notes",
+        columns: [
+          { name: "title", label: "Title", fieldType: "text" },
+          { name: "kind", label: "Kind", fieldType: "text" },
+        ],
+      })
+    ).id;
+    const { engine } = await loadEngine(db, notes, () => true);
+    const view = await createView(db, engine, owner, {
+      tableId: notes,
+      name: "Kind a",
+      viewType: "grid",
+      config: {
+        filter: {
+          conjunction: "and",
+          conditions: [{ column: "kind", op: "is", value: "a" }],
+        },
+      },
+      ownerId: null,
+    });
+    // Its filter's field in the trash: the filter no longer reads.
+    await withAudit(db, { userId: owner, source: "test" }, (tx) =>
+      tx
+        .updateTable("dataColumns")
+        .set({ deletedAt: new Date() })
+        .where("tableId", "=", notes)
+        .where("name", "=", "kind")
+        .execute(),
+    );
+    // An editor: an owner would first have to enroll a second factor.
+    const editor = (
+      await db
+        .insertInto("users")
+        .values({
+          email: `exporter-${suffix}@example.org`,
+          displayName: "Exa",
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    await withAudit(db, { userId: owner, source: "web" }, (tx) =>
+      tx
+        .insertInto("attributions")
+        .values({
+          userId: editor,
+          role: "editor",
+          scope: "base",
+          scopeId: baseId,
+        })
+        .execute(),
+    );
+    const { token } = await createApiToken(db, editor, "export");
+    const answer = async (viewId: string) => {
+      const reply = await app.inject({
+        method: "GET",
+        url: `/api/export/${notes}?format=csv&viewId=${viewId}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      return [reply.statusCode, reply.json<{ code?: string }>().code];
+    };
+    expect(await answer(view.id)).toEqual([400, "invalid_filter"]);
+    expect(await answer("00000000-0000-4000-8000-000000000000")).toEqual([
+      400,
+      "unknown_view",
+    ]);
+    await app.close();
   });
 
   it("takes a search on a table with no field to search", async () => {

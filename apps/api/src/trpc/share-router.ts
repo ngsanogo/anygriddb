@@ -294,10 +294,12 @@ export const shareRouter = t.router({
           ctx.db,
           opened.engine,
           {
-            ...viewScope(opened.engine, {
-              id: opened.view.id,
-              config: opened.config,
-            }),
+            // "Me" is who made the link: it reads as they do.
+            ...viewScope(
+              opened.engine,
+              { id: opened.view.id, config: opened.config },
+              opened.share.createdBy,
+            ),
             sort: shareSort(opened.fields, input.sort, opened.config.sort),
             search: input.search,
             fields: opened.fields,

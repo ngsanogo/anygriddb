@@ -6,6 +6,7 @@
  * checks, change reasons, attachment ownership, and change announcements
  * live here only.
  */
+import { rulesOwner } from "../data/acting-context.js";
 import {
   AppError,
   canonicalScientific,
@@ -709,7 +710,13 @@ async function assertSelections(
       );
       return asked.filter((target) => !had.has(target));
     });
-    await assertLinksInSelection(deps.db, scope.engine, column, added);
+    await assertLinksInSelection(
+      deps.db,
+      scope.engine,
+      column,
+      added,
+      rulesOwner(scope.actorId),
+    );
   }
 }
 
@@ -871,6 +878,7 @@ async function writeInverseLinks(
     scope.engine,
     column,
     [...after].filter((id) => !before.has(id)),
+    rulesOwner(scope.actorId),
   );
   const updates: RowUpdate[] = [
     ...[...after]

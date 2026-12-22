@@ -404,7 +404,7 @@ describe("what a link may name", () => {
       const engine = await engineOf(books);
       const column = engine.table.columns.find((item) => item.name === "pick");
       if (!column) throw new Error("no field");
-      return (await linkCandidates(db, engine, column, undefined, 10))
+      return (await linkCandidates(db, engine, column, undefined, 10, owner))
         .map((row) => row.label)
         .sort();
     };

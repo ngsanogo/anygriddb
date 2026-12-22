@@ -21,7 +21,6 @@ import {
   rolePermissions,
   rowIdSchema,
   type RowSort,
-  viewConfigToRead,
   takesTransition,
   takingOut,
   ownValue,
@@ -41,7 +40,7 @@ import {
   type RowRecord,
 } from "../data/rows.js";
 import { type ViewScope, viewScope } from "../data/stored-filter.js";
-import { loadView } from "../data/views.js";
+import { readableView, settingsToRead } from "../data/views.js";
 import { circuitKeysOf, loadTableCircuit } from "../data/status-circuits.js";
 import { liveBase, liveTable } from "../data/live.js";
 import { attachExternalStatuses } from "../sources/statuses.js";
@@ -670,15 +669,15 @@ export async function listRecords(
   let viewConfig = normalizeViewConfig({});
   let kept: ViewScope = {};
   if (query.view) {
-    const view = await loadView(deps.db, query.view);
-    if (
-      view.tableId !== table.id ||
-      (view.ownerId && view.ownerId !== actor.user.id)
-    )
-      throw new AppError("invalid_view");
-    viewConfig = viewConfigToRead(
+    const view = await readableView(
+      deps.db,
+      table.id,
+      query.view,
+      actor.user.id,
+    );
+    viewConfig = settingsToRead(
+      engine,
       normalizeViewConfig(view.config, view.viewType),
-      new Set(engine.table.columns.map((column) => column.name)),
     );
     kept = viewScope(engine, { id: view.id, config: viewConfig }, me);
   }

@@ -101,27 +101,32 @@ export function appliedViewFilter(
   return filter;
 }
 
-/** What a stored filter brings to a read: a filter, or an owner's rule. */
-export type ViewScope = Pick<ReadSpec, "filter" | "within">;
+/**
+ * What a stored filter brings to a read: a filter, or an owner's rule, and
+ * who "me" is in it. A read that applies the one applies the other: a
+ * filter checked for someone and read for no one takes "me" as a text.
+ */
+export type ViewScope = Pick<ReadSpec, "filter" | "within" | "me">;
 
 /**
- * What a view brings to a read of its rows. Its filter; or, for a reader
- * limited to it (ADR 0215), the same filter as the rule it is to them,
- * read on the values as they are: on a field the view hides, it would
- * otherwise keep every row from the very person it is for. `config` is
- * what is stored, never what a request sent.
+ * What a view brings to a read of its rows, for `me`: whoever reads its
+ * page, the creator of its public link, the owner of its feed. Its filter;
+ * or, for a reader limited to it (ADR 0215), the same filter as the rule
+ * it is to them, read on the values as they are: on a field the view
+ * hides, it would otherwise keep every row from the very person it is for.
+ * `config` is what is stored, never what a request sent.
  */
 export function viewScope(
   engine: EngineCatalog,
   view: { id: string; config: ViewConfig },
-  me?: string,
+  me: string,
 ): ViewScope {
   if (!limitedToView(engine, view.id)) {
     const filter = appliedViewFilter(engine, view.config, me);
-    return filter ? { filter } : {};
+    return filter ? { filter, me } : { me };
   }
   const within = ruleOfView(viewFilter(view.config));
-  return within ? { within } : {};
+  return within ? { within, me } : { me };
 }
 
 /** Whether the view is one its reader is limited to. */

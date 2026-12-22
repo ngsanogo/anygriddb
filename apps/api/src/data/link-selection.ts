@@ -24,21 +24,23 @@ import {
 
 /**
  * The filter a link field's selection applies, if any, read on the linked
- * table (`target`). A selection that no longer holds keeps every row out,
- * never none: a view that is gone, personal or of another table refuses
- * (`invalid_link_selection`), and so does a filter that does not read as
- * written (`invalid_filter`, `assertStoredFilter`).
+ * table (`target`) for `me`, whoever picks or writes the link. A selection
+ * that no longer holds keeps every row out, never none: a view that is
+ * gone, personal or of another table refuses (`invalid_link_selection`),
+ * and so does a filter that does not read as written (`invalid_filter`,
+ * `assertStoredFilter`).
  */
 export async function selectionFilter(
   db: Database,
   column: EngineColumn,
   target: EngineCatalog,
+  me: string,
 ): Promise<ViewScope> {
   const selection = column.config.selectFrom;
   if (!selection) return {};
   if ("filter" in selection) {
-    assertStoredFilter(target, selection.filter);
-    return { filter: selection.filter };
+    assertStoredFilter(target, selection.filter, me);
+    return { filter: selection.filter, me };
   }
   const view = await db
     .selectFrom("views")
@@ -53,10 +55,14 @@ export async function selectionFilter(
   ) {
     throw new AppError("invalid_link_selection");
   }
-  return viewScope(target, {
-    id: selection.view,
-    config: normalizeViewConfig(view.config, view.viewType),
-  });
+  return viewScope(
+    target,
+    {
+      id: selection.view,
+      config: normalizeViewConfig(view.config, view.viewType),
+    },
+    me,
+  );
 }
 
 /**
@@ -89,13 +95,15 @@ export async function assertSelectionConfig(
 
 /**
  * The rows of `ids` outside a field's selection, read with the actor's
- * rights on the linked table: none when the field has no selection.
+ * rights on the linked table, "me" being the actor (`me`): none when the
+ * field has no selection.
  */
 export async function outsideSelection(
   db: Database,
   engine: EngineCatalog,
   column: EngineColumn,
   ids: readonly string[],
+  me: string,
 ): Promise<ReadonlySet<string>> {
   if (ids.length === 0) return new Set();
   const target = column.relation
@@ -103,7 +111,7 @@ export async function outsideSelection(
     : undefined;
   if (!target) return new Set();
   const targetEngine: EngineCatalog = { ...engine, table: target };
-  const kept = await selectionFilter(db, column, targetEngine);
+  const kept = await selectionFilter(db, column, targetEngine, me);
   if (!kept.filter && !kept.within) return new Set();
   const unique = [...new Set(ids)];
   const found = new Set<string>();
@@ -125,15 +133,16 @@ export async function outsideSelection(
 
 /**
  * Refuses links to rows outside a field's selection (`added`: the ids not
- * linked before).
+ * linked before), "me" being the actor (`me`).
  */
 export async function assertLinksInSelection(
   db: Database,
   engine: EngineCatalog,
   column: EngineColumn,
   added: readonly string[],
+  me: string,
 ): Promise<void> {
-  if ((await outsideSelection(db, engine, column, added)).size > 0) {
+  if ((await outsideSelection(db, engine, column, added, me)).size > 0) {
     throw new AppError("link_outside_selection", column.label);
   }
 }

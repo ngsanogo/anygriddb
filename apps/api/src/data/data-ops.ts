@@ -655,11 +655,13 @@ async function ownSelection(
   engine: EngineCatalog,
   name: string,
   kept: ReadonlySet<string>,
+  userId: string,
 ): Promise<LinkSelection | undefined> {
   const column = engine.table.columns.find((item) => item.name === name);
   if (!column) return undefined;
   try {
-    const scope = await selectionFilter(db, column, engine);
+    // Checked for who copies; its "me" stays to be read for who picks.
+    const scope = await selectionFilter(db, column, engine, userId);
     const filter = scope.filter ?? scope.within;
     return filter && { filter: filterWithin(filter, kept) };
   } catch (error) {
@@ -813,7 +815,7 @@ export async function duplicateTable(
         description: column.description,
         selectFrom:
           selectFrom && target === source.id
-            ? await ownSelection(db, engine, column.name, kept)
+            ? await ownSelection(db, engine, column.name, kept, userId)
             : selectFrom,
       },
     );

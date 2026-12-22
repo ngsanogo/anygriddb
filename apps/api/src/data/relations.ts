@@ -632,13 +632,17 @@ export async function setLinks(
   };
 }
 
-/** Rows of the linked table to pick from, searched by any text field. */
+/**
+ * Rows of the linked table to pick from, searched by any text field, for
+ * `me`, whoever picks.
+ */
 export async function linkCandidates(
   db: Database,
   engine: EngineCatalog,
   column: EngineColumn,
   search: string | undefined,
   limit: number,
+  me: string,
 ): Promise<Array<{ id: string; label: string }>> {
   const relation = column.relation;
   if (!relation || !engine.readable(relation.targetTableId)) {
@@ -651,7 +655,7 @@ export async function linkCandidates(
   const targetEngine: EngineCatalog = { ...engine, table: target };
   const primary = target.primaryColumn;
   // Only the rows the field's selection keeps (a view, a filter).
-  const kept = await selectionFilter(db, column, targetEngine);
+  const kept = await selectionFilter(db, column, targetEngine, me);
   // In the client's database for a client's table, where the rows live.
   const rows = await guardingLongJoins(targetEngine, (guarded) =>
     readTransaction(db, guarded, (run) =>

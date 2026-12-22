@@ -18,6 +18,7 @@ import {
   viewConfigForReader,
   type ViewConfigPatch,
   viewConfigShown,
+  viewConfigToRead,
   viewConfigWithin,
   type ViewType,
   viewAllowance,
@@ -85,6 +86,40 @@ export async function loadView(db: Database, viewId: string): Promise<ViewRow> {
     throw new AppError("unknown_view");
   }
   return view;
+}
+
+/**
+ * A view `userId` reads `tableId`'s rows through: of that table, and shared
+ * or their own. Any other answers as one that does not read, whoever asks.
+ */
+export async function readableView(
+  db: Database,
+  tableId: string,
+  viewId: string,
+  userId: string,
+): Promise<ViewRow> {
+  const view = await loadView(db, viewId);
+  if (view.tableId !== tableId || (view.ownerId && view.ownerId !== userId)) {
+    throw new AppError("invalid_view");
+  }
+  return view;
+}
+
+/** The names of the fields of an engine's table, none in the trash. */
+export function fieldNames(engine: EngineCatalog): Set<string> {
+  return new Set(engine.table.columns.map((column) => column.name));
+}
+
+/**
+ * A view's stored settings as a read applies them, wherever it is read: what
+ * names a field in the trash or deleted is left out, its filter kept whole
+ * (`viewConfigToRead`).
+ */
+export function settingsToRead(
+  engine: EngineCatalog,
+  config: ViewConfig,
+): ViewConfig {
+  return viewConfigToRead(config, fieldNames(engine));
 }
 
 /** Collaborative views plus the caller's personal ones, in tab order. */
