@@ -5,6 +5,8 @@
  */
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { hashSecret } from "../auth/delegated.js";
+import { withAudit } from "../data/audit-context.js";
 import { calendarFeedDocument } from "../data/calendar-feeds.js";
 import { type BaseWorld, baseWorld } from "./base-world.test-helpers.js";
 import {
@@ -323,6 +325,28 @@ describe("the links and feeds of a base", () => {
           .call()
           .catalog.restore({ kind: "base", id: world.baseId });
       }
+      expect(await read()).toContain("BEGIN:VCALENDAR");
+    });
+
+    it("is still read at an address given out before 0.32.0", async () => {
+      const { url } = await world.viewer
+        .call()
+        .catalog.renewCalendarFeed({ viewId: calendarId });
+      const token = /\/ical\/(tdbcal_[A-Za-z0-9_-]+)/.exec(url)?.[1] ?? "";
+      const former = `agcal_${"z".repeat(43)}`;
+      const read = () =>
+        calendarFeedDocument(world.db, former, "https://grid.example.org");
+      expect(await read()).toBeNull();
+      await withAudit(
+        world.db,
+        { userId: world.ownerId, source: "web" },
+        (tx) =>
+          tx
+            .updateTable("delegatedAccesses")
+            .set({ secretHash: hashSecret(former) })
+            .where("secretHash", "=", hashSecret(token))
+            .execute(),
+      );
       expect(await read()).toContain("BEGIN:VCALENDAR");
     });
 

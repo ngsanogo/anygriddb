@@ -74,8 +74,8 @@ const STATE_TTL_MS = ceilingOf("protocol.sign_on_state_ms");
  * carries only a cookie marked `SameSite=None`; OIDC by a top-level GET.
  */
 export const SSO_BROWSER_COOKIES = {
-  oidc: "__Host-ag_sso_oidc",
-  saml: "__Host-ag_sso_saml",
+  oidc: "__Host-tableurdb_sso_oidc",
+  saml: "__Host-tableurdb_sso_saml",
 } as const;
 const BROWSER_VALUE = /^[A-Za-z0-9_-]{43}$/;
 
@@ -84,7 +84,7 @@ const BROWSER_VALUE = /^[A-Za-z0-9_-]{43}$/;
  * a provider whose answer to that still names no request is not asked a
  * third time.
  */
-export const SAML_UNASKED_COOKIE = "__Host-ag_sso_unasked";
+export const SAML_UNASKED_COOKIE = "__Host-tableurdb_sso_unasked";
 const SAML_UNASKED_AGE_S = ceilingOf("protocol.sign_on_unasked_seconds");
 
 function unaskedOptions(maxAge: number) {

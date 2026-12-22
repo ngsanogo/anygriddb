@@ -812,7 +812,7 @@ export function buildOpenApi(
       title: `TableurDB · ${base.name}`,
       version: "1",
       description:
-        "Generated from the base schema. Authenticate with `Authorization: Bearer ag_…`.",
+        "Generated from the base schema. Authenticate with `Authorization: Bearer tdb_…`.",
     },
     servers: [{ url: `${serverUrl}/api/v1` }],
     security: [{ bearer: [] }],

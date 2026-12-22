@@ -99,8 +99,8 @@ those of the collector of
 `x-anygrid-signature` (on a collector's calls `x-anygriddb-signature`),
 `x-anygrid-event` and `x-anygrid-delivery` are still sent, and **leave in
 1.0.0**. The event and the delivery are in the body, as `event` and `id`. An
-automation's calls name it in `x-anygriddb-automation`, beside
-`x-anygrid-automation` until then.
+automation's calls name it in `x-tableurdb-automation`, beside
+`x-anygriddb-automation` and `x-anygrid-automation` until then.
 
 ## When the other end does not answer
 

@@ -109,7 +109,6 @@ function certificates(names: string[], days?: number) {
       cert: authority.cert,
       key: createPrivateKey(authority.key),
       publicKey: new X509Certificate(authority.cert).publicKey,
-      commonName,
     },
     ...(days === undefined ? {} : { days }),
   });

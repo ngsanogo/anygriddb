@@ -129,6 +129,9 @@ services:
     logging: *default-logging
     environment:
       TABLEURDB_PG_UPGRADE: ${TABLEURDB_PG_UPGRADE:-}
+      STACK: ${COMPOSE_PROJECT_NAME:-tableurdb}
+      # Said when `.env` was written for a version before 0.32.0.
+      FORMER_SETTINGS: ${ANYGRIDDB_SOURCES_ALLOWED_HOSTS-none}
       TABLEURDB_DB_USER: ${POSTGRES_USER:-}
     entrypoint:
       - sh
@@ -137,6 +140,14 @@ services:
         if [ -f /old/PG_VERSION ] && [ ! -f /new/18/docker/PG_VERSION ] && [ -z "$$TABLEURDB_PG_UPGRADE" ]; then
           echo "This stack's data is in PostgreSQL $$(cat /old/PG_VERSION) format (volume postgres_data)." >&2
           echo "Move it to PostgreSQL 18 first: scripts/upgrade-postgres.sh (docs/operations.md)." >&2
+          exit 1
+        fi
+        # The settings of an instance made under the product's former name,
+        # in front of volumes that hold nothing: its own are elsewhere.
+        if [ "$$FORMER_SETTINGS" != none ] && [ "$$STACK" = tableurdb ] && [ ! -f /new/18/docker/PG_VERSION ] && [ ! -f /old/PG_VERSION ]; then
+          echo "These settings are from before 0.32.0, when TableurDB was named AnyGridDB, and this stack holds no data: yours is untouched, in the volumes of the stack anygriddb." >&2
+          echo "Run scripts/from-anygriddb.sh once, then start again (docs/operations.md, From AnyGridDB)." >&2
+          echo "For a new instance with these settings, name TABLEURDB_SOURCES_ALLOWED_HOSTS in .env in place of ANYGRIDDB_SOURCES_ALLOWED_HOSTS." >&2
           exit 1
         fi
         # That script's mark, until the new cluster holds all of the old.
@@ -216,7 +227,9 @@ services:
         # At each start, once the server answers on the network: the role
         # the application signs in as, which owns no table (ADR 0119), with
         # the password `certs` made. Through the socket, as the cluster's
-        # superuser, in one transaction, and out of the server's log.
+        # superuser, in one transaction, and out of the server's log. A
+        # database from before 0.32.0 has both roles under the product's
+        # former name: they are renamed, with every right they hold.
         if [ -r /certs/db/app_password ]; then
           (
             until pg_isready -q -h 127.0.0.1 -U "$$TABLEURDB_DB_USER" -d "$$POSTGRES_DB"; do sleep 1; done
@@ -230,9 +243,16 @@ services:
         SET log_min_duration_statement = -1;
         \set password `cat /certs/db/backup_password`
         BEGIN;
-        SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tableurdb_backup') AS absent \gset
+        SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tableurdb_backup') AS absent,
+          EXISTS (SELECT FROM pg_roles WHERE rolname = 'anygriddb_backup') AS former \gset
         \if :absent
-          CREATE ROLE tableurdb_backup;
+          \if :former
+            ALTER ROLE anygriddb_backup RENAME TO tableurdb_backup;
+          \else
+            CREATE ROLE tableurdb_backup;
+          \endif
+        \elif :former
+          ALTER ROLE anygriddb_backup NOLOGIN;
         \endif
         ALTER ROLE tableurdb_backup LOGIN INHERIT BYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'password';
         GRANT pg_read_all_data TO tableurdb_backup;
@@ -245,9 +265,16 @@ services:
         SET log_min_duration_statement = -1;
         \set password `cat /certs/db/app_password`
         BEGIN;
-        SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tableurdb_app') AS absent \gset
+        SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tableurdb_app') AS absent,
+          EXISTS (SELECT FROM pg_roles WHERE rolname = 'anygriddb_app') AS former \gset
         \if :absent
-          CREATE ROLE tableurdb_app LOGIN;
+          \if :former
+            ALTER ROLE anygriddb_app RENAME TO tableurdb_app;
+          \else
+            CREATE ROLE tableurdb_app;
+          \endif
+        \elif :former
+          ALTER ROLE anygriddb_app NOLOGIN;
         \endif
         ALTER ROLE tableurdb_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'password';
         GRANT tableurdb_app TO :"owner" WITH INHERIT FALSE, SET TRUE;
@@ -345,6 +372,7 @@ services:
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       # What an operator accepts of an upgrade that refused (ADR 0131).
       TABLEURDB_ACCEPT_UPGRADE: ${TABLEURDB_ACCEPT_UPGRADE:-}
+      ANYGRIDDB_ACCEPT_UPGRADE: ${ANYGRIDDB_ACCEPT_UPGRADE:-}
     volumes:
       - service_certs:/certs:ro
     depends_on:
@@ -401,6 +429,10 @@ services:
       TABLEURDB_TRUSTED_PROXIES: ${TABLEURDB_TRUSTED_PROXIES:-}
       TABLEURDB_PROXY_ALLOW_PLAINTEXT: ${TABLEURDB_PROXY_ALLOW_PLAINTEXT:-}
       TABLEURDB_SOURCES_ALLOWED_HOSTS: ${TABLEURDB_SOURCES_ALLOWED_HOSTS:-}
+      # Their names before 0.32.0, still read by this version (ADR 0222).
+      ANYGRIDDB_TRUSTED_PROXIES: ${ANYGRIDDB_TRUSTED_PROXIES:-}
+      ANYGRIDDB_PROXY_ALLOW_PLAINTEXT: ${ANYGRIDDB_PROXY_ALLOW_PLAINTEXT:-}
+      ANYGRIDDB_SOURCES_ALLOWED_HOSTS: ${ANYGRIDDB_SOURCES_ALLOWED_HOSTS:-}
       ATTACHMENT_MAX_BYTES: ${ATTACHMENT_MAX_BYTES:-}
       # Connections requests share (10 by default); see docs/operations.md.
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}

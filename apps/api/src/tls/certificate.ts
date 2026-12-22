@@ -133,6 +133,28 @@ function name(commonName: string): Buffer {
   );
 }
 
+/** Where the content of the DER element at `at` starts, and where it ends. */
+function element(der: Buffer, at: number): { start: number; end: number } {
+  const first = der[at + 1] ?? 0;
+  const more = first < 0x80 ? 0 : first & 0x7f;
+  const start = at + 2 + more;
+  const length = more === 0 ? first : der.readUIntBE(at + 2, more);
+  return { start, end: start + length };
+}
+
+/**
+ * The name a certificate bears, as it is written in it. What it signs says
+ * that same name as its issuer, or nobody follows one to the other: an
+ * authority made under the product's former name keeps it for its ten years.
+ */
+export function subjectOf(cert: string): Buffer {
+  const der = new X509Certificate(cert).raw;
+  let at = element(der, element(der, 0).start).start;
+  // Version, serial, algorithm, issuer, validity: the subject comes sixth.
+  for (let before = 0; before < 5; before += 1) at = element(der, at).end;
+  return der.subarray(at, element(der, at).end);
+}
+
 function extension(id: string, critical: boolean, value: Buffer): Buffer {
   return sequence(
     oid(id),
@@ -205,8 +227,8 @@ export type Issued = {
 };
 
 function issue(input: {
-  subject: string;
-  issuer: string;
+  subject: Buffer;
+  issuer: Buffer;
   publicKey: KeyObject;
   signer: KeyObject;
   notAfter: Date;
@@ -219,10 +241,10 @@ function issue(input: {
     explicit(0, integer(Buffer.from([2]))),
     integer(serial),
     algorithm,
-    name(input.issuer),
+    input.issuer,
     // An hour back: a client whose clock is a little behind still accepts it.
     sequence(time(new Date(Date.now() - 3_600_000)), time(input.notAfter)),
-    name(input.subject),
+    input.subject,
     spki(input.publicKey),
     explicit(3, sequence(...input.extensions)),
   );
@@ -238,22 +260,26 @@ function keyPair() {
  * The instance's authority, for ten years, limited to `names` and the
  * certificates it signs directly. Given the `key` of an authority that
  * exists, it is that authority's certificate made again: what the key
- * signed before stays vouched for, for the names the new one covers.
+ * signed before stays vouched for, for the names the new one covers. Then
+ * `again` is the certificate it had, whose name it keeps.
  */
 export function issueAuthority(input: {
   commonName: string;
   names: readonly string[];
   years?: number;
   key?: KeyObject;
+  again?: string;
 }): Issued {
   const { privateKey, publicKey } = input.key
     ? { privateKey: input.key, publicKey: createPublicKey(input.key) }
     : keyPair();
   const notAfter = new Date();
   notAfter.setUTCFullYear(notAfter.getUTCFullYear() + (input.years ?? 10));
+  const subject =
+    input.again === undefined ? name(input.commonName) : subjectOf(input.again);
   const cert = issue({
-    subject: input.commonName,
-    issuer: input.commonName,
+    subject,
+    issuer: subject,
     publicKey,
     signer: privateKey,
     notAfter,
@@ -282,7 +308,6 @@ export function issueServer(input: {
     cert: string;
     key: KeyObject;
     publicKey: KeyObject;
-    commonName: string;
   };
   days?: number;
 }): Issued {
@@ -290,8 +315,8 @@ export function issueServer(input: {
   const notAfter = new Date(Date.now() + (input.days ?? 397) * 86_400_000);
   const [first = "localhost"] = input.names;
   const cert = issue({
-    subject: first,
-    issuer: input.authority.commonName,
+    subject: name(first),
+    issuer: subjectOf(input.authority.cert),
     publicKey,
     signer: input.authority.key,
     notAfter,
@@ -331,8 +356,8 @@ export function issueClient(input: {
   const { privateKey, publicKey } = keyPair();
   const notAfter = new Date(Date.now() + (input.days ?? 397) * 86_400_000);
   const cert = issue({
-    subject: input.commonName,
-    issuer: input.commonName,
+    subject: name(input.commonName),
+    issuer: name(input.commonName),
     publicKey,
     signer: privateKey,
     notAfter,

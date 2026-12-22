@@ -18,7 +18,7 @@ import {
 
 export type { Locale };
 
-const STORAGE_KEY = "ag_locale";
+const STORAGE_KEY = "tableurdb_locale";
 
 const LocaleContext = createContext<{
   locale: Locale;

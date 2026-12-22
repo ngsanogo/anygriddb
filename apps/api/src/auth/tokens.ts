@@ -26,7 +26,8 @@ import {
   type TokenSwitches,
 } from "./delegated.js";
 
-const API_TOKEN = /^ag_[A-Za-z0-9_-]{43,128}$/;
+/** `ag_` began those made before 0.32.0, which open as long as they live. */
+const API_TOKEN = /^(?:tdb|ag)_[A-Za-z0-9_-]{43,128}$/;
 /** A token's lifetime when its owner names none, within the policy's. */
 const DEFAULT_TOKEN_DAYS = ceilingOf("protocol.token_days");
 
@@ -234,7 +235,7 @@ export async function insertApiToken(
   name: string,
   scope: NewTokenScope,
 ): Promise<NewToken> {
-  const token = `ag_${randomBytes(32).toString("base64url")}`;
+  const token = `tdb_${randomBytes(32).toString("base64url")}`;
   const expiresAt = new Date(
     Date.now() + (scope.days ?? DEFAULT_TOKEN_DAYS) * 86_400_000,
   );

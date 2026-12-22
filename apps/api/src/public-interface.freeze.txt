@@ -1107,8 +1107,11 @@ variable S3_REGION
 variable S3_ACCESS_KEY
 variable S3_SECRET_KEY
 variable TABLEURDB_SOURCES_ALLOWED_HOSTS
+variable ANYGRIDDB_SOURCES_ALLOWED_HOSTS
 variable TABLEURDB_TRUSTED_PROXIES
+variable ANYGRIDDB_TRUSTED_PROXIES
 variable TABLEURDB_PROXY_ALLOW_PLAINTEXT
+variable ANYGRIDDB_PROXY_ALLOW_PLAINTEXT
 variable ADMIN_EMAILS
 variable PUBLIC_URL
 variable TLS_NAMES
@@ -1150,6 +1153,7 @@ variable BACKUP_AGE_RECIPIENT
 variable BACKUP_KEEP_DAYS
 variable BACKUP_SERVICE_DIR
 variable TABLEURDB_ACCEPT_UPGRADE
+variable ANYGRIDDB_ACCEPT_UPGRADE
 variable COMPOSE_FILE
 variable TABLEURDB_PG_UPGRADE
 variable COMPOSE_PROJECT_NAME
@@ -1171,6 +1175,7 @@ compose.yml volumes tls_data
 compose.yml volumes service_certs
 compose.yml volumes backup_secret
 compose.yml volumes backups_data
+compose.managed.yml services former-name-check
 compose.managed.yml services app
 compose.managed.yml volumes files_data
 compose.managed.yml volumes tls_data
@@ -1188,6 +1193,7 @@ compose.secrets.yml services indexes
 compose.secrets.yml services app
 compose.tls.yml services app
 script backup.sh reads ENV_FILE
+script backup.sh reads COMPOSE_PROJECT_NAME
 script backup.sh reads POSTGRES_USER
 script backup.sh reads POSTGRES_DB
 script backup.sh reads BACKUP_AGE_RECIPIENT

@@ -305,6 +305,7 @@ jobs:
         env:
           VERSION: ${{ matrix.version }}
           VERIFY_COMMIT: ${{ github.sha }}
+          VERIFY_REPOSITORY: ${{ github.repository }}
         run: |
           docker load --quiet --input "$RUNNER_TEMP/tableurdb.tar"
           scripts/verify/upgrade.sh "$VERSION"

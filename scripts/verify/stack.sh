@@ -9,6 +9,7 @@
 #   scripts/verify/stack.sh up        start it (again: same volumes, same secrets)
 #   scripts/verify/stack.sh env       what the other scripts read: `eval "$(… env)"`
 #   scripts/verify/stack.sh compose … the stack's own `docker compose`
+#   scripts/verify/stack.sh cli …     an operator command, in the application
 #   scripts/verify/stack.sh logs      what its services said, on failure
 #   scripts/verify/stack.sh stop      stop it, volumes and secrets kept
 #   scripts/verify/stack.sh down      remove it, its volumes, and its folder
@@ -104,6 +105,14 @@ EOF
   } >"$dir/compose.verify.yml"
 }
 
+# An operator command, by the name the stack's version gives it: a release
+# from before 0.32.0 has the product's former name.
+cli() {
+  local command=tableurdb
+  if grep -q '^name: anygriddb$' "$docker_dir/compose.yml"; then command=anygriddb; fi
+  stack_compose exec -T app "$command" "$@"
+}
+
 setting() {
   sed -n "s/^$1=//p" "$dir/compose.env" | head -n 1
 }
@@ -128,7 +137,7 @@ up() {
   wait_ready
   if [[ "${VERIFY_ACCOUNTS:-1}" == 1 && ! -f "$dir/accounts.env" ]]; then
     local install_token
-    install_token="$(stack_compose exec -T app tableurdb install-token | head -n 1)"
+    install_token="$(cli install-token | head -n 1)"
     (
       umask 077
       VERIFY_URL="$url" VERIFY_INSTALL_TOKEN="$install_token" \
@@ -166,6 +175,10 @@ case "${1:-}" in
     shift
     stack_compose "$@"
     ;;
+  cli)
+    shift
+    cli "$@"
+    ;;
   logs)
     if [[ -f "$dir/compose.env" ]]; then
       stack_compose logs --no-color --tail 200
@@ -181,7 +194,7 @@ case "${1:-}" in
     rm -rf "$dir"
     ;;
   *)
-    echo "usage: scripts/verify/stack.sh up|env|compose …|logs|stop|down" >&2
+    echo "usage: scripts/verify/stack.sh up|env|compose …|cli …|logs|stop|down" >&2
     exit 2
     ;;
 esac

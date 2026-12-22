@@ -51,7 +51,6 @@ describe("the instance's port over HTTP/2", () => {
       cert: authority.cert,
       key: createPrivateKey(authority.key),
       publicKey: new X509Certificate(authority.cert).publicKey,
-      commonName: "TableurDB test",
     },
   });
   const SCRIPT = "export const app = 'the app, as it was built';\n";

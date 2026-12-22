@@ -93,7 +93,6 @@ describe("sign-in events to a syslog collector", () => {
         cert: authority.cert,
         key: createPrivateKey(authority.key),
         publicKey: new X509Certificate(authority.cert).publicKey,
-        commonName,
       },
     });
     server = createServer({ key: leaf.key, cert: leaf.cert }, (socket) => {

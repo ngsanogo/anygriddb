@@ -34,7 +34,8 @@ import { rowAddress } from "./row-address.js";
 import { readPage } from "./rows.js";
 import { type ViewScope, viewScope } from "./stored-filter.js";
 
-const TOKEN = /^tdbcal_[A-Za-z0-9_-]{43}$/;
+/** `agcal_` began those made before 0.32.0, which calendars still ask for. */
+const TOKEN = /^(?:tdb|ag)cal_[A-Za-z0-9_-]{43}$/;
 /** Events from six months ago to two years ahead, 3,000 at most. */
 const PAST_DAYS = ceilingOf("feed.past_days");
 const FUTURE_DAYS = ceilingOf("feed.future_days");

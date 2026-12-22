@@ -915,9 +915,12 @@ export const WEBHOOK_EVENTS = [
 
 const webhookEventSchema = z.enum(WEBHOOK_EVENTS);
 
-/** Headers a webhook may not set: transport, framing, and our signature. */
+/**
+ * Headers a webhook may not set: transport, framing, and our own, under the
+ * product's former name too, which some still leave under (ADR 0207).
+ */
 const RESERVED_HEADERS =
-  /^(host|content-length|content-type|connection|transfer-encoding|te|upgrade|expect|proxy-.*|webhook-(id|timestamp|signature)|x-tableurdb(db)?-.*)$/i;
+  /^(host|content-length|content-type|connection|transfer-encoding|te|upgrade|expect|proxy-.*|webhook-(id|timestamp|signature)|x-(tableurdb|anygrid(db)?)-.*)$/i;
 
 function isAllowedWebhookHeader(name: string): boolean {
   return /^[A-Za-z0-9-]{1,64}$/.test(name) && !RESERVED_HEADERS.test(name);

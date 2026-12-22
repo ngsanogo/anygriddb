@@ -580,10 +580,16 @@ describe("the MCP server", () => {
       anonymous.body.code,
     ]).toEqual([401, 'Bearer realm="tableurdb"', "unauthenticated"]);
     expect(
-      (await rpc(null, "tools/list", {}, { cookie: "__Host-ag_session=x" }))
-        .status,
+      (
+        await rpc(
+          null,
+          "tools/list",
+          {},
+          { cookie: "__Host-tableurdb_session=x" },
+        )
+      ).status,
     ).toBe(401);
-    expect((await rpc("ag_unknown", "tools/list")).status).toBe(401);
+    expect((await rpc("tdb_unknown", "tools/list")).status).toBe(401);
     const foreign = await rpc(
       writer,
       "tools/list",

@@ -1,7 +1,30 @@
+// What this browser kept under the product's former name, before 0.32.0,
+// goes on under today's: the theme, the language, the side panel.
+try {
+  var kept = window.localStorage;
+  [
+    ["ag_theme", "tableurdb_theme"],
+    ["ag_locale", "tableurdb_locale"],
+    ["ag_sidebar_collapsed", "tableurdb_sidebar_collapsed"],
+    ["ag_sidebar_width", "tableurdb_sidebar_width"],
+    ["ag_grid_tips", "tableurdb_grid_tips"],
+    ["ag_product_tour", "tableurdb_product_tour"],
+    ["ag_announcement_dismissed", "tableurdb_announcement_dismissed"],
+    ["ag.admin.pageSize", "tableurdb.admin.pageSize"],
+  ].forEach(function (names) {
+    var value = kept.getItem(names[0]);
+    if (value === null) return;
+    if (kept.getItem(names[1]) === null) kept.setItem(names[1], value);
+    kept.removeItem(names[0]);
+  });
+} catch (error) {
+  // Storage can be blocked: there is nothing to carry over.
+}
+
 // Applies the stored theme before the first paint. The same rule as
 // lib/theme.tsx, which takes over once the app has loaded.
 try {
-  var stored = window.localStorage.getItem("ag_theme");
+  var stored = window.localStorage.getItem("tableurdb_theme");
   var dark =
     stored === "dark" ||
     (stored !== "light" &&
@@ -22,7 +45,7 @@ function languageOf(tag) {
 }
 var spoken = null;
 try {
-  var picked = window.localStorage.getItem("ag_locale");
+  var picked = window.localStorage.getItem("tableurdb_locale");
   if (picked) spoken = languageOf(picked);
 } catch (error) {
   // Storage can be blocked: the browser's languages decide.

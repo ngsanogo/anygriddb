@@ -24,6 +24,7 @@ import {
 } from "./database-start.js";
 import {
   databasePasswordHint,
+  formerSettings,
   isLoopback,
   readEnv,
   SettingRefused,
@@ -68,6 +69,7 @@ function refuseStart(sentence: string): never {
 }
 
 console.info(`${describeBuild(BUILD)}: starting`);
+for (const warning of formerSettings(process.env)) console.warn(warning);
 const env = (() => {
   try {
     return readEnv();

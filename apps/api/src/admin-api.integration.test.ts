@@ -375,7 +375,7 @@ describe("the administration API", () => {
     expect(page.accounts[0]).toMatchObject({ isAdmin: true });
     // Never a secret: no hash, no token, nothing sealed.
     expect(JSON.stringify(page)).not.toMatch(
-      /hash|secret|ciphertext|nonce|tdba_|ag_/i,
+      /hash|secret|ciphertext|nonce|tdba_|tdb_/i,
     );
     // Every order the document names answers, both ways. By last sign-in,
     // those who never signed in come first whichever way the dates go.

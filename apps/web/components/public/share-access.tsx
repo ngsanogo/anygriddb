@@ -18,7 +18,7 @@ function tabStorage(): ProofStorage | undefined {
 
 /** The key a link's proof is kept under for the tab. */
 export function shareProofKey(token: string): string {
-  return `ag_share_${token.slice(0, 12)}`;
+  return `tableurdb_share_${token.slice(0, 12)}`;
 }
 
 /** The proof that a link's password was given, kept for the tab. */

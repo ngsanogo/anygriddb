@@ -300,10 +300,10 @@ async function newContext(
   await context.addInitScript(
     ({ theme, locale }) => {
       if (window.origin === "null") return;
-      window.localStorage.setItem("ag_theme", theme);
-      window.localStorage.setItem("ag_locale", locale);
-      window.localStorage.setItem("ag_grid_tips", "hidden");
-      window.localStorage.setItem("ag_product_tour", "done");
+      window.localStorage.setItem("tableurdb_theme", theme);
+      window.localStorage.setItem("tableurdb_locale", locale);
+      window.localStorage.setItem("tableurdb_grid_tips", "hidden");
+      window.localStorage.setItem("tableurdb_product_tour", "done");
     },
     { theme: setting.theme, locale: setting.locale },
   );

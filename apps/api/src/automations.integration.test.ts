@@ -19,6 +19,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { storeAttachment } from "./attachments.js";
 import { loadBindings } from "./auth/access.js";
+import { hashSecret } from "./auth/delegated.js";
 import {
   assertAutomation,
   queueWebhookRun,
@@ -26,6 +27,7 @@ import {
   saveAutomation,
   setAutomationEnabled,
 } from "./automations.js";
+import { withAudit } from "./data/audit-context.js";
 import { createMadeRole } from "./data/made-roles.js";
 import { revokeMember, setMemberRole } from "./data/members.js";
 import { readPage } from "./data/rows.js";
@@ -674,6 +676,22 @@ describe("automations run by the queue", () => {
     const [run] = await stepsOf(saved.id);
     expect(run?.status).toBe("success");
     expect(run?.steps?.[0]).toEqual({ type: "1.for_each:2", ok: true });
+
+    // An address given out before 0.32.0 is still answered (ADR 0222).
+    const former = `aghook_${"y".repeat(43)}`;
+    const secret = (hash: string) =>
+      withAudit(db, { userId: owner, source: "web" }, (tx) =>
+        tx
+          .updateTable("delegatedAccesses")
+          .set({ secretHash: hash })
+          .where("kind", "=", "inbound_hook")
+          .where("automationId", "=", saved.id)
+          .execute(),
+      );
+    await secret(hashSecret(former));
+    expect(await queueWebhookRun(db, former, { who: "Bob" })).toBe(true);
+    await work();
+    await secret(stored.secretHash);
 
     // Saving again keeps the address; renewing it stops the old one.
     const again = await saveAutomation(db, {

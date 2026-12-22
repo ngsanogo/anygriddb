@@ -61,6 +61,17 @@ describe("baseSnapshotSchema", () => {
     expect(parsed.tables[0]?.rows).toHaveLength(1);
   });
 
+  it("reads one a version before 0.32.0 wrote, under the product's former name", () => {
+    const parsed = baseSnapshotSchema.parse({
+      ...minimal,
+      kind: "anygriddb.base",
+    });
+    expect(parsed.kind).toBe(SNAPSHOT_KIND);
+    expect(
+      baseSnapshotSchema.safeParse({ ...minimal, kind: "other.base" }).success,
+    ).toBe(false);
+  });
+
   it("reads a number that refused negatives, from an older file, as one whose smallest value is 0", () => {
     const parsed = baseSnapshotSchema.parse({
       ...minimal,

@@ -36,7 +36,7 @@ describe("sealed secrets", () => {
     });
     // Sealed with a key derived for the use, never with the master.
     const derived = Buffer.from(
-      hkdfSync("sha256", newMaster, Buffer.alloc(0), "tableurdb:totp", 32),
+      hkdfSync("sha256", newMaster, Buffer.alloc(0), "anygriddb:totp", 32),
     );
     expect(
       sealedBeforeIds("JBSWY3DPEHPK3PXP", derived, sealed.nonce).equals(

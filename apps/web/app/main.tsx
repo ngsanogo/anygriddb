@@ -30,7 +30,7 @@ window.addEventListener("beforeunload", (event) => {
   leavingAt = Date.now();
 });
 window.addEventListener("vite:preloadError", (event) => {
-  const key = "ag_reloaded_for_update";
+  const key = "tableurdb_reloaded_for_update";
   let reloadedAt: number;
   try {
     reloadedAt = Number(window.sessionStorage.getItem(key) ?? 0);

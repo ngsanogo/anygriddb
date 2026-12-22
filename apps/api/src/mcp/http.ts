@@ -2,7 +2,7 @@
  * The Model Context Protocol over Streamable HTTP at `/mcp`: the record
  * plane of the REST API, as tools an AI the operator runs can call. No
  * model is embedded. Stateless: one server and one transport per request.
- * Only a bearer `ag_…` token is read, never a session cookie, so a page
+ * Only a bearer `tdb_…` token is read, never a session cookie, so a page
  * cannot act through a signed-in browser; a request a browser sends from
  * another origin is refused, as the protocol asks (DNS rebinding).
  */

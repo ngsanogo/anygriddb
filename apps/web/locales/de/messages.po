@@ -3648,64 +3648,6 @@ msgstr "Beliebiger Schritt"
 msgid "Any true"
 msgstr "Mindestens eines wahr"
 
-#: components/admin/limits-tab.tsx
-#: components/shell/new-base-page.tsx
-msgid "TableurDB"
-msgstr "TableurDB"
-
-#: components/admin/admin-overview.tsx
-#: components/admin/health-tab.tsx
-msgid "TableurDB {latest} is available"
-msgstr "TableurDB {latest} ist verfügbar"
-
-#: lib/errors.ts
-msgid "TableurDB does not change a client's table: this field cannot be added or changed there"
-msgstr "TableurDB ändert keine Tabelle eines Kunden: Dieses Feld kann dort weder hinzugefügt noch geändert werden"
-
-#: components/settings/api-docs.tsx
-msgid "TableurDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only. A token that writes deletes rows only when Allow deleting rows is ticked."
-msgstr "TableurDB enthält kein eigenes Modell: Die KI, die Sie betreiben (Claude, Cursor, Ollama mit einem MCP-Client…), verbindet sich mit dem MCP-Server der Instanz. Sie liest und schreibt Zeilen mit den Rechten des Tokens, nie mit mehr als Ihren; keine Administration, kein Schema. Ein schreibgeschütztes Token lässt sie nur lesen. Ein Token, das schreibt, löscht Zeilen nur, wenn „Löschen von Zeilen erlauben“ angehakt ist."
-
-#: components/admin/sources-tab.tsx
-msgid "TableurDB forgets this source and its password. The client's database is not touched."
-msgstr "TableurDB vergisst diese Quelle und ihr Passwort. Die Kundendatenbank wird nicht angetastet."
-
-#: components/shell/about-dialog.tsx
-msgid "TableurDB is free software: you may use it, study it, share it, and change it under the MIT License."
-msgstr "TableurDB ist freie Software: Sie dürfen sie unter der MIT-Lizenz verwenden, untersuchen, weitergeben und verändern."
-
-#: components/admin/notify-common.tsx
-msgid "TableurDB POSTs the event as JSON and signs the call as Standard Webhooks asks: its webhook-signature header says it comes from here."
-msgstr "TableurDB sendet das Ereignis per POST als JSON und signiert den Aufruf nach Standard Webhooks: Der Header webhook-signature belegt, dass er von hier kommt."
-
-#: components/record/row-status.tsx
-msgid "TableurDB refuses any change to this row. The client's database can still be changed by its other applications: TableurDB compares the row with its sealed values and warns if it changes."
-msgstr "TableurDB lehnt jede Änderung an dieser Zeile ab. Die Kundendatenbank kann weiterhin durch andere Anwendungen geändert werden: TableurDB vergleicht die Zeile mit ihren versiegelten Werten und warnt, wenn sie sich ändert."
-
-#: components/admin/health-tab.tsx
-msgid "TableurDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server. The operations guide says how to move to a limited role."
-msgstr "TableurDB meldet sich bei PostgreSQL als Superuser an. Das funktioniert, aber ein Fehler in der Anwendung könnte dann den ganzen Server treffen. Das Betriebshandbuch beschreibt den Wechsel zu einer eingeschränkten Rolle."
-
-#: components/admin/health-tab.tsx
-msgid "TableurDB signs in to PostgreSQL as the role that owns its tables. It works, but that account could rewrite the change trail and signed rows. The operations guide says how to give the application a role of its own."
-msgstr "TableurDB meldet sich bei PostgreSQL mit der Rolle an, der seine Tabellen gehören. Das funktioniert, aber dieses Konto könnte das Änderungsprotokoll und signierte Zeilen umschreiben. Das Betriebshandbuch beschreibt, wie Sie der Anwendung eine eigene Rolle geben."
-
-#: components/admin/health-tab.tsx
-msgid "TableurDB signs its certificate with its own authority. Install it once on each workstation: the browser will then trust TableurDB, without a warning. It is valid for TableurDB's addresses only."
-msgstr "TableurDB signiert sein Zertifikat mit einer eigenen Zertifizierungsstelle. Installieren Sie sie einmal auf jedem Arbeitsplatz: Der Browser vertraut TableurDB dann ohne Warnung. Sie gilt nur für die Adressen von TableurDB."
-
-#: components/shell/welcome-page.tsx
-msgid "TableurDB works on real SQL tables: the ones it keeps for you in PostgreSQL, and the ones of a database an administrator connected."
-msgstr "TableurDB arbeitet mit echten SQL-Tabellen: denen, die es für Sie in PostgreSQL speichert, und denen einer Datenbank, die ein Administrator verbunden hat."
-
-#: components/table/circuit-editor.tsx
-msgid "TableurDB writes none of its rows: “Rows change” and “Rows are deleted” hold nothing back here."
-msgstr "TableurDB schreibt keine ihrer Zeilen: „Zeilen änderbar“ und „Zeilen löschbar“ halten hier nichts zurück."
-
-#: components/admin/sources-tab.tsx
-msgid "TABLEURDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only."
-msgstr "TABLEURDB_SOURCES_ALLOW_PLAINTEXT ist aktiv: Quellen verbinden sich ohne TLS. Nur für die Entwicklung."
-
 #: components/admin/security-tab.tsx
 msgid "Anyone who holds a role of Administration always needs an authenticator app or a passkey; base owners include anyone creating a base. A person without a second factor is asked to set it up before going on."
 msgstr "Wer eine Administrationsrolle hat, braucht immer eine Authentifizierungs-App oder einen Passkey; zu den Eigentümern von Basen zählt jede Person, die eine Basis erstellt. Wer keinen zweiten Faktor hat, muss ihn einrichten, bevor es weitergeht."
@@ -5328,13 +5270,13 @@ msgstr "Kopieren"
 msgid "Copy ({mod} V pastes, even from a spreadsheet)"
 msgstr "Kopieren ({mod} V fügt ein, auch aus einer Tabellenkalkulation)"
 
-#: components/admin/sources-tab.tsx
-msgid "Copy in TableurDB"
-msgstr "Kopie in TableurDB"
-
 #: components/table/source-reach.tsx
 msgid "Copy in preparation: the table is read live until then"
 msgstr "Kopie in Vorbereitung: Bis dahin wird die Tabelle live gelesen"
+
+#: components/admin/sources-tab.tsx
+msgid "Copy in TableurDB"
+msgstr "Kopie in TableurDB"
 
 #: components/shell/sidebar.tsx
 msgid "Copy link"
@@ -13132,8 +13074,8 @@ msgid "REST API, MCP and SCIM"
 msgstr "REST-API, MCP und SCIM"
 
 #: components/settings/api-docs.tsx
-msgid "REST at {url}. Authenticate with a token: Authorization: Bearer ag_…"
-msgstr "REST unter {url}. Authentifizieren Sie sich mit einem Token: Authorization: Bearer ag_…"
+msgid "REST at {url}. Authenticate with a token: Authorization: Bearer tdb_…"
+msgstr "REST unter {url}. Authentifizieren Sie sich mit einem Token: Authorization: Bearer tdb_…"
 
 #: components/admin/bases-tab.tsx
 #: components/shell/trash-dialog.tsx
@@ -15577,6 +15519,64 @@ msgstr "Tabellen, die Sie erstellen, und die Spalten, die Sie ihnen hinzufügen,
 msgid "Tables, folders, fields, status circuits and locked views."
 msgstr "Tabellen, Ordner, Felder, Statusabläufe und gesperrte Ansichten."
 
+#: components/admin/limits-tab.tsx
+#: components/shell/new-base-page.tsx
+msgid "TableurDB"
+msgstr "TableurDB"
+
+#: components/admin/admin-overview.tsx
+#: components/admin/health-tab.tsx
+msgid "TableurDB {latest} is available"
+msgstr "TableurDB {latest} ist verfügbar"
+
+#: lib/errors.ts
+msgid "TableurDB does not change a client's table: this field cannot be added or changed there"
+msgstr "TableurDB ändert keine Tabelle eines Kunden: Dieses Feld kann dort weder hinzugefügt noch geändert werden"
+
+#: components/settings/api-docs.tsx
+msgid "TableurDB embeds no model: the AI you run (Claude, Cursor, Ollama with an MCP client…) connects to the instance's MCP server. It reads and writes rows with the token's rights, never more than yours; no administration, no schema. A read-only token offers it reading only. A token that writes deletes rows only when Allow deleting rows is ticked."
+msgstr "TableurDB enthält kein eigenes Modell: Die KI, die Sie betreiben (Claude, Cursor, Ollama mit einem MCP-Client…), verbindet sich mit dem MCP-Server der Instanz. Sie liest und schreibt Zeilen mit den Rechten des Tokens, nie mit mehr als Ihren; keine Administration, kein Schema. Ein schreibgeschütztes Token lässt sie nur lesen. Ein Token, das schreibt, löscht Zeilen nur, wenn „Löschen von Zeilen erlauben“ angehakt ist."
+
+#: components/admin/sources-tab.tsx
+msgid "TableurDB forgets this source and its password. The client's database is not touched."
+msgstr "TableurDB vergisst diese Quelle und ihr Passwort. Die Kundendatenbank wird nicht angetastet."
+
+#: components/shell/about-dialog.tsx
+msgid "TableurDB is free software: you may use it, study it, share it, and change it under the MIT License."
+msgstr "TableurDB ist freie Software: Sie dürfen sie unter der MIT-Lizenz verwenden, untersuchen, weitergeben und verändern."
+
+#: components/admin/notify-common.tsx
+msgid "TableurDB POSTs the event as JSON and signs the call as Standard Webhooks asks: its webhook-signature header says it comes from here."
+msgstr "TableurDB sendet das Ereignis per POST als JSON und signiert den Aufruf nach Standard Webhooks: Der Header webhook-signature belegt, dass er von hier kommt."
+
+#: components/record/row-status.tsx
+msgid "TableurDB refuses any change to this row. The client's database can still be changed by its other applications: TableurDB compares the row with its sealed values and warns if it changes."
+msgstr "TableurDB lehnt jede Änderung an dieser Zeile ab. Die Kundendatenbank kann weiterhin durch andere Anwendungen geändert werden: TableurDB vergleicht die Zeile mit ihren versiegelten Werten und warnt, wenn sie sich ändert."
+
+#: components/admin/health-tab.tsx
+msgid "TableurDB signs in to PostgreSQL as a superuser. It works, but a fault in the application would then reach the whole server. The operations guide says how to move to a limited role."
+msgstr "TableurDB meldet sich bei PostgreSQL als Superuser an. Das funktioniert, aber ein Fehler in der Anwendung könnte dann den ganzen Server treffen. Das Betriebshandbuch beschreibt den Wechsel zu einer eingeschränkten Rolle."
+
+#: components/admin/health-tab.tsx
+msgid "TableurDB signs in to PostgreSQL as the role that owns its tables. It works, but that account could rewrite the change trail and signed rows. The operations guide says how to give the application a role of its own."
+msgstr "TableurDB meldet sich bei PostgreSQL mit der Rolle an, der seine Tabellen gehören. Das funktioniert, aber dieses Konto könnte das Änderungsprotokoll und signierte Zeilen umschreiben. Das Betriebshandbuch beschreibt, wie Sie der Anwendung eine eigene Rolle geben."
+
+#: components/admin/health-tab.tsx
+msgid "TableurDB signs its certificate with its own authority. Install it once on each workstation: the browser will then trust TableurDB, without a warning. It is valid for TableurDB's addresses only."
+msgstr "TableurDB signiert sein Zertifikat mit einer eigenen Zertifizierungsstelle. Installieren Sie sie einmal auf jedem Arbeitsplatz: Der Browser vertraut TableurDB dann ohne Warnung. Sie gilt nur für die Adressen von TableurDB."
+
+#: components/shell/welcome-page.tsx
+msgid "TableurDB works on real SQL tables: the ones it keeps for you in PostgreSQL, and the ones of a database an administrator connected."
+msgstr "TableurDB arbeitet mit echten SQL-Tabellen: denen, die es für Sie in PostgreSQL speichert, und denen einer Datenbank, die ein Administrator verbunden hat."
+
+#: components/table/circuit-editor.tsx
+msgid "TableurDB writes none of its rows: “Rows change” and “Rows are deleted” hold nothing back here."
+msgstr "TableurDB schreibt keine ihrer Zeilen: „Zeilen änderbar“ und „Zeilen löschbar“ halten hier nichts zurück."
+
+#: components/admin/sources-tab.tsx
+msgid "TABLEURDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only."
+msgstr "TABLEURDB_SOURCES_ALLOW_PLAINTEXT ist aktiv: Quellen verbinden sich ohne TLS. Nur für die Entwicklung."
+
 #: components/shell/workspace-teams.tsx
 msgid "Take {name} out of {team}"
 msgstr "{name} aus {team} entfernen"
@@ -17716,10 +17716,6 @@ msgstr "Diese Tabelle hat noch keine Verknüpfung: Fügen Sie zuerst eine Verkn�
 msgid "This table has no number field to count in bins."
 msgstr "Diese Tabelle hat kein Zahlenfeld, das sich in Klassen zählen lässt."
 
-#: components/table/circuit-editor.tsx
-msgid "This table has no primary key: TableurDB cannot tell its rows apart, so they have no states. Once its database gives it one, refresh its fields, and its rows take a circuit."
-msgstr "Diese Tabelle hat keinen Primärschlüssel: TableurDB kann ihre Zeilen nicht unterscheiden, daher haben sie keinen Status. Sobald die Datenbank ihr einen gibt, aktualisieren Sie die Felder der Tabelle, und ihre Zeilen können einen Ablauf durchlaufen."
-
 #: lib/errors.ts
 msgid "This table has no primary key: its rows cannot be changed"
 msgstr "Diese Tabelle hat keinen Primärschlüssel: Ihre Zeilen können nicht geändert werden"
@@ -17727,6 +17723,10 @@ msgstr "Diese Tabelle hat keinen Primärschlüssel: Ihre Zeilen können nicht ge
 #: components/fields/field-editor.tsx
 msgid "This table has no primary key: only formulas, lookups, rollups, and buttons can be added. Storage fields need a key so rows can be matched."
 msgstr "Diese Tabelle hat keinen Primärschlüssel: Es lassen sich nur Formeln, Nachschlagefelder, Rollups und Schaltflächen hinzufügen. Felder, die Werte speichern, brauchen einen Schlüssel, um die Zeilen zuzuordnen."
+
+#: components/table/circuit-editor.tsx
+msgid "This table has no primary key: TableurDB cannot tell its rows apart, so they have no states. Once its database gives it one, refresh its fields, and its rows take a circuit."
+msgstr "Diese Tabelle hat keinen Primärschlüssel: TableurDB kann ihre Zeilen nicht unterscheiden, daher haben sie keinen Status. Sobald die Datenbank ihr einen gibt, aktualisieren Sie die Felder der Tabelle, und ihre Zeilen können einen Ablauf durchlaufen."
 
 #: lib/errors.ts
 msgid "This table has over a million rows: read it live rather than from a copy"

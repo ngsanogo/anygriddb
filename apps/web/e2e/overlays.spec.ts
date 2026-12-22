@@ -116,7 +116,7 @@ test("menus, submenus, a context menu, and a popover work from the keyboard", as
   };
   for (const [language, name] of Object.entries(addRow)) {
     await page.evaluate(
-      (spoken) => window.localStorage.setItem("ag_locale", spoken),
+      (spoken) => window.localStorage.setItem("tableurdb_locale", spoken),
       language,
     );
     await page.reload();
@@ -384,7 +384,7 @@ test.describe("a narrow screen", () => {
     };
     for (const [language, names] of Object.entries(longer)) {
       await page.evaluate(
-        (spoken) => window.localStorage.setItem("ag_locale", spoken),
+        (spoken) => window.localStorage.setItem("tableurdb_locale", spoken),
         language,
       );
       await page.reload();
@@ -399,7 +399,9 @@ test.describe("a narrow screen", () => {
         language,
       ).toBeLessThanOrEqual(390);
     }
-    await page.evaluate(() => window.localStorage.removeItem("ag_locale"));
+    await page.evaluate(() =>
+      window.localStorage.removeItem("tableurdb_locale"),
+    );
     await page.reload();
     await expect(cards).toBeVisible();
 

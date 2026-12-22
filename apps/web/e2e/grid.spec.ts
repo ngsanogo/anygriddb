@@ -2086,7 +2086,9 @@ test.describe("what is copied, pasted, and typed in the grid", () => {
     expect((await rowById(page, tableId, rowId)).day).toBe("2026-04-13");
 
     // The same characters, in French, are a decimal.
-    await page.evaluate(() => window.localStorage.setItem("ag_locale", "fr"));
+    await page.evaluate(() =>
+      window.localStorage.setItem("tableurdb_locale", "fr"),
+    );
     await page.reload();
     await expect(cellOf("qty")).toContainText("1");
     await clip("1,234");

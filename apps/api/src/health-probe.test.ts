@@ -20,7 +20,6 @@ function certificates(names: readonly string[], days?: number) {
       cert: authority.cert,
       key: createPrivateKey(authority.key),
       publicKey: cert.publicKey,
-      commonName: "TableurDB test",
     },
   });
   return { authority: authority.cert, server };

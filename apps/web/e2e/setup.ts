@@ -240,8 +240,8 @@ async function hideFirstVisitChrome(
     ({ tips, tour }) => {
       // A page that has not gone anywhere yet has no storage to read.
       if (window.origin === "null") return;
-      if (tips) window.localStorage.setItem("ag_grid_tips", "hidden");
-      if (tour) window.localStorage.setItem("ag_product_tour", "done");
+      if (tips) window.localStorage.setItem("tableurdb_grid_tips", "hidden");
+      if (tour) window.localStorage.setItem("tableurdb_product_tour", "done");
     },
     { tips: hideTips, tour: hideTour },
   );

@@ -53,12 +53,12 @@ done
 cp "$root"/docker/{compose.ca.yml,compose.proxy.yml,compose.s3.yml,compose.secrets.yml,compose.tls.yml,.env.example} \
   "$install/docker/"
 # The scripts an operator runs, and those these read.
-cp "$root"/scripts/{backup,restore,upgrade-postgres,install,compose}.sh \
+cp "$root"/scripts/{backup,restore,upgrade-postgres,install,compose,from-anygriddb}.sh \
   "$root"/scripts/{env-file,secret-files,database-dump}.sh "$install/scripts/"
 cp "$root/LICENSE" "$install/"
 
 find "$install" -type d -exec chmod 755 {} +
 find "$install" -type f -exec chmod 644 {} +
-chmod 755 "$install"/scripts/{backup,restore,upgrade-postgres,install,compose}.sh
+chmod 755 "$install"/scripts/{backup,restore,upgrade-postgres,install,compose,from-anygriddb}.sh
 tar --create --directory "$work" --sort=name --format=ustar \
   --mtime="@$made" --owner=0 --group=0 --numeric-owner tableurdb | gzip --no-name --best

@@ -242,7 +242,6 @@ describe("Oracle sources", () => {
         cert: authority.cert,
         key: createPrivateKey(authority.key),
         publicKey: new X509Certificate(authority.cert).publicKey,
-        commonName: "Test authority",
       },
     });
     const identity = { key: server.key, cert: server.cert + authority.cert };

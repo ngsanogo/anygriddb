@@ -301,7 +301,7 @@ export async function refreshAccessToken(
     if (!taken) return null;
     // Neither a new secret nor its end is a change of what was granted:
     // the change trail does not follow a renewal.
-    const access = `ag_${randomBytes(32).toString("base64url")}`;
+    const access = `tdb_${randomBytes(32).toString("base64url")}`;
     const longest = policy.tokenMaxDays * 86_400_000;
     const renewed = await tx
       .updateTable("delegatedAccesses as a")

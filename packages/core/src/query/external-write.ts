@@ -183,7 +183,8 @@ function keyMatch(
 
 /**
  * What TableurDB's own writes leave in SQL Server's Change Tracking, as
- * the context of their changes: `tableurdb` in bytes.
+ * the context of their changes: the product's former name in bytes, kept
+ * so that what an earlier version wrote is still told from others' writes.
  */
 export const CHANGE_CONTEXT = "0x616e79677269646462";
 

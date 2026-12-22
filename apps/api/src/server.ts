@@ -58,6 +58,8 @@ import {
   findSessionUser,
   hashSessionToken,
   isSessionToken,
+  carryFormerSession,
+  FORMER_SESSION_COOKIE,
   SESSION_COOKIE,
   sessionIdentities,
 } from "./auth/session.js";
@@ -325,6 +327,10 @@ export async function createApp(deps: {
     values: async () => (await readGateSettings(deps.db)).limits,
   });
   await app.register(cookie);
+  app.addHook("onRequest", (request, _reply, done) => {
+    carryFormerSession(request.cookies);
+    done();
+  });
   await app.register(websocket, SOCKET_OPTIONS);
   // Uploads read at once, whatever they are: each is written to local
   // disk as it arrives.
@@ -349,7 +355,7 @@ export async function createApp(deps: {
   app.addHook("onRequest", async (request, reply) => {
     if (
       foreignSessionWrite(request, {
-        sessionCookie: SESSION_COOKIE,
+        sessionCookies: [SESSION_COOKIE, FORMER_SESSION_COOKIE],
         publicUrl: deps.env.PUBLIC_URL,
         exempt: ["/auth/saml/acs"],
       })

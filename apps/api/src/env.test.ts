@@ -7,6 +7,7 @@ import { ATTACHMENT_MAX_BYTES_CEILING } from "@tableurdb/core";
 import {
   databaseAddress,
   databasePasswordHint,
+  formerSettings,
   isLoopback,
   readEnv,
   readFileSettings,
@@ -562,6 +563,46 @@ describe("isLoopback", () => {
     ).toThrow(
       "TABLEURDB_PROXY_ALLOW_PLAINTEXT needs TABLEURDB_TRUSTED_PROXIES",
     );
+  });
+});
+
+describe("the settings renamed with the product", () => {
+  it("are read under their former name, and each is said", () => {
+    const former = {
+      ...base,
+      ANYGRIDDB_TRUSTED_PROXIES: "172.18.0.0/16",
+      ANYGRIDDB_PROXY_ALLOW_PLAINTEXT: "true",
+      ANYGRIDDB_SOURCES_ALLOWED_HOSTS: "db.example.org",
+    };
+    const env = readEnv(former);
+    expect(env.TRUSTED_PROXIES).toEqual(["172.18.0.0/16"]);
+    expect(env.PROXY_ALLOW_PLAINTEXT).toBe(true);
+    expect(env.SOURCES_ALLOWED_HOSTS).toBe("db.example.org");
+    const said = formerSettings(former);
+    expect(said).toHaveLength(3);
+    expect(said[0]).toContain(
+      "ANYGRIDDB_PROXY_ALLOW_PLAINTEXT is read for TABLEURDB_PROXY_ALLOW_PLAINTEXT",
+    );
+    // The setting's name, never what it holds.
+    expect(said.join()).not.toMatch(/172\.18|example\.org/);
+    // What it is given stays as it is.
+    expect(former).not.toHaveProperty("TABLEURDB_TRUSTED_PROXIES");
+  });
+
+  it("give way to today's name, and say nothing when empty", () => {
+    const both = {
+      ...base,
+      ANYGRIDDB_TRUSTED_PROXIES: "10.0.0.1",
+      TABLEURDB_TRUSTED_PROXIES: "10.0.0.2",
+    };
+    expect(readEnv(both).TRUSTED_PROXIES).toEqual(["10.0.0.2"]);
+    expect(formerSettings(both)).toEqual([
+      expect.stringContaining("ANYGRIDDB_TRUSTED_PROXIES is not read"),
+    ]);
+    // Compose passes the former name empty when nobody sets it.
+    const unset = { ...base, ANYGRIDDB_TRUSTED_PROXIES: "" };
+    expect(readEnv(unset).TRUSTED_PROXIES).toEqual([]);
+    expect(formerSettings(unset)).toEqual([]);
   });
 });
 

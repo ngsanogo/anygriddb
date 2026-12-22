@@ -1061,12 +1061,12 @@ describe("single sign-on, end to end", () => {
 
   describe("signing in again after signing out", () => {
     it("asks the provider for the password again, once", async () => {
-      const again = { "__Host-ag_sso_again": "1" };
+      const again = { "__Host-tableurdb_sso_again": "1" };
       const claims = { email: address("again"), email_verified: true };
       const first = await oidcSignIn(claims, again);
       expect(first.prompt).toBe("login");
       const cleared = first.back.cookies.find(
-        (item) => item.name === "__Host-ag_sso_again",
+        (item) => item.name === "__Host-tableurdb_sso_again",
       );
       expect(cleared?.value).toBe("");
       expect((await oidcSignIn(claims)).prompt).toBeNull();
@@ -1077,7 +1077,7 @@ describe("single sign-on, end to end", () => {
       const email = address("again-saml");
       const forced = await samlSignIn(
         { nameId, email },
-        { "__Host-ag_sso_again": "1" },
+        { "__Host-tableurdb_sso_again": "1" },
       );
       expect(forced.forceAuthn).toBe(true);
       expect((await samlSignIn({ nameId, email })).forceAuthn).toBe(false);

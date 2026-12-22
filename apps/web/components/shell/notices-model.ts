@@ -22,7 +22,7 @@ export function orderNotices<T extends { kind: NoticeKind }>(
 }
 
 /** Where a browser keeps the announcement its reader dismissed. */
-export const DISMISSED_KEY = "ag_announcement_dismissed";
+export const DISMISSED_KEY = "tableurdb_announcement_dismissed";
 
 /**
  * Whether the announcement shows: a dismissed one stays away until its

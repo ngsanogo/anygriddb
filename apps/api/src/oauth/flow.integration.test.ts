@@ -97,7 +97,7 @@ describe("oauth authorization code", () => {
       codeVerifier: verifier,
     });
     expect(first.token_type).toBe("Bearer");
-    expect(first.access_token.startsWith("ag_")).toBe(true);
+    expect(first.access_token.startsWith("tdb_")).toBe(true);
 
     const found = await findApiToken(db, `Bearer ${first.access_token}`);
     expect(found?.user.id).toBe(person);
@@ -404,7 +404,7 @@ describe("oauth authorization code", () => {
       "rejected",
     ]);
     const given = answers.find((answer) => answer.status === "fulfilled");
-    expect(given?.value.access_token.startsWith("ag_")).toBe(true);
+    expect(given?.value.access_token.startsWith("tdb_")).toBe(true);
     expect(await works(given?.value ?? { access_token: "" })).toBe(false);
   });
 

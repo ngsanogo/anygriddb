@@ -414,9 +414,11 @@ describe("OIDC sign-in through openid-client", () => {
     const second = await start(first.browser);
     expect(second.browser).toBe(first.browser);
     provider.state.nonce = second.nonce;
-    expect(session(await callback(second))).toMatch(/__Host-ag_session=/);
+    expect(session(await callback(second))).toMatch(
+      /__Host-tableurdb_session=/,
+    );
     provider.state.nonce = first.nonce;
-    expect(session(await callback(first))).toMatch(/__Host-ag_session=/);
+    expect(session(await callback(first))).toMatch(/__Host-tableurdb_session=/);
   });
 
   describe("an account bound to the provider's subject", () => {
@@ -495,8 +497,10 @@ describe("OIDC sign-in through openid-client", () => {
     it("asks for it after the provider, before any session", async () => {
       const response = await signIn();
       expect(response.headers.location).toBe("/login?mfa=1");
-      expect(session(response)).toMatch(/__Host-ag_mfa=[A-Za-z0-9_-]{43}/);
-      expect(session(response)).not.toMatch(/__Host-ag_session=/);
+      expect(session(response)).toMatch(
+        /__Host-tableurdb_mfa=[A-Za-z0-9_-]{43}/,
+      );
+      expect(session(response)).not.toMatch(/__Host-tableurdb_session=/);
     });
 
     it("trusts the provider's when the instance says so", async () => {
@@ -509,7 +513,7 @@ describe("OIDC sign-in through openid-client", () => {
       try {
         const response = await signIn();
         expect(response.headers.location).toBe("/");
-        expect(session(response)).toMatch(/__Host-ag_session=/);
+        expect(session(response)).toMatch(/__Host-tableurdb_session=/);
       } finally {
         await writeSettings(database, admin.id, { ssoMfa: "local" });
       }
