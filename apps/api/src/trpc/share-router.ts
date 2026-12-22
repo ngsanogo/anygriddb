@@ -417,9 +417,8 @@ export const shareRouter = t.router({
           },
           {
             actorId: opened.share.createdBy,
-            // An answer is written with no role: it makes its row, and
-            // links it to nothing.
             bindings: [],
+            form: true,
             table: opened.table,
             engine: opened.engine,
             catalog: {
