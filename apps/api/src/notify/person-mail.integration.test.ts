@@ -131,6 +131,8 @@ describe("a queued mail", () => {
     const mail = await smtp.next(address);
     expect(mailText(mail)).toContain("You were mentioned");
     expect(mailText(mail)).toContain("/b/1/t/2/r/1");
+    // An out-of-office rule answers a person, not this.
+    expect(mail.data).toMatch(/^Auto-Submitted: auto-generated\r?$/m);
     expect(await mails.waiting()).toEqual([]);
   });
 

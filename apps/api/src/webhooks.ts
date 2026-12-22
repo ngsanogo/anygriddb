@@ -631,6 +631,7 @@ async function send(
         to: hook.target,
         subject: `${voice.name} ${event}${hook.name ? ` · ${hook.name}` : ""}`,
         text: JSON.stringify(payload, null, 2),
+        unmarked: true,
       },
     );
     return 250;

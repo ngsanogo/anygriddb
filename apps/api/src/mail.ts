@@ -73,16 +73,35 @@ export function signedText(text: string, identity: MailIdentity): string {
     : text;
 }
 
+/** A mail to send. */
+type OutgoingMail = {
+  to: string;
+  subject: string;
+  text: string;
+  /**
+   * For a mail that may be sent again, the same each time: it is its
+   * Message-ID, so a reader the relay gave it to twice shows it once.
+   */
+  id?: string;
+  /**
+   * For a mail that goes where someone pointed it (an automation's, a
+   * webhook's, a channel's): it does not say it is automatic. Such a
+   * mailbox may be a program's, and some leave aside a mail that says so.
+   */
+  unmarked?: true;
+};
+
 /**
  * Every mail leaves here, under the instance's voice: its sender name and
- * its signature are added once, for all of them. A mail that may be sent
- * again carries the same `id` each time: it is its Message-ID, so a reader
- * the relay gave it to twice shows it once.
+ * its signature are added once, for all of them. It says that a program
+ * wrote it (`Auto-Submitted`, RFC 3834): a mailbox's out-of-office rule
+ * answers a person's mail, and answered each of these to the instance's
+ * own address.
  */
 export async function sendMail(
   config: SmtpConfig,
   identity: MailIdentity,
-  message: { to: string; subject: string; text: string; id?: string },
+  message: OutgoingMail,
 ): Promise<void> {
   const { SMTP_HOST, SMTP_FROM } = config;
   if (!SMTP_HOST || !SMTP_FROM) {
@@ -98,6 +117,9 @@ export async function sendMail(
       ...(message.id
         ? { messageId: `<${message.id}@${hostOf(addressOf(SMTP_FROM))}>` }
         : {}),
+      ...(message.unmarked
+        ? {}
+        : { headers: { "Auto-Submitted": "auto-generated" } }),
     });
   } finally {
     transport.close();

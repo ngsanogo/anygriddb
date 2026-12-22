@@ -1929,6 +1929,7 @@ async function sendEmailStep(
         .replace(/[\r\n]+/g, " ")
         .slice(0, 200),
       text: message(action.body, frame),
+      unmarked: true,
     },
   );
 }

@@ -99,6 +99,8 @@ describe("a table's webhooks", () => {
       );
       const mail = await smtp.next(target);
       expect(mail.data).toContain('"event": "test"');
+      // For a program to read: some leave aside a mail said automatic.
+      expect(mail.data).not.toMatch(/^Auto-Submitted:/im);
       expect(await deliveriesOf(id)).toEqual([
         expect.objectContaining({
           event: "test",
