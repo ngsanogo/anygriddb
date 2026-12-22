@@ -8,6 +8,71 @@ first.
 
 ## Unreleased
 
+## 0.32.0 - 2026-12-22
+
+**AnyGridDB is now TableurDB.** Same product, same licence, same data: the
+name changes. An instance that runs 0.31 or before has one script to run.
+
+**Before upgrading**, back up, then, in the folder that holds `anygriddb/`:
+
+```sh
+mv anygriddb tableurdb
+curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb.tar.gz | tar -xz
+cd tableurdb
+scripts/from-anygriddb.sh
+cd docker
+docker compose run --rm --no-deps app tableurdb settings check &&
+  docker compose up -d
+```
+
+The script changes `.env` alone: it keeps the stack's name, which its volumes
+bear, and renames the settings. No data is moved or copied. Started without
+it, the new version stops and says so rather than start empty beside your
+data. The whole of it, with a PostgreSQL of your own, from the sources, or
+with Podman: [From AnyGridDB](docs/operations.md#from-anygriddb).
+
+**Then change what names the product outside it:**
+
+- **Metrics**: each series begins with `tableurdb_`, no longer `anygriddb_`.
+  Change dashboards and alerts, or keep the former names with
+  [four lines of Prometheus](docs/operations.md#from-anygriddb).
+- **Schedules**: the folder is `tableurdb/`. The command is `tableurdb`;
+  `anygriddb` still answers in this version, with a warning.
+- **A collector of sign-in events or of the change trail**: `source` is
+  `tableurdb`, and so is syslog's application name. The batches kept from
+  before still verify.
+- **A script that pins the image**: `ghcr.io/tableurdb/tableurdb`, and
+  `image-pin.env` gives `TABLEURDB_VERSION`, `TABLEURDB_IMAGE` and
+  `TABLEURDB_DIGEST`. The images of 0.31 and before stay where they are.
+- **The n8n node** is a package of the new name: install it, give it its
+  credentials, and choose it in the workflows that used the former.
+- **Traces**: `OTEL_SERVICE_NAME` is `tableurdb` unless you set it.
+- **A demo** is a new one: remove the former with
+  `docker compose -p anygriddb-demo down --volumes`.
+
+### Changed
+
+- **The settings are named after the product**: `TABLEURDB_TRUSTED_PROXIES`,
+  `TABLEURDB_PROXY_ALLOW_PLAINTEXT`, `TABLEURDB_SOURCES_ALLOWED_HOSTS`,
+  `TABLEURDB_SOURCES_ALLOW_PLAINTEXT`, `TABLEURDB_ACCEPT_UPGRADE` and
+  `TABLEURDB_DEMO_PORT`. This version still reads each under `ANYGRIDDB_`,
+  and names it at its start. 0.33.0 will not.
+- **New tokens begin otherwise**: `tdb_` for the API, `tdba_` for the
+  administration API, `tdbscim_` for SCIM, and `tdbcal_`, `tdbhook_` in the
+  addresses of a calendar and of an automation. Those already given out work
+  until they end. A tool that looks for leaked tokens by their beginning has
+  these to learn.
+- **A base's file** is `.tableurdb.json` or `.tableurdb.zip`. Those of before
+  are read, restore points included.
+- **An automation's calls** name it in `x-tableurdb-automation`.
+
+### Deprecated
+
+- `x-anygriddb-automation` leaves in 1.0.0, with the headers already named for
+  it (ADR 0207).
+
+What an instance keeps under the former name inside, and why: ADR 0222.
+
 ## 0.31.4 - 2026-12-22
 
 **Nothing to do before upgrading.** This release holds all of 0.31.3,

@@ -110,7 +110,16 @@ create table parts (n integer) partition by range (n);
 create table parts_low partition of parts for values from (0) to (10);
 insert into parts values (4)`,
     );
+    // What opens the queue to the application's role, under a name this
+    // server does not have: a dump of before 0.32.0, or of another stack.
     for (const sql of [
+      "create role former_app",
+      "create schema graphile_worker authorization tableurdb",
+      "create table graphile_worker._private_jobs as select 1 as id",
+      "alter table graphile_worker._private_jobs owner to tableurdb",
+      "alter table graphile_worker._private_jobs enable row level security",
+      "create policy ag_runtime on graphile_worker._private_jobs to former_app using (true) with check (true)",
+      "create policy theirs on graphile_worker._private_jobs using (true)",
       "create extension pg_stat_statements",
       "create schema extensions",
       "create extension pg_trgm schema extensions",
@@ -166,6 +175,10 @@ docker exec "$CONTAINER" pg_dump -U "$BACKUP_ROLE" -d store \\
       "postgres",
       "create database restored owner tableurdb template template0",
     );
+    await ask(
+      "store",
+      "drop policy ag_runtime on graphile_worker._private_jobs; drop role former_app",
+    );
     const said = await bash(`sort_dump "$admin" postgres
 restore_dump "$admin" tableurdb restored >/dev/null
 say_left_out
@@ -204,6 +217,14 @@ docker exec "$CONTAINER" sh -c 'ls -d /tmp/tableurdb-dump-lists 2>/dev/null || e
         "select (select count(*) from numbered), (select last_value from numbered_id_seq), (select count(*) from counted), (select last_value from counted_id_seq), (select last_value from alone), (select n from parts_low)",
       ),
     ).toBe("3|3|2|2|9|4");
+    // The role's way in is given again by `database prepare`; a policy an
+    // administrator wrote is theirs, and comes back.
+    expect(
+      await ask(
+        "restored",
+        "select string_agg(policyname, ', ') from pg_policies",
+      ),
+    ).toBe("theirs");
     // What is the owner's, and what the superuser's alone.
     expect(
       await ask(

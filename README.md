@@ -1,5 +1,7 @@
 # TableurDB
 
+**The spreadsheet that keeps track of every change.**
+
 Edit SQL tables like a spreadsheet, and keep every change: who made it, when and why, who reviewed the row, and who signed it.
 
 Open source, **MIT**, self-hosted, with no paid feature. On TableurDB's own PostgreSQL, or on the database you already run: PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle.

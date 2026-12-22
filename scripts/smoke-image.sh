@@ -311,4 +311,24 @@ if ! grep -Fq "stopped midway" <<<"$said"; then
 fi
 TABLEURDB_PG_UPGRADE=1 "${compose[@]}" run --rm --no-deps postgres-upgrade-check
 
+# The settings of an install from before 0.32.0, under the product's former
+# name (ADR 0222), in front of volumes that hold nothing: the stack stops
+# rather than start an empty instance beside the data, and says what to run.
+"${compose[@]}" down --volumes --remove-orphans >/dev/null 2>&1
+former=(run --rm --no-deps -e STACK=tableurdb)
+if said="$("${compose[@]}" "${former[@]}" -e FORMER_SETTINGS= postgres-upgrade-check 2>&1)"; then
+  echo "The stack would start empty beside the data of an install of before." >&2
+  exit 1
+fi
+if ! grep -Fq "scripts/from-anygriddb.sh" <<<"$said"; then
+  echo "The check stopped without saying how to keep the data: $said" >&2
+  exit 1
+fi
+# Settings of today pass, and so does a stack that has its data.
+"${compose[@]}" "${former[@]}" -e FORMER_SETTINGS=none postgres-upgrade-check
+docker run --rm --network none --volume "${project}_postgres_18:/new" \
+  --entrypoint sh docker.io/library/postgres:18 -c \
+  'mkdir -p /new/18/docker && echo 18 > /new/18/docker/PG_VERSION && chown -R postgres:postgres /new && chmod 700 /new/18/docker'
+"${compose[@]}" "${former[@]}" -e FORMER_SETTINGS= postgres-upgrade-check
+
 echo "The image started, reached PostgreSQL, and answers."

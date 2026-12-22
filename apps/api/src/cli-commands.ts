@@ -817,6 +817,7 @@ async function scriptsCheck(): Promise<number> {
 
 /** Made-up bases on an instance nobody uses, and how to sign in to them. */
 async function demo(): Promise<number> {
+  warnOfFormerSettings();
   const password = secretFromEnv(process.env, "DEMO_PASSWORD");
   if (!password) {
     throw new UsageError("DEMO_PASSWORD or DEMO_PASSWORD_FILE is required");

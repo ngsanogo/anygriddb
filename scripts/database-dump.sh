@@ -48,6 +48,9 @@ from_dump() (
 # an entry's numbers, then its kind, before any name: a name cannot pass
 # for a kind. Rows carry their table's number, and a sequence's place only
 # its name: those of no table or sequence in the dump are an extension's.
+# What opens the queue's tables to the application's role is left out, as
+# every right is: `database prepare` gives them again at the next start, to
+# the role of this stack. The dump may name another, or its former name.
 read -r -d '' SORT_ENTRIES <<'SH' || true
 set -e
 umask 077
@@ -56,6 +59,7 @@ mkdir "$1"
 cd "$1"
 pg_restore -l >all
 entry="^[0-9]+; [0-9]+ [0-9]+"
+granted="POLICY graphile_worker [^ ]+ ag_runtime "
 left="EVENT TRIGGER|PUBLICATION|PUBLICATION TABLE|PUBLICATION TABLES IN SCHEMA|SUBSCRIPTION|SUBSCRIPTION TABLE|FOREIGN DATA WRAPPER|SERVER|USER MAPPING|FOREIGN TABLE"
 grep -E "$entry SCHEMA - " all >schemas || true
 grep -E "$entry EXTENSION - " all >extensions || true
@@ -70,7 +74,7 @@ awk '
   $2 == 0 && named ~ /^TABLE DATA / && !($3 in tables) { print; next }
   $2 == 0 && sub(/^SEQUENCE SET /, "", named) && !(named in sequences) { print }
 ' all all >extension-rows
-grep -vE "$entry (SCHEMA - |EXTENSION - |COMMENT - (EXTENSION|$left) |($left) )" all |
+grep -vE "$entry (SCHEMA - |EXTENSION - |COMMENT - (EXTENSION|$left) |($left) |$granted)" all |
   grep -vxFf extension-rows >rest
 SH
 

@@ -17,6 +17,7 @@ collector of your own are known.
 | Run behind a reverse proxy               | [Behind a reverse proxy](#behind-a-reverse-proxy)                                         |
 | Get back in as an administrator          | [When no administrator can sign in](#when-no-administrator-can-sign-in)                   |
 | Upgrade TableurDB                        | [Update TableurDB](#update-tableurdb)                                                     |
+| Upgrade an instance made as AnyGridDB    | [From AnyGridDB](#from-anygriddb)                                                         |
 | Move PostgreSQL 17 → 18                  | [PostgreSQL 17 to 18](#postgresql-17-to-18)                                               |
 | Limit an earlier stack's PostgreSQL role | [A stack made before the role was limited](#a-stack-made-before-the-role-was-limited)     |
 | Back up and restore                      | [Backups](#backups)                                                                       |
@@ -60,7 +61,8 @@ again, it says the same.
 - To see Administration, which asks for a second factor:
   `docker compose -p tableurdb-demo exec app tableurdb admin recover --email demo@example.org`
   prints a link that sets a new password for that account, then an administrator.
-- To remove all of it: `docker compose -p tableurdb-demo down --volumes`.
+- To remove all of it: `docker compose -p tableurdb-demo down --volumes`
+  (`-p anygriddb-demo` for one started before 0.32.0).
 - To check the file before you run it, from 0.29.0 on, download it, then
   `gh attestation verify tableurdb-demo.yml --repo tableurdb/tableurdb`, as for
   [the archive](#install).
@@ -820,6 +822,9 @@ On the sign-in trail as CLI. Re-run replaces the link only.
 
 ## Update TableurDB
 
+**From 0.31 or before, when it was named AnyGridDB**, once:
+[From AnyGridDB](#from-anygriddb).
+
 **From 0.28 or before, with a MongoDB, FerretDB or OpenSearch source**: these
 are no longer read, and the upgrade is refused while one is declared, before
 anything changes. With the version you have, export the rows you want to keep
@@ -852,19 +857,90 @@ own, named in `COMPOSE_FILE`. With a PostgreSQL of your own, run the owner's
 
 **From an install made by this guide before 0.26.0** (`compose.yml`,
 `compose.release.yml` and `image-pin.env` beside `.env`), once: unpack the
-archive in that folder, and bring in what is yours. The stack keeps its
-name, `tableurdb`, and so its volumes.
+archive in that folder, and bring in what is yours. The script keeps the
+stack's name, and so its volumes ([From AnyGridDB](#from-anygriddb)).
 
 ```sh
 curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb.tar.gz | tar -xz
 mv .env tableurdb/docker/   # and secrets/, managed-ca/, your own files, if any
 chmod 600 tableurdb/docker/.env   # it holds the password and the key
 rm compose.yml compose.release.yml image-pin.env
+tableurdb/scripts/from-anygriddb.sh
 cd tableurdb/docker
 # In .env, COMPOSE_FILE= with the files you gave with -f, but compose.release.yml
 docker compose run --rm --no-deps app tableurdb settings check &&
   docker compose up -d
 ```
+
+### From AnyGridDB
+
+TableurDB was named AnyGridDB up to 0.31. The data, the accounts and the
+change trail stay where they are. [Back up](#backups) first. Then, in the
+folder that holds `anygriddb/`, with the stack running or not:
+
+```sh
+mv anygriddb tableurdb
+curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb.tar.gz | tar -xz
+cd tableurdb
+scripts/from-anygriddb.sh
+cd docker
+docker compose run --rm --no-deps app tableurdb settings check &&
+  docker compose up -d
+```
+
+`scripts/from-anygriddb.sh` changes `.env` and nothing else, and keeps the
+file before beside it (`.env.before-tableurdb`):
+
+- It adds `COMPOSE_PROJECT_NAME=anygriddb`, the stack's name so far. Compose
+  names volumes and networks after it: where this guide writes
+  `tableurdb_internal`, yours is `anygriddb_internal`. Keep that line. A stack
+  you start with `-p <name>` goes on with that option.
+- It renames the settings: `ANYGRIDDB_TRUSTED_PROXIES` becomes
+  `TABLEURDB_TRUSTED_PROXIES`, and so on.
+
+**Started without it**, the stack stops before its database, says that these
+settings are from before, and has touched nothing. Run the script, then start
+again. What it had made under the new name holds nothing:
+`docker compose -p tableurdb down` removes its containers. An install whose
+`.env` never had the line `ANYGRIDDB_SOURCES_ALLOWED_HOSTS` is not told: if you
+are asked for the first account, stop, and run the script.
+
+**From the sources**: check out the version, then `scripts/from-anygriddb.sh`,
+`scripts/build-image.sh`, and `docker compose up -d` in `docker/`. **With
+secrets in files**, start with `scripts/compose.sh up -d` as before.
+
+**With a PostgreSQL of your own**, the roles keep the names you gave them:
+`database prepare` finds `anygriddb_app` where there is no `tableurdb_app`. Or
+rename it, the application stopped, then change `DATABASE_URL`:
+
+```sql
+ALTER ROLE anygriddb_app RENAME TO tableurdb_app;
+```
+
+**Then, outside the instance:**
+
+- A schedule names the new folder (`tableurdb/scripts/backup.sh`) and the new
+  command, `tableurdb`. `anygriddb` answers in 0.32 alone, with a warning. The
+  backups made before stay in `data/backups`, and restore as they are.
+- A Compose file of your own that names the image, the command or a setting
+  takes the new names.
+- Series begin with `tableurdb_`. To change dashboards later, have Prometheus
+  keep the former names, under the job that reads the instance:
+
+```yaml
+metric_relabel_configs:
+  - source_labels: [__name__]
+    regex: tableurdb_(.+)
+    target_label: __name__
+    replacement: anygriddb_$1
+```
+
+People sign in as before, and nobody is signed out. The workstations that
+installed the instance's authority keep it: its certificate still bears the
+former name, and is the same. Tokens, calendars and automations' addresses
+given out before work until they end.
+
+### From the sources, and when an upgrade stops
 
 From the sources: `git checkout v$version`, `scripts/build-image.sh`, then
 `docker compose up -d` in `docker/`.

@@ -22,6 +22,7 @@ export class SettingRefused extends Error {
  */
 const RENAMED_SETTINGS = [
   "ACCEPT_UPGRADE",
+  "DEMO_PORT",
   "PROXY_ALLOW_PLAINTEXT",
   "SOURCES_ALLOWED_HOSTS",
   "SOURCES_ALLOW_PLAINTEXT",
