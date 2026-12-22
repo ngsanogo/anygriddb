@@ -6,8 +6,10 @@ import {
   hasStarts,
   layoutFromRows,
   layoutFromStarts,
+  lineOfRow,
   positionOf,
   readPrefix,
+  rowFrom,
   viewItems,
 } from "./group-layout";
 
@@ -282,5 +284,35 @@ describe("what a view of rows draws", () => {
       ),
     ).toEqual(["a", "b"]);
     expect(readPrefix(() => undefined)).toEqual([]);
+  });
+});
+
+describe("the line a row is on, and the row a line holds", () => {
+  const items = (collapsed: string[]) =>
+    viewItems({
+      total: 250,
+      levels,
+      groups,
+      readSoFar: [],
+      collapsed: new Set(collapsed),
+      canAdd: true,
+    });
+
+  it("goes from one to the other under the groups' headers", () => {
+    const shown = items([]);
+    // Two headers stand above the first row, three above the 151st.
+    expect(rowFrom(shown, 0)).toBe(0);
+    expect(lineOfRow(shown, 0)).toBe(2);
+    expect(lineOfRow(shown, 150)).toBe(153);
+    expect(rowFrom(shown, 152)).toBe(150);
+    expect(rowFrom(shown, lineOfRow(shown, 220))).toBe(220);
+  });
+
+  it("takes the next row shown when a group is folded, or the end", () => {
+    const folded = items(["Done"]);
+    expect(rowFrom(folded, 0)).toBe(200);
+    expect(folded[lineOfRow(folded, 150)]).toEqual({ type: "row", index: 200 });
+    expect(lineOfRow(folded, 400)).toBe(folded.length - 1);
+    expect(rowFrom([{ type: "add" }], 0)).toBe(0);
   });
 });

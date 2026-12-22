@@ -5,6 +5,7 @@ import { ChevronsDownUp, ChevronsUpDown, Plus } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useRowDrag, useRowDrop, useRowPlaceDrop } from "../../lib/drag";
+import { useKeptPlace } from "../../lib/kept-places";
 import { placeBetween, type RowPlace } from "../../lib/row-place";
 import { grants, type CatalogColumn, type RowItem } from "../../lib/types";
 import { optionsOf } from "../fields/cell-value";
@@ -297,6 +298,14 @@ export function KanbanView(props: ViewProps) {
   const circuitRead = useTableCircuit(table.table.id);
   const circuit = circuitRead.data;
   const steps = useTakeStep();
+  // The board goes across: which of its stacks were in view.
+  const board = useRef<HTMLDivElement>(null);
+  useKeptPlace({
+    at: props.placeOf,
+    scroller: board,
+    topLine: () => 0,
+    goTo: () => true,
+  });
   const stackable = props.allColumns.filter(canStackBy);
   const stack = stackField(props.config, props.allColumns);
   const exclude = stack ? [stack.name] : [];
@@ -472,7 +481,10 @@ export function KanbanView(props: ViewProps) {
           </button>
         ) : null}
       </div>
-      <div className={cn(VIEW_BODY, "flex gap-3 overflow-x-auto p-4")}>
+      <div
+        ref={board}
+        className={cn(VIEW_BODY, "flex gap-3 overflow-x-auto p-4")}
+      >
         {hideEmpty && visible.length === 0 && props.total > 0 ? (
           <p className="text-sm text-muted-foreground">
             {t`Every column is empty.`}

@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { KeptMonths, KeptPlaces } from "./kept-places";
+import type { SearchMemory } from "./remembered-search";
+
+/** A tab's store, which can be read again by the page drawn next. */
+function tab(held: Record<string, string> = {}): SearchMemory {
+  return {
+    getItem: (key) => held[key] ?? null,
+    setItem: (key, value) => {
+      held[key] = value;
+    },
+    removeItem: (key) => {
+      held[key] = "";
+    },
+  };
+}
+
+const orders = { view: "orders", reading: "all" };
+const cell = { line: 376, rowId: "r-376", column: "name" };
+
+describe("the place kept in each view", () => {
+  it("gives back where one was, view by view", () => {
+    const places = new KeptPlaces(tab());
+    places.note(orders, { line: 357, left: 120 });
+    places.note(orders, { cell });
+    places.note({ view: "clients", reading: "all" }, { line: 12 });
+    expect(places.of(orders)).toMatchObject({ line: 357, left: 120, cell });
+    expect(places.of({ view: "clients", reading: "all" })).toMatchObject({
+      line: 12,
+      left: 0,
+    });
+    expect(places.of({ view: "never opened", reading: "all" })).toBeNull();
+  });
+
+  it("keeps a place for what the view reads, and none for its top", () => {
+    const places = new KeptPlaces(tab());
+    const searched = { view: "orders", reading: "a search" };
+    places.note(orders, { line: 357, left: 80, cell });
+    expect(places.of(searched)).toBeNull();
+    places.note(searched, { line: 3 });
+    // The cell was one of the rows read before.
+    expect(places.of(searched)).toEqual({ line: 3, left: 0 });
+    // The search cleared, one is back where one was.
+    expect(places.of(orders)).toEqual({ line: 357, left: 80, cell });
+    places.note(orders, { line: 0, left: 0, cell: undefined });
+    expect(places.of(orders)).toBeNull();
+  });
+
+  it("is found by the page drawn next, which reads no word of a search", () => {
+    const held: Record<string, string> = {};
+    const searched = { view: "orders", reading: 'search:"Ada Lovelace"' };
+    const before = new KeptPlaces(tab(held));
+    before.note(searched, { line: 40, cell });
+    before.store();
+    expect(JSON.stringify(held)).not.toContain("Lovelace");
+    expect(new KeptPlaces(tab(held)).of(searched)).toMatchObject({
+      line: 40,
+      cell,
+    });
+  });
+
+  it("opens every view at its top when the store holds something else", () => {
+    for (const raw of ["not json", "{}", '[["orders",{"line":"far"}]]']) {
+      const places = new KeptPlaces(tab({ "ag:places": raw }));
+      expect(places.of(orders)).toBeNull();
+      places.note(orders, { line: 2 });
+      expect(places.of(orders)).toMatchObject({ line: 2 });
+    }
+    const refused = tab();
+    refused.setItem = () => {
+      throw new Error("QuotaExceededError");
+    };
+    const places = new KeptPlaces(refused);
+    places.note(orders, { line: 2 });
+    expect(() => places.store()).not.toThrow();
+  });
+
+  it("lets go of the views left longest ago", () => {
+    const places = new KeptPlaces(tab());
+    const nth = (at: number) => ({ view: `v${String(at)}`, reading: "all" });
+    for (let at = 0; at < 50; at += 1) places.note(nth(at), { line: 5 });
+    places.note(nth(0), { line: 6 });
+    places.note(nth(50), { line: 5 });
+    expect(places.of(nth(0))).toMatchObject({ line: 6 });
+    expect(places.of(nth(1))).toBeNull();
+    expect(places.of(nth(2))).not.toBeNull();
+  });
+});
+
+describe("the month a table's calendar shows", () => {
+  it("is found again, and follows the days when it is the current one", () => {
+    let now = new Date(2030, 0, 1);
+    const months = new KeptMonths(() => now);
+    expect(months.of("a")).toEqual(now);
+    months.note("a", new Date(2029, 5, 1));
+    months.note("b", new Date(2030, 0, 1));
+    expect(months.of("a")).toEqual(new Date(2029, 5, 1));
+    now = new Date(2030, 1, 1);
+    expect(months.of("b")).toEqual(now);
+    months.note("a", now);
+    now = new Date(2030, 2, 1);
+    expect(months.of("a")).toEqual(now);
+  });
+});

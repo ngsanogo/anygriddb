@@ -788,6 +788,103 @@ test.describe("a page read while the server is away", () => {
   });
 });
 
+// Each view keeps its place in the tab, as each sheet of a workbook does:
+// another view opens at its own top, and one comes back to the same rows and
+// the same cell, by the browser's button, after a search, or once the page
+// is drawn again. It makes an account, so it takes a client address of its
+// own.
+test.describe("the place kept in a view", () => {
+  test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.103" } });
+
+  test("is found again, whichever way one comes back", async ({ page }) => {
+    await signUpWithTable(page, "Placed Reader");
+    const tableId = tableIdOf(page);
+    await send(page, "rows.insertMany", {
+      tableId,
+      rows: Array.from({ length: 400 }, (_, index) => ({
+        name: `Row ${String(index + 1)}`,
+      })),
+    });
+    for (const viewType of ["grid", "gallery"]) {
+      await send(page, "catalog.createView", {
+        tableId,
+        name: `Another ${viewType}`,
+        viewType,
+        config: {},
+      });
+    }
+    await page.reload();
+    const grid = page.getByRole("grid");
+    const row = (number: number) =>
+      page.getByRole("main").getByText(`Row ${String(number)}`, {
+        exact: true,
+      });
+    await expect(row(1)).toBeVisible();
+    await grid.hover();
+    await page.mouse.wheel(0, 32 * 250);
+    await row(256).click();
+    const isThere = async () => {
+      await expect(row(256)).toBeInViewport();
+      await expect(
+        grid.locator('[role="gridcell"][aria-selected="true"]'),
+      ).toHaveText("Row 256");
+    };
+    await isThere();
+
+    // Another grid starts at its first row, with no cell chosen in it.
+    await page.getByRole("link", { name: "Another grid" }).click();
+    await expect(row(1)).toBeInViewport();
+    await expect(grid).not.toHaveAttribute("aria-activedescendant", /./);
+    await page.goBack();
+    await isThere();
+
+    // What a search finds is shown from its first row; cleared, one is back.
+    const search = page.getByLabel("Search this view");
+    await search.fill("Row 1");
+    await expect(
+      grid.getByRole("gridcell", { name: "Name: Row 1", exact: true }),
+    ).toBeInViewport();
+    await search.fill("");
+    await isThere();
+
+    // Cards, as many to a line as the window takes.
+    await page.getByRole("link", { name: "Another gallery" }).click();
+    await expect(row(1)).toBeInViewport();
+    await row(1).hover();
+    await page.mouse.wheel(0, 6_000);
+    await expect(row(1)).toHaveCount(0);
+    const cards = page.getByRole("main").getByText(/^Row \d+$/);
+    const inView = () =>
+      cards.evaluateAll((all) =>
+        all
+          .filter((card) => {
+            const { top, bottom } = card.getBoundingClientRect();
+            return top > 300 && bottom < window.innerHeight;
+          })
+          .map((card) => card.textContent),
+      );
+    // Read once the wheel has run its course: some browsers glide.
+    let seen = "";
+    await expect
+      .poll(async () => {
+        const before = seen;
+        [seen = ""] = await inView();
+        return seen !== "" && seen === before;
+      })
+      .toBe(true);
+
+    // Away from the table and back, then drawn again.
+    await page.getByRole("link", { name: "AnyGridDB" }).first().click();
+    await expect(cards).toHaveCount(0);
+    await page.goBack();
+    await expect.poll(inView).toContain(seen);
+    await page.goBack();
+    await isThere();
+    await page.reload();
+    await isThere();
+  });
+});
+
 // A dashboard's widgets are moved the same way while it is arranged: by
 // a handle, onto another widget, whose place the one moved takes. One of
 // them shows a view of a table. It makes an account, so it takes a client
@@ -1674,6 +1771,11 @@ test.describe("a calendar of hours, and a list of many tables", () => {
     await expect(page.getByText(later, { exact: true })).toBeVisible();
     await expect(next).toBeFocused();
     await page.unrouteAll({ behavior: "wait" });
+    // Gone elsewhere and back, the calendar is on the same month.
+    await page.getByRole("link", { name: "AnyGridDB" }).first().click();
+    await expect(next).toHaveCount(0);
+    await page.goBack();
+    await expect(page.getByText(later, { exact: true })).toBeVisible();
 
     // A table opened by its address, far down the list, is shown in it.
     const baseId = /\/b\/([^/]+)\//.exec(page.url())?.[1] ?? "";

@@ -446,6 +446,9 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
   const tintOf = (row: RowItem) =>
     resolveRowTint(row, allColumns, config.color, tintContext);
   const viewProps: ViewProps = {
+    ...(activeView
+      ? { placeOf: { view: activeView.id, reading: rows.reading } }
+      : {}),
     rows: loaded,
     total: rows.total,
     rowAt: rows.rowAt,
@@ -630,6 +633,7 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
             ) : isGrid ? (
               <GridView
                 rows={rows}
+                viewId={activeView?.id}
                 columns={visible}
                 widths={config.columnWidths ?? {}}
                 frozen={config.frozenColumns ?? DEFAULT_FROZEN}

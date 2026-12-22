@@ -1,6 +1,7 @@
 import { endField, rowsAcross, startField } from "@anygriddb/core";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
+import { KeptMonths } from "../../lib/kept-places";
 import { useChannel, useTableChanges } from "../../lib/realtime";
 import { useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, ViewConfig, ViewItem } from "../../lib/types";
@@ -22,6 +23,9 @@ import {
   rowsQuery,
 } from "./view-read";
 import type { ViewPatch } from "./view-toolbar";
+
+/** What a table's calendars and timelines show is found again. */
+const months = new KeptMonths(thisMonth);
 
 /**
  * The rows a view shows, read as its kind of view needs them: a grid page
@@ -50,7 +54,10 @@ export function useViewRows(input: {
   const grouped = viewType === "grid" && (config.groupBy?.length ?? 0) > 0;
 
   // A calendar reads the rows of the six weeks it shows, not a first page.
-  const [calendarMonth, setCalendarMonth] = useState(thisMonth);
+  const calendarName = `calendar:${tableId}`;
+  const [calendarMonth, setCalendarMonth] = useState(() =>
+    months.of(calendarName),
+  );
   // A day chosen on the calendar (pointer or keyboard) for "Add a row".
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const calendarField =
@@ -64,7 +71,10 @@ export function useViewRows(input: {
   const calendarEnd =
     calendarNamedEnd === calendarStart ? undefined : calendarNamedEnd;
   // A timeline reads the rows whose bars cross the period it shows.
-  const [timelineFocus, setTimelineFocus] = useState(thisMonth);
+  const timelineName = `timeline:${tableId}`;
+  const [timelineFocus, setTimelineFocus] = useState(() =>
+    months.of(timelineName),
+  );
   const timelineField =
     viewType === "timeline" ? startField(config, columns) : undefined;
   const timelineStart = timelineField?.name;
@@ -192,10 +202,21 @@ export function useViewRows(input: {
     () => prefillForDays(placedBy, shownDays, new Date(), pickedDay),
     [placedBy, shownDays, pickedDay],
   );
-  const onMonth = useCallback((month: Date) => {
-    setCalendarMonth(month);
-    setPickedDay(null);
-  }, []);
+  const onMonth = useCallback(
+    (month: Date) => {
+      setCalendarMonth(month);
+      setPickedDay(null);
+      months.note(calendarName, month);
+    },
+    [calendarName],
+  );
+  const onFocus = useCallback(
+    (month: Date) => {
+      setTimelineFocus(month);
+      months.note(timelineName, month);
+    },
+    [timelineName],
+  );
 
   // A field added, changed, or removed changes what the rows hold: a new
   // formula's values, a converted field's. Read them again, once for a
@@ -241,7 +262,7 @@ export function useViewRows(input: {
     pickedDay,
     setPickedDay,
     timelineFocus,
-    setTimelineFocus,
+    setTimelineFocus: onFocus,
     newRowValues,
   };
 }

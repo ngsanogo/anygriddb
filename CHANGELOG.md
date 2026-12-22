@@ -40,6 +40,15 @@ first.
   is read as soon as it is. And the line "Connection lost" stayed up to half
   a minute while changes were being saved again: the server's first answer
   now brings the next try forward.
+- **A view keeps its place.** Coming back to a table, by the browser's
+  button, from the navigation or once the page was drawn again, always
+  started from its first row, and a calendar from the current month. Each
+  view now keeps its rows, its cell and its month for as long as the tab
+  is open, as each sheet of a workbook does. A second grid of the same
+  table opened as far down as the first had been left, with its cell
+  chosen: it opens at its own top. And a search made far down a table
+  showed the end of what it found: it shows the first row, and clearing it
+  leads back to where one was.
 
 ## 0.31.4 - 2026-12-22
 
