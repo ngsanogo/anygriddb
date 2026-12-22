@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.31.3 - 2026-12-22
+
 ### Added
 
 - **The command palette opens a view by its name.** Inside a base it lists
