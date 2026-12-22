@@ -1361,6 +1361,10 @@ msgstr "{role}, narrowed by its rules"
 msgid "{role}, through the group {group}"
 msgstr "{role}, through the group {group}"
 
+#: components/views/calendar-view.tsx
+msgid "{shown}, day {nth} of {count}"
+msgstr "{shown}, day {nth} of {count}"
+
 #: lib/format-bytes.ts
 msgid "{size} B"
 msgstr "{size} B"
@@ -6607,6 +6611,7 @@ msgstr "encrypted"
 msgid "Encrypted connection (HTTPS)"
 msgstr "Encrypted connection (HTTPS)"
 
+#: components/views/calendar-view.tsx
 #: components/views/timeline-view.tsx
 msgid "End"
 msgstr "End"

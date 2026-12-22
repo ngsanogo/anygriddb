@@ -92,3 +92,17 @@ export function endField(
     .filter(canDateBy)
     .find((column) => column.name === config.endColumn);
 }
+
+/**
+ * A date a view may write when a row is carried to other days: one the
+ * row holds, not one the table works out. A field that keeps a time says
+ * so, and a move keeps the hour.
+ */
+export function writtenDate(
+  column: CatalogColumn | undefined,
+): { name: string; withTime: boolean } | undefined {
+  if (column?.fieldType !== "date" && column?.fieldType !== "datetime") {
+    return undefined;
+  }
+  return { name: column.name, withTime: column.kind === "datetime" };
+}

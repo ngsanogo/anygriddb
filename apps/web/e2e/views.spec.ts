@@ -30,6 +30,13 @@ function dayOfThisMonth(day: number): string {
   return `${String(now.getFullYear())}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+/** The fifteenth of the month two months back, as the API takes a date. */
+function twoMonthsAgo(): string {
+  const now = new Date();
+  const then = new Date(now.getFullYear(), now.getMonth() - 2, 15);
+  return `${String(then.getFullYear())}-${String(then.getMonth() + 1).padStart(2, "0")}-15`;
+}
+
 /**
  * Four rows, three to do and one in progress, each due this month; the
  * first has a site, which its card shows as a link.
@@ -359,7 +366,8 @@ test.describe("a kanban, a gallery, and a calendar", () => {
       y: 60,
     });
     await expect(day(20).getByRole("button", { name: "Alpha" })).toBeVisible();
-    await expect(day(10).getByRole("button", { name: "Alpha" })).toHaveCount(0);
+    // The day it left holds nothing: it went on counting the row, "+1".
+    await expect(day(10).getByRole("button")).toHaveCount(0);
     await day(20).getByRole("button", { name: "Alpha" }).focus();
     await page.keyboard.press("Enter");
     await expect(panel).toBeFocused();
@@ -460,6 +468,159 @@ test.describe("a kanban, a gallery, and a calendar", () => {
     await expect(day(5).getByRole("button")).toHaveCount(1);
     await page.keyboard.press("Escape");
     expect(await accessibilityViolations(page)).toEqual([]);
+
+    // A row that lasts several days is on each of them once the calendar
+    // is given the date it ends on: it was on its first day alone. Each
+    // of its days says which it is, to who does not see their edges join.
+    await send(page, "catalog.addColumn", {
+      tableId: tableIdOf(page),
+      name: "until",
+      label: "Until",
+      fieldType: "date",
+    });
+    await send(page, "rows.insertMany", {
+      tableId: tableIdOf(page),
+      rows: [
+        {
+          name: "Workshop",
+          due: dayOfThisMonth(6),
+          until: dayOfThisMonth(8),
+        },
+        // Begun two months ago, and over on the second of this one.
+        { name: "Voyage", due: twoMonthsAgo(), until: dayOfThisMonth(2) },
+      ],
+    });
+    const workshop = (on: number, part?: string) =>
+      day(on).getByRole("button", {
+        name: part ? `Workshop, day ${part}` : "Workshop",
+        exact: true,
+      });
+    await expect(workshop(6)).toBeVisible();
+    await expect(day(7).getByRole("button")).toHaveCount(0);
+    await expect(day(2).getByRole("button")).toHaveCount(0);
+    await page
+      .getByRole("combobox", { name: "End", exact: true })
+      .selectOption({ label: "Until" });
+    await expect(workshop(6, "1 of 3")).toBeVisible();
+    await expect(workshop(7, "2 of 3")).toBeVisible();
+    await expect(workshop(8, "3 of 3")).toBeVisible();
+    await expect(day(9).getByRole("button")).toHaveCount(0);
+    // A row begun before the weeks shown is on those of its days they hold.
+    await expect(
+      day(2).getByRole("button", { name: /^Voyage, day (\d+) of \1$/ }),
+    ).toBeVisible();
+    await expect(day(3).getByRole("button")).toHaveCount(0);
+    expect(await accessibilityViolations(page)).toEqual([]);
+    // Taken by its second day and dropped on the next, it starts a day
+    // later and still lasts three: its end moved with its start.
+    await carry(page, workshop(7, "2 of 3"), day(8), { x: 30, y: 60 });
+    await expect(workshop(9, "3 of 3")).toBeVisible();
+    await expect(workshop(7, "1 of 3")).toBeVisible();
+    await expect(day(6).getByRole("button")).toHaveCount(0);
+    // Opened from its last day, the row holds both dates as they were
+    // written: the end was moved in the table, not only on the page.
+    await workshop(9, "3 of 3").click();
+    await expect(
+      panel.getByRole("heading", { name: "Workshop" }),
+    ).toBeVisible();
+    for (const written of ["07", "09"]) {
+      await expect(
+        panel.getByText(`${written}/${monthNumber ?? ""}/${year ?? ""}`, {
+          exact: true,
+        }),
+      ).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    // A day counts the row that goes on through it with those that start
+    // there, and draws it first among the six it shows.
+    await send(page, "rows.insertMany", {
+      tableId: tableIdOf(page),
+      rows: Array.from({ length: 7 }, (_, index) => ({
+        name: `Full ${String(index + 1)}`,
+        due: dayOfThisMonth(8),
+      })),
+    });
+    await expect(
+      day(8).getByRole("button", { name: /^\+2 rows on / }),
+    ).toHaveText("+2");
+    await expect(day(8).getByRole("button").first()).toHaveAccessibleName(
+      "Workshop, day 2 of 3",
+    );
+    // Without an end, each row is on its first day again.
+    await page
+      .getByRole("combobox", { name: "End", exact: true })
+      .selectOption({ label: "None" });
+    await expect(workshop(7)).toBeVisible();
+    await expect(day(9).getByRole("button")).toHaveCount(0);
+    await page
+      .getByRole("combobox", { name: "End", exact: true })
+      .selectOption({ label: "Until" });
+    await expect(workshop(9, "3 of 3")).toBeVisible();
+
+    // Six weeks that hold more rows than the calendar reads: it says so,
+    // and each day still counts every row that covers it, the day a row
+    // goes on to as the day it starts, by what the database counts.
+    const crowd: string[] = [];
+    for (let batch = 0; batch < 2; batch += 1) {
+      const made = await page.request.post("/trpc/rows.insertMany", {
+        data: {
+          tableId: tableIdOf(page),
+          rows: Array.from({ length: 500 }, (_, index) => ({
+            name: `Crowd ${String(batch * 500 + index + 1)}`,
+            due: dayOfThisMonth(26),
+            until: dayOfThisMonth(27),
+          })),
+        },
+      });
+      expect(made.ok(), await made.text()).toBe(true);
+      crowd.push(
+        ...((await made.json()) as { result: { data: { ids: string[] } } })
+          .result.data.ids,
+      );
+    }
+    await expect(
+      page.getByText(/^The first 1,000 of 1,0\d\d rows$/),
+    ).toBeVisible();
+    for (const crowded of [26, 27]) {
+      await expect(
+        day(crowded).getByRole("button", { name: /^\+994 rows on / }),
+      ).toHaveText("+994");
+    }
+    // The count of a day the rows go on to opens that day's rows too.
+    await day(27)
+      .getByRole("button", { name: /^\+994 rows on / })
+      .click();
+    await expect(page.getByText("The first 200 of 1,000 rows")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("The first 200 of 1,000 rows")).toBeHidden();
+    await expect(
+      day(8).getByRole("button", { name: /^\+2 rows on / }),
+    ).toHaveText("+2");
+    // Past its page the calendar's counts are the database's: they are
+    // read again when rows go, where they said what the month first read.
+    const few = await page.request.post("/trpc/rows.deleteMany", {
+      data: { tableId: tableIdOf(page), rowIds: crowd.slice(0, 10) },
+    });
+    expect(few.ok(), await few.text()).toBe(true);
+    for (const crowded of [26, 27]) {
+      await expect(
+        day(crowded).getByRole("button", { name: /^\+984 rows on / }),
+      ).toHaveText("+984");
+    }
+    // Once they are gone, the page holds every row again and says so no more.
+    const rest = crowd.slice(10);
+    for (let from = 0; from < rest.length; from += 500) {
+      const gone = await page.request.post("/trpc/rows.deleteMany", {
+        data: {
+          tableId: tableIdOf(page),
+          rowIds: rest.slice(from, from + 500),
+        },
+      });
+      expect(gone.ok(), await gone.text()).toBe(true);
+    }
+    await expect(page.getByText(/^The first 1,000 of /)).toHaveCount(0);
+    await expect(day(27).getByRole("button")).toHaveCount(0);
     await page.setViewportSize({ width: 1280, height: 600 });
 
     // On a phone the calendar's bar goes on to a second line: the field
@@ -470,6 +631,9 @@ test.describe("a kanban, a gallery, and a calendar", () => {
     await expect(page.getByRole("combobox", { name: "Date" })).toBeInViewport({
       ratio: 1,
     });
+    await expect(
+      page.getByRole("combobox", { name: "End", exact: true }),
+    ).toBeInViewport({ ratio: 1 });
     await expect(
       page.getByRole("button", { name: "Subscribe" }),
     ).toBeInViewport({ ratio: 1 });

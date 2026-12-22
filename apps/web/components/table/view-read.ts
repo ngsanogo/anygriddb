@@ -1,15 +1,26 @@
 import {
   assertCellValue,
+  ceilingOf,
   type FilterGroup,
   type PageSettings,
 } from "@anygriddb/core";
 import type { CatalogColumn, ViewConfig } from "../../lib/types";
 import { isEditableColumn } from "../grid/grid-clipboard";
-import type { Groups, RowsLayout, RowsQuery } from "../grid/use-rows";
+import type { RowsLayout, RowsQuery } from "../grid/use-rows";
 import { dayToAdd, dayValue, type ShownDays } from "../views/view-days";
 import { stackField } from "./field-roles";
 import type { CellValue } from "./table-context";
 import type { ViewPatch } from "./view-toolbar";
+
+/**
+ * Whether a view that draws one page of rows may lack some of those it
+ * asked for: more rows than a page holds, or a total that is an estimate.
+ * A calendar's days then count their rows in the database; otherwise the
+ * page holds them all, and a day counts what it has.
+ */
+export function pastOnePage(total: number, estimated: boolean): boolean {
+  return estimated || total > ceilingOf("display.calendar_rows");
+}
 
 /**
  * Whether the page holds its own choice of rows (a filter, an order,
@@ -120,18 +131,6 @@ export function rowsLayout(input: {
   return input.viewType === "gallery" || input.viewType === "timeline"
     ? "pages"
     : "onePage";
-}
-
-/** How many rows each day holds, from a read grouped by the day's field. */
-export function countsByDay(groups: Groups): Map<string, number> {
-  return new Map(
-    groups
-      .filter((group) => group.depth === 1)
-      .map((group) => [
-        typeof group.keys[0] === "string" ? group.keys[0] : "",
-        group.count,
-      ]),
-  );
 }
 
 /** Whether a field takes a value as a cell: what the server asks of a row. */

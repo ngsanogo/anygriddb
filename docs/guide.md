@@ -49,7 +49,9 @@ The same rows can be a grid, a form, a kanban, a gallery, a list, a
 calendar, a timeline, or a map. A view can be personal, or locked so
 others keep the filter and the fields you set.
 
-Save a view to open that arrangement of the table again. A calendar view
+Save a view to open that arrangement of the table again. A calendar
+places each row on the day of a date field; give it a second date as its
+"End" and a row is on every day from one to the other. A calendar view
 can give you a private address that a calendar application reads.
 
 The command palette (Ctrl K, or ⌘ K on a Mac) opens a base or a table by

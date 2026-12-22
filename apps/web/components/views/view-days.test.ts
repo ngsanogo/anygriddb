@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { RowItem } from "../../lib/types";
 import {
+  addDays,
+  countsAcross,
+  dayOf,
+  daysBetween,
+  daysOf,
   dayToAdd,
   dayValue,
   inDayOrder,
   isoDay,
   monthDays,
+  rowsAcross,
+  rowsByDay,
   undrawnOnDay,
 } from "./view-days";
+import { MAX_GROUPS } from "@anygriddb/core";
 
 describe("isoDay", () => {
   it("writes the day where the reader is, not the day in UTC", () => {
@@ -100,9 +108,153 @@ describe("undrawnOnDay", () => {
   });
 });
 
+describe("addDays", () => {
+  it("crosses months, years, and a change of clocks", () => {
+    expect(addDays("2026-11-29", 3)).toBe("2026-12-02");
+    expect(addDays("2027-01-01", -1)).toBe("2026-12-31");
+    expect(addDays("2026-03-28", 2)).toBe("2026-03-30");
+    expect(addDays("2026-10-24", 2)).toBe("2026-10-26");
+  });
+});
+
+describe("daysBetween", () => {
+  it("counts whole days, across a change of clocks and backwards", () => {
+    expect(daysBetween("2026-03-28", "2026-03-30")).toBe(2);
+    expect(daysBetween("2026-12-30", "2027-01-02")).toBe(3);
+    expect(daysBetween("2026-12-05", "2026-12-01")).toBe(-4);
+    expect(daysBetween("2026-12-05", "2026-12-05")).toBe(0);
+  });
+});
+
+describe("dayOf", () => {
+  it("reads a date's day as written, and an instant's where the reader is", () => {
+    expect(dayOf("2026-03-04", false)).toBe("2026-03-04");
+    expect(dayOf(new Date(2026, 2, 4, 23, 59).toISOString(), true)).toBe(
+      "2026-03-04",
+    );
+  });
+
+  it("finds no day in a cell that holds none", () => {
+    expect(dayOf(null, false)).toBeNull();
+    expect(dayOf(undefined, true)).toBeNull();
+    expect(dayOf(20260304, false)).toBeNull();
+  });
+});
+
+const starts = { name: "starts", withTime: false };
+const ends = { name: "ends", withTime: false };
+const event = (id: string, from: unknown, to?: unknown) =>
+  ({ id, version: 1, starts: from, ends: to ?? null }) as unknown as RowItem;
+
+describe("daysOf", () => {
+  it("covers the days from a row's start to its end", () => {
+    expect(
+      daysOf(event("workshop", "2026-03-04", "2026-03-06"), starts, ends),
+    ).toEqual({ from: "2026-03-04", to: "2026-03-06" });
+  });
+
+  it("reads a start and an end of different kinds by their days", () => {
+    const row = event(
+      "fair",
+      "2026-03-04",
+      new Date(2026, 2, 5, 18, 0).toISOString(),
+    );
+    expect(daysOf(row, starts, { name: "ends", withTime: true })).toEqual({
+      from: "2026-03-04",
+      to: "2026-03-05",
+    });
+  });
+
+  it("keeps a row to its first day without an end, or with one before it starts", () => {
+    const oneDay = { from: "2026-03-04", to: "2026-03-04" };
+    expect(daysOf(event("no end", "2026-03-04"), starts, ends)).toEqual(oneDay);
+    expect(
+      daysOf(event("ends before", "2026-03-04", "2026-03-01"), starts, ends),
+    ).toEqual(oneDay);
+    expect(
+      daysOf(event("same day", "2026-03-04", "2026-03-04"), starts, ends),
+    ).toEqual(oneDay);
+    // A view that names no end reads none, whatever the row holds.
+    expect(
+      daysOf(event("unasked", "2026-03-04", "2026-03-09"), starts, undefined),
+    ).toEqual(oneDay);
+  });
+
+  it("puts a row without a start on no day", () => {
+    expect(
+      daysOf(event("undated", null, "2026-03-06"), starts, ends),
+    ).toBeNull();
+  });
+});
+
+describe("rowsByDay", () => {
+  const shown = { from: "2026-03-02", to: "2026-03-08" };
+  const idsOn = (byDay: Map<string, RowItem[]>, day: string) =>
+    (byDay.get(day) ?? []).map((row) => row.id);
+
+  it("puts a row on every day it covers, and on no other", () => {
+    const byDay = rowsByDay(
+      [
+        event("workshop", "2026-03-04", "2026-03-06"),
+        event("call", "2026-03-05"),
+      ],
+      starts,
+      ends,
+      shown,
+    );
+    expect(idsOn(byDay, "2026-03-03")).toEqual([]);
+    expect(idsOn(byDay, "2026-03-04")).toEqual(["workshop"]);
+    expect(idsOn(byDay, "2026-03-05")).toEqual(["workshop", "call"]);
+    expect(idsOn(byDay, "2026-03-06")).toEqual(["workshop"]);
+    expect(idsOn(byDay, "2026-03-07")).toEqual([]);
+  });
+
+  it("stops at the days shown for a row that began before them or ends after", () => {
+    const byDay = rowsByDay(
+      [
+        event("began before", "2025-01-01", "2026-03-03"),
+        event("ends after", "2026-03-07", "2030-01-01"),
+      ],
+      starts,
+      ends,
+      shown,
+    );
+    expect([...byDay.keys()].sort()).toEqual([
+      "2026-03-02",
+      "2026-03-03",
+      "2026-03-07",
+      "2026-03-08",
+    ]);
+  });
+
+  it("leaves out a row that is on none of the days shown, or has no start", () => {
+    const byDay = rowsByDay(
+      [
+        event("last year", "2025-03-04", "2025-03-06"),
+        event("undated", null, "2026-03-06"),
+      ],
+      starts,
+      ends,
+      shown,
+    );
+    expect(byDay.size).toBe(0);
+  });
+
+  it("keeps each row to its first day when the view names no end", () => {
+    const byDay = rowsByDay(
+      [event("workshop", "2026-03-04", "2026-03-06")],
+      starts,
+      undefined,
+      shown,
+    );
+    expect([...byDay.keys()]).toEqual(["2026-03-04"]);
+  });
+});
+
 describe("inDayOrder", () => {
-  const row = (id: string, at: unknown) =>
-    ({ id, version: 1, at }) as unknown as RowItem;
+  const at = { name: "at", withTime: true };
+  const row = (id: string, value: unknown) =>
+    ({ id, version: 1, at: value }) as unknown as RowItem;
 
   it("puts a day's rows from its first hour to its last", () => {
     const read = [
@@ -111,7 +263,7 @@ describe("inDayOrder", () => {
       // An hour in another zone is compared as a moment, not as text.
       row("opening", "2026-03-04T18:00:00+09:00"),
     ];
-    expect(inDayOrder(read, "at").map((item) => item.id)).toEqual([
+    expect(inDayOrder(read, at, undefined).map((item) => item.id)).toEqual([
       "opening",
       "lunch",
       "closing",
@@ -121,12 +273,152 @@ describe("inDayOrder", () => {
   });
 
   it("keeps the order read between rows of the same hour", () => {
-    const at = "2026-03-04T09:00:00Z";
-    const read = [row("b", at), row("a", at), row("c", at)];
-    expect(inDayOrder(read, "at").map((item) => item.id)).toEqual([
+    const hour = "2026-03-04T09:00:00Z";
+    const read = [row("b", hour), row("a", hour), row("c", hour)];
+    expect(inDayOrder(read, at, undefined).map((item) => item.id)).toEqual([
       "b",
       "a",
       "c",
     ]);
+  });
+
+  it("keeps the order read where the field keeps no hour", () => {
+    const read = [event("b", "2026-03-04"), event("a", "2026-03-04")];
+    expect(inDayOrder(read, starts, ends).map((item) => item.id)).toEqual([
+      "b",
+      "a",
+    ]);
+  });
+
+  it("puts first the rows that last several days, the earliest begun on top", () => {
+    const read = [
+      event("call", "2026-03-05"),
+      event("fair", "2026-03-05", "2026-03-06"),
+      event("workshop", "2026-03-04", "2026-03-06"),
+      event("long fair", "2026-03-05", "2026-03-09"),
+    ];
+    // The longer of two begun together comes first: it is still there
+    // the day the other has ended, and keeps its place.
+    expect(inDayOrder(read, starts, ends).map((item) => item.id)).toEqual([
+      "workshop",
+      "long fair",
+      "fair",
+      "call",
+    ]);
+  });
+});
+
+describe("countsAcross", () => {
+  const shown = { from: "2026-03-02", to: "2026-03-08" };
+
+  it("counts a row on the day it starts, when the view names no end", () => {
+    const counts = countsAcross(
+      [
+        { keys: ["2026-03-04"], depth: 1, count: 3 },
+        { keys: ["2026-03-06"], depth: 1, count: 1 },
+        // A group of rows without a date is on no day.
+        { keys: [null], depth: 1, count: 9 },
+      ],
+      false,
+      shown,
+    );
+    expect(counts && [...counts]).toEqual([
+      ["2026-03-04", 3],
+      ["2026-03-06", 1],
+    ]);
+  });
+
+  it("counts a row on every day it covers, by the pairs of days the database gives", () => {
+    const counts = countsAcross(
+      [
+        // A day's own line, which holds the pairs under it, is not counted twice.
+        { keys: ["2026-03-04", null], depth: 1, count: 6 },
+        { keys: ["2026-03-04", "2026-03-06"], depth: 2, count: 2 },
+        { keys: ["2026-03-04", null], depth: 2, count: 3 },
+        // An end before the start is a row of one day.
+        { keys: ["2026-03-04", "2026-03-01"], depth: 2, count: 1 },
+        { keys: ["2026-03-05", null], depth: 1, count: 1 },
+        { keys: ["2026-03-05", "2026-03-05"], depth: 2, count: 1 },
+      ],
+      true,
+      shown,
+    );
+    expect(counts && [...counts].sort()).toEqual([
+      ["2026-03-04", 6],
+      ["2026-03-05", 3],
+      ["2026-03-06", 2],
+    ]);
+  });
+
+  it("stops at the days shown", () => {
+    const counts = countsAcross(
+      [
+        { keys: ["2020-01-01", "2026-03-03"], depth: 2, count: 4 },
+        { keys: ["2026-03-08", "2031-01-01"], depth: 2, count: 1 },
+        { keys: ["2019-01-01", "2019-02-01"], depth: 2, count: 7 },
+      ],
+      true,
+      shown,
+    );
+    expect(counts && [...counts].sort()).toEqual([
+      ["2026-03-02", 4],
+      ["2026-03-03", 4],
+      ["2026-03-08", 1],
+    ]);
+  });
+
+  it("gives no count when the read gave as many groups as it may", () => {
+    const group = { keys: ["2026-03-04", null], depth: 2, count: 1 };
+    const full = Array.from({ length: MAX_GROUPS }, () => group);
+    expect(countsAcross(full, true, shown)).toBeUndefined();
+    expect(countsAcross(full.slice(1), true, shown)?.get("2026-03-04")).toBe(
+      MAX_GROUPS - 1,
+    );
+  });
+});
+
+describe("rowsAcross", () => {
+  const period = { from: "2026-11-01", to: "2026-11-30" };
+
+  it("keeps the rows that start within the days, without an end", () => {
+    expect(rowsAcross("starts", undefined, period)).toEqual({
+      conjunction: "and",
+      conditions: [
+        {
+          column: "starts",
+          op: "is_on_or_after",
+          value: { mode: "exact", date: "2026-11-01" },
+        },
+        {
+          column: "starts",
+          op: "is_on_or_before",
+          value: { mode: "exact", date: "2026-11-30" },
+        },
+      ],
+    });
+  });
+
+  it("keeps a row that began before the days and ends among them", () => {
+    const filter = rowsAcross("starts", "ends", period);
+    expect(filter.conditions[0]).toEqual({
+      column: "starts",
+      op: "is_on_or_before",
+      value: { mode: "exact", date: "2026-11-30" },
+    });
+    expect(filter.conditions[1]).toEqual({
+      conjunction: "or",
+      conditions: [
+        {
+          column: "ends",
+          op: "is_on_or_after",
+          value: { mode: "exact", date: "2026-11-01" },
+        },
+        {
+          column: "starts",
+          op: "is_on_or_after",
+          value: { mode: "exact", date: "2026-11-01" },
+        },
+      ],
+    });
   });
 });

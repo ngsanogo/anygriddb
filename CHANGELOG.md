@@ -15,6 +15,17 @@ first.
   table on screen first: a view is one name away, as a table is. Whoever
   reads a table through some of its views is offered those, and their
   own.
+- **A calendar shows a row on every day it lasts.** Beside the date a
+  calendar places its rows by, "End" names the date they end on: a
+  workshop of three days is on its three days, where it was on the first
+  alone, and a row begun before the weeks shown is on those of its days
+  they hold. Its days join at their edges and each says which it is
+  ("day 2 of 3"); the hour is written on the day it starts. Carried to
+  another day, the row moves by as many days and keeps its length, when
+  you may change both dates. A day counts the rows that go on through it
+  with those that start there. A calendar whose view already named an
+  end (the one its feed writes) now draws it; choose "None" to place each
+  row on its first day again.
 
 ### Changed
 
@@ -47,6 +58,12 @@ first.
   translations of its own. It now shows the names the server writes, in
   the reader's language, and the template's description uses the same
   word.
+- **A day of a calendar no longer counts a row that has left it.** A row
+  carried to another day, deleted, or changed by someone else left "+1"
+  on its old day until the month was opened again, and a seventh row
+  added to a full day was neither drawn nor counted. While the calendar
+  holds every row of its six weeks a day counts those it has; past 1,000
+  rows the counts are read again once the table's rows have changed.
 - A base's live channel no longer opens while the base is in the trash, as
   its pages do not, nor to someone whose only way into it is a table in the
   trash. A page left open on it stops listening at the next check.

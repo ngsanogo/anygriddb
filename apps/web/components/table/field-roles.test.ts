@@ -9,6 +9,7 @@ import {
   endField,
   startField,
   stackField,
+  writtenDate,
 } from "./field-roles";
 
 function field(
@@ -123,5 +124,20 @@ describe("startField and endField", () => {
     expect(
       startField({ startColumn: "kept_day" }, [name, keptDay]),
     ).toBeUndefined();
+  });
+});
+
+describe("writtenDate", () => {
+  it("is a date the row holds, with whether it keeps a time", () => {
+    expect(writtenDate(day)).toEqual({ name: "day", withTime: false });
+    expect(writtenDate(moment)).toEqual({ name: "moment", withTime: true });
+  });
+
+  it("is not a date the table works out, nor no field at all", () => {
+    expect(writtenDate(field("due", "formula", "date"))).toBeUndefined();
+    expect(
+      writtenDate(field("made", "created_at", "datetime")),
+    ).toBeUndefined();
+    expect(writtenDate(undefined)).toBeUndefined();
   });
 });

@@ -6,7 +6,6 @@ import {
   namesWidth,
   openingScroll,
   shiftPeriod,
-  timelineFilter,
   timelinePeriod,
   timelineScale,
 } from "./timeline-period";
@@ -97,52 +96,6 @@ describe("timelineScale", () => {
     expect(timelineScale("month")).toBe("month");
     expect(timelineScale("decade")).toBe("week");
     expect(timelineScale(undefined)).toBe("week");
-  });
-});
-
-describe("timelineFilter", () => {
-  const period = timelinePeriod(new Date(2026, 10, 1), "day");
-
-  it("keeps the rows that start within the period, without an end", () => {
-    expect(timelineFilter("starts", undefined, period)).toEqual({
-      conjunction: "and",
-      conditions: [
-        {
-          column: "starts",
-          op: "is_on_or_after",
-          value: { mode: "exact", date: "2026-11-01" },
-        },
-        {
-          column: "starts",
-          op: "is_on_or_before",
-          value: { mode: "exact", date: "2026-11-30" },
-        },
-      ],
-    });
-  });
-
-  it("keeps a bar that began before the period and ends inside it", () => {
-    const filter = timelineFilter("starts", "ends", period);
-    expect(filter.conditions[0]).toEqual({
-      column: "starts",
-      op: "is_on_or_before",
-      value: { mode: "exact", date: "2026-11-30" },
-    });
-    expect(filter.conditions[1]).toEqual({
-      conjunction: "or",
-      conditions: [
-        {
-          column: "ends",
-          op: "is_on_or_after",
-          value: { mode: "exact", date: "2026-11-01" },
-        },
-        {
-          column: "starts",
-          op: "is_on_or_after",
-          value: { mode: "exact", date: "2026-11-01" },
-        },
-      ],
-    });
   });
 });
 
