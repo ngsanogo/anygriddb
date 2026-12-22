@@ -253,6 +253,10 @@ jobs:
           path: ${{ runner.temp }}
 
       - name: Start it as an operator would
+        env:
+          # The smallest docs/operations.md names. Free on this machine, the
+          # peak would say what the machine allows, not what it needs.
+          VERIFY_MEMORY: 640m
         run: |
           docker load --quiet --input "$RUNNER_TEMP/anygriddb.tar"
           scripts/verify/stack.sh up
