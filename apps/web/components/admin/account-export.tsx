@@ -1,4 +1,4 @@
-import { Button, Loading, partHeading, SkeletonText } from "@anygriddb/ui";
+import { Button, Loading, partHeading, SkeletonText } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";

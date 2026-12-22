@@ -3,15 +3,15 @@
 "use strict";
 
 /**
- * The secret an AnyGridDB webhook signs its deliveries with, shown once
+ * The secret a TableurDB webhook signs its deliveries with, shown once
  * when the webhook is made. The trigger refuses a delivery it did not sign.
  */
-class AnyGridDbWebhookApi {
+class TableurDbWebhookApi {
   constructor() {
-    this.name = "anyGridDbWebhookApi";
-    this.displayName = "AnyGridDB Webhook Secret";
+    this.name = "tableurDbWebhookApi";
+    this.displayName = "TableurDB Webhook Secret";
     this.documentationUrl =
-      "https://github.com/ngsanogo/anygriddb/blob/main/integrations/README.md";
+      "https://github.com/tableurdb/tableurdb/blob/main/integrations/README.md";
     this.properties = [
       {
         displayName: "Signing Secret",
@@ -22,10 +22,10 @@ class AnyGridDbWebhookApi {
         required: true,
         placeholder: "whsec_…",
         description:
-          "The secret AnyGridDB showed when the webhook was made, under the table's Webhooks.",
+          "The secret TableurDB showed when the webhook was made, under the table's Webhooks.",
       },
     ];
   }
 }
 
-module.exports = { AnyGridDbWebhookApi };
+module.exports = { TableurDbWebhookApi };

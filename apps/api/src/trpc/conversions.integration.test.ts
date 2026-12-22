@@ -14,8 +14,8 @@ import {
   convertCell,
   type FieldType,
   parseColumnConfig,
-} from "@anygriddb/core";
-import { runStatement, type Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import { runStatement, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";

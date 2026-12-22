@@ -3,8 +3,8 @@
 // (`.tsx`) are the journeys', which Stryker does not run: only the
 // modules in `.ts` are changed. Not part of `check`:
 //
-//   pnpm --filter @anygriddb/web test:mutation
-//   pnpm --filter @anygriddb/web test:mutation --mutate "lib/undo*.ts"
+//   pnpm --filter @tableurdb/web test:mutation
+//   pnpm --filter @tableurdb/web test:mutation --mutate "lib/undo*.ts"
 //
 // The run is core's (its reasons are written there): what differs is
 // below. STRYKER_CONCURRENCY sets how many workers run.

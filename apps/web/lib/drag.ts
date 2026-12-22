@@ -4,11 +4,11 @@
  * (ADR 0012) drive it by mouse, touch, keyboard, and screen reader alike;
  * the row travels as its id under a type of its own.
  */
-import { isTextDropItem, useDrag, useDrop } from "@anygriddb/ui";
+import { isTextDropItem, useDrag, useDrop } from "@tableurdb/ui";
 import type { RefObject } from "react";
 import { dropPlace, type RowPlace } from "./row-place";
 
-const ROW_TYPE = "application/x-anygriddb-row";
+const ROW_TYPE = "application/x-tableurdb-row";
 
 /**
  * Where a row sits in a list of rows: a grid, one kanban stack, or one

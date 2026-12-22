@@ -8,7 +8,7 @@
 const password = process.env.LAB_PASSWORD
   ? "the value of LAB_PASSWORD"
   : "the lab account's password (default in scripts/lab/grants.sh)";
-const host = process.env.ANYGRIDDB_LAB_HOST ?? "127.0.0.1";
+const host = process.env.TABLEURDB_LAB_HOST ?? "127.0.0.1";
 
 const sources = [
   {
@@ -17,9 +17,9 @@ const sources = [
     host,
     port: 55432,
     database: "chinook",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
-    sideSchema: "anygriddb_side",
+    sideSchema: "tableurdb_side",
   },
   {
     name: "Lab PostgreSQL DVD Rental",
@@ -27,9 +27,9 @@ const sources = [
     host,
     port: 55432,
     database: "dvdrental",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
-    sideSchema: "anygriddb_side",
+    sideSchema: "tableurdb_side",
   },
   {
     name: "Lab PostgreSQL Pagila",
@@ -37,9 +37,9 @@ const sources = [
     host,
     port: 55432,
     database: "pagila",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
-    sideSchema: "anygriddb_side",
+    sideSchema: "tableurdb_side",
   },
   {
     name: "Lab MySQL Chinook",
@@ -47,7 +47,7 @@ const sources = [
     host,
     port: 53306,
     database: "Chinook",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
     sideSchema: "ag_side",
   },
@@ -57,7 +57,7 @@ const sources = [
     host,
     port: 53306,
     database: "sakila",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
     sideSchema: "ag_side",
   },
@@ -67,7 +67,7 @@ const sources = [
     host,
     port: 53306,
     database: "world",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
     sideSchema: "ag_side",
   },
@@ -77,7 +77,7 @@ const sources = [
     host,
     port: 53306,
     database: "employees",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
     sideSchema: "ag_side",
   },
@@ -87,7 +87,7 @@ const sources = [
     host,
     port: 53307,
     database: "Chinook",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
     sideSchema: "ag_side",
   },
@@ -97,7 +97,7 @@ const sources = [
     host,
     port: 53307,
     database: "sakila",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
     sideSchema: "ag_side",
   },
@@ -107,9 +107,9 @@ const sources = [
     host,
     port: 51433,
     database: "Chinook",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
-    sideSchema: "anygriddb_side",
+    sideSchema: "tableurdb_side",
   },
   {
     name: "Lab SQL Server AdventureWorks",
@@ -117,9 +117,9 @@ const sources = [
     host,
     port: 51433,
     database: "AdventureWorks2022",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
-    sideSchema: "anygriddb_side",
+    sideSchema: "tableurdb_side",
   },
   {
     name: "Lab SQL Server WideWorldImporters",
@@ -127,9 +127,9 @@ const sources = [
     host,
     port: 51433,
     database: "WideWorldImporters",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
-    sideSchema: "anygriddb_side",
+    sideSchema: "tableurdb_side",
   },
   {
     name: "Lab Oracle Chinook",
@@ -137,16 +137,16 @@ const sources = [
     host,
     port: 52484,
     database: "FREEPDB1",
-    username: "anygriddb",
+    username: "tableurdb",
     password,
-    sideSchema: "ANYGRIDDB",
+    sideSchema: "TABLEURDB",
   },
 ];
 
 console.log(
   JSON.stringify(
     {
-      hint: "Allow 127.0.0.1 in ANYGRIDDB_SOURCES_ALLOWED_HOSTS, then create these sources in Admin → Sources, pasting docker/lab/certs/ca.crt as each one's CA (the lab speaks TLS only).",
+      hint: "Allow 127.0.0.1 in TABLEURDB_SOURCES_ALLOWED_HOSTS, then create these sources in Admin → Sources, pasting docker/lab/certs/ca.crt as each one's CA (the lab speaks TLS only).",
       sources,
     },
     null,

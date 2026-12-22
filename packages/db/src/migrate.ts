@@ -14,8 +14,8 @@
  *   first of them runs: an upgrade that is refused changes nothing, and
  *   the version before starts again on the same data (ADR 0106). An
  *   operator who has read what a check refuses accepts it by naming the
- *   migration (`accept`, from ANYGRIDDB_ACCEPT_UPGRADE): the checks read
- *   the names as the setting `anygriddb.accept_upgrade` (ADR 0131).
+ *   migration (`accept`, from TABLEURDB_ACCEPT_UPGRADE): the checks read
+ *   the names as the setting `tableurdb.accept_upgrade` (ADR 0131).
  * - A database Drizzle migrated is adopted: its applied files are recorded
  *   without running them again.
  */
@@ -28,7 +28,7 @@ import type pg from "pg";
  * Set by the API's production build, which copies the migrations next to
  * the bundle. From sources (tsx, Vitest) the constant does not exist.
  */
-declare const __ANYGRID_MIGRATIONS__: string | undefined;
+declare const __TABLEURDB_MIGRATIONS__: string | undefined;
 
 const LOCK = "anygriddb.migrations";
 const FILE = /^\d{4}_[a-z0-9_]+\.sql$/;
@@ -66,8 +66,8 @@ const DRIZZLE_WHEN: Readonly<Record<string, number>> = {
 
 function migrationsFolder(): string {
   const bundled =
-    typeof __ANYGRID_MIGRATIONS__ === "string"
-      ? __ANYGRID_MIGRATIONS__
+    typeof __TABLEURDB_MIGRATIONS__ === "string"
+      ? __TABLEURDB_MIGRATIONS__
       : undefined;
   return fileURLToPath(new URL(bundled ?? "../migrations", import.meta.url));
 }
@@ -144,7 +144,7 @@ export class PostgresTooOld extends Error {
       ? `PostgreSQL ${String(Math.floor(number / 10_000))}.${String(number % 10_000)}`
       : "a PostgreSQL of unknown version";
     super(
-      `This server is ${found}, and AnyGridDB needs PostgreSQL 16 or later. Nothing was changed: upgrade the server, then start again.`,
+      `This server is ${found}, and TableurDB needs PostgreSQL 16 or later. Nothing was changed: upgrade the server, then start again.`,
     );
     this.name = "PostgresTooOld";
   }
@@ -154,7 +154,7 @@ export class PostgresTooOld extends Error {
 export class DatabaseNewer extends Error {
   constructor(readonly unknown: readonly string[]) {
     super(
-      `The database has migrations this version does not know: ${unknown.join(", ")}. A newer version of AnyGridDB was started on it, and nothing was changed: start that version again, or restore the backup taken before it.`,
+      `The database has migrations this version does not know: ${unknown.join(", ")}. A newer version of TableurDB was started on it, and nothing was changed: start that version again, or restore the backup taken before it.`,
     );
     this.name = "DatabaseNewer";
   }
@@ -201,7 +201,7 @@ export function acceptedUpgrades(value: string | undefined): string {
   if (said === "") return "";
   if (said.length > 400 || !ACCEPTED.test(said)) {
     throw new Error(
-      "ANYGRIDDB_ACCEPT_UPGRADE names the migrations whose check is accepted, by number and commas: 0150, or 0150,0151",
+      "TABLEURDB_ACCEPT_UPGRADE names the migrations whose check is accepted, by number and commas: 0150, or 0150,0151",
     );
   }
   return said;
@@ -221,7 +221,7 @@ async function askChecks(
     await client.query("begin transaction read only");
     try {
       await client.query(
-        "select set_config('anygriddb.accept_upgrade', $1, true)",
+        "select set_config('tableurdb.accept_upgrade', $1, true)",
         [accept],
       );
       await client.query(migration.check);

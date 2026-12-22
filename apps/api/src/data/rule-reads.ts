@@ -4,8 +4,8 @@ import {
   filterColumnNames,
   PERMISSIONS,
   tableRules,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { CatalogRows } from "./engine.js";
 import { dependents, loadBaseRows, ownColumns } from "./schema-ops.js";
 

@@ -6,7 +6,7 @@
  * once a base.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";

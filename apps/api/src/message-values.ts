@@ -16,7 +16,7 @@ import {
   renderTemplate,
   type ShownColumn,
   yesOrNo,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { moment } from "./mail-i18n.js";
 
 /** How a message is written: its language, and the zone of its instants. */

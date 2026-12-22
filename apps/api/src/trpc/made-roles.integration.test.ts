@@ -4,7 +4,7 @@
  * are, giving what they hold and nothing else, never given beyond the
  * giver's own, and changed for everyone who holds them at once.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adminBench } from "./admin-bench.test-helpers.js";
 import {

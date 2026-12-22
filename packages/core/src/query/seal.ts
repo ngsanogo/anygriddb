@@ -1,7 +1,7 @@
 /**
  * What locking a client's row seals (ADR 0033). It seals every field the
  * row stores: the client's columns, a link as the key it holds, and
- * AnyGridDB's own fields. Formulas, lookups, and rollups follow other
+ * TableurDB's own fields. Formulas, lookups, and rollups follow other
  * rows and stay out. The canonical form puts names in order and writes
  * numbers canonical, and its SHA-256 is the row's fingerprint.
  *
@@ -122,7 +122,7 @@ export function sealText(values: Readonly<Record<string, unknown>>): string {
 
 /**
  * The sealed fields whose value moved: compared on the fields both sides
- * know, as a field removed from AnyGridDB after the lock is not the row's.
+ * know, as a field removed from TableurDB after the lock is not the row's.
  */
 export function sealDrift(
   sealed: Readonly<Record<string, unknown>>,

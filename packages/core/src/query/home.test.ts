@@ -117,7 +117,7 @@ describe("the names such a base takes, and nothing around them", () => {
     expect(isHomeDialect("")).toBe(false);
   });
 
-  it("names a table in AnyGridDB's catalog from 32 hexadecimal digits", () => {
+  it("names a table in TableurDB's catalog from 32 hexadecimal digits", () => {
     expect(homePhysicalName(hex(32))).toBe(`h_${hex(32)}`);
     for (const random of [
       hex(31),

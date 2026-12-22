@@ -5,8 +5,8 @@ import {
   transitionsFrom,
   type StatusCircuit,
   type StatusTransition,
-} from "@anygriddb/core";
-import { takesTransition } from "@anygriddb/core";
+} from "@tableurdb/core";
+import { takesTransition } from "@tableurdb/core";
 import { grants, type Grant } from "../../lib/types";
 import type { RowStateChoice } from "../fields/use-row-states";
 

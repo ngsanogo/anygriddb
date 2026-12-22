@@ -4,7 +4,7 @@
  * library: the tiles a view needs, and where each goes, are worked out
  * here.
  */
-import { fillMapTileUrl } from "@anygriddb/core";
+import { fillMapTileUrl } from "@tableurdb/core";
 
 /** Past this latitude Web Mercator has no tile. */
 const MAX_LATITUDE = 85.051_128_78;

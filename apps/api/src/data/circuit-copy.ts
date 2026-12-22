@@ -12,8 +12,8 @@ import {
   copiedState,
   definitionOf,
   openedCircuit,
-} from "@anygriddb/core";
-import type { Database, Tx } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, Tx } from "@tableurdb/db";
 import { sql } from "kysely";
 import { runRows, withAudit } from "./audit-context.js";
 import { listCircuitTemplates, loadTableCircuit } from "./status-circuits.js";

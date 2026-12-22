@@ -12,8 +12,8 @@ import { mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { BaseSnapshot, SnapshotLine } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { BaseSnapshot, SnapshotLine } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
 import { createTestDatabase } from "../test-database.js";
@@ -62,7 +62,7 @@ describe("a base's file written by a published version", () => {
     const created = await createTestDatabase("published-snapshot");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
   });
   afterAll(async () => {
     await close?.();

@@ -2,7 +2,7 @@
  * Migration 0196: a workspace marked deleted goes for good with its teams,
  * and one that holds a base all the same comes back with it.
  */
-import { migrateDb } from "@anygriddb/db";
+import { migrateDb } from "@tableurdb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { MIGRATIONS, catalogBefore } from "./catalog-before.test-helpers.js";

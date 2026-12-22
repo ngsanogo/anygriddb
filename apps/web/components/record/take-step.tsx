@@ -1,5 +1,5 @@
-import type { StatusCircuit, StatusTransition } from "@anygriddb/core";
-import { stateByKey } from "@anygriddb/core";
+import type { StatusCircuit, StatusTransition } from "@tableurdb/core";
+import { stateByKey } from "@tableurdb/core";
 import {
   Button,
   Dialog,
@@ -7,7 +7,7 @@ import {
   DialogFooter,
   Input,
   Label,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useState, type ReactNode, type SubmitEvent } from "react";
 import { toast } from "sonner";

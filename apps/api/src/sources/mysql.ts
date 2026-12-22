@@ -1,4 +1,4 @@
-import { AppError, cutAt } from "@anygriddb/core";
+import { AppError, cutAt } from "@tableurdb/core";
 import mysql from "mysql2/promise";
 import type {
   CheckOptions,
@@ -77,7 +77,7 @@ export function mysqlTls(tlsCa: string | null | undefined) {
   };
 }
 
-/** How AnyGridDB connects to a MySQL or MariaDB source, to check or read. */
+/** How TableurDB connects to a MySQL or MariaDB source, to check or read. */
 export function mysqlOptions(
   source: Omit<SourceConnection, "engine" | "queryTimeoutMs">,
   allowPlaintext: boolean,
@@ -89,7 +89,7 @@ export function mysqlOptions(
     user: source.username,
     password: source.password,
     connectTimeout: 10_000,
-    connectAttributes: { program_name: "AnyGridDB" },
+    connectAttributes: { program_name: "TableurDB" },
     // No switch turns verification off (ADR 0026): only the operator's
     // development flag connects without TLS at all.
     ssl: allowPlaintext ? undefined : mysqlTls(source.tlsCa),
@@ -162,7 +162,7 @@ export function mysqlSession(
 /**
  * Signs in to a MySQL or MariaDB source the way every read does: verified
  * TLS (with the pasted certificate when there is one), the program name
- * AnyGridDB, UTC for TIMESTAMP values, exact numbers as text, and the
+ * TableurDB, UTC for TIMESTAMP values, exact numbers as text, and the
  * session every read has. The account must not administer the server, the
  * server must be the engine the administrator chose, and recent enough.
  * The caller ends it.
@@ -294,7 +294,7 @@ export function mysqlSourceError(error: unknown): AppError {
     error && typeof error === "object" && "errno" in error
       ? Number(error.errno)
       : undefined;
-  // 1130: no account of this name for where AnyGridDB calls from; 1129:
+  // 1130: no account of this name for where TableurDB calls from; 1129:
   // the server blocked that host after too many broken connections.
   if (error instanceof Error && (errno === 1130 || errno === 1129))
     return addressRefused(error);

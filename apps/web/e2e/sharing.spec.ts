@@ -548,8 +548,8 @@ test("an owner shares a whole base read-only, and anyone with the link reads it"
   await expect(reader.getByText("1 row", { exact: true })).toBeVisible();
   // Someone without an account uses the software too: the notice of its
   // license is on their page.
-  await reader.getByRole("button", { name: "About AnyGridDB" }).click();
-  const about = reader.getByRole("dialog", { name: "About AnyGridDB" });
+  await reader.getByRole("button", { name: "About TableurDB" }).click();
+  const about = reader.getByRole("dialog", { name: "About TableurDB" });
   await expect(about).toContainText("no warranty");
   await reader.keyboard.press("Escape");
   await expect(about).toHaveCount(0);

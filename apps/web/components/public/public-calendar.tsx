@@ -1,5 +1,5 @@
-import { ceilingOf, ownValue } from "@anygriddb/core";
-import { cn, Loading, SkeletonText } from "@anygriddb/ui";
+import { ceilingOf, ownValue } from "@tableurdb/core";
+import { cn, Loading, SkeletonText } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Fragment, useRef, useState } from "react";

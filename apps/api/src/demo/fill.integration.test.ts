@@ -3,7 +3,7 @@
  * second factor to set up first, its rows along their circuit, a field its
  * reader is never shown. An instance in use stays as it is.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import {
   afterAll,
   beforeAll,

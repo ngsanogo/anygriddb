@@ -4,8 +4,8 @@
  * sentence, and example. Hovering or focusing a function shows its help;
  * choosing it writes `NAME()` with the cursor between the parentheses.
  */
-import type { FormulaFn } from "@anygriddb/core";
-import { cn, Input } from "@anygriddb/ui";
+import type { FormulaFn } from "@tableurdb/core";
+import { cn, Input } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import {

@@ -1,5 +1,5 @@
-import { MAX_GROUPS } from "@anygriddb/core";
-import { cn } from "@anygriddb/ui";
+import { MAX_GROUPS } from "@tableurdb/core";
+import { cn } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";

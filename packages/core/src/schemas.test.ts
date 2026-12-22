@@ -414,6 +414,7 @@ describe("a webhook's target and headers", () => {
       "Upgrade",
       "Expect",
       "Proxy-Authorization",
+      "X-TableurDB-Automation",
       "X-AnyGrid-Signature",
       "x-anygrid-delivery",
       "X-AnyGridDB-Automation",

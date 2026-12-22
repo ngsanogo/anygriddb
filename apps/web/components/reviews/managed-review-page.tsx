@@ -1,4 +1,4 @@
-import { getLocalTimeZone } from "@anygriddb/ui";
+import { getLocalTimeZone } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

@@ -4,8 +4,8 @@
  * hashes kept, what a token was kept from turned into what it is
  * entrusted, an application's refresh token still renewing its grant.
  */
-import { PERMISSIONS, rolePermissions } from "@anygriddb/core";
-import { migrateDb } from "@anygriddb/db";
+import { PERMISSIONS, rolePermissions } from "@tableurdb/core";
+import { migrateDb } from "@tableurdb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { catalogBefore } from "../data/catalog-before.test-helpers.js";
@@ -32,7 +32,7 @@ describe("delegated accesses from the tables before them", () => {
         `.execute(tx);
         const { rows: clients } = await sql<{ id: string }>`
           insert into oauth_clients (client_id, name, secret_hash, redirect_uris, created_by)
-          values ('agc_example', 'Planner', 'x', array['https://app.example.org/cb'], ${ada})
+          values ('tdbc_example', 'Planner', 'x', array['https://app.example.org/cb'], ${ada})
           returning id
         `.execute(tx);
         const client = clients[0]?.id ?? "";

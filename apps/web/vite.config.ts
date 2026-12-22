@@ -13,7 +13,7 @@ import { defineConfig, type Plugin } from "vite";
 // sees one origin there too. The API speaks HTTPS only (ADR 0029), with a
 // certificate of the instance's own authority: on this machine's loopback,
 // the forward does not check it.
-const api = process.env.ANYGRIDDB_API ?? "https://localhost:4000";
+const api = process.env.TABLEURDB_API ?? "https://localhost:4000";
 const forward = { target: api, changeOrigin: false, secure: false };
 
 /** Built files worth a compressed copy: text, a kibibyte or more. */

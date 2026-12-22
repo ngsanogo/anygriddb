@@ -1,4 +1,4 @@
-import { Button, Input, Label, Loading, SkeletonRows } from "@anygriddb/ui";
+import { Button, Input, Label, Loading, SkeletonRows } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";

@@ -5,7 +5,7 @@ import {
   isRelationType,
   isWritableType,
   rowIdSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 
 /**

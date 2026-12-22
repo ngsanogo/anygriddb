@@ -33,6 +33,7 @@ import {
   TlsKeyUnreadable,
   type TlsSettings,
 } from "./authority.js";
+import { encryptSecret } from "../auth/crypto.js";
 import { SettingRefused } from "../env.js";
 import { issueAuthority } from "./certificate.js";
 
@@ -44,7 +45,7 @@ afterEach(async () => {
 async function settings(
   patch: Partial<TlsSettings> = {},
 ): Promise<TlsSettings> {
-  const dir = await mkdtemp(join(tmpdir(), "anygriddb-tls-"));
+  const dir = await mkdtemp(join(tmpdir(), "tableurdb-tls-"));
   dirs.push(dir);
   return {
     PUBLIC_URL: "https://grid.lan:3000",
@@ -91,7 +92,7 @@ async function handshake(
   }
 }
 
-describe("the certificate AnyGridDB serves", () => {
+describe("the certificate TableurDB serves", () => {
   it("names the public host, this machine, and the operator's extra names", async () => {
     expect(
       serverNames(
@@ -440,7 +441,7 @@ describe("a private key no key given opens", () => {
     expect((refused as Error).message).toContain(
       "AUTH_ENCRYPTION_PREVIOUS_KEYS",
     );
-    expect((refused as Error).message).toContain("anygriddb tls reset --yes");
+    expect((refused as Error).message).toContain("tableurdb tls reset --yes");
   });
 
   it.each(["authority.key.enc", "internal-authority.key.enc"])(
@@ -646,6 +647,84 @@ describe("processes that start together, or stopped halfway", () => {
   });
 });
 
+describe("an authority made under the product's former name", () => {
+  /** Puts in the folder the authority a version before 0.32.0 made there. */
+  async function former(
+    options: TlsSettings,
+    kind: "authority" | "internal-authority",
+    commonName: string,
+    names: readonly string[],
+  ) {
+    const made = issueAuthority({ commonName, names });
+    const { ciphertext, nonce } = encryptSecret(
+      made.key,
+      options.AUTH_ENCRYPTION_KEY,
+      "tls",
+    );
+    const write = (file: string, text: string) =>
+      writeFile(join(options.TLS_DIR, file), text);
+    await write(`${kind}.crt`, made.cert);
+    await write(`${kind}.json`, JSON.stringify({ names }));
+    await write(
+      `${kind}.key.enc`,
+      JSON.stringify({
+        nonce: nonce.toString("base64"),
+        ciphertext: ciphertext.toString("base64"),
+      }),
+    );
+    return made.cert;
+  }
+
+  it("still vouches for the instance on the workstations that installed it", async () => {
+    const options = await settings();
+    await mkdir(options.TLS_DIR);
+    const installed = await former(
+      options,
+      "authority",
+      "AnyGridDB local authority",
+      serverNames(options),
+    );
+    const served = await loadTls(options, quiet);
+    expect(served.authority?.cert).toBe(installed);
+    expect(await handshake(served, installed, "grid.lan")).toBe("verified");
+  });
+
+  it("still vouches for the stack's services, and keeps its name when renewed", async () => {
+    const options = await settings();
+    await mkdir(options.TLS_DIR);
+    const out = join(options.TLS_DIR, "..", "certs");
+    const read = (...path: string[]) => readFile(join(out, ...path), "utf8");
+    const pair = async (name: string) => ({
+      cert: await read(name, `${name}_cert.pem`),
+      key: await read(name, `${name}_key.pem`),
+    });
+    const before = await former(
+      options,
+      "internal-authority",
+      "AnyGridDB internal authority",
+      ["db"],
+    );
+    const db = { name: "db", postgres: true };
+    await issueServiceCertificates(options, [db], out, quiet);
+    expect(await read("internal-authority.crt")).toBe(before);
+    const running = await pair("db");
+    expect(await handshake(running, before, "db")).toBe("verified");
+
+    // Another service joins: the certificate is made again, by the same key.
+    const services = [db, { name: "rustfs" }];
+    await issueServiceCertificates(options, services, out, quiet);
+    const after = await read("internal-authority.crt");
+    expect(after).not.toBe(before);
+    expect(new X509Certificate(after).subject).toBe(
+      new X509Certificate(before).subject,
+    );
+    expect(await handshake(await pair("rustfs"), after, "rustfs")).toBe(
+      "verified",
+    );
+    expect(await handshake(running, after, "db")).toBe("verified");
+  });
+});
+
 describe("the operator's certificate, replaced", () => {
   const pair = async (options: TlsSettings, name: string) => {
     const issued = issueAuthority({ commonName: name, names: ["grid.lan"] });
@@ -705,7 +784,7 @@ describe("the password of the application's role", () => {
   }
 
   it("is made once, the same for both, and each copy is its service's", async () => {
-    const out = await mkdtemp(join(tmpdir(), "anygriddb-role-"));
+    const out = await mkdtemp(join(tmpdir(), "tableurdb-role-"));
     dirs.push(out);
     const forDatabase = join(out, "db", "app_password");
     const forApplication = join(out, "app", "db_password");
@@ -720,7 +799,7 @@ describe("the password of the application's role", () => {
   });
 
   it("comes back from the one copy left", async () => {
-    const out = await mkdtemp(join(tmpdir(), "anygriddb-role-"));
+    const out = await mkdtemp(join(tmpdir(), "tableurdb-role-"));
     dirs.push(out);
     await issueApplicationPassword(out, db, app);
     const forDatabase = join(out, "db", "app_password");
@@ -737,8 +816,8 @@ describe("what the backup service is given (ADR 0197)", () => {
   const modeOf = async (path: string) => (await stat(path)).mode & 0o777;
 
   it("is a password of its own, the application's folder without it", async () => {
-    const out = await mkdtemp(join(tmpdir(), "anygriddb-role-"));
-    const secret = await mkdtemp(join(tmpdir(), "anygriddb-role-"));
+    const out = await mkdtemp(join(tmpdir(), "tableurdb-role-"));
+    const secret = await mkdtemp(join(tmpdir(), "tableurdb-role-"));
     dirs.push(out, secret);
     const [db, app] = [{ name: "db" }, { name: "app" }];
     await issueApplicationPassword(out, db, app);
@@ -758,8 +837,8 @@ describe("what the backup service is given (ADR 0197)", () => {
   });
 
   it("reads by its group what is not the application's, and follows nothing put there", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "anygriddb-tls-"));
-    const elsewhere = await mkdtemp(join(tmpdir(), "anygriddb-tls-"));
+    const dir = await mkdtemp(join(tmpdir(), "tableurdb-tls-"));
+    const elsewhere = await mkdtemp(join(tmpdir(), "tableurdb-tls-"));
     dirs.push(dir, elsewhere);
     const sealed = join(dir, "authority.key.enc");
     const outside = join(elsewhere, "outside");

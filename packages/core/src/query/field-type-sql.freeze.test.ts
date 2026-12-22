@@ -4,7 +4,7 @@
  * A field-type definition refactor must leave these strings unchanged.
  *
  * Regenerate after a change made on purpose, then read the diff:
- *   FREEZE_WRITE=1 pnpm --filter @anygriddb/core exec vitest run src/query/field-type-sql.freeze.test.ts
+ *   FREEZE_WRITE=1 pnpm --filter @tableurdb/core exec vitest run src/query/field-type-sql.freeze.test.ts
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

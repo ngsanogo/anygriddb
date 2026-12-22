@@ -1,4 +1,4 @@
-import { Button, Label, Select } from "@anygriddb/ui";
+import { Button, Label, Select } from "@tableurdb/ui";
 import { useState } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { trpc } from "../../lib/trpc";

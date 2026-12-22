@@ -4,7 +4,7 @@
  * it is saved, with its reason, instead of being kept and reading blank.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import { loadEngine } from "./engine.js";

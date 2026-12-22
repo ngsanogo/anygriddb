@@ -5,7 +5,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   textLink,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -24,7 +24,7 @@ import {
 import { useWhen } from "../../lib/i18n";
 import { LoadFailed } from "./load-failed";
 
-const OPEN_EVENT = "ag:notifications";
+const OPEN_EVENT = "tdb:notifications";
 
 /** Opens the notification list, from the home page's count of the rest. */
 export function openNotifications() {

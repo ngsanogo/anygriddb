@@ -11,8 +11,8 @@ import { join } from "node:path";
 import {
   MAX_SNAPSHOT_INFLATED_BYTES,
   type SnapshotLine,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DiskStore } from "../files/index.js";
@@ -96,7 +96,7 @@ describe("snapshots read and written line by line", () => {
     const created = await createTestDatabase("snapshot-lines");
     db = created.db;
     close = created.close;
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     owner = (
       await db
         .insertInto("users")
@@ -504,7 +504,7 @@ describe("snapshots read and written line by line", () => {
           userId: owner,
           path,
           size,
-          filename: "big.anygriddb.zip",
+          filename: "big.tableurdb.zip",
           maxRows,
         });
       await expect(
@@ -571,7 +571,7 @@ describe("snapshots read and written line by line", () => {
         userId: owner,
         path,
         size,
-        filename: "one-task.anygriddb.zip",
+        filename: "one-task.tableurdb.zip",
         maxRows: IMPORT_ROWS,
       });
       const opened = await openStagedSnapshot(
@@ -602,7 +602,7 @@ describe("snapshots read and written line by line", () => {
   it("reads every table at one instant, whatever is written meanwhile", async () => {
     const { tasks } = await tablesOf(baseId);
     const t = await storage(tasks);
-    const folder = await mkdtemp(join(tmpdir(), "anygriddb-instant-"));
+    const folder = await mkdtemp(join(tmpdir(), "tableurdb-instant-"));
     let added: string[] = [];
     try {
       const written = await writeBaseSnapshot(db, files, baseId, {

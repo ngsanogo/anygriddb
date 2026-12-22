@@ -8,13 +8,13 @@ import {
   SkeletonRows,
   Textarea,
   useReadOnly,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import {
   type AdminListSort,
   JOB_STATUSES,
   type JobKind,
   type JobStatus,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -177,7 +177,7 @@ export function SupportTab() {
             onClick={() =>
               void run(async () => {
                 const bundle = await trpc.admin.supportBundle.query();
-                downloadJson(datedName("anygriddb-support", "json"), bundle);
+                downloadJson(datedName("tableurdb-support", "json"), bundle);
               })
             }
           >

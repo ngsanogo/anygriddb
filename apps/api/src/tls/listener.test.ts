@@ -5,7 +5,7 @@ import { connect as connectHttp2, constants } from "node:http2";
 import { get as httpsGet, request as httpsRequest } from "node:https";
 import type { AddressInfo } from "node:net";
 import { type ConnectionOptions, connect } from "node:tls";
-import { ceilingOf } from "@anygriddb/core";
+import { ceilingOf } from "@tableurdb/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cutIdleUpload } from "../upload-slots.js";
 import { issueAuthority, issueServer } from "./certificate.js";
@@ -57,7 +57,7 @@ describe("listeningText", () => {
 
 describe("one port, HTTPS only", () => {
   const authority = issueAuthority({
-    commonName: "AnyGridDB test",
+    commonName: "TableurDB test",
     names: ["localhost", "127.0.0.1"],
   });
   const ca = new X509Certificate(authority.cert);
@@ -67,7 +67,6 @@ describe("one port, HTTPS only", () => {
       cert: authority.cert,
       key: createPrivateKey(authority.key),
       publicKey: ca.publicKey,
-      commonName: "AnyGridDB test",
     },
   });
   const chain = { key: issued.key, cert: issued.cert + authority.cert };

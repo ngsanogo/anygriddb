@@ -5,9 +5,9 @@
  * holds back neither the other nor the trail; an event of a transaction
  * still open is waited for, never passed over.
  */
-import type { SignInAction } from "@anygriddb/core";
+import type { SignInAction } from "@tableurdb/core";
 import { randomBytes } from "node:crypto";
-import { migrateDb, type Database } from "@anygriddb/db";
+import { migrateDb, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

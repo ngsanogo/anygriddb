@@ -2,7 +2,7 @@
  * What the instance is connected to: provisioning, mail, single sign-on,
  * and the collector of sign-in events.
  */
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { z } from "zod";
 import {
   clearOidc,

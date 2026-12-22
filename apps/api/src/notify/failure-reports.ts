@@ -4,8 +4,8 @@
  * comes through: a page's procedure, the APIs, MCP, a background task and
  * the process itself all end there, already without message or value.
  */
-import { ceilingOf, sentrySecretsSchema } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { ceilingOf, sentrySecretsSchema } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { decryptSecret } from "../auth/crypto.js";
 import type { KeyRing } from "../auth/key-ring.js";
 import { errorStoreUnreadCounted, scrapeReader } from "../observability.js";

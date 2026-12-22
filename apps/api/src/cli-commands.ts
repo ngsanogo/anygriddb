@@ -1,21 +1,21 @@
 /**
- * Operator commands, run where the API runs (`anygriddb` in the image):
+ * Operator commands, run where the API runs (`tableurdb` in the image):
  *
- *   anygriddb storage migrate --from disk --to s3 [--dry-run]
- *   anygriddb storage sweep [--dry-run] [--force]
- *   anygriddb health
- *   anygriddb version
- *   anygriddb tls services --out <dir> [--postgres <name[:uid:gid]>] [--service <name[:uid:gid]>]…
- *   anygriddb tls reset --yes
- *   anygriddb keys new [--id <id>]
- *   anygriddb keys status
- *   anygriddb keys rotate
- *   anygriddb backups record --name <name> --started <time> [--failed] [--bytes <n>] [--encrypted]
- *   anygriddb backups serve
- *   anygriddb install-token
- *   anygriddb admin recover --email <address> [--create <name>] [--clear-factors] [--any-address]
- *   anygriddb trash recover-links [--dry-run]
- *   anygriddb demo
+ *   tableurdb storage migrate --from disk --to s3 [--dry-run]
+ *   tableurdb storage sweep [--dry-run] [--force]
+ *   tableurdb health
+ *   tableurdb version
+ *   tableurdb tls services --out <dir> [--postgres <name[:uid:gid]>] [--service <name[:uid:gid]>]…
+ *   tableurdb tls reset --yes
+ *   tableurdb keys new [--id <id>]
+ *   tableurdb keys status
+ *   tableurdb keys rotate
+ *   tableurdb backups record --name <name> --started <time> [--failed] [--bytes <n>] [--encrypted]
+ *   tableurdb backups serve
+ *   tableurdb install-token
+ *   tableurdb admin recover --email <address> [--create <name>] [--clear-factors] [--any-address]
+ *   tableurdb trash recover-links [--dry-run]
+ *   tableurdb demo
  *
  * They read the API's environment. `migrate` needs only the storage
  * settings; `sweep`, `backups record`, `install-token`, `admin recover`,
@@ -28,7 +28,7 @@ import {
   DatabaseNewer,
   grantRuntimeRole,
   PostgresTooOld,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import type { RecoveryChange, RecoveryRefusal } from "./auth/admin-recovery.js";
 import { rotateKeys, type KeyRotation } from "./auth/key-rotation.js";
 import { mintInstallToken } from "./auth/installation-token.js";
@@ -38,6 +38,7 @@ import { BUILD, describeBuild } from "./build-info.js";
 import {
   databaseAddress,
   databasePasswordHint,
+  formerSettings,
   publicUrl,
   readEncryptionKey,
   readEnv,
@@ -72,6 +73,7 @@ import {
   verifyTrail,
 } from "./integrations/trail-verify.js";
 import {
+  applicationRole,
   assertSessionConnection,
   NoDatabaseConnection,
   migrateStore,
@@ -80,34 +82,34 @@ import {
 import { notifyMigrationFailure } from "./notify/migrate.js";
 
 export const USAGE = `Usage:
-  anygriddb storage migrate --from <disk|s3> --to <disk|s3> [--dry-run] [--concurrency <n>]
+  tableurdb storage migrate --from <disk|s3> --to <disk|s3> [--dry-run] [--concurrency <n>]
       Copies every file the target lacks. Nothing is deleted.
-  anygriddb storage sweep [--dry-run] [--force]
+  tableurdb storage sweep [--dry-run] [--force]
       Deletes files older than a day that no row names, once this database
       has been alone on the store for seven days. With --force, at once: the
       store is this instance's, and its files are of the same moment.
-  anygriddb health
+  tableurdb health
       Exits 0 when the API on this machine answers (container health checks).
-  anygriddb version [--json]
-      The version, commit, and build time of this AnyGridDB.
-  anygriddb settings check
+  tableurdb version [--json]
+      The version, commit, and build time of this TableurDB.
+  tableurdb settings check
       Reads the settings as a start of this version does, and exits 1 with
       the one it refuses. It reaches nothing and changes nothing: an
       update's first step, before the migrations.
-  anygriddb database prepare [--role <name>]
+  tableurdb database prepare [--role <name>]
       With the address of the role that owns the tables: runs the
-      migrations, and gives <name> (anygriddb_app) what the application
+      migrations, and gives <name> (tableurdb_app) what the application
       needs and no table of its own.
-  anygriddb database indexes
+  tableurdb database indexes
       With that same address: builds the indexes file fields, the change
       trail and sorted views of large tables lack, beside the writes. A
       role of its own cannot.
-  anygriddb trail verify < <file>
+  tableurdb trail verify < <file>
       Compares what a collector kept of the change trail, one batch a line,
       read on the standard input, with the database: a batch lost or changed, an event changed, deleted
       outside a purge, given another author, or never sent. Exits 1 when
       it finds one.
-  anygriddb tls services --out <dir> [--postgres <name[:uid:gid]>] [--service <name[:uid:gid]>] [--application <name:uid:gid>]
+  tableurdb tls services --out <dir> [--postgres <name[:uid:gid]>] [--service <name[:uid:gid]>] [--application <name:uid:gid>]
       Issues the stack's services their certificates, from the instance's
       internal authority: <dir>/<name>/<name>_cert.pem and _key.pem, owned
       by uid:gid, and <dir>/internal-authority.crt. With --application, also
@@ -116,47 +118,47 @@ export const USAGE = `Usage:
       BACKUP_SECRET_DIR set, the one of the role backups are read as too,
       in that folder, and the certificates folder is made readable to the
       group BACKUP_GROUP names.
-  anygriddb tls reset --yes
+  tableurdb tls reset --yes
       Only when the key that sealed the certificates is lost for good.
       Moves them to a folder beside them; the next start issues new ones,
       and every workstation must install the new authority.
-  anygriddb keys new [--id <id>]
+  tableurdb keys new [--id <id>]
       Prints a new encryption key, named by today's date or by <id>, as
       AUTH_ENCRYPTION_KEY takes it. Nothing is changed.
-  anygriddb keys status
+  tableurdb keys status
       Counts what the instance keeps sealed, by the key that sealed it.
-  anygriddb keys rotate
+  tableurdb keys rotate
       Seals again, under AUTH_ENCRYPTION_KEY, what an earlier key sealed.
       That earlier key must be in AUTH_ENCRYPTION_PREVIOUS_KEYS.
-  anygriddb install-token
+  tableurdb install-token
       Prints the token the instance's first account is made with. It works
       once, for an hour; asking again replaces it. Nothing is printed
       once the instance has an account.
-  anygriddb admin recover --email <address> [--create <name>] [--clear-factors] [--any-address]
+  tableurdb admin recover --email <address> [--create <name>] [--clear-factors] [--any-address]
       When no administrator can sign in. Makes the account of that address
       an active administrator and prints a link that sets its password,
       once, within the hour. --create makes the account, under that name,
       when the address has none; --clear-factors removes its second
       factors; --any-address empties the list of addresses sign-in is
       allowed from. What it changed is on the sign-in trail.
-  anygriddb trash recover-links [--dry-run]
+  tableurdb trash recover-links [--dry-run]
       Finds, in the change trail, the links of rows deleted by an earlier
       version and still in the trash, so that restoring them brings their
       links back. Adds to the trail and changes no row. --dry-run only
       counts what it would add.
-  anygriddb backups record --name <name> --started <time> [--failed] [--bytes <n>] [--encrypted]
+  tableurdb backups record --name <name> --started <time> [--failed] [--bytes <n>] [--encrypted]
       Tells the instance a backup ended, for Administration to show and
       to raise an alert when backups stop: scripts/backup.sh runs it, and
       so can a backup made by other means. <time> is ISO 8601.
-  anygriddb backups serve
+  tableurdb backups serve
       Makes the backups Administration schedules or asks for, until it is
       stopped: the stack's backup service runs it.
-  anygriddb scripts check
+  tableurdb scripts check
       Runs one script as an automation would, apart from this process,
       and exits 0 when it answered: where the instance is installed lets
       scripts run.
-  anygriddb demo
-      For trying AnyGridDB (docker/compose.demo.yml): fills an instance
+  tableurdb demo
+      For trying TableurDB (docker/compose.demo.yml): fills an instance
       that has no account with made-up bases and the people who use them,
       and says how to sign in. Their password is DEMO_PASSWORD, or what the file
       DEMO_PASSWORD_FILE names holds. An instance in use is left as it is.
@@ -275,6 +277,13 @@ async function trashRecoverLinks(args: string[]) {
   return 0;
 }
 
+/** Said beside what the command answers, never in it. */
+function warnOfFormerSettings(): void {
+  for (const warning of formerSettings(process.env)) {
+    process.stderr.write(`${warning}\n`);
+  }
+}
+
 /**
  * What a start reads before it reaches anything. A setting refused there
  * stops the application once the migrations have run, when the version
@@ -282,6 +291,7 @@ async function trashRecoverLinks(args: string[]) {
  */
 async function settingsCheck(args: string[]): Promise<number> {
   parseArgs({ args, options: {}, strict: true });
+  warnOfFormerSettings();
   const env = readEnv();
   // The operator's own certificate is opened. The instance's authority is
   // left alone: a start may issue or renew it.
@@ -304,9 +314,10 @@ function databaseUrl(): string {
 async function databasePrepare(args: string[]): Promise<number> {
   const { values } = parseArgs({
     args,
-    options: { role: { type: "string", default: "anygriddb_app" } },
+    options: { role: { type: "string" } },
     strict: true,
   });
+  warnOfFormerSettings();
   const url = databaseUrl();
   const { db, pool, close } = createDb(url, { max: 2 });
   try {
@@ -335,8 +346,9 @@ async function databasePrepare(args: string[]): Promise<number> {
       }
       return 1;
     }
-    await grantRuntimeRole(pool, values.role);
-    process.stdout.write(`The database is ready for ${values.role}.\n`);
+    const role = values.role ?? (await applicationRole(pool));
+    await grantRuntimeRole(pool, role);
+    process.stdout.write(`The database is ready for ${role}.\n`);
     return 0;
   } finally {
     await close();
@@ -348,7 +360,7 @@ async function trailVerify(args: string[]): Promise<number> {
   parseArgs({ args, options: {}, strict: true });
   if (process.stdin.isTTY) {
     throw new UsageError(
-      "trail verify reads what a collector kept on its input: anygriddb trail verify < trail.jsonl",
+      "trail verify reads what a collector kept on its input: tableurdb trail verify < trail.jsonl",
     );
   }
   const ring = readEncryptionKey();
@@ -437,7 +449,7 @@ async function sweep(args: string[], settings: FileSettings) {
   return failed === 0 ? 0 : 1;
 }
 
-/** Which AnyGridDB this is: one line, or the facts as JSON. */
+/** Which TableurDB this is: one line, or the facts as JSON. */
 function version(args: string[]): number {
   const { values } = parseArgs({
     args,
@@ -604,7 +616,7 @@ async function keys(write: boolean): Promise<number> {
     }
     if (report.forbidden.length > 0) {
       process.stderr.write(
-        `${report.forbidden.join(", ")}: not readable from this account. Start the stack again (docker compose up -d), which seals the certificates' keys, then run this as the instance's own account (docker compose exec app anygriddb keys ${write ? "rotate" : "status"}).\n`,
+        `${report.forbidden.join(", ")}: not readable from this account. Start the stack again (docker compose up -d), which seals the certificates' keys, then run this as the instance's own account (docker compose exec app tableurdb keys ${write ? "rotate" : "status"}).\n`,
       );
       return 1;
     }
@@ -620,7 +632,7 @@ async function keys(write: boolean): Promise<number> {
       );
       if (report.trailBatches > 0) {
         process.stdout.write(
-          `The ${String(report.trailBatches)} batches of the change trail already sent were signed with the key of their day: keep earlier keys in AUTH_ENCRYPTION_PREVIOUS_KEYS while anygriddb trail verify must check them.\n`,
+          `The ${String(report.trailBatches)} batches of the change trail already sent were signed with the key of their day: keep earlier keys in AUTH_ENCRYPTION_PREVIOUS_KEYS while tableurdb trail verify must check them.\n`,
         );
       }
     }
@@ -700,7 +712,7 @@ async function installToken(): Promise<number> {
 
 const RECOVERY_REFUSALS: Record<RecoveryRefusal, string> = {
   no_accounts:
-    "This instance has no account yet: its first is made with the token of anygriddb install-token.",
+    "This instance has no account yet: its first is made with the token of tableurdb install-token.",
   unknown_address:
     "No account has this address. Check it, or add --create <name> to make an administrator's account for it.",
   reserved_address:
@@ -805,6 +817,7 @@ async function scriptsCheck(): Promise<number> {
 
 /** Made-up bases on an instance nobody uses, and how to sign in to them. */
 async function demo(): Promise<number> {
+  warnOfFormerSettings();
   const password = secretFromEnv(process.env, "DEMO_PASSWORD");
   if (!password) {
     throw new UsageError("DEMO_PASSWORD or DEMO_PASSWORD_FILE is required");
@@ -821,7 +834,7 @@ async function demo(): Promise<number> {
     }
     process.stdout.write(
       `
-AnyGridDB is ready: ${address}
+TableurDB is ready: ${address}
 Your browser warns once: the certificate is this instance's own.
 
   ${DEMO_PEOPLE.owner.email}         owns the sample bases
@@ -833,7 +846,7 @@ Your browser warns once: the certificate is this instance's own.
   ${DEMO_PEOPLE.reader.email}       reads them, less some fields and rows
   password: ${password}
 
-To remove all of it: docker compose -p anygriddb-demo down --volumes
+To remove all of it: docker compose -p tableurdb-demo down --volumes
 `,
     );
     return 0;

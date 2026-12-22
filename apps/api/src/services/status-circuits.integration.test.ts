@@ -4,7 +4,7 @@
  * it drops moved on the trail, and a sealed row that no change frees.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Database, Tx } from "@anygriddb/db";
+import type { Database, Tx } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
@@ -20,7 +20,7 @@ import {
   signUpProved,
   type TestBrowser,
 } from "../trpc/caller.test-helpers.js";
-import { type CircuitDefinition, definitionOf } from "@anygriddb/core";
+import { type CircuitDefinition, definitionOf } from "@tableurdb/core";
 
 /**
  * Saves a shipped template's circuit on a table, as the editor does when

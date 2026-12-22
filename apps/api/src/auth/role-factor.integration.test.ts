@@ -3,8 +3,8 @@
  * an authenticator app or a passkey, before they work (ADR 0163), as an
  * administrator does: a code by email is none, nor is their provider's.
  */
-import type { InstanceCaller } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { InstanceCaller } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase } from "../test-database.js";
 import {

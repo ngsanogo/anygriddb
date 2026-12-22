@@ -3,10 +3,10 @@
 const assert = require("node:assert/strict");
 const { createHmac, randomBytes } = require("node:crypto");
 const { test } = require("node:test");
-const { AnyGridDb } = require("../nodes/AnyGridDb/AnyGridDb.node.js");
+const { TableurDb } = require("../nodes/TableurDb/TableurDb.node.js");
 const {
-  AnyGridDbTrigger,
-} = require("../nodes/AnyGridDbTrigger/AnyGridDbTrigger.node.js");
+  TableurDbTrigger,
+} = require("../nodes/TableurDbTrigger/TableurDbTrigger.node.js");
 
 const ORIGIN = "https://grid.example.org";
 const TABLE = "01a287d8-c129-7455-9dde-b9e4274281bf";
@@ -37,7 +37,7 @@ function running(parameters, answers, items = [{ json: {} }]) {
 
 const run = (parameters, answers, items) => {
   const { context, calls } = running(parameters, answers, items);
-  return new AnyGridDb().execute
+  return new TableurDb().execute
     .call(context)
     .then(([out]) => ({ out, calls }));
 };
@@ -58,7 +58,7 @@ test("get many reads one page of the asked size", async () => {
     ["a", "b"],
   );
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].credential, "anyGridDbOAuth2Api");
+  assert.equal(calls[0].credential, "tableurDbOAuth2Api");
   assert.equal(calls[0].url, `${ORIGIN}/api/v1/tables/${TABLE}/records`);
   assert.deepEqual(calls[0].qs, { sort: "-title", limit: 2 });
 });
@@ -180,7 +180,7 @@ test("an instance URL with a path is refused before any call", async () => {
     [],
   );
   context.getCredentials = async () => ({ instanceUrl: `${ORIGIN}/api` });
-  await assert.rejects(new AnyGridDb().execute.call(context), /origin alone/);
+  await assert.rejects(new TableurDb().execute.call(context), /origin alone/);
   assert.equal(calls.length, 0);
 });
 
@@ -242,7 +242,7 @@ function delivery({
     getNodeParameter: () => events,
     helpers: { returnJsonArray: (value) => [{ json: value }] },
   };
-  return new AnyGridDbTrigger().webhook
+  return new TableurDbTrigger().webhook
     .call(context)
     .then((result) => ({ result, answered }));
 }

@@ -5,7 +5,7 @@
  * does not compile. Arguments are named in the reader's language; the
  * examples read fields named as the editor's hint names them.
  */
-import type { FormulaFn } from "@anygriddb/core";
+import type { FormulaFn } from "@tableurdb/core";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 

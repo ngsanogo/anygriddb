@@ -6,7 +6,7 @@
  * disabled, is not told.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setInstanceAttribution } from "../auth/instance-roles.js";
 import { keyRing } from "../auth/key-ring.js";

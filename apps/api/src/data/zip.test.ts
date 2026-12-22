@@ -9,7 +9,7 @@ import { isZip, ZipError, ZipReader, ZipWriter } from "./zip.js";
 describe("ZIP archives", () => {
   let folder = "";
   beforeAll(async () => {
-    folder = await mkdtemp(join(tmpdir(), "anygriddb-zip-"));
+    folder = await mkdtemp(join(tmpdir(), "tableurdb-zip-"));
   });
   afterAll(async () => {
     await rm(folder, { recursive: true, force: true });

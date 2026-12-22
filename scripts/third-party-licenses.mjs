@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Writes what AnyGridDB must hand over with the libraries it ships: one
+ * Writes what TableurDB must hand over with the libraries it ships: one
  * text file naming each of them, its version, its license and the license
- * text its package carries, and a copy of AnyGridDB's own license. The
+ * text its package carries, and a copy of TableurDB's own license. The
  * web build puts both where the app serves them, so the image holds them
  * and every instance can show them (`apps/web/components/shell/about-dialog.tsx`).
  *
@@ -65,7 +65,7 @@ export function notices(byLicense, read = licenseTexts) {
     );
   const printed = new Map();
   const parts = [
-    "AnyGridDB is distributed with the libraries listed below. Each one stays",
+    "TableurDB is distributed with the libraries listed below. Each one stays",
     "under its own license, reproduced here as its package carries it.",
     "",
     `${String(packages.length)} packages.`,

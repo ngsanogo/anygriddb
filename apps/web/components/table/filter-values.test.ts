@@ -1,4 +1,4 @@
-import type { FilterCondition, FilterGroup } from "@anygriddb/core";
+import type { FilterCondition, FilterGroup } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import type { CatalogColumn } from "../../lib/types";
 import {

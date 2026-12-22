@@ -4,7 +4,7 @@
  * row for row: ids, dates and hashes kept, a link's settings and password
  * kept, a file a form sent still waiting on its link.
  */
-import { migrateDb } from "@anygriddb/db";
+import { migrateDb } from "@tableurdb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import {

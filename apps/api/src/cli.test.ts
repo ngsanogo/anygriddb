@@ -46,7 +46,7 @@ describe("the CLI's start", () => {
 
   it("would show one the commands load, were they imported from the start", async () => {
     const loaded = await packagesAtStart(`import "./cli-commands.js";`);
-    expect(loaded).toContain("@anygriddb/db");
+    expect(loaded).toContain("@tableurdb/db");
     expect(loaded).toContain("zod");
   });
 });

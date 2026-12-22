@@ -1,4 +1,4 @@
-import { cellText } from "@anygriddb/core";
+import { cellText } from "@tableurdb/core";
 
 import {
   Button,
@@ -8,7 +8,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   Select,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { LayoutList, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { cellDisplay } from "../../lib/format";

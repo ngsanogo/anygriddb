@@ -7,8 +7,8 @@ import { giveInstanceRole } from "../auth/instance-roles.test-helpers.js";
 import { createHash, randomBytes } from "node:crypto";
 import dns from "node:dns";
 import mysql from "mysql2/promise";
-import { AppError, describeColumns, sealRow, sealText } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, describeColumns, sealRow, sealText } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import {
   GenericContainer,
   Wait,

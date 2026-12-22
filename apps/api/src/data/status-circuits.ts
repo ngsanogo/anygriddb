@@ -7,8 +7,8 @@ import {
   type StatusState,
   type StatusTransition,
   type TransitionSignature,
-} from "@anygriddb/core";
-import { type Database, type Tx } from "@anygriddb/db";
+} from "@tableurdb/core";
+import { type Database, type Tx } from "@tableurdb/db";
 import { sql } from "kysely";
 import { withAudit } from "./audit-context.js";
 

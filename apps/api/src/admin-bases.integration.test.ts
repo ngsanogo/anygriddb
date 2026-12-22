@@ -4,7 +4,7 @@
  * administrator who is not one of its members.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "./auth/key-ring.js";
 import { withAudit } from "./data/audit-context.js";

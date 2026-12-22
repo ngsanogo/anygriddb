@@ -1,4 +1,4 @@
-import type { AutomationAction } from "@anygriddb/core";
+import type { AutomationAction } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import {
   automationProblems,

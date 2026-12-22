@@ -1,11 +1,11 @@
 /**
  * The rights given to the application's role at each start, in a database
- * where someone else made things beside AnyGridDB's: a view for a report,
+ * where someone else made things beside TableurDB's: a view for a report,
  * a table, a sequence, a function. The role that owns the tables is no
  * superuser here, as under Compose: it can give no right on them.
  */
 import { randomBytes } from "node:crypto";
-import { createDb, grantRuntimeRole, migrateDb } from "@anygriddb/db";
+import { createDb, grantRuntimeRole, migrateDb } from "@tableurdb/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { migrateQueue } from "../queue/worker.js";

@@ -4,10 +4,10 @@
  * account where it is not. Administration's page and the administration
  * API both make accounts through here.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { resolveSmtp } from "../integrations/smtp.js";
 import { smtpReady, smtpRefusal } from "../mail.js";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { ACCOUNT_LINK_TTL_MS, createResetLink } from "./password-reset.js";
 import {
   resetLinkUrl,

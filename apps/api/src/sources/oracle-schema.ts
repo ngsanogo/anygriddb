@@ -9,7 +9,7 @@ import {
   checksFlag,
   mapOracleType,
   withChoices,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { Connection } from "oracledb";
 import {
   connectOracle,

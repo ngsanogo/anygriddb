@@ -6,11 +6,11 @@ import { accessibilityViolations, uniqueStamp } from "./setup";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
-/** The token, asked for as the operator does: `anygriddb install-token`. */
+/** The token, asked for as the operator does: `tableurdb install-token`. */
 function installToken(): string {
   const printed = execFileSync(
     "pnpm", // NOSONAR: a test step, run with the developer's own tools
-    ["--silent", "--filter", "@anygriddb/api", "cli", "install-token"],
+    ["--silent", "--filter", "@tableurdb/api", "cli", "install-token"],
     {
       cwd: root,
       encoding: "utf8",

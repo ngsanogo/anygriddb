@@ -1,7 +1,7 @@
 import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
-import { AppError } from "@anygriddb/core";
-import { DatabaseUnreachable } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import { DatabaseUnreachable } from "@tableurdb/db";
 import {
   applyApiSecurityHeaders,
   failureOf,
@@ -227,11 +227,11 @@ describe("an answer whose client left", () => {
 
 describe("a session's write from another origin", () => {
   const input = {
-    sessionCookie: "__Host-ag_session",
+    sessionCookies: ["__Host-tableurdb_session", "__Host-ag_session"],
     publicUrl: "https://grid.example.org",
     exempt: ["/auth/saml/acs"],
   };
-  const session = "theme=dark; __Host-ag_session=abc";
+  const session = "theme=dark; __Host-tableurdb_session=abc";
   const write = (
     headers: Record<string, string | string[]>,
     more: { method?: string; url?: string } = {},
@@ -244,6 +244,12 @@ describe("a session's write from another origin", () => {
       },
       input,
     );
+
+  it("is refused with a session under the former name too", () => {
+    const foreign = { origin: "https://elsewhere.example.com" };
+    expect(write(foreign)).toBe(true);
+    expect(write({ ...foreign, cookie: "__Host-ag_session=abc" })).toBe(true);
+  });
 
   it("lets the app's own pages write, by either of its addresses", () => {
     // The address people are told to open, and the one the request was
@@ -318,7 +324,9 @@ describe("a session's write from another origin", () => {
     expect(write(foreign, { method: "GET" })).toBe(false);
     // No session: a token, a public link, a sign-in.
     expect(write({ ...foreign, cookie: "theme=dark" })).toBe(false);
-    expect(write({ ...foreign, cookie: "x__Host-ag_session=abc" })).toBe(false);
+    expect(write({ ...foreign, cookie: "x__Host-tableurdb_session=abc" })).toBe(
+      false,
+    );
     // No page: a script, a command.
     expect(write({})).toBe(false);
     // The identity provider's answer, which may come from the same site.

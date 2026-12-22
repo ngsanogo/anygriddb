@@ -1,4 +1,4 @@
-import { createDb, POOL_WAIT_MS } from "@anygriddb/db";
+import { createDb, POOL_WAIT_MS } from "@tableurdb/db";
 import { createServer, type AddressInfo, type Socket } from "node:net";
 import { describe, expect, it } from "vitest";
 

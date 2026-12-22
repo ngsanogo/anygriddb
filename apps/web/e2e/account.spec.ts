@@ -179,7 +179,7 @@ test("a wrong code of the authenticator is said wrong, and a sign-in left too lo
   expect(await accessibilityViolations(page)).toEqual([]);
 
   // The browser drops the second step's cookie when its time is up.
-  await page.context().clearCookies({ name: "__Host-ag_mfa" });
+  await page.context().clearCookies({ name: "__Host-tableurdb_mfa" });
   await code.fill(nextTotp(secret));
   await page.getByRole("button", { name: "Verify", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText(

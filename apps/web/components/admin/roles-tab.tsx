@@ -1,4 +1,4 @@
-import type { Permission } from "@anygriddb/core";
+import type { Permission } from "@tableurdb/core";
 import {
   Button,
   Checkbox,
@@ -6,7 +6,7 @@ import {
   Label,
   Loading,
   SkeletonRows,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

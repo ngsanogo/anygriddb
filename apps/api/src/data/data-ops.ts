@@ -36,9 +36,9 @@ import {
   takingOut,
   ownValue,
   viewConfigWithin,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { demand } from "../access/declaration.js";
-import { runStatement, type Database } from "@anygriddb/db";
+import { runStatement, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { runRows, withAudit, type AuditTx } from "./audit-context.js";
 import {
@@ -303,7 +303,7 @@ type ReadAllSpec = Omit<ReadSpec, "limit" | "offset" | "fields" | "after">;
 /**
  * Reads every row in pages of 1000, each once though rows go meanwhile:
  * pages counted by an offset alone would skip a row for each one deleted
- * before it. Rows kept in AnyGridDB's database (its tables, a client's
+ * before it. Rows kept in TableurDB's database (its tables, a client's
  * copy) are read in one snapshot; a client's live rows, in their key's
  * order, page after page by their key, or in a sort's as `readMoving`
  * does; those of a view without a key as `readAlike` does. Without sorts,
@@ -694,7 +694,7 @@ export async function duplicateTable(
     onProgress?: (done: number, total: number | null) => Promise<void>;
   },
 ): Promise<{ id: string; signaturesLeft?: number }> {
-  // Copying a client's table into AnyGridDB is the synced mode, not yet.
+  // Copying a client's table into TableurDB is the synced mode, not yet.
   // A table this product created in a source is writable, and still not
   // duplicated: its links are the source's own columns, which are not
   // added from here.
@@ -990,10 +990,10 @@ export async function duplicateColumn(
     });
     for (let index = 0; index < updates.length; index += BATCH) {
       const slice = updates.slice(index, index + BATCH);
-      // Rows that live in a client's database, in a table AnyGridDB
+      // Rows that live in a client's database, in a table TableurDB
       // made there or in one the client already had, go by the client's
       // key and are written where they live: the copy is then one of
-      // AnyGridDB's own fields beside them.
+      // TableurDB's own fields beside them.
       if (table.storage === "external") {
         // The new column is empty, so that is what the comparison expects.
         await updateExternalRows(

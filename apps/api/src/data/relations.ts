@@ -20,8 +20,8 @@ import {
   type EngineColumn,
   isReservedColumnName,
   ownValue,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql as sqlTag } from "kysely";
 import { runRows, withAudit, type AuditTx } from "./audit-context.js";
 import { liveTable } from "./live.js";

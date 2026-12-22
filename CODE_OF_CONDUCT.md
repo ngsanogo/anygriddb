@@ -61,7 +61,7 @@ representative at an online or offline event.
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement through the
 repository's private reporting form:
-<https://github.com/ngsanogo/anygriddb/security/advisories/new>. Do not open
+<https://github.com/tableurdb/tableurdb/security/advisories/new>. Do not open
 a public issue for a conduct report. All complaints will be reviewed and
 investigated promptly and fairly.
 

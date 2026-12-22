@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { issueAuthority, issueServer } from "../tls/certificate.js";
 import { S3Store, type S3Config } from "./s3.js";
@@ -18,8 +18,8 @@ import { storeTrouble } from "./trouble.js";
 /** The store's deadlines in these tests, for `timeout.object_store_ms` and `_connect_ms`. */
 const { SILENCE, REACH } = vi.hoisted(() => ({ SILENCE: 1000, REACH: 300 }));
 
-vi.mock("@anygriddb/core", async (actual) => {
-  const core = await actual<typeof import("@anygriddb/core")>();
+vi.mock("@tableurdb/core", async (actual) => {
+  const core = await actual<typeof import("@tableurdb/core")>();
   return {
     ...core,
     ceilingOf: (key: Parameters<typeof core.ceilingOf>[0]) =>
@@ -73,7 +73,7 @@ describe("S3Store uploads", () => {
     await new S3Store({
       ...config,
       serverSideEncryption: "aws:kms",
-      kmsKeyId: "alias/anygriddb",
+      kmsKeyId: "alias/tableurdb",
     }).putFile(KEY, {
       body: Readable.from([Buffer.from("x")]),
       size: 1,
@@ -84,7 +84,7 @@ describe("S3Store uploads", () => {
     expect(plain).not.toHaveProperty("SSEKMSKeyId");
     expect(kms).toMatchObject({
       ServerSideEncryption: "aws:kms",
-      SSEKMSKeyId: "alias/anygriddb",
+      SSEKMSKeyId: "alias/tableurdb",
     });
   });
 });
@@ -451,7 +451,6 @@ describe("S3Store, over TLS", () => {
         cert: authority.cert,
         key: createPrivateKey(authority.key),
         publicKey: new X509Certificate(authority.cert).publicKey,
-        commonName,
       },
     });
     const server = createTlsServer({ key: leaf.key, cert: leaf.cert }, answer);

@@ -9,7 +9,7 @@ import { issueAuthority, issueServer } from "./certificate.js";
 import { createListener } from "./listener.js";
 
 const authority = issueAuthority({
-  commonName: "AnyGridDB test",
+  commonName: "TableurDB test",
   names: ["localhost", "127.0.0.1"],
 });
 const issued = issueServer({
@@ -18,7 +18,6 @@ const issued = issueServer({
     cert: authority.cert,
     key: createPrivateKey(authority.key),
     publicKey: new X509Certificate(authority.cert).publicKey,
-    commonName: "AnyGridDB test",
   },
 });
 

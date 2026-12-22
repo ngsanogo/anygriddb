@@ -18,8 +18,8 @@ import {
   setDefaultCACertificates,
   type Server,
 } from "node:tls";
-import { AppError, buildReadRows } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError, buildReadRows } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import oracledb from "oracledb";
 import {
   GenericContainer,
@@ -49,7 +49,7 @@ const settings: SourceSettings = {
 };
 const verified: SourceSettings = { ...settings, allowPlaintext: false };
 
-const SYSTEM_PASSWORD = "Anygrid_Oracle_19";
+const SYSTEM_PASSWORD = "Tableurdb_Oracle_19";
 
 /** A TLS front on 127.0.0.1 for the Oracle listener on `upstream`. */
 async function tlsFront(
@@ -242,7 +242,6 @@ describe("Oracle sources", () => {
         cert: authority.cert,
         key: createPrivateKey(authority.key),
         publicKey: new X509Certificate(authority.cert).publicKey,
-        commonName: "Test authority",
       },
     });
     const identity = { key: server.key, cert: server.cert + authority.cert };

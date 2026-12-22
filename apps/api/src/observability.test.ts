@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import {
   DummyDriver,
   Kysely,
@@ -48,7 +48,7 @@ describe("traces", () => {
   it("sends nothing and loads nothing without a collector", async () => {
     const stop = await startTracing({
       endpoint: undefined,
-      serviceName: "anygriddb",
+      serviceName: "tableurdb",
       version: "0.0.0",
     });
     expect(await measureJob("quiet", () => Promise.resolve(1))).toBe(1);
@@ -78,7 +78,7 @@ describe("traces", () => {
     try {
       const stop = await startTracing({
         endpoint: `http://127.0.0.1:${String(port)}/`,
-        serviceName: "anygriddb-test",
+        serviceName: "tableurdb-test",
         version: "1.2.3",
       });
       await measureJob("outer", () =>
@@ -103,7 +103,7 @@ describe("traces", () => {
       expect(
         attributes.find((item) => item.key === "service.name")?.value
           .stringValue,
-      ).toBe("anygriddb-test");
+      ).toBe("tableurdb-test");
     } finally {
       await new Promise<void>((resolve) => {
         collector.close(() => {
@@ -146,7 +146,7 @@ describe("metrics", () => {
     };
     const stop = registerPoolGauge(pool);
     const scrape = () =>
-      registry.getSingleMetricAsString("anygriddb_db_pool_connections");
+      registry.getSingleMetricAsString("tableurdb_db_pool_connections");
     try {
       // Seven requests wait for a moment, then none: the scrape that
       // follows still tells of the seven.
@@ -155,21 +155,21 @@ describe("metrics", () => {
       pool.waitingCount = 0;
       vi.advanceTimersByTime(1_000);
       const first = await scrape();
-      expect(first).toContain('anygriddb_db_pool_connections{state="open"} 10');
+      expect(first).toContain('tableurdb_db_pool_connections{state="open"} 10');
       expect(first).toContain(
-        'anygriddb_db_pool_connections{state="waiting"} 7',
+        'tableurdb_db_pool_connections{state="waiting"} 7',
       );
-      expect(first).toContain('anygriddb_db_pool_connections{state="max"} 10');
+      expect(first).toContain('tableurdb_db_pool_connections{state="max"} 10');
       // Nobody waited since: the next scrape says so.
       vi.advanceTimersByTime(1_000);
       expect(await scrape()).toContain(
-        'anygriddb_db_pool_connections{state="waiting"} 0',
+        'tableurdb_db_pool_connections{state="waiting"} 0',
       );
       // The scrape's own queries, in line at the instant it reads, are
       // not a wait.
       pool.waitingCount = 2;
       expect(await scrape()).toContain(
-        'anygriddb_db_pool_connections{state="waiting"} 0',
+        'tableurdb_db_pool_connections{state="waiting"} 0',
       );
     } finally {
       stop();
@@ -262,9 +262,9 @@ describe("metrics", () => {
 
   describe("the series read from the database", () => {
     const names = [
-      "anygriddb_queue_jobs",
-      "anygriddb_database_size_bytes",
-      "anygriddb_database_reachable",
+      "tableurdb_queue_jobs",
+      "tableurdb_database_size_bytes",
+      "tableurdb_database_reachable",
     ];
     const register = (db: Database) => {
       registerQueueGauge(db);
@@ -287,8 +287,8 @@ describe("metrics", () => {
         }) as unknown as Database,
       );
       const text = await registry.metrics();
-      expect(text).toContain("anygriddb_database_reachable 1");
-      expect(text).toContain('anygriddb_queue_jobs{state="ready"} 0');
+      expect(text).toContain("tableurdb_database_reachable 1");
+      expect(text).toContain('tableurdb_queue_jobs{state="ready"} 0');
     });
 
     it("leave the scrape standing when it does not", async () => {
@@ -305,9 +305,9 @@ describe("metrics", () => {
       );
       try {
         const text = await registry.metrics();
-        expect(text).toContain("anygriddb_database_reachable 0");
-        expect(text).toContain("anygriddb_build_info");
-        expect(text).not.toContain('anygriddb_queue_jobs{state="ready"}');
+        expect(text).toContain("tableurdb_database_reachable 0");
+        expect(text).toContain("tableurdb_build_info");
+        expect(text).not.toContain('tableurdb_queue_jobs{state="ready"}');
         // A second scrape of the same outage says nothing more.
         await registry.metrics();
         expect(error).toHaveBeenCalledTimes(1);
@@ -335,20 +335,20 @@ describe("metrics", () => {
     ).rejects.toThrow("down");
     const text = await registry.metrics();
     expect(text).toContain(
-      'anygriddb_http_requests_total{method="GET",route="/api/v1/tables/:tableId",status="2xx"} 1',
+      'tableurdb_http_requests_total{method="GET",route="/api/v1/tables/:tableId",status="2xx"} 1',
     );
     expect(text).toContain(
-      'anygriddb_source_operation_duration_seconds_count{source="s1",engine="mysql",kind="read",outcome="ok"} 1',
+      'tableurdb_source_operation_duration_seconds_count{source="s1",engine="mysql",kind="read",outcome="ok"} 1',
     );
     expect(text).toContain(
-      'anygriddb_source_operations_in_flight{source="s1",engine="mysql"} 0',
+      'tableurdb_source_operations_in_flight{source="s1",engine="mysql"} 0',
     );
     expect(text).toContain(
-      'anygriddb_job_duration_seconds_count{task="external_sync",outcome="error"} 1',
+      'tableurdb_job_duration_seconds_count{task="external_sync",outcome="error"} 1',
     );
-    expect(text).toContain("anygriddb_process_cpu_seconds_total");
+    expect(text).toContain("tableurdb_process_cpu_seconds_total");
     expect(text).toMatch(
-      /^anygriddb_build_info\{version="\d+\.\d+\.\d+[^"]*",commit=""\} 1$/m,
+      /^tableurdb_build_info\{version="\d+\.\d+\.\d+[^"]*",commit=""\} 1$/m,
     );
   });
 
@@ -359,28 +359,28 @@ describe("metrics", () => {
     watchQueries(pool);
     await pool.query("select secret_value");
     const text = await registry.getSingleMetricAsString(
-      "anygriddb_db_query_duration_seconds",
+      "tableurdb_db_query_duration_seconds",
     );
-    expect(text).toContain("anygriddb_db_query_duration_seconds");
+    expect(text).toContain("tableurdb_db_query_duration_seconds");
     expect(text).not.toContain("secret_value");
   });
 
   it("records how long an exact total took", async () => {
     noteExactTotal(0.25);
     const text = await registry.getSingleMetricAsString(
-      "anygriddb_exact_total_duration_seconds",
+      "tableurdb_exact_total_duration_seconds",
     );
-    expect(text).toContain("anygriddb_exact_total_duration_seconds_count");
+    expect(text).toContain("tableurdb_exact_total_duration_seconds_count");
     expect(text).not.toContain(
-      "anygriddb_exact_total_duration_seconds_count 0",
+      "tableurdb_exact_total_duration_seconds_count 0",
     );
   });
 
   it("counts open browser sockets", async () => {
     registerWebsocketGauge(() => 2);
     const text = await registry.getSingleMetricAsString(
-      "anygriddb_websocket_connections",
+      "tableurdb_websocket_connections",
     );
-    expect(text).toContain("anygriddb_websocket_connections 2");
+    expect(text).toContain("tableurdb_websocket_connections 2");
   });
 });

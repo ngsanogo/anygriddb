@@ -4,7 +4,7 @@ import {
   type LimitId,
   type LimitValues,
   type SettableLimitId,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 
 /** The parts of the page "Limits and usage", in order. */
 export type LimitFamily =

@@ -1,4 +1,4 @@
-import type { SourceEngine } from "@anygriddb/core";
+import type { SourceEngine } from "@tableurdb/core";
 
 /** What grouping reads of the catalog's bases (`CatalogBase`). */
 type CatalogSlice = ReadonlyArray<{

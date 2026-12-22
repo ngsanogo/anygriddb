@@ -8,8 +8,8 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import cookie from "@fastify/cookie";
-import type { ViewConfig } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import type { ViewConfig } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -26,7 +26,7 @@ import { createShare } from "./sharing.js";
 import { createView } from "./views.js";
 
 const suffix = randomBytes(6).toString("hex");
-const BOUNDARY = "----anygriddb-form";
+const BOUNDARY = "----tableurdb-form";
 const HOUR = 3_600_000;
 const at = (offset: number) => new Date(Date.now() + offset).toISOString();
 

@@ -28,7 +28,7 @@ const controlUrl = journeysDatabaseUrl();
 
 /**
  * Addresses of their own. The e2e server trusts the loopback peer
- * (`ANYGRIDDB_TRUSTED_PROXIES`), so this header is the client address:
+ * (`TABLEURDB_TRUSTED_PROXIES`), so this header is the client address:
  * the sign-in rate limit the other journeys spent is not this one's, and
  * the guesses come from elsewhere than the account's owner.
  */
@@ -50,14 +50,14 @@ const ownAddress = (page: Page, address: string) =>
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
-/** `anygriddb admin recover`, run as the operator does, where the instance runs. */
+/** `tableurdb admin recover`, run as the operator does, where the instance runs. */
 function recover(...args: string[]) {
   return spawnSync(
     "pnpm",
     [
       "--silent",
       "--filter",
-      "@anygriddb/api",
+      "@tableurdb/api",
       "cli",
       "admin",
       "recover",
@@ -732,7 +732,7 @@ test("an administrator names the instance, and the sign-in page and its mail car
       .getByRole("button", { name: "Save the name and the note" })
       .click();
     await expect(page).toHaveTitle(
-      "Name and logo · Administration · AnyGridDB",
+      "Name and logo · Administration · TableurDB",
     );
     expect(blocked).toEqual([]);
   } finally {
@@ -772,7 +772,7 @@ test("an administrator makes a token for a script, which changes a setting, and 
     const token = await page
       .getByLabel("New token", { exact: true })
       .inputValue();
-    expect(token).toMatch(/^aga_[\w-]{43}$/);
+    expect(token).toMatch(/^tdba_[\w-]{43}$/);
 
     // A script: the token alone, no session.
     const script = (method: string, path: string, body?: unknown) =>

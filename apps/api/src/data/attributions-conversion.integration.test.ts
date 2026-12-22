@@ -19,8 +19,8 @@ import {
   roleGrants,
   rolePermissions,
   tableRules,
-} from "@anygriddb/core";
-import { migrateDb, UpgradeRefused, type Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import { migrateDb, UpgradeRefused, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { attributionsOf } from "./attributions.js";
@@ -332,7 +332,7 @@ describe("the conversion to attributions", () => {
           );
           expect(refused).toBeInstanceOf(UpgradeRefused);
           expect((refused as Error).message).toContain(
-            "ANYGRIDDB_ACCEPT_UPGRADE=0150",
+            "TABLEURDB_ACCEPT_UPGRADE=0150",
           );
         }
         expect((await migrateDb(pool, undefined, { accept: "0150" }))[0]).toBe(
@@ -437,7 +437,7 @@ describe("the conversion to attributions", () => {
     try {
       await expect(
         migrateDb(pool, undefined, { accept: "all" }),
-      ).rejects.toThrow("ANYGRIDDB_ACCEPT_UPGRADE names the migrations");
+      ).rejects.toThrow("TABLEURDB_ACCEPT_UPGRADE names the migrations");
       expect((await migrateDb(pool, undefined, { accept: " 0150 " }))[0]).toBe(
         "0150_attributions",
       );

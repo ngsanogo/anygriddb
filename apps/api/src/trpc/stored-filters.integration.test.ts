@@ -8,7 +8,7 @@ import { keyRing } from "../auth/key-ring.js";
  * whoever may change it.
  */
 import { tmpdir } from "node:os";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { TRPCError } from "@trpc/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { requestActor } from "../auth/access.js";
@@ -481,7 +481,7 @@ describe("a stored filter whose field changed or went", () => {
     const refused = async () =>
       (
         await registry
-          .getSingleMetric("anygriddb_webhook_filters_refused_total")
+          .getSingleMetric("tableurdb_webhook_filters_refused_total")
           ?.get()
       )?.values[0]?.value ?? 0;
     const before = await refused();

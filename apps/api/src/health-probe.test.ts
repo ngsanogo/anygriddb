@@ -11,7 +11,7 @@ import { issueAuthority, issueServer } from "./tls/certificate.js";
 
 /** An authority for `names`, and a server certificate it signs for them. */
 function certificates(names: readonly string[], days?: number) {
-  const authority = issueAuthority({ commonName: "AnyGridDB test", names });
+  const authority = issueAuthority({ commonName: "TableurDB test", names });
   const cert = new X509Certificate(authority.cert);
   const server = issueServer({
     names,
@@ -20,7 +20,6 @@ function certificates(names: readonly string[], days?: number) {
       cert: authority.cert,
       key: createPrivateKey(authority.key),
       publicKey: cert.publicKey,
-      commonName: "AnyGridDB test",
     },
   });
   return { authority: authority.cert, server };

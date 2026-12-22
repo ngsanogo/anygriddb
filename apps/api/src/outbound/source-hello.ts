@@ -6,7 +6,7 @@
  */
 import { isIP } from "node:net";
 import { connect } from "node:tls";
-import type { AppError } from "@anygriddb/core";
+import type { AppError } from "@tableurdb/core";
 import { connectionError } from "../sources/connection-error.js";
 import type { SourceConnection } from "../sources/types.js";
 

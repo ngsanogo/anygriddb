@@ -3,7 +3,7 @@ import {
   publicError,
   type ErrorCode,
   type PublicError,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { databaseFailure } from "./data/pg-error.js";
 import { isLoopback } from "./env.js";
 
@@ -203,7 +203,8 @@ type OriginRequest = {
 export function foreignSessionWrite(
   request: OriginRequest,
   input: {
-    sessionCookie: string;
+    /** Every name a session may come under. */
+    sessionCookies: readonly string[];
     publicUrl: string;
     exempt: readonly string[];
   },
@@ -216,7 +217,9 @@ export function foreignSessionWrite(
   if (origin === undefined) return false;
   const carried = (request.headers.cookie ?? "")
     .split(";")
-    .some((part) => part.trim().startsWith(`${input.sessionCookie}=`));
+    .some((part) =>
+      input.sessionCookies.some((name) => part.trim().startsWith(`${name}=`)),
+    );
   if (!carried) return false;
   const path = request.url.split("?")[0] ?? "";
   if (input.exempt.includes(path)) return false;
@@ -228,7 +231,7 @@ export function foreignSessionWrite(
   // The development server, plain HTTP on this machine: by any of its
   // names. Anywhere else `PUBLIC_URL` is https (`readEnv`).
   if (told.protocol === "http:" && isLoopback(from.hostname)) return false;
-  // The address the request was sent to names no scheme: AnyGridDB itself
+  // The address the request was sent to names no scheme: TableurDB itself
   // serves HTTPS only (ADR 0029), so a page it served is an https one.
   const sentTo = request.headers[":authority"] ?? request.headers.host;
   return from.protocol !== "https:" || from.host !== sentTo;

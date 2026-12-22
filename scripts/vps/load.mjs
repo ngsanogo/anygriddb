@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Bootstrap an AnyGridDB VPS harness instance (signup → TOTP → base →
+ * Bootstrap a TableurDB VPS harness instance (signup → TOTP → base →
  * table → API token) then drive concurrent /health and /api/v1 row R/W.
  *
  * Usage:
@@ -87,7 +87,7 @@ export function summarizeLatencies(samplesMs) {
 async function bootstrap(base) {
   const stamp = `${Date.now().toString(36)}${randomBytes(3).toString("hex")}`;
   // The harness's account is its instance's first: it takes the token
-  // run.sh asked the instance for (`anygriddb install-token`).
+  // run.sh asked the instance for (`tableurdb install-token`).
   const { session } = await signUpFirst(base, {
     email: `vps-${stamp}@example.com`,
     password: randomBytes(18).toString("base64url"),

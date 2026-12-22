@@ -42,7 +42,9 @@ import { trimRuns } from "./plain-text";
  * writes for itself, a restore point or a base's copy. It never leaves the
  * instance, and is refused from a file.
  */
-export const SNAPSHOT_KIND = "anygriddb.base" as const;
+export const SNAPSHOT_KIND = "tableurdb.base" as const;
+/** What a snapshot says of itself when a version before 0.32.0 wrote it. */
+const FORMER_SNAPSHOT_KIND = "anygriddb.base";
 export const SNAPSHOT_VERSION = 3 as const;
 export const SNAPSHOT_KEPT_VERSION = 4 as const;
 
@@ -445,7 +447,10 @@ const snapshotComputedSchema = z
 
 export const baseSnapshotSchema = z
   .object({
-    kind: z.literal(SNAPSHOT_KIND),
+    // Read under the product's former name too, and given back under this one.
+    kind: z
+      .enum([SNAPSHOT_KIND, FORMER_SNAPSHOT_KIND])
+      .transform(() => SNAPSHOT_KIND),
     version: z.union([
       z.literal(1),
       z.literal(2),
@@ -885,5 +890,5 @@ export function snapshotFilename(baseName: string, archive = false): string {
       .replace(/[^\w.-]+/g, "_"),
     "_",
   ).slice(0, 80);
-  return `${safe || "base"}.anygriddb.${archive ? "zip" : "json"}`;
+  return `${safe || "base"}.tableurdb.${archive ? "zip" : "json"}`;
 }

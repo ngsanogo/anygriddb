@@ -1,4 +1,4 @@
-import { KEEP_ALIVE, POOL_WAIT_MS, SESSION_OPTIONS } from "@anygriddb/db";
+import { KEEP_ALIVE, POOL_WAIT_MS, SESSION_OPTIONS } from "@tableurdb/db";
 import pg from "pg";
 import type { QueueLog } from "./worker.js";
 
@@ -66,7 +66,7 @@ export async function holdLiveness(
     if (closed) return;
     const opened = new pg.Client({
       connectionString,
-      application_name: "anygriddb-worker-liveness",
+      application_name: "tableurdb-worker-liveness",
       options: SESSION_OPTIONS,
       connectionTimeoutMillis: POOL_WAIT_MS,
       // It only holds its locks: the system checks that the server still

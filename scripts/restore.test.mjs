@@ -36,7 +36,7 @@ case " $* " in
   *" -f - config "*)
     cat >/dev/null
     printf '{"services":{"env":{"environment":{\\n'
-    printf '"ANYGRIDDB_ENV_DOLLAR": "$$",\\n"POSTGRES_USER": "grid",\\n"POSTGRES_DB": "sheets",\\n"POSTGRES_PASSWORD": "p"\\n}}}}\\n'
+    printf '"TABLEURDB_ENV_DOLLAR": "$$",\\n"POSTGRES_USER": "grid",\\n"POSTGRES_DB": "sheets",\\n"POSTGRES_PASSWORD": "p"\\n}}}}\\n'
     exit 0 ;;
   *" config --format json "*)
     if [ -z "$FAKE_STORE" ]; then echo '{"volumes":{}}'; exit 0; fi

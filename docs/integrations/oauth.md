@@ -4,7 +4,7 @@ An application asks a person for access to the bases they choose, and
 gets a token for the REST API and the MCP endpoint. The person can take
 it back at any time, and so can an administrator.
 
-AnyGridDB gives the authorization code grant with PKCE (S256) and
+TableurDB gives the authorization code grant with PKCE (S256) and
 refresh tokens, to applications an administrator registered. Nothing
 else: no implicit grant, no device grant, no application that registers
 itself.
@@ -13,8 +13,8 @@ itself.
 
 Administration, Connections, Applications: a name, and the addresses
 the application is sent back to, one per line (`https://…`, or `http://`
-on the machine's own loopback). The page shows a client id (`agc_…`) and a
-secret (`ags_…`), once.
+on the machine's own loopback). The page shows a client id (`tdbc_…`) and a
+secret (`tdbs_…`), once.
 
 ## Where the addresses are
 
@@ -30,7 +30,7 @@ Send the person's browser to:
 
 ```text
 https://grid.example.org/oauth/authorize
-  ?client_id=agc_…
+  ?client_id=tdbc_…
   &redirect_uri=https://app.example.org/callback
   &code_challenge=<base64url(sha256(verifier))>
   &state=<a value the application checks on return>
@@ -49,9 +49,9 @@ Within ten minutes, once:
 
 ```sh
 curl https://grid.example.org/oauth/token \
-  -u 'agc_…:ags_…' \
+  -u 'tdbc_…:tdbs_…' \
   -d grant_type=authorization_code \
-  -d code=ago_… \
+  -d code=tdbo_… \
   -d redirect_uri=https://app.example.org/callback \
   -d code_verifier=<the verifier>
 ```
@@ -61,7 +61,7 @@ curl https://grid.example.org/oauth/token \
   "access_token": "ag_…",
   "token_type": "Bearer",
   "expires_in": 2592000,
-  "refresh_token": "agr_…"
+  "refresh_token": "tdbr_…"
 }
 ```
 
@@ -82,8 +82,8 @@ trail as revoked, and the application asks the person again.
 ## Renew, and give back
 
 ```sh
-curl https://grid.example.org/oauth/token -u 'agc_…:ags_…' \
-  -d grant_type=refresh_token -d refresh_token=agr_…
+curl https://grid.example.org/oauth/token -u 'tdbc_…:tdbs_…' \
+  -d grant_type=refresh_token -d refresh_token=tdbr_…
 ```
 
 answers a new pair; the earlier access token and refresh token stop
@@ -98,7 +98,7 @@ latest, and `expires_in` says when; past it, the application asks the
 person again.
 
 ```sh
-curl https://grid.example.org/oauth/revoke -u 'agc_…:ags_…' -d token=agr_…
+curl https://grid.example.org/oauth/revoke -u 'tdbc_…:tdbs_…' -d token=tdbr_…
 ```
 
 ends the grant: the refresh token and its access token, whichever of the

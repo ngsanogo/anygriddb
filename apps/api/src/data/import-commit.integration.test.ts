@@ -7,10 +7,10 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { carriesGuard, type ImportFormat } from "@anygriddb/core";
+import { carriesGuard, type ImportFormat } from "@tableurdb/core";
 import ExcelJS from "exceljs";
 import { exportWriter } from "../data-transfer.js";
 import { readImportFile, scanImportFile } from "../import-file.js";
@@ -787,7 +787,7 @@ describe("an import read as it is written", () => {
       fieldType,
       config: {},
     }));
-    const folder = await mkdtemp(join(tmpdir(), "anygriddb-export-back-"));
+    const folder = await mkdtemp(join(tmpdir(), "tableurdb-export-back-"));
     try {
       for (const format of ["csv", "xlsx"] as const) {
         const path = join(folder, `export.${format}`);

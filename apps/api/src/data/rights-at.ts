@@ -3,8 +3,8 @@
  * by walking backward from the roles they hold now (including roles a group
  * gives them). Incomplete when the change trail was purged before that date.
  */
-import { type Permission, PERMISSIONS, rolePermissions } from "@anygriddb/core";
-import type { Database, Role } from "@anygriddb/db";
+import { type Permission, PERMISSIONS, rolePermissions } from "@tableurdb/core";
+import type { Database, Role } from "@tableurdb/db";
 import { sql } from "kysely";
 
 export type RightsAtLine = {

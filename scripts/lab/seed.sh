@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Idempotent load of sample databases into the anygriddb-lab containers.
+# Idempotent load of sample databases into the tableurdb-lab containers.
 # Without a flag: the four databases the sample suites read (Chinook,
 # Northwind, Sakila, Pagila), which is what those suites ask for.
 # --lab adds the ones the lab alone loads: DVD Rental on PostgreSQL, World
@@ -26,7 +26,7 @@ MYSQL="${LAB_MYSQL_CONTAINER:-aglab-mysql}"
 MARIADB="${LAB_MARIADB_CONTAINER:-aglab-mariadb}"
 MSSQL="${LAB_MSSQL_CONTAINER:-aglab-mssql}"
 ORACLE="${LAB_ORACLE_CONTAINER:-aglab-oracle}"
-READER=anygriddb
+READER=tableurdb
 DO_LAB=0
 DO_AW=0
 DO_WWI=0
@@ -244,5 +244,5 @@ if docker inspect -f '{{.State.Running}}' "$MARIADB" 2>/dev/null | grep true >/d
 fi
 
 echo "==> Seed complete"
-echo "    TLS CA for AnyGridDB: $LAB/certs/ca.crt"
-echo "    ANYGRIDDB_LAB_HOST=127.0.0.1 ANYGRIDDB_LAB_TLS_CA=$LAB/certs/ca.crt pnpm test:samples"
+echo "    TLS CA for TableurDB: $LAB/certs/ca.crt"
+echo "    TABLEURDB_LAB_HOST=127.0.0.1 TABLEURDB_LAB_TLS_CA=$LAB/certs/ca.crt pnpm test:samples"

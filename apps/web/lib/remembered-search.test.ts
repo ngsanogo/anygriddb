@@ -29,10 +29,10 @@ const parse = (value: unknown) => {
 describe("a page's remembered address", () => {
   it("keeps a choice and drops a value it does not know", () => {
     const store = memory();
-    const remembered = rememberSearch("ag.admin.logs", parse, store);
+    const remembered = rememberSearch("tableurdb.admin.logs", parse, store);
     remembered.write({ level: "error" });
     expect(remembered.read()).toEqual({ level: "error" });
-    store.setItem("ag.admin.logs", '{"level":"sideways"}');
+    store.setItem("tableurdb.admin.logs", '{"level":"sideways"}');
     expect(remembered.read()).toEqual({});
     remembered.write({});
     expect(store.dump()).toEqual({});
@@ -81,7 +81,7 @@ describe("a page's remembered address", () => {
     expect(stored).not.toHaveBeenCalled();
     // Remembering nothing clears the tab's memory.
     const store = memory();
-    const remembered = rememberSearch("ag.admin.logs", parse, store);
+    const remembered = rememberSearch("tableurdb.admin.logs", parse, store);
     remembered.write({ level: "warn" });
     remembered.write({});
     expect(store.dump()).toEqual({});
@@ -89,11 +89,11 @@ describe("a page's remembered address", () => {
 
   it("reads nothing from a memory that holds no choice, or no address", () => {
     const store = memory();
-    const remembered = rememberSearch("ag.admin.logs", parse, store);
+    const remembered = rememberSearch("tableurdb.admin.logs", parse, store);
     expect(remembered.read()).toEqual({});
-    store.setItem("ag.admin.logs", "not json");
+    store.setItem("tableurdb.admin.logs", "not json");
     expect(remembered.read()).toEqual({});
-    store.setItem("ag.admin.logs", "");
+    store.setItem("tableurdb.admin.logs", "");
     expect(remembered.read()).toEqual({});
   });
 
@@ -109,7 +109,7 @@ describe("a page's remembered address", () => {
         throw new Error("denied");
       },
     };
-    const remembered = rememberSearch("ag.admin.logs", parse, broken);
+    const remembered = rememberSearch("tableurdb.admin.logs", parse, broken);
     expect(remembered.read()).toEqual({});
     expect(() => remembered.write({ level: "warn" })).not.toThrow();
   });

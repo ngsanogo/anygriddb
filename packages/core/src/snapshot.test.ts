@@ -61,6 +61,17 @@ describe("baseSnapshotSchema", () => {
     expect(parsed.tables[0]?.rows).toHaveLength(1);
   });
 
+  it("reads one a version before 0.32.0 wrote, under the product's former name", () => {
+    const parsed = baseSnapshotSchema.parse({
+      ...minimal,
+      kind: "anygriddb.base",
+    });
+    expect(parsed.kind).toBe(SNAPSHOT_KIND);
+    expect(
+      baseSnapshotSchema.safeParse({ ...minimal, kind: "other.base" }).success,
+    ).toBe(false);
+  });
+
   it("reads a number that refused negatives, from an older file, as one whose smallest value is 0", () => {
     const parsed = baseSnapshotSchema.parse({
       ...minimal,
@@ -886,10 +897,10 @@ describe("snapshot job inputs", () => {
 describe("snapshotFilename", () => {
   it("keeps a readable ascii name", () => {
     expect(snapshotFilename("Clients & Prospects")).toBe(
-      "Clients_Prospects.anygriddb.json",
+      "Clients_Prospects.tableurdb.json",
     );
-    expect(snapshotFilename("!!!")).toBe("base.anygriddb.json");
-    expect(snapshotFilename("Clients", true)).toBe("Clients.anygriddb.zip");
+    expect(snapshotFilename("!!!")).toBe("base.tableurdb.json");
+    expect(snapshotFilename("Clients", true)).toBe("Clients.tableurdb.zip");
   });
 });
 
@@ -1199,10 +1210,10 @@ describe("an archive's entries and a copy's choices", () => {
   });
 
   it("writes a name's accented letters plain in a file's name", () => {
-    expect(snapshotFilename("Café Élan")).toBe("Cafe_Elan.anygriddb.json");
-    expect(snapshotFilename("Réunion")).toBe("Reunion.anygriddb.json");
+    expect(snapshotFilename("Café Élan")).toBe("Cafe_Elan.tableurdb.json");
+    expect(snapshotFilename("Réunion")).toBe("Reunion.tableurdb.json");
     expect(snapshotFilename("b".repeat(100))).toBe(
-      `${"b".repeat(80)}.anygriddb.json`,
+      `${"b".repeat(80)}.tableurdb.json`,
     );
   });
 });

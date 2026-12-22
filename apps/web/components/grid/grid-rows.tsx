@@ -1,5 +1,5 @@
-import { MAX_GROUPS } from "@anygriddb/core";
-import { Checkbox, cn } from "@anygriddb/ui";
+import { MAX_GROUPS } from "@tableurdb/core";
+import { Checkbox, cn } from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import {
@@ -332,8 +332,8 @@ export function GridDataRow(props: {
         {mark === "drift" ? (
           <span
             role="img"
-            aria-label={t`Changed outside AnyGridDB since it was sealed`}
-            title={t`Changed outside AnyGridDB since it was sealed`}
+            aria-label={t`Changed outside TableurDB since it was sealed`}
+            title={t`Changed outside TableurDB since it was sealed`}
             className="ml-auto inline-flex shrink-0"
           >
             <AlertTriangle className="h-3.5 w-3.5 text-danger" aria-hidden />

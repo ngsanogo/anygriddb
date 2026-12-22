@@ -9,10 +9,10 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import cookie from "@fastify/cookie";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { sql } from "kysely";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import {
@@ -38,7 +38,7 @@ import {
 import { createView } from "./views.js";
 
 const suffix = randomBytes(6).toString("hex");
-const BOUNDARY = "----anygriddb-form";
+const BOUNDARY = "----tableurdb-form";
 
 describe("files sent to a public form", () => {
   let db: Database;

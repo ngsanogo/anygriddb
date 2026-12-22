@@ -1,4 +1,4 @@
-import { mentionMarkup } from "@anygriddb/core";
+import { mentionMarkup } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { mentionedComment, mentionQuery, typedComment } from "./mention-model";
 

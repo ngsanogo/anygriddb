@@ -19,8 +19,8 @@ import {
   buildSetForeignKeys,
   type EngineRelation,
   ownValue,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { runRows, type AuditTx } from "./audit-context.js";
 import { closedStates, type ClosedStates } from "./status-circuits.js";
@@ -118,7 +118,7 @@ export function assertOpen(status: unknown, closed: ClosedStates): void {
 }
 
 /**
- * Every link a row of `tableId` can take part in, on a table of AnyGridDB's
+ * Every link a row of `tableId` can take part in, on a table of TableurDB's
  * own. Link fields in the trash count too: their storage, and the links a
  * restore must bring back, are kept.
  */

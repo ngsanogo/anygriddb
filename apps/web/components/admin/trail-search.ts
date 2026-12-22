@@ -1,4 +1,4 @@
-import { CHANGE_ACTIONS, SIGN_IN_ACTIONS } from "@anygriddb/core";
+import { CHANGE_ACTIONS, SIGN_IN_ACTIONS } from "@tableurdb/core";
 import { z } from "zod";
 
 const instant = z.iso.datetime().optional().catch(undefined);

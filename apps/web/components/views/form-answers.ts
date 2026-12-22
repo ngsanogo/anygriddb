@@ -9,7 +9,7 @@ import {
   type CellRefusal,
   type FilterKind,
   ownValue,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { readingGiven, type Reading } from "../../lib/cell-reading";
 import { dateFormatOf, editZone, formInstant } from "../../lib/dates";
 import type { CatalogColumn } from "../../lib/types";

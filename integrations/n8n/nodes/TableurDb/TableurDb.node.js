@@ -4,7 +4,7 @@
 
 const { instanceOrigin } = require("../../lib/instance.js");
 
-const CREDENTIAL = "anyGridDbOAuth2Api";
+const CREDENTIAL = "tableurDbOAuth2Api";
 
 /** Records a page asks for when every record is wanted: the API's most. */
 const PAGE = 1000;
@@ -19,20 +19,20 @@ const RECORD_ID = {
 };
 
 /**
- * Reads and writes the records of a table through AnyGridDB's REST API
+ * Reads and writes the records of a table through TableurDB's REST API
  * (`/api/v1`), with the token the OAuth2 credential holds.
  */
-class AnyGridDb {
+class TableurDb {
   constructor() {
     this.description = {
-      displayName: "AnyGridDB",
-      name: "anyGridDb",
-      icon: "file:anygriddb.svg",
+      displayName: "TableurDB",
+      name: "tableurDb",
+      icon: "file:tableurdb.svg",
       group: ["transform"],
       version: 1,
       subtitle: '={{$parameter["operation"]}}',
-      description: "Read and write the records of an AnyGridDB table",
-      defaults: { name: "AnyGridDB" },
+      description: "Read and write the records of a TableurDB table",
+      defaults: { name: "TableurDB" },
       usableAsTool: true,
       inputs: ["main"],
       outputs: ["main"],
@@ -403,7 +403,7 @@ function listOf(answer, key) {
   return list;
 }
 
-/** What AnyGridDB said of a refusal, or the error's own message. */
+/** What TableurDB said of a refusal, or the error's own message. */
 function messageOf(error) {
   const body = error?.cause?.response?.data ?? error?.response?.body;
   const refusal = body && typeof body === "object" ? body.error : undefined;
@@ -417,4 +417,4 @@ function messageOf(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
-module.exports = { AnyGridDb, fieldsOf, wholeNumber };
+module.exports = { TableurDb, fieldsOf, wholeNumber };

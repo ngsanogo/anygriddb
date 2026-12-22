@@ -1,4 +1,4 @@
-import { accountExportJobInputSchema } from "@anygriddb/core";
+import { accountExportJobInputSchema } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { accountExportInputSchema, changedFields } from "./account-export.js";
 

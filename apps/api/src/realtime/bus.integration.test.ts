@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type pg from "pg";
 import { createTestDatabase } from "../test-database.js";
 import { PgBus } from "./bus.js";

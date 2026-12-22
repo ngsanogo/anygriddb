@@ -2,7 +2,7 @@ import {
   evaluateFilter,
   type FilterEvalContext,
   type ViewConfig,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import { optionsOf } from "../fields/cell-value";
 

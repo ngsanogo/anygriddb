@@ -11,14 +11,15 @@ import type {
   AutomationAction,
   AutomationTrigger,
   FilterGroup,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import type { TaskList } from "graphile-worker";
 import { runJobs } from "./queue/run-once.test-helpers.js";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { storeAttachment } from "./attachments.js";
 import { loadBindings } from "./auth/access.js";
+import { hashSecret } from "./auth/delegated.js";
 import {
   assertAutomation,
   queueWebhookRun,
@@ -26,6 +27,7 @@ import {
   saveAutomation,
   setAutomationEnabled,
 } from "./automations.js";
+import { withAudit } from "./data/audit-context.js";
 import { createMadeRole } from "./data/made-roles.js";
 import { revokeMember, setMemberRole } from "./data/members.js";
 import { readPage } from "./data/rows.js";
@@ -114,7 +116,7 @@ describe("automations run by the queue", () => {
       DATABASE_URL: created.url,
       AUTH_ENCRYPTION_KEY: key.toString("base64"),
     });
-    files = new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-files-")));
+    files = new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-files-")));
     const groups = taskGroups({
       db,
       bus,
@@ -641,7 +643,7 @@ describe("automations run by the queue", () => {
       },
     ]);
     const token = saved.webhookToken ?? "";
-    expect(token).toMatch(/^aghook_[A-Za-z0-9_-]{43}$/);
+    expect(token).toMatch(/^tdbhook_[A-Za-z0-9_-]{43}$/);
     // The token is not kept: only its hash.
     const stored = await db
       .selectFrom("delegatedAccesses")
@@ -653,7 +655,7 @@ describe("automations run by the queue", () => {
     expect(stored.secretHash).toMatch(/^[0-9a-f]{64}$/);
     expect(stored.secretHash).not.toContain(token);
 
-    expect(await queueWebhookRun(db, `aghook_${"x".repeat(43)}`, {})).toBe(
+    expect(await queueWebhookRun(db, `tdbhook_${"x".repeat(43)}`, {})).toBe(
       false,
     );
     expect(await queueWebhookRun(db, "not-a-token", {})).toBe(false);
@@ -674,6 +676,22 @@ describe("automations run by the queue", () => {
     const [run] = await stepsOf(saved.id);
     expect(run?.status).toBe("success");
     expect(run?.steps?.[0]).toEqual({ type: "1.for_each:2", ok: true });
+
+    // An address given out before 0.32.0 is still answered (ADR 0222).
+    const former = `aghook_${"y".repeat(43)}`;
+    const secret = (hash: string) =>
+      withAudit(db, { userId: owner, source: "web" }, (tx) =>
+        tx
+          .updateTable("delegatedAccesses")
+          .set({ secretHash: hash })
+          .where("kind", "=", "inbound_hook")
+          .where("automationId", "=", saved.id)
+          .execute(),
+      );
+    await secret(hashSecret(former));
+    expect(await queueWebhookRun(db, former, { who: "Bob" })).toBe(true);
+    await work();
+    await secret(stored.secretHash);
 
     // Saving again keeps the address; renewing it stops the old one.
     const again = await saveAutomation(db, {

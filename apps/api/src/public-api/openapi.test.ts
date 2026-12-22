@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterNote } from "@anygriddb/core";
+import { filterNote } from "@tableurdb/core";
 import { buildOpenApi, EVERY_WRITE, takesWrites } from "./openapi.js";
 import { listQuerySchema } from "./types.js";
 

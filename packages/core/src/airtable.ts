@@ -1,5 +1,5 @@
 /**
- * An Airtable base as an AnyGridDB snapshot: what Airtable's Web API
+ * An Airtable base as a TableurDB snapshot: what Airtable's Web API
  * gives (tables, fields, views, records) becomes tables, fields, links,
  * lookups, views, and rows, and the snapshot import builds the base.
  * What has no equivalent comes with a note in the report, never dropped
@@ -88,7 +88,7 @@ type Plan =
   | { as: "count"; relation: string }
   | { as: "skip" };
 
-/** AnyGridDB's labels: no control characters, no braces, 100 at most. */
+/** TableurDB's labels: no control characters, no braces, 100 at most. */
 function fieldLabel(name: string, fallback: string): string {
   const clean = name
     .replace(/[\p{Cc}{}]/gu, " ")
@@ -552,7 +552,7 @@ export function airtableToSnapshot(input: {
         return column({ fieldType: "duration" }, number);
       case "createdTime":
       case "lastModifiedTime":
-        // As values: AnyGridDB's own times would be those of the import.
+        // As values: TableurDB's own times would be those of the import.
         note("system_as_values");
         return column({ fieldType: "datetime" }, instant);
       case "autoNumber":
@@ -754,7 +754,7 @@ export function airtableToSnapshot(input: {
         });
       }
     }
-    // Formulas after the fields they read, which AnyGridDB creates in order.
+    // Formulas after the fields they read, which TableurDB creates in order.
     columns.sort(
       (a, b) =>
         Number(a.fieldType === "formula") - Number(b.fieldType === "formula"),
@@ -843,7 +843,7 @@ const PLAN_COMPUTED = new Set([
 
 /**
  * A formula Airtable writes with field ids (`{fldX}`) or names, written
- * with AnyGridDB's labels; undefined when it reads anything but plain
+ * with TableurDB's labels; undefined when it reads anything but plain
  * fields of its own table.
  */
 function formulaSource(

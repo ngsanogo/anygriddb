@@ -1,4 +1,4 @@
-import { INSTANCE_ROLES } from "@anygriddb/core";
+import { INSTANCE_ROLES } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 import { knownInstanceRoles } from "./instance-roles.js";
 

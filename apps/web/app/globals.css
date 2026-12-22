@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@anygriddb/ui/styles.css";
+@import "@tableurdb/ui/styles.css";
 
 @source "./**/*.{ts,tsx}";
 @source "../components/**/*.{ts,tsx}";

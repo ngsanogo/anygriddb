@@ -13,7 +13,7 @@ import {
 const NAMES = ["localhost", "grid.lan", "127.0.0.1", "::1", "192.168.1.10"];
 
 function authority(names: readonly string[] = NAMES) {
-  const issued = issueAuthority({ commonName: "AnyGridDB test", names });
+  const issued = issueAuthority({ commonName: "TableurDB test", names });
   const cert = new X509Certificate(issued.cert);
   return {
     issued,
@@ -22,7 +22,7 @@ function authority(names: readonly string[] = NAMES) {
       cert: issued.cert,
       key: createPrivateKey(issued.key),
       publicKey: cert.publicKey,
-      commonName: "AnyGridDB test",
+      commonName: "TableurDB test",
     },
   };
 }
@@ -56,11 +56,11 @@ async function handshake(
   return result;
 }
 
-describe("AnyGridDB's authority", () => {
+describe("TableurDB's authority", () => {
   it("issues a constrained authority and a server certificate Node reads", () => {
     const ca = authority();
     expect(ca.cert.ca).toBe(true);
-    expect(ca.cert.subject).toContain("CN=AnyGridDB test");
+    expect(ca.cert.subject).toContain("CN=TableurDB test");
     expect(ca.cert.verify(ca.cert.publicKey)).toBe(true);
 
     const server = issueServer({ names: NAMES, authority: ca.signer });
@@ -88,7 +88,7 @@ describe("AnyGridDB's authority", () => {
       /ERR_TLS_CERT_ALTNAME_INVALID|Hostname/,
     );
     // Even a certificate it signed for another site is refused: the
-    // authority can only vouch for AnyGridDB's names.
+    // authority can only vouch for TableurDB's names.
     const rogue = issueServer({
       names: ["bank.example"],
       authority: ca.signer,

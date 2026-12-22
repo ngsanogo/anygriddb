@@ -3,10 +3,11 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ATTACHMENT_MAX_BYTES_CEILING } from "@anygriddb/core";
+import { ATTACHMENT_MAX_BYTES_CEILING } from "@tableurdb/core";
 import {
   databaseAddress,
   databasePasswordHint,
+  formerSettings,
   isLoopback,
   readEnv,
   readFileSettings,
@@ -17,7 +18,7 @@ import {
 } from "./env.js";
 
 const base = {
-  DATABASE_URL: "postgres://anygriddb:secret@localhost:5432/anygriddb",
+  DATABASE_URL: "postgres://tableurdb:secret@localhost:5432/tableurdb",
   AUTH_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
 };
 
@@ -67,10 +68,10 @@ describe("a setting the start cannot run with", () => {
 });
 
 describe("databaseAddress", () => {
-  const url = "postgres://anygriddb_app@db:5432/grid?sslmode=verify-full";
+  const url = "postgres://tableurdb_app@db:5432/grid?sslmode=verify-full";
 
   it("puts in the address the password its file holds", () => {
-    const dir = mkdtempSync(join(tmpdir(), "anygriddb-role-"));
+    const dir = mkdtempSync(join(tmpdir(), "tableurdb-role-"));
     const path = join(dir, "db_password");
     writeFileSync(path, "p@ss/word:1\n", "utf8");
     const address = new URL(
@@ -78,7 +79,7 @@ describe("databaseAddress", () => {
         "",
     );
     expect(decodeURIComponent(address.password)).toBe("p@ss/word:1");
-    expect(address.username).toBe("anygriddb_app");
+    expect(address.username).toBe("tableurdb_app");
     expect(address.hostname).toBe("db");
     expect(address.searchParams.get("sslmode")).toBe("verify-full");
   });
@@ -127,7 +128,7 @@ describe("databaseAddress", () => {
 
 describe("secretFromEnv", () => {
   it("reads NAME, or NAME_FILE, and refuses both", () => {
-    const dir = mkdtempSync(join(tmpdir(), "anygriddb-secret-"));
+    const dir = mkdtempSync(join(tmpdir(), "tableurdb-secret-"));
     const path = join(dir, "token");
     writeFileSync(path, "from-file-value\n", "utf8");
     expect(secretFromEnv({ TOKEN: "from-env" }, "TOKEN")).toBe("from-env");
@@ -181,9 +182,9 @@ describe("readEnv", () => {
   });
 
   it("reads DATABASE_URL and AUTH_ENCRYPTION_KEY from files", () => {
-    const dir = mkdtempSync(join(tmpdir(), "anygriddb-env-"));
+    const dir = mkdtempSync(join(tmpdir(), "tableurdb-env-"));
     const key = randomBytes(32).toString("base64");
-    const url = "postgres://anygriddb:secret@localhost:5432/anygriddb";
+    const url = "postgres://tableurdb:secret@localhost:5432/tableurdb";
     const keyPath = join(dir, "key");
     const urlPath = join(dir, "url");
     writeFileSync(keyPath, `${key}\n`, "utf8");
@@ -327,7 +328,7 @@ describe("readEnv", () => {
       readEnv({
         ...base,
         NODE_ENV: "production",
-        ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT: "true",
+        TABLEURDB_SOURCES_ALLOW_PLAINTEXT: "true",
       }),
     ).toThrow(/development/);
   });
@@ -343,9 +344,9 @@ function saidBy(address: string): string {
   }
 }
 
-describe("connections AnyGridDB opens", () => {
+describe("connections TableurDB opens", () => {
   it("reaches its PostgreSQL over verified TLS beyond this machine", () => {
-    const remote = "postgres://anygriddb:secret@db:5432/anygriddb";
+    const remote = "postgres://tableurdb:secret@db:5432/tableurdb";
     expect(() => readEnv({ ...base, DATABASE_URL: remote })).toThrow(
       /verified TLS/,
     );
@@ -366,8 +367,8 @@ describe("connections AnyGridDB opens", () => {
       `${remote}?sslmode=require`,
       // The driver checks the name under this one too, read its own way.
       `${remote}?sslmode=verify-ca`,
-      "postgres://anygriddb:secret@127.0.0.1:5432/anygriddb",
-      "postgres://anygriddb@/anygriddb?host=/var/run/postgresql",
+      "postgres://tableurdb:secret@127.0.0.1:5432/tableurdb",
+      "postgres://tableurdb@/tableurdb?host=/var/run/postgresql",
     ]) {
       expect(readEnv({ ...base, DATABASE_URL }).DATABASE_URL).toBe(
         DATABASE_URL,
@@ -377,7 +378,7 @@ describe("connections AnyGridDB opens", () => {
 
   it("says so when a password cuts its PostgreSQL's address short", () => {
     const address = (password: string) =>
-      `postgres://anygriddb:${password}@db:5432/anygriddb?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt`;
+      `postgres://tableurdb:${password}@db:5432/tableurdb?sslmode=verify-full&sslrootcert=/certs/internal-authority.crt`;
     // As typed in `.env`: a `/` (every other password in base64), a `?`
     // or a `#`, wherever it stands, digits before it or nothing at all.
     for (const password of [
@@ -396,7 +397,7 @@ describe("connections AnyGridDB opens", () => {
     }
     // Never a word of the address in what is said.
     expect(saidBy(address("s3cret/part"))).not.toMatch(
-      /s3cret|part|db:5432|anygriddb/,
+      /s3cret|part|db:5432|tableurdb/,
     );
     // Every other character, and the three once percent-encoded.
     for (const password of [
@@ -412,17 +413,17 @@ describe("connections AnyGridDB opens", () => {
     expect(
       readEnv({
         ...base,
-        DATABASE_URL: "postgres://anygriddb:secret@localhost/team@work",
+        DATABASE_URL: "postgres://tableurdb:secret@localhost/team@work",
       }).DATABASE_URL,
-    ).toBe("postgres://anygriddb:secret@localhost/team@work");
+    ).toBe("postgres://tableurdb:secret@localhost/team@work");
   });
 
   it("reads the host after the last @, never a piece of the password", () => {
     // On this machine, the address needs no TLS whatever its password.
-    const local = "postgres://anygriddb:p@s3cret@127.0.0.1:5432/anygriddb";
+    const local = "postgres://tableurdb:p@s3cret@127.0.0.1:5432/tableurdb";
     expect(readEnv({ ...base, DATABASE_URL: local }).DATABASE_URL).toBe(local);
     // Beyond it, the refusal names the host, which is no secret.
-    const said = saidBy("postgres://anygriddb:p@s3cret@db:5432/anygriddb");
+    const said = saidBy("postgres://tableurdb:p@s3cret@db:5432/tableurdb");
     expect(said).toMatch(/^DATABASE_URL reaches db over the network/);
     expect(said).not.toMatch(/s3cret/);
   });
@@ -465,16 +466,16 @@ describe("connections AnyGridDB opens", () => {
       readEnv({
         ...s3,
         S3_SERVER_SIDE_ENCRYPTION: "aws:kms",
-        S3_KMS_KEY_ID: "alias/anygriddb",
+        S3_KMS_KEY_ID: "alias/tableurdb",
       }),
     ).toMatchObject({
       S3_SERVER_SIDE_ENCRYPTION: "aws:kms",
-      S3_KMS_KEY_ID: "alias/anygriddb",
+      S3_KMS_KEY_ID: "alias/tableurdb",
     });
     expect(() => readEnv({ ...s3, S3_SERVER_SIDE_ENCRYPTION: "yes" })).toThrow(
       /S3_SERVER_SIDE_ENCRYPTION/,
     );
-    expect(() => readEnv({ ...s3, S3_KMS_KEY_ID: "alias/anygriddb" })).toThrow(
+    expect(() => readEnv({ ...s3, S3_KMS_KEY_ID: "alias/tableurdb" })).toThrow(
       /S3_KMS_KEY_ID/,
     );
   });
@@ -532,7 +533,7 @@ describe("isLoopback", () => {
     expect(
       readEnv({
         ...base,
-        ANYGRIDDB_TRUSTED_PROXIES: " 127.0.0.1, ::1 ,172.18.0.0/16, fd00::/8",
+        TABLEURDB_TRUSTED_PROXIES: " 127.0.0.1, ::1 ,172.18.0.0/16, fd00::/8",
       }).TRUSTED_PROXIES,
     ).toEqual(["127.0.0.1", "::1", "172.18.0.0/16", "fd00::/8"]);
     for (const refused of [
@@ -543,8 +544,8 @@ describe("isLoopback", () => {
       "10.0.0.0/",
     ]) {
       expect(() =>
-        readEnv({ ...base, ANYGRIDDB_TRUSTED_PROXIES: refused }),
-      ).toThrow(/ANYGRIDDB_TRUSTED_PROXIES/);
+        readEnv({ ...base, TABLEURDB_TRUSTED_PROXIES: refused }),
+      ).toThrow(/TABLEURDB_TRUSTED_PROXIES/);
     }
   });
 
@@ -553,15 +554,55 @@ describe("isLoopback", () => {
     expect(
       readEnv({
         ...base,
-        ANYGRIDDB_PROXY_ALLOW_PLAINTEXT: "true",
-        ANYGRIDDB_TRUSTED_PROXIES: "172.18.0.0/16",
+        TABLEURDB_PROXY_ALLOW_PLAINTEXT: "true",
+        TABLEURDB_TRUSTED_PROXIES: "172.18.0.0/16",
       }).PROXY_ALLOW_PLAINTEXT,
     ).toBe(true);
     expect(() =>
-      readEnv({ ...base, ANYGRIDDB_PROXY_ALLOW_PLAINTEXT: "true" }),
+      readEnv({ ...base, TABLEURDB_PROXY_ALLOW_PLAINTEXT: "true" }),
     ).toThrow(
-      "ANYGRIDDB_PROXY_ALLOW_PLAINTEXT needs ANYGRIDDB_TRUSTED_PROXIES",
+      "TABLEURDB_PROXY_ALLOW_PLAINTEXT needs TABLEURDB_TRUSTED_PROXIES",
     );
+  });
+});
+
+describe("the settings renamed with the product", () => {
+  it("are read under their former name, and each is said", () => {
+    const former = {
+      ...base,
+      ANYGRIDDB_TRUSTED_PROXIES: "172.18.0.0/16",
+      ANYGRIDDB_PROXY_ALLOW_PLAINTEXT: "true",
+      ANYGRIDDB_SOURCES_ALLOWED_HOSTS: "db.example.org",
+    };
+    const env = readEnv(former);
+    expect(env.TRUSTED_PROXIES).toEqual(["172.18.0.0/16"]);
+    expect(env.PROXY_ALLOW_PLAINTEXT).toBe(true);
+    expect(env.SOURCES_ALLOWED_HOSTS).toBe("db.example.org");
+    const said = formerSettings(former);
+    expect(said).toHaveLength(3);
+    expect(said[0]).toContain(
+      "ANYGRIDDB_PROXY_ALLOW_PLAINTEXT is read for TABLEURDB_PROXY_ALLOW_PLAINTEXT",
+    );
+    // The setting's name, never what it holds.
+    expect(said.join()).not.toMatch(/172\.18|example\.org/);
+    // What it is given stays as it is.
+    expect(former).not.toHaveProperty("TABLEURDB_TRUSTED_PROXIES");
+  });
+
+  it("give way to today's name, and say nothing when empty", () => {
+    const both = {
+      ...base,
+      ANYGRIDDB_TRUSTED_PROXIES: "10.0.0.1",
+      TABLEURDB_TRUSTED_PROXIES: "10.0.0.2",
+    };
+    expect(readEnv(both).TRUSTED_PROXIES).toEqual(["10.0.0.2"]);
+    expect(formerSettings(both)).toEqual([
+      expect.stringContaining("ANYGRIDDB_TRUSTED_PROXIES is not read"),
+    ]);
+    // Compose passes the former name empty when nobody sets it.
+    const unset = { ...base, ANYGRIDDB_TRUSTED_PROXIES: "" };
+    expect(readEnv(unset).TRUSTED_PROXIES).toEqual([]);
+    expect(formerSettings(unset)).toEqual([]);
   });
 });
 
@@ -686,7 +727,7 @@ describe("ATTACHMENT_MAX_BYTES", () => {
 });
 
 describe("a secret's file that cannot be read", () => {
-  const missing = join(tmpdir(), `anygriddb-${randomBytes(6).toString("hex")}`);
+  const missing = join(tmpdir(), `tableurdb-${randomBytes(6).toString("hex")}`);
 
   it.each([
     "AUTH_ENCRYPTION_KEY",

@@ -1,5 +1,5 @@
-import { canStackBy, stackField } from "@anygriddb/core";
-import { Checkbox, cn, DragHandle, Loading, SkeletonRows } from "@anygriddb/ui";
+import { canStackBy, stackField } from "@tableurdb/core";
+import { Checkbox, cn, DragHandle, Loading, SkeletonRows } from "@tableurdb/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronsDownUp, ChevronsUpDown, Plus } from "lucide-react";
 import { useEffect, useRef } from "react";
@@ -315,13 +315,13 @@ export function KanbanView(props: ViewProps) {
     props.onPatch({ collapsedStacks: next.size > 0 ? [...next] : null });
   }
   if (!stack) {
-    // A list is there, kept in AnyGridDB beside a client's rows: it
+    // A list is there, kept in TableurDB beside a client's rows: it
     // cannot stack them, and another one added would not either.
     return props.allColumns.some(
       (column) => column.fieldType === "single_select",
     ) ? (
       <ViewSetupPrompt
-        title={t`A field kept in AnyGridDB cannot arrange the rows of a live client table in columns.`}
+        title={t`A field kept in TableurDB cannot arrange the rows of a live client table in columns.`}
         description={t`A kanban needs a single select field that the client's database holds.`}
       />
     ) : (

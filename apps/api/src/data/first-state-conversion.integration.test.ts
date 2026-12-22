@@ -3,7 +3,7 @@
  * other than the shipped one refused every new row. It takes them again,
  * in that state; a table on the shipped circuit starts where it did.
  */
-import { migrateDb } from "@anygriddb/db";
+import { migrateDb } from "@tableurdb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { withAudit } from "./audit-context.js";

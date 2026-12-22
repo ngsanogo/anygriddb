@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { MigrationFailed, UpgradeRefused, type Database } from "@anygriddb/db";
+import { MigrationFailed, UpgradeRefused, type Database } from "@tableurdb/db";
 import { loggedError } from "../logged-error.js";
 import {
   deliverNow,

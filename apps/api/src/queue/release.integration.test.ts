@@ -3,7 +3,7 @@
  * its stop, rather than four hours later (ADR 0170).
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAudit } from "../data/audit-context.js";
@@ -224,7 +224,7 @@ describe("the jobs of a stopped process", () => {
     await expect.poll(heldLocks).toBeGreaterThanOrEqual(1);
     const before = await heldLocks();
     await pool.query(
-      "select pg_terminate_backend(pid) from pg_stat_activity where application_name = 'anygriddb-worker-liveness' and datname = current_database()",
+      "select pg_terminate_backend(pid) from pg_stat_activity where application_name = 'tableurdb-worker-liveness' and datname = current_database()",
     );
     await expect.poll(heldLocks, { timeout: 10_000 }).toBe(before);
     expect(await releaseStoppedWorkers(db)).toEqual({ retried: 0, failed: 0 });

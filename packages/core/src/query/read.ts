@@ -130,7 +130,7 @@ export type ReadSpec = {
   /**
    * The rows after one, in the order a read without sorts gives: a
    * client's after the one this id names, in its key's order (its
-   * content's, for a table without a key); AnyGridDB's after the place
+   * content's, for a table without a key); TableurDB's after the place
    * and number `rowAfter` writes. A table read whole a page at a time
    * misses none of the rows it keeps, whatever rows go meanwhile, where an
    * offset would skip one, and each page is found by the index, where an
@@ -139,7 +139,7 @@ export type ReadSpec = {
    */
   after?: string;
   /**
-   * Each of AnyGridDB's rows says its place, `ag_place`, which `rowAfter`
+   * Each of TableurDB's rows says its place, `ag_place`, which `rowAfter`
    * reads to start the next page: for a whole read, never in an answer.
    */
   place?: boolean;
@@ -507,7 +507,7 @@ function assertBounds(spec: ReadSpec): void {
 }
 
 /**
- * Where AnyGridDB's rows are read from after one, for `ReadSpec.after`:
+ * Where TableurDB's rows are read from after one, for `ReadSpec.after`:
  * its place, then its number, which order a read without sorts.
  */
 export function rowAfter(row: Record<string, unknown>): string {
@@ -524,7 +524,7 @@ function afterClause(
   params: SqlParams,
 ): string {
   const after = spec.after ?? "";
-  // A client's copy is read in AnyGridDB's database, not in the client's
+  // A client's copy is read in TableurDB's database, not in the client's
   // dialect its key is compared in.
   if (
     table.external?.synced ||
@@ -733,7 +733,7 @@ function prepare(
       : {}),
   };
   // What a row's fields share, and the rows a page links to, are
-  // computed once on AnyGridDB's own tables (`OwnValues`, `LinkedRows`).
+  // computed once on TableurDB's own tables (`OwnValues`, `LinkedRows`).
   const layered =
     d.name === "postgres" &&
     !catalog.table.external &&
@@ -763,7 +763,7 @@ function prepare(
     delete ctx.linked;
   }
   const table = catalog.table;
-  // A client's rows keep their order by their key; AnyGridDB's, by the
+  // A client's rows keep their order by their key; TableurDB's, by the
   // place people gave them, then by when they came (`row-order.ts`).
   const stable = table.external
     ? stableOrderSql(table, "r", params)
@@ -891,7 +891,7 @@ function prepare(
     if (spec.rowIds.length === 0 || spec.rowIds.length > MAX_READ_LIMIT) {
       throw new AppError("invalid_limit");
     }
-    // A client table's ids are text, AnyGridDB's are uuids: a text that
+    // A client table's ids are text, TableurDB's are uuids: a text that
     // is not one names none of its rows.
     const wanted = table.external
       ? spec.rowIds
@@ -1201,7 +1201,7 @@ function orderClause(
 }
 
 /**
- * An index that orders AnyGridDB's own rows as a read sorted first by one
+ * An index that orders TableurDB's own rows as a read sorted first by one
  * field does (ADR 0195): that field's value as the read orders by it, in
  * its direction with empty cells last, then the place and the number.
  */
@@ -1217,7 +1217,7 @@ export function firstOrderTerm(order: {
 
 /**
  * The index a read ordered first by `term` can walk in place of sorting
- * the table, or `undefined`: only on AnyGridDB's own tables, and only for
+ * the table, or `undefined`: only on TableurDB's own tables, and only for
  * a field the read orders by its stored value, as the owner's
  * `ag_create_sort_index` indexes it (a text by its lowercase, empty as no
  * value; a number, a date, an instant as they are; a checkbox as 1 or 0).
@@ -1490,7 +1490,7 @@ function projection(
     ["id", `q."id"`],
     ["ag_status", `q."ag_status"`],
     // An exact decimal, as text (a JSON number would round a long one):
-    // `rowAfter` hands it back as it came. AnyGridDB's tables are
+    // `rowAfter` hands it back as it came. TableurDB's tables are
     // PostgreSQL's.
     ...(place
       ? [["ag_place", d.json(`q."ag_order_0"::text`, "text")] as const]
@@ -1514,7 +1514,7 @@ function projection(
     // A JSON number would round through a float in the client: exact
     // numbers travel as decimal text (ADR 0023). A stored one keeps its
     // scale; a computed one reads canonical (14.5), the same everywhere,
-    // as does one AnyGridDB keeps in a side table, whose scale is its own.
+    // as does one TableurDB keeps in a side table, whose scale is its own.
     const value = isExactNumber(ref)
       ? readsCanonically(d, ref)
         ? d.computedText(refSql(name))

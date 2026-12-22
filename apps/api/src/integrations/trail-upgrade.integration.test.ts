@@ -4,7 +4,7 @@
  * upgraded, as early events, and the copy goes on in its chain.
  */
 import { randomBytes } from "node:crypto";
-import { migrateDb } from "@anygriddb/db";
+import { migrateDb } from "@tableurdb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";

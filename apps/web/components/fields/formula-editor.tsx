@@ -15,7 +15,7 @@ import {
   type FormulaRef,
   type FormulaTypeContext,
   type SourceLimit,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   autocompletion,
   closeBrackets,

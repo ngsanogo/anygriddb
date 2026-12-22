@@ -25,7 +25,7 @@ import {
   type ViewConfig,
   visibleFormFields,
   ownValue,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import type { CatalogRows } from "../data/engine.js";
 import { openBaseShare, openShare as openLink } from "../data/open-share.js";

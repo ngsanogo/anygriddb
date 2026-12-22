@@ -122,7 +122,7 @@ describe("batchOf", () => {
     const text = JSON.stringify(first?.batch);
     const line = formatTrailLine(text, "2026-11-24T10:01:00.000Z", "box");
     for (const kept of [
-      { host: "box", appname: "anygriddb", message: text },
+      { host: "box", appname: "tableurdb", message: text },
       { priority: "133", log: line },
       { "@timestamp": "2026-11-24T10:01:00Z", event: { original: line } },
       // A collector that reads the message as JSON itself.
@@ -143,7 +143,7 @@ describe("batchOf", () => {
 
   it("reads no batch in a line that holds none", () => {
     const sign = JSON.stringify({
-      source: "anygriddb",
+      source: "tableurdb",
       action: "login_failure",
     });
     expect(batchOf(sign)).toBeNull();

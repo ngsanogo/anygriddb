@@ -12,9 +12,11 @@ import {
   judge,
   openCount,
   pageOf,
+  projectOf,
   subjectOf,
 } from "./open-issues.mjs";
 
+const PROJECT = projectOf(process.env);
 const SHA = "a".repeat(40);
 const OLDER = "b".repeat(40);
 const CLEAN = { bugs: 0, vulnerabilities: 0, codeSmells: 0 };
@@ -58,11 +60,28 @@ const branches = (sha, status = CLEAN) => ({
   branches: [{ name: "main", isMain: true, status, commit: { sha } }],
 });
 const issue = {
-  component: "ngsanogo_anygriddb:scripts/a.sh",
+  component: `${PROJECT}:scripts/a.sh`,
   line: 3,
   rule: "shell:S7688",
   message: "Use '[['\n::error::instead",
 };
+
+describe("the project asked about", () => {
+  it("is named after the repository the check runs in", () => {
+    assert.equal(
+      projectOf({ GITHUB_REPOSITORY: "tableurdb/tableurdb" }),
+      "tableurdb_tableurdb",
+    );
+    assert.equal(projectOf({ GITHUB_REPOSITORY: "a-b/c.d" }), "a-b_c.d");
+    assert.equal(projectOf({}), "tableurdb_tableurdb");
+  });
+
+  it("is refused when that is no repository", () => {
+    for (const GITHUB_REPOSITORY of ["tableurdb", "a/b/c", "a/b&x=1"]) {
+      assert.throws(() => projectOf({ GITHUB_REPOSITORY }), /not a repository/);
+    }
+  });
+});
 
 describe("no issue open on SonarCloud", () => {
   it("passes a pull request whose commit was analysed and adds none", async () => {
@@ -71,9 +90,7 @@ describe("no issue open on SonarCloud", () => {
     });
     const { passed } = await judge(PULL, tools);
     assert.equal(passed, true);
-    assert.deepEqual(asked, [
-      "project_pull_requests/list?project=ngsanogo_anygriddb",
-    ]);
+    assert.deepEqual(asked, [`project_pull_requests/list?project=${PROJECT}`]);
   });
 
   it("refuses one minor issue, and says where it is", async () => {
@@ -186,7 +203,7 @@ describe("no issue open on SonarCloud", () => {
   it("links the open issues alone, not those already corrected", () => {
     assert.equal(
       pageOf(PULL),
-      "https://sonarcloud.io/project/issues?id=ngsanogo_anygriddb&pullRequest=12&issueStatuses=OPEN%2CCONFIRMED",
+      `https://sonarcloud.io/project/issues?id=${PROJECT}&pullRequest=12&issueStatuses=OPEN%2CCONFIRMED`,
     );
     assert.equal(
       issueLine({ rule: "r", message: "m", component: "p:f" }),

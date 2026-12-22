@@ -3,7 +3,7 @@
  * are written and never returned. A test runs in the request so the
  * screen can show the answer; a real event goes through the queue.
  */
-import { NOTIFY_PROVIDERS, notifyProviderView } from "@anygriddb/core";
+import { NOTIFY_PROVIDERS, notifyProviderView } from "@tableurdb/core";
 import {
   createIntegration,
   deleteIntegration,
@@ -18,7 +18,7 @@ import { clearMetricsBearer } from "../notify/metrics-token.js";
 import { errorStoreChanged } from "../notify/failure-reports.js";
 import { applyTracing, savedTracing } from "../notify/tracing.js";
 import { BUILD } from "../build-info.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { Env } from "../env.js";
 import {
   createIntegrationSchema,

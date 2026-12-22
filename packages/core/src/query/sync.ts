@@ -1,9 +1,9 @@
 /**
- * Synced mode (ADRs 0006, 0034): a client's table copied into AnyGridDB's
+ * Synced mode (ADRs 0006, 0034): a client's table copied into TableurDB's
  * own PostgreSQL, refreshed on a schedule, and read there.
  *
  * The copy holds what the read engine reads: each stored field in the SQL
- * type AnyGridDB gives that field, a link as the key it holds, the key
+ * type TableurDB gives that field, a link as the key it holds, the key
  * columns themselves, and `ag_id`, the id the client's table gives the
  * row, so a row keeps its id whichever way it is read. A refresh loads a
  * new copy beside the current one, compares the two, and swaps them in
@@ -16,7 +16,7 @@ import type { EngineTable } from "./engine";
 import { quoteExternalIdent, type ParameterizedSql } from "./params";
 import { sealedFields } from "./seal";
 
-/** The schema of the copies, in AnyGridDB's database. */
+/** The schema of the copies, in TableurDB's database. */
 export const SYNC_SCHEMA = "ag_sync";
 
 /** Where a copy column's value comes from in a row the read engine read. */
@@ -285,7 +285,7 @@ export function buildCopySwap(
   ];
 }
 
-/** Removes a table's copies, when it leaves synced mode or AnyGridDB. */
+/** Removes a table's copies, when it leaves synced mode or TableurDB. */
 export function buildCopyDrop(tableId: string): ParameterizedSql[] {
   return [
     {

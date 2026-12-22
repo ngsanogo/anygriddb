@@ -1,4 +1,4 @@
-# AnyGridDB sample-database lab (opt-in). Not part of the official product
+# TableurDB sample-database lab (opt-in). Not part of the official product
 # stack. Engines speak TLS with the lab CA in ./certs (scripts/lab/gen-certs.sh).
 # SQL Server is profile `mssql` only; Oracle Free is profile `oracle` only
 # (OPEN_SOURCE_POLICY.md — interoperability images, never the default stack).
@@ -6,7 +6,7 @@
 #   ./scripts/lab/up.sh --mssql --oracle
 #   ./scripts/lab/seed.sh --all
 
-name: anygriddb-lab
+name: tableurdb-lab
 
 services:
   # The key is readable by its owner alone (gen-certs.sh), and a bind mount
@@ -159,7 +159,7 @@ services:
       start_period: 20s
 
   # Oracle Free 23ai (gvenzl): TCP for seed/sqlplus, TCPS via oracle-tls for
-  # AnyGridDB (thin oracledb, ADR 0047). Profile `oracle` only. Starting it
+  # TableurDB (thin oracledb, ADR 0047). Profile `oracle` only. Starting it
   # accepts Oracle's license terms for Oracle Database Free: README.md.
   oracle:
     profiles: ["oracle"]

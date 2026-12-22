@@ -7,7 +7,7 @@ import {
   type FilterGroup,
   filterInputSchema,
   filterKindNote,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 
 /**
  * The filter a request sends as JSON text, read and checked against the

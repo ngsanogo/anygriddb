@@ -33,7 +33,7 @@ describe("buildBatch", () => {
   it("sends what each event is and a fingerprint, never its content", () => {
     const batch = buildBatch([row(1, '["secret value"]')], KEY, 1, null);
     expect(batch).toMatchObject({
-      source: "anygriddb",
+      source: "tableurdb",
       action: "trail_batch",
       batch: 1,
       previous: null,

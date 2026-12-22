@@ -1,4 +1,4 @@
-import { filterGap, type FilterGroup, ownValue } from "@anygriddb/core";
+import { filterGap, type FilterGroup, ownValue } from "@tableurdb/core";
 import {
   Button,
   Loading,
@@ -6,7 +6,7 @@ import {
   SkeletonRows,
   SkeletonText,
   TableScroll,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

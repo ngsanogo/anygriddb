@@ -12,7 +12,7 @@ import {
   migrationNames,
   UpgradeRefused,
   type Database,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
@@ -67,7 +67,7 @@ describe("catalog integrity", () => {
         current_setting('idle_in_transaction_session_timeout')::interval
           = interval '60 seconds' as idle_ok
     `.execute(db);
-    expect(found.rows[0]).toEqual({ app: "anygriddb-api", idleOk: true });
+    expect(found.rows[0]).toEqual({ app: "tableurdb-api", idleOk: true });
   });
 
   it("compiles no statement to machine code, where the server would", async () => {
@@ -411,6 +411,7 @@ const RELEASED = [
   ["0.31.1", "0199"],
   ["0.31.2", "0200"],
   ["0.31.4", "0200"],
+  ["0.32.0", "0200"],
 ] as const;
 
 // An instance is upgraded from any release, not only from the last: the

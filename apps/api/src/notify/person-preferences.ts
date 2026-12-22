@@ -11,8 +11,8 @@ import {
   withRequiredChannels,
   type PersonChannel,
   type PersonEvent,
-} from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { recordAuthEvent } from "../auth/auth-events.js";
 
 const CHANNELS = new Set<PersonChannel>([

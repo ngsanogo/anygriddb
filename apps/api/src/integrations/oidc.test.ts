@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AppError } from "@anygriddb/core";
+import { AppError } from "@tableurdb/core";
 import type { OutboundFetchOptions } from "../outbound/fetch.js";
 import {
   oidcFetch,

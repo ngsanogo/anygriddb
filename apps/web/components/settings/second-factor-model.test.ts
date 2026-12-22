@@ -84,6 +84,6 @@ describe("backupCodesFile", () => {
   it("writes one code per line under the instance and the day", () => {
     expect(
       backupCodesFile(["AAAA", "BBBB"], "grid.example.org", "2026-11-13"),
-    ).toBe("AnyGridDB — grid.example.org\n2026-11-13\n\nAAAA\nBBBB\n");
+    ).toBe("TableurDB — grid.example.org\n2026-11-13\n\nAAAA\nBBBB\n");
   });
 });

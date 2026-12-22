@@ -1005,7 +1005,7 @@ test.describe("a table's rows", () => {
     await reason.getByRole("button", { name: "Cancel" }).click();
     await expect(unsaved).toContainText("What you typed: 26");
     const here = page.url();
-    await page.getByRole("link", { name: "AnyGridDB" }).click();
+    await page.getByRole("link", { name: "TableurDB" }).click();
     await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
     await expect(
       unsaved.getByRole("button", { name: "Give a reason" }),

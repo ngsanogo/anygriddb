@@ -26,7 +26,7 @@ import {
   MAX_WORKBOOK_SHEETS,
   ceilingOf,
   ownValue,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import ExcelJS from "exceljs";
 import { dateText, ShownNumbers } from "./workbook-format.js";
 

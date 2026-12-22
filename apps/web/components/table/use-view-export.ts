@@ -1,4 +1,4 @@
-import type { PageSettings } from "@anygriddb/core";
+import type { PageSettings } from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";

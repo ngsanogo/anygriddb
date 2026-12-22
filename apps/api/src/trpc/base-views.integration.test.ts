@@ -4,7 +4,7 @@
  * no other.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createSession, SESSION_COOKIE } from "../auth/session.js";
 import { createApiToken } from "../auth/tokens.js";

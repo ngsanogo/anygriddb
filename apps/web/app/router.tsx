@@ -4,8 +4,8 @@
  * shape, is a compile error. Pages read their parameters here and hand
  * them to components as props, so components do not depend on the router.
  */
-import { SIGN_ON_REFUSALS } from "@anygriddb/core";
-import { Loading, Skeleton, SkeletonText } from "@anygriddb/ui";
+import { SIGN_ON_REFUSALS } from "@tableurdb/core";
+import { Loading, Skeleton, SkeletonText } from "@tableurdb/ui";
 import {
   createRootRoute,
   createRoute,
@@ -589,7 +589,7 @@ const adminChangesRoute = createRoute({
       [navigate],
     );
     const search = useRememberedSearch(
-      "ag.admin.changes",
+      "tableurdb.admin.changes",
       parseChangesSearch,
       url,
       go,
@@ -619,7 +619,7 @@ const adminSignInsRoute = createRoute({
       [navigate],
     );
     const search = useRememberedSearch(
-      "ag.admin.sign-ins",
+      "tableurdb.admin.sign-ins",
       parseSignInSearch,
       url,
       go,
@@ -649,7 +649,7 @@ const adminLogsRoute = createRoute({
       [navigate],
     );
     const search = useRememberedSearch(
-      "ag.admin.logs",
+      "tableurdb.admin.logs",
       parseLogsSearch,
       url,
       go,

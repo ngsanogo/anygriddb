@@ -1,5 +1,5 @@
-import { AppError, nextRetryDelay, ceilingOf } from "@anygriddb/core";
-import type { Database, DeliveryRow, NewRow } from "@anygriddb/db";
+import { AppError, nextRetryDelay, ceilingOf } from "@tableurdb/core";
+import type { Database, DeliveryRow, NewRow } from "@tableurdb/db";
 import { addJob, TASKS, type SqlExecutor } from "../queue/jobs.js";
 
 /**

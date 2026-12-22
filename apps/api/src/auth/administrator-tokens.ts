@@ -5,8 +5,8 @@
  * while its maker is an active administrator, whose acts are its own.
  */
 import { randomBytes } from "node:crypto";
-import { AppError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { withAudit } from "../data/audit-context.js";
 import { readGateSettings } from "../settings.js";
@@ -14,13 +14,13 @@ import { hashSecret, liveAccess, sqlArray, tokenEnd } from "./delegated.js";
 import { isAdminOf } from "./instance-roles.js";
 
 /**
- * How each kind begins, so that neither is read where the other is asked
- * for, and whether the policy of the day ends those made before it: an
+ * How each kind begins (`former`, before 0.32.0: it opens as long as it
+ * lives), so that neither is read where the other is asked for, and whether the policy of the day ends those made before it: an
  * identity provider's keeps the end it was made with.
  */
 const KINDS = {
-  admin_token: { prefix: "aga_", heldToPolicy: true },
-  scim_token: { prefix: "agscim_", heldToPolicy: false },
+  admin_token: { prefix: "tdba_", former: "aga_", heldToPolicy: true },
+  scim_token: { prefix: "tdbscim_", former: "agscim_", heldToPolicy: false },
 } as const;
 type AdministratorTokenKind = keyof typeof KINDS;
 
@@ -132,10 +132,12 @@ export async function administratorTokenOf(
   authorization: string | undefined,
 ) {
   const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1];
-  const { prefix, heldToPolicy } = KINDS[kind];
+  const { prefix, former, heldToPolicy } = KINDS[kind];
+  if (token === undefined) return null;
+  const begins = [prefix, former].find((start) => token.startsWith(start));
   if (
-    !token?.startsWith(prefix) ||
-    !/^[A-Za-z0-9_-]{43}$/.test(token.slice(prefix.length))
+    begins === undefined ||
+    !/^[A-Za-z0-9_-]{43}$/.test(token.slice(begins.length))
   ) {
     return null;
   }

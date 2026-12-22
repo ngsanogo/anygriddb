@@ -4,12 +4,12 @@
  * the call cannot be turned into an SSRF probe. Off by default.
  */
 import { outboundFetch } from "./outbound/index.js";
-import { AppError, ceilingOf } from "@anygriddb/core";
+import { AppError, ceilingOf } from "@tableurdb/core";
 import { z } from "zod";
 
 /** Hard-coded feed; never take a host from settings or the request. */
 export const RELEASE_FEED_URL =
-  "https://api.github.com/repos/ngsanogo/anygriddb/releases/latest";
+  "https://api.github.com/repos/tableurdb/tableurdb/releases/latest";
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 /** A feed that does not answer in this time counts as unreachable. */
@@ -93,7 +93,7 @@ export async function checkLatestRelease(
     response = await fetchImpl(RELEASE_FEED_URL, {
       headers: {
         Accept: "application/vnd.github+json",
-        "User-Agent": "AnyGridDB-release-check",
+        "User-Agent": "TableurDB-release-check",
         "X-GitHub-Api-Version": "2022-11-28",
       },
       signal: options.signal ?? AbortSignal.timeout(CHECK_TIMEOUT_MS),

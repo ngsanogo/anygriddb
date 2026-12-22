@@ -2,7 +2,7 @@
  * Where a row goes when someone moves it by hand (ADR 0060). The server
  * places it just before or just after another row; these say which.
  */
-import type { RowPlace } from "@anygriddb/core";
+import type { RowPlace } from "@tableurdb/core";
 
 export type { RowPlace };
 

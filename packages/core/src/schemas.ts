@@ -108,7 +108,7 @@ export const createBaseInputSchema = z.object({
     .optional(),
   /**
    * A SQL source whose schema will hold the tables this base creates.
-   * Absent: the tables live in AnyGridDB. A store read from a copy cannot
+   * Absent: the tables live in TableurDB. A store read from a copy cannot
    * be chosen.
    */
   sourceId: z.uuid().optional(),
@@ -357,7 +357,7 @@ export const rowsReadInputSchema = z.object({
   exactTotal: z.boolean().optional(),
 });
 /**
- * A row's id: AnyGridDB's uuid, or a client table's key as text (ADR
+ * A row's id: TableurDB's uuid, or a client table's key as text (ADR
  * 0006). A text that names no row of a table finds none.
  */
 export const rowIdSchema = z
@@ -409,7 +409,7 @@ const rowValuesSchema = z.record(
 );
 
 /**
- * Just before a row of AnyGridDB's own, or just after it, in the table's
+ * Just before a row of TableurDB's own, or just after it, in the table's
  * order (`row-order.ts`).
  */
 const rowPlaceSchema = z.union([
@@ -439,7 +439,7 @@ export const moveRowsInputSchema = z.object({
 });
 
 /**
- * A row's id: AnyGridDB's uuid, or a client table's key as text. `expected`
+ * A row's id: TableurDB's uuid, or a client table's key as text. `expected`
  * holds what the writer saw in the fields it changes: the write is refused
  * when they moved since (ADR 0028, ADR 0103).
  */
@@ -915,9 +915,12 @@ export const WEBHOOK_EVENTS = [
 
 const webhookEventSchema = z.enum(WEBHOOK_EVENTS);
 
-/** Headers a webhook may not set: transport, framing, and our signature. */
+/**
+ * Headers a webhook may not set: transport, framing, and our own, under the
+ * product's former name too, which some still leave under (ADR 0207).
+ */
 const RESERVED_HEADERS =
-  /^(host|content-length|content-type|connection|transfer-encoding|te|upgrade|expect|proxy-.*|webhook-(id|timestamp|signature)|x-anygrid(db)?-.*)$/i;
+  /^(host|content-length|content-type|connection|transfer-encoding|te|upgrade|expect|proxy-.*|webhook-(id|timestamp|signature)|x-(tableurdb|anygrid(db)?)-.*)$/i;
 
 function isAllowedWebhookHeader(name: string): boolean {
   return /^[A-Za-z0-9-]{1,64}$/.test(name) && !RESERVED_HEADERS.test(name);

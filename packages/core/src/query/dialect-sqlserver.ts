@@ -268,7 +268,7 @@ const DATE = `${D}${D}${D}${D}-${D}${D}-${D}${D}`;
 const CLOCK = `${DATE}[T ]${D}${D}:${D}${D}`;
 
 /**
- * Text read as an instant by AnyGridDB's ISO 8601 grammar (ADR 0005),
+ * Text read as an instant by TableurDB's ISO 8601 grammar (ADR 0005),
  * without regular expressions: LIKE finds how long the date and time are
  * (h.n), the rest must be a zone, and TRY_CONVERT checks the day exists.
  */
@@ -285,7 +285,7 @@ function isoInstant(text: string, tz: string): string {
   return `(select case when h.n < 0 or c.t is null then null when datalength(z.z) = 0 then cast((c.t at time zone ${tz}) at time zone 'UTC' as datetime2(7)) when z.z = 'Z' then c.t when ${zoned} and ${hours} <= 23 and ${minutes} <= 59 then dateadd(minute, -${offset}, c.t) end from (values (trim(${text}) collate ${BIN})) p(v) cross apply (values (${head})) h(n) cross apply (values (ltrim(substring(${v}, h.n + 1, 4000)))) z(z) cross apply (values (${local})) c(t))`;
 }
 
-/** .NET format strings of AnyGridDB's date tokens, in English. */
+/** .NET format strings of TableurDB's date tokens, in English. */
 const FORMAT_TOKENS: Array<[string, string]> = [
   ["YYYY", "yyyy"],
   ["YY", "yy"],

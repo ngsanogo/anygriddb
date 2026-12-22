@@ -1,4 +1,4 @@
-import type { SignOnRefusal } from "@anygriddb/core";
+import type { SignOnRefusal } from "@tableurdb/core";
 import {
   Button,
   Input,
@@ -7,7 +7,7 @@ import {
   notice,
   Skeleton,
   textLink,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Mail } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -109,7 +109,7 @@ export function AuthPage({
   mode: "login" | "signup";
   /** The `next` search parameter, unchecked. */
   next?: string;
-  /** Back from single sign-on, with AnyGridDB's own second step to do. */
+  /** Back from single sign-on, with TableurDB's own second step to do. */
   secondStep?: boolean;
   /** Back from single sign-on refused, and why. */
   refused?: SignOnRefusal;
@@ -643,7 +643,7 @@ export function AuthPage({
                     id="install-token-help"
                     className="text-xs text-muted-foreground"
                   >
-                    {t`This first account will administer the instance. Whoever runs it asks for the token where it runs, with the command anygriddb install-token: it works once, for an hour.`}
+                    {t`This first account will administer the instance. Whoever runs it asks for the token where it runs, with the command tableurdb install-token: it works once, for an hour.`}
                   </p>
                 </>
               ) : null}

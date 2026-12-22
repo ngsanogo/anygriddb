@@ -1,5 +1,5 @@
 /**
- * The order of AnyGridDB's own rows (ADR 0060). Each row has a place,
+ * The order of TableurDB's own rows (ADR 0060). Each row has a place,
  * `ag_position`, apart from its sequence number, which never changes:
  * rows are read by place, then by sequence. A new row takes the next value
  * of `ag_row_position`, one sequence for every table, so it comes after

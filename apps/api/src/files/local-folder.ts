@@ -11,16 +11,20 @@ const OWNER = `${String(process.pid)}.${randomBytes(4).toString("hex")}`;
 
 type Purpose = "upload" | "import" | "export" | "snapshot" | "parse";
 
-/** A folder made by a process, by its purpose and its process's mark. */
+/**
+ * A folder made by a process, by its purpose and its process's mark. Under
+ * the product's former name too: what a version before 0.32.0 left behind.
+ */
 const MARKED =
-  /^anygriddb-(?:upload|import|export|snapshot|parse)-(\d+)\.([0-9a-f]{8})-/;
+  /^(?:tableurdb|anygriddb)-(?:upload|import|export|snapshot|parse)-(\d+)\.([0-9a-f]{8})-/;
 
 /** One made by a version that did not mark them, whose process is gone. */
-const UNMARKED = /^anygriddb-(?:upload|import|export|snapshot|parse)-/;
+const UNMARKED =
+  /^(?:tableurdb|anygriddb)-(?:upload|import|export|snapshot|parse)-/;
 
 /** Where a folder for `purpose` is made: the prefix `mkdtemp` completes. */
 export function folderPrefix(purpose: Purpose): string {
-  return join(tmpdir(), `anygriddb-${purpose}-${OWNER}-`);
+  return join(tmpdir(), `tableurdb-${purpose}-${OWNER}-`);
 }
 
 /**

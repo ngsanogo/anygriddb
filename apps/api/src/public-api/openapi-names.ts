@@ -1,4 +1,4 @@
-import { pascalName } from "@anygriddb/core";
+import { pascalName } from "@tableurdb/core";
 
 /**
  * What each table is called in the document: the start of its schemas' and

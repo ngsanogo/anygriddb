@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SourceInput } from "@anygriddb/core";
+import type { SourceInput } from "@tableurdb/core";
 import { replicaConnectionOf } from "./sources.js";
 
 const primary: SourceInput = {

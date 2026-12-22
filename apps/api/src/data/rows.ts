@@ -48,7 +48,7 @@ import {
   type FilterGroup,
   ownValue,
   rowHidden,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { type RawBuilder, sql } from "kysely";
 import { reachersOf } from "./attributions.js";
 import {
@@ -56,7 +56,7 @@ import {
   runStatement,
   type Database,
   type StatementStream,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import { noteExactTotal } from "../observability.js";
 import { rowsBytes, rowsWithin, type ReadBudget } from "../read-budget.js";
 import {
@@ -157,7 +157,7 @@ export function safeTimeZone(value: string | undefined): string {
 
 /**
  * Runs read statements in one transaction with a statement timeout: in
- * AnyGridDB's database, or in the client's for an external table, which
+ * TableurDB's database, or in the client's for an external table, which
  * its source's pool reads read-only.
  */
 export async function readTransaction<T>(
@@ -165,12 +165,12 @@ export async function readTransaction<T>(
   engine: EngineCatalog,
   body: (
     run: (statement: ParameterizedSql) => Promise<Record<string, unknown>[]>,
-    /** On AnyGridDB's own database, where a read can stop part way. */
+    /** On TableurDB's own database, where a read can stop part way. */
     stream?: StatementStream,
   ) => Promise<T>,
 ): Promise<T> {
   const external = engine.table.external;
-  // A synced table's copy is in AnyGridDB's database (ADR 0034).
+  // A synced table's copy is in TableurDB's database (ADR 0034).
   if (external && !external.synced) {
     return sourcePools().read(external.sourceId, body, {
       primary: engine.primary === true,
@@ -228,7 +228,7 @@ function chunkFor(page: Parameters<typeof readsComputedText>[0]): number {
 }
 
 /**
- * A page under what the request may hold (ADR 0110). On AnyGridDB's own
+ * A page under what the request may hold (ADR 0110). On TableurDB's own
  * database it is read a few rows at a time, and the rows past the limit
  * never reach memory. A client's database answers whole: its rows are
  * counted once read, before anything is built from them.
@@ -311,7 +311,7 @@ function parseEstimate(
 }
 
 /**
- * A native AnyGridDB table's row count from PostgreSQL's statistics:
+ * A native TableurDB table's row count from PostgreSQL's statistics:
  * cheap once the table has been analyzed. Null when the relation is
  * missing from the catalog (should not happen for a live table).
  */
@@ -353,7 +353,7 @@ async function estimateRows(
 }
 
 /**
- * Runs `body`'s reads in one snapshot of AnyGridDB's database, so a row
+ * Runs `body`'s reads in one snapshot of TableurDB's database, so a row
  * written meanwhile is in all of them or none, or in the transaction it is
  * already in. A client's live rows are read where they live, one statement
  * after another.
@@ -549,7 +549,7 @@ function isStatementTimeout(error: unknown): boolean {
 }
 
 /**
- * Fields AnyGridDB keeps for a client's rows in its own database (ADR
+ * Fields TableurDB keeps for a client's rows in its own database (ADR
  * 0046), merged into a page read from the client. Only the fields the read
  * asked for, and never one the reader may not see.
  */
@@ -1093,7 +1093,7 @@ export async function assertRowsStayInRule(
   }
 }
 
-/** The same in a write to AnyGridDB's own table, read as a read is, in UTC. */
+/** The same in a write to TableurDB's own table, read as a read is, in UTC. */
 export async function assertOwnRowsStayInRule(
   tx: AuditTx,
   engine: EngineCatalog,
@@ -2526,9 +2526,9 @@ export async function readAudit(
 /**
  * Each row's last signature, whatever state its circuit names, while the
  * row still holds the values it signed: a change since, of a value or a
- * link, leaves it to the row's history. On AnyGridDB's own rows a change
+ * link, leaves it to the row's history. On TableurDB's own rows a change
  * is an update in the trail written after the step that signed, by its
- * write order where both have one; on a client's, a write AnyGridDB
+ * write order where both have one; on a client's, a write TableurDB
  * applied there since (a change made outside is the seal's to tell).
  */
 export async function attachSignatures(
@@ -2549,7 +2549,7 @@ export async function attachSignatures(
   const ids = rows.map((row) => row.id);
   if (ids.length === 0) return [];
   const tableId = table.id;
-  // A signature's record is text, a client's key; a row of AnyGridDB's is
+  // A signature's record is text, a client's key; a row of TableurDB's is
   // named by its uuid on the trail.
   const changedSince = table.external
     ? sql<boolean>`exists (

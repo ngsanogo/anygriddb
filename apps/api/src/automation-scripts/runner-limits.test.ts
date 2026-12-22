@@ -4,7 +4,7 @@
  * catalogue's.
  */
 import { readFileSync } from "node:fs";
-import { ceilingOf, type LimitId } from "@anygriddb/core";
+import { ceilingOf, type LimitId } from "@tableurdb/core";
 import { describe, expect, it } from "vitest";
 
 const source = readFileSync(new URL("./runner.ts", import.meta.url), "utf8");

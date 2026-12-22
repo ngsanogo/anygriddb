@@ -9,8 +9,8 @@ import {
   buildInsert,
   type CircuitDefinition,
   definitionOf,
-} from "@anygriddb/core";
-import { grantRuntimeRole, type Database } from "@anygriddb/db";
+} from "@tableurdb/core";
+import { grantRuntimeRole, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

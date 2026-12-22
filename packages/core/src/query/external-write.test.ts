@@ -493,7 +493,7 @@ describe("external statements", () => {
     });
   });
 
-  it("refuses a write of more than 500 fields, an update that sets none, and a table of AnyGridDB's own", () => {
+  it("refuses a write of more than 500 fields, an update that sets none, and a table of TableurDB's own", () => {
     const name = column("name", "text", "text");
     const lines = table("postgres", ["id"], [id, name]);
     const values = (count: number) =>
@@ -544,7 +544,7 @@ describe("external statements", () => {
     });
   });
 
-  it("marks AnyGridDB's writes where SQL Server's Change Tracking watches the table", () => {
+  it("marks TableurDB's writes where SQL Server's Change Tracking watches the table", () => {
     const label = column("label", "text", "nvarchar(20)");
     const watched = table("sqlserver", ["id"], [id, label]);
     const tracked = table("sqlserver", ["id"], [id, label], true);
@@ -662,7 +662,7 @@ describe("a value written in its client column's type", () => {
     }
   });
 
-  it("refuses to write a field its client's table computes or AnyGridDB keeps, naming it", () => {
+  it("refuses to write a field its client's table computes or TableurDB keeps, naming it", () => {
     for (const fieldType of [
       "duration",
       "multi_select",

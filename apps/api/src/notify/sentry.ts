@@ -3,7 +3,7 @@
  * process as its log keeps it, which is never its message nor a value.
  */
 import { randomUUID } from "node:crypto";
-import { AppError, sentrySecretsSchema } from "@anygriddb/core";
+import { AppError, sentrySecretsSchema } from "@tableurdb/core";
 import { BUILD } from "../build-info.js";
 import type { ProcessLogFailure, ProcessLogLine } from "../process-log.js";
 import type {
@@ -68,8 +68,8 @@ export function sentryRequest(
   const payload = {
     event_id: id,
     platform: "node",
-    release: `anygriddb@${BUILD.version}`,
-    sdk: { name: "anygriddb", version: BUILD.version },
+    release: `tableurdb@${BUILD.version}`,
+    sdk: { name: "tableurdb", version: BUILD.version },
     ...event,
   };
   return {
@@ -77,7 +77,7 @@ export function sentryRequest(
     method: "POST",
     headers: {
       "content-type": "application/x-sentry-envelope",
-      "x-sentry-auth": `Sentry sentry_version=7, sentry_client=anygriddb/${BUILD.version}, sentry_key=${target.key}`,
+      "x-sentry-auth": `Sentry sentry_version=7, sentry_client=tableurdb/${BUILD.version}, sentry_key=${target.key}`,
     },
     body: [
       { event_id: id, sent_at: new Date().toISOString() },
@@ -205,7 +205,7 @@ export function sendSentry(input: {
     {
       timestamp: input.event.at,
       level: "info",
-      logentry: { formatted: "Test sent from AnyGridDB's administration" },
+      logentry: { formatted: "Test sent from TableurDB's administration" },
     },
     input.event.id,
   );

@@ -1,5 +1,5 @@
-import { AppError, filterInputSchema } from "@anygriddb/core";
-import { createDb, DatabaseUnreachable } from "@anygriddb/db";
+import { AppError, filterInputSchema } from "@tableurdb/core";
+import { createDb, DatabaseUnreachable } from "@tableurdb/db";
 import { randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";

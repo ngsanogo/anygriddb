@@ -4,7 +4,7 @@
  * follows it to its new id; what names a row of a table with a key stays.
  */
 import { createHash } from "node:crypto";
-import { migrateDb } from "@anygriddb/db";
+import { migrateDb } from "@tableurdb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { withAudit } from "./audit-context.js";

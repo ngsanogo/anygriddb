@@ -8,14 +8,14 @@ import {
   SkeletonSections,
   SkeletonText,
   Textarea,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import {
   LOCALES,
   LOCALE_ENDONYMS,
   type InstanceSettings,
   type InstanceSettingsPatch,
   type Locale,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { inTurn, withChoice } from "../../lib/in-turn";

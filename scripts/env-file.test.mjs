@@ -57,8 +57,8 @@ describe("env-file.sh", { skip }, () => {
       ],
       [
         "ANGLES",
-        "AnyGridDB <grid@example.test>",
-        "AnyGridDB <grid@example.test>",
+        "TableurDB <grid@example.test>",
+        "TableurDB <grid@example.test>",
       ],
       ["AMP", "a@example.test&b", "a@example.test&b"],
       ["PARENS", "grid(prod)", "grid(prod)"],

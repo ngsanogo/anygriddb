@@ -104,7 +104,7 @@ export interface SqlDialect {
   orderTerm(sql: string, direction: SortDirection): string;
   /** Position of `sql` in a list of option names, else null. */
   optionPosition(sql: string, list: string): string;
-  /** A sortable text: AnyGridDB folds case; MySQL follows the column's collation. */
+  /** A sortable text: TableurDB folds case; MySQL follows the column's collation. */
   sortText(sql: string): string;
   /** A row count that matches a condition, as an aggregate. */
   countWhere(condition: string): string;
@@ -297,7 +297,7 @@ export interface SqlDialect {
   stddevPop(sql: string): string;
   /** The population variance. */
   variancePop(sql: string): string;
-  /* Formulas (ADR 0005): AnyGridDB's semantics, reproduced exactly. */
+  /* Formulas (ADR 0005): TableurDB's semantics, reproduced exactly. */
   /** A bound decimal literal: exact, at its own scale where it matters. */
   numberLiteral(placeholder: string, value: string): string;
   /** A computed number as canonical text: `14.50` reads `14.5`. */
@@ -663,7 +663,7 @@ function firstPostgresRead(
   physical: PhysicalColumn,
 ): string {
   if (!isWritableType(fieldType)) return ref;
-  // A document is read as its text, as a table of AnyGridDB's own is.
+  // A document is read as its text, as a table of TableurDB's own is.
   if (holdsOf(fieldType) === "document") return `(${ref})::text`;
   const wanted = physicalSqlType(fieldType);
   const stored = typeName(physical.type);
@@ -1083,7 +1083,7 @@ const MYSQL_NUMERIC_TEXT = `'(?-i)^[[:space:]]*[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)
 const ISO_DATETIME = `'^(\\d{4})-(\\d{2})-(\\d{2})(?:[T ](\\d{2}):(\\d{2})(?::(\\d{2})(\\.\\d{1,6})?)?)?\\s*(Z|([+-])(\\d{2})(?::?(\\d{2}))?)?$'`;
 
 /**
- * Text read as an instant (ADR 0005), by AnyGridDB's grammar: ISO 8601, a
+ * Text read as an instant (ADR 0005), by TableurDB's grammar: ISO 8601, a
  * date, then optionally a time and a zone (`Z`, `±HH`, `±HH:MM`,
  * `±HHMM`). Text without a zone is in the zone `tz`. Anything else, a day
  * that does not exist included, is blank. Every cast reads digits the

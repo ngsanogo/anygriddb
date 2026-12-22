@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { AriaLocaleProvider, UiTextProvider } from "@anygriddb/ui";
+import { AriaLocaleProvider, UiTextProvider } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { toast, Toaster } from "sonner";
 import { useInstanceIdentity } from "../components/brand/instance-mark";

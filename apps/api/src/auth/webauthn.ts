@@ -6,12 +6,12 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import type { Env } from "../env.js";
 import { factorMethods } from "./access.js";
 import { recordAuthEvent } from "./auth-events.js";
 import { relyingParty } from "./relying-party.js";
-import { AppError, ceilingOf } from "@anygriddb/core";
+import { AppError, ceilingOf } from "@tableurdb/core";
 
 const CEREMONY_TTL_MS = ceilingOf("protocol.passkey_ms");
 
@@ -84,7 +84,7 @@ export async function beginRegistration(
     .where("userId", "=", user.id)
     .execute();
   const options = await generateRegistrationOptions({
-    rpName: "AnyGridDB",
+    rpName: "TableurDB",
     rpID: party.rpID,
     userName: user.displayName,
     userDisplayName: user.displayName,

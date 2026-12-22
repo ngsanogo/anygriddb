@@ -6,7 +6,7 @@ import {
   Loading,
   SkeletonRows,
   textLink,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";

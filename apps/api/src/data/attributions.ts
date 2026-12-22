@@ -18,8 +18,8 @@ import {
   throughViews,
   viewFilter,
   type ViewReach,
-} from "@anygriddb/core";
-import type { Database, ViewType } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, ViewType } from "@tableurdb/db";
 import { sql, type ExpressionBuilder } from "kysely";
 import { liveView } from "./live.js";
 import { bindingsFrom, MADE_COLUMNS } from "./made-roles.js";

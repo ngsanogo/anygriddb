@@ -11,13 +11,13 @@ import {
   buildDropConversionGuard,
   buildRenameOption,
   convertColumnJobInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   runStatement,
   statementsWithin,
   type Database,
   type JobRow,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import { sql } from "kysely";
 import { runRows, withAudit } from "./audit-context.js";
 import {

@@ -1,5 +1,5 @@
-import { NAME_CHARS } from "@anygriddb/core";
-import { Button, Select, Tooltip } from "@anygriddb/ui";
+import { NAME_CHARS } from "@tableurdb/core";
+import { Button, Select, Tooltip } from "@tableurdb/ui";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";

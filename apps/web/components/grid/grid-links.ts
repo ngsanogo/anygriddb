@@ -1,4 +1,4 @@
-import { MAX_LINKS_WRITTEN } from "@anygriddb/core";
+import { MAX_LINKS_WRITTEN } from "@tableurdb/core";
 import { isLinkArray, type LinkValue } from "../../lib/format";
 import type { CatalogColumn, RowItem } from "../../lib/types";
 import type { CopiedCell } from "./copy-buffer";

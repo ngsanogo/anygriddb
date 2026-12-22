@@ -50,7 +50,7 @@ case " $* " in
   *" volume inspect "*) exit 0 ;;
   *"select rolname"*) echo postgres; exit 0 ;;
   *" psql "*" -U postgres "*) cat >"$FAKE_SQL"; exit 0 ;;
-  *" pg_dump -U anygriddb_backup "*) echo dump; exit 0 ;;
+  *" pg_dump -U tableurdb_backup "*) echo dump; exit 0 ;;
   *" pg_dump "*) echo "not the backup's role" >&2; exit 1 ;;
   *" run "*)
     while [ "$1" != "docker.io/library/postgres:18" ]; do shift; done
@@ -166,11 +166,11 @@ describe("backup.sh", () => {
   it("dumps with a role that reads everything and is no superuser", async () => {
     const done = await run(0);
     assert.equal(done.code, 0, done.stderr);
-    assert.match(done.sql, /ALTER ROLE anygriddb_backup LOGIN/);
+    assert.match(done.sql, /ALTER ROLE tableurdb_backup LOGIN/);
     assert.match(done.sql, /BYPASSRLS\s+NOSUPERUSER/);
     // The one it has is the backup service's: it would lose its sign-in.
     assert.doesNotMatch(done.sql, /PASSWORD/);
-    assert.match(done.sql, /GRANT pg_read_all_data TO anygriddb_backup/);
+    assert.match(done.sql, /GRANT pg_read_all_data TO tableurdb_backup/);
     // As psql reads it: a backslash, not two.
     assert.match(done.sql, /^SELECT .* AS absent \\gset$/m);
   });

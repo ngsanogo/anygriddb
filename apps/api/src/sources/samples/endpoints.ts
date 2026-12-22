@@ -4,7 +4,7 @@
  */
 import type { SampleEndpoint, SampleEngine } from "./types.js";
 
-const READER = "anygriddb";
+const READER = "tableurdb";
 
 /** The lab's one password: root, sa, system, and the reader account share it. */
 export const LAB_PASSWORD = process.env.LAB_PASSWORD ?? "Lab!Admin-2026";
@@ -52,7 +52,7 @@ export function sampleEndpoints(
       dvdDatabase: "pagila",
       dvdSchema: "public",
       adventureWorksDatabase: null,
-      sideSchema: "anygriddb_side",
+      sideSchema: "tableurdb_side",
     },
     mysqlLike("mysql"),
     mysqlLike("mariadb"),
@@ -69,7 +69,7 @@ export function sampleEndpoints(
       adventureWorksDatabase: options.adventureWorks
         ? "AdventureWorks2022"
         : null,
-      sideSchema: "anygriddb_side",
+      sideSchema: "tableurdb_side",
     },
     {
       ...account,
@@ -83,7 +83,7 @@ export function sampleEndpoints(
       dvdSchema: null,
       adventureWorksDatabase: null,
       // Side tables live in the reader's own schema (ADR 0047).
-      sideSchema: "ANYGRIDDB",
+      sideSchema: "TABLEURDB",
     },
   ];
 }

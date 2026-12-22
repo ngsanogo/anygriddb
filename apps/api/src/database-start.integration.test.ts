@@ -4,7 +4,7 @@ import {
   DatabaseUnreachable,
   grantRuntimeRole,
   migrateDb,
-} from "@anygriddb/db";
+} from "@tableurdb/db";
 import { sql } from "kysely";
 import pg from "pg";
 import { randomBytes } from "node:crypto";
@@ -92,7 +92,7 @@ describe("what a process checks of its database at the start", () => {
         DatabaseNotPrepared,
       );
       await expect(assertPrepared(application)).rejects.toThrow(
-        /anygriddb database prepare/,
+        /tableurdb database prepare/,
       );
     } finally {
       await owner.query(

@@ -3,7 +3,7 @@
  * as 0.14 kept it, takes a smallest value of 0, and the old key goes from
  * every field that held it, a trashed one included; nothing else changes.
  */
-import { migrateDb } from "@anygriddb/db";
+import { migrateDb } from "@tableurdb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import {

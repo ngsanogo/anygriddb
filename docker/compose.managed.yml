@@ -1,10 +1,10 @@
-# AnyGridDB on a PostgreSQL of your own: a managed service, or a server
+# TableurDB on a PostgreSQL of your own: a managed service, or a server
 # you run elsewhere (docs/operations.md). No PostgreSQL in this stack.
 #
 # Its address must verify the server's certificate, as every connection
-# AnyGridDB opens does (ADR 0030). In docker/.env:
+# TableurDB opens does (ADR 0030). In docker/.env:
 #
-#   DATABASE_URL=postgres://anygriddb@pg.example.net:5432/anygriddb?sslmode=verify-full
+#   DATABASE_URL=postgres://tableurdb@pg.example.net:5432/tableurdb?sslmode=verify-full
 #   DATABASE_PASSWORD='…'
 #
 # The password apart may hold any character; written in the address, a
@@ -20,7 +20,7 @@
 #   COMPOSE_FILE=compose.managed.yml
 #   COMPOSE_FILE=compose.managed.yml:compose.proxy.yml
 
-name: anygriddb
+name: tableurdb
 
 # A process that crashes leaves no copy of its memory on the host, where the
 # system may keep one: it holds the instance's keys and what it was reading.
@@ -33,16 +33,52 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "3"
 
+x-tableurdb-image: &tableurdb-image
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile
+    args:
+      TABLEURDB_VERSION: ${TABLEURDB_VERSION:-}
+      TABLEURDB_COMMIT: ${TABLEURDB_COMMIT:-}
+      TABLEURDB_CREATED: ${TABLEURDB_CREATED:-}
+  image: tableurdb:local
+
 services:
+  # One-shot, before the application. The settings of an instance made under
+  # the product's former name, in front of volumes that hold nothing: its
+  # files and its authority are in others, and it stops to say which.
+  former-name-check:
+    <<: *tableurdb-image
+    restart: "no"
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    ulimits: *no-core-file
+    read_only: true
+    cap_drop:
+      - ALL
+    logging: *default-logging
+    healthcheck:
+      disable: true
+    environment:
+      STACK: ${COMPOSE_PROJECT_NAME:-tableurdb}
+      FORMER_SETTINGS: ${ANYGRIDDB_SOURCES_ALLOWED_HOSTS-none}
+    command:
+      - sh
+      - -c
+      - |
+        if [ "$$FORMER_SETTINGS" != none ] && [ "$$STACK" = tableurdb ] && [ -z "$$(ls -A /data/tls)" ] && [ -z "$$(ls -A /data/files)" ]; then
+          echo "These settings are from before 0.32.0, when TableurDB was named AnyGridDB, and this stack holds no file: yours are untouched, in the volumes of the stack anygriddb." >&2
+          echo "Run scripts/from-anygriddb.sh once, then start again (docs/operations.md, From AnyGridDB)." >&2
+          echo "For a new instance with these settings, name TABLEURDB_SOURCES_ALLOWED_HOSTS in .env in place of ANYGRIDDB_SOURCES_ALLOWED_HOSTS." >&2
+          exit 1
+        fi
+    volumes:
+      - files_data:/data/files:ro
+      - tls_data:/data/tls:ro
+
   app:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-      args:
-        ANYGRIDDB_VERSION: ${ANYGRIDDB_VERSION:-}
-        ANYGRIDDB_COMMIT: ${ANYGRIDDB_COMMIT:-}
-        ANYGRIDDB_CREATED: ${ANYGRIDDB_CREATED:-}
-    image: anygriddb:local
+    <<: *tableurdb-image
     restart: unless-stopped
     # A stop lets the process end what it runs: it gives itself twenty
     # seconds, and the ten Docker gives by default would kill it first.
@@ -71,6 +107,10 @@ services:
       TLS_CERT_FILE: ${TLS_CERT_FILE:-}
       TLS_KEY_FILE: ${TLS_KEY_FILE:-}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      TABLEURDB_TRUSTED_PROXIES: ${TABLEURDB_TRUSTED_PROXIES:-}
+      TABLEURDB_PROXY_ALLOW_PLAINTEXT: ${TABLEURDB_PROXY_ALLOW_PLAINTEXT:-}
+      TABLEURDB_SOURCES_ALLOWED_HOSTS: ${TABLEURDB_SOURCES_ALLOWED_HOSTS:-}
+      # Their names before 0.32.0, still read by this version (ADR 0222).
       ANYGRIDDB_TRUSTED_PROXIES: ${ANYGRIDDB_TRUSTED_PROXIES:-}
       ANYGRIDDB_PROXY_ALLOW_PLAINTEXT: ${ANYGRIDDB_PROXY_ALLOW_PLAINTEXT:-}
       ANYGRIDDB_SOURCES_ALLOWED_HOSTS: ${ANYGRIDDB_SOURCES_ALLOWED_HOSTS:-}
@@ -125,8 +165,11 @@ services:
       - /scratch
     ports:
       - "3000:4000"
+    depends_on:
+      former-name-check:
+        condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "anygriddb", "health"]
+      test: ["CMD", "tableurdb", "health"]
       interval: 10s
       timeout: 5s
       retries: 10

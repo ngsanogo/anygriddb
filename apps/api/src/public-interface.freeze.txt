@@ -1042,50 +1042,50 @@ collector body.method
 collector body.detail
 collector body.ip
 collector body.occurredAt
-command anygriddb storage migrate
-command anygriddb storage migrate --from <disk|s3>
-command anygriddb storage migrate --to <disk|s3>
-command anygriddb storage migrate [--dry-run]
-command anygriddb storage migrate [--concurrency <n>]
-command anygriddb storage sweep
-command anygriddb storage sweep [--dry-run]
-command anygriddb storage sweep [--force]
-command anygriddb health
-command anygriddb version
-command anygriddb version [--json]
-command anygriddb settings check
-command anygriddb database prepare
-command anygriddb database prepare [--role <name>]
-command anygriddb database indexes
-command anygriddb trail verify
-command anygriddb tls services
-command anygriddb tls services --out <dir>
-command anygriddb tls services [--postgres <name[:uid:gid]>]
-command anygriddb tls services [--service <name[:uid:gid]>]
-command anygriddb tls services [--application <name:uid:gid>]
-command anygriddb tls reset
-command anygriddb tls reset --yes
-command anygriddb keys new
-command anygriddb keys new [--id <id>]
-command anygriddb keys status
-command anygriddb keys rotate
-command anygriddb install-token
-command anygriddb admin recover
-command anygriddb admin recover --email <address>
-command anygriddb admin recover [--create <name>]
-command anygriddb admin recover [--clear-factors]
-command anygriddb admin recover [--any-address]
-command anygriddb trash recover-links
-command anygriddb trash recover-links [--dry-run]
-command anygriddb backups record
-command anygriddb backups record --name <name>
-command anygriddb backups record --started <time>
-command anygriddb backups record [--failed]
-command anygriddb backups record [--bytes <n>]
-command anygriddb backups record [--encrypted]
-command anygriddb backups serve
-command anygriddb scripts check
-command anygriddb demo
+command tableurdb storage migrate
+command tableurdb storage migrate --from <disk|s3>
+command tableurdb storage migrate --to <disk|s3>
+command tableurdb storage migrate [--dry-run]
+command tableurdb storage migrate [--concurrency <n>]
+command tableurdb storage sweep
+command tableurdb storage sweep [--dry-run]
+command tableurdb storage sweep [--force]
+command tableurdb health
+command tableurdb version
+command tableurdb version [--json]
+command tableurdb settings check
+command tableurdb database prepare
+command tableurdb database prepare [--role <name>]
+command tableurdb database indexes
+command tableurdb trail verify
+command tableurdb tls services
+command tableurdb tls services --out <dir>
+command tableurdb tls services [--postgres <name[:uid:gid]>]
+command tableurdb tls services [--service <name[:uid:gid]>]
+command tableurdb tls services [--application <name:uid:gid>]
+command tableurdb tls reset
+command tableurdb tls reset --yes
+command tableurdb keys new
+command tableurdb keys new [--id <id>]
+command tableurdb keys status
+command tableurdb keys rotate
+command tableurdb install-token
+command tableurdb admin recover
+command tableurdb admin recover --email <address>
+command tableurdb admin recover [--create <name>]
+command tableurdb admin recover [--clear-factors]
+command tableurdb admin recover [--any-address]
+command tableurdb trash recover-links
+command tableurdb trash recover-links [--dry-run]
+command tableurdb backups record
+command tableurdb backups record --name <name>
+command tableurdb backups record --started <time>
+command tableurdb backups record [--failed]
+command tableurdb backups record [--bytes <n>]
+command tableurdb backups record [--encrypted]
+command tableurdb backups serve
+command tableurdb scripts check
+command tableurdb demo
 command that did what it was asked exits 0
 command that failed exits 1
 command that is none of these exits 2
@@ -1106,8 +1106,11 @@ variable S3_ENDPOINT
 variable S3_REGION
 variable S3_ACCESS_KEY
 variable S3_SECRET_KEY
+variable TABLEURDB_SOURCES_ALLOWED_HOSTS
 variable ANYGRIDDB_SOURCES_ALLOWED_HOSTS
+variable TABLEURDB_TRUSTED_PROXIES
 variable ANYGRIDDB_TRUSTED_PROXIES
+variable TABLEURDB_PROXY_ALLOW_PLAINTEXT
 variable ANYGRIDDB_PROXY_ALLOW_PLAINTEXT
 variable ADMIN_EMAILS
 variable PUBLIC_URL
@@ -1149,9 +1152,10 @@ variable S3_CA_FILE
 variable BACKUP_AGE_RECIPIENT
 variable BACKUP_KEEP_DAYS
 variable BACKUP_SERVICE_DIR
+variable TABLEURDB_ACCEPT_UPGRADE
 variable ANYGRIDDB_ACCEPT_UPGRADE
 variable COMPOSE_FILE
-variable ANYGRIDDB_PG_UPGRADE
+variable TABLEURDB_PG_UPGRADE
 variable COMPOSE_PROJECT_NAME
 variable DATABASE_URL
 variable DATABASE_PASSWORD
@@ -1171,6 +1175,7 @@ compose.yml volumes tls_data
 compose.yml volumes service_certs
 compose.yml volumes backup_secret
 compose.yml volumes backups_data
+compose.managed.yml services former-name-check
 compose.managed.yml services app
 compose.managed.yml volumes files_data
 compose.managed.yml volumes tls_data
@@ -1188,6 +1193,7 @@ compose.secrets.yml services indexes
 compose.secrets.yml services app
 compose.tls.yml services app
 script backup.sh reads ENV_FILE
+script backup.sh reads COMPOSE_PROJECT_NAME
 script backup.sh reads POSTGRES_USER
 script backup.sh reads POSTGRES_DB
 script backup.sh reads BACKUP_AGE_RECIPIENT

@@ -35,7 +35,7 @@ import {
   takingOut,
   ownValue,
   fieldsHolding,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import {
   type FilterFault,
   StoredFilterRefused,
@@ -127,7 +127,7 @@ import { asking, requestNames, requireUser, t } from "./init.js";
 import { resolveSmtp } from "../integrations/smtp.js";
 import { logFault } from "../http.js";
 
-/** AnyGridDB's own rows are named by a uuid. */
+/** TableurDB's own rows are named by a uuid. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The engine for the caller: their roles, and their field and row rules. */
@@ -288,7 +288,7 @@ async function readSpec(
 
 /**
  * Statuses, signatures, and attachment metadata, added after the SQL read.
- * A client's row gets its status from AnyGridDB's database, and `ag_drift`
+ * A client's row gets its status from TableurDB's database, and `ag_drift`
  * when a check found it changed since it was sealed (ADR 0033). Both carry
  * the `ag_` no field can be named, so a client's column named `signature`
  * or `drift` keeps its value (ADR 0118).
@@ -572,7 +572,7 @@ export const rowsRouter = t.router({
           ctx.tokenScope && engine.access?.rowFilter(access.table.id)
             ? rows.map((row) => ({ ...row, label: row.rowId }))
             : rows;
-        // A client's rows: those deleted through AnyGridDB (ADR 0007).
+        // A client's rows: those deleted through TableurDB (ADR 0007).
         if (access.table.storage === "external") {
           return {
             own: false,

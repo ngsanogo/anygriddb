@@ -12,8 +12,8 @@ import {
   type FilterGroup,
   type FilterOperator,
   type FilterValue,
-} from "@anygriddb/core";
-import { Button, Checkbox, Input, Select } from "@anygriddb/ui";
+} from "@tableurdb/core";
+import { Button, Checkbox, Input, Select } from "@tableurdb/ui";
 import { Plus, Trash2 } from "lucide-react";
 import type { CatalogColumn, Collaborator } from "../../lib/types";
 import { optionsOf } from "../fields/cell-value";

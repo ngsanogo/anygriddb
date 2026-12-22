@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { AppError, trimEndRun, ceilingOf } from "@anygriddb/core";
+import { AppError, trimEndRun, ceilingOf } from "@tableurdb/core";
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const STEP_MS = ceilingOf("protocol.totp_step_ms");
@@ -97,5 +97,5 @@ export function acceptedTotpStep(
 
 export function totpUri(secret: string, account: string): string {
   const label = encodeURIComponent(account);
-  return `otpauth://totp/${label}?secret=${secret}&issuer=AnyGridDB&algorithm=SHA1&digits=6&period=30`;
+  return `otpauth://totp/${label}?secret=${secret}&issuer=TableurDB&algorithm=SHA1&digits=6&period=30`;
 }

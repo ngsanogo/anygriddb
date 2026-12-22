@@ -22,9 +22,9 @@ import {
   ceilingOf,
   takingOut,
   ownValue,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { granted } from "../access/declaration.js";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { reachOf } from "../auth/access.js";
 import type { ReadBudget } from "../read-budget.js";
 import { readerEngine } from "./acl.js";
@@ -34,7 +34,8 @@ import { rowAddress } from "./row-address.js";
 import { readPage } from "./rows.js";
 import { type ViewScope, viewScope } from "./stored-filter.js";
 
-const TOKEN = /^agcal_[A-Za-z0-9_-]{43}$/;
+/** `agcal_` began those made before 0.32.0, which calendars still ask for. */
+const TOKEN = /^(?:tdb|ag)cal_[A-Za-z0-9_-]{43}$/;
 /** Events from six months ago to two years ahead, 3,000 at most. */
 const PAST_DAYS = ceilingOf("feed.past_days");
 const FUTURE_DAYS = ceilingOf("feed.future_days");
@@ -103,7 +104,7 @@ export async function renewCalendarFeed(
 ): Promise<string> {
   const view = await feedView(db, viewId, userId);
   if (!view) throw new AppError("invalid_view");
-  const token = `agcal_${randomBytes(32).toString("base64url")}`;
+  const token = `tdbcal_${randomBytes(32).toString("base64url")}`;
   // A feed lives as long as the instance lets an access live (ADR 0131).
   const endsAt = accessEnd(undefined, await readGateSettings(db));
   await withAudit(

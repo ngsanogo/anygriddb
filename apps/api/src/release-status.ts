@@ -2,8 +2,8 @@
  * Persisted result of the opt-in GitHub release check (ADR 0048): what
  * Administration shows, and whether the update banner is still open.
  */
-import { AppError } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { AppError } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import { BUILD } from "./build-info.js";
 import {

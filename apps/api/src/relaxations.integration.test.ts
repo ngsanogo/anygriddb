@@ -6,7 +6,7 @@
  * goes with it.
  */
 import { randomBytes } from "node:crypto";
-import { migrateDb, type Database } from "@anygriddb/db";
+import { migrateDb, type Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { giveInstanceRole } from "./auth/instance-roles.test-helpers.js";

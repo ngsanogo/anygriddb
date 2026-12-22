@@ -1,4 +1,4 @@
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@anygriddb/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useLayoutEffect, useState, type CSSProperties } from "react";
 import { useFoldedNavigation } from "../../lib/narrow-screen";

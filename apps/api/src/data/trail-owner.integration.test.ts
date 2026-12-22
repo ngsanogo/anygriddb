@@ -4,7 +4,7 @@
  * that open the trail answer to its owner alone.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { writeSettings } from "../settings.js";

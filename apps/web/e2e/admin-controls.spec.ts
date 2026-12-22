@@ -28,7 +28,7 @@ const controlUrl = journeysDatabaseUrl();
 
 /**
  * Another browser, at an address named here. The e2e server trusts the
- * loopback peer (`ANYGRIDDB_TRUSTED_PROXIES`), so this header is the
+ * loopback peer (`TABLEURDB_TRUSTED_PROXIES`), so this header is the
  * client address: someone else's sign-ins are not counted with those of
  * the journey's own page (`journey.ts`).
  */
@@ -118,7 +118,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     // The list of sources says which setting holds the allowed hosts.
     await openAdmin(page, "Sources");
     await expect(
-      page.getByText(/set by ANYGRIDDB_SOURCES_ALLOWED_HOSTS: /),
+      page.getByText(/set by TABLEURDB_SOURCES_ALLOWED_HOSTS: /),
     ).toBeVisible();
     // Every base, and one base's own page: the administrator's, since
     // another journey's base must not leave under its feet.
@@ -355,7 +355,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export who has access" }).click();
     const file = await download;
-    expect(file.suggestedFilename()).toMatch(/^anygriddb-access-.*\.csv$/);
+    expect(file.suggestedFilename()).toMatch(/^tableurdb-access-.*\.csv$/);
     const csv = await readFile((await file.path()) ?? "", "utf8");
     expect(csv).toContain(movedEmail);
     expect(csv).toContain(email);
@@ -465,7 +465,7 @@ test("an administrator ends a session, reads the sign-ins, and exports access", 
     await control.query("delete from webhooks where id = $1", [hooks[0]?.id]);
     await control.query("commit");
 
-    // Which AnyGridDB runs (ADR 0048): the support bundle and Health say
+    // Which TableurDB runs (ADR 0048): the support bundle and Health say
     // it. This server runs from sources, so no commit or build time.
     const { version } = JSON.parse(
       await readFile(new URL("../../../package.json", import.meta.url), "utf8"),

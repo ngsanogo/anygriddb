@@ -3,9 +3,9 @@
 # Compose files and the scripts that run them, laid out as in the
 # repository, with the image given in place of the one a checkout builds
 # (ADR 0201). Written on the standard output: what each release carries as
-# anygriddb.tar.gz.
+# tableurdb.tar.gz.
 #
-#   scripts/release-archive.sh anygriddb:local > anygriddb.tar.gz
+#   scripts/release-archive.sh tableurdb:local > tableurdb.tar.gz
 #
 # It never holds a `.env`, a secret or a certificate: unpacked over an
 # install, it replaces the version's files and leaves the operator's.
@@ -23,7 +23,7 @@ made="${SOURCE_DATE_EPOCH:-$(git -C "$root" log -1 --format=%ct 2>/dev/null || t
 if [[ ! "$made" =~ ^[0-9]+$ ]]; then made=0; fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-install="$work/anygriddb"
+install="$work/tableurdb"
 mkdir -p "$install/docker" "$install/scripts"
 
 # A Compose file with the image given, and nothing to build.
@@ -33,7 +33,7 @@ pinned() {
     building && indent > level { next }
     { building = 0 }
     /^ +build:$/ { building = 1; level = indent; next }
-    /^ +image: anygriddb:local$/ {
+    /^ +image: tableurdb:local$/ {
       printf "%*simage: %s\n%*spull_policy: missing\n", indent, "", image, indent, ""
       next
     }
@@ -43,7 +43,7 @@ pinned() {
 
 for file in compose.yml compose.managed.yml; do
   pinned "$root/docker/$file" >"$install/docker/$file"
-  if grep -E '^ +build:|anygriddb:local' "$install/docker/$file" |
+  if grep -E '^ +build:|tableurdb:local' "$install/docker/$file" |
     grep -vE "^ +image: $image\$" >&2 ||
     ! grep -Eq "^ +image: $image\$" "$install/docker/$file"; then
     echo "$file does not run $image alone." >&2
@@ -53,12 +53,12 @@ done
 cp "$root"/docker/{compose.ca.yml,compose.proxy.yml,compose.s3.yml,compose.secrets.yml,compose.tls.yml,.env.example} \
   "$install/docker/"
 # The scripts an operator runs, and those these read.
-cp "$root"/scripts/{backup,restore,upgrade-postgres,install,compose}.sh \
+cp "$root"/scripts/{backup,restore,upgrade-postgres,install,compose,from-anygriddb}.sh \
   "$root"/scripts/{env-file,secret-files,database-dump}.sh "$install/scripts/"
 cp "$root/LICENSE" "$install/"
 
 find "$install" -type d -exec chmod 755 {} +
 find "$install" -type f -exec chmod 644 {} +
-chmod 755 "$install"/scripts/{backup,restore,upgrade-postgres,install,compose}.sh
+chmod 755 "$install"/scripts/{backup,restore,upgrade-postgres,install,compose,from-anygriddb}.sh
 tar --create --directory "$work" --sort=name --format=ustar \
-  --mtime="@$made" --owner=0 --group=0 --numeric-owner anygriddb | gzip --no-name --best
+  --mtime="@$made" --owner=0 --group=0 --numeric-owner tableurdb | gzip --no-name --best

@@ -50,10 +50,10 @@ import {
   keysIn,
   forgetFieldInAutomation,
   type AutomationParts,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { granted } from "./access/declaration.js";
 import { enrichAttachments } from "./attachments.js";
-import type { AutomationRow, Database, DB } from "@anygriddb/db";
+import type { AutomationRow, Database, DB } from "@tableurdb/db";
 import type { UpdateQueryBuilder, UpdateResult } from "kysely";
 import { hashSecret, liveAccess } from "./auth/delegated.js";
 import type { Bus } from "./realtime/bus.js";
@@ -568,10 +568,11 @@ function scheduleFor(
 }
 
 /** A webhook trigger's token: what its secret address ends with. */
-const HOOK_TOKEN = /^aghook_[A-Za-z0-9_-]{43}$/;
+/** `aghook_` began those made before 0.32.0, still called by their address. */
+const HOOK_TOKEN = /^(?:tdb|ag)hook_[A-Za-z0-9_-]{43}$/;
 
 function newHookToken(): string {
-  return `aghook_${randomBytes(32).toString("base64url")}`;
+  return `tdbhook_${randomBytes(32).toString("base64url")}`;
 }
 
 /**
@@ -1213,9 +1214,10 @@ async function postFromAutomation(
 ): Promise<void> {
   const status = await postOutbound(url, body, {
     "content-type": json ? "application/json" : "text/plain; charset=utf-8",
-    "user-agent": "AnyGridDB-Automation/1",
+    "user-agent": "TableurDB-Automation/1",
+    "x-tableurdb-automation": automationId,
+    // Deprecated in 0.32.0 and in 0.29.0, gone in 1.0.0 (ADRs 0207, 0222).
     "x-anygriddb-automation": automationId,
-    // Deprecated in 0.29.0, gone in 1.0.0 (ADR 0207).
     "x-anygrid-automation": automationId,
   });
   if (status < 200 || status >= 300) throw new Error(`HTTP ${status}`);
@@ -2063,7 +2065,7 @@ async function deleteRecordStep(run: Run, frame: Frame): Promise<void> {
 
 /**
  * A deleted row as the trail kept it (`old_value`), by field: a row of
- * AnyGridDB's own tables. A client's row gives none. The trail holds every
+ * TableurDB's own tables. A client's row gives none. The trail holds every
  * field: one hidden from the engine's reader, or shown to them on some rows
  * only (ADR 0144), gives nothing.
  */

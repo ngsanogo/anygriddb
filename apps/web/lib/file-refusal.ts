@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
-import { isErrorCode } from "@anygriddb/core";
+import { isErrorCode } from "@tableurdb/core";
 import { useErrorText } from "./errors";
 import { FileRefused } from "./send-file";
 

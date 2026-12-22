@@ -303,9 +303,9 @@ export function buildWatchPage(
 }
 
 /**
- * The column's value on rows AnyGridDB wrote, read in its write's own
+ * The column's value on rows TableurDB wrote, read in its write's own
  * transaction: a check that reads that value later knows the change for
- * AnyGridDB's, and one that reads another for a change made after it.
+ * TableurDB's, and one that reads another for a change made after it.
  */
 export function buildWatchMarks(
   table: EngineTable,
@@ -428,7 +428,7 @@ type VersionMark = { version: string; key: readonly string[] };
 /**
  * The rows changed since version `since` up to `upTo`, in version then key
  * order: `id`, the operation `op` (I, U, D), the version `v`, whether
- * AnyGridDB made the last change `own`, and the key's columns `k0`, `k1`,
+ * TableurDB made the last change `own`, and the key's columns `k0`, `k1`,
  * … to page on. CHANGETABLE takes a variable only.
  */
 export function buildChangeTracking(

@@ -21,7 +21,7 @@ import {
 import { basename, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { backupName, type BackupFailure } from "@anygriddb/core";
+import { backupName, type BackupFailure } from "@tableurdb/core";
 import { Encrypter } from "age-encryption";
 
 /** The volume of the object store that runs beside the instance. */

@@ -3,11 +3,11 @@
 #
 #   docker compose -f compose.yml -f compose.proxy.yml up -d
 #
-# Set ANYGRIDDB_TRUSTED_PROXIES to the proxy's address or Docker network
+# Set TABLEURDB_TRUSTED_PROXIES to the proxy's address or Docker network
 # (docs/operations.md, Behind a reverse proxy). The proxy forwards to HTTPS,
 # https://127.0.0.1:3000 on the host or https://app:4000 on the stack's
 # network, trusting the instance's authority or the operator's certificate;
-# or in clear, to the same port, with ANYGRIDDB_PROXY_ALLOW_PLAINTEXT=true.
+# or in clear, to the same port, with TABLEURDB_PROXY_ALLOW_PLAINTEXT=true.
 
 services:
   app:

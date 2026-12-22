@@ -7,7 +7,7 @@ import {
   type EngineColumn,
   formatDuration,
   isDecimalString,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 
 /** What a number format shows of the number in its cell, beside a number. */
 type Shown =

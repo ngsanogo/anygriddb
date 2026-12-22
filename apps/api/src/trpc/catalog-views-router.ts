@@ -13,7 +13,7 @@ import {
   roleGrants,
   updateViewInputSchema,
   viewAllowance,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { granted } from "../access/declaration.js";
 import { loadEngine } from "../data/engine.js";
 import {

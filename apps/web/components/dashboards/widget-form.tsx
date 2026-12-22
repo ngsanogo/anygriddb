@@ -4,8 +4,8 @@
  * it groups. What each list shows, and what is saved, is the model's
  * (`widget-form-model.ts`).
  */
-import { MAX_CHART_CATEGORIES, MAX_HISTOGRAM_BINS } from "@anygriddb/core";
-import { Button, Input, Label, Select, Spinner } from "@anygriddb/ui";
+import { MAX_CHART_CATEGORIES, MAX_HISTOGRAM_BINS } from "@tableurdb/core";
+import { Button, Input, Label, Select, Spinner } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";

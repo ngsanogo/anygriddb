@@ -16,7 +16,7 @@ import {
   readsWhole,
   setPrimaryColumnInputSchema,
   updateColumnInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import { loadBindings, readingBindings } from "../auth/access.js";
 import { insertComputed } from "../data/computed.js";

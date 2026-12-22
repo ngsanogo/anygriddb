@@ -5,7 +5,7 @@
  * nobody can open. Both start again once the base is put back, and the
  * changes made meanwhile are told then.
  */
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { restoreBase, trashBase } from "../data/trash.js";

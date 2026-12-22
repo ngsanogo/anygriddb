@@ -1,34 +1,36 @@
-# AnyGridDB
+# TableurDB
+
+**The spreadsheet that keeps track of every change.**
 
 Edit SQL tables like a spreadsheet, and keep every change: who made it, when and why, who reviewed the row, and who signed it.
 
-Open source, **MIT**, self-hosted, with no paid feature. On AnyGridDB's own PostgreSQL, or on the database you already run: PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle.
+Open source, **MIT**, self-hosted, with no paid feature. On TableurDB's own PostgreSQL, or on the database you already run: PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/ngsanogo/anygriddb?sort=semver)](https://github.com/ngsanogo/anygriddb/releases/latest)
-[![CI](https://github.com/ngsanogo/anygriddb/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ngsanogo/anygriddb/actions/workflows/ci.yml?query=branch%3Amain)
-[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=ngsanogo_anygriddb&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ngsanogo_anygriddb)
+[![Release](https://img.shields.io/github/v/release/tableurdb/tableurdb?sort=semver)](https://github.com/tableurdb/tableurdb/releases/latest)
+[![CI](https://github.com/tableurdb/tableurdb/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tableurdb/tableurdb/actions/workflows/ci.yml?query=branch%3Amain)
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=tableurdb_tableurdb&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=tableurdb_tableurdb)
 
-![The Samples grid of a made-up water-quality base, from its first row: each sample, the day it was taken, and its verdict.](docs/images/grid.png)
+![The Samples grid of a made-up water-quality base, grouped by verdict: each sample, the day it was taken, and what was measured.](docs/images/grid.png)
 
 ## Try it
 
 One command, with Docker Engine and Compose (2.26+):
 
 ```sh
-curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb-demo.yml |
+curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb-demo.yml |
   docker compose -f - run --rm -T demo
 ```
 
-It starts an instance on your own machine, fills it with made-up bases that show its features in use, the samples above among them, and says how to sign in at `https://localhost:3000` (the browser warns of its certificate, which it made itself). To remove all of it: `docker compose -p anygriddb-demo down --volumes`. More in [`docs/operations.md`](docs/operations.md#try-it-first).
+It starts an instance on your own machine, fills it with made-up bases that show its features in use, the samples above among them, and says how to sign in at `https://localhost:3000` (the browser warns of its certificate, which it made itself). To remove all of it: `docker compose -p tableurdb-demo down --volumes`. More in [`docs/operations.md`](docs/operations.md#try-it-first).
 
 ## Install
 
 For an instance people will use, the latest release:
 
 ```sh
-curl -fsSL https://github.com/ngsanogo/anygriddb/releases/latest/download/anygriddb.tar.gz | tar -xz
-cd anygriddb/docker
+curl -fsSL https://github.com/tableurdb/tableurdb/releases/latest/download/tableurdb.tar.gz | tar -xz
+cd tableurdb/docker
 install -m 600 .env.example .env
 ```
 
@@ -40,22 +42,22 @@ A short tour is in [`docs/guide.md`](docs/guide.md).
 
 - **Edit rows** in a grid. Filters, sorts, groups, and formulas run in the database that holds the rows.
 - **Keep every change.** A row's history says who changed what, when, through what, and why. An earlier value is put back as a new change.
-- **Review, lock, and sign.** Each table has a circuit of states. AnyGridDB refuses a change to a sealed row.
+- **Review, lock, and sign.** Each table has a circuit of states. TableurDB refuses a change to a sealed row.
 - **Show each person their rows and fields.** The same rules hold on the grid, on an export, and on the API.
-- **Leave the data where it is.** AnyGridDB reads a database you already run, and does not change the definition of a table it finds there ([`docs/sources.md`](docs/sources.md)).
+- **Leave the data where it is.** TableurDB reads a database you already run, and does not change the definition of a table it finds there ([`docs/sources.md`](docs/sources.md)).
 - **Call the same rows** from a REST API, or from an assistant you run ([`docs/mcp.md`](docs/mcp.md)).
 
 ## Who it is for
 
 A team that shares data it must answer for, and that has outgrown a spreadsheet.
 
-**Maturity.** AnyGridDB is at 0.x: a minor version may ask a step of an operator, which [`CHANGELOG.md`](CHANGELOG.md) says first. What 1.0 asks, and what is left of it, is in [`ROADMAP.md`](ROADMAP.md#toward-10). No third party has audited its security. Evaluate it yourself before trusting it with regulated or sensitive data. Whoever runs an instance stays responsible for their own regulatory obligations (notices to the people whose data it holds, retention, and the like): this repository ships no legal templates and claims no compliance with any regulation or standard.
+**Maturity.** TableurDB is at 0.x: a minor version may ask a step of an operator, which [`CHANGELOG.md`](CHANGELOG.md) says first. What 1.0 asks, and what is left of it, is in [`ROADMAP.md`](ROADMAP.md#toward-10). No third party has audited its security. Evaluate it yourself before trusting it with regulated or sensitive data. Whoever runs an instance stays responsible for their own regulatory obligations (notices to the people whose data it holds, retention, and the like): this repository ships no legal templates and claims no compliance with any regulation or standard.
 
 ## Docs
 
 | Doc                                              | What                                                         |
 | ------------------------------------------------ | ------------------------------------------------------------ |
-| [`docs/guide.md`](docs/guide.md)                 | Using AnyGridDB: edit, review, share, import                 |
+| [`docs/guide.md`](docs/guide.md)                 | Using TableurDB: edit, review, share, import                 |
 | [`docs/operations.md`](docs/operations.md)       | Install, upgrade, backup, a PostgreSQL of your own           |
 | [`docs/sources.md`](docs/sources.md)             | Connect a database you already run                           |
 | [`docs/mcp.md`](docs/mcp.md)                     | An assistant you run, through the MCP server                 |
@@ -75,4 +77,4 @@ A team that shares data it must answer for, and that has outgrown a spreadsheet.
 
 ## Trademarks
 
-PostgreSQL, MySQL, MariaDB, Microsoft SQL Server and Excel, Oracle, Airtable, Google Sheets, and the other product and company names in this repository belong to their owners. They are used only to say what AnyGridDB connects to, imports from, or works with. AnyGridDB is not affiliated with, endorsed by, or sponsored by any of them. The engine marks shown in the app are AnyGridDB's own drawings ([`NOTICE.md`](NOTICE.md#trademarks)).
+PostgreSQL, MySQL, MariaDB, Microsoft SQL Server and Excel, Oracle, Airtable, Google Sheets, and the other product and company names in this repository belong to their owners. They are used only to say what TableurDB connects to, imports from, or works with. TableurDB is not affiliated with, endorsed by, or sponsored by any of them. The engine marks shown in the app are TableurDB's own drawings ([`NOTICE.md`](NOTICE.md#trademarks)).

@@ -3,11 +3,11 @@
  * one, with the proof Administration asks for a change, for the scopes it
  * names. It shows once, only its SHA-256 is kept, and it works while its
  * maker is an active administrator, for as long as the policy lets a token
- * live. The tokens people hold for their bases (`ag_…`) never open
+ * live. The tokens people hold for their bases (`tdb_…`) never open
  * Administration, and these open nothing else.
  */
-import { labelSchema } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { labelSchema } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { z } from "zod";
 import { readGateSettings } from "../settings.js";
 import {

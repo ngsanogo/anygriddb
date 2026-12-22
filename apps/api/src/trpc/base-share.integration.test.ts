@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { storeAttachment } from "../attachments.js";
 import { keyRing } from "../auth/key-ring.js";
@@ -98,7 +98,7 @@ describe("a base shared by one link", () => {
       })
     ).id;
     const files = new DiskStore(
-      await mkdtemp(join(tmpdir(), "anygriddb-files-")),
+      await mkdtemp(join(tmpdir(), "tableurdb-files-")),
     );
     const file = await storeAttachment(db, files, {
       tableId: clients,

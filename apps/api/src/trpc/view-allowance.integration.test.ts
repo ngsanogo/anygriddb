@@ -6,8 +6,8 @@
  */
 import { randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
-import { takingOut } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { takingOut } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadBindings } from "../auth/access.js";

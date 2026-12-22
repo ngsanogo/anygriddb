@@ -3,7 +3,7 @@
  * builds the field (ADR 0027): in one sentence, naming the engine, since
  * the limit is the engine's and the formula runs anyway.
  */
-import { limitKey, type SourceEngine, type SourceLimit } from "@anygriddb/core";
+import { limitKey, type SourceEngine, type SourceLimit } from "@tableurdb/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react";
 import { useCallback } from "react";

@@ -2,7 +2,7 @@ import {
   SCIM_ENTERPRISE_FIELDS,
   type ScimEnterpriseField,
   trimEndRun,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 
 /** The fields of SCIM's enterprise extension an attribute may take. */

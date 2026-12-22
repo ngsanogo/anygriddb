@@ -1,4 +1,4 @@
-import { Button } from "@anygriddb/ui";
+import { Button } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Upload } from "lucide-react";
 import type { EmptyStartPlace, emptyTableHint } from "./empty-table-hint-model";

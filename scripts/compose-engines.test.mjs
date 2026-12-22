@@ -43,7 +43,7 @@ function options(mount) {
 function composeImages(text) {
   return [...text.matchAll(/^ +image: (\S+)$/gm)]
     .map((match) => match[1])
-    .filter((image) => image !== "anygriddb:local");
+    .filter((image) => image !== "tableurdb:local");
 }
 
 /** The PostgreSQL images a script runs, as it names them. */

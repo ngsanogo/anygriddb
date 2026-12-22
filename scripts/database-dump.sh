@@ -4,12 +4,12 @@
 # (ADR 0160). They set `compose`, the command that runs the stack, and
 # define `read_dump`, which writes the dump, decrypted, on its output.
 #
-# The database may hold more than AnyGridDB's own: an administrator adds
+# The database may hold more than TableurDB's own: an administrator adds
 # an extension, a view for a report, a schema. The dump holds all of it,
-# and so is not made by the role that owns AnyGridDB's tables: it may not
+# and so is not made by the role that owns TableurDB's tables: it may not
 # read what someone else made, and pg_dump stops at the first table it may
 # not read. Nor is it made by the superuser, with whose rights pg_dump
-# would run what someone put in its way: `anygriddb_backup` reads
+# would run what someone put in its way: `tableurdb_backup` reads
 # everything and changes nothing.
 #
 # It is put back by the tables' owner, never by the superuser, which would run
@@ -24,7 +24,7 @@ SUPERUSER_SQL="select rolname from pg_roles where rolsuper order by rolname = 'p
 
 # Here it signs in through the container's socket, without a password. The
 # one it may have is the backup service's (ADR 0197), and stays.
-BACKUP_ROLE=anygriddb_backup
+BACKUP_ROLE=tableurdb_backup
 BACKUP_ROLE_SQL="SET client_min_messages = warning;
 SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$BACKUP_ROLE') AS absent \\gset
 \\if :absent
@@ -35,7 +35,7 @@ ALTER ROLE $BACKUP_ROLE LOGIN INHERIT BYPASSRLS
 GRANT pg_read_all_data TO $BACKUP_ROLE;"
 
 # Where the lists of a dump's entries are, in the database's container.
-dump_lists=/tmp/anygriddb-dump-lists
+dump_lists=/tmp/tableurdb-dump-lists
 
 # The dump, on the input of a command that may stop reading once it knows
 # the dump's contents, which come first: what then writes it is told so.
@@ -48,6 +48,9 @@ from_dump() (
 # an entry's numbers, then its kind, before any name: a name cannot pass
 # for a kind. Rows carry their table's number, and a sequence's place only
 # its name: those of no table or sequence in the dump are an extension's.
+# What opens the queue's tables to the application's role is left out, as
+# every right is: `database prepare` gives them again at the next start, to
+# the role of this stack. The dump may name another, or its former name.
 read -r -d '' SORT_ENTRIES <<'SH' || true
 set -e
 umask 077
@@ -56,6 +59,7 @@ mkdir "$1"
 cd "$1"
 pg_restore -l >all
 entry="^[0-9]+; [0-9]+ [0-9]+"
+granted="POLICY graphile_worker [^ ]+ ag_runtime "
 left="EVENT TRIGGER|PUBLICATION|PUBLICATION TABLE|PUBLICATION TABLES IN SCHEMA|SUBSCRIPTION|SUBSCRIPTION TABLE|FOREIGN DATA WRAPPER|SERVER|USER MAPPING|FOREIGN TABLE"
 grep -E "$entry SCHEMA - " all >schemas || true
 grep -E "$entry EXTENSION - " all >extensions || true
@@ -70,7 +74,7 @@ awk '
   $2 == 0 && named ~ /^TABLE DATA / && !($3 in tables) { print; next }
   $2 == 0 && sub(/^SEQUENCE SET /, "", named) && !(named in sequences) { print }
 ' all all >extension-rows
-grep -vE "$entry (SCHEMA - |EXTENSION - |COMMENT - (EXTENSION|$left) |($left) )" all |
+grep -vE "$entry (SCHEMA - |EXTENSION - |COMMENT - (EXTENSION|$left) |($left) |$granted)" all |
   grep -vxFf extension-rows >rest
 SH
 

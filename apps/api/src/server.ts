@@ -3,14 +3,14 @@ import { registerActingRequests } from "./acting-requests.js";
 import { budgetFor } from "./read-budget.js";
 import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
-import { migrationNames, type Database } from "@anygriddb/db";
+import { migrationNames, type Database } from "@tableurdb/db";
 import {
   AppError,
   ERRORS,
   limitIn,
   mapTileOrigin,
   ceilingOf,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { TRPCError } from "@trpc/server";
 import { fastifyTRPCPlugin } from "@trpc/server/adapters/fastify";
 import {
@@ -58,6 +58,8 @@ import {
   findSessionUser,
   hashSessionToken,
   isSessionToken,
+  carryFormerSession,
+  FORMER_SESSION_COOKIE,
   SESSION_COOKIE,
   sessionIdentities,
 } from "./auth/session.js";
@@ -154,7 +156,7 @@ export async function createApp(deps: {
       { address },
       why === "unsaid"
         ? "a request in clear from a declared proxy's address did not say it was asked over HTTPS: it was redirected. If it is your proxy's, have it send `X-Forwarded-Proto: https` (docs/operations.md, Behind a reverse proxy)."
-        : "a proxy forwarded in clear from an address ANYGRIDDB_TRUSTED_PROXIES does not hold, or a public one: it was redirected. Declare that address if it is your proxy's (docs/operations.md, Behind a reverse proxy).",
+        : "a proxy forwarded in clear from an address TABLEURDB_TRUSTED_PROXIES does not hold, or a public one: it was redirected. Declare that address if it is your proxy's (docs/operations.md, Behind a reverse proxy).",
     );
   };
   const app = Fastify({
@@ -242,7 +244,7 @@ export async function createApp(deps: {
   };
   if (sources.allowPlaintext) {
     app.log.warn(
-      "ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only.",
+      "TABLEURDB_SOURCES_ALLOW_PLAINTEXT is on: sources connect without TLS. For development only.",
     );
   }
   // Reads of exposed tables open one pool per source, closed with the app.
@@ -325,6 +327,10 @@ export async function createApp(deps: {
     values: async () => (await readGateSettings(deps.db)).limits,
   });
   await app.register(cookie);
+  app.addHook("onRequest", (request, _reply, done) => {
+    carryFormerSession(request.cookies);
+    done();
+  });
   await app.register(websocket, SOCKET_OPTIONS);
   // Uploads read at once, whatever they are: each is written to local
   // disk as it arrives.
@@ -349,7 +355,7 @@ export async function createApp(deps: {
   app.addHook("onRequest", async (request, reply) => {
     if (
       foreignSessionWrite(request, {
-        sessionCookie: SESSION_COOKIE,
+        sessionCookies: [SESSION_COOKIE, FORMER_SESSION_COOKIE],
         publicUrl: deps.env.PUBLIC_URL,
         exempt: ["/auth/saml/acs"],
       })
@@ -489,7 +495,7 @@ export async function createApp(deps: {
           .type("application/x-x509-ca-cert")
           .header(
             "Content-Disposition",
-            'attachment; filename="anygriddb-authority.crt"',
+            'attachment; filename="tableurdb-authority.crt"',
           )
           .send(authority.cert);
       },

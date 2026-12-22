@@ -182,12 +182,13 @@ function keyMatch(
 }
 
 /**
- * What AnyGridDB's own writes leave in SQL Server's Change Tracking, as
- * the context of their changes: `anygriddb` in bytes.
+ * What TableurDB's own writes leave in SQL Server's Change Tracking, as
+ * the context of their changes: the product's former name in bytes, kept
+ * so that what an earlier version wrote is still told from others' writes.
  */
 export const CHANGE_CONTEXT = "0x616e79677269646462";
 
-/** A client's statement, marked as AnyGridDB's where Change Tracking watches it. */
+/** A client's statement, marked as TableurDB's where Change Tracking watches it. */
 function marked(table: EngineTable, statement: string): string {
   const { dialect, tracked } = external(table);
   return dialect === "sqlserver" && tracked === true
@@ -806,7 +807,7 @@ export function buildSideDelete(
 
 /**
  * Side rows for the rows `ids` name, where they have none: an empty one
- * to lock, so a change of AnyGridDB's own fields on a row of a table the
+ * to lock, so a change of TableurDB's own fields on a row of a table the
  * account may not update is compared under a lock too.
  */
 export function buildSideEnsure(

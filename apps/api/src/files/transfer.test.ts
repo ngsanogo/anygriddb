@@ -9,7 +9,7 @@ import { copyFiles } from "./transfer.js";
 const job = (n: number) => `6f7d1c2a-3b4e-4f5a-8b9c-0d1e2f3a4b5${n}`;
 
 async function store() {
-  return new DiskStore(await mkdtemp(join(tmpdir(), "anygriddb-copy-")));
+  return new DiskStore(await mkdtemp(join(tmpdir(), "tableurdb-copy-")));
 }
 
 async function keysOf(files: FileStore): Promise<string[]> {

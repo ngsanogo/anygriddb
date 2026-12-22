@@ -10,16 +10,16 @@ import {
   formulaChildren,
   parseFormula,
   type FormulaExpr,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 /** What the suite cannot compare, and why. */
 const NOT_PLAYED: Record<string, string> = {
   now: "moves with the clock between two engines' reads",
-  autonumber: "AnyGridDB's own tables alone have one",
-  created_time: "AnyGridDB's own tables alone keep it",
-  last_modified_time: "AnyGridDB's own tables alone keep it",
+  autonumber: "TableurDB's own tables alone have one",
+  created_time: "TableurDB's own tables alone keep it",
+  last_modified_time: "TableurDB's own tables alone keep it",
 };
 
 /** The functions the formulas written in a test file call. */

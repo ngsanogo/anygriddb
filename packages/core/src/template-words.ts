@@ -15,7 +15,7 @@ export const listTemplatesInputSchema = z
 const COLUMNS = ["en", "fr", "de", "es", "pt"] as const;
 
 /**
- * The words of the base templates in each language AnyGridDB writes, one to
+ * The words of the base templates in each language TableurDB writes, one to
  * a line, so that its translations are read side by side. Labels name
  * tables, fields, links, views, and forms; values fill options and sample
  * rows. They are apart because one English word can be both ("Industry", a

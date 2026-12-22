@@ -2,7 +2,7 @@
  * What a write changed, read from the trail's snapshots of a row (or a
  * catalog item) before and after it: field names only, never values.
  */
-import { compareCodeUnits, ownValue } from "@anygriddb/core";
+import { compareCodeUnits, ownValue } from "@tableurdb/core";
 
 /**
  * Keys every write touches, which say nothing of what it changed: who

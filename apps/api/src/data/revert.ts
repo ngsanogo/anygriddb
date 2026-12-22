@@ -20,8 +20,8 @@ import {
   sameDocument,
   updateAutomationInputSchema,
   ownValue,
-} from "@anygriddb/core";
-import type { Database, TableRow, ViewRow } from "@anygriddb/db";
+} from "@tableurdb/core";
+import type { Database, TableRow, ViewRow } from "@tableurdb/db";
 import { sql } from "kysely";
 import { saveAutomation } from "../automations.js";
 import type { KeyRing } from "../auth/key-ring.js";

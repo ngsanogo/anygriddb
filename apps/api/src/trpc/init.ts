@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { nestsPast } from "./input-depth.js";
 import "@fastify/cookie";
-import { AppError, holdsUnwritableText, type MadeNames } from "@anygriddb/core";
+import { AppError, holdsUnwritableText, type MadeNames } from "@tableurdb/core";
 import { initTRPC, TRPCError } from "@trpc/server";
 import { assertNotInMaintenance } from "../auth/access.js";
 import type { Factors } from "../auth/factors.js";
@@ -55,7 +55,7 @@ const READ_BACK: ReadonlySet<string> = new Set(["expected", "seen"]);
 
 /**
  * A failure the client is told of by its code: a public error, or what
- * AnyGridDB's database did (`databaseFailure`). Anything else is internal.
+ * TableurDB's database did (`databaseFailure`). Anything else is internal.
  */
 function publicFailure(error: unknown): AppError | null {
   return error instanceof AppError ? error : databaseFailure(error);
@@ -289,7 +289,7 @@ export async function extendSessionCookie(
   }
 }
 
-/** The names AnyGridDB makes up for this request, in the app's language. */
+/** The names TableurDB makes up for this request, in the app's language. */
 export function requestNames(ctx: Context): Promise<MadeNames> {
   return madeNamesFor(ctx.db, ctx.req.headers["accept-language"]);
 }

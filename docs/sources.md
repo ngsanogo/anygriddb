@@ -1,8 +1,8 @@
 # Connecting a client database
 
-AnyGridDB shows the tables of a PostgreSQL, MySQL, MariaDB, SQL Server or
+TableurDB shows the tables of a PostgreSQL, MySQL, MariaDB, SQL Server or
 Oracle database as a grid, and reads and writes their rows where they live
-(ADRs 0006, 0026). This guide is for two people: whoever runs the AnyGridDB
+(ADRs 0006, 0026). This guide is for two people: whoever runs the TableurDB
 instance, and whoever administers the database, called the DBA here.
 
 - [Connect a database, step by step](#connect-a-database-step-by-step)
@@ -11,29 +11,29 @@ instance, and whoever administers the database, called the DBA here.
   [SQL Server](#sql-server-2017-or-later), [Oracle](#oracle-19c-or-later)
 - [When the connection is refused](#when-the-connection-is-refused)
 - [Let people change rows](#let-people-change-rows)
-- [Fields AnyGridDB adds](#fields-anygriddb-adds)
+- [Fields TableurDB adds](#fields-tableurdb-adds)
 - [Changes made elsewhere](#changes-made-elsewhere)
 - [Read a copy instead](#read-a-copy-instead)
 - [When the DBA changes a table](#when-the-dba-changes-a-table)
 - [A base held in a source](#a-base-held-in-a-source)
 - [Statuses and signatures](#statuses-and-signatures)
-- [How AnyGridDB uses the database](#how-anygriddb-uses-the-database)
+- [How TableurDB uses the database](#how-tableurdb-uses-the-database)
 
 ## Connect a database, step by step
 
-1. **The DBA makes an account for AnyGridDB**, and nothing else, with the
+1. **The DBA makes an account for TableurDB**, and nothing else, with the
    right to read the tables to show. The statements are below, engine by
    engine. An administrator's account is refused: a PostgreSQL superuser; a
    MySQL or MariaDB account with any grant on `*.*` but `USAGE`; a SQL Server
    `sysadmin`, `db_owner`, or holder of `CONTROL`; an Oracle account with
    `DBA` or `SYSDBA`.
 2. **The DBA turns TLS on**, with a certificate that names the host as
-   AnyGridDB reaches it. The engine's section says how.
+   TableurDB reaches it. The engine's section says how.
 3. **The operator allows the host** in `docker/.env`, then applies it with
    `docker compose up -d` from that folder:
 
    ```sh
-   ANYGRIDDB_SOURCES_ALLOWED_HOSTS=erp-db.example.org,*.db.example.org,10.0.0.0/24
+   TABLEURDB_SOURCES_ALLOWED_HOSTS=erp-db.example.org,*.db.example.org,10.0.0.0/24
    ```
 
    Names, `*.` domains, addresses and ranges, separated by commas. Empty, no
@@ -54,28 +54,28 @@ instance, and whoever administers the database, called the DBA here.
 ## PostgreSQL (13 or later)
 
 ```sql
-create role anygriddb login password '…';
-grant connect on database erp to anygriddb;
-grant usage on schema public to anygriddb;
-grant select on public.customers, public.invoices to anygriddb;
+create role tableurdb login password '…';
+grant connect on database erp to tableurdb;
+grant usage on schema public to tableurdb;
+grant select on public.customers, public.invoices to tableurdb;
 ```
 
 For every table of the schema, those made later included:
 
 ```sql
-grant select on all tables in schema public to anygriddb;
-alter default privileges in schema public grant select on tables to anygriddb;
+grant select on all tables in schema public to tableurdb;
+alter default privileges in schema public grant select on tables to tableurdb;
 ```
 
 The default privileges hold for tables made by the role that runs the
 statement.
 
 TLS: `ssl = on` in `postgresql.conf`, with `ssl_cert_file` and
-`ssl_key_file`. Then a line in `pg_hba.conf` for where AnyGridDB calls from,
+`ssl_key_file`. Then a line in `pg_hba.conf` for where TableurDB calls from,
 before any wider line that would refuse it, and `select pg_reload_conf();`:
 
 ```
-hostssl  erp  anygriddb  10.0.0.0/8  scram-sha-256
+hostssl  erp  tableurdb  10.0.0.0/8  scram-sha-256
 ```
 
 Each transaction sets its own session, whatever the role or the database
@@ -92,12 +92,12 @@ Give the source no more connections than the pooler lends this account.
 Choose the engine the server really is: it is checked, and the two differ.
 
 ```sql
-create user 'anygriddb'@'%' identified by '…' require ssl;
-grant select on erp.customers to 'anygriddb'@'%';
-grant select on erp.invoices to 'anygriddb'@'%';
+create user 'tableurdb'@'%' identified by '…' require ssl;
+grant select on erp.customers to 'tableurdb'@'%';
+grant select on erp.invoices to 'tableurdb'@'%';
 ```
 
-`%` lets the account in from any host; `'anygriddb'@'10.0.0.%'` narrows it,
+`%` lets the account in from any host; `'tableurdb'@'10.0.0.%'` narrows it,
 in every statement that names the account.
 
 TLS: `ssl_cert` and `ssl_key` in the server's configuration, and
@@ -113,7 +113,7 @@ mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root mysql
 Each session sets its own character set (`utf8mb4`), SQL modes and UTC, in
 place of the server's and of `init_connect`: a mode such as
 `EMPTY_STRING_IS_NULL` or `PAD_CHAR_TO_FULL_LENGTH` does not change what
-AnyGridDB reads or writes.
+TableurDB reads or writes.
 
 - `tinyint(1)` shows as a checkbox, `enum` as a single select.
 - `TIME` shows as text, longer than a day or negative included; binary and
@@ -135,10 +135,10 @@ AnyGridDB reads or writes.
 A SQL login: Windows authentication is not supported.
 
 ```sql
-create login anygriddb with password = '…';
+create login tableurdb with password = '…';
 use erp;
-create user anygriddb for login anygriddb;
-grant select on schema::dbo to anygriddb;
+create user tableurdb for login tableurdb;
+grant select on schema::dbo to tableurdb;
 ```
 
 TLS: give the server a certificate that lasts and force encryption, in
@@ -151,7 +151,7 @@ tlskey = /etc/ssl/private/mssql.key
 forceencryption = 1
 ```
 
-AnyGridDB connects in TDS 7.4, TLS required and the certificate verified,
+TableurDB connects in TDS 7.4, TLS required and the certificate verified,
 never in strict encryption (TDS 8.0): a server set to accept strict
 connections only cannot be a source (ADR 0026). SQL Server has no read-only
 transaction: the account's grants are what keeps a read a read.
@@ -167,29 +167,29 @@ transaction: the account's grants are what keeps a read a read.
   definition:
 
   ```sql
-  grant view definition on dbo.orders to anygriddb;
+  grant view definition on dbo.orders to tableurdb;
   ```
 
 ## Oracle (19c or later)
 
-Nothing to install: AnyGridDB speaks to the listener itself. The form takes
+Nothing to install: TableurDB speaks to the listener itself. The form takes
 the **service name**.
 
 ```sql
-create user anygriddb identified by "…";
-grant create session to anygriddb;
-grant select on erp.orders to anygriddb;
+create user tableurdb identified by "…";
+grant create session to tableurdb;
+grant select on erp.orders to tableurdb;
 ```
 
 TLS: a listener on TCPS, port 2484 by custom, not the one in clear on 1521.
-Paste its authority's certificate. No certificate is asked of AnyGridDB: set
+Paste its authority's certificate. No certificate is asked of TableurDB: set
 `SSL_CLIENT_AUTHENTICATION = FALSE`.
 
 Each session sets its own, whatever the database or a logon trigger sets:
 UTC, the Gregorian calendar, a dot before decimals, texts compared by code
 point, literals as written (`CURSOR_SHARING = EXACT`).
 
-| On Oracle                                                   | In AnyGridDB                                                                                                    |
+| On Oracle                                                   | In TableurDB                                                                                                    |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | An empty text                                               | `''` is NULL                                                                                                    |
 | A text's length                                             | 4,000, or 32,767 where the server is set to extended; longer shows blank, noted                                 |
@@ -204,15 +204,15 @@ point, literals as written (`CURSOR_SHARING = EXACT`).
 
 | The form says                              | What to look at                                                                                                                                                                                                                                          |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| This host is not allowed                   | `ANYGRIDDB_SOURCES_ALLOWED_HOSTS` names neither this host nor its domain or range (step 3)                                                                                                                                                               |
-| Source unreachable                         | `ENOTFOUND`: the name does not resolve from AnyGridDB's container. `ECONNREFUSED`: nothing listens on that port. `ETIMEDOUT`: nobody answers, most often a firewall                                                                                      |
+| This host is not allowed                   | `TABLEURDB_SOURCES_ALLOWED_HOSTS` names neither this host nor its domain or range (step 3)                                                                                                                                                               |
+| Source unreachable                         | `ENOTFOUND`: the name does not resolve from TableurDB's container. `ECONNREFUSED`: nothing listens on that port. `ETIMEDOUT`: nobody answers, most often a firewall                                                                                      |
 | The source does not offer TLS              | TLS is off on the server, or the port is its listener in clear (Oracle's 1521). `…PROTOCOL…` after it: the server's TLS is older than 1.2                                                                                                                |
 | The source's certificate is not trusted, … | `ERR_TLS_CERT_ALTNAME_INVALID`: the certificate does not name this host. `CERT_HAS_EXPIRED`: renew it. `CERT_TOO_WEAK`: make one with a key of 2,048 bits or more, signed with SHA-256. Any other: paste the certificate of the authority that signed it |
 | This text is not a whole certificate       | What was pasted lost a line, or is not a PEM certificate                                                                                                                                                                                                 |
-| The server does not let AnyGridDB in       | No line of `pg_hba.conf` takes this account, on this database, from the address shown; on MySQL and MariaDB, no account is open to that address. The address is AnyGridDB's, as the server sees it                                                       |
+| The server does not let TableurDB in       | No line of `pg_hba.conf` takes this account, on this database, from the address shown; on MySQL and MariaDB, no account is open to that address. The address is TableurDB's, as the server sees it                                                       |
 | Sign-in refused                            | The account or the password. MySQL and MariaDB say the same of an account that exists for another host only                                                                                                                                              |
 | Database not found on the source           | The database's name; on Oracle, the service's                                                                                                                                                                                                            |
-| This account is an administrator           | Make an account for AnyGridDB alone (step 1)                                                                                                                                                                                                             |
+| This account is an administrator           | Make an account for TableurDB alone (step 1)                                                                                                                                                                                                             |
 | The server has no time zone tables         | Load them: [MySQL and MariaDB](#mysql-8016-or-later-and-mariadb-106-or-later)                                                                                                                                                                            |
 
 **A server that cannot speak TLS** may be reached in clear once an
@@ -220,7 +220,7 @@ administrator of the instance allows it for that source and confirms the risk
 (ADRs 0139, 0140): the password and every row then travel readable. The
 sources' page keeps a warning while such a source exists, and
 Administration › Security › Relaxed requirements lists it, says who allowed
-it, and takes it back. `ANYGRIDDB_SOURCES_ALLOW_PLAINTEXT=true` connects
+it, and takes it back. `TABLEURDB_SOURCES_ALLOW_PLAINTEXT=true` connects
 every source without TLS: for development only.
 
 ## Let people change rows
@@ -232,27 +232,27 @@ granted on some columns opens those and leaves the others read-only.
 
 ```sql
 -- PostgreSQL
-grant update (status, issued) on public.invoices to anygriddb;
-grant insert on public.customers to anygriddb;
-grant usage on sequence public.customers_id_seq to anygriddb;
+grant update (status, issued) on public.invoices to tableurdb;
+grant insert on public.customers to tableurdb;
+grant usage on sequence public.customers_id_seq to tableurdb;
 ```
 
 ```sql
 -- MySQL, MariaDB
-grant update (status, issued) on erp.invoices to 'anygriddb'@'%';
-grant insert on erp.customers to 'anygriddb'@'%';
+grant update (status, issued) on erp.invoices to 'tableurdb'@'%';
+grant insert on erp.customers to 'tableurdb'@'%';
 ```
 
 ```sql
 -- SQL Server
-grant update on dbo.invoices (status, issued) to anygriddb;
-grant insert on dbo.customers to anygriddb;
+grant update on dbo.invoices (status, issued) to tableurdb;
+grant insert on dbo.customers to tableurdb;
 ```
 
 ```sql
 -- Oracle
-grant select, update (status, issued) on erp.invoices to anygriddb;
-grant select, insert on erp.customers to anygriddb;
+grant select, update (status, issued) on erp.invoices to tableurdb;
+grant select, insert on erp.customers to tableurdb;
 ```
 
 - A change is written only if the row still holds what the person saw, under
@@ -268,51 +268,51 @@ grant select, insert on erp.customers to anygriddb;
 - An import writes the same way, and says line by line what the database
   refused.
 
-## Fields AnyGridDB adds
+## Fields TableurDB adds
 
 People can add fields of their own beside a client's columns, even on a table
 they cannot change. The client's tables are never altered: the fields are
-kept in a schema the DBA gives AnyGridDB (ADR 0032), one table there for each
-exposed one. Name it in the source's form, **Schema kept for AnyGridDB**.
+kept in a schema the DBA gives TableurDB (ADR 0032), one table there for each
+exposed one. Name it in the source's form, **Schema kept for TableurDB**.
 
 ```sql
 -- PostgreSQL
-create schema anygriddb_side;
-grant usage, create on schema anygriddb_side to anygriddb;
+create schema tableurdb_side;
+grant usage, create on schema tableurdb_side to tableurdb;
 ```
 
 ```sql
 -- MySQL, MariaDB: a database of its own
-create database anygriddb_side;
+create database tableurdb_side;
 grant create, alter, select, insert, update, delete
-  on anygriddb_side.* to 'anygriddb'@'%';
+  on tableurdb_side.* to 'tableurdb'@'%';
 ```
 
 ```sql
 -- SQL Server: CREATE SCHEMA is alone in its batch
 use erp;
 GO
-create schema anygriddb_side;
+create schema tableurdb_side;
 GO
-grant create table to anygriddb;
+grant create table to tableurdb;
 grant alter, select, insert, update, delete
-  on schema::anygriddb_side to anygriddb;
+  on schema::tableurdb_side to tableurdb;
 ```
 
 ```sql
--- Oracle: the account's own schema, named in capitals (ANYGRIDDB)
-grant create table to anygriddb;
-alter user anygriddb quota 100m on users;
+-- Oracle: the account's own schema, named in capitals (TABLEURDB)
+grant create table to tableurdb;
+alter user tableurdb quota 100m on users;
 ```
 
-**Without such a schema**, the fields are kept in AnyGridDB, by the row's key
+**Without such a schema**, the fields are kept in TableurDB, by the row's key
 (ADR 0046). They filter a view (conditions joined by AND, up to 1,000 rows
 found), and cannot sort or group it; formulas, automations and rules do not
 read them. A field stays where it was made.
 
 ## Changes made elsewhere
 
-AnyGridDB can watch a table for the changes other applications make, show
+TableurDB can watch a table for the changes other applications make, show
 them in open grids and tell webhooks and automations of them
 (`source: external`, ADR 0031). Under the table, in the source's **Tables**:
 **Changes made elsewhere**. The table needs a primary key.
@@ -351,21 +351,21 @@ alter table dbo.orders add rv rowversion;
 alter database erp set change_tracking = on
   (change_retention = 2 days, auto_cleanup = on);
 alter table dbo.orders enable change_tracking;
-grant view change tracking on dbo.orders to anygriddb;
+grant view change tracking on dbo.orders to tableurdb;
 ```
 
-Keep the retention longer than AnyGridDB may be stopped.
+Keep the retention longer than TableurDB may be stopped.
 
-AnyGridDB's own writes are not told twice: each reads the column back before
+TableurDB's own writes are not told twice: each reads the column back before
 it commits, and under Change Tracking its statements carry the context
-`0x616e79677269646462` (`anygriddb`). A change made after one of them is
+`0x616e79677269646462` (`tableurdb`). A change made after one of them is
 told. A row dated ahead of the engine's clock is told once, and the page
 warns when it is more than a day ahead.
 
 ## Read a copy instead
 
 For a DBA who wants no live queries: under the table, in the source's
-**Tables**, set **Reading** to **Copy in AnyGridDB**, and how often it is
+**Tables**, set **Reading** to **Copy in TableurDB**, and how often it is
 refreshed (ADR 0034). The table is then read-only, and stays live until its
 first copy is made.
 
@@ -393,42 +393,42 @@ one, the table becomes read-only.
 A table dropped or renamed there, or that the source's account may no longer
 read, says so instead, and no refresh brings it back: give it its name or its
 right again. Otherwise expose the table under its new name, then delete the old
-one, with the fields AnyGridDB kept beside it.
+one, with the fields TableurDB kept beside it.
 
 ## A base held in a source
 
 A base may keep the tables people make in it in a client's PostgreSQL, MySQL,
-MariaDB or SQL Server database rather than in AnyGridDB's (ADR 0090): an
+MariaDB or SQL Server database rather than in TableurDB's (ADR 0090): an
 administrator chooses it when the base is made, **Where the tables live**.
-Not on Oracle, nor in a store read from a copy. AnyGridDB makes a schema (a
+Not on Oracle, nor in a store read from a copy. TableurDB makes a schema (a
 database on MySQL and MariaDB) named `ag` and 26 characters, and needs the
 right to:
 
 ```sql
 -- PostgreSQL
-grant create on database erp to anygriddb;
+grant create on database erp to tableurdb;
 ```
 
 ```sql
 -- MySQL, MariaDB: ag and 26 underscores
-grant all on `ag__________________________`.* to 'anygriddb'@'%';
+grant all on `ag__________________________`.* to 'tableurdb'@'%';
 ```
 
 ```sql
 -- SQL Server
-grant create schema to anygriddb;
-grant create table to anygriddb;
+grant create schema to tableurdb;
+grant create table to tableurdb;
 ```
 
 On MySQL and MariaDB each `_` stands for one character: the grant reaches the
-names AnyGridDB gives and none of the server's that only starts with `ag`
+names TableurDB gives and none of the server's that only starts with `ag`
 (`ag%` would give `agenda` too).
 
 - A failure makes neither the base nor the schema.
-- A stored field is a column; a formula or a button stays in AnyGridDB.
+- A stored field is a column; a formula or a button stays in TableurDB.
   Multiple select, duration, collaborator, attachment, links, lookups,
   rollups, and who made or changed a row and when, are not offered there.
-- Members, views, dashboards, files, comments and history stay in AnyGridDB.
+- Members, views, dashboards, files, comments and history stay in TableurDB.
 - Renaming the base does not rename the schema. A base made there starts
   empty: no starting point is applied.
 - Deleting a field or a table for good drops its column or table. Deleting
@@ -438,21 +438,21 @@ names AnyGridDB gives and none of the server's that only starts with `ag`
 ## Statuses and signatures
 
 A row of a client's table can have a status and be signed (ADRs 0033, 0137).
-All of it is kept in AnyGridDB; the table needs a primary key, and nothing is
+All of it is kept in TableurDB; the table needs a primary key, and nothing is
 added to it. Each table has its own circuit, the compliance one until it is
 changed.
 
 - What a state forbids (a change, some fields, a deletion) is refused through
-  AnyGridDB. Other applications can still change the row.
+  TableurDB. Other applications can still change the row.
 - A sealing state keeps a SHA-256 of the row's stored fields, `updated_at`
   and `rowversion` included. Every 5 minutes, or at the watch's pace when the
   table is watched, the row is compared with it. A row that no longer matches
   is marked in the grid, and those who moved or signed it are told, as are
   the owners; it has to leave the sealed state before it takes a new one.
-- AnyGridDB installs no trigger. A DBA who wants other applications stopped
+- TableurDB installs no trigger. A DBA who wants other applications stopped
   writes their own.
 
-## How AnyGridDB uses the database
+## How TableurDB uses the database
 
 - **Reads** hold to the source's limits, set in its form: the time of a query
   and the number of connections. They run in a read-only transaction where
@@ -478,12 +478,12 @@ changed.
 ## Sample databases
 
 Chinook, Northwind, Sakila, Pagila and AdventureWorks on five engines over
-TLS, to try AnyGridDB on: [`docker/lab/README.md`](../docker/lab/README.md).
+TLS, to try TableurDB on: [`docker/lab/README.md`](../docker/lab/README.md).
 
 ```bash
 ./scripts/lab/up.sh --mssql
 ./scripts/lab/seed.sh --all
-ANYGRIDDB_LAB_HOST=127.0.0.1 \
-ANYGRIDDB_LAB_TLS_CA="$PWD/docker/lab/certs/ca.crt" \
+TABLEURDB_LAB_HOST=127.0.0.1 \
+TABLEURDB_LAB_TLS_CA="$PWD/docker/lab/certs/ca.crt" \
   pnpm test:samples
 ```

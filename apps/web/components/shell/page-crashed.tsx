@@ -1,4 +1,4 @@
-import { Button, textLink } from "@anygriddb/ui";
+import { Button, textLink } from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { TriangleAlert } from "lucide-react";
 import { createContext, use } from "react";

@@ -17,7 +17,7 @@ const PUBLIC = "203.0.113.10";
 /** An authority and a leaf for the names the call uses. */
 function certificates(names: readonly string[]) {
   const authority = issueAuthority({
-    commonName: "AnyGridDB outbound test",
+    commonName: "TableurDB outbound test",
     names,
   });
   const leaf = issueServer({
@@ -26,7 +26,6 @@ function certificates(names: readonly string[]) {
       cert: authority.cert,
       key: createPrivateKey(authority.key),
       publicKey: new X509Certificate(authority.cert).publicKey,
-      commonName: "AnyGridDB outbound test",
     },
   });
   return { authority, leaf };

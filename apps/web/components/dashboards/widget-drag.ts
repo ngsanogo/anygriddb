@@ -4,10 +4,10 @@
  * travels as its id, under a type of its own so a row drag never lands
  * on a dashboard.
  */
-import { isTextDropItem, useDrag, useDrop } from "@anygriddb/ui";
+import { isTextDropItem, useDrag, useDrop } from "@tableurdb/ui";
 import { useEffect, useRef, type RefObject } from "react";
 
-const WIDGET_TYPE = "application/x-anygriddb-widget";
+const WIDGET_TYPE = "application/x-tableurdb-widget";
 
 /**
  * The widget being dragged in this tab, while it is. A drop refuses the

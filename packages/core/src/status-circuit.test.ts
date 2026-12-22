@@ -436,7 +436,7 @@ describe("a circuit's definition, held together", () => {
   });
 });
 
-describe("what a state lets AnyGridDB write", () => {
+describe("what a state lets TableurDB write", () => {
   const state = (
     writable: boolean,
     fields: string[] | null,

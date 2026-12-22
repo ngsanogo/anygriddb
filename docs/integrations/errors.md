@@ -21,7 +21,7 @@ wrong, is neither.
 | Where                       | `rows.list`, `GET /api/v1/tables/:id`, `task purge`      |
 | What: the kind and the code | `DatabaseError`, `42P01`, and the same of what caused it |
 | The stack                   | The functions, files and lines                           |
-| Which version               | `anygriddb@0.27.0`, and the commit                       |
+| Which version               | `tableurdb@0.27.0`, and the commit                       |
 
 It is never told the message of an error, which quotes the value that
 failed, nor a row, a cookie, a header, an account, or an address. The line
@@ -34,7 +34,7 @@ met in between. If the store refuses a report, the card says why.
 **Send a test** sends one message that says it is a test.
 
 A failure in a browser is not sent: pages report it to the instance, which
-keeps it in its log and counts it in `anygriddb_client_errors_total`.
+keeps it in its log and counts it in `tableurdb_client_errors_total`.
 
 ## Traces
 

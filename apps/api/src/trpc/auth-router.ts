@@ -12,7 +12,7 @@ import {
   type Locale,
   type SignInDetail,
   type SignInMethod,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { previewOauthClient } from "../oauth/clients.js";
 import { issueAuthorizationCode } from "../oauth/flow.js";
 import { isCodeChallenge } from "../oauth/pkce.js";
@@ -446,7 +446,7 @@ async function invitedAddress(
   }
 }
 
-/** The page's language, which the app sends, when AnyGridDB speaks it. */
+/** The page's language, which the app sends, when TableurDB speaks it. */
 function pageLocale(ctx: Context): Locale | null {
   const header = ctx.req.headers["accept-language"];
   return (

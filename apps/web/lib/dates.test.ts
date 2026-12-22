@@ -1,4 +1,4 @@
-import { CalendarDate, getLocalTimeZone } from "@anygriddb/ui";
+import { CalendarDate, getLocalTimeZone } from "@tableurdb/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   dateFieldLocale,

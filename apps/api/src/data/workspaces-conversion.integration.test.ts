@@ -4,7 +4,7 @@
  * its bases own it, everyone else with a role on one of them is a member,
  * and a base only a group owns keeps a workspace that group's members own.
  */
-import { migrateDb } from "@anygriddb/db";
+import { migrateDb } from "@tableurdb/db";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import {

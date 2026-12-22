@@ -1,5 +1,5 @@
-import type { AdminListSort } from "@anygriddb/core";
-import { Button, Loading, sectionHeading, SkeletonRows } from "@anygriddb/ui";
+import type { AdminListSort } from "@tableurdb/core";
+import { Button, Loading, sectionHeading, SkeletonRows } from "@tableurdb/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";

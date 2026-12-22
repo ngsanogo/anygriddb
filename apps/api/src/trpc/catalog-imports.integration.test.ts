@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BASE_TEMPLATES } from "@anygriddb/core";
+import { BASE_TEMPLATES } from "@tableurdb/core";
 import ExcelJS from "exceljs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { decryptSecret } from "../auth/crypto.js";
@@ -175,7 +175,7 @@ describe("a new base made", () => {
 
   beforeAll(async () => {
     world = await baseWorld("catalog_imports", "Ledger");
-    const folder = await mkdtemp(join(tmpdir(), "anygriddb-imports-"));
+    const folder = await mkdtemp(join(tmpdir(), "tableurdb-imports-"));
     files = new DiskStore(join(folder, "files"));
     const browsers = browserFactory({
       db: () => world.db,

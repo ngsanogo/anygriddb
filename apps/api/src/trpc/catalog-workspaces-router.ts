@@ -14,7 +14,7 @@ import {
   workspaceIdInputSchema,
   workspaceMemberInputSchema,
   workspaceUserInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { tellOwnersOfRole } from "../data/role-notices.js";
 import {
   addTeamMember,

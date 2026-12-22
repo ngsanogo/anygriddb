@@ -15,7 +15,7 @@ import {
   updateWebhookInputSchema,
   webhookDeliveriesInputSchema,
   webhookIdInputSchema,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { z } from "zod";
 import {
   createBaseShare,

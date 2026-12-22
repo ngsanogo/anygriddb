@@ -1,4 +1,4 @@
-import type { AdminListSort } from "@anygriddb/core";
+import type { AdminListSort } from "@tableurdb/core";
 import {
   Button,
   Checkbox,
@@ -6,7 +6,7 @@ import {
   Loading,
   partHeading,
   SkeletonRows,
-} from "@anygriddb/ui";
+} from "@tableurdb/ui";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";

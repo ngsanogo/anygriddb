@@ -2,7 +2,7 @@ import {
   formulaField,
   type FormulaTypeColumn,
   type FormulaTypeContext,
-} from "@anygriddb/core";
+} from "@tableurdb/core";
 import { useLingui } from "@lingui/react/macro";
 import { lazy, Suspense, useRef } from "react";
 import type { CatalogColumn, CatalogTable } from "../../lib/types";

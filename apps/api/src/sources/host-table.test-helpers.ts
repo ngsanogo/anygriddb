@@ -8,8 +8,8 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sideColumnType, type HomeDialect } from "@anygriddb/core";
-import type { Database } from "@anygriddb/db";
+import { sideColumnType, type HomeDialect } from "@tableurdb/core";
+import type { Database } from "@tableurdb/db";
 import { expect } from "vitest";
 import { loadEngine } from "../data/engine.js";
 import { readPage } from "../data/rows.js";

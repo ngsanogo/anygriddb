@@ -5,7 +5,7 @@
  * every way a value is read.
  */
 import { randomBytes } from "node:crypto";
-import type { Database } from "@anygriddb/db";
+import type { Database } from "@tableurdb/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { visibleToReader } from "../attachments.js";
 import { loadBindings } from "../auth/access.js";
