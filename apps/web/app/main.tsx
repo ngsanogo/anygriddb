@@ -4,7 +4,8 @@ import { createRoot } from "react-dom/client";
 import { activateLocale, initialLocale } from "../lib/i18n";
 import { startFirstPage } from "../lib/first-page";
 import { firstSessionRead, tableNamed } from "../lib/first-reads";
-import { afterFailedLoad, showLoadFailure } from "../lib/load-failure";
+import { showLoadFailure } from "../lib/load-failure";
+import { lostPieces } from "../lib/lost-pieces";
 import { watchPressAfterDrag } from "../lib/press-after-drag";
 import { reportFailure, reportUncaught } from "../lib/report-failure";
 import { queryClient, reads, trpc } from "../lib/trpc";
@@ -17,53 +18,19 @@ import "./globals.css";
 watchPressAfterDrag(window);
 
 // A piece of the app that fails to load: a tab opened before an update is
-// reloaded once to get the new page, and a tab with no network waits for it
-// (`afterFailedLoad`).
-let waitingForNetwork = false;
-let leavingAt = 0;
+// reloaded once to get the new page, and one whose server is away keeps the
+// app and waits for it (`LostPieces`). The failure is left to what is drawn
+// in the piece's place, which says it.
 window.addEventListener("beforeunload", (event) => {
   // A change the page would lose asks first, and the page may stay.
   if (hasUnsentChanges()) {
     event.preventDefault();
     return;
   }
-  leavingAt = Date.now();
+  lostPieces.leaving();
 });
 window.addEventListener("vite:preloadError", (event) => {
-  const key = "ag_reloaded_for_update";
-  let reloadedAt: number;
-  try {
-    reloadedAt = Number(window.sessionStorage.getItem(key) ?? 0);
-  } catch {
-    return;
-  }
-  const next = afterFailedLoad({
-    online: window.navigator.onLine,
-    reloadedAt,
-    leavingAt,
-    now: Date.now(),
-  });
-  if (next === "leave") return;
-  if (next === "wait") {
-    // The failure is left to the app's own fallback, which says it.
-    if (waitingForNetwork) return;
-    waitingForNetwork = true;
-    window.addEventListener(
-      "online",
-      () => {
-        window.location.reload();
-      },
-      { once: true },
-    );
-    return;
-  }
-  try {
-    window.sessionStorage.setItem(key, String(Date.now()));
-  } catch {
-    return;
-  }
-  event.preventDefault();
-  window.location.reload();
+  lostPieces.lost(event.payload);
 });
 
 const root = document.getElementById("root");
@@ -102,6 +69,10 @@ try {
   await words;
 } catch (error) {
   showLoadFailure(root, initialLocale());
+  void lostPieces.fateOf(error)?.then((fate) => {
+    if (fate === "wait")
+      return lostPieces.reloadOnceBack(new AbortController().signal);
+  });
   reportFailure("error", error);
   throw error;
 }

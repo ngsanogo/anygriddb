@@ -16696,6 +16696,10 @@ msgstr "Os segundos."
 msgid "The server could not be reached. Check your connection, then try again."
 msgstr "Não foi possível aceder ao servidor. Verifique a sua ligação e tente de novo."
 
+#: components/shell/route-failed.tsx
+msgid "The server does not answer"
+msgstr "O servidor não responde"
+
 #: lib/errors.ts
 msgid "The server does not let AnyGridDB in: allow this account there, on this database, from AnyGridDB's address"
 msgstr "O servidor não deixa entrar o AnyGridDB: permita lá esta conta, nesta base de dados, a partir do endereço do AnyGridDB"
@@ -17592,6 +17596,10 @@ msgstr "Esta página destina-se aos administradores da instância."
 msgid "This page is not open to you."
 msgstr "Não tem acesso a esta página."
 
+#: components/shell/route-failed.tsx
+msgid "This page opens by itself once it is back."
+msgstr "Esta página abre-se sozinha assim que ele voltar."
+
 #: components/shell/page-crashed.tsx
 msgid "This page stopped working"
 msgstr "Esta página deixou de funcionar"
@@ -18237,6 +18245,7 @@ msgstr "Proxies de confiança"
 #: components/dashboards/view-widget.tsx
 #: components/grid/rows-error.tsx
 #: components/shell/load-failed.tsx
+#: components/shell/route-failed.tsx
 #: components/table/use-row-writes.ts
 msgid "Try again"
 msgstr "Tentar de novo"

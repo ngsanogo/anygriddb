@@ -60,27 +60,32 @@ export function showLoadFailure(
   root.replaceChildren(box);
 }
 
+export type AfterFailedLoad = "reload" | "wait" | "leave";
+
 /**
  * What to do when a piece of the app fails to load. A tab opened before an
  * update asks for files the new build no longer has: it is reloaded, once,
- * to get the new page (`reload`), and never in a loop (`leave`). With no
- * network a reload would put the browser's own error page in place of the
- * app, and what the screen held would be lost: the app's fallback says what
- * failed, and the page is reloaded when the network is back (`wait`). A
- * page that has begun to leave may have what it was loading stopped: that
- * piece failed for the navigation, and a reload would take the person
- * back to the page they were leaving (`leave`).
+ * to get the new page (`reload`), and never in a loop (`leave`). While the
+ * server does not answer, restarted or out of the network's reach, a
+ * reload would put the browser's own error page in place of the app, and
+ * what the screen held would be lost: what takes the piece's place says
+ * so, until the server is back (`wait`). A page that has begun to leave may
+ * have what it was loading stopped: that piece failed for the navigation,
+ * and a reload would take the person back to the page they were leaving
+ * (`leave`).
  */
 export function afterFailedLoad(input: {
-  online: boolean;
-  /** When this tab last reloaded itself for an update, or 0. */
+  /** Whether the server answers, asked once the piece had failed. */
+  answers: boolean;
+  /** When this tab last reloaded itself for a piece, or 0. */
   reloadedAt: number;
   /** When the page last began to leave (`beforeunload`), or 0. */
   leavingAt: number;
+  /** When the piece failed. */
   now: number;
-}): "reload" | "wait" | "leave" {
+}): AfterFailedLoad {
   // A leave given up, a prompt answered "stay", is over within seconds.
   if (input.now - input.leavingAt < 5_000) return "leave";
-  if (!input.online) return "wait";
+  if (!input.answers) return "wait";
   return input.now - input.reloadedAt < 30_000 ? "leave" : "reload";
 }

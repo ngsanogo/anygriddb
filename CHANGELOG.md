@@ -30,6 +30,11 @@ first.
   choices, the bases of an access review or the tables ticked in a source
   went without a word. They are kept as text is, and the question reads
   "Discard your changes?".
+- **A page opened while the server is away keeps the app.** During a restart
+  or an upgrade, a link to a page not opened before put the browser's own
+  error page in place of AnyGridDB. The app stays, the page says that the
+  server does not answer, and opens by itself once it is back; whoever went
+  elsewhere meanwhile is left there.
 
 ## 0.31.4 - 2026-12-22
 

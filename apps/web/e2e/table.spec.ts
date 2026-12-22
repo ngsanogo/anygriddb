@@ -1623,6 +1623,57 @@ async function scriptsAsked(
 test.describe("a table's page", () => {
   test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.89" } });
 
+  // An upgrade takes the server away for some tens of seconds, and the
+  // browser, whose network is there, says nothing of it.
+  test("keeps the app when it is opened while the server is away, and opens once it is back", async ({
+    page,
+    browser,
+  }) => {
+    await signUpWithTable(page, "Wade Waiting");
+    await threeRows(page);
+    const [, baseId = ""] = /\/b\/([0-9a-f-]{36})/.exec(page.url()) ?? [];
+    // In a browser that never had the table's code.
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      extraHTTPHeaders: { "x-forwarded-for": "198.51.100.90" },
+      storageState: await page.context().storageState(),
+    });
+    const other = await context.newPage();
+    const loads: string[] = [];
+    other.on("request", (request) => {
+      if (request.isNavigationRequest()) loads.push(request.url());
+    });
+    await other.goto(`/b/${baseId}`);
+    const bases = other.getByRole("navigation", { name: "Bases" });
+    const table = bases.getByRole("link", { name: "Samples" });
+    const home = bases.getByRole("link", { name: "Lab", exact: true });
+    await expect(table).toBeVisible();
+    await other.waitForLoadState("networkidle");
+    const away = "**/*";
+    await other.route(away, (route) => route.abort("connectionrefused"));
+
+    await table.click();
+    const said = other.getByRole("alert");
+    await expect(said).toContainText("The server does not answer");
+    await expect(table).toBeVisible();
+    expect(await accessibilityViolations(other)).toEqual([]);
+    await other.getByRole("button", { name: "Try again" }).click();
+    await expect(said).toBeVisible();
+
+    // Someone who went elsewhere meanwhile is left where they are.
+    await home.click();
+    await expect(other).toHaveURL(new RegExp(`/b/${baseId}$`));
+    await expect(said).toBeHidden();
+    await table.click();
+    await expect(said).toBeVisible();
+    expect(loads).toHaveLength(1);
+
+    await other.unroute(away);
+    await expect(cells(other, "name").first()).toHaveText("Bravo");
+    expect(loads).toHaveLength(2);
+    await context.close();
+  });
+
   test("is drawn with no wait shown, reads its rows once it knows its view, comes back after its code was lost, and asks for few files, its code and who asks beside its words", async ({
     page,
     browser,
