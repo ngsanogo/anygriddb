@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keyRing } from "../auth/key-ring.js";
 import type { Env } from "../env.js";
 import { fakeSmtp, mailHolding, mailText } from "../mail.test-helpers.js";
+import { queuedMailOf } from "../notify/person-mail.test-helpers.js";
 import { createTestDatabase } from "../test-database.js";
 import {
   browserFactory,
@@ -27,6 +28,7 @@ describe("emergency access to a base", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
   let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
+  let mails: ReturnType<typeof queuedMailOf>;
   let adminId = "";
   let ownerId = "";
   let coOwnerId = "";
@@ -75,6 +77,7 @@ describe("emergency access to a base", () => {
     smtp = await fakeSmtp();
     env.SMTP_HOST = "127.0.0.1";
     env.SMTP_PORT = smtp.port;
+    mails = queuedMailOf(created, env, smtp);
     await admin.signUpFirst({
       email: at("admin"),
       displayName: "Ada Admin",
@@ -116,6 +119,7 @@ describe("emergency access to a base", () => {
 
   afterAll(async () => {
     await smtp.close();
+    await mails.close();
     await close?.();
   });
 

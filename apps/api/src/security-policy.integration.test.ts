@@ -49,6 +49,7 @@ import { insertBase, insertTable } from "./data/schema-ops.js";
 import type { Env } from "./env.js";
 import { moment } from "./mail-i18n.js";
 import { fakeSmtp, mailText } from "./mail.test-helpers.js";
+import { queuedMailOf } from "./notify/person-mail.test-helpers.js";
 import { createTestDatabase } from "./test-database.js";
 import { decodeBase32, totpCode } from "./auth/totp-code.js";
 import {
@@ -66,6 +67,7 @@ describe("the security policy", () => {
   let db: Database;
   let close: (() => Promise<void>) | undefined;
   let smtp: Awaited<ReturnType<typeof fakeSmtp>>;
+  let mails: ReturnType<typeof queuedMailOf>;
   const hub = {
     closeUser: vi.fn(() => 0),
     closeAllBut: vi.fn(() => 0),
@@ -121,6 +123,7 @@ describe("the security policy", () => {
     smtp = await fakeSmtp();
     env.SMTP_HOST = "127.0.0.1";
     env.SMTP_PORT = smtp.port;
+    mails = queuedMailOf(created, env, smtp);
     await admin.signUpFirst({
       email: `admin-${suffix}@example.org`,
       displayName: "Ada Admin",
@@ -141,10 +144,13 @@ describe("the security policy", () => {
 
   afterAll(async () => {
     await smtp.close();
+    await mails.close();
     await close?.();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // What the test before left in the queue is sent, then forgotten.
+    await mails.run();
     smtp.received.length = 0;
   });
 
@@ -189,6 +195,31 @@ describe("the security policy", () => {
       expect(await code(owner.page.call().catalog.list())).toBe(
         "mfa_enrollment_required",
       );
+    });
+
+    it("counts the roles an owner holds, not those their token reaches", async () => {
+      const owner = await account("Nora");
+      await insertBase(db, owner.id, { name: "Hers" });
+      // A token that only reads reaches no owner's role: still no way
+      // around the second factor the account owes.
+      const { token } = await createApiToken(db, owner.id, "reads", {
+        readOnly: true,
+      });
+      const bearer = { authorization: `Bearer ${token}` };
+      const asked = async () => [
+        await code(owner.page.call(bearer).catalog.list()),
+        await code(requestActor(db, bearer, undefined)),
+      ];
+      expect(await asked()).toEqual([
+        "mfa_enrollment_required",
+        "mfa_enrollment_required",
+      ]);
+      await policy({ mfaScope: "admins" });
+      try {
+        expect(await asked()).toEqual(["ok", "ok"]);
+      } finally {
+        await policy({ mfaScope: "owners" });
+      }
     });
 
     it("can be required of everyone", async () => {
@@ -1893,6 +1924,7 @@ describe("the security policy", () => {
           );
           // Warned once.
           await sweepInactiveAccounts(deps());
+          await mails.run();
           expect(
             smtp.received.some((mail) => mail.to.includes(quiet.email)),
           ).toBe(false);

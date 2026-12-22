@@ -54,7 +54,7 @@ export async function failedAttempt(
   const lock = await lockOf(ctx.db, userId, policy);
   const until = lock.locked ? lock.until : null;
   const failures = policy.lockoutThreshold;
-  void sendSecurityNotice(
+  await sendSecurityNotice(
     { db: ctx.db, env: ctx.env, log: ctx.req.log },
     userId,
     { kind: "locked", failures, until },

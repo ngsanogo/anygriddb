@@ -27,8 +27,9 @@ import { liveTable } from "./data/live.js";
 import { DiskStore } from "./files/disk.js";
 import type { FileStore } from "./files/index.js";
 import { resolveSmtp } from "./integrations/smtp.js";
-import { sendMail, smtpReady } from "./mail.js";
+import { smtpReady } from "./mail.js";
 import { alertMailBody, alertMailSubject } from "./mail-i18n.js";
+import { queuePersonMail } from "./notify/person-mail.js";
 import { readAccountVoices, readSettings } from "./settings.js";
 
 const DAY_MS = 86_400_000;
@@ -474,6 +475,7 @@ export async function setAlertChoice(
 /**
  * One mail to each active administrator, naming the alerts given that
  * they did not ask to be spared; none to someone spared all of them.
+ * Queued, and tried again while the relay does not take it.
  */
 async function mailAlerts(
   deps: AlertDeps,
@@ -481,11 +483,10 @@ async function mailAlerts(
 ): Promise<void> {
   const { config: smtp } = await resolveSmtp(deps.db, deps.env);
   if (!smtpReady(smtp)) return;
-  const recipients = new Map<string, { email: string; theirs: OpenAlert[] }>();
+  const recipients = new Map<string, { theirs: OpenAlert[] }>();
   for (const kind of new Set(alerts.map((alert) => alert.kind))) {
     for (const admin of await alertRecipients(deps.db, kind)) {
       recipients.set(admin.id, {
-        email: admin.email,
         theirs: [
           ...(recipients.get(admin.id)?.theirs ?? []),
           ...alerts.filter((alert) => alert.kind === kind),
@@ -496,16 +497,17 @@ async function mailAlerts(
   // Each in their own language (ADR 0219).
   const voiceOf = await readAccountVoices(deps.db, [...recipients.keys()]);
   const url = `${trimEndRun(deps.env.PUBLIC_URL, "/")}/admin/instance/health`;
-  for (const [id, { email, theirs }] of recipients) {
-    const voice = voiceOf(id);
-    await sendMail(smtp, voice, {
-      to: email,
-      subject: alertMailSubject(voice, theirs),
-      text: alertMailBody(voice, theirs, url),
-    }).catch((error: unknown) => {
-      deps.log(error, "alert mail failed");
-    });
-  }
+  await queuePersonMail(
+    deps.db,
+    [...recipients].map(([id, { theirs }]) => {
+      const voice = voiceOf(id);
+      return {
+        userId: id,
+        subject: alertMailSubject(voice, theirs),
+        text: alertMailBody(voice, theirs, url),
+      };
+    }),
+  );
 }
 
 /**

@@ -73,6 +73,8 @@ export const TASKS = {
   trailShip: "trail_ship",
   /** The first link of one account a file of people added, mailed. */
   accountWelcome: "account_welcome",
+  /** One mail to one account that nobody waits for at a screen (ADR 0220). */
+  personMail: "person_mail",
   /** The indexes the views' sorts are read by, in step with them (ADR 0195). */
   sortIndexes: "sort_indexes",
   /** Daily usage snapshot and load-bucket purge (ROADMAP #40, #41). */
@@ -112,6 +114,9 @@ export const TASK_ATTEMPTS = {
   [TASKS.externalSyncDrop]: 3,
   [TASKS.fileRelease]: 3,
   [TASKS.sortIndexes]: 3,
+  // Until the relay takes it, for some three and a half hours: each wait
+  // is longer than the last (3 s, 7 s, 20 s … 50 min, 2 h 15).
+  [TASKS.personMail]: 10,
   // An event handed to one kind of the table's consumers.
   [TASKS.webhooksEvent]: 5,
   [TASKS.assignmentsEvent]: 5,
@@ -122,6 +127,13 @@ export const TASK_ATTEMPTS = {
 
 /** A task a request may queue: one whose attempts are set above. */
 export type QueuedTask = keyof typeof TASK_ATTEMPTS;
+
+/**
+ * Tasks that take a worker only when nothing else of their lane waits: a
+ * relay that answers nothing holds each mail ten seconds, and a thousand
+ * of them would keep the instance's alerts and purges waiting for hours.
+ */
+const AFTER_ITS_LANE: ReadonlySet<QueuedTask> = new Set([TASKS.personMail]);
 
 /** The database, or an open transaction the job joins. */
 export type SqlExecutor = Executor;
@@ -155,7 +167,8 @@ export async function addJob(
       max_attempts => ${TASK_ATTEMPTS[task]}::integer,
       job_key => ${options.jobKey ?? null}::text,
       job_key_mode => ${options.jobKeyMode ?? "replace"}::text,
-      queue_name => ${options.queueName ?? null}::text
+      queue_name => ${options.queueName ?? null}::text,
+      priority => ${AFTER_ITS_LANE.has(task) ? 1 : null}::integer
     )
   `.execute(executor);
 }
@@ -174,6 +187,7 @@ export async function addJobs(
       identifier: job.task,
       payload: job.payload,
       max_attempts: TASK_ATTEMPTS[job.task],
+      ...(AFTER_ITS_LANE.has(job.task) ? { priority: 1 } : {}),
     })),
   );
   await sql`

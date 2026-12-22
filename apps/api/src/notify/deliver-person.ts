@@ -1,7 +1,8 @@
 /**
  * Delivers person notifications once preferences and authorization are
- * known (ADR 0123): bell, immediate mail, or digest queue. Mail still
- * goes through sendMail and the instance relay.
+ * known (ADR 0123): the bell, a mail at once, or the digest. The mail is
+ * queued here and sent by a worker (ADR 0220): whatever told the person
+ * does not wait for the relay.
  */
 import {
   channelIsOptional,
@@ -17,10 +18,11 @@ import {
   notificationMailSubject,
   unsubscribeLine,
 } from "../mail-i18n.js";
-import { sendMail, smtpReady, type SmtpConfig } from "../mail.js";
+import { smtpReady, type SmtpConfig } from "../mail.js";
 import type { Publisher } from "../realtime/bus.js";
 import { gridChannel } from "../realtime/channels.js";
 import { readAccountVoices } from "../settings.js";
+import { queuePersonMail, type PersonMail } from "./person-mail.js";
 import { channelsForMany, mutedKeys } from "./person-preferences.js";
 import { unsubscribeUrl } from "./unsubscribe.js";
 
@@ -222,16 +224,11 @@ export async function deliverPersonNotices(
   );
   if (immediate.length === 0 || !smtpReady(deps.smtp)) return accepted.length;
 
-  const emails = await deps.db
-    .selectFrom("users")
-    .select(["id", "email"])
-    .where("id", "in", [...new Set(immediate.map((notice) => notice.userId))])
-    .execute();
-  const emailOf = new Map(emails.map((row) => [row.id, row.email]));
-
+  // Written now, in each reader's language; sent by the queue, which tries
+  // again a relay that does not take them (`person-mail.ts`).
+  const mails: PersonMail[] = [];
   for (const notice of immediate) {
-    const to = emailOf.get(notice.userId);
-    if (!to || !voiceOf) continue;
+    if (!voiceOf) continue;
     const voice = voiceOf(notice.userId);
     // No way out offered for a notice the person cannot turn off.
     const unsub =
@@ -244,16 +241,13 @@ export async function deliverPersonNotices(
         : undefined;
     if (notice.mail) {
       const mail = notice.mail(voice);
-      const text = unsub
-        ? `${mail.text}\n\n${unsubscribeLine(voice.locale, unsub)}`
-        : mail.text;
-      await sendMail(deps.smtp, voice, {
-        to,
+      mails.push({
+        userId: notice.userId,
         subject: mail.subject,
-        text,
-      }).catch((error: unknown) =>
-        deps.log(error, "notification email failed"),
-      );
+        text: unsub
+          ? `${mail.text}\n\n${unsubscribeLine(voice.locale, unsub)}`
+          : mail.text,
+      });
       continue;
     }
     if (!notice.link) continue;
@@ -261,18 +255,13 @@ export async function deliverPersonNotices(
     const kind = (notice.bellKind ?? notice.event) as Parameters<
       typeof notificationMailSubject
     >[1];
-    const subject = notificationMailSubject(voice, kind, tableName);
-    const text = notificationMailBody(
-      voice,
-      kind,
-      tableName,
-      notice.link,
-      unsub,
-    );
-    await sendMail(deps.smtp, voice, { to, subject, text }).catch(
-      (error: unknown) => deps.log(error, "notification email failed"),
-    );
+    mails.push({
+      userId: notice.userId,
+      subject: notificationMailSubject(voice, kind, tableName),
+      text: notificationMailBody(voice, kind, tableName, notice.link, unsub),
+    });
   }
+  await queuePersonMail(deps.db, mails);
   return accepted.length;
 }
 

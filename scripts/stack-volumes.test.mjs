@@ -2,7 +2,9 @@
  * Every volume a composition declares is kept by the backup and put back
  * by the restore, or is named here with why it is not. A volume added
  * without its line in both scripts would be left out of every backup, and
- * nothing would say so until the day one is restored.
+ * nothing would say so until the day one is restored. The backups the
+ * instance makes itself hold the same volumes: its service has a list of
+ * its own, and reads each one where a composition mounts it.
  */
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
@@ -68,6 +70,45 @@ function loopedVolumes(text) {
   );
 }
 
+/**
+ * The volumes the instance's own backups hold: the list of its backup
+ * service, where a name may be a constant of the same file.
+ */
+function serviceVolumes(text) {
+  const named = new Map(
+    [...text.matchAll(/^const ([A-Z_]+) = "([a-z0-9_]+)";$/gm)].map((match) => [
+      match[1],
+      match[2],
+    ]),
+  );
+  const list = /^const BACKUP_VOLUMES = \[([^\]]*)\];$/m.exec(text)?.[1];
+  assert.notEqual(list, undefined, "the backup service's list was not found");
+  return list
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => {
+      const name = /^"([a-z0-9_]+)"$/.exec(item)?.[1] ?? named.get(item);
+      assert.notEqual(name, undefined, `${item} names no volume`);
+      return name;
+    })
+    .sort();
+}
+
+/**
+ * What a composition gives the backup service to read: each volume, and
+ * the name it is mounted under, where the service looks for it.
+ */
+function mountedToSave(text) {
+  return [
+    ...text.matchAll(/^\s+- ([a-z0-9_]+):\/source\/([^:\s]+)(:\S*)?$/gm),
+  ].map((match) => ({
+    volume: match[1],
+    under: match[2],
+    readOnly: match[3] === ":ro",
+  }));
+}
+
 describe("the stack's volumes", () => {
   it("reads a file's volumes at its top, and no service's own", () => {
     assert.deepEqual(
@@ -100,6 +141,32 @@ describe("the stack's volumes", () => {
     );
   });
 
+  it("reads the backup service's list, a name given by a constant included", () => {
+    assert.deepEqual(
+      serviceVolumes(
+        'const STORE_VOLUME = "rustfs_data";\nconst OTHER = 3;\nconst BACKUP_VOLUMES = ["tls_data", "files_data", STORE_VOLUME];\n',
+      ),
+      ["files_data", "rustfs_data", "tls_data"],
+    );
+    assert.throws(() => serviceVolumes("const VOLUMES = [];\n"), /not found/);
+    assert.throws(
+      () => serviceVolumes("const BACKUP_VOLUMES = [SOMEWHERE];\n"),
+      /SOMEWHERE names no volume/,
+    );
+  });
+
+  it("reads what a composition mounts for the backup service, and how", () => {
+    assert.deepEqual(
+      mountedToSave(
+        "services:\n  backup:\n    volumes:\n      - files_data:/source/files_data:ro\n      - tls_data:/source/tls\n      - service_certs:/certs:ro\n      - ${BACKUP_SERVICE_DIR:-backups_data}:/backups\n",
+      ),
+      [
+        { volume: "files_data", under: "files_data", readOnly: true },
+        { volume: "tls_data", under: "tls", readOnly: false },
+      ],
+    );
+  });
+
   it("are each in a backup and put back by a restore, or said to be kept another way", async () => {
     const files = (await readdir(join(root, "docker"))).filter((name) =>
       /^compose.*\.yml$/.test(name),
@@ -128,5 +195,43 @@ describe("the stack's volumes", () => {
       [...declared].filter((volume) => !saved.includes(volume)).sort(),
       Object.keys(KEPT_ANOTHER_WAY).sort(),
     );
+  });
+
+  it("are each in the backups the instance makes itself, read where a composition mounts them", async () => {
+    const saved = listedVolumes(
+      await readFile(join(root, "scripts", "backup.sh"), "utf8"),
+    );
+    // The service's own list: a volume it does not name is in no backup
+    // it makes, whatever is mounted.
+    assert.deepEqual(
+      serviceVolumes(
+        await readFile(
+          join(root, "apps", "api", "src", "backups", "make.ts"),
+          "utf8",
+        ),
+      ),
+      saved,
+    );
+    // And a volume it names is archived only when it finds it, under its
+    // name: one no composition mounts would be left out without a word.
+    const files = (await readdir(join(root, "docker"))).filter((name) =>
+      /^compose.*\.yml$/.test(name),
+    );
+    const mounted = [];
+    for (const name of files) {
+      const text = await readFile(join(root, "docker", name), "utf8");
+      for (const mount of mountedToSave(text)) {
+        assert.equal(mount.under, mount.volume, `${name}: ${mount.volume}`);
+        // The service reads, and writes its backups elsewhere.
+        assert.equal(mount.readOnly, true, `${name}: ${mount.volume}`);
+        mounted.push(mount.volume);
+        // Mounted by the composition that brings the volume.
+        assert.ok(
+          declaredVolumes(text).includes(mount.volume),
+          `${name} mounts ${mount.volume} and does not declare it`,
+        );
+      }
+    }
+    assert.deepEqual(mounted.sort(), saved);
   });
 });
