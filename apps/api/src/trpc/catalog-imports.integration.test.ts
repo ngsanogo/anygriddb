@@ -35,6 +35,9 @@ import {
   type TestBrowser,
 } from "./caller.test-helpers.js";
 
+/** The rows an import may bring, as an instance holds them unless set. */
+const IMPORT_ROWS = 1_000_000;
+
 const PASSWORD = "correct horse battery staple";
 const AIRTABLE_BASE = "app" + "A".repeat(14);
 const AIRTABLE_TOKEN = `pat${"made.up-token".repeat(3)}`;
@@ -151,6 +154,7 @@ describe("a new base made", () => {
           path,
           size,
           filename: written.packed.filename,
+          maxRows: IMPORT_ROWS,
         })
       ).snapshotId;
     } finally {

@@ -338,6 +338,7 @@ export {
   updateAutomationInputSchema,
   webhookTemplateValues,
   slackEscaped,
+  teamsEscaped,
   writeSlackMessage,
   writeTeamsMessage,
   type AutomationAction,
@@ -349,6 +350,7 @@ export {
 export {
   automationFieldsGone,
   automationTables,
+  type AutomationParts,
   forgetFieldInAutomation,
   unknownTextKeys,
   withoutScriptMarks,
@@ -1019,6 +1021,7 @@ export {
 
 export {
   MAX_SNAPSHOT_ARCHIVE_BYTES,
+  MAX_SNAPSHOT_INFLATED_BYTES,
   MAX_SNAPSHOT_BYTES,
   MAX_SNAPSHOT_COMMENTS,
   MAX_SNAPSHOT_DASHBOARDS,
@@ -1026,6 +1029,7 @@ export {
   MAX_SNAPSHOT_FOLDERS,
   MAX_SNAPSHOT_LINE_BYTES,
   MAX_SNAPSHOT_ROWS,
+  assertArchiveWeight,
   MAX_SNAPSHOT_TABLES,
   MAX_SNAPSHOT_LINKS,
   MAX_SNAPSHOT_VIEWS,

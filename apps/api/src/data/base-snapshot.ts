@@ -24,7 +24,7 @@ import {
   type LinkSelection,
   type MadeNames,
   madeNames,
-  MAX_SNAPSHOT_ARCHIVE_BYTES,
+  assertArchiveWeight,
   MAX_SNAPSHOT_BYTES,
   MAX_SNAPSHOT_DASHBOARDS,
   MAX_SNAPSHOT_TABLES,
@@ -1312,9 +1312,7 @@ async function packSnapshot(
     });
     await writer.addBuffer(SNAPSHOT_ENTRY, snapshotBytes(snapshot));
     const size = await writer.finish();
-    if (size > MAX_SNAPSHOT_ARCHIVE_BYTES) {
-      throw new AppError("too_large_snapshot");
-    }
+    assertArchiveWeight({ bytes: size, inflated: writer.inflated });
     return {
       snapshot,
       packed: {

@@ -7,6 +7,7 @@ import {
   createWebhookInputSchema,
   deleteWebhookInputSchema,
   embedOriginsInputSchema,
+  filterColumnNames,
   type FilterGroup,
   LINK_PERMISSIONS,
   listWebhooksInputSchema,
@@ -25,6 +26,7 @@ import {
   shareTarget,
 } from "../data/sharing.js";
 import { resolveSmtp } from "../integrations/smtp.js";
+import { hiddenFrom, seesEveryField } from "../data/acl.js";
 import { loadEngine } from "../data/engine.js";
 import { loadView } from "../data/views.js";
 import {
@@ -35,6 +37,8 @@ import {
   listDeliveries,
   testWebhook,
   updateWebhook,
+  webhookSeenBy,
+  webhooksSeenBy,
   webhookTableId,
 } from "../webhooks.js";
 import { retryDelivery } from "../outbound/deliveries.js";
@@ -60,15 +64,27 @@ import { assertStoredFilter } from "../data/stored-filter.js";
 import { logFault } from "../http.js";
 
 /** Watched columns must exist and a filter must compile against the table. */
-async function assertWebhookColumns(
+export async function assertWebhookColumns(
   ctx: Context,
   tableId: string,
+  userId: string,
   input: { filter?: FilterGroup; watchColumns?: string[] },
 ): Promise<void> {
   if (!input.filter && !input.watchColumns?.length) return;
   const { engine } = await loadEngine(ctx.db, tableId, () => true);
-  const names = new Set(engine.table.columns.map((column) => column.name));
-  if (input.watchColumns?.some((name) => !names.has(name))) {
+  // A field hidden from whoever says what the webhook sends is one the
+  // table does not have, to them: its deliveries would carry it empty.
+  const hidden = await hiddenFrom(ctx.db, userId, [tableId]);
+  const names = new Set(
+    engine.table.columns
+      .map((column) => column.name)
+      .filter((name) => !hidden(tableId, name)),
+  );
+  const named = [
+    ...(input.watchColumns ?? []),
+    ...(input.filter ? filterColumnNames(input.filter) : []),
+  ];
+  if (named.some((name) => !names.has(name))) {
     throw new AppError("invalid_webhook");
   }
   if (input.filter) {
@@ -253,8 +269,21 @@ export const catalogSharingProcedures = {
     .input(listWebhooksInputSchema)
     .query(({ ctx, input }) =>
       handle(ctx, async () => {
-        await guardTable(ctx, input.tableId, "webhooks.manage");
-        return { webhooks: await listWebhooks(ctx.db, input.tableId) };
+        const { user } = await guardTable(
+          ctx,
+          input.tableId,
+          "webhooks.manage",
+        );
+        const listed = await listWebhooks(ctx.db, input.tableId);
+        const whole = await webhooksSeenBy(ctx.db, user.id, input.tableId);
+        const webhooks = listed.filter(whole);
+        return {
+          webhooks,
+          // Those that name a field hidden from them: how many, and no more.
+          withheld: listed.length - webhooks.length,
+          // Whether their earlier versions are shown to them.
+          earlier: await seesEveryField(ctx.db, user.id, [input.tableId]),
+        };
       }),
     ),
   createWebhook: asking({ asks: ["data.export", "webhooks.manage"] })
@@ -268,7 +297,7 @@ export const catalogSharingProcedures = {
         );
         // A webhook sends the table's rows out of the instance: an export.
         assertGrants(role, "data.export");
-        await assertWebhookColumns(ctx, input.tableId, input);
+        await assertWebhookColumns(ctx, input.tableId, user.id, input);
         return createWebhook(ctx.db, ctx.env.AUTH_ENCRYPTION_KEY, {
           ...input,
           createdBy: user.id,
@@ -288,8 +317,9 @@ export const catalogSharingProcedures = {
           "webhooks.manage",
           "no_row",
         );
+        await webhookSeenBy(ctx.db, user.id, input.webhookId);
         assertGrants(role, "data.export");
-        await assertWebhookColumns(ctx, tableId, {
+        await assertWebhookColumns(ctx, tableId, user.id, {
           filter: input.filter ?? undefined,
           watchColumns: input.watchColumns ?? undefined,
         });
@@ -307,13 +337,14 @@ export const catalogSharingProcedures = {
     .input(webhookIdInputSchema)
     .mutation(({ ctx, input }) =>
       handle(ctx, async () => {
-        const { role } = await tableAccess(
+        const { user, role } = await tableAccess(
           ctx,
           await authorize(ctx),
           await webhookTableId(ctx.db, input.webhookId),
           "webhooks.manage",
           "no_row",
         );
+        await webhookSeenBy(ctx.db, user.id, input.webhookId);
         assertGrants(role, "data.export");
         const { config: smtp } = await resolveSmtp(ctx.db, ctx.env);
         return testWebhook(
@@ -338,6 +369,7 @@ export const catalogSharingProcedures = {
           "webhooks.manage",
           "no_row",
         );
+        await webhookSeenBy(ctx.db, access.user.id, input.webhookId);
         const deliveries = await listDeliveries(
           ctx.db,
           input.webhookId,
@@ -365,13 +397,14 @@ export const catalogSharingProcedures = {
       handle(ctx, async () => {
         const actor = await authorize(ctx);
         const webhookId = await deliveryWebhookId(ctx.db, input.deliveryId);
-        await tableAccess(
+        const { user } = await tableAccess(
           ctx,
           actor,
           await webhookTableId(ctx.db, webhookId),
           "webhooks.manage",
           "no_row",
         );
+        await webhookSeenBy(ctx.db, user.id, webhookId);
         await retryDelivery(ctx.db, input.deliveryId, { webhookId });
         return { ok: true as const };
       }),
@@ -387,6 +420,7 @@ export const catalogSharingProcedures = {
           "webhooks.manage",
           "no_row",
         );
+        await webhookSeenBy(ctx.db, user.id, input.webhookId);
         await deleteWebhook(ctx.db, user.id, input.webhookId);
         return { ok: true as const };
       }),

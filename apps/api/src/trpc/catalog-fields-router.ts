@@ -18,7 +18,7 @@ import {
   updateColumnInputSchema,
 } from "@anygriddb/core";
 import { z } from "zod";
-import { readingBindings } from "../auth/access.js";
+import { loadBindings, readingBindings } from "../auth/access.js";
 import { insertComputed } from "../data/computed.js";
 import { duplicateColumn } from "../data/data-ops.js";
 import { addRelation } from "../data/relations.js";
@@ -30,6 +30,7 @@ import {
   setPrimaryColumn,
   updateColumn,
 } from "../data/schema-ops.js";
+import { assertRulesHold } from "../data/rule-reads.js";
 import { trashColumn } from "../data/trash.js";
 import { enqueueJob } from "../jobs.js";
 import { publishCatalog } from "../realtime/channels.js";
@@ -104,6 +105,12 @@ export const catalogFieldProcedures = {
           ctx,
           input.tableId,
           "schema.manage",
+        );
+        await assertRulesHold(
+          ctx.db,
+          await loadBindings(ctx.db, user.id),
+          table,
+          input,
         );
         const change = {
           ...input,

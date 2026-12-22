@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { MAX_TABLE_FIELDS } from "./limits";
 import { PERMISSIONS } from "./rbac";
 import {
+  assertArchiveWeight,
+  MAX_SNAPSHOT_ARCHIVE_BYTES,
+  MAX_SNAPSHOT_INFLATED_BYTES,
   MAX_SNAPSHOT_LINKS,
   MAX_SNAPSHOT_VIEWS,
   ROW_STATE_KEY,
@@ -1312,6 +1315,28 @@ describe("a file full of wrong values", () => {
       Number.NaN,
     ]) {
       expect(line(cell).success, JSON.stringify(cell).slice(0, 60)).toBe(false);
+    }
+  });
+});
+
+describe("assertArchiveWeight", () => {
+  it("takes an archive up to its size and what it inflates to", () => {
+    expect(() =>
+      assertArchiveWeight({
+        bytes: MAX_SNAPSHOT_ARCHIVE_BYTES,
+        inflated: MAX_SNAPSHOT_INFLATED_BYTES,
+      }),
+    ).not.toThrow();
+  });
+
+  it("refuses one byte past either", () => {
+    for (const archive of [
+      { bytes: MAX_SNAPSHOT_ARCHIVE_BYTES + 1, inflated: 0 },
+      { bytes: 1, inflated: MAX_SNAPSHOT_INFLATED_BYTES + 1 },
+    ]) {
+      expect(() => assertArchiveWeight(archive)).toThrow(
+        expect.objectContaining({ code: "too_large_snapshot" }),
+      );
     }
   });
 });

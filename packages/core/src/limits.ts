@@ -271,6 +271,10 @@ export const LIMITS = {
   "snapshot.folders": fixed("items", 500, "file"),
   "snapshot.bytes": fixed("bytes", 41_943_040, "file"),
   "snapshot.archive_bytes": fixed("bytes", 2_147_483_648, "file"),
+  // What an archive's entries hold once inflated, together: sixteen times
+  // the archive, where rows deflate some five to twelve times, and some
+  // minute of inflating at most for its upload's check.
+  "snapshot.inflated_bytes": fixed("bytes", 34_359_738_368, "file"),
   "snapshot.files": fixed("items", 50_000, "file"),
   "snapshot.comments": fixed("items", 1_000_000, "file"),
   "snapshot.dashboards": fixed("items", 500, "file"),

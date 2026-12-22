@@ -71,6 +71,7 @@ import {
 } from "./data/import-staging.js";
 import { liveBase } from "./data/live.js";
 import { assertFieldsWritable, listCollaborators } from "./data/rows.js";
+import { assertRulesHold } from "./data/rule-reads.js";
 import {
   dropStagedSnapshot,
   keepStagedSnapshot,
@@ -722,11 +723,13 @@ const runImportSnapshot =
     const input = importSnapshotJobInputSchema.parse(job.input);
     const { userId } = await activeAuthor(deps.db, job);
     await assertMayMakeBase(deps.db, userId);
+    const maxRows = await importCeiling(deps.db, deps.rowsFixed);
     const opened = await openStagedSnapshot(
       deps.db,
       deps.files,
       input.snapshotId,
       userId,
+      maxRows,
     );
     await keepStagedSnapshot(deps.db, input.snapshotId);
     try {
@@ -745,7 +748,7 @@ const runImportSnapshot =
           restoreMembers: input.restoreMembers,
           readFile: opened.readFile,
           readLines: opened.readLines,
-          maxRows: await importCeiling(deps.db, deps.rowsFixed),
+          maxRows,
           maxFileBytes: await attachmentCeiling(deps),
           names: await madeNamesFor(deps.db),
         },
@@ -1032,6 +1035,13 @@ const runConvertColumn =
       job,
       input.tableId,
       "schema.manage",
+    );
+    // A rule given since it was asked holds as it would have then.
+    await assertRulesHold(
+      deps.db,
+      await loadBindings(deps.db, userId),
+      table,
+      input,
     );
     const { converted, lost } = await runConversion(deps.db, {
       userId,

@@ -1470,6 +1470,14 @@ msgstr "{waiting, plural, one {Mehr als # Änderung noch nicht gesendet.} other 
 msgid "{widgets, plural, one {# widget that reads a source's table or a personal view, left out of its dashboard} other {# widgets that read a source's table or a personal view, left out of their dashboards}}"
 msgstr "{widgets, plural, one {# Widget, das eine Tabelle einer Quelle oder eine persönliche Ansicht liest, in seinem Dashboard ausgelassen} other {# Widgets, die eine Tabelle einer Quelle oder eine persönliche Ansicht lesen, in ihren Dashboards ausgelassen}}"
 
+#: components/table/automations-page.tsx
+msgid "{withheld, plural, one {# automation names fields you do not see: someone who sees them manages it.} other {# automations name fields you do not see: someone who sees them manages them.}}"
+msgstr "{withheld, plural, one {# Automatisierung nennt Felder, die Sie nicht sehen: Jemand, der sie sieht, verwaltet sie.} other {# Automatisierungen nennen Felder, die Sie nicht sehen: Jemand, der sie sieht, verwaltet sie.}}"
+
+#: components/settings/webhooks-panel.tsx
+msgid "{withheld, plural, one {# webhook names fields you do not see: someone who sees them manages it.} other {# webhooks name fields you do not see: someone who sees them manages them.}}"
+msgstr "{withheld, plural, one {# Webhook nennt Felder, die Sie nicht sehen: Jemand, der sie sieht, verwaltet ihn.} other {# Webhooks nennen Felder, die Sie nicht sehen: Jemand, der sie sieht, verwaltet sie.}}"
+
 #: components/admin/account-export.tsx
 msgid "{writes} writes, {comments} comments, {events} account events. Cell values and comment texts stay out of the file."
 msgstr "{writes} Schreibvorgänge, {comments} Kommentare, {events} Kontoereignisse. Zellwerte und Kommentartexte sind nicht in der Datei enthalten."
@@ -2220,6 +2228,10 @@ msgstr "Eine Regel schränkt nur eine Rolle ein, die in dieser Tabelle gegeben w
 msgid "A rule of the client's database refuses this value"
 msgstr "Eine Regel der Kundendatenbank lehnt diesen Wert ab"
 
+#: lib/errors.ts
+msgid "A rule that applies to you reads this field: someone it does not limit changes how it is worked out"
+msgstr "Eine Regel, die für Sie gilt, liest dieses Feld: Nur jemand, den sie nicht einschränkt, ändert, wie es berechnet wird"
+
 #: components/admin/attributes-tab.tsx
 msgid "A rule that names it keeps no row from then on."
 msgstr "Eine Regel, die es nennt, lässt ab dann keine Zeile mehr durch."
@@ -2392,6 +2404,10 @@ msgstr "Snapshot ohne seine Dateien"
 #: components/admin/limits-tab.tsx
 msgid "A snapshot's archive"
 msgstr "Archiv eines Snapshots"
+
+#: components/admin/limits-tab.tsx
+msgid "A snapshot's archive, unpacked"
+msgstr "Archiv eines Snapshots, entpackt"
 
 #: lib/errors.ts
 msgid "A source already has this name"
@@ -6803,6 +6819,10 @@ msgstr "Alle aktiven Konten"
 msgid "Every automation"
 msgstr "Alle Automatisierungen"
 
+#: components/table/automations-page.tsx
+msgid "Every automation of this table names fields you do not see."
+msgstr "Jede Automatisierung dieser Tabelle nennt Felder, die Sie nicht sehen."
+
 #: components/admin/reviews-tab.tsx
 msgid "Every base"
 msgstr "Alle Basen"
@@ -7273,8 +7293,8 @@ msgid "File too large"
 msgstr "Datei zu groß"
 
 #: lib/errors.ts
-msgid "File too large (2 GiB at most)"
-msgstr "Datei zu groß (höchstens 2 GiB)"
+msgid "File too large (2 GiB at most, 32 GiB once unpacked)"
+msgstr "Datei zu groß (höchstens 2 GiB, 32 GiB entpackt)"
 
 #: components/table/import-page.tsx
 msgid "File too large (256 MB, 64 MB for Excel, 20 MB for JSON)."

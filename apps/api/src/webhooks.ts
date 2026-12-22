@@ -5,6 +5,7 @@ import {
   effectiveTableRole,
   type EngineCatalog,
   type FilterGroup,
+  filterColumnNames,
   filterGroupSchema,
   type RowEvent,
   stepBetween,
@@ -17,7 +18,7 @@ import { granted } from "./access/declaration.js";
 import type { Database, NewRow, WebhookRow } from "@anygriddb/db";
 import { sql as sqlTag } from "kysely";
 import { authorBindings } from "./auth/access.js";
-import { readerEngine } from "./data/acl.js";
+import { hiddenFrom, readerEngine } from "./data/acl.js";
 import { loadTableCircuit } from "./data/status-circuits.js";
 import { withAudit } from "./data/audit-context.js";
 import { ERASED_USER_ID } from "./data/erasure.js";
@@ -319,6 +320,49 @@ export async function listWebhooks(db: Database, tableId: string) {
     createdAt: row.createdAt.toISOString(),
     filterBroken: !reads(row.filter),
   }));
+}
+
+/**
+ * Whether someone reads a webhook whole: one that watches or filters on a
+ * field hidden from them (`hiddenFrom`) is kept from them altogether, as a
+ * list that showed it would name the field.
+ */
+export async function webhooksSeenBy(
+  db: Database,
+  userId: string,
+  tableId: string,
+): Promise<(hook: { filter: unknown; watchColumns: unknown }) => boolean> {
+  const hidden = await hiddenFrom(db, userId, [tableId]);
+  return (hook) => {
+    const filter = filterGroupSchema.safeParse(hook.filter);
+    const watched: unknown[] = Array.isArray(hook.watchColumns)
+      ? hook.watchColumns
+      : [];
+    const named = [
+      ...watched,
+      ...(filter.success ? filterColumnNames(filter.data) : []),
+    ];
+    return !named.some(
+      (name) => typeof name === "string" && hidden(tableId, name),
+    );
+  };
+}
+
+/** Refuses a webhook its reader does not read whole, as one not there. */
+export async function webhookSeenBy(
+  db: Database,
+  userId: string,
+  webhookId: string,
+): Promise<void> {
+  const row = await db
+    .selectFrom("webhooks")
+    .select(["tableId", "filter", "watchColumns"])
+    .where("id", "=", webhookId)
+    .executeTakeFirst();
+  if (!row) return;
+  if (!(await webhooksSeenBy(db, userId, row.tableId))(row)) {
+    throw new AppError("no_row");
+  }
 }
 
 export async function webhookTableId(

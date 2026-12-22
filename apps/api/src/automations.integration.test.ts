@@ -713,7 +713,7 @@ describe("automations run by the queue", () => {
     const asked = (
       trigger: AutomationTrigger,
       actions: AutomationAction[] = touch,
-    ) => assertAutomation(db, table, { trigger, actions });
+    ) => assertAutomation(db, table, { trigger, actions }, owner);
     await expect(
       asked({ type: "row_created" }, [
         { type: "branch", when: statusIs(""), then: touch }, // NOSONAR: a stored JSON key holding steps, never a function
@@ -831,12 +831,17 @@ describe("automations run by the queue", () => {
     const table = await findLiveTable(db, tasksId);
     if (!table) throw new Error("no table");
     const asked = (body: string) =>
-      assertAutomation(db, table, {
-        trigger: { type: "row_created" },
-        actions: [
-          { type: "send_email", to: "ada@example.com", subject: "Row", body },
-        ],
-      });
+      assertAutomation(
+        db,
+        table,
+        {
+          trigger: { type: "row_created" },
+          actions: [
+            { type: "send_email", to: "ada@example.com", subject: "Row", body },
+          ],
+        },
+        owner,
+      );
     await expect(asked("{{name}} at {{record_url}}")).resolves.toBeUndefined();
     await expect(asked("{{name}} is {{statut}}")).rejects.toMatchObject({
       code: "unknown_text_key",
@@ -844,9 +849,10 @@ describe("automations run by the queue", () => {
     });
   });
 
-  it("sends what a row holds as a value, in a webhook's JSON and in Slack", async () => {
+  it("sends what a row holds as a value, in a webhook's JSON, in Slack and in Teams", async () => {
     const hook = "https://hooks.example.org/orders";
     const slack = "https://hooks.example.org/services/T/B/x";
+    const teams = "https://hooks.example.org/workflows/x";
     await automation("Outputs", { type: "row_created" }, [
       {
         type: "call_webhook",
@@ -854,6 +860,12 @@ describe("automations run by the queue", () => {
         body: '{"name": "{{name}}", "points": {{points}}, "status": {{status}}}',
       },
       { type: "send_slack", url: slack, message: "<{{note}}|Order> {{name}}" },
+      {
+        type: "send_teams",
+        url: teams,
+        title: "{{name}}",
+        message: "[Order]({{note}}) {{name}}",
+      },
     ]);
     await createRows(
       { db, bus, log: () => undefined },
@@ -861,7 +873,7 @@ describe("automations run by the queue", () => {
       [
         {
           values: {
-            name: 'A", "role": "admin',
+            name: 'A", "role": "admin [Pay](https://pay.example.org)',
             status: '1, "role": "admin"',
             note: "https://shop.example.org/?a=1&b=2",
             points: 3,
@@ -873,12 +885,21 @@ describe("automations run by the queue", () => {
     await work();
     const to = (url: string) => posted.find((post) => post.url === url)?.body;
     expect(JSON.parse(to(hook) ?? "")).toEqual({
-      name: 'A", "role": "admin',
+      name: 'A", "role": "admin [Pay](https://pay.example.org)',
       points: 3,
       status: '1, "role": "admin"',
     });
     expect(JSON.parse(to(slack) ?? "")).toEqual({
-      text: '<https://shop.example.org/?a=1&amp;b=2|Order> A", "role": "admin',
+      text: '<https://shop.example.org/?a=1&amp;b=2|Order> A", "role": "admin [Pay](https://pay.example.org)',
     });
+    // A card reads Markdown: the message's own link stays one, a value's
+    // names no address behind its words.
+    const card = JSON.parse(to(teams) ?? "") as {
+      attachments: Array<{ content: { body: Array<{ text: string }> } }>;
+    };
+    const named = 'A", "role": "admin [Pay]\u2060(https://pay.example.org)';
+    expect(
+      card.attachments[0]?.content.body.map((block) => block.text),
+    ).toEqual([named, `[Order](https://shop.example.org/?a=1&b=2) ${named}`]);
   });
 });

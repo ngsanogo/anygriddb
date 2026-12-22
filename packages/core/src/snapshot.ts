@@ -1,3 +1,4 @@
+import { AppError } from "./errors";
 import { ownValue } from "./own-value";
 import { ceilingOf, MAX_TABLE_FIELDS } from "./limits";
 import { z } from "zod";
@@ -59,6 +60,11 @@ export const MAX_SNAPSHOT_FOLDERS = ceilingOf("snapshot.folders");
 export const MAX_SNAPSHOT_BYTES = ceilingOf("snapshot.bytes");
 /** An archive with files: under ZIP's 4 GiB without ZIP64. */
 export const MAX_SNAPSHOT_ARCHIVE_BYTES = ceilingOf("snapshot.archive_bytes");
+/**
+ * What an archive's entries declare they hold, together, read before any
+ * is inflated: deflate packs a run of one byte a thousand times over.
+ */
+export const MAX_SNAPSHOT_INFLATED_BYTES = ceilingOf("snapshot.inflated_bytes");
 export const MAX_SNAPSHOT_FILES = ceilingOf("snapshot.files");
 /** The most comments one table brings in an instance's own copy. */
 export const MAX_SNAPSHOT_COMMENTS = ceilingOf("snapshot.comments");
@@ -67,6 +73,23 @@ export const MAX_SNAPSHOT_DASHBOARDS = ceilingOf("snapshot.dashboards");
 export const MAX_SNAPSHOT_WIDGETS = MAX_DASHBOARD_WIDGETS;
 /** The JSON inside an archive. */
 export const SNAPSHOT_ENTRY = "snapshot.json";
+
+/**
+ * Refuses an archive no instance reads back: past its size, or past what
+ * its entries hold once inflated. Asked of an archive written, and of one
+ * read before any entry is inflated.
+ */
+export function assertArchiveWeight(archive: {
+  bytes: number;
+  inflated: number;
+}): void {
+  if (
+    archive.bytes > MAX_SNAPSHOT_ARCHIVE_BYTES ||
+    archive.inflated > MAX_SNAPSHOT_INFLATED_BYTES
+  ) {
+    throw new AppError("too_large_snapshot");
+  }
+}
 
 /** A file's id inside a snapshot: its entry is `files/<id>`. */
 const fileIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);

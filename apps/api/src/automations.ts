@@ -12,6 +12,8 @@ import {
   unknownTextKeys,
   automationTriggerSchema,
   checkFilter,
+  filterColumnNames,
+  filterRenaming,
   type FieldsGone,
   type TableFields,
   withoutScriptMarks,
@@ -33,6 +35,7 @@ import {
   type RowEvent,
   scriptTemplateValues,
   slackEscaped,
+  teamsEscaped,
   tablesTakenOut,
   touchesWatched,
   webhookTemplateValues,
@@ -44,6 +47,8 @@ import {
   ownValue,
   fieldsHolding,
   keysIn,
+  forgetFieldInAutomation,
+  type AutomationParts,
 } from "@anygriddb/core";
 import { granted } from "./access/declaration.js";
 import { enrichAttachments } from "./attachments.js";
@@ -57,7 +62,7 @@ import { decryptSecret, encryptSecret } from "./auth/crypto.js";
 import type { KeyRing } from "./auth/key-ring.js";
 import { type ScriptSecret, scriptHost } from "./automation-scripts/host.js";
 import { ScriptFailure, ScriptRunner } from "./automation-scripts/sandbox.js";
-import { readerEngine } from "./data/acl.js";
+import { hiddenFrom, readerEngine } from "./data/acl.js";
 import { withAudit, type AuditTx } from "./data/audit-context.js";
 import { loadEngine, type TableRow } from "./data/engine.js";
 import { rowAddress } from "./data/row-address.js";
@@ -204,20 +209,37 @@ function heldBack(
   deps.log(null, "automation held: a field it names went");
 }
 
+/** A name no field bears: a filter's condition on it names nothing. */
+const NO_FIELD = "";
+
 /**
- * Checks names against the table: watched columns and filters, written
- * columns, the target table of a new record, and the button column. A
- * text that puts in a field deleted, or in the trash, is refused too: the
- * automation would not run.
+ * Checks names against the table as its author sees it: watched columns
+ * and filters, written columns, the target table of a new record, the
+ * button column, and what a text puts in. A field hidden from the author
+ * is refused where a name the table does not have is, by the same error.
+ * A text that puts in a field deleted, or in the trash, is refused too:
+ * the automation would not run.
  */
 export async function assertAutomation(
   db: Database,
   table: TableRow,
   input: { trigger: AutomationTrigger; actions: AutomationAction[] },
+  authorId: string,
 ): Promise<void> {
+  // Whoever saves a script has read it: what it may name is theirs.
+  const saved = {
+    tableId: table.id,
+    trigger: input.trigger,
+    actions: withoutScriptMarks(input.actions),
+  };
+  const hidden = await hiddenFrom(db, authorId, automationTables(saved));
+  const seen = (tableId: string, names: Iterable<string>) =>
+    [...names].filter((name) => !hidden(tableId, name));
   const { engine, rows } = await loadEngine(db, table.id, () => true);
   const own = new Map(
-    engine.table.columns.map((column) => [column.name, column]),
+    engine.table.columns
+      .filter((column) => !hidden(table.id, column.name))
+      .map((column) => [column.name, column]),
   );
   const trigger = input.trigger;
   if (
@@ -232,8 +254,18 @@ export async function assertAutomation(
    * condition left out would let every row through.
    */
   const assertFilter = (on: EngineCatalog, filter: FilterGroup) => {
+    const unseen = filterColumnNames(filter).filter((name) =>
+      hidden(on.table.id, name),
+    );
     try {
-      checkFilter(on, filter, "rule");
+      checkFilter(
+        on,
+        unseen.reduce(
+          (group, name) => filterRenaming(group, name, NO_FIELD),
+          filter,
+        ),
+        "rule",
+      );
     } catch (error) {
       if (error instanceof AppError && error.code === "invalid_filter") {
         throw error;
@@ -271,7 +303,9 @@ export async function assertAutomation(
     writes: EngineCatalog,
   ) => {
     const columns = new Map(
-      writes.table.columns.map((column) => [column.name, column]),
+      writes.table.columns
+        .filter((column) => !hidden(writes.table.id, column.name))
+        .map((column) => [column.name, column]),
     );
     for (const action of list) {
       if (action.type === "update_record") {
@@ -286,7 +320,10 @@ export async function assertAutomation(
         const other = await baseTable(action.tableId);
         const loaded = await loadEngine(db, other.id, () => true);
         const writable = new Set(
-          writeColumns(loaded.engine).map((column) => column.name),
+          seen(
+            other.id,
+            writeColumns(loaded.engine).map((column) => column.name),
+          ),
         );
         if (Object.keys(action.values).some((name) => !writable.has(name))) {
           throw new AppError("invalid_automation");
@@ -307,13 +344,16 @@ export async function assertAutomation(
       await assertSteps([action], engine);
     }
   }
-  // Whoever saves a script has read it: what it may name is theirs.
-  const saved = {
-    tableId: table.id,
-    trigger,
-    actions: withoutScriptMarks(input.actions),
+  const all = await tableFields(db, automationTables(saved));
+  const fields = (tableId: string): TableFields | undefined => {
+    const known = all(tableId);
+    return (
+      known && {
+        live: new Set(seen(tableId, known.live)),
+        trashed: new Set(seen(tableId, known.trashed)),
+      }
+    );
   };
-  const fields = await tableFields(db, automationTables(saved));
   if (held(automationFieldsGone(saved, fields))) {
     throw new AppError("invalid_automation");
   }
@@ -439,6 +479,59 @@ export async function listAutomations(db: Database, tableId: string) {
       scriptFields: gone.script,
     };
   });
+}
+
+/**
+ * Whether someone reads an automation whole: one that names, in any place
+ * (a watched field, a condition, a field written, a text, a script), a
+ * field hidden from them (`hiddenFrom`) is kept from them altogether, as a
+ * list that showed it would name the field. Asked of the automations given
+ * at once.
+ */
+export async function readsWhole(
+  db: Database,
+  userId: string,
+  automations: readonly AutomationParts[],
+): Promise<(parts: AutomationParts) => boolean> {
+  const tables = [
+    ...new Set(automations.flatMap((parts) => automationTables(parts))),
+  ];
+  const hidden = await hiddenFrom(db, userId, tables);
+  const fields = await tableFields(db, tables);
+  const unseen = tables.flatMap((tableId) => {
+    const known = fields(tableId);
+    return known
+      ? [...known.live, ...known.trashed]
+          .filter((name) => hidden(tableId, name))
+          .map((name) => ({ tableId, name }))
+      : [];
+  });
+  return (parts) =>
+    !unseen.some(
+      ({ tableId, name }) =>
+        forgetFieldInAutomation(parts, tableId, name) !== null,
+    );
+}
+
+/** Refuses an automation its reader does not read whole, as one not there. */
+export async function automationSeenBy(
+  db: Database,
+  userId: string,
+  automationId: string,
+): Promise<void> {
+  const row = await db
+    .selectFrom("automations")
+    .selectAll()
+    .where("id", "=", automationId)
+    .executeTakeFirst();
+  const parts = row ? parseStored(row) : null;
+  if (!row || !parts) return;
+  const whole = await readsWhole(db, userId, [
+    { tableId: row.tableId, ...parts },
+  ]);
+  if (!whole({ tableId: row.tableId, ...parts })) {
+    throw new AppError("no_row");
+  }
 }
 
 export async function automationTableId(
@@ -1877,8 +1970,8 @@ async function sendChatStep(
     action.type === "send_slack"
       ? writeSlackMessage(message(action.message, frame, slackEscaped))
       : writeTeamsMessage(
-          message(action.message, frame),
-          action.title ? message(action.title, frame) : undefined,
+          message(action.message, frame, teamsEscaped),
+          action.title ? message(action.title, frame, teamsEscaped) : undefined,
         );
   await postFromAutomation(run.automation.id, action.url, body, true);
 }

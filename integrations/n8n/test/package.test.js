@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const { existsSync } = require("node:fs");
 const { basename, join } = require("node:path");
 const { test } = require("node:test");
+const { runInNewContext } = require("node:vm");
+const { instanceOrigin } = require("../lib/instance.js");
 
 const ROOT = join(__dirname, "..");
 const manifest = require("../package.json");
@@ -58,6 +60,63 @@ test("the OAuth2 credential asks for PKCE and sends its secret in a header", () 
   assert.equal(field("authentication").default, "header");
   assert.match(field("authUrl").default, /instanceUrl.*\/oauth\/authorize$/);
   assert.match(field("accessTokenUrl").default, /instanceUrl.*\/oauth\/token$/);
+});
+
+/** A credential's field as n8n resolves it: each `{{ }}` evaluated. */
+function resolved(template, instanceUrl) {
+  assert.ok(template.startsWith("="));
+  return template
+    .slice(1)
+    .replace(/\{\{([\s\S]*?)\}\}/g, (_whole, code) =>
+      String(runInNewContext(code, { $self: { instanceUrl } })),
+    );
+}
+
+test("the OAuth2 credential signs in only where the nodes would call", () => {
+  const credential = loaded("credentials/AnyGridDbOAuth2Api.credentials.js");
+  const field = (name) => credential.properties.find((p) => p.name === name);
+  const typed = [
+    "https://grid.example.org",
+    "  https://grid.example.org//  ",
+    "https://grid.example.org:8443",
+    "http://localhost:5678",
+    "http://127.0.0.1",
+    "http://[::1]:3000/",
+    "http://grid.example.org",
+    "http://localhost.example.org",
+    "https://ops:secret@grid.example.org",
+    "https://grid.example.org/api",
+    "https://grid.example.org\\api",
+    "https://grid.example.org?tenant=1",
+    "https://grid.example.org#top",
+    "ftp://grid.example.org",
+    "grid.example.org",
+    "https://",
+  ];
+  let taken = 0;
+  for (const address of typed) {
+    let origin = null;
+    try {
+      origin = instanceOrigin(address);
+    } catch (error) {
+      assert.ok(error instanceof Error);
+    }
+    for (const [name, path] of [
+      ["authUrl", "/oauth/authorize"],
+      ["accessTokenUrl", "/oauth/token"],
+    ]) {
+      const url = new URL(resolved(field(name).default, address));
+      if (origin) {
+        assert.equal(url.href, `${origin}${path}`, address);
+      } else {
+        // An address the nodes refuse sends the sign-in nowhere.
+        assert.equal(url.protocol, "https:", address);
+        assert.match(url.hostname, /\.invalid$/, address);
+      }
+    }
+    if (origin) taken += 1;
+  }
+  assert.equal(taken, 6);
 });
 
 test("the trigger has no input and listens on one POST", () => {

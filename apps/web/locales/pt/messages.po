@@ -1470,6 +1470,14 @@ msgstr "{waiting, plural, one {Mais de # alteração ainda não enviada.} other 
 msgid "{widgets, plural, one {# widget that reads a source's table or a personal view, left out of its dashboard} other {# widgets that read a source's table or a personal view, left out of their dashboards}}"
 msgstr "{widgets, plural, one {# widget que lê a tabela de uma fonte ou uma vista pessoal, deixado de fora do seu painel} other {# widgets que leem a tabela de uma fonte ou uma vista pessoal, deixados de fora dos seus painéis}}"
 
+#: components/table/automations-page.tsx
+msgid "{withheld, plural, one {# automation names fields you do not see: someone who sees them manages it.} other {# automations name fields you do not see: someone who sees them manages them.}}"
+msgstr "{withheld, plural, one {# automatização nomeia campos que não vê: gere-a alguém que os vê.} other {# automatizações nomeiam campos que não vê: gere-as alguém que os vê.}}"
+
+#: components/settings/webhooks-panel.tsx
+msgid "{withheld, plural, one {# webhook names fields you do not see: someone who sees them manages it.} other {# webhooks name fields you do not see: someone who sees them manages them.}}"
+msgstr "{withheld, plural, one {# webhook nomeia campos que não vê: gere-o alguém que os vê.} other {# webhooks nomeiam campos que não vê: gere-os alguém que os vê.}}"
+
 #: components/admin/account-export.tsx
 msgid "{writes} writes, {comments} comments, {events} account events. Cell values and comment texts stay out of the file."
 msgstr "{writes} escritas, {comments} comentários, {events} eventos da conta. Os valores das células e os textos dos comentários não entram no ficheiro."
@@ -2220,6 +2228,10 @@ msgstr "Uma regra só restringe um papel atribuído nesta tabela. Atribua à pes
 msgid "A rule of the client's database refuses this value"
 msgstr "Uma regra da base de dados do cliente recusa este valor"
 
+#: lib/errors.ts
+msgid "A rule that applies to you reads this field: someone it does not limit changes how it is worked out"
+msgstr "Uma regra que se lhe aplica lê este campo: só alguém que ela não limita muda a forma como é calculado"
+
 #: components/admin/attributes-tab.tsx
 msgid "A rule that names it keeps no row from then on."
 msgstr "Uma regra que o refira deixa de mostrar qualquer linha a partir desse momento."
@@ -2392,6 +2404,10 @@ msgstr "Um instantâneo, sem os seus ficheiros"
 #: components/admin/limits-tab.tsx
 msgid "A snapshot's archive"
 msgstr "O ficheiro comprimido de um instantâneo"
+
+#: components/admin/limits-tab.tsx
+msgid "A snapshot's archive, unpacked"
+msgstr "O ficheiro comprimido de um instantâneo, descomprimido"
 
 #: lib/errors.ts
 msgid "A source already has this name"
@@ -6803,6 +6819,10 @@ msgstr "Todas as contas ativas"
 msgid "Every automation"
 msgstr "Todas as automatizações"
 
+#: components/table/automations-page.tsx
+msgid "Every automation of this table names fields you do not see."
+msgstr "Cada automatização desta tabela nomeia campos que não vê."
+
 #: components/admin/reviews-tab.tsx
 msgid "Every base"
 msgstr "Todas as bases"
@@ -7273,8 +7293,8 @@ msgid "File too large"
 msgstr "Ficheiro demasiado grande"
 
 #: lib/errors.ts
-msgid "File too large (2 GiB at most)"
-msgstr "Ficheiro demasiado grande (2 GiB, no máximo)"
+msgid "File too large (2 GiB at most, 32 GiB once unpacked)"
+msgstr "Ficheiro demasiado grande (2 GiB, no máximo, 32 GiB descomprimido)"
 
 #: components/table/import-page.tsx
 msgid "File too large (256 MB, 64 MB for Excel, 20 MB for JSON)."

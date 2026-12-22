@@ -1470,6 +1470,14 @@ msgstr "{waiting, plural, one {Plus de # modification pas encore envoyée.} othe
 msgid "{widgets, plural, one {# widget that reads a source's table or a personal view, left out of its dashboard} other {# widgets that read a source's table or a personal view, left out of their dashboards}}"
 msgstr "{widgets, plural, one {# widget qui lit la table d’une source ou une vue personnelle, laissé hors de son tableau de bord} other {# widgets qui lisent la table d’une source ou une vue personnelle, laissés hors de leur tableau de bord}}"
 
+#: components/table/automations-page.tsx
+msgid "{withheld, plural, one {# automation names fields you do not see: someone who sees them manages it.} other {# automations name fields you do not see: someone who sees them manages them.}}"
+msgstr "{withheld, plural, one {# automatisation nomme des champs que vous ne voyez pas : quelqu’un qui les voit la gère.} other {# automatisations nomment des champs que vous ne voyez pas : quelqu’un qui les voit les gère.}}"
+
+#: components/settings/webhooks-panel.tsx
+msgid "{withheld, plural, one {# webhook names fields you do not see: someone who sees them manages it.} other {# webhooks name fields you do not see: someone who sees them manages them.}}"
+msgstr "{withheld, plural, one {# webhook nomme des champs que vous ne voyez pas : quelqu’un qui les voit le gère.} other {# webhooks nomment des champs que vous ne voyez pas : quelqu’un qui les voit les gère.}}"
+
 #: components/admin/account-export.tsx
 msgid "{writes} writes, {comments} comments, {events} account events. Cell values and comment texts stay out of the file."
 msgstr "{writes} écritures, {comments} commentaires, {events} événements de compte. Les valeurs des cellules et le texte des commentaires restent hors du fichier."
@@ -2220,6 +2228,10 @@ msgstr "Une règle ne restreint qu’un rôle donné sur cette table. Donnez-lui
 msgid "A rule of the client's database refuses this value"
 msgstr "Une règle de la base du client refuse cette valeur"
 
+#: lib/errors.ts
+msgid "A rule that applies to you reads this field: someone it does not limit changes how it is worked out"
+msgstr "Une règle qui s’applique à vous lit ce champ : seul quelqu’un qu’elle ne limite pas change la façon de le calculer"
+
 #: components/admin/attributes-tab.tsx
 msgid "A rule that names it keeps no row from then on."
 msgstr "Une règle qui le nomme ne garde plus aucune ligne."
@@ -2392,6 +2404,10 @@ msgstr "Instantané, sans ses fichiers"
 #: components/admin/limits-tab.tsx
 msgid "A snapshot's archive"
 msgstr "Archive d’un instantané"
+
+#: components/admin/limits-tab.tsx
+msgid "A snapshot's archive, unpacked"
+msgstr "Archive d’un instantané, décompressée"
 
 #: lib/errors.ts
 msgid "A source already has this name"
@@ -6803,6 +6819,10 @@ msgstr "Tous les comptes actifs"
 msgid "Every automation"
 msgstr "Toutes les automatisations"
 
+#: components/table/automations-page.tsx
+msgid "Every automation of this table names fields you do not see."
+msgstr "Chaque automatisation de cette table nomme des champs que vous ne voyez pas."
+
 #: components/admin/reviews-tab.tsx
 msgid "Every base"
 msgstr "Toutes les bases"
@@ -7273,8 +7293,8 @@ msgid "File too large"
 msgstr "Fichier trop volumineux"
 
 #: lib/errors.ts
-msgid "File too large (2 GiB at most)"
-msgstr "Fichier trop volumineux (2 Gio au maximum)"
+msgid "File too large (2 GiB at most, 32 GiB once unpacked)"
+msgstr "Fichier trop volumineux (2 Gio au maximum, 32 Gio une fois décompressé)"
 
 #: components/table/import-page.tsx
 msgid "File too large (256 MB, 64 MB for Excel, 20 MB for JSON)."

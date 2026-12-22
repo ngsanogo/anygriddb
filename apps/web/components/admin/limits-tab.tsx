@@ -227,6 +227,7 @@ function useLimitNames(): Record<LimitId, string> {
     "snapshot.folders": t`Folders of a snapshot`,
     "snapshot.bytes": t`A snapshot, without its files`,
     "snapshot.archive_bytes": t`A snapshot's archive`,
+    "snapshot.inflated_bytes": t`A snapshot's archive, unpacked`,
     "snapshot.files": t`Files of a snapshot`,
     "snapshot.comments": t`Comments of a snapshot`,
     "snapshot.dashboards": t`Dashboards of a snapshot`,

@@ -8,6 +8,8 @@ first.
 
 ## Unreleased
 
+## 0.31.2 - 2026-12-22
+
 ### Security
 
 - **A row is signed only by the step of its circuit, with the proof that
@@ -16,6 +18,66 @@ first.
   a passkey signs in) signed there by its recent sign-in, where the step
   asked a code of its authenticator. Every version before this one did so.
   Instances whose circuits ask no second factor to sign were not concerned.
+- **What an automation or a webhook names is read against the fields its
+  author sees.** Saving one refused a name its table did not have and took a
+  field the author's rule hides from them: who manages automations or
+  webhooks learnt that such a field exists, and its name, never a value
+  (what they made reads with their rights). A hidden field is now refused
+  wherever a name goes, by the same answer as a name the table does not
+  have; taking back an earlier version of an automation asks the same of
+  whoever takes it back.
+- **Reading and putting back an earlier version asks what changing it asks.**
+  Whoever could change a base's fields read the earlier versions of its
+  automations and webhooks (a webhook's address among them, which for a
+  chat is its secret), of its dashboards and of the base itself, and put
+  them back, as long as they could change fields: none of the rights those
+  changes ask was asked. Each kind now asks its own (managing automations,
+  webhooks or dashboards, the base's settings), and an automation or a
+  webhook put back asks what saving it asks, of the version put back: a
+  write to each table it writes, an export of each table its values leave,
+  and names the person sees. Only a made role that gave changing fields
+  without those rights was concerned.
+- **A rule holds whoever it keeps when they change fields.** Someone a rule
+  keeps to some rows, or shows a field on some rows, who may also change
+  fields, could change how a field the rule reads is worked out (a formula,
+  a lookup, a field converted or its options renamed, or one such field is
+  worked out from) and read past the rule. That change is now refused to
+  them, by a new answer, `field_in_rule` (403), whether made, run later as a
+  conversion, or put back from an earlier version; whoever no rule keeps
+  makes it, and the rules then read the new definition. A field's name,
+  description and checks change as before.
+- **An automation or a webhook that names a field someone does not see is
+  kept from them.** Whoever managed a table's automations or webhooks was
+  shown each of them with every name it held, a field their rule hides from
+  them or a field of a table they do not read among them. Such an
+  automation or webhook is now left out of the list they read, which says
+  how many and no more, and answered as one that is not there when they
+  name it, to change, run, test, retry or delete it. Its earlier versions
+  are shown and put back only to those who see every field they may name,
+  as a view's are: the fields of its table for a webhook, of its base for
+  an automation. A field of a table someone does not read is also one they
+  cannot name when they save either.
+- **The n8n package's credential signs in over HTTPS only.** Its nodes
+  called an instance only at an HTTPS address (or HTTP on the machine's own
+  loopback), and its credential sent the sign-in, and the client's secret
+  with it, wherever its address said, `http://` included. The credential now
+  takes an address by the nodes' own rule, and one typed otherwise sends the
+  sign-in nowhere. Update the package in n8n.
+- **A base's file is weighed before anything in it is unpacked.** What its
+  archive holds, once unpacked, may reach 32 GiB in all, and the rows its
+  tables declare may not pass the rows an import brings
+  (`import.max_rows`): a file past either is refused at its upload, where
+  it was unpacked whole first. An empty line is refused as a broken file,
+  and a table's lines past the count it declares as soon as the first of
+  them comes. An export that would pass 32 GiB unpacked is refused, as one
+  past 2 GiB is, so that an instance never writes a copy it cannot read
+  back.
+- **A message to Teams shows what a row holds as it is.** A Teams card reads
+  Markdown, and a value such as `[words](address)` became a link whose
+  address its words hid. Each value a message or its title names is now
+  written so that it names no address behind other words; an address
+  written in a value still shows itself, and the message's own links stay
+  links.
 
 ### Added
 

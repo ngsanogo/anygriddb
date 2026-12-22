@@ -48,6 +48,7 @@ import { trpc, useTRPC, type RouterOutputs } from "../../lib/trpc";
 import type { CatalogColumn } from "../../lib/types";
 import { FilterBuilder } from "./filter-builder";
 import { useTableFrame } from "./table-page";
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { Earlier } from "../history/earlier";
 import { ConfirmDialog, Refusal, useRefusal } from "../shell/dialogs";
@@ -1317,6 +1318,8 @@ function AutomationEditor(props: {
   /** Once an earlier version of it was put back. */
   onReverted: () => void;
   onCancel: () => void;
+  /** Whether its earlier versions are shown: to whoever sees every field. */
+  earlier: boolean;
 }) {
   const { t } = useLingui();
   const refusal = useRefusal();
@@ -1622,7 +1625,7 @@ function AutomationEditor(props: {
             {t`Save`}
           </Button>
         </div>
-        {props.initial ? (
+        {props.initial && props.earlier ? (
           <Earlier
             kind="automation"
             id={props.initial.id}
@@ -1804,6 +1807,8 @@ export function AutomationsPage(props: {
     }
   }
   const automations = list.data?.automations ?? [];
+  // Those that name a field hidden from the reader: counted, never shown.
+  const withheld = list.data?.withheld ?? 0;
   const opened =
     props.automationId && props.automationId !== "new"
       ? automations.find((automation) => automation.id === props.automationId)
@@ -1826,6 +1831,7 @@ export function AutomationsPage(props: {
           }}
           onReverted={() => undefined}
           onCancel={() => void at()}
+          earlier={false}
         />
       </>
     ) : opened ? (
@@ -1865,6 +1871,7 @@ export function AutomationsPage(props: {
               void refresh().then(() => setVersion((count) => count + 1))
             }
             onCancel={() => void at()}
+            earlier={list.data?.earlier === true}
           />
         )}
       </>
@@ -1882,7 +1889,9 @@ export function AutomationsPage(props: {
         title={
           automations.length > 0
             ? t`Choose an automation to read or change it.`
-            : t`No automations on this table.`
+            : withheld > 0
+              ? t`Every automation of this table names fields you do not see.`
+              : t`No automations on this table.`
         }
         description={t`An automation does something when a row is added, changed or deleted, on a schedule, or when a webhook calls it.`}
       />
@@ -2007,6 +2016,15 @@ export function AutomationsPage(props: {
               </li>
             ))}
           </ul>
+        ) : null}
+        {withheld > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {plural(withheld, {
+              one: "# automation names fields you do not see: someone who sees them manages it.",
+              other:
+                "# automations name fields you do not see: someone who sees them manages them.",
+            })}
+          </p>
         ) : null}
         <Refusal text={refusal.text} />
       </section>

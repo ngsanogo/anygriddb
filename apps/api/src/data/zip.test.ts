@@ -160,7 +160,7 @@ describe("ZIP archives", () => {
     const long = "é".repeat(1_500_000);
     async function* three() {
       yield `first\n${long}`;
-      yield "\n\nlast";
+      yield "\nlast";
     }
     await writer.addDeflatedStream("rows/t.ndjson", three());
     await writer.finish();
@@ -174,6 +174,40 @@ describe("ZIP archives", () => {
     await expect(
       collect(reader.lines("rows/t.ndjson", { maxLine: 2_999_999 })),
     ).rejects.toThrow("Line too long");
+  });
+
+  it("reads a last line without its newline, and refuses an empty line wherever it is", async () => {
+    const path = join(folder, "lines-empty.zip");
+    const writer = new ZipWriter(path);
+    const texts: Record<string, string> = {
+      "ended.ndjson": "a\nb\n",
+      "open.ndjson": "a\nb",
+      "between.ndjson": "a\n\nb\n",
+      "first.ndjson": "\na\n",
+      "last.ndjson": "a\n\n",
+      // What deflate packs a thousand times over, and gives no line.
+      "run.ndjson": "\n".repeat(1_000_000),
+    };
+    for (const [name, text] of Object.entries(texts)) {
+      await writer.addDeflatedStream(name, Readable.from([text]));
+    }
+    expect(writer.inflated).toBe(
+      Object.values(texts).reduce((sum, text) => sum + text.length, 0),
+    );
+    await writer.finish();
+    const reader = await ZipReader.open(path, { maxEntries: 10 });
+    const read = (name: string) =>
+      collect(reader.lines(name, { maxLine: 1000 }));
+    expect(await read("ended.ndjson")).toEqual(["a", "b"]);
+    expect(await read("open.ndjson")).toEqual(["a", "b"]);
+    for (const name of [
+      "between.ndjson",
+      "first.ndjson",
+      "last.ndjson",
+      "run.ndjson",
+    ]) {
+      await expect(read(name)).rejects.toThrow("Empty line");
+    }
   });
 
   it("refuses a missing entry, a line too long, and a changed byte in a deflated entry", async () => {
