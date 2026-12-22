@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLocale } from "../../lib/i18n";
 import { useNarrowScreen } from "../../lib/narrow-screen";
 import { productTourDone } from "../../lib/product-tour";
-import { useChannel, usePresence } from "../../lib/realtime";
+import { useChannel, useCommentChanges, usePresence } from "../../lib/realtime";
 import { useCatalog, useSession } from "../../lib/session";
 import { trpc, useTRPC } from "../../lib/trpc";
 import type { CatalogColumn, Collaborator, RowItem } from "../../lib/types";
@@ -118,6 +118,18 @@ function OpenTable({ baseId, tableId, viewId, rowId }: TableWorkspaceProps) {
       void views.refetch();
     },
   });
+  // What others say on the rows: the thread open in the panel, and how
+  // many comments the grid's rows hold.
+  useCommentChanges(tableId, () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: api.rows.comments.queryKey({ tableId }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: api.rows.commentCounts.queryKey({ tableId }),
+      }),
+    ]),
+  );
   const collaborators = useQuery(
     api.catalog.collaborators.queryOptions({ baseId }),
   );

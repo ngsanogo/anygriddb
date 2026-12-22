@@ -338,9 +338,32 @@ test.describe("a kanban, a gallery, and a calendar", () => {
     await page.keyboard.press("Enter");
     await expect(panel.getByRole("heading", { name: "Delta" })).toBeVisible();
     await expect(panel).toBeFocused();
+    const comment = panel.getByRole("textbox", { name: "Comment" });
+    // A person chosen is written by their name, and what is typed at once
+    // follows it. The comment sent mentions them; a deletion takes the
+    // name whole.
+    await comment.click();
+    await page.keyboard.type("Ask @Card");
+    await expect(
+      page.getByRole("listbox", { name: "People to mention" }),
+    ).toBeVisible();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("before Friday, @Card");
+    await page.keyboard.press("Enter");
+    await expect(comment).toHaveValue(
+      "Ask @Card Mover before Friday, @Card Mover ",
+    );
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await expect(comment).toHaveValue("Ask @Card Mover before Friday, ");
+    await page.keyboard.type("please");
+    await panel.getByRole("button", { name: "Comment", exact: true }).click();
+    await expect(
+      panel.getByText("Ask @Card Mover before Friday, please"),
+    ).toBeVisible();
+    await expect(comment).toHaveValue("");
     // A person being mentioned is chosen or not: Escape closes that list
     // and keeps the comment being written, and the row.
-    const comment = panel.getByRole("textbox", { name: "Comment" });
     await comment.click();
     await page.keyboard.type("Seen with @Card");
     await expect(

@@ -88,7 +88,7 @@ import { fieldNames, readableView, settingsToRead } from "../data/views.js";
 import { proveSigner } from "../auth/proofs.js";
 import { recordExport } from "../data/export-audit.js";
 import { readViewPrint } from "../data/view-print.js";
-import { publishCatalog } from "../realtime/channels.js";
+import { publishCatalog, publishComments } from "../realtime/channels.js";
 import { enrichAttachments } from "../attachments.js";
 import {
   commentNotifications,
@@ -162,6 +162,12 @@ async function commentAccess(
   await assertRowsInScope(ctx.db, engine, [place.rowId], "rows.comment");
   return access;
 }
+
+/** Once a comment's change is written: the pages open on its table. */
+const announceComments = (ctx: Context, tableId: string): Promise<void> =>
+  publishComments(ctx.bus, tableId, (error) => {
+    logFault(ctx.req, error, "realtime publish failed");
+  });
 
 /** What the row service needs from a request. */
 function serviceDeps(ctx: Context): RowServiceDeps {
@@ -921,6 +927,7 @@ export const rowsRouter = t.router({
           body: input.body,
           parentId: input.parentId,
         });
+        await announceComments(ctx, input.tableId);
         const parent = input.parentId
           ? await ctx.db
               .selectFrom("comments")
@@ -958,6 +965,7 @@ export const rowsRouter = t.router({
           access.user.id,
           input.body,
         );
+        await announceComments(ctx, access.table.id);
         if (before) {
           await notify(
             await notifyDeps(ctx),
@@ -988,6 +996,7 @@ export const rowsRouter = t.router({
           userId: access.user.id,
           resolved: input.resolved,
         });
+        await announceComments(ctx, access.table.id);
         return { ok: true as const };
       }),
     ),
@@ -1002,6 +1011,7 @@ export const rowsRouter = t.router({
           access.user.id,
           granted(access.role, "base.manage"),
         );
+        await announceComments(ctx, access.table.id);
         return { ok: true as const };
       }),
     ),

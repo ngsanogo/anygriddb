@@ -454,10 +454,27 @@ test("the grid, the record panel, and a form pass axe and work by keyboard", asy
   await panel.getByRole("button", { name: "Resolve" }).click();
   await panel.getByRole("button", { name: "Reply" }).click();
   await panel.getByLabel("Comment", { exact: true }).fill("One more thing");
+  const answering = page.waitForRequest(/rows\.addComment/);
   await panel.getByRole("button", { name: "Comment", exact: true }).click();
+  const answer = (await answering).postDataJSON() as object;
   await expect(panel.getByText("One more thing")).toBeVisible();
   await expect(panel.getByText("resolved by Panel User")).toBeHidden();
   await expect(panel.getByRole("button", { name: "Resolve" })).toBeVisible();
+
+  // What is said from elsewhere shows with the row open, beside the
+  // comment being written, and the grid counts it.
+  const writing = panel.getByLabel("Comment", { exact: true });
+  await writing.fill("Half a thought");
+  await send(page, "rows.addComment", {
+    ...answer,
+    body: "Seen from elsewhere",
+  });
+  await expect(panel.getByText("Seen from elsewhere")).toBeVisible();
+  await expect(writing).toHaveValue("Half a thought");
+  await expect(
+    page.getByRole("button", { name: "Expand row, 3 comments" }),
+  ).toBeVisible();
+  await writing.fill("");
 
   // Deleting a comment asks first and says what stays. A delete that
   // fails leaves the question open; one that passes leaves its mark.
