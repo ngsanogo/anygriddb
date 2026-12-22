@@ -21,6 +21,7 @@ import {
   type EngineCatalog,
   type EngineColumn,
   MAX_READ_LIMIT,
+  type Permission,
   placeTarget,
   resolveChangeReason,
   takesTransition,
@@ -99,8 +100,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Who writes, and the table as they see it. */
 export type RowScope = {
   actorId: string;
-  /** The actor's roles: a delete and links to other tables ask them. */
+  /**
+   * The actor's roles: every write asks them for the right it needs on the
+   * table (`demandOnTable`), and links to other tables ask them too.
+   */
   bindings: readonly Binding[];
+  /**
+   * A public form's answer, written on its link's word with no role: it
+   * makes its row and nothing else, and links it to nothing.
+   */
+  form?: true;
   table: TableRow;
   engine: EngineCatalog;
   catalog: CatalogRows;
@@ -205,6 +214,18 @@ export async function loadRowScope(
     catalog: rows,
     ...(actor.noDelete ? { noDelete: true } : {}),
   };
+}
+
+/**
+ * The right a write needs, asked of whoever writes, on the table it writes.
+ * Every way in asks it before it builds a scope; one that did not is refused
+ * here, whatever it is.
+ */
+function demandOnTable(scope: RowScope, permission: Permission): void {
+  demand(
+    effectiveTableRole([...scope.bindings], scope.table.id, scope.table.baseId),
+    permission,
+  );
 }
 
 function resolveReason(
@@ -933,6 +954,7 @@ export async function createRows(
   meta: WriteMeta,
   place?: RowPlace,
 ): Promise<string[]> {
+  if (!scope.form) demandOnTable(scope, "rows.write");
   if (place) await assertPlace(deps, scope, place);
   const { rows, checked } = await prepare(
     deps,
@@ -1132,6 +1154,7 @@ export async function updateRows(
   given: readonly RowUpdate[],
   meta: WriteMeta,
 ): Promise<string[]> {
+  demandOnTable(scope, "rows.write");
   const { rows: updates, checked } = await prepare(
     deps,
     scope,
@@ -1247,6 +1270,7 @@ export async function moveRows(
   place: RowPlace,
   meta: WriteMeta,
 ): Promise<string[]> {
+  demandOnTable(scope, "rows.write");
   await assertPlace(deps, scope, place);
   await assertRowsInScope(deps.db, scope.engine, rowIds, "rows.write");
   const ids = await moveRowRecords(
@@ -1273,10 +1297,7 @@ export async function deleteRows(
   if (scope.noDelete) throw new AppError("token_cannot_delete");
   // Whoever acts holds the right on the table: a role that may write and
   // not delete deletes nothing, by hand or through an automation it made.
-  demand(
-    effectiveTableRole([...scope.bindings], scope.table.id, scope.table.baseId),
-    "rows.delete",
-  );
+  demandOnTable(scope, "rows.delete");
   await assertRowsInScope(deps.db, scope.engine, rowIds, "rows.delete");
   const reason = resolveReason(scope, "all", meta);
   if (isExternal(scope)) {
@@ -1320,6 +1341,7 @@ export async function restoreRows(
   rowIds: readonly string[],
   meta: WriteMeta,
 ): Promise<{ ids: string[]; linksNotRestored: number; valuesCleared: number }> {
+  demandOnTable(scope, "rows.delete");
   const deletedBy = trashScope(scope);
   const reason = resolveReason(scope, "all", meta);
   if (isExternal(scope)) {
@@ -1377,6 +1399,7 @@ export async function replaceLinks(
   link: LinkWrite,
   meta: WriteMeta,
 ): Promise<void> {
+  demandOnTable(scope, "rows.write");
   if (isExternal(scope)) {
     const whole = await wholeList(deps, scope, rowId, link);
     const relation = relationColumn(scope, whole.column).relation;

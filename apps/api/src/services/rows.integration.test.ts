@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { keyRing } from "../auth/key-ring.js";
 import { readFile } from "node:fs/promises";
 import cookie from "@fastify/cookie";
-import { indexName } from "@anygriddb/core";
+import { indexName, type Given } from "@anygriddb/core";
 import type { Database } from "@anygriddb/db";
 import Fastify, { type FastifyInstance } from "fastify";
 import { sql } from "kysely";
@@ -19,7 +19,16 @@ import { recordingBus } from "../realtime/recording-bus.test-helpers.js";
 import { registerRestApi } from "../rest-api.js";
 import { createTestDatabase } from "../test-database.js";
 import { loadBindings } from "../auth/access.js";
-import { createRows, findLiveTable, loadRowScope } from "./rows.js";
+import {
+  createRows,
+  deleteRows,
+  findLiveTable,
+  loadRowScope,
+  moveRows,
+  replaceLinks,
+  restoreRows,
+  updateRows,
+} from "./rows.js";
 
 const suffix = randomBytes(6).toString("hex");
 
@@ -235,6 +244,107 @@ describe("row writes through the REST API", () => {
         { source: "web" },
       ),
     ).rejects.toMatchObject({ code: "invalid_relation" });
+  });
+
+  it("asks each write the right it needs of whoever writes, whatever way in forgot to", async () => {
+    const table = await findLiveTable(database, clientsId);
+    const orders = await findLiveTable(database, ordersId);
+    if (!table || !orders) throw new Error("no table");
+    const deps = { db: database, bus: recorder.bus, log: () => undefined };
+    const meta = { source: "web" } as const;
+    // Given on the base: each role reads both tables, so that a link's
+    // check of the other side refuses nothing by itself.
+    const as = (role: Given | null, on = table) =>
+      loadRowScope(
+        database,
+        {
+          userId: ownerId,
+          bindings: role ? [{ role, scope: "base", scopeId: on.baseId }] : [],
+        },
+        on,
+      );
+    const contributor = await as("contributor");
+    const [kept, thrown] = await createRows(
+      deps,
+      contributor,
+      [{ values: { name: "Kept" } }, { values: { name: "Thrown" } }],
+      meta,
+    );
+    const [order] = await createRows(
+      deps,
+      await as("contributor", orders),
+      [{ values: { title: "An order" } }],
+      meta,
+    );
+    if (!kept || !thrown || !order) throw new Error("no rows");
+    await deleteRows(deps, contributor, [thrown], meta);
+
+    // A validator reads rows and takes their steps; it writes none.
+    const validator = await as("validator");
+    const validatorOfOrders = await as("validator", orders);
+    const refusals: Array<() => Promise<unknown>> = [
+      () => createRows(deps, validator, [{ values: { name: "No" } }], meta),
+      () =>
+        updateRows(
+          deps,
+          validator,
+          [{ rowId: kept, values: { name: "No" } }],
+          meta,
+        ),
+      () => moveRows(deps, validator, [kept], { after: kept }, meta),
+      () =>
+        replaceLinks(
+          deps,
+          validatorOfOrders,
+          order,
+          { column: "client", targetIds: [kept] },
+          meta,
+        ),
+      () => restoreRows(deps, validator, [thrown], meta),
+    ];
+    // A role that writes and does not delete puts nothing back.
+    const writer = await as({
+      id: "00000000-0000-4000-8000-0000000000a1",
+      name: "Writes",
+      permissions: ["rows.read", "rows.write"],
+    });
+    refusals.push(() => restoreRows(deps, writer, [thrown], meta));
+    // No role at all writes nothing, unless it is a public form's answer.
+    const nobody = await as(null);
+    refusals.push(() =>
+      createRows(deps, nobody, [{ values: { name: "No" } }], meta),
+    );
+    for (const refused of refusals) {
+      await expect(refused()).rejects.toMatchObject({ code: "access_denied" });
+    }
+
+    // Each right given, the same writes pass.
+    await replaceLinks(
+      deps,
+      await as("contributor", orders),
+      order,
+      { column: "client", targetIds: [kept] },
+      meta,
+    );
+    expect(
+      await updateRows(
+        deps,
+        writer,
+        [{ rowId: kept, values: { name: "Kept, renamed" } }],
+        meta,
+      ),
+    ).toEqual([kept]);
+    expect((await restoreRows(deps, contributor, [thrown], meta)).ids).toEqual([
+      thrown,
+    ]);
+    expect(
+      await createRows(
+        deps,
+        { ...nobody, form: true },
+        [{ values: { name: "An answer" } }],
+        { source: "form", fixedReason: null },
+      ),
+    ).toHaveLength(1);
   });
 
   it("writes many rows in few statements, and names each one's id in order", async () => {
